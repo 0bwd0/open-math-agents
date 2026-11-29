@@ -184,6 +184,18 @@ def ssan(pid):
 def strip_comments(s):
     res, i, n, depth = [], 0, len(s), 0
     while i < n:
+        # An escaped identifier «…» is one token for Lean: `--`, `/-` or `-/` inside it start or end no comment.
+        # Read as comments, `def «/-»` … `def «-/»` hid everything in between (#eval, macro_rules, axiom, string
+        # literals) from every rule below while Lean compiled it. Keep it verbatim, and refuse comment markers in it.
+        if depth == 0 and s[i] == "«":
+            j = s.find("»", i + 1)
+            j = n if j < 0 else j + 1
+            ident = s[i:j]
+            if any(t in ident for t in ("--", "/-", "-/")):
+                errors.append(f"comment markers (--, /-, -/) inside an escaped identifier: {ident[:40]!r}")
+            res.append(ident)
+            i = j
+            continue
         if depth == 0 and s.startswith("--", i):
             j = s.find("\n", i)
             i = n if j < 0 else j

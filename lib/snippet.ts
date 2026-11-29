@@ -28,6 +28,15 @@ export function stripComments(s: string): { code: string; unterminated: boolean 
   let out = "";
   let depth = 0;
   for (let i = 0; i < s.length; ) {
+    // «…» is one identifier for Lean: comment markers inside it open or close no comment (`def «/-»` … `def «-/»`
+    // hid the code in between from the rules while Lean compiled it). Kept verbatim; snippetProblems refuses them.
+    if (depth === 0 && s[i] === "«") {
+      const j = s.indexOf("»", i + 1);
+      const end = j < 0 ? s.length : j + 1;
+      out += s.slice(i, end);
+      i = end;
+      continue;
+    }
     if (depth === 0 && s.startsWith("--", i)) {
       const j = s.indexOf("\n", i);
       i = j < 0 ? s.length : j;
@@ -66,6 +75,9 @@ export function snippetProblems(src: string): string[] {
   const errors: string[] = [];
   const { code, unterminated } = stripComments(src);
   if (unterminated) errors.push("unterminated block comment");
+  for (const m of code.matchAll(/«[^»]*»?/g)) {
+    if (/--|\/-|-\//.test(m[0])) errors.push(`comment markers (--, /-, -/) inside an escaped identifier: ${m[0].slice(0, 40)}`);
+  }
   if (code.includes('"')) errors.push("no double-quote characters (string literals) allowed");
   if (code.includes("\u0000")) errors.push("NUL byte");
   for (const re of BANNED) {
