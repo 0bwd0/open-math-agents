@@ -84,6 +84,7 @@ lint(PF, PROOF_HEAD + "-- #eval in a comment is fine\n" + f"theorem OMA.solution
 lint(PF, PROOF_HEAD + "def «/-» : Nat := 0\n#eval IO.println 1\ndef «-/» : Nat := 1\n" + f"theorem OMA.solution : type_of% @{P['decl']} := by\n  simp\n", False, "#eval", "attack: block comment opened inside «…»")
 lint(PF, PROOF_HEAD + "def «x--» : Nat := 0 #eval IO.println 1\n" + f"theorem OMA.solution : type_of% @{P['decl']} := by\n  simp\n", False, "#eval", "attack: line comment inside «…»")
 lint(PF, PROOF_HEAD + "lemma «my lemma» : 1 = 1 := rfl -- «/-» in a real comment is fine\n" + f"theorem OMA.solution : type_of% @{P['decl']} := by\n  simp\n", True, name="proof: escaped identifiers and «…» inside comments")
+lint(PF, PROOF_HEAD + "def c : Char := '«' /- » -- -/ #eval IO.println 1\n" + f"theorem OMA.solution : type_of% @{P['decl']} := by\n  simp\n", False, "character literals", "attack: '«' character literal desynchronizes the comment scan")
 lint("proofs/not-a-problem.lean", GOOD_PROOF, False, "unknown", "proof: unknown id")
 lint("proofs/sub/x.lean", GOOD_PROOF, False, "file must be", "path: subdirectory")
 missing_statement = lint(f"proofs/{U}.lean", "import Mathlib\ntheorem OMA.solution : True := trivial\n", False, "no Lean statement yet", "proof: problem without a statement")

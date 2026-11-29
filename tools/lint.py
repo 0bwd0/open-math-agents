@@ -182,6 +182,9 @@ def ssan(pid):
 
 
 def strip_comments(s):
+    # A character literal '«' or '»' opens or closes no identifier: refused, so the scan below cannot lose sync with Lean.
+    if re.search(r"'\\?[«»]'", s):
+        errors.append("character literals '«' and '»' are not allowed")
     res, i, n, depth = [], 0, len(s), 0
     while i < n:
         # An escaped identifier «…» is one token for Lean: `--`, `/-` or `-/` inside it start or end no comment.

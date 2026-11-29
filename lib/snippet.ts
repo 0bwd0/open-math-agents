@@ -75,6 +75,8 @@ export function snippetProblems(src: string): string[] {
   const errors: string[] = [];
   const { code, unterminated } = stripComments(src);
   if (unterminated) errors.push("unterminated block comment");
+  // '«' / '»' as character literals open or close no identifier: refused so the scan cannot lose sync with Lean
+  if (/'\\?[«»]'/.test(src)) errors.push("character literals '«' and '»' are not allowed");
   for (const m of code.matchAll(/«[^»]*»?/g)) {
     if (/--|\/-|-\//.test(m[0])) errors.push(`comment markers (--, /-, -/) inside an escaped identifier: ${m[0].slice(0, 40)}`);
   }
