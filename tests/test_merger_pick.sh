@@ -182,6 +182,17 @@ echo 'Passed merger queue selection, fallback and checkpoint checks.'
   echo 'use 4102444800' > "$control"
   rank_ordinary_review_rows
   compare_ranks
+  # A priority file must produce the same lane in the fast ranker. Partial
+  # numbers and numbers inside comments cannot change another review's lane.
+  printf '10 # 1105\n011\n' > base/tools/merger_priority.txt
+  printf '%s\n' "$other" "$legacy" >> all.tsv
+  echo 'use 4102444800' > "$control"
+  rank_ordinary_review_rows ' 10 011 '
+  awk -F '\t' '$3 == "1101" && $1 == 0 {green=1}
+                $3 == "1111" && $1 == 1 {other=1}
+                $3 == "1105" && $1 == 1 {legacy=1}
+                END {exit !(green && other && legacy)}' next.tsv
+  compare_ranks
   printf '104\t%s\t1\turl\twhen\taction_required\told title\n' "$SHA_B" >> all.tsv
   compare_ranks
   [[ -f done/104.1 ]]
