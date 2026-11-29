@@ -20,6 +20,9 @@ const BANNED: RegExp[] = [
       "parse|test|explode|long_names|search|loogle|leansearch|moogle|import|min_imports|unused|sample|allow|define|stop|" +
       "count_heartbeats|adaptation_note|align|mathlib|tactic|kernel|compile|leanchecker|version|guard_msgs|trans|redundant)\\w*",
   ),
+  // run_meta and simprocs run the file's own code while it compiles (tools/lint.py, same list)
+  /\brun_meta\b/, /\w*simproc\w*/,
+  /\bskipKernelTC\b/, /\baddDecl\w*/, /\baddAndCompile\b/, /\bsetEnv\b/, /\bmodifyEnv\b/,
 ];
 const OPTIONS = new Set(["maxHeartbeats", "maxRecDepth", "synthInstance.maxHeartbeats", "synthInstance.maxSize"]);
 

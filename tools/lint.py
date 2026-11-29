@@ -329,6 +329,12 @@ BANNED = [
     r"#(eval|print|check|reduce|exit|guard|help|lint|find|synth|where|show|time|output|widget|html|norm_num|simp|conv|"
     r"parse|test|explode|long_names|search|loogle|leansearch|moogle|import|min_imports|unused|sample|allow|define|stop|"
     r"count_heartbeats|adaptation_note|align|mathlib|tactic|kernel|compile|leanchecker|version|guard_msgs|trans|redundant)\w*",
+    # Commands that run the file's own code while it compiles: run_meta (with run_cmd, run_tac, run_elab above) and
+    # simprocs (simproc, dsimproc, simproc_decl …, run whenever simp uses them). `open Lean Meta in` gives them the whole
+    # meta API, e.g. addDecl with debug.skipKernelTC: a false theorem without any axiom, accepted by the audit.
+    r"\brun_meta\b", r"\w*simproc\w*",
+    # and what such code would call to add a declaration behind the kernel's back (defence in depth)
+    r"\bskipKernelTC\b", r"\baddDecl\w*", r"\baddAndCompile\b", r"\bsetEnv\b", r"\bmodifyEnv\b",
 ]
 if ftype == "statement":
     BANNED = [b for b in BANNED if b != r"\bsorry\b"]
