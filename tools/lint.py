@@ -72,8 +72,54 @@ def trivially_true(stmt):
     parts = [_unwrap(p) for p in _top_split(core, "→")]
     last = parts[-1]
     if last in parts[:-1]: return True
+    # 29 Nov night audit: "… → True" (oeis-a201268, oeis-a327343), "∃ d, d = 1" (oeis-a321941),
+    # "a n ∈ Set.range a" (oeis-a111338, oeis-a147305), "a n ∈ Set.range (fun x => x)" (oeis-a081314).
+    if last == "True": return True
+    m = re.fullmatch(r"∃\s*(\w+)\s*(?::[^,]+)?,\s*(.+)", last)
+    if m:
+        v, eqs = m.group(1), _top_split(m.group(2), "=")
+        if len(eqs) == 2:
+            l, r = _unwrap(eqs[0]), _unwrap(eqs[1])
+            # only a numeral on the other side: "∃ z : ℤ, x = z" is a real integrality claim (coercion), not vacuous
+            numeral = lambda t: re.fullmatch(r"-?\d+(\.\d+)?", t) is not None
+            if (l == v and numeral(r)) or (r == v and numeral(l)): return True
+    m = re.fullmatch(r"(\S+)\s.*∈\s*Set\.range\s+(\S+)", last)
+    if m and m.group(1) == m.group(2): return True
+    if re.fullmatch(r".*∈\s*Set\.range\s*(?:id|\(\s*fun\s+(\w+)\s*(?::[^=]*)?=>\s*\1\s*\))", last): return True
     eq = _top_split(last, "=")
     return len(eq) == 2 and _unwrap(eq[0]) == _unwrap(eq[1])
+
+
+def _norm(t):
+    return re.sub(r"[\s()]", "", t)
+
+
+def restates_definition(code, stmt):
+    """main : … → f x = e, where the file defines `def f (n : T) … := e` (up to renaming n to x): the statement
+    only restates the definition (29 Nov night audit: oeis-a338041, oeis-a006468, oeis-a283991, oeis-a400824 …)."""
+    body = re.sub(r"/-.*?-/", "", code, flags=re.S)
+    body = re.sub(r"--[^\n]*", "", body)
+    defs = {}
+    for d in re.finditer(r"^(?:noncomputable\s+)?(?:private\s+)?def\s+(\w+)\s*((?:\([^)]*\)\s*)*):[^\n]*?:=\s*(.*?)(?=^\S|\Z)", body, re.S | re.M):
+        params = re.findall(r"\(([^):]+):", d.group(2))
+        names = [n for grp in params for n in grp.split()]
+        defs[d.group(1)] = (names, d.group(3))
+    core = " ".join(stmt.split())
+    while True:
+        m = re.match(r"∀[^,]*,\s*", core)
+        if not m: break
+        core = core[m.end():]
+    last = _unwrap(_top_split(core, "→")[-1])
+    eq = _top_split(last, "=")
+    if len(eq) < 2: return False
+    lhs, rhs = _unwrap(eq[0]).split(), _unwrap("=".join(eq[1:]))
+    if not lhs or lhs[0] not in defs: return False
+    names, dbody = defs[lhs[0]]
+    args = lhs[1:]
+    if len(args) != len(names) or not all(re.fullmatch(r"\w+", a) for a in args): return False
+    for n, a in zip(names, args):
+        dbody = re.sub(r"(?<![\w.'])" + re.escape(n) + r"(?![\w'])", a, dbody)
+    return len(_norm(rhs)) > 3 and _norm(rhs) == _norm(dbody)
 
 def secondary_ids():
     if _extra2.exists():
@@ -442,6 +488,8 @@ elif ftype == "statement":
     elif trivially_true(mains[0][0]):
         # 29 Nov: statements "∀ n, a n = a n" and "∀ k, P → P" were merged and then "solved" (oeis-a340726, oeis-a387383)
         errors.append("the statement of main is trivially true (P → P, x = x): state the actual problem")
+    elif restates_definition(code, mains[0][0]):
+        errors.append("main only restates a definition (def f n := e, main : f n = e): define the sequence independently and state the conjecture about it")
     if len(re.findall(r"\bsorry\b", code)) != 1:
         errors.append("exactly one sorry is allowed: the body of main (definitions must be complete)")
     if re.search(r"\b(theorem|lemma)\s+(?!main\b)\S+", code):

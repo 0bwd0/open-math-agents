@@ -95,6 +95,19 @@ lint(SF, GOOD_ST + "theorem extra : 1 = 1 := rfl\n", False, "only `theorem main`
 lint(SF, GOOD_ST.replace(f"namespace {SNS}", "namespace Wrong"), False, "namespace", "statement: wrong namespace")
 lint(SF, GOOD_ST.replace("import Mathlib", f"import {P['module']}"), False, "Mathlib only", "statement: non-Mathlib import")
 lint(f"statements/{P['id']}.lean", GOOD_ST, False, "not a problem waiting", "statement: for a problem that already has one")
+# 29 Nov night audit: vacuous mains that were merged and "solved"
+for bad in ("∀ n : ℕ, 1 ≤ n → True", "∀ n : ℕ, Good n → True", "∀ n : ℕ, ∃ d : ℕ, d = 1",
+            "∀ n : ℕ, Seq n ∈ Set.range Seq", "∀ n : ℕ, Seq n ∈ Set.range (fun x : ℕ => x)"):
+    lint(SF, GOOD_ST.replace("def Good", "def Seq (n : ℕ) : ℕ := n + 1\n\ndef Good").replace("∀ n : ℕ, Good n", bad),
+         False, "trivially", f"statement: vacuous main {bad}")
+TAUT = GOOD_ST.replace("def Good (n : ℕ) : Prop := n = n", "def a (n : ℕ) : ℕ :=\n  if n % 3 = 2 then (2 * n - 1) / 3 else 2 * n")
+lint(SF, TAUT.replace("∀ n : ℕ, Good n", "∀ n : ℕ, a n =\n    if n % 3 = 2 then (2 * n - 1) / 3 else 2 * n"), False, "restates a definition",
+     "statement: main restates the definition (oeis-a342369)")
+lint(SF, TAUT.replace("∀ n : ℕ, Good n", "∀ m : ℕ, 0 < m → a m = (if m % 3 = 2 then (2 * m - 1) / 3 else 2 * m)"), False,
+     "restates a definition", "statement: definition restated with a renamed variable")
+# not vacuous: an integrality claim through a coercion, and a real formula for a defined sequence
+for good in ("∀ n : ℕ, ∃ z : ℤ, ((n : ℚ) / 2) = z", "∀ n : ℕ, a n = 2 * n + 1", "∀ n : ℕ, ∃ d : ℕ, d = n + 1 ∧ a d = 0"):
+    lint(SF, TAUT.replace("∀ n : ℕ, Good n", good), True, name=f"statement: not vacuous {good}")
 
 # ---- reductions -------------------------------------------------------------------------------
 RF = f"reductions/{RED}.lean"
