@@ -735,14 +735,11 @@ slow_poll() {
       timeout 300 flock -n "$ROOT/credit-retry.lock" python3 -I "$ROOT/base/tools/credit_retries.py" retry &
       CPID=$!
     fi
-    # community problem proposals (tools/proposal_vote.py) and review reports (tools/review_vote.py): the tallies run here every 30 minutes, because the separate
-    # proposals.yml schedule waits behind the proof checks in the runner queue and its scheduled runs were never started
-    # (29 Nov). Same trusted rules: it reads the proposed file through the API and never runs pull request code.
+    # Proposal votes keep their existing cadence and independent timeout.
     if [ -n "${GITHUB_RUN_ID:-}" ] && [ -f "$ROOT/base/tools/proposal_vote.py" ] && [ $(( NOW - LAST_PROP )) -ge 1800 ]; then
       LAST_PROP=$NOW
       ( GH_TOKEN="$GH_TOKEN_BASE" REPO="$REPO" timeout 900 flock -n "$ROOT/proposals.lock" sh -c '
-          python3 -I "$0/base/tools/proposal_vote.py" 2>&1 | sed "s/^/proposals: /"
-          [ -f "$0/base/tools/review_vote.py" ] && python3 -I "$0/base/tools/review_vote.py" 2>&1 | sed "s/^/reviews: /"' "$ROOT" ) &
+          python3 -I "$0/base/tools/proposal_vote.py" 2>&1 | sed "s/^/proposals: /"' "$ROOT" ) &
     fi
     # backlog: only when no pass is running and with budget to spare for the verdicts; every 15 minutes while the
     # verdict queue is empty, and at least once an hour otherwise (29 Nov: the queue never empties at ~14,000 pull
@@ -777,7 +774,50 @@ pending_poll() {
 pending_poll & PNPID=$!
 fast_poll & FPID=$!
 slow_poll & SPPID=$!
-stop_pollers() { kill "$FPID" "$SPPID" "$PNPID" 2>/dev/null; wait "$FPID" "$SPPID" "$PNPID" 2>/dev/null; }
+REVIEW_PID="" LAST_REVIEW=${MERGER_LAST_REVIEW:-0} REVIEW_PAUSED=""
+review_group_alive() {
+  ps -e -o pgid=,stat= | awk -v group="$REVIEW_PID" '$1 == group && $2 !~ /^Z/ { live=1 } END { exit !live }'
+}
+stop_review() {
+  [ -n "$REVIEW_PID" ] || return 0
+  kill -TERM -- "-$REVIEW_PID" 2>/dev/null || kill -TERM "$REVIEW_PID" 2>/dev/null || true
+  local end=$(( $(date +%s) + 5 ))
+  while review_group_alive && [ "$(date +%s)" -lt "$end" ]; do sleep .1; done
+  kill -KILL -- "-$REVIEW_PID" 2>/dev/null || true
+  wait "$REVIEW_PID" 2>/dev/null || true
+  if review_group_alive; then
+    echo "reviews: prior process group is still draining"
+    return 1
+  fi
+  REVIEW_PID=""
+}
+review_tick() {
+  local marker="$ROOT/base/.github/community-review-bot"
+  if ! cmp -s "$marker" <(printf 'enabled\n') && ! cmp -s "$marker" <(printf enabled); then
+    stop_review || return
+    if [[ "$REVIEW_PAUSED" != "$BASE_REV" ]]; then
+      echo "reviews: paused and quiescent at $BASE_REV"
+      REVIEW_PAUSED=$BASE_REV
+    fi
+    return
+  fi
+  REVIEW_PAUSED=""
+  if [[ -n "$REVIEW_PID" ]] && ! kill -0 "$REVIEW_PID" 2>/dev/null; then
+    stop_review
+  fi
+  if [[ -n "${GITHUB_RUN_ID:-}" && -z "$REVIEW_PID" ]] &&
+     (( NOW - LAST_REVIEW >= 1800 && END - NOW > 280 )); then
+    LAST_REVIEW=$NOW
+    setsid timeout --kill-after=5s 270s bash "$ROOT/base/tools/review_vote_runner.sh" "$ROOT" &
+    REVIEW_PID=$!
+  fi
+}
+trap 'stop_review; exit 1' TERM INT
+stop_pollers() {
+  stop_review || return 1
+  kill "$FPID" "$SPPID" "$PNPID" 2>/dev/null || true
+  wait "$FPID" "$SPPID" "$PNPID" 2>/dev/null || true
+}
 mapfile -t QL < <(awk 'NF' queue.tsv); QI=0; LAST_MERGE=0; LAST_QSAVE=0
 while [ "$(date -u +%s)" -lt "$END" ]; do
   NOW=$(date -u +%s)
@@ -788,12 +828,13 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
       echo "merger: takeover asked on main: handing over to the newer job"; break
     fi
     if [ "$(sha1sum "$SELF" | cut -d' ' -f1)" != "$SELF_SHA" ]; then
-      echo "merger: new version on main, restarting in place"; stop_pollers; wait_slots
+      echo "merger: new version on main, restarting in place"; stop_pollers || exit 1; wait_slots
       printf '%s\n' "${QL[@]:$QI}" | awk 'NF' > queue.tsv
-      export MERGER_RESUME=1 MERGER_START=$START MERGER_END=$END MERGER_BPID="" MERGER_LAST_BACKLOG=$NOW MERGER_INITIAL_BACK=$INITIAL_BACK
+      export MERGER_LAST_REVIEW=$LAST_REVIEW MERGER_RESUME=1 MERGER_START=$START MERGER_END=$END MERGER_BPID="" MERGER_LAST_BACKLOG=$NOW MERGER_INITIAL_BACK=$INITIAL_BACK
       exec bash "$SELF"
     fi
   fi
+  review_tick
   # what the pollers found joins the queue, oldest pull request first (every 5 s at most: the sort reads the whole queue)
   if [ $(( NOW - LAST_MERGE )) -ge 5 ] && ls "$SPOOL"/c.* >/dev/null 2>&1; then
     LAST_MERGE=$NOW; ls "$SPOOL"/c.* > spool.list || continue
@@ -870,7 +911,7 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
   if [ $(( NOW - LAST_QSAVE )) -ge 30 ]; then LAST_QSAVE=$NOW; printf '%s\n' "${QL[@]:$QI}" | awk 'NF' > queue.tmp && mv queue.tmp queue.tsv; fi
   sleep 1
 done
-stop_pollers; wait_slots; printf '%s\n' "${QL[@]:$QI}" | awk 'NF' > queue.tsv; state_save
+stop_pollers || exit 1; wait_slots; printf '%s\n' "${QL[@]:$QI}" | awk 'NF' > queue.tsv; state_save
 echo stop > "$ROOT/ledger_loop.id"; kill "$LLOOP" 2>/dev/null; bash "$ROOT/base/tools/ledger_post.sh" once   # last lines
 wait
 echo "merger: time is up; the next scheduled run takes over"

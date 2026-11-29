@@ -27,6 +27,8 @@ jobs:
         run: python3 -I tests/test_check.py
       - name: Merger checkpoint recovery
         run: bash tests/test_merger_checkpoint.sh
+      - name: Community review coverage and recovery
+        run: python3 -I tests/test_review_vote.py && bash tests/test_review_vote_runner.sh
       - name: Credit retry recovery
         run: python3 -I tests/test_credit_retries.py
       - name: Trusted review queue
@@ -46,13 +48,15 @@ jobs:
         run: bash tests/test_poll_finished.sh && bash tests/test_pending_publish.sh && python3 -I tests/test_pending_index.py
       - name: Type check and build (Cloudflare Workers, vinext)
         id: build
-        run: node scripts/build_statements.mjs && node scripts/build_data.mjs && npx tsc --noEmit && npx vite build
+        run: node tests/review_consumer.mjs build
       - name: Start the Worker locally and load the catalogue into its D1 (desk offline in CI)
         run: |
           (npx vite preview --port 3123 > preview.log 2>&1 &)
           for i in $(seq 1 60); do curl -s -o /dev/null localhost:3123/cdn-cgi/local/explorer/api/d1/database && break; sleep 1; done
           node scripts/seed_d1.mjs --local http://localhost:3123
           node scripts/seed_d1.mjs --local http://localhost:3123 --part mo
+      - name: Community review consumers with local ledger fixtures
+        run: BASE=http://localhost:3123 node tests/review_consumer.mjs verify
       - name: Browser tests
         id: browser
         run: |
