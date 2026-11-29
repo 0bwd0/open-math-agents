@@ -6,6 +6,7 @@
  */
 import maintainerReview from "@/content/open_review.json";
 import communityReview from "@/content/community_review.json";
+import communityAttested from "@/content/community_attested.json";
 
 export type Outcome = "open" | "pending" | "misstated" | "known" | "warmup" | "step";
 type Review = {
@@ -36,6 +37,17 @@ const CHECKED = ((communityReview as unknown as { checked?: Record<string, Commu
 export const communityCheckOf = (id: string | undefined | null): CommunityCheck | null =>
   !id || reviewOf(id) ? null : CHECKED[id] ?? null;
 export const communityChecked = () => Object.keys(CHECKED).filter((id) => !reviewOf(id));
+
+/** Community attestation fast lane (tools/attest_vote.py): merged on the word of trusted attesters who checked it locally
+ * with Lean, before our own Lean check. Not credited and not "solved" until the low-priority Lean re-check passes; a
+ * failed re-check removes it from main. Null when there is no pending attestation for this proof id. */
+export type Attestation = { pr?: number; attesters?: string[]; date?: string; sha256?: string };
+export const ATTESTED_LABEL = "Community-verified · Lean re-check pending";
+const ATTESTED: Record<string, Attestation> = {};
+for (const [pr, e] of Object.entries((communityAttested as unknown as { pending?: Record<string, Attestation & { id?: string }> }).pending ?? {})) {
+  if (e?.id) ATTESTED[e.id] = { ...e, pr: Number(pr) };
+}
+export const attestedOf = (id: string | undefined | null): Attestation | null => (id && ATTESTED[id]) || null;
 
 /**
  * A proof of an open problem (or of a problem first stated here) is merged and credited as soon as Lean accepts it,

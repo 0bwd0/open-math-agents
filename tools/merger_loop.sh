@@ -668,7 +668,7 @@ fast_poll() {
   done
 }
 slow_poll() {
-  local LAST_SCAN=0 LAST_BATCH=0 LAST_OLD=0 OLDJOBS=1 LAST_CREDIT=0 LAST_SUCC=0 SUCC_N="" LAST_LAT=0 LAT="" LATS="" LATC="" REQ_SHA="" CPID="" NOW REM B LAST_PROP=0
+  local LAST_SCAN=0 LAST_BATCH=0 LAST_OLD=0 OLDJOBS=1 LAST_CREDIT=0 LAST_SUCC=0 SUCC_N="" LAST_LAT=0 LAT="" LATS="" LATC="" REQ_SHA="" CPID="" NOW REM B LAST_PROP=0 LAST_ATTEST=0
   while [ "$(date -u +%s)" -lt "$END" ]; do
     NOW=$(date -u +%s)
     if [ $(( NOW - LAST_SCAN )) -ge 600 ]; then LAST_SCAN=$NOW; scan 10800 | spool; fi
@@ -732,6 +732,13 @@ slow_poll() {
       ( GH_TOKEN="$GH_TOKEN_BASE" REPO="$REPO" timeout 900 flock -n "$ROOT/proposals.lock" sh -c '
           python3 -I "$0/base/tools/proposal_vote.py" 2>&1 | sed "s/^/proposals: /"
           [ -f "$0/base/tools/review_vote.py" ] && python3 -I "$0/base/tools/review_vote.py" 2>&1 | sed "s/^/reviews: /"' "$ROOT" ) &
+    fi
+    # community attestation fast lane (tools/attest_lane.sh): every 15 minutes, only while .github/community-attest on
+    # main starts with "on" (off by default). Same trusted rules: verdict_one.sh, never pull request code.
+    if [ -n "${GITHUB_RUN_ID:-}" ] && [ -f "$ROOT/base/tools/attest_lane.sh" ] && [ $(( NOW - LAST_ATTEST )) -ge 900 ] &&
+       [ "$(sed -n '1{s/[[:space:]].*//;p;}' "$ROOT/base/.github/community-attest" 2>/dev/null)" = on ]; then
+      LAST_ATTEST=$NOW
+      ( cd "$ROOT" && timeout 1500 flock -n "$ROOT/attest.lock" bash "$ROOT/base/tools/attest_lane.sh" 2>&1 | sed 's/^/attest: /' ) &
     fi
     # backlog: only when no pass is running and with budget to spare for the verdicts; every 15 minutes while the
     # verdict queue is empty, and at least once an hour otherwise (29 Nov: the queue never empties at ~14,000 pull

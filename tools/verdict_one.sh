@@ -237,8 +237,14 @@ case "$VERDICT" in
       fi
       if [ "$MERGED" = 1 ]; then
         tick merged
+        if [ -n "${OMA_ATTEST:-}" ]; then
+          # Community attestation fast lane (tools/attest_lane.sh): merged without a Lean check of our own, so NOT credited
+          # here; credited only after the Lean re-check (attest-recheck.yml) passes.
+          touch attested.flag
+        else
         # A merge made with GITHUB_TOKEN triggers no other workflow, so credit it here.
         CREDIT_FILES=files.json CREDIT_PR=pr.json MERGE_SHA="${MERGE_SHA:-}" bash base/tools/credit.sh "$PR" || true
+        fi
       elif [ "$GMRC" = 2 ] && grep -q "not shorter" git_merge.log; then
         printf 'a shorter proof was merged first\n' > reason.txt
         comment "Not merged: a proof of \`$PID\` at least as short was merged on main meanwhile (the shortest-proof rule is checked again when merging)."

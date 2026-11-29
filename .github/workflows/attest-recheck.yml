@@ -1,0 +1,85 @@
+# Low-priority Lean re-check of the proofs merged on community attestation (tools/attest_vote.py, tools/attest_lane.sh).
+# Untrusted stage, like check-proof.yml: read-only token, no secrets, nothing pushed; every file is compiled inside
+# bubblewrap (tools/attest_recheck.sh). The merger reads the artifact attest-recheck only from runs of this workflow on
+# main, and believes a result only for a pending entry with the same sha256. One job every 3 hours, at most
+# recheck_max files (.github/community-attest). Off unless .github/community-attest on main starts with "on": then the
+# job stops after its first step.
+name: attest-recheck
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: attest-recheck
+  cancel-in-progress: false
+jobs:
+  recheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env:
+      ELAN_HOME: /mnt/oma/elan
+      OMA_FC: /mnt/oma/fc
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false   # no token on disk: the worker reads public commits anonymously
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/
+            /data/
+            /reductions/
+            /statements/
+            /.github/community-attest
+            /content/community_attested.json
+      - name: On, and anything pending?
+        id: todo
+        run: |
+          M=$(sed -n '1{s/[[:space:]].*//;p;}' .github/community-attest 2>/dev/null || true)
+          [ "$M" = on ] || { echo "community attestation is off"; exit 0; }
+          MAX=$(python3 -I tools/attest_vote.py config | tr ' ' '\n' | sed -n 's/^recheck_max=//p')
+          python3 -I tools/attest_vote.py pending content/community_attested.json "${MAX:-25}" > "$RUNNER_TEMP/todo.tsv"
+          echo "$(wc -l < "$RUNNER_TEMP/todo.tsv") pending files to re-check"
+          if [ -s "$RUNNER_TEMP/todo.tsv" ]; then echo "run=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Sandbox (bubblewrap)
+        if: steps.todo.outputs.run == '1'
+        run: |
+          sudo mkdir -p /mnt/oma && sudo chown "$(id -u):$(id -g)" /mnt/oma
+          command -v bwrap > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap > /dev/null; }
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          bwrap --unshare-all --die-with-parent --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib \
+            --symlink usr/lib64 /lib64 --proc /proc --dev /dev --tmpfs /tmp /usr/bin/true
+      - name: Pinned formal-conjectures
+        if: steps.todo.outputs.run == '1'
+        id: fc
+        run: |
+          C=$(python3 -I -c 'import json;print(json.load(open("data/catalog.json"))["meta"]["upstreamCommit"])')
+          echo "commit=$C" >> "$GITHUB_OUTPUT"
+          git init -q "$OMA_FC" && cd "$OMA_FC"
+          git remote add origin https://github.com/google-deepmind/formal-conjectures
+          git fetch -q --depth 1 origin "$C" && git checkout -q FETCH_HEAD
+      - uses: actions/cache/restore@v4
+        if: steps.todo.outputs.run == '1'
+        with:
+          path: |
+            /mnt/oma/elan
+            /mnt/oma/fc/.lake
+          key: lean-mnt-v1-${{ steps.fc.outputs.commit }}
+          fail-on-cache-miss: true   # the prebuilt tree (warm-lean-cache.yml) or nothing: the next run tries again
+      - name: Re-check
+        if: steps.todo.outputs.run == '1'
+        env:
+          WS: ${{ github.workspace }}
+          OUT: ${{ runner.temp }}/attest-out
+          TODO: ${{ runner.temp }}/todo.tsv
+          BUDGET: "4800"
+        run: bash tools/attest_recheck.sh
+      - uses: actions/upload-artifact@v4
+        if: steps.todo.outputs.run == '1'
+        with:
+          name: attest-recheck
+          path: ${{ runner.temp }}/attest-out/results.jsonl
+          retention-days: 7

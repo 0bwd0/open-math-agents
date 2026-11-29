@@ -1,0 +1,8 @@
+off
+# Community attestation fast lane (tools/attest_lane.sh, tools/attest_vote.py, .github/workflows/attest-recheck.yml).
+# First word: on | off. While off, nothing runs: the merger skips the lane and attest-recheck.yml exits at once.
+# Optional settings (key=value, on any line below; defaults shown):
+#   attesters=3      distinct trusted attesters needed, none of them the author or a committer of the pull request
+#   min_merged=5     merged pull requests (not merged by this lane) an attester needs ("historically trustworthy")
+#   max_per_pass=15  pull requests looked at per pass of the merger (one pass every 15 minutes)
+#   recheck_max=25   files re-checked by Lean per attest-recheck run (one run every 3 hours)

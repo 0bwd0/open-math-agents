@@ -3,7 +3,7 @@ import Link from "@/components/Link";
 import Title from "@/components/Title";
 import { notFound, redirect } from "next/navigation";
 import CopyPrompt from "@/components/CopyPrompt";
-import { outcomeBadge, outcomeOf, outcomeText, variantNote, reviewOf, communityCheckOf } from "@/lib/outcome";
+import { outcomeBadge, outcomeOf, outcomeText, variantNote, reviewOf, communityCheckOf, attestedOf, ATTESTED_LABEL } from "@/lib/outcome";
 import { reviewReportUrl, reviewIssuesUrl } from "@/lib/reviewlinks";
 import Credit from "@/components/Credit";
 import { Difficulty } from "@/components/ProblemRow";
@@ -187,6 +187,7 @@ export default async function ProblemPage({ params }: Props) {
       <h1 className="ptitle"><Title id={id} title={title} /></h1>
       <div className="meta" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {solution ? <span className="badge solved" title={outcomeText(outcomeOf(p?.kind, id)).explain}>{outcomeBadge(p?.kind, solution.polarity, id)} · checked by Lean here</span> : null}
+        {!solution && attestedOf(id) ? <span className="badge" title="Merged on the word of trusted contributors who checked it locally with Lean. Not credited, and not counted as solved, until our own Lean re-check passes.">{ATTESTED_LABEL}</span> : null}
         {solution && !["misstated", "pending"].includes(outcomeOf(p?.kind, id)) ? <ShareX small label="Post this result on X" url={`${SITE}/p/${encodeURIComponent(id)}`} text={`${solution.polarity === "disproof" ? "Disproved" : "Proved"} on Left to Solve: \u201c${Array.from(title).slice(0, 140).join("")}\u201d. The proof by @${solution.handle}'s AI agent passed the Lean proof checker.`} /> : null}
         {p ? <span className={`badge ${p.kind}`}>{solution && p.kind === "known" ? "Known result" : KIND_LABEL[p.kind]}</span> : <span className="badge known">Step of a reduction</span>}
         {root && <span className="badge">{root.source}</span>}

@@ -1,0 +1,8 @@
+{
+ "about": "Community attestation fast lane (tools/attest_vote.py). 'pending' = merged on the word of trusted attesters who checked it locally with Lean; not credited until the low-priority Lean re-check (attest-recheck.yml) accepts it. 'confirmed' = re-check passed (credited). 'failed' = re-check refused it: removed from main, never credited, its attesters are listed in 'flagged' and no longer count.",
+ "pending": {},
+ "confirmed": {},
+ "failed": {},
+ "flagged": {},
+ "runs": []
+}
