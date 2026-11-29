@@ -16,7 +16,12 @@ The analogous inequality is imposed on the normalized charge.
 
 The second hypothesis asks only about the two explicit Gaussian component
 equations with their exact binary-index relation and divisor inequality.
-The uniform exponent bound for these remaining composite charges is open.
+For reduced charge at most 301 a binary exponent is at most 198. For
+larger charges the first component avoids 77 explicit divisors; any
+remaining prime square with prime at least 100000 requires ordinary 3,
+which forces 5 to divide the core and 3 to divide neither the core nor U.
+The two prime-square forests are separated by the complete list of their
+42 ordinary prefixes up to 655. Other composite charges remain open.
 
 The Gaussian factorization, dyadic weight, component and Mersenne-leaf proofs
 reuse work of dogaozden, TexanJimBo (PR 59230), futurum-dev (PR 65946),
@@ -2638,6 +2643,3408 @@ theorem fixed_model {c U : ℕ} (oc : Odd c) (cu : c≤U) :
 end OMA.ResidualGaussian
 
 
+
+
+/- Stream checked prefix rows in preorder. Each row contains its cutoff
+and its surviving children; the pending stack reconstructs the prefix. -/
+namespace OMA.MultiPrimePrefix
+open Finset
+
+private theorem gcd_grow {P Q : Finset ℕ} (sub : P⊆Q) :
+    (∏q∈P,(1+1/(q:ℚ)))≤(∏q∈Q,(1+1/(q:ℚ))) := by
+  apply Finset.prod_le_prod_of_subset_of_one_le sub
+  · intro q _; positivity
+  · intro q _ _; exact le_add_of_nonneg_right (by positivity)
+
+private theorem gcd_factor_divisors {ds : List ℕ} (pr : ∀p∈ds,p.Prime) {v : ℕ} (dv : v∣ds.prod) :
+    v∈ds.foldr (fun p (S : Finset ℕ)=>S∪S.image (p*·)) {1} := by
+  induction ds generalizing v with
+  | nil => simpa using Nat.eq_one_of_dvd_one dv
+  | cons p ps ih =>
+    obtain ⟨a,b,ap,bp,rfl⟩ := exists_dvd_and_dvd_of_dvd_mul (show v∣p*ps.prod from dv)
+    have bm := ih (fun r h=>pr r (List.mem_cons_of_mem _ h)) bp
+    rcases (pr p (List.mem_cons_self ..)).eq_one_or_self_of_dvd a ap with rfl|rfl
+    · simpa only [one_mul,List.foldr_cons] using mem_union_left _ bm
+    · exact mem_union_right _ (mem_image.mpr ⟨_,bm,rfl⟩)
+
+/-- A valid stream consumes every possible prefix. Finite composite
+witnesses provide small kernel computations for large rejected candidates. -/
+theorem gcd_blocks {d C t start : ℕ} {Q P₀ F Wits : Finset ℕ} {lo hi : ℚ}
+    (dp : 0<d) (ord : ∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣d)
+    (flat : C*(∏q∈Q,(q+1))=2^t*d*(∏q∈Q,q)) (off : ∀q∈Q,q∉F)
+    (lower : lo≤∏q∈Q,(1+1/(q:ℚ))) (upper : (∏q∈Q,(1+1/(q:ℚ)))≤hi)
+    (initial : Q.filter (fun r=>r ≤ start)=P₀) (chunks : List (List (ℕ×List ℕ))) :
+    let ab (P : Finset ℕ) : ℚ := ∏r∈P,(1+1/(r:ℚ))
+    let check (b : ℕ) (P : Finset ℕ) (row : ℕ×List ℕ) : Bool :=
+      let B := row.1
+      let n := 2*((Nat.log 2 B-1)/2)+1
+      let A := P.filter (fun r=>∀s∈P,¬r∣s+1)
+      let rem := d/d.gcd (∏r∈P,(r+1))
+      let test (I : Finset ℕ) (δ j : ℕ) : Bool :=
+        let q := 2^j*δ*(∏r∈I,r)-1
+        let reject := decide (∃v∈Wits,1<q.gcd v ∧ q.gcd v<q)
+        decide (b<q → q≤B → q∉F → ¬q∣d → q∉row.2 → reject=false →
+          hi<ab P*(1+1/(q:ℚ)))
+      let exps (I : Finset ℕ) (δ : ℕ) : Bool :=
+        let base := δ*(∏r∈I,r)
+        let lo := Nat.log 2 ((b+1)/base)
+        let high := Nat.log 2 ((B+1)/base)
+        if B+1<base then true else (List.range (high+1-lo)).all (fun k=>test I δ (lo+k))
+      let ds := rem.primeFactorsList.foldr (fun p (S : Finset ℕ)=>S∪S.image (p*·)) {1}
+      let factors (I : Finset ℕ) : Bool := decide (∀δ∈ds,exps I δ=true)
+      decide (b≤B ∧ 3≤n ∧ 2^n≤B ∧
+        ab P*((((B:ℚ)+1)/((B:ℚ)-1))^(rem.primeFactorsList.length+A.card)*(4*(2:ℚ)^n/(4*(2:ℚ)^n-3)))<lo) &&
+        decide (∀I∈A.powerset,factors I=true)
+    let step (stack : List (ℕ×Finset ℕ)) (row : ℕ×List ℕ) : Option (List (ℕ×Finset ℕ)) :=
+      match stack with
+      | [] => none
+      | (b,P)::rest =>
+        if hi<ab P then some rest else
+        if check b P row then some (row.2.map (fun q=>(q,insert q P)) ++ rest) else none
+    let raw (s : List (ℕ×Finset ℕ)) (row : ℕ×List ℕ) :=
+      match s with
+      | []=>[]
+      | (_,P)::rest=>row.2.map (fun q=>(q,insert q P)) ++ rest
+    let jump (s : List (ℕ×Finset ℕ)) (chunk : List (ℕ×List ℕ)) := chunk.foldl raw s
+    let init := [(start,P₀)]
+    chunks.foldl jump init=[] →
+    (∀i : ℕ, i<chunks.length →
+      (chunks[i]!).foldlM step ((chunks.take i).foldl jump init)=some ((chunks.take (i+1)).foldl jump init)) →
+    False := by
+  intro ab check step raw jump init ending tests
+  let possible (z : ℕ×Finset ℕ) := Q.filter (fun r=>r≤z.1)=z.2
+  have reach (rows : List (ℕ×List ℕ)) (finish : List (ℕ×Finset ℕ)) (todo : List (ℕ×Finset ℕ)) (todoProof : ∃z∈todo,possible z)
+      (cert : rows.foldlM step todo=some finish) : ∃z∈finish,possible z := by
+    induction rows generalizing todo with
+    | nil =>
+      change some todo=some finish at cert
+      have eq := Option.some.inj cert
+      exact eq ▸ todoProof
+    | cons row rows ih =>
+      cases todo with
+      | nil => simp at todoProof
+      | cons hd rest =>
+        obtain ⟨b,P⟩ := hd
+        by_cases high : hi<ab P
+        · simp only [List.foldlM_cons,step,if_pos high] at cert
+          apply ih rest ?_ cert
+          obtain ⟨z,hz,hp⟩:=todoProof
+          rcases List.mem_cons.mp hz with eq|hr
+          · subst z
+            change Q.filter (fun r=>r≤b)=P at hp
+            have sub : P⊆Q := hp ▸ filter_subset ..
+            exact (not_lt_of_ge ((gcd_grow sub).trans upper) high).elim
+          · exact ⟨z,hr,hp⟩
+        by_cases good : check b P row=true
+        · simp only [List.foldlM_cons,step,if_neg high,if_pos good] at cert
+          apply ih (row.2.map (fun q=>(q,insert q P)) ++ rest) ?_ cert
+          obtain ⟨z,hz,hp⟩:=todoProof
+          rcases List.mem_cons.mp hz with eq|hr
+          · subst z
+            change Q.filter (fun r=>r≤b)=P at hp
+            let B := row.1
+            let n := 2*((Nat.log 2 B-1)/2)+1
+            let A := P.filter (fun r=>∀s∈P,¬r∣s+1)
+            let rem := d/d.gcd (∏r∈P,(r+1))
+            simp only [check,Bool.and_eq_true,decide_eq_true_eq] at good
+            obtain ⟨⟨rise,n3,cut,small⟩,ck⟩ := good
+            let F' := F∪(Icc (b+1) B).filter (fun q=>q∣d ∨ hi<ab P*(1+1/(q:ℚ)))
+            have ps : P⊆Q := hp ▸ filter_subset ..
+            have off' (q : ℕ) (hq : q∈Q) : q∉F' := by
+              intro hz
+              rcases mem_union.mp hz with hf|hs
+              · exact off _ hq hf
+              obtain ⟨interval,hd|gt⟩:=mem_filter.mp hs
+              · exact (ord q hq).2.2 hd
+              · have fresh : q∉P := by
+                  intro hm
+                  have a := (mem_Icc.mp interval).1
+                  have k := (mem_filter.mp (hp.symm ▸ hm : q∈Q.filter (fun r=>r≤b))).2
+                  omega
+                have u := (gcd_grow (insert_subset hq ps)).trans upper
+                rw [prod_insert fresh,mul_comm] at u
+                exact (not_lt_of_ge u) gt
+            obtain ⟨q,mem,pref⟩ := branch (A:=A) (F:=F') (R:=row.2.toFinset) (n:=n) (rem:=rem)
+              dp ord flat off' lower hp rfl rfl rise ⟨_,rfl⟩ n3 cut le_rfl small (by
+                intro I hiI δ hδ j hj q bq qB no nmem
+                have outside : q∉F := fun h=>no (mem_union_left _ h)
+                have rest : ¬(q∣d ∨ hi<ab P*(1+1/(q:ℚ))) := fun h=>
+                  no (mem_union_right _ (mem_filter.mpr ⟨mem_Icc.mpr ⟨by omega,qB⟩,h⟩))
+                have dvd := Nat.mem_divisors.mp hδ
+                have dd := gcd_factor_divisors (ds:=rem.primeFactorsList) (fun p hm=>Nat.prime_of_mem_primeFactorsList hm)
+                  (v:=δ) (by rw [Nat.prod_primeFactorsList dvd.2]; exact dvd.1)
+                have basele : δ*(∏r∈I,r)≤B+1 := by
+                  have m := Nat.mul_le_mul_right (δ*(∏r∈I,r)) (Nat.one_le_two_pow (n:=j))
+                  dsimp only [q] at qB
+                  rw [mul_assoc] at qB
+                  omega
+                let base := δ*(∏r∈I,r)
+                have pos : 0<base := by
+                  by_contra! nz
+                  have z : base=0 := by omega
+                  change b<2^j*δ*(∏r∈I,r)-1 at bq
+                  rw [mul_assoc,show δ*(∏r∈I,r)=0 from z,mul_zero] at bq
+                  omega
+                have top : 2^j*base≤row.1+1 := by
+                  change 2^j*δ*(∏r∈I,r)-1≤row.1 at qB
+                  rw [mul_assoc] at qB
+                  change 2^j*(δ*(∏r∈I,r))≤row.1+1; omega
+                have bot : b+1≤2^j*base := by
+                  change b<2^j*δ*(∏r∈I,r)-1 at bq
+                  rw [mul_assoc] at bq
+                  change b+1≤2^j*(δ*(∏r∈I,r)); omega
+                have st : Nat.log 2 ((b+1)/base)≤j := by
+                  rw [←Nat.log_pow (b:=2) (by decide) j]
+                  apply Nat.log_mono_right
+                  exact (Nat.div_le_iff_le_mul pos).mpr (by omega)
+                have en : j≤Nat.log 2 ((row.1+1)/base) := Nat.le_log_of_pow_le (by decide)
+                  ((Nat.le_div_iff_mul_le pos).mpr top)
+                have tested := ck I hiI δ dd
+                change δ*(∏r∈I,r)≤row.1+1 at basele
+                rw [if_neg (not_lt_of_ge basele)] at tested
+                simp only [List.all_eq_true,List.mem_range,decide_eq_true_eq,decide_eq_false_iff_not] at tested
+                by_cases witness : ∃v∈Wits,1<q.gcd v ∧ q.gcd v<q
+                · obtain ⟨v,_,v1,vq⟩:=witness
+                  exact Nat.not_prime_of_dvd_of_lt (Nat.gcd_dvd_left q v) v1 vq
+                · let lo := Nat.log 2 ((b+1)/base)
+                  have add : Nat.log 2 ((b+1)/(δ*(∏r∈I,r)))+(j-lo)=j := by change lo+(j-lo)=j; omega
+                  have ran : j-lo<Nat.log 2 ((row.1+1)/(δ*(∏r∈I,r)))+1-Nat.log 2 ((b+1)/(δ*(∏r∈I,r))) := by
+                    change j-lo<Nat.log 2 ((row.1+1)/base)+1-lo; dsimp only [lo]; omega
+                  have t := tested (j-lo) ran
+                  rw [add] at t
+                  exact (rest (Or.inr (t bq qB outside (fun h=>rest (Or.inl h)) (fun h=>nmem (List.mem_toFinset.mpr h)) witness))).elim)
+            exact ⟨(q,insert q P),List.mem_append_left _ (List.mem_map.mpr ⟨q,List.mem_toFinset.mp mem,rfl⟩),pref⟩
+          · exact ⟨z,List.mem_append_right _ hr,hp⟩
+        · simp [List.foldlM_cons,step,high,good] at cert
+  have finish (bs : List (List (ℕ×List ℕ))) (st : List (ℕ×Finset ℕ)) (has : ∃z∈st,possible z)
+      (last : bs.foldl jump st=[]) (ok : ∀i : ℕ, i<bs.length →
+        (bs[i]!).foldlM step ((bs.take i).foldl jump st)=some ((bs.take (i+1)).foldl jump st)) : False := by
+    induction bs generalizing st with
+    | nil => change st=[] at last; subst st; simp at has
+    | cons chunk bs ih =>
+      have first := ok 0 (by simp)
+      change chunk.foldlM step st=some (jump st chunk) at first
+      apply ih (jump st chunk) (reach chunk _ st has first) last
+      intro i hi
+      have next := ok (i+1) (by simp [hi])
+      simpa only [List.getElem!_cons_succ,List.take_succ_cons,List.foldl_cons] using next
+  exact finish chunks init ⟨_,List.mem_singleton_self _,initial⟩ ending tests
+end OMA.MultiPrimePrefix
+
+/- Remove the ancestors of all odd core primes. The unaffected forest is
+pure and the cost of removing the ancestors is bounded separately at each
+core prime, with its exact multiplicity in the flat equation. The path
+potential is from futurum-dev's forest bound (PR 65946). -/
+namespace OMA.CoreTailSplit
+open Finset OMA.LayerBudget
+
+private theorem used_bound {C c t r : ℕ} {P : Finset ℕ} (hc : 0<c)
+    (pr : ∀q∈P,q.Prime ∧ ¬q∣c) (rp : r.Prime) (r2 : r≠2) (rc : r∣c)
+    (flat : C*(∏q∈P,(q+1))=2^t*c*(∏q∈P,q)) :
+    (∑q∈P,(q+1).factorization r)≤c.factorization r := by
+  have qp : (∏q∈P,q)≠0 := prod_ne_zero_iff.mpr (fun q h=>(pr q h).1.ne_zero)
+  have qsp : (∏q∈P,(q+1))≠0 := prod_ne_zero_iff.mpr (fun q _=>by omega)
+  have cp : C≠0 := by
+    intro he; rw [he,zero_mul] at flat
+    exact (Nat.mul_ne_zero (Nat.mul_ne_zero (by positivity) hc.ne') qp) flat.symm
+  have right : ¬r∣(∏q∈P,q) := by
+    intro d
+    obtain ⟨q,qs,dv⟩ := (rp.prime.dvd_finsetProd_iff _).mp d
+    exact (pr q qs).2 (((Nat.prime_dvd_prime_iff_eq rp (pr q qs).1).mp dv) ▸ rc)
+  have n2 : ¬r∣2^t := fun d=>r2 ((Nat.prime_dvd_prime_iff_eq rp Nat.prime_two).mp (rp.dvd_of_dvd_pow d))
+  have v := congrArg (fun n : ℕ=>n.factorization r) flat
+  simp only [Nat.factorization_mul cp qsp,Nat.factorization_mul (by positivity : 2^t*c≠0) qp,
+    Nat.factorization_mul (by positivity : 2^t≠0) hc.ne',Finsupp.add_apply,
+    Nat.factorization_eq_zero_of_not_dvd right,Nat.factorization_eq_zero_of_not_dvd n2,zero_add,add_zero,
+    Nat.factorization_prod (fun q (_ : q∈P)=>show q+1≠0 by omega),Finsupp.finsetSum_apply] at v
+  omega
+
+private theorem terminal_bound {c : ℕ} {P L : Finset ℕ} {g : ℕ→ℕ}
+    (sub : L⊆P) (pr : ∀q∈P,q.Prime ∧ q≠2)
+    (endpt : ∀q∈L,g q∈c.primeFactors ∧ g q≠2 ∧ g q∣q+1)
+    (budget : ∀r∈c.primeFactors,r≠2 → (∑q∈P,(q+1).factorization r)≤c.factorization r) :
+    (∏q∈L,(((q:ℚ)+1)/(q-1:ℚ)))≤∏r∈c.primeFactors,((r:ℚ)/(r-1:ℚ))^(c.factorization r) := by
+  classical
+  let R (r : ℕ) : ℚ := (r:ℚ)/(r-1:ℚ)
+  have r1 (r : ℕ) (hr : r∈c.primeFactors) : 1≤R r := by
+    have gt : (1:ℚ)<r := by exact_mod_cast (Nat.prime_of_mem_primeFactors hr).one_lt
+    exact (le_div_iff₀ (by linarith : (0:ℚ)<r-1)).mpr (by linarith)
+  have each (q : ℕ) (hq : q∈L) : ((q:ℚ)+1)/(q-1:ℚ)≤R (g q) := by
+    obtain ⟨core,n2,dv⟩ := endpt q hq
+    have prime := Nat.prime_of_mem_primeFactors core
+    have ge : (2:ℚ)*(g q)≤q+1 := by exact_mod_cast two_mul_le prime n2 (pr q (sub hq)).1 (pr q (sub hq)).2 dv
+    have p1 : (1:ℚ)<g q := by exact_mod_cast prime.one_lt
+    have q1 : (1:ℚ)<q := by exact_mod_cast (pr q (sub hq)).1.one_lt
+    dsimp [R]; rw [div_le_div_iff₀ (by linarith) (by linarith)]; linarith
+  have count (r : ℕ) (hr : r∈c.primeFactors) : (L.filter (g · = r)).card≤c.factorization r := by
+    let D := L.filter (g · = r)
+    by_cases n2 : r=2
+    · have empty : D=∅ := Finset.eq_empty_iff_forall_notMem.mpr (by
+        intro q h; obtain ⟨hL,eq⟩ := mem_filter.mp h; exact (endpt q hL).2.1 (eq.trans n2))
+      change D.card≤_; simp [empty]
+    calc
+      D.card = ∑_q∈D,1 := by simp
+      _ ≤ ∑q∈D,(q+1).factorization r := sum_le_sum (fun q h=>by
+        obtain ⟨ql,eq⟩ := mem_filter.mp h
+        exact (Nat.prime_of_mem_primeFactors hr).factorization_pos_of_dvd (by omega) (eq ▸ (endpt q ql).2.2))
+      _ ≤ ∑q∈P,(q+1).factorization r := sum_le_sum_of_subset_of_nonneg
+        (show D⊆P from (filter_subset ..).trans sub) (by intros; omega)
+      _ ≤ _ := budget r hr n2
+  calc
+    _ ≤ ∏q∈L,R (g q) := prod_le_prod (fun q h=>by
+      have q1 : (1:ℚ)<q := by exact_mod_cast (pr q (sub h)).1.one_lt
+      exact div_nonneg (by positivity) (by linarith)) each
+    _ = ∏r∈c.primeFactors,∏_q∈L.filter (g · = r),R r :=
+      (prod_fiberwise_of_maps_to' (fun q h=>(endpt q h).1) R).symm
+    _ ≤ _ := prod_le_prod (fun r hr=>prod_nonneg (by intros; exact zero_le_one.trans (r1 r hr)))
+      (fun r hr=>by rw [prod_const]; exact pow_le_pow_right₀ (r1 r hr) (count r hr))
+
+/-- Deleting exactly the ordinary primes reached above a core prime leaves
+a closed forest with simple, uniquely supplied odd children. -/
+theorem split {C c t : ℕ} {P : Finset ℕ} (hc : 0<c)
+    (pr : ∀q∈P,q.Prime ∧ q≠2 ∧ ¬q∣c)
+    (flat : C*(∏q∈P,(q+1))=2^t*c*(∏q∈P,q)) :
+    ∃Q⊆P, (∀p∈Q,∀r,r.Prime → r≠2 → r∣p+1 → r∈Q) ∧
+      (∀r∈Q,∀p∈Q,∀s∈Q,r∣p+1 → r∣s+1 → p=s) ∧
+      (∀p∈Q,∀r,r.Prime → r≠2 → ¬r*r∣p+1) ∧
+      (∏q∈P,(1+1/(q:ℚ))) ≤ (∏q∈Q,(1+1/(q:ℚ)))*
+        ∏r∈c.primeFactors,((r:ℚ)/(r-1:ℚ))^(c.factorization r) := by
+  classical
+  have pair q (h : q∈P) := And.intro (pr q h).1 (pr q h).2.1
+  have eq : C*1*(∏q∈P,(q+1))=2^t*c*(∏q∈P,q) := by simpa using flat
+  have ker (r : ℕ) (rr : r.Prime) (dv : r∣c) : r∈c.primeFactors := Nat.mem_primeFactors.mpr ⟨rr,dv,hc.ne'⟩
+  obtain ⟨cl,_,un,_,_,sq,_,_⟩ := Generic.facts pair ker eq
+  let E (r p : ℕ) := r.Prime ∧ r≠2 ∧ r∣p+1 ∧ p∈P
+  let Bad (p : ℕ) := ∃r∈c.primeFactors,r≠2 ∧ Relation.ReflTransGen E r p
+  let Q := P.filter (fun q=>¬Bad q)
+  let X := P\Q
+  have sub : Q⊆P := filter_subset ..
+  have xs : X⊆P := sdiff_subset
+  have off (p : ℕ) (h : p∈P) : p∉c.primeFactors := fun hm=>(pr p h).2.2 (Nat.dvd_of_mem_primeFactors hm)
+  have closed (p : ℕ) (hp : p∈Q) (r : ℕ) (rp : r.Prime) (r2 : r≠2) (d : r∣p+1) : r∈Q := by
+    have edge : E r p := ⟨rp,r2,d,sub hp⟩
+    have good : ¬Bad r := fun ⟨u,um,u2,pat⟩=>(mem_filter.mp hp).2 ⟨u,um,u2,pat.tail edge⟩
+    have outside : r∉c.primeFactors := fun rm=>good ⟨r,rm,r2,Relation.ReflTransGen.refl⟩
+    exact mem_filter.mpr ⟨cl r rp r2 outside p (sub hp) d,good⟩
+  refine ⟨Q,sub,closed,(fun r hr p hp s hs=>un r (pr r (sub hr)).1 (pr r (sub hr)).2.1
+    (off r (sub hr)) p (sub hp) s (sub hs)),?_,?_⟩
+  · intro p hp r rp r2 dv
+    have rm := closed p hp r rp r2 ((dvd_mul_right r r).trans dv)
+    exact sq r rp r2 (off r (sub rm)) p (sub hp) dv
+  have child (q : ℕ) (hq : q∈X) : ∃u,u.Prime ∧ u≠2 ∧ u∣q+1 ∧ (u∈c.primeFactors ∨ u∈X) := by
+    have bad : Bad q := by by_contra no; exact (mem_sdiff.mp hq).2 (mem_filter.mpr ⟨xs hq,no⟩)
+    obtain ⟨r,rc,n2,path⟩ := bad
+    rcases path.cases_tail with eq|⟨u,ru,edge⟩
+    · exact (off q (xs hq) (eq.symm ▸ rc)).elim
+    refine ⟨u,edge.1,edge.2.1,edge.2.2.1,?_⟩
+    by_cases uc : u∈c.primeFactors
+    · exact Or.inl uc
+    refine Or.inr (mem_sdiff.mpr ⟨cl u edge.1 edge.2.1 uc q (xs hq) edge.2.2.1,?_⟩)
+    exact fun h=>(mem_filter.mp h).2 ⟨r,rc,n2,ru⟩
+  let g (q : ℕ) := if h : q∈X then (child q h).choose else 1
+  have dg (q : ℕ) (h : q∈X) : (g q).Prime ∧ g q≠2 ∧ g q∣q+1 ∧ (g q∈c.primeFactors ∨ g q∈X) := by
+    simpa only [g,dif_pos h] using (child q h).choose_spec
+  let L := X.filter (fun q=>g q∉X)
+  let β (q : ℕ) : ℚ := ((q:ℚ)+1)/(q-1:ℚ)
+  have lx : L⊆X := filter_subset ..
+  have path : (∏q∈X,(1+1/(q:ℚ)))≤∏q∈L,β q := path_bound g β X.card X rfl
+    (fun q h=>(pr q (xs h)).1.pos)
+    (fun q h hch=>by
+      have two := two_mul_le (dg q h).1 (dg q h).2.1 (pr q (xs h)).1 (pr q (xs h)).2.1 (dg q h).2.2.1
+      have := (dg q h).1.two_le; omega)
+    (fun q h s hs hch eq=>un _ (dg q h).1 (dg q h).2.1 (off _ (xs hch))
+      q (xs h) s (xs hs) (dg q h).2.2.1 (eq ▸ (dg s hs).2.2.1))
+    (fun q h=>one_add_le_B (pr q (xs h)).1.two_le)
+    (fun q h _=>B_step (dg q h).1.two_le
+      (two_mul_le (dg q h).1 (dg q h).2.1 (pr q (xs h)).1 (pr q (xs h)).2.1 (dg q h).2.2.1))
+  have bound := terminal_bound (g:=g) (c:=c) (lx.trans xs) pair (fun q h=>by
+    have spec := dg q (lx h)
+    exact ⟨spec.2.2.2.resolve_right (mem_filter.mp h).2,spec.2.1,spec.2.2.1⟩)
+    (fun r h n2=>used_bound hc (fun q h=>⟨(pr q h).1,(pr q h).2.2⟩)
+      (Nat.prime_of_mem_primeFactors h) n2 (Nat.dvd_of_mem_primeFactors h) flat)
+  rw [←prod_sdiff sub (f:=fun q : ℕ=>1+1/(q:ℚ)),mul_comm (∏_∈P\Q,_)]
+  exact mul_le_mul_of_nonneg_left (path.trans bound) (prod_nonneg (fun _ _=>by positivity))
+
+end OMA.CoreTailSplit
+
+/- Removing all paths to a single exceptional prime leaves an exact pure balance. -/
+namespace OMA.ResidualGaussian
+open Finset
+
+theorem closed_pure {p C t : ℕ} {P Q : Finset ℕ} (pp : p.Prime) (p2 : p≠2)
+    (ordinary : ∀q∈P,q.Prime ∧ q≠2 ∧ ¬q∣p) (sub : Q⊆P)
+    (closed : ∀q∈Q,∀r,r.Prime → r≠2 → r∣q+1 → r∈Q)
+    (flat : C*(∏q∈P,(q+1))=2^t*p*(∏q∈P,q)) :
+    ∃K, K*(∏q∈Q,(q+1))=2^t*(∏q∈Q,q) := by
+  let W:=∏q∈Q,(q+1)
+  have avoid {r : ℕ} (rp : r.Prime) (r2 : r≠2) (outside : r∉Q) : ¬r∣W := by
+    intro dvd
+    obtain ⟨q,m,h⟩:=(rp.prime.dvd_finsetProd_iff _).mp dvd
+    exact outside (closed q m r rp r2 h)
+  have np : p∉Q := fun h=>(ordinary p (sub h)).2.2 dvd_rfl
+  have cop : W.Coprime (p*(∏q∈P\Q,q)) := by
+    apply Nat.Coprime.mul_right ((pp.coprime_iff_not_dvd.mpr (avoid pp p2 np)).symm)
+    refine Nat.Coprime.prod_right (fun r h=>?_)
+    obtain ⟨mem,no⟩:=mem_sdiff.mp h
+    obtain ⟨rp,r2,_⟩:=ordinary r mem
+    exact (rp.coprime_iff_not_dvd.mpr (avoid rp r2 no)).symm
+  have dvd : W∣(2^t*(∏q∈Q,q))*(p*(∏q∈P\Q,q)) := by
+    have eq:(2^t*(∏q∈Q,q))*(p*(∏q∈P\Q,q))=2^t*p*(∏q∈P,q) := by
+      rw [←prod_sdiff sub (f:=fun q : ℕ=>q)]
+      ring
+    rw [eq,←flat]
+    exact dvd_mul_of_dvd_right (prod_dvd_prod_of_subset Q P (fun q:ℕ=>q+1) sub) _
+  obtain ⟨K,hK⟩:=cop.dvd_of_dvd_mul_right dvd
+  exact ⟨K,by simpa only [W,mul_comm] using hK.symm⟩
+
+theorem prime_tail {p C t : ℕ} {P : Finset ℕ} (pp : p.Prime) (p2 : p≠2)
+    (ordinary : ∀q∈P,q.Prime ∧ q≠2 ∧ ¬q∣p)
+    (flat : C*(∏q∈P,(q+1))=2^t*p*(∏q∈P,q)) :
+    ∃Q⊆P, (∃K,K*(∏q∈Q,(q+1))=2^t*(∏q∈Q,q)) ∧
+      (∏q∈P,(1+1/(q:ℚ)))≤(∏q∈Q,(1+1/(q:ℚ)))*((p:ℚ)/(p-1:ℚ)) := by
+  obtain ⟨Q,sub,cl,_,_,lim⟩:=OMA.CoreTailSplit.split pp.pos ordinary flat
+  refine ⟨Q,sub,closed_pure pp p2 ordinary sub cl flat,?_⟩
+  simpa [pp.primeFactors,pp.factorization_self] using lim
+
+end OMA.ResidualGaussian
+
+/- Two explicit windows for the abundances of complementary Gaussian subforests. -/
+namespace OMA.ResidualGaussian
+open Finset Erdos1052.AurifeuilleTower
+
+theorem margins12 {m l : ℕ} (idx : m=2*l+1) (big : 50≤l) :
+    (9999999999999*2^m≤10000000000000*(((⟨1,1⟩ : GaussianInt)^m-1).norm.natAbs) ∧ 10000000000000*(((⟨1,1⟩ : GaussianInt)^m-1).norm.natAbs)≤10000000000001*2^m) ∧
+    (9999999999999*2^m≤10000000000000*(((⟨1,1⟩ : GaussianInt)^m+1).norm.natAbs) ∧ 10000000000000*(((⟨1,1⟩ : GaussianInt)^m+1).norm.natAbs)≤10000000000001*2^m) := by
+  have size := Nat.pow_le_pow_right (by decide : 0<2) big
+  have split : (2:ℕ)^m=2^(l+1)*2^l := by rw [←pow_add]; congr 1; omega
+  have grow := Nat.mul_le_mul_left (2^(l+1)) size
+  rw [←split] at grow
+  norm_num at grow
+  have pos := Nat.one_le_pow (l+1) 2 (by decide)
+  rcases opposite_deviations idx with ⟨f,g⟩|⟨g,f⟩ <;> omega
+
+theorem window12 {C X k b : ℕ} {S : Finset ℕ} (pr : ∀p∈S,p.Prime)
+    (hc : 0<C) (hk : 0<k) (small : b≤2*k)
+    (lower : 9999999999999*X≤10000000000000*C) (upper : 10000000000000*C≤10000000000001*X)
+    (eq : k*C*(∏q∈S,(q+1))=b*X*(∏q∈S,q)) :
+    |(∏q∈S,(1+1/(q:ℚ)))-(b:ℚ)/k|≤1/1000000000000 := by
+  have c : (0:ℚ)<C := by exact_mod_cast hc
+  have k0 : (0:ℚ)<k := by exact_mod_cast hk
+  have Z : (0:ℚ)<(∏q∈S,q : ℕ) := by exact_mod_cast Finset.prod_pos (fun q h=>(pr q h).pos)
+  have l : 9999999999999*(X:ℚ)≤10000000000000*C := by exact_mod_cast lower
+  have u : 10000000000000*(C:ℚ)≤10000000000001*X := by exact_mod_cast upper
+  have s : (b:ℚ)≤2*k := by exact_mod_cast small
+  have h : (k:ℚ)*C*(∏q∈S,(q+1) : ℕ)=b*X*((∏q∈S,q : ℕ):ℚ) := by exact_mod_cast eq
+  rw [OMA.LayerBudget.abundance pr]
+  have ratio : ((∏q∈S,(q+1) : ℕ):ℚ)/(∏q∈S,q : ℕ)=((b:ℚ)*X)/(k*C) := by
+    rw [div_eq_div_iff Z.ne' (mul_pos k0 c).ne']; linear_combination h
+  rw [ratio,abs_le]
+  have ll := mul_nonneg (show 0≤(b:ℚ) by positivity) (sub_nonneg.mpr l)
+  have uu := mul_nonneg (show 0≤(b:ℚ) by positivity) (sub_nonneg.mpr u)
+  have ss := mul_nonneg (sub_nonneg.mpr s) c.le
+  constructor <;> field_simp <;> nlinarith only [ll,uu,ss,c,k0,mul_pos k0 c]
+
+
+theorem left_window {m l i e : ℕ} (idx : m=2*l+1) (large : 50≤l)
+    (_ep : 0<e) (ix : m=i+Nat.log 2 e) {L : Finset ℕ} (pr : ∀q∈L,q.Prime)
+    (eq : (((⟨1,1⟩ : GaussianInt)^m-1).norm.natAbs)*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q)) :
+    |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 := by
+  let F:=(((⟨1,1⟩ : GaussianInt)^m-1).norm.natAbs)
+  obtain ⟨lo,hi⟩:=(margins12 idx large).1
+  change 9999999999999*2^m≤10000000000000*F at lo
+  have fp : 0<F := by have:=Nat.two_pow_pos m; omega
+  have limit : e≤2*(2:ℕ)^(Nat.log 2 e) := by
+    have z:=Nat.lt_pow_succ_log_self (by decide : 1<2) e
+    rw [pow_succ] at z
+    omega
+  apply window12 (k:=2^Nat.log 2 e) (b:=e) pr fp (by positivity) limit lo hi
+  change F*(∏q∈L,(q+1))=_ at eq
+  rw [show (2:ℕ)^m=2^i*2^Nat.log 2 e by rw [←pow_add,←ix]]
+  linear_combination (2^Nat.log 2 e)*eq
+
+theorem right_window {m l i d e s : ℕ} (idx : m=2*l+1) (large : 50≤l)
+    (ix : m=i+Nat.log 2 e) (sk : s+i≤2*m+1)
+    (limit : 5*2^(Nat.log 2 e+1)*(d/e)≤2*2^s)
+    {R : Finset ℕ} (pr : ∀q∈R,q.Prime)
+    (eq : ((((⟨1,1⟩ : GaussianInt)^m+1).norm.natAbs)/5)*(∏q∈R,(q+1))=2^(2*m+1-s-i)*(d/e)*(∏q∈R,q)) :
+    |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 := by
+  let G:=(((⟨1,1⟩ : GaussianInt)^m+1).norm.natAbs)
+  have om : Odd m:=⟨l,idx⟩
+  have gs:=other_factor_dvd (n:=1) (k:=m) om
+  change 5∣(((⟨1,1⟩ : GaussianInt)^(1*m)+1).norm.natAbs) at gs
+  rw [one_mul] at gs
+  have g : G=5*(G/5) := (Nat.mul_div_cancel' gs).symm
+  obtain ⟨lo,hi⟩:=(margins12 idx large).2
+  change 9999999999999*2^m≤10000000000000*G at lo
+  have gp : 0<G := by have:=Nat.two_pow_pos m; omega
+  apply window12 (k:=2^s) (b:=5*2^(Nat.log 2 e+1)*(d/e)) pr gp (by positivity) limit lo hi
+  change (G/5)*(∏q∈R,(q+1))=_ at eq
+  have shift : (2:ℕ)^s*2^(2*m+1-s-i)=2^m*2^(Nat.log 2 e+1) := by
+    rw [←pow_add,←pow_add]; congr 1; omega
+  calc _ = 5*2^s*((G/5)*(∏q∈R,(q+1))) := by
+              conv_lhs => rw [g]
+              ring
+       _ = (2^s*2^(2*m+1-s-i))*(5*(d/e)*(∏q∈R,q)) := by rw [eq]; ring
+       _ = _ := by rw [shift]; ring
+
+end OMA.ResidualGaussian
+
+/- Every pure ordinary forest avoiding 3 and 5 has one of 42 possible prefixes at 655. -/
+namespace OMA.GaussianPair
+open Finset
+
+
+private theorem pool_closed : ∀q∈Finset.range 656,q.Prime → q≠2 → q≠3 → q≠5 →
+    (∀r∈(q+1).primeFactors,r≠2 → r∈({7,13,31,61,103,127,181,223,433,487} : Finset ℕ) ∧ ¬r*r∣q+1) → q∈({7,13,31,61,103,127,181,223,433,487} : Finset ℕ) := by decide +kernel
+
+set_option maxRecDepth 16384 in
+set_option maxHeartbeats 6000000 in
+private theorem all_prefixes : ∀P∈({7,13,31,61,103,127,181,223,433,487} : Finset ℕ).powerset,
+    (∀q∈P,∀r∈(q+1).primeFactors,r≠2 → r∈P) →
+    (∀r∈P,∀q∈P,∀s∈P,r∣q+1 → r∣s+1 → q=s) → P∈([ ∅, {7}, {31}, {127}, {7,13}, {7,31}, {7,127}, {7,223}, {31,61}, {31,127}, {7,13,31}, {7,13,103}, {7,13,127}, {7,31,61}, {7,31,127}, {7,31,223}, {7,31,433}, {7,127,223}, {31,61,127}, {31,61,487}, {7,13,31,61}, {7,13,31,103}, {7,13,31,127}, {7,13,103,127}, {7,31,61,127}, {7,31,61,223}, {7,31,61,487}, {7,31,127,223}, {7,31,127,433}, {31,61,127,487}, {7,13,31,61,103}, {7,13,31,61,127}, {7,13,31,61,487}, {7,13,31,103,127}, {7,31,61,127,223}, {7,31,61,127,487}, {7,31,61,223,487}, {7,13,31,61,103,127}, {7,13,31,61,103,487}, {7,13,31,61,127,487}, {7,31,61,127,223,487}, {7,13,31,61,103,127,487}] : List (Finset ℕ)) := by decide +kernel
+
+theorem profile {Q : Finset ℕ} {C t : ℕ} (pr : ∀q∈Q,q.Prime ∧ q≠2 ∧ q≠3 ∧ q≠5)
+    (flat : C*(∏q∈Q,(q+1))=2^t*(∏q∈Q,q)) :
+    let P:=Q.filter (·≤655)
+    P∈([ ∅, {7}, {31}, {127}, {7,13}, {7,31}, {7,127}, {7,223}, {31,61}, {31,127}, {7,13,31}, {7,13,103}, {7,13,127}, {7,31,61}, {7,31,127}, {7,31,223}, {7,31,433}, {7,127,223}, {31,61,127}, {31,61,487}, {7,13,31,61}, {7,13,31,103}, {7,13,31,127}, {7,13,103,127}, {7,31,61,127}, {7,31,61,223}, {7,31,61,487}, {7,31,127,223}, {7,31,127,433}, {31,61,127,487}, {7,13,31,61,103}, {7,13,31,61,127}, {7,13,31,61,487}, {7,13,31,103,127}, {7,31,61,127,223}, {7,31,61,127,487}, {7,31,61,223,487}, {7,13,31,61,103,127}, {7,13,31,61,103,487}, {7,13,31,61,127,487}, {7,31,61,127,223,487}, {7,13,31,61,103,127,487}] : List (Finset ℕ)) ∧ (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) P ≤ (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) Q ∧ (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) Q ≤ (fun (P : Finset ℕ) => (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) P*((656/654:ℚ)^(P.filter (fun r=>∀q∈P,¬r∣q+1)).card*(2048/2045:ℚ))) P := by
+  intro P
+  have orig (q : ℕ) (h : q∈Q) := And.intro (pr q h).1 (pr q h).2.1
+  have raw : C*1*(∏q∈Q,(q+1))=2^t*1*(∏q∈Q,q) := by simpa using flat
+  obtain ⟨cl,_,un,_,_,sq,_,_⟩:=OMA.LayerBudget.Generic.facts (N:=∅) orig
+    (fun r rr dvd=>(rr.not_dvd_one dvd).elim) raw
+  have low (q : ℕ) (h : q∈Q) {r : ℕ} (rm : r∈(q+1).primeFactors) (n2 : r≠2) : r<q := by
+    have hr:=Nat.prime_of_mem_primeFactors rm
+    have two:=OMA.LayerBudget.two_mul_le hr n2 (pr q h).1 (pr q h).2.1 (Nat.dvd_of_mem_primeFactors rm)
+    have:=hr.two_le
+    omega
+  have every (q : ℕ) : q∈P → q∈({7,13,31,61,103,127,181,223,433,487} : Finset ℕ) := by
+    induction q using Nat.strong_induction_on with
+    | h q ih =>
+      intro qm
+      obtain ⟨hq,le⟩:=mem_filter.mp qm
+      obtain ⟨qp,n2,n3,n5⟩:=pr q hq
+      apply pool_closed q (mem_range.mpr (by omega)) qp n2 n3 n5
+      intro r rm r2
+      have rr:=Nat.prime_of_mem_primeFactors rm
+      have lt:=low q hq rm r2
+      have inQ:=cl r rr r2 (by simp) q hq (Nat.dvd_of_mem_primeFactors rm)
+      exact ⟨ih r lt (mem_filter.mpr ⟨inQ,by omega⟩),sq r rr r2 (by simp) q hq⟩
+  have pm : P∈([ ∅, {7}, {31}, {127}, {7,13}, {7,31}, {7,127}, {7,223}, {31,61}, {31,127}, {7,13,31}, {7,13,103}, {7,13,127}, {7,31,61}, {7,31,127}, {7,31,223}, {7,31,433}, {7,127,223}, {31,61,127}, {31,61,487}, {7,13,31,61}, {7,13,31,103}, {7,13,31,127}, {7,13,103,127}, {7,31,61,127}, {7,31,61,223}, {7,31,61,487}, {7,31,127,223}, {7,31,127,433}, {31,61,127,487}, {7,13,31,61,103}, {7,13,31,61,127}, {7,13,31,61,487}, {7,13,31,103,127}, {7,31,61,127,223}, {7,31,61,127,487}, {7,31,61,223,487}, {7,13,31,61,103,127}, {7,13,31,61,103,487}, {7,13,31,61,127,487}, {7,31,61,127,223,487}, {7,13,31,61,103,127,487}] : List (Finset ℕ)) := by
+    apply all_prefixes P (mem_powerset.mpr every)
+    · intro q h r rm n2
+      obtain ⟨qm,le⟩:=mem_filter.mp h
+      have lt:=low q qm rm n2
+      exact mem_filter.mpr ⟨cl r (Nat.prime_of_mem_primeFactors rm) n2 (by simp) q qm (Nat.dvd_of_mem_primeFactors rm),by omega⟩
+    · intro r hr q hq s hs
+      have rQ: r∈Q:=filter_subset _ _ hr
+      exact un r (pr r rQ).1 (pr r rQ).2.1 (by simp) q (filter_subset _ _ hq) s (filter_subset _ _ hs)
+  have mono : (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) P ≤ (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) Q := by
+    apply Finset.prod_le_prod_of_subset_of_one_le (filter_subset ..)
+    · intro q _; positivity
+    · intro q _ _; exact le_add_of_nonneg_right (by positivity)
+  have top:=OMA.MultiPrimePrefix.tail (d:=1) (B:=655) (b:=9) (by decide)
+    (fun q h=>⟨(pr q h).1,(pr q h).2.1,(pr q h).1.not_dvd_one⟩)
+    (by simpa using flat) (by decide) (by decide) (by decide)
+  refine ⟨pm,mono,?_⟩
+  norm_num [P] at top ⊢
+  exact top
+
+end OMA.GaussianPair
+
+/- Uniform separation of the abundance ratio of two disjoint pure forests. -/
+namespace OMA.GaussianPair
+open Finset
+
+set_option maxHeartbeats 6000000 in
+set_option maxRecDepth 16384 in
+private theorem separated : ∀P∈([ ∅, {7}, {31}, {127}, {7,13}, {7,31}, {7,127}, {7,223}, {31,61}, {31,127}, {7,13,31}, {7,13,103}, {7,13,127}, {7,31,61}, {7,31,127}, {7,31,223}, {7,31,433}, {7,127,223}, {31,61,127}, {31,61,487}, {7,13,31,61}, {7,13,31,103}, {7,13,31,127}, {7,13,103,127}, {7,31,61,127}, {7,31,61,223}, {7,31,61,487}, {7,31,127,223}, {7,31,127,433}, {31,61,127,487}, {7,13,31,61,103}, {7,13,31,61,127}, {7,13,31,61,487}, {7,13,31,103,127}, {7,31,61,127,223}, {7,31,61,127,487}, {7,31,61,223,487}, {7,13,31,61,103,127}, {7,13,31,61,103,487}, {7,13,31,61,127,487}, {7,31,61,127,223,487}, {7,13,31,61,103,127,487}] : List (Finset ℕ)),∀Q∈([ ∅, {7}, {31}, {127}, {7,13}, {7,31}, {7,127}, {7,223}, {31,61}, {31,127}, {7,13,31}, {7,13,103}, {7,13,127}, {7,31,61}, {7,31,127}, {7,31,223}, {7,31,433}, {7,127,223}, {31,61,127}, {31,61,487}, {7,13,31,61}, {7,13,31,103}, {7,13,31,127}, {7,13,103,127}, {7,31,61,127}, {7,31,61,223}, {7,31,61,487}, {7,31,127,223}, {7,31,127,433}, {31,61,127,487}, {7,13,31,61,103}, {7,13,31,61,127}, {7,13,31,61,487}, {7,13,31,103,127}, {7,31,61,127,223}, {7,31,61,127,487}, {7,31,61,223,487}, {7,13,31,61,103,127}, {7,13,31,61,103,487}, {7,13,31,61,127,487}, {7,31,61,127,223,487}, {7,13,31,61,103,127,487}] : List (Finset ℕ)),Disjoint P Q →
+    ∀t∈([(5/8:ℚ),5/4]:List ℚ),
+    (t+1/10000)*(fun (P : Finset ℕ) => (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) P*((656/654:ℚ)^(P.filter (fun r=>∀q∈P,¬r∣q+1)).card*(2048/2045:ℚ))) P < (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) Q ∨ (fun (P : Finset ℕ) => (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) P*((656/654:ℚ)^(P.filter (fun r=>∀q∈P,¬r∣q+1)).card*(2048/2045:ℚ))) Q < (t-1/10000)*(fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) P := by decide +kernel
+
+theorem separated_pure {L R : Finset ℕ} {C D i j : ℕ} {t : ℚ}
+    (dis : Disjoint L R)
+    (lp : ∀q∈L,q.Prime ∧ q≠2 ∧ q≠3 ∧ q≠5)
+    (rp : ∀q∈R,q.Prime ∧ q≠2 ∧ q≠3 ∧ q≠5)
+    (leq : C*(∏q∈L,(q+1))=2^i*(∏q∈L,q))
+    (req : D*(∏q∈R,(q+1))=2^j*(∏q∈R,q))
+    (choice : t=5/8 ∨ t=5/4) :
+    (t+1/10000)*(fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) L < (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) R ∨ (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) R < (t-1/10000)*(fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) L := by
+  obtain ⟨a,al,au⟩:=profile lp leq
+  obtain ⟨b,bl,bu⟩:=profile rp req
+  have s:=separated _ a _ b (dis.mono (filter_subset ..) (filter_subset ..)) t
+    (by rcases choice with rfl|rfl <;> simp)
+  have tp : 0≤t-1/10000 := by rcases choice with rfl|rfl <;> norm_num
+  rcases s with lo|hi
+  · exact Or.inl ((mul_le_mul_of_nonneg_left au (by linarith)).trans_lt (lo.trans_le bl))
+  · exact Or.inr (bu.trans_lt (hi.trans_le (mul_le_mul_of_nonneg_left al tp)))
+
+end OMA.GaussianPair
+
+/- There are only two possible abundance ratios if the two Gaussian charges are equal. -/
+namespace OMA.ResidualGaussian
+
+theorem square_scale {p s : ℕ} (pos : 0<p) (gap : 5*p^2 < 2^s)
+    (disc : 2^s*p ≤ 10*p^2*2^(Nat.log 2 p)) :
+    let k:=Nat.log 2 p
+    let u:ℕ:=2^k
+    (s=k+k+3 ∨ s=k+k+4) ∧
+    ∃ t : ℚ, (t=5/4 ∨ t=5/8) ∧
+      ((5*2^(k+1)*p:ℕ):ℚ)/((2^s:ℕ):ℚ)=t*((p:ℚ)/(u:ℚ)) := by
+  intro k u
+  have lo : u≤p := Nat.pow_log_le_self _ pos.ne'
+  have hi : p<2*u := by
+    have h:=Nat.lt_pow_succ_log_self (by decide : 1<2) p
+    simpa only [k,u,pow_succ,mul_comm] using h
+  have pow (n : ℕ) : (2:ℕ)^(k+k+n)=u*u*2^n := by simp only [u,pow_add]
+  have ux : 2^s ≤ 10*p*u := by
+    apply Nat.le_of_mul_le_mul_right _ pos
+    change 2^s*p ≤ 10*p^2*u at disc
+    nlinarith only [disc]
+  have bottom : k+k+2<s := by
+    by_contra! ne
+    have h:=Nat.pow_le_pow_right (by decide : 0<2) ne
+    rw [pow] at h
+    nlinarith only [h,gap,Nat.mul_self_le_mul_self lo]
+  have top : s<k+k+5 := by
+    by_contra! ne
+    have h:=Nat.pow_le_pow_right (by decide : 0<2) ne
+    rw [pow] at h
+    have uz : 0<u := by dsimp [u]; positivity
+    nlinarith only [h,ux,Nat.mul_lt_mul_of_pos_right hi uz,sq_nonneg (u:ℤ)]
+  have cases : s=k+k+3 ∨ s=k+k+4 := by omega
+  refine ⟨cases,?_⟩
+  have z : (u:ℚ)≠0 := by dsimp [u]; positivity
+  rcases cases with rfl|rfl
+  · refine ⟨5/4,Or.inl rfl,?_⟩
+    rw [pow,pow_succ]
+    change ((5*(u*2)*p:ℕ):ℚ)/((u*u*2^3:ℕ):ℚ)=_
+    push_cast
+    field_simp
+    <;> ring
+  · refine ⟨5/8,Or.inr rfl,?_⟩
+    rw [pow,pow_succ]
+    change ((5*(u*2)*p:ℕ):ℚ)/((u*u*2^4:ℕ):ℚ)=_
+    push_cast
+    field_simp
+    <;> ring
+
+end OMA.ResidualGaussian
+
+/- For a large prime-square charge a high Gaussian balance must use the ordinary prime 3. -/
+namespace OMA.ResidualGaussian
+open Finset OMA.GaussianPair
+
+private theorem mass_mono {S P : Finset ℕ} (sub : S⊆P) : (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) S ≤ (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) P := by
+  apply Finset.prod_le_prod_of_subset_of_one_le sub
+  · intro q _; positivity
+  · intro q _ _; exact le_add_of_nonneg_right (by positivity)
+
+private theorem mass_one (P : Finset ℕ) : 1 ≤ (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) P :=
+  Finset.one_le_prod (fun q _=>le_add_of_nonneg_right (by positivity))
+
+private theorem transfer {x a b aa bb t : ℚ}
+    (lt : |a-x|≤1/1000000000000) (rt : |b-t*x|≤1/1000000000000)
+    (one : 1≤aa) (la : aa≤a) (lb : bb≤b)
+    (lu : a≤aa*(50001/50000)) (ru : b≤bb*(50001/50000))
+    (scale : t=5/4 ∨ t=5/8)
+    (sep : (t+1/10000)*aa<bb ∨ bb<(t-1/10000)*aa) : False := by
+  obtain ⟨l1,l2⟩:=abs_le.mp lt
+  obtain ⟨r1,r2⟩:=abs_le.mp rt
+  rcases scale with rfl|rfl <;> rcases sep with h|h <;> linarith
+
+theorem prime_square_three {p m l s i e : ℕ} {L R : Finset ℕ}
+    (pp : p.Prime) (largep : 100000≤p) (idx : m=2*l+1) (large : 50≤l) (sk : s+i≤2*m+1)
+    (gap : 5*p^2 < 2^s) (ed : e∣p^2) (one : 1<e) (proper : e<p^2)
+    (ix : m=i+Nat.log 2 e) (disc : 2^s*e≤10*p^2*2^(Nat.log 2 e))
+    (dis : Disjoint L R) (ordinary : ∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣p^2)
+    (left : (((⟨1,1⟩ : GaussianInt)^m-1).norm.natAbs)*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q))
+    (right : ((((⟨1,1⟩ : GaussianInt)^m+1).norm.natAbs)/5)*(∏q∈R,(q+1))=
+      2^(2*m+1-s-i)*(p^2/e)*(∏q∈R,q)) : 3∈L∪R := by
+  classical
+  by_contra no
+  have ep : e=p := by
+    obtain ⟨v,v2,hv⟩:=(Nat.dvd_prime_pow pp).mp ed
+    interval_cases v <;> simp_all
+  subst e
+  have red : p^2/p=p := by rw [pow_two,Nat.mul_div_cancel _ pp.pos]
+  rw [red] at right
+  have qs (q : ℕ) (h : q∈L∪R) : q.Prime ∧ q≠2 ∧ ¬q∣p := by
+    obtain ⟨pr,n2,_,nd⟩:=ordinary q h
+    exact ⟨pr,n2,fun dv=>nd (dv.trans (dvd_pow_self _ (by decide : 2≠0)))⟩
+  have ls (q : ℕ) (h : q∈L) := qs q (mem_union_left R h)
+  have rs (q : ℕ) (h : q∈R) := qs q (mem_union_right L h)
+  obtain ⟨A,as,⟨K,ak⟩,au⟩:=prime_tail pp (by omega) ls left
+  obtain ⟨B,bs,⟨J,bj⟩,bu⟩:=prime_tail pp (by omega) rs right
+  have pref (q : ℕ) (h : q∈L∪R) : q.Prime ∧ q≠2 ∧ q≠3 ∧ q≠5 := by
+    obtain ⟨pr,n2,n5,_⟩:=ordinary q h
+    exact ⟨pr,n2,fun eq=>no (eq ▸ h),n5⟩
+  obtain ⟨_,t,sc,targ⟩:=square_scale pp.pos gap disc
+  have lwin:=left_window idx (by omega) pp.pos ix (fun q h=>(ls q h).1) left
+  have le : 5*2^(Nat.log 2 p+1)*p≤2*2^s := by
+    have po:=Nat.pow_log_le_self 2 pp.ne_zero
+    have less:=Nat.mul_le_mul_right p po
+    rw [pow_succ]
+    nlinarith only [less,gap]
+  have rwin:=right_window (d:=p^2) (e:=p) (s:=s) idx (by omega) ix (by omega) (by rw [red]; exact le)
+    (fun q h=>(rs q h).1) (by rw [red]; exact right)
+  rw [red,targ] at rwin
+  have sep := separated_pure (dis.mono as bs) (fun q h=>pref q (mem_union_left R (as h)))
+    (fun q h=>pref q (mem_union_right L (bs h))) ak bj (Or.symm sc)
+  have pq : (100000:ℚ)≤p := by exact_mod_cast largep
+  have shrink : (p:ℚ)/(p-1)≤50001/50000 := (div_le_iff₀ (by linarith)).mpr (by linarith)
+  apply transfer lwin rwin (mass_one A) (mass_mono as) (mass_mono bs) _ _ sc sep
+  · exact au.trans (mul_le_mul_of_nonneg_left shrink ((by linarith [mass_one A] : (0:ℚ)≤ (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) A)))
+  · exact bu.trans (mul_le_mul_of_nonneg_left shrink ((by linarith [mass_one B] : (0:ℚ)≤ (fun (P : Finset ℕ) => ∏q∈P,(1+1/(q:ℚ))) B)))
+
+end OMA.ResidualGaussian
+
+/- For all balanced supports at one fixed core, the same forced set leaves a dyadic numerator and an odd divisor of five times the core. -/
+namespace OMA.ResidualClosure
+open Finset
+
+theorem canonical_saturated {c U : ℕ} (oc : Odd c) (cu : c≤U) :
+    ∃ T : Finset ℕ, (∀q∈T,q.Prime ∧ q≠2 ∧ ¬q∣c ∧ (q∣5*U ∨ ∃r∈T,q<r ∧ q∣r+1)) ∧
+    (∀q, q.Prime → q≠2 → ¬q∣c → (q∣5*U ∨ ∃r∈T,q∣r+1) → q∈T) ∧
+    (∀q∈T,q≤5*U) ∧
+    (let N:=U*(∏q∈T,(q+1)); let D:=c*(∏q∈T,q)
+     let X:=N/N.gcd D; let h:=D/N.gcd D
+     h∣5*c ∧ Odd h ∧ h≤X ∧ ∀ V k (S : Finset ℕ), 5∣V →
+       (∀q∈S,q.Prime ∧ q≠2 ∧ ¬q∣c) →
+       V*U*(∏q∈S,(q+1))=2^k*c*(∏q∈S,q) →
+       X=2^(X.factorization 2) ∧ 5∣h ∧ h/5∣c ∧
+       (∀q∈S\T,q≠5 ∧ ¬q∣(h/5)) ∧
+       (V/5)*X*(∏q∈S\T,(q+1))=2^k*(h/5)*(∏q∈S\T,q)) := by
+  classical
+  have hc:=oc.pos
+  obtain ⟨T,ct,closed,small⟩:=saturate (c:=c) (Nat.mul_pos (by decide : 0<5) (hc.trans_le cu))
+  refine ⟨T,ct,closed,small,?_⟩
+  intro N D X h
+  let g:=N.gcd D
+  have dp : 0<D := Nat.mul_pos hc (prod_pos (fun q m=>(ct q m).1.pos))
+  have gp : 0<g := Nat.gcd_pos_of_pos_right N dp
+  have H : h*g=D := Nat.div_mul_cancel (Nat.gcd_dvd_right ..)
+  have Z : X*g=N := Nat.div_mul_cancel (Nat.gcd_dvd_left ..)
+  have co : h.Coprime X := (Nat.coprime_div_gcd_div_gcd gp).symm
+  have divs : (∏q∈T,q)∣5*N := by
+    apply Finset.prod_primes_dvd _ (fun q h=>(ct q h).1.prime)
+    intro q h
+    rcases (ct q h).2.2.2 with dv|⟨r,rt,_,dv⟩
+    · exact dv.trans (show 5*U∣5*N by dsimp [N]; rw [←mul_assoc]; exact dvd_mul_right ..)
+    · exact (dv.trans (dvd_prod_of_mem (fun r : ℕ=>r+1) rt)).trans
+        (show (∏r∈T,(r+1))∣5*N by dsimp [N]; rw [←mul_assoc]; exact dvd_mul_left ..)
+  have d5c : h∣5*c := by
+    apply co.dvd_of_dvd_mul_left
+    have dvd : h*g∣(X*(5*c))*g := by
+      rw [H,show X*(5*c)*g=c*(5*(X*g)) by ring,Z]
+      exact Nat.mul_dvd_mul_left c divs
+    exact Nat.dvd_of_mul_dvd_mul_right gp dvd
+  have oh : Odd h := (oc.mul (prod_induction _ Odd (fun _ _=>Odd.mul) odd_one
+      (fun q m=>(ct q m).1.odd_of_ne_two (ct q m).2.1))).of_dvd_nat (show h∣D from H ▸ dvd_mul_right ..)
+  have dn : D≤N := Nat.mul_le_mul cu (prod_le_prod' (fun q _=>Nat.le_succ q))
+  refine ⟨d5c,oh,Nat.div_le_div_right dn,?_⟩
+  intro V k S seed ord flat
+  have sub:=support hc (fun q h=>⟨(ord q h).1,(ord q h).2.1⟩) flat (T:=T) (by
+    intro q qt
+    obtain ⟨p,n2,off,src⟩:=ct q qt
+    exact ⟨p,n2,off,src.imp (fun d=>d.trans (Nat.mul_dvd_mul_right seed U)) id⟩)
+  obtain ⟨hp,hx,ord',eq⟩:=normalize hc cu ord flat sub
+  change 0<h at hp
+  change h≤X at hx
+  change V*X*(∏q∈S\T,(q+1))=2^k*h*(∏q∈S\T,q) at eq
+  have ex (r : ℕ) (pr : r.Prime) (r2 : r≠2) (dn : r∣5*N) : r∉S\T := by
+    intro rm
+    obtain ⟨rs,rt⟩:=mem_sdiff.mp rm
+    apply rt (closed r pr r2 (ord r rs).2.2 ?_)
+    change r∣5*(U*(∏q∈T,(q+1))) at dn
+    rw [←mul_assoc] at dn
+    rcases pr.dvd_mul.mp dn with du|ds
+    · exact Or.inl du
+    · exact Or.inr ((pr.prime.dvd_finsetProd_iff _).mp ds)
+  have no (r : ℕ) (pr : r.Prime) (r2 : r≠2) (dn : r∣5*N) :
+      ¬r∣2^k*(∏q∈S\T,q) := by
+    intro dvd
+    rcases pr.dvd_mul.mp dvd with dv|ds
+    · exact r2 ((Nat.prime_dvd_prime_iff_eq pr Nat.prime_two).mp (pr.dvd_of_dvd_pow dv))
+    · obtain ⟨q,qm,dv⟩:=(pr.prime.dvd_finsetProd_iff _).mp ds
+      exact ex r pr r2 dn ((Nat.prime_dvd_prime_iff_eq pr (ord' q qm).1).mp dv ▸ qm)
+  have pow : X=2^(X.factorization 2) := by
+    apply Nat.eq_of_factorization_eq (hp.trans_le hx).ne' (by positivity)
+    intro r
+    by_cases r2 : r=2
+    · subst r; rw [Nat.factorization_pow_self Nat.prime_two]
+    by_cases pr : r.Prime
+    · have nd : ¬r∣X := by
+        intro dx
+        have dn : r∣5*N := dx.trans ((show X∣N from Z ▸ dvd_mul_right ..).trans (dvd_mul_left ..))
+        have dv : r∣h*(2^k*(∏q∈S\T,q)) := by
+          rw [show h*(2^k*(∏q∈S\T,q))=2^k*h*(∏q∈S\T,q) by ring,←eq]
+          exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_right dx V) _
+        exact (Nat.not_coprime_of_dvd_of_dvd pr.one_lt ((pr.dvd_mul.mp dv).resolve_right (no r pr r2 dn)) dx) co
+      rw [Nat.factorization_eq_zero_of_not_dvd nd,Nat.factorization_eq_zero_of_not_dvd (fun d=>r2
+        ((Nat.prime_dvd_prime_iff_eq pr Nat.prime_two).mp (pr.dvd_of_dvd_pow d)))]
+    · simp [Nat.factorization_eq_zero_of_not_prime _ pr]
+  have five : 5∣h := by
+    have d : 5∣h*(2^k*(∏q∈S\T,q)) := by
+      rw [show h*(2^k*(∏q∈S\T,q))=2^k*h*(∏q∈S\T,q) by ring,←eq]
+      exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_left seed _) _
+    exact (Nat.prime_five.dvd_mul.mp d).resolve_right (no _ Nat.prime_five (by decide) (dvd_mul_right ..))
+  have hz:=Nat.mul_div_cancel' five
+  have vz:=Nat.mul_div_cancel' seed
+  refine ⟨pow,five,Nat.dvd_of_mul_dvd_mul_left (by decide : 0<5) (hz.symm ▸ d5c),?_,?_⟩
+  · intro q qm
+    exact ⟨fun e=>ex 5 Nat.prime_five (by decide) (dvd_mul_right ..) (e ▸ qm),
+      fun d=>(ord' q qm).2.2 (d.trans (show h/5∣h from ⟨5,(Nat.div_mul_cancel five).symm⟩))⟩
+  · apply Nat.eq_of_mul_eq_mul_left (by decide : 0<5)
+    calc _ = (5*(V/5))*X*(∏q∈S\T,(q+1)) := by ring
+         _ = 2^k*(5*(h/5))*(∏q∈S\T,q) := by rw [hz,vz,eq]
+         _ = _ := by ring
+
+end OMA.ResidualClosure
+
+/- Pick the normalized charge and the binary cutoff before any support or index. -/
+namespace OMA.ResidualGaussian
+open Finset
+
+theorem fixed_model_three {c U : ℕ} (oc : Odd c) (cu : c≤U) :
+    ∃T : Finset ℕ, (∀q∈T,q.Prime ∧ q≠2 ∧ ¬q∣c ∧ (q∣5*U ∨ ∃r∈T,q<r ∧ q∣r+1)) ∧
+    (let N:=U*(∏q∈T,(q+1)); let D:=c*(∏q∈T,q); let s:=(N/N.gcd D).factorization 2
+     let d:=(D/N.gcd D)/5
+     ∀ m l (P : Finset ℕ), m=2*l+1 → (30≤l ∧ 32*d^2≤2^l) →
+       (∀q∈P,q.Prime ∧ q≠2 ∧ ¬q∣c) →
+       (4^m+1)*U*(∏q∈P,(q+1))=2^(2*m+1)*c*(∏q∈P,q) →
+       Odd d ∧ d∣c ∧ 5*d<2^s ∧ 2^s<10*d ∧ m.primeFactorsList.length≤(5*d).primeFactorsList.length+1 ∧
+       ∃ L R : Finset ℕ, ∃ e i : ℕ, Disjoint L R ∧ (∀q∈L∪R,(q=3 → 5∣c ∧ ¬3∣c ∧ ¬3∣U) ∧ q∈P\T ∧ q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) ∧
+         e∣d ∧ 1<e ∧ e<d ∧ m=i+Nat.log 2 e ∧ 2^s*e≤10*d*2^(Nat.log 2 e) ∧
+         (((⟨1,1⟩ : GaussianInt)^m-1).norm.natAbs)*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) ∧
+         ((((⟨1,1⟩ : GaussianInt)^m+1).norm.natAbs)/5)*(∏q∈R,(q+1))=2^(2*m+1-s-i)*(d/e)*(∏q∈R,q)) := by
+  classical
+  obtain ⟨T,cert,closed,_,data⟩:=OMA.ResidualClosure.canonical_saturated oc cu
+  refine ⟨T,cert,?_⟩
+  intro N D s d m l P idx lg ord flat
+  let X:=N/N.gcd D
+  let h:=D/N.gcd D
+  obtain ⟨_,oh,le,all⟩:=data
+  change h≤X at le
+  have om : Odd m:=⟨l,idx⟩
+  have five : 5∣4^m+1 := by simpa using om.nat_add_dvd_pow_add_pow 4 1
+  obtain ⟨dy,hd,dc,avoid,eq⟩:=all (4^m+1) (2*m+1) P five ord flat
+  change X=2^s at dy
+  change 5∣h at hd
+  change d∣c at dc
+  have dz : 5*d=h := Nat.mul_div_cancel' hd
+  have od : Odd d := oh.of_dvd_nat (show d∣h from ⟨5,(Nat.div_mul_cancel hd).symm⟩)
+  have gx : 5*d<2^s := by
+    have not5 : ¬5∣(2:ℕ)^s := fun dv=>(by decide : ¬5∣2) (Nat.prime_five.dvd_of_dvd_pow dv)
+    apply lt_of_le_of_ne (dz ▸ dy ▸ le)
+    intro same
+    exact not5 (same ▸ dvd_mul_right ..)
+  let Q:=P\T
+  have qs (q : ℕ) (hq : q∈Q) : q.Prime ∧ q≠2 ∧ ¬q∣d :=
+    ⟨(ord q (sdiff_subset hq)).1,(ord q (sdiff_subset hq)).2.1,(avoid q hq).2⟩
+  change ((4^m+1)/5)*X*(∏q∈Q,(q+1))=2^(2*m+1)*d*(∏q∈Q,q) at eq
+  rw [dy] at eq
+  have ux : 2^s<10*d := by
+    have b : (4^m+1)*2^s*(∏q∈Q,(q+1))=4^m*(10*d)*(∏q∈Q,q) := by
+      calc _ = 5*(((4^m+1)/5)*2^s*(∏q∈Q,(q+1))) := by
+                conv_lhs => rw [←Nat.mul_div_cancel' five]
+                ring
+           _ = _ := by rw [eq,pow_succ,pow_mul]; ring
+    exact (abundance_bound od.pos (fun q h=>(qs q h).1) b).2
+  have cap : 10*d ≤ 32*d^2 := by have := od.pos; nlinarith only [Nat.mul_self_le_mul_self (show 1≤d by omega),Nat.le_mul_self d]
+  have sl : s≤l := (Nat.pow_le_pow_iff_right (by decide : 1<2)).mp (ux.le.trans (cap.trans lg.2))
+  obtain ⟨L,sub,iE,i,ed,one,proper,ix,lt,left,right⟩:=OMA.ResidualGaussian.proper idx lg.1 od
+    lg.2 (by omega : s≤2*m+1) gx qs eq
+  have raw : (4^m+1)*2^s*(∏q∈Q,(q+1))=2^(2*m+1)*(5*d)*(∏q∈Q,q) := by
+    calc _ = 5*(((4^m+1)/5)*2^s*(∏q∈Q,(q+1))) := by
+              conv_lhs => rw [←Nat.mul_div_cancel' five]
+              ring
+         _ = _ := by rw [eq]; ring
+  have charge:=fixed_odd_index_bound om ((by decide : Odd 5).mul od) gx.le
+    (fun q (hq : q∈Q)=>⟨(qs q hq).1,(qs q hq).2.1,fun dv=>((qs q hq).1.dvd_mul.mp dv).elim
+      (fun h=>(avoid q hq).1 ((Nat.prime_dvd_prime_iff_eq (qs q hq).1 Nat.prime_five).mp h)) (qs q hq).2.2⟩) raw
+  refine ⟨od,dc,gx,ux,charge,L,Q\L,iE,i,(Finset.disjoint_left.mpr (fun q hl hr=>(mem_sdiff.mp hr).2 hl)),?_,ed,one,proper,ix,lt,left,right⟩
+  intro q mem
+  have mq : q∈Q := (mem_union.mp mem).elim (fun h=>sub h) (fun hh=>sdiff_subset hh)
+  have th (ee : q=3) : 5∣c ∧ ¬3∣c ∧ ¬3∣U := by
+    subst q
+    have three : ¬3∣c := (ord 3 (sdiff_subset mq)).2.2
+    have noT : 3∉T := (mem_sdiff.mp mq).2
+    have avoid := fun (root : 3∣5*U ∨ ∃r∈T,3∣r+1) => noT (closed 3 Nat.prime_three (by decide) three root)
+    refine ⟨?_,three,fun du=>avoid (Or.inl (dvd_mul_of_dvd_right du 5))⟩
+    by_contra no5
+    have present:=closed 5 Nat.prime_five (by decide) no5 (Or.inl (dvd_mul_right 5 U))
+    exact avoid (Or.inr ⟨5,present,by decide⟩)
+  exact ⟨th,mq,(qs q mq).1,(qs q mq).2.1,(avoid q mq).1,(qs q mq).2.2⟩
+
+end OMA.ResidualGaussian
+
+/- A finite interval for a charged ordinary forest can exclude a proposed Gaussian allocation. -/
+namespace OMA.ResidualAtlas
+open Finset
+
+
+theorem init {Q : Finset ℕ} (pr : ∀q∈Q,q.Prime ∧ q≠2) : Q.filter (·≤2)=∅ := by
+  apply eq_empty_iff_forall_notMem.mpr
+  intro q h
+  obtain ⟨mem,le⟩:=mem_filter.mp h
+  have p:=(pr q mem).1.two_le
+  have n2:=(pr q mem).2
+  omega
+
+
+theorem from_side {d ch : ℕ} {Q : Finset ℕ} {F : Finset ℕ} {C t : ℕ} {x : ℚ}
+    (gap : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) ch x F) (cd : ch∣d) (set : ∀r∈F,r=5 ∨ r∣d)
+    (ord : ∀q∈Q,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d)
+    (flat : C*(∏q∈Q,(q+1))=2^t*ch*(∏q∈Q,q))
+    (close : |(∏q∈Q,(1+1/(q:ℚ)))-x|≤1/1000000000000) : False := by
+  apply gap (fun q h=>⟨(ord q h).1,(ord q h).2.1,fun dv=>(ord q h).2.2.2 (dv.trans cd)⟩) flat _ close
+  intro q qm h
+  exact (set q h).elim (ord q qm).2.2.1 (ord q qm).2.2.2
+
+theorem windows {d s e m l i : ℕ} (idx : m=2*l+1) (big : 50 ≤ l) (sk : s+i ≤ 2*m+1)
+    (ed : e∣d) (one : 0<e) (gap : 5*d < 2^s) (ix : m=i+Nat.log 2 e)
+    {L R : Finset ℕ} (ord : ∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d)
+    (left : (((⟨1,1⟩ : GaussianInt)^m-1).norm.natAbs)*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q))
+    (right : ((((⟨1,1⟩ : GaussianInt)^m+1).norm.natAbs)/5)*(∏q∈R,(q+1))=
+      2^(2*m+1-s-i)*(d/e)*(∏q∈R,q)) : ¬(fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) d s e := by
+  intro block
+  apply block ord left right (OMA.ResidualGaussian.left_window idx big one ix (fun q h=>(ord q (mem_union_left R h)).1) left)
+  apply OMA.ResidualGaussian.right_window idx big ix sk _ (fun q h=>(ord q (mem_union_right L h)).1) right
+  have lo:=Nat.mul_le_mul_right (d/e) (Nat.pow_log_le_self 2 one.ne')
+  have cost : e*(d/e)=d := Nat.mul_div_cancel' ed
+  rw [cost] at lo
+  rw [pow_succ]
+  nlinarith only [lo,gap]
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate0 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 3 (3/2:ℚ) ({3,5}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[7]),(24,[11,13,23]),(32,[13,31]),(46,[31,43]),(109,[43,61,103]),(128,[61,103,127]),(177,[103,127]),(248,[127]),(487,[487]),(512,[]),(307,[]),(149,[127]),(245,[]),(189,[])],
+    [(128,[103,127]),(128,[127]),(203,[]),(163,[]),(128,[127]),(144,[]),(63,[]),(47,[43]),(57,[]),(32,[23,31]),(32,[31]),(61,[61]),(72,[]),(43,[])],
+    [(31,[31]),(35,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,21}:Finset ℕ)) (lo:=(1499999/1000000:ℚ)) (hi:=(1500001/1000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<3 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate1 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 5 (5/4:ℚ) ({5}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(17,[7]),(61,[13,19,31]),(416,[79,103,127]),(2048,[631,1663]),(4101,[1663]),(8192,[8191]),(11384,[]),(2048,[]),(915,[823]),(1266,[]),(969,[]),(128,[31,37,127]),(1176,[223,433,607,991,1063]),(3469,[607,991,1783])],
+    [(16749,[3967,8191]),(34314,[7933,8191,19423]),(122925,[19423,63463]),(413995,[63463,131071,155383]),(1981903,[524287]),(3648091,[1048573]),(6455509,[]),(717164,[155383,524287]),(1695142,[524287,1015423]),(2574067,[1015423,1048573]),(3448166,[1048573]),(5137648,[4194271]),(5854816,[]),(3411541,[])],
+    [(2097152,[]),(1081349,[1015423,1048573]),(1210230,[1048573]),(1368135,[]),(1205687,[]),(524288,[524287]),(766178,[]),(131072,[131071]),(187836,[]),(131072,[16381,19423,126943,131071]),(606335,[126943,131071,524287]),(1504742,[524287]),(2231117,[1048573]),(2834158,[])],
+    [(1797067,[524287,1769281]),(2536914,[1048573,1769281,2031103]),(3177561,[1769281,2031103]),(3114023,[]),(3653927,[]),(2400986,[]),(2831648,[]),(1769281,[]),(885999,[]),(433301,[126943,131071,155383,262111]),(537744,[131071,155383,262111,524287]),(1379778,[155383,262111,524287,1048447]),(5305766,[524287,1048447,4194271]),(38379362,[4194271,16248703,16777183])],
+    [(134217728,[16248703,16777183,33554167,116916223]),(407220590,[33554167,116916223,233803903]),(2446887112,[233803903,1073733343,1108813087,2079833983,2147483647]),(11248135859,[1073733343,2079833983,2147483647,5091590143]),(252775498115,[]),(24496079106,[2147483647,5091590143]),(491363618461,[478830393343]),(537311579281,[]),(36060736897,[]),(28343672580,[5091590143]),(41031780006,[]),(14437641455,[]),(3020493783,[1108813087,2079833983,2147483647]),(3256273515,[2079833983,2147483647])],
+    [(3860724382,[2147483647]),(5648318189,[]),(4605935697,[]),(3436374209,[2147483647]),(4625971287,[]),(3991789383,[]),(2498547702,[2079833983,2147483647]),(2839684944,[2147483647]),(3926886435,[]),(3393028255,[]),(2712855946,[2147483647]),(3537388972,[]),(3154198161,[]),(536870912,[])],
+    [(396967651,[]),(382084448,[33554167,116916223,233803903,259979263]),(2070727814,[233803903,259979263,1073733343,1108813087]),(3897551695,[1073733343,2147483647]),(6118515725,[2147483647,4159668223,5091590143]),(8589934592,[4159668223,5091590143]),(10081892600,[5091590143]),(12074251649,[]),(9722470441,[]),(7173706519,[5091590143]),(8350192182,[]),(6954194729,[]),(5714144342,[4159668223,5091590143]),(6452833505,[5091590143])],
+    [(7214808235,[]),(6303680904,[]),(4004884390,[1073733343,1108813087,2147483647]),(5811106370,[1108813087,2147483647,5091590143]),(8589934592,[2147483647]),(12507567403,[]),(8589934592,[5091590143]),(8589934592,[]),(6421889402,[]),(4774464061,[2147483647]),(7367320854,[]),(5532110192,[5091590143]),(5997572891,[]),(2147483648,[1108813087,2147483647])],
+    [(2147483648,[2147483647]),(2640876847,[]),(2570783503,[]),(2043652982,[]),(525082843,[259979263]),(536870912,[]),(368601343,[259979263]),(429495696,[]),(435410342,[]),(196050009,[116916223]),(227895384,[]),(145528109,[]),(47785029,[16777183]),(62656669,[])],
+    [(47418968,[]),(8388608,[2096893,4194271]),(13845121,[4194271]),(20667319,[16248703]),(23679157,[]),(10408518,[]),(6074147,[]),(2219627,[524221,524287]),(3849602,[524287]),(12519017,[1048573,4194271,8662657]),(135311625,[16248703,67108351,116916223]),(442138691,[67108351,116916223]),(730349863,[116916223,536866807,554410111,636452863]),(1523355183,[536866807,636452863])],
+    [(1995115515,[636452863]),(2185307140,[2079833983,2147477503,2147483647]),(2395012934,[2147477503,2147483647]),(2640409998,[2147483647]),(3432140198,[]),(3080477428,[]),(2387795337,[2147483647]),(3070246098,[]),(2785760488,[]),(1902907189,[]),(823733280,[554410111,636452863]),(783447120,[]),(923317413,[]),(683678281,[])],
+    [(807576502,[]),(536870912,[]),(162639307,[116916223]),(183965086,[]),(149754695,[]),(16663860,[8662657,16248703]),(16537583,[16248703]),(18411463,[16777183,17325313]),(20681020,[17325313]),(23484314,[]),(20600679,[]),(18221079,[16777183]),(20034287,[]),(11860937,[])],
+    [(4619096,[1048573,4194271]),(7298228,[4194271]),(8388608,[]),(5085843,[]),(2097152,[1048447,1048573]),(2198088,[1048573,2096893]),(2663345,[2096893]),(2978616,[]),(2408481,[]),(2198042,[]),(1588877,[]),(947724,[262111,524287]),(1729315,[524221,524287]),(2110036,[524287])],
+    [(5307702,[1048573]),(8388608,[]),(2637378,[1048573]),(3523648,[]),(1530473,[1048447,1048573]),(1792070,[1048573]),(2097152,[2096893]),(2097152,[]),(1792034,[]),(723210,[524221,524287]),(873915,[524287]),(1379909,[1048573]),(1589021,[]),(1092365,[1048573])],
+    [(1219398,[]),(771033,[]),(661155,[155383,262111,524287]),(1150831,[262111,524287,1048447]),(2051616,[524221,524287,1769281,2031103]),(2475553,[524287,1769281,2031103]),(5628119,[1048573,1769281,2031103,4194271]),(8388608,[1769281,2031103,4194271,7077127]),(11344371,[4194271]),(15550308,[14154247]),(17469571,[]),(12573971,[4194271]),(16761367,[16248823]),(18337713,[])],
+    [(9931512,[7077127]),(9372291,[]),(8388608,[]),(6381825,[4194271]),(7527119,[]),(7317930,[4194271]),(8388608,[]),(6336698,[]),(2302622,[]),(2819158,[]),(2970487,[1048573,1769281,2031103]),(3888447,[1769281,2031103]),(3966894,[]),(4626556,[4194271])],
+    [(5094889,[]),(2878079,[]),(3382761,[]),(1856577,[]),(2097152,[]),(1769383,[1048447,1048573,1769281]),(2058942,[1048573,1769281,2031103]),(2097152,[1769281,2031103,2096893]),(2097152,[2096893]),(2097152,[]),(2199776,[2096893]),(2410508,[]),(2193565,[]),(1900045,[])],
+    [(2097152,[2096893]),(2097152,[]),(2058902,[1769281,2031103]),(1900003,[]),(2097152,[]),(1769281,[]),(1292727,[]),(884182,[524221,524287]),(1063569,[524287]),(1601077,[1048573]),(1834504,[1769281]),(1769281,[]),(1276250,[1048573]),(1420309,[])],
+    [(907873,[]),(524288,[262111,524287]),(639815,[524221,524287]),(754999,[524287]),(1150922,[1048573]),(1292823,[]),(943728,[]),(693893,[]),(524288,[524221,524287]),(524288,[524287]),(661185,[]),(587132,[]),(131072,[131071]),(183689,[])],
+    [(160469,[]),(48633,[]),(32768,[16381,19423]),(32816,[19423]),(41602,[]),(32768,[]),(8192,[1783,7927,8191]),(13792,[7927,8191]),(19423,[8191]),(32768,[16381]),(41139,[]),(25561,[16381]),(31754,[]),(8192,[8191])],
+    [(10702,[]),(9157,[]),(5133,[3967]),(6545,[]),(1430,[607]),(2048,[1213]),(2804,[]),(1736,[991,1213]),(2048,[1213]),(2202,[]),(2048,[]),(1465,[1063]),(1268,[]),(1063,[])],
+    [(512,[127,223]),(2048,[1777]),(2048,[]),(701,[]),(244,[151,223]),(334,[223]),(444,[]),(299,[]),(128,[61,79,127]),(168,[79,127,139]),(260,[127,157,223]),(512,[157,223,487]),(599,[223,313,487]),(900,[313,487])],
+    [(1404,[487]),(2048,[1783]),(2048,[]),(1170,[]),(787,[487]),(985,[]),(708,[]),(525,[487]),(607,[]),(512,[]),(358,[223,313]),(487,[313,487]),(512,[487]),(523,[])],
+    [(512,[]),(441,[]),(322,[]),(287,[139,223]),(290,[277]),(351,[]),(342,[]),(141,[]),(153,[127]),(254,[157,223]),(318,[223,313]),(386,[313]),(456,[]),(364,[])],
+    [(296,[]),(182,[139]),(163,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,17,31,71,89,4233723448168536515,310258318949799677149,982295677400247293330542,81982361475662457803123481}:Finset ℕ)) (lo:=(1249999999999/1000000000000:ℚ)) (hi:=(1250000000001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<25 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate2 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 7 (7/4:ℚ) ({5,7}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[3]),(24,[11,13,23]),(32,[13,31]),(46,[31,43]),(109,[43,61,103]),(128,[61,103,127]),(177,[103,127]),(248,[127]),(487,[487]),(512,[]),(307,[]),(149,[127]),(245,[]),(189,[])],
+    [(128,[103,127]),(128,[127]),(203,[]),(163,[]),(128,[127]),(144,[]),(63,[]),(47,[43]),(57,[]),(32,[23,31]),(32,[31]),(61,[61]),(72,[]),(43,[])],
+    [(31,[31]),(35,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,21}:Finset ℕ)) (lo:=(1749999/1000000:ℚ)) (hi:=(1750001/1000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<3 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate3 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 9 (9/8:ℚ) ({3,5}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(43,[11,17,23,31]),(161,[43,47,127,131]),(634,[191,257,383]),(2048,[]),(823,[]),(1079,[]),(512,[127]),(3977,[751,1033]),(13250,[6007,8191]),(20951,[8191]),(34339,[16381]),(46531,[]),(24187,[16381]),(29661,[])],
+    [(7391,[]),(352,[131,191,263]),(424,[]),(508,[]),(302,[]),(131,[]),(55,[31]),(174,[61,67,127]),(512,[127,271,487]),(1815,[271,487,1087]),(8192,[1951,8191]),(12372,[8191]),(22044,[15607,16381]),(26770,[16381])],
+    [(32768,[]),(26502,[]),(9140,[]),(2549,[1087]),(4181,[]),(2048,[1951]),(2048,[]),(536,[487]),(739,[541]),(1122,[]),(512,[]),(489,[127]),(1263,[991]),(1603,[])],
+    [(396,[271]),(512,[]),(78,[31,47]),(160,[47,61,127,137]),(363,[61,127]),(1278,[367,487,751]),(2048,[487,733,751,1951]),(5871,[733,751]),(309739,[131071,137803]),(524288,[137803,524287]),(683637,[524287]),(1164612,[1048573]),(1352365,[]),(707917,[])],
+    [(330184,[]),(131072,[131071]),(180196,[]),(3509,[751,1951]),(9173,[1951,6007,8191]),(32768,[6007,8191,15607]),(131072,[15607,131071]),(2510994,[499423,524287]),(9154648,[8806261]),(8806261,[]),(10661507,[8806261]),(9422001,[]),(149624,[]),(90589,[15607,16381])],
+    [(193210,[131071]),(296065,[262111]),(333764,[]),(180046,[131071]),(271712,[249727]),(304884,[]),(41007,[]),(12303,[8191]),(21882,[16381]),(26267,[]),(15036,[]),(5010,[]),(3443,[1951]),(4877,[])],
+    [(2343,[]),(2048,[751,1471]),(2487,[1471]),(3463,[]),(2048,[]),(1784,[1471]),(2048,[1951]),(2048,[]),(611,[367]),(770,[733,751]),(887,[751]),(1040,[991]),(1197,[]),(883,[])],
+    [(282,[127,137,191]),(512,[137,191,367,383,487]),(565,[487,547]),(700,[547]),(889,[]),(682,[]),(631,[367,487]),(804,[487,733]),(1012,[733]),(1222,[]),(931,[]),(753,[]),(527,[383,487]),(637,[487])],
+    [(761,[733]),(874,[]),(610,[]),(523,[487]),(604,[]),(512,[]),(285,[]),(373,[367]),(448,[]),(269,[137,191]),(267,[]),(327,[]),(137,[]),(128,[127])],
+    [(149,[]),(97,[47,61,71]),(128,[61,127]),(141,[127]),(229,[191]),(269,[]),(157,[]),(128,[71,127]),(125,[]),(143,[]),(83,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,17,19,23,296335,863753,4652454,70492079}:Finset ℕ)) (lo:=(1124999999999/1000000000000:ℚ)) (hi:=(1125000000001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<10 at lim
+    interval_cases i <;> decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate4 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 11 (11/8:ℚ) ({5,11}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(10,[3,7]),(161,[43,47,127,131]),(634,[191,257,383]),(2048,[]),(823,[]),(1079,[]),(512,[127]),(3979,[751,1033]),(13271,[6007,8191]),(21005,[8191]),(34446,[16381]),(46729,[]),(24240,[16381]),(29741,[])],
+    [(7401,[]),(352,[131,191,263]),(424,[]),(508,[]),(302,[]),(131,[]),(32,[13,31]),(46,[31,43]),(109,[43,61,103]),(128,[61,103,127]),(177,[103,127]),(248,[127]),(487,[487]),(512,[])],
+    [(307,[]),(149,[127]),(245,[]),(189,[]),(128,[103,127]),(128,[127]),(203,[]),(163,[]),(128,[127]),(144,[]),(63,[]),(47,[43]),(57,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,17,19,23,41,114,3565,4403,81631}:Finset ℕ)) (lo:=(1374999/1000000:ℚ)) (hi:=(1375001/1000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<3 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate5 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 15 (15/8:ℚ) ({3,5}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[7]),(16,[11,13]),(20,[13,19]),(26,[19]),(32,[31]),(36,[]),(24,[]),(19,[19]),(23,[23]),(27,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3,5}:Finset ℕ)) (lo:=(1874999/1000000:ℚ)) (hi:=(1875001/1000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate6 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 17 (17/16:ℚ) ({5,17}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(55,[31]),(174,[61,67,127]),(512,[127,271,487]),(1816,[271,487,1087]),(8192,[1951,8191]),(12396,[8191]),(22101,[15607,16381]),(26855,[16381]),(32768,[]),(26584,[]),(9150,[]),(2550,[1087]),(4184,[]),(2048,[1951])],
+    [(2048,[]),(536,[487]),(739,[541]),(1122,[]),(512,[]),(489,[127]),(1263,[991]),(1604,[]),(396,[271]),(512,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,17,23,37,1221,1810,4277,16031}:Finset ℕ)) (lo:=(1062499/1000000:ℚ)) (hi:=(1062501/1000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate7 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 19 (19/16:ℚ) ({5,19}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(28,[7]),(128,[31,37,127]),(1176,[223,433,607,991,1063]),(3469,[607,991,1783]),(16749,[3967,8191]),(34314,[7933,8191,19423]),(122925,[19423,63463]),(413995,[63463,131071,155383]),(1981903,[524287]),(3648091,[1048573]),(6455509,[]),(717164,[155383,524287]),(1695142,[524287,1015423]),(2574067,[1015423,1048573])],
+    [(3448166,[1048573]),(5137648,[4194271]),(5854816,[]),(3411541,[]),(2097152,[]),(1081349,[1015423,1048573]),(1210230,[1048573]),(1368135,[]),(1205687,[]),(524288,[524287]),(766178,[]),(131072,[131071]),(187836,[]),(131072,[16381,19423,126943,131071])],
+    [(606335,[126943,131071,524287]),(1504742,[524287]),(2231117,[1048573]),(2834158,[]),(1797067,[524287,1769281]),(2536914,[1048573,1769281,2031103]),(3177561,[1769281,2031103]),(3114023,[]),(3653927,[]),(2400986,[]),(2831649,[]),(1769281,[]),(885999,[]),(433301,[126943,131071,155383,262111])],
+    [(537744,[131071,155383,262111,524287]),(1379778,[155383,262111,524287,1048447]),(5305766,[524287,1048447,4194271]),(38379367,[4194271,16248703,16777183]),(134217728,[16248703,16777183,33554167,116916223]),(407221172,[33554167,116916223,233803903]),(2446908120,[233803903,1073733343,1108813087,2079833983,2147483647]),(11248668602,[1073733343,2079833983,2147483647,5091590143]),(253044818241,[]),(24498605927,[2147483647,5091590143]),(492212233141,[478830393343]),(538326488248,[]),(36066212999,[]),(28346491680,[5091590143])],
+    [(41037688250,[]),(14438519173,[]),(3020525795,[1108813087,2079833983,2147483647]),(3256318161,[2079833983,2147483647]),(3860787142,[2147483647]),(5648430133,[]),(4606010136,[]),(3436415644,[2147483647]),(4626035648,[]),(3991837306,[]),(2498573987,[2079833983,2147483647]),(2839718897,[2147483647]),(3926940543,[]),(3393068651,[])],
+    [(2712881770,[2147483647]),(3537426606,[]),(3154228083,[]),(536870912,[]),(396968315,[]),(382084960,[33554167,116916223,233803903,259979263]),(2070742859,[233803903,259979263,1073733343,1108813087]),(3897615658,[1073733343,2147483647]),(6118673355,[2147483647,4159668223,5091590143]),(8589934592,[4159668223,5091590143]),(10082249260,[5091590143]),(12074763206,[]),(9722802124,[]),(7173923208,[5091590143])],
+    [(8350485774,[]),(6954398360,[]),(5714258911,[4159668223,5091590143]),(6452979610,[5091590143]),(7214990883,[]),(6303820333,[]),(4004940668,[1073733343,1108813087,2147483647]),(5811224860,[1108813087,2147483647,5091590143]),(8589934592,[2147483647]),(12508116336,[]),(8589934592,[5091590143]),(8589934592,[]),(6422034109,[]),(4774560044,[2147483647])],
+    [(7367511306,[]),(5532202236,[5091590143]),(5997681076,[]),(2147483648,[1108813087,2147483647]),(2147483648,[2147483647]),(2640901318,[]),(2570803380,[]),(2043670568,[]),(525083810,[259979263]),(536870912,[]),(368601915,[259979263]),(429496473,[]),(435411007,[]),(196050144,[116916223])],
+    [(227895567,[]),(145528184,[]),(47785037,[16777183]),(62656683,[]),(47418976,[]),(8388608,[2096893,4194271]),(13845122,[4194271]),(20667321,[16248703]),(23679160,[]),(10408518,[]),(6074147,[]),(2219627,[524221,524287]),(3849602,[524287]),(12519018,[1048573,4194271,8662657])],
+    [(135311689,[16248703,67108351,116916223]),(442139377,[67108351,116916223]),(730351734,[116916223,536866807,554410111,636452863]),(1523363326,[536866807,636452863]),(1995129482,[636452863]),(2185323896,[2079833983,2147477503,2147483647]),(2395033061,[2147477503,2147483647]),(2640434461,[2147483647]),(3432175626,[]),(3080505968,[]),(2387815343,[2147483647]),(3070274449,[]),(2785783828,[]),(1902919894,[])],
+    [(823735661,[554410111,636452863]),(783449705,[]),(923320405,[]),(683680249,[]),(807578790,[]),(536870912,[]),(162639400,[116916223]),(183965205,[]),(149754774,[]),(16663861,[8662657,16248703]),(16537585,[16248703]),(18411464,[16777183,17325313]),(20681022,[17325313]),(23484317,[])],
+    [(20600681,[]),(18221080,[16777183]),(20034288,[]),(11860938,[]),(4619096,[1048573,4194271]),(7298229,[4194271]),(8388608,[]),(5085843,[]),(2097152,[1048447,1048573]),(2198088,[1048573,2096893]),(2663345,[2096893]),(2978616,[]),(2408481,[]),(2198042,[])],
+    [(1588877,[]),(947724,[262111,524287]),(1729315,[524221,524287]),(2110036,[524287]),(5307702,[1048573]),(8388608,[]),(2637378,[1048573]),(3523648,[]),(1530473,[1048447,1048573]),(1792070,[1048573]),(2097152,[2096893]),(2097152,[]),(1792034,[]),(723210,[524221,524287])],
+    [(873915,[524287]),(1379909,[1048573]),(1589021,[]),(1092365,[1048573]),(1219398,[]),(771033,[]),(661155,[155383,262111,524287]),(1150831,[262111,524287,1048447]),(2051616,[524221,524287,1769281,2031103]),(2475553,[524287,1769281,2031103]),(5628119,[1048573,1769281,2031103,4194271]),(8388608,[1769281,2031103,4194271,7077127]),(11344371,[4194271]),(15550309,[14154247])],
+    [(17469572,[]),(12573971,[4194271]),(16761368,[16248823]),(18337714,[]),(9931513,[7077127]),(9372292,[]),(8388608,[]),(6381825,[4194271]),(7527119,[]),(7317930,[4194271]),(8388608,[]),(6336698,[]),(2302622,[]),(2819158,[])],
+    [(2970487,[1048573,1769281,2031103]),(3888447,[1769281,2031103]),(3966894,[]),(4626556,[4194271]),(5094889,[]),(2878079,[]),(3382761,[]),(1856577,[]),(2097152,[]),(1769383,[1048447,1048573,1769281]),(2058942,[1048573,1769281,2031103]),(2097152,[1769281,2031103,2096893]),(2097152,[2096893]),(2097152,[])],
+    [(2199776,[2096893]),(2410508,[]),(2193565,[]),(1900045,[]),(2097152,[2096893]),(2097152,[]),(2058902,[1769281,2031103]),(1900003,[]),(2097152,[]),(1769281,[]),(1292727,[]),(884182,[524221,524287]),(1063569,[524287]),(1601077,[1048573])],
+    [(1834504,[1769281]),(1769281,[]),(1276250,[1048573]),(1420309,[]),(907873,[]),(524288,[262111,524287]),(639815,[524221,524287]),(754999,[524287]),(1150922,[1048573]),(1292823,[]),(943728,[]),(693893,[]),(524288,[524221,524287]),(524288,[524287])],
+    [(661185,[]),(587132,[]),(131072,[131071]),(183689,[]),(160469,[]),(48633,[]),(32768,[16381,19423]),(32816,[19423]),(41602,[]),(32768,[]),(8192,[1783,7927,8191]),(13792,[7927,8191]),(19423,[8191]),(32768,[16381])],
+    [(41139,[]),(25561,[16381]),(31754,[]),(8192,[8191]),(10702,[]),(9157,[]),(5133,[3967]),(6545,[]),(1430,[607]),(2048,[1213]),(2804,[]),(1736,[991,1213]),(2048,[1213]),(2202,[])],
+    [(2048,[]),(1465,[1063]),(1268,[]),(1063,[]),(512,[127,223]),(2048,[1777]),(2048,[]),(701,[]),(244,[151,223]),(334,[223]),(444,[]),(299,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,17,31,37,71,89,5377973028754627465,1538089113091560101611,2211700601239162186449558,5782053740576992115033641}:Finset ℕ)) (lo:=(1187499999999/1000000000000:ℚ)) (hi:=(1187500000001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<21 at lim
+    interval_cases i <;> decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate8 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 21 (21/16:ℚ) ({3,5,7}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(24,[11,13,23]),(32,[13,31]),(46,[31,43]),(109,[43,61,103]),(128,[61,103,127]),(177,[103,127]),(248,[127]),(487,[487]),(512,[]),(307,[]),(149,[127]),(245,[]),(189,[]),(128,[103,127])],
+    [(128,[127]),(203,[]),(163,[]),(128,[127]),(144,[]),(63,[]),(47,[43]),(57,[]),(32,[23,31]),(32,[31]),(61,[61]),(72,[]),(43,[]),(31,[31])],
+    [(35,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,21}:Finset ℕ)) (lo:=(1312499/1000000:ℚ)) (hi:=(1312501/1000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<3 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate9 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 23 (23/16:ℚ) ({5,23}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[3,7]),(78,[31,47]),(160,[47,61,127,137]),(363,[61,127]),(1278,[367,487,751]),(2048,[487,733,751,1951]),(5871,[733,751]),(309739,[131071,137803]),(524288,[137803,524287]),(683637,[524287]),(1164612,[1048573]),(1352365,[]),(707917,[]),(330184,[])],
+    [(131072,[131071]),(180196,[]),(3509,[751,1951]),(9173,[1951,6007,8191]),(32768,[6007,8191,15607]),(131072,[15607,131071]),(2510994,[499423,524287]),(9154645,[8806261]),(8806261,[]),(10661504,[8806261]),(9421998,[]),(149624,[]),(90589,[15607,16381]),(193210,[131071])],
+    [(296065,[262111]),(333764,[]),(180046,[131071]),(271712,[249727]),(304884,[]),(41007,[]),(12303,[8191]),(21882,[16381]),(26267,[]),(15036,[]),(5010,[]),(3443,[1951]),(4877,[]),(2343,[])],
+    [(2048,[751,1471]),(2487,[1471]),(3463,[]),(2048,[]),(1784,[1471]),(2048,[1951]),(2048,[]),(611,[367]),(770,[733,751]),(887,[751]),(1040,[991]),(1197,[]),(883,[]),(282,[127,137,191])],
+    [(512,[137,191,367,383,487]),(565,[487,547]),(700,[547]),(889,[]),(682,[]),(631,[367,487]),(804,[487,733]),(1012,[733]),(1222,[]),(931,[]),(753,[]),(527,[383,487]),(637,[487]),(761,[733])],
+    [(874,[]),(610,[]),(523,[487]),(604,[]),(512,[]),(285,[]),(373,[367]),(448,[]),(269,[137,191]),(267,[]),(327,[]),(137,[]),(128,[127]),(149,[])],
+    [(31,[13,31]),(32,[31]),(61,[61]),(72,[]),(35,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,17,19,23,74555,743699,1002174,1510698581}:Finset ℕ)) (lo:=(1437499999999/1000000000000:ℚ)) (hi:=(1437500000001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<7 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate10 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 27 (27/16:ℚ) ({3,5}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(15,[7,11]),(28,[11,13,17,23]),(32,[13,17,23,31]),(40,[17,23,31]),(41,[31]),(69,[43,61,67]),(87,[61,67]),(105,[67,103]),(128,[103,127]),(128,[127]),(161,[]),(140,[]),(120,[]),(103,[103])],
+    [(117,[]),(81,[67]),(95,[]),(80,[]),(50,[31,43,47]),(77,[43,47,61]),(93,[47,61]),(116,[61,103]),(128,[103,127]),(128,[127]),(170,[]),(150,[]),(128,[127]),(139,[])],
+    [(110,[103]),(123,[]),(92,[61]),(108,[103]),(120,[]),(88,[]),(58,[47]),(68,[]),(57,[]),(58,[43,47]),(67,[47,61]),(78,[61]),(89,[]),(75,[71])],
+    [(71,[]),(66,[61]),(74,[]),(32,[31]),(43,[43]),(48,[]),(34,[31]),(49,[41,43,47]),(45,[43]),(51,[]),(56,[47]),(63,[61]),(70,[]),(55,[])],
+    [(41,[41]),(41,[]),(32,[17,23,31]),(32,[23,31]),(32,[31]),(50,[]),(40,[]),(33,[31]),(46,[]),(39,[]),(26,[23]),(32,[31]),(35,[]),(32,[31])],
+    [(35,[]),(18,[17]),(17,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,33}:Finset ℕ)) (lo:=(1687499/1000000:ℚ)) (hi:=(1687501/1000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<6 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate11 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 31 (31/16:ℚ) ({5,31}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[3,7]),(15,[7,11]),(32,[11,13,23]),(47,[13,43]),(109,[43,61,103]),(128,[61,103,127]),(177,[103,127]),(248,[127]),(487,[487]),(512,[]),(307,[]),(149,[127]),(245,[]),(189,[])],
+    [(128,[103,127]),(128,[127]),(203,[]),(163,[]),(128,[127]),(144,[]),(57,[]),(43,[23]),(61,[61]),(72,[]),(35,[]),(22,[]),(10,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,21}:Finset ℕ)) (lo:=(1937499/1000000:ℚ)) (hi:=(1937501/1000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate12 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 33 (33/32:ℚ) ({3,5,11}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(161,[43,47,127,131]),(634,[191,257,383]),(2048,[]),(823,[]),(1079,[]),(512,[127]),(3980,[751,1033]),(13279,[6007,8191]),(21023,[8191]),(34482,[16381]),(46795,[]),(24258,[16381]),(29768,[]),(7405,[])],
+    [(352,[131,191,263]),(424,[]),(508,[]),(302,[]),(131,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,17,19,23,41,1311,2387,3145,14842}:Finset ℕ)) (lo:=(1031249/1000000:ℚ)) (hi:=(1031251/1000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate13 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 35 (35/32:ℚ) ({5,7}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(61,[13,19,31]),(416,[79,103,127]),(2048,[631,1663]),(4101,[1663]),(8192,[8191]),(11384,[]),(2048,[]),(915,[823]),(1266,[]),(969,[]),(128,[31,37,127]),(1176,[223,433,607,991,1063]),(3469,[607,991,1783]),(16749,[3967,8191])],
+    [(34314,[7933,8191,19423]),(122925,[19423,63463]),(413995,[63463,131071,155383]),(1981903,[524287]),(3648091,[1048573]),(6455510,[]),(717164,[155383,524287]),(1695142,[524287,1015423]),(2574067,[1015423,1048573]),(3448166,[1048573]),(5137648,[4194271]),(5854816,[]),(3411541,[]),(2097152,[])],
+    [(1081349,[1015423,1048573]),(1210230,[1048573]),(1368135,[]),(1205687,[]),(524288,[524287]),(766178,[]),(131072,[131071]),(187836,[]),(131072,[16381,19423,126943,131071]),(606335,[126943,131071,524287]),(1504742,[524287]),(2231117,[1048573]),(2834159,[]),(1797067,[524287,1769281])],
+    [(2536914,[1048573,1769281,2031103]),(3177561,[1769281,2031103]),(3114023,[]),(3653927,[]),(2400986,[]),(2831649,[]),(1769281,[]),(885999,[]),(433301,[126943,131071,155383,262111]),(537744,[131071,155383,262111,524287]),(1379778,[155383,262111,524287,1048447]),(5305766,[524287,1048447,4194271]),(38379376,[4194271,16248703,16777183]),(134217728,[16248703,16777183,33554167,116916223])],
+    [(407222170,[33554167,116916223,233803903]),(2446944135,[233803903,1073733343,1108813087,2079833983,2147483647]),(11249581994,[1073733343,2079833983,2147483647,5091590143]),(253507847514,[]),(24502938831,[2147483647,5091590143]),(493673840983,[478830393343]),(540075281208,[]),(36075604473,[]),(28351325729,[5091590143]),(41047820627,[]),(14440024082,[]),(3020580675,[1108813087,2079833983,2147483647]),(3256394700,[2079833983,2147483647]),(3860894734,[2147483647])],
+    [(5648622048,[]),(4606137750,[]),(3436486677,[2147483647]),(4626145984,[]),(3991919464,[]),(2498619050,[2079833983,2147483647]),(2839777105,[2147483647]),(3927033302,[]),(3393137903,[]),(2712926039,[2147483647]),(3537491123,[]),(3154279379,[]),(536870912,[]),(396969452,[])],
+    [(382085838,[33554167,116916223,233803903,259979263]),(2070768652,[233803903,259979263,1073733343,1108813087]),(3897725314,[1073733343,2147483647]),(6118943598,[2147483647,4159668223,5091590143]),(8589934592,[4159668223,5091590143]),(10082860737,[5091590143]),(12075640262,[]),(9723370776,[]),(7174294705,[5091590143]),(8350989123,[]),(6954747468,[]),(5714455325,[4159668223,5091590143]),(6453230092,[5091590143]),(7215304016,[])],
+    [(6304059368,[]),(4005037149,[1073733343,1108813087,2147483647]),(5811427997,[1108813087,2147483647,5091590143]),(8589934592,[2147483647]),(12509057478,[]),(8589934592,[5091590143]),(8589934592,[]),(6422282194,[]),(4774724595,[2147483647]),(7367837818,[]),(5532360033,[5091590143]),(5997866545,[]),(2147483648,[1108813087,2147483647]),(2147483648,[2147483647])],
+    [(2640943270,[]),(2570837454,[]),(2043700715,[]),(525085468,[259979263]),(536870912,[]),(368602896,[259979263]),(429497804,[]),(435412147,[]),(196050375,[116916223]),(227895879,[]),(145528311,[]),(47785051,[16777183]),(62656706,[]),(47418990,[])],
+    [(8388608,[2096893,4194271]),(13845123,[4194271]),(20667324,[16248703]),(23679164,[]),(10408519,[]),(6074147,[]),(2219627,[524221,524287]),(3849603,[524287]),(12519019,[1048573,4194271,8662657]),(135311799,[16248703,67108351,116916223]),(442140553,[67108351,116916223]),(730354943,[116916223,536866807,554410111,636452863]),(1523377285,[536866807,636452863]),(1995153425,[636452863])],
+    [(2185352622,[2079833983,2147477503,2147483647]),(2395067565,[2147477503,2147483647]),(2640476398,[2147483647]),(3432236360,[]),(3080554894,[]),(2387849639,[2147483647]),(3070323051,[]),(2785823841,[]),(1902941675,[]),(823739743,[554410111,636452863]),(783454135,[]),(923325533,[]),(683683623,[]),(807582713,[])],
+    [(536870912,[]),(162639559,[116916223]),(183965408,[]),(149754909,[]),(16663862,[8662657,16248703]),(16537587,[16248703]),(18411467,[16777183,17325313]),(20681025,[17325313]),(23484321,[]),(20600684,[]),(18221082,[16777183]),(20034291,[]),(11860939,[]),(4619096,[1048573,4194271])],
+    [(7298229,[4194271]),(8388608,[]),(5085844,[]),(2097152,[1048447,1048573]),(2198088,[1048573,2096893]),(2663345,[2096893]),(2978616,[]),(2408481,[]),(2198042,[]),(1588877,[]),(947724,[262111,524287]),(1729315,[524221,524287]),(2110036,[524287]),(5307703,[1048573])],
+    [(8388608,[]),(2637378,[1048573]),(3523648,[]),(1530473,[1048447,1048573]),(1792070,[1048573]),(2097152,[2096893]),(2097152,[]),(1792034,[]),(723210,[524221,524287]),(873915,[524287]),(1379909,[1048573]),(1589021,[]),(1092365,[1048573]),(1219398,[])],
+    [(771033,[]),(661155,[155383,262111,524287]),(1150831,[262111,524287,1048447]),(2051616,[524221,524287,1769281,2031103]),(2475553,[524287,1769281,2031103]),(5628119,[1048573,1769281,2031103,4194271]),(8388608,[1769281,2031103,4194271,7077127]),(11344372,[4194271]),(15550311,[14154247]),(17469575,[]),(12573972,[4194271]),(16761370,[16248823]),(18337716,[]),(9931513,[7077127])],
+    [(9372292,[]),(8388608,[]),(6381825,[4194271]),(7527119,[]),(7317930,[4194271]),(8388608,[]),(6336698,[]),(2302622,[]),(2819158,[]),(2970487,[1048573,1769281,2031103]),(3888447,[1769281,2031103]),(3966894,[]),(4626556,[4194271]),(5094889,[])],
+    [(2878079,[]),(3382761,[]),(1856577,[]),(2097152,[]),(1769383,[1048447,1048573,1769281]),(2058942,[1048573,1769281,2031103]),(2097152,[1769281,2031103,2096893]),(2097152,[2096893]),(2097152,[]),(2199776,[2096893]),(2410508,[]),(2193565,[]),(1900045,[]),(2097152,[2096893])],
+    [(2097152,[]),(2058902,[1769281,2031103]),(1900003,[]),(2097152,[]),(1769281,[]),(1292727,[]),(884182,[524221,524287]),(1063569,[524287]),(1601077,[1048573]),(1834504,[1769281]),(1769281,[]),(1276250,[1048573]),(1420309,[]),(907873,[])],
+    [(524288,[262111,524287]),(639815,[524221,524287]),(754999,[524287]),(1150922,[1048573]),(1292823,[]),(943728,[]),(693893,[]),(524288,[524221,524287]),(524288,[524287]),(661185,[]),(587132,[]),(131072,[131071]),(183689,[]),(160469,[])],
+    [(48633,[]),(32768,[16381,19423]),(32816,[19423]),(41602,[]),(32768,[]),(8192,[1783,7927,8191]),(13792,[7927,8191]),(19423,[8191]),(32768,[16381]),(41139,[]),(25561,[16381]),(31754,[]),(8192,[8191]),(10702,[])],
+    [(9157,[]),(5133,[3967]),(6545,[]),(1430,[607]),(2048,[1213]),(2804,[]),(1736,[991,1213]),(2048,[1213]),(2202,[]),(2048,[]),(1465,[1063]),(1268,[]),(1063,[]),(512,[127,223])],
+    [(2048,[1777]),(2048,[]),(701,[]),(244,[151,223]),(334,[223]),(444,[]),(299,[]),(128,[61,79,127]),(168,[79,127,139]),(260,[127,157,223]),(512,[157,223,487]),(599,[223,313,487]),(900,[313,487]),(1404,[487])],
+    [(2048,[1783]),(2048,[]),(1170,[]),(787,[487]),(985,[]),(708,[]),(525,[487]),(607,[]),(512,[]),(358,[223,313]),(487,[313,487]),(512,[487]),(523,[]),(512,[])],
+    [(441,[]),(322,[]),(287,[139,223]),(290,[277]),(351,[]),(342,[]),(141,[]),(153,[127]),(254,[157,223]),(318,[223,313]),(386,[313]),(456,[]),(364,[]),(296,[])],
+    [(182,[139]),(163,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,17,31,71,89,4233723448168536515,310258318949799677149,982295677400247293330542,81982361475662457803123481}:Finset ℕ)) (lo:=(1093749999999/1000000000000:ℚ)) (hi:=(1093750000001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<25 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate14 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 37 (37/32:ℚ) ({5,37}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(32,[7,31]),(512,[127,223]),(2048,[1777]),(2048,[]),(701,[]),(45,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,23,55,69}:Finset ℕ)) (lo:=(1156249/1000000:ℚ)) (hi:=(1156251/1000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate15 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 43 (43/32:ℚ) ({5,43}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(11,[3,7]),(634,[191,257,383]),(2048,[]),(823,[]),(1079,[]),(32,[13,31]),(63,[31]),(128,[61,103,127]),(177,[103,127]),(248,[127]),(487,[487]),(512,[]),(307,[]),(149,[127])],
+    [(245,[]),(189,[]),(57,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,23,33,115}:Finset ℕ)) (lo:=(1343749/1000000:ℚ)) (hi:=(1343751/1000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate16 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 47 (47/32:ℚ) ({5,47}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[3,7]),(55,[11,23,31]),(512,[127]),(3977,[751,1033]),(13250,[6007,8191]),(20951,[8191]),(34339,[16381]),(46531,[]),(24187,[16381]),(29661,[]),(7391,[]),(128,[31,127]),(363,[61,127]),(1278,[367,487,751])],
+    [(2048,[487,733,751,1951]),(5871,[733,751]),(309739,[131071,137803]),(524288,[137803,524287]),(683637,[524287]),(1164612,[1048573]),(1352365,[]),(707917,[]),(330184,[]),(131072,[131071]),(180196,[]),(3509,[751,1951]),(9173,[1951,6007,8191]),(32768,[6007,8191,15607])],
+    [(131072,[15607,131071]),(2510994,[499423,524287]),(9154645,[8806261]),(8806261,[]),(10661504,[8806261]),(9421998,[]),(149624,[]),(90589,[15607,16381]),(193210,[131071]),(296065,[262111]),(333764,[]),(180046,[131071]),(271712,[249727]),(304884,[])],
+    [(41007,[]),(12303,[8191]),(21882,[16381]),(26267,[]),(15036,[]),(5010,[]),(3443,[1951]),(4877,[]),(2343,[]),(2048,[751,1471]),(2487,[1471]),(3463,[]),(2048,[]),(1784,[1471])],
+    [(2048,[1951]),(2048,[]),(611,[367]),(770,[733,751]),(887,[751]),(1040,[991]),(1197,[]),(883,[]),(149,[]),(128,[61,127]),(141,[127]),(229,[191]),(269,[]),(157,[])],
+    [(27,[13]),(32,[31]),(50,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,17,19,23,31,595255,1550818,5033067,18067511}:Finset ℕ)) (lo:=(1468749999999/1000000000000:ℚ)) (hi:=(1468750000001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<6 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate17 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 51 (51/32:ℚ) ({3,5,17}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(11,[7,11]),(26,[11,13,23]),(32,[13,31]),(41,[31]),(69,[43,61,67]),(87,[61,67]),(105,[67,103]),(128,[103,127]),(128,[127]),(161,[]),(140,[]),(120,[]),(103,[103]),(117,[])],
+    [(81,[67]),(95,[]),(80,[]),(43,[43]),(48,[]),(32,[23,31]),(32,[31]),(50,[]),(40,[]),(32,[31]),(35,[]),(15,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,21}:Finset ℕ)) (lo:=(1593749/1000000:ℚ)) (hi:=(1593751/1000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate18 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 57 (57/32:ℚ) ({3,5,19}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(9,[7]),(18,[11,13]),(24,[13]),(32,[31]),(36,[]),(23,[23]),(27,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3,5}:Finset ℕ)) (lo:=(1781249/1000000:ℚ)) (hi:=(1781251/1000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate19 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 59 (59/32:ℚ) ({5,59}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[3,7]),(18,[7,11]),(36,[11,13,23,31]),(76,[13,31,43]),(255,[43,103,127]),(1197,[1117]),(1117,[]),(431,[127]),(763,[]),(508,[]),(128,[43,61,127]),(187,[61,127]),(300,[127,223]),(512,[223,487])],
+    [(533,[487]),(598,[]),(512,[]),(360,[]),(285,[223]),(327,[]),(161,[127]),(239,[223]),(268,[]),(173,[]),(106,[]),(65,[23,31,47]),(120,[31,103]),(221,[61,103,127])],
+    [(400,[103,127,367]),(542,[127,367,487]),(1441,[367,487,823]),(2048,[487,733,823,1951]),(3061,[733,823]),(5254,[823]),(10373,[8191]),(14253,[]),(4872,[]),(2529,[823,1951]),(3649,[1951]),(4488,[]),(2905,[]),(2437,[1951])],
+    [(2785,[]),(2081,[]),(2046,[823,1471]),(2095,[1471]),(2443,[]),(2048,[]),(1747,[1471]),(1982,[1951]),(2048,[]),(664,[487]),(800,[733]),(926,[823]),(1077,[]),(629,[])],
+    [(603,[367,487]),(721,[487]),(846,[733]),(956,[]),(688,[]),(463,[]),(301,[127]),(512,[367]),(512,[]),(352,[]),(128,[127]),(159,[]),(128,[47,61,103,127]),(139,[61,103,127])],
+    [(193,[103,127]),(251,[127]),(417,[]),(297,[]),(167,[127]),(249,[]),(201,[]),(128,[103,127]),(152,[127]),(222,[191]),(251,[]),(183,[]),(128,[127]),(164,[])],
+    [(141,[]),(84,[]),(49,[31]),(87,[61]),(105,[]),(60,[41,47]),(55,[]),(71,[61]),(82,[]),(29,[]),(11,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,17,19,23,119,1222,1311,1595}:Finset ℕ)) (lo:=(1843749/1000000:ℚ)) (hi:=(1843751/1000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<7 at lim
+    interval_cases i <;> decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate20 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 63 (63/32:ℚ) ({3,5,7}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(11,[11]),(13,[13]),(15,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3}:Finset ℕ)) (lo:=(1968749/1000000:ℚ)) (hi:=(1968751/1000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate21 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 65 (65/64:ℚ) ({5,13}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(416,[79,103,127]),(2048,[631,1663]),(4105,[1663]),(8192,[8191]),(11405,[]),(2048,[]),(915,[823]),(1266,[]),(969,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,6,7,11,13,23,65,161}:Finset ℕ)) (lo:=(126953/125000:ℚ)) (hi:=(507813/500000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate22 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 67 (67/64:ℚ) ({5,67}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(91,[31]),(489,[127]),(1263,[991]),(1604,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,6,7,11,13,55}:Finset ℕ)) (lo:=(523437/500000:ℚ)) (hi:=(261719/250000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate23 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 69 (69/64:ℚ) ({3,5,23}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(78,[31,47]),(160,[47,61,127,137]),(363,[61,127]),(1278,[367,487,751]),(2048,[487,733,751,1951]),(5871,[733,751]),(309739,[131071,137803]),(524288,[137803,524287]),(683637,[524287]),(1164612,[1048573]),(1352365,[]),(707917,[]),(330184,[]),(131072,[131071])],
+    [(180196,[]),(3509,[751,1951]),(9173,[1951,6007,8191]),(32768,[6007,8191,15607]),(131072,[15607,131071]),(2510994,[499423,524287]),(9154648,[8806261]),(8806261,[]),(10661507,[8806261]),(9422001,[]),(149624,[]),(90589,[15607,16381]),(193210,[131071]),(296065,[262111])],
+    [(333764,[]),(180046,[131071]),(271712,[249727]),(304884,[]),(41007,[]),(12303,[8191]),(21882,[16381]),(26267,[]),(15036,[]),(5010,[]),(3443,[1951]),(4877,[]),(2343,[]),(2048,[751,1471])],
+    [(2487,[1471]),(3463,[]),(2048,[]),(1784,[1471]),(2048,[1951]),(2048,[]),(611,[367]),(770,[733,751]),(887,[751]),(1040,[991]),(1197,[]),(883,[]),(282,[127,137,191]),(512,[137,191,367,383,487])],
+    [(565,[487,547]),(700,[547]),(889,[]),(682,[]),(631,[367,487]),(804,[487,733]),(1012,[733]),(1222,[]),(931,[]),(753,[]),(527,[383,487]),(637,[487]),(761,[733]),(874,[])],
+    [(610,[]),(523,[487]),(604,[]),(512,[]),(285,[]),(373,[367]),(448,[]),(269,[137,191]),(267,[]),(327,[]),(137,[]),(128,[127]),(149,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,17,19,23,74555,743699,11525001,131365094}:Finset ℕ)) (lo:=(1078124999999/1000000000000:ℚ)) (hi:=(1078125000001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<6 at lim
+    interval_cases i <;> decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate24 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 71 (71/64:ℚ) ({5,71}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(32,[31]),(83,[61]),(125,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3,11}:Finset ℕ)) (lo:=(554687/500000:ℚ)) (hi:=(17334/15625:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate25 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 73 (73/64:ℚ) ({5,73}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(32,[31]),(53,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,3}:Finset ℕ)) (lo:=(71289/62500:ℚ)) (hi:=(570313/500000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate26 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 77 (77/64:ℚ) ({5,7,11}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(32,[13,31]),(46,[31,43]),(109,[43,61,103]),(128,[61,103,127]),(177,[103,127]),(248,[127]),(487,[487]),(512,[]),(307,[]),(149,[127]),(245,[]),(189,[]),(128,[103,127]),(128,[127])],
+    [(203,[]),(163,[]),(128,[127]),(144,[]),(63,[]),(47,[43]),(57,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,21}:Finset ℕ)) (lo:=(300781/250000:ℚ)) (hi:=(601563/500000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate27 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 79 (79/64:ℚ) ({5,79}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(18,[7]),(76,[13,31]),(2048,[631,1663]),(4104,[1663]),(8192,[8191]),(11401,[]),(2048,[]),(153,[61,127]),(260,[127,157,223]),(512,[157,223,487]),(599,[223,313,487]),(900,[313,487]),(1404,[487]),(2048,[1783])],
+    [(2048,[]),(1170,[]),(787,[487]),(985,[]),(708,[]),(525,[487]),(607,[]),(512,[]),(358,[223,313]),(487,[313,487]),(512,[487]),(523,[]),(512,[]),(441,[])],
+    [(322,[]),(254,[157,223]),(318,[223,313]),(386,[313]),(456,[]),(364,[]),(296,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,23,33,65,161}:Finset ℕ)) (lo:=(617187/500000:ℚ)) (hi:=(154297/125000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<3 at lim
+    interval_cases i <;> decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate28 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 93 (93/64:ℚ) ({3,5,31}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(15,[7,11]),(32,[11,13,23]),(47,[13,43]),(109,[43,61,103]),(128,[61,103,127]),(177,[103,127]),(248,[127]),(487,[487]),(512,[]),(307,[]),(149,[127]),(245,[]),(189,[]),(128,[103,127])],
+    [(128,[127]),(203,[]),(163,[]),(128,[127]),(144,[]),(57,[]),(43,[23]),(61,[61]),(72,[]),(35,[]),(22,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,21}:Finset ℕ)) (lo:=(363281/250000:ℚ)) (hi:=(726563/500000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate29 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 97 (97/64:ℚ) ({5,97}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[3,7]),(39,[11,23,31]),(128,[31,43,127]),(758,[127,193]),(6805,[991,3967]),(18109,[7927,8191]),(25346,[8191]),(38135,[16381]),(49706,[49663]),(55235,[]),(31280,[16381]),(32768,[]),(8192,[7933,8191]),(8192,[8191])],
+    [(10525,[]),(9292,[]),(2048,[991,1543]),(2111,[1543]),(2735,[]),(2048,[]),(327,[127,193]),(680,[193]),(1637,[1543]),(1988,[]),(512,[]),(219,[193]),(270,[]),(65,[31])],
+    [(128,[61,127]),(190,[127]),(336,[193]),(429,[367]),(502,[487]),(512,[]),(200,[193]),(229,[]),(83,[47,61]),(117,[61]),(128,[127]),(177,[]),(107,[]),(22,[13])],
+    [(32,[31]),(40,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,17,23,43,71,3182,30459,253897,446165}:Finset ℕ)) (lo:=(189453/125000:ℚ)) (hi:=(757813/500000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<4 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate30 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 99 (99/64:ℚ) ({3,5,11}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(18,[7,17]),(32,[13,17,23,31]),(40,[17,23,31]),(41,[31]),(69,[43,61,67]),(87,[61,67]),(105,[67,103]),(128,[103,127]),(128,[127]),(161,[]),(140,[]),(120,[]),(103,[103]),(117,[])],
+    [(81,[67]),(95,[]),(80,[]),(50,[31,43,47]),(77,[43,47,61]),(93,[47,61]),(116,[61,103]),(128,[103,127]),(128,[127]),(170,[]),(150,[]),(128,[127]),(139,[]),(110,[103])],
+    [(123,[]),(92,[61]),(108,[103]),(120,[]),(88,[]),(58,[47]),(68,[]),(57,[]),(58,[43,47]),(67,[47,61]),(78,[61]),(89,[]),(75,[71]),(71,[])],
+    [(66,[61]),(74,[]),(32,[31]),(43,[43]),(48,[]),(34,[31]),(49,[41,43,47]),(45,[43]),(51,[]),(56,[47]),(63,[61]),(70,[]),(55,[]),(41,[41])],
+    [(41,[]),(17,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,33}:Finset ℕ)) (lo:=(773437/500000:ℚ)) (hi:=(386719/250000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<5 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate31 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 105 (105/64:ℚ) ({3,5,7}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(16,[11,13]),(20,[13,19]),(26,[19]),(32,[31]),(36,[]),(24,[]),(19,[19]),(23,[23]),(27,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3,5}:Finset ℕ)) (lo:=(102539/62500:ℚ)) (hi:=(820313/500000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate32 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 111 (111/64:ℚ) ({3,5,37}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(9,[7]),(19,[11,13]),(26,[13]),(32,[31]),(40,[]),(25,[23]),(30,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3,5}:Finset ℕ)) (lo:=(867187/500000:ℚ)) (hi:=(216797/125000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate33 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 117 (117/64:ℚ) ({3,5,13}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(12,[7,11]),(22,[11,17]),(29,[23]),(32,[31]),(36,[]),(20,[]),(15,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3,5}:Finset ℕ)) (lo:=(457031/250000:ℚ)) (hi:=(914063/500000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate34 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 119 (119/64:ℚ) ({5,7,17}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[3]),(26,[11,13,23]),(32,[13,31]),(41,[31]),(69,[43,61,67]),(87,[61,67]),(105,[67,103]),(128,[103,127]),(128,[127]),(161,[]),(140,[]),(120,[]),(103,[103]),(117,[])],
+    [(81,[67]),(95,[]),(80,[]),(43,[43]),(48,[]),(32,[23,31]),(32,[31]),(50,[]),(40,[]),(32,[31]),(35,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,21}:Finset ℕ)) (lo:=(929687/500000:ℚ)) (hi:=(116211/62500:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate35 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 123 (123/64:ℚ) ({3,5,41}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[7]),(15,[11,13]),(18,[13]),(24,[]),(18,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,3}:Finset ℕ)) (lo:=(960937/500000:ℚ)) (hi:=(480469/250000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate36 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 127 (127/64:ℚ) ({5,127}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[3,7]),(14,[7,11]),(32,[11,13,23,31]),(40,[13,31]),(76,[31,43]),(128,[43,61,103]),(189,[61,103]),(307,[103]),(487,[487]),(512,[]),(245,[]),(163,[103]),(203,[]),(144,[])],
+    [(107,[103]),(128,[]),(66,[43,61]),(82,[61]),(98,[]),(76,[]),(37,[23,31]),(49,[31]),(88,[61]),(106,[103]),(122,[]),(60,[47]),(71,[61]),(83,[])],
+    [(32,[31]),(49,[]),(39,[]),(19,[]),(9,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,21}:Finset ℕ)) (lo:=(992187/500000:ℚ)) (hi:=(248047/125000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<3 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate37 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 129 (129/128:ℚ) ({3,5,43}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(634,[191,257,383]),(2048,[]),(823,[]),(1079,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,23,69}:Finset ℕ)) (lo:=(2015623/2000000:ℚ)) (hi:=(2015627/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate38 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 131 (131/128:ℚ) ({5,131}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(128,[127]),(424,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3,11}:Finset ℕ)) (lo:=(2046873/2000000:ℚ)) (hi:=(2046877/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate39 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 137 (137/128:ℚ) ({5,137}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(46,[31]),(132,[61,127]),(285,[127]),(565,[487,547]),(700,[547]),(889,[]),(682,[]),(267,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,7,11,13,39}:Finset ℕ)) (lo:=(2140623/2000000:ℚ)) (hi:=(2140627/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate40 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 139 (139/128:ℚ) ({5,139}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(35,[31]),(128,[61,127]),(141,[127]),(290,[277]),(351,[]),(163,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3,11}:Finset ℕ)) (lo:=(2171873/2000000:ℚ)) (hi:=(2171877/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate41 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 141 (141/128:ℚ) ({3,5,47}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(55,[11,23,31]),(512,[127]),(3977,[751,1033]),(13250,[6007,8191]),(20951,[8191]),(34339,[16381]),(46531,[]),(24187,[16381]),(29661,[]),(7391,[]),(128,[31,127]),(363,[61,127]),(1278,[367,487,751]),(2048,[487,733,751,1951])],
+    [(5871,[733,751]),(309739,[131071,137803]),(524288,[137803,524287]),(683637,[524287]),(1164612,[1048573]),(1352365,[]),(707917,[]),(330184,[]),(131072,[131071]),(180196,[]),(3509,[751,1951]),(9173,[1951,6007,8191]),(32768,[6007,8191,15607]),(131072,[15607,131071])],
+    [(2510994,[499423,524287]),(9154648,[8806261]),(8806261,[]),(10661507,[8806261]),(9422001,[]),(149624,[]),(90589,[15607,16381]),(193210,[131071]),(296065,[262111]),(333764,[]),(180046,[131071]),(271712,[249727]),(304884,[]),(41007,[])],
+    [(12303,[8191]),(21882,[16381]),(26267,[]),(15036,[]),(5010,[]),(3443,[1951]),(4877,[]),(2343,[]),(2048,[751,1471]),(2487,[1471]),(3463,[]),(2048,[]),(1784,[1471]),(2048,[1951])],
+    [(2048,[]),(611,[367]),(770,[733,751]),(887,[751]),(1040,[991]),(1197,[]),(883,[]),(149,[]),(128,[61,127]),(141,[127]),(229,[191]),(269,[]),(157,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,17,19,23,31,437658,595255,17834407,18067511}:Finset ℕ)) (lo:=(1101562499999/1000000000000:ℚ)) (hi:=(1101562500001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<5 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate42 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 143 (143/128:ℚ) ({5,11,13}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(46,[31,43]),(109,[43,61,103]),(128,[61,103,127]),(177,[103,127]),(248,[127]),(487,[487]),(512,[]),(307,[]),(149,[127]),(245,[]),(189,[]),(128,[103,127]),(128,[127]),(203,[])],
+    [(163,[]),(128,[127]),(144,[]),(63,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,21}:Finset ℕ)) (lo:=(2234373/2000000:ℚ)) (hi:=(2234377/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate43 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 149 (149/128:ℚ) ({5,149}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(32,[7,31]),(320,[127,223]),(662,[223]),(1305,[]),(498,[]),(42,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,33}:Finset ℕ)) (lo:=(2328123/2000000:ℚ)) (hi:=(2328127/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate44 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 151 (151/128:ℚ) ({5,151}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(30,[7]),(155,[127]),(334,[223]),(444,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,15}:Finset ℕ)) (lo:=(2359373/2000000:ℚ)) (hi:=(2359377/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate45 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 157 (157/128:ℚ) ({5,157}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(19,[7]),(86,[31]),(182,[61,127]),(358,[127,223,313]),(599,[223,313,487]),(900,[313,487]),(1404,[487]),(2048,[1783]),(2048,[]),(1170,[]),(787,[487]),(985,[]),(708,[]),(487,[313,487])],
+    [(512,[487]),(523,[]),(512,[]),(441,[]),(318,[223,313]),(386,[313]),(456,[]),(364,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,23,33,91,115}:Finset ℕ)) (lo:=(2453123/2000000:ℚ)) (hi:=(2453127/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate46 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 161 (161/128:ℚ) ({5,7,23}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(31,[13,31]),(32,[31]),(61,[61]),(72,[]),(35,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3,5}:Finset ℕ)) (lo:=(2515623/2000000:ℚ)) (hi:=(2515627/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate47 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 163 (163/128:ℚ) ({5,163}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(14,[7]),(48,[13,31]),(142,[31,103,127]),(3054,[991,1303,1663]),(6275,[1303,1663]),(12937,[7927,8191]),(17770,[8191]),(32768,[16381]),(35843,[]),(23412,[16381]),(28504,[]),(9527,[7927,8191]),(11913,[8191]),(20965,[16381])],
+    [(24958,[]),(15757,[]),(5010,[1663,3967]),(8192,[3967,8191]),(9691,[7933,8191]),(12168,[8191]),(21561,[16381]),(25806,[]),(16094,[]),(10679,[]),(6346,[]),(4400,[3967]),(5398,[]),(216,[127])],
+    [(512,[]),(295,[]),(114,[61]),(128,[127]),(173,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,23,53,79,83,2387,5035,5451,30046}:Finset ℕ)) (lo:=(2546873/2000000:ℚ)) (hi:=(2546877/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<3 at lim
+    interval_cases i <;> decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate48 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 169 (169/128:ℚ) ({5,13}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(23,[7]),(50,[31]),(91,[61]),(111,[103]),(128,[127]),(138,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,11}:Finset ℕ)) (lo:=(2640623/2000000:ℚ)) (hi:=(2640627/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate49 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 177 (177/128:ℚ) ({3,5,59}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(18,[7,11]),(36,[11,13,23,31]),(76,[13,31,43]),(255,[43,103,127]),(1197,[1117]),(1117,[]),(431,[127]),(763,[]),(508,[]),(128,[43,61,127]),(187,[61,127]),(300,[127,223]),(512,[223,487]),(533,[487])],
+    [(598,[]),(512,[]),(360,[]),(285,[223]),(327,[]),(161,[127]),(239,[223]),(268,[]),(173,[]),(106,[]),(65,[23,31,47]),(120,[31,103]),(221,[61,103,127]),(400,[103,127,367])],
+    [(542,[127,367,487]),(1442,[367,487,823]),(2048,[487,733,823,1951]),(3062,[733,823]),(5254,[823]),(10375,[8191]),(14256,[]),(4873,[]),(2529,[823,1951]),(3650,[1951]),(4489,[]),(2906,[]),(2437,[1951]),(2785,[])],
+    [(2081,[]),(2046,[823,1471]),(2095,[1471]),(2443,[]),(2048,[]),(1747,[1471]),(1982,[1951]),(2048,[]),(664,[487]),(800,[733]),(926,[823]),(1077,[]),(629,[]),(603,[367,487])],
+    [(721,[487]),(846,[733]),(956,[]),(688,[]),(463,[]),(301,[127]),(512,[367]),(512,[]),(352,[]),(128,[127]),(159,[]),(128,[47,61,103,127]),(139,[61,103,127]),(193,[103,127])],
+    [(251,[127]),(417,[]),(297,[]),(167,[127]),(249,[]),(201,[]),(128,[103,127]),(152,[127]),(222,[191]),(251,[]),(183,[]),(128,[127]),(164,[]),(141,[])],
+    [(84,[]),(49,[31]),(87,[61]),(105,[]),(60,[41,47]),(55,[]),(71,[61]),(82,[]),(29,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,17,19,23,119,1222,1311,1595}:Finset ℕ)) (lo:=(2765623/2000000:ℚ)) (hi:=(2765627/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<7 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate50 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 179 (179/128:ℚ) ({5,179}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(9,[3,7]),(128,[23,31,47,127]),(1097,[367]),(2048,[733]),(6039,[]),(512,[127,191,383]),(1210,[191,383,743,761,991]),(3210,[991]),(5391,[]),(1997,[991,1531]),(2048,[1531]),(2322,[]),(2048,[]),(1139,[])],
+    [(1132,[991]),(1398,[]),(1427,[]),(650,[]),(512,[]),(193,[127]),(466,[]),(177,[]),(32,[13,31]),(39,[31]),(84,[61]),(108,[103]),(128,[127]),(143,[])],
+    [(42,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,17,23,29,55,91,102,667}:Finset ℕ)) (lo:=(2796873/2000000:ℚ)) (hi:=(2796877/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<3 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate51 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 189 (189/128:ℚ) ({3,5,7}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(28,[11,13,17,23]),(32,[13,17,23,31]),(40,[17,23,31]),(41,[31]),(69,[43,61,67]),(87,[61,67]),(105,[67,103]),(128,[103,127]),(128,[127]),(161,[]),(140,[]),(120,[]),(103,[103]),(117,[])],
+    [(81,[67]),(95,[]),(80,[]),(50,[31,43,47]),(77,[43,47,61]),(93,[47,61]),(116,[61,103]),(128,[103,127]),(128,[127]),(170,[]),(150,[]),(128,[127]),(139,[]),(110,[103])],
+    [(123,[]),(92,[61]),(108,[103]),(120,[]),(88,[]),(58,[47]),(68,[]),(57,[]),(58,[43,47]),(67,[47,61]),(78,[61]),(89,[]),(75,[71]),(71,[])],
+    [(66,[61]),(74,[]),(32,[31]),(43,[43]),(48,[]),(34,[31]),(49,[41,43,47]),(45,[43]),(51,[]),(56,[47]),(63,[61]),(70,[]),(55,[]),(41,[41])],
+    [(41,[]),(32,[17,23,31]),(32,[23,31]),(32,[31]),(50,[]),(40,[]),(33,[31]),(46,[]),(39,[]),(26,[23]),(32,[31]),(35,[]),(32,[31]),(35,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,33}:Finset ℕ)) (lo:=(2953123/2000000:ℚ)) (hi:=(2953127/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<5 at lim
+    interval_cases i <;> decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate52 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 191 (191/128:ℚ) ({5,191}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[3,7]),(46,[11,23,31]),(204,[43,127]),(2048,[]),(508,[]),(87,[31]),(186,[61,127]),(373,[127,367]),(631,[367,487]),(804,[487,733]),(1012,[733]),(1222,[]),(931,[]),(753,[])],
+    [(448,[]),(327,[]),(106,[47,61]),(128,[61,127]),(160,[127]),(269,[]),(174,[]),(128,[127]),(158,[]),(24,[13]),(32,[31]),(44,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,15,23,143,161}:Finset ℕ)) (lo:=(2984373/2000000:ℚ)) (hi:=(2984377/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate53 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 193 (193/128:ℚ) ({5,193}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[3,7]),(41,[11,23,31]),(133,[31,43,127]),(2048,[991,1543]),(2111,[1543]),(2735,[]),(2048,[]),(512,[127]),(1637,[1543]),(1988,[]),(270,[]),(71,[31]),(141,[61,127]),(227,[127])],
+    [(429,[367]),(502,[487]),(512,[]),(229,[]),(89,[47,61]),(128,[61,127]),(128,[127]),(200,[]),(142,[]),(118,[]),(23,[13]),(32,[31]),(41,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,19,23,26,29,115,133,957}:Finset ℕ)) (lo:=(3015623/2000000:ℚ)) (hi:=(3015627/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate54 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 201 (201/128:ℚ) ({3,5,67}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(12,[7,11]),(28,[11,13,23]),(32,[13,31]),(46,[31,43]),(80,[43,61]),(103,[61,103]),(128,[103,127]),(128,[127]),(161,[]),(140,[]),(117,[]),(95,[]),(55,[]),(46,[43])],
+    [(53,[]),(32,[23,31]),(34,[31]),(55,[]),(43,[]),(32,[31]),(37,[]),(16,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,21}:Finset ℕ)) (lo:=(3140623/2000000:ℚ)) (hi:=(3140627/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate55 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 207 (207/128:ℚ) ({3,5,23}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(16,[7,11]),(32,[11,13,17,31]),(34,[13,31]),(50,[31,43,47]),(77,[43,47,61]),(93,[47,61]),(116,[61,103]),(128,[103,127]),(128,[127]),(170,[]),(150,[]),(128,[127]),(139,[]),(110,[103])],
+    [(123,[]),(92,[61]),(108,[103]),(120,[]),(88,[]),(58,[47]),(68,[]),(57,[]),(49,[41,43,47]),(45,[43]),(51,[]),(56,[47]),(63,[61]),(70,[])],
+    [(55,[]),(33,[17,31]),(32,[31]),(50,[]),(46,[]),(32,[31]),(35,[]),(35,[]),(21,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,33}:Finset ℕ)) (lo:=(3234373/2000000:ℚ)) (hi:=(3234377/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<3 at lim
+    interval_cases i <;> decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate56 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 213 (213/128:ℚ) ({3,5,71}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(10,[7]),(22,[11,13]),(32,[13,31]),(32,[31]),(51,[43]),(59,[]),(35,[]),(30,[23]),(32,[31]),(40,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3,5}:Finset ℕ)) (lo:=(3328123/2000000:ℚ)) (hi:=(3328127/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate57 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 217 (217/128:ℚ) ({5,7,31}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(10,[3]),(32,[11,13,23]),(47,[13,43]),(109,[43,61,103]),(128,[61,103,127]),(177,[103,127]),(248,[127]),(487,[487]),(512,[]),(307,[]),(149,[127]),(245,[]),(189,[]),(128,[103,127])],
+    [(128,[127]),(203,[]),(163,[]),(128,[127]),(144,[]),(57,[]),(43,[23]),(61,[61]),(72,[]),(35,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,21}:Finset ℕ)) (lo:=(3390623/2000000:ℚ)) (hi:=(3390627/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate58 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 219 (219/128:ℚ) ({3,5,73}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(10,[7]),(20,[11,13]),(28,[13]),(32,[31]),(43,[43]),(49,[]),(26,[23]),(32,[31]),(35,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3,5}:Finset ℕ)) (lo:=(3421873/2000000:ℚ)) (hi:=(3421877/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate59 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 231 (231/128:ℚ) ({3,5,7,11}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(13,[13]),(15,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3}:Finset ℕ)) (lo:=(3609373/2000000:ℚ)) (hi:=(3609377/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate60 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 237 (237/128:ℚ) ({3,5,79}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[7]),(16,[11,13]),(21,[13]),(27,[]),(20,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,3,5}:Finset ℕ)) (lo:=(3703123/2000000:ℚ)) (hi:=(3703127/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate61 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 243 (243/128:ℚ) ({3,5}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(19,[7,11,17]),(30,[11,13,17,23]),(32,[13,17,23,31]),(38,[17,23,31]),(38,[23,31]),(45,[31,43]),(63,[43,47,61]),(72,[47,61,67]),(82,[61,67]),(92,[67]),(104,[103]),(113,[]),(91,[]),(79,[67])],
+    [(88,[]),(79,[]),(71,[61,67]),(78,[67]),(87,[]),(78,[]),(69,[67]),(75,[]),(51,[47]),(56,[]),(52,[43,47]),(57,[47]),(64,[61]),(70,[67])],
+    [(76,[]),(57,[]),(43,[31,43]),(57,[43,47,53]),(63,[47,53,61]),(69,[61]),(75,[71]),(71,[]),(53,[]),(67,[]),(62,[61]),(67,[]),(53,[]),(47,[47])],
+    [(51,[]),(49,[43,47]),(53,[47,53]),(57,[53]),(53,[]),(53,[]),(52,[]),(32,[23,31]),(34,[31]),(46,[41,43]),(42,[]),(50,[47]),(55,[]),(39,[])],
+    [(34,[31]),(44,[41,43]),(41,[]),(47,[47]),(51,[]),(39,[]),(32,[17,23,31]),(32,[23,31]),(33,[31]),(44,[]),(38,[]),(33,[31]),(42,[]),(38,[])],
+    [(29,[23]),(32,[31]),(35,[]),(32,[31]),(35,[]),(22,[17]),(21,[]),(17,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7}:Finset ℕ)) (lo:=(3796873/2000000:ℚ)) (hi:=(3796877/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<6 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate62 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 249 (249/128:ℚ) ({3,5,83}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[7]),(14,[11,13]),(18,[13]),(23,[]),(17,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,3}:Finset ℕ)) (lo:=(3890623/2000000:ℚ)) (hi:=(3890627/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate63 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 253 (253/128:ℚ) ({5,11,23}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[3,7]),(21,[7]),(34,[13,31]),(50,[31,43,47]),(77,[43,47,61]),(93,[47,61]),(116,[61,103]),(128,[103,127]),(128,[127]),(170,[]),(150,[]),(128,[127]),(139,[]),(110,[103])],
+    [(123,[]),(92,[61]),(108,[103]),(120,[]),(88,[]),(58,[47]),(68,[]),(57,[]),(49,[41,43,47]),(45,[43]),(51,[]),(56,[47]),(63,[61]),(70,[])],
+    [(55,[]),(14,[13]),(17,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,33}:Finset ℕ)) (lo:=(3953123/2000000:ℚ)) (hi:=(3953127/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<3 at lim
+    interval_cases i <;> decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate64 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 255 (255/128:ℚ) ({3,5,17}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(11,[7,11]),(18,[11,13]),(22,[13,19]),(28,[19]),(32,[31]),(35,[]),(26,[]),(21,[19]),(25,[23]),(28,[]),(12,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3,5}:Finset ℕ)) (lo:=(3984373/2000000:ℚ)) (hi:=(3984377/2000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate65 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 257 (257/256:ℚ) ({5,257}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(823,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3,7}:Finset ℕ)) (lo:=(4015621/4000000:ℚ)) (hi:=(4015629/4000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate66 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 259 (259/256:ℚ) ({5,7,37}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(512,[127,223]),(2048,[1777]),(2048,[]),(701,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,23,55,69}:Finset ℕ)) (lo:=(4046871/4000000:ℚ)) (hi:=(4046879/4000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate67 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 263 (263/256:ℚ) ({5,263}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(128,[127]),(302,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3,11}:Finset ℕ)) (lo:=(4109371/4000000:ℚ)) (hi:=(4109379/4000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate68 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 269 (269/256:ℚ) ({5,269}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(78,[31]),(336,[61,127]),(3456,[1951]),(6201,[]),(708,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,14,15,23,47,253,611}:Finset ℕ)) (lo:=(4203121/4000000:ℚ)) (hi:=(4203129/4000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate69 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 271 (271/256:ℚ) ({5,271}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(61,[31]),(208,[61,127]),(536,[127,487]),(8192,[1951,8191]),(12396,[8191]),(22102,[15607,16381]),(26855,[16381]),(32768,[]),(26585,[]),(9150,[]),(739,[541]),(1122,[]),(512,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,13,17,23,37,221,222,7567,9955}:Finset ℕ)) (lo:=(4234371/4000000:ℚ)) (hi:=(4234379/4000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate70 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 277 (277/256:ℚ) ({5,277}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(37,[31]),(128,[61,127]),(161,[127]),(351,[]),(180,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3,11}:Finset ℕ)) (lo:=(4328121/4000000:ℚ)) (hi:=(4328129/4000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate71 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 281 (281/256:ℚ) ({5,281}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(32,[31]),(107,[61]),(128,[127]),(191,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,3,11}:Finset ℕ)) (lo:=(4390621/4000000:ℚ)) (hi:=(4390629/4000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate72 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 283 (283/256:ℚ) ({5,283}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(32,[31]),(90,[61]),(128,[127]),(156,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,3,11}:Finset ℕ)) (lo:=(4421871/4000000:ℚ)) (hi:=(4421879/4000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate73 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 289 (289/256:ℚ) ({5,17}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(42,[31]),(92,[61,67]),(122,[67]),(128,[127]),(179,[]),(118,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,7,11}:Finset ℕ)) (lo:=(4515621/4000000:ℚ)) (hi:=(4515629/4000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate74 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 291 (291/256:ℚ) ({3,5,97}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(39,[11,23,31]),(128,[31,43,127]),(758,[127,193]),(6807,[991,3967]),(18118,[7927,8191]),(25364,[8191]),(38167,[16381]),(49761,[49663]),(55302,[]),(31301,[16381]),(32768,[]),(8192,[7933,8191]),(8192,[8191]),(10527,[])],
+    [(9294,[]),(2048,[991,1543]),(2112,[1543]),(2735,[]),(2048,[]),(327,[127,193]),(680,[193]),(1637,[1543]),(1988,[]),(512,[]),(219,[193]),(270,[]),(65,[31]),(128,[61,127])],
+    [(190,[127]),(336,[193]),(429,[367]),(502,[487]),(512,[]),(200,[193]),(229,[]),(83,[47,61]),(117,[61]),(128,[127]),(177,[]),(107,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,17,23,43,71,3182,30459,253897,446165}:Finset ℕ)) (lo:=(4546871/4000000:ℚ)) (hi:=(4546879/4000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<3 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate75 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 293 (293/256:ℚ) ({5,293}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(32,[7,31]),(3645,[1171,3583]),(8192,[2341,3583,8191]),(32768,[8191]),(131072,[131071]),(167858,[]),(16698,[8191]),(32768,[16381,28663]),(47963,[28663]),(66512,[]),(39669,[]),(15132,[]),(4888,[]),(51,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,13,17,23,26,61,181,1309,12489,13115}:Finset ℕ)) (lo:=(1144531249999/1000000000000:ℚ)) (hi:=(1144531250001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate76 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 301 (301/256:ℚ) ({5,7,43}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(32,[13,31]),(63,[31]),(128,[61,103,127]),(177,[103,127]),(248,[127]),(487,[487]),(512,[]),(307,[]),(149,[127]),(245,[]),(189,[]),(57,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,21}:Finset ℕ)) (lo:=(4703121/4000000:ℚ)) (hi:=(4703129/4000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate77 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 13 (13/8:ℚ) ({5,7,13}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[3]),(32,[11,23,31]),(46,[31,43]),(109,[43,61,103]),(128,[61,103,127]),(177,[103,127]),(248,[127]),(487,[487]),(512,[]),(307,[]),(149,[127]),(245,[]),(189,[]),(128,[103,127])],
+    [(128,[127]),(203,[]),(163,[]),(128,[127]),(144,[]),(63,[]),(32,[31]),(61,[61]),(72,[]),(43,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,21}:Finset ℕ)) (lo:=(1624999999999/1000000000000:ℚ)) (hi:=(1625000000001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate78 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 13 (65/64:ℚ) ({5,13}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(208,[103,127]),(512,[]),(646,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({3,5,7,11}:Finset ℕ)) (lo:=(1015624999999/1000000000000:ℚ)) (hi:=(1015625000001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate79 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 7 (35/32:ℚ) ({5,7}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(32,[13,31]),(208,[103,127]),(512,[]),(646,[]),(118,[61]),(128,[127]),(216,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({3,5,7,11}:Finset ℕ)) (lo:=(1093749999999/1000000000000:ℚ)) (hi:=(1093750000001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate80 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 13 (13/8:ℚ) ({3,5,13}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[7]),(16,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3}:Finset ℕ)) (lo:=(1624999999999/1000000000000:ℚ)) (hi:=(1625000000001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate81 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 5 (25/16:ℚ) ({3,5,13}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[7]),(19,[19]),(25,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3}:Finset ℕ)) (lo:=(1562499999999/1000000000000:ℚ)) (hi:=(1562500000001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate82 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 29 (29/16:ℚ) ({5,7,29}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(8,[3]),(20,[11]),(32,[31]),(37,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1,2,3}:Finset ℕ)) (lo:=(1812499999999/1000000000000:ℚ)) (hi:=(1812500000001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate83 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 39 (39/32:ℚ) ({3,5,7,13}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(32,[11,23,31]),(46,[31,43]),(109,[43,61,103]),(128,[61,103,127]),(177,[103,127]),(248,[127]),(487,[487]),(512,[]),(307,[]),(149,[127]),(245,[]),(189,[]),(128,[103,127]),(128,[127])],
+    [(203,[]),(163,[]),(128,[127]),(144,[]),(63,[]),(32,[31]),(61,[61]),(72,[]),(43,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({2,3,5,7,11,21}:Finset ℕ)) (lo:=(1218749999999/1000000000000:ℚ)) (hi:=(1218750000001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<2 at lim
+    interval_cases i <;> decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+set_option maxHeartbeats 5000000 in
+set_option maxRecDepth 32768 in
+theorem isolate84 : (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) 41 (41/32:ℚ) ({5,7,41}:Finset ℕ) := by
+  intro Q C j pr flat off near
+  obtain ⟨lower,upper⟩:=abs_le.mp near
+  let rows : List (List (ℕ×List ℕ)) := [[(14,[])]]
+  apply OMA.MultiPrimePrefix.gcd_blocks (Wits:=({1}:Finset ℕ)) (lo:=(1281249999999/1000000000000:ℚ)) (hi:=(1281250000001/1000000000000:ℚ))
+    (by decide) pr flat off (by linarith) (by linarith) (init (fun q h=>⟨(pr q h).1,(pr q h).2.1⟩)) rows
+  · decide +kernel
+  · intro i lim
+    change i<1 at lim
+    interval_cases i
+    decide +kernel
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+theorem rule21x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 21 7 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=21) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule25x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 25 7 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=25) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule35x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 35 8 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=35) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule39x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 39 8 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=39) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule45x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 45 8 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=45) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule45x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 45 8 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=45) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule45x9 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 45 8 9 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((9:ℕ):ℚ)/((2^Nat.log 2 9:ℕ):ℚ)=(9/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=45) isolate3 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule49x7 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 49 8 7 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((7:ℕ):ℚ)/((2^Nat.log 2 7:ℕ):ℚ)=(7/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=49) isolate2 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule51x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 51 8 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=51) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule51x17 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 51 8 17 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((17:ℕ):ℚ)/((2^Nat.log 2 17:ℕ):ℚ)=(17/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=51) isolate6 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule63x9 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 63 9 9 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((9:ℕ):ℚ)/((2^Nat.log 2 9:ℕ):ℚ)=(9/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=63) isolate3 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule65x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 65 9 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=65) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule75x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 75 9 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=75) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule77x11 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 77 9 11 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((11:ℕ):ℚ)/((2^Nat.log 2 11:ℕ):ℚ)=(11/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=77) isolate4 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule81x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 81 9 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=81) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+theorem rule81x9 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 81 9 9 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((9:ℕ):ℚ)/((2^Nat.log 2 9:ℕ):ℚ)=(9/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=81) isolate3 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule85x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 85 9 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=85) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule85x17 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 85 9 17 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((17:ℕ):ℚ)/((2^Nat.log 2 17:ℕ):ℚ)=(17/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=85) isolate6 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule87x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 87 9 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=87) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule91x7 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 91 9 7 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((7:ℕ):ℚ)/((2^Nat.log 2 7:ℕ):ℚ)=(7/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=91) isolate2 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule91x13 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 91 9 13 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((13:ℕ):ℚ)/((2^Nat.log 2 13:ℕ):ℚ)=(13/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=91) isolate77 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule93x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 93 9 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=93) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule95x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 95 9 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=95) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule95x19 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 95 9 19 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((19:ℕ):ℚ)/((2^Nat.log 2 19:ℕ):ℚ)=(19/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=95) isolate7 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule99x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 99 9 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=99) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule99x9 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 99 9 9 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((9:ℕ):ℚ)/((2^Nat.log 2 9:ℕ):ℚ)=(9/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=99) isolate3 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule99x11 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 99 9 11 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((11:ℕ):ℚ)/((2^Nat.log 2 11:ℕ):ℚ)=(11/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=99) isolate4 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule99x33 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 99 9 33 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((33:ℕ):ℚ)/((2^Nat.log 2 33:ℕ):ℚ)=(33/32:ℚ) by decide +kernel] at wl
+  exact from_side (d:=99) isolate12 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule117x9 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 117 10 9 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((9:ℕ):ℚ)/((2^Nat.log 2 9:ℕ):ℚ)=(9/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=117) isolate3 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule119x17 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 119 10 17 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((17:ℕ):ℚ)/((2^Nat.log 2 17:ℕ):ℚ)=(17/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=119) isolate6 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+theorem rule133x19 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 133 10 19 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((19:ℕ):ℚ)/((2^Nat.log 2 19:ℕ):ℚ)=(19/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=133) isolate7 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule135x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 135 10 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=135) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule135x9 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 135 10 9 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((9:ℕ):ℚ)/((2^Nat.log 2 9:ℕ):ℚ)=(9/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=135) isolate3 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule143x11 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 143 10 11 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((11:ℕ):ℚ)/((2^Nat.log 2 11:ℕ):ℚ)=(11/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=143) isolate4 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule145x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 145 10 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=145) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule147x21 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 147 10 21 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((21:ℕ):ℚ)/((2^Nat.log 2 21:ℕ):ℚ)=(21/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=147) isolate8 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule153x9 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 153 10 9 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((9:ℕ):ℚ)/((2^Nat.log 2 9:ℕ):ℚ)=(9/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=153) isolate3 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule153x17 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 153 10 17 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((17:ℕ):ℚ)/((2^Nat.log 2 17:ℕ):ℚ)=(17/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=153) isolate6 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule155x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 155 10 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=155) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule159x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 159 10 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=159) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule161x23 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 161 10 23 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((23:ℕ):ℚ)/((2^Nat.log 2 23:ℕ):ℚ)=(23/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=161) isolate9 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule165x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 165 10 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=165) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule165x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 165 10 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=165) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule165x11 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 165 10 11 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((11:ℕ):ℚ)/((2^Nat.log 2 11:ℕ):ℚ)=(11/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=165) isolate4 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule165x33 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 165 10 33 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((33:ℕ):ℚ)/((2^Nat.log 2 33:ℕ):ℚ)=(33/32:ℚ) by decide +kernel] at wl
+  exact from_side (d:=165) isolate12 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+theorem rule169x13 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 169 10 13 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5*2^(Nat.log 2 13+1)*(169/13):ℕ):ℚ)/((2^10:ℕ):ℚ)=(65/64:ℚ) by decide +kernel] at wr
+  exact from_side (d:=169) isolate78 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_right L h)) right wr
+
+theorem rule171x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 171 10 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=171) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule171x9 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 171 10 9 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((9:ℕ):ℚ)/((2^Nat.log 2 9:ℕ):ℚ)=(9/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=171) isolate3 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule171x19 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 171 10 19 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((19:ℕ):ℚ)/((2^Nat.log 2 19:ℕ):ℚ)=(19/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=171) isolate7 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule175x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 175 10 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=175) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule175x25 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 175 10 25 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5*2^(Nat.log 2 25+1)*(175/25):ℕ):ℚ)/((2^10:ℕ):ℚ)=(35/32:ℚ) by decide +kernel] at wr
+  exact from_side (d:=175) isolate79 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_right L h)) right wr
+
+theorem rule175x35 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 175 10 35 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((35:ℕ):ℚ)/((2^Nat.log 2 35:ℕ):ℚ)=(35/32:ℚ) by decide +kernel] at wl
+  exact from_side (d:=175) isolate13 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule177x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 177 10 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=177) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule183x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 183 10 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=183) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule185x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 185 10 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=185) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule185x37 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 185 10 37 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((37:ℕ):ℚ)/((2^Nat.log 2 37:ℕ):ℚ)=(37/32:ℚ) by decide +kernel] at wl
+  exact from_side (d:=185) isolate14 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule187x11 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 187 10 11 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((11:ℕ):ℚ)/((2^Nat.log 2 11:ℕ):ℚ)=(11/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=187) isolate4 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule187x17 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 187 10 17 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((17:ℕ):ℚ)/((2^Nat.log 2 17:ℕ):ℚ)=(17/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=187) isolate6 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule189x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 189 10 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=189) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule189x7 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 189 10 7 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((7:ℕ):ℚ)/((2^Nat.log 2 7:ℕ):ℚ)=(7/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=189) isolate2 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+theorem rule189x9 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 189 10 9 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((9:ℕ):ℚ)/((2^Nat.log 2 9:ℕ):ℚ)=(9/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=189) isolate3 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule189x21 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 189 10 21 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((21:ℕ):ℚ)/((2^Nat.log 2 21:ℕ):ℚ)=(21/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=189) isolate8 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule189x27 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 189 10 27 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((27:ℕ):ℚ)/((2^Nat.log 2 27:ℕ):ℚ)=(27/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=189) isolate10 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule195x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 195 10 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=195) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule195x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 195 10 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=195) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule195x13 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 195 10 13 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((13:ℕ):ℚ)/((2^Nat.log 2 13:ℕ):ℚ)=(13/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=195) isolate80 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule195x15 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 195 10 15 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((15:ℕ):ℚ)/((2^Nat.log 2 15:ℕ):ℚ)=(15/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=195) isolate5 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule195x39 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 195 10 39 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5*2^(Nat.log 2 39+1)*(195/39):ℕ):ℚ)/((2^10:ℕ):ℚ)=(25/16:ℚ) by decide +kernel] at wr
+  exact from_side (d:=195) isolate81 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_right L h)) right wr
+
+theorem rule195x65 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 195 10 65 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((65:ℕ):ℚ)/((2^Nat.log 2 65:ℕ):ℚ)=(65/64:ℚ) by decide +kernel] at wl
+  exact from_side (d:=195) isolate21 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule201x3 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 201 10 3 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((3:ℕ):ℚ)/((2^Nat.log 2 3:ℕ):ℚ)=(3/2:ℚ) by decide +kernel] at wl
+  exact from_side (d:=201) isolate0 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule201x67 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 201 10 67 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((67:ℕ):ℚ)/((2^Nat.log 2 67:ℕ):ℚ)=(67/64:ℚ) by decide +kernel] at wl
+  exact from_side (d:=201) isolate22 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule203x7 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 203 10 7 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((7:ℕ):ℚ)/((2^Nat.log 2 7:ℕ):ℚ)=(7/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=203) isolate2 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule203x29 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 203 10 29 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((29:ℕ):ℚ)/((2^Nat.log 2 29:ℕ):ℚ)=(29/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=203) isolate82 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule221x17 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 221 11 17 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((17:ℕ):ℚ)/((2^Nat.log 2 17:ℕ):ℚ)=(17/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=221) isolate6 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule231x33 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 231 11 33 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((33:ℕ):ℚ)/((2^Nat.log 2 33:ℕ):ℚ)=(33/32:ℚ) by decide +kernel] at wl
+  exact from_side (d:=231) isolate12 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+theorem rule243x9 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 243 11 9 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((9:ℕ):ℚ)/((2^Nat.log 2 9:ℕ):ℚ)=(9/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=243) isolate3 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule245x35 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 245 11 35 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((35:ℕ):ℚ)/((2^Nat.log 2 35:ℕ):ℚ)=(35/32:ℚ) by decide +kernel] at wl
+  exact from_side (d:=245) isolate13 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule247x19 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 247 11 19 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((19:ℕ):ℚ)/((2^Nat.log 2 19:ℕ):ℚ)=(19/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=247) isolate7 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule255x17 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 255 11 17 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((17:ℕ):ℚ)/((2^Nat.log 2 17:ℕ):ℚ)=(17/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=255) isolate6 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule259x37 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 259 11 37 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((37:ℕ):ℚ)/((2^Nat.log 2 37:ℕ):ℚ)=(37/32:ℚ) by decide +kernel] at wl
+  exact from_side (d:=259) isolate14 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule261x9 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 261 11 9 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((9:ℕ):ℚ)/((2^Nat.log 2 9:ℕ):ℚ)=(9/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=261) isolate3 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule265x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 265 11 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=265) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule273x21 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 273 11 21 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((21:ℕ):ℚ)/((2^Nat.log 2 21:ℕ):ℚ)=(21/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=273) isolate8 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule273x39 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 273 11 39 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((39:ℕ):ℚ)/((2^Nat.log 2 39:ℕ):ℚ)=(39/32:ℚ) by decide +kernel] at wl
+  exact from_side (d:=273) isolate83 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule275x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 275 11 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=275) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule279x9 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 279 11 9 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((9:ℕ):ℚ)/((2^Nat.log 2 9:ℕ):ℚ)=(9/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=279) isolate3 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule285x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 285 11 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=285) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule285x19 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 285 11 19 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((19:ℕ):ℚ)/((2^Nat.log 2 19:ℕ):ℚ)=(19/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=285) isolate7 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule287x41 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 287 11 41 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((41:ℕ):ℚ)/((2^Nat.log 2 41:ℕ):ℚ)=(41/32:ℚ) by decide +kernel] at wl
+  exact from_side (d:=287) isolate84 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule289x17 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 289 11 17 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((17:ℕ):ℚ)/((2^Nat.log 2 17:ℕ):ℚ)=(17/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=289) isolate6 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+theorem rule295x5 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 295 11 5 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((5:ℕ):ℚ)/((2^Nat.log 2 5:ℕ):ℚ)=(5/4:ℚ) by decide +kernel] at wl
+  exact from_side (d:=295) isolate1 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule297x9 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 297 11 9 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((9:ℕ):ℚ)/((2^Nat.log 2 9:ℕ):ℚ)=(9/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=297) isolate3 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule297x11 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 297 11 11 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((11:ℕ):ℚ)/((2^Nat.log 2 11:ℕ):ℚ)=(11/8:ℚ) by decide +kernel] at wl
+  exact from_side (d:=297) isolate4 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule297x33 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 297 11 33 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((33:ℕ):ℚ)/((2^Nat.log 2 33:ℕ):ℚ)=(33/32:ℚ) by decide +kernel] at wl
+  exact from_side (d:=297) isolate12 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule299x23 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 299 11 23 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((23:ℕ):ℚ)/((2^Nat.log 2 23:ℕ):ℚ)=(23/16:ℚ) by decide +kernel] at wl
+  exact from_side (d:=299) isolate9 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+theorem rule301x43 : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) 301 11 43 := by
+  intro L R C D i j ord left right wl wr
+  rw [show ((43:ℕ):ℚ)/((2^Nat.log 2 43:ℕ):ℚ)=(43/32:ℚ) by decide +kernel] at wl
+  exact from_side (d:=301) isolate15 (by decide) (by decide +kernel) (fun q h=>ord q (mem_union_left R h)) left wl
+
+end OMA.ResidualAtlas
+namespace OMA.ResidualAtlas
+open Finset
+
+
+theorem first_charge {e m l i : ℕ} {Q : Finset ℕ} (idx : m=2*l+1) (big : 50≤l)
+    (one : 0<e) (ix : m=i+Nat.log 2 e) (ord : ∀q∈Q,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣e)
+    (flat : (((⟨1,1⟩ : GaussianInt)^m-1).norm.natAbs)*(∏q∈Q,(q+1))=2^i*e*(∏q∈Q,q)) :
+    e∉([3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 27, 31, 33, 35, 37, 43, 47, 51, 57, 59, 63, 65, 67, 69, 71, 73, 77, 79, 93, 97, 99, 105, 111, 117, 119, 123, 127, 129, 131, 137, 139, 141, 143, 149, 151, 157, 161, 163, 169, 177, 179, 189, 191, 193, 201, 207, 213, 217, 219, 231, 237, 243, 249, 253, 255, 257, 259, 263, 269, 271, 277, 281, 283, 289, 291, 293, 301] : List ℕ) := by
+  intro mem
+  have close:=OMA.ResidualGaussian.left_window idx big one ix (fun q h=>(ord q h).1) flat
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
+  rcases mem with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+  · apply from_side (d:=3) isolate0 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((3:ℕ):ℚ)/((2^(Nat.log 2 3):ℕ):ℚ)=(3/2:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=5) isolate1 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((5:ℕ):ℚ)/((2^(Nat.log 2 5):ℕ):ℚ)=(5/4:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=7) isolate2 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((7:ℕ):ℚ)/((2^(Nat.log 2 7):ℕ):ℚ)=(7/4:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=9) isolate3 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((9:ℕ):ℚ)/((2^(Nat.log 2 9):ℕ):ℚ)=(9/8:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=11) isolate4 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((11:ℕ):ℚ)/((2^(Nat.log 2 11):ℕ):ℚ)=(11/8:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=15) isolate5 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((15:ℕ):ℚ)/((2^(Nat.log 2 15):ℕ):ℚ)=(15/8:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=17) isolate6 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((17:ℕ):ℚ)/((2^(Nat.log 2 17):ℕ):ℚ)=(17/16:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=19) isolate7 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((19:ℕ):ℚ)/((2^(Nat.log 2 19):ℕ):ℚ)=(19/16:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=21) isolate8 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((21:ℕ):ℚ)/((2^(Nat.log 2 21):ℕ):ℚ)=(21/16:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=23) isolate9 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((23:ℕ):ℚ)/((2^(Nat.log 2 23):ℕ):ℚ)=(23/16:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=27) isolate10 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((27:ℕ):ℚ)/((2^(Nat.log 2 27):ℕ):ℚ)=(27/16:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=31) isolate11 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((31:ℕ):ℚ)/((2^(Nat.log 2 31):ℕ):ℚ)=(31/16:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=33) isolate12 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((33:ℕ):ℚ)/((2^(Nat.log 2 33):ℕ):ℚ)=(33/32:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=35) isolate13 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((35:ℕ):ℚ)/((2^(Nat.log 2 35):ℕ):ℚ)=(35/32:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=37) isolate14 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((37:ℕ):ℚ)/((2^(Nat.log 2 37):ℕ):ℚ)=(37/32:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=43) isolate15 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((43:ℕ):ℚ)/((2^(Nat.log 2 43):ℕ):ℚ)=(43/32:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=47) isolate16 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((47:ℕ):ℚ)/((2^(Nat.log 2 47):ℕ):ℚ)=(47/32:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=51) isolate17 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((51:ℕ):ℚ)/((2^(Nat.log 2 51):ℕ):ℚ)=(51/32:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=57) isolate18 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((57:ℕ):ℚ)/((2^(Nat.log 2 57):ℕ):ℚ)=(57/32:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=59) isolate19 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((59:ℕ):ℚ)/((2^(Nat.log 2 59):ℕ):ℚ)=(59/32:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=63) isolate20 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((63:ℕ):ℚ)/((2^(Nat.log 2 63):ℕ):ℚ)=(63/32:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=65) isolate21 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((65:ℕ):ℚ)/((2^(Nat.log 2 65):ℕ):ℚ)=(65/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=67) isolate22 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((67:ℕ):ℚ)/((2^(Nat.log 2 67):ℕ):ℚ)=(67/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=69) isolate23 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((69:ℕ):ℚ)/((2^(Nat.log 2 69):ℕ):ℚ)=(69/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=71) isolate24 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((71:ℕ):ℚ)/((2^(Nat.log 2 71):ℕ):ℚ)=(71/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=73) isolate25 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((73:ℕ):ℚ)/((2^(Nat.log 2 73):ℕ):ℚ)=(73/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=77) isolate26 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((77:ℕ):ℚ)/((2^(Nat.log 2 77):ℕ):ℚ)=(77/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=79) isolate27 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((79:ℕ):ℚ)/((2^(Nat.log 2 79):ℕ):ℚ)=(79/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=93) isolate28 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((93:ℕ):ℚ)/((2^(Nat.log 2 93):ℕ):ℚ)=(93/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=97) isolate29 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((97:ℕ):ℚ)/((2^(Nat.log 2 97):ℕ):ℚ)=(97/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=99) isolate30 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((99:ℕ):ℚ)/((2^(Nat.log 2 99):ℕ):ℚ)=(99/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=105) isolate31 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((105:ℕ):ℚ)/((2^(Nat.log 2 105):ℕ):ℚ)=(105/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=111) isolate32 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((111:ℕ):ℚ)/((2^(Nat.log 2 111):ℕ):ℚ)=(111/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=117) isolate33 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((117:ℕ):ℚ)/((2^(Nat.log 2 117):ℕ):ℚ)=(117/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=119) isolate34 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((119:ℕ):ℚ)/((2^(Nat.log 2 119):ℕ):ℚ)=(119/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=123) isolate35 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((123:ℕ):ℚ)/((2^(Nat.log 2 123):ℕ):ℚ)=(123/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=127) isolate36 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((127:ℕ):ℚ)/((2^(Nat.log 2 127):ℕ):ℚ)=(127/64:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=129) isolate37 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((129:ℕ):ℚ)/((2^(Nat.log 2 129):ℕ):ℚ)=(129/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=131) isolate38 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((131:ℕ):ℚ)/((2^(Nat.log 2 131):ℕ):ℚ)=(131/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=137) isolate39 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((137:ℕ):ℚ)/((2^(Nat.log 2 137):ℕ):ℚ)=(137/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=139) isolate40 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((139:ℕ):ℚ)/((2^(Nat.log 2 139):ℕ):ℚ)=(139/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=141) isolate41 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((141:ℕ):ℚ)/((2^(Nat.log 2 141):ℕ):ℚ)=(141/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=143) isolate42 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((143:ℕ):ℚ)/((2^(Nat.log 2 143):ℕ):ℚ)=(143/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=149) isolate43 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((149:ℕ):ℚ)/((2^(Nat.log 2 149):ℕ):ℚ)=(149/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=151) isolate44 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((151:ℕ):ℚ)/((2^(Nat.log 2 151):ℕ):ℚ)=(151/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=157) isolate45 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((157:ℕ):ℚ)/((2^(Nat.log 2 157):ℕ):ℚ)=(157/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=161) isolate46 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((161:ℕ):ℚ)/((2^(Nat.log 2 161):ℕ):ℚ)=(161/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=163) isolate47 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((163:ℕ):ℚ)/((2^(Nat.log 2 163):ℕ):ℚ)=(163/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=169) isolate48 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((169:ℕ):ℚ)/((2^(Nat.log 2 169):ℕ):ℚ)=(169/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=177) isolate49 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((177:ℕ):ℚ)/((2^(Nat.log 2 177):ℕ):ℚ)=(177/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=179) isolate50 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((179:ℕ):ℚ)/((2^(Nat.log 2 179):ℕ):ℚ)=(179/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=189) isolate51 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((189:ℕ):ℚ)/((2^(Nat.log 2 189):ℕ):ℚ)=(189/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=191) isolate52 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((191:ℕ):ℚ)/((2^(Nat.log 2 191):ℕ):ℚ)=(191/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=193) isolate53 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((193:ℕ):ℚ)/((2^(Nat.log 2 193):ℕ):ℚ)=(193/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=201) isolate54 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((201:ℕ):ℚ)/((2^(Nat.log 2 201):ℕ):ℚ)=(201/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=207) isolate55 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((207:ℕ):ℚ)/((2^(Nat.log 2 207):ℕ):ℚ)=(207/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=213) isolate56 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((213:ℕ):ℚ)/((2^(Nat.log 2 213):ℕ):ℚ)=(213/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=217) isolate57 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((217:ℕ):ℚ)/((2^(Nat.log 2 217):ℕ):ℚ)=(217/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=219) isolate58 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((219:ℕ):ℚ)/((2^(Nat.log 2 219):ℕ):ℚ)=(219/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=231) isolate59 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((231:ℕ):ℚ)/((2^(Nat.log 2 231):ℕ):ℚ)=(231/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=237) isolate60 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((237:ℕ):ℚ)/((2^(Nat.log 2 237):ℕ):ℚ)=(237/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=243) isolate61 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((243:ℕ):ℚ)/((2^(Nat.log 2 243):ℕ):ℚ)=(243/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=249) isolate62 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((249:ℕ):ℚ)/((2^(Nat.log 2 249):ℕ):ℚ)=(249/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=253) isolate63 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((253:ℕ):ℚ)/((2^(Nat.log 2 253):ℕ):ℚ)=(253/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=255) isolate64 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((255:ℕ):ℚ)/((2^(Nat.log 2 255):ℕ):ℚ)=(255/128:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=257) isolate65 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((257:ℕ):ℚ)/((2^(Nat.log 2 257):ℕ):ℚ)=(257/256:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=259) isolate66 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((259:ℕ):ℚ)/((2^(Nat.log 2 259):ℕ):ℚ)=(259/256:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=263) isolate67 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((263:ℕ):ℚ)/((2^(Nat.log 2 263):ℕ):ℚ)=(263/256:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=269) isolate68 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((269:ℕ):ℚ)/((2^(Nat.log 2 269):ℕ):ℚ)=(269/256:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=271) isolate69 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((271:ℕ):ℚ)/((2^(Nat.log 2 271):ℕ):ℚ)=(271/256:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=277) isolate70 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((277:ℕ):ℚ)/((2^(Nat.log 2 277):ℕ):ℚ)=(277/256:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=281) isolate71 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((281:ℕ):ℚ)/((2^(Nat.log 2 281):ℕ):ℚ)=(281/256:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=283) isolate72 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((283:ℕ):ℚ)/((2^(Nat.log 2 283):ℕ):ℚ)=(283/256:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=289) isolate73 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((289:ℕ):ℚ)/((2^(Nat.log 2 289):ℕ):ℚ)=(289/256:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=291) isolate74 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((291:ℕ):ℚ)/((2^(Nat.log 2 291):ℕ):ℚ)=(291/256:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=293) isolate75 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((293:ℕ):ℚ)/((2^(Nat.log 2 293):ℕ):ℚ)=(293/256:ℚ) := by decide +kernel
+    rwa [ee] at close
+  · apply from_side (d:=301) isolate76 dvd_rfl (by decide +kernel) ord flat
+    have ee : ((301:ℕ):ℚ)/((2^(Nat.log 2 301):ℕ):ℚ)=(301/256:ℚ) := by decide +kernel
+    rwa [ee] at close
+
+
+set_option maxRecDepth 32768 in
+set_option maxHeartbeats 6000000 in
+private theorem covers : ∀d∈Finset.Icc 1 301,Odd d → ∀e∈d.divisors,1<e → e<d →
+    ∀s∈Finset.range 12,5*d<2^s → 2^s<10*d → 2^s*e≤10*d*2^Nat.log 2 e → (d,s,e)∈([(21,7,3),(25,7,5),(35,8,5),(39,8,3),(45,8,3),(45,8,5),(45,8,9),(49,8,7),(51,8,3),(51,8,17),(63,9,9),(65,9,5),(75,9,5),(77,9,11),(81,9,3),(81,9,9),(85,9,5),(85,9,17),(87,9,3),(91,9,7),(91,9,13),(93,9,3),(95,9,5),(95,9,19),(99,9,3),(99,9,9),(99,9,11),(99,9,33),(117,10,9),(119,10,17),(133,10,19),(135,10,5),(135,10,9),(143,10,11),(145,10,5),(147,10,21),(153,10,9),(153,10,17),(155,10,5),(159,10,3),(161,10,23),(165,10,3),(165,10,5),(165,10,11),(165,10,33),(169,10,13),(171,10,3),(171,10,9),(171,10,19),(175,10,5),(175,10,25),(175,10,35),(177,10,3),(183,10,3),(185,10,5),(185,10,37),(187,10,11),(187,10,17),(189,10,3),(189,10,7),(189,10,9),(189,10,21),(189,10,27),(195,10,3),(195,10,5),(195,10,13),(195,10,15),(195,10,39),(195,10,65),(201,10,3),(201,10,67),(203,10,7),(203,10,29),(221,11,17),(231,11,33),(243,11,9),(245,11,35),(247,11,19),(255,11,17),(259,11,37),(261,11,9),(265,11,5),(273,11,21),(273,11,39),(275,11,5),(279,11,9),(285,11,5),(285,11,19),(287,11,41),(289,11,17),(295,11,5),(297,11,9),(297,11,11),(297,11,33),(299,11,23),(301,11,43)] : List (ℕ×ℕ×ℕ)) := by
+  decide +kernel
+
+theorem small_forbidden {d s e : ℕ} (small : d≤301) (odd : Odd d)
+    (lower : 5*d<2^s) (upper : 2^s<10*d) (ed : e∣d) (one : 1<e) (lt : e<d)
+    (disc : 2^s*e≤10*d*2^Nat.log 2 e) : (fun (d s e : ℕ) => ∀ {L R : Finset ℕ} {C D i j : ℕ}, (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) → C*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) → D*(∏q∈R,(q+1))=2^j*(d/e)*(∏q∈R,q) → |(∏q∈L,(1+1/(q:ℚ)))-(e:ℚ)/(2^(Nat.log 2 e):ℕ)|≤1/1000000000000 → |(∏q∈R,(1+1/(q:ℚ)))-((5*2^(Nat.log 2 e+1)*(d/e):ℕ):ℚ)/(2^s:ℕ)|≤1/1000000000000 → False) d s e := by
+  have sl : s<12 := by
+    by_contra! h
+    have z:=Nat.pow_le_pow_right (by decide : 0<2) h
+    omega
+  have h:=covers d (mem_Icc.mpr ⟨odd.pos,small⟩) odd e (Nat.mem_divisors.mpr ⟨ed,odd.pos.ne'⟩)
+    one lt s (mem_range.mpr sl) lower upper disc
+  simp only [List.mem_cons,List.not_mem_nil,or_false,Prod.mk.injEq] at h
+  rcases h with ⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩
+  · exact @rule21x3
+  · exact @rule25x5
+  · exact @rule35x5
+  · exact @rule39x3
+  · exact @rule45x3
+  · exact @rule45x5
+  · exact @rule45x9
+  · exact @rule49x7
+  · exact @rule51x3
+  · exact @rule51x17
+  · exact @rule63x9
+  · exact @rule65x5
+  · exact @rule75x5
+  · exact @rule77x11
+  · exact @rule81x3
+  · exact @rule81x9
+  · exact @rule85x5
+  · exact @rule85x17
+  · exact @rule87x3
+  · exact @rule91x7
+  · exact @rule91x13
+  · exact @rule93x3
+  · exact @rule95x5
+  · exact @rule95x19
+  · exact @rule99x3
+  · exact @rule99x9
+  · exact @rule99x11
+  · exact @rule99x33
+  · exact @rule117x9
+  · exact @rule119x17
+  · exact @rule133x19
+  · exact @rule135x5
+  · exact @rule135x9
+  · exact @rule143x11
+  · exact @rule145x5
+  · exact @rule147x21
+  · exact @rule153x9
+  · exact @rule153x17
+  · exact @rule155x5
+  · exact @rule159x3
+  · exact @rule161x23
+  · exact @rule165x3
+  · exact @rule165x5
+  · exact @rule165x11
+  · exact @rule165x33
+  · exact @rule169x13
+  · exact @rule171x3
+  · exact @rule171x9
+  · exact @rule171x19
+  · exact @rule175x5
+  · exact @rule175x25
+  · exact @rule175x35
+  · exact @rule177x3
+  · exact @rule183x3
+  · exact @rule185x5
+  · exact @rule185x37
+  · exact @rule187x11
+  · exact @rule187x17
+  · exact @rule189x3
+  · exact @rule189x7
+  · exact @rule189x9
+  · exact @rule189x21
+  · exact @rule189x27
+  · exact @rule195x3
+  · exact @rule195x5
+  · exact @rule195x13
+  · exact @rule195x15
+  · exact @rule195x39
+  · exact @rule195x65
+  · exact @rule201x3
+  · exact @rule201x67
+  · exact @rule203x7
+  · exact @rule203x29
+  · exact @rule221x17
+  · exact @rule231x33
+  · exact @rule243x9
+  · exact @rule245x35
+  · exact @rule247x19
+  · exact @rule255x17
+  · exact @rule259x37
+  · exact @rule261x9
+  · exact @rule265x5
+  · exact @rule273x21
+  · exact @rule273x39
+  · exact @rule275x5
+  · exact @rule279x9
+  · exact @rule285x5
+  · exact @rule285x19
+  · exact @rule287x41
+  · exact @rule289x17
+  · exact @rule295x5
+  · exact @rule297x9
+  · exact @rule297x11
+  · exact @rule297x33
+  · exact @rule299x23
+  · exact @rule301x43
+
+end OMA.ResidualAtlas
+
+/- An odd, nontrivial mod-three source cancels a prime charge on a three-free
+shifted-prime component. The prime-divisor-in-a-residue-class lemma used below
+is due to @vidinsky in the public Erdős 1052 project. -/
+namespace OMA.PairedModThree
+open Finset
+
+private theorem exists_prime_mod_three_two : ∀ N : ℕ, N % 3 = 2 → ∃ q : ℕ, q.Prime ∧ q ∣ N ∧ q % 3 = 2 := by
+  intro N
+  induction N using Nat.strong_induction_on with
+  | h N ih =>
+    intro hN
+    have hN1 : N ≠ 1 := by omega
+    let q := N.minFac
+    have hq : q.Prime := Nat.minFac_prime hN1
+    have hqd : q ∣ N := Nat.minFac_dvd N
+    by_cases hq3 : q % 3 = 2
+    · exact ⟨q, hq, hqd, hq3⟩
+    · have hq0 : q % 3 ≠ 0 := by
+        intro h0
+        have h3q : 3 ∣ q := Nat.dvd_of_mod_eq_zero h0
+        have h3N : 3 ∣ N := h3q.trans hqd
+        omega
+      have hq1 : q % 3 = 1 := by omega
+      obtain ⟨M, hM⟩ := hqd
+      have hMlt : M < N := by
+        have hq2 := hq.two_le
+        have hNpos : 0 < N := by omega
+        nlinarith
+      have hM3 : M % 3 = 2 := by
+        have hmul : (q * M) % 3 = ((q % 3) * (M % 3)) % 3 := Nat.mul_mod q M 3
+        rw [← hM, hN, hq1, one_mul] at hmul
+        omega
+      obtain ⟨r, hr, hrM, hr3⟩ := ih M hMlt hM3
+      exact ⟨r, hr, hrM.trans ⟨q, by rw [hM, mul_comm]⟩, hr3⟩
+
+
+private theorem supply {C t p q : ℕ} {T : Finset ℕ} (pp : p.Prime)
+    (pr : ∀r∈T,r.Prime) (eqn : C*(∏r∈T,(r+1))=2^t*p*(∏r∈T,r))
+    (qp : q.Prime) (q2 : q≠2) (dvd : q∣C*(∏r∈T,(r+1))) : q=p ∨ q∈T := by
+  rw [eqn] at dvd
+  rcases qp.dvd_mul.mp dvd with dp|dt
+  · rcases qp.dvd_mul.mp dp with d2|dp
+    · exact (q2 ((Nat.prime_dvd_prime_iff_eq qp Nat.prime_two).mp (qp.dvd_of_dvd_pow d2))).elim
+    · exact Or.inl ((Nat.prime_dvd_prime_iff_eq qp pp).mp dp)
+  · obtain ⟨r,mem,qr⟩ := (Prime.dvd_finsetProd_iff qp.prime _).mp dt
+    exact Or.inr ((Nat.prime_dvd_prime_iff_eq qp (pr r mem)).mp qr ▸ mem)
+
+/-- A three-free component with an odd source equal to two modulo three must
+absorb its prime charge in the source itself. The remaining balance is pure. -/
+theorem cancel_charge {C t p : ℕ} {T : Finset ℕ} (pp : p.Prime) (p3 : p≠3)
+    (pr : ∀r∈T,r.Prime) (eqn : C*(∏r∈T,(r+1))=2^t*p*(∏r∈T,r))
+    (oc : Odd C) (res : C%3=2) (no : 3∉T) :
+    p%3=2 ∧ ∃D,C=p*D ∧ D*(∏r∈T,(r+1))=2^t*(∏r∈T,r) := by
+  obtain ⟨q,qp,qc,qm⟩ := exists_prime_mod_three_two C res
+  have q2 : q≠2 := by
+    intro h
+    subst q
+    obtain ⟨u,hu⟩ := oc
+    omega
+  have qp' : q=p := by
+    rcases supply pp pr eqn qp q2 (qc.mul_right _) with same|member
+    · exact same
+    · have three : 3∣q+1 := by omega
+      have d := (three.trans (Finset.dvd_prod_of_mem (fun r=>r+1) member)).mul_left C
+      exact (no ((supply pp pr eqn (by decide) (by decide) d).resolve_left p3.symm)).elim
+  subst q
+  obtain ⟨D,hd⟩ := qc
+  refine ⟨qm,D,hd,Nat.eq_of_mul_eq_mul_left pp.pos ?_⟩
+  calc
+    p*(D*∏r∈T,(r+1))=C*(∏r∈T,(r+1)) := by rw [hd]; ac_rfl
+    _=2^t*p*(∏r∈T,r) := eqn
+    _=p*(2^t*(∏r∈T,r)) := by ac_rfl
+
+/-- Disjoint sources both equal to two modulo three force the common prime
+charge into one of them, with the same residue. -/
+theorem disjoint_sources {C D i j p : ℕ} {T S : Finset ℕ} (pp : p.Prime) (p3 : p≠3)
+    (prT : ∀r∈T,r.Prime) (prS : ∀r∈S,r.Prime) (dis : Disjoint T S)
+    (left : C*(∏r∈T,(r+1))=2^i*p*(∏r∈T,r))
+    (right : D*(∏r∈S,(r+1))=2^j*p*(∏r∈S,r))
+    (oc : Odd C) (od : Odd D) (cm : C%3=2) (dm : D%3=2) :
+    p%3=2 ∧ (p∣C ∨ p∣D) := by
+  by_cases ht : 3∈T
+  · obtain ⟨h,d,e,_⟩ := cancel_charge pp p3 prS right od dm (Finset.disjoint_left.mp dis ht)
+    exact ⟨h,Or.inr ⟨d,e⟩⟩
+  · obtain ⟨h,d,e,_⟩ := cancel_charge pp p3 prT left oc cm ht
+    exact ⟨h,Or.inl ⟨d,e⟩⟩
+
+end OMA.PairedModThree
+
+/- Congruence restrictions on a squared-prime allocation between the two
+twisted Gaussian factors, when the odd index is five or seven modulo eight. -/
+namespace OMA.GaussianModThree
+open Finset Erdos1052.AurifeuilleTower
+
+private theorem pow15 {n r : ℕ} (hr : n%4=r) : (2:ℕ)^n%15=2^r%15 := by
+  have a : n=4*(n/4)+r := by omega
+  calc
+    (2:ℕ)^n%15=2^(4*(n/4)+r)%15 := by rw [←a]
+    _=2^r%15 := by
+      rw [pow_add,pow_mul]
+      have h := ((show (2:ℕ)^4 ≡ 1 [MOD 15] by decide).pow (n/4)).mul_right (2^r)
+      simpa [Nat.ModEq] using h
+
+/-- The factor divisible by five is ten modulo fifteen. The other conjugate
+is two modulo three. These signs are fixed by the index modulo eight. -/
+theorem residues {m l : ℕ} (idx : m=2*l+1) (res : m%8=5 ∨ m%8=7) :
+    (((⟨1,1⟩ : GaussianInt)^m-1).norm.natAbs)%3=2 ∧
+    ((((⟨1,1⟩ : GaussianInt)^m+1).norm.natAbs)/5)%3=2 := by
+  let F:=(((⟨1,1⟩ : GaussianInt)^m-1).norm.natAbs)
+  let G:=(((⟨1,1⟩ : GaussianInt)^m+1).norm.natAbs)
+  change F%3=2 ∧ (G/5)%3=2
+  have gs:=other_factor_dvd (n:=1) (k:=m) (show Odd m from ⟨l,idx⟩)
+  change 5∣(((⟨1,1⟩ : GaussianInt)^(1*m)+1).norm.natAbs) at gs
+  rw [one_mul] at gs
+  change 5∣G at gs
+  have dev : (F+2^(l+1)=2^m+1 ∧ G=2^m+1+2^(l+1)) ∨
+      (G+2^(l+1)=2^m+1 ∧ F=2^m+1+2^(l+1)) := opposite_deviations idx
+  rcases res with hm|hm
+  · have x:=pow15 (n:=m) (r:=1) (by omega)
+    have y:=pow15 (n:=l+1) (r:=3) (by omega)
+    norm_num at x y
+    rcases dev with ⟨h,k⟩|⟨h,k⟩ <;> omega
+  · have x:=pow15 (n:=m) (r:=3) (by omega)
+    have y:=pow15 (n:=l+1) (r:=0) (by omega)
+    norm_num at x y
+    rcases dev with ⟨h,k⟩|⟨h,k⟩ <;> omega
+
+/-- When both Gaussian components have prime charge p other than three,
+a five- or seven-mod-eight odd index forces p to divide the binary source
+and forces p to be five modulo twelve. -/
+theorem square_charge {m l i j p : ℕ} {T S : Finset ℕ} (idx : m=2*l+1) (res : m%8=5 ∨ m%8=7)
+    (pp : p.Prime) (p3 : p≠3) (prT : ∀q∈T,q.Prime) (prS : ∀q∈S,q.Prime) (dis : Disjoint T S)
+    (left : (((⟨1,1⟩ : GaussianInt)^m-1).norm.natAbs)*(∏q∈T,(q+1))=2^i*p*(∏q∈T,q))
+    (right : ((((⟨1,1⟩ : GaussianInt)^m+1).norm.natAbs)/5)*(∏q∈S,(q+1))=2^j*p*(∏q∈S,q)) :
+    p%12=5 ∧ p∣4^m+1 := by
+  let F:=(((⟨1,1⟩ : GaussianInt)^m-1).norm.natAbs)
+  let G:=(((⟨1,1⟩ : GaussianInt)^m+1).norm.natAbs)
+  have oddm : Odd m:=⟨l,idx⟩
+  have g5:=other_factor_dvd (n:=1) (k:=m) oddm
+  change 5∣(((⟨1,1⟩ : GaussianInt)^(1*m)+1).norm.natAbs) at g5
+  rw [one_mul] at g5
+  change 5∣G at g5
+  have product : F*G=4^m+1 := factor_pair oddm
+  have fd : F∣4^m+1 := product ▸ dvd_mul_right F G
+  have gd : G/5∣4^m+1 := by
+    rw [←product]
+    exact (Nat.div_dvd_of_dvd g5).trans (dvd_mul_left ..)
+  have ev : 2∣(4:ℕ)^m := (by decide : 2∣4).trans (dvd_pow_self _ (by omega))
+  have ob : Odd (4^m+1) := Nat.odd_iff.mpr (by omega)
+  obtain ⟨fm,gm⟩:=residues idx res
+  obtain ⟨res3,hit⟩:=OMA.PairedModThree.disjoint_sources pp p3 prT prS dis left right (ob.of_dvd_nat fd) (ob.of_dvd_nat gd) fm gm
+  have dv : p∣4^m+1 := hit.elim (fun h=>h.trans fd) (fun h=>h.trans gd)
+  have p2 : p≠2 := by rintro rfl; omega
+  have po:=Nat.odd_iff.mp (pp.odd_of_ne_two p2)
+  have hdiv : p∣(2^m)^2+1 := by
+    rwa [←pow_mul,mul_comm m 2,pow_mul]
+  let : Fact p.Prime := ⟨pp⟩
+  have modr : p%4≠3 := ZMod.mod_four_ne_three_of_sq_eq_neg_one (p:=p) (y:=((2^m:ℕ):ZMod p)) (by
+    have h:=(ZMod.natCast_eq_zero_iff _ _).mpr hdiv
+    push_cast at h ⊢
+    linear_combination h)
+  exact ⟨by omega,dv⟩
+
+/-- In a large normalized Gaussian balance of odd prime-square charge, the
+residue restriction on the index forces one explicit congruence and binary
+divisibility. The exceptional prime three is (fun (charge : ℕ) (target : ℚ) (F : Finset ℕ) => ∀ {Q : Finset ℕ} {C j : ℕ}, (∀q∈Q,q.Prime ∧ q≠2 ∧ ¬q∣charge) → C*(∏q∈Q,(q+1))=2^j*charge*(∏q∈Q,q) → (∀q∈Q,q∉F) → ¬|(∏q∈Q,(1+1/(q:ℚ)))-target|≤1/1000000000000) by dyadic spacing. -/
+theorem canonical_square {m l s p : ℕ} {P : Finset ℕ} (idx : m=2*l+1) (lg : 30≤l)
+    (pp : p.Prime) (p2 : p≠2) (span : 32*(p^2)^2≤2^l) (sk : s≤2*m+1) (gx : 5*p^2<2^s)
+    (ord : ∀q∈P,q.Prime ∧ q≠2 ∧ ¬q∣p^2)
+    (flat : ((4^m+1)/5)*2^s*(∏q∈P,(q+1))=2^(2*m+1)*p^2*(∏q∈P,q))
+    (res : m%8=5 ∨ m%8=7) : p%12=5 ∧ p∣4^m+1 := by
+  obtain ⟨T,sub,e,i,ed,one,lt,ix,disc,left,right⟩:=OMA.ResidualGaussian.proper idx lg
+    ((pp.odd_of_ne_two p2).pow : Odd (p^2)) span sk gx ord flat
+  have ep : e=p := by
+    obtain ⟨z,le,ez⟩:=(Nat.dvd_prime_pow pp).mp ed
+    interval_cases z
+    · simp [ez] at one
+    · simpa using ez
+    · omega
+  subst e
+  have div : p^2/p=p := by simp [pow_two,pp.ne_zero]
+  rw [div] at right
+  have p3 : p≠3 := by
+    rintro rfl
+    have ds : 2^s*3≤180 := disc.trans (by decide +kernel)
+    by_cases h : s≤5
+    · have small:=Nat.pow_le_pow_right (by decide : 0<2) h
+      omega
+    · have large:=Nat.pow_le_pow_right (by decide : 0<2) (show 6 ≤ s by omega)
+      omega
+  exact square_charge idx res pp p3 (fun q m=>(ord q (sub m)).1)
+    (fun q m=>(ord q (sdiff_subset m)).1) (Finset.disjoint_left.mpr (fun _ h k=>(mem_sdiff.mp k).2 h)) left right
+
+end OMA.GaussianModThree
+
+/- Consequences of a fixed charge, before the original binary exponent is chosen. -/
+namespace OMA.ResidualGaussian
+open Finset
+
+theorem restrictions {m l s d e i : ℕ} {L R : Finset ℕ}
+    (idx : m=2*l+1) (big : 50≤l) (span : 32*d^2≤2^l) (od : Odd d)
+    (gx : 5*d<2^s) (ux : 2^s<10*d) (ed : e∣d) (one : 1<e) (lt : e<d)
+    (ix : m=i+Nat.log 2 e) (disc : 2^s*e≤10*d*2^Nat.log 2 e) (dis : Disjoint L R)
+    (ord : ∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d)
+    (left : (((⟨1,1⟩ : GaussianInt)^m-1).norm.natAbs)*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q))
+    (right : ((((⟨1,1⟩ : GaussianInt)^m+1).norm.natAbs)/5)*(∏q∈R,(q+1))=
+      2^(2*m+1-s-i)*(d/e)*(∏q∈R,q)) :
+    301<d ∧ e∉([3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 27, 31, 33, 35, 37, 43, 47, 51, 57, 59, 63, 65, 67, 69, 71, 73, 77, 79, 93, 97, 99, 105, 111, 117, 119, 123, 127, 129, 131, 137, 139, 141, 143, 149, 151, 157, 161, 163, 169, 177, 179, 189, 191, 193, 201, 207, 213, 217, 219, 231, 237, 243, 249, 253, 255, 257, 259, 263, 269, 271, 277, 281, 283, 289, 291, 293, 301] : List ℕ) ∧
+      (∀p,p.Prime → 100000≤p → d=p^2 → 3∈L∪R) ∧
+      (∀p,p.Prime → d=p^2 → (m%8=5 ∨ m%8=7) → p%12=5 ∧ p∣4^m+1) := by
+  have cap : 10*d≤32*d^2 := by nlinarith only [Nat.le_mul_self d]
+  have sl : s≤l := (Nat.pow_le_pow_iff_right (by decide : 1<2)).mp (ux.le.trans (cap.trans span))
+  have sk : s+i≤2*m+1 := by omega
+  have aboveCut : 301<d := by
+    by_contra! sm
+    exact OMA.ResidualAtlas.windows idx big sk ed (by omega) gx ix ord left right
+      (OMA.ResidualAtlas.small_forbidden sm od gx ux ed one lt disc)
+  refine ⟨aboveCut,?_,?_,?_⟩
+  · apply OMA.ResidualAtlas.first_charge idx big (by omega) ix _ left
+    intro q h
+    obtain ⟨qp,n2,n5,nd⟩:=ord q (mem_union_left R h)
+    exact ⟨qp,n2,n5,fun dv=>nd (dv.trans ed)⟩
+  · intro p pp sz dp
+    subst d
+    exact prime_square_three pp sz idx big sk gx ed one lt ix disc dis ord left right
+  · intro p pp dp res
+    subst d
+    have p3 : p≠3 := by rintro rfl; omega
+    have ep : e=p := by
+      obtain ⟨v,v2,ev⟩:=(Nat.dvd_prime_pow pp).mp ed
+      interval_cases v <;> simp_all
+    subst e
+    rw [show p^2/p=p by rw [pow_two,Nat.mul_div_cancel _ pp.pos]] at right
+    exact OMA.GaussianModThree.square_charge idx res pp p3 (fun q h=>(ord q (mem_union_left R h)).1)
+      (fun q h=>(ord q (mem_union_right L h)).1) dis left right
+
+theorem fixed_cutoffs {c U : ℕ} (oc : Odd c) (cu : c≤U) :
+    ∃T : Finset ℕ, (∀q∈T,q.Prime ∧ q≠2 ∧ ¬q∣c ∧ (q∣5*U ∨ ∃r∈T,q<r ∧ q∣r+1)) ∧
+    (let N:=U*(∏q∈T,(q+1)); let D:=c*(∏q∈T,q); let s:=(N/N.gcd D).factorization 2
+     let d:=(D/N.gcd D)/5; let cut:=max 50 (Nat.clog 2 (32*d^2))
+     ∀m l (P : Finset ℕ), m=2*l+1 → (∀q∈P,q.Prime ∧ q≠2 ∧ ¬q∣c) →
+       (4^m+1)*U*(∏q∈P,(q+1))=2^(2*m+1)*c*(∏q∈P,q) →
+       (d≤301 → 2*m≤198) ∧
+       ((∀e,e∣d → 1<e → e<d → 2^s*e≤10*d*2^Nat.log 2 e → e∈([3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 27, 31, 33, 35, 37, 43, 47, 51, 57, 59, 63, 65, 67, 69, 71, 73, 77, 79, 93, 97, 99, 105, 111, 117, 119, 123, 127, 129, 131, 137, 139, 141, 143, 149, 151, 157, 161, 163, 169, 177, 179, 189, 191, 193, 201, 207, 213, 217, 219, 231, 237, 243, 249, 253, 255, 257, 259, 263, 269, 271, 277, 281, 283, 289, 291, 293, 301] : List ℕ)) →
+          2*m≤4*cut-2) ∧
+       (∀p,p.Prime → 100000≤p → d=p^2 → (3∣c ∨ ¬5∣c ∨ 3∣U) → 2*m≤4*cut-2)) := by
+  obtain ⟨T,ct,model⟩:=fixed_model_three oc cu
+  refine ⟨T,ct,?_⟩
+  intro N D s d cut m l P idx pr flat
+  have test (big : 50≤l) (span : 32*d^2≤2^l) :
+      301<d ∧ (∃e,e∣d ∧ 1<e ∧ e<d ∧ 2^s*e≤10*d*2^Nat.log 2 e ∧ e∉([3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 27, 31, 33, 35, 37, 43, 47, 51, 57, 59, 63, 65, 67, 69, 71, 73, 77, 79, 93, 97, 99, 105, 111, 117, 119, 123, 127, 129, 131, 137, 139, 141, 143, 149, 151, 157, 161, 163, 169, 177, 179, 189, 191, 193, 201, 207, 213, 217, 219, 231, 237, 243, 249, 253, 255, 257, 259, 263, 269, 271, 277, 281, 283, 289, 291, 293, 301] : List ℕ)) ∧
+      (∀p,p.Prime → 100000≤p → d=p^2 → 5∣c ∧ ¬3∣c ∧ ¬3∣U) := by
+    obtain ⟨od,_,gx,ux,_,L,R,e,i,dis,ord,ed,one,lt,ix,disc,left,right⟩:=
+      model m l P idx ⟨by omega,span⟩ pr flat
+    obtain ⟨aboveCut,nmem,three,_⟩:=restrictions idx big span od gx ux ed one lt ix disc dis
+      (fun q h=>(ord q h).2.2) left right
+    exact ⟨aboveCut,⟨e,ed,one,lt,disc,nmem⟩,fun p pp sz eq=>(ord 3 (three p pp sz eq)).1 rfl⟩
+  have late (h : 4*cut-2<2*m) : 50≤l ∧ 32*d^2≤2^l := by
+    have lim : cut≤l := by omega
+    refine ⟨(le_max_left ..).trans lim,(Nat.le_pow_clog (by decide : 1<2) _).trans ?_⟩
+    apply Nat.pow_le_pow_right (by decide)
+    exact (le_max_right ..).trans lim
+  refine ⟨?_,?_,?_⟩
+  · intro sm
+    by_contra! high
+    have big : 50≤l := by omega
+    have span : 32*d^2≤2^l := calc
+      32*d^2 ≤ 32*301^2 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left sm 2)
+      _ ≤ 2^50 := by decide
+      _ ≤ 2^l := Nat.pow_le_pow_right (by decide) big
+    exact (not_lt_of_ge sm) (test big span).1
+  · intro empty
+    by_contra! high
+    obtain ⟨big,span⟩:=late high
+    obtain ⟨e,ed,one,lt,ineq,no⟩:=(test big span).2.1
+    exact no (empty e ed one lt ineq)
+  · intro p pp sz eq special
+    by_contra! high
+    obtain ⟨big,span⟩:=late high
+    obtain ⟨five,n3,nU⟩:=(test big span).2.2 p pp sz eq
+    exact special.elim n3 (fun h=>h.elim (fun n=>n five) nU)
+
+end OMA.ResidualGaussian
+
 namespace OMA.R_Erdos1052_erdos_1052_R2_H2_R3_H2_R1_H2_R2_H2_R2_H2_R2
 open Finset
 -- The odd core factorization below is from Denyven’s reduction in PR 45259.
@@ -2674,6 +6081,8 @@ def H1 : Prop :=
 def H2 : Prop :=
   ∀ d s : ℕ, ∃ A : ℕ, ∀ m i e : ℕ, ∀ L R : Finset ℕ,
     Odd d → Odd m → 5*d<2^s → 2^s<10*d → m.primeFactorsList.length≤(5*d).primeFactorsList.length+1 →
+    301<d → e∉([3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 27, 31, 33, 35, 37, 43, 47, 51, 57, 59, 63, 65, 67, 69, 71, 73, 77, 79, 93, 97, 99, 105, 111, 117, 119, 123, 127, 129, 131, 137, 139, 141, 143, 149, 151, 157, 161, 163, 169, 177, 179, 189, 191, 193, 201, 207, 213, 217, 219, 231, 237, 243, 249, 253, 255, 257, 259, 263, 269, 271, 277, 281, 283, 289, 291, 293, 301]:List ℕ) → (∀p:ℕ, p.Prime → 100000≤p → d=p^2 → 3∈L∪R) →
+    (∀p:ℕ,p.Prime → d=p^2 → (m%8=5 ∨ m%8=7) → p%12=5 ∧ p∣4^m+1) →
     e∣d → 1<e → e<d → m=i+Nat.log 2 e → 2^s*e≤10*d*2^(Nat.log 2 e) →
     Disjoint L R → (∀q∈L∪R,q.Prime ∧ q≠2 ∧ q≠5 ∧ ¬q∣d) →
     (((⟨1,1⟩ : GaussianInt)^m-1).norm.natAbs)*(∏q∈L,(q+1))=2^i*e*(∏q∈L,q) →
@@ -2685,13 +6094,13 @@ theorem main : H1 → H2 → OMA.R_Erdos1052_erdos_1052_R2_H2_R3_H2_R1_H2_R2_H2_
   obtain ⟨A,non⟩:=other c oc sf
   let U:=∏p∈c.primeFactors,(1+p^c.factorization p)
   have cu : c≤U := OMA.GeneralDirectCap.unitary_ge oc.pos
-  obtain ⟨T,_,applyModel⟩:=OMA.ResidualGaussian.fixed_model oc cu
+  obtain ⟨T,_,applyModel⟩:=OMA.ResidualGaussian.fixed_model_three oc cu
   let N:=U*(∏q∈T,(q+1))
   let D:=c*(∏q∈T,q)
   let s:=(N/N.gcd D).factorization 2
   let d:=(D/N.gcd D)/5
   obtain ⟨J,bound⟩:=gaussian d s
-  refine ⟨A+J+4*(30+s+32*d^2)+2,?_⟩
+  refine ⟨A+J+4*(max 50 (Nat.clog 2 (32*d^2)))+2,?_⟩
   intro a S b u ha hsz hsub hp hbal
   by_cases ar : a%4=2
   swap
@@ -2701,7 +6110,8 @@ theorem main : H1 → H2 → OMA.R_Erdos1052_erdos_1052_R2_H2_R3_H2_R1_H2_R2_H2_
   let m:=2*l+1
   have idx : m=2*l+1 := rfl
   have ax : a=2*m := by dsimp [m,l]; omega
-  have big : 30+s+32*d^2≤l ∨ a≤4*(30+s+32*d^2)+2 := by omega
+  let cut:=max 50 (Nat.clog 2 (32*d^2))
+  have big : cut≤l ∨ a≤4*cut+2 := by omega
   rcases big with large|short
   swap
   · omega
@@ -2714,8 +6124,13 @@ theorem main : H1 → H2 → OMA.R_Erdos1052_erdos_1052_R2_H2_R3_H2_R1_H2_R2_H2_
     rw [split_core (a:=a) (by omega) oc] at hbal
     rw [←pow,←ax,pow_succ]
     simpa only [U,Nat.add_comm 1,mul_assoc,mul_comm,mul_left_comm] using hbal
-  obtain ⟨od,_,gx,ux,charge,L,R,e,i,dis,ord,ed,one,lt,ti,disc,left,right⟩:=applyModel m l S idx large pp flat
-  have lim:=bound m i e L R od ⟨l,idx⟩ gx ux charge ed one lt ti disc dis (fun q h=>(ord q h).2) left right
+  have lg : 50≤l := (le_max_left ..).trans large
+  have span : 32*d^2≤2^l := (Nat.le_pow_clog (by decide : 1<2) _).trans
+    (Nat.pow_le_pow_right (by decide) ((le_max_right ..).trans large))
+  obtain ⟨od,_,gx,ux,charge,L,R,e,i,dis,ord,ed,one,lt,ti,disc,left,right⟩:=applyModel m l S idx ⟨by omega,span⟩ pp flat
+  obtain ⟨aboveCut,ex,three,modular⟩:=OMA.ResidualGaussian.restrictions idx lg span od gx ux ed one lt ti disc dis
+    (fun q h=>(ord q h).2.2) left right
+  have lim:=bound m i e L R od ⟨l,idx⟩ gx ux charge aboveCut ex three modular ed one lt ti disc dis (fun q h=>(ord q h).2.2) left right
   omega
 
 end OMA.R_Erdos1052_erdos_1052_R2_H2_R3_H2_R1_H2_R2_H2_R2_H2_R2
