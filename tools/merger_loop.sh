@@ -819,6 +819,7 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
   review_worker_target "$NOW"
   HIGH_SLOT=$(( ${HIGH_SLOT:-0} > TARGET_SLOTS ? HIGH_SLOT : TARGET_SLOTS ))
   finish_slot_sync
+  reclaim_review_disk
   running_reviews
   BUSY=0; NEW_CHECKOUT=0
   for (( i=1; i<=HIGH_SLOT; i++ )); do
