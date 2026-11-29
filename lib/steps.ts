@@ -1,4 +1,5 @@
 /** Reductions and steps share naming rules with tools/lint.py: keep them identical. */
+import { stripComments } from "@/lib/snippet";
 export const STEP_RE = /^(.+)\.R(\d{1,2})\.H([1-4])$/;
 export const REDUCTION_FILE_RE = /^reductions\/(.+)\.R(\d{1,2})\.lean$/;
 
@@ -39,9 +40,14 @@ export function reductionHypotheses(src: string): string[] {
   const out: string[] = [];
   // A hypothesis ends at the next declaration, attribute or doc comment (`\b` applies to the keywords only: after
   // "/--" it never matched, so a doc comment of the next declaration ended up in the statement).
-  const re = /^def\s+H([1-4])\s*:\s*Prop\s*:=\s*([\s\S]*?)(?=^\s*(?:(?:def|theorem|lemma|end|namespace|open|section|variable)\b|@\[|\/--)|(?![\s\S]))/gm;
+  // Modifiers (private, protected, noncomputable), example, instance, abbrev and `set_option … in` end it too, as in
+  // tools/lint.py hypotheses(): otherwise a following `private theorem` was shown (and handed out) as part of the step.
+  const re = /^def\s+H([1-4])\s*:\s*Prop\s*:=\s*([\s\S]*?)(?=^\s*(?:(?:(?:private|protected|noncomputable|nonrec)\s+)*(?:def|theorem|lemma|abbrev|example|instance|structure|inductive|class|end|namespace|open|section|variable|universe|set_option)\b|@\[|\/--)|(?![\s\S]))/gm;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(src))) out[Number(m[1]) - 1] = m[2].trim();
+  // Comments first, as tools/lint.py does: a commented-out `def H3 : Prop := …` registered a step that does not exist,
+  // and a later commented `def H1` replaced the real statement on the site.
+  const code = stripComments(src).code;
+  while ((m = re.exec(code))) out[Number(m[1]) - 1] = m[2].trim();
   return out.filter((x) => x !== undefined);
 }
 

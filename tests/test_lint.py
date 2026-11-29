@@ -106,6 +106,12 @@ lint(RF, GOOD_RED.replace("∀ k : ℕ, 3 ≤ k → 0 < k", f"type_of% @{P['decl
 lint(RF, GOOD_RED.replace("∀ n : ℕ, n + 0 = n", "∀ k : ℕ, 3 ≤ k → 0 < k"), False, "identical", "reduction: duplicate hypotheses")
 lint(RF, GOOD_RED.replace("lemma helper", "def Cheat : Prop := True\nlemma helper"), False, "only the H definitions", "reduction: extra definition")
 lint(RF, GOOD_RED.replace("H1 → H2 → type_of%", "H2 → H1 → type_of%"), False, "theorem main", "reduction: wrong order in main")
+# the next declaration ends a hypothesis even with a modifier: it is not part of H2 (that hid H2 from the checks below)
+lint(RF, GOOD_RED.replace("∀ n : ℕ, n + 0 = n", "True").replace("lemma helper", "private lemma helper"), False, "trivially", "reduction: trivial hypothesis before a private lemma")
+lint(RF, GOOD_RED.replace("∀ n : ℕ, n + 0 = n", "True").replace("lemma helper", "example : 1 = 1 := rfl\nlemma helper"), False, "trivially", "reduction: trivial hypothesis before an example")
+lint(RF, GOOD_RED.replace("∀ n : ℕ, n + 0 = n", "∀ k : ℕ, 3 ≤ k → 0 < k").replace("lemma helper", "private lemma helper"), False, "identical", "reduction: duplicate hypotheses before a private lemma")
+lint(RF, GOOD_RED.replace("∀ n : ℕ, n + 0 = n", "True").replace("lemma helper", "set_option maxHeartbeats 400000 in\nlemma helper"), False, "trivially", "reduction: trivial hypothesis before set_option … in")
+lint(RF, GOOD_RED.replace("lemma helper", "private lemma helper"), True, name="reduction: valid with a private lemma")
 
 # a step of that reduction needs the reduction merged first
 SPF = f"proofs/{RED}.H2.lean"

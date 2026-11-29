@@ -207,7 +207,12 @@ def strip_comments(s):
 def hypotheses(code):
     """H1..Hk definitions of a reduction file, in order."""
     found = {}
-    for m in re.finditer(r"^def\s+H([1-9])\s*:\s*Prop\s*:=\s*(.*?)(?=^\s*(?:def|theorem|lemma|end|namespace|open|section|variable|@\[)\b|\Z)",
+    # A hypothesis ends at the next command, modifiers included: without `private`/`protected`/`noncomputable`,
+    # `example`, `instance`, `abbrev` and `set_option … in` here, the next declaration was read as part of the
+    # hypothesis, so `def H2 : Prop := True` followed by `private lemma …` passed the trivial and duplicate checks.
+    for m in re.finditer(r"^def\s+H([1-9])\s*:\s*Prop\s*:=\s*(.*?)(?=^\s*(?:(?:private|protected|noncomputable|nonrec)\s+)*"
+                         r"(?:def|theorem|lemma|abbrev|example|instance|structure|inductive|class|end|namespace|open|section|"
+                         r"variable|universe|set_option)\b|^\s*@\[|\Z)",
                          code, re.S | re.M):
         found[int(m.group(1))] = m.group(2).strip()
     return found
