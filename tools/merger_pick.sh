@@ -96,14 +96,14 @@ rank_ordinary_review_rows() {
   [[ -r $control && ! -s pending.txt ]] || return 1
   read -r mode expiry extra < "$control" || return 1
   [[ $mode == use && -z $extra && $expiry =~ ^[1-9][0-9]{9}$ ]] && (( NOW < expiry )) || return 1
-  python3 -I "$ROOT/base/tools/merger_rank.py" > next.tsv && [[ ! -s pending.txt ]]
+  python3 -I "$ROOT/base/tools/merger_rank.py" "${1:-}" > next.tsv && [[ ! -s pending.txt ]]
 }
 
 rank_merger_queue() {
-  rank_ordinary_review_rows && return 0
   local ID SHA ATT URL UPD CONC TITLE MODE N P PRIO=" "
   # tools/merger_priority.txt: PRs served in the P=0 lane (still by PR number); only ids no other queued PR touches
   [ -s "$ROOT/base/tools/merger_priority.txt" ] && PRIO=" $(sed 's/#.*//; s/[^0-9]/ /g' "$ROOT/base/tools/merger_priority.txt" | tr -s ' \n' '  ') "
+  rank_ordinary_review_rows "$PRIO" && return 0
   : > next.tsv || return 1
   while IFS=$'\t' read -r ID SHA ATT URL UPD CONC TITLE MODE; do
     [ -n "$ID" ] || continue
