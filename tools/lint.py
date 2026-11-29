@@ -333,6 +333,9 @@ BANNED = [
     # simprocs (simproc, dsimproc, simproc_decl …, run whenever simp uses them). `open Lean Meta in` gives them the whole
     # meta API, e.g. addDecl with debug.skipKernelTC: a false theorem without any axiom, accepted by the audit.
     r"\brun_meta\b", r"\w*simproc\w*",
+    # set_library_suggestions stores a MetaM function that `grind +suggestions` runs; add_aesop_rules can register a
+    # tactic of the file's own as a rule (it runs when aesop does); test_extern evaluates compiled code
+    r"\bset_library_suggestions\b", r"\badd_aesop_rules\b", r"\btest_extern\b",
     # and what such code would call to add a declaration behind the kernel's back (defence in depth)
     r"\bskipKernelTC\b", r"\baddDecl\w*", r"\baddAndCompile\b", r"\bsetEnv\b", r"\bmodifyEnv\b",
 ]

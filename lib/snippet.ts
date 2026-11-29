@@ -22,6 +22,7 @@ const BANNED: RegExp[] = [
   ),
   // run_meta and simprocs run the file's own code while it compiles (tools/lint.py, same list)
   /\brun_meta\b/, /\w*simproc\w*/,
+  /\bset_library_suggestions\b/, /\badd_aesop_rules\b/, /\btest_extern\b/,
   /\bskipKernelTC\b/, /\baddDecl\w*/, /\baddAndCompile\b/, /\bsetEnv\b/, /\bmodifyEnv\b/,
 ];
 const OPTIONS = new Set(["maxHeartbeats", "maxRecDepth", "synthInstance.maxHeartbeats", "synthInstance.maxSize"]);

@@ -80,6 +80,7 @@ lint(PF, PROOF_HEAD + "def myf (n : Nat) : Nat := n\nopen Lean Meta Simp in\nsim
      + f"theorem OMA.solution : type_of% @{P['decl']} := by\n  simp\n", False, "simproc", "attack: simproc")
 lint(PF, PROOF_HEAD + "open Lean Meta Simp in\ndsimproc_decl evil (Nat.succ _) := fun e => return .continue\n"
      + f"theorem OMA.solution : type_of% @{P['decl']} := by\n  simp\n", False, "simproc", "attack: dsimproc_decl")
+lint(PF, PROOF_HEAD + "open Lean Meta in\nset_library_suggestions (fun _ _ => return #[])\n" + f"theorem OMA.solution : type_of% @{P['decl']} := by\n  grind +suggestions\n", False, "set_library_suggestions", "attack: set_library_suggestions (run by grind +suggestions)")
 lint(PF, PROOF_HEAD + CHEAT.format(cmd="example : True := by\n  trivial\n#check").replace("#check do", "def x := do") + f"theorem OMA.solution : type_of% @{P['decl']} := cheat\n", False, "skipKernelTC", "attack: kernel check switched off in code")
 lint(PF, PROOF_HEAD + 'def s := "x"\n' + f"theorem OMA.solution : type_of% @{P['decl']} := by\n  simp\n", False, "double-quote", "attack: string literal")
 lint(PF, PROOF_HEAD + "set_option trace.Meta.synthInstance true in\n" + f"theorem OMA.solution : type_of% @{P['decl']} := by\n  simp\n", False, "set_option", "attack: arbitrary set_option")
