@@ -64,25 +64,17 @@ theorem OMA.solution : type_of% @OMA.S_mo_481674.main := by
       simp only [Nat.zero_add, Function.iterate_one]
       apply mul_right_cancel₀ hnz
       rw [hDiff]
-      have he := congrArg σ G0
-      rw [map_mul, hminus, hplus, mul_comm] at he
-      exact he.symm
+      simpa only [map_mul, hminus, hplus, mul_comm] using (congrArg σ G0).symm
     | succ k ih =>
       rw [Function.iterate_succ_apply', ih]
       change derivative (R := ℚ) (PowerSeries.substAlgHom hs (G k)) = σ (G (k+1))
       rw [coe_substAlgHom hs, derivative_subst hs, ← coe_substAlgHom hs]
       apply mul_right_cancel₀ hnz
       rw [mul_assoc, hDiff]
-      have he := congrArg σ (Gstep k)
-      rw [map_mul, map_mul, hminus, hplus] at he
-      change σ (derivative (R := ℚ) (G k)) * (1+B) = σ (G (k+1)) * (1-B)
-      rw [mul_comm (σ (derivative (R := ℚ) (G k))), mul_comm (σ (G (k+1)))]
-      exact he.symm
+      simpa only [map_mul, hminus, hplus, mul_comm] using (congrArg σ (Gstep k)).symm
   rw [← constantCoeff_iterate_derivative, hi]
   change (R n 0 : ℚ) = PowerSeries.constantCoeff (PowerSeries.substAlgHom hs (G n))
-  rw [coe_substAlgHom hs]
-  change (R n 0 : ℚ) = MvPowerSeries.constantCoeff (PowerSeries.subst B (G n))
-  rw [constantCoeff_subst_of_constantCoeff_zero hB]
+  rw [coe_substAlgHom hs, constantCoeff_eq, constantCoeff_subst_of_constantCoeff_zero hB]
   simp only [Algebra.algebraMap_self, RingHom.id_apply, G, map_mul]
   simp only [map_add, map_one, constantCoeff_X, add_zero, one_mul]
   rw [← coeff_zero_eq_constantCoeff_apply, row, coeff_mk]
