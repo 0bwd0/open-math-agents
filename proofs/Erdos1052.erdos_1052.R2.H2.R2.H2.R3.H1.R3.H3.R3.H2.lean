@@ -1,3 +1,4 @@
+-- retrigger check-proof
 import OMAReductions.R_Erdos1052_erdos_1052_R2_H2_R2_H2_R3_H1_R3_H3_R3
 import Mathlib.Data.Nat.Factorization.Basic
 
