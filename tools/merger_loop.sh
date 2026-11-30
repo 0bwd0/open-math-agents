@@ -644,16 +644,20 @@ verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot
   git -C "$B" clean -fdq -- proofs reductions statements 2>/dev/null || true
 }
 refresh
-if [[ -n ${OMA_WRITER_PG_URL:-} ]]; then
-  # Installing a secret alone must leave the ordinary merger running. After
-  # the first trial, the ownership ref keeps recovery mandatory on successors.
-  WRITER_OWNER=
-  if ! WRITER_OWNER=$(timeout -k 3 20 git -C "$ROOT/base" ls-remote --refs origin refs/heads/merger-writer-owner); then
-    echo 'merger: cannot determine previous writer ownership' >&2; exit 1
-  fi
-  if [[ -n $WRITER_OWNER ]] || grep -qE '^use ' "$ROOT/base/.github/merger-dedicated-writer" 2>/dev/null; then
-    export OMA_DEDICATED_WRITER_STORE=1
-  fi
+# Installing a secret alone leaves the ordinary merger running. Once a
+# publisher has owned the remote, successors must reconcile its claims even
+# if the secret was removed or this job was started before it was installed.
+for attempt in 1 2 3; do
+  if WRITER_OWNER=$(timeout -k 3 20 git -C "$ROOT/base" ls-remote --refs origin refs/heads/merger-writer-owner); then break; fi
+  if (( attempt == 3 )); then echo 'merger: cannot determine previous writer ownership' >&2; exit 1; fi
+  sleep 5
+done
+if [[ -n $WRITER_OWNER && -z ${OMA_WRITER_PG_URL:-} ]]; then
+  echo 'merger: durable writer recovery requires the configured store' >&2; exit 1
+fi
+if [[ -n ${OMA_WRITER_PG_URL:-} ]] &&
+   { [[ -n $WRITER_OWNER ]] || grep -qE '^use ' "$ROOT/base/.github/merger-dedicated-writer" 2>/dev/null; }; then
+  export OMA_DEDICATED_WRITER_STORE=1
 fi
 if [[ -z ${MERGER_RESUME:-} ]]; then
   state_load || { echo "merger: checkpoint restore failed, leaving saved state intact" >&2; exit 1; }

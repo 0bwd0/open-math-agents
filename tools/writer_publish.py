@@ -197,6 +197,7 @@ def publish(repo, github_repo, plan, rows, root, read, turn_clear, transport=Non
     before = {MAIN: plan['main_before'], JOURNAL: plan['journal_before'], OWNER: plan['owner_before']}
     after = {MAIN: plan['main_after'], JOURNAL: plan['journal_after'], OWNER: plan['owner_after']}
     if ((root / 'budget_low').exists() or (root / 'writer-stop').exists()
+            or not git(repo, 'ls-tree', before[MAIN], '--', 'tools/merge_by_git')
             or store('SELECT merger_handoff.cooled_down();') != 't'
             or remote_tips(repo) != before or not all(turn_clear(row) for row in rows)):
         return False
@@ -235,6 +236,8 @@ def exclusive(path):
 
 def control(root, deadline):
     directory = root / 'base/.github'
+    if not (root / 'base/tools/merge_by_git').is_file():
+        return None
     try:
         mode, slots, expiry, *width = (directory / 'merger-dedicated-writer').read_text().split()
         order, order_end = (directory / 'merger-review-order').read_text().split()

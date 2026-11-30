@@ -32,6 +32,7 @@ class PublisherTest(unittest.TestCase):
         (self.repo / 'tools').mkdir()
         for name in ('lint.py', 'prooflen.py', 'group_commits.py'):
             shutil.copy(TOOLS / name, self.repo / 'tools' / name)
+        (self.repo / 'tools/merge_by_git').touch()
         (self.repo / 'data').mkdir()
         (self.repo / 'data/catalog.json').write_text(json.dumps({'problems': [
             dict(id=f'known{pr}', kind='known', module='Example', decl='Example.target') for pr in (1, 2, 3)]}))
@@ -122,6 +123,21 @@ class PublisherTest(unittest.TestCase):
         (self.repo / 'data/catalog.json').write_text('{}')
         with self.assertRaisesRegex(ValueError, 'clean checkout'):
             self.prepare()
+
+    def test_disabling_git_writer_stops_durable_admission_and_publication(self):
+        _, _, deadline = self.setup_handoff()
+        self.assertEqual(writer.control(self.root, deadline), (32, deadline))
+        self.git('rm', '-q', 'tools/merge_by_git')
+        self.git('commit', '-qm', 'disable git writer')
+        self.tips[writer.MAIN] = self.main = self.git('rev-parse', 'HEAD')
+        self.assertIsNone(writer.control(self.root, deadline))
+        plan = {f'{name}_{phase}': self.tips[ref] for name, ref in
+                (('main', writer.MAIN), ('journal', writer.JOURNAL), ('owner', writer.OWNER))
+                for phase in ('before', 'after')}
+        with patch.object(writer, 'store') as store:
+            self.assertFalse(writer.publish(self.repo, self.github, plan, self.rows, self.root,
+                                            self.read, lambda row: True))
+        store.assert_not_called()
 
     def test_ordinary_turn_blocks_only_its_own_file(self):
         _, order, _ = self.setup_handoff()
