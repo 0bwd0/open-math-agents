@@ -30,4 +30,4 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_244114.main) := by
   have hker : I ≤ RingHom.ker ψ := span_le.2 (by
     simp [Set.pair_subset_iff, ψ, x, y, DualNumber.eps_mul_eps])
   have h0 : (DualNumber.eps : DualNumber ℂ) = 0 := by simpa [ψ, x] using hker hx0
-  exact one_ne_zero (by simpa [DualNumber.eps] using congr_arg TrivSqZeroExt.snd h0 : (1 : ℂ) = 0)
+  exact one_ne_zero (by simpa using congr_arg TrivSqZeroExt.snd h0 : (1 : ℂ) = 0)
