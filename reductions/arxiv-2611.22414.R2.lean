@@ -1103,6 +1103,46 @@ theorem unshifted_ladder_residue (e : ℕ) :
   conv_rhs at hl => simp only [hshift]
   exact congrArg (fun v : ℂ => u*v) hl.symm
 
+section ShapePerturbation
+
+open Complex Metric
+open scoped Interval
+
+/-- A contour error uniform on the perturbation circle has the same bound at the
+unperturbed shape after taking the constant Laurent coefficient of the approximation. -/
+theorem constant_coefficient_error {r C : ℝ} (hr : 0 < r) (F A : ℂ → ℂ)
+    (hF : DiffContOnCl ℂ F (ball 0 r)) (hA : CircleIntegrable A 0 r)
+    (he : ∀ z ∈ sphere (0:ℂ) r, ‖F z - A z‖ ≤ C) :
+    ‖F 0 - Real.circleAverage A 0 r‖ ≤ C := by
+  have hmean : Real.circleAverage F 0 r = F 0 :=
+    (show DiffContOnCl ℂ F (ball 0 |r|) by rwa [abs_of_pos hr]).circleAverage
+  have hi : CircleIntegrable F 0 r :=
+    (hF.continuousOn_ball.mono sphere_subset_closedBall).circleIntegrable hr.le
+  rw [← hmean, ← Real.circleAverage_sub hi hA, Real.circleAverage_def, norm_smul,
+    Real.norm_eq_abs, abs_of_pos (inv_pos.mpr Real.two_pi_pos)]
+  have hb := intervalIntegral.norm_integral_le_of_norm_le_const (a := 0) (b := 2 * Real.pi)
+    (f := fun θ => (F - A) (circleMap 0 r θ)) (C := C) (fun θ _ =>
+      he _ (circleMap_mem_sphere _ hr.le _))
+  rw [sub_zero, abs_of_pos Real.two_pi_pos] at hb
+  calc _ ≤ (2*Real.pi)⁻¹ * (C*(2*Real.pi)) := mul_le_mul_of_nonneg_left hb (by positivity)
+       _ = _ := by field_simp
+
+/-- For any prescribed error tending to zero, the constant Laurent coefficients
+and the unperturbed transforms have the same asymptotic limit. -/
+theorem transfer_center_limit {r : ℝ} (hr : 0 < r) {F A : ℝ → ℂ → ℂ} {δ : ℝ → ℝ} {K : ℂ}
+    (hd : Tendsto δ atTop (𝓝 0)) (hlim : Tendsto (fun t => Real.circleAverage (A t) 0 r) atTop (𝓝 K))
+    (h : ∀ᶠ t in atTop, DiffContOnCl ℂ (F t) (ball 0 r) ∧ CircleIntegrable (A t) 0 r ∧
+      ∀ z ∈ sphere (0:ℂ) r, ‖F t z - A t z‖ ≤ δ t) :
+    Tendsto (fun t => F t 0) atTop (𝓝 K) := by
+  have herr : Tendsto (fun t => F t 0 - Real.circleAverage (A t) 0 r) atTop (𝓝 0) := by
+    apply tendsto_zero_iff_norm_tendsto_zero.mpr
+    apply squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _) _ hd
+    filter_upwards [h] with t ht
+    exact constant_coefficient_error hr _ _ ht.1 ht.2.1 ht.2.2
+  simpa using herr.add hlim
+
+end ShapePerturbation
+
 /-- Spherical inversion for the radial product of the Wishart factors.
 The ordinate of each contour ranges over the entire real line. -/
 def H1 : Prop :=
