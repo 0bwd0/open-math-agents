@@ -2785,6 +2785,71 @@ def H1 : Prop :=
         ab.1 ∈ D ∧ ab.2 ∈ D ∧ ab.1 - ab.2 = g) →
     IsPrimePow n
 
+namespace EvenSetMoment
+open Finset
+
+/-- The line corrections in binomial moments 13 and 14 strengthen the
+small-member bound for a two-modulo-four family on 157 points to 50. -/
+theorem small_weight_corrected {P : Type*} [Fintype P] [DecidableEq P]
+    (size : Fintype.card P = 157) (E : Finset (Finset P)) (nonempty : E.Nonempty)
+    (residue : ∀ X ∈ E, X.card % 4 = 2)
+    (mom : ∀ j : ℕ, j ≤ 14 →
+      (∑ X ∈ E, X.card.choose j) * 2^j +
+        E.card * (if 13 ≤ j then 157*(144 : ℕ).choose (j-13) else 0) =
+        E.card * (157 : ℕ).choose j) :
+    ∃ X ∈ E, X.card ≤ 50 := by
+  classical
+  -- Newton coefficients, scaled by 2^(15-j), of minus the product with
+  -- roots 54, 58, 62, 66, 70, 74, 78, 82, 86, 90, 94, 98, 102, 154.
+  let coeff : Fin 15 → ℤ := ![
+    -15583367431621596118998476390400, 1289818370990315874534104678400, -99941255305799162970735820800,
+    7206262089006290714295091200, -480141686340961338710016000, 29314553961859546822041600,
+    -1623465274334689052467200, 80537751136843525324800, -3522467504216973312000,
+    133029873964328140800, -4216687611546009600, 107661752316518400,
+    -2075092411392000, 26826005606400, -174356582400]
+  let value (w : ℕ) : ℤ := ∑ j : Fin 15, coeff j * (2:ℤ)^j.val * (w.choose j.val : ℤ)
+  let correction (j : ℕ) : ℕ := if 13≤j then 157*(144 : ℕ).choose (j-13) else 0
+  have positive : ∀ n : Fin 26, 0 ≤ value (54+4*n.val) := by
+    dsimp only [value,coeff]
+    simp_rw [Nat.choose_eq_descFactorial_div_factorial]
+    decide +kernel
+  have negative : (∑ j : Fin 15, coeff j * (((157 : ℕ).choose j.val : ℤ) - correction j.val)) =
+      -567621092054016000 := by
+    dsimp only [coeff,correction]
+    simp_rw [Nat.choose_eq_descFactorial_div_factorial]
+    decide +kernel
+  have moment (j : Fin 15) :
+      (∑ X ∈ E, (X.card.choose j.val : ℤ)) * 2^j.val =
+        (E.card : ℤ) * (((157 : ℕ).choose j.val : ℤ) - correction j.val) := by
+    have h : (∑ X ∈ E, (X.card.choose j.val : ℤ)) * 2^j.val +
+        (E.card : ℤ) * correction j.val = (E.card : ℤ) * (157 : ℕ).choose j.val := by
+      exact_mod_cast (mom j.val (by omega))
+    linear_combination h
+  have total : (∑ X ∈ E, value X.card) =
+      (E.card : ℤ) * (∑ j : Fin 15, coeff j * (((157 : ℕ).choose j.val : ℤ) - correction j.val)) := by
+    simp_rw [value]
+    rw [Finset.sum_comm,Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [← Finset.mul_sum]
+    linear_combination coeff j * moment j
+  by_contra! large
+  have lower : 0 ≤ ∑ X ∈ E, value X.card := by
+    apply Finset.sum_nonneg
+    intro X hX
+    have bound := X.card_le_univ
+    have hm := residue X hX
+    have hl := large X hX
+    let n : Fin 26 := ⟨(X.card-54)/4,by omega⟩
+    have hcard : X.card = 54+4*n.val := by dsimp [n]; omega
+    rw [hcard]
+    exact positive n
+  rw [total,negative] at lower
+  have pos : 0 < (E.card : ℤ) := by exact_mod_cast Finset.card_pos.mpr nonempty
+  omega
+
+end EvenSetMoment
+
 namespace Erdos723Order12.BinaryProjection
 open Finset Configuration
 open scoped symmDiff
@@ -2972,6 +3037,262 @@ private theorem all_ones_data {S : Finset P} (small : S.card ≤ 12) :
   have hf : E.filter (fun B => S ⊆ B) = fibre S := by ext B; simp [fibre,inter_eq_right]
   rw [hf]
   exact eq.symm
+private theorem character_product (X T : Finset P) : ((-1 : ℤ) ^ (T \ X).card) =
+    ∏ x ∈ T, if x ∈ X then (1:ℤ) else -1 := by
+  classical
+  rw [Finset.prod_ite]
+  simp only [prod_const_one,one_mul,prod_const]
+  have sets : T.filter (fun x => x ∉ X) = T \ X := by ext x; simp
+  rw [sets]
+
+include hE in
+/-- An odd intersection with a switch makes the character sum vanish. -/
+private theorem cancel (T : Finset P) {l m : L}
+    (flip : (T ∩ D.val l).card % 2 ≠ (T ∩ D.val m).card % 2) :
+    (∑ X ∈ E, ((-1 : ℤ) ^ (T \ X).card)) = 0 := by
+  classical
+  have ne : l ≠ m := by rintro rfl; exact flip rfl
+  let U := D.val l ∆ D.val m
+  have uparity : (T ∩ U).card % 2 = 1 := by
+    have e := symm_card (T ∩ D.val l) (T ∩ D.val m)
+    have dist : T ∩ U = (T ∩ D.val l) ∆ (T ∩ D.val m) := inf_symmDiff_distrib_left _ _ _
+    rw [← dist] at e
+    omega
+  have inv : Function.Involutive (fun X : Finset P => X ∆ U) := fun _ => symmDiff_symmDiff_cancel_right _ _
+  have neg (X : Finset P) : ((-1 : ℤ) ^ (T \ X).card) = -((-1 : ℤ) ^ (T \ (X ∆ U)).card) := by
+    have e := symm_card (T ∩ X) (T ∩ U)
+    have dist : T ∩ (X ∆ U) = (T ∩ X) ∆ (T ∩ U) := inf_symmDiff_distrib_left _ _ _
+    rw [← dist] at e
+    have a := card_sdiff_add_card_inter T X
+    have b := card_sdiff_add_card_inter T (X ∆ U)
+    simp only [neg_one_pow_eq_ite,Nat.even_iff]
+    split_ifs <;> omega
+  have h := Finset.sum_bijective (s := E) (t := E) (f := fun X => ((-1 : ℤ) ^ (T \ X).card))
+    (g := fun X => -((-1 : ℤ) ^ (T \ X).card)) (fun X => X ∆ U) inv.bijective (shift_family D c E hE ne) (fun X _ => neg X)
+  rw [Finset.sum_neg_distrib] at h
+  omega
+
+/-- Expand the all-ones pattern on S by its signs. -/
+private theorem expansion (X S : Finset P) :
+    (if S ⊆ X then (2:ℤ)^S.card else 0) = ∑ T ∈ S.powerset, ((-1 : ℤ) ^ (T \ X).card) := by
+  classical
+  simp_rw [character_product]
+  rw [← Finset.prod_one_add]
+  by_cases h : S ⊆ X
+  · rw [if_pos h,← Finset.prod_const]
+    apply Finset.prod_congr rfl
+    intro x hx
+    simp [h hx]
+  · rw [if_neg h]
+    obtain ⟨x,hx,hn⟩ := Finset.not_subset.mp h
+    exact (Finset.prod_eq_zero hx (by simp [hn])).symm
+
+include hE in
+private theorem uniform_when_switches (S : Finset P)
+    (switches : ∀ T ⊆ S, T.Nonempty → ∃ l m, (T ∩ D.val l).card % 2 ≠ (T ∩ D.val m).card % 2) :
+    (E.filter fun X => S ⊆ X).card * 2^S.card = E.card := by
+  classical
+  have total : (∑ X ∈ E, if S ⊆ X then (2:ℤ)^S.card else 0) =
+      ∑ T ∈ S.powerset, ∑ X ∈ E, ((-1 : ℤ) ^ (T \ X).card) := by
+    simp_rw [expansion]
+    rw [Finset.sum_comm]
+  have reduced : (∑ T ∈ S.powerset, ∑ X ∈ E, ((-1 : ℤ) ^ (T \ X).card)) = E.card := by
+    rw [Finset.sum_eq_single ∅]
+    · simp
+    · intro T hT ne
+      obtain ⟨l,m,flip⟩ := switches T (mem_powerset.mp hT) (nonempty_iff_ne_empty.mpr ne)
+      exact cancel D c E hE T flip
+    · simp
+  rw [reduced,← Finset.sum_filter] at total
+  exact_mod_cast (show (↑((E.filter fun X => S ⊆ X).card * 2^S.card) : ℤ) = ↑E.card by simpa using total)
+
+private theorem residual_even (T : Finset P) (odd : ∀ m, (T ∩ D.val m).card % 2 = 1)
+    (l : L) : (∀ m, 2 ∣ ((T ∆ D.val l) ∩ D.val m).card) := by
+  intro m
+  have hsection : (T ∆ D.val l) ∩ D.val m =
+      (T ∩ D.val m) ∆ (D.val l ∩ D.val m) := inf_symmDiff_distrib_right _ _ _
+  rw [hsection]
+  let A := T ∩ D.val m
+  let B := D.val l ∩ D.val m
+  have ha : A.card % 2 = 1 := odd m
+  have hb : B.card % 2 = 1 := by
+    by_cases h : l=m
+    · subst m
+      simp [B,D.property.1]
+    · simp [B,D.property.2.2.2.1 l m h]
+  have sz : (A ∆ B).card + (A ∩ B).card = (A ∪ B).card := by
+    rw [symmDiff_eq_sup_sdiff_inf]
+    exact card_sdiff_add_card_eq_card (inter_subset_left.trans subset_union_left)
+  have both := card_union_add_card_inter A B
+  change 2 ∣ (A ∆ B).card
+  omega
+
+/-- If a line contains an unmarked point, the other twelve lines
+through that point require twelve different marked points outside the block. -/
+private theorem off_line (T : Finset P) (odd : ∀ m, (T ∩ D.val m).card % 2 = 1)
+    (l : L) (x : P) (xl : x ∈ D.val l) (xt : x ∉ T) : 12 ≤ (T \ D.val l).card := by
+  classical
+  let j (y : P) : L := if ne : x ≠ y then (D.property.2.2.2.2 x y ne).exists.choose else l
+  let pen := univ.filter fun m => x ∈ D.val m
+  have mem : l ∈ pen := mem_filter.mpr ⟨mem_univ _,xl⟩
+  have sub : pen.erase l ⊆ (T \ D.val l).image j := by
+    intro m hm
+    obtain ⟨ml,mp⟩ := mem_erase.mp hm
+    have xm : x ∈ D.val m := (mem_filter.mp mp).2
+    obtain ⟨y,hy⟩ := card_pos.mp (show 0 < (T ∩ D.val m).card by have := odd m; omega)
+    obtain ⟨yt,ym⟩ := mem_inter.mp hy
+    have ne : x ≠ y := fun eq => xt (eq ▸ yt)
+    have out : y ∉ D.val l := fun yl => ml ((D.property.2.2.2.2 x y ne).unique ⟨xm,ym⟩ ⟨xl,yl⟩)
+    have jm : j y = m := (D.property.2.2.2.2 x y ne).unique
+      (by simpa [j,ne] using (D.property.2.2.2.2 x y ne).exists.choose_spec) ⟨xm,ym⟩
+    exact mem_image.mpr ⟨y,mem_sdiff.mpr ⟨yt,out⟩,jm⟩
+  have bound := (card_le_card sub).trans card_image_le
+  rw [card_erase_of_mem mem] at bound
+  have hpen : pen.card = 12+1 := D.property.2.1 x
+  omega
+
+/-- A nonempty constant-parity support of size at most fourteen is a line or
+an even set of size exactly fourteen. -/
+private theorem classify (T : Finset P) (small : T.card ≤ 14) (hne : T.Nonempty)
+    (constant : ∀ l m, (T ∩ D.val l).card % 2 = (T ∩ D.val m).card % 2) :
+    (∃ l, T = D.val l) ∨ (T.card = 14 ∧ (∀ k, 2 ∣ (T ∩ D.val k).card)) := by
+  classical
+  by_cases even : (∀ k, 2 ∣ (T ∩ D.val k).card)
+  · have low := even_lower_data D even hne
+    exact Or.inr ⟨by omega,even⟩
+  left
+  by_contra! different
+  have odd (l : L) : (T ∩ D.val l).card % 2 = 1 := by
+    by_contra hi
+    apply even
+    intro m
+    have h := constant m l
+    omega
+  have thin (l : L) : (T ∩ D.val l).card = 1 := by
+    have missing : ¬ D.val l ⊆ T := by
+      intro sub
+      have diff : (T \ D.val l).Nonempty := sdiff_nonempty.mpr (fun h => different l (Subset.antisymm h sub))
+      have hsym : T ∆ D.val l = T \ D.val l := by
+        rw [symmDiff_eq_sup_sdiff_inf,sup_eq_left.mpr sub,inf_eq_right.mpr sub]
+      have ev := residual_even D T odd l
+      rw [hsym] at ev
+      have lower := even_lower_data D ev diff
+      have sz := card_sdiff_add_card_eq_card sub
+      rw [D.property.1] at sz
+      omega
+    obtain ⟨x,xl,xt⟩ := not_subset.mp missing
+    have n := off_line D T odd l x xl xt
+    have h := card_sdiff_add_card_inter T (D.val l)
+    have parity := odd l
+    omega
+  have one : T.card ≤ 1 := card_le_one.mpr (by
+    intro x hx y hy
+    by_contra ne
+    obtain ⟨l,⟨xl,yl⟩,_⟩ := D.property.2.2.2.2 x y ne
+    exact ne (card_le_one.mp (Nat.le_of_eq (thin l)) x (mem_inter.mpr ⟨hx,xl⟩)
+      y (mem_inter.mpr ⟨hy,yl⟩)))
+  obtain ⟨x,hx⟩ := hne
+  obtain ⟨_,m,_,_,empty⟩ := isolating_lines D (show T.card ≤ 12 by omega) hx
+  have contra := thin m
+  rw [inter_comm,empty,card_empty] at contra
+  contradiction
+
+
+include hE in
+/-- With no size-fourteen even set, the only obstruction to projecting on
+at most fourteen coordinates is containment of a full line. -/
+private theorem corrected_local (no14 : ∀ T : Finset P, T.card = 14 → ¬ (∀ m, 2 ∣ (T ∩ D.val m).card))
+    (S : Finset P) (small : S.card ≤ 14) :
+    (E.filter fun X => S ⊆ X).card * 2^S.card +
+      E.card * (univ.filter fun l => D.val l ⊆ S).card = E.card := by
+  classical
+  by_cases contains : ∃ l, D.val l ⊆ S
+  · obtain ⟨l,hl⟩ := contains
+    have unique : (univ.filter fun m => D.val m ⊆ S) = {l} := by
+      ext m
+      simp only [mem_filter, mem_univ,true_and,mem_singleton]
+      constructor
+      · intro hm
+        by_contra diff
+        have bound := card_le_card (Finset.union_subset hm hl)
+        have sum := card_union_add_card_inter (D.val m) (D.val l)
+        rw [D.property.1,D.property.1,D.property.2.2.2.1 m l diff] at sum
+        omega
+      · rintro rfl
+        exact hl
+    have empty : (E.filter fun X => S ⊆ X) = ∅ := by
+      apply eq_empty_iff_forall_notMem.mpr
+      intro B hB
+      have ⟨hf,inc⟩ := mem_filter.mp hB
+      have bad := ((hE _).mp hf).1 l
+      rw [inter_eq_right.mpr (hl.trans inc), D.property.1] at bad
+      omega
+    simp [unique,empty]
+  · have empty : (univ.filter fun l => D.val l ⊆ S) = ∅ := by
+      apply eq_empty_iff_forall_notMem.mpr
+      intro l hl
+      exact contains ⟨l,(mem_filter.mp hl).2⟩
+    rw [empty, card_empty, Nat.mul_zero,Nat.add_zero]
+    apply uniform_when_switches D c E hE
+    intro T sub ne
+    by_contra! constant
+    rcases classify D T ((card_le_card sub).trans small) ne constant with ⟨l,eq⟩ | ⟨sz,ev⟩
+    · exact contains ⟨l,eq ▸ sub⟩
+    · exact no14 T sz ev
+
+
+private theorem indicator {α : Type*} (A : Finset α) (p : α → Prop) [DecidablePred p] :
+    (A.filter p).card = ∑ x ∈ A, if p x then (1:ℕ) else 0 := by simp
+
+/-- Summing the local counts over all j-subsets counts each member by its
+j-subsets. Each contained line contributes a choice from the 144 off-line
+points, after its thirteen incident points have been included. -/
+private theorem corrected_count [Fintype P] (size : Fintype.card P = 157) (E : Finset (Finset P))
+    (localCount : ∀ S : Finset P, S.card ≤ 14 →
+      (E.filter (fun X => S ⊆ X)).card * 2^S.card +
+        E.card * (Finset.univ.filter (fun l => D.val l ⊆ S)).card = E.card)
+    (j : ℕ) (hj : j≤14) :
+    (∑ X ∈ E, X.card.choose j) * 2^j +
+      E.card * (if 13 ≤ j then 157*(144 : ℕ).choose (j-13) else 0) =
+      E.card * (157 : ℕ).choose j := by
+  classical
+  let T := (univ : Finset P).powersetCard j
+  have sizeT (S : Finset P) (hS : S∈T) : S.card=j := (mem_powersetCard.mp hS).2
+  have inner (X : Finset P) :
+      (∑ S ∈ T, if S ⊆ X then 1 else 0) = X.card.choose j := by
+    rw [← indicator,←card_powersetCard]
+    congr 1
+    ext S
+    simp [T,and_comm]
+  have members : (∑ S ∈ T, (E.filter (fun X => S⊆X)).card) = ∑ X ∈ E,X.card.choose j := by
+    simp_rw [indicator]
+    rw [sum_comm]
+    exact sum_congr rfl (fun X _ => inner X)
+  have containing (l : L) : (∑ S ∈ T, if D.val l ⊆ S then 1 else 0) =
+      (if 13≤j then (144:ℕ).choose (j-13) else 0) := by
+    rw [← indicator]
+    by_cases large : 13≤j
+    · rw [if_pos large,card_filter_powersetCard_subset (D.val l) univ j (subset_univ _)
+          (by simpa [D.property.1] using large),card_univ,size,D.property.1]
+    · rw [if_neg large,card_eq_zero]
+      apply eq_empty_iff_forall_notMem.mpr
+      intro S hs
+      have small := card_le_card (mem_filter.mp hs).2
+      rw [D.property.1,sizeT S (mem_filter.mp hs).1] at small
+      omega
+  have blocks : (∑ S ∈ T, (univ.filter (fun l:L => D.val l ⊆ S)).card) =
+      (if 13≤j then 157*(144:ℕ).choose (j-13) else 0) := by
+    simp_rw [indicator]
+    rw [sum_comm]
+    simp_rw [containing]
+    by_cases large : 13≤j <;> simp [large,D.property.2.2.1]
+  have h := sum_congr (s₁:=T) rfl (fun S hS => by
+    have he := localCount S ((sizeT S hS).trans_le hj)
+    simpa only [sizeT S hS] using he)
+  rw [sum_add_distrib,←sum_mul,←mul_sum,members,blocks,sum_const] at h
+  simpa [T,card_powersetCard,size,Nat.mul_comm] using h
+
+
 end Count
 
 section Plane
@@ -3024,6 +3345,25 @@ theorem even_lower (pp : ProjectivePlane P L) (ord : pp.order = 12) (B : Finset 
   have trace : B ∩ D.val l = B.filter (fun x => x ∈ l) := by ext x; simp [mem]
   rw [trace]
   exact even l
+/-- The corrected fourteenth binomial moment guarantees a support of size at most fifty. -/
+theorem small_support50 (pp : ProjectivePlane P L) (ord : pp.order = 12) (E : Finset (Finset P))
+    (hE : ∀ B, B ∈ E ↔ (∀ l : L, 2 ∣ (B.filter (fun x => x ∈ l)).card) ∧ B.card % 4 = 2)
+    (ne : E.Nonempty) : ∃ X ∈ E, X.card ≤ 50 := by
+  classical
+  obtain ⟨D,mem⟩ := plane_data pp ord
+  have trace (B : Finset P) (l : L) : B ∩ D.val l = B.filter (fun x => x ∈ l) := by
+    ext x; simp [mem]
+  have hD (B : Finset P) : B ∈ E ↔ (∀ l : L, 2 ∣ (B ∩ D.val l).card) ∧ B.card % 4 = 2 := by
+    simpa only [trace] using hE B
+  by_cases any14 : ∃ T : Finset P, T.card = 14 ∧ ∀ l, 2 ∣ (T ∩ D.val l).card
+  · obtain ⟨T,sz,ev⟩ := any14
+    exact ⟨T,(hD T).mpr ⟨ev,by omega⟩,by omega⟩
+  have no14 (T : Finset P) (sz : T.card = 14) : ¬ (∀ l, 2 ∣ (T ∩ D.val l).card) :=
+    fun ev => any14 ⟨T,sz,ev⟩
+  let _ : ProjectivePlane P L := pp
+  have size : Fintype.card P = 157 := by rw [ProjectivePlane.card_points P L,ord]; decide
+  exact EvenSetMoment.small_weight_corrected size E ne (fun X hX => ((hD X).mp hX).2)
+    (corrected_count D size E (corrected_local D 2 E hD no14))
 end Plane
 end Erdos723Order12.BinaryProjection
 
@@ -3169,6 +3509,59 @@ theorem short_dual_word {P L : Type*} [Fintype P] [Fintype L] [DecidableEq P]
     | smul a x _ hx => simp [smul_dotProduct,hx]
   · simpa only [support] using And.intro lower (And.intro upper res)
 
+set_option maxHeartbeats 350000 in
+theorem short_dual_word_fifty {P L : Type*} [Fintype P] [Fintype L] [DecidableEq P]
+    [Membership P L] [pp : ProjectivePlane P L] [DecidableRel (fun (x : P) (l : L) => x ∈ l)]
+    (ord : pp.order = 12) (M : Matrix L P (ZMod 2))
+    (inc : ∀ l x, M l x = if x ∈ l then 1 else 0) :
+    let C := Submodule.span (ZMod 2) (Set.range M)
+    ∃ w : P → ZMod 2, (∀ v ∈ C, dotProduct v w = 0) ∧
+      let s := (univ.filter fun x => w x ≠ 0).card
+      14 ≤ s ∧ s ≤ 50 ∧ s % 4 = 2 := by
+  classical
+  let C := Submodule.span (ZMod 2) (Set.range M)
+  let E := univ.filter fun S : Finset P => (∀ l : L, 2 ∣ (S.filter fun x => x ∈ l).card) ∧ S.card % 4 = 2
+  have hE (S : Finset P) : S ∈ E ↔ (∀ l : L, 2 ∣ (S.filter fun x => x ∈ l).card) ∧ S.card % 4 = 2 :=
+    by simp [E]
+  have eq := plane_balance 3 (by omega : pp.order = 4*3) M inc
+  have sign : (-4:ℤ)^(3*(pp.order+1)) = (-4:ℤ)^(3*(12+1)) := by rw [ord]
+  have pos := positive_count (eq.trans sign)
+  have casesF : ∀ a : ZMod 2, a=0 ∨ a=1 := by decide
+  have nz : E.Nonempty := by
+    obtain ⟨u,hu⟩ := Finset.card_pos.mp pos
+    let S := univ.filter fun x => u x ≠ 0
+    have both : (∀ v ∈ C, v ⬝ᵥ u=0) ∧ S.card % 4 = 2 := by
+      simpa only [mem_filter,mem_univ,true_and] using hu
+    refine ⟨S,(hE S).mpr ⟨?_,both.2⟩⟩
+    intro l
+    have orth := both.1 (M l) (Submodule.subset_span ⟨l,rfl⟩)
+    have one (x : P) : M l x * u x = if x ∈ S ∧ x ∈ l then 1 else 0 := by
+      rcases casesF (u x) with e | e <;> by_cases hin : x ∈ l <;> simp [inc,S,e,hin]
+    have n : M l ⬝ᵥ u = ((S.filter fun x => x ∈ l).card : ZMod 2) := by
+      have filt : (univ.filter fun x => x ∈ S ∧ x ∈ l) = S.filter fun x => x ∈ l := by ext x; simp
+      simp only [dotProduct,one,Finset.sum_boole,filt]
+    exact (ZMod.natCast_eq_zero_iff _ _).mp (n.symm.trans orth)
+  obtain ⟨S,hS,upper⟩ := Erdos723Order12.BinaryProjection.small_support50 pp ord E hE nz
+  obtain ⟨even,res⟩ := (hE S).mp hS
+  have lower := Erdos723Order12.BinaryProjection.even_lower pp ord S even (card_pos.mp (by omega))
+  let w := fun x => if x ∈ S then (1:ZMod 2) else 0
+  have support : univ.filter (fun x => w x ≠ 0) = S := by ext x; simp [w]
+  refine ⟨w,?_,?_⟩
+  · intro v hv
+    induction hv using Submodule.span_induction with
+    | mem y hy =>
+      obtain ⟨l,rfl⟩ := hy
+      have scale (x : P) : M l x * w x = if x ∈ S ∧ x ∈ l then 1 else 0 := by
+        by_cases hs : x ∈ S <;> by_cases hl : x ∈ l <;> simp [w,inc,hs,hl]
+      have n : M l ⬝ᵥ w = ((S.filter fun x => x ∈ l).card : ZMod 2) := by
+        have filt : (univ.filter fun x => x ∈ S ∧ x ∈ l) = S.filter fun x => x ∈ l := by ext x; simp
+        simp only [dotProduct,scale,Finset.sum_boole,filt]
+      exact n.trans ((ZMod.natCast_eq_zero_iff _ _).mpr (even l))
+    | zero => simp
+    | add x y _ _ hx hy => simp [add_dotProduct,hx,hy]
+    | smul a x _ hx => simp [smul_dotProduct,hx]
+  · simpa only [support] using And.intro lower (And.intro upper res)
+
 end BinaryPlane
 
 open scoped Classical
@@ -3180,7 +3573,7 @@ nor a cyclic development. The field may be chosen for each order. A prime dividi
 once forces equality in the rank bound. The binary dual weight counts satisfy
 a signed identity at every order divisible by four. At orders four modulo eight
 the binary rank bound is strict.
-At order twelve the binary dual has a word of weight between 14 and 54,
+At order twelve the binary dual has a word of weight between 14 and 50,
 congruent to two modulo four. The ternary code has no word of weight 19 or 22. The supports are read directly
 from the code, with no given point-line geometry. -/
 def H2 : Prop :=
@@ -3198,7 +3591,7 @@ def H2 : Prop :=
     (n = 12 → p = 3 → ∀ w ∈ C, ((Finset.univ.filter fun x => w x ≠ 0).card ≠ 19 ∧ (Finset.univ.filter fun x => w x ≠ 0).card ≠ 22)) →
     (n = 12 → p = 2 → ∃ w : P → ZMod p, (∀ v ∈ C, dotProduct v w = 0) ∧
       let s := (Finset.univ.filter fun x => w x ≠ 0).card
-      14 ≤ s ∧ s ≤ 54 ∧ s % 4 = 2) →
+      14 ≤ s ∧ s ≤ 50 ∧ s % 4 = 2) →
     (∀ u ∈ C, ∀ v ∈ C, dotProduct u v = (∑ x, u x) * (∑ x, v x)) →
     let B := {S : Finset P // S.card = n+1 ∧ (fun x => if x ∈ S then (1 : ZMod p) else 0) ∈ C}
     Nat.card B = n^2+n+1 →
@@ -3276,9 +3669,9 @@ theorem main : H1 → H2 → type_of% @Erdos723.erdos_723 := by
   have binaryShort (hk : n = 12) (h2 : p = 2) :
       ∃ w : P → ZMod p, (∀ v ∈ C, dotProduct v w = 0) ∧
       let s := (Finset.univ.filter fun x => w x ≠ 0).card
-      14 ≤ s ∧ s ≤ 54 ∧ s % 4 = 2 := by
+      14 ≤ s ∧ s ≤ 50 ∧ s % 4 = 2 := by
     subst p
-    exact BinaryPlane.short_dual_word hk M hM
+    exact BinaryPlane.short_dual_word_fifty hk M hM
   obtain ⟨e,f,D,hD⟩ := overField P (ProjectivePlane.card_points P L) C
     (PlaneCodeHelpers.code_finrank_bound p M hM hp) exactRank binaryBalance binaryRank ternaryWords binaryShort
     (fun _ hu _ hv => PlaneCodeHelpers.code_gram p M hM hp hu hv) num pencil noChart
