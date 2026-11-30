@@ -342,22 +342,61 @@ private theorem sort_multiple (B s : ℕ) (hB : 2 ≤ B) :
   change Nat.ofDigits B (((Nat.digits B s) ++ List.replicate 1 0).insertionSort _) = _
   rw [sort_pad, Nat.ofDigits_append_replicate_zero]
 
-/-- Consecutive complementary repdigits do not occur at arbitrarily large widths in
-the indicated search window. Digits are repeated exactly m+1 times. -/
-def H1 : Prop := ∀ B : ℕ, 3 ≤ B → ∃ m₀ : ℕ, ∀ m ≥ m₀,
-  ∀ k ≤ ((B + m).choose (m + 1)) ^ 2 + 1, ∀ d < B,
-    OMA.S_oeis_a237671.b B k = Nat.ofDigits B (List.replicate (m + 1) d) →
-    OMA.S_oeis_a237671.b B (k + 1) ≠ Nat.ofDigits B (List.replicate (m + 1) (B - 1 - d))
+private theorem rep_add (B n d e : ℕ) :
+    Nat.ofDigits B (List.replicate n d) + Nat.ofDigits B (List.replicate n e) =
+      Nat.ofDigits B (List.replicate n (d+e)) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    simp only [List.replicate_succ, Nat.ofDigits_cons]
+    rw [← ih]
+    ring
 
-/-- At sufficiently large widths the window has no pair of words which both begin
-with digits at least two, whose sum clears the leading-zero interval, and whose
-units do not add to a multiple of the base. -/
+private theorem rep_scale (B n d : ℕ) :
+    Nat.ofDigits B (List.replicate n d) = d * Nat.ofDigits B (List.replicate n 1) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    simp only [List.replicate_succ, Nat.ofDigits_cons]
+    rw [ih]
+    ring
+
+private theorem rep_fixed {B : ℕ} (hB : 2 ≤ B) (n d : ℕ) (hd : d < B) :
+    sortDigits B (Nat.ofDigits B (List.replicate n d)) = Nat.ofDigits B (List.replicate n d) := by
+  rw [sort_value B hB _ (fun t ht => (List.mem_replicate.mp ht).2 ▸ hd)]
+  rw [(List.pairwise_replicate.mpr (Or.inr (le_refl d)) :
+    (List.replicate n d).Pairwise (fun a b => b ≤ a)).insertionSort_eq]
+
+/-- Sums of equal-width constant words stay within this family up to the first
+strict overshoot of the base by the repeated digits. Equality gives the repunit. -/
+theorem repdigit_transition {B : ℕ} (hB : 2 ≤ B) (n d e : ℕ) (hle : d+e ≤ B) :
+    ∃ f < B, sortDigits B (Nat.ofDigits B (List.replicate n d) +
+      Nat.ofDigits B (List.replicate n e)) = Nat.ofDigits B (List.replicate n f) := by
+  rw [rep_add]
+  rcases lt_or_eq_of_le hle with h | h
+  · exact ⟨d+e, h, rep_fixed hB n _ h⟩
+  · refine ⟨1, by omega, ?_⟩
+    rw [h, rep_scale B n B, sort_multiple B _ hB, rep_fixed hB n 1 (by omega)]
+
+/-- Equal-width repdigits with repeated digits summing above B eventually disappear
+from the specified search windows before a first exit as the digit width increases. -/
+def H1 : Prop := ∀ B : ℕ, 3 ≤ B → ∃ m₀ : ℕ, ∀ m ≥ m₀,
+  ∀ k ≤ ((B + m).choose (m + 1)) ^ 2 + 1,
+    (∀ j ≤ k+1, OMA.S_oeis_a237671.b B j < B^(m+1)) → ∀ d < B, ∀ e < B,
+    OMA.S_oeis_a237671.b B k = Nat.ofDigits B (List.replicate (m+1) d) →
+    OMA.S_oeis_a237671.b B (k+1) = Nat.ofDigits B (List.replicate (m+1) e) → d+e ≤ B
+
+/-- In sufficiently wide windows, any potentially overflowing pair whose two words
+start with digits at least two must consist of two constant words. -/
 def H2 : Prop := ∀ B : ℕ, 3 ≤ B → ∃ m₀ : ℕ, ∀ m ≥ m₀,
   ∀ k ≤ ((B + m).choose (m + 1)) ^ 2 + 1,
+    (∀ j ≤ k+1, OMA.S_oeis_a237671.b B j < B^(m+1)) →
     let x := OMA.S_oeis_a237671.b B k
-    let y := OMA.S_oeis_a237671.b B (k + 1)
+    let y := OMA.S_oeis_a237671.b B (k+1)
     2 * B^m ≤ x → x < B^(m+1) → 2 * B^m ≤ y → y < B^(m+1) →
-      ¬ B ∣ x + y → x + y < B^(m+1) + B^m
+      ¬ B ∣ x + y → B^(m+1)+B^m ≤ x+y →
+        (∃ d < B, x = Nat.ofDigits B (List.replicate (m+1) d)) ∧
+        (∃ e < B, y = Nat.ofDigits B (List.replicate (m+1) e))
 
 theorem main : H1 → H2 → type_of% @OMA.S_oeis_a237671.main := by
   intro hr hh B hB
@@ -383,44 +422,70 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a237671.main := by
   have hbig : 2 < P := by
     have h := Nat.pow_le_pow_right (n := B) (by omega) (show 1 ≤ m+1 by omega)
     simpa [P] using (lt_of_lt_of_le (show 2 < B^1 by simpa only [pow_one] using (show 2 < B by omega)) h)
-  have stay (k : ℕ) : k ≤ T → b B k < P ∧ b B k + 1 ≠ P := by
-    induction k using Nat.twoStepInduction with
-    | zero => intro _; simp only [b]; omega
-    | one => intro _; simp only [b]; omega
-    | more k ih ih' =>
+  let Rep (x : ℕ) := ∃ d < B, x=Nat.ofDigits B (List.replicate (m+1) d)
+  have rep_lt {x : ℕ} (h : Rep x) : x < P := by
+    obtain ⟨d, hd, rfl⟩ := h
+    have bound := Nat.ofDigits_lt_base_pow_length (b := B) (l := List.replicate (m+1) d)
+      hB (fun t ht => (List.mem_replicate.mp ht).2 ▸ hd)
+    simpa [P] using bound
+  have stay (k : ℕ) : k ≤ T →
+      b B k < P ∧ b B (k+1) < P ∧
+      (b B k+1=P ∨ b B (k+1)+1=P → Rep (b B k) ∧ Rep (b B (k+1))) := by
+    induction k using Nat.strong_induction_on with
+    | h k ih =>
       intro hk
-      obtain ⟨hx, hx'⟩ := ih (by omega)
-      obtain ⟨hy, hy'⟩ := ih' (by omega)
-      have hsum : b B k + b B (k+1) + 1 ≠ P := by
-        intro hsum
-        obtain ⟨d, hd, hdx, hdy⟩ := complementary_words B (m+1) _ _ hB
-          (by omega) (term_fixed B hB k) (term_fixed B hB (k+1)) hsum
-        exact hr m (Nat.le_max_left r t) k (by omega : k ≤ T) d hd hdx hdy
-      have test := hh m (Nat.le_max_right r t) k (by omega : k ≤ T)
-      rw [b, Nat.add_comm (b B (k+1))]
-      constructor
-      · by_cases hdiv : B ∣ b B k + b B (k+1)
-        · obtain ⟨s, hs⟩ := hdiv
-          have hlt : s < P := by
-            by_contra! h
-            have hmul := Nat.mul_le_mul_left B h
-            have hmul' := Nat.mul_le_mul_right P hB
-            omega
-          rw [hs, sort_multiple B s hB]
-          exact sort_lt_pow B (m+1) s hB hlt
-        apply record_threshold B m _ hB
-        by_contra! hrec
-        have both (x y : ℕ) (hs : P+q ≤ x+y) (hlt : y<P)
-            (hfix : sortDigits B y=y) (hn : y+1 ≠ P) : 2*q ≤ x := by
-          by_contra! hlow
-          have hhigh : (B-1)*B^m ≤ y := by change (B-1)*q ≤ y; omega
-          exact hn (high_fixed B m y hB hlt hfix hhigh)
-        have hlarge := both _ _ hrec hy (term_fixed B hB _) hy'
-        have hlarge' := both _ _ (by simpa [Nat.add_comm] using hrec :
-          P+q ≤ b B (k+1) + b B k) hx (term_fixed B hB _) hx'
-        exact (Nat.not_lt_of_ge hrec) (test hlarge hx hlarge' hy hdiv)
-      · intro he
-        exact hsum (input_of_max B (m+1) _ h3 (by change _ < 2*P; omega) he)
+      cases k with
+      | zero =>
+        simp only [b]
+        exact ⟨by omega, by omega, by omega⟩
+      | succ k =>
+        obtain ⟨hx,hy,hm⟩ := ih k (by omega) (by omega)
+        have prior (j : ℕ) (hj : j ≤ k+1) : b B j < P := by
+          rcases Nat.eq_or_lt_of_le hj with rfl | hj'
+          · exact hy
+          · exact (ih j (by omega) (by omega)).1
+        have test := hh m (Nat.le_max_right r t) k (by omega : k ≤ T) prior
+        change b B (k+1) < P ∧ b B (k+2) < P ∧
+          (b B (k+1)+1=P ∨ b B (k+2)+1=P → Rep (b B (k+1)) ∧ Rep (b B (k+2)))
+        rw [show b B (k+2) = sortDigits B (b B (k+1) + b B k) from rfl, Nat.add_comm (b B (k+1))]
+        refine ⟨hy, ?_⟩
+        by_cases bothrep : Rep (b B k) ∧ Rep (b B (k+1))
+        · obtain ⟨⟨d,hd,hxv⟩,⟨e,he,hyv⟩⟩ := bothrep
+          have hsafe := hr m (Nat.le_max_left r t) k (by omega : k ≤ T) prior d hd e he hxv hyv
+          have hz : Rep (sortDigits B (b B k + b B (k+1))) := by
+            rw [hxv, hyv]
+            exact repdigit_transition hB (m+1) d e hsafe
+          exact ⟨rep_lt hz, fun _ => ⟨⟨e,he,hyv⟩, hz⟩⟩
+        have nx : b B k+1≠P := fun h => bothrep (hm (Or.inl h))
+        have ny : b B (k+1)+1≠P := fun h => bothrep (hm (Or.inr h))
+        constructor
+        · by_cases hdiv : B ∣ b B k + b B (k+1)
+          · obtain ⟨s, hs⟩ := hdiv
+            have hlt : s < P := by
+              by_contra! h
+              have hmul := Nat.mul_le_mul_left B h
+              have hmul' := Nat.mul_le_mul_right P hB
+              omega
+            rw [hs, sort_multiple B s hB]
+            exact sort_lt_pow B (m+1) s hB hlt
+          apply record_threshold B m _ hB
+          by_contra! hrec
+          have both (x y : ℕ) (hs : P+q ≤ x+y) (hlt : y<P)
+              (hfix : sortDigits B y=y) (hn : y+1≠P) : 2*q ≤ x := by
+            by_contra! hlow
+            have hhigh : (B-1)*B^m ≤ y := by change (B-1)*q ≤ y; omega
+            exact hn (high_fixed B m y hB hlt hfix hhigh)
+          have hlarge := both _ _ hrec hy (term_fixed B hB _) ny
+          have hlarge' := both _ _ (by simpa [Nat.add_comm] using hrec :
+            P+q ≤ b B (k+1) + b B k) hx (term_fixed B hB _) nx
+          exact bothrep (test hlarge hx hlarge' hy hdiv hrec)
+        · intro hz
+          rcases hz with hy' | hz'
+          · exact (ny hy').elim
+          have hsum := input_of_max B (m+1) _ h3 (by change _ < 2*P; omega) hz'
+          obtain ⟨d, hd, hdx, hdy⟩ := complementary_words B (m+1) _ _ hB
+            (by omega) (term_fixed B hB k) (term_fixed B hB (k+1)) hsum
+          exact (bothrep ⟨⟨d, hd, hdx⟩, ⟨B-1-d, by omega, hdy⟩⟩).elim
   have hprefix (k : ℕ) (hk : k ≤ ((B+(m+1)-1).choose (m+1))^2+1) : b B k < B^(m+1) :=
     (stay k (by simpa [T] using hk)).1
   obtain ⟨N,p,hp,_,h⟩ := periodic_of_sorted_prefix B (m+1) hB hprefix
