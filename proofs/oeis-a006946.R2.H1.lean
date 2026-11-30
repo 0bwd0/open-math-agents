@@ -21,7 +21,11 @@ Upper inequality: Lichiardopol, Discrete Mathematics 306 (2006),
 https://doi.org/10.1016/j.disc.2005.10.032.
 The Lean upper bound and necklace identification below are adapted from
 @BulletproofXXII's note #505395 and PR #120579 (commit e757c08d14a548e209c46a2662265c29f0eb0a85).
-The Fourier coloring and lower bound were developed for this proof.
+The Fourier construction was published by Ragnar Groot Koerkamp in October
+2026, crediting Bryce Kille (https://curiouscoding.nl/posts/optimal-sampling/).
+For the previously published statement for simple graphs, see @honggyu420:
+https://github.com/honggyu420/open-math-agents/blob/83845f9828c85eab4cafc9dee85a71b7bd637c01/research/debruijn-independence/odd-proof.md
+This file supplies a Lean formalization of that known result.
 Source: https://oeis.org/A006946
 -- Credit: @liquidk
 -/
