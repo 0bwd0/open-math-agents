@@ -2325,11 +2325,506 @@ end OMA.WeirdEleven.Replay
 end
 
 section
+/- An integer mask records all feasible small excesses before any modular inverse is computed. -/
+open OMA.WeirdSeven OMA.WeirdTwelve OMA.WeirdEleven OMA.WeirdEleven.Replay
+open OMA.WeirdTen.Low (primesGuard overflow)
+namespace OMA.WeirdTen.Rapid
+
+structure Gate where
+  mask : ℕ
+  quotients : List ℕ
+
+def gate (g : ℕ) : Gate :=
+  (if g ≤ 39 then (if g ≤ 19 then (if g ≤ 9 then (if g ≤ 4 then (if g ≤ 2 then (if g ≤ 1 then (if g ≤ 0 then ⟨0,[]⟩ else
+⟨322380218563901113254980,[2,6,10,14,18,22,26,30,34,38,42,46,50,54,58,62,66,70,74,78]⟩) else
+⟨322380218563901113254980,[1,3,5,7,9,11,13,15,17,19,21,23,25,27,29,31,33,35,37,39]⟩) else
+(if g ≤ 3 then ⟨302305259898749761880128,[2,6,10,14,18,22,26]⟩ else
+⟨0,[]⟩)) else
+(if g ≤ 7 then (if g ≤ 6 then (if g ≤ 5 then ⟨1180592746618391888896,[2,6,10,14]⟩ else
+⟨302305259898749761880128,[1,3,5,7,9,11,13]⟩) else
+⟨1180591625115457830912,[2,6,10]⟩) else
+(if g ≤ 8 then ⟨0,[]⟩ else
+⟨18014398509744128,[2,6]⟩))) else
+(if g ≤ 14 then (if g ≤ 12 then (if g ≤ 11 then (if g ≤ 10 then ⟨1180592746618391888896,[1,3,5,7]⟩ else
+⟨73786976294842400768,[2,6]⟩) else
+⟨0,[]⟩) else
+(if g ≤ 13 then ⟨302231454903657360785408,[2,6]⟩ else
+⟨1180591625115457830912,[1,3,5]⟩)) else
+(if g ≤ 17 then (if g ≤ 16 then (if g ≤ 15 then ⟨1073741824,[2]⟩ else
+⟨0,[]⟩) else
+⟨17179869184,[2]⟩) else
+(if g ≤ 18 then ⟨18014398509744128,[1,3]⟩ else
+⟨274877906944,[2]⟩)))) else
+(if g ≤ 29 then (if g ≤ 24 then (if g ≤ 22 then (if g ≤ 21 then (if g ≤ 20 then ⟨0,[]⟩ else
+⟨4398046511104,[2]⟩) else
+⟨73786976294842400768,[1,3]⟩) else
+(if g ≤ 23 then ⟨70368744177664,[2]⟩ else
+⟨0,[]⟩)) else
+(if g ≤ 27 then (if g ≤ 26 then (if g ≤ 25 then ⟨1125899906842624,[2]⟩ else
+⟨302231454903657360785408,[1,3]⟩) else
+⟨18014398509481984,[2]⟩) else
+(if g ≤ 28 then ⟨0,[]⟩ else
+⟨288230376151711744,[2]⟩))) else
+(if g ≤ 34 then (if g ≤ 32 then (if g ≤ 31 then (if g ≤ 30 then ⟨1073741824,[1]⟩ else
+⟨4611686018427387904,[2]⟩) else
+⟨0,[]⟩) else
+(if g ≤ 33 then ⟨73786976294838206464,[2]⟩ else
+⟨17179869184,[1]⟩)) else
+(if g ≤ 37 then (if g ≤ 36 then (if g ≤ 35 then ⟨1180591620717411303424,[2]⟩ else
+⟨0,[]⟩) else
+⟨18889465931478580854784,[2]⟩) else
+(if g ≤ 38 then ⟨274877906944,[1]⟩ else
+⟨302231454903657293676544,[2]⟩))))) else
+(if g ≤ 59 then (if g ≤ 49 then (if g ≤ 44 then (if g ≤ 42 then (if g ≤ 41 then (if g ≤ 40 then ⟨0,[]⟩ else
+⟨0,[]⟩) else
+⟨4398046511104,[1]⟩) else
+(if g ≤ 43 then ⟨0,[]⟩ else
+⟨0,[]⟩)) else
+(if g ≤ 47 then (if g ≤ 46 then (if g ≤ 45 then ⟨0,[]⟩ else
+⟨70368744177664,[1]⟩) else
+⟨0,[]⟩) else
+(if g ≤ 48 then ⟨0,[]⟩ else
+⟨0,[]⟩))) else
+(if g ≤ 54 then (if g ≤ 52 then (if g ≤ 51 then (if g ≤ 50 then ⟨1125899906842624,[1]⟩ else
+⟨0,[]⟩) else
+⟨0,[]⟩) else
+(if g ≤ 53 then ⟨0,[]⟩ else
+⟨18014398509481984,[1]⟩)) else
+(if g ≤ 57 then (if g ≤ 56 then (if g ≤ 55 then ⟨0,[]⟩ else
+⟨0,[]⟩) else
+⟨0,[]⟩) else
+(if g ≤ 58 then ⟨288230376151711744,[1]⟩ else
+⟨0,[]⟩)))) else
+(if g ≤ 69 then (if g ≤ 64 then (if g ≤ 62 then (if g ≤ 61 then (if g ≤ 60 then ⟨0,[]⟩ else
+⟨0,[]⟩) else
+⟨4611686018427387904,[1]⟩) else
+(if g ≤ 63 then ⟨0,[]⟩ else
+⟨0,[]⟩)) else
+(if g ≤ 67 then (if g ≤ 66 then (if g ≤ 65 then ⟨0,[]⟩ else
+⟨73786976294838206464,[1]⟩) else
+⟨0,[]⟩) else
+(if g ≤ 68 then ⟨0,[]⟩ else
+⟨0,[]⟩))) else
+(if g ≤ 74 then (if g ≤ 72 then (if g ≤ 71 then (if g ≤ 70 then ⟨1180591620717411303424,[1]⟩ else
+⟨0,[]⟩) else
+⟨0,[]⟩) else
+(if g ≤ 73 then ⟨0,[]⟩ else
+⟨18889465931478580854784,[1]⟩)) else
+(if g ≤ 76 then (if g ≤ 75 then ⟨0,[]⟩ else
+⟨0,[]⟩) else
+(if g ≤ 77 then ⟨0,[]⟩ else
+⟨302231454903657293676544,[1]⟩))))))
+
+private theorem gate_table : ∀ x : Fin 78, ∀ j : Fin (78/(x.val+1)+1),
+    (x.val+1)*j.val%4=2 →
+      (gate (x.val+1)).mask.testBit ((x.val+1)*j.val) = true ∧
+      j.val ∈ (gate (x.val+1)).quotients := by decide +kernel
+
+theorem gate_hits {g j : ℕ} (pos : 0 < g) (upper : g ≤ 78) (bound : j ≤ 78/g)
+    (md : g*j%4=2) :
+    (gate g).mask.testBit (g*j) = true ∧ j ∈ (gate g).quotients := by
+  let a : Fin 78 := ⟨g-1,by omega⟩
+  have ag : a.val+1=g := by dsimp [a]; omega
+  let t : Fin (78/(a.val+1)+1) := ⟨j, by rw [ag]; omega⟩
+  simpa only [ag,t] using gate_table a t (by simpa only [ag,t] using md)
+
+private def pairBez : ℕ → ℕ → ℕ → ℕ → ℕ → ℤ
+  | 0, _, _, _, _ => 0
+  | k+1, a, b, u, v =>
+    if b = 0 then (u : ℤ) else
+    let r := a%b
+    if r = 0 then -(v : ℤ) else
+    let t := u + (a/b)*v
+    pairBez k r (b%r) t (v+(b/r)*t)
+
+def inverse (x m : ℕ) : ℕ :=
+  (-(pairBez 128 x m 1 0) % (m : ℤ)).toNat
+
+def closed (b s lo : ℕ) (low : Replay.Low) : Bool :=
+  let g := (2*b).gcd s
+  if 78 < g then true else
+    let w := gate g
+    if low.bits &&& w.mask == w.mask then true else
+      let hi := (10^21-1)/b
+      let period := s/g
+      if hi/8 < period ∧ 1 < period then
+        let x := 2*b/g
+        let k := inverse x period
+        decide ((x*k+1)%period = 0) &&
+          (if (low.bits ||| (1 <<< g)) &&& w.mask == w.mask then
+             residueOut period lo hi (k%period)
+           else w.quotients.all fun j =>
+             low.bits.testBit (g*j) || residueOut period lo hi ((k*j)%period))
+      else false
+
+def run (sentinel : ℕ) : ℕ → ℕ → ℕ → Replay.Low → List ℕ → Bool
+  | 0, _, _, _, _ => false
+  | r+1, b, s, low, ps =>
+    let z := minRest12 sentinel (r+1) ps
+    if cut12 b s z.1 z.2 || closed b s z.1 low then true
+    else if r=0 then Narrow.last b s z.1 low.bits
+    else if r=1 then primesGuard sentinel 1 b s (overflow b s sentinel low.bits)
+      (fun p e x y post => run sentinel r x y (Narrow.extend p e low) post) ps
+    else primes12 sentinel r b s
+      (fun p e x y post => run sentinel r x y (Narrow.extend p e low) post) ps
+
+def root (sentinel e : ℕ) (ps : List ℕ) : Bool :=
+  run sentinel 9 (3^e) ((3^(e+1)-1)/2) (Narrow.extend 3 e Replay.Low.initial) ps
+
+end OMA.WeirdTen.Rapid
+end
+
+section
+/- Testing each member of a bounded residue class in descending order. -/
+
+namespace OMA.WeirdTen.Window
+
+def dead (period lo hi res : ℕ) (possible : ℕ → Bool) : Bool :=
+  if hi < res then true else
+    let last := (hi-res)/period
+    (List.range (last+1)).all fun d =>
+      let m := res+period*(last-d)
+      decide (m<lo) || !(possible m)
+
+theorem not_dead {m period lo hi res : ℕ} {possible : ℕ → Bool}
+    (pos : 0 < period) (floor : lo ≤ m) (cap : m ≤ hi)
+    (modEq : res = m%period) (passes : possible m = true) :
+    dead period lo hi res possible = false := by
+  let k := m/period
+  let last := (hi-res)/period
+  have original : res+period*k=m := by
+    rw [modEq]
+    exact Nat.mod_add_div _ _
+  have rbound : res ≤ hi := by omega
+  have prodBound : k*period ≤ hi-res := by
+    rw [Nat.mul_comm]
+    omega
+  have kb : k ≤ last := (Nat.le_div_iff_mul_le pos).mpr prodBound
+  have mem : last-k ∈ List.range (last+1) := List.mem_range.mpr (Nat.lt_succ_of_le (Nat.sub_le _ _))
+  have diff : last-(last-k)=k := Nat.sub_sub_self kb
+  apply Bool.eq_false_iff.mpr
+  intro yes
+  simp only [dead,if_neg (by omega : ¬hi<res),List.all_eq_true] at yes
+  have h := yes (last-k) mem
+  change (decide (res+period*(last-(last-k)) < lo) || !possible (res+period*(last-(last-k)))) = true at h
+  simp [diff,original,passes,Nat.not_lt_of_ge floor] at h
+
+end OMA.WeirdTen.Window
+end
+
+section
+/- A congruence on the remaining product and a necessary test on its divisor sum. -/
+open OMA.WeirdEleven
+namespace OMA.WeirdTen.Window
+
+def cut (b s lo : ℕ) (low : Replay.Low) (test : ℕ → ℕ → Bool) : Bool :=
+  let g := (2*b).gcd s
+  if 78 < g then true else
+    let w := Rapid.gate g
+    if low.bits &&& w.mask == w.mask then true else
+      let hi := (10^21-1)/b
+      let period := s/g
+      if hi/8 < period ∧ 1 < period then
+        let x := 2*b/g
+        let k := Rapid.inverse x period
+        decide ((x*k+1)%period=0) &&
+          w.quotients.all fun j =>
+            low.bits.testBit (g*j) || dead period lo hi ((k*j)%period) (test (g*j))
+      else false
+
+private theorem linear_branch_residue {x m h k period : ℕ}
+    (hleft : period ∣ x*m+h) (hinv : (x*k+1)%period=0) :
+    k*h % period = m % period := by
+  apply (ZMod.natCast_eq_natCast_iff' _ _ _).mp
+  have l := (ZMod.natCast_eq_zero_iff _ period).mpr hleft
+  have r := (ZMod.natCast_eq_zero_iff _ period).mpr (Nat.dvd_of_mod_eq_zero hinv)
+  push_cast at l r ⊢
+  linear_combination (k : ZMod period)*l - (m : ZMod period)*r
+
+theorem cut_bits {b s m E lo : ℕ} {low : Replay.Low} {test : ℕ → ℕ → Bool} (hb : 0 < b) (hs : 0 < s)
+    (hdiv : s ∣ 2 * b * m + E) (hl : lo ≤ m) (hc : b * m < 10^21) (hE : E ≤ 78)
+    (hmod : E % 4 = 2) (hm : 0 < E) (good : test E m = true) (h : cut b s lo low test = true) :
+    low.bits.testBit E = true := by
+  let g := Nat.gcd (2*b) s
+  let period := s/g
+  let x := 2*b/g
+  let hi := (10^21-1)/b
+  have hg : 0 < g := Nat.gcd_pos_of_pos_right _ hs
+  have gs : g ∣ s := Nat.gcd_dvd_right _ _
+  have gb : g ∣ 2*b := Nat.gcd_dvd_left _ _
+  have ge : g ∣ E := (Nat.dvd_add_iff_right (dvd_mul_of_dvd_left gb m)).mpr
+    (gs.trans hdiv)
+  obtain ⟨j,hj⟩ := ge
+  have jpos : 0 < j := by
+    apply Nat.pos_of_ne_zero
+    intro zero
+    rw [zero, mul_zero] at hj
+    exact hm.ne' hj
+  have jbound : j ≤ 78/g := (Nat.le_div_iff_mul_le hg).mpr (by simpa [hj, Nat.mul_comm] using hE)
+  have sg : g*period = s := Nat.mul_div_cancel' gs
+  have bg : g*x = 2*b := Nat.mul_div_cancel' gb
+  have pm : 0 < period := by
+    apply Nat.pos_of_ne_zero
+    intro zero
+    rw [zero, mul_zero] at sg
+    exact hs.ne sg
+  have maxm : m ≤ hi := (Nat.le_div_iff_mul_le hb).mpr <| by
+    rw [Nat.mul_comm]
+    omega
+  have div' : period ∣ x*m+j := by
+    have d : g*period ∣ g*(x*m+j) := by
+      rw [sg, Nat.mul_add, ← Nat.mul_assoc, bg, ← hj]
+      exact hdiv
+    exact Nat.dvd_of_mul_dvd_mul_left hg d
+  have gu : g ≤ 78 := (Nat.le_mul_of_pos_right g jpos).trans (hj ▸ hE)
+  obtain ⟨hit,mem⟩ := Rapid.gate_hits hg gu jbound (hj ▸ hmod)
+  unfold cut at h
+  change (if 78 < g then _ else _) = true at h
+  rw [if_neg (Nat.not_lt_of_ge gu)] at h
+  dsimp only at h
+  split at h
+  · rename_i covers
+    have all : low.bits &&& (Rapid.gate g).mask = (Rapid.gate g).mask := beq_iff_eq.mp covers
+    have bit := congrArg (fun z : ℕ => z.testBit (g*j)) all
+    rw [hj]
+    simpa only [Nat.testBit_and,hit,Bool.and_true] using bit
+  · split at h
+    · simp only [Bool.and_eq_true,decide_eq_true_eq,List.all_eq_true] at h
+      let k := Rapid.inverse x period
+      have trueInv : (x*k+1)%period = 0 := h.1
+      have found := h.2 j mem
+      change (low.bits.testBit (g*j) ||
+        dead period lo hi (k*j%period) (test (g*j))) = true at found
+      have same := linear_branch_residue div' trueInv
+      have notout := not_dead pm hl maxm same (hj ▸ good)
+      rw [notout,Bool.or_false] at found
+      simpa only [hj] using found
+    · contradiction
+
+end OMA.WeirdTen.Window
+end
+
+section
+namespace OMA.WeirdMean
+open OMA.WeirdSeven
+
+private theorem geom_ends (p e : ℕ) (he : 0 < e) : 1+p^e ≤ geom p e := by
+  cases e with
+  | zero => omega
+  | succ e =>
+    rw [geom,Finset.sum_range_succ]
+    have h : p^0 ≤ ∑ i ∈ Finset.range (e+1), p^i :=
+      Finset.single_le_sum (fun i _ => Nat.zero_le (p^i)) (Finset.mem_range.mpr (by omega))
+    simpa only [pow_zero] using Nat.add_le_add_right h (p^(e+1))
+
+private theorem one_factor (u a : ℝ) (hu : 0<u) (ha : 0<a) :
+    (u/a) ^ (u+1)⁻¹ * ((u+1)*a) ≤ u*(a+1) := by
+  have h := Real.geom_mean_le_arith_mean2_weighted
+    (show 0≤(u+1)⁻¹ by positivity) (show 0≤u/(u+1) by positivity)
+    (show 0≤u/a by positivity) (show (0:ℝ)≤1 by norm_num)
+    (show (u+1)⁻¹ + u/(u+1)=1 by field_simp; ring)
+  simp only [Real.one_rpow,mul_one] at h
+  have h' := mul_le_mul_of_nonneg_right h (show 0≤(u+1)*a by positivity)
+  calc
+    _ ≤ _ := h'
+    _ = _ := by field_simp; ring
+
+private theorem weighted (xs : List (ℕ×ℕ)) (u : ℝ) (hu : 0<u)
+    (pos : ∀ x∈xs, 0<x.1 ∧ 0<x.2) :
+    (u^xs.length / (factValue xs:ℝ)) ^ (u+1)⁻¹ * ((u+1)^xs.length * (factValue xs:ℝ))
+    ≤ u^xs.length * (factSigma xs:ℝ) := by
+  induction xs with
+  | nil => simp [factValue,factSigma]
+  | cons z xs ih =>
+    rcases z with ⟨p,e⟩
+    obtain ⟨pp,ep⟩ := pos (p,e) (.head _)
+    have rest := ih (fun x hx => pos x (.tail _ hx))
+    let a : ℝ := (p:ℝ)^e
+    let t : ℝ := factValue xs
+    have ap : 0<a := by dsimp [a]; positivity
+    have tp : 0<t := by
+      dsimp only [t]
+      exact_mod_cast (show 0<factValue xs by
+        suffices ∀ v : List (ℕ×ℕ), (∀ x∈v, 0<x.1) → 0<factValue v from
+          this xs (fun x hx => (pos x (.tail _ hx)).1)
+        intro v
+        induction v with
+        | nil => simp [factValue]
+        | cons z v hv =>
+          intro h
+          exact Nat.mul_pos (pow_pos (h z (.head _)) _)
+            (hv (fun x hx => h x (.tail _ hx))))
+    have g : a+1 ≤ (geom p e:ℝ) := by
+      dsimp [a]
+      exact_mod_cast (by simpa [Nat.add_comm] using geom_ends p e ep : p^e+1≤geom p e)
+    have term := (one_factor u a hu ap).trans (mul_le_mul_of_nonneg_left g hu.le)
+    have comb := mul_le_mul term rest
+      (by positivity : 0 ≤ (u ^ xs.length / ↑(factValue xs)) ^ (u + 1)⁻¹ *
+         ((u + 1) ^ xs.length * ↑(factValue xs))) (by positivity : 0 ≤ u * (geom p e : ℝ))
+    simp only [List.length_cons,factValue,factSigma,Nat.cast_mul,Nat.cast_pow,pow_succ]
+    change ((u^xs.length*u)/(a*t))^(u+1)⁻¹ * _ ≤ _
+    rw [show u^xs.length*u/(a*t) = (u/a)*(u^xs.length/t) by ring]
+    rw [Real.mul_rpow (by positivity) (by positivity)]
+    convert! comb using 1 <;> first | rfl | (try dsimp [a,t]); ring
+
+/-- The geometric mean of 1+1/Q over the prime powers is at least
+1+1/u whenever their product is at most u raised to the number of factors. -/
+theorem tail_abundance (xs : List (ℕ×ℕ)) {u : ℕ} (hu : 0<u)
+    (pos : ∀ x∈xs, 0<x.1 ∧ 0<x.2) (size : factValue xs ≤ u^xs.length) :
+    (u+1)^xs.length * factValue xs ≤ u^xs.length * factSigma xs := by
+  have w := weighted xs (u:ℝ) (by exact_mod_cast hu) pos
+  by_cases z : factValue xs=0
+  · simp [z]
+  have tp : 0 < (factValue xs:ℝ) := by exact_mod_cast (Nat.pos_of_ne_zero z)
+  have val : (1:ℝ) ≤ (u:ℝ)^xs.length / (factValue xs:ℝ) :=
+    (le_div_iff₀ tp).mpr (by simpa using (show (factValue xs:ℝ) ≤ (u:ℝ)^xs.length by exact_mod_cast size))
+  have scale := Real.one_le_rpow val (by positivity : 0 ≤ ((u:ℝ)+1)⁻¹)
+  have left := mul_le_mul_of_nonneg_right scale (show 0 ≤ ((u:ℝ)+1)^xs.length * (factValue xs:ℝ) by positivity)
+  exact_mod_cast ((by simpa only [one_mul] using left) : ((u:ℝ)+1)^xs.length * (factValue xs:ℝ) ≤ _).trans w
+
+private theorem bernoulli (u r : ℕ) : u^r*(u+r) ≤ u*(u+1)^r := by
+  induction r with
+  | zero => simp
+  | succ r ih =>
+    have larger := Nat.mul_le_mul_right (u+1) ih
+    rw [pow_succ, pow_succ]
+    nlinarith only [larger, Nat.zero_le (u^r*r)]
+
+/-- A lower bound using just the first two terms of the binomial expansion. -/
+theorem tail_abundance_linear (xs : List (ℕ×ℕ)) {u : ℕ} (hu : 0<u)
+    (pos : ∀ x∈xs, 0<x.1 ∧ 0<x.2) (bound : factValue xs ≤ u^xs.length) :
+    (u+xs.length)*factValue xs ≤ u*factSigma xs := by
+  let r := xs.length
+  have a := tail_abundance xs hu pos bound
+  have lower : u^r*((u+r)*factValue xs) ≤ u^r*(u*factSigma xs) := calc
+    _ = (u^r*(u+r))*factValue xs := by ring
+    _ ≤ (u*(u+1)^r)*factValue xs := Nat.mul_le_mul_right _ (bernoulli u r)
+    _ = u*((u+1)^r*factValue xs) := by ring
+    _ ≤ u*(u^r*factSigma xs) := Nat.mul_le_mul_left _ a
+    _ = u^r*(u*factSigma xs) := by ring
+  exact Nat.le_of_mul_le_mul_left lower (pow_pos hu _)
+
+/-- An integer-only cut, meaningful for short deficits.  Given a true suffix,
+its prefix divisor sum and excess cannot satisfy both numerical inequalities. -/
+theorem cheap_exclusion (xs : List (ℕ×ℕ)) {b s E u : ℕ} (hu : 0<u)
+    (pos : ∀ x∈xs, 0<x.1 ∧ 0<x.2) (alive : s≤2*b)
+    (tailpos : 0<factValue xs) (small : E≤factValue xs)
+    (bound : factValue xs ≤ u^xs.length) (cut : (2*b-s+1)*u < s*xs.length)
+    (eq : s*factSigma xs = 2*b*factValue xs+E) : False := by
+  have lower := tail_abundance_linear xs hu pos bound
+  have comb : (s*(u+xs.length))*factValue xs ≤ (u*(2*b+1))*factValue xs := calc
+    _ = s*((u+xs.length)*factValue xs) := by ring
+    _ ≤ s*(u*factSigma xs) := Nat.mul_le_mul_left _ lower
+    _ = u*(2*b*factValue xs+E) := by rw [←eq]; ring
+    _ ≤ u*(2*b*factValue xs+factValue xs) := Nat.mul_le_mul_left _ (Nat.add_le_add_left small _)
+    _ = (u*(2*b+1))*factValue xs := by ring
+  have hi := Nat.le_of_mul_le_mul_right comb tailpos
+  have hdef := congrArg (fun t : ℕ => t*u) (Nat.add_sub_of_le alive)
+  nlinarith only [hi,hdef,cut]
+
+/-- The executable first-order test. It needs one natural division and a small power. -/
+def cut78 (b s lo hi r : ℕ) : Bool :=
+  let u := (r*s-1)/(2*b-s+1)
+  decide (78≤lo ∧ 0<u ∧ hi≤u^r)
+
+theorem cut78_sound (xs : List (ℕ×ℕ)) {b s E lo hi : ℕ}
+    (pos : ∀ x∈xs, 0<x.1 ∧ 0<x.2) (alive : s≤2*b)
+    (Esmall : E≤78) (lb : lo≤factValue xs) (ub : factValue xs≤hi)
+    (flag : cut78 b s lo hi xs.length=true) (actual : s*factSigma xs=2*b*factValue xs+E) :
+    False := by
+  let d := 2*b-s+1
+  let u := (xs.length*s-1)/d
+  change decide (78≤lo ∧ 0<u ∧ hi≤u^xs.length)=true at flag
+  obtain ⟨small,up,bound⟩ := of_decide_eq_true flag
+  have npos : 0 < xs.length*s := by
+    by_contra! h
+    have z : xs.length*s=0 := by omega
+    simp [u,z] at up
+  have floor : d*u < xs.length*s :=
+    (Nat.mul_div_le (xs.length*s-1) d).trans_lt (by omega)
+  exact cheap_exclusion xs up pos alive (by omega) (by omega) (ub.trans bound)
+    (by simpa [d,Nat.mul_comm] using floor) actual
+
+end OMA.WeirdMean
+end
+
+section
+open OMA.WeirdSeven OMA.WeirdTwelve OMA.WeirdEleven
+open OMA.WeirdTen.Low (primesGuard overflow)
+namespace OMA.WeirdTen.Combo
+
+abbrev Test := ℕ → ℕ → ℕ → ℕ → ℕ → Bool
+
+/-- The table test accepts every true tail of its length and exponent budget. -/
+def Sound (test : Test) : Prop :=
+  ∀ (p extra : ℕ) (tail : List (ℕ × ℕ)),
+    (∀ a ∈ tail, a.1.Prime ∧ p ≤ a.1 ∧ 0 < a.2) →
+    (tail.map (fun a => a.2-1)).sum ≤ extra →
+    test p tail.length extra (factValue tail) (factSigma tail) = true
+
+def window (test : Test) (r b s lo p : ℕ) (low : Replay.Low) : Bool :=
+  let extra := Nat.log p (((10^21-1)/b)/lo)
+  let augmentedSigma := s * 2^(r-extra)
+  Window.cut b augmentedSigma lo low (fun E m => test p r extra m ((2*b*m+E)/s))
+
+def run (test : Test) (sentinel : ℕ) : ℕ → ℕ → ℕ → Replay.Low → List ℕ → Bool
+  | 0, _, _, _, _ => false
+  | r+1, b, s, low, ps =>
+    let z := minRest12 sentinel (r+1) ps
+    if cut12 b s z.1 z.2 || Rapid.closed b s z.1 low ||
+       OMA.WeirdMean.cut78 b s z.1 ((10^21-1)/b) (r+1) ||
+       (decide (0 < z.1) && window test (r+1) b s z.1 (ps.headD sentinel) low) then true
+    else if r=0 then Narrow.last b s z.1 low.bits
+    else if r=1 then primesGuard sentinel 1 b s (overflow b s sentinel low.bits)
+      (fun p e x y post => run test sentinel r x y (Narrow.extend p e low) post) ps
+    else primes12 sentinel r b s
+      (fun p e x y post => run test sentinel r x y (Narrow.extend p e low) post) ps
+
+def root (test : Test) (sentinel tails e : ℕ) (ps : List ℕ) : Bool :=
+  run test sentinel tails (3^e) ((3^(e+1)-1)/2) (Narrow.extend 3 e Replay.Low.initial) ps
+
+end OMA.WeirdTen.Combo
+end
+
+section
+namespace OMA.WeirdTen.PairTab
+
+def labels9 : List (List Nat) := [[0, 0, 0, 0, 0, 0, 0], [1, 2, 16, 18, 19, 20, 22], [11, 24, 29, 29, 32, 32, 33], [7, 12, 27, 30, 33, 33, 33], [3, 9, 13, 28, 33, 33, 33], [4, 5, 10, 14, 33, 33, 33], [6, 8, 21, 23, 33, 33, 33], [15, 17, 25, 26, 33, 33, 33], [11, 24, 29, 31, 33, 33, 33], [7, 12, 27, 30, 33, 33, 33], [3, 9, 13, 28, 33, 33, 33]]
+
+def masks9 : List Nat := [1024, 7083551978303306860544, 7304912916533670321152, 344760425935222077719040, 344778872695788461638144, 344871106417806276907520, 344889553151434625910272, 345037127095503087337984, 345516742471930983269888, 345645869655433060778496, 345904124099403029403136, 345922570810903706739200, 346291505693202531627520, 346937141758872110232064, 347084715720257879668224, 347103162433682702338560, 347315299683148125715456, 347324523371913065799168, 347352193188887730879488, 347942489038828855426048, 347942489038828855491584, 347970159437582644403712, 348237636944283086355456, 348265307343036875267584, 348874049869294304799232, 349132304313264273423872, 349150751058437494668800, 349261431496766350932480, 349298325002505956096512, 349390558712978899123712, 349409005458152120368640, 349427452218718504287744, 349427452218718504353280, 349445898963891725532672]
+
+def labels16 : List (List Nat) := [[0, 0, 0, 0, 0, 0, 0], [3, 4, 5, 6, 7, 8, 9], [10, 12, 13, 16, 17, 19, 19], [2, 11, 14, 15, 18, 19, 19], [1, 2, 11, 14, 15, 18, 19], [1, 1, 2, 11, 14, 15, 18], [1, 1, 1, 2, 11, 14, 15], [1, 1, 1, 1, 2, 11, 14], [1, 1, 1, 1, 1, 2, 11], [1, 1, 1, 1, 1, 1, 2], [1, 1, 1, 1, 1, 1, 1]]
+
+def masks16 : List Nat := [131072, 1766847065189760469009379982608079610317941132319476720227247324252930048, 1766847170502052137566566686235098064812212975757201008395684192836452352, 1766853804765051509562104652000201095096577349435738236217510865410457600, 1766853804765051509562105569006843658675800929384473607518135991493591040, 1766855489761718230997021389906320254317952738185813431408224989467246592, 1766855489761718230997021389906320254317952738185813431408224990006214656, 1766855911010884906758264087819729180083758591842548100725544064726728704, 1766855911010884906758264133670061308262719770839984869290575323178336256, 1766856016323176575411231808601197816404388303474603481435464861875044352, 454079697333452815563768455993694696259120006240205650868523800417088372736, 454079697445347125461610466957285443777025112491323963477108079534625849344, 454079704494688649419508505842865387762825677550637588943033217095646380032, 454079704600000941088065693463499048780899172974024048602502279090313035776, 454079704606582959317350516806456135280730783801755901551617496213183856640, 454079704606582959317350517723462777844310007381704636922918121339266990080, 454079704632911032234489814398031487746021737973801594274712076997321752576, 454079704632911032234489814455344402906245439447548390235418366070386262016, 454079704634556536791811020441613704621285048361080556149080532273025974272, 454079704634556536791811020498926619781508749834827352109786821346090483712]
+
+
+def table (M r v : Nat) : Nat :=
+  if M = 9 then masks9[(labels9[r]?.getD [])[v]?.getD 0]?.getD 0
+  else masks16[(labels16[r]?.getD [])[v]?.getD 0]?.getD 0
+
+def allowed (M r v x y : Nat) : Bool :=
+  decide (10 < r ∨ 6 < v) || (table M r v).testBit ((x%M)*M + y%M)
+
+end OMA.WeirdTen.PairTab
+end
+
+section
+/- Local divisor-sum pairs modulo nine and sixteen. -/
+namespace OMA.WeirdTen.Window
+
+def pairTests (floor r extra x y : Nat) : Bool :=
+  (if 9 < floor then PairTab.allowed 9 r extra x y else true) &&
+  (if 16 < floor then PairTab.allowed 16 r extra x y else true)
+
+end OMA.WeirdTen.Window
+end
+
+section
 open OMA.WeirdSeven OMA.WeirdTwelve OMA.WeirdEleven
 open OMA.WeirdEleven.Replay.Forest
 
 open OMA.WeirdTen
-namespace OMA.WeirdEleven.ShortTable
+namespace OMA.WeirdTen.CombinedEleven
 
 structure Node where
   later : ℕ
@@ -2351,7 +2846,7 @@ def next (u : Node) (key : ℕ) : Node :=
   let a := edge u key
   ⟨u.later-1,a.x,a.y,Narrow.extend a.p a.e u.low,a.post⟩
 
-abbrev Good (u : Node) : Prop := Narrow.run 20000 (u.later+1) u.b u.s u.low u.pool = true
+abbrev Good (u : Node) : Prop := Combo.run Window.pairTests 20000 (u.later+1) u.b u.s u.low u.pool = true
 
 structure Done (u : Node) where
   key : ℕ
@@ -2360,18 +2855,18 @@ structure Done (u : Node) where
 def remainder (u : Node) (keys : List ℕ) : Bool :=
   decide (1<u.later) && primes12 20000 u.later u.b u.s (fun p e x y post =>
     decide ((⟨p,e,x,y,post⟩ : Edge) ∈ keys.map (edge u)) ||
-    Narrow.run 20000 u.later x y (Narrow.extend p e u.low) post) u.pool
+    Combo.run Window.pairTests 20000 u.later x y (Narrow.extend p e u.low) post) u.pool
 
 theorem joinKeys (u : Node) (keys : List ℕ) (rest : remainder u keys = true)
     (children : List (Done u)) (same : children.map Done.key = keys) : Good u := by
   simp only [remainder, Bool.and_eq_true, decide_eq_true_eq] at rest
   obtain ⟨hr,rest⟩ := rest
-  let checked (a : Edge) := Narrow.run 20000 u.later a.x a.y (Narrow.extend a.p a.e u.low) a.post
+  let checked (a : Edge) := Combo.run Window.pairTests 20000 u.later a.x a.y (Narrow.extend a.p a.e u.low) a.post
   let test (a : Edge) := decide (a ∈ keys.map (edge u)) || checked a
   change primes12 20000 u.later u.b u.s (fun p e x y post => test ⟨p,e,x,y,post⟩) u.pool = true at rest
   rw [enumerate _ _ _ _ test, Bool.and_eq_true, List.all_eq_true] at rest
-  change Narrow.run 20000 (u.later+1) u.b u.s u.low u.pool = true
-  rw [Narrow.run]
+  change Combo.run Window.pairTests 20000 (u.later+1) u.b u.s u.low u.pool = true
+  rw [Combo.run]
   split
   · rfl
   · simp only [show u.later≠0 by omega,show u.later≠1 by omega,if_false]
@@ -2387,16 +2882,16 @@ theorem joinKeys (u : Node) (keys : List ℕ) (rest : remainder u keys = true)
       rw [← same] at hk
       rcases List.mem_map.mp hk with ⟨v,hv,rfl⟩
       have ok := v.valid
-      change Narrow.run 20000 (u.later-1+1) _ _ _ _ = true at ok
+      change Combo.run Window.pairTests 20000 (u.later-1+1) _ _ _ _ = true at ok
       rwa [Nat.sub_add_cancel (by omega : 1 ≤ u.later)] at ok
     · exact ok
 
-def shortRoot (sentinel e : ℕ) (ps : List ℕ) : Bool :=
-  Narrow.run sentinel 10 (3^e) ((3^(e+1)-1)/2) (Narrow.extend 3 e Replay.Low.initial) ps
+def root (sentinel e : ℕ) (ps : List ℕ) : Bool :=
+  Combo.run Window.pairTests sentinel 10 (3^e) ((3^(e+1)-1)/2) (Narrow.extend 3 e Replay.Low.initial) ps
 
-theorem result (e : ℕ) (h : Good (first e)) : shortRoot 20000 e Replay.wide = true := h
+theorem result (e : ℕ) (h : Good (first e)) : root 20000 e Replay.wide = true := h
 
-end OMA.WeirdEleven.ShortTable
+end OMA.WeirdTen.CombinedEleven
 end
 
 section
@@ -6563,6 +7058,163 @@ end OMA.WeirdTen.High
 end
 
 section
+/- Extra powers of two in the divisor sum of the unknown odd prime-power tail. -/
+
+open OMA.WeirdSeven
+
+namespace OMA.WeirdTen
+
+private def repeated (tail : List (ℕ × ℕ)) : ℕ :=
+  (tail.filter (fun a => a.2 ≠ 1)).length
+
+private def baseProduct (tail : List (ℕ × ℕ)) : ℕ := (tail.map Prod.fst).prod
+
+/-- Each repeated exponent uses at least one more factor above the lower bound. -/
+private theorem tail_mass (p : ℕ) (tail : List (ℕ × ℕ))
+    (shape : ∀ a ∈ tail, p ≤ a.1 ∧ 0 < a.1 ∧ 0 < a.2) :
+    p ^ repeated tail * baseProduct tail ≤ factValue tail := by
+  induction tail with
+  | nil => simp [repeated,baseProduct,factValue]
+  | cons a t ih =>
+    obtain ⟨q,e⟩ := a
+    obtain ⟨pq, qp, ep⟩ := shape _ (.head _)
+    have prev := ih (fun a ha => shape a (.tail _ ha))
+    by_cases he : e = 1
+    · subst e
+      simp [repeated, baseProduct, factValue, Nat.mul_comm, Nat.mul_assoc] at prev ⊢
+      nlinarith only [Nat.mul_le_mul_right q prev]
+    · have qsq : p*q ≤ q^e := (Nat.mul_le_mul_right q pq).trans (by rw [←sq]; exact Nat.pow_le_pow_right qp (by omega))
+      have h := Nat.mul_le_mul qsq prev
+      simpa [repeated, baseProduct, factValue, he, pow_succ, Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm] using h
+
+/-- Each exponent equal to one contributes an even factor q+1 to σ. -/
+private theorem tail_sigma_twos (tail : List (ℕ × ℕ)) (odd : ∀ a ∈ tail, Odd a.1) :
+    2 ^ (tail.length - repeated tail) ∣ factSigma tail := by
+  induction tail with
+  | nil => simp [repeated,factSigma]
+  | cons a t ih =>
+    obtain ⟨q,e⟩ := a
+    have ht := ih (fun p hp => odd p (.tail _ hp))
+    have count : repeated t ≤ t.length := List.length_filter_le ..
+    by_cases he : e = 1
+    · subst e
+      have hq := Nat.odd_iff.mp (odd (q,1) (.head t))
+      change q % 2 = 1 at hq
+      have even : 2 ∣ geom q 1 := by simp [geom, Finset.sum_range_succ]; omega
+      have hsum : t.length + 1 - repeated t = (t.length - repeated t) + 1 := by omega
+      have same : repeated ((q,1)::t) = repeated t := by simp [repeated]
+      rw [List.length_cons, same, hsum, pow_succ]
+      simpa only [factSigma, Nat.mul_comm] using Nat.mul_dvd_mul even ht
+    · simpa [repeated, factSigma, he] using ht.trans (dvd_mul_left (factSigma t) (geom q e))
+
+/-- The budget determines how many of the still unknown prime powers must
+have exponent one. The result can strengthen the prefix modulus in the sieve. -/
+theorem extra_tail_twos {p lo m : ℕ} {tail : List (ℕ × ℕ)} (floor : 1 < p)
+    (shape : ∀ a ∈ tail, p ≤ a.1 ∧ 0 < a.1 ∧ 0 < a.2)
+    (odd : ∀ a ∈ tail, Odd a.1) (base : lo ≤ (tail.map Prod.fst).prod)
+    (pos : 0 < lo) (mass : factValue tail ≤ m) :
+    2 ^ (tail.length - Nat.log p (m / lo)) ∣ factSigma tail := by
+  have cap : p ^ repeated tail * lo ≤ m :=
+    (Nat.mul_le_mul_left _ base).trans ((tail_mass p tail shape).trans mass)
+  have exponent := Nat.le_log_of_pow_le floor ((Nat.le_div_iff_mul_le pos).mpr cap)
+  exact (Nat.pow_dvd_pow 2 (by omega : tail.length - Nat.log p (m/lo) ≤ tail.length - repeated tail)).trans (tail_sigma_twos tail odd)
+
+end OMA.WeirdTen
+end
+
+section
+open ArithmeticFunction OMA.WeirdSeven OMA.WeirdSeven.H3 OMA.WeirdTwelve
+namespace OMA.WeirdTen
+
+private theorem minRest_empty (v k : ℕ) : (minRest12 v k []).1 = v^k := by
+  cases k <;> simp [minRest12]
+
+theorem minRest_primes {lo v : ℕ} {ps : List ℕ} {tail : List (ℕ × ℕ)}
+    (atlas : Atlas lo v ps) (sort : tail.Pairwise (fun a b => a.1 < b.1))
+    (shape : ∀ a ∈ tail, a.1.Prime ∧ lo ≤ a.1) :
+    (minRest12 v tail.length ps).1 ≤ (tail.map Prod.fst).prod := by
+  induction tail generalizing lo ps with
+  | nil => simp [minRest12]
+  | cons a t ih =>
+    have head := shape a (.head _)
+    have h := atlas.head_le head.1 head.2
+    obtain ⟨larger,ordered⟩ := List.pairwise_cons.mp sort
+    cases ps with
+    | nil =>
+      have rest := ih atlas ordered (fun b hb => shape b (.tail _ hb))
+      rw [minRest_empty] at rest ⊢
+      simpa [pow_succ', List.length_cons] using Nat.mul_le_mul h rest
+    | cons q qs =>
+      change q ≤ a.1 at h
+      have rest := ih atlas.tail ordered (fun b hb =>
+        ⟨(shape b (.tail _ hb)).1, by have := larger b hb; omega⟩)
+      simpa [minRest12] using Nat.mul_le_mul h rest
+
+theorem suffix_modulus {n E lo v : ℕ} {pre tail : List (ℕ × ℕ)} {ps : List ℕ}
+    (f : Actual n (pre++tail)) (atlas : Atlas lo v ps) (low : 2 ≤ lo)
+    (floors : ∀ a∈tail, lo ≤ a.1) (cap : n < 10^21) (eqn : sigma 1 n = 2*n+E)
+    (pos : 0 < (minRest12 v tail.length ps).1) :
+    factSigma pre * 2 ^ (tail.length - Nat.log lo (((10^21-1)/factValue pre)/(minRest12 v tail.length ps).1))
+       ∣ 2*(factValue pre)*(factValue tail) + E := by
+  have shape (a) (ha : a∈tail) := f.factors a (List.mem_append_right pre ha)
+  have base := minRest_primes atlas (List.pairwise_append.mp f.sorted).2.1
+    (fun a ha => ⟨(shape a ha).1,floors a ha⟩)
+  have val := f.value
+  rw [factValue_append_factors] at val
+  have positive : 0 < factValue pre := factValue_pos_of_valid (factValid_append_split f.valid).1
+  have room : factValue tail ≤ (10^21-1)/factValue pre :=
+    (Nat.le_div_iff_mul_le positive).mpr (by rw [Nat.mul_comm,val]; omega)
+  have h := extra_tail_twos low (fun a ha => ⟨floors a ha,(shape a ha).1.pos,(shape a ha).2.2⟩)
+    (fun a ha => (shape a ha).2.1) base pos room
+  rw [Nat.mul_assoc, val, ← eqn, f.sigma_eq, factSigma_append]
+  exact Nat.mul_dvd_mul_left _ h
+
+end OMA.WeirdTen
+end
+
+section
+/- Bound the sum of the exponents beyond the first copy of each prime. -/
+open OMA.WeirdSeven OMA.WeirdSeven.H3 OMA.WeirdTwelve
+namespace OMA.WeirdTen.Window
+
+theorem tail_mass {p : ℕ} (t : List (ℕ × ℕ))
+    (shape : ∀ a ∈ t, p ≤ a.1 ∧ 0 < a.2) :
+    p ^ (t.map (fun a => a.2-1)).sum * (t.map Prod.fst).prod ≤ factValue t := by
+  induction t with
+  | nil => simp [factValue]
+  | cons a t ih =>
+    obtain ⟨q,e⟩ := a
+    obtain ⟨hq,he⟩ := shape _ (.head _)
+    have tail := ih (fun a ha => shape a (.tail _ ha))
+    have head : p^(e-1)*q ≤ q^e := by
+      have h := Nat.mul_le_mul_right q (Nat.pow_le_pow_left hq (e-1))
+      rwa [←pow_succ, Nat.sub_add_cancel he] at h
+    have both := Nat.mul_le_mul head tail
+    simpa only [List.map_cons,List.sum_cons,List.prod_cons,pow_add,factValue,
+      Nat.mul_assoc,Nat.mul_comm,Nat.mul_left_comm] using both
+
+theorem budget {n lo v : ℕ} {pre t : List (ℕ × ℕ)} {ps : List ℕ}
+    (f : Actual n (pre++t)) (atlas : Atlas lo v ps) (floor : 2 ≤ lo)
+    (floors : ∀ a∈t,lo≤a.1) (cap : n<10^21)
+    (pos : 0 < (minRest12 v t.length ps).1) :
+    (t.map (fun a => a.2-1)).sum ≤
+      Nat.log lo (((10^21-1)/factValue pre)/(minRest12 v t.length ps).1) := by
+  have shape (a) (ha : a∈t) := f.factors a (List.mem_append_right pre ha)
+  have floorRad := OMA.WeirdTen.minRest_primes atlas (List.pairwise_append.mp f.sorted).2.1
+    (fun a ha => ⟨(shape a ha).1,floors a ha⟩)
+  have mass := tail_mass (p:=lo) t (fun a ha => ⟨floors a ha,(shape a ha).2.2⟩)
+  have val := f.value
+  rw [factValue_append_factors] at val
+  have bp := factValue_pos_of_valid (factValid_append_split f.valid).1
+  have room : factValue t ≤ (10^21-1)/factValue pre :=
+    (Nat.le_div_iff_mul_le bp).mpr (by rw [Nat.mul_comm,val]; omega)
+  exact Nat.le_log_of_pow_le floor ((Nat.le_div_iff_mul_le pos).mpr
+    ((Nat.mul_le_mul_left _ floorRad).trans (mass.trans room)))
+
+end OMA.WeirdTen.Window
+end
+
+section
 open ArithmeticFunction OMA.WeirdSeven OMA.WeirdSeven.H3 OMA.WeirdTwelve OMA.WeirdEleven OMA.WeirdEleven.Replay
 namespace OMA.WeirdTen.Narrow
 private theorem scanE_at {g period k lo hi bits limit j : ℕ} {useResidue : Bool}
@@ -7095,14 +7747,113 @@ end
 
 section
 open ArithmeticFunction OMA.WeirdSeven OMA.WeirdSeven.H3 OMA.WeirdTwelve OMA.WeirdEleven OMA.WeirdEleven.Replay
-namespace OMA.WeirdTen.Narrow
+namespace OMA.WeirdTen.Rapid
+open OMA.WeirdTen.Narrow (last_bit valid_extend extend)
 open OMA.WeirdTen.Low (guard_extract overflow_bit)
+private theorem within_residue {m period lo hi r : ℕ} (hp : 0 < period)
+    (hl : lo ≤ m) (hh : m ≤ hi) (hr : r = m%period) :
+    residueOut period lo hi r = false := by
+  subst r
+  have hq : m%period + m/period*period = m := by
+    rw [Nat.mul_comm]
+    exact Nat.mod_add_div _ _
+  have hmul : (m/period)*period ≤ hi - m%period := by omega
+  have hdiv := (Nat.le_div_iff_mul_le hp).mpr hmul
+  have hlast := Nat.mul_le_mul_right period hdiv
+  simp only [residueOut, decide_eq_false_iff_not, not_or, not_lt]
+  omega
+
+private theorem linear_branch_residue {x m h k period : ℕ}
+    (hleft : period ∣ x*m+h) (hinv : (x*k+1)%period=0) :
+    k*h % period = m % period := by
+  apply (ZMod.natCast_eq_natCast_iff' _ _ _).mp
+  have l := (ZMod.natCast_eq_zero_iff _ period).mpr hleft
+  have r := (ZMod.natCast_eq_zero_iff _ period).mpr (Nat.dvd_of_mod_eq_zero hinv)
+  push_cast at l r ⊢
+  linear_combination (k : ZMod period)*l - (m : ZMod period)*r
+
+/-- A branch closed by scanning all feasible excesses and their congruence classes
+already has a subset-sum bit for the actual excess. -/
+theorem closed_bits {b s m E lo : ℕ} {low : Replay.Low} (hb : 0 < b) (hs : 0 < s)
+    (hdiv : s ∣ 2 * b * m + E) (hl : lo ≤ m) (hc : b * m < 10^21) (hE : E ≤ 78)
+    (hmod : E % 4 = 2) (hm : 0 < E) (h : closed b s lo low = true) :
+    low.bits.testBit E = true := by
+  let g := Nat.gcd (2*b) s
+  let period := s/g
+  let x := 2*b/g
+  let hi := (10^21-1)/b
+  have hg : 0 < g := Nat.gcd_pos_of_pos_right _ hs
+  have gs : g ∣ s := Nat.gcd_dvd_right _ _
+  have gb : g ∣ 2*b := Nat.gcd_dvd_left _ _
+  have ge : g ∣ E := (Nat.dvd_add_iff_right (dvd_mul_of_dvd_left gb m)).mpr
+    (gs.trans hdiv)
+  obtain ⟨j,hj⟩ := ge
+  have jpos : 0 < j := by
+    apply Nat.pos_of_ne_zero
+    intro zero
+    rw [zero, mul_zero] at hj
+    exact hm.ne' hj
+  have jbound : j ≤ 78/g := (Nat.le_div_iff_mul_le hg).mpr (by simpa [hj, Nat.mul_comm] using hE)
+  have sg : g*period = s := Nat.mul_div_cancel' gs
+  have bg : g*x = 2*b := Nat.mul_div_cancel' gb
+  have pm : 0 < period := by
+    apply Nat.pos_of_ne_zero
+    intro zero
+    rw [zero, mul_zero] at sg
+    exact hs.ne sg
+  have maxm : m ≤ hi := (Nat.le_div_iff_mul_le hb).mpr <| by
+    rw [Nat.mul_comm]
+    omega
+  have div' : period ∣ x*m+j := by
+    have d : g*period ∣ g*(x*m+j) := by
+      rw [sg, Nat.mul_add, ← Nat.mul_assoc, bg, ← hj]
+      exact hdiv
+    exact Nat.dvd_of_mul_dvd_mul_left hg d
+  have gu : g ≤ 78 := (Nat.le_mul_of_pos_right g jpos).trans (hj ▸ hE)
+  obtain ⟨hits,mem⟩ := gate_hits hg gu jbound (hj ▸ hmod)
+  have bits_at (z : ℕ) (hz : z &&& (gate g).mask = (gate g).mask) :
+      z.testBit (g*j) = true := by
+    have h' := congrArg (fun n : ℕ => n.testBit (g*j)) hz
+    simpa only [Nat.testBit_and,hits,Bool.and_true] using h'
+  unfold closed at h
+  change (if 78 < g then _ else _) = true at h
+  rw [if_neg (by omega : ¬78 < g)] at h
+  dsimp only at h
+  split at h
+  · rename_i covered
+    exact hj ▸ bits_at low.bits (beq_iff_eq.mp covered)
+  · split at h
+    · simp only [Bool.and_eq_true,decide_eq_true_eq] at h
+      obtain ⟨hinv,passed⟩ := h
+      let k := inverse x period
+      have good : (x*k+1)%period=0 := hinv
+      have actual := linear_branch_residue div' good
+      split at passed
+      · rename_i cover
+        by_cases one : j=1
+        · subst j
+          simp only [mul_one] at actual
+          have no := within_residue pm hl maxm actual
+          change residueOut period lo hi (k%period)=true at passed
+          simp_all
+        · have b' := bits_at (low.bits ||| (1 <<< g)) (beq_iff_eq.mp cover)
+          have diff : g ≠ g*j := by
+            have hlt := Nat.mul_lt_mul_of_pos_left (by omega : 1<j) hg
+            simpa using hlt.ne
+          rw [hj]
+          simpa [Nat.testBit_or,Nat.shiftLeft_eq,diff] using b'
+      · have got := List.all_eq_true.mp passed j mem
+        have no := within_residue pm hl maxm actual
+        change (low.bits.testBit (g*j) || residueOut period lo hi ((k*j)%period)) = true at got
+        simpa only [no,Bool.or_false,hj] using got
+    · contradiction
+
 private theorem close_prefix {n E lo v : ℕ} {pre tail : List (ℕ×ℕ)}
     {low : Replay.Low} {ps : List ℕ} (cap : n<10^21) (small : E≤78)
     (modfour : E%4=2) (pos : 0<E) (eqn : sigma 1 n = 2*n+E)
     (f : Actual n (pre++tail)) (ne : tail≠[]) (vec : Replay.Low.Valid (factValue pre) low)
     (atlas : Atlas lo v ps) (floor : 2≤lo) (floors : ∀ a∈tail, lo≤a.1)
-    (ok : closed1 (factValue pre) (factSigma pre) (minRest12 v tail.length ps).1 low = true) :
+    (ok : closed (factValue pre) (factSigma pre) (minRest12 v tail.length ps).1 low = true) :
     n.Pseudoperfect := by
   obtain ⟨hp,ht,hc⟩ := factValid_append_split f.valid
   have bp := factValue_pos_of_valid hp
@@ -7114,7 +7865,7 @@ private theorem close_prefix {n E lo v : ℕ} {pre tail : List (ℕ×ℕ)}
   have dv : factSigma pre ∣ 2*(factValue pre)*(factValue tail)+E := by
     rw [Nat.mul_assoc, val, ← eqn, sg]
     exact dvd_mul_right _ _
-  have bit := closed_bits bp sp dv (f.minRest_le atlas floor floors) (val ▸ cap) small modfour pos ((closed1_eq ..).symm.trans ok)
+  have bit := closed_bits bp sp dv (f.minRest_le atlas floor floors) (val ▸ cap) small modfour pos ok
   have mp := factValue_one_lt_of_nonempty ht
     (fun a ha => (f.factors a (List.mem_append_right pre ha)).2.2) ne
   exact vec.pseudo bp ⟨_,val.symm⟩ (val ▸ (by simpa using Nat.mul_lt_mul_of_pos_left mp bp)) eqn bit
@@ -7202,7 +7953,460 @@ theorem run_sound {n E v : ℕ} (cap : n<10^21) (small : E≤78)
             exact finish post atls (by simpa [step,tlen] using ch)
 
 
-end OMA.WeirdTen.Narrow
+end OMA.WeirdTen.Rapid
+end
+
+section
+open ArithmeticFunction OMA.WeirdSeven OMA.WeirdSeven.H3 OMA.WeirdTwelve OMA.WeirdEleven OMA.WeirdEleven.Replay
+namespace OMA.WeirdTen.Combo
+open OMA.WeirdTen.Narrow (last_bit valid_extend extend)
+open OMA.WeirdTen.Low (guard_extract overflow_bit)
+
+private theorem headAtlas {lo v : ℕ} {ps : List ℕ} (h : Atlas lo v ps) :
+    lo ≤ ps.headD v ∧ Atlas (ps.headD v) v ps := by
+  cases ps with
+  | nil =>
+    change lo ≤ v ∧ Atlas v v []
+    exact ⟨h.le_sentinel, le_refl _, fun q _ hq hlt => (Nat.not_lt_of_ge hq hlt).elim, h.sorted, by simp⟩
+  | cons p t =>
+    have pb := h.bounds p (.head _)
+    refine ⟨pb.1, pb.2.le, fun q prime hq => h.complete q prime (pb.1.trans hq), h.sorted, ?_⟩
+    intro q hq
+    refine ⟨?_, (h.bounds q hq).2⟩
+    rcases List.mem_cons.mp hq with rfl | ht
+    · exact le_refl _
+    · exact ((List.pairwise_cons.mp h.sorted).1 q ht).le
+
+private theorem branch_bits {test : Test} (htest : Sound test)
+    {n E lo v : ℕ} {pre tail : List (ℕ×ℕ)} {low : Replay.Low} {ps : List ℕ}
+    (cap : n<10^21) (small : E≤78) (modfour : E%4=2) (pos : 0<E)
+    (eqn : sigma 1 n=2*n+E) (f : Actual n (pre++tail)) (ne : tail≠[])
+    (atlas : Atlas lo v ps) (floor : 2≤lo) (floors : ∀ a∈tail, lo≤a.1)
+    (ok : (Rapid.closed (factValue pre) (factSigma pre) (minRest12 v tail.length ps).1 low ||
+      OMA.WeirdMean.cut78 (factValue pre) (factSigma pre) (minRest12 v tail.length ps).1
+        ((10^21-1)/factValue pre) tail.length ||
+      (decide (0 < (minRest12 v tail.length ps).1) &&
+        window test tail.length (factValue pre) (factSigma pre) (minRest12 v tail.length ps).1
+          (ps.headD v) low)) = true) : low.bits.testBit E = true := by
+  have valid := (factValid_append_split f.valid).1
+  have bp := factValue_pos_of_valid valid
+  have sp : 0 < factSigma pre := (sigmaFact pre valid) ▸ sigma_pos 1 _ bp.ne'
+  have val := f.value
+  rw [factValue_append_factors] at val
+  have room : factValue tail ≤ (10^21-1)/factValue pre :=
+    (Nat.le_div_iff_mul_le bp).mpr (by rw [Nat.mul_comm, val]; omega)
+  have scale : factSigma pre * factSigma tail = 2 * factValue pre * factValue tail + E := by
+    rw [Nat.mul_assoc,val,← eqn,f.sigma_eq,factSigma_append]
+  have lb := f.minRest_le atlas floor floors
+  have shape (a) (ha : a∈tail) := f.factors a (List.mem_append_right pre ha)
+  simp only [Bool.or_eq_true,Bool.and_eq_true,decide_eq_true_eq] at ok
+  rcases ok with (plain | mean) | ⟨positive,win⟩
+  · have dvd : factSigma pre ∣ 2 * factValue pre * factValue tail + E :=
+      ⟨_,scale.symm⟩
+    exact Rapid.closed_bits bp sp dvd lb (val ▸ cap) small modfour pos plain
+  · exact (OMA.WeirdMean.cut78_sound tail (fun a ha => ⟨(shape a ha).1.pos,(shape a ha).2.2⟩)
+      (f.deficientPrefix ne).le small lb room mean scale).elim
+  · obtain ⟨head,atlas'⟩ := headAtlas atlas
+    have atHead (a) (ha : a∈tail) := atlas.head_le (shape a ha).1 (floors a ha)
+    have expBound := Window.budget f atlas' (floor.trans head) atHead cap positive
+    have dv := suffix_modulus f atlas' (floor.trans head) atHead cap eqn positive
+    have good := htest _ _ tail (fun a ha => ⟨(shape a ha).1,atHead a ha,(shape a ha).2.2⟩) expBound
+    have quotient : (2 * factValue pre * factValue tail + E) / factSigma pre = factSigma tail := by
+      rw [← scale, Nat.mul_div_cancel_left _ sp]
+    unfold window at win
+    apply Window.cut_bits bp (Nat.mul_pos sp (Nat.two_pow_pos _)) dv lb (val ▸ cap) small modfour pos _ win
+    simpa only [quotient] using good
+
+private theorem bit_gives_pseudo {n E : ℕ} {pre tail : List (ℕ×ℕ)} {low : Replay.Low}
+    (f : Actual n (pre++tail)) (ne : tail≠[]) (vec : Replay.Low.Valid (factValue pre) low)
+    (eqn : sigma 1 n=2*n+E) (bit : low.bits.testBit E=true) : n.Pseudoperfect := by
+  obtain ⟨hp,ht,_⟩ := factValid_append_split f.valid
+  have bp := factValue_pos_of_valid hp
+  have val := f.value
+  rw [factValue_append_factors] at val
+  have mp := factValue_one_lt_of_nonempty ht
+    (fun a ha => (f.factors a (List.mem_append_right pre ha)).2.2) ne
+  exact vec.pseudo bp ⟨_,val.symm⟩ (val ▸ (by simpa using Nat.mul_lt_mul_of_pos_left mp bp)) eqn bit
+
+theorem run_sound {test : Test} (htest : Sound test) {n E v : ℕ} (cap : n<10^21) (small : E≤78)
+    (modfour : E%4=2) (pos : 0<E) (eqn : sigma 1 n=2*n+E)
+    (r : ℕ) {pre tail : List (ℕ×ℕ)} {lo : ℕ} {low : Replay.Low} {ps : List ℕ}
+    (len : tail.length=r) (f : Actual n (pre++tail))
+    (vec : Replay.Low.Valid (factValue pre) low)
+    (atlas : Atlas lo v ps) (floor : 2≤lo) (floors : ∀ a∈tail, lo≤a.1)
+    (ok : run test v r (factValue pre) (factSigma pre) low ps = true) : n.Pseudoperfect := by
+  induction r generalizing pre tail lo low ps with
+  | zero => simp [run] at ok
+  | succ r ih =>
+    have ne : tail≠[] := by rintro rfl; simp at len
+    have no := f.cut12_false cap atlas floor floors
+    rw [len] at no
+    simp only [run, no,Bool.false_or] at ok
+    split at ok
+    · rename_i closed
+      apply bit_gives_pseudo f ne vec eqn
+      exact branch_bits htest cap small modfour pos eqn f ne atlas floor floors (len ▸ closed)
+    · by_cases zero : r=0
+      · subst r
+        simp only [if_true] at ok
+        obtain ⟨⟨q,e⟩,rfl⟩ := List.length_eq_one_iff.mp len
+        have bound : (minRest12 v 1 ps).1≤q := by
+          have prime := (f.factors (q,e) (List.mem_append_right pre (.head _))).1
+          have lq := floors (q,e) (.head _)
+          cases ps with
+          | nil =>
+            change v^1≤q
+            rw [pow_one]
+            by_contra! lt
+            exact List.not_mem_nil (atlas.complete q prime lq lt)
+          | cons p ps => simpa [minRest12] using atlas.head_le prime lq
+        apply bit_gives_pseudo f ne vec eqn
+        exact last_bit f bound cap (by omega) modfour pos eqn ok
+      · simp only [if_neg zero] at ok
+        cases tail with
+        | nil => contradiction
+        | cons a t =>
+          obtain ⟨p,e⟩ := a
+          have tlen : t.length=r := by simpa using len
+          have nt : t≠[] := by rintro rfl; simp_all
+          let step := fun p e x y post => run test v r x y (extend p e low) post
+          have finish (post : List ℕ) (a' : Atlas (p+1) v post)
+              (check : step p e (factValue pre*p^e) (factSigma pre*geom p e) post = true) :
+              n.Pseudoperfect := by
+            let pre' := pre++[(p,e)]
+            have f' : Actual n (pre'++t) := by simpa [pre'] using f
+            obtain ⟨vp, _, cop⟩ := factValid_append_split f.valid
+            have hp := f.factors (p,e) (List.mem_append_right pre (.head _))
+            have pd : p ∣ factValue ((p,e)::t) :=
+              (dvd_pow_self p hp.2.2.ne').trans (dvd_mul_right ..)
+            have fresh := hp.1.coprime_iff_not_dvd.mp (cop.of_dvd_right pd).symm
+            have next := valid_extend (e:=e) (factValue_pos_of_valid vp) hp.1 fresh vec
+            have larger := (List.pairwise_cons.mp (List.pairwise_append.mp f.sorted).2.1).1
+            refine ih (low:=extend p e low) tlen f' ?_ a'
+              (by have := hp.1.two_le; omega) (fun a ha => larger a ha) ?_
+            · simpa [pre',factValue_append_factors,factValue] using next
+            · simpa [pre',step,factValue_append_factors,factSigma_append,factValue,factSigma] using check
+          by_cases one : r=1
+          · simp only [if_pos one] at ok
+            have ts : t.length=1 := tlen.trans one
+            rw [←ts] at ok
+            rcases guard_extract f cap nt atlas floor (floors _ (.head _)) ok with outside | inner
+            · obtain ⟨⟨q,c⟩,rfl⟩ := List.length_eq_one_iff.mp ts
+              exact bit_gives_pseudo f ne vec eqn (overflow_bit f outside.2 cap small modfour eqn outside.1)
+            · obtain ⟨post,atls,ch⟩ := inner
+              exact finish post atls ch
+          · simp only [if_neg one] at ok
+            rw [←tlen] at ok
+            obtain ⟨post,atls,ch⟩ := f.primes12_extract cap nt atlas floor (floors _ (.head _)) ok
+            exact finish post atls (by simpa [step,tlen] using ch)
+
+
+end OMA.WeirdTen.Combo
+end
+
+section
+namespace OMA.WeirdTen.PairTab
+
+def geomFast (p : Nat) : Nat → Nat
+  | 0 => 1
+  | e+1 => geomFast p e*p + 1
+
+def mapped (M pow geo i : Nat) : Nat :=
+  ((i/M)*pow%M)*M + (i%M)*geo%M
+
+def imageOK (M pow geo before after : Nat) : Bool :=
+  (List.range (M*M)).all fun i =>
+    !(before.testBit i) || after.testBit (mapped M pow geo i)
+
+def rowOK (M r v : Nat) : Bool :=
+  let after := table M (r+1) v
+  (List.range M).all fun a =>
+    !(a.gcd M == 1) || (List.range (v+1)).all fun j =>
+      imageOK M (a^(j+1)%M) (geomFast a (j+1)%M) (table M r (v-j)) after
+
+end OMA.WeirdTen.PairTab
+end
+
+section
+namespace OMA.WeirdTen.PairTab
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_9_0 : (List.range 7).all (rowOK 9 0) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_9_1 : (List.range 7).all (rowOK 9 1) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_9_2 : (List.range 7).all (rowOK 9 2) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_9_3 : (List.range 7).all (rowOK 9 3) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_9_4 : (List.range 7).all (rowOK 9 4) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_9_5 : (List.range 7).all (rowOK 9 5) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_9_6 : (List.range 7).all (rowOK 9 6) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_9_7 : (List.range 7).all (rowOK 9 7) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_9_8 : (List.range 7).all (rowOK 9 8) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_9_9 : (List.range 7).all (rowOK 9 9) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_16_0 : (List.range 7).all (rowOK 16 0) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_16_1 : (List.range 7).all (rowOK 16 1) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_16_2 : (List.range 7).all (rowOK 16 2) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_16_3 : (List.range 7).all (rowOK 16 3) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_16_4 : (List.range 7).all (rowOK 16 4) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_16_5 : (List.range 7).all (rowOK 16 5) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_16_6 : (List.range 7).all (rowOK 16 6) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_16_7 : (List.range 7).all (rowOK 16 7) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_16_8 : (List.range 7).all (rowOK 16 8) = true := by decide +kernel
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 0 in
+theorem row_16_9 : (List.range 7).all (rowOK 16 9) = true := by decide +kernel
+
+end OMA.WeirdTen.PairTab
+end
+
+section
+open OMA.WeirdSeven
+namespace OMA.WeirdTen.PairTab
+
+theorem geomFast_eq (p e : ℕ) : geomFast p e = geom p e := by
+  induction e with
+  | zero => simp [geom,geomFast]
+  | succ e ih =>
+    rw [geomFast,ih]
+    symm
+    unfold geom
+    rw [geom_sum_succ,Nat.mul_comm p]
+
+theorem rowOK_step {M r v a j x y : ℕ} (hM : 0<M) (h : rowOK M r v = true) (ha : a<M)
+    (unit : a.Coprime M) (hj : j≤v) (hx : x<M) (hy : y<M)
+    (inside : (table M r (v-j)).testBit (x*M+y)=true) :
+    (table M (r+1) v).testBit (((x*(a^(j+1)%M))%M)*M + y*(geom a (j+1)%M)%M)=true := by
+  unfold rowOK at h
+  have h1 : _ := List.all_eq_true.mp h a (List.mem_range.mpr ha)
+  change ((!(a.gcd M == 1)) || _) = true at h1
+  have gcd : a.gcd M=1 := unit
+  simp only [gcd,beq_self_eq_true,Bool.not_true,Bool.false_or] at h1
+  have h2 := List.all_eq_true.mp h1 j (List.mem_range.mpr (by omega))
+  have bound : x*M+y < M*M := by
+    calc
+      x*M+y < x*M+M := by omega
+      _ = (x+1)*M := by ring
+      _ ≤ M*M := Nat.mul_le_mul_right M (by omega)
+  unfold imageOK at h2
+  have h3 : _ := List.all_eq_true.mp h2 _ (List.mem_range.mpr bound)
+  change (!(table M r (v-j)).testBit (x*M+y) || (table M (r+1) v).testBit (mapped M _ _ (x*M+y))) = true at h3
+  have div : (x*M+y)/M=x := by
+    rw [Nat.mul_comm x M,Nat.mul_add_div hM,Nat.div_eq_of_lt hy,Nat.add_zero]
+  have mod' : (x*M+y)%M=y := by simp [Nat.add_mod,Nat.mod_eq_of_lt hy]
+  simpa only [inside,Bool.not_true,Bool.false_or,mapped,div,mod',geomFast_eq] using h3
+
+end OMA.WeirdTen.PairTab
+end
+
+section
+namespace OMA.WeirdTen.PairTab
+
+
+
+
+
+
+
+
+
+
+
+private theorem rows_9 (r v : ℕ) (hr : r<10) (hv : v≤6) : rowOK 9 r v = true := by
+  have mem : v ∈ List.range 7 := List.mem_range.mpr (by omega)
+  interval_cases r
+  · exact List.all_eq_true.mp row_9_0 v mem
+  · exact List.all_eq_true.mp row_9_1 v mem
+  · exact List.all_eq_true.mp row_9_2 v mem
+  · exact List.all_eq_true.mp row_9_3 v mem
+  · exact List.all_eq_true.mp row_9_4 v mem
+  · exact List.all_eq_true.mp row_9_5 v mem
+  · exact List.all_eq_true.mp row_9_6 v mem
+  · exact List.all_eq_true.mp row_9_7 v mem
+  · exact List.all_eq_true.mp row_9_8 v mem
+  · exact List.all_eq_true.mp row_9_9 v mem
+
+
+
+
+
+
+
+
+
+
+
+private theorem rows_16 (r v : ℕ) (hr : r<10) (hv : v≤6) : rowOK 16 r v = true := by
+  have mem : v ∈ List.range 7 := List.mem_range.mpr (by omega)
+  interval_cases r
+  · exact List.all_eq_true.mp row_16_0 v mem
+  · exact List.all_eq_true.mp row_16_1 v mem
+  · exact List.all_eq_true.mp row_16_2 v mem
+  · exact List.all_eq_true.mp row_16_3 v mem
+  · exact List.all_eq_true.mp row_16_4 v mem
+  · exact List.all_eq_true.mp row_16_5 v mem
+  · exact List.all_eq_true.mp row_16_6 v mem
+  · exact List.all_eq_true.mp row_16_7 v mem
+  · exact List.all_eq_true.mp row_16_8 v mem
+  · exact List.all_eq_true.mp row_16_9 v mem
+
+theorem rows_checked {M r v : ℕ} (hm : M=9 ∨ M=16) (hr : r<10) (hv : v≤6) : rowOK M r v=true := by
+  rcases hm with rfl | rfl
+  · exact rows_9 r v hr hv
+  · exact rows_16 r v hr hv
+
+private theorem initial_checked_9 : (List.range 7).all (fun v => (table 9 0 v).testBit 10)=true := by decide +kernel
+private theorem initial_checked_16 : (List.range 7).all (fun v => (table 16 0 v).testBit 17)=true := by decide +kernel
+
+theorem initial_checked {M v : ℕ} (hm : M=9 ∨ M=16) (hv : v≤6) :
+    (table M 0 v).testBit ((1%M)*M+1%M)=true := by
+  have mem : v ∈ List.range 7 := List.mem_range.mpr (by omega)
+  rcases hm with rfl | rfl
+  · exact List.all_eq_true.mp initial_checked_9 v mem
+  · exact List.all_eq_true.mp initial_checked_16 v mem
+
+end OMA.WeirdTen.PairTab
+end
+
+section
+namespace OMA.WeirdPair
+open OMA.WeirdSeven
+
+private theorem geom_step (q e : ℕ) : geom q (e+1)=geom q e+q^(e+1) := by
+  exact Finset.sum_range_succ (fun j => q^j) (e+1)
+
+theorem geom_mod (q M e : ℕ) : geom (q%M) e % M = geom q e % M := by
+  change geom (q%M) e ≡ geom q e [MOD M]
+  induction e with
+  | zero => simp [geom]; rfl
+  | succ e ih =>
+    rw [geom_step,geom_step]
+    exact ih.add ((Nat.mod_modEq q M).pow _)
+
+theorem coprime_mod {q M : ℕ} (hp : q.Prime) (lt : M<q) (pos : 0<M) :
+    (q%M).Coprime M := by
+  change (q%M).gcd M=1
+  rw [←Nat.gcd_rec M q,Nat.gcd_comm M q]
+  exact hp.coprime_iff_not_dvd.mpr (Nat.not_dvd_of_pos_of_lt pos lt)
+
+end OMA.WeirdPair
+end
+
+section
+open OMA.WeirdSeven
+namespace OMA.WeirdTen.PairTab
+
+private theorem tail_test {M : ℕ} (hm : M=9 ∨ M=16) (fs : List (ℕ×ℕ)) (v : ℕ)
+    (hf : ∀ a∈fs, a.1.Prime ∧ M<a.1 ∧ 0<a.2)
+    (hv : (fs.map (fun a => a.2-1)).sum≤v) (rows : fs.length≤10) (budget : v≤6) :
+    (table M fs.length v).testBit ((factValue fs%M)*M+factSigma fs%M)=true := by
+  have mp : 0<M := by rcases hm with rfl | rfl <;> decide
+  induction fs generalizing v with
+  | nil => exact initial_checked hm budget
+  | cons a fs ih =>
+    rcases a with ⟨p,e⟩
+    obtain ⟨prime,large,hpos⟩ := hf (p,e) (.head _)
+    let j := e-1
+    have eq : e=j+1 := by dsimp [j]; omega
+    have sz : j + (fs.map (fun a => a.2-1)).sum ≤ v := hv
+    have jv : j≤v := by omega
+    have rlt : fs.length<10 := by simp only [List.length_cons] at rows; omega
+    have hsub := ih (v-j) (fun a ha => hf a (.tail _ ha)) (by omega) rlt.le (by omega)
+    have x := rowOK_step mp (rows_checked hm rlt budget) (Nat.mod_lt p mp)
+      (OMA.WeirdPair.coprime_mod prime large mp) jv (Nat.mod_lt (factValue fs) mp)
+      (Nat.mod_lt (factSigma fs) mp) hsub
+    have power : (p%M)^(j+1)%M=p^e%M := by
+      rw [←eq]
+      exact (Nat.pow_mod p e M).symm
+    have geo : geom (p%M) (j+1)%M=geom p e%M := by rw [←eq,OMA.WeirdPair.geom_mod]
+    rw [power,geo, ←Nat.mul_mod, ←Nat.mul_mod] at x
+    simpa only [factValue,factSigma,List.length_cons,Nat.mul_comm (factValue fs),
+      Nat.mul_comm (factSigma fs)] using x
+
+theorem allowed_actual (M v : ℕ) (fs : List (ℕ×ℕ)) (hm : M=9 ∨ M=16)
+    (hf : ∀ a∈fs, a.1.Prime ∧ M<a.1 ∧ 0<a.2)
+    (hv : (fs.map (fun a => a.2-1)).sum≤v) :
+    allowed M fs.length v (factValue fs) (factSigma fs)=true := by
+  by_cases hor : 10<fs.length ∨ 6<v
+  · simp [allowed,hor]
+  · simp only [allowed,hor,decide_false,Bool.false_or]
+    exact tail_test hm fs v hf hv (by omega) (by omega)
+end OMA.WeirdTen.PairTab
+end
+
+section
+/- The two modular tests contain every tail that occurs in the ordered prime factorization. -/
+namespace OMA.WeirdTen.Window
+
+theorem pairTests_sound : Combo.Sound pairTests := by
+  intro floor extra tail factors mass
+  simp only [pairTests,Bool.and_eq_true]
+  constructor
+  · split
+    · rename_i h
+      exact PairTab.allowed_actual 9 extra tail (Or.inl rfl) (fun a ha =>
+        ⟨(factors a ha).1,h.trans_le (factors a ha).2.1,(factors a ha).2.2⟩) mass
+    · rfl
+  · split
+    · rename_i h
+      exact PairTab.allowed_actual 16 extra tail (Or.inr rfl) (fun a ha =>
+        ⟨(factors a ha).1,h.trans_le (factors a ha).2.1,(factors a ha).2.2⟩) mass
+    · rfl
+
+end OMA.WeirdTen.Window
 end
 
 section
@@ -7319,7 +8523,8 @@ end
 section
 open ArithmeticFunction OMA.WeirdSeven OMA.WeirdSeven.H3 OMA.WeirdTwelve
 open OMA.WeirdTen
-namespace OMA.WeirdEleven.ShortTable
+open OMA.WeirdEleven
+namespace OMA.WeirdTen.CombinedEleven
 
 theorem geom_three (e : ℕ) : geom 3 e = (3^(e+1)-1)/2 := by
   have h : 2 * geom 3 e + 1 = 3^(e+1) := by
@@ -7347,7 +8552,7 @@ private theorem exponent_le {n e : ℕ} {tail : List (ℕ×ℕ)}
   omega
 
 theorem from_short_rows
-    (rows : ∀ e : ℕ, 0 < e → e ≤ 18 → shortRoot 20000 e Replay.wide = true) :
+    (rows : ∀ e : ℕ, 0 < e → e ≤ 18 → root 20000 e Replay.wide = true) :
     OMA.R_Erdos470_erdos_470_variants_odd_weird_10_pow_21_R1_H1_R2_H4_R1.H2 := by
   intro n cap ho ab prim div card
   let E := n.properDivisors.sum id-n
@@ -7366,17 +8571,17 @@ theorem from_short_rows
     simpa using Narrow.valid_extend (e:=e) (by decide : 0<1) Nat.prime_three
       (by decide) Replay.Low.valid_initial
   have row := rows e he (exponent_le f cap len floor)
-  rw [shortRoot, ← geom_three] at row
-  exact Narrow.run_sound cap (by omega) modfour (by dsimp [E]; omega) eqn 10
+  rw [root, ← geom_three] at row
+  exact Combo.run_sound Window.pairTests_sound cap (by omega) modfour (by dsimp [E]; omega) eqn 10
     (pre:=[(3,e)]) (tail:=tail) len f (low:=Narrow.extend 3 e Replay.Low.initial)
     (by simpa [factValue] using bits) Replay.wideAtlas (by decide) floor
     (by simpa [factValue,factSigma] using row)
 
-end OMA.WeirdEleven.ShortTable
+end OMA.WeirdTen.CombinedEleven
 end
 
 section
-namespace OMA.WeirdEleven.ShortTable
+namespace OMA.WeirdTen.CombinedEleven
 def u0 := first 1
 def u1 := first 2
 def u2 := first 3
@@ -7402,1273 +8607,603 @@ def u21 := next u0 48
 def u22 := next u0 49
 def u23 := next u0 50
 def u24 := next u0 51
-def u25 := next u0 52
-def u26 := next u0 96
-def u27 := next u0 98
-def u28 := next u1 48
-def u29 := next u1 49
-def u30 := next u1 50
-def u31 := next u1 51
-def u32 := next u1 96
-def u33 := next u2 48
-def u34 := next u2 49
-def u35 := next u2 50
-def u36 := next u2 96
-def u37 := next u2 97
-def u38 := next u2 98
-def u39 := next u2 144
-def u40 := next u3 48
-def u41 := next u3 50
-def u42 := next u3 144
-def u43 := next u5 48
-def u44 := next u5 96
-def u45 := next u6 48
-def u46 := next u18 144
-def u47 := next u18 145
-def u48 := next u18 146
-def u49 := next u18 147
-def u50 := next u18 192
-def u51 := next u18 193
-def u52 := next u18 194
-def u53 := next u18 240
-def u54 := next u19 48
-def u55 := next u19 144
-def u56 := next u20 144
-def u57 := next u21 96
-def u58 := next u21 98
-def u59 := next u21 99
-def u60 := next u21 145
-def u61 := next u21 192
-def u62 := next u22 96
-def u63 := next u22 98
-def u64 := next u22 145
-def u65 := next u23 96
-def u66 := next u23 145
-def u67 := next u24 96
-def u68 := next u26 144
-def u69 := next u28 96
-def u70 := next u28 193
-def u71 := next u28 240
-def u72 := next u28 241
-def u73 := next u28 288
-def u74 := next u29 288
-def u75 := next u30 240
-def u76 := next u30 288
-def u77 := next u33 96
-def u78 := next u33 145
-def u79 := next u33 193
-def u80 := next u33 240
-def u81 := next u33 241
-def u82 := next u33 288
-def u83 := next u35 240
-def u84 := next u36 144
-def u85 := next u37 144
-def u86 := next u40 145
-def u87 := next u40 193
-def u88 := next u40 240
-def u89 := next u40 288
-def u90 := next u43 240
-def u91 := next u46 240
-def u92 := next u46 241
-def u93 := next u46 242
-def u94 := next u46 288
-def u95 := next u46 289
-def u96 := next u46 384
-def u97 := next u47 240
-def u98 := next u47 241
-def u99 := next u47 288
-def u100 := next u47 289
-def u101 := next u48 240
-def u102 := next u48 288
-def u103 := next u50 240
-def u104 := next u50 241
-def u105 := next u50 242
-def u106 := next u50 288
-def u107 := next u51 240
-def u108 := next u51 241
-def u109 := next u52 240
-def u110 := next u54 432
-def u111 := next u54 528
-def u112 := next u54 720
-def u113 := next u55 240
-def u114 := next u57 145
-def u115 := next u57 147
-def u116 := next u57 192
-def u117 := next u57 193
-def u118 := next u57 194
-def u119 := next u57 240
-def u120 := next u57 241
-def u121 := next u58 145
-def u122 := next u58 192
-def u123 := next u60 192
-def u124 := next u60 193
-def u125 := next u62 145
-def u126 := next u62 192
-def u127 := next u62 193
-def u128 := next u64 192
-def u129 := next u65 145
-def u130 := next u65 192
-def u131 := next u65 193
-def u132 := next u65 240
-def u133 := next u67 192
-def u134 := next u67 240
-def u135 := next u68 192
-def u136 := next u69 240
-def u137 := next u70 240
-def u138 := next u71 288
-def u139 := next u71 336
-def u140 := next u72 288
-def u141 := next u73 336
-def u142 := next u74 336
-def u143 := next u75 288
-def u144 := next u77 384
-def u145 := next u78 384
-def u146 := next u79 240
-def u147 := next u80 288
-def u148 := next u80 336
-def u149 := next u84 240
-def u150 := next u84 289
-def u151 := next u85 288
-def u152 := next u88 288
-def u153 := next u88 336
-def u154 := next u88 384
-def u155 := next u89 336
-def u156 := next u91 288
-def u157 := next u91 289
-def u158 := next u91 290
-def u159 := next u91 384
-def u160 := next u91 385
-def u161 := next u91 433
-def u162 := next u91 480
-def u163 := next u91 528
-def u164 := next u92 288
-def u165 := next u92 289
-def u166 := next u92 384
-def u167 := next u93 288
-def u168 := next u94 384
-def u169 := next u94 385
-def u170 := next u94 432
-def u171 := next u94 480
-def u172 := next u97 288
-def u173 := next u97 289
-def u174 := next u97 384
-def u175 := next u97 480
-def u176 := next u98 288
-def u177 := next u99 384
-def u178 := next u101 288
-def u179 := next u101 384
-def u180 := next u103 288
-def u181 := next u103 289
-def u182 := next u103 384
-def u183 := next u104 288
-def u184 := next u106 384
-def u185 := next u107 288
-def u186 := next u110 768
-def u187 := next u110 1056
-def u188 := next u111 720
-def u189 := next u111 768
-def u190 := next u111 864
-def u191 := next u112 768
-def u192 := next u114 192
-def u193 := next u114 193
-def u194 := next u114 240
-def u195 := next u114 241
-def u196 := next u114 288
-def u197 := next u114 336
-def u198 := next u116 240
-def u199 := next u116 241
-def u200 := next u116 288
-def u201 := next u116 336
-def u202 := next u117 240
-def u203 := next u117 288
-def u204 := next u119 288
-def u205 := next u122 240
-def u206 := next u123 240
-def u207 := next u123 288
-def u208 := next u125 192
-def u209 := next u125 288
-def u210 := next u125 336
-def u211 := next u125 384
-def u212 := next u126 288
-def u213 := next u126 336
-def u214 := next u127 288
-def u215 := next u130 240
-def u216 := next u130 288
-def u217 := next u133 240
-def u218 := next u136 384
-def u219 := next u137 288
-def u220 := next u138 336
-def u221 := next u138 337
-def u222 := next u138 384
-def u223 := next u140 336
-def u224 := next u147 336
-def u225 := next u147 384
-def u226 := next u147 528
-def u227 := next u149 288
-def u228 := next u149 384
-def u229 := next u152 336
-def u230 := next u152 384
-def u231 := next u152 528
-def u232 := next u153 384
-def u233 := next u156 384
-def u234 := next u156 385
-def u235 := next u156 433
-def u236 := next u156 480
-def u237 := next u156 481
-def u238 := next u156 528
-def u239 := next u156 529
-def u240 := next u156 576
-def u241 := next u156 624
-def u242 := next u156 672
-def u243 := next u156 720
-def u244 := next u156 768
-def u245 := next u156 816
-def u246 := next u157 384
-def u247 := next u157 480
-def u248 := next u157 528
-def u249 := next u157 576
-def u250 := next u159 433
-def u251 := next u159 480
-def u252 := next u159 528
-def u253 := next u159 576
-def u254 := next u159 624
-def u255 := next u162 528
-def u256 := next u164 384
-def u257 := next u164 480
-def u258 := next u164 528
-def u259 := next u164 576
-def u260 := next u168 432
-def u261 := next u168 480
-def u262 := next u168 528
-def u263 := next u170 480
-def u264 := next u172 384
-def u265 := next u172 480
-def u266 := next u172 528
-def u267 := next u172 576
-def u268 := next u172 624
-def u269 := next u172 672
-def u270 := next u172 768
-def u271 := next u173 480
-def u272 := next u174 480
-def u273 := next u174 528
-def u274 := next u178 384
-def u275 := next u178 480
-def u276 := next u178 528
-def u277 := next u180 384
-def u278 := next u180 385
-def u279 := next u180 480
-def u280 := next u180 528
-def u281 := next u180 576
-def u282 := next u181 384
-def u283 := next u185 384
-def u284 := next u192 288
-def u285 := next u192 336
-def u286 := next u192 384
-def u287 := next u192 432
-def u288 := next u192 576
-def u289 := next u194 288
-def u290 := next u194 336
-def u291 := next u194 384
-def u292 := next u194 576
-def u293 := next u196 336
-def u294 := next u196 384
-def u295 := next u198 288
-def u296 := next u198 336
-def u297 := next u198 384
-def u298 := next u199 288
-def u299 := next u200 336
-def u300 := next u200 384
-def u301 := next u202 288
-def u302 := next u204 336
-def u303 := next u206 288
-def u304 := next u208 672
-def u305 := next u208 816
-def u306 := next u209 384
-def u307 := next u209 432
-def u308 := next u212 336
-def u309 := next u212 384
-def u310 := next u212 432
-def u311 := next u213 384
-def u312 := next u215 288
-def u313 := next u218 864
-def u314 := next u218 912
-def u315 := next u220 384
-def u316 := next u220 528
-def u317 := next u220 576
-def u318 := next u233 576
-def u319 := next u233 624
-def u320 := next u233 672
-def u321 := next u233 768
-def u322 := next u233 816
-def u323 := next u233 864
-def u324 := next u233 912
-def u325 := next u233 960
-def u326 := next u233 1008
-def u327 := next u233 1056
-def u328 := next u233 1104
-def u329 := next u233 1200
-def u330 := next u233 1248
-def u331 := next u233 1344
-def u332 := next u236 528
-def u333 := next u236 576
-def u334 := next u236 624
-def u335 := next u236 672
-def u336 := next u236 720
-def u337 := next u236 768
-def u338 := next u236 816
-def u339 := next u236 864
-def u340 := next u236 912
-def u341 := next u236 960
-def u342 := next u238 576
-def u343 := next u238 624
-def u344 := next u238 672
-def u345 := next u238 720
-def u346 := next u238 768
-def u347 := next u238 816
-def u348 := next u238 864
-def u349 := next u238 912
-def u350 := next u240 624
-def u351 := next u240 672
-def u352 := next u240 720
-def u353 := next u240 768
-def u354 := next u240 816
-def u355 := next u240 864
-def u356 := next u241 672
-def u357 := next u241 720
-def u358 := next u241 768
-def u359 := next u242 720
-def u360 := next u251 528
-def u361 := next u251 576
-def u362 := next u251 624
-def u363 := next u252 576
-def u364 := next u252 624
-def u365 := next u260 480
-def u366 := next u260 528
-def u367 := next u277 480
-def u368 := next u277 528
-def u369 := next u277 576
-def u370 := next u277 624
-def u371 := next u279 528
-def u372 := next u280 576
-def u373 := next u295 384
-def u374 := next u295 576
-def u375 := next u295 624
-def u376 := next u295 672
-def u377 := next u295 720
-def u378 := next u296 384
-def u379 := next u296 576
-def u380 := next u296 624
-def u381 := next u299 384
-def u382 := next u308 624
-def u383 := next u315 576
-def u384 := next u315 624
-def u385 := next u318 5040
-def u386 := next u318 5088
-def u387 := next u318 5136
-def u388 := next u318 5232
-def u389 := next u318 5280
-def u390 := next u318 5376
-def u391 := next u318 5424
-def u392 := next u318 5520
-def u393 := next u318 5568
-def u394 := next u318 5616
-def u395 := next u318 5664
-def u396 := next u318 5712
-def u397 := next u318 5760
-def u398 := next u318 5856
-def u399 := next u318 5952
-def u400 := next u318 6000
-def u401 := next u318 6096
-def u402 := next u318 6144
-def u403 := next u318 6288
-def u404 := next u318 6336
-def u405 := next u318 6384
-def u406 := next u318 6432
-def u407 := next u318 6480
-def u408 := next u318 6576
-def u409 := next u318 6624
-def u410 := next u318 6672
-def u411 := next u318 6720
-def u412 := next u318 6816
-def u413 := next u318 6864
-def u414 := next u318 6912
-def u415 := next u318 7008
-def u416 := next u318 7056
-def u417 := next u318 7104
-def u418 := next u318 7152
-def u419 := next u318 7248
-def u420 := next u318 7296
-def u421 := next u318 7488
-def u422 := next u318 7536
-def u423 := next u318 7584
-def u424 := next u318 7632
-def u425 := next u318 7680
-def u426 := next u318 7728
-def u427 := next u318 7776
-def u428 := next u318 7824
-def u429 := next u318 7920
-def u430 := next u318 7968
-def u431 := next u318 8064
-def u432 := next u318 8160
-def u433 := next u319 2352
-def u434 := next u319 2400
-def u435 := next u319 2448
-def u436 := next u319 2496
-def u437 := next u319 2544
-def u438 := next u319 2592
-def u439 := next u319 2640
-def u440 := next u319 2688
-def u441 := next u319 2736
-def u442 := next u319 2784
-def u443 := next u319 2832
-def u444 := next u319 2880
-def u445 := next u319 2976
-def u446 := next u319 3072
-def u447 := next u319 3168
-def u448 := next u319 3216
-def u449 := next u319 3264
-def u450 := next u319 3312
-def u451 := next u319 3408
-def u452 := next u319 3504
-def u453 := next u319 3600
-def u454 := next u319 3648
-def u455 := next u319 3696
-def u456 := next u319 3744
-def u457 := next u320 1680
-def u458 := next u320 1728
-def u459 := next u320 1776
-def u460 := next u320 1824
-def u461 := next u320 1920
-def u462 := next u320 1968
-def u463 := next u320 2016
-def u464 := next u320 2064
-def u465 := next u320 2112
-def u466 := next u320 2160
-def u467 := next u321 1344
-def u468 := next u321 1392
-def u469 := next u321 1488
-def u470 := next u323 1248
-def u471 := next u332 1392
-def u472 := next u332 1488
-def u473 := next u332 1536
-def u474 := next u333 1200
-def u475 := next u373 5280
-def u476 := next u373 5376
-def u477 := next u373 5424
-def u478 := next u373 5520
-def u479 := next u373 5568
-def u480 := next u373 5664
-def u481 := next u373 5712
-def u482 := next u373 5760
-def u483 := next u373 5856
-def u484 := next u373 5904
-def u485 := next u373 5952
-def u486 := next u373 6000
-def u487 := next u373 6096
-def u488 := next u373 6144
-def u489 := next u373 6240
-def u490 := next u373 6288
-def u491 := next u373 6336
-def u492 := next u373 6432
-def u493 := next u373 6480
-def u494 := next u373 6576
-def u495 := next u373 6672
-def u496 := next u373 6720
-def u497 := next u373 6816
-def u498 := next u373 7008
-def u499 := next u373 7056
-def u500 := next u373 7104
-def u501 := next u373 7248
-def u502 := next u373 7296
-def u503 := next u373 7536
-def u504 := next u373 7584
-def u505 := next u373 7632
-def u506 := next u373 7728
-def u507 := next u373 7776
-def u508 := next u373 7824
-def u509 := next u373 7920
-def u510 := next u373 7968
-def u511 := next u373 8016
-def u512 := next u373 8160
-def u513 := next u373 8256
-def u514 := next u373 8352
-def u515 := next u373 8400
-def u516 := next u373 8496
-def u517 := next u373 8640
-def u518 := next u373 8688
-def u519 := next u373 8784
-def u520 := next u373 8880
-def u521 := next u373 8928
-end OMA.WeirdEleven.ShortTable
+def u25 := next u0 96
+def u26 := next u1 48
+def u27 := next u1 49
+def u28 := next u1 50
+def u29 := next u2 48
+def u30 := next u2 96
+def u31 := next u2 97
+def u32 := next u2 144
+def u33 := next u3 48
+def u34 := next u5 48
+def u35 := next u18 144
+def u36 := next u18 145
+def u37 := next u18 146
+def u38 := next u18 192
+def u39 := next u18 193
+def u40 := next u18 240
+def u41 := next u19 48
+def u42 := next u19 144
+def u43 := next u21 96
+def u44 := next u21 98
+def u45 := next u21 145
+def u46 := next u21 192
+def u47 := next u22 96
+def u48 := next u22 145
+def u49 := next u23 96
+def u50 := next u25 144
+def u51 := next u26 96
+def u52 := next u26 193
+def u53 := next u26 240
+def u54 := next u26 288
+def u55 := next u28 240
+def u56 := next u29 96
+def u57 := next u29 193
+def u58 := next u29 240
+def u59 := next u29 288
+def u60 := next u30 144
+def u61 := next u33 240
+def u62 := next u35 240
+def u63 := next u35 241
+def u64 := next u35 288
+def u65 := next u35 289
+def u66 := next u35 384
+def u67 := next u36 240
+def u68 := next u36 288
+def u69 := next u37 240
+def u70 := next u38 240
+def u71 := next u38 241
+def u72 := next u38 288
+def u73 := next u39 240
+def u74 := next u43 145
+def u75 := next u43 192
+def u76 := next u43 193
+def u77 := next u43 240
+def u78 := next u43 241
+def u79 := next u44 192
+def u80 := next u45 192
+def u81 := next u47 145
+def u82 := next u47 192
+def u83 := next u49 192
+def u84 := next u49 240
+def u85 := next u53 288
+def u86 := next u58 288
+def u87 := next u60 240
+def u88 := next u62 288
+def u89 := next u62 289
+def u90 := next u62 384
+def u91 := next u62 385
+def u92 := next u62 480
+def u93 := next u62 528
+def u94 := next u63 288
+def u95 := next u63 384
+def u96 := next u64 384
+def u97 := next u64 432
+def u98 := next u64 480
+def u99 := next u67 288
+def u100 := next u67 384
+def u101 := next u68 384
+def u102 := next u70 288
+def u103 := next u70 289
+def u104 := next u70 384
+def u105 := next u73 288
+def u106 := next u74 192
+def u107 := next u74 240
+def u108 := next u74 288
+def u109 := next u74 336
+def u110 := next u75 240
+def u111 := next u75 241
+def u112 := next u75 288
+def u113 := next u75 336
+def u114 := next u76 240
+def u115 := next u77 288
+def u116 := next u80 240
+def u117 := next u81 336
+def u118 := next u82 288
+def u119 := next u83 240
+def u120 := next u83 288
+def u121 := next u85 336
+def u122 := next u86 384
+def u123 := next u87 288
+def u124 := next u88 384
+def u125 := next u88 385
+def u126 := next u88 433
+def u127 := next u88 480
+def u128 := next u88 481
+def u129 := next u88 528
+def u130 := next u88 576
+def u131 := next u88 624
+def u132 := next u88 672
+def u133 := next u88 720
+def u134 := next u88 768
+def u135 := next u88 816
+def u136 := next u89 384
+def u137 := next u89 480
+def u138 := next u90 480
+def u139 := next u90 528
+def u140 := next u90 576
+def u141 := next u90 624
+def u142 := next u92 528
+def u143 := next u94 384
+def u144 := next u94 480
+def u145 := next u94 528
+def u146 := next u96 432
+def u147 := next u96 480
+def u148 := next u96 528
+def u149 := next u97 480
+def u150 := next u99 384
+def u151 := next u99 480
+def u152 := next u99 528
+def u153 := next u102 384
+def u154 := next u102 480
+def u155 := next u102 528
+def u156 := next u102 576
+def u157 := next u106 336
+def u158 := next u106 384
+def u159 := next u107 288
+def u160 := next u107 336
+def u161 := next u110 288
+def u162 := next u110 336
+def u163 := next u110 384
+def u164 := next u112 336
+def u165 := next u112 384
+def u166 := next u115 336
+def u167 := next u121 384
+def u168 := next u124 624
+def u169 := next u124 672
+def u170 := next u124 768
+def u171 := next u124 816
+def u172 := next u124 864
+def u173 := next u124 912
+def u174 := next u124 960
+def u175 := next u124 1008
+def u176 := next u124 1056
+def u177 := next u124 1104
+def u178 := next u127 528
+def u179 := next u127 576
+def u180 := next u127 624
+def u181 := next u127 672
+def u182 := next u127 720
+def u183 := next u127 768
+def u184 := next u127 816
+def u185 := next u127 864
+def u186 := next u127 912
+def u187 := next u129 576
+def u188 := next u129 624
+def u189 := next u129 672
+def u190 := next u129 720
+def u191 := next u129 768
+def u192 := next u129 816
+def u193 := next u129 864
+def u194 := next u130 624
+def u195 := next u130 672
+def u196 := next u130 720
+def u197 := next u130 768
+def u198 := next u130 816
+def u199 := next u131 672
+def u200 := next u131 720
+def u201 := next u132 720
+def u202 := next u138 528
+def u203 := next u138 576
+def u204 := next u138 624
+def u205 := next u139 576
+def u206 := next u146 480
+def u207 := next u153 480
+def u208 := next u153 528
+def u209 := next u153 576
+def u210 := next u153 624
+def u211 := next u154 528
+def u212 := next u155 576
+def u213 := next u161 576
+def u214 := next u161 624
+def u215 := next u161 672
+def u216 := next u161 720
+def u217 := next u162 384
+def u218 := next u162 576
+def u219 := next u164 384
+end OMA.WeirdTen.CombinedEleven
 end
 
 section
-namespace OMA.WeirdEleven.ShortTable
-theorem h373 : remainder u373 [7248,7296,7008,7056,7104,6816,6672,7536,6576,6720,7584,6432,6480,7632,6336,6288,6240,6144,6096,7728,6000,7776,7824,5904,5952,5856,7920,7968,5760,8016,5712,5664,8160,8256,5568,8352,8400,5520,5424,8496,8640,5376,8688,8784,5280,8880,8928] = true := by decide +kernel
-theorem h0 : remainder u0 [0,48,49,1,50,51,96,3,52,98] = true := by decide +kernel
-theorem v143 : Good u143 := by decide +kernel
-theorem h333 : remainder u333 [1200] = true := by decide +kernel
-theorem h173 : remainder u173 [480] = true := by decide +kernel
-theorem h103 : remainder u103 [288,289,384] = true := by decide +kernel
-theorem h92 : remainder u92 [288,384,289] = true := by decide +kernel
-theorem h126 : remainder u126 [288,336] = true := by decide +kernel
-theorem h192 : remainder u192 [384,336,288,432,576] = true := by decide +kernel
-theorem v195 : Good u195 := by decide +kernel
-theorem h122 : remainder u122 [240] = true := by decide +kernel
-theorem h79 : remainder u79 [240] = true := by decide +kernel
-theorem v352 : Good u352 := by decide +kernel
-theorem v273 : Good u273 := by decide +kernel
-theorem h88 : remainder u88 [288,336,384] = true := by decide +kernel
-theorem v328 : Good u328 := by decide +kernel
-theorem h106 : remainder u106 [384] = true := by decide +kernel
-theorem v86 : Good u86 := by decide +kernel
-theorem v49 : Good u49 := by decide +kernel
-theorem h119 : remainder u119 [288] = true := by decide +kernel
-theorem v235 : Good u235 := by decide +kernel
-theorem v354 : Good u354 := by decide +kernel
-theorem v306 : Good u306 := by decide +kernel
-theorem v270 : Good u270 := by decide +kernel
-theorem v500 : Good u500 := by decide +kernel
-theorem v441 : Good u441 := by decide +kernel
-theorem v443 : Good u443 := by decide +kernel
-theorem v434 : Good u434 := by decide +kernel
-theorem v404 : Good u404 := by decide +kernel
-theorem v398 : Good u398 := by decide +kernel
-theorem v425 : Good u425 := by decide +kernel
-theorem v453 : Good u453 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
-end
-
-section
-namespace OMA.WeirdEleven.ShortTable
-theorem h62 : remainder u62 [192,145,193] = true := by decide +kernel
-theorem h215 : remainder u215 [288] = true := by decide +kernel
-theorem v176 : Good u176 := by decide +kernel
-theorem h1 : remainder u1 [48,50,49,51,96] = true := by decide +kernel
-theorem v297 : Good u297 := by decide +kernel
-theorem v350 : Good u350 := by decide +kernel
-theorem h70 : remainder u70 [240] = true := by decide +kernel
-theorem h206 : remainder u206 [288] = true := by decide +kernel
-theorem h67 : remainder u67 [192,240] = true := by decide +kernel
-theorem h111 : remainder u111 [768,864,720] = true := by decide +kernel
-theorem h199 : remainder u199 [288] = true := by decide +kernel
-theorem h21 : remainder u21 [96,145,98,99,192] = true := by decide +kernel
-theorem v105 : Good u105 := by decide +kernel
-theorem v190 : Good u190 := by decide +kernel
+namespace OMA.WeirdTen.CombinedEleven
+theorem h99 : remainder u99 [384,528,480] = true := by decide +kernel
+theorem h0 : remainder u0 [0,48,49,50,1,96,51,3] = true := by decide +kernel
+theorem h127 : remainder u127 [528,720,624,576,672,768,816,864,912] = true := by decide +kernel
+theorem h82 : remainder u82 [288] = true := by decide +kernel
+theorem h121 : remainder u121 [384] = true := by decide +kernel
+theorem h44 : remainder u44 [192] = true := by decide +kernel
+theorem v119 : Good u119 := by decide +kernel
+theorem h70 : remainder u70 [288,384,289] = true := by decide +kernel
+theorem h75 : remainder u75 [240,288,241,336] = true := by decide +kernel
+theorem v206 : Good u206 := by decide +kernel
 theorem v32 : Good u32 := by decide +kernel
-theorem v361 : Good u361 := by decide +kernel
-theorem v76 : Good u76 := by decide +kernel
-theorem v100 : Good u100 := by decide +kernel
-theorem v301 : Good u301 := by decide +kernel
-theorem v115 : Good u115 := by decide +kernel
-theorem v25 : Good u25 := by decide +kernel
-theorem v384 : Good u384 := by decide +kernel
-theorem v275 : Good u275 := by decide +kernel
-theorem v250 : Good u250 := by decide +kernel
-theorem v489 : Good u489 := by decide +kernel
-theorem v482 : Good u482 := by decide +kernel
-theorem v477 : Good u477 := by decide +kernel
-theorem v406 : Good u406 := by decide +kernel
-theorem v399 : Good u399 := by decide +kernel
-theorem v422 : Good u422 := by decide +kernel
-theorem v430 : Good u430 := by decide +kernel
-theorem v14 : Good u14 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
-end
-
-section
-namespace OMA.WeirdEleven.ShortTable
-theorem h19 : remainder u19 [48,144] = true := by decide +kernel
-theorem v66 : Good u66 := by decide +kernel
-theorem v102 : Good u102 := by decide +kernel
-theorem v325 : Good u325 := by decide +kernel
-theorem v225 : Good u225 := by decide +kernel
-theorem v343 : Good u343 := by decide +kernel
-theorem v378 : Good u378 := by decide +kernel
-theorem h114 : remainder u114 [240,192,288,193,241,336] = true := by decide +kernel
-theorem h85 : remainder u85 [288] = true := by decide +kernel
-theorem h101 : remainder u101 [288,384] = true := by decide +kernel
-theorem h138 : remainder u138 [336,384,337] = true := by decide +kernel
-theorem v232 : Good u232 := by decide +kernel
-theorem v223 : Good u223 := by decide +kernel
-theorem v135 : Good u135 := by decide +kernel
-theorem v191 : Good u191 := by decide +kernel
-theorem v179 : Good u179 := by decide +kernel
-theorem h74 : remainder u74 [336] = true := by decide +kernel
-theorem v366 : Good u366 := by decide +kernel
-theorem v258 : Good u258 := by decide +kernel
-theorem v377 : Good u377 := by decide +kernel
-theorem v161 : Good u161 := by decide +kernel
-theorem v312 : Good u312 := by decide +kernel
-theorem v331 : Good u331 := by decide +kernel
-theorem v9 : Good u9 := by decide +kernel
-theorem v499 : Good u499 := by decide +kernel
-theorem v493 : Good u493 := by decide +kernel
-theorem v483 : Good u483 := by decide +kernel
-theorem v462 : Good u462 := by decide +kernel
-theorem v517 : Good u517 := by decide +kernel
-theorem v417 : Good u417 := by decide +kernel
-theorem v394 : Good u394 := by decide +kernel
-theorem v451 : Good u451 := by decide +kernel
-theorem v10 : Good u10 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
-end
-
-section
-namespace OMA.WeirdEleven.ShortTable
-theorem h233 : remainder u233 [576,624,672,768,864,912,816,960,1008,1056,1104,1200,1248,1344] = true := by decide +kernel
-theorem h164 : remainder u164 [480,384,528,576] = true := by decide +kernel
-theorem h323 : remainder u323 [1248] = true := by decide +kernel
-theorem v344 : Good u344 := by decide +kernel
-theorem h238 : remainder u238 [576,672,624,720,768,816,864,912] = true := by decide +kernel
-theorem h202 : remainder u202 [288] = true := by decide +kernel
-theorem v253 : Good u253 := by decide +kernel
-theorem h54 : remainder u54 [528,432,720] = true := by decide +kernel
-theorem v316 : Good u316 := by decide +kernel
-theorem v300 : Good u300 := by decide +kernel
-theorem v113 : Good u113 := by decide +kernel
-theorem v372 : Good u372 := by decide +kernel
-theorem v83 : Good u83 := by decide +kernel
-theorem v205 : Good u205 := by decide +kernel
-theorem v56 : Good u56 := by decide +kernel
-theorem v231 : Good u231 := by decide +kernel
-theorem v338 : Good u338 := by decide +kernel
-theorem v121 : Good u121 := by decide +kernel
-theorem v379 : Good u379 := by decide +kernel
-theorem v247 : Good u247 := by decide +kernel
-theorem v237 : Good u237 := by decide +kernel
-theorem v27 : Good u27 := by decide +kernel
-theorem v150 : Good u150 := by decide +kernel
-theorem v470 : Good u470 := by decide +kernel
-theorem v501 : Good u501 := by decide +kernel
-theorem v495 : Good u495 := by decide +kernel
-theorem v487 : Good u487 := by decide +kernel
-theorem v461 : Good u461 := by decide +kernel
-theorem v445 : Good u445 := by decide +kernel
-theorem v415 : Good u415 := by decide +kernel
-theorem v420 : Good u420 := by decide +kernel
-theorem v450 : Good u450 := by decide +kernel
-theorem v466 : Good u466 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
-end
-
-section
-namespace OMA.WeirdEleven.ShortTable
-theorem h319 : remainder u319 [2592,2544,2640,2496,2688,2448,2736,2784,2832,2880,2400,2976,2352,3072,3168,3216,3264,3312,3408,3504,3600,3648,3696,3744] = true := by decide +kernel
-theorem h308 : remainder u308 [624] = true := by decide +kernel
-theorem h208 : remainder u208 [672,816] = true := by decide +kernel
-theorem h117 : remainder u117 [240,288] = true := by decide +kernel
-theorem h180 : remainder u180 [384,480,528,576,385] = true := by decide +kernel
-theorem h69 : remainder u69 [240] = true := by decide +kernel
-theorem v132 : Good u132 := by decide +kernel
-theorem h33 : remainder u33 [240,96,145,193,288,241] = true := by decide +kernel
-theorem h252 : remainder u252 [576,624] = true := by decide +kernel
-theorem h194 : remainder u194 [336,384,288,576] = true := by decide +kernel
-theorem h133 : remainder u133 [240] = true := by decide +kernel
-theorem v151 : Good u151 := by decide +kernel
-theorem v158 : Good u158 := by decide +kernel
-theorem h280 : remainder u280 [576] = true := by decide +kernel
-theorem v294 : Good u294 := by decide +kernel
-theorem h125 : remainder u125 [288,192,336,384] = true := by decide +kernel
-theorem h22 : remainder u22 [96,145,98] = true := by decide +kernel
-theorem v356 : Good u356 := by decide +kernel
-theorem v282 : Good u282 := by decide +kernel
-theorem v234 : Good u234 := by decide +kernel
-theorem v145 : Good u145 := by decide +kernel
-theorem h64 : remainder u64 [192] = true := by decide +kernel
-theorem v313 : Good u313 := by decide +kernel
-theorem v239 : Good u239 := by decide +kernel
-theorem v490 : Good u490 := by decide +kernel
-theorem v510 : Good u510 := by decide +kernel
-theorem v478 : Good u478 := by decide +kernel
-theorem v518 : Good u518 := by decide +kernel
-theorem v418 : Good u418 := by decide +kernel
-theorem v465 : Good u465 := by decide +kernel
-theorem v388 : Good u388 := by decide +kernel
-theorem v11 : Good u11 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
-end
-
-section
-namespace OMA.WeirdEleven.ShortTable
-theorem h162 : remainder u162 [528] = true := by decide +kernel
-theorem h277 : remainder u277 [480,528,576,624] = true := by decide +kernel
-theorem h279 : remainder u279 [528] = true := by decide +kernel
-theorem h251 : remainder u251 [576,528,624] = true := by decide +kernel
-theorem h3 : remainder u3 [48,50,144] = true := by decide +kernel
-theorem v335 : Good u335 := by decide +kernel
-theorem h236 : remainder u236 [528,576,624,720,672,768,816,864,912,960] = true := by decide +kernel
-theorem h178 : remainder u178 [384,480,528] = true := by decide +kernel
-theorem h200 : remainder u200 [336,384] = true := by decide +kernel
-theorem h46 : remainder u46 [240,288,241,242,289,384] = true := by decide +kernel
-theorem v141 : Good u141 := by decide +kernel
-theorem h204 : remainder u204 [336] = true := by decide +kernel
-theorem v39 : Good u39 := by decide +kernel
-theorem v96 : Good u96 := by decide +kernel
-theorem v311 : Good u311 := by decide +kernel
-theorem v365 : Good u365 := by decide +kernel
-theorem v286 : Good u286 := by decide +kernel
-theorem h68 : remainder u68 [192] = true := by decide +kernel
-theorem v131 : Good u131 := by decide +kernel
-theorem h73 : remainder u73 [336] = true := by decide +kernel
-theorem h52 : remainder u52 [240] = true := by decide +kernel
-theorem v340 : Good u340 := by decide +kernel
-theorem v307 : Good u307 := by decide +kernel
-theorem v304 : Good u304 := by decide +kernel
-theorem v491 : Good u491 := by decide +kernel
-theorem v509 : Good u509 := by decide +kernel
-theorem v444 : Good u444 := by decide +kernel
-theorem v476 : Good u476 := by decide +kernel
-theorem v446 : Good u446 := by decide +kernel
-theorem v421 : Good u421 := by decide +kernel
-theorem v389 : Good u389 := by decide +kernel
-theorem v12 : Good u12 := by decide +kernel
-theorem v16 : Good u16 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
-end
-
-section
-namespace OMA.WeirdEleven.ShortTable
-theorem h185 : remainder u185 [384] = true := by decide +kernel
-theorem v148 : Good u148 := by decide +kernel
-theorem v309 : Good u309 := by decide +kernel
-theorem h196 : remainder u196 [384,336] = true := by decide +kernel
-theorem v243 : Good u243 := by decide +kernel
-theorem v283 : Good u283 := by decide +kernel
-theorem v255 : Good u255 := by decide +kernel
-theorem h28 : remainder u28 [240,96,193,241,288] = true := by decide +kernel
-theorem h58 : remainder u58 [192,145] = true := by decide +kernel
-theorem h212 : remainder u212 [336,384,432] = true := by decide +kernel
-theorem v109 : Good u109 := by decide +kernel
-theorem v59 : Good u59 := by decide +kernel
-theorem h140 : remainder u140 [336] = true := by decide +kernel
-theorem v337 : Good u337 := by decide +kernel
-theorem v118 : Good u118 := by decide +kernel
-theorem v211 : Good u211 := by decide +kernel
-theorem v376 : Good u376 := by decide +kernel
-theorem v267 : Good u267 := by decide +kernel
-theorem v221 : Good u221 := by decide +kernel
-theorem v268 : Good u268 := by decide +kernel
-theorem v370 : Good u370 := by decide +kernel
-theorem v362 : Good u362 := by decide +kernel
-theorem v341 : Good u341 := by decide +kernel
-theorem v305 : Good u305 := by decide +kernel
-theorem v505 : Good u505 := by decide +kernel
-theorem v471 : Good u471 := by decide +kernel
-theorem v515 : Good u515 := by decide +kernel
-theorem v407 : Good u407 := by decide +kernel
-theorem v400 : Good u400 := by decide +kernel
-theorem v393 : Good u393 := by decide +kernel
-theorem v429 : Good u429 := by decide +kernel
-theorem v13 : Good u13 := by decide +kernel
-theorem v17 : Good u17 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
-end
-
-section
-namespace OMA.WeirdEleven.ShortTable
-theorem h198 : remainder u198 [288,336,384] = true := by decide +kernel
-theorem v82 : Good u82 := by decide +kernel
-theorem h77 : remainder u77 [384] = true := by decide +kernel
-theorem v95 : Good u95 := by decide +kernel
-theorem v182 : Good u182 := by decide +kernel
-theorem v265 : Good u265 := by decide +kernel
-theorem h78 : remainder u78 [384] = true := by decide +kernel
-theorem h91 : remainder u91 [288,384,289,480,528,385,290,433] = true := by decide +kernel
-theorem h260 : remainder u260 [480,528] = true := by decide +kernel
-theorem v160 : Good u160 := by decide +kernel
-theorem h26 : remainder u26 [144] = true := by decide +kernel
-theorem v263 : Good u263 := by decide +kernel
-theorem v120 : Good u120 := by decide +kernel
-theorem h153 : remainder u153 [384] = true := by decide +kernel
-theorem v63 : Good u63 := by decide +kernel
-theorem v108 : Good u108 := by decide +kernel
-theorem h213 : remainder u213 [384] = true := by decide +kernel
-theorem v169 : Good u169 := by decide +kernel
-theorem v217 : Good u217 := by decide +kernel
-theorem v146 : Good u146 := by decide +kernel
-theorem v371 : Good u371 := by decide +kernel
-theorem v245 : Good u245 := by decide +kernel
-theorem v288 : Good u288 := by decide +kernel
-theorem v468 : Good u468 := by decide +kernel
-theorem v437 : Good u437 := by decide +kernel
-theorem v458 : Good u458 := by decide +kernel
-theorem v488 : Good u488 := by decide +kernel
-theorem v480 : Good u480 := by decide +kernel
-theorem v463 : Good u463 := by decide +kernel
-theorem v403 : Good u403 := by decide +kernel
-theorem v419 : Good u419 := by decide +kernel
-theorem v390 : Good u390 := by decide +kernel
-theorem v386 : Good u386 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
-end
-
-section
-namespace OMA.WeirdEleven.ShortTable
-theorem v324 : Good u324 := by decide +kernel
-theorem v261 : Good u261 := by decide +kernel
-theorem v322 : Good u322 := by decide +kernel
-theorem h110 : remainder u110 [1056,768] = true := by decide +kernel
-theorem h6 : remainder u6 [48] = true := by decide +kernel
-theorem v177 : Good u177 := by decide +kernel
-theorem h296 : remainder u296 [384,576,624] = true := by decide +kernel
-theorem v124 : Good u124 := by decide +kernel
-theorem h220 : remainder u220 [384,528,576] = true := by decide +kernel
-theorem h89 : remainder u89 [336] = true := by decide +kernel
-theorem v207 : Good u207 := by decide +kernel
-theorem h147 : remainder u147 [384,336,528] = true := by decide +kernel
-theorem v369 : Good u369 := by decide +kernel
-theorem v262 : Good u262 := by decide +kernel
-theorem v42 : Good u42 := by decide +kernel
-theorem v310 : Good u310 := by decide +kernel
-theorem h112 : remainder u112 [768] = true := by decide +kernel
-theorem v187 : Good u187 := by decide +kernel
-theorem v226 : Good u226 := by decide +kernel
-theorem v38 : Good u38 := by decide +kernel
-theorem h37 : remainder u37 [144] = true := by decide +kernel
-theorem v248 : Good u248 := by decide +kernel
-theorem v8 : Good u8 := by decide +kernel
-theorem v269 : Good u269 := by decide +kernel
-theorem v492 : Good u492 := by decide +kernel
-theorem v485 : Good u485 := by decide +kernel
-theorem v469 : Good u469 := by decide +kernel
-theorem v413 : Good u413 := by decide +kernel
-theorem v401 : Good u401 := by decide +kernel
-theorem v448 : Good u448 := by decide +kernel
-theorem v428 : Good u428 := by decide +kernel
-theorem v456 : Good u456 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
-end
-
-section
-namespace OMA.WeirdEleven.ShortTable
-theorem v4 : Good u4 := by decide +kernel
-theorem h23 : remainder u23 [96,145] = true := by decide +kernel
-theorem h40 : remainder u40 [240,288,193,145] = true := by decide +kernel
-theorem h315 : remainder u315 [624,576] = true := by decide +kernel
-theorem v302 : Good u302 := by decide +kernel
-theorem v142 : Good u142 := by decide +kernel
-theorem h240 : remainder u240 [624,672,720,768,816,864] = true := by decide +kernel
-theorem v216 : Good u216 := by decide +kernel
-theorem h136 : remainder u136 [384] = true := by decide +kernel
-theorem h98 : remainder u98 [288] = true := by decide +kernel
-theorem v367 : Good u367 := by decide +kernel
-theorem v7 : Good u7 := by decide +kernel
-theorem h51 : remainder u51 [240,241] = true := by decide +kernel
-theorem v189 : Good u189 := by decide +kernel
-theorem v266 : Good u266 := by decide +kernel
-theorem v155 : Good u155 := by decide +kernel
-theorem v229 : Good u229 := by decide +kernel
-theorem v175 : Good u175 := by decide +kernel
-theorem v347 : Good u347 := by decide +kernel
-theorem v330 : Good u330 := by decide +kernel
-theorem v298 : Good u298 := by decide +kernel
-theorem v358 : Good u358 := by decide +kernel
-theorem v364 : Good u364 := by decide +kernel
-theorem v438 : Good u438 := by decide +kernel
-theorem v502 : Good u502 := by decide +kernel
-theorem v504 : Good u504 := by decide +kernel
-theorem v508 : Good u508 := by decide +kernel
-theorem v479 : Good u479 := by decide +kernel
-theorem v409 : Good u409 := by decide +kernel
-theorem v402 : Good u402 := by decide +kernel
-theorem v397 : Good u397 := by decide +kernel
-theorem v391 : Good u391 := by decide +kernel
-theorem v431 : Good u431 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
-end
-
-section
-namespace OMA.WeirdEleven.ShortTable
-theorem h137 : remainder u137 [288] = true := by decide +kernel
-theorem h320 : remainder u320 [1776,1824,1728,1920,1968,1680,2016,2064,2112,2160] = true := by decide +kernel
-theorem v183 : Good u183 := by decide +kernel
-theorem v44 : Good u44 := by decide +kernel
-theorem h157 : remainder u157 [384,480,576,528] = true := by decide +kernel
-theorem h99 : remainder u99 [384] = true := by decide +kernel
-theorem v230 : Good u230 := by decide +kernel
-theorem h84 : remainder u84 [240,289] = true := by decide +kernel
-theorem v326 : Good u326 := by decide +kernel
-theorem h181 : remainder u181 [384] = true := by decide +kernel
-theorem v368 : Good u368 := by decide +kernel
-theorem h65 : remainder u65 [192,240,145,193] = true := by decide +kernel
-theorem h93 : remainder u93 [288] = true := by decide +kernel
-theorem h152 : remainder u152 [384,528,336] = true := by decide +kernel
-theorem h127 : remainder u127 [288] = true := by decide +kernel
-theorem v53 : Good u53 := by decide +kernel
-theorem v244 : Good u244 := by decide +kernel
-theorem v293 : Good u293 := by decide +kernel
-theorem v256 : Good u256 := by decide +kernel
-theorem h29 : remainder u29 [288] = true := by decide +kernel
-theorem v348 : Good u348 := by decide +kernel
-theorem v259 : Good u259 := by decide +kernel
-theorem v349 : Good u349 := by decide +kernel
-theorem v278 : Good u278 := by decide +kernel
-theorem v435 : Good u435 := by decide +kernel
-theorem v511 : Good u511 := by decide +kernel
-theorem v516 : Good u516 := by decide +kernel
-theorem v414 : Good u414 := by decide +kernel
-theorem v475 : Good u475 := by decide +kernel
-theorem v449 : Good u449 := by decide +kernel
-theorem v452 : Good u452 := by decide +kernel
-theorem v15 : Good u15 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
-end
-
-section
-namespace OMA.WeirdEleven.ShortTable
-theorem h299 : remainder u299 [384] = true := by decide +kernel
-theorem h116 : remainder u116 [240,288,241,336] = true := by decide +kernel
-theorem h209 : remainder u209 [432,384] = true := by decide +kernel
-theorem h107 : remainder u107 [288] = true := by decide +kernel
-theorem v193 : Good u193 := by decide +kernel
-theorem h295 : remainder u295 [384,576,624,672,720] = true := by decide +kernel
-theorem v303 : Good u303 := by decide +kernel
-theorem h149 : remainder u149 [288,384] = true := by decide +kernel
-theorem h174 : remainder u174 [528,480] = true := by decide +kernel
-theorem h57 : remainder u57 [192,145,193,240,241,194,147] = true := by decide +kernel
-theorem v351 : Good u351 := by decide +kernel
-theorem v184 : Good u184 := by decide +kernel
-theorem h50 : remainder u50 [240,241,288,242] = true := by decide +kernel
-theorem v171 : Good u171 := by decide +kernel
-theorem v272 : Good u272 := by decide +kernel
-theorem v360 : Good u360 := by decide +kernel
-theorem v281 : Good u281 := by decide +kernel
-theorem v246 : Good u246 := by decide +kernel
-theorem v61 : Good u61 := by decide +kernel
-theorem h72 : remainder u72 [288] = true := by decide +kernel
-theorem v317 : Good u317 := by decide +kernel
-theorem v287 : Good u287 := by decide +kernel
-theorem v380 : Good u380 := by decide +kernel
-theorem v474 : Good u474 := by decide +kernel
-theorem v498 : Good u498 := by decide +kernel
-theorem v440 : Good u440 := by decide +kernel
-theorem v484 : Good u484 := by decide +kernel
-theorem v514 : Good u514 := by decide +kernel
-theorem v410 : Good u410 := by decide +kernel
-theorem v519 : Good u519 := by decide +kernel
-theorem v395 : Good u395 := by decide +kernel
-theorem v423 : Good u423 := by decide +kernel
-theorem v432 : Good u432 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
-end
-
-section
-namespace OMA.WeirdEleven.ShortTable
-theorem h5 : remainder u5 [48,96] = true := by decide +kernel
-theorem v167 : Good u167 := by decide +kernel
-theorem h242 : remainder u242 [720] = true := by decide +kernel
-theorem h80 : remainder u80 [288,336] = true := by decide +kernel
-theorem v334 : Good u334 := by decide +kernel
-theorem v336 : Good u336 := by decide +kernel
 theorem v144 : Good u144 := by decide +kernel
-theorem h218 : remainder u218 [912,864] = true := by decide +kernel
-theorem h170 : remainder u170 [480] = true := by decide +kernel
-theorem v345 : Good u345 := by decide +kernel
-theorem h24 : remainder u24 [96] = true := by decide +kernel
-theorem v34 : Good u34 := by decide +kernel
-theorem h71 : remainder u71 [288,336] = true := by decide +kernel
-theorem v87 : Good u87 := by decide +kernel
-theorem v290 : Good u290 := by decide +kernel
-theorem v291 : Good u291 := by decide +kernel
-theorem v257 : Good u257 := by decide +kernel
-theorem v165 : Good u165 := by decide +kernel
-theorem v363 : Good u363 := by decide +kernel
-theorem v249 : Good u249 := by decide +kernel
-theorem v292 : Good u292 := by decide +kernel
-theorem v383 : Good u383 := by decide +kernel
-theorem v382 : Good u382 := by decide +kernel
-theorem v472 : Good u472 := by decide +kernel
-theorem v439 : Good u439 := by decide +kernel
-theorem v496 : Good u496 := by decide +kernel
-theorem v507 : Good u507 := by decide +kernel
-theorem v513 : Good u513 := by decide +kernel
-theorem v408 : Good u408 := by decide +kernel
-theorem v433 : Good u433 := by decide +kernel
-theorem v521 : Good u521 := by decide +kernel
-theorem v426 : Good u426 := by decide +kernel
-theorem v387 : Good u387 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
-end
-
-section
-namespace OMA.WeirdEleven.ShortTable
-theorem v342 : Good u342 := by decide +kernel
-theorem h30 : remainder u30 [240,288] = true := by decide +kernel
-theorem h241 : remainder u241 [672,720,768] = true := by decide +kernel
-theorem v166 : Good u166 := by decide +kernel
-theorem h43 : remainder u43 [240] = true := by decide +kernel
-theorem h55 : remainder u55 [240] = true := by decide +kernel
-theorem v163 : Good u163 := by decide +kernel
-theorem h60 : remainder u60 [192,193] = true := by decide +kernel
-theorem v203 : Good u203 := by decide +kernel
-theorem v90 : Good u90 := by decide +kernel
-theorem v224 : Good u224 := by decide +kernel
-theorem v139 : Good u139 := by decide +kernel
-theorem v264 : Good u264 := by decide +kernel
-theorem v327 : Good u327 := by decide +kernel
-theorem v188 : Good u188 := by decide +kernel
-theorem h20 : remainder u20 [144] = true := by decide +kernel
-theorem v381 : Good u381 := by decide +kernel
-theorem v154 : Good u154 := by decide +kernel
-theorem v254 : Good u254 := by decide +kernel
-theorem v81 : Good u81 := by decide +kernel
-theorem v228 : Good u228 := by decide +kernel
-theorem v274 : Good u274 := by decide +kernel
-theorem v355 : Good u355 := by decide +kernel
-theorem v459 : Good u459 := by decide +kernel
-theorem v460 : Good u460 := by decide +kernel
-theorem v494 : Good u494 := by decide +kernel
-theorem v486 : Good u486 := by decide +kernel
-theorem v473 : Good u473 := by decide +kernel
-theorem v412 : Good u412 := by decide +kernel
-theorem v405 : Good u405 := by decide +kernel
-theorem v447 : Good u447 := by decide +kernel
-theorem v424 : Good u424 := by decide +kernel
-theorem v455 : Good u455 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
-end
-
-section
-namespace OMA.WeirdEleven.ShortTable
-theorem h318 : remainder u318 [6720,6816,6576,6624,6672,6864,6480,6432,6912,6384,6336,7008,6288,7056,6144,6096,7104,6000,7152,5952,7248,5856,7296,5712,5760,5664,5616,5568,7488,7536,7584,5520,5424,7632,7680,7728,5376,7776,7824,7920,5280,5232,7968,5088,5136,8064,5040,8160] = true := by decide +kernel
-theorem v45 : Good u45 := by decide +kernel
-theorem h321 : remainder u321 [1344,1392,1488] = true := by decide +kernel
-theorem h97 : remainder u97 [288,384,289,480] = true := by decide +kernel
-theorem v222 : Good u222 := by decide +kernel
-theorem v31 : Good u31 := by decide +kernel
-theorem v128 : Good u128 := by decide +kernel
-theorem h2 : remainder u2 [48,96,97,50,49,144,98] = true := by decide +kernel
-theorem h35 : remainder u35 [240] = true := by decide +kernel
-theorem h47 : remainder u47 [240,288,241,289] = true := by decide +kernel
-theorem h104 : remainder u104 [288] = true := by decide +kernel
-theorem v197 : Good u197 := by decide +kernel
-theorem h48 : remainder u48 [240,288] = true := by decide +kernel
-theorem h18 : remainder u18 [144,192,145,146,193,194,240,147] = true := by decide +kernel
-theorem v201 : Good u201 := by decide +kernel
-theorem v375 : Good u375 := by decide +kernel
-theorem h75 : remainder u75 [288] = true := by decide +kernel
-theorem v285 : Good u285 := by decide +kernel
-theorem v339 : Good u339 := by decide +kernel
-theorem v353 : Good u353 := by decide +kernel
-theorem v219 : Good u219 := by decide +kernel
-theorem v359 : Good u359 := by decide +kernel
-theorem v314 : Good u314 := by decide +kernel
-theorem v271 : Good u271 := by decide +kernel
-theorem v497 : Good u497 := by decide +kernel
-theorem v442 : Good u442 := by decide +kernel
-theorem v481 : Good u481 := by decide +kernel
-theorem v457 : Good u457 := by decide +kernel
-theorem v416 : Good u416 := by decide +kernel
-theorem v520 : Good u520 := by decide +kernel
-theorem v427 : Good u427 := by decide +kernel
-theorem v454 : Good u454 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
-end
-
-section
-namespace OMA.WeirdEleven.ShortTable
-theorem h332 : remainder u332 [1488,1392,1536] = true := by decide +kernel
-theorem h172 : remainder u172 [480,384,528,576,624,672,768] = true := by decide +kernel
-theorem h156 : remainder u156 [384,480,528,576,624,672,720,768,385,433,481,816,529] = true := by decide +kernel
-theorem h159 : remainder u159 [480,528,576,624,433] = true := by decide +kernel
-theorem v210 : Good u210 := by decide +kernel
-theorem h36 : remainder u36 [144] = true := by decide +kernel
-theorem h168 : remainder u168 [432,480,528] = true := by decide +kernel
-theorem v129 : Good u129 := by decide +kernel
-theorem h130 : remainder u130 [240,288] = true := by decide +kernel
-theorem h123 : remainder u123 [240,288] = true := by decide +kernel
-theorem v214 : Good u214 := by decide +kernel
-theorem h94 : remainder u94 [384,432,480,385] = true := by decide +kernel
-theorem v374 : Good u374 := by decide +kernel
-theorem v41 : Good u41 := by decide +kernel
-theorem v227 : Good u227 := by decide +kernel
-theorem v346 : Good u346 := by decide +kernel
-theorem v289 : Good u289 := by decide +kernel
-theorem v134 : Good u134 := by decide +kernel
-theorem v329 : Good u329 := by decide +kernel
-theorem v357 : Good u357 := by decide +kernel
 theorem v186 : Good u186 := by decide +kernel
-theorem v284 : Good u284 := by decide +kernel
-theorem v276 : Good u276 := by decide +kernel
-theorem v467 : Good u467 := by decide +kernel
-theorem v436 : Good u436 := by decide +kernel
-theorem v503 : Good u503 := by decide +kernel
-theorem v506 : Good u506 := by decide +kernel
-theorem v512 : Good u512 := by decide +kernel
-theorem v411 : Good u411 := by decide +kernel
-theorem v464 : Good u464 := by decide +kernel
-theorem v396 : Good u396 := by decide +kernel
-theorem v392 : Good u392 := by decide +kernel
-theorem v385 : Good u385 := by decide +kernel
-end OMA.WeirdEleven.ShortTable
+theorem v135 : Good u135 := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
 end
 
 section
-namespace OMA.WeirdEleven.ShortTable
-theorem v318 : Good u318 := joinKeys u318 [6720,6816,6576,6624,6672,6864,6480,6432,6912,6384,6336,7008,6288,7056,6144,6096,7104,6000,7152,5952,7248,5856,7296,5712,5760,5664,5616,5568,7488,7536,7584,5520,5424,7632,7680,7728,5376,7776,7824,7920,5280,5232,7968,5088,5136,8064,5040,8160] h318 [⟨6720,v411⟩,⟨6816,v412⟩,⟨6576,v408⟩,⟨6624,v409⟩,⟨6672,v410⟩,⟨6864,v413⟩,⟨6480,v407⟩,⟨6432,v406⟩,⟨6912,v414⟩,⟨6384,v405⟩,⟨6336,v404⟩,⟨7008,v415⟩,⟨6288,v403⟩,⟨7056,v416⟩,⟨6144,v402⟩,⟨6096,v401⟩,⟨7104,v417⟩,⟨6000,v400⟩,⟨7152,v418⟩,⟨5952,v399⟩,⟨7248,v419⟩,⟨5856,v398⟩,⟨7296,v420⟩,⟨5712,v396⟩,⟨5760,v397⟩,⟨5664,v395⟩,⟨5616,v394⟩,⟨5568,v393⟩,⟨7488,v421⟩,⟨7536,v422⟩,⟨7584,v423⟩,⟨5520,v392⟩,⟨5424,v391⟩,⟨7632,v424⟩,⟨7680,v425⟩,⟨7728,v426⟩,⟨5376,v390⟩,⟨7776,v427⟩,⟨7824,v428⟩,⟨7920,v429⟩,⟨5280,v389⟩,⟨5232,v388⟩,⟨7968,v430⟩,⟨5088,v386⟩,⟨5136,v387⟩,⟨8064,v431⟩,⟨5040,v385⟩,⟨8160,v432⟩] rfl
-theorem v319 : Good u319 := joinKeys u319 [2592,2544,2640,2496,2688,2448,2736,2784,2832,2880,2400,2976,2352,3072,3168,3216,3264,3312,3408,3504,3600,3648,3696,3744] h319 [⟨2592,v438⟩,⟨2544,v437⟩,⟨2640,v439⟩,⟨2496,v436⟩,⟨2688,v440⟩,⟨2448,v435⟩,⟨2736,v441⟩,⟨2784,v442⟩,⟨2832,v443⟩,⟨2880,v444⟩,⟨2400,v434⟩,⟨2976,v445⟩,⟨2352,v433⟩,⟨3072,v446⟩,⟨3168,v447⟩,⟨3216,v448⟩,⟨3264,v449⟩,⟨3312,v450⟩,⟨3408,v451⟩,⟨3504,v452⟩,⟨3600,v453⟩,⟨3648,v454⟩,⟨3696,v455⟩,⟨3744,v456⟩] rfl
-theorem v320 : Good u320 := joinKeys u320 [1776,1824,1728,1920,1968,1680,2016,2064,2112,2160] h320 [⟨1776,v459⟩,⟨1824,v460⟩,⟨1728,v458⟩,⟨1920,v461⟩,⟨1968,v462⟩,⟨1680,v457⟩,⟨2016,v463⟩,⟨2064,v464⟩,⟨2112,v465⟩,⟨2160,v466⟩] rfl
-theorem v321 : Good u321 := joinKeys u321 [1344,1392,1488] h321 [⟨1344,v467⟩,⟨1392,v468⟩,⟨1488,v469⟩] rfl
-theorem v323 : Good u323 := joinKeys u323 [1248] h323 [⟨1248,v470⟩] rfl
-theorem v332 : Good u332 := joinKeys u332 [1488,1392,1536] h332 [⟨1488,v472⟩,⟨1392,v471⟩,⟨1536,v473⟩] rfl
-theorem v333 : Good u333 := joinKeys u333 [1200] h333 [⟨1200,v474⟩] rfl
-theorem v373 : Good u373 := joinKeys u373 [7248,7296,7008,7056,7104,6816,6672,7536,6576,6720,7584,6432,6480,7632,6336,6288,6240,6144,6096,7728,6000,7776,7824,5904,5952,5856,7920,7968,5760,8016,5712,5664,8160,8256,5568,8352,8400,5520,5424,8496,8640,5376,8688,8784,5280,8880,8928] h373 [⟨7248,v501⟩,⟨7296,v502⟩,⟨7008,v498⟩,⟨7056,v499⟩,⟨7104,v500⟩,⟨6816,v497⟩,⟨6672,v495⟩,⟨7536,v503⟩,⟨6576,v494⟩,⟨6720,v496⟩,⟨7584,v504⟩,⟨6432,v492⟩,⟨6480,v493⟩,⟨7632,v505⟩,⟨6336,v491⟩,⟨6288,v490⟩,⟨6240,v489⟩,⟨6144,v488⟩,⟨6096,v487⟩,⟨7728,v506⟩,⟨6000,v486⟩,⟨7776,v507⟩,⟨7824,v508⟩,⟨5904,v484⟩,⟨5952,v485⟩,⟨5856,v483⟩,⟨7920,v509⟩,⟨7968,v510⟩,⟨5760,v482⟩,⟨8016,v511⟩,⟨5712,v481⟩,⟨5664,v480⟩,⟨8160,v512⟩,⟨8256,v513⟩,⟨5568,v479⟩,⟨8352,v514⟩,⟨8400,v515⟩,⟨5520,v478⟩,⟨5424,v477⟩,⟨8496,v516⟩,⟨8640,v517⟩,⟨5376,v476⟩,⟨8688,v518⟩,⟨8784,v519⟩,⟨5280,v475⟩,⟨8880,v520⟩,⟨8928,v521⟩] rfl
-theorem v233 : Good u233 := joinKeys u233 [576,624,672,768,864,912,816,960,1008,1056,1104,1200,1248,1344] h233 [⟨576,v318⟩,⟨624,v319⟩,⟨672,v320⟩,⟨768,v321⟩,⟨864,v323⟩,⟨912,v324⟩,⟨816,v322⟩,⟨960,v325⟩,⟨1008,v326⟩,⟨1056,v327⟩,⟨1104,v328⟩,⟨1200,v329⟩,⟨1248,v330⟩,⟨1344,v331⟩] rfl
-theorem v236 : Good u236 := joinKeys u236 [528,576,624,720,672,768,816,864,912,960] h236 [⟨528,v332⟩,⟨576,v333⟩,⟨624,v334⟩,⟨720,v336⟩,⟨672,v335⟩,⟨768,v337⟩,⟨816,v338⟩,⟨864,v339⟩,⟨912,v340⟩,⟨960,v341⟩] rfl
-theorem v238 : Good u238 := joinKeys u238 [576,672,624,720,768,816,864,912] h238 [⟨576,v342⟩,⟨672,v344⟩,⟨624,v343⟩,⟨720,v345⟩,⟨768,v346⟩,⟨816,v347⟩,⟨864,v348⟩,⟨912,v349⟩] rfl
-theorem v240 : Good u240 := joinKeys u240 [624,672,720,768,816,864] h240 [⟨624,v350⟩,⟨672,v351⟩,⟨720,v352⟩,⟨768,v353⟩,⟨816,v354⟩,⟨864,v355⟩] rfl
-theorem v241 : Good u241 := joinKeys u241 [672,720,768] h241 [⟨672,v356⟩,⟨720,v357⟩,⟨768,v358⟩] rfl
-theorem v242 : Good u242 := joinKeys u242 [720] h242 [⟨720,v359⟩] rfl
-theorem v251 : Good u251 := joinKeys u251 [576,528,624] h251 [⟨576,v361⟩,⟨528,v360⟩,⟨624,v362⟩] rfl
-theorem v252 : Good u252 := joinKeys u252 [576,624] h252 [⟨576,v363⟩,⟨624,v364⟩] rfl
-theorem v260 : Good u260 := joinKeys u260 [480,528] h260 [⟨480,v365⟩,⟨528,v366⟩] rfl
-theorem v277 : Good u277 := joinKeys u277 [480,528,576,624] h277 [⟨480,v367⟩,⟨528,v368⟩,⟨576,v369⟩,⟨624,v370⟩] rfl
-theorem v279 : Good u279 := joinKeys u279 [528] h279 [⟨528,v371⟩] rfl
-theorem v280 : Good u280 := joinKeys u280 [576] h280 [⟨576,v372⟩] rfl
-theorem v295 : Good u295 := joinKeys u295 [384,576,624,672,720] h295 [⟨384,v373⟩,⟨576,v374⟩,⟨624,v375⟩,⟨672,v376⟩,⟨720,v377⟩] rfl
-theorem v296 : Good u296 := joinKeys u296 [384,576,624] h296 [⟨384,v378⟩,⟨576,v379⟩,⟨624,v380⟩] rfl
-theorem v299 : Good u299 := joinKeys u299 [384] h299 [⟨384,v381⟩] rfl
-theorem v308 : Good u308 := joinKeys u308 [624] h308 [⟨624,v382⟩] rfl
-theorem v315 : Good u315 := joinKeys u315 [624,576] h315 [⟨624,v384⟩,⟨576,v383⟩] rfl
-theorem v156 : Good u156 := joinKeys u156 [384,480,528,576,624,672,720,768,385,433,481,816,529] h156 [⟨384,v233⟩,⟨480,v236⟩,⟨528,v238⟩,⟨576,v240⟩,⟨624,v241⟩,⟨672,v242⟩,⟨720,v243⟩,⟨768,v244⟩,⟨385,v234⟩,⟨433,v235⟩,⟨481,v237⟩,⟨816,v245⟩,⟨529,v239⟩] rfl
-theorem v157 : Good u157 := joinKeys u157 [384,480,576,528] h157 [⟨384,v246⟩,⟨480,v247⟩,⟨576,v249⟩,⟨528,v248⟩] rfl
-theorem v159 : Good u159 := joinKeys u159 [480,528,576,624,433] h159 [⟨480,v251⟩,⟨528,v252⟩,⟨576,v253⟩,⟨624,v254⟩,⟨433,v250⟩] rfl
-theorem v162 : Good u162 := joinKeys u162 [528] h162 [⟨528,v255⟩] rfl
-theorem v164 : Good u164 := joinKeys u164 [480,384,528,576] h164 [⟨480,v257⟩,⟨384,v256⟩,⟨528,v258⟩,⟨576,v259⟩] rfl
-theorem v168 : Good u168 := joinKeys u168 [432,480,528] h168 [⟨432,v260⟩,⟨480,v261⟩,⟨528,v262⟩] rfl
-theorem v170 : Good u170 := joinKeys u170 [480] h170 [⟨480,v263⟩] rfl
-theorem v172 : Good u172 := joinKeys u172 [480,384,528,576,624,672,768] h172 [⟨480,v265⟩,⟨384,v264⟩,⟨528,v266⟩,⟨576,v267⟩,⟨624,v268⟩,⟨672,v269⟩,⟨768,v270⟩] rfl
-theorem v173 : Good u173 := joinKeys u173 [480] h173 [⟨480,v271⟩] rfl
-theorem v174 : Good u174 := joinKeys u174 [528,480] h174 [⟨528,v273⟩,⟨480,v272⟩] rfl
-theorem v178 : Good u178 := joinKeys u178 [384,480,528] h178 [⟨384,v274⟩,⟨480,v275⟩,⟨528,v276⟩] rfl
-theorem v180 : Good u180 := joinKeys u180 [384,480,528,576,385] h180 [⟨384,v277⟩,⟨480,v279⟩,⟨528,v280⟩,⟨576,v281⟩,⟨385,v278⟩] rfl
-theorem v181 : Good u181 := joinKeys u181 [384] h181 [⟨384,v282⟩] rfl
-theorem v185 : Good u185 := joinKeys u185 [384] h185 [⟨384,v283⟩] rfl
-theorem v192 : Good u192 := joinKeys u192 [384,336,288,432,576] h192 [⟨384,v286⟩,⟨336,v285⟩,⟨288,v284⟩,⟨432,v287⟩,⟨576,v288⟩] rfl
-theorem v194 : Good u194 := joinKeys u194 [336,384,288,576] h194 [⟨336,v290⟩,⟨384,v291⟩,⟨288,v289⟩,⟨576,v292⟩] rfl
-theorem v196 : Good u196 := joinKeys u196 [384,336] h196 [⟨384,v294⟩,⟨336,v293⟩] rfl
-theorem v198 : Good u198 := joinKeys u198 [288,336,384] h198 [⟨288,v295⟩,⟨336,v296⟩,⟨384,v297⟩] rfl
-theorem v199 : Good u199 := joinKeys u199 [288] h199 [⟨288,v298⟩] rfl
-theorem v200 : Good u200 := joinKeys u200 [336,384] h200 [⟨336,v299⟩,⟨384,v300⟩] rfl
-theorem v202 : Good u202 := joinKeys u202 [288] h202 [⟨288,v301⟩] rfl
-theorem v204 : Good u204 := joinKeys u204 [336] h204 [⟨336,v302⟩] rfl
-theorem v206 : Good u206 := joinKeys u206 [288] h206 [⟨288,v303⟩] rfl
-theorem v208 : Good u208 := joinKeys u208 [672,816] h208 [⟨672,v304⟩,⟨816,v305⟩] rfl
-theorem v209 : Good u209 := joinKeys u209 [432,384] h209 [⟨432,v307⟩,⟨384,v306⟩] rfl
-theorem v212 : Good u212 := joinKeys u212 [336,384,432] h212 [⟨336,v308⟩,⟨384,v309⟩,⟨432,v310⟩] rfl
-theorem v213 : Good u213 := joinKeys u213 [384] h213 [⟨384,v311⟩] rfl
-theorem v215 : Good u215 := joinKeys u215 [288] h215 [⟨288,v312⟩] rfl
-theorem v218 : Good u218 := joinKeys u218 [912,864] h218 [⟨912,v314⟩,⟨864,v313⟩] rfl
-theorem v220 : Good u220 := joinKeys u220 [384,528,576] h220 [⟨384,v315⟩,⟨528,v316⟩,⟨576,v317⟩] rfl
-theorem v91 : Good u91 := joinKeys u91 [288,384,289,480,528,385,290,433] h91 [⟨288,v156⟩,⟨384,v159⟩,⟨289,v157⟩,⟨480,v162⟩,⟨528,v163⟩,⟨385,v160⟩,⟨290,v158⟩,⟨433,v161⟩] rfl
-theorem v92 : Good u92 := joinKeys u92 [288,384,289] h92 [⟨288,v164⟩,⟨384,v166⟩,⟨289,v165⟩] rfl
-theorem v93 : Good u93 := joinKeys u93 [288] h93 [⟨288,v167⟩] rfl
-theorem v94 : Good u94 := joinKeys u94 [384,432,480,385] h94 [⟨384,v168⟩,⟨432,v170⟩,⟨480,v171⟩,⟨385,v169⟩] rfl
-theorem v97 : Good u97 := joinKeys u97 [288,384,289,480] h97 [⟨288,v172⟩,⟨384,v174⟩,⟨289,v173⟩,⟨480,v175⟩] rfl
-theorem v98 : Good u98 := joinKeys u98 [288] h98 [⟨288,v176⟩] rfl
-theorem v99 : Good u99 := joinKeys u99 [384] h99 [⟨384,v177⟩] rfl
-theorem v101 : Good u101 := joinKeys u101 [288,384] h101 [⟨288,v178⟩,⟨384,v179⟩] rfl
-theorem v103 : Good u103 := joinKeys u103 [288,289,384] h103 [⟨288,v180⟩,⟨289,v181⟩,⟨384,v182⟩] rfl
-theorem v104 : Good u104 := joinKeys u104 [288] h104 [⟨288,v183⟩] rfl
-theorem v106 : Good u106 := joinKeys u106 [384] h106 [⟨384,v184⟩] rfl
-theorem v107 : Good u107 := joinKeys u107 [288] h107 [⟨288,v185⟩] rfl
-theorem v110 : Good u110 := joinKeys u110 [1056,768] h110 [⟨1056,v187⟩,⟨768,v186⟩] rfl
-theorem v111 : Good u111 := joinKeys u111 [768,864,720] h111 [⟨768,v189⟩,⟨864,v190⟩,⟨720,v188⟩] rfl
-theorem v112 : Good u112 := joinKeys u112 [768] h112 [⟨768,v191⟩] rfl
-theorem v114 : Good u114 := joinKeys u114 [240,192,288,193,241,336] h114 [⟨240,v194⟩,⟨192,v192⟩,⟨288,v196⟩,⟨193,v193⟩,⟨241,v195⟩,⟨336,v197⟩] rfl
-theorem v116 : Good u116 := joinKeys u116 [240,288,241,336] h116 [⟨240,v198⟩,⟨288,v200⟩,⟨241,v199⟩,⟨336,v201⟩] rfl
-theorem v117 : Good u117 := joinKeys u117 [240,288] h117 [⟨240,v202⟩,⟨288,v203⟩] rfl
-theorem v119 : Good u119 := joinKeys u119 [288] h119 [⟨288,v204⟩] rfl
-theorem v122 : Good u122 := joinKeys u122 [240] h122 [⟨240,v205⟩] rfl
-theorem v123 : Good u123 := joinKeys u123 [240,288] h123 [⟨240,v206⟩,⟨288,v207⟩] rfl
-theorem v125 : Good u125 := joinKeys u125 [288,192,336,384] h125 [⟨288,v209⟩,⟨192,v208⟩,⟨336,v210⟩,⟨384,v211⟩] rfl
-theorem v126 : Good u126 := joinKeys u126 [288,336] h126 [⟨288,v212⟩,⟨336,v213⟩] rfl
-theorem v127 : Good u127 := joinKeys u127 [288] h127 [⟨288,v214⟩] rfl
-theorem v130 : Good u130 := joinKeys u130 [240,288] h130 [⟨240,v215⟩,⟨288,v216⟩] rfl
-theorem v133 : Good u133 := joinKeys u133 [240] h133 [⟨240,v217⟩] rfl
-theorem v136 : Good u136 := joinKeys u136 [384] h136 [⟨384,v218⟩] rfl
-theorem v137 : Good u137 := joinKeys u137 [288] h137 [⟨288,v219⟩] rfl
-theorem v138 : Good u138 := joinKeys u138 [336,384,337] h138 [⟨336,v220⟩,⟨384,v222⟩,⟨337,v221⟩] rfl
-theorem v140 : Good u140 := joinKeys u140 [336] h140 [⟨336,v223⟩] rfl
-theorem v147 : Good u147 := joinKeys u147 [384,336,528] h147 [⟨384,v225⟩,⟨336,v224⟩,⟨528,v226⟩] rfl
-theorem v149 : Good u149 := joinKeys u149 [288,384] h149 [⟨288,v227⟩,⟨384,v228⟩] rfl
-theorem v152 : Good u152 := joinKeys u152 [384,528,336] h152 [⟨384,v230⟩,⟨528,v231⟩,⟨336,v229⟩] rfl
-theorem v153 : Good u153 := joinKeys u153 [384] h153 [⟨384,v232⟩] rfl
-theorem v46 : Good u46 := joinKeys u46 [240,288,241,242,289,384] h46 [⟨240,v91⟩,⟨288,v94⟩,⟨241,v92⟩,⟨242,v93⟩,⟨289,v95⟩,⟨384,v96⟩] rfl
-theorem v47 : Good u47 := joinKeys u47 [240,288,241,289] h47 [⟨240,v97⟩,⟨288,v99⟩,⟨241,v98⟩,⟨289,v100⟩] rfl
-theorem v48 : Good u48 := joinKeys u48 [240,288] h48 [⟨240,v101⟩,⟨288,v102⟩] rfl
-theorem v50 : Good u50 := joinKeys u50 [240,241,288,242] h50 [⟨240,v103⟩,⟨241,v104⟩,⟨288,v106⟩,⟨242,v105⟩] rfl
-theorem v51 : Good u51 := joinKeys u51 [240,241] h51 [⟨240,v107⟩,⟨241,v108⟩] rfl
-theorem v52 : Good u52 := joinKeys u52 [240] h52 [⟨240,v109⟩] rfl
-theorem v54 : Good u54 := joinKeys u54 [528,432,720] h54 [⟨528,v111⟩,⟨432,v110⟩,⟨720,v112⟩] rfl
-theorem v55 : Good u55 := joinKeys u55 [240] h55 [⟨240,v113⟩] rfl
-theorem v57 : Good u57 := joinKeys u57 [192,145,193,240,241,194,147] h57 [⟨192,v116⟩,⟨145,v114⟩,⟨193,v117⟩,⟨240,v119⟩,⟨241,v120⟩,⟨194,v118⟩,⟨147,v115⟩] rfl
-theorem v58 : Good u58 := joinKeys u58 [192,145] h58 [⟨192,v122⟩,⟨145,v121⟩] rfl
-theorem v60 : Good u60 := joinKeys u60 [192,193] h60 [⟨192,v123⟩,⟨193,v124⟩] rfl
-theorem v62 : Good u62 := joinKeys u62 [192,145,193] h62 [⟨192,v126⟩,⟨145,v125⟩,⟨193,v127⟩] rfl
-theorem v64 : Good u64 := joinKeys u64 [192] h64 [⟨192,v128⟩] rfl
-theorem v65 : Good u65 := joinKeys u65 [192,240,145,193] h65 [⟨192,v130⟩,⟨240,v132⟩,⟨145,v129⟩,⟨193,v131⟩] rfl
-theorem v67 : Good u67 := joinKeys u67 [192,240] h67 [⟨192,v133⟩,⟨240,v134⟩] rfl
-theorem v68 : Good u68 := joinKeys u68 [192] h68 [⟨192,v135⟩] rfl
-theorem v69 : Good u69 := joinKeys u69 [240] h69 [⟨240,v136⟩] rfl
-theorem v70 : Good u70 := joinKeys u70 [240] h70 [⟨240,v137⟩] rfl
-theorem v71 : Good u71 := joinKeys u71 [288,336] h71 [⟨288,v138⟩,⟨336,v139⟩] rfl
-theorem v72 : Good u72 := joinKeys u72 [288] h72 [⟨288,v140⟩] rfl
-theorem v73 : Good u73 := joinKeys u73 [336] h73 [⟨336,v141⟩] rfl
-theorem v74 : Good u74 := joinKeys u74 [336] h74 [⟨336,v142⟩] rfl
-theorem v75 : Good u75 := joinKeys u75 [288] h75 [⟨288,v143⟩] rfl
-theorem v77 : Good u77 := joinKeys u77 [384] h77 [⟨384,v144⟩] rfl
-theorem v78 : Good u78 := joinKeys u78 [384] h78 [⟨384,v145⟩] rfl
-theorem v79 : Good u79 := joinKeys u79 [240] h79 [⟨240,v146⟩] rfl
-theorem v80 : Good u80 := joinKeys u80 [288,336] h80 [⟨288,v147⟩,⟨336,v148⟩] rfl
-theorem v84 : Good u84 := joinKeys u84 [240,289] h84 [⟨240,v149⟩,⟨289,v150⟩] rfl
-theorem v85 : Good u85 := joinKeys u85 [288] h85 [⟨288,v151⟩] rfl
-theorem v88 : Good u88 := joinKeys u88 [288,336,384] h88 [⟨288,v152⟩,⟨336,v153⟩,⟨384,v154⟩] rfl
-theorem v89 : Good u89 := joinKeys u89 [336] h89 [⟨336,v155⟩] rfl
-theorem v18 : Good u18 := joinKeys u18 [144,192,145,146,193,194,240,147] h18 [⟨144,v46⟩,⟨192,v50⟩,⟨145,v47⟩,⟨146,v48⟩,⟨193,v51⟩,⟨194,v52⟩,⟨240,v53⟩,⟨147,v49⟩] rfl
-theorem v19 : Good u19 := joinKeys u19 [48,144] h19 [⟨48,v54⟩,⟨144,v55⟩] rfl
-theorem v20 : Good u20 := joinKeys u20 [144] h20 [⟨144,v56⟩] rfl
-theorem v21 : Good u21 := joinKeys u21 [96,145,98,99,192] h21 [⟨96,v57⟩,⟨145,v60⟩,⟨98,v58⟩,⟨99,v59⟩,⟨192,v61⟩] rfl
-theorem v22 : Good u22 := joinKeys u22 [96,145,98] h22 [⟨96,v62⟩,⟨145,v64⟩,⟨98,v63⟩] rfl
-theorem v23 : Good u23 := joinKeys u23 [96,145] h23 [⟨96,v65⟩,⟨145,v66⟩] rfl
-theorem v24 : Good u24 := joinKeys u24 [96] h24 [⟨96,v67⟩] rfl
-theorem v26 : Good u26 := joinKeys u26 [144] h26 [⟨144,v68⟩] rfl
-theorem v28 : Good u28 := joinKeys u28 [240,96,193,241,288] h28 [⟨240,v71⟩,⟨96,v69⟩,⟨193,v70⟩,⟨241,v72⟩,⟨288,v73⟩] rfl
-theorem v29 : Good u29 := joinKeys u29 [288] h29 [⟨288,v74⟩] rfl
-theorem v30 : Good u30 := joinKeys u30 [240,288] h30 [⟨240,v75⟩,⟨288,v76⟩] rfl
-theorem v33 : Good u33 := joinKeys u33 [240,96,145,193,288,241] h33 [⟨240,v80⟩,⟨96,v77⟩,⟨145,v78⟩,⟨193,v79⟩,⟨288,v82⟩,⟨241,v81⟩] rfl
-theorem v35 : Good u35 := joinKeys u35 [240] h35 [⟨240,v83⟩] rfl
-theorem v36 : Good u36 := joinKeys u36 [144] h36 [⟨144,v84⟩] rfl
-theorem v37 : Good u37 := joinKeys u37 [144] h37 [⟨144,v85⟩] rfl
-theorem v40 : Good u40 := joinKeys u40 [240,288,193,145] h40 [⟨240,v88⟩,⟨288,v89⟩,⟨193,v87⟩,⟨145,v86⟩] rfl
-theorem v43 : Good u43 := joinKeys u43 [240] h43 [⟨240,v90⟩] rfl
-theorem v0 : Good u0 := joinKeys u0 [0,48,49,1,50,51,96,3,52,98] h0 [⟨0,v18⟩,⟨48,v21⟩,⟨49,v22⟩,⟨1,v19⟩,⟨50,v23⟩,⟨51,v24⟩,⟨96,v26⟩,⟨3,v20⟩,⟨52,v25⟩,⟨98,v27⟩] rfl
-theorem v1 : Good u1 := joinKeys u1 [48,50,49,51,96] h1 [⟨48,v28⟩,⟨50,v30⟩,⟨49,v29⟩,⟨51,v31⟩,⟨96,v32⟩] rfl
-theorem v2 : Good u2 := joinKeys u2 [48,96,97,50,49,144,98] h2 [⟨48,v33⟩,⟨96,v36⟩,⟨97,v37⟩,⟨50,v35⟩,⟨49,v34⟩,⟨144,v39⟩,⟨98,v38⟩] rfl
-theorem v3 : Good u3 := joinKeys u3 [48,50,144] h3 [⟨48,v40⟩,⟨50,v41⟩,⟨144,v42⟩] rfl
-theorem v5 : Good u5 := joinKeys u5 [48,96] h5 [⟨48,v43⟩,⟨96,v44⟩] rfl
-theorem v6 : Good u6 := joinKeys u6 [48] h6 [⟨48,v45⟩] rfl
-theorem row1 : shortRoot 20000 1 OMA.WeirdEleven.Replay.wide = true := result 1 v0
-theorem row2 : shortRoot 20000 2 OMA.WeirdEleven.Replay.wide = true := result 2 v1
-theorem row3 : shortRoot 20000 3 OMA.WeirdEleven.Replay.wide = true := result 3 v2
-theorem row4 : shortRoot 20000 4 OMA.WeirdEleven.Replay.wide = true := result 4 v3
-theorem row5 : shortRoot 20000 5 OMA.WeirdEleven.Replay.wide = true := result 5 v4
-theorem row6 : shortRoot 20000 6 OMA.WeirdEleven.Replay.wide = true := result 6 v5
-theorem row7 : shortRoot 20000 7 OMA.WeirdEleven.Replay.wide = true := result 7 v6
-theorem row8 : shortRoot 20000 8 OMA.WeirdEleven.Replay.wide = true := result 8 v7
-theorem row9 : shortRoot 20000 9 OMA.WeirdEleven.Replay.wide = true := result 9 v8
-theorem row10 : shortRoot 20000 10 OMA.WeirdEleven.Replay.wide = true := result 10 v9
-theorem row11 : shortRoot 20000 11 OMA.WeirdEleven.Replay.wide = true := result 11 v10
-theorem row12 : shortRoot 20000 12 OMA.WeirdEleven.Replay.wide = true := result 12 v11
-theorem row13 : shortRoot 20000 13 OMA.WeirdEleven.Replay.wide = true := result 13 v12
-theorem row14 : shortRoot 20000 14 OMA.WeirdEleven.Replay.wide = true := result 14 v13
-theorem row15 : shortRoot 20000 15 OMA.WeirdEleven.Replay.wide = true := result 15 v14
-theorem row16 : shortRoot 20000 16 OMA.WeirdEleven.Replay.wide = true := result 16 v15
-theorem row17 : shortRoot 20000 17 OMA.WeirdEleven.Replay.wide = true := result 17 v16
-theorem row18 : shortRoot 20000 18 OMA.WeirdEleven.Replay.wide = true := result 18 v17
+namespace OMA.WeirdTen.CombinedEleven
+theorem h131 : remainder u131 [672,720] = true := by decide +kernel
+theorem h153 : remainder u153 [480,576,528,624] = true := by decide +kernel
+theorem v187 : Good u187 := by decide +kernel
+theorem h87 : remainder u87 [288] = true := by decide +kernel
+theorem v217 : Good u217 := by decide +kernel
+theorem h63 : remainder u63 [288,384] = true := by decide +kernel
+theorem h112 : remainder u112 [336,384] = true := by decide +kernel
+theorem v59 : Good u59 := by decide +kernel
+theorem h83 : remainder u83 [240,288] = true := by decide +kernel
+theorem v191 : Good u191 := by decide +kernel
+theorem v192 : Good u192 := by decide +kernel
+theorem v158 : Good u158 := by decide +kernel
+theorem v201 : Good u201 := by decide +kernel
+theorem v14 : Good u14 := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
+end
+
+section
+namespace OMA.WeirdTen.CombinedEleven
+theorem v108 : Good u108 := by decide +kernel
+theorem h107 : remainder u107 [288,336] = true := by decide +kernel
+theorem v104 : Good u104 := by decide +kernel
+theorem h129 : remainder u129 [576,624,720,672,768,816,864] = true := by decide +kernel
+theorem v48 : Good u48 := by decide +kernel
+theorem v180 : Good u180 := by decide +kernel
+theorem h38 : remainder u38 [240,241,288] = true := by decide +kernel
+theorem h155 : remainder u155 [576] = true := by decide +kernel
+theorem v4 : Good u4 := by decide +kernel
+theorem v199 : Good u199 := by decide +kernel
+theorem v218 : Good u218 := by decide +kernel
+theorem v176 : Good u176 := by decide +kernel
+theorem v126 : Good u126 := by decide +kernel
+theorem v7 : Good u7 := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
+end
+
+section
+namespace OMA.WeirdTen.CombinedEleven
+theorem h1 : remainder u1 [48,50,49] = true := by decide +kernel
+theorem h92 : remainder u92 [528] = true := by decide +kernel
+theorem h85 : remainder u85 [336] = true := by decide +kernel
+theorem h81 : remainder u81 [336] = true := by decide +kernel
+theorem h86 : remainder u86 [384] = true := by decide +kernel
+theorem v111 : Good u111 := by decide +kernel
+theorem v189 : Good u189 := by decide +kernel
+theorem v149 : Good u149 := by decide +kernel
+theorem v113 : Good u113 := by decide +kernel
+theorem h30 : remainder u30 [144] = true := by decide +kernel
+theorem v150 : Good u150 := by decide +kernel
+theorem v185 : Good u185 := by decide +kernel
+theorem v128 : Good u128 := by decide +kernel
+theorem v8 : Good u8 := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
+end
+
+section
+namespace OMA.WeirdTen.CombinedEleven
+theorem h89 : remainder u89 [384,480] = true := by decide +kernel
+theorem h90 : remainder u90 [480,528,576,624] = true := by decide +kernel
+theorem v100 : Good u100 := by decide +kernel
+theorem h18 : remainder u18 [144,192,145,193,146,240] = true := by decide +kernel
+theorem v173 : Good u173 := by decide +kernel
+theorem v190 : Good u190 := by decide +kernel
+theorem v181 : Good u181 := by decide +kernel
+theorem v116 : Good u116 := by decide +kernel
+theorem h97 : remainder u97 [480] = true := by decide +kernel
+theorem v205 : Good u205 := by decide +kernel
+theorem v109 : Good u109 := by decide +kernel
+theorem v20 : Good u20 := by decide +kernel
+theorem v125 : Good u125 := by decide +kernel
+theorem v12 : Good u12 := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
+end
+
+section
+namespace OMA.WeirdTen.CombinedEleven
+theorem v71 : Good u71 := by decide +kernel
+theorem h23 : remainder u23 [96] = true := by decide +kernel
+theorem v42 : Good u42 := by decide +kernel
+theorem h110 : remainder u110 [288,336,384] = true := by decide +kernel
+theorem v41 : Good u41 := by decide +kernel
+theorem v212 : Good u212 := by decide +kernel
+theorem v31 : Good u31 := by decide +kernel
+theorem v55 : Good u55 := by decide +kernel
+theorem v84 : Good u84 := by decide +kernel
+theorem v34 : Good u34 := by decide +kernel
+theorem h25 : remainder u25 [144] = true := by decide +kernel
+theorem v57 : Good u57 := by decide +kernel
+theorem v151 : Good u151 := by decide +kernel
+theorem v17 : Good u17 := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
+end
+
+section
+namespace OMA.WeirdTen.CombinedEleven
+theorem h146 : remainder u146 [480] = true := by decide +kernel
+theorem h94 : remainder u94 [480,384,528] = true := by decide +kernel
+theorem v27 : Good u27 := by decide +kernel
+theorem v142 : Good u142 := by decide +kernel
+theorem h26 : remainder u26 [240,96,193,288] = true := by decide +kernel
+theorem v171 : Good u171 := by decide +kernel
+theorem v172 : Good u172 := by decide +kernel
+theorem v95 : Good u95 := by decide +kernel
+theorem h22 : remainder u22 [96,145] = true := by decide +kernel
+theorem v184 : Good u184 := by decide +kernel
+theorem v98 : Good u98 := by decide +kernel
+theorem v204 : Good u204 := by decide +kernel
+theorem v136 : Good u136 := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
+end
+
+section
+namespace OMA.WeirdTen.CombinedEleven
+theorem v72 : Good u72 := by decide +kernel
+theorem h102 : remainder u102 [384,480,528,576] = true := by decide +kernel
+theorem v163 : Good u163 := by decide +kernel
+theorem v178 : Good u178 := by decide +kernel
+theorem v170 : Good u170 := by decide +kernel
+theorem v79 : Good u79 := by decide +kernel
+theorem v52 : Good u52 := by decide +kernel
+theorem h60 : remainder u60 [240] = true := by decide +kernel
+theorem h115 : remainder u115 [336] = true := by decide +kernel
+theorem v156 : Good u156 := by decide +kernel
+theorem v175 : Good u175 := by decide +kernel
+theorem v210 : Good u210 := by decide +kernel
+theorem v137 : Good u137 := by decide +kernel
+theorem v15 : Good u15 := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
+end
+
+section
+namespace OMA.WeirdTen.CombinedEleven
+theorem h139 : remainder u139 [576] = true := by decide +kernel
+theorem h47 : remainder u47 [192,145] = true := by decide +kernel
+theorem h76 : remainder u76 [240] = true := by decide +kernel
+theorem v188 : Good u188 := by decide +kernel
+theorem h80 : remainder u80 [240] = true := by decide +kernel
+theorem h45 : remainder u45 [192] = true := by decide +kernel
+theorem v169 : Good u169 := by decide +kernel
+theorem h37 : remainder u37 [240] = true := by decide +kernel
+theorem v202 : Good u202 := by decide +kernel
+theorem v40 : Good u40 := by decide +kernel
+theorem v197 : Good u197 := by decide +kernel
+theorem v216 : Good u216 := by decide +kernel
+theorem v123 : Good u123 := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
+end
+
+section
+namespace OMA.WeirdTen.CombinedEleven
+theorem v118 : Good u118 := by decide +kernel
+theorem h154 : remainder u154 [528] = true := by decide +kernel
+theorem h130 : remainder u130 [672,624,720,768,816] = true := by decide +kernel
+theorem h138 : remainder u138 [528,576,624] = true := by decide +kernel
+theorem v93 : Good u93 := by decide +kernel
+theorem h35 : remainder u35 [240,288,241,289,384] = true := by decide +kernel
+theorem v207 : Good u207 := by decide +kernel
+theorem v101 : Good u101 := by decide +kernel
+theorem v6 : Good u6 := by decide +kernel
+theorem v213 : Good u213 := by decide +kernel
+theorem v157 : Good u157 := by decide +kernel
+theorem v143 : Good u143 := by decide +kernel
+theorem h77 : remainder u77 [288] = true := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
+end
+
+section
+namespace OMA.WeirdTen.CombinedEleven
+theorem h106 : remainder u106 [336,384] = true := by decide +kernel
+theorem h33 : remainder u33 [240] = true := by decide +kernel
+theorem h67 : remainder u67 [288,384] = true := by decide +kernel
+theorem h132 : remainder u132 [720] = true := by decide +kernel
+theorem v114 : Good u114 := by decide +kernel
+theorem h74 : remainder u74 [192,240,288,336] = true := by decide +kernel
+theorem h96 : remainder u96 [432,480,528] = true := by decide +kernel
+theorem h68 : remainder u68 [384] = true := by decide +kernel
+theorem v214 : Good u214 := by decide +kernel
+theorem v215 : Good u215 := by decide +kernel
+theorem v141 : Good u141 := by decide +kernel
+theorem v160 : Good u160 := by decide +kernel
+theorem v198 : Good u198 := by decide +kernel
+theorem v13 : Good u13 := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
+end
+
+section
+namespace OMA.WeirdTen.CombinedEleven
+theorem h124 : remainder u124 [912,768,816,672,864,624,960,1008,1056,1104] = true := by decide +kernel
+theorem v24 : Good u24 := by decide +kernel
+theorem v147 : Good u147 := by decide +kernel
+theorem v65 : Good u65 := by decide +kernel
+theorem v133 : Good u133 := by decide +kernel
+theorem v179 : Good u179 := by decide +kernel
+theorem v69 : Good u69 := by decide +kernel
+theorem v168 : Good u168 := by decide +kernel
+theorem v183 : Good u183 := by decide +kernel
+theorem v134 : Good u134 := by decide +kernel
+theorem v159 : Good u159 := by decide +kernel
+theorem h19 : remainder u19 [144,48] = true := by decide +kernel
+theorem v117 : Good u117 := by decide +kernel
+theorem v9 : Good u9 := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
+end
+
+section
+namespace OMA.WeirdTen.CombinedEleven
+theorem v51 : Good u51 := by decide +kernel
+theorem v61 : Good u61 := by decide +kernel
+theorem h161 : remainder u161 [624,672,576,720] = true := by decide +kernel
+theorem v166 : Good u166 := by decide +kernel
+theorem v182 : Good u182 := by decide +kernel
+theorem v50 : Good u50 := by decide +kernel
+theorem v165 : Good u165 := by decide +kernel
+theorem v120 : Good u120 := by decide +kernel
+theorem v54 : Good u54 := by decide +kernel
+theorem v148 : Good u148 := by decide +kernel
+theorem v122 : Good u122 := by decide +kernel
+theorem v78 : Good u78 := by decide +kernel
+theorem v177 : Good u177 := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
+end
+
+section
+namespace OMA.WeirdTen.CombinedEleven
+theorem h62 : remainder u62 [288,384,480,289,528,385] = true := by decide +kernel
+theorem h36 : remainder u36 [240,288] = true := by decide +kernel
+theorem h88 : remainder u88 [384,480,528,576,624,672,720,768,385,481,433,816] = true := by decide +kernel
+theorem v140 : Good u140 := by decide +kernel
+theorem h21 : remainder u21 [96,145,98,192] = true := by decide +kernel
+theorem v105 : Good u105 := by decide +kernel
+theorem v194 : Good u194 := by decide +kernel
+theorem v196 : Good u196 := by decide +kernel
+theorem v91 : Good u91 := by decide +kernel
+theorem v219 : Good u219 := by decide +kernel
+theorem v200 : Good u200 := by decide +kernel
+theorem v152 : Good u152 := by decide +kernel
+theorem v193 : Good u193 := by decide +kernel
+theorem v16 : Good u16 := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
+end
+
+section
+namespace OMA.WeirdTen.CombinedEleven
+theorem h2 : remainder u2 [48,96,97,144] = true := by decide +kernel
+theorem h164 : remainder u164 [384] = true := by decide +kernel
+theorem h49 : remainder u49 [192,240] = true := by decide +kernel
+theorem h5 : remainder u5 [48] = true := by decide +kernel
+theorem h3 : remainder u3 [48] = true := by decide +kernel
+theorem v195 : Good u195 := by decide +kernel
+theorem h53 : remainder u53 [288] = true := by decide +kernel
+theorem v103 : Good u103 := by decide +kernel
+theorem h28 : remainder u28 [240] = true := by decide +kernel
+theorem v203 : Good u203 := by decide +kernel
+theorem v167 : Good u167 := by decide +kernel
+theorem v211 : Good u211 := by decide +kernel
+theorem v145 : Good u145 := by decide +kernel
+theorem v10 : Good u10 := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
+end
+
+section
+namespace OMA.WeirdTen.CombinedEleven
+theorem h162 : remainder u162 [384,576] = true := by decide +kernel
+theorem h58 : remainder u58 [288] = true := by decide +kernel
+theorem h43 : remainder u43 [192,145,240,193,241] = true := by decide +kernel
+theorem h29 : remainder u29 [240,288,193,96] = true := by decide +kernel
+theorem h64 : remainder u64 [384,432,480] = true := by decide +kernel
+theorem h39 : remainder u39 [240] = true := by decide +kernel
+theorem v209 : Good u209 := by decide +kernel
+theorem v208 : Good u208 := by decide +kernel
+theorem v174 : Good u174 := by decide +kernel
+theorem v66 : Good u66 := by decide +kernel
+theorem h73 : remainder u73 [288] = true := by decide +kernel
+theorem v46 : Good u46 := by decide +kernel
+theorem v56 : Good u56 := by decide +kernel
+theorem v11 : Good u11 := by decide +kernel
+end OMA.WeirdTen.CombinedEleven
+end
+
+section
+namespace OMA.WeirdTen.CombinedEleven
+theorem v124 : Good u124 := joinKeys u124 [912,768,816,672,864,624,960,1008,1056,1104] h124 [⟨912,v173⟩,⟨768,v170⟩,⟨816,v171⟩,⟨672,v169⟩,⟨864,v172⟩,⟨624,v168⟩,⟨960,v174⟩,⟨1008,v175⟩,⟨1056,v176⟩,⟨1104,v177⟩] rfl
+theorem v127 : Good u127 := joinKeys u127 [528,720,624,576,672,768,816,864,912] h127 [⟨528,v178⟩,⟨720,v182⟩,⟨624,v180⟩,⟨576,v179⟩,⟨672,v181⟩,⟨768,v183⟩,⟨816,v184⟩,⟨864,v185⟩,⟨912,v186⟩] rfl
+theorem v129 : Good u129 := joinKeys u129 [576,624,720,672,768,816,864] h129 [⟨576,v187⟩,⟨624,v188⟩,⟨720,v190⟩,⟨672,v189⟩,⟨768,v191⟩,⟨816,v192⟩,⟨864,v193⟩] rfl
+theorem v130 : Good u130 := joinKeys u130 [672,624,720,768,816] h130 [⟨672,v195⟩,⟨624,v194⟩,⟨720,v196⟩,⟨768,v197⟩,⟨816,v198⟩] rfl
+theorem v131 : Good u131 := joinKeys u131 [672,720] h131 [⟨672,v199⟩,⟨720,v200⟩] rfl
+theorem v132 : Good u132 := joinKeys u132 [720] h132 [⟨720,v201⟩] rfl
+theorem v138 : Good u138 := joinKeys u138 [528,576,624] h138 [⟨528,v202⟩,⟨576,v203⟩,⟨624,v204⟩] rfl
+theorem v139 : Good u139 := joinKeys u139 [576] h139 [⟨576,v205⟩] rfl
+theorem v146 : Good u146 := joinKeys u146 [480] h146 [⟨480,v206⟩] rfl
+theorem v153 : Good u153 := joinKeys u153 [480,576,528,624] h153 [⟨480,v207⟩,⟨576,v209⟩,⟨528,v208⟩,⟨624,v210⟩] rfl
+theorem v154 : Good u154 := joinKeys u154 [528] h154 [⟨528,v211⟩] rfl
+theorem v155 : Good u155 := joinKeys u155 [576] h155 [⟨576,v212⟩] rfl
+theorem v161 : Good u161 := joinKeys u161 [624,672,576,720] h161 [⟨624,v214⟩,⟨672,v215⟩,⟨576,v213⟩,⟨720,v216⟩] rfl
+theorem v162 : Good u162 := joinKeys u162 [384,576] h162 [⟨384,v217⟩,⟨576,v218⟩] rfl
+theorem v164 : Good u164 := joinKeys u164 [384] h164 [⟨384,v219⟩] rfl
+theorem v88 : Good u88 := joinKeys u88 [384,480,528,576,624,672,720,768,385,481,433,816] h88 [⟨384,v124⟩,⟨480,v127⟩,⟨528,v129⟩,⟨576,v130⟩,⟨624,v131⟩,⟨672,v132⟩,⟨720,v133⟩,⟨768,v134⟩,⟨385,v125⟩,⟨481,v128⟩,⟨433,v126⟩,⟨816,v135⟩] rfl
+theorem v89 : Good u89 := joinKeys u89 [384,480] h89 [⟨384,v136⟩,⟨480,v137⟩] rfl
+theorem v90 : Good u90 := joinKeys u90 [480,528,576,624] h90 [⟨480,v138⟩,⟨528,v139⟩,⟨576,v140⟩,⟨624,v141⟩] rfl
+theorem v92 : Good u92 := joinKeys u92 [528] h92 [⟨528,v142⟩] rfl
+theorem v94 : Good u94 := joinKeys u94 [480,384,528] h94 [⟨480,v144⟩,⟨384,v143⟩,⟨528,v145⟩] rfl
+theorem v96 : Good u96 := joinKeys u96 [432,480,528] h96 [⟨432,v146⟩,⟨480,v147⟩,⟨528,v148⟩] rfl
+theorem v97 : Good u97 := joinKeys u97 [480] h97 [⟨480,v149⟩] rfl
+theorem v99 : Good u99 := joinKeys u99 [384,528,480] h99 [⟨384,v150⟩,⟨528,v152⟩,⟨480,v151⟩] rfl
+theorem v102 : Good u102 := joinKeys u102 [384,480,528,576] h102 [⟨384,v153⟩,⟨480,v154⟩,⟨528,v155⟩,⟨576,v156⟩] rfl
+theorem v106 : Good u106 := joinKeys u106 [336,384] h106 [⟨336,v157⟩,⟨384,v158⟩] rfl
+theorem v107 : Good u107 := joinKeys u107 [288,336] h107 [⟨288,v159⟩,⟨336,v160⟩] rfl
+theorem v110 : Good u110 := joinKeys u110 [288,336,384] h110 [⟨288,v161⟩,⟨336,v162⟩,⟨384,v163⟩] rfl
+theorem v112 : Good u112 := joinKeys u112 [336,384] h112 [⟨336,v164⟩,⟨384,v165⟩] rfl
+theorem v115 : Good u115 := joinKeys u115 [336] h115 [⟨336,v166⟩] rfl
+theorem v121 : Good u121 := joinKeys u121 [384] h121 [⟨384,v167⟩] rfl
+theorem v62 : Good u62 := joinKeys u62 [288,384,480,289,528,385] h62 [⟨288,v88⟩,⟨384,v90⟩,⟨480,v92⟩,⟨289,v89⟩,⟨528,v93⟩,⟨385,v91⟩] rfl
+theorem v63 : Good u63 := joinKeys u63 [288,384] h63 [⟨288,v94⟩,⟨384,v95⟩] rfl
+theorem v64 : Good u64 := joinKeys u64 [384,432,480] h64 [⟨384,v96⟩,⟨432,v97⟩,⟨480,v98⟩] rfl
+theorem v67 : Good u67 := joinKeys u67 [288,384] h67 [⟨288,v99⟩,⟨384,v100⟩] rfl
+theorem v68 : Good u68 := joinKeys u68 [384] h68 [⟨384,v101⟩] rfl
+theorem v70 : Good u70 := joinKeys u70 [288,384,289] h70 [⟨288,v102⟩,⟨384,v104⟩,⟨289,v103⟩] rfl
+theorem v73 : Good u73 := joinKeys u73 [288] h73 [⟨288,v105⟩] rfl
+theorem v74 : Good u74 := joinKeys u74 [192,240,288,336] h74 [⟨192,v106⟩,⟨240,v107⟩,⟨288,v108⟩,⟨336,v109⟩] rfl
+theorem v75 : Good u75 := joinKeys u75 [240,288,241,336] h75 [⟨240,v110⟩,⟨288,v112⟩,⟨241,v111⟩,⟨336,v113⟩] rfl
+theorem v76 : Good u76 := joinKeys u76 [240] h76 [⟨240,v114⟩] rfl
+theorem v77 : Good u77 := joinKeys u77 [288] h77 [⟨288,v115⟩] rfl
+theorem v80 : Good u80 := joinKeys u80 [240] h80 [⟨240,v116⟩] rfl
+theorem v81 : Good u81 := joinKeys u81 [336] h81 [⟨336,v117⟩] rfl
+theorem v82 : Good u82 := joinKeys u82 [288] h82 [⟨288,v118⟩] rfl
+theorem v83 : Good u83 := joinKeys u83 [240,288] h83 [⟨240,v119⟩,⟨288,v120⟩] rfl
+theorem v85 : Good u85 := joinKeys u85 [336] h85 [⟨336,v121⟩] rfl
+theorem v86 : Good u86 := joinKeys u86 [384] h86 [⟨384,v122⟩] rfl
+theorem v87 : Good u87 := joinKeys u87 [288] h87 [⟨288,v123⟩] rfl
+theorem v35 : Good u35 := joinKeys u35 [240,288,241,289,384] h35 [⟨240,v62⟩,⟨288,v64⟩,⟨241,v63⟩,⟨289,v65⟩,⟨384,v66⟩] rfl
+theorem v36 : Good u36 := joinKeys u36 [240,288] h36 [⟨240,v67⟩,⟨288,v68⟩] rfl
+theorem v37 : Good u37 := joinKeys u37 [240] h37 [⟨240,v69⟩] rfl
+theorem v38 : Good u38 := joinKeys u38 [240,241,288] h38 [⟨240,v70⟩,⟨241,v71⟩,⟨288,v72⟩] rfl
+theorem v39 : Good u39 := joinKeys u39 [240] h39 [⟨240,v73⟩] rfl
+theorem v43 : Good u43 := joinKeys u43 [192,145,240,193,241] h43 [⟨192,v75⟩,⟨145,v74⟩,⟨240,v77⟩,⟨193,v76⟩,⟨241,v78⟩] rfl
+theorem v44 : Good u44 := joinKeys u44 [192] h44 [⟨192,v79⟩] rfl
+theorem v45 : Good u45 := joinKeys u45 [192] h45 [⟨192,v80⟩] rfl
+theorem v47 : Good u47 := joinKeys u47 [192,145] h47 [⟨192,v82⟩,⟨145,v81⟩] rfl
+theorem v49 : Good u49 := joinKeys u49 [192,240] h49 [⟨192,v83⟩,⟨240,v84⟩] rfl
+theorem v53 : Good u53 := joinKeys u53 [288] h53 [⟨288,v85⟩] rfl
+theorem v58 : Good u58 := joinKeys u58 [288] h58 [⟨288,v86⟩] rfl
+theorem v60 : Good u60 := joinKeys u60 [240] h60 [⟨240,v87⟩] rfl
+theorem v18 : Good u18 := joinKeys u18 [144,192,145,193,146,240] h18 [⟨144,v35⟩,⟨192,v38⟩,⟨145,v36⟩,⟨193,v39⟩,⟨146,v37⟩,⟨240,v40⟩] rfl
+theorem v19 : Good u19 := joinKeys u19 [144,48] h19 [⟨144,v42⟩,⟨48,v41⟩] rfl
+theorem v21 : Good u21 := joinKeys u21 [96,145,98,192] h21 [⟨96,v43⟩,⟨145,v45⟩,⟨98,v44⟩,⟨192,v46⟩] rfl
+theorem v22 : Good u22 := joinKeys u22 [96,145] h22 [⟨96,v47⟩,⟨145,v48⟩] rfl
+theorem v23 : Good u23 := joinKeys u23 [96] h23 [⟨96,v49⟩] rfl
+theorem v25 : Good u25 := joinKeys u25 [144] h25 [⟨144,v50⟩] rfl
+theorem v26 : Good u26 := joinKeys u26 [240,96,193,288] h26 [⟨240,v53⟩,⟨96,v51⟩,⟨193,v52⟩,⟨288,v54⟩] rfl
+theorem v28 : Good u28 := joinKeys u28 [240] h28 [⟨240,v55⟩] rfl
+theorem v29 : Good u29 := joinKeys u29 [240,288,193,96] h29 [⟨240,v58⟩,⟨288,v59⟩,⟨193,v57⟩,⟨96,v56⟩] rfl
+theorem v30 : Good u30 := joinKeys u30 [144] h30 [⟨144,v60⟩] rfl
+theorem v33 : Good u33 := joinKeys u33 [240] h33 [⟨240,v61⟩] rfl
+theorem v0 : Good u0 := joinKeys u0 [0,48,49,50,1,96,51,3] h0 [⟨0,v18⟩,⟨48,v21⟩,⟨49,v22⟩,⟨50,v23⟩,⟨1,v19⟩,⟨96,v25⟩,⟨51,v24⟩,⟨3,v20⟩] rfl
+theorem v1 : Good u1 := joinKeys u1 [48,50,49] h1 [⟨48,v26⟩,⟨50,v28⟩,⟨49,v27⟩] rfl
+theorem v2 : Good u2 := joinKeys u2 [48,96,97,144] h2 [⟨48,v29⟩,⟨96,v30⟩,⟨97,v31⟩,⟨144,v32⟩] rfl
+theorem v3 : Good u3 := joinKeys u3 [48] h3 [⟨48,v33⟩] rfl
+theorem v5 : Good u5 := joinKeys u5 [48] h5 [⟨48,v34⟩] rfl
+theorem row1 : root 20000 1 OMA.WeirdEleven.Replay.wide = true := result 1 v0
+theorem row2 : root 20000 2 OMA.WeirdEleven.Replay.wide = true := result 2 v1
+theorem row3 : root 20000 3 OMA.WeirdEleven.Replay.wide = true := result 3 v2
+theorem row4 : root 20000 4 OMA.WeirdEleven.Replay.wide = true := result 4 v3
+theorem row5 : root 20000 5 OMA.WeirdEleven.Replay.wide = true := result 5 v4
+theorem row6 : root 20000 6 OMA.WeirdEleven.Replay.wide = true := result 6 v5
+theorem row7 : root 20000 7 OMA.WeirdEleven.Replay.wide = true := result 7 v6
+theorem row8 : root 20000 8 OMA.WeirdEleven.Replay.wide = true := result 8 v7
+theorem row9 : root 20000 9 OMA.WeirdEleven.Replay.wide = true := result 9 v8
+theorem row10 : root 20000 10 OMA.WeirdEleven.Replay.wide = true := result 10 v9
+theorem row11 : root 20000 11 OMA.WeirdEleven.Replay.wide = true := result 11 v10
+theorem row12 : root 20000 12 OMA.WeirdEleven.Replay.wide = true := result 12 v11
+theorem row13 : root 20000 13 OMA.WeirdEleven.Replay.wide = true := result 13 v12
+theorem row14 : root 20000 14 OMA.WeirdEleven.Replay.wide = true := result 14 v13
+theorem row15 : root 20000 15 OMA.WeirdEleven.Replay.wide = true := result 15 v14
+theorem row16 : root 20000 16 OMA.WeirdEleven.Replay.wide = true := result 16 v15
+theorem row17 : root 20000 17 OMA.WeirdEleven.Replay.wide = true := result 17 v16
+theorem row18 : root 20000 18 OMA.WeirdEleven.Replay.wide = true := result 18 v17
 theorem allRows (e : ℕ) (he : 0 < e) (upper : e ≤ 18) :
-    shortRoot 20000 e OMA.WeirdEleven.Replay.wide = true := by
+    root 20000 e OMA.WeirdEleven.Replay.wide = true := by
   interval_cases e
   · exact row1
   · exact row2
@@ -8688,11 +9223,10 @@ theorem allRows (e : ℕ) (he : 0 < e) (upper : e ≤ 18) :
   · exact row16
   · exact row17
   · exact row18
-end OMA.WeirdEleven.ShortTable
+end OMA.WeirdTen.CombinedEleven
 end
 
 section
-theorem OMA.solution :
-    OMA.R_Erdos470_erdos_470_variants_odd_weird_10_pow_21_R1_H1_R2_H4_R1.H2 :=
-  OMA.WeirdEleven.ShortTable.from_short_rows OMA.WeirdEleven.ShortTable.allRows
+theorem OMA.solution : OMA.R_Erdos470_erdos_470_variants_odd_weird_10_pow_21_R1_H1_R2_H4_R1.H2 :=
+  OMA.WeirdTen.CombinedEleven.from_short_rows OMA.WeirdTen.CombinedEleven.allRows
 end
