@@ -6,10 +6,12 @@ import Mathlib
 Source: https://mathoverflow.net/questions/362215
 Credit: @romechenko
 
-For the family z ↦ z² + c, the n-th critical orbit polynomial in c is
-the product of the monic Gleason polynomials over the positive divisors
-of n. The main question asks whether the divisor sum of the logarithms
-of their absolute discriminants, divided by n, is of order log n.
+For z ↦ z² + c, the n-th critical orbit polynomial is the product
+of the monic Gleason polynomials over the positive divisors of n.
+The question asks about the growth of their log-discriminants and,
+in particular, whether the normalized divisor sum is of order log n.
+The statement gives exponential lower and upper bounds in the period
+and a negative answer to the logarithmic growth question.
 -/
 
 open Filter Polynomial
@@ -25,16 +27,21 @@ def IsGleasonSequence (G : ℕ → ℤ[X]) : Prop :=
     ∀ n : ℕ, 0 < n → (G n).Monic ∧
       (∏ d ∈ n.divisors, G d) = criticalOrbit n
 
+noncomputable def logDiscriminant (p : ℤ[X]) : ℝ :=
+  Real.log |(p.discr : ℝ)|
+
 noncomputable def averagedLogDiscriminant (G : ℕ → ℤ[X]) (n : ℕ) : ℝ :=
-  (∑ d ∈ n.divisors, Real.log |(((G d).discr : ℤ) : ℝ)|) / (n : ℝ)
+  (∑ d ∈ n.divisors, logDiscriminant (G d)) / (n : ℝ)
 
 theorem main :
     ∃ G : ℕ → ℤ[X], IsGleasonSequence G ∧
       (∀ n : ℕ, 0 < n → (G n).discr ≠ 0) ∧
-      ∃ lower upper : ℝ, 0 < lower ∧ 0 < upper ∧
-        ∀ᶠ n : ℕ in atTop,
-          lower * Real.log (n : ℝ) ≤ averagedLogDiscriminant G n ∧
-          averagedLogDiscriminant G n ≤ upper * Real.log (n : ℝ) := by
+      (∃ lower upper : ℝ, 0 < lower ∧ 0 < upper ∧
+        ∀ n : ℕ, 3 ≤ n →
+          lower * (2 : ℝ) ^ n ≤ logDiscriminant (G n) ∧
+            logDiscriminant (G n) ≤ upper * (4 : ℝ) ^ n) ∧
+      Tendsto (fun n : ℕ => averagedLogDiscriminant G n / Real.log (n : ℝ))
+        atTop atTop := by
   sorry
 
 end OMA.S_mo_362215
