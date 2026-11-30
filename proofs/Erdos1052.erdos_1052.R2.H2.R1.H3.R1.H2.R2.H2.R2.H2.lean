@@ -22,3 +22,5 @@ theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H2_R1_H3_R1_H2_R2_H2_R2.H2 
     (padicValNat_dvd_iff_le_of_ne_one (by decide : 2 ≠ 1) hm0).mp h4
   rw [Nat.factorization_def _ Nat.prime_two]
   exact hv
+
+-- retrigger check
