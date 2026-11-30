@@ -180,6 +180,14 @@ theorem clear_pair {R F ι : Type*} [CommRing R] [IsDomain R] [Field F]
   · funext i
     exact (mul_eq_zero.mp (by simpa [hV] using (hv i).symm)).resolve_left D_ne
 
+theorem weighted_expand {F α : Type*} [Field F] [Fintype α] (b x y : α → F) :
+      (∑ i,b i*(x i+y i)^2) =
+      (∑ i,b i*(x i)^2)+(∑ i,b i*(y i)^2)+2*∑ i,b i*x i*y i := by
+    rw [Finset.mul_sum,← Finset.sum_add_distrib,← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro i _
+    ring
+
 /-- Polarization recovers each matrix entry from the claimed form identity. -/
 theorem gram_entries {F ι σ : Type*} [Field F] [NeZero (2 : F)]
     [Fintype ι] [DecidableEq ι] [Fintype σ] (a : ι → F) (w : σ → F)
@@ -187,16 +195,10 @@ theorem gram_entries {F ι σ : Type*} [Field F] [NeZero (2 : F)]
     (h : ∀ x, (∑ s,w s*(T x s)^2) = c*∑ i,a i*(x i)^2)
     (j k : ι) :
     (∑ s,w s*T (Pi.single j 1) s*T (Pi.single k 1) s) = if j=k then c*a j else 0 := by
-  have expand {α : Type*} [Fintype α] (b x y : α → F) :
-      (∑ i,b i*(x i+y i)^2) =
-      (∑ i,b i*(x i)^2)+(∑ i,b i*(y i)^2)+2*∑ i,b i*x i*y i := by
-    rw [Finset.mul_sum,← Finset.sum_add_distrib,← Finset.sum_add_distrib]
-    apply Finset.sum_congr rfl
-    intro i _
-    ring
   have polar (x y : ι → F) : (∑ s,w s*T x s*T y s) = c*∑ i,a i*x i*y i := by
     have g := h (x+y)
-    simp only [map_add,Pi.add_apply,expand] at g
+    simp only [map_add,Pi.add_apply] at g
+    rw [weighted_expand w (T x) (T y),weighted_expand a x y] at g
     apply sub_eq_zero.mp
     apply (mul_eq_zero.mp (show (2 : F)*((∑ s,w s*T x s*T y s) -
         c*∑ i,a i*x i*y i) = 0 by linear_combination g - h x - h y)).resolve_left (NeZero.ne _)
@@ -206,13 +208,119 @@ theorem gram_entries {F ι σ : Type*} [Field F] [NeZero (2 : F)]
   · subst k
     simp [Pi.single_apply,mul_ite,ite_mul]
   · simp [Pi.single_apply,mul_ite,ite_mul,ej,Ne.symm ej]
+/-- Conversely the entries of the Gram matrix determine the value on every
+vector. This direction does not require division by two. -/
+theorem form_of_gram {F ι σ : Type*} [Field F]
+    [Fintype ι] [DecidableEq ι] [Fintype σ]
+    (a : ι → F) (w : σ → F) (c : F) (M : σ → ι → F)
+    (h : ∀ j k, (∑ s,w s*M s j*M s k) = if j=k then c*a j else 0)
+    (x : ι → F) :
+    (∑ s,w s*(∑ j,M s j*x j)^2) = c*∑ j,a j*(x j)^2 := by
+  classical
+  calc
+    _ = ∑ s, ∑ j, ∑ k, w s*M s j*M s k*(x j*x k) := by
+      apply Finset.sum_congr rfl
+      intro s _
+      rw [pow_two,Finset.sum_mul,Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro j _
+      rw [Finset.mul_sum,Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro k _
+      ring
+    _ = ∑ j, ∑ k, (∑ s,w s*M s j*M s k)*(x j*x k) := by
+      rw [Finset.sum_comm]
+      apply Finset.sum_congr rfl
+      intro j _
+      rw [Finset.sum_comm]
+      simp only [Finset.sum_mul]
+    _ = _ := by
+      simp only [h,ite_mul,zero_mul,Finset.sum_ite_eq,Finset.mem_univ,if_true]
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro j _
+      ring
+
+/-- The signed Gram determinant detects an isotropic vector after adjoining
+a square root. The vectors in the determinant belong to the original field. -/
+theorem determinant_test {F ι : Type*} [Field F] [NeZero (2 : F)] [Fintype ι]
+    (a : ι → F) (δ : F) (hδ : δ ≠ 0)
+    (aniso : ∀ x : ι → F, (∑ i,a i*(x i)^2) = 0 → x = 0) :
+    (∃ x : ι → QuadraticAlgebra F δ 0, x ≠ 0 ∧
+      (∑ i,algebraMap F (QuadraticAlgebra F δ 0) (a i)*(x i)^2) = 0) ↔
+    ∃ u v : ι → F, ∃ w : F, w ≠ 0 ∧
+      (∑ i,a i*u i*v i)^2 - (∑ i,a i*(u i)^2)*(∑ i,a i*(v i)^2) = δ*w^2 := by
+  let q (x : ι → F) := ∑ i,a i*(x i)^2
+  let B (x y : ι → F) := ∑ i,a i*x i*y i
+  constructor
+  · rintro ⟨x,nx,hx⟩
+    let u := fun i => (x i).re
+    let v := fun i => (x i).im
+    obtain ⟨hr,hi⟩ := (split_form a δ x).mp hx
+    change q u+δ*q v = 0 at hr
+    change B u v = 0 at hi
+    have hv : q v ≠ 0 := by
+      intro h
+      have vz := aniso v h
+      have uz := aniso u (show q u = 0 by linear_combination hr - δ*h)
+      apply nx
+      funext i
+      exact QuadraticAlgebra.ext (congrFun uz i) (congrFun vz i)
+    refine ⟨u,v,q v,hv,?_⟩
+    change (B u v)^2-q u*q v = δ*(q v)^2
+    rw [hi]
+    linear_combination -(q v)*hr
+  · rintro ⟨u,v,w,hw,h⟩
+    change (B u v)^2-q u*q v = δ*w^2 at h
+    have nv : v ≠ 0 := by
+      rintro rfl
+      simpa [B,q,hδ,hw] using h
+    let U := fun i => q v*u i-B u v*v i
+    let V := fun i => w*v i
+    let x : ι → QuadraticAlgebra F δ 0 := fun i => ⟨U i,V i⟩
+    refine ⟨x,?_,(split_form a δ x).mpr ?_⟩
+    · intro hx
+      apply nv
+      funext i
+      have e := congrArg QuadraticAlgebra.im (congrFun hx i)
+      change w*v i = 0 at e
+      exact (mul_eq_zero.mp e).resolve_left hw
+    change q U+δ*q V = 0 ∧ B U V = 0
+    have qU : q U = (q v)^2*q u - 2*(q v)*(B u v)*(B u v)+(B u v)^2*q v := by
+      change (∑ i,a i*(q v*u i-B u v*v i)^2) = _
+      change _ = (q v)^2*(∑ i,a i*(u i)^2) -
+        (2*(q v)*(B u v))*(∑ i,a i*u i*v i)+(B u v)^2*(∑ i,a i*(v i)^2)
+      rw [Finset.mul_sum,Finset.mul_sum,Finset.mul_sum,← Finset.sum_sub_distrib,
+        ← Finset.sum_add_distrib]
+      apply Finset.sum_congr rfl
+      intro i _
+      ring
+    have qV : q V = w^2*q v := by
+      change (∑ i,a i*(w*v i)^2) = w^2*(∑ i,a i*(v i)^2)
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro i _
+      ring
+    constructor
+    · rw [qU,qV]
+      linear_combination -(q v)*h
+    · calc
+        B U V = (w*q v)*(∑ i,a i*u i*v i) - (w*B u v)*(∑ i,a i*(v i)^2) := by
+          rw [Finset.mul_sum,Finset.mul_sum,← Finset.sum_sub_distrib]
+          apply Finset.sum_congr rfl
+          intro i _
+          dsimp only [U,V]
+          ring
+        _ = 0 := by change (w*q v)*B u v-(w*B u v)*q v=0; ring
+
 
 /-- The rational function field of the affine chart is countable. -/
 theorem countable_mvPolynomial_fin (n : ℕ) (K : Type*) [Field K] [Countable K] :
     Countable (MvPolynomial (Fin n) K) := by
-  apply Cardinal.mk_le_aleph0_iff.mp
-  refine MvPolynomial.cardinalMk_le_max.trans ?_
-  simp [Cardinal.mk_le_aleph0]
+  have h : Cardinal.mk (MvPolynomial (Fin n) K) ≤ Cardinal.aleph0 := by
+    refine MvPolynomial.cardinalMk_le_max.trans ?_
+    simp [Cardinal.mk_le_aleph0]
+  exact Cardinal.mk_le_aleph0_iff.mp h
 
 lemma countable_fractionRing (R : Type*) [CommRing R] [IsDomain R] [Countable R] :
     Countable (FractionRing R) := by
@@ -530,6 +638,13 @@ theorem main : H1 → H2 → H3 → OMA.R_KaplanskyUInvariant_u_invariant_values
     have hnsq : Fact (∀ r : L, r ^ 2 ≠ δ + 0 * r) := ⟨quadric_radicand_not_sq b hb_nz⟩
     let hFQ : Field Q := inferInstance
     let f : K →+* Q := algebraMap K Q
+    have two_ne (A : Type) [Field A] [Algebra K A] : (2 : A) ≠ 0 := by
+      intro h
+      apply NeZero.ne (2 : K)
+      apply (algebraMap K A).injective
+      simpa only [map_ofNat,map_zero] using h
+    letI : NeZero (2 : L) := ⟨two_ne L⟩
+    letI : NeZero (2 : Q) := ⟨two_ne Q⟩
     have hfirst := poly K a ha_nz ha_an ha_np ha_cl b hb_an
     have hsecond := gram K a ha_nz ha_an ha_np ha_cl b hb_an
     refine ⟨Q, hFQ, hCQ, f, quadric_isotropic_point b hb_nz, ?_, ?_,
