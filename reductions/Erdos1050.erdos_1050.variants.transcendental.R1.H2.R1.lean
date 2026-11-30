@@ -188,9 +188,11 @@ theorem eventual_test (p : Polynomial ℚ) (a : ℕ → ℚ) (x : ℝ)
   rw [eval] at h
   dsimp [B] at h
   dsimp only
-  exact_mod_cast h
+  apply (Rat.cast_lt (K := ℝ)).mp
+  simpa only [Rat.cast_div,Rat.cast_pow,Rat.cast_ofNat,Rat.cast_mul,Rat.cast_sum,
+    Rat.cast_abs,Rat.cast_add,Rat.cast_natCast] using h
 
-/-- Neither root of the golden-ratio polynomial occurs at an admissible shift. -/
+/- Neither root of the golden-ratio polynomial occurs at an admissible shift. -/
 set_option maxRecDepth 12000 in
 set_option maxHeartbeats 1500000 in
 theorem golden_exclusion (t : ℤ) (ht : t ≠ 0)
@@ -203,7 +205,7 @@ theorem golden_exclusion (t : ℤ) (ht : t ≠ 0)
       (∑ i ∈ range (p.natDegree+1), |p.coeff i| * i * (|a|+r)^(i-1)) =
         1+2*(|a|+r) := by
     rw [hd]
-    norm_num [sum_range_succ,p,coeff_X_pow,coeff_X,coeff_C] <;> ring
+    norm_num [sum_range_succ,p,coeff_X_pow,coeff_X,coeff_C,coeff_one] <;> ring
   have ev (a : ℚ) : p.eval a = a^2-a-1 := by simp [p]
   have h := OMA.R_Erdos1050_erdos_1050_variants_transcendental_R1.excludes_of_certificate p 7 9
   dsimp only at h
@@ -217,6 +219,58 @@ theorem golden_exclusion (t : ℤ) (ht : t ≠ 0)
   have hx := h (by decide) (by norm_num at ho ⊢; exact ho)
     (by norm_num at hi ⊢; exact hi) t ht hnp
   simpa [p] using hx
+
+/- Exact separation of the unique smallest and largest admissible series values. -/
+set_option maxRecDepth 10000 in
+set_option maxHeartbeats 1200000 in
+theorem extreme_shifts (t : ℤ) (ht : t ≠ 0)
+    (hnp : ∀ n : ℕ, 1 ≤ n → t ≠ -(2:ℤ)^n) :
+    let y : ℝ := (∑' n : ℕ, 1 / ((2 : ℝ)^(n+1)+(t:ℝ)))
+    (y < -8/7 ↔ t = -17) ∧ (8/5 < y ↔ t = -1) := by
+  let y : ℝ := (∑' n : ℕ, 1 / ((2 : ℝ)^(n+1)+(t:ℝ)))
+  change (y < -8/7 ↔ t = -17) ∧ (8/5 < y ↔ t = -1)
+  have habs : (t.natAbs : ℝ) = |(t:ℝ)| := by
+    rw [← Int.cast_abs, ← Int.natCast_natAbs]; simp
+  by_cases far : 128 ≤ t.natAbs
+  · obtain ⟨d,_,he⟩ := OMA.R_Erdos1050_erdos_1050_variants_transcendental_R1.finite_outer_cover t 6 far
+    change |y-1/(d:ℝ)| ≤ ((6:ℝ)+3)/2^6 at he
+    have hd : |1/(d:ℝ)| ≤ 1 := by exact_mod_cast abs_reciprocal d
+    rcases abs_le.mp he with ⟨l,u⟩
+    rcases abs_le.mp hd with ⟨l',u'⟩
+    have na : t ≠ -17 := by rintro rfl; norm_num at far
+    have nb : t ≠ -1 := by rintro rfl; norm_num at far
+    exact ⟨iff_of_false (by linarith) na, iff_of_false (by linarith) nb⟩
+  · have hsize : |(t:ℝ)| < 128 := by rw [← habs]; exact_mod_cast lt_of_not_ge far
+    have hmem : t ∈ Ioo (-128:ℤ) 128 := by
+      rw [mem_Ioo, ← abs_lt]
+      exact_mod_cast hsize
+    let a : ℚ := ∑ n ∈ range 9, 1/((2:ℚ)^(n+1)+t)
+    have hh := OMA.R_Erdos1050_erdos_1050_variants_transcendental_R1.prefix_error t 9 (by norm_num; linarith)
+    change |y-(a:ℝ)| ≤ 2/(2:ℝ)^9 at hh
+    rcases abs_le.mp hh with ⟨hl,hu⟩
+    have table : ∀ z ∈ Ioo (-128:ℤ) 128, z ≠ 0 →
+        (∀ j ∈ range 7, z ≠ -(2:ℤ)^(j+1)) →
+        let b := ∑ n ∈ range 9, 1/((2:ℚ)^(n+1)+z)
+        (if z = -17 then b+1/256 < -8/7 else -8/7 < b-1/256) ∧
+        (if z = -1 then 8/5 < b-1/256 else b+1/256 < 8/5) := by decide +kernel
+    obtain ⟨low,high⟩ := table t hmem ht (fun j _ => hnp (j+1) (by omega))
+    change (if t = -17 then a+1/256 < -8/7 else -8/7 < a-1/256) at low
+    change (if t = -1 then 8/5 < a-1/256 else a+1/256 < 8/5) at high
+    constructor
+    · by_cases eq : t = -17
+      · rw [if_pos eq] at low
+        have h : (a:ℝ)+1/256 < -8/7 := by exact_mod_cast low
+        exact iff_of_true (by linarith) eq
+      · rw [if_neg eq] at low
+        have h : -8/7 < (a:ℝ)-1/256 := by exact_mod_cast low
+        exact iff_of_false (by linarith) eq
+    · by_cases eq : t = -1
+      · rw [if_pos eq] at high
+        have h : 8/5 < (a:ℝ)-1/256 := by exact_mod_cast high
+        exact iff_of_true (by linarith) eq
+      · rw [if_neg eq] at high
+        have h : (a:ℝ)+1/256 < 8/5 := by exact_mod_cast high
+        exact iff_of_false (by linarith) eq
 
 theorem main : H1 → H2 → OMA.R_Erdos1050_erdos_1050_variants_transcendental_R1.H2 := by
   intro hp hn p hmon hirr hdeg hex
