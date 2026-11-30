@@ -17,11 +17,9 @@ innermost circle `Cₙ` that touches `(0,0)` at the start is a rolling curve. A 
 be approximated by rolling curves? Q2, a more specific version: can a straight line through `(0,0)`
 be approximated on a given interval `[0, X]`?
 
-`main` is Q2 in its affirmative form for the lines `y = m x` with `m ≥ 0`: each of them can be
-approximated on every interval `[0, X]` with `X > 0`. These are the lines through `(0,0)` that run
-into the closed upper half-plane, which contains every rolling curve: every circle lies inside `C₁`,
-and `C₁` rests on the `x`-axis. Lines with `m < 0` are not part of `main`. Q1 (the class of all
-functions that can be approximated) is not stated. Vertical lines are not functions on `[0, X]`.
+`main` answers Q2 for every line `y = m x` through `(0,0)` and every `X > 0`: the line can be
+approximated on `[0, X]` exactly when `m ≥ 0`. Q1 (the class of all functions that can be
+approximated) is not stated. Vertical lines are not functions on `[0, X]`.
 
 Conventions.
 * The plane is `ℂ`, with `x` the real part and `y` the imaginary part.
@@ -82,9 +80,9 @@ def ApproximableOn (f : ℝ → ℝ) (X : ℝ) : Prop :=
       |(track n r c A t).im - f (track n r c A t).re| < ε) ∧
     (track n r c A T).re = X
 
-/-- Q2 for the lines of slope `m ≥ 0`: the line `y = m x` through `(0,0)` can be approximated by
-rolling curves on every interval `[0, X]`. -/
-theorem main : ∀ m : ℝ, 0 ≤ m → ∀ X : ℝ, 0 < X → ApproximableOn (fun x => m * x) X := by
+/-- Q2: the line `y = m x` through `(0,0)` can be approximated by rolling curves on `[0, X]`
+exactly when `m ≥ 0`. -/
+theorem main : ∀ m X : ℝ, 0 < X → (ApproximableOn (fun x => m * x) X ↔ 0 ≤ m) := by
   sorry
 
 end OMA.S_mo_75205
