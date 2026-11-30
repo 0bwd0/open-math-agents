@@ -3372,16 +3372,24 @@ def seed (n i j : ℕ) : ℕ :=
   else initialMask n
 
 
+/-- List the set bits in increasing order. Each step clears the lowest bit. -/
+private def eligibleLabels : ℕ → ℕ → List ℕ
+  | 0, _ => []
+  | fuel+1, bits =>
+    if bits = 0 then [] else
+      (bits ^^^ (bits-1)).log2 :: eligibleLabels fuel (bits &&& (bits-1))
+
 private def decodeFrom {n : ℕ} (mask : ℕ) :
     ℕ → Fin n → ℕ → ℕ → Option (List (Fin n))
   | 0, v, _, _ => some [v]
   | fuel+1, v, used, code => do
-    let row := rowMask mask v
-    let available := (List.finRange n).filter fun w =>
-      !(used.testBit w.val) && row.testBit w.val
-    let w ← available[code % available.length]?
-    let rest ← decodeFrom mask fuel w (used ||| 1 <<< w.val) (code / available.length)
-    return v :: rest
+    let available := eligibleLabels n ((rowMask mask v) &&& (((1 <<< n)-1) ^^^ used))
+    let choices := available.length
+    let label ← available[code % choices]?
+    if h : label < n then
+      let rest ← decodeFrom mask fuel ⟨label,h⟩ (used ||| 1 <<< label) (code / choices)
+      return v :: rest
+    else none
 
 private def checkPath (n mask i j : ℕ) (path : List (Fin n)) : Bool :=
   if h : 0 < n ∧ i < n ∧ j < n ∧ path.length = n then
