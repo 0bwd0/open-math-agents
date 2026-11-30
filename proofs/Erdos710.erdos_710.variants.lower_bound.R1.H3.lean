@@ -11,7 +11,8 @@ open Finset Filter Real Erdos710
 namespace OMA.P2b710H3
 
 theorem f_mem (n : ℕ) : Erdos711.HasDivisibleDistinctTuple n n (f n) :=
-  Nat.sInf_mem ⟨n ^ 2 + 1, hasDivisibleDistinctTuple_sq n⟩
+  Nat.sInf_mem (s := Erdos711.HasDivisibleDistinctTuple n n)
+    ⟨n ^ 2 + 1, hasDivisibleDistinctTuple_sq n⟩
 
 theorem solH3 : OMA.R_Erdos710_erdos_710_variants_lower_bound_R1.H3 := by
   unfold OMA.R_Erdos710_erdos_710_variants_lower_bound_R1.H3
