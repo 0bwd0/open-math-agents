@@ -387,7 +387,7 @@ private theorem implication {n m p q : ℕ} (N : 0 < n) (M : 0 < m)
 
 end OMA.KempnerNeighbors
 
-namespace OMA.R_oeis_a099118_R1
+namespace OMA.R_oeis_a099118_R2
 open OMA.KempnerNeighbors OMA.S_oeis_a099118
 
 /-- Distinct-prime semiprimes as candidate common values. -/
@@ -429,4 +429,4 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a099118.main := by
   · subst h; simp only [mul_one,one_mul] at E small; exact A n m p q hn P Q diff E small D U V
   · exact B n m p q h hn P Q diff (by omega) E small D U V
 
-end OMA.R_oeis_a099118_R1
+end OMA.R_oeis_a099118_R2
