@@ -3,7 +3,7 @@ import OMAReductions.R_mse_4815847_R1_H2_R2_H1_R1
 namespace M6WeightedAbs
 set_option maxHeartbeats 200000 in
 set_option maxRecDepth 20000 in
-abbrev three_term (x y z E : ℚ) (hx : |x| ≤ E) (hy : |y| ≤ E) (hz : |z| ≤ E) :
+def three_term (x y z E : ℚ) (hx : |x| ≤ E) (hy : |y| ≤ E) (hz : |z| ≤ E) :
     |4*x+4*y+2*z| ≤ 10*E := by
   calc
     _ ≤ |4*x+4*y|+|2*z| := abs_add_le _ _
@@ -35,7 +35,7 @@ def triangle (n : ℕ) : ℕ := ∑ r ∈ range (n+1), row r
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev binomPrefix_pascal (n t : ℕ) :
+def binomPrefix_pascal (n t : ℕ) :
     binomPrefix (n+1) (t+1) = binomPrefix n (t+1) + binomPrefix n t := by
   simp only [binomPrefix, sum_range_succ', Nat.choose_succ_succ, Nat.choose_zero_right,
     sum_add_distrib, Nat.succ_eq_add_one]
@@ -44,7 +44,7 @@ abbrev binomPrefix_pascal (n t : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev row_total (n : ℕ) (hn : 1 ≤ n) : row n + 2 = 2^n := by
+def row_total (n : ℕ) (hn : 1 ≤ n) : row n + 2 = 2^n := by
   have h0 : (0 : ℕ) ∉ insert n (Ioo 0 n) := by simp; omega
   have hn' : n ∉ Ioo 0 n := by simp
   have hs : range (n+1) = insert 0 (insert n (Ioo 0 n)) := by
@@ -63,7 +63,7 @@ def positions (N : ℕ) : Finset (ℕ × ℕ) :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev sum_positions {A : Type*} [AddCommMonoid A] (N : ℕ) (f : ℕ × ℕ → A) :
+def sum_positions {A : Type*} [AddCommMonoid A] (N : ℕ) (f : ℕ × ℕ → A) :
     ∑ p ∈ positions N, f p = ∑ r ∈ range (N+1), ∑ k ∈ Ioo 0 r, f (r,k) := by
   unfold positions
   rw [sum_filter, sum_product]
@@ -78,7 +78,7 @@ abbrev sum_positions {A : Type*} [AddCommMonoid A] (N : ℕ) (f : ℕ × ℕ →
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev cut_rows (N : ℕ) (a b d : ℤ) :
+def cut_rows (N : ℕ) (a b d : ℤ) :
     ∑ p ∈ (positions N).filter (fun p => a*(p.1:ℤ)+b*p.2 ≤ d), p.1.choose p.2 =
     ∑ r ∈ range (N+1), ∑ k ∈ (Ioo 0 r).filter (fun k : ℕ => a*(r:ℤ)+b*(k:ℤ) ≤ d), r.choose k := by
   rw [sum_filter, sum_positions]
@@ -97,7 +97,7 @@ def upper (N : ℕ) (a b d : ℤ) : ℕ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev lower_upper (N : ℕ) (a b d : ℤ) :
+def lower_upper (N : ℕ) (a b d : ℤ) :
     lower N a b d + upper N a b d = ∑ p ∈ positions N, p.1.choose p.2 := by
   simp only [lower, upper, sum_filter]
   rw [← sum_add_distrib]
@@ -114,13 +114,13 @@ def height (a b d : ℤ) (r : ℕ) : ℕ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev height_le (a b d : ℤ) (r : ℕ) : height a b d r ≤ r-1 :=
+def height_le (a b d : ℤ) (r : ℕ) : height a b d r ≤ r-1 :=
   Nat.min_le_left _ _
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev height_score (r k : ℕ) (hk0 : 0 < k) (hkr : k < r)
+def height_score (r k : ℕ) (hk0 : 0 < k) (hkr : k < r)
     (a b d : ℤ) (hb : 0 < b) :
     a*(r:ℤ)+b*k ≤ d ↔ k ≤ height a b d r := by
   unfold height
@@ -142,7 +142,7 @@ def rowHead (r t : ℕ) : ℕ := ∑ k ∈ Icc 1 t, r.choose k
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev rowHead_prefix (r t : ℕ) : rowHead r t + 1 = binomPrefix r (t+1) := by
+def rowHead_prefix (r t : ℕ) : rowHead r t + 1 = binomPrefix r (t+1) := by
   have h0 : (0:ℕ) ∉ Icc 1 t := by simp
   have hs : range (t+1) = insert 0 (Icc 1 t) := by
     ext k
@@ -156,12 +156,12 @@ abbrev rowHead_prefix (r t : ℕ) : rowHead r t + 1 = binomPrefix r (t+1) := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev rowHead_zero (r : ℕ) : rowHead r 0 = 0 := by simp [rowHead]
+def rowHead_zero (r : ℕ) : rowHead r 0 = 0 := by simp [rowHead]
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev cut_row_height (r : ℕ) (a b d : ℤ) (hb : 0 < b) :
+def cut_row_height (r : ℕ) (a b d : ℤ) (hb : 0 < b) :
     (∑ k ∈ (Ioo 0 r).filter (fun k : ℕ => a*(r:ℤ)+b*(k:ℤ) ≤ d), r.choose k) =
       rowHead r (height a b d r) := by
   have hs : (Ioo 0 r).filter (fun k : ℕ => a*(r:ℤ)+b*(k:ℤ) ≤ d) =
@@ -184,7 +184,7 @@ abbrev cut_row_height (r : ℕ) (a b d : ℤ) (hb : 0 < b) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev lower_height (N : ℕ) (a b d : ℤ) (hb : 0 < b) :
+def lower_height (N : ℕ) (a b d : ℤ) (hb : 0 < b) :
     lower N a b d = ∑ r ∈ range (N+1), rowHead r (height a b d r) := by
   rw [lower, cut_rows]
   exact sum_congr rfl (fun r _ => cut_row_height r a b d hb)
@@ -192,7 +192,7 @@ abbrev lower_height (N : ℕ) (a b d : ℤ) (hb : 0 < b) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev rowHead_pascal (r t : ℕ) :
+def rowHead_pascal (r t : ℕ) :
     rowHead (r+1) (t+1) = rowHead r (t+1) + rowHead r t + 1 := by
   have hp := binomPrefix_pascal r (t+1)
   simp only [← rowHead_prefix] at hp
@@ -201,7 +201,7 @@ abbrev rowHead_pascal (r t : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev rowHead_succ (n t : ℕ) :
+def rowHead_succ (n t : ℕ) :
     rowHead n (t+1) = rowHead n t + n.choose (t+1) := by
   have hp : binomPrefix n (t+1+1) = binomPrefix n (t+1) + n.choose (t+1) := by
     exact sum_range_succ (fun k => n.choose k) (t+1)
@@ -211,7 +211,7 @@ abbrev rowHead_succ (n t : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev rowHead_full (n : ℕ) : rowHead n (n-1) = row n := by
+def rowHead_full (n : ℕ) : rowHead n (n-1) = row n := by
   unfold rowHead row
   have hs : Icc 1 (n-1) = Ioo 0 n := by
     ext k
@@ -222,7 +222,7 @@ abbrev rowHead_full (n : ℕ) : rowHead n (n-1) = row n := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev rowHead_complement (n k h : ℕ) (hs : n = k+h+1) :
+def rowHead_complement (n k h : ℕ) (hs : n = k+h+1) :
     rowHead n k + rowHead n h + 2 = 2^n := by
   induction k generalizing h with
   | zero =>
@@ -245,7 +245,7 @@ namespace M6Pascal
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev sum_one_Icc_succ (f : ℕ → ℕ) (t : ℕ) :
+def sum_one_Icc_succ (f : ℕ → ℕ) (t : ℕ) :
     (∑ k ∈ Icc 1 (t+1), f k) = (∑ k ∈ Icc 1 t, f k)+f (t+1) := by
   have hs : Icc 1 (t+1) = insert (t+1) (Icc 1 t) := by
     ext k
@@ -257,7 +257,7 @@ abbrev sum_one_Icc_succ (f : ℕ → ℕ) (t : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev rowHead_add_sum (r b u : ℕ) :
+def rowHead_add_sum (r b u : ℕ) :
     rowHead r (b+u) =
       rowHead r b+(∑ q ∈ Icc 1 u, r.choose (b+q)) := by
   induction u with
@@ -282,7 +282,7 @@ noncomputable def gap (r k : ℕ) : ℚ := 2*(rowHead r k:ℚ)-(row r:ℚ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev row_step (r : ℕ) (hr : 1 ≤ r) : row (r+1) = 2*row r+2 := by
+def row_step (r : ℕ) (hr : 1 ≤ r) : row (r+1) = 2*row r+2 := by
   have h := row_total r hr
   have g := row_total (r+1) (by omega)
   rw [pow_succ] at g
@@ -291,7 +291,7 @@ abbrev row_step (r : ℕ) (hr : 1 ≤ r) : row (r+1) = 2*row r+2 := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev gap_pascal (r t : ℕ) (hr : 1 ≤ r) :
+def gap_pascal (r t : ℕ) (hr : 1 ≤ r) :
     gap (r+1) (t+1) = gap r (t+1)+gap r t := by
   have h := congrArg (fun v : ℕ => (v:ℚ)) (rowHead_pascal r t)
   have g := congrArg (fun v : ℕ => (v:ℚ)) (row_step r hr)
@@ -302,7 +302,7 @@ abbrev gap_pascal (r t : ℕ) (hr : 1 ≤ r) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev gap_shift (r k p : ℕ) :
+def gap_shift (r k p : ℕ) :
     gap r (k+p) = gap r k+2*(∑ q ∈ Icc 1 p, (r.choose (k+q):ℚ)) := by
   have h := congrArg (fun v : ℕ => (v:ℚ)) (rowHead_add_sum r k p)
   push_cast at h
@@ -312,7 +312,7 @@ abbrev gap_shift (r k p : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev staircase_step (r k p : ℕ) (hr : 1 ≤ r) (hk : 1 ≤ k) :
+def staircase_step (r k p : ℕ) (hr : 1 ≤ r) (hk : 1 ≤ k) :
     gap r (k+p) = gap (r+1) k/2+
       2*(∑ q ∈ Icc 1 p, (r.choose (k+q):ℚ))+(r.choose k:ℚ) := by
   have he : k-1+1 = k := by omega
@@ -346,7 +346,7 @@ noncomputable def baselineAtoms (m j : ℕ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev baseline_step (m j : ℕ) (hm : 5 ≤ m) (hj : j+2 ≤ 2*m) :
+def baseline_step (m j : ℕ) (hm : 5 ≤ m) (hj : j+2 ≤ 2*m) :
     baseline m (j+1) = baseline m j/2+baselineAtoms m (j+1) := by
   have h := staircase_step (2*m-(j+1)) (m+2*j-3) 2 (by omega) (by omega)
   have hs : (∑ q ∈ Icc 1 2, ((2*m-(j+1)).choose (m+2*j-3+q):ℚ)) =
@@ -367,7 +367,7 @@ abbrev baseline_step (m j : ℕ) (hm : 5 ≤ m) (hj : j+2 ≤ 2*m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev baseline_telescoping (m K : ℕ) (hm : 5 ≤ m) (hK : K+1 ≤ 2*m) :
+def baseline_telescoping (m K : ℕ) (hm : 5 ≤ m) (hK : K+1 ≤ 2*m) :
     (∑ j ∈ range (K+1), baseline m j) =
       2*baseline m 0-baseline m K+
         2*(∑ j ∈ range K, baselineAtoms m (j+1)) := by
@@ -392,7 +392,7 @@ open Finset M6Pascal
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev central_gap (m : ℕ) (hm : 1 ≤ m) :
+def central_gap (m : ℕ) (hm : 1 ≤ m) :
     gap (2*m) (m-1) = -((2*m).choose m:ℚ) := by
   have hc := rowHead_complement (2*m) (m-1) m (by omega)
   have hs := rowHead_succ (2*m) (m-1)
@@ -407,7 +407,7 @@ abbrev central_gap (m : ℕ) (hm : 1 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev baseline_zero (m : ℕ) (hm : 3 ≤ m) :
+def baseline_zero (m : ℕ) (hm : 3 ≤ m) :
     baseline m 0 = -((2*m).choose m:ℚ)-
       2*((2*m).choose (m-1):ℚ)-2*((2*m).choose (m-2):ℚ) := by
   change gap (2*m) (m-3) = _
@@ -429,7 +429,7 @@ open Finset M6Pascal
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev choose_adjacent (n k : ℕ) (hn : 1 ≤ n) :
+def choose_adjacent (n k : ℕ) (hn : 1 ≤ n) :
     n.choose k*(n-k) = n.choose (k+1)*(k+1) := by
   have h := Nat.add_one_mul_choose_eq (n-1) k
   have g := Nat.choose_mul_succ_eq (n-1) k
@@ -442,7 +442,7 @@ abbrev choose_adjacent (n k : ℕ) (hn : 1 ≤ n) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev baseline_zero_closed (m : ℕ) (hm : 3 ≤ m) :
+def baseline_zero_closed (m : ℕ) (hm : 3 ≤ m) :
     ((m:ℚ)+1)*((m:ℚ)+2)*baseline m 0 =
       -((2*m).choose m:ℚ)*(5*(m:ℚ)^2+5*m+2) := by
   have h1 := choose_adjacent (2*m) (m-1) (by omega)
@@ -477,7 +477,7 @@ noncomputable def C (m : ℕ) : ℚ := (2*m).choose m
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev row_down (n k : ℕ) (hn : 1 ≤ n) (hk : k ≤ n) :
+def row_down (n k : ℕ) (hn : 1 ≤ n) (hk : k ≤ n) :
     ((n-1).choose k:ℚ) = (n.choose k:ℚ)*((n:ℚ)-k)/(n:ℚ) := by
   have h := congrArg (fun v : ℕ => (v:ℚ)) (Nat.choose_mul_succ_eq (n-1) k)
   rw [show n-1+1=n by omega] at h
@@ -487,7 +487,7 @@ abbrev row_down (n k : ℕ) (hn : 1 ≤ n) (hk : k ≤ n) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev central_next (m h : ℕ) (hm : 1 ≤ m) (hh : h ≤ m) :
+def central_next (m h : ℕ) (hm : 1 ≤ m) (hh : h ≤ m) :
     ((2*m).choose (m+h+1):ℚ) =
       ((2*m).choose (m+h):ℚ)*((m:ℚ)-h)/((m:ℚ)+h+1) := by
   have g := congrArg (fun v : ℕ => (v:ℚ)) (choose_adjacent (2*m) (m+h) (by omega))
@@ -498,7 +498,7 @@ abbrev central_next (m h : ℕ) (hm : 1 ≤ m) (hh : h ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev central_one (m : ℕ) (hm : 3 ≤ m) :
+def central_one (m : ℕ) (hm : 3 ≤ m) :
     ((2*m).choose (m+1):ℚ) = C m*(m:ℚ)/((m:ℚ)+1) := by
   simpa only [Nat.add_zero, Nat.cast_zero, add_zero, sub_zero, C] using
     central_next m 0 (by omega) (by omega)
@@ -506,7 +506,7 @@ abbrev central_one (m : ℕ) (hm : 3 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev central_two (m : ℕ) (hm : 3 ≤ m) :
+def central_two (m : ℕ) (hm : 3 ≤ m) :
     ((2*m).choose (m+2):ℚ) =
       C m*(m:ℚ)*((m:ℚ)-1)/(((m:ℚ)+1)*((m:ℚ)+2)) := by
   rw [show m+2=m+1+1 by omega, central_next m 1 (by omega) (by omega), central_one m hm]
@@ -517,7 +517,7 @@ abbrev central_two (m : ℕ) (hm : 3 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev central_three (m : ℕ) (hm : 3 ≤ m) :
+def central_three (m : ℕ) (hm : 3 ≤ m) :
     ((2*m).choose (m+3):ℚ) =
       C m*(m:ℚ)*((m:ℚ)-1)*((m:ℚ)-2)/
         (((m:ℚ)+1)*((m:ℚ)+2)*((m:ℚ)+3)) := by
@@ -529,7 +529,7 @@ abbrev central_three (m : ℕ) (hm : 3 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev central_minus (m h : ℕ) (hm : h ≤ m) :
+def central_minus (m h : ℕ) (hm : h ≤ m) :
     (2*m).choose (m-h) = (2*m).choose (m+h) :=
   Nat.choose_symm_of_eq_add (by omega)
 
@@ -540,7 +540,7 @@ noncomputable def earlyScalar (x : ℚ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev top_as_scalar (m : ℕ) (hm : 3 ≤ m) :
+def top_as_scalar (m : ℕ) (hm : 3 ≤ m) :
     2*baseline m 0 = C m*topScalar (m:ℚ) := by
   have h := baseline_zero_closed m hm
   have h1 : (m:ℚ)+1 ≠ 0 := by positivity
@@ -552,7 +552,7 @@ abbrev top_as_scalar (m : ℕ) (hm : 3 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev atom_1_0 (m : ℕ) (hm : 151 ≤ m) :
+def atom_1_0 (m : ℕ) (hm : 151 ≤ m) :
     ((2*m-1).choose (m-1):ℚ) = C m*((1*((m:ℚ)-0)/((m:ℚ)+1))*((m:ℚ)-(-1)-0)/(2*(m:ℚ)-0)) := by
   have hmQ : (151:ℚ) ≤ m := by exact_mod_cast hm
   have hr1 : ((2*m-1).choose (m-1):ℚ) =
@@ -569,7 +569,7 @@ abbrev atom_1_0 (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev atom_1_1 (m : ℕ) (hm : 151 ≤ m) :
+def atom_1_1 (m : ℕ) (hm : 151 ≤ m) :
     ((2*m-1).choose (m-2):ℚ) = C m*(((1*((m:ℚ)-0)/((m:ℚ)+1))*((m:ℚ)-1)/((m:ℚ)+2))*((m:ℚ)-(-2)-0)/(2*(m:ℚ)-0)) := by
   have hmQ : (151:ℚ) ≤ m := by exact_mod_cast hm
   have hr1 : ((2*m-1).choose (m-2):ℚ) =
@@ -586,7 +586,7 @@ abbrev atom_1_1 (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev atom_1_2 (m : ℕ) (hm : 151 ≤ m) :
+def atom_1_2 (m : ℕ) (hm : 151 ≤ m) :
     ((2*m-1).choose (m-3):ℚ) = C m*((((1*((m:ℚ)-0)/((m:ℚ)+1))*((m:ℚ)-1)/((m:ℚ)+2))*((m:ℚ)-2)/((m:ℚ)+3))*((m:ℚ)-(-3)-0)/(2*(m:ℚ)-0)) := by
   have hmQ : (151:ℚ) ≤ m := by exact_mod_cast hm
   have hr1 : ((2*m-1).choose (m-3):ℚ) =
@@ -603,7 +603,7 @@ abbrev atom_1_2 (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev atom_2_0 (m : ℕ) (hm : 151 ≤ m) :
+def atom_2_0 (m : ℕ) (hm : 151 ≤ m) :
     ((2*m-2).choose (m+1):ℚ) = C m*(((1*((m:ℚ)-0)/((m:ℚ)+1))*((m:ℚ)-(1)-0)/(2*(m:ℚ)-0))*((m:ℚ)-(1)-1)/(2*(m:ℚ)-1)) := by
   have hmQ : (151:ℚ) ≤ m := by exact_mod_cast hm
   have hr2 : ((2*m-2).choose (m+1):ℚ) =
@@ -623,7 +623,7 @@ abbrev atom_2_0 (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev atom_2_1 (m : ℕ) (hm : 151 ≤ m) :
+def atom_2_1 (m : ℕ) (hm : 151 ≤ m) :
     ((2*m-2).choose m:ℚ) = C m*((1*((m:ℚ)-(0)-0)/(2*(m:ℚ)-0))*((m:ℚ)-(0)-1)/(2*(m:ℚ)-1)) := by
   have hmQ : (151:ℚ) ≤ m := by exact_mod_cast hm
   have hr2 : ((2*m-2).choose m:ℚ) =
@@ -643,7 +643,7 @@ abbrev atom_2_1 (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev atom_2_2 (m : ℕ) (hm : 151 ≤ m) :
+def atom_2_2 (m : ℕ) (hm : 151 ≤ m) :
     ((2*m-2).choose (m-1):ℚ) = C m*(((1*((m:ℚ)-0)/((m:ℚ)+1))*((m:ℚ)-(-1)-0)/(2*(m:ℚ)-0))*((m:ℚ)-(-1)-1)/(2*(m:ℚ)-1)) := by
   have hmQ : (151:ℚ) ≤ m := by exact_mod_cast hm
   have hr2 : ((2*m-2).choose (m-1):ℚ) =
@@ -664,7 +664,7 @@ abbrev atom_2_2 (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev atom_3_0 (m : ℕ) (hm : 151 ≤ m) :
+def atom_3_0 (m : ℕ) (hm : 151 ≤ m) :
     ((2*m-3).choose (m+3):ℚ) = C m*((((((1*((m:ℚ)-0)/((m:ℚ)+1))*((m:ℚ)-1)/((m:ℚ)+2))*((m:ℚ)-2)/((m:ℚ)+3))*((m:ℚ)-(3)-0)/(2*(m:ℚ)-0))*((m:ℚ)-(3)-1)/(2*(m:ℚ)-1))*((m:ℚ)-(3)-2)/(2*(m:ℚ)-2)) := by
   have hmQ : (151:ℚ) ≤ m := by exact_mod_cast hm
   have hr3 : ((2*m-3).choose (m+3):ℚ) =
@@ -688,7 +688,7 @@ abbrev atom_3_0 (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev atom_3_1 (m : ℕ) (hm : 151 ≤ m) :
+def atom_3_1 (m : ℕ) (hm : 151 ≤ m) :
     ((2*m-3).choose (m+2):ℚ) = C m*(((((1*((m:ℚ)-0)/((m:ℚ)+1))*((m:ℚ)-1)/((m:ℚ)+2))*((m:ℚ)-(2)-0)/(2*(m:ℚ)-0))*((m:ℚ)-(2)-1)/(2*(m:ℚ)-1))*((m:ℚ)-(2)-2)/(2*(m:ℚ)-2)) := by
   have hmQ : (151:ℚ) ≤ m := by exact_mod_cast hm
   have hr3 : ((2*m-3).choose (m+2):ℚ) =
@@ -712,7 +712,7 @@ abbrev atom_3_1 (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev atom_3_2 (m : ℕ) (hm : 151 ≤ m) :
+def atom_3_2 (m : ℕ) (hm : 151 ≤ m) :
     ((2*m-3).choose (m+1):ℚ) = C m*((((1*((m:ℚ)-0)/((m:ℚ)+1))*((m:ℚ)-(1)-0)/(2*(m:ℚ)-0))*((m:ℚ)-(1)-1)/(2*(m:ℚ)-1))*((m:ℚ)-(1)-2)/(2*(m:ℚ)-2)) := by
   have hmQ : (151:ℚ) ≤ m := by exact_mod_cast hm
   have hr3 : ((2*m-3).choose (m+1):ℚ) =
@@ -736,7 +736,7 @@ abbrev atom_3_2 (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev early_identity (m : ℕ) (hm : 151 ≤ m) :
+def early_identity (m : ℕ) (hm : 151 ≤ m) :
     2*baseline m 0+2*(baselineAtoms m 1+baselineAtoms m 2+baselineAtoms m 3)+(5/4)*C m =
       C m*earlyScalar (m:ℚ) := by
   rw [top_as_scalar m (by omega)]
@@ -764,7 +764,7 @@ abbrev early_identity (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev early_scalar_bound (x : ℚ) (hx : 151 ≤ x) : earlyScalar x ≤ -5/x := by
+def early_scalar_bound (x : ℚ) (hx : 151 ≤ x) : earlyScalar x ≤ -5/x := by
   have hx0 : x ≠ 0 := by linarith
   have h1 : x+1 ≠ 0 := by linarith
   have h2 : x+2 ≠ 0 := by linarith
@@ -796,7 +796,7 @@ abbrev early_scalar_bound (x : ℚ) (hx : 151 ≤ x) : earlyScalar x ≤ -5/x :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev early_bound (m : ℕ) (hm : 151 ≤ m) :
+def early_bound (m : ℕ) (hm : 151 ≤ m) :
     2*baseline m 0+2*(baselineAtoms m 1+baselineAtoms m 2+baselineAtoms m 3)+(5/4)*C m ≤
       C m*(-5/(m:ℚ)) := by
   rw [early_identity m hm]
@@ -814,12 +814,12 @@ noncomputable def B (r k : ℕ) : ℚ := r.choose k
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev B_nonneg (r k : ℕ) : 0 ≤ B r k := by unfold B; positivity
+def B_nonneg (r k : ℕ) : 0 ≤ B r k := by unfold B; positivity
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev down_step (r k : ℕ) (hk : k ≤ r+1) :
+def down_step (r k : ℕ) (hk : k ≤ r+1) :
     B r k*((r:ℚ)+1) = B (r+1) k*((r:ℚ)+1-k) := by
   have h := congrArg (fun v : ℕ => (v:ℚ)) (Nat.choose_mul_succ_eq r k)
   push_cast [Nat.cast_sub hk] at h
@@ -828,7 +828,7 @@ abbrev down_step (r k : ℕ) (hk : k ≤ r+1) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev outer_half_step (r k : ℕ) (hm : r+1 ≤ 2*k) :
+def outer_half_step (r k : ℕ) (hm : r+1 ≤ 2*k) :
     2*B r k ≤ B (r+1) k := by
   by_cases hk : k ≤ r
   · have hd := down_step r k (by omega)
@@ -844,7 +844,7 @@ abbrev outer_half_step (r k : ℕ) (hm : r+1 ≤ 2*k) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev outer_power (r j k : ℕ) (hm : r+j ≤ 2*k) :
+def outer_power (r j k : ℕ) (hm : r+j ≤ 2*k) :
     (2:ℚ)^j*B r k ≤ B (r+j) k := by
   induction j with
   | zero => simp only [add_zero,one_mul,pow_zero]; exact le_rfl
@@ -861,7 +861,7 @@ abbrev outer_power (r j k : ℕ) (hm : r+j ≤ 2*k) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev finite_sum (f g : ℕ → ℚ) (h : ∀ j, f j = g j-g (j+1)/2) (L N : ℕ) :
+def finite_sum (f g : ℕ → ℚ) (h : ∀ j, f j = g j-g (j+1)/2) (L N : ℕ) :
     (∑ j ∈ range N, f (L+j)/(2:ℚ)^(L+j)) =
       g L/2^L-g (L+N)/2^(L+N) := by
   induction N with
@@ -878,7 +878,7 @@ abbrev finite_sum (f g : ℕ → ℚ) (h : ∀ j, f j = g j-g (j+1)/2) (L N : �
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev finite_upper (f g : ℕ → ℚ) (h : ∀ j, f j = g j-g (j+1)/2) (L N : ℕ)
+def finite_upper (f g : ℕ → ℚ) (h : ∀ j, f j = g j-g (j+1)/2) (L N : ℕ)
     (hg : 0 ≤ g (L+N)) :
     (∑ j ∈ range N, f (L+j)/(2:ℚ)^(L+j)) ≤ g L/2^L := by
   rw [finite_sum f g h]
@@ -889,7 +889,7 @@ abbrev finite_upper (f g : ℕ → ℚ) (h : ∀ j, f j = g j-g (j+1)/2) (L N : 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev power_cap (m j k : ℕ) (hj : j ≤ 2*m) (hk : m ≤ k) :
+def power_cap (m j k : ℕ) (hj : j ≤ 2*m) (hk : m ≤ k) :
     (2:ℚ)^j*B (2*m-j) k ≤ C m := by
   have hp := outer_power (2*m-j) j k (by omega)
   rw [show 2*m-j+j=2*m by omega] at hp
@@ -901,7 +901,7 @@ abbrev power_cap (m j k : ℕ) (hj : j ≤ 2*m) (hk : m ≤ k) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev atom_cap (m j : ℕ) (hj0 : 4 ≤ j) (hj : j ≤ 2*m) :
+def atom_cap (m j : ℕ) (hj0 : 4 ≤ j) (hj : j ≤ 2*m) :
     baselineAtoms m j ≤ 5*C m/(2:ℚ)^j := by
   have h1 := power_cap m j (m+2*j-3) hj (by omega)
   have h2 := power_cap m j (m+2*j-4) hj (by omega)
@@ -914,7 +914,7 @@ abbrev atom_cap (m j : ℕ) (hj0 : 4 ≤ j) (hj : j ≤ 2*m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev geom_tail (N : ℕ) :
+def geom_tail (N : ℕ) :
     (∑ i ∈ range N, (1:ℚ)/(2:ℚ)^(4+i)) ≤ 1/8 := by
   have h := finite_upper (fun _ => (1:ℚ)) (fun _ => (2:ℚ))
     (fun _ => by norm_num only) 4 N (by norm_num only)
@@ -923,7 +923,7 @@ abbrev geom_tail (N : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev atoms_total_cap (m K : ℕ) (hK0 : 3 ≤ K) (hK : K ≤ 2*m) :
+def atoms_total_cap (m K : ℕ) (hK0 : 3 ≤ K) (hK : K ≤ 2*m) :
     (∑ j ∈ range K, baselineAtoms m (j+1)) ≤
       baselineAtoms m 1+baselineAtoms m 2+baselineAtoms m 3+(5/8)*C m := by
   have htail : (∑ i ∈ range (K-3), baselineAtoms m (4+i)) ≤ (5/8)*C m := by
@@ -959,7 +959,7 @@ abbrev atoms_total_cap (m K : ℕ) (hK0 : 3 ≤ K) (hK : K ≤ 2*m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev terminal_nonneg (m : ℕ) (hm : 1 ≤ m) :
+def terminal_nonneg (m : ℕ) (hm : 1 ≤ m) :
     0 ≤ baseline m (2*m-1) := by
   unfold baseline gap
   rw [show 2*m-(2*m-1)=1 by omega, show row 1=0 by decide +kernel]
@@ -969,7 +969,7 @@ abbrev terminal_nonneg (m : ℕ) (hm : 1 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev baseline_total_conditional (m : ℕ) (hm : 151 ≤ m)
+def baseline_total_conditional (m : ℕ) (hm : 151 ≤ m)
     (he : 2*baseline m 0+2*(baselineAtoms m 1+baselineAtoms m 2+baselineAtoms m 3)+(5/4)*C m ≤
       C m*(-5/(m:ℚ))) :
     (∑ j ∈ range (2*m), baseline m j) ≤ C m*(-5/(m:ℚ)) := by
@@ -982,7 +982,7 @@ abbrev baseline_total_conditional (m : ℕ) (hm : 151 ≤ m)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev rowHead_zero_row (t : ℕ) : rowHead 0 t = 0 := by
+def rowHead_zero_row (t : ℕ) : rowHead 0 t = 0 := by
   unfold rowHead
   apply sum_eq_zero
   intro k hk
@@ -992,7 +992,7 @@ abbrev rowHead_zero_row (t : ℕ) : rowHead 0 t = 0 := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev baseline_last_zero (m : ℕ) :
+def baseline_last_zero (m : ℕ) :
     baseline m (2*m) = 0 := by
   unfold baseline gap
   rw [Nat.sub_self,rowHead_zero_row,show row 0=0 by decide +kernel]
@@ -1001,7 +1001,7 @@ abbrev baseline_last_zero (m : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev baseline_full_conditional (m : ℕ) (hm : 151 ≤ m)
+def baseline_full_conditional (m : ℕ) (hm : 151 ≤ m)
     (he : 2*baseline m 0+2*(baselineAtoms m 1+baselineAtoms m 2+baselineAtoms m 3)+(5/4)*C m ≤
       C m*(-5/(m:ℚ))) :
     (∑ j ∈ range (2*m+1), baseline m j) ≤ C m*(-5/(m:ℚ)) := by
@@ -1018,7 +1018,7 @@ open Finset M6Pascal M6EvenMiddle M6MiddleFixedAtoms M6MiddleCap
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev head_mono (r s t : ℕ) (hst : s ≤ t) : rowHead r s ≤ rowHead r t := by
+def head_mono (r s t : ℕ) (hst : s ≤ t) : rowHead r s ≤ rowHead r t := by
   unfold rowHead
   apply sum_le_sum_of_subset
   intro k hk
@@ -1028,7 +1028,7 @@ abbrev head_mono (r s t : ℕ) (hst : s ≤ t) : rowHead r s ≤ rowHead r t := 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev gap_sum (N : ℕ) (a b d : ℤ) (hb : 0 < b) :
+def gap_sum (N : ℕ) (a b d : ℤ) (hb : 0 < b) :
     2*(lower N a b d:ℚ)-(triangle N:ℚ) =
       ∑ r ∈ range (N+1), gap r (height a b d r) := by
   unfold gap
@@ -1039,7 +1039,7 @@ abbrev gap_sum (N : ℕ) (a b d : ℤ) (hb : 0 < b) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev balance_zero (N : ℕ) (a b d : ℤ) (hb : 0 < b)
+def balance_zero (N : ℕ) (a b d : ℤ) (hb : 0 < b)
     (heq : upper N a b d=lower N a b d) :
     (∑ r ∈ range (N+1), gap r (height a b d r))=0 := by
   rw [← gap_sum N a b d hb]
@@ -1053,7 +1053,7 @@ abbrev balance_zero (N : ℕ) (a b d : ℤ) (hb : 0 < b)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev height_below_baseline (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 2*m)
+def height_below_baseline (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 2*m)
     (a b d : ℤ) (hb : 0 < b) (ha : a ≤ 2*b)
     (hd : d < 2*(m:ℤ)*a+b*((m:ℤ)-2)) :
     height a b d (2*m-j) ≤ m+2*j-3 := by
@@ -1081,7 +1081,7 @@ abbrev height_below_baseline (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 2*m)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev row_gap_below (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 2*m)
+def row_gap_below (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 2*m)
     (a b d : ℤ) (hb : 0 < b) (ha : a ≤ 2*b)
     (hd : d < 2*(m:ℤ)*a+b*((m:ℤ)-2)) :
     gap (2*m-j) (height a b d (2*m-j)) ≤ baseline m j := by
@@ -1095,7 +1095,7 @@ abbrev row_gap_below (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 2*m)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev below_two_conditional (m : ℕ) (hm : 151 ≤ m)
+def below_two_conditional (m : ℕ) (hm : 151 ≤ m)
     (he : 2*baseline m 0+2*(baselineAtoms m 1+baselineAtoms m 2+baselineAtoms m 3)+(5/4)*C m ≤
       C m*(-5/(m:ℚ)))
     (a b d : ℤ) (hb : 0 < b) (ha : a ≤ 2*b)
@@ -1130,7 +1130,7 @@ namespace M6EvenMiddleCut
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev below_two (m : ℕ) (hm : 151 ≤ m) (a b d : ℤ)
+def below_two (m : ℕ) (hm : 151 ≤ m) (a b d : ℤ)
     (hb : 0 < b) (ha : a ≤ 2*b)
     (hd : d < 2*(m:ℤ)*a+b*((m:ℤ)-2)) :
     M6Pascal.upper (2*m) a b d ≠ M6Pascal.lower (2*m) a b d := by
@@ -1146,7 +1146,7 @@ open M6EvenMiddle M6MiddleCap M6MiddleFixedAtoms
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev central_cap (m k : ℕ) : B (2*m) k ≤ C m := by
+def central_cap (m k : ℕ) : B (2*m) k ≤ C m := by
   have h := Nat.choose_le_middle k (2*m)
   rw [show 2*m/2=m by omega] at h
   unfold B C
@@ -1155,7 +1155,7 @@ abbrev central_cap (m k : ℕ) : B (2*m) k ≤ C m := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev central_loss (m h : ℕ) (hh : h ≤ m) :
+def central_loss (m h : ℕ) (hh : h ≤ m) :
     2*(m:ℚ)*(C m-B (2*m) (m+h)) ≤ 2*(h:ℚ)^2*C m := by
   revert hh
   induction h with
@@ -1188,20 +1188,20 @@ noncomputable def T (m j h : ℕ) : ℚ := (2:ℚ)^j*B (2*m-j) (m+h)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev T_nonneg (m j h : ℕ) : 0 ≤ T m j h := by
+def T_nonneg (m j h : ℕ) : 0 ≤ T m j h := by
   unfold T B
   positivity
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev T_cap (m j h : ℕ) (hj : j ≤ 2*m) : T m j h ≤ C m := by
+def T_cap (m j h : ℕ) (hj : j ≤ 2*m) : T m j h ≤ C m := by
   exact power_cap m j (m+h) hj (by omega)
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev row_identity (m j h : ℕ) (hm : 1 ≤ m) (hbound : j+h ≤ m) :
+def row_identity (m j h : ℕ) (hm : 1 ≤ m) (hbound : j+h ≤ m) :
     2*(m:ℚ)*(T m j h-T m (j+1) h) =
       2*((j:ℚ)+h)*T m j h-(j:ℚ)*T m (j+1) h := by
   have hd := down_step (2*m-(j+1)) (m+h) (by omega)
@@ -1220,7 +1220,7 @@ abbrev row_identity (m j h : ℕ) (hm : 1 ≤ m) (hbound : j+h ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev row_loss (m j h : ℕ) (hm : 1 ≤ m) (hbound : j+h ≤ m) :
+def row_loss (m j h : ℕ) (hm : 1 ≤ m) (hbound : j+h ≤ m) :
     2*(m:ℚ)*(T m j h-T m (j+1) h) ≤
       2*((j:ℚ)+h)*C m := by
   have he := row_identity m j h hm hbound
@@ -1232,7 +1232,7 @@ abbrev row_loss (m j h : ℕ) (hm : 1 ≤ m) (hbound : j+h ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev coarse_loss (m j h : ℕ) (hm : 1 ≤ m) (hbound : j+h ≤ m) :
+def coarse_loss (m j h : ℕ) (hm : 1 ≤ m) (hbound : j+h ≤ m) :
     2*(m:ℚ)*(C m-T m j h) ≤
       (2*(h:ℚ)^2+2*(j:ℚ)*h+(j:ℚ)*((j:ℚ)-1))*C m := by
   revert hbound
@@ -1256,7 +1256,7 @@ noncomputable def fourRows (m : ℕ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev four_rows_bound (m : ℕ) (hm : 151 ≤ m) :
+def four_rows_bound (m : ℕ) (hm : 151 ≤ m) :
     (31*(m:ℚ)-839)*C m ≤ 8*(m:ℚ)*fourRows m := by
   have h2 := coarse_loss m 2 1 (by omega) (by omega)
   have h3 := coarse_loss m 3 3 (by omega) (by omega)
@@ -1269,7 +1269,7 @@ abbrev four_rows_bound (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev four_rows_supply (m : ℕ) (hm : 151 ≤ m) :
+def four_rows_supply (m : ℕ) (hm : 151 ≤ m) :
     3*C m < fourRows m := by
   have hc : 0 < C m := by
     unfold C
@@ -1294,7 +1294,7 @@ open Finset M6Pascal M6EvenMiddle M6MiddleCap
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev choose_up (n a b : ℕ) (hab : a ≤ b) (hb : b ≤ n/2) :
+def choose_up (n a b : ℕ) (hab : a ≤ b) (hb : b ≤ n/2) :
     n.choose a ≤ n.choose b := by
   obtain ⟨d,rfl⟩ := Nat.exists_eq_add_of_le hab
   revert hb
@@ -1310,7 +1310,7 @@ abbrev choose_up (n a b : ℕ) (hab : a ≤ b) (hb : b ≤ n/2) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev choose_window_min (n k i : ℕ) (hk : k ≤ n)
+def choose_window_min (n k i : ℕ) (hk : k ≤ n)
     (hlo : n-k ≤ i) (hi : i ≤ k) : n.choose k ≤ n.choose i := by
   by_cases hmid : i ≤ n/2
   · calc
@@ -1325,7 +1325,7 @@ abbrev choose_window_min (n k i : ℕ) (hk : k ≤ n)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev gap_complement (r k : ℕ) (hr : 1 ≤ r) (hk : k ≤ r-1) :
+def gap_complement (r k : ℕ) (hr : 1 ≤ r) (hk : k ≤ r-1) :
     gap r k = (rowHead r k:ℚ)-(rowHead r (r-k-1):ℚ) := by
   have hc := rowHead_complement r k (r-k-1) (by omega)
   have ht := row_total r hr
@@ -1338,7 +1338,7 @@ abbrev gap_complement (r k : ℕ) (hr : 1 ≤ r) (hk : k ≤ r-1) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev gap_window_lower (r k : ℕ) (hr : 1 ≤ r) (hk : k ≤ r-1) (hm : r ≤ 2*k) :
+def gap_window_lower (r k : ℕ) (hr : 1 ≤ r) (hk : k ≤ r-1) (hm : r ≤ 2*k) :
     (2*(k:ℚ)-r+1)*B r k ≤ gap r k := by
   let h := r-k-1
   have hh : h ≤ k := by dsimp [h]; omega
@@ -1374,7 +1374,7 @@ abbrev gap_window_lower (r k : ℕ) (hr : 1 ≤ r) (hk : k ≤ r-1) (hm : r ≤ 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev offset_window_lower (m j h : ℕ) (hbound : j+h+1 ≤ m) :
+def offset_window_lower (m j h : ℕ) (hbound : j+h+1 ≤ m) :
     ((j:ℚ)+2*h+1)*B (2*m-j) (m+h) ≤ gap (2*m-j) (m+h) := by
   have hg := gap_window_lower (2*m-j) (m+h) (by omega) (by omega) (by omega)
   have hw : 2*((m+h:ℕ):ℚ)-((2*m-j:ℕ):ℚ)+1=(j:ℚ)+2*h+1 := by
@@ -1401,7 +1401,7 @@ noncomputable def endpointGap (m j : ℕ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev endpoint_zero (m : ℕ) (hm : 151 ≤ m) : -3*C m ≤ endpointGap m 0 := by
+def endpoint_zero (m : ℕ) (hm : 151 ≤ m) : -3*C m ≤ endpointGap m 0 := by
   have ht : height 5 3 (13*(m:ℤ)-6) (2*m)=m-2 := by unfold height; omega
   unfold endpointGap
   rw [Nat.sub_zero,ht]
@@ -1415,7 +1415,7 @@ abbrev endpoint_zero (m : ℕ) (hm : 151 ≤ m) : -3*C m ≤ endpointGap m 0 := 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev endpoint_one (m : ℕ) (hm : 151 ≤ m) : endpointGap m 1=0 := by
+def endpoint_one (m : ℕ) (hm : 151 ≤ m) : endpointGap m 1=0 := by
   have ht : height 5 3 (13*(m:ℤ)-6) (2*m-1)=m-1 := by unfold height; omega
   unfold endpointGap
   rw [ht]
@@ -1430,7 +1430,7 @@ abbrev endpoint_one (m : ℕ) (hm : 151 ≤ m) : endpointGap m 1=0 := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev endpoint_nonneg (m j : ℕ) (hm : 151 ≤ m) (hj : 2 ≤ j) (hN : j ≤ 2*m) :
+def endpoint_nonneg (m j : ℕ) (hm : 151 ≤ m) (hj : 2 ≤ j) (hN : j ≤ 2*m) :
     0 ≤ endpointGap m j := by
   let r := 2*m-j
   let t := height 5 3 (13*(m:ℤ)-6) r
@@ -1459,7 +1459,7 @@ abbrev endpoint_nonneg (m j : ℕ) (hm : 151 ≤ m) (hj : 2 ≤ j) (hN : j ≤ 2
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev selected_lower (m : ℕ) (hm : 151 ≤ m) :
+def selected_lower (m : ℕ) (hm : 151 ≤ m) :
     fourRows m ≤ ∑ i ∈ range 4, endpointGap m (i+2) := by
   have ht2 : height 5 3 (13*(m:ℤ)-6) (2*m-2)=m+1 := by unfold height; omega
   have ht3 : height 5 3 (13*(m:ℤ)-6) (2*m-3)=m+3 := by unfold height; omega
@@ -1478,7 +1478,7 @@ abbrev selected_lower (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev endpoint_positive (m : ℕ) (hm : 151 ≤ m) :
+def endpoint_positive (m : ℕ) (hm : 151 ≤ m) :
     0 < ∑ j ∈ range (2*m+1), endpointGap m j := by
   have ht : (∑ i ∈ range 4, endpointGap m (i+2)) ≤
       ∑ i ∈ range (2*m-1), endpointGap m (i+2) := by
@@ -1507,7 +1507,7 @@ abbrev endpoint_positive (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev endpoint_cut_positive (m : ℕ) (hm : 151 ≤ m) :
+def endpoint_cut_positive (m : ℕ) (hm : 151 ≤ m) :
     0 < 2*(lower (2*m) 5 3 (13*(m:ℤ)-6):ℚ)-(triangle (2*m):ℚ) := by
   rw [gap_sum (2*m) 5 3 (13*(m:ℤ)-6) (by decide +kernel : (0:ℤ) < 3)]
   have hr := sum_range_reflect
@@ -1521,7 +1521,7 @@ abbrev endpoint_cut_positive (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev endpoint_lower_mono (m : ℕ) (a b d : ℤ) (hb : 0 < b)
+def endpoint_lower_mono (m : ℕ) (a b d : ℤ) (hb : 0 < b)
     (ha : 5*b ≤ 3*a) (hd : 2*(m:ℤ)*a+b*((m:ℤ)-2) ≤ d) :
     lower (2*m) 5 3 (13*(m:ℤ)-6) ≤ lower (2*m) a b d := by
   unfold lower
@@ -1540,7 +1540,7 @@ abbrev endpoint_lower_mono (m : ℕ) (a b d : ℤ) (hb : 0 < b)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev above_pivot (m : ℕ) (hm : 151 ≤ m) (a b d : ℤ) (hb : 0 < b)
+def above_pivot (m : ℕ) (hm : 151 ≤ m) (a b d : ℤ) (hb : 0 < b)
     (ha : 5*b ≤ 3*a) (hd : 2*(m:ℤ)*a+b*((m:ℤ)-2) ≤ d) :
     upper (2*m) a b d ≠ lower (2*m) a b d := by
   intro heq
@@ -1557,7 +1557,7 @@ abbrev above_pivot (m : ℕ) (hm : 151 ≤ m) (a b d : ℤ) (hb : 0 < b)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev half_band (m : ℕ) (hm : 151 ≤ m) (a b d : ℤ)
+def half_band (m : ℕ) (hm : 151 ≤ m) (a b d : ℤ)
     (hb : 0 < b) (ha0 : 5*b < 3*a) (ha1 : a ≤ 2*b) :
     upper (2*m) a b d ≠ lower (2*m) a b d := by
   by_cases hd : d < 2*(m:ℤ)*a+b*((m:ℤ)-2)
@@ -1576,26 +1576,26 @@ noncomputable def M (r : ℕ) : ℚ := r.choose (r/2)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev M_nonneg (r : ℕ) : 0 ≤ M r := by unfold M; positivity
+def M_nonneg (r : ℕ) : 0 ≤ M r := by unfold M; positivity
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev M_pos (r : ℕ) : 0 < M r := by
+def M_pos (r : ℕ) : 0 < M r := by
   unfold M
   exact_mod_cast Nat.choose_pos (Nat.div_le_self r 2)
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev coefficient_le (r k : ℕ) : (r.choose k:ℚ) ≤ M r := by
+def coefficient_le (r k : ℕ) : (r.choose k:ℚ) ≤ M r := by
   unfold M
   exact_mod_cast Nat.choose_le_middle k r
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev central_growth (r : ℕ) :
+def central_growth (r : ℕ) :
     2*((r:ℚ)+1)*M r ≤ ((r:ℚ)+2)*M (r+1) := by
   let k := r/2
   have hk : k ≤ r+1 := by dsimp [k]; omega
@@ -1616,7 +1616,7 @@ abbrev central_growth (r : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev central_power (r j : ℕ) :
+def central_power (r j : ℕ) :
     (2:ℚ)^j*((r:ℚ)+1)*M r ≤ ((r+j:ℕ)+1)*M (r+j) := by
   induction j with
   | zero => simp only [add_zero,one_mul,pow_zero]; exact le_rfl
@@ -1636,7 +1636,7 @@ abbrev central_power (r j : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev central_global (N j : ℕ) (hj : j ≤ N) :
+def central_global (N j : ℕ) (hj : j ≤ N) :
     (2:ℚ)^j*M (N-j) ≤ ((j:ℚ)+1)*M N := by
   let r := N-j
   have he : r+j = N := by dsimp [r]; omega
@@ -1655,7 +1655,7 @@ abbrev central_global (N j : ℕ) (hj : j ≤ N) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev central_small (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 15) :
+def central_small (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 15) :
     (2:ℚ)^j*M (2*m-j) ≤ (17/16)*M (2*m) := by
   let r := 2*m-j
   have he : r+j = 2*m := by dsimp [r]; omega
@@ -1682,7 +1682,7 @@ open Finset M6Pascal M6EvenMiddle M6EvenMiddleCut M6MiddleCap M6MiddleFixedAtoms
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev rowHead_add_bound (r s u : ℕ) :
+def rowHead_add_bound (r s u : ℕ) :
     rowHead r (s+u) ≤ rowHead r s+u*r.choose (r/2) := by
   induction u with
   | zero => simp only [add_zero,zero_mul]; exact le_rfl
@@ -1694,7 +1694,7 @@ abbrev rowHead_add_bound (r s u : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev rowHead_diff_bound (r s t : ℕ) :
+def rowHead_diff_bound (r s t : ℕ) :
     rowHead r t ≤ rowHead r s+(t-s)*r.choose (r/2) := by
   by_cases h : s ≤ t
   · have hs := rowHead_add_bound r s (t-s)
@@ -1706,7 +1706,7 @@ abbrev rowHead_diff_bound (r s t : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev gap_le_width (r t : ℕ) (hr : 1 ≤ r) (ht : t ≤ r-1) (w : ℚ)
+def gap_le_width (r t : ℕ) (hr : 1 ≤ r) (ht : t ≤ r-1) (w : ℚ)
     (hw : 0 ≤ w) (hwidth : 2*(t:ℚ)-r+1 ≤ w) :
     gap r t ≤ w*M6BinomialBounds.M r := by
   let h := r-t-1
@@ -1736,14 +1736,14 @@ noncomputable def negativeGap (m j : ℕ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev middle_eq (m : ℕ) : M (2*m)=C m := by
+def middle_eq (m : ℕ) : M (2*m)=C m := by
   unfold M C
   rw [show 2*m/2=m by omega]
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev negative_row_upper (m j : ℕ) (hm : 151 ≤ m) (hj : 2 ≤ j) (hN : j ≤ 2*m) :
+def negative_row_upper (m j : ℕ) (hm : 151 ≤ m) (hj : 2 ≤ j) (hN : j ≤ 2*m) :
     negativeGap m j ≤ (6*(j:ℚ)-6)*M (2*m-j) := by
   let r := 2*m-j
   let t := height 5 2 (12*(m:ℤ)-7) r
@@ -1776,7 +1776,7 @@ abbrev negative_row_upper (m j : ℕ) (hm : 151 ≤ m) (hj : 2 ≤ j) (hN : j �
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev negative_scaled_small (m j : ℕ) (hm : 151 ≤ m) (hj : 2 ≤ j) (hsmall : j ≤ 15) :
+def negative_scaled_small (m j : ℕ) (hm : 151 ≤ m) (hj : 2 ≤ j) (hsmall : j ≤ 15) :
     (2:ℚ)^j*negativeGap m j ≤ (6*(j:ℚ)-6)*(17/16)*C m := by
   have hN : j ≤ 2*m := by omega
   have hrow := negative_row_upper m j hm hj hN
@@ -1792,7 +1792,7 @@ abbrev negative_scaled_small (m j : ℕ) (hm : 151 ≤ m) (hj : 2 ≤ j) (hsmall
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev negative_scaled_global (m j : ℕ) (hm : 151 ≤ m) (hj : 2 ≤ j) (hN : j ≤ 2*m) :
+def negative_scaled_global (m j : ℕ) (hm : 151 ≤ m) (hj : 2 ≤ j) (hN : j ≤ 2*m) :
     (2:ℚ)^j*negativeGap m j ≤ 6*((j:ℚ)^2-1)*C m := by
   have hrow := negative_row_upper m j hm hj hN
   have hpow := mul_le_mul_of_nonneg_left hrow (by positivity : (0:ℚ) ≤ 2^j)
@@ -1814,7 +1814,7 @@ open Finset
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev linear_geometric_bound (L N : ℕ) :
+def linear_geometric_bound (L N : ℕ) :
     (∑ i ∈ range N, (((L+i:ℕ):ℚ)-1)/(2:ℚ)^(L+i)) ≤
       2*(L:ℚ)/(2:ℚ)^L := by
   apply M6MiddleCap.finite_upper (fun j => (j:ℚ)-1) (fun j => 2*(j:ℚ))
@@ -1826,7 +1826,7 @@ abbrev linear_geometric_bound (L N : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev quadratic_geometric_bound (L N : ℕ) :
+def quadratic_geometric_bound (L N : ℕ) :
     (∑ i ∈ range N, (((L+i:ℕ):ℚ)^2-1)/(2:ℚ)^(L+i)) ≤
       (2*(L:ℚ)^2+4*L+4)/(2:ℚ)^L := by
   apply M6MiddleCap.finite_upper (fun j => (j:ℚ)^2-1)
@@ -1849,7 +1849,7 @@ open Finset M6Pascal M6EvenMiddle M6EvenMiddleCut M6MiddleCap M6MiddleFixedAtoms
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev negative_zero (m : ℕ) (hm : 151 ≤ m) :
+def negative_zero (m : ℕ) (hm : 151 ≤ m) :
     (m:ℚ)*negativeGap m 0 ≤ (-7*(m:ℚ)+28)*C m := by
   have ht : height 5 2 (12*(m:ℤ)-7) (2*m)=m-4 := by unfold height; omega
   unfold negativeGap
@@ -1884,7 +1884,7 @@ abbrev negative_zero (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev negative_one (m : ℕ) (hm : 151 ≤ m) : negativeGap m 1=0 := by
+def negative_one (m : ℕ) (hm : 151 ≤ m) : negativeGap m 1=0 := by
   have hn : height 5 2 (12*(m:ℤ)-7) (2*m-1)=m-1 := by unfold height; omega
   have hp : height 5 3 (13*(m:ℤ)-6) (2*m-1)=m-1 := by unfold height; omega
   have he := M6MiddleEndpoint.endpoint_one m hm
@@ -1897,7 +1897,7 @@ abbrev negative_one (m : ℕ) (hm : 151 ≤ m) : negativeGap m 1=0 := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev negative_early (m : ℕ) (hm : 151 ≤ m) :
+def negative_early (m : ℕ) (hm : 151 ≤ m) :
     (∑ i ∈ range 14, negativeGap m (i+2)) ≤ (51/8)*C m := by
   have hgeom : (∑ i ∈ range 14, (((2+i:ℕ):ℚ)-1)/(2:ℚ)^(2+i)) ≤ 1 :=
     (linear_geometric_bound 2 14).trans (by norm_num only)
@@ -1924,7 +1924,7 @@ abbrev negative_early (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev negative_tail (m : ℕ) (hm : 151 ≤ m) :
+def negative_tail (m : ℕ) (hm : 151 ≤ m) :
     (∑ i ∈ range (2*m-15), negativeGap m (i+16)) ≤ (1/16)*C m := by
   have hgeom : (∑ i ∈ range (2*m-15),
       (((16+i:ℕ):ℚ)^2-1)/(2:ℚ)^(16+i)) ≤ 1/96 :=
@@ -1952,7 +1952,7 @@ abbrev negative_tail (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev negative_total (m : ℕ) (hm : 151 ≤ m) :
+def negative_total (m : ℕ) (hm : 151 ≤ m) :
     (∑ j ∈ range (2*m+1), negativeGap m j) < 0 := by
   have hs16 : (∑ j ∈ range 16, negativeGap m j) =
       negativeGap m 0+negativeGap m 1+
@@ -1993,7 +1993,7 @@ abbrev negative_total (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev negative_cut (m : ℕ) (hm : 151 ≤ m) :
+def negative_cut (m : ℕ) (hm : 151 ≤ m) :
     2*(lower (2*m) 5 2 (12*(m:ℤ)-7):ℚ)-(triangle (2*m):ℚ) < 0 := by
   rw [gap_sum (2*m) 5 2 (12*(m:ℤ)-7) (by decide +kernel : (0:ℤ) < 2)]
   have hr := sum_range_reflect
@@ -2007,7 +2007,7 @@ abbrev negative_cut (m : ℕ) (hm : 151 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev negative_lower_mono (m : ℕ) (a b d : ℤ) (hb : 0 < b)
+def negative_lower_mono (m : ℕ) (a b d : ℤ) (hb : 0 < b)
     (ha : 2*a ≤ 5*b) (hd : d < 2*(m:ℤ)*a+b*((m:ℤ)-3)) :
     lower (2*m) a b d ≤ lower (2*m) 5 2 (12*(m:ℤ)-7) := by
   unfold lower
@@ -2031,7 +2031,7 @@ abbrev negative_lower_mono (m : ℕ) (a b d : ℤ) (hb : 0 < b)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev below_lower_pivot (m : ℕ) (hm : 151 ≤ m) (a b d : ℤ) (hb : 0 < b)
+def below_lower_pivot (m : ℕ) (hm : 151 ≤ m) (a b d : ℤ) (hb : 0 < b)
     (ha : 2*a ≤ 5*b) (hd : d < 2*(m:ℤ)*a+b*((m:ℤ)-3)) :
     upper (2*m) a b d ≠ lower (2*m) a b d := by
   intro heq
@@ -2048,7 +2048,7 @@ abbrev below_lower_pivot (m : ℕ) (hm : 151 ≤ m) (a b d : ℤ) (hb : 0 < b)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev balanced_pivot (m : ℕ) (hm : 151 ≤ m) (a b d : ℤ) (hb : 0 < b)
+def balanced_pivot (m : ℕ) (hm : 151 ≤ m) (a b d : ℤ) (hb : 0 < b)
     (ha0 : 2*b < a) (ha1 : 2*a < 5*b)
     (heq : upper (2*m) a b d=lower (2*m) a b d) :
     2*(m:ℤ)*a+b*((m:ℤ)-3) ≤ d ∧ d < 2*(m:ℤ)*a+b*((m:ℤ)-2) := by
@@ -2071,12 +2071,12 @@ noncomputable def level (c w : ℤ) : ℕ := ((w-1)/c).toNat+1
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev level_pos (c w : ℤ) : 0 < level c w := by unfold level; omega
+def level_pos (c w : ℤ) : 0 < level c w := by unfold level; omega
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev level_le_iff (c w : ℤ) (hc : 0 < c) (hw : 0 < w) (j : ℕ) :
+def level_le_iff (c w : ℤ) (hc : 0 < c) (hw : 0 < w) (j : ℕ) :
     level c w ≤ j ↔ w ≤ c*(j:ℤ) := by
   have hn : 0 ≤ (w-1)/c := Int.ediv_nonneg (by omega) hc.le
   have hd : (w-1)/c < (j:ℤ) ↔ w-1 < (j:ℤ)*c := by
@@ -2102,7 +2102,7 @@ abbrev level_le_iff (c w : ℤ) (hc : 0 < c) (hw : 0 < w) (j : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev level_spec (c w : ℤ) (hc : 0 < c) (hw : 0 < w) :
+def level_spec (c w : ℤ) (hc : 0 < c) (hw : 0 < w) :
     c*((level c w:ℤ)-1) < w ∧ w ≤ c*(level c w:ℤ) := by
   have hp := level_pos c w
   have hu := (level_le_iff c w hc hw (level c w)).mp (le_refl _)
@@ -2116,7 +2116,7 @@ abbrev level_spec (c w : ℤ) (hc : 0 < c) (hw : 0 < w) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev second_level_lower (b c d : ℤ) (hc : 0 < c) (hd0 : 0 ≤ d) (hdb : d < b) :
+def second_level_lower (b c d : ℤ) (hc : 0 < c) (hd0 : 0 ≤ d) (hdb : d < b) :
     2*level c (b-d) ≤ level c (2*b-d)+1 := by
   have h1 := level_spec c (b-d) hc (by omega)
   have h2 := level_spec c (2*b-d) hc (by omega)
@@ -2133,7 +2133,7 @@ namespace M6EvenLevels
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev level_weight_positive (b d : ℤ) (hd0 : 0 ≤ d) (hdb : d < b)
+def level_weight_positive (b d : ℤ) (hd0 : 0 ≤ d) (hdb : d < b)
     (q : ℕ) (hq : 1 ≤ q) : 0 < (q:ℤ)*b-d := by
   have hqI : (1:ℤ) ≤ q := by exact_mod_cast hq
   have hp := mul_nonneg (show 0 ≤ (q:ℤ)-1 by omega) (show 0 ≤ b by omega)
@@ -2142,7 +2142,7 @@ abbrev level_weight_positive (b d : ℤ) (hd0 : 0 ≤ d) (hdb : d < b)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev all_level_lower (b c d : ℤ) (hc : 0 < c)
+def all_level_lower (b c d : ℤ) (hc : 0 < c)
     (hd0 : 0 ≤ d) (hdb : d < b) (q : ℕ) (hq : 1 ≤ q) :
     q*(level c (b-d)-1)+1 ≤ level c ((q:ℤ)*b-d) := by
   let J := level c (b-d)
@@ -2171,7 +2171,7 @@ open Finset
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev rowHead_increment_form (r b t Q : ℕ) (hb : b ≤ t) (hQ : t ≤ b+Q) :
+def rowHead_increment_form (r b t Q : ℕ) (hb : b ≤ t) (hQ : t ≤ b+Q) :
     rowHead r t = rowHead r b+
       ∑ q ∈ Icc 1 Q, if b+q ≤ t then r.choose (b+q) else 0 := by
   have hs : (Icc 1 Q).filter (fun q => b+q ≤ t) = Icc 1 (t-b) := by
@@ -2203,7 +2203,7 @@ noncomputable def tailLevel (a b e : ℤ) (q : ℕ) : ℕ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev terminal_score (m j q : ℕ) (hm : 3 ≤ m) (hj : j ≤ 2*m) (a b e : ℤ) :
+def terminal_score (m j q : ℕ) (hm : 3 ≤ m) (hj : j ≤ 2*m) (a b e : ℤ) :
     a*((2*m-j:ℕ):ℤ)+b*((m+2*j-3+q:ℕ):ℤ) ≤ cutD m a b e ↔
       (q:ℤ)*b-e ≤ (a-2*b)*(j:ℤ) := by
   unfold cutD
@@ -2213,7 +2213,7 @@ abbrev terminal_score (m j q : ℕ) (hm : 3 ≤ m) (hj : j ≤ 2*m) (a b e : ℤ
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev tailLevel_lower (a b e : ℤ) (ha : 2*b < a)
+def tailLevel_lower (a b e : ℤ) (ha : 2*b < a)
     (he0 : 0 ≤ e) (heb : e < b) (q : ℕ) (hq : 1 ≤ q) :
     q*(tailLevel a b e 1-1)+1 ≤ tailLevel a b e q := by
   simpa only [tailLevel,Nat.cast_one,one_mul] using
@@ -2222,7 +2222,7 @@ abbrev tailLevel_lower (a b e : ℤ) (ha : 2*b < a)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev row_extra_upper (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 2*m)
+def row_extra_upper (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 2*m)
     (a b e : ℤ) (hb : 0 < b) (ha : 2*b < a) (he0 : 0 ≤ e) (heb : e < b) :
     gap (2*m-j) (height a b (cutD m a b e) (2*m-j)) ≤ baseline m j+
       2*(∑ q ∈ Icc 1 (2*m+1), if tailLevel a b e q ≤ j then
@@ -2273,7 +2273,7 @@ abbrev row_extra_upper (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 2*m)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev row_extra_cap (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 2*m)
+def row_extra_cap (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 2*m)
     (a b e : ℤ) (hb : 0 < b) (ha : 2*b < a) (he0 : 0 ≤ e) (heb : e < b) :
     gap (2*m-j) (height a b (cutD m a b e) (2*m-j))-baseline m j ≤
       ∑ q ∈ Icc 1 (2*m+1), if tailLevel a b e q ≤ j then 2*C m/(2:ℚ)^j else 0 := by
@@ -2307,7 +2307,7 @@ abbrev row_extra_cap (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 2*m)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev filtered_range_tail (f : ℕ → ℚ) (L K : ℕ) :
+def filtered_range_tail (f : ℕ → ℚ) (L K : ℕ) :
     (∑ j ∈ range (K+1), if L ≤ j then f j else 0) =
       ∑ i ∈ range (K+1-L), f (L+i) := by
   by_cases hL : L ≤ K+1
@@ -2328,7 +2328,7 @@ abbrev filtered_range_tail (f : ℕ → ℚ) (L K : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev geometric_four (N : ℕ) :
+def geometric_four (N : ℕ) :
     (∑ i ∈ range N, (1:ℚ)/4^i) ≤ 4/3 := by
   have he : (∑ i ∈ range N, (1:ℚ)/4^i)=
       (4/3)*(1-1/(4:ℚ)^N) := by
@@ -2344,7 +2344,7 @@ abbrev geometric_four (N : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev levels_geometric (a b e : ℤ) (ha : 2*b < a)
+def levels_geometric (a b e : ℤ) (ha : 2*b < a)
     (he0 : 0 ≤ e) (heb : e < b) (hJ : 3 ≤ tailLevel a b e 1) (Q : ℕ) :
     (∑ q ∈ Icc 1 Q, (1:ℚ)/(2:ℚ)^(tailLevel a b e q)) ≤
       (4/3)/(2:ℚ)^(tailLevel a b e 1) := by
@@ -2403,7 +2403,7 @@ open Finset M6Pascal M6EvenMiddle M6MiddleCap M6MiddleFixedAtoms M6EvenMiddleCut
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev one_level_cap (m L : ℕ) :
+def one_level_cap (m L : ℕ) :
     (∑ j ∈ range (2*m+1), if L ≤ j then 2*C m/(2:ℚ)^j else 0) ≤
       4*C m/(2:ℚ)^L := by
   have hgeom :
@@ -2429,7 +2429,7 @@ abbrev one_level_cap (m L : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev total_extra_cap (m : ℕ) (hm : 151 ≤ m)
+def total_extra_cap (m : ℕ) (hm : 151 ≤ m)
     (a b e : ℤ) (hb : 0 < b) (ha : 2*b < a) (he0 : 0 ≤ e) (heb : e < b) :
     (∑ j ∈ range (2*m+1),
       gap (2*m-j) (height a b (cutD m a b e) (2*m-j)))-
@@ -2458,7 +2458,7 @@ abbrev total_extra_cap (m : ℕ) (hm : 151 ≤ m)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev balance_size (m : ℕ) (hm : 151 ≤ m)
+def balance_size (m : ℕ) (hm : 151 ≤ m)
     (a b e : ℤ) (hb : 0 < b) (ha : 2*b < a) (he0 : 0 ≤ e) (heb : e < b)
     (hJ : 3 ≤ tailLevel a b e 1)
     (heq : upper (2*m) a b (cutD m a b e)=lower (2*m) a b (cutD m a b e)) :
@@ -2515,20 +2515,20 @@ def C (m : ℕ) : ℚ := B (2*m) m
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev B_nonneg (r k : ℕ) : 0 ≤ B r k := by
+def B_nonneg (r k : ℕ) : 0 ≤ B r k := by
   exact Nat.cast_nonneg _
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev C_pos (m : ℕ) : 0 < C m := by
+def C_pos (m : ℕ) : 0 < C m := by
   unfold C B
   exact_mod_cast (Nat.choose_pos (by omega : m ≤ 2*m))
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev two_step (r k : ℕ) (hk : k ≤ r) :
+def two_step (r k : ℕ) (hk : k ≤ r) :
     B (r+2) (k+1) * ((k:ℚ)+1) * ((r:ℚ)-k+1) =
       B r k * ((r:ℚ)+1) * ((r:ℚ)+2) := by
   have hx := congrArg (fun v : ℕ => (v:ℚ)) (Nat.add_one_mul_choose_eq r k)
@@ -2541,7 +2541,7 @@ abbrev two_step (r k : ℕ) (hk : k ≤ r) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev central_step (m : ℕ) :
+def central_step (m : ℕ) :
     C (m+1) * ((m:ℚ)+1) = 2*((m:ℚ)*2+1)*C m := by
   have h := two_step (2*m) m (by omega)
   have hc : 2*(m+1) = 2*m+2 := by omega
@@ -2555,7 +2555,7 @@ abbrev central_step (m : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev outside_denominator (m r k : ℕ) (hr : r ≤ 2*m) (hm : m ≤ k) :
+def outside_denominator (m r k : ℕ) (hr : r ≤ 2*m) (hm : m ≤ k) :
     ((k:ℚ)+1)*((r:ℚ)-k+1) ≤
       ((m:ℚ)+1)*((r:ℚ)-m+1) := by
   have hm' : (m:ℚ) ≤ k := by exact_mod_cast hm
@@ -2569,7 +2569,7 @@ abbrev outside_denominator (m r k : ℕ) (hr : r ≤ 2*m) (hm : m ≤ k) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev outer_coefficient (m r k : ℕ) (hr : r ≤ 2*m) (hm : m ≤ k) :
+def outer_coefficient (m r k : ℕ) (hr : r ≤ 2*m) (hm : m ≤ k) :
     2*(2*(m:ℚ)+1)*(((k:ℚ)+1)*((r:ℚ)-k+1)) ≤
       ((m:ℚ)+1)*((r:ℚ)+1)*((r:ℚ)+2) := by
   have hd := outside_denominator m r k hr hm
@@ -2587,7 +2587,7 @@ abbrev outer_coefficient (m r k : ℕ) (hr : r ≤ 2*m) (hm : m ≤ k) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev outer_ratio_step (m r k : ℕ) (hr : r ≤ 2*m) (hm : m ≤ k)
+def outer_ratio_step (m r k : ℕ) (hr : r ≤ 2*m) (hm : m ≤ k)
     (hk : k ≤ r) :
     B r k / C m ≤ B (r+2) (k+1) / C (m+1) := by
   have ht := two_step r k hk
@@ -2620,14 +2620,14 @@ def W (m j h : ℕ) : ℚ := (2:ℚ)^j*B (2*m-j) (m+h)/C m
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev W_nonneg (m j h : ℕ) : 0 ≤ W m j h := by
+def W_nonneg (m j h : ℕ) : 0 ≤ W m j h := by
   unfold W
   exact div_nonneg (mul_nonneg (by positivity) (B_nonneg _ _)) (C_pos m).le
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev W_mono_step (m j h : ℕ) (hm : 1 ≤ m) :
+def W_mono_step (m j h : ℕ) (hm : 1 ≤ m) :
     W m j h ≤ W (m+1) j h := by
   let r := 2*m-j
   let k := m+h
@@ -2657,7 +2657,7 @@ abbrev W_mono_step (m j h : ℕ) (hm : 1 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev W_mono (m M j h : ℕ) (hm : 1 ≤ m) (hM : m ≤ M) :
+def W_mono (m M j h : ℕ) (hm : 1 ≤ m) (hM : m ≤ M) :
     W m j h ≤ W M j h := by
   induction M,hM using Nat.le_induction with
   | base => exact le_rfl
@@ -2669,7 +2669,7 @@ def T (m j s : ℕ) : ℚ := (2:ℚ)^j*B (2*m-j) (m+2*j-s)/C m
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev T_mono (m M j s : ℕ) (hm : 1 ≤ m) (hM : m ≤ M) (hs : s ≤ 2*j) :
+def T_mono (m M j s : ℕ) (hm : 1 ≤ m) (hM : m ≤ M) (hs : s ≤ 2*j) :
     T m j s ≤ T M j s := by
   have h1 : m+2*j-s=m+(2*j-s) := by omega
   have h2 : M+2*j-s=M+(2*j-s) := by omega
@@ -2687,7 +2687,7 @@ open M6MiddleFixedAtoms
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev early_step (x : ℚ) (hx : 151 ≤ x) : earlyScalar x ≤ earlyScalar (x+1) := by
+def early_step (x : ℚ) (hx : 151 ≤ x) : earlyScalar x ≤ earlyScalar (x+1) := by
   have hx0 : 0 < x := by linarith only [hx]
   have hxm : 0 < 2*x-1 := by linarith only [hx]
   have hp : 0 ≤ 85*x^4-782*x^3+1127*x^2-382*x-648 := by
@@ -2728,14 +2728,14 @@ noncomputable def baseProfile (m K : ℕ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev scaled_atom_cancel (c p x y z : ℚ) (hc : c≠ 0) (hp : p≠ 0) :
+def scaled_atom_cancel (c p x y z : ℚ) (hc : c≠ 0) (hp : p≠ 0) :
     c*((2*(p*x/c)+2*(p*y/c)+p*z/c)/p)=2*x+2*y+z := by
   field_simp [hc,hp] <;> ring
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev atom_identity (m j : ℕ) :
+def atom_identity (m j : ℕ) :
     C m*atomValue m j=baselineAtoms m j := by
   have hC : C m=M6MiddleRatio.C m := rfl
   unfold atomValue
@@ -2747,7 +2747,7 @@ abbrev atom_identity (m j : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev base_identity (m K : ℕ) (hm : 151 ≤ m) (hK : 3 ≤ K) :
+def base_identity (m K : ℕ) (hm : 151 ≤ m) (hK : 3 ≤ K) :
     C m*baseProfile m K=2*baseline m 0+
       2*(∑ j ∈ range K,baselineAtoms m (j+1)) := by
   have hsplit : (∑ j ∈ range K,baselineAtoms m (j+1))=
@@ -2775,7 +2775,7 @@ abbrev base_identity (m K : ℕ) (hm : 151 ≤ m) (hK : 3 ≤ K) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev early_mono (m M : ℕ) (hm : 151 ≤ m) (hM : m ≤ M) :
+def early_mono (m M : ℕ) (hm : 151 ≤ m) (hM : m ≤ M) :
     earlyScalar (m:ℚ) ≤ earlyScalar (M:ℚ) := by
   induction M,hM using Nat.le_induction with
   | base => exact le_rfl
@@ -2788,7 +2788,7 @@ abbrev early_mono (m M : ℕ) (hm : 151 ≤ m) (hM : m ≤ M) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev atom_mono (m M j : ℕ) (hm : 151 ≤ m) (hM : m ≤ M) (hj : 4 ≤ j) :
+def atom_mono (m M j : ℕ) (hm : 151 ≤ m) (hM : m ≤ M) (hj : 4 ≤ j) :
     atomValue m j ≤ atomValue M j := by
   have h3 := M6MiddleRatio.T_mono m M j 3 (by omega) hM (by omega)
   have h4 := M6MiddleRatio.T_mono m M j 4 (by omega) hM (by omega)
@@ -2800,7 +2800,7 @@ abbrev atom_mono (m M j : ℕ) (hm : 151 ≤ m) (hM : m ≤ M) (hj : 4 ≤ j) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev base_mono (m M K : ℕ) (hm : 151 ≤ m) (hM : m ≤ M) :
+def base_mono (m M K : ℕ) (hm : 151 ≤ m) (hM : m ≤ M) :
     baseProfile m K ≤ baseProfile M K := by
   have hearly := early_mono m M hm hM
   have hsum : (∑ i ∈ range (K-3),atomValue m (i+4)) ≤
@@ -2823,7 +2823,7 @@ open Finset M6Pascal M6EvenMiddle M6MiddleFixedAtoms M6MiddleExtras
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev height_lower (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 2*m)
+def height_lower (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 2*m)
     (a b e : ℤ) (hb : 0< b) (ha : 2*b< a) (he0 : 0≤ e) :
     min (2*m-j-1) (m+2*j-3) ≤ height a b (cutD m a b e) (2*m-j) := by
   let r := 2*m-j
@@ -2844,7 +2844,7 @@ abbrev height_lower (m j : ℕ) (hm : 151 ≤ m) (hj : j ≤ 2*m)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev reference_lower (m j : ℕ) (hm : 151 ≤ m) (hj : 3≤ j) (hN : j≤ 2*m) :
+def reference_lower (m j : ℕ) (hm : 151 ≤ m) (hj : 3≤ j) (hN : j≤ 2*m) :
     height 5 3 (13*(m:ℤ)-6) (2*m-j) ≤ min (2*m-j-1) (m+2*j-3) := by
   unfold height
   apply min_le_min_left
@@ -2855,7 +2855,7 @@ abbrev reference_lower (m j : ℕ) (hm : 151 ≤ m) (hj : 3≤ j) (hN : j≤ 2*m
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev older_nonneg (m j : ℕ) (hm : 151≤ m) (hj : 3≤ j) (hN : j≤ 2*m)
+def older_nonneg (m j : ℕ) (hm : 151≤ m) (hj : 3≤ j) (hN : j≤ 2*m)
     (a b e : ℤ) (hb : 0< b) (ha : 2*b< a) (he0 : 0≤ e) :
     0 ≤ gap (2*m-j) (height a b (cutD m a b e) (2*m-j)) := by
   have h0 := reference_lower m j hm hj hN
@@ -2871,7 +2871,7 @@ abbrev older_nonneg (m j : ℕ) (hm : 151≤ m) (hj : 3≤ j) (hN : j≤ 2*m)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev baseline_terminal_cap (m K : ℕ) (hm : 151≤ m) (hK : 3≤ K)
+def baseline_terminal_cap (m K : ℕ) (hm : 151≤ m) (hK : 3≤ K)
     (hguard : 3*K+10≤ m) :
     (2:ℚ)^K*baseline m K ≤ 5*(K:ℚ)^2*C m := by
   have hKN : K≤ 2*m := by omega
@@ -2901,7 +2901,7 @@ open Finset M6Pascal M6MiddleExtras M6EvenMiddle M6EvenMiddleCut
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev gap_mono (r s t : ℕ) (hst : s≤ t) : gap r s≤ gap r t := by
+def gap_mono (r s t : ℕ) (hst : s≤ t) : gap r s≤ gap r t := by
   have hh := head_mono r s t hst
   have hQ : (rowHead r s:ℚ)≤ rowHead r t := by exact_mod_cast hh
   unfold gap
@@ -2910,7 +2910,7 @@ abbrev gap_mono (r s t : ℕ) (hst : s≤ t) : gap r s≤ gap r t := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev partial_le_total (m K : ℕ) (hm : 151≤ m) (hK : 3≤ K) (hguard : 3*K+16≤ m)
+def partial_le_total (m K : ℕ) (hm : 151≤ m) (hK : 3≤ K) (hguard : 3*K+16≤ m)
     (a b e : ℤ) (hb : 0< b) (ha : 2*b< a) (he0 : 0≤ e) :
     (∑ j ∈ range (K+1),gap (2*m-j) (height a b (cutD m a b e) (2*m-j))) ≤
       ∑ j ∈ range (2*m+1),gap (2*m-j) (height a b (cutD m a b e) (2*m-j)) := by
@@ -2942,7 +2942,7 @@ noncomputable def extraSum (m q L K : ℕ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev row_prefix_lower (m K j R : ℕ) (hm : 151≤ m)
+def row_prefix_lower (m K j R : ℕ) (hm : 151≤ m)
     (hguard : 3*K+R+16≤ m) (hj : j≤ K)
     (a b e : ℤ) (hb : 0< b) (ha : 2*b< a) (he0 : 0≤ e) (heb : e< b) :
     baseline m j+2*(∑ q ∈ Icc 1 R,if tailLevel a b e q≤ j then
@@ -2996,7 +2996,7 @@ abbrev row_prefix_lower (m K j R : ℕ) (hm : 151≤ m)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev prefix_lower_frame (m K R : ℕ) (hm : 151≤ m) (hK : 3≤ K)
+def prefix_lower_frame (m K R : ℕ) (hm : 151≤ m) (hK : 3≤ K)
     (hguard : 3*K+R+16≤ m)
     (a b e : ℤ) (hb : 0< b) (ha : 2*b< a) (he0 : 0≤ e) (heb : e< b) :
     C m*baseProfile m K+2*(∑ q ∈ Icc 1 R,extraSum m q (tailLevel a b e q) K)-
@@ -3040,7 +3040,7 @@ open Finset M6Pascal M6EvenMiddle M6MiddleFixedAtoms M6MiddleExtras M6MiddleCap 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev geometric_after (K N : ℕ) :
+def geometric_after (K N : ℕ) :
     (∑ i ∈ range N,(1:ℚ)/(2:ℚ)^(K+1+i))≤ 1/(2:ℚ)^K := by
   have h := finite_upper (fun _ => (1:ℚ)) (fun _ => (2:ℚ))
     (fun _ => by norm_num only) (K+1) N (by norm_num only)
@@ -3051,7 +3051,7 @@ abbrev geometric_after (K N : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev baseline_upper (m K : ℕ) (hm : 151≤ m) (hK : 3≤ K) (hKm : K+1≤ 2*m) :
+def baseline_upper (m K : ℕ) (hm : 151≤ m) (hK : 3≤ K) (hKm : K+1≤ 2*m) :
     (∑ j ∈ range (2*m+1),baseline m j)≤ C m*baseProfile m K+10*C m/(2:ℚ)^K := by
   have ht : (∑ i ∈ range (2*m-1-K),baselineAtoms m (K+1+i))≤ 5*C m/(2:ℚ)^K := by
     calc
@@ -3092,7 +3092,7 @@ abbrev baseline_upper (m K : ℕ) (hm : 151≤ m) (hK : 3≤ K) (hKm : K+1≤ 2*
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev extra_row_cap (m j q : ℕ) (hm : 151≤ m) (hj0 : 1≤ j)
+def extra_row_cap (m j q : ℕ) (hm : 151≤ m) (hj0 : 1≤ j)
     (hj : j≤ 2*m) (hq : 1≤ q) :
     B (2*m-j) (m+2*j-3+q)≤ C m/(2:ℚ)^j := by
   have h := power_cap m j (m+2*j-3+q) hj (by omega)
@@ -3102,7 +3102,7 @@ abbrev extra_row_cap (m j q : ℕ) (hm : 151≤ m) (hj0 : 1≤ j)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev extra_truncation (m q L K : ℕ) (hm : 151≤ m) (hq : 1≤ q) (hK : 3≤ K)
+def extra_truncation (m q L K : ℕ) (hm : 151≤ m) (hq : 1≤ q) (hK : 3≤ K)
     (hKm : K≤ 2*m) :
     extraSum m q L (2*m)≤ extraSum m q L K+C m/(2:ℚ)^K := by
   have ht : (∑ i ∈ range (2*m-K),
@@ -3130,7 +3130,7 @@ abbrev extra_truncation (m q L K : ℕ) (hm : 151≤ m) (hq : 1≤ q) (hK : 3≤
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev extra_full_cap (m q L : ℕ) (hm : 151≤ m) (hq : 1≤ q) (hL : 1≤ L) :
+def extra_full_cap (m q L : ℕ) (hm : 151≤ m) (hq : 1≤ q) (hL : 1≤ L) :
     2*extraSum m q L (2*m)≤ 4*C m/(2:ℚ)^L := by
   have hh : (∑ j ∈ range (2*m+1),
       if L≤ j then 2*B (2*m-j) (m+2*j-3+q) else 0)≤
@@ -3159,7 +3159,7 @@ abbrev extra_full_cap (m q L : ℕ) (hm : 151≤ m) (hq : 1≤ q) (hL : 1≤ L) 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev Icc_sum_range (f : ℕ → ℚ) (N : ℕ) :
+def Icc_sum_range (f : ℕ → ℚ) (N : ℕ) :
     (∑ q ∈ Icc 1 N,f q)=∑ i ∈ range N,f (i+1) := by
   induction N with
   | zero => simp only [Icc_eq_empty_of_lt (by omega : (0:ℕ)< 1),sum_empty,sum_range_zero]
@@ -3174,7 +3174,7 @@ abbrev Icc_sum_range (f : ℕ → ℚ) (N : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev Icc_prefix (f : ℕ → ℚ) (R N : ℕ) (hRN : R≤ N) :
+def Icc_prefix (f : ℕ → ℚ) (R N : ℕ) (hRN : R≤ N) :
     (∑ q ∈ Icc 1 N,f q)=(∑ q ∈ Icc 1 R,f q)+
       ∑ i ∈ range (N-R),f (R+1+i) := by
   rw [Icc_sum_range,Icc_sum_range]
@@ -3196,7 +3196,7 @@ open M6EvenLevels Finset
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev level_spacing (b c e : ℤ) (hc : 0 < c) (hbc : 2*c ≤ b)
+def level_spacing (b c e : ℤ) (hc : 0 < c) (hbc : 2*c ≤ b)
     (he0 : 0 ≤ e) (heb : e < b) (q r : ℕ) (hq : 1 ≤ q) (hqr : q ≤ r) :
     level c ((q:ℤ)*b-e)+2*(r-q) ≤ level c ((r:ℤ)*b-e) := by
   let U := level c ((q:ℤ)*b-e)
@@ -3218,7 +3218,7 @@ abbrev level_spacing (b c e : ℤ) (hc : 0 < c) (hbc : 2*c ≤ b)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev geometric_four (N : ℕ) :
+def geometric_four (N : ℕ) :
     (∑ i ∈ range N,(1:ℚ)/4^i) ≤ 4/3 := by
   have he : (∑ i ∈ range N,(1:ℚ)/4^i)=(4/3)*(1-1/(4:ℚ)^N) := by
     induction N with
@@ -3231,7 +3231,7 @@ abbrev geometric_four (N : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev level_tail (b c e : ℤ) (hc : 0< c) (hbc : 2*c ≤ b)
+def level_tail (b c e : ℤ) (hc : 0< c) (hbc : 2*c ≤ b)
     (he0 : 0 ≤ e) (heb : e< b) (R L Q : ℕ) (hR : 1 ≤ R)
     (hL : L ≤ level c ((R:ℤ)*b-e)) :
     (∑ i ∈ range Q,(1:ℚ)/(2:ℚ)^(level c (((R+i:ℕ):ℤ)*b-e))) ≤
@@ -3265,7 +3265,7 @@ open Finset M6Pascal M6EvenMiddle M6MiddleExtras M6MiddleProfile M6EvenLevels M6
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev prefix_upper_frame (m K R T : ℕ) (hm : 151≤ m) (hK : 3≤ K)
+def prefix_upper_frame (m K R T : ℕ) (hm : 151≤ m) (hK : 3≤ K)
     (hKm : K+1≤ 2*m) (hR : R≤ 2*m+1)
     (a b e : ℤ) (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)≤ b)
     (he0 : 0≤ e) (heb : e< b) (hT : T≤ tailLevel a b e (R+1)) :
@@ -3347,14 +3347,14 @@ noncomputable def times (u : ℕ × ℕ) (n d : ℕ) : ℕ × ℕ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev div_lower (n d : ℕ) : (n/d)*d ≤ n := by
+def div_lower (n d : ℕ) : (n/d)*d ≤ n := by
   have h := Nat.mod_add_div n d
   nlinarith only [h,Nat.zero_le (n%d)]
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev div_upper (n d : ℕ) (hd : 0 < d) : n ≤ (n/d+1)*d := by
+def div_upper (n d : ℕ) (hd : 0 < d) : n ≤ (n/d+1)*d := by
   have h := Nat.mod_add_div n d
   have hr := Nat.mod_lt n hd
   nlinarith only [h,hr]
@@ -3362,7 +3362,7 @@ abbrev div_upper (n d : ℕ) (hd : 0 < d) : n ≤ (n/d+1)*d := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev times_sound (S : ℕ) (hS : 0 < S) (u : ℕ × ℕ)
+def times_sound (S : ℕ) (hS : 0 < S) (u : ℕ × ℕ)
     (n d : ℕ) (hd : 0 < d) (x : ℚ)
     (hlo : (u.1:ℚ)/S ≤ x) (hhi : x ≤ (u.2:ℚ)/S) :
     (((times u n d).1:ℚ)/S ≤ x*(n:ℚ)/d) ∧
@@ -3399,7 +3399,7 @@ noncomputable def centerBounds (S m : ℕ) : ℕ → ℕ × ℕ
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev centerBounds_sound (S m h : ℕ) (hS : 0 < S) (hh : h ≤ m) :
+def centerBounds_sound (S m h : ℕ) (hS : 0 < S) (hh : h ≤ m) :
     (((centerBounds S m h).1:ℚ)/S ≤ centerValue m h) ∧
       centerValue m h ≤ ((centerBounds S m h).2:ℚ)/S := by
   induction h with
@@ -3447,7 +3447,7 @@ noncomputable def seriesBounds (m p L : ℕ) : ℕ → ℕ → (ℕ × ℕ) → 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev seriesBounds_sound (S m p L j N : ℕ) (hS : 0 < S) (b : ℕ × ℕ)
+def seriesBounds_sound (S m p L j N : ℕ) (hS : 0 < S) (b : ℕ × ℕ)
     (hm : 3*(j+N)+p+10 ≤ m)
     (hlo : (b.1:ℚ)/S ≤ rowValue m p j) (hhi : rowValue m p j ≤ (b.2:ℚ)/S) :
     (((seriesBounds m p L j N b).1:ℚ)/S ≤
@@ -3506,7 +3506,7 @@ noncomputable def tailBounds (S m p L K : ℕ) : ℕ × ℕ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev tailBounds_sound (S m p L K : ℕ) (hS : 0 < S)
+def tailBounds_sound (S m p L K : ℕ) (hS : 0 < S)
     (hm : 3*(K+1)+p+10 ≤ m) :
     (((tailBounds S m p L K).1:ℚ)/S ≤
       ∑ j ∈ range (K+1), if L ≤ j then rowValue m p j else 0) ∧
@@ -3535,7 +3535,7 @@ namespace M6MiddleRatio
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev diagonal_choose_step (r k : ℕ) (hk : k+1 ≤ r) :
+def diagonal_choose_step (r k : ℕ) (hk : k+1 ≤ r) :
     B (r-1) (k+1) * (r:ℚ) * ((k:ℚ)+1) =
       B r k * ((r:ℚ)-k) * ((r:ℚ)-k-1) := by
   have hx := congrArg (fun v : ℕ => (v:ℚ))
@@ -3552,7 +3552,7 @@ abbrev diagonal_choose_step (r k : ℕ) (hk : k+1 ≤ r) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev diagonal_two (r k : ℕ) (hk : k+2 ≤ r) :
+def diagonal_two (r k : ℕ) (hk : k+2 ≤ r) :
     B (r-1) (k+2)*(r:ℚ)*((k:ℚ)+1)*((k:ℚ)+2)=
       B r k*((r:ℚ)-k)*((r:ℚ)-k-1)*((r:ℚ)-k-2) := by
   have hd := diagonal_choose_step r k (by omega)
@@ -3575,7 +3575,7 @@ open M6MiddleRatio M6MiddleDyadic
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev offset_step (m h : ℕ) (hh : h < m) :
+def offset_step (m h : ℕ) (hh : h < m) :
     (B (2*m) (m+(h+1))/C m)*((m:ℚ)+h+1) =
       (B (2*m) (m+h)/C m)*((m:ℚ)-h) := by
   have hp := congrArg (fun v : ℕ => (v:ℚ))
@@ -3588,7 +3588,7 @@ abbrev offset_step (m h : ℕ) (hh : h < m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev centerValue_choose (m h : ℕ) (hh : h ≤ m) :
+def centerValue_choose (m h : ℕ) (hh : h ≤ m) :
     centerValue m h = B (2*m) (m+h)/C m := by
   induction h with
   | zero =>
@@ -3607,7 +3607,7 @@ noncomputable def W (m j p : ℕ) : ℚ := B (2*m-j) (m+2*j+p-5)/C m
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev first_value (m p : ℕ) (hm : p+10 ≤ m) :
+def first_value (m p : ℕ) (hm : p+10 ≤ m) :
     rowValue m p 0 = W m 0 p := by
   unfold rowValue W
   simp only [Nat.sub_zero,Nat.add_zero]
@@ -3634,7 +3634,7 @@ open M6MiddleRatio M6MiddleDyadic
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev W_step (m j p : ℕ) (hm : 3*j+p+10 ≤ m) :
+def W_step (m j p : ℕ) (hm : 3*j+p+10 ≤ m) :
     W m (j+1) p*(stepDen m j p:ℚ)=W m j p*(stepNum m j p:ℚ) := by
   let r := 2*m-j
   let k := m+2*j+p-5
@@ -3657,7 +3657,7 @@ abbrev W_step (m j p : ℕ) (hm : 3*j+p+10 ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev rowValue_choose (m j p : ℕ) (hm : 3*j+p+10 ≤ m) :
+def rowValue_choose (m j p : ℕ) (hm : 3*j+p+10 ≤ m) :
     rowValue m p j=W m j p := by
   induction j with
   | zero => exact first_value m p (by omega)
@@ -3706,13 +3706,13 @@ open Finset M6EvenMiddle M6MiddleFixedAtoms M6MiddleProfile M6MiddleDyadic
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev cancel_div (c x : ℚ) (hc : c≠ 0) : c*(x/c)=x := by
+def cancel_div (c x : ℚ) (hc : c≠ 0) : c*(x/c)=x := by
   field_simp [hc]
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev center_minus (m h : ℕ) (hh : h≤ m) :
+def center_minus (m h : ℕ) (hh : h≤ m) :
     C m*centerValue m h=((2*m).choose (m-h):ℚ) := by
   have hC : C m=M6MiddleRatio.C m := rfl
   have hv := M6MiddleDyadicChoose.centerValue_choose m h hh
@@ -3726,7 +3726,7 @@ abbrev center_minus (m h : ℕ) (hh : h≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev tail_choose (m p L K : ℕ) (hm : 3*(K+1)+p+10≤ m) :
+def tail_choose (m p L K : ℕ) (hm : 3*(K+1)+p+10≤ m) :
     C m*tailValue m p L K=
       ∑ j ∈ range (K+1),if L≤ j then ((2*m-j).choose (m+2*j+p-5):ℚ) else 0 := by
   unfold tailValue
@@ -3746,7 +3746,7 @@ abbrev tail_choose (m p L K : ℕ) (hm : 3*(K+1)+p+10≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev tail_one (m p K : ℕ) (hm : 3*(K+1)+p+10≤ m) :
+def tail_one (m p K : ℕ) (hm : 3*(K+1)+p+10≤ m) :
     C m*tailValue m p 1 K=
       ∑ i ∈ range K,((2*m-(i+1)).choose (m+2*(i+1)+p-5):ℚ) := by
   have h := tail_choose m p 1 K hm
@@ -3756,7 +3756,7 @@ abbrev tail_one (m p K : ℕ) (hm : 3*(K+1)+p+10≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev atoms_value (m K : ℕ) (hm : 151≤ m) (hguard : 3*(K+1)+12≤ m) :
+def atoms_value (m K : ℕ) (hm : 151≤ m) (hguard : 3*(K+1)+12≤ m) :
     (∑ i ∈ range K,baselineAtoms m (i+1))=
       2*(C m*tailValue m 2 1 K)+2*(C m*tailValue m 1 1 K)+C m*tailValue m 0 1 K := by
   rw [tail_one m 2 K (by omega),tail_one m 1 K (by omega),tail_one m 0 K (by omega)]
@@ -3771,7 +3771,7 @@ abbrev atoms_value (m K : ℕ) (hm : 151≤ m) (hguard : 3*(K+1)+12≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev baseValue_eq (m K : ℕ) (hm : 151≤ m) (hK : 3≤ K) (hguard : 3*(K+1)+12≤ m) :
+def baseValue_eq (m K : ℕ) (hm : 151≤ m) (hK : 3≤ K) (hguard : 3*(K+1)+12≤ m) :
     baseValue m K=baseProfile m K := by
   have h1 := center_minus m 1 (by omega)
   have h2 := center_minus m 2 (by omega)
@@ -3804,7 +3804,7 @@ noncomputable def baseBounds (S m K : ℕ) : ℤ × ℤ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev baseBounds_sound (S m K : ℕ) (hS : 0 < S) (hm : 3*(K+1)+12 ≤ m) :
+def baseBounds_sound (S m K : ℕ) (hS : 0 < S) (hm : 3*(K+1)+12 ≤ m) :
     (((baseBounds S m K).1:ℚ)/S ≤ baseValue m K) ∧
       baseValue m K ≤ ((baseBounds S m K).2:ℚ)/S := by
   have hp : (0:ℚ)< S := by exact_mod_cast hS
@@ -3841,14 +3841,14 @@ def smallSign (S m K : ℕ) : Prop :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev small_certificate : smallSign (2^64) 151 40 := by
+def small_certificate : smallSign (2^64) 151 40 := by
   unfold smallSign
   decide +kernel
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev smallSign_values (S m K : ℕ) (hS : 0 < S) (hm : 3*(K+1)+13 ≤ m)
+def smallSign_values (S m K : ℕ) (hS : 0 < S) (hm : 3*(K+1)+13 ≤ m)
     (h : smallSign S m K) :
     5*(K:ℚ)^2/(2:ℚ)^K < baseValue m K+2*tailValue m 3 2 K := by
   have hSQ : (0:ℚ)< S := by exact_mod_cast hS
@@ -3883,7 +3883,7 @@ open Finset M6EvenMiddle M6MiddleProfile M6MiddleDyadic
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev raw_ratio_mono (m M j p : ℕ) (hm : 1≤ m) (hM : m≤ M)
+def raw_ratio_mono (m M j p : ℕ) (hm : 1≤ m) (hM : m≤ M)
     (hp : 5≤ 2*j+p) :
     M6MiddleDyadicChoose.W m j p ≤ M6MiddleDyadicChoose.W M j p := by
   have h := M6MiddleRatio.W_mono m M j (2*j+p-5) hm hM
@@ -3898,7 +3898,7 @@ abbrev raw_ratio_mono (m M j p : ℕ) (hm : 1≤ m) (hM : m≤ M)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev tailValue_mono (m M p L K : ℕ) (hm : 151≤ m) (hM : m≤ M)
+def tailValue_mono (m M p L K : ℕ) (hm : 151≤ m) (hM : m≤ M)
     (hL : 1≤ L) (hp : 3≤ p) (hguard : 3*(K+1)+p+10≤ m) :
     tailValue m p L K≤ tailValue M p L K := by
   unfold tailValue
@@ -3915,7 +3915,7 @@ abbrev tailValue_mono (m M p L K : ℕ) (hm : 151≤ m) (hM : m≤ M)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev small_positive (m : ℕ) (hm : 151≤ m) :
+def small_positive (m : ℕ) (hm : 151≤ m) :
     5*(40:ℚ)^2/(2:ℚ)^40 < baseProfile m 40+2*tailValue m 3 2 40 := by
   have hsmall := smallSign_values (2^64) 151 40 (by norm_num) (by norm_num)
     small_certificate
@@ -3968,7 +3968,7 @@ noncomputable def prefixValue (m K : ℕ) (levels : List ℕ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev prefixBounds_sound (S m K : ℕ) (levels : List ℕ) (hS : 0< S)
+def prefixBounds_sound (S m K : ℕ) (levels : List ℕ) (hS : 0< S)
     (hm : 3*(K+1)+levels.length+12≤ m) :
     (((prefixBounds S m K levels).1:ℚ)/S≤ prefixValue m K levels) ∧
       prefixValue m K levels≤ ((prefixBounds S m K levels).2:ℚ)/S := by
@@ -4007,7 +4007,7 @@ abbrev prefixBounds_sound (S m K : ℕ) (levels : List ℕ) (hS : 0< S)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev lowerRound_sound (S K : ℕ) (hS : 0< S) :
+def lowerRound_sound (S K : ℕ) (hS : 0< S) :
     5*(K:ℚ)^2/(2:ℚ)^K≤ (lowerRound S K:ℚ)/S := by
   have h := div_upper (S*5*K^2) (2^K) (by positivity)
   have hQ : (S:ℚ)*5*(K:ℚ)^2≤ (lowerRound S K:ℚ)*(2:ℚ)^K := by
@@ -4019,7 +4019,7 @@ abbrev lowerRound_sound (S K : ℕ) (hS : 0< S) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev upperRound_sound (S K R T : ℕ) (hS : 0< S) :
+def upperRound_sound (S K R T : ℕ) (hS : 0< S) :
     (10+2*(R:ℚ))/(2:ℚ)^K+(16/3)/(2:ℚ)^T≤ (upperRound S K R T:ℚ)/S := by
   have h := div_upper (S*((10+2*R)*3*2^T+16*2^K)) (3*2^(K+T)) (by positivity)
   have hQ : (S:ℚ)*((10+2*(R:ℚ))*3*(2:ℚ)^T+16*(2:ℚ)^K)≤
@@ -4040,7 +4040,7 @@ abbrev upperRound_sound (S K R T : ℕ) (hS : 0< S) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev finiteSign_values (J M T : ℕ) (levels : List ℕ)
+def finiteSign_values (J M T : ℕ) (levels : List ℕ)
     (hm : 3*(3*J+26)+levels.length+12≤ M) (h : finiteSign J M T levels) :
     5*((3*J+25:ℕ):ℚ)^2/(2:ℚ)^(3*J+25)< prefixValue (M+1) (3*J+25) levels ∧
       prefixValue M (3*J+25) levels+
@@ -4089,7 +4089,7 @@ open M6EvenLevels
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev weight_positive (b d : ℤ) (hb : 0< b) (hdb : d< b) (q : ℕ) (hq : 1≤ q) :
+def weight_positive (b d : ℤ) (hb : 0< b) (hdb : d< b) (q : ℕ) (hq : 1≤ q) :
     0< (q:ℤ)*b-d := by
   have hqI : (1:ℤ)≤ q := by exact_mod_cast hq
   have hp := mul_nonneg (show 0≤ (q:ℤ)-1 by omega) hb.le
@@ -4098,7 +4098,7 @@ abbrev weight_positive (b d : ℤ) (hb : 0< b) (hdb : d< b) (q : ℕ) (hq : 1≤
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev general_second_lower (b c d : ℤ) (hc : 0 < c)
+def general_second_lower (b c d : ℤ) (hc : 0 < c)
     (hb : 0 < b) (hdb : d < b) (q : ℕ) (hq : 2 ≤ q) :
     (q-1)*level c (2*b-d) ≤
       level c ((q:ℤ)*b-d)+(q-2)*level c (b-d)+(q-2) := by
@@ -4135,7 +4135,7 @@ abbrev general_second_lower (b c d : ℤ) (hc : 0 < c)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev shifted_lower (b c e : ℤ) (hb : 0< b) (hc : 0< c) (heb : e< b)
+def shifted_lower (b c e : ℤ) (hb : 0< b) (hc : 0< c) (heb : e< b)
     (s q : ℕ) (hs : 1≤ s) (hq : s+1≤ q) :
     (q-s)*level c (((s+1:ℕ):ℤ)*b-e) ≤
       level c ((q:ℤ)*b-e)+(q-s-1)*level c ((s:ℤ)*b-e)+(q-s-1) := by
@@ -4163,7 +4163,7 @@ abbrev shifted_lower (b c e : ℤ) (hb : 0< b) (hc : 0< c) (heb : e< b)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev general_third_upper (b c d : ℤ) (hb : 0< b) (hc : 0< c) (hdb : d< b) :
+def general_third_upper (b c d : ℤ) (hb : 0< b) (hc : 0< c) (hdb : d< b) :
     level c (3*b-d)+level c (b-d) ≤ 2*level c (2*b-d)+1 := by
   let J := level c (b-d)
   let L := level c (2*b-d)
@@ -4191,7 +4191,7 @@ abbrev general_third_upper (b c d : ℤ) (hb : 0< b) (hc : 0< c) (hdb : d< b) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev shifted_upper (b c e : ℤ) (hb : 0< b) (hc : 0< c) (heb : e< b)
+def shifted_upper (b c e : ℤ) (hb : 0< b) (hc : 0< c) (heb : e< b)
     (s : ℕ) (hs : 1≤ s) :
     level c (((s+2:ℕ):ℤ)*b-e)+level c ((s:ℤ)*b-e) ≤
       2*level c (((s+1:ℕ):ℤ)*b-e)+1 := by
@@ -4219,7 +4219,7 @@ noncomputable def Matches (b c e : ℤ) (levels : List ℕ) : Prop :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev match_spec (b c e : ℤ) (hc : 0< c) (he0 : 0≤ e) (heb : e< b)
+def match_spec (b c e : ℤ) (hc : 0< c) (he0 : 0≤ e) (heb : e< b)
     (levels : List ℕ) (h : Matches b c e levels) (i : Fin levels.length) :
     c*((levels[i.val]!:ℕ):ℤ)-c < ((i.val+1:ℕ):ℤ)*b-e ∧
       ((i.val+1:ℕ):ℤ)*b-e≤ c*((levels[i.val]!:ℕ):ℤ) := by
@@ -4240,7 +4240,7 @@ noncomputable def nextLower (levels : List ℕ) : ℕ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev nextLower_bound (b c e : ℤ) (hb : 0< b) (hc : 0< c)
+def nextLower_bound (b c e : ℤ) (hb : 0< b) (hc : 0< c)
     (he0 : 0≤ e) (heb : e< b) (levels : List ℕ) (hR : 1≤ levels.length)
     (h : Matches b c e levels) :
     nextLower levels≤ level c (((levels.length+1:ℕ):ℤ)*b-e) := by
@@ -4267,7 +4267,7 @@ abbrev nextLower_bound (b c e : ℤ) (hb : 0< b) (hc : 0< c)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev level_mono (b c e : ℤ) (hb : 0< b) (hc : 0< c) (he0 : 0≤ e) (heb : e< b)
+def level_mono (b c e : ℤ) (hb : 0< b) (hc : 0< c) (he0 : 0≤ e) (heb : e< b)
     (q r : ℕ) (hq : 1≤ q) (hqr : q≤ r) :
     level c ((q:ℤ)*b-e)≤ level c ((r:ℤ)*b-e) := by
   have hr := level_spec c ((r:ℤ)*b-e) hc
@@ -4281,7 +4281,7 @@ abbrev level_mono (b c e : ℤ) (hb : 0< b) (hc : 0< c) (he0 : 0≤ e) (heb : e<
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev next_choices (b c e : ℤ) (hb : 0< b) (hc : 0< c) (he0 : 0≤ e) (heb : e< b)
+def next_choices (b c e : ℤ) (hb : 0< b) (hc : 0< c) (he0 : 0≤ e) (heb : e< b)
     (R U V : ℕ) (hR : 2≤ R)
     (hU : level c (((R-1:ℕ):ℤ)*b-e)=U) (hV : level c ((R:ℤ)*b-e)=V) :
     level c (((R+1:ℕ):ℤ)*b-e)=2*V-U-1 ∨
@@ -4304,7 +4304,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible0 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible0 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [3,5,6]) : False := by
   have hs0 := match_spec b c e hc he0 heb [3,5,6] h ⟨0,by decide +kernel⟩
   change c*(3:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(3:ℤ) at hs0
@@ -4321,7 +4321,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible1 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible1 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [3,5,7,8]) : False := by
   have hs0 := match_spec b c e hc he0 heb [3,5,7,8] h ⟨0,by decide +kernel⟩
   change c*(3:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(3:ℤ) at hs0
@@ -4340,7 +4340,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible2 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible2 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [3,5,7,9,10]) : False := by
   have hs0 := match_spec b c e hc he0 heb [3,5,7,9,10] h ⟨0,by decide +kernel⟩
   change c*(3:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(3:ℤ) at hs0
@@ -4361,7 +4361,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible3 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible3 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [3,5,7,10,12,13]) : False := by
   have hs0 := match_spec b c e hc he0 heb [3,5,7,10,12,13] h ⟨0,by decide +kernel⟩
   change c*(3:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(3:ℤ) at hs0
@@ -4384,7 +4384,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible4 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible4 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [3,5,7,10,12,14,15]) : False := by
   have hs0 := match_spec b c e hc he0 heb [3,5,7,10,12,14,15] h ⟨0,by decide +kernel⟩
   change c*(3:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(3:ℤ) at hs0
@@ -4409,7 +4409,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible5 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible5 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [3,5,7,10,12,15,18]) : False := by
   have hs0 := match_spec b c e hc he0 heb [3,5,7,10,12,15,18] h ⟨0,by decide +kernel⟩
   change c*(3:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(3:ℤ) at hs0
@@ -4434,7 +4434,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible6 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible6 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [3,5,7,10,12,15,19]) : False := by
   have hs0 := match_spec b c e hc he0 heb [3,5,7,10,12,15,19] h ⟨0,by decide +kernel⟩
   change c*(3:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(3:ℤ) at hs0
@@ -4459,7 +4459,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible7 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible7 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [3,5,7,10,13]) : False := by
   have hs0 := match_spec b c e hc he0 heb [3,5,7,10,13] h ⟨0,by decide +kernel⟩
   change c*(3:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(3:ℤ) at hs0
@@ -4480,7 +4480,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible8 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible8 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [3,5,7,10,14]) : False := by
   have hs0 := match_spec b c e hc he0 heb [3,5,7,10,14] h ⟨0,by decide +kernel⟩
   change c*(3:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(3:ℤ) at hs0
@@ -4501,7 +4501,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible9 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible9 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [3,5,8,12]) : False := by
   have hs0 := match_spec b c e hc he0 heb [3,5,8,12] h ⟨0,by decide +kernel⟩
   change c*(3:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(3:ℤ) at hs0
@@ -4520,7 +4520,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible10 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible10 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [3,6,8,9]) : False := by
   have hs0 := match_spec b c e hc he0 heb [3,6,8,9] h ⟨0,by decide +kernel⟩
   change c*(3:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(3:ℤ) at hs0
@@ -4539,7 +4539,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible11 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible11 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [3,6,8,10]) : False := by
   have hs0 := match_spec b c e hc he0 heb [3,6,8,10] h ⟨0,by decide +kernel⟩
   change c*(3:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(3:ℤ) at hs0
@@ -4558,7 +4558,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible12 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible12 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [3,6,9,11,12]) : False := by
   have hs0 := match_spec b c e hc he0 heb [3,6,9,11,12] h ⟨0,by decide +kernel⟩
   change c*(3:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(3:ℤ) at hs0
@@ -4579,7 +4579,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible13 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible13 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [3,6,9,11,13]) : False := by
   have hs0 := match_spec b c e hc he0 heb [3,6,9,11,13] h ⟨0,by decide +kernel⟩
   change c*(3:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(3:ℤ) at hs0
@@ -4600,7 +4600,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible14 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible14 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [4,7,9]) : False := by
   have hs0 := match_spec b c e hc he0 heb [4,7,9] h ⟨0,by decide +kernel⟩
   change c*(4:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(4:ℤ) at hs0
@@ -4617,7 +4617,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible15 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible15 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [4,7,10,12]) : False := by
   have hs0 := match_spec b c e hc he0 heb [4,7,10,12] h ⟨0,by decide +kernel⟩
   change c*(4:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(4:ℤ) at hs0
@@ -4636,7 +4636,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible16 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible16 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [4,7,11,16]) : False := by
   have hs0 := match_spec b c e hc he0 heb [4,7,11,16] h ⟨0,by decide +kernel⟩
   change c*(4:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(4:ℤ) at hs0
@@ -4655,7 +4655,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible17 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible17 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [4,8,11,13]) : False := by
   have hs0 := match_spec b c e hc he0 heb [4,8,11,13] h ⟨0,by decide +kernel⟩
   change c*(4:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(4:ℤ) at hs0
@@ -4674,7 +4674,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible18 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible18 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [4,8,11,14]) : False := by
   have hs0 := match_spec b c e hc he0 heb [4,8,11,14] h ⟨0,by decide +kernel⟩
   change c*(4:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(4:ℤ) at hs0
@@ -4693,7 +4693,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible19 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible19 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [4,8,12,15,17]) : False := by
   have hs0 := match_spec b c e hc he0 heb [4,8,12,15,17] h ⟨0,by decide +kernel⟩
   change c*(4:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(4:ℤ) at hs0
@@ -4714,7 +4714,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible20 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible20 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [4,8,12,15,18]) : False := by
   have hs0 := match_spec b c e hc he0 heb [4,8,12,15,18] h ⟨0,by decide +kernel⟩
   change c*(4:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(4:ℤ) at hs0
@@ -4735,7 +4735,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible21 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible21 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [5,9,12]) : False := by
   have hs0 := match_spec b c e hc he0 heb [5,9,12] h ⟨0,by decide +kernel⟩
   change c*(5:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(5:ℤ) at hs0
@@ -4752,7 +4752,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible22 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible22 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [5,9,13,16]) : False := by
   have hs0 := match_spec b c e hc he0 heb [5,9,13,16] h ⟨0,by decide +kernel⟩
   change c*(5:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(5:ℤ) at hs0
@@ -4771,7 +4771,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible23 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible23 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [6,11,15]) : False := by
   have hs0 := match_spec b c e hc he0 heb [6,11,15] h ⟨0,by decide +kernel⟩
   change c*(6:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(6:ℤ) at hs0
@@ -4788,7 +4788,7 @@ namespace M6MiddleCells
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev impossible24 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
+def impossible24 (b c e : ℤ) (hc : 0< c) (hbc : 2*c< b)
     (he0 : 0≤ e) (heb : e< b) (h : Matches b c e [7,13,18]) : False := by
   have hs0 := match_spec b c e hc he0 heb [7,13,18] h ⟨0,by decide +kernel⟩
   change c*(7:ℤ)-c< (1:ℤ)*b-e ∧ (1:ℤ)*b-e≤ c*(7:ℤ) at hs0
@@ -4821,7 +4821,7 @@ noncomputable def profile (m K : ℕ) (levels : List ℕ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev rawTail_value (m q L K : ℕ) (hm : 151≤ m) (hguard : 3*(K+1)+q+12≤ m) :
+def rawTail_value (m q L K : ℕ) (hm : 151≤ m) (hguard : 3*(K+1)+q+12≤ m) :
     rawTail m q L K=tailValue m (q+2) L K := by
   have ht : C m*tailValue m (q+2) L K=chooseTail m q L K := by
     rw [tail_choose m (q+2) L K (by omega)]
@@ -4837,14 +4837,14 @@ abbrev rawTail_value (m q L K : ℕ) (hm : 151≤ m) (hguard : 3*(K+1)+q+12≤ m
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev sum_division (f : ℕ → ℚ) (N : ℕ) (c : ℚ) :
+def sum_division (f : ℕ → ℚ) (N : ℕ) (c : ℚ) :
     (∑ i ∈ range N,f i)/c=∑ i ∈ range N,f i/c := by
   simp only [div_eq_mul_inv,sum_mul]
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev rawTail_mono (m M q L K : ℕ) (hm : 151≤ m) (hM : m≤ M)
+def rawTail_mono (m M q L K : ℕ) (hm : 151≤ m) (hM : m≤ M)
     (hq : 1≤ q) (hL : 1≤ L) :
     rawTail m q L K≤ rawTail M q L K := by
   unfold rawTail chooseTail
@@ -4866,7 +4866,7 @@ abbrev rawTail_mono (m M q L K : ℕ) (hm : 151≤ m) (hM : m≤ M)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev profile_mono (m M K : ℕ) (levels : List ℕ) (hm : 151≤ m) (hM : m≤ M)
+def profile_mono (m M K : ℕ) (levels : List ℕ) (hm : 151≤ m) (hM : m≤ M)
     (hlevels : ∀ i : Fin levels.length,1≤ levels[i.val]!) :
     profile m K levels≤ profile M K levels := by
   have hb := base_mono m M K hm hM
@@ -4882,7 +4882,7 @@ abbrev profile_mono (m M K : ℕ) (levels : List ℕ) (hm : 151≤ m) (hM : m≤
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev profile_value_eq (m K : ℕ) (levels : List ℕ) (hm : 151≤ m) (hK : 3≤ K)
+def profile_value_eq (m K : ℕ) (levels : List ℕ) (hm : 151≤ m) (hK : 3≤ K)
     (hguard : 3*(K+1)+levels.length+12≤ m) :
     profile m K levels=prefixValue m K levels := by
   have hs : (∑ i ∈ range levels.length,rawTail m (i+1) (levels[i]!) K)=
@@ -4898,7 +4898,7 @@ abbrev profile_value_eq (m K : ℕ) (levels : List ℕ) (hm : 151≤ m) (hK : 3�
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev scale_profile (m K : ℕ) (levels : List ℕ) :
+def scale_profile (m K : ℕ) (levels : List ℕ) :
     C m*profile m K levels=C m*baseProfile m K+
       2*(∑ i ∈ range levels.length,chooseTail m (i+1) (levels[i]!) K) := by
   have hC : C m≠ 0 := by
@@ -4931,7 +4931,7 @@ open Finset M6Pascal M6EvenMiddle M6EvenMiddleCut M6MiddleFixedAtoms M6MiddleExt
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev matches_positive (a b e : ℤ) (levels : List ℕ)
+def matches_positive (a b e : ℤ) (levels : List ℕ)
     (h : Matches b (a-2*b) e levels) :
     ∀ i : Fin levels.length,1≤ levels[i.val]! := by
   intro i
@@ -4941,7 +4941,7 @@ abbrev matches_positive (a b e : ℤ) (levels : List ℕ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev profile_identity (m K : ℕ) (a b e : ℤ) (levels : List ℕ)
+def profile_identity (m K : ℕ) (a b e : ℤ) (levels : List ℕ)
     (h : Matches b (a-2*b) e levels) :
     C m*profile m K levels=C m*baseProfile m K+
       2*(∑ q ∈ Icc 1 levels.length,extraSum m q (tailLevel a b e q) K) := by
@@ -4961,7 +4961,7 @@ abbrev profile_identity (m K : ℕ) (a b e : ℤ) (levels : List ℕ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev total_zero (m : ℕ) (a b e : ℤ) (hb : 0< b)
+def total_zero (m : ℕ) (a b e : ℤ) (hb : 0< b)
     (heq : upper (2*m) a b (cutD m a b e)=lower (2*m) a b (cutD m a b e)) :
     (∑ j ∈ range (2*m+1),gap (2*m-j) (height a b (cutD m a b e) (2*m-j)))=0 := by
   have hz := balance_zero (2*m) a b (cutD m a b e) hb heq
@@ -4975,7 +4975,7 @@ abbrev total_zero (m : ℕ) (a b e : ℤ) (hb : 0< b)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev bracket_excludes (m M K T : ℕ) (levels : List ℕ)
+def bracket_excludes (m M K T : ℕ) (levels : List ℕ)
     (hm : 151≤ m) (hM : 151≤ M) (hK : 3≤ K)
     (hguard : 3*K+levels.length+15≤ M) (hKm : K+1≤ 2*m) (hRm : levels.length≤ 2*m+1)
     (a b e : ℤ) (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)≤ b)
@@ -5030,7 +5030,7 @@ abbrev bracket_excludes (m M K T : ℕ) (levels : List ℕ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev finiteSign_excludes (m J M T : ℕ) (levels : List ℕ)
+def finiteSign_excludes (m J M T : ℕ) (levels : List ℕ)
     (hm : 151≤ m) (hJ0 : 3≤ J) (hJ1 : J≤ 39) (hR : levels.length≤ 7)
     (hM : 151≤ M) (hguard : 3*(3*J+26)+levels.length+12≤ M)
     (a b e : ℤ) (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)≤ b)
@@ -5058,7 +5058,7 @@ noncomputable def thirdLower (J L : ℕ) : ℕ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev prefixBounds_two (S m K J L : ℕ) :
+def prefixBounds_two (S m K J L : ℕ) :
     prefixBounds S m K [J,L]=
       ((baseBounds S m K).1+2*((tailBounds S m 3 J K).1:ℤ)+
          2*((tailBounds S m 4 L K).1:ℤ),
@@ -5086,7 +5086,7 @@ noncomputable def reducedSign (J L m : ℕ) (lo hi : ℤ) : Prop :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev finiteSign_of_reduced (J L m : ℕ) (lo hi : ℤ)
+def finiteSign_of_reduced (J L m : ℕ) (lo hi : ℤ)
     (hl : firstLower J m=lo) (hu : firstUpper J m=hi)
     (h : reducedSign J L m lo hi) :
     finiteSign J m (thirdLower J L) [J,L] := by
@@ -5108,7 +5108,7 @@ noncomputable def cacheBundle (J : ℕ) (data ms : List ℕ) (zs : List (ℤ × 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate_of_cache (J : ℕ) (data ms : List ℕ) (zs : List (ℤ × ℤ))
+def certificate_of_cache (J : ℕ) (data ms : List ℕ) (zs : List (ℤ × ℤ))
     (h : cacheBundle J data ms zs) :
     ∀ L : Fin (4*J+21),2*J-1≤ L.val → data[L.val-(2*J-1)]!≠ 0 →
       finiteSign J data[L.val-(2*J-1)]! (thirdLower J L.val) [J,L.val] := by
@@ -5131,7 +5131,7 @@ noncomputable def cacheZ3 : List (ℤ × ℤ) := [(-1245460214835650160830308898
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate3 : ∀ L : Fin 33,5≤ L.val →
+def certificate3 : ∀ L : Fin 33,5≤ L.val →
     table3[L.val-5]!≠ 0 →
       finiteSign 3 table3[L.val-5]! (thirdLower 3 L.val) [3,L.val] := by
   have h : cacheBundle 3 table3 cacheM3 cacheZ3 := by
@@ -5148,7 +5148,7 @@ noncomputable def cacheZ4 : List (ℤ × ℤ) := [(-4768691043379414942492815462
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate4 : ∀ L : Fin 37,7≤ L.val →
+def certificate4 : ∀ L : Fin 37,7≤ L.val →
     table4[L.val-7]!≠ 0 →
       finiteSign 4 table4[L.val-7]! (thirdLower 4 L.val) [4,L.val] := by
   have h : cacheBundle 4 table4 cacheM4 cacheZ4 := by
@@ -5165,7 +5165,7 @@ noncomputable def cacheZ5 : List (ℤ × ℤ) := [(-1910159037520814263908133229
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate5 : ∀ L : Fin 41,9≤ L.val →
+def certificate5 : ∀ L : Fin 41,9≤ L.val →
     table5[L.val-9]!≠ 0 →
       finiteSign 5 table5[L.val-9]! (thirdLower 5 L.val) [5,L.val] := by
   have h : cacheBundle 5 table5 cacheM5 cacheZ5 := by
@@ -5182,7 +5182,7 @@ noncomputable def cacheZ6 : List (ℤ × ℤ) := [(-1383631979462020166664844205
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate6 : ∀ L : Fin 45,11≤ L.val →
+def certificate6 : ∀ L : Fin 45,11≤ L.val →
     table6[L.val-11]!≠ 0 →
       finiteSign 6 table6[L.val-11]! (thirdLower 6 L.val) [6,L.val] := by
   have h : cacheBundle 6 table6 cacheM6 cacheZ6 := by
@@ -5199,7 +5199,7 @@ noncomputable def cacheZ7 : List (ℤ × ℤ) := [(-4119608005333210271519879477
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate7 : ∀ L : Fin 49,13≤ L.val →
+def certificate7 : ∀ L : Fin 49,13≤ L.val →
     table7[L.val-13]!≠ 0 →
       finiteSign 7 table7[L.val-13]! (thirdLower 7 L.val) [7,L.val] := by
   have h : cacheBundle 7 table7 cacheM7 cacheZ7 := by
@@ -5216,7 +5216,7 @@ noncomputable def cacheZ8 : List (ℤ × ℤ) := [(-5221298666591728265571556885
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate8 : ∀ L : Fin 53,15≤ L.val →
+def certificate8 : ∀ L : Fin 53,15≤ L.val →
     table8[L.val-15]!≠ 0 →
       finiteSign 8 table8[L.val-15]! (thirdLower 8 L.val) [8,L.val] := by
   have h : cacheBundle 8 table8 cacheM8 cacheZ8 := by
@@ -5233,7 +5233,7 @@ noncomputable def cacheZ9 : List (ℤ × ℤ) := [(-1394283768134420186548574807
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate9 : ∀ L : Fin 57,17≤ L.val →
+def certificate9 : ∀ L : Fin 57,17≤ L.val →
     table9[L.val-17]!≠ 0 →
       finiteSign 9 table9[L.val-17]! (thirdLower 9 L.val) [9,L.val] := by
   have h : cacheBundle 9 table9 cacheM9 cacheZ9 := by
@@ -5250,7 +5250,7 @@ noncomputable def cacheZ10 : List (ℤ × ℤ) := [(-361689198804135505319877185
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate10 : ∀ L : Fin 61,19≤ L.val →
+def certificate10 : ∀ L : Fin 61,19≤ L.val →
     table10[L.val-19]!≠ 0 →
       finiteSign 10 table10[L.val-19]! (thirdLower 10 L.val) [10,L.val] := by
   have h : cacheBundle 10 table10 cacheM10 cacheZ10 := by
@@ -5267,7 +5267,7 @@ noncomputable def cacheZ11 : List (ℤ × ℤ) := [(-941603046322535680817997339
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate11 : ∀ L : Fin 65,21≤ L.val →
+def certificate11 : ∀ L : Fin 65,21≤ L.val →
     table11[L.val-21]!≠ 0 →
       finiteSign 11 table11[L.val-21]! (thirdLower 11 L.val) [11,L.val] := by
   have h : cacheBundle 11 table11 cacheM11 cacheZ11 := by
@@ -5284,7 +5284,7 @@ noncomputable def cacheZ12 : List (ℤ × ℤ) := [(-237244154870642093495202684
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate12 : ∀ L : Fin 69,23≤ L.val →
+def certificate12 : ∀ L : Fin 69,23≤ L.val →
     table12[L.val-23]!≠ 0 →
       finiteSign 12 table12[L.val-23]! (thirdLower 12 L.val) [12,L.val] := by
   have h : cacheBundle 12 table12 cacheM12 cacheZ12 := by
@@ -5301,7 +5301,7 @@ noncomputable def cacheZ13 : List (ℤ × ℤ) := [(-599254331722584806875027274
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate13 : ∀ L : Fin 73,25≤ L.val →
+def certificate13 : ∀ L : Fin 73,25≤ L.val →
     table13[L.val-25]!≠ 0 →
       finiteSign 13 table13[L.val-25]! (thirdLower 13 L.val) [13,L.val] := by
   have h : cacheBundle 13 table13 cacheM13 cacheZ13 := by
@@ -5318,7 +5318,7 @@ noncomputable def cacheZ14 : List (ℤ × ℤ) := [(-151859042659850336147188926
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate14 : ∀ L : Fin 77,27≤ L.val →
+def certificate14 : ∀ L : Fin 77,27≤ L.val →
     table14[L.val-27]!≠ 0 →
       finiteSign 14 table14[L.val-27]! (thirdLower 14 L.val) [14,L.val] := by
   have h : cacheBundle 14 table14 cacheM14 cacheZ14 := by
@@ -5335,7 +5335,7 @@ noncomputable def cacheZ15 : List (ℤ × ℤ) := [(-38000666374002638958763552,
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate15 : ∀ L : Fin 81,29≤ L.val →
+def certificate15 : ∀ L : Fin 81,29≤ L.val →
     table15[L.val-29]!≠ 0 →
       finiteSign 15 table15[L.val-29]! (thirdLower 15 L.val) [15,L.val] := by
   have h : cacheBundle 15 table15 cacheM15 cacheZ15 := by
@@ -5352,7 +5352,7 @@ noncomputable def cacheZ16 : List (ℤ × ℤ) := [(-9560913196377488709286616,-
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate16 : ∀ L : Fin 85,31≤ L.val →
+def certificate16 : ∀ L : Fin 85,31≤ L.val →
     table16[L.val-31]!≠ 0 →
       finiteSign 16 table16[L.val-31]! (thirdLower 16 L.val) [16,L.val] := by
   have h : cacheBundle 16 table16 cacheM16 cacheZ16 := by
@@ -5369,7 +5369,7 @@ noncomputable def cacheZ17 : List (ℤ × ℤ) := [(-2380164710373285522278968,-
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate17 : ∀ L : Fin 89,33≤ L.val →
+def certificate17 : ∀ L : Fin 89,33≤ L.val →
     table17[L.val-33]!≠ 0 →
       finiteSign 17 table17[L.val-33]! (thirdLower 17 L.val) [17,L.val] := by
   have h : cacheBundle 17 table17 cacheM17 cacheZ17 := by
@@ -5386,7 +5386,7 @@ noncomputable def cacheZ18 : List (ℤ × ℤ) := [(-596678374524875795273768,-6
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate18 : ∀ L : Fin 93,35≤ L.val →
+def certificate18 : ∀ L : Fin 93,35≤ L.val →
     table18[L.val-35]!≠ 0 →
       finiteSign 18 table18[L.val-35]! (thirdLower 18 L.val) [18,L.val] := by
   have h : cacheBundle 18 table18 cacheM18 cacheZ18 := by
@@ -5403,7 +5403,7 @@ noncomputable def cacheZ19 : List (ℤ × ℤ) := [(-150690386304477261734080,-1
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate19 : ∀ L : Fin 97,37≤ L.val →
+def certificate19 : ∀ L : Fin 97,37≤ L.val →
     table19[L.val-37]!≠ 0 →
       finiteSign 19 table19[L.val-37]! (thirdLower 19 L.val) [19,L.val] := by
   have h : cacheBundle 19 table19 cacheM19 cacheZ19 := by
@@ -5420,7 +5420,7 @@ noncomputable def cacheZ20 : List (ℤ × ℤ) := [(-37713822451975055523950,-38
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate20 : ∀ L : Fin 101,39≤ L.val →
+def certificate20 : ∀ L : Fin 101,39≤ L.val →
     table20[L.val-39]!≠ 0 →
       finiteSign 20 table20[L.val-39]! (thirdLower 20 L.val) [20,L.val] := by
   have h : cacheBundle 20 table20 cacheM20 cacheZ20 := by
@@ -5437,7 +5437,7 @@ noncomputable def cacheZ21 : List (ℤ × ℤ) := [(-9356160614480646401002,-951
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate21 : ∀ L : Fin 105,41≤ L.val →
+def certificate21 : ∀ L : Fin 105,41≤ L.val →
     table21[L.val-41]!≠ 0 →
       finiteSign 21 table21[L.val-41]! (thirdLower 21 L.val) [21,L.val] := by
   have h : cacheBundle 21 table21 cacheM21 cacheZ21 := by
@@ -5454,7 +5454,7 @@ noncomputable def cacheZ22 : List (ℤ × ℤ) := [(-2340024299024152571180,-237
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate22 : ∀ L : Fin 109,43≤ L.val →
+def certificate22 : ∀ L : Fin 109,43≤ L.val →
     table22[L.val-43]!≠ 0 →
       finiteSign 22 table22[L.val-43]! (thirdLower 22 L.val) [22,L.val] := by
   have h : cacheBundle 22 table22 cacheM22 cacheZ22 := by
@@ -5471,7 +5471,7 @@ noncomputable def cacheZ23 : List (ℤ × ℤ) := [(-590074804813394049272,-5999
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate23 : ∀ L : Fin 113,45≤ L.val →
+def certificate23 : ∀ L : Fin 113,45≤ L.val →
     table23[L.val-45]!≠ 0 →
       finiteSign 23 table23[L.val-45]! (thirdLower 23 L.val) [23,L.val] := by
   have h : cacheBundle 23 table23 cacheM23 cacheZ23 := by
@@ -5488,7 +5488,7 @@ noncomputable def cacheZ24 : List (ℤ × ℤ) := [(-147541256966846804064,-1500
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate24 : ∀ L : Fin 117,47≤ L.val →
+def certificate24 : ∀ L : Fin 117,47≤ L.val →
     table24[L.val-47]!≠ 0 →
       finiteSign 24 table24[L.val-47]! (thirdLower 24 L.val) [24,L.val] := by
   have h : cacheBundle 24 table24 cacheM24 cacheZ24 := by
@@ -5505,7 +5505,7 @@ noncomputable def cacheZ25 : List (ℤ × ℤ) := [(-36581239343312668168,-37196
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate25 : ∀ L : Fin 121,49≤ L.val →
+def certificate25 : ∀ L : Fin 121,49≤ L.val →
     table25[L.val-49]!≠ 0 →
       finiteSign 25 table25[L.val-49]! (thirdLower 25 L.val) [25,L.val] := by
   have h : cacheBundle 25 table25 cacheM25 cacheZ25 := by
@@ -5522,7 +5522,7 @@ noncomputable def cacheZ26 : List (ℤ × ℤ) := [(-9145809243461242484,-929953
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate26 : ∀ L : Fin 125,51≤ L.val →
+def certificate26 : ∀ L : Fin 125,51≤ L.val →
     table26[L.val-51]!≠ 0 →
       finiteSign 26 table26[L.val-51]! (thirdLower 26 L.val) [26,L.val] := by
   have h : cacheBundle 26 table26 cacheM26 cacheZ26 := by
@@ -5539,7 +5539,7 @@ noncomputable def cacheZ27 : List (ℤ × ℤ) := [(-2305741165201744436,-234417
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate27 : ∀ L : Fin 129,53≤ L.val →
+def certificate27 : ∀ L : Fin 129,53≤ L.val →
     table27[L.val-53]!≠ 0 →
       finiteSign 27 table27[L.val-53]! (thirdLower 27 L.val) [27,L.val] := by
   have h : cacheBundle 27 table27 cacheM27 cacheZ27 := by
@@ -5556,7 +5556,7 @@ noncomputable def cacheZ28 : List (ℤ × ℤ) := [(-576446046314481014,-5860537
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate28 : ∀ L : Fin 133,55≤ L.val →
+def certificate28 : ∀ L : Fin 133,55≤ L.val →
     table28[L.val-55]!≠ 0 →
       finiteSign 28 table28[L.val-55]! (thirdLower 28 L.val) [28,L.val] := by
   have h : cacheBundle 28 table28 cacheM28 cacheZ28 := by
@@ -5573,7 +5573,7 @@ noncomputable def cacheZ29 : List (ℤ × ℤ) := [(-142912115669071694,-1453140
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate29 : ∀ L : Fin 137,57≤ L.val →
+def certificate29 : ∀ L : Fin 137,57≤ L.val →
     table29[L.val-57]!≠ 0 →
       finiteSign 29 table29[L.val-57]! (thirdLower 29 L.val) [29,L.val] := by
   have h : cacheBundle 29 table29 cacheM29 cacheZ29 := by
@@ -5590,7 +5590,7 @@ noncomputable def cacheZ30 : List (ℤ × ℤ) := [(-35728254939112322,-36328734
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate30 : ∀ L : Fin 141,59≤ L.val →
+def certificate30 : ∀ L : Fin 141,59≤ L.val →
     table30[L.val-59]!≠ 0 →
       finiteSign 30 table30[L.val-59]! (thirdLower 30 L.val) [30,L.val] := by
   have h : cacheBundle 30 table30 cacheM30 cacheZ30 := by
@@ -5607,7 +5607,7 @@ noncomputable def cacheZ31 : List (ℤ × ℤ) := [(-9007156232899490,-915727620
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate31 : ∀ L : Fin 145,61≤ L.val →
+def certificate31 : ∀ L : Fin 145,61≤ L.val →
     table31[L.val-61]!≠ 0 →
       finiteSign 31 table31[L.val-61]! (thirdLower 31 L.val) [31,L.val] := by
   have h : cacheBundle 31 table31 cacheM31 cacheZ31 := by
@@ -5624,7 +5624,7 @@ noncomputable def cacheZ32 : List (ℤ × ℤ) := [(-2251793713162076,-228932370
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate32 : ∀ L : Fin 149,63≤ L.val →
+def certificate32 : ∀ L : Fin 149,63≤ L.val →
     table32[L.val-63]!≠ 0 →
       finiteSign 32 table32[L.val-63]! (thirdLower 32 L.val) [32,L.val] := by
   have h : cacheBundle 32 table32 cacheM32 cacheZ32 := by
@@ -5641,7 +5641,7 @@ noncomputable def cacheZ33 : List (ℤ × ℤ) := [(-558257842196510,-5676403411
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate33 : ∀ L : Fin 153,65≤ L.val →
+def certificate33 : ∀ L : Fin 153,65≤ L.val →
     table33[L.val-65]!≠ 0 →
       finiteSign 33 table33[L.val-65]! (thirdLower 33 L.val) [33,L.val] := by
   have h : cacheBundle 33 table33 cacheM33 cacheZ33 := by
@@ -5658,7 +5658,7 @@ noncomputable def cacheZ34 : List (ℤ × ℤ) := [(-139564554684098,-1419101794
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate34 : ∀ L : Fin 157,67≤ L.val →
+def certificate34 : ∀ L : Fin 157,67≤ L.val →
     table34[L.val-67]!≠ 0 →
       finiteSign 34 table34[L.val-67]! (thirdLower 34 L.val) [34,L.val] := by
   have h : cacheBundle 34 table34 cacheM34 cacheZ34 := by
@@ -5675,7 +5675,7 @@ noncomputable def cacheZ35 : List (ℤ × ℤ) := [(-35184355077972,-35770761272
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate35 : ∀ L : Fin 161,69≤ L.val →
+def certificate35 : ∀ L : Fin 161,69≤ L.val →
     table35[L.val-69]!≠ 0 →
       finiteSign 35 table35[L.val-69]! (thirdLower 35 L.val) [35,L.val] := by
   have h : cacheBundle 35 table35 cacheM35 cacheZ35 := by
@@ -5692,7 +5692,7 @@ noncomputable def cacheZ36 : List (ℤ × ℤ) := [(-8796090645240,-894269219217
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate36 : ∀ L : Fin 165,71≤ L.val →
+def certificate36 : ∀ L : Fin 165,71≤ L.val →
     table36[L.val-71]!≠ 0 →
       finiteSign 36 table36[L.val-71]! (thirdLower 36 L.val) [36,L.val] := by
   have h : cacheBundle 36 table36 cacheM36 cacheZ36 := by
@@ -5709,7 +5709,7 @@ noncomputable def cacheZ37 : List (ℤ × ℤ) := [(-2180697731826,-221734811654
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate37 : ∀ L : Fin 169,73≤ L.val →
+def certificate37 : ∀ L : Fin 169,73≤ L.val →
     table37[L.val-73]!≠ 0 →
       finiteSign 37 table37[L.val-73]! (thirdLower 37 L.val) [37,L.val] := by
   have h : cacheBundle 37 table37 cacheM37 cacheZ37 := by
@@ -5726,7 +5726,7 @@ noncomputable def cacheZ38 : List (ℤ × ℤ) := [(-545174470956,-554337064962)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate38 : ∀ L : Fin 173,75≤ L.val →
+def certificate38 : ∀ L : Fin 173,75≤ L.val →
     table38[L.val-75]!≠ 0 →
       finiteSign 38 table38[L.val-75]! (thirdLower 38 L.val) [38,L.val] := by
   have h : cacheBundle 38 table38 cacheM38 cacheZ38 := by
@@ -5743,7 +5743,7 @@ noncomputable def cacheZ39 : List (ℤ × ℤ) := [(-137438948726,-139729595056)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev certificate39 : ∀ L : Fin 177,77≤ L.val →
+def certificate39 : ∀ L : Fin 177,77≤ L.val →
     table39[L.val-77]!≠ 0 →
       finiteSign 39 table39[L.val-77]! (thirdLower 39 L.val) [39,L.val] := by
   have h : cacheBundle 39 table39 cacheM39 cacheZ39 := by
@@ -5797,21 +5797,21 @@ def exceptions : List (ℕ × ℕ) := [(3,5),(3,6),(3,7),(4,7),(4,8),(4,9),(5,9)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev witness_guards : ∀ J : Fin 40,3≤ J.val → ∀ L : Fin (4*J.val+21),
+def witness_guards : ∀ J : Fin 40,3≤ J.val → ∀ L : Fin (4*J.val+21),
     2*J.val-1≤ L.val → (table J.val)[L.val-(2*J.val-1)]!≠ 0 → 151≤ (table J.val)[L.val-(2*J.val-1)]! ∧ 9*J.val+92≤ (table J.val)[L.val-(2*J.val-1)]! := by
   dsimp only [table,exceptions]
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev zero_catalogue : ∀ J : Fin 40,3≤ J.val → ∀ L : Fin (4*J.val+21),
+def zero_catalogue : ∀ J : Fin 40,3≤ J.val → ∀ L : Fin (4*J.val+21),
     2*J.val-1≤ L.val → (table J.val)[L.val-(2*J.val-1)]!≠ 0 ∨ (J.val,L.val)∈ exceptions := by
   dsimp only [table,exceptions]
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev all_common (J : ℕ) (hJ0 : 3≤ J) (hJ1 : J≤ 39)
+def all_common (J : ℕ) (hJ0 : 3≤ J) (hJ1 : J≤ 39)
     (L : Fin (4*J+21)) (hL : 2*J-1≤ L.val) (hn : (table J)[L.val-(2*J-1)]!≠ 0) :
     finiteSign J (table J)[L.val-(2*J-1)]! (thirdLower J L.val) [J,L.val] := by
   interval_cases J
@@ -5855,511 +5855,511 @@ abbrev all_common (J : ℕ) (hJ0 : 3≤ J) (hJ1 : J≤ 39)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive0 : finiteSign 3 209 13 [3,5,7,9,11] := by
+def adaptive0 : finiteSign 3 209 13 [3,5,7,9,11] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive1 : finiteSign 3 209 14 [3,5,7,9,12] := by
+def adaptive1 : finiteSign 3 209 14 [3,5,7,9,12] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive2 : finiteSign 3 210 18 [3,5,7,10,12,14,16] := by
+def adaptive2 : finiteSign 3 210 18 [3,5,7,10,12,14,16] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive3 : finiteSign 3 210 19 [3,5,7,10,12,14,17] := by
+def adaptive3 : finiteSign 3 210 19 [3,5,7,10,12,14,17] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive4 : finiteSign 3 210 19 [3,5,7,10,12,15,17] := by
+def adaptive4 : finiteSign 3 210 19 [3,5,7,10,12,15,17] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive5 : finiteSign 3 211 12 [3,5,8,10] := by
+def adaptive5 : finiteSign 3 211 12 [3,5,8,10] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive6 : finiteSign 3 211 13 [3,5,8,11] := by
+def adaptive6 : finiteSign 3 211 13 [3,5,8,11] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive7 : finiteSign 3 228 13 [3,6,8,11] := by
+def adaptive7 : finiteSign 3 228 13 [3,6,8,11] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive8 : finiteSign 3 229 16 [3,6,9,11,14] := by
+def adaptive8 : finiteSign 3 229 16 [3,6,9,11,14] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive9 : finiteSign 3 229 16 [3,6,9,12,14] := by
+def adaptive9 : finiteSign 3 229 16 [3,6,9,12,14] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive10 : finiteSign 3 229 17 [3,6,9,12,15] := by
+def adaptive10 : finiteSign 3 229 17 [3,6,9,12,15] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive11 : finiteSign 3 229 19 [3,6,9,12,16] := by
+def adaptive11 : finiteSign 3 229 19 [3,6,9,12,16] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive12 : finiteSign 3 229 16 [3,6,9,13] := by
+def adaptive12 : finiteSign 3 229 16 [3,6,9,13] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive13 : finiteSign 3 229 13 [3,6,10] := by
+def adaptive13 : finiteSign 3 229 13 [3,6,10] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive14 : finiteSign 3 236 13 [3,7,10] := by
+def adaptive14 : finiteSign 3 236 13 [3,7,10] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive15 : finiteSign 3 236 14 [3,7,11] := by
+def adaptive15 : finiteSign 3 236 14 [3,7,11] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive16 : finiteSign 3 236 16 [3,7,12] := by
+def adaptive16 : finiteSign 3 236 16 [3,7,12] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive17 : finiteSign 4 484 16 [4,7,10,13] := by
+def adaptive17 : finiteSign 4 484 16 [4,7,10,13] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive18 : finiteSign 4 484 17 [4,7,10,14] := by
+def adaptive18 : finiteSign 4 484 17 [4,7,10,14] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive19 : finiteSign 4 485 17 [4,7,11,14] := by
+def adaptive19 : finiteSign 4 485 17 [4,7,11,14] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive20 : finiteSign 4 485 18 [4,7,11,15] := by
+def adaptive20 : finiteSign 4 485 18 [4,7,11,15] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive21 : finiteSign 4 504 18 [4,8,11,15] := by
+def adaptive21 : finiteSign 4 504 18 [4,8,11,15] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive22 : finiteSign 4 505 22 [4,8,12,15,19] := by
+def adaptive22 : finiteSign 4 505 22 [4,8,12,15,19] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive23 : finiteSign 4 505 19 [4,8,12,16] := by
+def adaptive23 : finiteSign 4 505 19 [4,8,12,16] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive24 : finiteSign 4 505 21 [4,8,12,17] := by
+def adaptive24 : finiteSign 4 505 21 [4,8,12,17] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive25 : finiteSign 4 505 17 [4,8,13] := by
+def adaptive25 : finiteSign 4 505 17 [4,8,13] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive26 : finiteSign 4 513 17 [4,9,13] := by
+def adaptive26 : finiteSign 4 513 17 [4,9,13] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive27 : finiteSign 4 513 18 [4,9,14] := by
+def adaptive27 : finiteSign 4 513 18 [4,9,14] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive28 : finiteSign 4 513 20 [4,9,15] := by
+def adaptive28 : finiteSign 4 513 20 [4,9,15] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive29 : finiteSign 5 1013 21 [5,9,13,17] := by
+def adaptive29 : finiteSign 5 1013 21 [5,9,13,17] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive30 : finiteSign 5 1013 22 [5,9,13,18] := by
+def adaptive30 : finiteSign 5 1013 22 [5,9,13,18] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive31 : finiteSign 5 1013 18 [5,9,14] := by
+def adaptive31 : finiteSign 5 1013 18 [5,9,14] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive32 : finiteSign 5 1034 18 [5,10,14] := by
+def adaptive32 : finiteSign 5 1034 18 [5,10,14] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive33 : finiteSign 5 1035 19 [5,10,15] := by
+def adaptive33 : finiteSign 5 1035 19 [5,10,15] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive34 : finiteSign 5 1035 21 [5,10,16] := by
+def adaptive34 : finiteSign 5 1035 21 [5,10,16] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive35 : finiteSign 5 1045 21 [5,11,16] := by
+def adaptive35 : finiteSign 5 1045 21 [5,11,16] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive36 : finiteSign 5 1045 22 [5,11,17] := by
+def adaptive36 : finiteSign 5 1045 22 [5,11,17] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive37 : finiteSign 5 1045 24 [5,11,18] := by
+def adaptive37 : finiteSign 5 1045 24 [5,11,18] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive38 : finiteSign 6 2036 21 [6,11,16] := by
+def adaptive38 : finiteSign 6 2036 21 [6,11,16] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive39 : finiteSign 6 2036 22 [6,11,17] := by
+def adaptive39 : finiteSign 6 2036 22 [6,11,17] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive40 : finiteSign 6 2060 22 [6,12,17] := by
+def adaptive40 : finiteSign 6 2060 22 [6,12,17] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive41 : finiteSign 6 2060 23 [6,12,18] := by
+def adaptive41 : finiteSign 6 2060 23 [6,12,18] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive42 : finiteSign 6 2060 25 [6,12,19] := by
+def adaptive42 : finiteSign 6 2060 25 [6,12,19] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive43 : finiteSign 7 4034 25 [7,13,19] := by
+def adaptive43 : finiteSign 7 4034 25 [7,13,19] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive44 : finiteSign 7 4034 26 [7,13,20] := by
+def adaptive44 : finiteSign 7 4034 26 [7,13,20] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive45 : finiteSign 7 4059 26 [7,14,20] := by
+def adaptive45 : finiteSign 7 4059 26 [7,14,20] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive46 : finiteSign 7 4060 27 [7,14,21] := by
+def adaptive46 : finiteSign 7 4060 27 [7,14,21] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive47 : finiteSign 7 4060 29 [7,14,22] := by
+def adaptive47 : finiteSign 7 4060 29 [7,14,22] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far3 : finiteSign 3 241 33 [3] := by
+def far3 : finiteSign 3 241 33 [3] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far4 : finiteSign 4 520 37 [4] := by
+def far4 : finiteSign 4 520 37 [4] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far5 : finiteSign 5 1053 41 [5] := by
+def far5 : finiteSign 5 1053 41 [5] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far6 : finiteSign 6 2081 45 [6] := by
+def far6 : finiteSign 6 2081 45 [6] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far7 : finiteSign 7 4083 49 [7] := by
+def far7 : finiteSign 7 4083 49 [7] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far8 : finiteSign 8 8019 53 [8] := by
+def far8 : finiteSign 8 8019 53 [8] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far9 : finiteSign 9 15809 57 [9] := by
+def far9 : finiteSign 9 15809 57 [9] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far10 : finiteSign 10 31291 61 [10] := by
+def far10 : finiteSign 10 31291 61 [10] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far11 : finiteSign 11 62146 65 [11] := by
+def far11 : finiteSign 11 62146 65 [11] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far12 : finiteSign 12 123733 69 [12] := by
+def far12 : finiteSign 12 123733 69 [12] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far13 : finiteSign 13 246773 73 [13] := by
+def far13 : finiteSign 13 246773 73 [13] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far14 : finiteSign 14 492705 77 [14] := by
+def far14 : finiteSign 14 492705 77 [14] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far15 : finiteSign 15 984409 81 [15] := by
+def far15 : finiteSign 15 984409 81 [15] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far16 : finiteSign 16 1967645 85 [16] := by
+def far16 : finiteSign 16 1967645 85 [16] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far17 : finiteSign 17 3933934 89 [17] := by
+def far17 : finiteSign 17 3933934 89 [17] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far18 : finiteSign 18 7866315 93 [18] := by
+def far18 : finiteSign 18 7866315 93 [18] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far19 : finiteSign 19 15730868 97 [19] := by
+def far19 : finiteSign 19 15730868 97 [19] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far20 : finiteSign 20 31459754 101 [20] := by
+def far20 : finiteSign 20 31459754 101 [20] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far21 : finiteSign 21 62917293 105 [21] := by
+def far21 : finiteSign 21 62917293 105 [21] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far22 : finiteSign 22 125832124 109 [22] := by
+def far22 : finiteSign 22 125832124 109 [22] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far23 : finiteSign 23 251661527 113 [23] := by
+def far23 : finiteSign 23 251661527 113 [23] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far24 : finiteSign 24 503320063 117 [24] := by
+def far24 : finiteSign 24 503320063 117 [24] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far25 : finiteSign 25 1006636852 121 [25] := by
+def far25 : finiteSign 25 1006636852 121 [25] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far26 : finiteSign 26 2013270133 125 [26] := by
+def far26 : finiteSign 26 2013270133 125 [26] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far27 : finiteSign 27 4026536386 129 [27] := by
+def far27 : finiteSign 27 4026536386 129 [27] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far28 : finiteSign 28 8053068572 133 [28] := by
+def far28 : finiteSign 28 8053068572 133 [28] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far29 : finiteSign 29 16106132611 137 [29] := by
+def far29 : finiteSign 29 16106132611 137 [29] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far30 : finiteSign 30 32212260342 141 [30] := by
+def far30 : finiteSign 30 32212260342 141 [30] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far31 : finiteSign 31 64424515445 145 [31] := by
+def far31 : finiteSign 31 64424515445 145 [31] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far32 : finiteSign 32 128849025281 149 [32] := by
+def far32 : finiteSign 32 128849025281 149 [32] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far33 : finiteSign 33 257698044570 153 [33] := by
+def far33 : finiteSign 33 257698044570 153 [33] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far34 : finiteSign 34 515396082751 157 [34] := by
+def far34 : finiteSign 34 515396082751 157 [34] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far35 : finiteSign 35 1030792158704 161 [35] := by
+def far35 : finiteSign 35 1030792158704 161 [35] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far36 : finiteSign 36 2061584310190 165 [36] := by
+def far36 : finiteSign 36 2061584310190 165 [36] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far37 : finiteSign 37 4123168612729 169 [37] := by
+def far37 : finiteSign 37 4123168612729 169 [37] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far38 : finiteSign 38 8246337217360 173 [38] := by
+def far38 : finiteSign 38 8246337217360 173 [38] := by
   unfold finiteSign
   decide +kernel
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far39 : finiteSign 39 16492674426163 177 [39] := by
+def far39 : finiteSign 39 16492674426163 177 [39] := by
   unfold finiteSign
   decide +kernel
 
@@ -6375,13 +6375,13 @@ open Finset M6Pascal M6MiddleExtras M6MiddlePrefix M6MiddleCells M6MiddleDyadic
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev nextLower_two (J L : ℕ) : nextLower [J,L]=thirdLower J L := by
+def nextLower_two (J L : ℕ) : nextLower [J,L]=thirdLower J L := by
   norm_num [nextLower,thirdLower,Finset.sup_insert]
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive_root_3_5 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
+def adaptive_root_3_5 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
     (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b) (he0 : 0≤ e) (heb : e< b)
     (hlevel1 : tailLevel a b e 1=3) (hlevel2 : tailLevel a b e 2=5) :
     upper (2*m) a b (cutD m a b e)≠ lower (2*m) a b (cutD m a b e) := by
@@ -6671,7 +6671,7 @@ abbrev adaptive_root_3_5 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive_root_3_6 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
+def adaptive_root_3_6 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
     (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b) (he0 : 0≤ e) (heb : e< b)
     (hlevel1 : tailLevel a b e 1=3) (hlevel2 : tailLevel a b e 2=6) :
     upper (2*m) a b (cutD m a b e)≠ lower (2*m) a b (cutD m a b e) := by
@@ -6870,7 +6870,7 @@ abbrev adaptive_root_3_6 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive_root_3_7 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
+def adaptive_root_3_7 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
     (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b) (he0 : 0≤ e) (heb : e< b)
     (hlevel1 : tailLevel a b e 1=3) (hlevel2 : tailLevel a b e 2=7) :
     upper (2*m) a b (cutD m a b e)≠ lower (2*m) a b (cutD m a b e) := by
@@ -6933,7 +6933,7 @@ abbrev adaptive_root_3_7 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive_root_4_7 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
+def adaptive_root_4_7 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
     (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b) (he0 : 0≤ e) (heb : e< b)
     (hlevel1 : tailLevel a b e 1=4) (hlevel2 : tailLevel a b e 2=7) :
     upper (2*m) a b (cutD m a b e)≠ lower (2*m) a b (cutD m a b e) := by
@@ -7054,7 +7054,7 @@ abbrev adaptive_root_4_7 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive_root_4_8 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
+def adaptive_root_4_8 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
     (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b) (he0 : 0≤ e) (heb : e< b)
     (hlevel1 : tailLevel a b e 1=4) (hlevel2 : tailLevel a b e 2=8) :
     upper (2*m) a b (cutD m a b e)≠ lower (2*m) a b (cutD m a b e) := by
@@ -7210,7 +7210,7 @@ abbrev adaptive_root_4_8 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive_root_4_9 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
+def adaptive_root_4_9 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
     (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b) (he0 : 0≤ e) (heb : e< b)
     (hlevel1 : tailLevel a b e 1=4) (hlevel2 : tailLevel a b e 2=9) :
     upper (2*m) a b (cutD m a b e)≠ lower (2*m) a b (cutD m a b e) := by
@@ -7273,7 +7273,7 @@ abbrev adaptive_root_4_9 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive_root_5_9 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
+def adaptive_root_5_9 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
     (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b) (he0 : 0≤ e) (heb : e< b)
     (hlevel1 : tailLevel a b e 1=5) (hlevel2 : tailLevel a b e 2=9) :
     upper (2*m) a b (cutD m a b e)≠ lower (2*m) a b (cutD m a b e) := by
@@ -7361,7 +7361,7 @@ abbrev adaptive_root_5_9 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive_root_5_10 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
+def adaptive_root_5_10 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
     (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b) (he0 : 0≤ e) (heb : e< b)
     (hlevel1 : tailLevel a b e 1=5) (hlevel2 : tailLevel a b e 2=10) :
     upper (2*m) a b (cutD m a b e)≠ lower (2*m) a b (cutD m a b e) := by
@@ -7424,7 +7424,7 @@ abbrev adaptive_root_5_10 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive_root_5_11 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
+def adaptive_root_5_11 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
     (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b) (he0 : 0≤ e) (heb : e< b)
     (hlevel1 : tailLevel a b e 1=5) (hlevel2 : tailLevel a b e 2=11) :
     upper (2*m) a b (cutD m a b e)≠ lower (2*m) a b (cutD m a b e) := by
@@ -7487,7 +7487,7 @@ abbrev adaptive_root_5_11 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive_root_6_11 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
+def adaptive_root_6_11 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
     (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b) (he0 : 0≤ e) (heb : e< b)
     (hlevel1 : tailLevel a b e 1=6) (hlevel2 : tailLevel a b e 2=11) :
     upper (2*m) a b (cutD m a b e)≠ lower (2*m) a b (cutD m a b e) := by
@@ -7542,7 +7542,7 @@ abbrev adaptive_root_6_11 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive_root_6_12 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
+def adaptive_root_6_12 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
     (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b) (he0 : 0≤ e) (heb : e< b)
     (hlevel1 : tailLevel a b e 1=6) (hlevel2 : tailLevel a b e 2=12) :
     upper (2*m) a b (cutD m a b e)≠ lower (2*m) a b (cutD m a b e) := by
@@ -7605,7 +7605,7 @@ abbrev adaptive_root_6_12 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive_root_7_13 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
+def adaptive_root_7_13 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
     (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b) (he0 : 0≤ e) (heb : e< b)
     (hlevel1 : tailLevel a b e 1=7) (hlevel2 : tailLevel a b e 2=13) :
     upper (2*m) a b (cutD m a b e)≠ lower (2*m) a b (cutD m a b e) := by
@@ -7660,7 +7660,7 @@ abbrev adaptive_root_7_13 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev adaptive_root_7_14 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
+def adaptive_root_7_14 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
     (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b) (he0 : 0≤ e) (heb : e< b)
     (hlevel1 : tailLevel a b e 1=7) (hlevel2 : tailLevel a b e 2=14) :
     upper (2*m) a b (cutD m a b e)≠ lower (2*m) a b (cutD m a b e) := by
@@ -7723,7 +7723,7 @@ abbrev adaptive_root_7_14 (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev far_certificate (J : ℕ) (hJ0 : 3≤ J) (hJ1 : J≤ 39) :
+def far_certificate (J : ℕ) (hJ0 : 3≤ J) (hJ1 : J≤ 39) :
     ∃ M : ℕ,151≤ M ∧ 9*J+91≤ M ∧ finiteSign J M (4*J+21) [J] := by
   interval_cases J
   · exact ⟨241,by norm_num,by norm_num,far3⟩
@@ -7767,7 +7767,7 @@ abbrev far_certificate (J : ℕ) (hJ0 : 3≤ J) (hJ1 : J≤ 39) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev finite_unequal (m J L : ℕ) (hm : 151≤ m) (hJ0 : 3≤ J) (hJ1 : J≤ 39)
+def finite_unequal (m J L : ℕ) (hm : 151≤ m) (hJ0 : 3≤ J) (hJ1 : J≤ 39)
     (a b e : ℤ) (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b)
     (he0 : 0≤ e) (heb : e< b)
     (hlevel1 : tailLevel a b e 1=J) (hlevel2 : tailLevel a b e 2=L) :
@@ -7836,7 +7836,7 @@ open Finset M6Pascal M6EvenMiddle M6MiddleFixedAtoms M6MiddleExtras M6EvenMiddle
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev row_lower_two (m K j : ℕ) (hm : 151≤ m) (hguard : 3*K+16≤ m) (hj : j≤ K)
+def row_lower_two (m K j : ℕ) (hm : 151≤ m) (hguard : 3*K+16≤ m) (hj : j≤ K)
     (a b e : ℤ) (hb : 0< b) (ha : 2*b< a) (he0 : 0≤ e) (heb : e< b)
     (hJ : tailLevel a b e 1≤ 2) :
     baseline m j+2*(if 2≤ j then ((2*m-j).choose (m+2*j-2):ℚ) else 0) ≤
@@ -7880,7 +7880,7 @@ noncomputable def firstSum (m K : ℕ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev lower_two_frame (m K : ℕ) (hm : 151≤ m) (hK : 3≤ K) (hguard : 3*K+16≤ m)
+def lower_two_frame (m K : ℕ) (hm : 151≤ m) (hK : 3≤ K) (hguard : 3*K+16≤ m)
     (a b e : ℤ) (hb : 0< b) (ha : 2*b< a) (he0 : 0≤ e) (heb : e< b)
     (hJ : tailLevel a b e 1≤ 2) :
     C m*baseProfile m K+2*firstSum m K-5*(K:ℚ)^2*C m/(2:ℚ)^K ≤
@@ -7920,7 +7920,7 @@ open Finset M6Pascal M6EvenMiddle M6EvenMiddleCut M6MiddleExtras M6MiddleFrame
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev firstSum_tail (m : ℕ) (hm : 151≤ m) :
+def firstSum_tail (m : ℕ) (hm : 151≤ m) :
     firstSum m 40=C m*tailValue m 3 2 40 := by
   rw [tail_choose m 3 2 40 (by omega)]
   unfold firstSum
@@ -7931,7 +7931,7 @@ abbrev firstSum_tail (m : ℕ) (hm : 151≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev balanced_total_zero (m : ℕ) (a b e : ℤ) (hb : 0< b)
+def balanced_total_zero (m : ℕ) (a b e : ℤ) (hb : 0< b)
     (heq : upper (2*m) a b (cutD m a b e)=lower (2*m) a b (cutD m a b e)) :
     (∑ j ∈ range (2*m+1),gap (2*m-j) (height a b (cutD m a b e) (2*m-j)))=0 := by
   have hzero := balance_zero (2*m) a b (cutD m a b e) hb heq
@@ -7945,7 +7945,7 @@ abbrev balanced_total_zero (m : ℕ) (a b e : ℤ) (hb : 0< b)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev small_unequal (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
+def small_unequal (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
     (hb : 0< b) (ha : 2*b< a) (he0 : 0≤ e) (heb : e< b) (hJ : tailLevel a b e 1≤ 2) :
     upper (2*m) a b (cutD m a b e)≠ lower (2*m) a b (cutD m a b e) := by
   intro heq
@@ -7975,7 +7975,7 @@ open M6Pascal M6MiddleExtras
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev below40_unequal (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
+def below40_unequal (m : ℕ) (hm : 151≤ m) (a b e : ℤ)
     (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b) (he0 : 0≤ e) (heb : e< b)
     (hJ : tailLevel a b e 1≤ 39) :
     upper (2*m) a b (cutD m a b e)≠ lower (2*m) a b (cutD m a b e) := by
@@ -8802,7 +8802,7 @@ namespace M6MiddleRatio
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev down_step (r k : ℕ) (hk : k ≤ r+1) :
+def down_step (r k : ℕ) (hk : k ≤ r+1) :
     B r k*((r:ℚ)+1) = B (r+1) k*((r:ℚ)+1-k) := by
   have h := congrArg (fun v : ℕ => (v:ℚ)) (Nat.choose_mul_succ_eq r k)
   push_cast [Nat.cast_sub hk] at h
@@ -8812,7 +8812,7 @@ abbrev down_step (r k : ℕ) (hk : k ≤ r+1) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev third_row_product (m : ℕ) (hm : 6 ≤ m) :
+def third_row_product (m : ℕ) (hm : 6 ≤ m) :
     4*B (2*m-3) m*(2*(m:ℚ)-1) = C m*((m:ℚ)-2) := by
   have h1 := down_step (2*m-1) m (by omega)
   have h2 := down_step (2*m-2) m (by omega)
@@ -8840,7 +8840,7 @@ def U (m t : ℕ) : ℚ := 8*B (2*m-3) (m+t)/C m
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev U_zero (m : ℕ) (hm : 6 ≤ m) :
+def U_zero (m : ℕ) (hm : 6 ≤ m) :
     U m 0 = 2*((m:ℚ)-2)/(2*m-1) := by
   have hp := third_row_product m hm
   have hc : C m ≠ 0 := ne_of_gt (C_pos m)
@@ -8865,7 +8865,7 @@ namespace M6MiddleRatio
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev T_step_scaled (m j s : ℕ) (hs : s ≤ 5) (hm : 8*(j+6) ≤ m) :
+def T_step_scaled (m j s : ℕ) (hs : s ≤ 5) (hm : 8*(j+6) ≤ m) :
     T m (j+1) s*((2*(m:ℚ)-j)*((m:ℚ)+2*j-s+1)*((m:ℚ)+2*j-s+2))=
       2*((m:ℚ)-3*j+s)*((m:ℚ)-3*j+s-1)*((m:ℚ)-3*j+s-2)*T m j s := by
   let r := 2*m-j
@@ -8895,7 +8895,7 @@ abbrev T_step_scaled (m j s : ℕ) (hs : s ≤ 5) (hm : 8*(j+6) ≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev U_step (m t : ℕ) (hm : 12 ≤ m) (ht : t ≤ 5) :
+def U_step (m t : ℕ) (hm : 12 ≤ m) (ht : t ≤ 5) :
     U m (t+1)*((m:ℚ)+t+1)=U m t*((m:ℚ)-t-3) := by
   have hk : m+t ≤ 2*m-3 := by omega
   have hp := congrArg (fun v : ℕ => (v:ℚ))
@@ -8916,7 +8916,7 @@ def initialRow (m : ℚ) : ℕ → ℚ
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev U_initial (m t : ℕ) (hm : 12 ≤ m) (ht : t ≤ 6) :
+def U_initial (m t : ℕ) (hm : 12 ≤ m) (ht : t ≤ 6) :
     U m t=initialRow m t := by
   induction t with
   | zero => exact U_zero m (by omega)
@@ -8935,7 +8935,7 @@ def initial (m : ℚ) (s : ℕ) : ℚ := initialRow m (6-s)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev T_initial (m s : ℕ) (hm : 12 ≤ m) (hs : s ≤ 5) :
+def T_initial (m s : ℕ) (hm : 12 ≤ m) (hs : s ≤ 5) :
     T m 3 s=initial m s := by
   have ht : T m 3 s=U m (6-s) := by
     unfold T U
@@ -8995,7 +8995,7 @@ def fac (m j q : ℚ) : ℚ := numer m j q/den m j q
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev den_pos (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
+def den_pos (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
     (hq : -5 ≤ q) : 0 < den m j q := by
   unfold den
   have h1 : 0 < 2*m-j := by linarith only [hj,hm]
@@ -9007,7 +9007,7 @@ abbrev den_pos (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev cert_minus (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
+def cert_minus (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
     (hq : q = -5 ∨ q = -4 ∨ q = -3 ∨ q = -2) :
     0 ≤ 384*(delta j*den m j q - m*residual m j q) := by
   let u := j-3
@@ -9178,7 +9178,7 @@ abbrev cert_minus (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev cert_plus (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
+def cert_plus (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
     (hq : q = -5 ∨ q = -4 ∨ q = -3 ∨ q = -2) :
     0 ≤ 384*(delta j*den m j q + m*residual m j q) := by
   let u := j-3
@@ -9349,7 +9349,7 @@ abbrev cert_plus (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev cert_cap (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
+def cert_cap (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
     (hq : q = -5 ∨ q = -4 ∨ q = -3 ∨ q = -2) :
     0 ≤ den m j q-numer m j q := by
   let u := j-3
@@ -9404,7 +9404,7 @@ abbrev cert_cap (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev scaled_defect (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
+def scaled_defect (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
     (hq : q = -5 ∨ q = -4 ∨ q = -3 ∨ q = -2) :
     |m^4*(fac m j q*approx m j q-approx m (j+1) q)| ≤ delta j := by
   have hq0 : -5 ≤ q := by rcases hq with rfl | rfl | rfl | rfl <;> norm_num only
@@ -9425,7 +9425,7 @@ abbrev scaled_defect (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev fac_bounds (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
+def fac_bounds (m j q : ℚ) (hj : 3 ≤ j) (hm : 8*j+48 ≤ m)
     (hq : q = -5 ∨ q = -4 ∨ q = -3 ∨ q = -2) :
     0 ≤ fac m j q ∧ fac m j q ≤ 1 := by
   have hq0 : -5 ≤ q := by rcases hq with rfl | rfl | rfl | rfl <;> norm_num only
@@ -9667,7 +9667,7 @@ open Finset
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev finite_sum (f g : ℕ → ℚ) (h : ∀ j, f j = g j-g (j+1)/2) (L N : ℕ) :
+def finite_sum (f g : ℕ → ℚ) (h : ∀ j, f j = g j-g (j+1)/2) (L N : ℕ) :
     (∑ j ∈ range N, f (L+j)/(2:ℚ)^(L+j)) =
       g L/2^L-g (L+N)/2^(L+N) := by
   induction N with
@@ -9685,7 +9685,7 @@ abbrev finite_sum (f g : ℕ → ℚ) (h : ∀ j, f j = g j-g (j+1)/2) (L N : �
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev finite_upper (f g : ℕ → ℚ) (h : ∀ j, f j = g j-g (j+1)/2) (L N : ℕ)
+def finite_upper (f g : ℕ → ℚ) (h : ∀ j, f j = g j-g (j+1)/2) (L N : ℕ)
     (hg : 0 ≤ g (L+N)) :
     (∑ j ∈ range N, f (L+j)/(2:ℚ)^(L+j)) ≤ g L/2^L := by
   rw [finite_sum f g h]
@@ -9738,7 +9738,7 @@ def qSecond (t : ℚ) : ℚ := 26*t^2+30*t+60
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev relation_pE (t : ℚ) : pE t=qE t-qE (t+1)/2 := by
+def relation_pE (t : ℚ) : pE t=qE t-qE (t+1)/2 := by
   unfold pE qE
   ring
 
@@ -9746,7 +9746,7 @@ abbrev relation_pE (t : ℚ) : pE t=qE t-qE (t+1)/2 := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev relation_pSecond (t : ℚ) : pSecond t=qSecond t-qSecond (t+1)/2 := by
+def relation_pSecond (t : ℚ) : pSecond t=qSecond t-qSecond (t+1)/2 := by
   unfold pSecond qSecond
   ring
 
@@ -9767,7 +9767,7 @@ def earlyErrorNum (m : ℚ) : ℚ := (130571/8)*m^4+(126369/4)*m^3+(34681/8)*m^2
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev earlyDen_pos (m : ℚ) (hm : 151≤ m) : 0< earlyDen m := by
+def earlyDen_pos (m : ℚ) (hm : 151≤ m) : 0< earlyDen m := by
   have hlast : 0< 2*m-1 := by linarith only [hm]
   unfold earlyDen
   positivity
@@ -9776,7 +9776,7 @@ abbrev earlyDen_pos (m : ℚ) (hm : 151≤ m) : 0< earlyDen m := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev early_error_identity (m : ℚ) (hm : 151≤ m) :
+def early_error_identity (m : ℚ) (hm : 151≤ m) :
     earlyDen m*(m^4*(early m-earlyPoly m))=earlyErrorNum m := by
   have hm0 : m≠ 0 := by linarith only [hm]
   have hlast : 2*m-1≠ 0 := by linarith only [hm]
@@ -9787,7 +9787,7 @@ abbrev early_error_identity (m : ℚ) (hm : 151≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev early_lower_cert (m : ℚ) (hm : 151≤ m) : 0≤ 10000000*earlyDen m+earlyErrorNum m := by
+def early_lower_cert (m : ℚ) (hm : 151≤ m) : 0≤ 10000000*earlyDen m+earlyErrorNum m := by
   let u := m-151
   have hu : 0≤ u := by dsimp only [u];linarith only [hm]
   have hp : 0≤ (640130571/8)*u^4+(195079558811/4)*u^3+(89173497421221/8)*u^2+(4529047588317229/4)*u+43128939075439686 := by positivity
@@ -9802,7 +9802,7 @@ abbrev early_lower_cert (m : ℚ) (hm : 151≤ m) : 0≤ 10000000*earlyDen m+ear
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev early_upper_cert (m : ℚ) (hm : 151≤ m) : 0≤ 10000000*earlyDen m-earlyErrorNum m := by
+def early_upper_cert (m : ℚ) (hm : 151≤ m) : 0≤ 10000000*earlyDen m-earlyErrorNum m := by
   let u := m-151
   have hu : 0≤ u := by dsimp only [u];linarith only [hm]
   have hp : 0≤ (639869429/8)*u^4+(195000441189/4)*u^3+(89137542578779/8)*u^2+(4527232091682771/4)*u+43111750844560314 := by positivity
@@ -9817,7 +9817,7 @@ abbrev early_upper_cert (m : ℚ) (hm : 151≤ m) : 0≤ 10000000*earlyDen m-ear
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev early_error (m : ℚ) (hm : 151≤ m) :
+def early_error (m : ℚ) (hm : 151≤ m) :
     |m^4*(early m-earlyPoly m)|≤ 10000000 := by
   have hd := earlyDen_pos m hm
   have hi := early_error_identity m hm
@@ -9836,7 +9836,7 @@ abbrev early_error (m : ℚ) (hm : 151≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qBaseA_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^2+qBaseA t := by
+def qBaseA_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^2+qBaseA t := by
   have hp : 0≤ 875*t^2+12135*t+35710 := by positivity
   have hid : 875*t^2+12135*t+35710=1000*(t+6)^2+qBaseA t := by unfold qBaseA;ring
   rw [hid] at hp
@@ -9846,7 +9846,7 @@ abbrev qBaseA_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^2+qBaseA t :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qBaseA_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^2-qBaseA t := by
+def qBaseA_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^2-qBaseA t := by
   have hp : 0≤ 1125*t^2+11865*t+36290 := by positivity
   have hid : 1125*t^2+11865*t+36290=1000*(t+6)^2-qBaseA t := by unfold qBaseA;ring
   rw [hid] at hp
@@ -9856,7 +9856,7 @@ abbrev qBaseA_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^2-qBaseA t :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qBaseA_bound (t : ℚ) (ht : 0≤ t) : |qBaseA t|≤ 1000*(t+6)^2 := by
+def qBaseA_bound (t : ℚ) (ht : 0≤ t) : |qBaseA t|≤ 1000*(t+6)^2 := by
   have hl := qBaseA_lower_cert t ht
   have hu := qBaseA_upper_cert t ht
   apply abs_le.mpr
@@ -9866,7 +9866,7 @@ abbrev qBaseA_bound (t : ℚ) (ht : 0≤ t) : |qBaseA t|≤ 1000*(t+6)^2 := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qBaseB_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 100000*(t+6)^4+qBaseB t := by
+def qBaseB_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 100000*(t+6)^4+qBaseB t := by
   have hp : 0≤ (803125/8)*t^4+(9596375/4)*t^3+(172844795/8)*t^2+(345613945/4)*t+129611318 := by positivity
   have hid : (803125/8)*t^4+(9596375/4)*t^3+(172844795/8)*t^2+(345613945/4)*t+129611318=100000*(t+6)^4+qBaseB t := by unfold qBaseB;ring
   rw [hid] at hp
@@ -9876,7 +9876,7 @@ abbrev qBaseB_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 100000*(t+6)^4+qBaseB t 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qBaseB_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 100000*(t+6)^4-qBaseB t := by
+def qBaseB_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 100000*(t+6)^4-qBaseB t := by
   have hp : 0≤ (796875/8)*t^4+(9603625/4)*t^3+(172755205/8)*t^2+(345586055/4)*t+129588682 := by positivity
   have hid : (796875/8)*t^4+(9603625/4)*t^3+(172755205/8)*t^2+(345586055/4)*t+129588682=100000*(t+6)^4-qBaseB t := by unfold qBaseB;ring
   rw [hid] at hp
@@ -9886,7 +9886,7 @@ abbrev qBaseB_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 100000*(t+6)^4-qBaseB t 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qBaseB_bound (t : ℚ) (ht : 0≤ t) : |qBaseB t|≤ 100000*(t+6)^4 := by
+def qBaseB_bound (t : ℚ) (ht : 0≤ t) : |qBaseB t|≤ 100000*(t+6)^4 := by
   have hl := qBaseB_lower_cert t ht
   have hu := qBaseB_upper_cert t ht
   apply abs_le.mpr
@@ -9896,7 +9896,7 @@ abbrev qBaseB_bound (t : ℚ) (ht : 0≤ t) : |qBaseB t|≤ 100000*(t+6)^4 := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qBaseC_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 10000000*(t+6)^6+qBaseC t := by
+def qBaseC_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 10000000*(t+6)^6+qBaseC t := by
   have hp : 0≤ (959921875/96)*t^6+(11520096875/32)*t^5+(518397128125/96)*t^4+(1382399000225/32)*t^3+(1166397888355/6)*t^2+(3732473290205/8)*t+466558730026 := by positivity
   have hid : (959921875/96)*t^6+(11520096875/32)*t^5+(518397128125/96)*t^4+(1382399000225/32)*t^3+(1166397888355/6)*t^2+(3732473290205/8)*t+466558730026=10000000*(t+6)^6+qBaseC t := by unfold qBaseC;ring
   rw [hid] at hp
@@ -9906,7 +9906,7 @@ abbrev qBaseC_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 10000000*(t+6)^6+qBaseC 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qBaseC_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 10000000*(t+6)^6-qBaseC t := by
+def qBaseC_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 10000000*(t+6)^6-qBaseC t := by
   have hp : 0≤ (960078125/96)*t^6+(11519903125/32)*t^5+(518402871875/96)*t^4+(1382400999775/32)*t^3+(1166402111645/6)*t^2+(3732486709795/8)*t+466561269974 := by positivity
   have hid : (960078125/96)*t^6+(11519903125/32)*t^5+(518402871875/96)*t^4+(1382400999775/32)*t^3+(1166402111645/6)*t^2+(3732486709795/8)*t+466561269974=10000000*(t+6)^6-qBaseC t := by unfold qBaseC;ring
   rw [hid] at hp
@@ -9916,7 +9916,7 @@ abbrev qBaseC_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 10000000*(t+6)^6-qBaseC 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qBaseC_bound (t : ℚ) (ht : 0≤ t) : |qBaseC t|≤ 10000000*(t+6)^6 := by
+def qBaseC_bound (t : ℚ) (ht : 0≤ t) : |qBaseC t|≤ 10000000*(t+6)^6 := by
   have hl := qBaseC_lower_cert t ht
   have hu := qBaseC_upper_cert t ht
   apply abs_le.mpr
@@ -9926,7 +9926,7 @@ abbrev qBaseC_bound (t : ℚ) (ht : 0≤ t) : |qBaseC t|≤ 10000000*(t+6)^6 := 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qTailA_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 100*(t+6)^2+qTailA t := by
+def qTailA_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 100*(t+6)^2+qTailA t := by
   have hp : 0≤ (175/2)*t^2+(2391/2)*t+3575 := by positivity
   have hid : (175/2)*t^2+(2391/2)*t+3575=100*(t+6)^2+qTailA t := by unfold qTailA;ring
   rw [hid] at hp
@@ -9936,7 +9936,7 @@ abbrev qTailA_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 100*(t+6)^2+qTailA t := 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qTailA_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 100*(t+6)^2-qTailA t := by
+def qTailA_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 100*(t+6)^2-qTailA t := by
   have hp : 0≤ (225/2)*t^2+(2409/2)*t+3625 := by positivity
   have hid : (225/2)*t^2+(2409/2)*t+3625=100*(t+6)^2-qTailA t := by unfold qTailA;ring
   rw [hid] at hp
@@ -9946,7 +9946,7 @@ abbrev qTailA_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 100*(t+6)^2-qTailA t := 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qTailA_bound (t : ℚ) (ht : 0≤ t) : |qTailA t|≤ 100*(t+6)^2 := by
+def qTailA_bound (t : ℚ) (ht : 0≤ t) : |qTailA t|≤ 100*(t+6)^2 := by
   have hl := qTailA_lower_cert t ht
   have hu := qTailA_upper_cert t ht
   apply abs_le.mpr
@@ -9956,7 +9956,7 @@ abbrev qTailA_bound (t : ℚ) (ht : 0≤ t) : |qTailA t|≤ 100*(t+6)^2 := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qTailB_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^4+qTailB t := by
+def qTailB_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^4+qTailB t := by
   have hp : 0≤ (16625/16)*t^4+(192175/8)*t^3+(3463543/16)*t^2+(6920549/8)*t+1297621 := by positivity
   have hid : (16625/16)*t^4+(192175/8)*t^3+(3463543/16)*t^2+(6920549/8)*t+1297621=1000*(t+6)^4+qTailB t := by unfold qTailB;ring
   rw [hid] at hp
@@ -9966,7 +9966,7 @@ abbrev qTailB_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^4+qTailB t :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qTailB_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^4-qTailB t := by
+def qTailB_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^4-qTailB t := by
   have hp : 0≤ (15375/16)*t^4+(191825/8)*t^3+(3448457/16)*t^2+(6903451/8)*t+1294379 := by positivity
   have hid : (15375/16)*t^4+(191825/8)*t^3+(3448457/16)*t^2+(6903451/8)*t+1294379=1000*(t+6)^4-qTailB t := by unfold qTailB;ring
   rw [hid] at hp
@@ -9976,7 +9976,7 @@ abbrev qTailB_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^4-qTailB t :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qTailB_bound (t : ℚ) (ht : 0≤ t) : |qTailB t|≤ 1000*(t+6)^4 := by
+def qTailB_bound (t : ℚ) (ht : 0≤ t) : |qTailB t|≤ 1000*(t+6)^4 := by
   have hl := qTailB_lower_cert t ht
   have hu := qTailB_upper_cert t ht
   apply abs_le.mpr
@@ -9986,7 +9986,7 @@ abbrev qTailB_bound (t : ℚ) (ht : 0≤ t) : |qTailB t|≤ 1000*(t+6)^4 := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qTailC_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^6+qTailC t := by
+def qTailC_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^6+qTailC t := by
   have hp : 0≤ (176375/192)*t^6+(2300875/64)*t^5+(103207625/192)*t^4+(275791905/64)*t^3+(116342731/6)*t^2+(744230045/16)*t+46451447 := by positivity
   have hid : (176375/192)*t^6+(2300875/64)*t^5+(103207625/192)*t^4+(275791905/64)*t^3+(116342731/6)*t^2+(744230045/16)*t+46451447=1000*(t+6)^6+qTailC t := by unfold qTailC;ring
   rw [hid] at hp
@@ -9996,7 +9996,7 @@ abbrev qTailC_lower_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^6+qTailC t :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qTailC_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^6-qTailC t := by
+def qTailC_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^6-qTailC t := by
   have hp : 0≤ (207625/192)*t^6+(2307125/64)*t^5+(104152375/192)*t^4+(277168095/64)*t^3+(116937269/6)*t^2+(748761955/16)*t+46860553 := by positivity
   have hid : (207625/192)*t^6+(2307125/64)*t^5+(104152375/192)*t^4+(277168095/64)*t^3+(116937269/6)*t^2+(748761955/16)*t+46860553=1000*(t+6)^6-qTailC t := by unfold qTailC;ring
   rw [hid] at hp
@@ -10006,7 +10006,7 @@ abbrev qTailC_upper_cert (t : ℚ) (ht : 0≤ t) : 0≤ 1000*(t+6)^6-qTailC t :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qTailC_bound (t : ℚ) (ht : 0≤ t) : |qTailC t|≤ 1000*(t+6)^6 := by
+def qTailC_bound (t : ℚ) (ht : 0≤ t) : |qTailC t|≤ 1000*(t+6)^6 := by
   have hl := qTailC_lower_cert t ht
   have hu := qTailC_upper_cert t ht
   apply abs_le.mpr
@@ -10016,13 +10016,13 @@ abbrev qTailC_bound (t : ℚ) (ht : 0≤ t) : |qTailC t|≤ 1000*(t+6)^6 := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qE_nonneg (t : ℚ) (ht : 0≤ t) : 0≤ qE t := by unfold qE;positivity
+def qE_nonneg (t : ℚ) (ht : 0≤ t) : 0≤ qE t := by unfold qE;positivity
 
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qE_bound (t : ℚ) (ht : 0≤ t) : qE t≤ 100*(t+6)^8 := by
+def qE_bound (t : ℚ) (ht : 0≤ t) : qE t≤ 100*(t+6)^8 := by
   have hp : 0≤ 98*t^8+4688*t^7+97944*t^6+1165808*t^5+8624700*t^4+40386416*t^3+115379544*t^2+177451664*t+99194730 := by positivity
   have hid : 98*t^8+4688*t^7+97944*t^6+1165808*t^5+8624700*t^4+40386416*t^3+115379544*t^2+177451664*t+99194730=100*(t+6)^8-qE t := by unfold qE;ring
   rw [hid] at hp
@@ -10032,7 +10032,7 @@ abbrev qE_bound (t : ℚ) (ht : 0≤ t) : qE t≤ 100*(t+6)^8 := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev eighth_bound (L N : ℕ) :
+def eighth_bound (L N : ℕ) :
     (∑ i ∈ Finset.range N,(((L+i:ℕ):ℚ)+6)^8/(2:ℚ)^(L+i))≤ qE L/(2:ℚ)^L := by
   have h := finite_upper (fun j => pE j) (fun j => qE j)
     (fun j => by simpa only [Nat.cast_add,Nat.cast_one] using relation_pE (j:ℚ))
@@ -10048,7 +10048,7 @@ abbrev eighth_bound (L N : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev weighted_approx (m t : ℚ) (hm : m≠ 0) :
+def weighted_approx (m t : ℚ) (hm : m≠ 0) :
     4*M6MiddleThird.approx m t (-3)+4*M6MiddleThird.approx m t (-4)+
       2*M6MiddleThird.approx m t (-5)=10+pBaseA t/m+pBaseB t/m^2+pBaseC t/m^3 := by
   dsimp only [M6MiddleThird.approx,M6MiddleThird.poly,M6MiddleThird.a,M6MiddleThird.b,
@@ -10066,7 +10066,7 @@ def tailPotential (m t : ℚ) : ℚ := 2+qTailA t/m+qTailB t/m^2+qTailC t/m^3
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev baseline_coefficients (m : ℚ) :
+def baseline_coefficients (m : ℚ) :
     earlyPoly m-5/4+basePotential m 4/16=
       -120/m+9900/m^2-1259700/m^3 := by
   unfold earlyPoly basePotential qBaseA qBaseB qBaseC
@@ -10076,7 +10076,7 @@ abbrev baseline_coefficients (m : ℚ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev tailA_average (t : ℚ) : qTailA t = -2*((25*t^2+9*t+50)/4) := by
+def tailA_average (t : ℚ) : qTailA t = -2*((25*t^2+9*t+50)/4) := by
   unfold qTailA
   ring
 
@@ -10084,7 +10084,7 @@ abbrev tailA_average (t : ℚ) : qTailA t = -2*((25*t^2+9*t+50)/4) := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev tailB_average (t : ℚ) :
+def tailB_average (t : ℚ) :
     qTailB t=2*((625*t^4+350*t^3+7543*t^2+17098*t+25936)/32) := by
   unfold qTailB
   ring
@@ -10104,7 +10104,7 @@ open Finset M6MiddleThird M6MiddleTaylor M6MiddleRatio M6MiddleMoments
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev abs_sum_range_le (f : ℕ → ℚ) (N : ℕ) :
+def abs_sum_range_le (f : ℕ → ℚ) (N : ℕ) :
     |∑ i ∈ range N,f i|≤∑ i ∈ range N,|f i| := by
   induction N with
   | zero => norm_num only [sum_range_zero,abs_zero]
@@ -10180,7 +10180,7 @@ noncomputable def baseTerm (m : ℚ) (j : ℕ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev base_relation (m t : ℚ) :
+def base_relation (m t : ℚ) :
     10+pBaseA t/m+pBaseB t/m^2+pBaseC t/m^3=
       basePotential m t-basePotential m (t+1)/2 := by
   unfold pBaseA pBaseB pBaseC basePotential qBaseA qBaseB qBaseC
@@ -10190,7 +10190,7 @@ abbrev base_relation (m t : ℚ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev base_potential_sum (m : ℚ) (J N : ℕ) :
+def base_potential_sum (m : ℚ) (J N : ℕ) :
     (∑ i ∈ range N,baseTerm m (J+i))=
       basePotential m J/(2:ℚ)^J-basePotential m ((J+N:ℕ):ℚ)/(2:ℚ)^(J+N) := by
   exact finite_sum
@@ -10202,7 +10202,7 @@ abbrev base_potential_sum (m : ℚ) (J N : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev weighted_approx_sum (m : ℚ) (hm : m≠ 0) (J N : ℕ) :
+def weighted_approx_sum (m : ℚ) (hm : m≠ 0) (J N : ℕ) :
     4*approxTail m 3 J N+4*approxTail m 4 J N+2*approxTail m 5 J N=
       ∑ i ∈ range N,baseTerm m (J+i) := by
   unfold approxTail baseTerm
@@ -10217,7 +10217,7 @@ abbrev weighted_approx_sum (m : ℚ) (hm : m≠ 0) (J N : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev first_relation (m t : ℚ) (hm : m≠ 0) :
+def first_relation (m t : ℚ) (hm : m≠ 0) :
     approx m t (-2)=tailPotential m t-tailPotential m (t+1)/2 := by
   dsimp only [approx,M6MiddleThird.poly,M6MiddleThird.a,M6MiddleThird.b,M6MiddleThird.c,
     M6MiddleThird.log2,M6MiddleThird.log3,tailPotential,qTailA,qTailB,qTailC]
@@ -10227,7 +10227,7 @@ abbrev first_relation (m t : ℚ) (hm : m≠ 0) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev first_potential_sum (m : ℚ) (hm : m≠ 0) (J N : ℕ) :
+def first_potential_sum (m : ℚ) (hm : m≠ 0) (J N : ℕ) :
     approxTail m 2 J N=tailPotential m J/(2:ℚ)^J-
       tailPotential m ((J+N:ℕ):ℚ)/(2:ℚ)^(J+N) := by
   exact finite_sum (fun j => approx m j (-2)) (fun j => tailPotential m j)
@@ -10269,7 +10269,7 @@ noncomputable def weightedApprox (m : ℚ) (J N : ℕ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev profile_as_raw (m K : ℕ) :
+def profile_as_raw (m K : ℕ) :
     baseProfile m K=early m-5/4+weightedRaw m 4 (K-3) := by
   have hs : 2*(∑ i ∈ range (K-3),atomValue m (i+4))=weightedRaw m 4 (K-3) := by
     unfold atomValue weightedRaw M6MiddleSums.rawTail
@@ -10288,7 +10288,7 @@ abbrev profile_as_raw (m K : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev weighted_error (m J N : ℕ) (hJ : 3≤ J) (hm : 8*(J+N+6)≤ m) :
+def weighted_error (m J N : ℕ) (hJ : 3≤ J) (hm : 8*(J+N+6)≤ m) :
     |(m:ℚ)^4*(weightedRaw m J N-weightedApprox m J N)|≤ 100000*qE J/(2:ℚ)^J := by
   let x := (m:ℚ)^4*(M6MiddleSums.rawTail m 3 J N-approxTail m 3 J N)
   let y := (m:ℚ)^4*(M6MiddleSums.rawTail m 4 J N-approxTail m 4 J N)
@@ -10313,7 +10313,7 @@ abbrev weighted_error (m J N : ℕ) (hJ : 3≤ J) (hm : 8*(J+N+6)≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev baseline_error (m K : ℕ) (hm : 151≤ m) (hK : 3≤ K) (hguard : 8*(K+7)≤ m) :
+def baseline_error (m K : ℕ) (hm : 151≤ m) (hK : 3≤ K) (hguard : 8*(K+7)≤ m) :
     |(m:ℚ)^4*(baseProfile m K-
       (-120/(m:ℚ)+9900/(m:ℚ)^2-1259700/(m:ℚ)^3-
         basePotential m ((K+1:ℕ):ℚ)/(2:ℚ)^(K+1)))|≤ 10000000000000 := by
@@ -10349,7 +10349,7 @@ abbrev baseline_error (m K : ℕ) (hm : 151≤ m) (hK : 3≤ K) (hguard : 8*(K+7
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev first_error (m J N : ℕ) (hJ : 3≤ J) (hguard : 8*(J+N+6)≤ m) :
+def first_error (m J N : ℕ) (hJ : 3≤ J) (hguard : 8*(J+N+6)≤ m) :
     |(m:ℚ)^4*(M6MiddleSums.rawTail m 2 J N-
       (tailPotential m J/(2:ℚ)^J-tailPotential m ((J+N:ℕ):ℚ)/(2:ℚ)^(J+N)))|≤
         10000*qE J/(2:ℚ)^J := by
@@ -10672,7 +10672,7 @@ open Finset M6MiddleFixedAtoms M6MiddleMoments
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev C_pos (m : ℕ) : 0< C m := by
+def C_pos (m : ℕ) : 0< C m := by
   change 0< M6MiddleRatio.C m
   exact M6MiddleRatio.C_pos m
 
@@ -10680,14 +10680,14 @@ abbrev C_pos (m : ℕ) : 0< C m := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev cancel_scaled (c x : ℚ) (hc : c≠ 0) : c*(x/c)=x := by
+def cancel_scaled (c x : ℚ) (hc : c≠ 0) : c*(x/c)=x := by
   field_simp [hc]
 
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev normalized_identity (m j : ℕ) (hj : 1≤ j) :
+def normalized_identity (m j : ℕ) (hj : 1≤ j) :
     C m*M6MiddleRatio.T m j 1=M6MiddleCoarse.T m j (2*j-1) := by
   have hcol : m+(2*j-1)=m+2*j-1 := by omega
   unfold M6MiddleRatio.T M6MiddleCoarse.T M6MiddleRatio.B M6MiddleCap.B
@@ -10701,7 +10701,7 @@ abbrev normalized_identity (m j : ℕ) (hj : 1≤ j) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev normalized_loss (m j : ℕ) (hm : 1≤ m) (hj : 1≤ j) (hguard : 3*j≤ m) :
+def normalized_loss (m j : ℕ) (hm : 1≤ m) (hj : 1≤ j) (hguard : 3*j≤ m) :
     2*(m:ℚ)*(1-M6MiddleRatio.T m j 1)≤ pSecond j := by
   have hp := M6MiddleCoarse.coarse_loss m j (2*j-1) hm (by omega)
   have hcast : ((2*j-1:ℕ):ℚ)=2*(j:ℚ)-1 := by
@@ -10724,7 +10724,7 @@ abbrev normalized_loss (m j : ℕ) (hm : 1≤ m) (hj : 1≤ j) (hguard : 3*j≤ 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev normalized_lower (m j : ℕ) (hm : 1≤ m) (hj : 1≤ j) (hguard : 3*j≤ m) :
+def normalized_lower (m j : ℕ) (hm : 1≤ m) (hj : 1≤ j) (hguard : 3*j≤ m) :
     1-pSecond j/(2*(m:ℚ))≤ M6MiddleRatio.T m j 1 := by
   have h := normalized_loss m j hm hj hguard
   have hden : 0< 2*(m:ℚ) := by exact_mod_cast (show 0< 2*m by omega)
@@ -10737,7 +10737,7 @@ abbrev normalized_lower (m j : ℕ) (hm : 1≤ m) (hj : 1≤ j) (hguard : 3*j≤
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev normalized_cap (m j : ℕ) (hj : 1≤ j) (hjm : j≤ 2*m) :
+def normalized_cap (m j : ℕ) (hj : 1≤ j) (hjm : j≤ 2*m) :
     M6MiddleRatio.T m j 1≤ 1 := by
   have hp := M6MiddleCap.power_cap m j (m+2*j-1) hjm (by omega)
   have hC : M6MiddleCoarse.T m j (2*j-1)≤ C m := by
@@ -10752,7 +10752,7 @@ abbrev normalized_cap (m j : ℕ) (hj : 1≤ j) (hjm : j≤ 2*m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev moment_nonneg (t : ℚ) (ht : 0≤ t) : 0≤ qSecond t := by
+def moment_nonneg (t : ℚ) (ht : 0≤ t) : 0≤ qSecond t := by
   unfold qSecond
   positivity
 
@@ -10760,7 +10760,7 @@ abbrev moment_nonneg (t : ℚ) (ht : 0≤ t) : 0≤ qSecond t := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev moment_sum_cap (L N : ℕ) :
+def moment_sum_cap (L N : ℕ) :
     (∑ i ∈ range N,pSecond ((L+i:ℕ):ℚ)/(2:ℚ)^(L+i))≤ qSecond L/(2:ℚ)^L := by
   exact finite_upper (fun j => pSecond j) (fun j => qSecond j)
     (fun j => by simpa only [Nat.cast_add,Nat.cast_one] using relation_pSecond (j:ℚ))
@@ -10770,7 +10770,7 @@ abbrev moment_sum_cap (L N : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev geometric_exact (L N : ℕ) :
+def geometric_exact (L N : ℕ) :
     (∑ i ∈ range N,(1:ℚ)/(2:ℚ)^(L+i))=2/(2:ℚ)^L-2/(2:ℚ)^(L+N) :=
   finite_sum (fun _ => (1:ℚ)) (fun _ => (2:ℚ)) (fun _ => by norm_num) L N
 
@@ -10783,7 +10783,7 @@ noncomputable def rawSecond (m L N : ℕ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev second_upper (m L N : ℕ) (hL : 1≤ L) (hguard : L+N≤ 2*m+1) :
+def second_upper (m L N : ℕ) (hL : 1≤ L) (hguard : L+N≤ 2*m+1) :
     rawSecond m L N≤ 2/(2:ℚ)^L := by
   have hrows :
       (∑ i ∈ range N,M6MiddleRatio.T m (L+i) 1/(2:ℚ)^(L+i))≤
@@ -10803,7 +10803,7 @@ abbrev second_upper (m L N : ℕ) (hL : 1≤ L) (hguard : L+N≤ 2*m+1) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev second_lower (m L N : ℕ) (hm : 1≤ m) (hL : 1≤ L) (hguard : 3*(L+N)≤ m) :
+def second_lower (m L N : ℕ) (hm : 1≤ m) (hL : 1≤ L) (hguard : 3*(L+N)≤ m) :
     4/(2:ℚ)^L-4/(2:ℚ)^(L+N)-qSecond L/((m:ℚ)*(2:ℚ)^L)≤ 2*rawSecond m L N := by
   have hmp : (0:ℚ)< m := by exact_mod_cast hm
   have hrows :
@@ -10889,7 +10889,7 @@ def idealPoly (J M m D : ℚ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev ideal_identity (J M m D y : ℚ) (h : m=30*M+center J-D+y) :
+def ideal_identity (J M m D y : ℚ) (h : m=30*M+center J-D+y) :
     idealPoly J M m D=
       M*m*(4*avgB J-330*(m-30*M)+4*y*m)-1259700*M^2+
         (2/15)*D*m^2*(m-30*M) := by
@@ -10901,7 +10901,7 @@ abbrev ideal_identity (J M m D y : ℚ) (h : m=30*M+center J-D+y) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev positive_margin (J : ℚ) (hJ : 40≤ J) : 0< 4*avgB J-330*center J-41990-error J := by
+def positive_margin (J : ℚ) (hJ : 40≤ J) : 0< 4*avgB J-330*center J-41990-error J := by
   let u := J-40
   have hu : 0≤ u := by dsimp only [u];linarith only [hJ]
   have hp : 0< (625/8)*u^4+(50175/4)*u^3+(5977043/8)*u^2+(77911299/4)*u+186136742 := by positivity
@@ -10916,7 +10916,7 @@ abbrev positive_margin (J : ℚ) (hJ : 40≤ J) : 0< 4*avgB J-330*center J-41990
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev negative_margin (J : ℚ) (hJ : 40≤ J) : 0< 375*(J+6)^4-4*avgB J-256*center J-error J-22000 := by
+def negative_margin (J : ℚ) (hJ : 40≤ J) : 0< 375*(J+6)^4-4*avgB J-256*center J-error J-22000 := by
   let u := J-40
   have hu : 0≤ u := by dsimp only [u];linarith only [hJ]
   have hp : 0< (2375/8)*u^4+(225825/4)*u^3+(31969657/8)*u^2+(499775427/4)*u+1457149548 := by positivity
@@ -10933,7 +10933,7 @@ abbrev negative_margin (J : ℚ) (hJ : 40≤ J) : 0< 375*(J+6)^4-4*avgB J-256*ce
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev positive_at_shift (J M m D y : ℚ) (hJ : 40≤ J) (hMbig : 1000000≤ M)
+def positive_at_shift (J M m D y : ℚ) (hJ : 40≤ J) (hMbig : 1000000≤ M)
     (hm : 30*M≤ m) (hD0 : 0≤ D) (hy : 0≤ y) (heq : m=30*M+center J-D+y) :
     0< idealPoly J M m D-error J*M*m := by
   have hMp : 0< M := by linarith only [hMbig]
@@ -10959,7 +10959,7 @@ abbrev positive_at_shift (J M m D y : ℚ) (hJ : 40≤ J) (hMbig : 1000000≤ M)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev negative_at_shift (J M m D v : ℚ) (hJ : 40≤ J) (hMbig : 1000000≤ M)
+def negative_at_shift (J M m D v : ℚ) (hJ : 40≤ J) (hMbig : 1000000≤ M)
     (hM : 100*(J+6)^4≤ M) (hm : 30*M≤ m) (hm32 : m≤ 32*M)
     (hD0 : 0≤ D) (hD1 : D≤ 60) (hv0 : 1/32≤ v)
     (heq : m=30*M+center J-D-v) :
@@ -11005,7 +11005,7 @@ open M6MiddleMoments
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev abs_div_quarter (x d B : ℚ) (hd : 0< d) (hx : |x|≤ B) (hB : 4*B≤ d) :
+def abs_div_quarter (x d B : ℚ) (hd : 0< d) (hx : |x|≤ B) (hB : 4*B≤ d) :
     |x/d|≤ 1/4 := by
   rw [abs_div,abs_of_pos hd]
   apply (div_le_iff₀ hd).mpr
@@ -11015,7 +11015,7 @@ abbrev abs_div_quarter (x d B : ℚ) (hd : 0< d) (hx : |x|≤ B) (hB : 4*B≤ d)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev square_cube_bounds (m H : ℚ) (hH : 0≤ H) (hm0 : 0≤ m) (hm : 10000*H^2≤ m) :
+def square_cube_bounds (m H : ℚ) (hH : 0≤ H) (hm0 : 0≤ m) (hm : 10000*H^2≤ m) :
     100000000*H^4≤ m^2 ∧ 1000000000000*H^6≤ m^3 := by
   have h1 := mul_nonneg (sub_nonneg.mpr hm) (show 0≤ m+10000*H^2 by positivity)
   have h2 := mul_nonneg (sub_nonneg.mpr hm)
@@ -11028,7 +11028,7 @@ abbrev square_cube_bounds (m H : ℚ) (hH : 0≤ H) (hm0 : 0≤ m) (hm : 10000*H
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev basePotential_bound (m t : ℚ) (ht : 0≤ t) (hm : 10000*(t+6)^2≤ m) :
+def basePotential_bound (m t : ℚ) (ht : 0≤ t) (hm : 10000*(t+6)^2≤ m) :
     |basePotential m t|≤ 21 := by
   have hH : 0< t+6 := by linarith only [ht]
   have hmp : 0< m := lt_of_lt_of_le (by positivity : 0< 10000*(t+6)^2) hm
@@ -11053,7 +11053,7 @@ abbrev basePotential_bound (m t : ℚ) (ht : 0≤ t) (hm : 10000*(t+6)^2≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev tailPotential_bound (m t : ℚ) (ht : 0≤ t) (hm : 10000*(t+6)^2≤ m) :
+def tailPotential_bound (m t : ℚ) (ht : 0≤ t) (hm : 10000*(t+6)^2≤ m) :
     |tailPotential m t|≤ 3 := by
   have hH : 0< t+6 := by linarith only [ht]
   have hmp : 0< m := lt_of_lt_of_le (by positivity : 0< 10000*(t+6)^2) hm
@@ -11078,7 +11078,7 @@ abbrev tailPotential_bound (m t : ℚ) (ht : 0≤ t) (hm : 10000*(t+6)^2≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qSecond_nonneg (t : ℚ) (ht : 0≤ t) : 0≤ qSecond t := by
+def qSecond_nonneg (t : ℚ) (ht : 0≤ t) : 0≤ qSecond t := by
   unfold qSecond
   positivity
 
@@ -11086,7 +11086,7 @@ abbrev qSecond_nonneg (t : ℚ) (ht : 0≤ t) : 0≤ qSecond t := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev qSecond_step (L : ℕ) (hL : 1≤ L) : qSecond ((L+1:ℕ):ℚ)≤ 2*qSecond L := by
+def qSecond_step (L : ℕ) (hL : 1≤ L) : qSecond ((L+1:ℕ):ℚ)≤ 2*qSecond L := by
   have ht : (1:ℚ)≤ L := by exact_mod_cast hL
   have hp := mul_nonneg (show (0:ℚ)≤ L by positivity)
     (show (0:ℚ)≤ (L:ℚ)-1 by linarith only [ht])
@@ -11098,7 +11098,7 @@ abbrev qSecond_step (L : ℕ) (hL : 1≤ L) : qSecond ((L+1:ℕ):ℚ)≤ 2*qSeco
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev second_mono (L T : ℕ) (hL : 1≤ L) (hLT : L≤ T) :
+def second_mono (L T : ℕ) (hL : 1≤ L) (hLT : L≤ T) :
     qSecond T/(2:ℚ)^T≤ qSecond L/(2:ℚ)^L := by
   induction T,hLT using Nat.le_induction with
   | base => exact le_rfl
@@ -11113,7 +11113,7 @@ abbrev second_mono (L T : ℕ) (hL : 1≤ L) (hLT : L≤ T) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev second_at_base (J : ℕ) (hJ : 1≤ J) : qSecond ((2*J-1:ℕ):ℚ)≤ 104*((J:ℚ)+6)^2 := by
+def second_at_base (J : ℕ) (hJ : 1≤ J) : qSecond ((2*J-1:ℕ):ℚ)≤ 104*((J:ℚ)+6)^2 := by
   have hc : ((2*J-1:ℕ):ℚ)=2*(J:ℚ)-1 := by
     push_cast [Nat.cast_sub (by omega : 1≤ 2*J)]
     ring
@@ -11126,7 +11126,7 @@ abbrev second_at_base (J : ℕ) (hJ : 1≤ J) : qSecond ((2*J-1:ℕ):ℚ)≤ 104
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev fourth_doubling (J : ℚ) (hJ : 40≤ J) : (J+7)^4≤ 2*(J+6)^4 := by
+def fourth_doubling (J : ℚ) (hJ : 40≤ J) : (J+7)^4≤ 2*(J+6)^4 := by
   let u := J-40
   have hu : 0≤ u := by dsimp only [u];linarith only [hJ]
   have hp : 0≤ 1*u^4+180*u^3+12138*u^2+363396*u+4075231 := by positivity
@@ -11140,7 +11140,7 @@ abbrev fourth_doubling (J : ℚ) (hJ : 40≤ J) : (J+7)^4≤ 2*(J+6)^4 := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev guard_polynomial (J : ℚ) (hJ : 40≤ J) : 0≤ 3000*(J+6)^4-10000*(10*J+7)^2 := by
+def guard_polynomial (J : ℚ) (hJ : 40≤ J) : 0≤ 3000*(J+6)^4-10000*(10*J+7)^2 := by
   let u := J-40
   have hu : 0≤ u := by dsimp only [u];linarith only [hJ]
   have hp : 0≤ 3000*u^4+552000*u^3+37088000*u^2+1086632000*u+11775878000 := by positivity
@@ -11154,7 +11154,7 @@ abbrev guard_polynomial (J : ℚ) (hJ : 40≤ J) : 0≤ 3000*(J+6)^4-10000*(10*J
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev center_polynomial (J : ℚ) (hJ : 40≤ J) : 0≤ M6MiddleScalar.center J-61 := by
+def center_polynomial (J : ℚ) (hJ : 40≤ J) : 0≤ M6MiddleScalar.center J-61 := by
   let u := J-40
   have hu : 0≤ u := by dsimp only [u];linarith only [hJ]
   have hp : 0≤ (25/4)*u^2+(2009/4)*u+9959 := by positivity
@@ -11169,7 +11169,7 @@ abbrev center_polynomial (J : ℚ) (hJ : 40≤ J) : 0≤ M6MiddleScalar.center J
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev center_upper_polynomial (J : ℚ) (hJ : 40≤ J) : 0≤ 100*(J+6)^4-M6MiddleScalar.center J-1 := by
+def center_upper_polynomial (J : ℚ) (hJ : 40≤ J) : 0≤ 100*(J+6)^4-M6MiddleScalar.center J-1 := by
   let u := J-40
   have hu : 0≤ u := by dsimp only [u];linarith only [hJ]
   have hp : 0≤ 100*u^4+18400*u^3+(5078375/4)*u^2+(155735591/4)*u+447735579 := by positivity
@@ -11186,7 +11186,7 @@ abbrev center_upper_polynomial (J : ℚ) (hJ : 40≤ J) : 0≤ 100*(J+6)^4-M6Mid
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev power_dominates_fourth (J : ℕ) (hJ : 40≤ J) :
+def power_dominates_fourth (J : ℕ) (hJ : 40≤ J) :
     100*((J:ℚ)+6)^4≤ (2:ℚ)^J := by
   induction J,hJ using Nat.le_induction with
   | base => norm_num
@@ -11207,7 +11207,7 @@ abbrev power_dominates_fourth (J : ℕ) (hJ : 40≤ J) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev power_large (J : ℕ) (hJ : 40≤ J) : (1000000000:ℚ)≤ 2^J := by
+def power_large (J : ℕ) (hJ : 40≤ J) : (1000000000:ℚ)≤ 2^J := by
   have h := Nat.pow_le_pow_right (by decide +kernel : 1≤ (2:ℕ)) hJ
   have hh : (1000000000:ℕ)≤ 2^J :=
     (show (1000000000:ℕ)≤ 2^40 by decide +kernel).trans h
@@ -11217,7 +11217,7 @@ abbrev power_large (J : ℕ) (hJ : 40≤ J) : (1000000000:ℚ)≤ 2^J := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev testpoint_guard (J M m : ℚ) (hJ : 40≤ J) (hM : 100*(J+6)^4≤ M)
+def testpoint_guard (J M m : ℚ) (hJ : 40≤ J) (hM : 100*(J+6)^4≤ M)
     (hm : 30*M≤ m) : 10000*(10*J+7)^2≤ m := by
   have hp := guard_polynomial J hJ
   linarith only [hp,hM,hm]
@@ -11234,7 +11234,7 @@ namespace M6EvenMiddleArithmetic
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev dyadic_window (z n : ℤ) (k : ℕ) :
+def dyadic_window (z n : ℤ) (k : ℕ) :
     ¬ ((z:ℚ)/2-60/(2:ℚ)^k-1/32 < (n:ℚ) ∧
       (n:ℚ) < (z:ℚ)/2-60/(2:ℚ)^k) := by
   rintro ⟨hlo,hhi⟩
@@ -11338,7 +11338,7 @@ abbrev dyadic_window (z n : ℤ) (k : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev center_half (J : ℕ) :
+def center_half (J : ℕ) :
     ∃ z : ℤ, (25*(J:ℚ)^2+9*J-280)/4 = (z:ℚ)/2 := by
   let t := J/2
   have hpar : J%2=0 ∨ J%2=1 := by omega
@@ -11358,7 +11358,7 @@ abbrev center_half (J : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev root_window (J k : ℕ) (n : ℤ) :
+def root_window (J k : ℕ) (n : ℤ) :
     ¬ ((30*(2:ℚ)^J+(25*(J:ℚ)^2+9*J-280)/4)-60/(2:ℚ)^k-1/32 < n ∧
       (n:ℚ) < (30*(2:ℚ)^J+(25*(J:ℚ)^2+9*J-280)/4)-60/(2:ℚ)^k) := by
   obtain ⟨z,hz⟩ := center_half J
@@ -11389,7 +11389,7 @@ noncomputable def correction (J L : ℕ) : ℚ := 60/(2:ℚ)^(L+1-2*J)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev correction_bounds (J L : ℕ) : 0≤ correction J L ∧ correction J L≤ 60 := by
+def correction_bounds (J L : ℕ) : 0≤ correction J L ∧ correction J L≤ 60 := by
   have hp : (1:ℚ)≤ 2^(L+1-2*J) := by
     induction L+1-2*J with
     | zero => norm_num
@@ -11401,7 +11401,7 @@ abbrev correction_bounds (J L : ℕ) : 0≤ correction J L ∧ correction J L≤
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev correction_value (J L : ℕ) (hJ : 1≤ J) (hL : 2*J-1≤ L) :
+def correction_value (J L : ℕ) (hJ : 1≤ J) (hL : 2*J-1≤ L) :
     4/(2:ℚ)^L=(2/15)*correction J L/((2:ℚ)^J)^2 := by
   have hp : (2:ℚ)^L*2=((2:ℚ)^J)^2*(2:ℚ)^(L+1-2*J) := by
     calc
@@ -11415,7 +11415,7 @@ abbrev correction_value (J L : ℕ) (hJ : 1≤ J) (hL : 2*J-1≤ L) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev center_eq (J : ℕ) :
+def center_eq (J : ℕ) :
     center J=(25*(J:ℚ)^2+9*J-280)/4 := by
   unfold center avgA
   ring
@@ -11424,7 +11424,7 @@ abbrev center_eq (J : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev integer_bracket (J k : ℕ)
+def integer_bracket (J k : ℕ)
     (hx : (152:ℚ)≤ 30*(2:ℚ)^J+center J-60/(2:ℚ)^k) :
     ∃ n : ℕ,151≤ n ∧
       30*(2:ℚ)^J+center J-60/(2:ℚ)^k-1≤ (n:ℚ) ∧
@@ -11466,7 +11466,7 @@ abbrev integer_bracket (J k : ℕ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev point_bounds (P c D m : ℚ) (hP : 0≤ P) (hc : 61≤ c) (hcP : c+1≤ P)
+def point_bounds (P c D m : ℚ) (hP : 0≤ P) (hc : 61≤ c) (hcP : c+1≤ P)
     (hD0 : 0≤ D) (hD1 : D≤ 60)
     (hlo : 30*P+c-D-1≤ m) (hhi : m≤ 30*P+c-D+1) :
     30*P≤ m ∧ m≤ 32*P := by
@@ -11476,7 +11476,7 @@ abbrev point_bounds (P c D m : ℚ) (hP : 0≤ P) (hc : 61≤ c) (hcP : c+1≤ P
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev actual_size (m J : ℕ) (hb : 15*2^J≤ 16*m) (hP : 10*J+1≤ 2^J) :
+def actual_size (m J : ℕ) (hb : 15*2^J≤ 16*m) (hP : 10*J+1≤ 2^J) :
     10*J+1≤ 2*m := by
   omega
 
@@ -11490,7 +11490,7 @@ noncomputable def ideal (J P m D : ℚ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev ideal_scale (J P m D : ℚ) (hP : P≠ 0) (hm : m≠ 0) :
+def ideal_scale (J P m D : ℚ) (hP : P≠ 0) (hm : m≠ 0) :
     P^2*m^3*ideal J P m D=idealPoly J P m D := by
   unfold ideal idealPoly
   field_simp [hP,hm] <;> ring
@@ -11499,7 +11499,7 @@ abbrev ideal_scale (J P m D : ℚ) (hP : P≠ 0) (hm : m≠ 0) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev positive_transfer (A S I Q E F : ℚ) (hA : 0< A) (hS : 0< S)
+def positive_transfer (A S I Q E F : ℚ) (hA : 0< A) (hS : 0< S)
     (hscale : A*S*I=Q) (hbound : -E≤ S*(F-I)) (hsign : 0< Q-E*A) :
     0< F := by
   have h := mul_le_mul_of_nonneg_left hbound hA.le
@@ -11512,7 +11512,7 @@ abbrev positive_transfer (A S I Q E F : ℚ) (hA : 0< A) (hS : 0< S)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev negative_transfer (A S I Q E F : ℚ) (hA : 0< A) (hS : 0< S)
+def negative_transfer (A S I Q E F : ℚ) (hA : 0< A) (hS : 0< S)
     (hscale : A*S*I=Q) (hbound : S*(F-I)≤ E) (hsign : Q+E*A< 0) :
     F< 0 := by
   have h := mul_le_mul_of_nonneg_left hbound hA.le
@@ -11533,7 +11533,7 @@ namespace M6MiddleBudgets
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev square_cap (P m : ℚ) (hP : 0≤ P) (hm0 : 0≤ m) (hm : m≤ 32*P) :
+def square_cap (P m : ℚ) (hP : 0≤ P) (hm0 : 0≤ m) (hm : m≤ 32*P) :
     m^2≤ 1024*P^2 := by
   have h := mul_nonneg (sub_nonneg.mpr hm) (show 0≤ 32*P+m by positivity)
   linarith only [h]
@@ -11542,7 +11542,7 @@ abbrev square_cap (P m : ℚ) (hP : 0≤ P) (hm0 : 0≤ m) (hm : m≤ 32*P) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev truncation_budget (P m C : ℚ) (hP4 : 4≤ P) (hm0 : 0≤ m) (hm : m≤ 32*P)
+def truncation_budget (P m C : ℚ) (hP4 : 4≤ P) (hm0 : 0≤ m) (hm : m≤ 32*P)
     (hC0 : 0≤ C) (hC : C≤ P) :
     C*P*m^2/P^10≤ 1 := by
   have hP : 0< P := by linarith only [hP4]
@@ -11567,7 +11567,7 @@ abbrev truncation_budget (P m C : ℚ) (hP4 : 4≤ P) (hm0 : 0≤ m) (hm : m≤ 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev baseline_budget (P m : ℚ) (hPbig : 1000000000≤ P) (hm : 30*P≤ m) :
+def baseline_budget (P m : ℚ) (hPbig : 1000000000≤ P) (hm : 30*P≤ m) :
     10000000000000*P/m^2≤ 12 := by
   have hP : 0< P := by linarith only [hPbig]
   have hmp : 0< m := by linarith only [hPbig,hm]
@@ -11581,7 +11581,7 @@ abbrev baseline_budget (P m : ℚ) (hPbig : 1000000000≤ P) (hm : 30*P≤ m) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev first_budget (P m H : ℚ) (hH : 0≤ H) (hP : 100*H^4≤ P)
+def first_budget (P m H : ℚ) (hH : 0≤ H) (hP : 100*H^4≤ P)
     (hPpos : 0< P) (hm : 30*P≤ m) :
     2000*H^6/m+2000000*H^8/m^2≤ (2/3)*H^2+1 := by
   have hmp : 0< m := by linarith only [hPpos,hm]
@@ -11602,7 +11602,7 @@ abbrev first_budget (P m H : ℚ) (hH : 0≤ H) (hP : 100*H^4≤ P)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev second_budget (P m H X : ℚ) (hP : 0< P) (hm : m≤ 32*P)
+def second_budget (P m H X : ℚ) (hP : 0< P) (hm : m≤ 32*P)
     (hX0 : 0≤ X) (hX : X≤ 6240*H^2) :
     X*m/(30*P)≤ 6656*H^2 := by
   have h1 := mul_le_mul_of_nonneg_left hm hX0
@@ -11614,7 +11614,7 @@ abbrev second_budget (P m H X : ℚ) (hP : 0< P) (hm : m≤ 32*P)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev later_budget (P m : ℚ) (hP : 0< P) (hm0 : 0≤ m) (hm : m≤ 32*P) :
+def later_budget (P m : ℚ) (hP : 0< P) (hm0 : 0≤ m) (hm : m≤ 32*P) :
     (64/3)*m^2/P^2≤ 22000 := by
   have hs := square_cap P m hP.le hm0 hm
   have hp : 0≤ P^2 := by positivity
@@ -11637,7 +11637,7 @@ open M6MiddleMoments M6MiddlePotential M6MiddleRoot
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev correction_ratio (J L : ℕ) (hJ : 1≤ J) (hL : 2*J-1≤ L) :
+def correction_ratio (J L : ℕ) (hJ : 1≤ J) (hL : 2*J-1≤ L) :
     correction J L=30*((2:ℚ)^J)^2/(2:ℚ)^L := by
   have h := correction_value J L hJ hL
   have hJ0 : (2:ℚ)^J≠ 0 := by positivity
@@ -11649,7 +11649,7 @@ abbrev correction_ratio (J L : ℕ) (hJ : 1≤ J) (hL : 2*J-1≤ L) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev second_moment_budget (J L : ℕ) (hJ : 40≤ J) (hL : 2*J-1≤ L) :
+def second_moment_budget (J L : ℕ) (hJ : 40≤ J) (hL : 2*J-1≤ L) :
     correction J L*qSecond L≤ 6240*((J:ℚ)+6)^2 := by
   let L0 := 2*J-1
   let P : ℚ := (2:ℚ)^J
@@ -11680,14 +11680,14 @@ abbrev second_moment_budget (J L : ℕ) (hJ : 40≤ J) (hL : 2*J-1≤ L) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev second_nonneg (J L : ℕ) : 0≤ correction J L*qSecond L :=
+def second_nonneg (J L : ℕ) : 0≤ correction J L*qSecond L :=
   mul_nonneg (correction_bounds J L).1 (qSecond_nonneg L (by positivity))
 
 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev second_loss_bound (J L : ℕ) (m : ℚ) (hJ : 40≤ J) (hL : 2*J-1≤ L)
+def second_loss_bound (J L : ℕ) (m : ℚ) (hJ : 40≤ J) (hL : 2*J-1≤ L)
     (hm : m≤ 32*(2:ℚ)^J) :
     correction J L*qSecond L*m/(30*(2:ℚ)^J)≤ 6656*((J:ℚ)+6)^2 :=
   M6MiddleBudgets.second_budget ((2:ℚ)^J) m ((J:ℚ)+6) (correction J L*qSecond L)
@@ -11706,7 +11706,7 @@ namespace M6MiddleScaledErrors
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev scaled_abs (P m x B : ℚ) (hP : 0≤ P) (hm : 0< m) (h : |m^4*x|≤ B) :
+def scaled_abs (P m x B : ℚ) (hP : 0≤ P) (hm : 0< m) (h : |m^4*x|≤ B) :
     |P*m^2*x|≤ P*B/m^2 := by
   have hm0 : m≠ 0 := ne_of_gt hm
   have he : P*m^2*x=(P/m^2)*(m^4*x) := by field_simp [hm0] <;> ring
@@ -11720,7 +11720,7 @@ abbrev scaled_abs (P m x B : ℚ) (hP : 0≤ P) (hm : 0< m) (h : |m^4*x|≤ B) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev scaled_twice_abs (P m x B : ℚ) (hP : 0≤ P) (hm : 0< m) (h : |m^4*x|≤ B) :
+def scaled_twice_abs (P m x B : ℚ) (hP : 0≤ P) (hm : 0< m) (h : |m^4*x|≤ B) :
     |P*m^2*(2*x)|≤ 2*P*B/m^2 := by
   have hs := scaled_abs P m x B hP hm h
   calc
@@ -11734,7 +11734,7 @@ abbrev scaled_twice_abs (P m x B : ℚ) (hP : 0≤ P) (hm : 0< m) (h : |m^4*x|�
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev third_abs (q B m : ℚ) (hm : 0< m) (h : |q|≤ B) : |2*q/m|≤ 2*B/m := by
+def third_abs (q B m : ℚ) (hm : 0< m) (h : |q|≤ B) : |2*q/m|≤ 2*B/m := by
   rw [abs_div,abs_mul,abs_of_pos hm]
   norm_num only [abs_of_pos (by norm_num only : (0:ℚ)< 2)]
   exact div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left h (by norm_num)) hm.le
@@ -11743,7 +11743,7 @@ abbrev third_abs (q B m : ℚ) (hm : 0< m) (h : |q|≤ B) : |2*q/m|≤ 2*B/m := 
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev terminal_abs (S T b f : ℚ) (hS : 0≤ S) (hT : 0< T)
+def terminal_abs (S T b f : ℚ) (hS : 0≤ S) (hT : 0< T)
     (hb : |b|≤ 21) (hf : |f|≤ 3) :
     |-S*(b+2*f)/(2*T)|≤ (27/2)*(S/T) := by
   have hbf : |b+2*f|≤ 27 := by
@@ -11766,7 +11766,7 @@ abbrev terminal_abs (S T b f : ℚ) (hS : 0≤ S) (hT : 0< T)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev combine_bounds (H K U e0 e1 et es later : ℚ)
+def combine_bounds (H K U e0 e1 et es later : ℚ)
     (hU : 0≤ U) (h0 : |e0|≤ 12) (h1 : |e1|≤ (2/3)*H^2+1)
     (ht : |et|≤ (27/2)*U) (hslo : -2*U-6656*H^2≤ es) (hshi : es≤ 0)
     (hcushion : (5*K^2+28)*U≤ 1) (hlater : later≤ 22000) :
@@ -11785,7 +11785,7 @@ abbrev combine_bounds (H K U e0 e1 et es later : ℚ)
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev coefficient_dominance (J : ℚ) (hJ : 0≤ J) :
+def coefficient_dominance (J : ℚ) (hJ : 0≤ J) :
     500*J^2+28≤ 100*(J+6)^4 := by
   have hp : 0≤ 100*J^4+2400*J^3+21100*J^2+86400*J+129572 := by positivity
   linarith only [hp]
@@ -11794,7 +11794,7 @@ abbrev coefficient_dominance (J : ℚ) (hJ : 0≤ J) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev guard_data (K n : ℕ) (hn : (10000:ℚ)*((K:ℚ)+7)^2≤ n) :
+def guard_data (K n : ℕ) (hn : (10000:ℚ)*((K:ℚ)+7)^2≤ n) :
     151≤ n ∧ 8*(K+7)≤ n ∧ 3*K+17≤ n := by
   have hK : (0:ℚ)≤ K := by positivity
   have hp0 : 0≤ 10000*(K:ℚ)^2+140000*K+489849 := by positivity
@@ -11869,7 +11869,7 @@ open Finset M6MiddleFixedAtoms M6MiddleProfile
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev cancel_ratio (c p x : ℚ) (hc : c≠ 0) (hp : p≠ 0) :
+def cancel_ratio (c p x : ℚ) (hc : c≠ 0) (hp : p≠ 0) :
     (p*x/c)/p=x/c := by
   field_simp [hc,hp] <;> ring
 
@@ -11877,7 +11877,7 @@ abbrev cancel_ratio (c p x : ℚ) (hc : c≠ 0) (hp : p≠ 0) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev sum_division (f : ℕ → ℚ) (N : ℕ) (c : ℚ) :
+def sum_division (f : ℕ → ℚ) (N : ℕ) (c : ℚ) :
     (∑ i ∈ range N,f i)/c=∑ i ∈ range N,f i/c := by
   simp only [div_eq_mul_inv,sum_mul]
 
@@ -11885,7 +11885,7 @@ abbrev sum_division (f : ℕ → ℚ) (N : ℕ) (c : ℚ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev filtered_range_tail (f : ℕ → ℚ) (L K : ℕ) :
+def filtered_range_tail (f : ℕ → ℚ) (L K : ℕ) :
     (∑ j ∈ range (K+1),if L≤ j then f j else 0)=
       ∑ i ∈ range (K+1-L),f (L+i) := by
   by_cases hL : L≤ K+1
@@ -11907,7 +11907,7 @@ abbrev filtered_range_tail (f : ℕ → ℚ) (L K : ℕ) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev term_value (m j q : ℕ) (hm : 3≤ m) (hq : q=1 ∨ q=2) :
+def term_value (m j q : ℕ) (hm : 3≤ m) (hq : q=1 ∨ q=2) :
     ((2*m-j).choose (m+2*j-3+q):ℚ)/C m=M6MiddleRatio.T m j (3-q)/(2:ℚ)^j := by
   have hcol : m+2*j-3+q=m+2*j-(3-q) := by omega
   rw [hcol]
@@ -11920,7 +11920,7 @@ abbrev term_value (m j q : ℕ) (hm : 3≤ m) (hq : q=1 ∨ q=2) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev rawTail_as_sum (m q L K : ℕ) (hm : 3≤ m) (hq : q=1 ∨ q=2) :
+def rawTail_as_sum (m q L K : ℕ) (hm : 3≤ m) (hq : q=1 ∨ q=2) :
     M6MiddlePrefix.rawTail m q L K=M6MiddleSums.rawTail m (3-q) L (K+1-L) := by
   unfold M6MiddlePrefix.rawTail M6MiddlePrefix.chooseTail
   rw [sum_division]
@@ -11938,7 +11938,7 @@ abbrev rawTail_as_sum (m q L K : ℕ) (hm : 3≤ m) (hq : q=1 ∨ q=2) :
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev profile_as_two_tails (m J L K : ℕ) (hm : 3≤ m) :
+def profile_as_two_tails (m J L K : ℕ) (hm : 3≤ m) :
     M6MiddlePrefix.profile m K [J,L]=baseProfile m K+
       2*M6MiddleSums.rawTail m 2 J (K+1-J)+2*M6MiddleSums.rawTail m 1 L (K+1-L) := by
   simp [M6MiddlePrefix.profile,Finset.sum_range_succ]
@@ -11959,7 +11959,7 @@ open Finset M6MiddleMoments M6MiddlePotential M6MiddleScaledErrors M6MiddleRoot
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev second_window_bounds (m L K : ℕ) (hm : 1≤ m) (hL : 1≤ L) (hguard : 3*(K+1)≤ m) :
+def second_window_bounds (m L K : ℕ) (hm : 1≤ m) (hL : 1≤ L) (hguard : 3*(K+1)≤ m) :
     4/(2:ℚ)^L-4/(2:ℚ)^(K+1)-qSecond L/((m:ℚ)*(2:ℚ)^L)≤
       2*rawSecond m L (K+1-L) ∧
       2*rawSecond m L (K+1-L)≤ 4/(2:ℚ)^L := by
@@ -11998,7 +11998,7 @@ noncomputable def upperValue (m J L : ℕ) : ℚ :=
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev scaled_bounds (m J L : ℕ) (hJ : 40≤ J) (hL : 2*J-1≤ L)
+def scaled_bounds (m J L : ℕ) (hJ : 40≤ J) (hL : 2*J-1≤ L)
     (hm30 : 30*(2:ℚ)^J≤ (m:ℚ)) (hm32 : (m:ℚ)≤ 32*(2:ℚ)^J) :
     -M6MiddleScalar.error J≤
       (2:ℚ)^J*(m:ℚ)^2*(lowerValue m J L-ideal J ((2:ℚ)^J) m (correction J L)) ∧
@@ -12501,7 +12501,7 @@ open M6MiddleScalar M6MiddleRoot M6MiddlePotential M6MiddleScaledErrors
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev cutoff_power (J : ℕ) (hJ : 40≤ J) : 10*J+1≤ 2^J := by
+def cutoff_power (J : ℕ) (hJ : 40≤ J) : 10*J+1≤ 2^J := by
   have h := power_dominates_fourth J hJ
   have h0 : (0:ℚ)≤ J := by positivity
   have hp : 0≤ 100*(J:ℚ)^4+2400*(J:ℚ)^3+21600*(J:ℚ)^2+86390*(J:ℚ)+129599 := by positivity
@@ -12514,7 +12514,7 @@ abbrev cutoff_power (J : ℕ) (hJ : 40≤ J) : 10*J+1≤ 2^J := by
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev signs (J L : ℕ) (hJ : 40≤ J) (F G : ℕ→ℚ)
+def signs (J L : ℕ) (hJ : 40≤ J) (F G : ℕ→ℚ)
     (hBound : ∀ m : ℕ,30*(2:ℚ)^J≤ (m:ℚ)→(m:ℚ)≤ 32*(2:ℚ)^J→
       -error J≤ (2:ℚ)^J*(m:ℚ)^2*(F m-ideal J ((2:ℚ)^J) m (correction J L)) ∧
       (2:ℚ)^J*(m:ℚ)^2*(G m-ideal J ((2:ℚ)^J) m (correction J L))≤ error J+22000) :
@@ -12592,7 +12592,7 @@ open Finset M6Pascal M6MiddleExtras M6MiddleCells M6MiddlePrefix
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev large_unequal (m J L : ℕ) (hm : 151≤ m) (hJ : 40≤ J)
+def large_unequal (m J L : ℕ) (hm : 151≤ m) (hJ : 40≤ J)
     (a b e : ℤ) (hb : 0< b) (ha : 2*b< a) (hbc : 2*(a-2*b)< b)
     (he0 : 0≤ e) (heb : e< b) (hlevel1 : tailLevel a b e 1=J)
     (hlevel2 : tailLevel a b e 2=L) :
@@ -12642,7 +12642,7 @@ open M6Pascal M6MiddleExtras
 
 set_option maxHeartbeats 10000000 in
 set_option maxRecDepth 100000 in
-abbrev even_unequal (m : ℕ) (hm : 151≤ m) (a b d : ℤ)
+def even_unequal (m : ℕ) (hm : 151≤ m) (a b d : ℤ)
     (hb : 0< b) (ha0 : 5*b< 3*a) (ha1 : 2*a< 5*b) :
     upper (2*m) a b d≠ lower (2*m) a b d := by
   by_cases hs : a≤ 2*b
