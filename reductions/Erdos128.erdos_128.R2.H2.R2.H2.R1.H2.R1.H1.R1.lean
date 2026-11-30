@@ -61,78 +61,78 @@ private theorem mask_feasible {V : Type*} [Fintype V] [DecidableEq V]
 def H1 : Prop :=
   let V := Fin 8 ⊕ Fin 8
   let adj : V → V → Prop := fun x y =>
-  match x, y with
-  | Sum.inl p, Sum.inl q =>
-    3 ≤ (q.val + 8 - p.val) % 8 ∧ (q.val + 8 - p.val) % 8 ≤ 5
-  | Sum.inl p, Sum.inr t | Sum.inr t, Sum.inl p =>
-    ((t.val = 0 ∨ t.val = 3) ∧ p.val < 3) ∨
-    ((t.val = 4 ∨ t.val = 1) ∧ 3 ≤ p.val ∧ p.val < 6) ∨
-    ((t.val = 2 ∨ t.val = 5) ∧ 6 ≤ p.val)
-  | Sum.inr t₁, Sum.inr t₂ =>
-    (t₁.val < 6 ∧ t₂.val < 6 ∧ ((t₁.val + 1) % 6 = t₂.val ∨ (t₂.val + 1) % 6 = t₁.val)) ∨
-    (t₁.val = 6 ∧ (t₂.val = 0 ∨ t₂.val = 4 ∨ t₂.val = 2 ∨ t₂.val = 7)) ∨
-    (t₂.val = 6 ∧ (t₁.val = 0 ∨ t₁.val = 4 ∨ t₁.val = 2 ∨ t₁.val = 7)) ∨
-    (t₁.val = 7 ∧ (t₂.val = 3 ∨ t₂.val = 1 ∨ t₂.val = 5 ∨ t₂.val = 6)) ∨
-    (t₂.val = 7 ∧ (t₁.val = 3 ∨ t₁.val = 1 ∨ t₁.val = 5 ∨ t₁.val = 6))
+    match x, y with
+    | Sum.inl p, Sum.inl q =>
+      3 ≤ (q.val + 8 - p.val) % 8 ∧ (q.val + 8 - p.val) % 8 ≤ 5
+    | Sum.inl p, Sum.inr t | Sum.inr t, Sum.inl p =>
+      ((t.val = 0 ∨ t.val = 3) ∧ p.val < 3) ∨
+      ((t.val = 4 ∨ t.val = 1) ∧ 3 ≤ p.val ∧ p.val < 6) ∨
+      ((t.val = 2 ∨ t.val = 5) ∧ 6 ≤ p.val)
+    | Sum.inr t₁, Sum.inr t₂ =>
+      (t₁.val < 6 ∧ t₂.val < 6 ∧ ((t₁.val + 1) % 6 = t₂.val ∨ (t₂.val + 1) % 6 = t₁.val)) ∨
+      (t₁.val = 6 ∧ (t₂.val = 0 ∨ t₂.val = 4 ∨ t₂.val = 2 ∨ t₂.val = 7)) ∨
+      (t₂.val = 6 ∧ (t₁.val = 0 ∨ t₁.val = 4 ∨ t₁.val = 2 ∨ t₁.val = 7)) ∨
+      (t₁.val = 7 ∧ (t₂.val = 3 ∨ t₂.val = 1 ∨ t₂.val = 5 ∨ t₂.val = 6)) ∨
+      (t₂.val = 7 ∧ (t₁.val = 3 ∨ t₁.val = 1 ∨ t₁.val = 5 ∨ t₁.val = 6))
   let Q : (V → ℝ) → ℝ := fun f =>
-  ∑ x, ∑ y, if adj x y then f x * f y else 0
+    ∑ x, ∑ y, if adj x y then f x * f y else 0
   let choose : (V → ℝ) → Finset V → V → (V → ℝ) :=
-  fun w I j z => if z ∈ I then w z else if z = j then 1 / 2 - ∑ x ∈ I, w x else 0
+    fun w I j z => if z ∈ I then w z else if z = j then 1 / 2 - ∑ x ∈ I, w x else 0
   ∀ w : V → ℝ,
-  (∀ z, 0 ≤ w z) → (∑ z, w z) = 1 →
-  0 < w (Sum.inr 0) + w (Sum.inr 1) →
-  0 < w (Sum.inr 3) + w (Sum.inr 4) →
-  0 < w (Sum.inr 1) + w (Sum.inr 6) →
-  0 < w (Sum.inr 4) + w (Sum.inr 7) →
-  w (Sum.inr 0) + w (Sum.inr 2) + w (Sum.inr 4) + w (Sum.inr 7) ≤
-    w (Sum.inr 1) + w (Sum.inr 3) + w (Sum.inr 5) + w (Sum.inr 6) →
-  4 < 25 * Q w →
-  (∀ I : Finset V, (∀ x ∈ I, ∀ y ∈ I, ¬ adj x y) → (∑ z ∈ I, w z) < 2 / 5) →
-  (∀ (I : Finset V) (j : V), j ∉ I →
-    (∑ z ∈ I, w z) ≤ 1 / 2 → 1 / 2 - (∑ z ∈ I, w z) ≤ w j →
-    2 < 25 * (Q (choose w I j) + Q (fun z => w z - choose w I j z))) →
-  ((∑ p : Fin 8, w (Sum.inl p)) ≤ 1 / 2) →
-  ∃ (I : Finset V) (j : V), j ∉ I ∧
-    (∑ z ∈ I, w z) ≤ 1 / 2 ∧ 1 / 2 - (∑ z ∈ I, w z) ≤ w j ∧
-    25 * Q (choose w I j) ≤ 1
+    (∀ z, 0 ≤ w z) → (∑ z, w z) = 1 →
+    0 < w (Sum.inr 0) + w (Sum.inr 1) →
+    0 < w (Sum.inr 3) + w (Sum.inr 4) →
+    0 < w (Sum.inr 1) + w (Sum.inr 6) →
+    0 < w (Sum.inr 4) + w (Sum.inr 7) →
+    w (Sum.inr 0) + w (Sum.inr 2) + w (Sum.inr 4) + w (Sum.inr 7) ≤
+      w (Sum.inr 1) + w (Sum.inr 3) + w (Sum.inr 5) + w (Sum.inr 6) →
+    4 < 25 * Q w →
+    (∀ I : Finset V, (∀ x ∈ I, ∀ y ∈ I, ¬ adj x y) → (∑ z ∈ I, w z) < 2 / 5) →
+    (∀ (I : Finset V) (j : V), j ∉ I →
+      (∑ z ∈ I, w z) ≤ 1 / 2 → 1 / 2 - (∑ z ∈ I, w z) ≤ w j →
+      2 < 25 * (Q (choose w I j) + Q (fun z => w z - choose w I j z))) →
+    ((∑ p : Fin 8, w (Sum.inl p)) ≤ 1 / 2) →
+    ∃ (I : Finset V) (j : V), j ∉ I ∧
+      (∑ z ∈ I, w z) ≤ 1 / 2 ∧ 1 / 2 - (∑ z ∈ I, w z) ≤ w j ∧
+      25 * Q (choose w I j) ≤ 1
 
 def H2 : Prop :=
   let V := Fin 8 ⊕ Fin 8
   let adj : V → V → Prop := fun x y =>
-  match x, y with
-  | Sum.inl p, Sum.inl q =>
-    3 ≤ (q.val + 8 - p.val) % 8 ∧ (q.val + 8 - p.val) % 8 ≤ 5
-  | Sum.inl p, Sum.inr t | Sum.inr t, Sum.inl p =>
-    ((t.val = 0 ∨ t.val = 3) ∧ p.val < 3) ∨
-    ((t.val = 4 ∨ t.val = 1) ∧ 3 ≤ p.val ∧ p.val < 6) ∨
-    ((t.val = 2 ∨ t.val = 5) ∧ 6 ≤ p.val)
-  | Sum.inr t₁, Sum.inr t₂ =>
-    (t₁.val < 6 ∧ t₂.val < 6 ∧ ((t₁.val + 1) % 6 = t₂.val ∨ (t₂.val + 1) % 6 = t₁.val)) ∨
-    (t₁.val = 6 ∧ (t₂.val = 0 ∨ t₂.val = 4 ∨ t₂.val = 2 ∨ t₂.val = 7)) ∨
-    (t₂.val = 6 ∧ (t₁.val = 0 ∨ t₁.val = 4 ∨ t₁.val = 2 ∨ t₁.val = 7)) ∨
-    (t₁.val = 7 ∧ (t₂.val = 3 ∨ t₂.val = 1 ∨ t₂.val = 5 ∨ t₂.val = 6)) ∨
-    (t₂.val = 7 ∧ (t₁.val = 3 ∨ t₁.val = 1 ∨ t₁.val = 5 ∨ t₁.val = 6))
+    match x, y with
+    | Sum.inl p, Sum.inl q =>
+      3 ≤ (q.val + 8 - p.val) % 8 ∧ (q.val + 8 - p.val) % 8 ≤ 5
+    | Sum.inl p, Sum.inr t | Sum.inr t, Sum.inl p =>
+      ((t.val = 0 ∨ t.val = 3) ∧ p.val < 3) ∨
+      ((t.val = 4 ∨ t.val = 1) ∧ 3 ≤ p.val ∧ p.val < 6) ∨
+      ((t.val = 2 ∨ t.val = 5) ∧ 6 ≤ p.val)
+    | Sum.inr t₁, Sum.inr t₂ =>
+      (t₁.val < 6 ∧ t₂.val < 6 ∧ ((t₁.val + 1) % 6 = t₂.val ∨ (t₂.val + 1) % 6 = t₁.val)) ∨
+      (t₁.val = 6 ∧ (t₂.val = 0 ∨ t₂.val = 4 ∨ t₂.val = 2 ∨ t₂.val = 7)) ∨
+      (t₂.val = 6 ∧ (t₁.val = 0 ∨ t₁.val = 4 ∨ t₁.val = 2 ∨ t₁.val = 7)) ∨
+      (t₁.val = 7 ∧ (t₂.val = 3 ∨ t₂.val = 1 ∨ t₂.val = 5 ∨ t₂.val = 6)) ∨
+      (t₂.val = 7 ∧ (t₁.val = 3 ∨ t₁.val = 1 ∨ t₁.val = 5 ∨ t₁.val = 6))
   let Q : (V → ℝ) → ℝ := fun f =>
-  ∑ x, ∑ y, if adj x y then f x * f y else 0
+    ∑ x, ∑ y, if adj x y then f x * f y else 0
   let choose : (V → ℝ) → Finset V → V → (V → ℝ) :=
-  fun w I j z => if z ∈ I then w z else if z = j then 1 / 2 - ∑ x ∈ I, w x else 0
+    fun w I j z => if z ∈ I then w z else if z = j then 1 / 2 - ∑ x ∈ I, w x else 0
   ∀ w : V → ℝ,
-  (∀ z, 0 ≤ w z) → (∑ z, w z) = 1 →
-  0 < w (Sum.inr 0) + w (Sum.inr 1) →
-  0 < w (Sum.inr 3) + w (Sum.inr 4) →
-  0 < w (Sum.inr 1) + w (Sum.inr 6) →
-  0 < w (Sum.inr 4) + w (Sum.inr 7) →
-  w (Sum.inr 0) + w (Sum.inr 2) + w (Sum.inr 4) + w (Sum.inr 7) ≤
-    w (Sum.inr 1) + w (Sum.inr 3) + w (Sum.inr 5) + w (Sum.inr 6) →
-  4 < 25 * Q w →
-  (∀ I : Finset V, (∀ x ∈ I, ∀ y ∈ I, ¬ adj x y) → (∑ z ∈ I, w z) < 2 / 5) →
-  (∀ (I : Finset V) (j : V), j ∉ I →
-    (∑ z ∈ I, w z) ≤ 1 / 2 → 1 / 2 - (∑ z ∈ I, w z) ≤ w j →
-    2 < 25 * (Q (choose w I j) + Q (fun z => w z - choose w I j z))) →
-  (1 / 2 < (∑ p : Fin 8, w (Sum.inl p))) →
-  ∃ (I : Finset V) (j : V), j ∉ I ∧
-    (∑ z ∈ I, w z) ≤ 1 / 2 ∧ 1 / 2 - (∑ z ∈ I, w z) ≤ w j ∧
-    25 * Q (choose w I j) ≤ 1
+    (∀ z, 0 ≤ w z) → (∑ z, w z) = 1 →
+    0 < w (Sum.inr 0) + w (Sum.inr 1) →
+    0 < w (Sum.inr 3) + w (Sum.inr 4) →
+    0 < w (Sum.inr 1) + w (Sum.inr 6) →
+    0 < w (Sum.inr 4) + w (Sum.inr 7) →
+    w (Sum.inr 0) + w (Sum.inr 2) + w (Sum.inr 4) + w (Sum.inr 7) ≤
+      w (Sum.inr 1) + w (Sum.inr 3) + w (Sum.inr 5) + w (Sum.inr 6) →
+    4 < 25 * Q w →
+    (∀ I : Finset V, (∀ x ∈ I, ∀ y ∈ I, ¬ adj x y) → (∑ z ∈ I, w z) < 2 / 5) →
+    (∀ (I : Finset V) (j : V), j ∉ I →
+      (∑ z ∈ I, w z) ≤ 1 / 2 → 1 / 2 - (∑ z ∈ I, w z) ≤ w j →
+      2 < 25 * (Q (choose w I j) + Q (fun z => w z - choose w I j z))) →
+    (1 / 2 < (∑ p : Fin 8, w (Sum.inl p))) →
+    ∃ (I : Finset V) (j : V), j ∉ I ∧
+      (∑ z ∈ I, w z) ≤ 1 / 2 ∧ 1 / 2 - (∑ z ∈ I, w z) ≤ w j ∧
+      25 * Q (choose w I j) ≤ 1
 
 theorem main : H1 → H2 → OMA.R_Erdos128_erdos_128_R2_H2_R2_H2_R1_H2_R1.H1 := by
   classical
