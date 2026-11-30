@@ -36,3 +36,4 @@ theorem main : H1 → H2 → OMA.R_oeis_a357678_R1.H2 := by
   · exact h1 k hk h
 
 end OMA.R_oeis_a357678_R1_H2_R1
+
