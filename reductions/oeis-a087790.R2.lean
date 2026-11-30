@@ -724,6 +724,21 @@ theorem adjacent_return (h n : ℕ) :
     ((b n = -1 ∨ (h:ℤ)<b n) ∧ (b (n+1) = -1 ∨ (h:ℤ)<b (n+1))) ↔ 3^h∣n+2 :=
   return_time_estimates.2.2.1 h n
 
+/-- One of the adjacent initial states returns at precisely this valuation, and
+the other cannot have returned sooner. -/
+theorem first_adjacent_return (n : ℕ) :
+    let v := (padicValNat 3 (n+2) : ℤ)
+    (b n=v+1 ∨ b (n+1)=v+1) ∧
+      (b n = -1 ∨ v < b n) ∧ (b (n+1) = -1 ∨ v < b (n+1)) := by
+  let p := padicValNat 3 (n+2)
+  have : Fact (Nat.Prime 3) := ⟨by decide⟩
+  have hd : 3^p ∣ n+2 := pow_padicValNat_dvd
+  have hn : ¬3^(p+1) ∣ n+2 := pow_succ_padicValNat_not_dvd (p := 3) (by omega : n+2≠0)
+  have lo := (adjacent_return p n).mpr hd
+  have hi := mt (adjacent_return (p+1) n).mp hn
+  change (b n=(p:ℤ)+1 ∨ b (n+1)=(p:ℤ)+1) ∧ _
+  exact ⟨by push_cast at hi; omega, lo⟩
+
 theorem main : H1 → H2 → type_of% @OMA.S_oeis_a087790.main :=
   return_time_estimates.2.2.2.2
 
