@@ -49,3 +49,4 @@ theorem main : H1 → H2 → OMA.R_oeis_a299537_R1.H1 := by
   · exact h2 n hn h4 h
 
 end OMA.R_oeis_a299537_R1_H1_R1
+
