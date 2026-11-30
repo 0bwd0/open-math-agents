@@ -31,8 +31,15 @@ structure TriangulatedEndofunctor (T : Type u) [Category.{v} T]
   commShift : toFunctor.CommShift ℤ
   isTriangulated : toFunctor.IsTriangulated
 
-attribute [instance] TriangulatedEndofunctor.commShift
-  TriangulatedEndofunctor.isTriangulated
+instance (T : Type u) [Category.{v} T] [HasShift T ℤ] [Preadditive T]
+    [∀ n : ℤ, (shiftFunctor T n).Additive] [HasZeroObject T] [Pretriangulated T]
+    (F : TriangulatedEndofunctor T) : F.toFunctor.CommShift ℤ :=
+  F.commShift
+
+instance (T : Type u) [Category.{v} T] [HasShift T ℤ] [Preadditive T]
+    [∀ n : ℤ, (shiftFunctor T n).Additive] [HasZeroObject T] [Pretriangulated T]
+    (F : TriangulatedEndofunctor T) : F.toFunctor.IsTriangulated :=
+  F.isTriangulated
 
 instance (T : Type u) [Category.{v} T] [HasShift T ℤ] [Preadditive T]
     [∀ n : ℤ, (shiftFunctor T n).Additive] [HasZeroObject T] [Pretriangulated T] :
