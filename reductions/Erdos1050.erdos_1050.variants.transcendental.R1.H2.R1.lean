@@ -205,7 +205,7 @@ theorem golden_exclusion (t : ℤ) (ht : t ≠ 0)
       (∑ i ∈ range (p.natDegree+1), |p.coeff i| * i * (|a|+r)^(i-1)) =
         1+2*(|a|+r) := by
     rw [hd]
-    norm_num [sum_range_succ,p,coeff_X_pow,coeff_X,coeff_C,coeff_one] <;> ring
+    norm_num [sum_range_succ,p,coeff_X_pow,coeff_X,coeff_C,coeff_one]
   have ev (a : ℚ) : p.eval a = a^2-a-1 := by simp [p]
   have h := OMA.R_Erdos1050_erdos_1050_variants_transcendental_R1.excludes_of_certificate p 7 9
   dsimp only at h
@@ -259,17 +259,25 @@ theorem extreme_shifts (t : ℤ) (ht : t ≠ 0)
     constructor
     · by_cases eq : t = -17
       · rw [if_pos eq] at low
-        have h : (a:ℝ)+1/256 < -8/7 := by exact_mod_cast low
+        have h : (a:ℝ)+1/256 < -8/7 := by
+          simpa only [Rat.cast_add,Rat.cast_sub,Rat.cast_div,Rat.cast_neg,Rat.cast_one,
+            Rat.cast_ofNat] using (Rat.cast_lt (K := ℝ)).mpr low
         exact iff_of_true (by linarith) eq
       · rw [if_neg eq] at low
-        have h : -8/7 < (a:ℝ)-1/256 := by exact_mod_cast low
+        have h : -8/7 < (a:ℝ)-1/256 := by
+          simpa only [Rat.cast_add,Rat.cast_sub,Rat.cast_div,Rat.cast_neg,Rat.cast_one,
+            Rat.cast_ofNat] using (Rat.cast_lt (K := ℝ)).mpr low
         exact iff_of_false (by linarith) eq
     · by_cases eq : t = -1
       · rw [if_pos eq] at high
-        have h : 8/5 < (a:ℝ)-1/256 := by exact_mod_cast high
+        have h : 8/5 < (a:ℝ)-1/256 := by
+          simpa only [Rat.cast_add,Rat.cast_sub,Rat.cast_div,Rat.cast_neg,Rat.cast_one,
+            Rat.cast_ofNat] using (Rat.cast_lt (K := ℝ)).mpr high
         exact iff_of_true (by linarith) eq
       · rw [if_neg eq] at high
-        have h : (a:ℝ)+1/256 < 8/5 := by exact_mod_cast high
+        have h : (a:ℝ)+1/256 < 8/5 := by
+          simpa only [Rat.cast_add,Rat.cast_sub,Rat.cast_div,Rat.cast_neg,Rat.cast_one,
+            Rat.cast_ofNat] using (Rat.cast_lt (K := ℝ)).mpr high
         exact iff_of_false (by linarith) eq
 
 theorem main : H1 → H2 → OMA.R_Erdos1050_erdos_1050_variants_transcendental_R1.H2 := by
