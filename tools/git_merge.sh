@@ -456,7 +456,7 @@ guard_handoff_group() {
 lead() {
   local TRY REQS R P H F M PID B64 SRC MAIN TIP C TREE CHANGES RES OUT HEADS INDEX_TIP BUILDER N=0 IDX="$PWD/gm_index_lead"
   local stage="$PWD/gm-filtered.git" transfer_note="" complete_objects=0 individual reason push_refused
-  local handoff_request request_is_handoff gap last wait_s now_s
+  local handoff_request request_is_handoff gap last wait_s
   local leader_slot="${PWD##*/work_}" publish_status
   [[ $leader_slot =~ ^[1-9][0-9]*$ ]] || leader_slot=unknown
   BUILDER=unprepared
@@ -478,27 +478,26 @@ lead() {
       if (( handoff_request && ${#REQS[@]} == 32 )); then break; fi
     done
     [ "${#REQS[@]}" -gt 0 ] || return 0
-    # Push spacing (29 Nov): ~3,200 merge commits in two hours swamped GitHub's event pipeline for this repository
-    # (no push-triggered workflow ran, dispatches answered 502). At most one group push every PUSH_GAP seconds; the
-    # requests that arrive meanwhile join the same chain. base/.github/merger-push-gap overrides it (0 disables).
-    gap=$(tr -cd '0-9' < base/.github/merger-push-gap 2>/dev/null); gap=${gap:-${OMA_PUSH_GAP:-60}}
-    last=$(cat /tmp/oma-last-group-push 2>/dev/null | tr -cd '0-9'); last=${last:-0}
-    if (( handoff_request && gap < 90 )); then gap=90; fi
-    wait_s=$(( last + gap - $(date +%s) ))
-    if [[ ${OMA_WRITER_SPACING:-} == 1 && -e $GITHUB_WORKSPACE/writer-block-main ]]; then
-      finish_group DEFER
-      return 0
-    fi
     if [[ ${OMA_WRITER_SPACING:-} == 1 ]]; then
-      now_s=$(date +%s)
-      wait_s=$(( last + (gap > 91 ? gap : 91) - now_s ))
+      if [[ -e $GITHUB_WORKSPACE/writer-block-main ]]; then
+        finish_group DEFER
+        return 0
+      fi
       # The dedicated publisher may build while the clock runs. Never sleep
       # across that clock with the sole writer lock held.
-      if (( wait_s > 0 )) || ! writer_pacing_ready; then return 0; fi
-    fi
-    if (( wait_s > 0 )); then
-      sleep "$wait_s"
-      continue   # re-read the spool: the chain has grown while we waited
+      writer_pacing_ready || return 0
+    else
+      # Push spacing (29 Nov): ~3,200 merge commits in two hours swamped GitHub's event pipeline for this repository
+      # (no push-triggered workflow ran, dispatches answered 502). At most one group push every PUSH_GAP seconds; the
+      # requests that arrive meanwhile join the same chain. base/.github/merger-push-gap overrides it (0 disables).
+      gap=$(tr -cd '0-9' < base/.github/merger-push-gap 2>/dev/null); gap=${gap:-${OMA_PUSH_GAP:-60}}
+      last=$(cat /tmp/oma-last-group-push 2>/dev/null | tr -cd '0-9'); last=${last:-0}
+      if (( handoff_request && gap < 90 )); then gap=90; fi
+      wait_s=$(( last + gap - $(date +%s) ))
+      if (( wait_s > 0 )); then
+        sleep "$wait_s"
+        continue   # re-read the spool: the chain has grown while we waited
+      fi
     fi
     # main and every head not here yet, in one fetch
     T0=$(date +%s.%N)

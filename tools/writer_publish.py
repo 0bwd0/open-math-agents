@@ -341,11 +341,20 @@ def scan_candidates(rows, width, blockers, deferred):
     return eligible, scanned, blocked, 'scan-limit' if scanned < len(rows) else 'queue-exhausted'
 
 
+def writer_spacing(command, *args, timeout):
+    # The publisher owns its reservation and holds the main lock during both checks.
+    return subprocess.run(['bash', '-c', 'source "$1" && shift && "$@"', '_',
+                           Path(__file__).resolve().with_name('merger_spacing.sh'), command, *args],
+                          timeout=timeout, env=dict(os.environ, OMA_WRITER_SPACING='1', OMA_WRITER_RECONCILING='1'))
+
+
+def pacing_ready():
+    return writer_spacing('writer_pacing_ready', timeout=5).returncode == 0
+
+
 def locked_transport(repo, *args):
-    subprocess.run(['bash', '-c', 'source "$1"; shift; writer_transport "$@"', '_',
-                    Path(__file__).resolve().with_name('merger_spacing.sh'), 'timeout', '-k', '3', '35',
-                    'git', '-C', repo, *args], check=True, timeout=45,
-                   env=dict(os.environ, OMA_WRITER_RECONCILING='1'))
+    writer_spacing('writer_transport', 'timeout', '-k', '3', '35', 'git', '-C', repo, *args,
+                   timeout=45).check_returncode()
 
 
 class Publisher:
@@ -512,8 +521,7 @@ if __name__ == '__main__':
     root, repo = Path(root), Path(repo)
     publisher = Publisher(root, Path(order_dir), repo, github_repo, int(deadline), Path('/tmp/oma-git-merge-main.lock'),
                           lambda members: publication_guard.github_state(github_repo, members, allow_missing=True),
-                          lambda: time.time() >= int(Path('/tmp/oma-last-group-push').read_text()) + 91,
-                          lambda *args: locked_transport(repo, *args))
+                          pacing_ready, lambda *args: locked_transport(repo, *args))
     while time.time() < publisher.deadline:
         try:
             publisher.tick()

@@ -2,7 +2,7 @@
 # Record a conservative deadline before transport in case the caller is killed.
 writer_pacing_ready() {
   [[ ${OMA_WRITER_SPACING:-} == 1 ]] || return 0
-  local now last
+  local now last gap
   [[ ${OMA_WRITER_RECONCILING:-} == 1 || ! -e $GITHUB_WORKSPACE/writer-block-main ]] || return 1
   now=$(date +%s) || return 1
   local turn
@@ -11,7 +11,12 @@ writer_pacing_ready() {
     [[ $turn =~ ^[0-9]+$ ]] && (( now >= turn )) || return 1
   fi
   read -r last < "${OMA_WRITER_CLOCK:-/tmp/oma-last-group-push}" || return 1
-  [[ $last =~ ^[0-9]+$ ]] && (( now >= last + 91 ))
+  # Review slots and the publisher may have older private checkouts.
+  gap=$(tr -cd '0-9' 2>/dev/null < "$GITHUB_WORKSPACE/base/.github/merger-push-gap") || gap=
+  gap=${gap:-${OMA_PUSH_GAP:-60}}
+  [[ $last =~ ^[0-9]+$ && $gap =~ ^[0-9]+$ ]] || return 1
+  gap=$((10#$gap))
+  (( now >= last + (gap > 91 ? gap : 91) ))
 }
 
 writer_transport() {

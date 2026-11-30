@@ -92,6 +92,30 @@ class PublisherTest(unittest.TestCase):
         return writer.prepare(self.repo, self.github, self.tips, self.rows,
                               lambda members: self.read(members, missing=1), lambda row: True, {}, self.root)
 
+    def test_publisher_rechecks_the_shared_push_gap_at_transport(self):
+        private, _, _ = self.setup_handoff()
+        config = self.repo / '.github/merger-push-gap'
+        (private / '.github/merger-push-gap').write_text('90\n')
+        (self.root / 'writer-block-main').touch()
+        (self.root / 'writer-next-push').write_text(f'{int(time.time()) + 60}\n')
+        config.write_text('90\n')
+        clock = self.root / 'writer-clock'
+        clock.write_text(f'{int(time.time()) - 120}\n')
+        ref = 'refs/heads/pacing-test'
+        with patch.dict(os.environ, GITHUB_WORKSPACE=str(self.root), OMA_WRITER_CLOCK=str(clock)):
+            self.assertTrue(writer.pacing_ready())
+            config.write_text('300\n')
+            self.assertFalse(writer.pacing_ready())
+            with self.assertRaises(subprocess.CalledProcessError) as refusal:
+                writer.locked_transport(private, 'push', '-q', 'origin', f'{self.main}:{ref}')
+            self.assertEqual(refusal.exception.returncode, 75)
+            self.assertEqual(self.git('ls-remote', 'origin', ref), '')
+            clock.write_text(f'{int(time.time()) - 300}\n')
+            self.assertTrue(writer.pacing_ready())
+            writer.locked_transport(private, 'push', '-q', 'origin', f'{self.main}:{ref}')
+            self.assertEqual(self.git('ls-remote', 'origin', ref), f'{self.main}\t{ref}')
+            self.assertFalse(writer.pacing_ready())
+
     def test_rebuilt_chain_is_verified_then_atomically_published(self):
         plan, rows = self.prepare()
         self.assertEqual([row['pr'] for row in rows], [2, 3])

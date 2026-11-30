@@ -14,7 +14,7 @@ The publisher is off by default. Merge the implementation with `.github/merger-d
    ```
 
 2. Set `OMA_WRITER_PG_URL` as a GitHub Actions repository secret. If the endpoint uses a private CA, set the Actions repository variable `OMA_WRITER_PG_CA_PEM` to the provider's public CA certificate in PEM format. For Supabase, use the root certificate for the chosen endpoint. The runner verifies both the server certificate and hostname. From `main`, manually run the **backlog** workflow with **writer_database_preflight** enabled. This checks the connection and schema without starting a publisher.
-3. Capture the queue checkpoint, a fixed sample of the oldest eligible revisions, and a baseline for check admission, decisions, publication and credit. Use the normal runner handover so the successor receives the secret. Confirm the previous writer has ended and the shared 90-second cooldown has elapsed. Keep `tools/merge_by_git` enabled. Set the following controls with a short expiry that fits the successor's job deadline.
+3. Capture the queue checkpoint, a fixed sample of the oldest eligible revisions, and a baseline for check admission, decisions, publication and credit. Use the normal runner handover so the successor receives the secret. Confirm the previous writer has ended. The successor enforces the shared push gap from `.github/merger-push-gap`, with a minimum of 91 seconds. Keep `tools/merge_by_git` enabled. Set the following controls with a short expiry that fits the successor's job deadline.
 
    ```text
    .github/merger-review-order       use <expiry-unix-second>
