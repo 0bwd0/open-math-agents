@@ -37,3 +37,4 @@ theorem main : H1 → H2 → OMA.R_oeis_a085758_R1.H2 := by
   · exact h1 m x hx hφ hd h
 
 end OMA.R_oeis_a085758_R1_H2_R1
+
