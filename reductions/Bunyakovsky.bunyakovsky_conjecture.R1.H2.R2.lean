@@ -21,12 +21,9 @@ open Polynomial Filter
 private theorem good_shift (f : ℤ[X]) (hs : SchinzelCondition {f}) (D B : ℕ) :
     ∃ a : ℕ, B < a ∧ ∀ p : ℕ, p.Prime → p ≤ D → ¬ (p : ℤ) ∣ f.eval (a : ℤ) := by
   classical
-  have choices (p : ℕ) : ∃ n : ℕ, p.Prime → ¬ (p : ℤ) ∣ f.eval (n : ℤ) := by
-    by_cases hp : p.Prime
-    · obtain ⟨n, hn⟩ := hs p hp
-      exact ⟨n, fun _ => hn f (Finset.mem_singleton_self f)⟩
-    · exact ⟨0, fun h => (hp h).elim⟩
-  choose r hr using choices
+  let r (p : ℕ) := if h : p.Prime then Classical.choose (hs p h) else 0
+  have hr (p : ℕ) (hp : p.Prime) : ¬ (p : ℤ) ∣ f.eval (r p : ℤ) := by
+    simpa only [r, dif_pos hp] using (Classical.choose_spec (hs p hp)) f (Finset.mem_singleton_self f)
   have hn : ∀ p ∈ Nat.primesLE D, (id p : ℕ) ≠ 0 :=
     fun p hp => (Nat.prime_of_mem_primesLE hp).ne_zero
   have hpair : Set.Pairwise (Nat.primesLE D : Set ℕ) (Function.onFun Nat.Coprime id) := by
@@ -62,8 +59,8 @@ private theorem eventually_pos (f : ℤ[X]) (hd : 0 < f.natDegree) (hc : 0 < f.l
       (tendsto_natCast_atTop_atTop (R := ℝ))
   filter_upwards [ht.eventually_gt_atTop 0] with n hn
   change 0 < g.eval (n : ℝ) at hn
-  have he : g.eval (n : ℝ) = (f.eval (n : ℤ) : ℝ) := by
-    simp [g, Polynomial.eval_map]
+  have he : g.eval (n : ℝ) = ((f.eval (n : ℤ) : ℤ) : ℝ) :=
+    eval_natCast_map (Int.castRingHom ℝ) f n
   rw [he] at hn
   exact_mod_cast hn
 
@@ -132,5 +129,60 @@ theorem main : H1 → H2 → OMA.R_Bunyakovsky_bunyakovsky_conjecture_R1.H2 := b
   refine ⟨k+a, ?_, by omega⟩
   change (f.eval ((k+a : ℕ) : ℤ)).natAbs.Prime
   simpa only [g, taylor_eval, Nat.cast_add] using hk
+
+/-- For an irreducible nonconstant polynomial, avoiding the small primes at
+zero is already a certificate that the singleton satisfies the local condition. -/
+theorem admissible_of_constant (f : ℤ[X]) (hd : f.natDegree ≠ 0) (hi : Irreducible f)
+    (hsmall : ∀ p : ℕ, p.Prime → p ≤ f.natDegree → ¬ (p : ℤ) ∣ f.coeff 0) :
+    SchinzelCondition {f} := by
+  classical
+  intro p hp
+  by_cases hpd : p ≤ f.natDegree
+  · refine ⟨0, ?_⟩
+    intro g hg
+    obtain rfl := Finset.mem_singleton.mp hg
+    simpa only [Nat.cast_zero, eval_zero] using hsmall p hp hpd
+  · letI : Fact p.Prime := ⟨hp⟩
+    let g := f.map (Int.castRingHom (ZMod p))
+    have hg : g ≠ 0 := by
+      intro hz
+      have hcoeff (i : ℕ) : (p : ℤ) ∣ f.coeff i := by
+        apply (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp
+        have h := congrArg (fun u : (ZMod p)[X] => u.coeff i) hz
+        simpa [g, coeff_map] using h
+      have hunit := (isPrimitive_iff_isUnit_of_C_dvd.mp (hi.isPrimitive hd))
+        (p : ℤ) ((C_dvd_iff_dvd_coeff _ _).mpr hcoeff)
+      exact hp.ne_one (by simpa using (Int.isUnit_iff_natAbs_eq.mp hunit))
+    have hdeg : g.natDegree < p := lt_of_le_of_lt natDegree_map_le (by omega : f.natDegree < p)
+    obtain ⟨r, hr⟩ := g.exists_eval_ne_zero_of_natDegree_lt_card hg
+      (by simpa only [Cardinal.mk_fintype, ZMod.card, Nat.cast_lt] using hdeg)
+    refine ⟨r.val, ?_⟩
+    intro u hu hdiv
+    obtain rfl := Finset.mem_singleton.mp hu
+    have hz := (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mpr hdiv
+    have he := eval_natCast_map (Int.castRingHom (ZMod p)) f r.val
+    apply hr
+    rw [← ZMod.natCast_zmod_val r]
+    exact he.trans hz
+
+/-- The two one-hit assertions also follow from the original conjecture. -/
+theorem one_hits_of_parent (parent : OMA.R_Bunyakovsky_bunyakovsky_conjecture_R1.H2) : H1 ∧ H2 := by
+  have one (g : ℤ[X]) (hd : 2 ≤ g.natDegree) (hi : Irreducible g) (hl : 0 < g.leadingCoeff)
+      (hs : ∀ p : ℕ, p.Prime → p ≤ g.natDegree → ¬ (p : ℤ) ∣ g.coeff 0) :
+      ∃ n : ℕ, (g.eval (n : ℤ)).natAbs.Prime := by
+    have hdeg : 1 ≤ g.degree := by
+      rw [degree_eq_natDegree hi.ne_zero]
+      exact_mod_cast (by omega : 1 ≤ g.natDegree)
+    have inf := parent g hd ⟨hdeg, hi, hl⟩ (admissible_of_constant g (by omega) hi hs)
+    exact (Set.infinite_coe_iff.mp inf).nonempty
+  constructor
+  · intro g hdeg hi hlead _ _ hodd
+    apply one g (by omega) hi (by simpa only [leadingCoeff, hdeg] using hlead)
+    intro p hp hl
+    have := hp.two_le
+    have : p = 2 := by omega
+    simpa only [this] using hodd
+  · intro g hdeg hi hlead _ hsmall
+    exact one g (by omega) hi hlead hsmall
 
 end OMA.R_Bunyakovsky_bunyakovsky_conjecture_R1_H2_R2
