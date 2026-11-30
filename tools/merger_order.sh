@@ -32,6 +32,7 @@ finish_ordered_review() {
 ordered_verdict() {
   export OMA_ORDER_TICKET OMA_ORDER_MODE
   ORDER_ROW="$ORDER_ROWS/$1.$3"; ORDER_RETRY=0
+  export OMA_ORDER_ROW="$ORDER_ROW"
   if [[ -n ${ROOT:-} ]]; then export OMA_WRITER_TURN="$ROOT/writer-turns/$1.$3"; fi
   trap finish_ordered_review EXIT
   verdict "$@"

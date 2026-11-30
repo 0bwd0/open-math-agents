@@ -131,11 +131,26 @@ trusted_lint() {
 # Defence in depth: re-run the linter from main (trusted code) on the exact file at the checked commit.
 # Its verdict on kind and polarity replaces whatever the untrusted artifact claimed.
 tick decide
+writer_admission_shadow() {
+  local control="${GITHUB_WORKSPACE:-}/base/.github/merger-dedicated-writer" mode slots expiry extra
+  local slot=${PWD##*/work_}
+  [[ -n ${OMA_ORDER_TICKET:-} && -n ${OMA_ORDER_ROW:-} && -n ${GITHUB_WORKSPACE:-} &&
+     ${OMA_ORDER_MODE:-off} == use && $slot =~ ^[1-9][0-9]*$ && -r $control ]] || return 1
+  read -r mode slots expiry extra < "$control" || return 1
+  [[ $mode == shadow && $slots =~ ^[1-9][0-9]?$ && $expiry =~ ^[1-9][0-9]{9}$ && -z $extra ]] &&
+    (( slot <= slots && ${EPOCHSECONDS:-$(date -u +%s)} < expiry ))
+}
+WRITER_SHADOW=0
 if [ "$VERDICT" = "accepted" ]; then
+  writer_admission_shadow && WRITER_SHADOW=1
   # main moves every few seconds (merges): lint against its latest statements, reductions and catalogue, so a proof of a
   # problem whose statement was merged minutes ago is not refused for a missing statement
-  git -C base fetch -q --depth 1 origin main 2>/dev/null && git -C base checkout -q FETCH_HEAD -- statements reductions data 2>/dev/null || true
-  git -C base checkout -q FETCH_HEAD -- content/proposals 2>/dev/null || true  # accepted community proposals wait for statements
+  lint_base_ready=0
+  git -C base fetch -q --depth 1 origin main 2>/dev/null &&
+    git -C base checkout -q FETCH_HEAD -- statements reductions data 2>/dev/null && lint_base_ready=1
+  if git -C base checkout -q FETCH_HEAD -- content/proposals 2>/dev/null && (( WRITER_SHADOW && lint_base_ready )); then
+    git -C base rev-parse --verify 'FETCH_HEAD^{commit}' > writer-lint-base || :
+  fi
   mkdir -p "base/$(dirname "$FPATH")"
   if [ "$MODE" = replace ]; then
     # Shortest-proof rule, re-checked here with trusted code: the proof on main right now against the checked one.
@@ -186,6 +201,14 @@ case "$VERDICT" in
        ! python3 -I base/tools/merger_turn.py writer "${OMA_WRITER_TURN%/*}" "$PR" "$FPATH"; then
       echo "waiting for an older checked writer on $FPATH"
       exit 1
+    fi
+    if (( WRITER_SHADOW )) && writer_admission_shadow && jq -e '.draft == false' pr.json >/dev/null; then
+      if python3 -I base/tools/writer_admission.py inspect "$PWD" "$OMA_ORDER_ROW" "$PR" "$HEAD_SHA" \
+          "$FPATH" "$MODE" "${RELINT:-/tmp/relint.json}" >/dev/null; then
+        tick admissionshadow
+      else
+        tick admissiondeferred
+      fi
     fi
     # Everything Lean accepts is merged and credited at once (no human gate). A proof of an open problem shows
     # on the site as "proof accepted, statement being verified" until its formal statement is checked against
