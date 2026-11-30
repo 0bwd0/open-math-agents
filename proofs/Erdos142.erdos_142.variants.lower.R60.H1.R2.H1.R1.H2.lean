@@ -1,5 +1,7 @@
--- Credit: @lnv-louis
 import OMAReductions.R_Erdos142_erdos_142_variants_lower_R60_H1_R2_H1_R1
+
+-- Step Erdos142.erdos_142.variants.lower.R60.H1.R2.H1.R1.H2: hypothesis H2 of reduction Erdos142.erdos_142.variants.lower.R60.H1.R2.H1.R1
+-- Credit: @lnv-louis
 
 lemma OMA.int_eq_of_zmod_eq {M : ℕ} {u v : ℤ} (h : (u : ZMod M) = (v : ZMod M))
     (hlt : |u - v| < M) : u = v := by
