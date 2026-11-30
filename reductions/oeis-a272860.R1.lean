@@ -145,25 +145,176 @@ theorem unique_large {total first second left right : ℕ} (large : 16384 ≤ to
   have sum2 := two.2.2.2.1
   exact ⟨eqFirst, by omega⟩
 
+private theorem prime_cap {value rank cutoff : ℕ} (prime : value.Prime) (upper : π value ≤ rank)
+    (enough : rank ≤ π cutoff) : value ≤ cutoff := by
+  by_contra! contrary
+  have := rank_strict contrary prime
+  omega
+
+private theorem coarse_rank {total left right width : ℕ} (pair : D total left right)
+    (fit : right < 2 ^ width) (many : 2 * width < π right) : π left ≤ 2 * width := by
+  obtain ⟨_, rp, order, sum, prod⟩ := pair
+  have limit := counting_envelope rp.pos fit
+  by_contra! extra
+  have scaled := Nat.mul_le_mul_right (π right) (show 2 * width + 1 ≤ π left by omega)
+  nlinarith only [limit, scaled, order, sum, prod, many]
+
+private theorem refined_rank {total left right width cap : ℕ} (pair : D total left right)
+    (fit : right < 2 ^ width) (room : left + width + width * π right < (cap + 1) * π right) : π left ≤ cap := by
+  obtain ⟨_, rp, _, sum, prod⟩ := pair
+  have limit := counting_envelope rp.pos fit
+  by_contra! extra
+  have scaled := Nat.mul_le_mul_right (π right) (show cap + 1 ≤ π left by omega)
+  nlinarith only [limit, scaled, room, sum, prod]
+
+set_option maxRecDepth 4096 in
+private theorem prime_slopes {first left : ℕ} (fp : first.Prime) (lp : left.Prime)
+    (order : first < left) (cap : left ≤ 43) : π first * (left - first) ≤ 66 * (π left - π first) := by
+  let entry := fun rank : ℕ => ([0,2,3,5,7,11,13,17,19,23,29,31,37,41,43] : List ℕ)[rank]?.getD 0
+  have values : ∀ point : Fin 44, point.val.Prime → entry (π point.val) = point.val := by decide +kernel
+  have slopes : ∀ low high : Fin 15, low.val < high.val →
+      low.val * (entry high.val - entry low.val) ≤ 66 * (high.val - low.val) := by decide +kernel
+  have count : π 43 < 15 := by decide
+  have high := (Nat.monotone_primeCounting cap).trans_lt count
+  have strict := rank_strict order lp
+  have check := slopes ⟨π first, strict.trans high⟩ ⟨π left, high⟩ strict
+  change π first * (entry (π left) - entry (π first)) ≤ 66 * (π left - π first) at check
+  have actualFirst : entry (π first) = first := values ⟨first, by omega⟩ fp
+  have actualLeft : entry (π left) = left := values ⟨left, by omega⟩ lp
+  rwa [actualFirst, actualLeft] at check
+
+set_option maxRecDepth 4096 in
+private theorem collision_short {total first second left right : ℕ} (one : D total first second)
+    (two : D total left right) (order : first < left) : total < 384 := by
+  have small := collision_small two (collision_size one two order)
+  have ⟨lp, rp, sorted, sum, prod⟩ := two
+  have ⟨fp, _, _, sumFirst, prodFirst⟩ := one
+  by_contra! lower
+  have counted : 67 ≤ π 331 := by decide
+  have bounds : left ≤ 43 ∧ 67 ≤ π right := by
+    by_cases upper : 1024 ≤ total
+    · have fit : right < 2 ^ 14 := by omega
+      have many := counted.trans (Nat.monotone_primeCounting (show 331 ≤ right by omega))
+      have hi := coarse_rank two fit (by omega)
+      have cap := prime_cap lp hi (show 2 * 14 ≤ π 107 by decide)
+      have mid : π left ≤ 15 := refined_rank two fit (by omega)
+      have next := prime_cap lp mid (show 15 ≤ π 47 by decide)
+      have low : π left ≤ 14 := refined_rank two fit (by omega)
+      exact ⟨prime_cap lp low (by decide), many⟩
+    · have fit : right < 2 ^ 10 := by omega
+      have enough : 43 ≤ π 191 := by decide
+      have many := enough.trans (Nat.monotone_primeCounting (show 191 ≤ right by omega))
+      have hi := coarse_rank two fit (by omega)
+      have cap := prime_cap lp hi (show 2 * 10 ≤ π 71 by decide)
+      have mid : π left ≤ 11 := refined_rank two fit (by omega)
+      have next := prime_cap lp mid (show 11 ≤ π 31 by decide)
+      exact ⟨by omega, counted.trans (Nat.monotone_primeCounting (show 331 ≤ right by omega))⟩
+  have slope := prime_slopes fp lp order bounds.1
+  have width := counting_width (show right ≤ second by omega)
+  have dist : π second - π right ≤ left - first := by omega
+  have align : (π left - π first) * π right = π first * (π second - π right) := by
+    rw [Nat.sub_mul, Nat.mul_sub, prodFirst, prod]
+  have limit : (π left - π first) * π right ≤ (π left - π first) * 66 := by
+    calc (π left - π first) * π right = π first * (π second - π right) := align
+      _ ≤ π first * (left - first) := Nat.mul_le_mul_left _ dist
+      _ ≤ 66 * (π left - π first) := slope
+      _ = _ := Nat.mul_comm _ _
+  have positive := Nat.sub_pos_of_lt (rank_strict order lp)
+  have last := Nat.le_of_mul_le_mul_left limit positive
+  omega
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1200000 in
+theorem tiny_unique {total first second left right : ℕ} (small : total < 384)
+    (one : D total first second) (two : D total left right) : first = left := by
+  let predict := fun total : ℕ => if total ≤ 24 then 5 else 7
+  let entry := fun rank : ℕ => ([0,2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59,61,67] : List ℕ)[rank]?.getD 0
+  have lookup : ∀ value : Fin 71, value.val.Prime → entry (π value.val) = value.val := by decide +kernel
+  let accept := fun large rank index : ℕ =>
+    let sum := index * rank
+    decide (384 ≤ sum ∨ large < entry index ∨ entry index + large ≠ sum ∨ entry index = predict sum)
+  let audit := fun fuel start before : ℕ => Nat.rec (motive := fun _ => ℕ → ℕ → Bool)
+    (fun _ _ => true) (fun _ rest cursor count => if cursor.Prime then
+      ((List.range 20).all (accept cursor (count + 1))) &&
+        rest (cursor + 1) (count + 1) else rest (cursor + 1) count) fuel start before
+  have step (fuel start before : ℕ) : audit (fuel + 1) start before =
+      if start.Prime then ((List.range 20).all (accept start (before + 1))) &&
+        audit fuel (start + 1) (before + 1) else audit fuel (start + 1) before := rfl
+  have block0 : audit 96 0 0 = true := by decide +kernel
+  have block1 : audit 96 96 24 = true := by decide +kernel
+  have block2 : audit 96 192 43 = true := by decide +kernel
+  have block3 : audit 96 288 61 = true := by decide +kernel
+  have analyse (lower higher : ℕ) (pair : D total lower higher) : lower = predict total := by
+    obtain ⟨lp, hp, order, sumEq, prodEq⟩ := pair
+    have rankBound : π lower < 20 := by
+      by_contra! large
+      have scaled := Nat.mul_le_mul large (large.trans (Nat.monotone_primeCounting order))
+      omega
+    have lowBound : lower < 71 := by
+      by_contra! large
+      have count : 20 ≤ π 71 := by decide
+      exact (rankBound.not_ge (count.trans (Nat.monotone_primeCounting large)))
+    have value := lookup ⟨lower, lowBound⟩ lp
+    change entry (π lower) = lower at value
+    have run (fuel start before : ℕ) (check : audit fuel start before = true)
+        (base : before = Nat.primeCounting' start) (lo : start ≤ higher)
+        (hi : higher < start + fuel) : lower = predict total := by
+      induction fuel generalizing start before with
+      | zero => omega
+      | succ fuel previous =>
+        rw [step] at check
+        have advance : Nat.primeCounting' (start + 1) = Nat.primeCounting' start + if start.Prime then 1 else 0 :=
+          Nat.count_succ Nat.Prime start
+        by_cases prime : start.Prime
+        · rw [if_pos prime, Bool.and_eq_true] at check
+          rw [if_pos prime, ← base] at advance
+          by_cases same : higher = start
+          · subst higher
+            have jrank : π start = before + 1 := advance
+            have product : π lower * (before + 1) = total := jrank ▸ prodEq
+            have flag := List.all_eq_true.mp check.1 (π lower) (List.mem_range.mpr rankBound)
+            have certified : 384 ≤ π lower * (before + 1) ∨ start < entry (π lower) ∨
+                entry (π lower) + start ≠ π lower * (before + 1) ∨
+                entry (π lower) = predict (π lower * (before + 1)) := of_decide_eq_true flag
+            rw [product, value] at certified
+            exact certified.resolve_left small.not_ge |>.resolve_left order.not_gt |>.resolve_left (not_not_intro sumEq)
+          · exact previous (start + 1) (before + 1) check.2 advance.symm (by omega) (by omega)
+        · rw [if_neg prime] at check advance
+          have distinct : start ≠ higher := fun equal => prime (equal ▸ hp)
+          exact previous (start + 1) before check (by omega) (by omega) (by omega)
+    by_cases low : higher < 96
+    · exact run 96 0 0 block0 rfl (Nat.zero_le _) (by omega)
+    by_cases mid : higher < 192
+    · exact run 96 96 24 block1 (by decide) (by omega) (by omega)
+    by_cases high : higher < 288
+    · exact run 96 192 43 block2 (by decide) (by omega) (by omega)
+    exact run 96 288 61 block3 (by decide) (by omega) (by omega)
+  exact (analyse first second one).trans (analyse left right two).symm
+
+theorem unique_decomposition {total first second left right : ℕ}
+    (one : D total first second) (two : D total left right) : first = left ∧ second = right := by
+  have eqFirst : first = left := by
+    rcases lt_trichotomy first left with lt | eq | gt
+    · exact tiny_unique (collision_short one two lt) one two
+    · exact eq
+    · exact tiny_unique (collision_short two one gt) one two
+  have sum1 := one.2.2.2.1
+  have sum2 := two.2.2.2.1
+  exact ⟨eqFirst, by omega⟩
+
 def H1 : Prop := ∀ bound : ℕ, ∃ total left right : ℕ, bound < total ∧ D total left right
 
 def H2 : Prop := ∀ total first second left right : ℕ, total < 16384 →
   D total first second → D total left right → first = left
 
 theorem main : H1 → H2 → type_of% @OMA.S_oeis_a272860.main := by
-  intro abundant finiteCheck
+  intro abundant _
   constructor
   · intro finite
     obtain ⟨limit, bounded⟩ := finite.bddAbove
     obtain ⟨total, left, right, beyond, pair⟩ := abundant limit
     exact beyond.not_ge (bounded (show total ∈ {value : ℕ | ∃ p q : ℕ, D value p q} from ⟨left, right, pair⟩))
   · intro total first second left right one two
-    by_cases small : total < 16384
-    swap
-    · exact unique_large (by omega) one two
-    have eqFirst := finiteCheck _ _ _ _ _ small one two
-    have sum1 := one.2.2.2.1
-    have sum2 := two.2.2.2.1
-    exact ⟨eqFirst, by omega⟩
+    exact unique_decomposition one two
 
 end OMA.R_oeis_a272860_R1
