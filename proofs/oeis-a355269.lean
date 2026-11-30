@@ -3323,8 +3323,165 @@ theorem runQuick_sound {k : Nat} {s t : State} (h : runQuick k s = some t) :
 
 end A355269
 
-/- Mask355 -/
-namespace A355269
+/- FastMasksNext355 -/
+namespace A355269.FastSquare
+def stripes (s : ℕ) : ℕ → ℕ
+  | 0 => 1
+  | n+1 => let v := stripes s n; v ||| (v <<< (s*2^n))
+
+private theorem stripes_bits {s : ℕ} (_hs : 0 < s) (n i : ℕ) :
+    (stripes s n).testBit i=true ↔ ∃ j < 2^n, i=s*j := by
+  induction n generalizing i with
+  | zero =>
+    simp [stripes,Nat.testBit_one_eq_true_iff_self_eq_zero]
+  | succ n ih =>
+    simp only [stripes,Nat.testBit_or,Nat.testBit_shiftLeft,Bool.or_eq_true,
+      Bool.and_eq_true,decide_eq_true_eq,ih,pow_succ]
+    constructor
+    · rintro (⟨j,hj,h⟩|⟨hle,j,hj,h⟩)
+      · exact ⟨j,by omega,h⟩
+      · refine ⟨2^n+j,by omega,?_⟩
+        rw [Nat.mul_add];omega
+    · rintro ⟨j,hj,rfl⟩
+      by_cases h : j<2^n
+      · exact Or.inl ⟨j,h,rfl⟩
+      · right
+        exact ⟨Nat.mul_le_mul_left _ (by omega), j-2^n,by omega,(Nat.mul_sub ..).symm⟩
+
+def fromIndex (lo s : ℕ) : ℕ :=
+  let q := 2*((lo/s)/2)+1
+  if s*q < lo then q+2 else q
+
+def stride (lo len s : ℕ) : ℕ :=
+  let a := (s*fromIndex lo s-lo)/2
+  if a < len then
+    let top := (len-1-a)/s
+    (stripes s (if top=0 then 0 else Nat.log 2 top+1) <<< a) % 2^len
+  else 0
+
+private theorem stride_bits {lo len s i : ℕ} (hl : lo%2=1) (hso : s%2=1) (hi : i < len) :
+    (stride lo len s).testBit i=true ↔ s ∣ lo+2*i := by
+  let q := 2*((lo/s)/2)+1
+  let u := fromIndex lo s
+  let a := (s*u-lo)/2
+  have hs : 0 < s := by omega
+  have hql : q ≤ lo/s+1 := by dsimp only [q]; omega
+  have hqh : lo/s < q+2 := by dsimp only [q]; omega
+  have hqo : q%2=1 := by dsimp [q];omega
+  have huo : u%2=1 := by dsimp [u,fromIndex];split <;> omega
+  have hulo : lo ≤ s*u := by
+    dsimp [u,fromIndex]
+    split
+    · have hq : lo/s < q+2 := by dsimp [q];omega
+      exact (Nat.div_lt_iff_lt_mul hs).mp hq |>.le |>.trans_eq (Nat.mul_comm ..)
+    · omega
+  have hua : s*u=lo+2*a := by
+    have he : (s*u)%2=1 := by rw [Nat.mul_mod,hso,huo]
+    dsimp [a];omega
+  have hprog : (∃ j, i=a+s*j) ↔ s ∣ lo+2*i := by
+    constructor
+    · rintro ⟨j,rfl⟩
+      refine ⟨u+2*j,?_⟩
+      rw [Nat.mul_add]
+      nlinarith only [hua]
+    · rintro ⟨k,hk⟩
+      have hko : k%2=1 := by
+        have he:=congrArg (·%2) hk
+        rw [Nat.mul_mod s k 2,hso] at he
+        omega
+      have hkl : lo/s ≤ k := Nat.div_le_of_le_mul (by omega : lo ≤ s*k)
+      have hu : u ≤ k := by
+        change (if s*q < lo then q+2 else q) ≤ k
+        split
+        next hh =>
+          have hneq : q ≠ k := fun e => by rw [e,←hk] at hh;omega
+          omega
+        next => omega
+      refine ⟨(k-u)/2,?_⟩
+      have hk2 : k=u+2*((k-u)/2) := by omega
+      have hx := congrArg (s*·) hk2
+      nlinarith only [hx,hk,hua]
+  change ((if a < len then (stripes s (if (len-1-a)/s=0 then 0 else Nat.log 2 ((len-1-a)/s)+1) <<< a) % 2^len else 0).testBit i = true) ↔ _
+  rw [←hprog]
+  split
+  next ha =>
+    rw [Nat.testBit_mod_two_pow,Nat.testBit_shiftLeft]
+    simp only [hi,decide_true,Bool.true_and,Bool.and_eq_true,decide_eq_true_eq,stripes_bits hs]
+    constructor
+    · rintro ⟨h,j,_,he⟩;exact ⟨j,by omega⟩
+    · rintro ⟨j,h⟩
+      have he : s*j ≤ len-1-a := by omega
+      have hj := (Nat.le_div_iff_mul_le hs).mpr (by simpa only [Nat.mul_comm j s] using he : j*s ≤ len-1-a)
+      refine ⟨by omega,j,?_,by omega⟩
+      split
+      next hc => simp;omega
+      next => exact hj.trans_lt (Nat.lt_pow_succ_log_self (by decide) _)
+  next ha =>
+    simp only [Nat.zero_testBit,Bool.false_eq_true,false_iff]
+    rintro ⟨j,h⟩;omega
+
+def stripeFor (lo len d : ℕ) : ℕ := stride lo len (d*d)
+
+private theorem stripeFor_bits {lo len d i : ℕ} (hl : lo % 2 = 1) (hd : d % 2 = 1) (hi : i < len) :
+    (stripeFor lo len d).testBit i = true ↔ d*d ∣ lo+2*i :=
+  stride_bits hl (by rw [Nat.mul_mod,hd]) hi
+
+def primes : List ℕ := ((List.range 560).map (fun j => 2*j+3)).filter
+  (fun p => p.gcd 105 == 1 || 105 % p == 0)
+
+private theorem list_covers (p : ℕ) (hbp : p ∈ Finset.range 1122)
+    (hp : p.Prime) (hn : p ≠ 2) : p ∈ primes := by
+  have hb := Finset.mem_range.mp hbp
+  obtain ⟨k,he⟩ := hp.odd_of_ne_two hn
+  have h2 := hp.two_le
+  apply List.mem_filter.mpr
+  refine ⟨List.mem_map.mpr ⟨(p-3)/2,List.mem_range.mpr (by omega),by omega⟩,?_⟩
+  by_cases hd : p ∣ 105
+  · simp [Nat.mod_eq_zero_of_dvd hd]
+  · have hcop := hp.coprime_iff_not_dvd.mpr hd
+    simp [show p.gcd 105 = 1 from hcop]
+
+private theorem list_odd (p : ℕ) (h : p ∈ primes) : p % 2 = 1 ∧ 1 < p := by
+  obtain ⟨j,_,hj⟩ := List.mem_map.mp (List.mem_filter.mp h).1
+  change 2*j+3 = p at hj
+  omega
+
+private def combine (lo len : ℕ) : List ℕ → ℕ
+  | [] => 0
+  | p :: l => stripeFor lo len p ||| combine lo len l
+
+private theorem combine_iff {lo len i : ℕ} (l : List ℕ) :
+    (combine lo len l).testBit i = true ↔ ∃ p ∈ l, (stripeFor lo len p).testBit i = true := by
+  induction l with
+  | nil => simp [combine]
+  | cons p l ih => simp [combine,Nat.testBit_or,ih]
+
+def mask (lo len : ℕ) : ℕ := combine lo len primes
+
+theorem mask_sound {lo len i : ℕ} (hodd : lo%2=1) (hi : i < len) (hp : 1 < lo+2*i)
+    (hb : lo+2*i ≤ 1255520) (hm : (mask lo len).testBit i=false) : Squarefree (lo+2*i) := by
+  refine Nat.squarefree_iff_prime_squarefree.mpr ?_
+  intro p hprime hd
+  have hs := Nat.le_of_dvd (by omega : 0 < lo+2*i) hd
+  have hbound : p < 1122 := by nlinarith
+  have hp2 : p ≠ 2 := by
+    rintro rfl
+    obtain ⟨k,hk⟩ := hd
+    omega
+  have hmem := list_covers p (Finset.mem_range.mpr hbound) hprime hp2
+  have hh := (combine_iff primes).mpr ⟨p,hmem,(stripeFor_bits hodd (list_odd p hmem).1 hi).mpr hd⟩
+  change (mask lo len).testBit i = true at hh
+  simp_all
+
+theorem mask_true {lo len i : ℕ} (hodd : lo%2=1) (hi : i < len)
+    (hm : (mask lo len).testBit i=true) : ¬ Squarefree (lo+2*i) := by
+  change (combine lo len primes).testBit i = true at hm
+  obtain ⟨p,hp,hh⟩ := (combine_iff (lo:=lo) (len:=len) (i:=i) primes).mp hm
+  have hd := (stripeFor_bits hodd (list_odd p hp).1 hi).mp hh
+  intro sf
+  have unit := Nat.isUnit_iff.mp (sf p hd)
+  have := (list_odd p hp).2
+  omega
 
 private def unionMasks (f : ℕ → ℕ) : ℕ → ℕ
   | 0 => 0
@@ -3344,74 +3501,21 @@ private theorem unionMasks_contains {f : ℕ → ℕ} {i j n : ℕ} (hj : j < n)
 private def markMultiple (lo len v : ℕ) : ℕ :=
   if lo ≤ v ∧ v < lo+2*len ∧ (v-lo)%2=0 then 2^((v-lo)/2) else 0
 
-private def markDivisor (lo len d : ℕ) : ℕ :=
-  let s := d*d
-  let first := lo/s
-  let last := (lo+2*len)/s
-  unionMasks (fun j => markMultiple lo len (s*(first+j))) (last+1-first)
-
-def squareMask (lo len : ℕ) : ℕ :=
-  unionMasks (fun j => markDivisor lo len (2*j+3)) 560
-
-theorem squareMask_sound {lo len i : ℕ} (hodd : lo % 2 = 1) (hi : i < len)
-    (hp : 1 < lo+2*i) (hb : lo+2*i ≤ 1255520)
-    (hmask : (squareMask lo len).testBit i = false) : Squarefree (lo+2*i) := by
-  refine Nat.squarefree_iff_prime_squarefree.mpr ?_
-  intro p hprime hd
-  have hs := Nat.le_of_dvd (by omega : 0 < lo+2*i) hd
-  have hbound : p ≤ 1121 := by nlinarith
-  have hp2 : p ≠ 2 := by
-    rintro rfl
-    obtain ⟨k,hk⟩ := hd
-    omega
-  have hoddp := hprime.odd_of_ne_two hp2
-  obtain ⟨a,ha⟩ := hoddp
-  let j := (p-3)/2
-  have hjs : 2*j+3=p := by dsimp [j]; have := hprime.two_le; omega
-  have hj : j<560 := by dsimp [j]; omega
-  obtain ⟨k,hk⟩ := hd
-  let s := p*p
-  let first := lo/s
-  let last := (lo+2*len)/s
-  have hpos : 0 < s := Nat.mul_pos hprime.pos hprime.pos
-  have hk' : lo+2*i=s*k := hk
-  have hdiv : (lo+2*i)/s=k := by rw [hk',Nat.mul_div_cancel_left _ hpos]
-  have hf : first ≤ k := by
-    dsimp [first]; rw [←hdiv]; exact Nat.div_le_div_right (by omega)
-  have hl : k ≤ last := by
-    dsimp [last]; rw [←hdiv]; exact Nat.div_le_div_right (by omega)
-  suffices hh : (squareMask lo len).testBit i = true by simp_all
-  refine unionMasks_contains (j:=j) hj ?_
-  rw [hjs]
-  apply unionMasks_contains (j:=k-first)
-  · change k-first < last+1-first
-    omega
-  · change (markMultiple lo len (s*(first+(k-first)))).testBit i = true
-    rw [show first+(k-first)=k by omega,←hk']
-    have heq : lo+2*i-lo=2*i := by omega
-    simp [markMultiple,heq,show lo+2*i < lo+2*len by omega]
-
-private def markCubes (lo len d : ℕ) : ℕ :=
-  let s := d^3
-  let first := lo/s
-  let last := (lo+2*len)/s
-  unionMasks (fun j => markMultiple lo len (s*(first+j))) (last+1-first)
-
-def cubeMask (lo len : ℕ) : ℕ :=
-  let first := lo.sqrt
-  let last := (lo+2*len).sqrt
-  unionMasks (fun j => markMultiple lo len ((first+j)*(first+j))) (last+1-first) |||
-    unionMasks (fun j => markCubes lo len (2*j+3)) 54
-
 private theorem markMultiple_self {lo len i : ℕ} (hi : i < len) :
     (markMultiple lo len (lo+2*i)).testBit i = true := by
   simp [markMultiple,show lo+2*i-lo=2*i by omega, show lo+2*i < lo+2*len by omega]
 
-theorem cubeMask_sound {lo len i : ℕ} (hodd : lo % 2 = 1) (hi : i < len)
+def cube (lo len : ℕ) : ℕ :=
+  let first := lo.sqrt
+  let last := (lo+2*len).sqrt
+  unionMasks (fun j => markMultiple lo len ((first+j)*(first+j))) (last+1-first) |||
+    unionMasks (fun j => stride lo len ((2*j+3)^3)) 54
+
+theorem cube_sound {lo len i : ℕ} (hodd : lo % 2 = 1) (hi : i < len)
     (hp : 1 < lo+2*i) (hb : lo+2*i ≤ 1255520)
-    (hmask : (cubeMask lo len).testBit i = false) :
+    (hmask : (cube lo len).testBit i = false) :
     (¬ IsSquare (lo+2*i)) ∧ ∀ p : ℕ, p.Prime → ¬ p^3 ∣ lo+2*i := by
-  unfold cubeMask at hmask
+  unfold cube at hmask
   rw [Nat.testBit_or,Bool.or_eq_false_iff] at hmask
   constructor
   · rintro ⟨k,hk⟩
@@ -3440,59 +3544,44 @@ theorem cubeMask_sound {lo len i : ℕ} (hodd : lo % 2 = 1) (hi : i < len)
     let j := (p-3)/2
     have hjs : 2*j+3=p := by dsimp [j]; have := hprime.two_le; omega
     have hj : j<54 := by dsimp [j]; omega
-    obtain ⟨k,hk⟩ := hd
-    let s := p^3
-    let first := lo/s
-    let last := (lo+2*len)/s
-    have hpos : 0 < s := pow_pos hprime.pos _
-    have hk' : lo+2*i=s*k := hk
-    have hdiv : (lo+2*i)/s=k := by rw [hk',Nat.mul_div_cancel_left _ hpos]
-    have hf : first ≤ k := by
-      dsimp [first]; rw [←hdiv]; exact Nat.div_le_div_right (by omega)
-    have hl : k ≤ last := by
-      dsimp [last]; rw [←hdiv]; exact Nat.div_le_div_right (by omega)
     obtain ⟨_,hm⟩ := hmask
-    suffices h : (unionMasks (fun j => markCubes lo len (2*j+3)) 54).testBit i=true by simp_all
-    refine unionMasks_contains (j:=j) hj ?_
-    rw [hjs]
-    apply unionMasks_contains (j:=k-first)
-    · change k-first < last+1-first
-      omega
-    · change (markMultiple lo len (s*(first+(k-first)))).testBit i = true
-      rw [show first+(k-first)=k by omega,←hk']
-      exact markMultiple_self hi
+    have hpodd : p%2=1 := by omega
+    have hcodd : (p^3)%2=1 := by rw [Nat.pow_mod,hpodd]
+    have hit := (stride_bits (s:=p^3) hodd hcodd hi).mpr hd
+    have hhit : (unionMasks (fun k => stride lo len ((2*k+3)^3)) 54).testBit i=true := by
+      apply unionMasks_contains (j:=j) hj
+      simpa only [hjs] using hit
+    rw [hhit] at hm
+    contradiction
 
-private theorem unionMasks_witness {f : ℕ → ℕ} {i n : ℕ}
-    (h : (unionMasks f n).testBit i = true) : ∃ j < n, (f j).testBit i = true := by
-  induction n with
-  | zero => simp [unionMasks] at h
-  | succ n ih =>
-    rw [unionMasks,Nat.testBit_or,Bool.or_eq_true] at h
-    rcases h with h|h
-    · obtain ⟨j,hj,hh⟩ := ih h
-      exact ⟨j,by omega,hh⟩
-    · exact ⟨n,by omega,h⟩
+end A355269.FastSquare
 
-theorem squareMask_true {lo len i : ℕ} (hmask : (squareMask lo len).testBit i = true) :
-    ¬ Squarefree (lo+2*i) := by
-  intro hsf
-  obtain ⟨j,_,hm⟩ := unionMasks_witness hmask
-  let d := 2*j+3
-  let s := d*d
-  change (markDivisor lo len d).testBit i = true at hm
-  obtain ⟨z,_,hz⟩ := unionMasks_witness hm
-  let q := lo/s + z
-  change (markMultiple lo len (s*q)).testBit i = true at hz
-  unfold markMultiple at hz
-  split at hz
-  next hc =>
-    rw [Nat.testBit_two_pow,decide_eq_true_eq] at hz
-    have he : lo+2*i = s*q := by omega
-    have unit := hsf d (show d*d ∣ lo+2*i from ⟨q,he⟩)
-    have := Nat.isUnit_iff.mp unit
-    dsimp [d] at this
-    omega
-  next => simp at hz
+namespace A355269
+
+def fastSquareMask (lo len : ℕ) : ℕ :=
+  if lo % 2 = 1 then FastSquare.mask lo len % 2^len else 0
+
+theorem fastSquareMask_sound {lo len i : ℕ} (hodd : lo % 2 = 1) (hi : i < len)
+    (hp : 1 < lo+2*i) (hb : lo+2*i ≤ 1255520)
+    (hmask : (fastSquareMask lo len).testBit i = false) : Squarefree (lo+2*i) := by
+  apply FastSquare.mask_sound hodd hi hp hb
+  simpa [fastSquareMask,hodd,Nat.testBit_mod_two_pow,hi] using hmask
+
+theorem fastSquareMask_true {lo len i : ℕ}
+    (hmask : (fastSquareMask lo len).testBit i = true) : ¬Squarefree (lo+2*i) := by
+  by_cases ho : lo % 2 = 1
+  · simp only [fastSquareMask, if_pos ho, Nat.testBit_mod_two_pow, Bool.and_eq_true,
+      decide_eq_true_eq] at hmask
+    exact FastSquare.mask_true ho hmask.1 hmask.2
+  · simp [fastSquareMask,ho] at hmask
+
+def fastCubeMask (lo len : ℕ) : ℕ := FastSquare.cube lo len
+
+theorem fastCubeMask_sound {lo len i : ℕ} (hodd : lo % 2 = 1) (hi : i < len)
+    (hp : 1 < lo+2*i) (hb : lo+2*i ≤ 1255520)
+    (hmask : (fastCubeMask lo len).testBit i = false) :
+    (¬IsSquare (lo+2*i)) ∧ ∀ p : ℕ, p.Prime → ¬p^3 ∣ lo+2*i :=
+  FastSquare.cube_sound hodd hi hp hb hmask
 
 end A355269
 
@@ -4124,22 +4213,22 @@ theorem pEvent_sound {st span events lo len mask cubes m pack : Nat} {s t : Stat
       exact tail
 end A355269
 
-/- CertPairEvent355 -/
+/- CertBothPairEvent355 -/
 namespace A355269
-theorem checkedPairEvent {st span lo len m pack n : Nat} {s t : State}
+theorem checkedBothPairEvent {st span lo len m pack n : Nat} {s t : State}
     (hodd : lo%2=1) (hl : scheduleLen m pack=n)
-    (h : pEvent st span (eventMask st span) lo len (squareMask lo len) (cubeMask lo len) m pack s=some t) : run n s=some t := by
+    (h : pEvent st span (eventMask st span) lo len (fastSquareMask lo len) (fastCubeMask lo len) m pack s=some t) : run n s=some t := by
   rw [←hl]
-  apply pEvent_sound (st:=st) (span:=span) (lo:=lo) (len:=len) (m:=m) (pack:=pack) (s:=s) (t:=t) (events:=eventMask st span) (mask:=squareMask lo len) (cubes:=cubeMask lo len) hodd _ (fun _ hi hp hb hm => cubeMask_sound hodd hi hp hb hm) (fun _ hp hi bit => eventMask_sound (st:=st) (span:=span) hp hi bit) h
+  apply pEvent_sound (st:=st) (span:=span) (lo:=lo) (len:=len) (m:=m) (pack:=pack) (s:=s) (t:=t) (events:=eventMask st span) (mask:=fastSquareMask lo len) (cubes:=fastCubeMask lo len) hodd _ (fun _ hi hp hb hm => fastCubeMask_sound hodd hi hp hb hm) (fun _ hp hi bit => eventMask_sound (st:=st) (span:=span) hp hi bit) h
   intro i hi hp hb
-  refine ⟨squareMask_sound hodd hi hp hb,?_⟩
+  refine ⟨fastSquareMask_sound hodd hi hp hb,?_⟩
   intro sf
-  cases hm : (squareMask lo len).testBit i
+  cases hm : (fastSquareMask lo len).testBit i
   · rfl
-  · exact False.elim (squareMask_true hm sf)
+  · exact False.elim (fastSquareMask_true hm sf)
 end A355269
 
-/- CertPair628226 -/
+/- CertBoth628226 -/
 namespace A355269
 
 theorem run_add (n m : Nat) (s : State) :
@@ -4470,928 +4559,928 @@ def st628225 : State := ⟨0x13285b,0x55c,0x99307,0x0,0x13b,0x1def7bdef7bdef7bde
 def st628226 : State := ⟨0x13285b,0x48,0x99307,0x0,0x13b,0x3def7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdef7bdeffffff7fffffffe⟩
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h2048 : run 2048 st0 = some st2048 := checkedPairEvent (st:=1) (span:=2006) (lo:=1) (len:=2021) (m:=229) (pack:=0x23002900000050001200001a0000004700340026000004000000070008003d000700000a001e0027000042001c00000a00003e00080000190000003e004300001b00050004002500002a00060000001000003c00090000000000020000001100000029000003001a00001700000019002c00001e0012000300060000002800310000110003000032000008003b001b00001b0010000009001000000005000800000021000002002000000a00060000001e0008000500000f00000300050000000f00080017000003000f00000500010013000400000a000000000900000600000002000000) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h2048 : run 2048 st0 = some st2048 := checkedBothPairEvent (st:=1) (span:=2006) (lo:=1) (len:=2021) (m:=229) (pack:=0x23002900000050001200001a0000004700340026000004000000070008003d000700000a001e0027000042001c00000a00003e00080000190000003e004300001b00050004002500002a00060000001000003c00090000000000020000001100000029000003001a00001700000019002c00001e0012000300060000002800310000110003000032000008003b001b00001b0010000009001000000005000800000021000002002000000a00060000001e0008000500000f00000300050000000f00080017000003000f00000500010013000400000a000000000900000600000002000000) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h4096 : run 2048 st2048 = some st4096 := checkedPairEvent (st:=2006) (span:=2030) (lo:=4041) (len:=2037) (m:=142) (pack:=0x1100000019000030001400000023003d00000034001100003400005400000e008d000018000e00150000000f000017000000080000001700002e003b00001f0000160000000f0000180006000000300000180048000100007a00001a007b000016004000004e002400001300000004000b00003e000f00000019000035001700000c005e000024000800000051) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h4096 : run 2048 st2048 = some st4096 := checkedBothPairEvent (st:=2006) (span:=2030) (lo:=4041) (len:=2037) (m:=142) (pack:=0x1100000019000030001400000023003d00000034001100003400005400000e008d000018000e00150000000f000017000000080000001700002e003b00001f0000160000000f0000180006000000300000180048000100007a00001a007b000016004000004e002400001300000004000b00003e000f00000019000035001700000c005e000024000800000051) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h6144 : run 2048 st4096 = some st6144 := checkedPairEvent (st:=4035) (span:=2034) (lo:=8113) (len:=2041) (m:=145) (pack:=0xc001d000000240000180023000c004b0000000f00001f000057003c0000000100003700005900100000060000160000003000006b003300001900003c000000070000000007000029002500260000002100000c000000070000003d001a005000003c000000170025000023006a00000900010000001b00000000005800003e0024005200000c00000030004b00000600) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h6144 : run 2048 st4096 = some st6144 := checkedBothPairEvent (st:=4035) (span:=2034) (lo:=8113) (len:=2041) (m:=145) (pack:=0xc001d000000240000180023000c004b0000000f00001f000057003c0000000100003700005900100000060000160000003000006b003300001900003c000000070000000007000029002500260000002100000c000000070000003d001a005000003c000000170025000023006a00000900010000001b00000000005800003e0024005200000c00000030004b00000600) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h8192 : run 2048 st6144 = some st8192 := checkedPairEvent (st:=6068) (span:=2040) (lo:=12193) (len:=2042) (m:=122) (pack:=0x16000030003900004400002e0000004a002f0000001d00000d00003d000034000023000100ba00000300002500000a00290000005800002c0005000036002d000012000000700000350005000000004700000a00007900000f0030000044000034000000003400560000004e000000000010000022001000002e) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h8192 : run 2048 st6144 = some st8192 := checkedBothPairEvent (st:=6068) (span:=2040) (lo:=12193) (len:=2042) (m:=122) (pack:=0x16000030003900004400002e0000004a002f0000001d00000d00003d000034000023000100ba00000300002500000a00290000005800002c0005000036002d000012000000700000350005000000004700000a00007900000f0030000044000034000000003400560000004e000000000010000022001000002e) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h10240 : run 2048 st8192 = some st10240 := checkedPairEvent (st:=8107) (span:=2039) (lo:=16275) (len:=2042) (m:=110) (pack:=0x26000000110000360000270000002f0000001d002c000008002c00ae000005009f0000002100004e0000a20000010000560000001000190000550000000900000073000018000000bd00001700002d000e00000100007c0021002d000002000016000008001e000000750000001e) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h10240 : run 2048 st8192 = some st10240 := checkedBothPairEvent (st:=8107) (span:=2039) (lo:=16275) (len:=2042) (m:=110) (pack:=0x26000000110000360000270000002f0000001d002c000008002c00ae000005009f0000002100004e0000a20000010000560000001000190000550000000900000073000018000000bd00001700002d000e00000100007c0021002d000002000016000008001e000000750000001e) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h12288 : run 2048 st10240 = some st12288 := checkedPairEvent (st:=10145) (span:=2041) (lo:=20357) (len:=2043) (m:=82) (pack:=0x19001d00005d00003800620000001b0000003f00003900002b000000070030ff002e002000002e0000ab001700000c00001f00000f000000ce00470000850000210000002b0000030097000055000030002e) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h12288 : run 2048 st10240 = some st12288 := checkedBothPairEvent (st:=10145) (span:=2041) (lo:=20357) (len:=2043) (m:=82) (pack:=0x19001d00005d00003800620000001b0000003f00003900002b000000070030ff002e002000002e0000ab001700000c00001f00000f000000ce00470000850000210000002b0000030097000055000030002e) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h14336 : run 2048 st12288 = some st14336 := checkedPairEvent (st:=12185) (span:=2039) (lo:=24441) (len:=2044) (m:=108) (pack:=0x4b00004e00002c0016000000110000002800001e000600001000001a006a0000070000008200001d00060000003d0000a6000058005d00001900006a00000f000000003d000c002d00000000002b00001600006e00005900190000001d0000120000490000a2004500000020) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h14336 : run 2048 st12288 = some st14336 := checkedBothPairEvent (st:=12185) (span:=2039) (lo:=24441) (len:=2044) (m:=108) (pack:=0x4b00004e00002c0016000000110000002800001e000600001000001a006a0000070000008200001d00060000003d0000a6000058005d00001900006a00000f000000003d000c002d00000000002b00001600006e00005900190000001d0000120000490000a2004500000020) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h16384 : run 2048 st14336 = some st16384 := checkedPairEvent (st:=14223) (span:=2043) (lo:=28527) (len:=2044) (m:=100) (pack:=0x8100004500005400870000910000000700003e002b00000c00009a0000000900003b00003f00030000130000004600001a00450000005a000033000006004400030000bc001900003500380000630000020000130000610000002f000000060009000006) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h16384 : run 2048 st14336 = some st16384 := checkedBothPairEvent (st:=14223) (span:=2043) (lo:=28527) (len:=2044) (m:=100) (pack:=0x8100004500005400870000910000000700003e002b00000c00009a0000000900003b00003f00030000130000004600001a00450000005a000033000006004400030000bc001900003500380000630000020000130000610000002f000000060009000006) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h18432 : run 2048 st16384 = some st18432 := checkedPairEvent (st:=16265) (span:=2039) (lo:=32613) (len:=2045) (m:=100) (pack:=0x6d001c00004e000043002f000000170000130034000035002f00000300001a00000e000000510000c2002c0000000700007200000056000000002200003d00000008002100000600005a0000a400002800001a0046000022001200004f009c0003000045) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h18432 : run 2048 st16384 = some st18432 := checkedBothPairEvent (st:=16265) (span:=2039) (lo:=32613) (len:=2045) (m:=100) (pack:=0x6d001c00004e000043002f000000170000130034000035002f00000300001a00000e000000510000c2002c0000000700007200000056000000002200003d00000008002100000600005a0000a400002800001a0046000022001200004f009c0003000045) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h20480 : run 2048 st18432 = some st20480 := checkedPairEvent (st:=18303) (span:=2043) (lo:=36701) (len:=2045) (m:=80) (pack:=0x4b000074002100000000003b0000220000250000006f00000f0000005e00020000001e000000ac0000100000a600270000000f0000850000c500510000100000df00003e000600000000008400810000) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h20480 : run 2048 st18432 = some st20480 := checkedBothPairEvent (st:=18303) (span:=2043) (lo:=36701) (len:=2045) (m:=80) (pack:=0x4b000074002100000000003b0000220000250000006f00000f0000005e00020000001e000000ac0000100000a600270000000f0000850000c500510000100000df00003e000600000000008400810000) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h22528 : run 2048 st20480 = some st22528 := checkedPairEvent (st:=20345) (span:=2040) (lo:=40789) (len:=2045) (m:=80) (pack:=0x4400006b009700450000008900000d00002a001a0000230000d800004500000030000c00190000100000008d00002e00001f00006b000020007e00002200000060005100003f00330000120019000070) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h22528 : run 2048 st20480 = some st22528 := checkedBothPairEvent (st:=20345) (span:=2040) (lo:=40789) (len:=2045) (m:=80) (pack:=0x4400006b009700450000008900000d00002a001a0000230000d800004500000030000c00190000100000008d00002e00001f00006b000020007e00002200000060005100003f00330000120019000070) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h24576 : run 2048 st22528 = some st24576 := checkedPairEvent (st:=22384) (span:=2042) (lo:=44877) (len:=2045) (m:=83) (pack:=0x3d0084000021000000cd00002300000600001200460000440000ab00001500000300005d00fa0000270000004d00000010000027003000006200001800001a0000850000500008005e0000190000006d00000c) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h24576 : run 2048 st22528 = some st24576 := checkedBothPairEvent (st:=22384) (span:=2042) (lo:=44877) (len:=2045) (m:=83) (pack:=0x3d0084000021000000cd00002300000600001200460000440000ab00001500000300005d00fa0000270000004d00000010000027003000006200001800001a0000850000500008005e0000190000006d00000c) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h26624 : run 2048 st24576 = some st26624 := checkedPairEvent (st:=24425) (span:=2044) (lo:=48965) (len:=2045) (m:=92) (pack:=0x180000f1000024001b0000030000480000009c00008400003800120000500000390000002600003b000021000000070000003200000022000027000d00940000004c00007a0060003f00004f00005000000c00003b0000300000001d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h26624 : run 2048 st24576 = some st26624 := checkedBothPairEvent (st:=24425) (span:=2044) (lo:=48965) (len:=2045) (m:=92) (pack:=0x180000f1000024001b0000030000480000009c00008400003800120000500000390000002600003b000021000000070000003200000022000027000d00940000004c00007a0060003f00004f00005000000c00003b0000300000001d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h28672 : run 2048 st26624 = some st28672 := checkedPairEvent (st:=26468) (span:=2042) (lo:=53053) (len:=2045) (m:=78) (pack:=0x9004c00002400000060000000f800000b00800000150000f100004b003100600000000045000035000b0000260000360000540077000000080000410000009b0000000069000f0000001900006d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h28672 : run 2048 st26624 = some st28672 := checkedBothPairEvent (st:=26468) (span:=2042) (lo:=53053) (len:=2045) (m:=78) (pack:=0x9004c00002400000060000000f800000b00800000150000f100004b003100600000000045000035000b0000260000360000540077000000080000410000009b0000000069000f0000001900006d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h30720 : run 2048 st28672 = some st30720 := checkedPairEvent (st:=28509) (span:=2044) (lo:=57141) (len:=2046) (m:=95) (pack:=0x5a000012000600001e00004c00001e00004900005b00002800006a000018003f00002b00000c000000410019000080000005006a00001a0069000000570000000e0000002700007900002b0000003b0038009f00008500002d00001700002d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h30720 : run 2048 st28672 = some st30720 := checkedBothPairEvent (st:=28509) (span:=2044) (lo:=57141) (len:=2046) (m:=95) (pack:=0x5a000012000600001e00004c00001e00004900005b00002800006a000018003f00002b00000c000000410019000080000005006a00001a0069000000570000000e0000002700007900002b0000003b0038009f00008500002d00001700002d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h32768 : run 2048 st30720 = some st32768 := checkedPairEvent (st:=30552) (span:=2043) (lo:=61231) (len:=2046) (m:=103) (pack:=0x32004a000000120000004800001700190000de0000001000002b00005e00be00002d0000330000001500000000380000180000580000000b00ec0000000700003d0000005700000054000000000008003d00004200000400190000001700003e0000000600007c) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h32768 : run 2048 st30720 = some st32768 := checkedBothPairEvent (st:=30552) (span:=2043) (lo:=61231) (len:=2046) (m:=103) (pack:=0x32004a000000120000004800001700190000de0000001000002b00005e00be00002d0000330000001500000000380000180000580000000b00ec0000000700003d0000005700000054000000000008003d00004200000400190000001700003e0000000600007c) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h34816 : run 2048 st32768 = some st34816 := checkedPairEvent (st:=32594) (span:=2044) (lo:=65321) (len:=2045) (m:=90) (pack:=0x4900002d00090000600000000d00650000340000640000000400004e000000330000006000000007000073000000140000da000000320048000046000000260000009b00000700007c0025004600001300008100000058000032) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h34816 : run 2048 st32768 = some st34816 := checkedBothPairEvent (st:=32594) (span:=2044) (lo:=65321) (len:=2045) (m:=90) (pack:=0x4900002d00090000600000000d00650000340000640000000400004e000000330000006000000007000073000000140000da000000320048000046000000260000009b00000700007c0025004600001300008100000058000032) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h36864 : run 2048 st34816 = some st36864 := checkedPairEvent (st:=34637) (span:=2044) (lo:=69409) (len:=2047) (m:=86) (pack:=0x170000000300ae0000690000970000001f000009000000000037004200003400002b0000005000008d0000850000080081000000100000530000ab0000007a00001800007a0000001600004700000000002200000078) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h36864 : run 2048 st34816 = some st36864 := checkedBothPairEvent (st:=34637) (span:=2044) (lo:=69409) (len:=2047) (m:=86) (pack:=0x170000000300ae0000690000970000001f000009000000000037004200003400002b0000005000008d0000850000080081000000100000530000ab0000007a00001800007a0000001600004700000000002200000078) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h38912 : run 2048 st36864 = some st38912 := checkedPairEvent (st:=36680) (span:=2045) (lo:=73501) (len:=2045) (m:=118) (pack:=0x700006000002300002b00000011002f0000003000004e00002a003f00003c0000002f00002200000d00004900000c0000000700000073000f0000005a00060000004e00002b0000450000000cff00000047000800005800001a0000002f0000001600008a000021000000490000160000001900000a) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h38912 : run 2048 st36864 = some st38912 := checkedBothPairEvent (st:=36680) (span:=2045) (lo:=73501) (len:=2045) (m:=118) (pack:=0x700006000002300002b00000011002f0000003000004e00002a003f00003c0000002f00002200000d00004900000c0000000700000073000f0000005a00060000004e00002b0000450000000cff00000047000800005800001a0000002f0000001600008a000021000000490000160000001900000a) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h40960 : run 2048 st38912 = some st40960 := checkedPairEvent (st:=38724) (span:=2044) (lo:=77589) (len:=2047) (m:=57) (pack:=0x200e000610000f10000e100420000da00000300b800001800001700000100000600000018005a00000045ff0020000019000045000009007e) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h40960 : run 2048 st38912 = some st40960 := checkedBothPairEvent (st:=38724) (span:=2044) (lo:=77589) (len:=2047) (m:=57) (pack:=0x200e000610000f10000e100420000da00000300b800001800001700000100000600000018005a00000045ff0020000019000045000009007e) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h43008 : run 2048 st40960 = some st43008 := checkedPairEvent (st:=40767) (span:=2045) (lo:=81681) (len:=2045) (m:=95) (pack:=0x1400004100005e0000f1000074000000000f0000000700007b004f0000100000007200009d000033001e000035003400005b00000089000000070000010000340000006700001a000002005f0000000500004e00003d00001c00000f000032) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h43008 : run 2048 st40960 = some st43008 := checkedBothPairEvent (st:=40767) (span:=2045) (lo:=81681) (len:=2045) (m:=95) (pack:=0x1400004100005e0000f1000074000000000f0000000700007b004f0000100000007200009d000033001e000035003400005b00000089000000070000010000340000006700001a000002005f0000000500004e00003d00001c00000f000032) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h45056 : run 2048 st43008 = some st45056 := checkedPairEvent (st:=42811) (span:=2043) (lo:=85769) (len:=2046) (m:=78) (pack:=0x5e000084000000210000006100007c00005800001900004c0000002e0000002100003500f200001900004c0000170000430000006000003300620000003d000022000000e7000072000000240028) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h45056 : run 2048 st43008 = some st45056 := checkedBothPairEvent (st:=42811) (span:=2043) (lo:=85769) (len:=2046) (m:=78) (pack:=0x5e000084000000210000006100007c00005800001900004c0000002e0000002100003500f200001900004c0000170000430000006000003300620000003d000022000000e7000072000000240028) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h47104 : run 2048 st45056 = some st47104 := checkedPairEvent (st:=44853) (span:=2045) (lo:=89859) (len:=2045) (m:=63) (pack:=0xa70000640000a70000070000000b00540000f100007700009d004600002800004f00002600001900005000008500007e00510000a70000600000000b000008) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h47104 : run 2048 st45056 = some st47104 := checkedBothPairEvent (st:=44853) (span:=2045) (lo:=89859) (len:=2045) (m:=63) (pack:=0xa70000640000a70000070000000b00540000f100007700009d004600002800004f00002600001900005000008500007e00510000a70000600000000b000008) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h49152 : run 2048 st47104 = some st49152 := checkedPairEvent (st:=46897) (span:=2044) (lo:=93947) (len:=2046) (m:=95) (pack:=0x21006900004000005a00000f00000057000000fb002e00001500004b000000170000160000008d000085000046000047003300009800001a0000290000005800004f00004c0000000600002800002000000300380000000032000000110014) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h49152 : run 2048 st47104 = some st49152 := checkedBothPairEvent (st:=46897) (span:=2044) (lo:=93947) (len:=2046) (m:=95) (pack:=0x21006900004000005a00000f00000057000000fb002e00001500004b000000170000160000008d000085000046000047003300009800001a0000290000005800004f00004c0000000600002800002000000300380000000032000000110014) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h51200 : run 2048 st49152 = some st51200 := checkedPairEvent (st:=48940) (span:=2045) (lo:=98037) (len:=2047) (m:=79) (pack:=0x360000006100001b0029000000c40000f90000007b000011000a004f000057000000620000170000170000010000a30000840030002e00000000004d0000002200005200002f0000006b0000850000) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h51200 : run 2048 st49152 = some st51200 := checkedBothPairEvent (st:=48940) (span:=2045) (lo:=98037) (len:=2047) (m:=79) (pack:=0x360000006100001b0029000000c40000f90000007b000011000a004f000057000000620000170000170000010000a30000840030002e00000000004d0000002200005200002f0000006b0000850000) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h53248 : run 2048 st51200 = some st53248 := checkedPairEvent (st:=50984) (span:=2044) (lo:=102129) (len:=2046) (m:=119) (pack:=0xc0000060000001000004900003600002e0000000000000048000d00008400003c0000001800000b00cb0000002a0000030000770000150038000000070000b200000003005300001b0000a800002b00003e001e0000000000000800001e00000300002900001900004000001700005800006100000017) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h53248 : run 2048 st51200 = some st53248 := checkedBothPairEvent (st:=50984) (span:=2044) (lo:=102129) (len:=2046) (m:=119) (pack:=0xc0000060000001000004900003600002e0000000000000048000d00008400003c0000001800000b00cb0000002a0000030000770000150038000000070000b200000003005300001b0000a800002b00003e001e0000000000000800001e00000300002900001900004000001700005800006100000017) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h55296 : run 2048 st53248 = some st55296 := checkedPairEvent (st:=53027) (span:=2044) (lo:=106219) (len:=2046) (m:=81) (pack:=0x280000004f0000110000070000005700000083001c003d00000f0000006a000046000000330000980000450000005a00b500000300001a004e009000000061002a00000047002f00005e0000007200005e) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h55296 : run 2048 st53248 = some st55296 := checkedBothPairEvent (st:=53027) (span:=2044) (lo:=106219) (len:=2046) (m:=81) (pack:=0x280000004f0000110000070000005700000083001c003d00000f0000006a000046000000330000980000450000005a00b500000300001a004e009000000061002a00000047002f00005e0000007200005e) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h57344 : run 2048 st55296 = some st57344 := checkedPairEvent (st:=55070) (span:=2046) (lo:=110309) (len:=2047) (m:=95) (pack:=0x1900000007000000330000470017000000070000004600000e0000000073000009000f0000640000710000570000000700000057000000a70000000200003800000008000006001e0000280000f100008500006100007400190000150000f0) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h57344 : run 2048 st55296 = some st57344 := checkedBothPairEvent (st:=55070) (span:=2046) (lo:=110309) (len:=2047) (m:=95) (pack:=0x1900000007000000330000470017000000070000004600000e0000000073000009000f0000640000710000570000000700000057000000a70000000200003800000008000006001e0000280000f100008500006100007400190000150000f0) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h59392 : run 2048 st57344 = some st59392 := checkedPairEvent (st:=57115) (span:=2046) (lo:=114401) (len:=2047) (m:=88) (pack:=0xa00000058000028000000e1000030001e0000850000850000070000003c0000002100001d0000003500004a0000100000005c00310000ba000006000000070000006d0000390000001700008700003400002300b2000050) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h59392 : run 2048 st57344 = some st59392 := checkedBothPairEvent (st:=57115) (span:=2046) (lo:=114401) (len:=2047) (m:=88) (pack:=0xa00000058000028000000e1000030001e0000850000850000070000003c0000002100001d0000003500004a0000100000005c00310000ba000006000000070000006d0000390000001700008700003400002300b2000050) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h61440 : run 2048 st59392 = some st61440 := checkedPairEvent (st:=59160) (span:=2044) (lo:=118493) (len:=2046) (m:=86) (pack:=0x2000000003d0000070000003c00007d00000061000000040000000f003600005000001900008500570000001000003600008c0000002a00002d008d00310000f60000f1000008003f00000900001f0000000f00008c) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h61440 : run 2048 st59392 = some st61440 := checkedBothPairEvent (st:=59160) (span:=2044) (lo:=118493) (len:=2046) (m:=86) (pack:=0x2000000003d0000070000003c00007d00000061000000040000000f003600005000001900008500570000001000003600008c0000002a00002d008d00310000f60000f1000008003f00000900001f0000000f00008c) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h63488 : run 2048 st61440 = some st63488 := checkedPairEvent (st:=61203) (span:=2044) (lo:=122583) (len:=2047) (m:=72) (pack:=0x3400003b000036000085000012000f000000740000570000bd000095000000830000070000002d0000005e0000006000009300ba00006800000010001900000300009b0062000015) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h63488 : run 2048 st61440 = some st63488 := checkedBothPairEvent (st:=61203) (span:=2044) (lo:=122583) (len:=2047) (m:=72) (pack:=0x3400003b000036000085000012000f000000740000570000bd000095000000830000070000002d0000005e0000006000009300ba00006800000010001900000300009b0062000015) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h65536 : run 2048 st63488 = some st65536 := checkedPairEvent (st:=63246) (span:=2046) (lo:=126675) (len:=2046) (m:=82) (pack:=0x27000028000054000035006000001f0000850000f10000170000010000220000004d0000001000003000650000003e006a0000c20000130000180000c5009700000700006700000014000018000034000012) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h65536 : run 2048 st63488 = some st65536 := checkedBothPairEvent (st:=63246) (span:=2046) (lo:=126675) (len:=2046) (m:=82) (pack:=0x27000028000054000035006000001f0000850000f10000170000010000220000004d0000001000003000650000003e006a0000c20000130000180000c5009700000700006700000014000018000034000012) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h67584 : run 2048 st65536 = some st67584 := checkedPairEvent (st:=65291) (span:=2046) (lo:=130765) (len:=2047) (m:=69) (pack:=0x53001200004aff0000490000070000002f0000002d0000c7002a0000610000002100002300000046008500003c0000000000680000008500460000850000bb000034000034) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h67584 : run 2048 st65536 = some st67584 := checkedBothPairEvent (st:=65291) (span:=2046) (lo:=130765) (len:=2047) (m:=69) (pack:=0x53001200004aff0000490000070000002f0000002d0000c7002a0000610000002100002300000046008500003c0000000000680000008500460000850000bb000034000034) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h69632 : run 2048 st67584 = some st69632 := checkedPairEvent (st:=67336) (span:=2046) (lo:=134857) (len:=2047) (m:=76) (pack:=0x450000f10000460000003c0000b90000001000140000090000000300000a00003800000000460000006fff00004800007300110008000e00000062000072000000750000009d000065000009) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h69632 : run 2048 st67584 = some st69632 := checkedBothPairEvent (st:=67336) (span:=2046) (lo:=134857) (len:=2047) (m:=76) (pack:=0x450000f10000460000003c0000b90000001000140000090000000300000a00003800000000460000006fff00004800007300110008000e00000062000072000000750000009d000065000009) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h71680 : run 2048 st69632 = some st71680 := checkedPairEvent (st:=69381) (span:=2046) (lo:=138949) (len:=2047) (m:=80) (pack:=0xcf00002b00001a0000ad000c0000a00000004900001e0000970000d60000002f0000003000100000330000003300001a0000340000350000210000340000004600007c00000000050000bd001900003f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h71680 : run 2048 st69632 = some st71680 := checkedBothPairEvent (st:=69381) (span:=2046) (lo:=138949) (len:=2047) (m:=80) (pack:=0xcf00002b00001a0000ad000c0000a00000004900001e0000970000d60000002f0000003000100000330000003300001a0000340000350000210000340000004600007c00000000050000bd001900003f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h73728 : run 2048 st71680 = some st73728 := checkedPairEvent (st:=71426) (span:=2045) (lo:=143041) (len:=2047) (m:=85) (pack:=0x5400002900005c00d500001900000600000000a7000000080000170000008500006b00003d006200001000000094000012000016ff0000000f000035004f000028000600001f00000f0000002f0000008900000033) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h73728 : run 2048 st71680 = some st73728 := checkedBothPairEvent (st:=71426) (span:=2045) (lo:=143041) (len:=2047) (m:=85) (pack:=0x5400002900005c00d500001900000600000000a7000000080000170000008500006b00003d006200001000000094000012000016ff0000000f000035004f000028000600001f00000f0000002f0000008900000033) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h75776 : run 2048 st73728 = some st75776 := checkedPairEvent (st:=73470) (span:=2047) (lo:=147133) (len:=2047) (m:=70) (pack:=0x690000baff00004400002d00003c008400000060000000230000a700000004004f0000020000005c000092005a00006a00001900002b00000058000012000071000028000007) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h75776 : run 2048 st73728 = some st75776 := checkedBothPairEvent (st:=73470) (span:=2047) (lo:=147133) (len:=2047) (m:=70) (pack:=0x690000baff00004400002d00003c008400000060000000230000a700000004004f0000020000005c000092005a00006a00001900002b00000058000012000071000028000007) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h77824 : run 2048 st75776 = some st77824 := checkedPairEvent (st:=75516) (span:=2042) (lo:=151225) (len:=2046) (m:=91) (pack:=0x4500002a00002d00000004000000610000005700000047001000008e00000700000058000027ff00000400002d0000003100530000240079000039000017000061000000c400170000006200005800003c001c00070000000a) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h77824 : run 2048 st75776 = some st77824 := checkedBothPairEvent (st:=75516) (span:=2042) (lo:=151225) (len:=2046) (m:=91) (pack:=0x4500002a00002d00000004000000610000005700000047001000008e00000700000058000027ff00000400002d0000003100530000240079000039000017000061000000c400170000006200005800003c001c00070000000a) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h79872 : run 2048 st77824 = some st79872 := checkedPairEvent (st:=77557) (span:=2047) (lo:=155315) (len:=2046) (m:=79) (pack:=0x6500760000200000090000e600001000000800004e00001900003c000000b2000007000000020000070000410000007c000033000000f100007c000001000071000039003000005f0000000000cc00) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h79872 : run 2048 st77824 = some st79872 := checkedBothPairEvent (st:=77557) (span:=2047) (lo:=155315) (len:=2046) (m:=79) (pack:=0x6500760000200000090000e600001000000800004e00001900003c000000b2000007000000020000070000410000007c000033000000f100007c000001000071000039003000005f0000000000cc00) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h81920 : run 2048 st79872 = some st81920 := checkedPairEvent (st:=79603) (span:=2045) (lo:=159405) (len:=2047) (m:=79) (pack:=0x550000d400000a00002b00004d00001b000019000033002aff00008000006f00001f000000480000190000010056000024000e0000002b0000310000000100004e00004400005c004f0000150000eb) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h81920 : run 2048 st79872 = some st81920 := checkedBothPairEvent (st:=79603) (span:=2045) (lo:=159405) (len:=2047) (m:=79) (pack:=0x550000d400000a00002b00004d00001b000019000033002aff00008000006f00001f000000480000190000010056000024000e0000002b0000310000000100004e00004400005c004f0000150000eb) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h83968 : run 2048 st81920 = some st83968 := checkedPairEvent (st:=81647) (span:=2043) (lo:=163497) (len:=2047) (m:=89) (pack:=0x35000019000047002100008d00000016000080000078004200005000006200003b0000240000000c002100000000001000001d0000003000600000002200003d0000000bff000000006d0000380000002400cd000007000030) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h83968 : run 2048 st81920 = some st83968 := checkedBothPairEvent (st:=81647) (span:=2043) (lo:=163497) (len:=2047) (m:=89) (pack:=0x35000019000047002100008d00000016000080000078004200005000006200003b0000240000000c002100000000001000001d0000003000600000002200003d0000000bff000000006d0000380000002400cd000007000030) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h86016 : run 2048 st83968 = some st86016 := checkedPairEvent (st:=83689) (span:=2044) (lo:=167589) (len:=2047) (m:=87) (pack:=0x1a00002d00001b003b000000006f006c000011000000000092001300000000000e000000b200004600000033000082ff00005900150000520000001000005000190000730000000000c000000030000027000007000012) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h86016 : run 2048 st83968 = some st86016 := checkedBothPairEvent (st:=83689) (span:=2044) (lo:=167589) (len:=2047) (m:=87) (pack:=0x1a00002d00001b003b000000006f006c000011000000000092001300000000000e000000b200004600000033000082ff00005900150000520000001000005000190000730000000000c000000030000027000007000012) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h88064 : run 2048 st86016 = some st88064 := checkedPairEvent (st:=85732) (span:=2045) (lo:=171681) (len:=2047) (m:=76) (pack:=0x69009600008500000100003400009300000000220000440000eb002b000022000000600000bb00003400005200001700000cff00000b00000c00000003006600002b00000058000015000009) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h88064 : run 2048 st86016 = some st88064 := checkedBothPairEvent (st:=85732) (span:=2045) (lo:=171681) (len:=2047) (m:=76) (pack:=0x69009600008500000100003400009300000000220000440000eb002b000022000000600000bb00003400005200001700000cff00000b00000c00000003006600002b00000058000015000009) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h90112 : run 2048 st88064 = some st90112 := checkedPairEvent (st:=87776) (span:=2047) (lo:=175773) (len:=2047) (m:=87) (pack:=0x8f0000330000570000005a0000580010000000720000ab0000004300005800000010001900000c0000d10000000e00000057001200001a00bb0000c40000090000570000070000002f0000002500000006000028000033) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h90112 : run 2048 st88064 = some st90112 := checkedBothPairEvent (st:=87776) (span:=2047) (lo:=175773) (len:=2047) (m:=87) (pack:=0x8f0000330000570000005a0000580010000000720000ab0000004300005800000010001900000c0000d10000000e00000057001200001a00bb0000c40000090000570000070000002f0000002500000006000028000033) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h92160 : run 2048 st90112 = some st92160 := checkedPairEvent (st:=89822) (span:=2047) (lo:=179865) (len:=2047) (m:=91) (pack:=0x10000c3000000100000460000300000001d000000060000f100002800005b0000360019000060000000004300000061000034000000001700003f004500007b000000d50043000004000000930000000000002d00002f00000037) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h92160 : run 2048 st90112 = some st92160 := checkedBothPairEvent (st:=89822) (span:=2047) (lo:=179865) (len:=2047) (m:=91) (pack:=0x10000c3000000100000460000300000001d000000060000f100002800005b0000360019000060000000004300000061000034000000001700003f004500007b000000d50043000004000000930000000000002d00002f00000037) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h94208 : run 2048 st92160 = some st94208 := checkedPairEvent (st:=91868) (span:=2044) (lo:=183957) (len:=2047) (m:=98) (pack:=0x4c0000070000620000170000003d0000000300ae00004f0000610000000d000070000000c8000035002a0000001100000500000030000d00008400002100000062002000002d0000190000004d0000004500006100000000007b0000590010000018) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h94208 : run 2048 st92160 = some st94208 := checkedBothPairEvent (st:=91868) (span:=2044) (lo:=183957) (len:=2047) (m:=98) (pack:=0x4c0000070000620000170000003d0000000300ae00004f0000610000000d000070000000c8000035002a0000001100000500000030000d00008400002100000062002000002d0000190000004d0000004500006100000000007b0000590010000018) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h96256 : run 2048 st94208 = some st96256 := checkedPairEvent (st:=93911) (span:=2046) (lo:=188049) (len:=2047) (m:=84) (pack:=0x6000000070000aa0000110000d500001a0000570000000f00001b0033000071ff007300000600002f000000300000610000002100002a00000008000022001000006000002800000c00000096000000600000a5) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h96256 : run 2048 st94208 = some st96256 := checkedBothPairEvent (st:=93911) (span:=2046) (lo:=188049) (len:=2047) (m:=84) (pack:=0x6000000070000aa0000110000d500001a0000570000000f00001b0033000071ff007300000600002f000000300000610000002100002a00000008000022001000006000002800000c00000096000000600000a5) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h98304 : run 2048 st96256 = some st98304 := checkedPairEvent (st:=95956) (span:=2047) (lo:=192141) (len:=2047) (m:=99) (pack:=0x250000270000780000860000690000070000004e00002c006b00000e000000460000000f0000070000330000000700000007003400002a000000430000006b000000100000850000bc000014000039000016000000006b00002a00ab00005d00000015) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h98304 : run 2048 st96256 = some st98304 := checkedBothPairEvent (st:=95956) (span:=2047) (lo:=192141) (len:=2047) (m:=99) (pack:=0x250000270000780000860000690000070000004e00002c006b00000e000000460000000f0000070000330000000700000007003400002a000000430000006b000000100000850000bc000014000039000016000000006b00002a00ab00005d00000015) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h100352 : run 2048 st98304 = some st100352 := checkedPairEvent (st:=98002) (span:=2046) (lo:=196233) (len:=2048) (m:=60) (pack:=0x3ff00340000002a0000f100006100000005000060ff00003300002400b100004700005800003900004a00006a00007200000a000000550000570008) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h100352 : run 2048 st98304 = some st100352 := checkedBothPairEvent (st:=98002) (span:=2046) (lo:=196233) (len:=2048) (m:=60) (pack:=0x3ff00340000002a0000f100006100000005000060ff00003300002400b100004700005800003900004a00006a00007200000a000000550000570008) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h102400 : run 2048 st100352 = some st102400 := checkedPairEvent (st:=100047) (span:=2046) (lo:=200327) (len:=2047) (m:=68) (pack:=0x1b00730000000f0000330000000000b9000066007eff00000300003000003300008500000a00003000003d0000230000006f00660000070000c400007c0000008f000037) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h102400 : run 2048 st100352 = some st102400 := checkedBothPairEvent (st:=100047) (span:=2046) (lo:=200327) (len:=2047) (m:=68) (pack:=0x1b00730000000f0000330000000000b9000066007eff00000300003000003300008500000a00003000003d0000230000006f00660000070000c400007c0000008f000037) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h104448 : run 2048 st102400 = some st104448 := checkedPairEvent (st:=102092) (span:=2046) (lo:=204419) (len:=2047) (m:=79) (pack:=0xbf00002b00003500004e00000f0000000000050000290000c6000063005b00000300007c00007a000000240000d60000190000c1001400003e002b00006b00000e0000000900001800002100000098) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h104448 : run 2048 st102400 = some st104448 := checkedBothPairEvent (st:=102092) (span:=2046) (lo:=204419) (len:=2047) (m:=79) (pack:=0xbf00002b00003500004e00000f0000000000050000290000c6000063005b00000300007c00007a000000240000d60000190000c1001400003e002b00006b00000e0000000900001800002100000098) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h106496 : run 2048 st104448 = some st106496 := checkedPairEvent (st:=104137) (span:=2045) (lo:=208511) (len:=2047) (m:=79) (pack:=0x280000004600003d00003b0000b400003f00004c0000002bfe00002200003d003d0000009100000300003d006200005f00000000000e000000050000000000b50000e400090000000f000085000005) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h106496 : run 2048 st104448 = some st106496 := checkedBothPairEvent (st:=104137) (span:=2045) (lo:=208511) (len:=2047) (m:=79) (pack:=0x280000004600003d00003b0000b400003f00004c0000002bfe00002200003d003d0000009100000300003d006200005f00000000000e000000050000000000b50000e400090000000f000085000005) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h108544 : run 2048 st106496 = some st108544 := checkedPairEvent (st:=106181) (span:=2046) (lo:=212603) (len:=2047) (m:=79) (pack:=0xe200000005007c0000a00000220000002a0000360000170000200000002d000011000033000000a80000960002002c00000049000049000035001a000010000000210000f10000db00000000000053) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h108544 : run 2048 st106496 = some st108544 := checkedBothPairEvent (st:=106181) (span:=2046) (lo:=212603) (len:=2047) (m:=79) (pack:=0xe200000005007c0000a00000220000002a0000360000170000200000002d000011000033000000a80000960002002c00000049000049000035001a000010000000210000f10000db00000000000053) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h110592 : run 2048 st108544 = some st110592 := checkedPairEvent (st:=108226) (span:=2046) (lo:=216695) (len:=2047) (m:=56) (pack:=0x38000060000000ff001f00007c00002100000023008e000010000013ff00007f00008b00c00000850000190000009300000000003d00007d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h110592 : run 2048 st108544 = some st110592 := checkedBothPairEvent (st:=108226) (span:=2046) (lo:=216695) (len:=2047) (m:=56) (pack:=0x38000060000000ff001f00007c00002100000023008e000010000013ff00007f00008b00c00000850000190000009300000000003d00007d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h112640 : run 2048 st110592 = some st112640 := checkedPairEvent (st:=110271) (span:=2046) (lo:=220787) (len:=2047) (m:=86) (pack:=0x320000610000001c00005500008500002d00005f0000001a00180000002b0004000000360000000f00007b000000640000200000000600003500004e0000a800001200003300001900005800001a00cd0000850000b9) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h112640 : run 2048 st110592 = some st112640 := checkedBothPairEvent (st:=110271) (span:=2046) (lo:=220787) (len:=2047) (m:=86) (pack:=0x320000610000001c00005500008500002d00005f0000001a00180000002b0004000000360000000f00007b000000640000200000000600003500004e0000a800001200003300001900005800001a00cd0000850000b9) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h114688 : run 2048 st112640 = some st114688 := checkedPairEvent (st:=112316) (span:=2047) (lo:=224879) (len:=2048) (m:=89) (pack:=0x2d00007e0000050000720000007c00003c000000ba00002d000000002f000000360000a5001d000000180000004300000036000085000006000000d90000000c000072006200000022000022000000a8001000000007000002) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h114688 : run 2048 st112640 = some st114688 := checkedBothPairEvent (st:=112316) (span:=2047) (lo:=224879) (len:=2048) (m:=89) (pack:=0x2d00007e0000050000720000007c00003c000000ba00002d000000002f000000360000a5001d000000180000004300000036000085000006000000d90000000c000072006200000022000022000000a8001000000007000002) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h116736 : run 2048 st114688 = some st116736 := checkedPairEvent (st:=114362) (span:=2045) (lo:=228973) (len:=2047) (m:=87) (pack:=0x43000000f000003a0000370000290000c50000003000001400001a0049000006000e00000000630030000000470000110000de00008500005000000e000000b10000002e00000c000900007600003b0000000e00000019) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h116736 : run 2048 st114688 = some st116736 := checkedBothPairEvent (st:=114362) (span:=2045) (lo:=228973) (len:=2047) (m:=87) (pack:=0x43000000f000003a0000370000290000c50000003000001400001a0049000006000e00000000630030000000470000110000de00008500005000000e000000b10000002e00000c000900007600003b0000000e00000019) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h118784 : run 2048 st116736 = some st118784 := checkedPairEvent (st:=116406) (span:=2046) (lo:=233065) (len:=2047) (m:=85) (pack:=0xf0000190000002b000018000000610000000600002800009400003100002b000000940000000000ed0000003b007800004c0000001b00004500006100000007000000c300003500005500000064004800002a0070) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h118784 : run 2048 st116736 = some st118784 := checkedBothPairEvent (st:=116406) (span:=2046) (lo:=233065) (len:=2047) (m:=85) (pack:=0xf0000190000002b000018000000610000000600002800009400003100002b000000940000000000ed0000003b007800004c0000001b00004500006100000007000000c300003500005500000064004800002a0070) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h120832 : run 2048 st118784 = some st120832 := checkedPairEvent (st:=118451) (span:=2045) (lo:=237157) (len:=2048) (m:=65) (pack:=0x120000003f005300005600970000000000300000620000c20000970000004d0000000700003e00e50000410000000f0000770000b90000cb000007000000890006) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h120832 : run 2048 st118784 = some st120832 := checkedBothPairEvent (st:=118451) (span:=2045) (lo:=237157) (len:=2048) (m:=65) (pack:=0x120000003f005300005600970000000000300000620000c20000970000004d0000000700003e00e50000410000000f0000770000b90000cb000007000000890006) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h122880 : run 2048 st120832 = some st122880 := checkedPairEvent (st:=120495) (span:=2047) (lo:=241251) (len:=2047) (m:=85) (pack:=0x1f0000006e0000000b003400004f0000a000000f0000007300002b000000a800001a00610000000000d30023000000070000004d0000002b0000f10000450000005800000d00005d00008400002b00000006000018) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h122880 : run 2048 st120832 = some st122880 := checkedBothPairEvent (st:=120495) (span:=2047) (lo:=241251) (len:=2047) (m:=85) (pack:=0x1f0000006e0000000b003400004f0000a000000f0000007300002b000000a800001a00610000000000d30023000000070000004d0000002b0000f10000450000005800000d00005d00008400002b00000006000018) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h124928 : run 2048 st122880 = some st124928 := checkedPairEvent (st:=122541) (span:=2047) (lo:=245343) (len:=2047) (m:=65) (pack:=0xb2000024006f000000dd00003900007300000030000058ff00000f00000023000020007e0000170000010000230000480000001500007c000000720000d7000053) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h124928 : run 2048 st122880 = some st124928 := checkedBothPairEvent (st:=122541) (span:=2047) (lo:=245343) (len:=2047) (m:=65) (pack:=0xb2000024006f000000dd00003900007300000030000058ff00000f00000023000020007e0000170000010000230000480000001500007c000000720000d7000053) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h126976 : run 2048 st124928 = some st126976 := checkedPairEvent (st:=124587) (span:=2046) (lo:=249435) (len:=2047) (m:=80) (pack:=0x1700003100003b000000060000370039009c00008500009d0000520000a90000d10000001500003e002b00002500000030000097000085000035002e0000002f00000021000000004d0000004f000009) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h126976 : run 2048 st124928 = some st126976 := checkedBothPairEvent (st:=124587) (span:=2046) (lo:=249435) (len:=2047) (m:=80) (pack:=0x1700003100003b000000060000370039009c00008500009d0000520000a90000d10000001500003e002b00002500000030000097000085000035002e0000002f00000021000000004d0000004f000009) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h129024 : run 2048 st126976 = some st129024 := checkedPairEvent (st:=126632) (span:=2047) (lo:=253527) (len:=2048) (m:=87) (pack:=0x3b00003d0000100000100000007c004600008a00002c00004e00004b00003d000007000000e70000220000000c00004000000f0000005000000e0000003900ad00000007000000060000f100001000000022008600007a) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h129024 : run 2048 st126976 = some st129024 := checkedBothPairEvent (st:=126632) (span:=2047) (lo:=253527) (len:=2048) (m:=87) (pack:=0x3b00003d0000100000100000007c004600008a00002c00004e00004b00003d000007000000e70000220000000c00004000000f0000005000000e0000003900ad00000007000000060000f100001000000022008600007a) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h131072 : run 2048 st129024 = some st131072 := checkedPairEvent (st:=128678) (span:=2047) (lo:=257621) (len:=2046) (m:=80) (pack:=0x29000035000010000000100000001f00007e0000470000000700008500007b00000058000019000023000017000000c0ff0000002d003800006e00005000008400003b00002e00004f0000190000007f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h131072 : run 2048 st129024 = some st131072 := checkedBothPairEvent (st:=128678) (span:=2047) (lo:=257621) (len:=2046) (m:=80) (pack:=0x29000035000010000000100000001f00007e0000470000000700008500007b00000058000019000023000017000000c0ff0000002d003800006e00005000008400003b00002e00004f0000190000007f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h133120 : run 2048 st131072 = some st133120 := checkedPairEvent (st:=130724) (span:=2047) (lo:=261711) (len:=2048) (m:=61) (pack:=0x9b0000060000007b00300000050000f1003400001f0000d000004d00003600008d00000000005e0000002b000009002a0000f2000000a80000f100001b) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h133120 : run 2048 st131072 = some st133120 := checkedBothPairEvent (st:=130724) (span:=2047) (lo:=261711) (len:=2048) (m:=61) (pack:=0x9b0000060000007b00300000050000f1003400001f0000d000004d00003600008d00000000005e0000002b000009002a0000f2000000a80000f100001b) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h135168 : run 2048 st133120 = some st135168 := checkedPairEvent (st:=132770) (span:=2045) (lo:=265805) (len:=2047) (m:=74) (pack:=0xb800000050003300001100008500002200006200006900006d0000050000000029000008004600002c000033000000a800004800370000001600003b0000e10000b100006b0000440010) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h135168 : run 2048 st133120 = some st135168 := checkedBothPairEvent (st:=132770) (span:=2045) (lo:=265805) (len:=2047) (m:=74) (pack:=0xb800000050003300001100008500002200006200006900006d0000050000000029000008004600002c000033000000a800004800370000001600003b0000e10000b100006b0000440010) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h137216 : run 2048 st135168 = some st137216 := checkedPairEvent (st:=134814) (span:=2047) (lo:=269897) (len:=2047) (m:=88) (pack:=0x500000004d0000001100002f001500003400000000100000690000580000850000de00000010000004ff0000000700000003000060001e00000068000000450000005e000000470000007b0000000700008a00006500000b) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h137216 : run 2048 st135168 = some st137216 := checkedBothPairEvent (st:=134814) (span:=2047) (lo:=269897) (len:=2047) (m:=88) (pack:=0x500000004d0000001100002f001500003400000000100000690000580000850000de00000010000004ff0000000700000003000060001e00000068000000450000005e000000470000007b0000000700008a00006500000b) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h139264 : run 2048 st137216 = some st139264 := checkedPairEvent (st:=136860) (span:=2045) (lo:=273989) (len:=2048) (m:=83) (pack:=0x8a00001900000900b10000500000da0000001d0000004500005b00001e0000005b003b0000004500000e00000000006100060000000700004f000000f10000180000150000003700003100530000df00000007) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h139264 : run 2048 st137216 = some st139264 := checkedBothPairEvent (st:=136860) (span:=2045) (lo:=273989) (len:=2048) (m:=83) (pack:=0x8a00001900000900b10000500000da0000001d0000004500005b00001e0000005b003b0000004500000e00000000006100060000000700004f000000f10000180000150000003700003100530000df00000007) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h141312 : run 2048 st139264 = some st141312 := checkedPairEvent (st:=138904) (span:=2049) (lo:=278083) (len:=2047) (m:=56) (pack:=0x6a000600000000000f00009700006f0000f50000f1000085000028000063006300007b0000004cff00003400003e0000380000000b000082) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h141312 : run 2048 st139264 = some st141312 := checkedBothPairEvent (st:=138904) (span:=2049) (lo:=278083) (len:=2047) (m:=56) (pack:=0x6a000600000000000f00009700006f0000f50000f1000085000028000063006300007b0000004cff00003400003e0000380000000b000082) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h143360 : run 2048 st141312 = some st143360 := checkedPairEvent (st:=140952) (span:=2047) (lo:=282175) (len:=2048) (m:=64) (pack:=0x1500f000006a00001900000d00000036000000620000440000b2000058000007000000a7002400002a0000007b0000490000180000850000bb000034000010ff) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h143360 : run 2048 st141312 = some st143360 := checkedBothPairEvent (st:=140952) (span:=2047) (lo:=282175) (len:=2048) (m:=64) (pack:=0x1500f000006a00001900000d00000036000000620000440000b2000058000007000000a7002400002a0000007b0000490000180000850000bb000034000010ff) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h145408 : run 2048 st143360 = some st145408 := checkedPairEvent (st:=142998) (span:=2046) (lo:=286269) (len:=2047) (m:=71) (pack:=0x5e0000850000f10000280000000000580000220000004600000000002e00003700007b00110000001000000800cd0000850000c40000002a00000f00009000007b000000590057) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h145408 : run 2048 st143360 = some st145408 := checkedBothPairEvent (st:=142998) (span:=2046) (lo:=286269) (len:=2047) (m:=71) (pack:=0x5e0000850000f10000280000000000580000220000004600000000002e00003700007b00110000001000000800cd0000850000c40000002a00000f00009000007b000000590057) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h147456 : run 2048 st145408 = some st147456 := checkedPairEvent (st:=145043) (span:=2048) (lo:=290361) (len:=2047) (m:=76) (pack:=0x7a0000a4000017000000460000bb00003400002a000000570000007800790000190000b1000000c40000006900008e00002f0000002f00004f000034000042002e000000070000000c000007) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h147456 : run 2048 st145408 = some st147456 := checkedBothPairEvent (st:=145043) (span:=2048) (lo:=290361) (len:=2047) (m:=76) (pack:=0x7a0000a4000017000000460000bb00003400002a000000570000007800790000190000b1000000c40000006900008e00002f0000002f00004f000034000042002e000000070000000c000007) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h149504 : run 2048 st147456 = some st149504 := checkedPairEvent (st:=147090) (span:=2046) (lo:=294453) (len:=2048) (m:=87) (pack:=0x380000190000002a0000004e00001b0000440000001700000000140000001e00002b008500008a000031000f000000060000de0000001fff0000a90000004500006b00001800001f00002e00003c0000001a00b2000012) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h149504 : run 2048 st147456 = some st149504 := checkedBothPairEvent (st:=147090) (span:=2046) (lo:=294453) (len:=2048) (m:=87) (pack:=0x380000190000002a0000004e00001b0000440000001700000000140000001e00002b008500008a000031000f000000060000de0000001fff0000a90000004500006b00001800001f00002e00003c0000001a00b2000012) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h151552 : run 2048 st149504 = some st151552 := checkedPairEvent (st:=149135) (span:=2046) (lo:=298547) (len:=2048) (m:=79) (pack:=0x18000036000000b8000019000022000000450000a600001c00000010000b00000c00008600009b00390000210000006100007c00740000600000470000240084000900004f00003400002b0000008b) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h151552 : run 2048 st149504 = some st151552 := checkedBothPairEvent (st:=149135) (span:=2046) (lo:=298547) (len:=2048) (m:=79) (pack:=0x18000036000000b8000019000022000000450000a600001c00000010000b00000c00008600009b00390000210000006100007c00740000600000470000240084000900004f00003400002b0000008b) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h153600 : run 2048 st151552 = some st153600 := checkedPairEvent (st:=151180) (span:=2045) (lo:=302641) (len:=2047) (m:=75) (pack:=0x3400002d000010000000210000de00000051007b0000f100004400009900009800004600230000210000007d000049000003000006006300003c0000004500001b00006500002f00000040) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h153600 : run 2048 st151552 = some st153600 := checkedBothPairEvent (st:=151180) (span:=2045) (lo:=302641) (len:=2047) (m:=75) (pack:=0x3400002d000010000000210000de00000051007b0000f100004400009900009800004600230000210000007d000049000003000006006300003c0000004500001b00006500002f00000040) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h155648 : run 2048 st153600 = some st155648 := checkedPairEvent (st:=153224) (span:=2046) (lo:=306733) (len:=2047) (m:=96) (pack:=0x1d000000070000a80000000d00003d003e000014000000620000300000c50000004600001a00001900a000003c0000003a000026000007000000570000006800000011002c00001b000030000000610000008d0000680000001a000046000046) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h155648 : run 2048 st153600 = some st155648 := checkedBothPairEvent (st:=153224) (span:=2046) (lo:=306733) (len:=2047) (m:=96) (pack:=0x1d000000070000a80000000d00003d003e000014000000620000300000c50000004600001a00001900a000003c0000003a000026000007000000570000006800000011002c00001b000030000000610000008d0000680000001a000046000046) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h157696 : run 2048 st155648 = some st157696 := checkedPairEvent (st:=155269) (span:=2047) (lo:=310825) (len:=2048) (m:=64) (pack:=0x58000008002e0000170000a70000006a0000110000b20000e700006200007200000078003300002f00000083ff00006a0000340000170000360000100000004b) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h157696 : run 2048 st155648 = some st157696 := checkedBothPairEvent (st:=155269) (span:=2047) (lo:=310825) (len:=2048) (m:=64) (pack:=0x58000008002e0000170000a70000006a0000110000b20000e700006200007200000078003300002f00000083ff00006a0000340000170000360000100000004b) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h159744 : run 2048 st157696 = some st159744 := checkedPairEvent (st:=157315) (span:=2048) (lo:=314919) (len:=2048) (m:=81) (pack:=0x200004f00003c000000610000b20000000f0000050000090000680000bd0000350000ba00001200290000000100009400000dff00004d0000000a0000a20000002f0000003c0000002200009400000002) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h159744 : run 2048 st157696 = some st159744 := checkedBothPairEvent (st:=157315) (span:=2048) (lo:=314919) (len:=2048) (m:=81) (pack:=0x200004f00003c000000610000b20000000f0000050000090000680000bd0000350000ba00001200290000000100009400000dff00004d0000000a0000a20000002f0000003c0000002200009400000002) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h161792 : run 2048 st159744 = some st161792 := checkedPairEvent (st:=159362) (span:=2046) (lo:=319013) (len:=2047) (m:=81) (pack:=0x320000130000700000f10000070000004800002e000000750000001800000061003400001b00003300002d0000a8004aff0000620000002f0000001d000070000001000000008c00000006006200000005) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h161792 : run 2048 st159744 = some st161792 := checkedBothPairEvent (st:=159362) (span:=2046) (lo:=319013) (len:=2047) (m:=81) (pack:=0x320000130000700000f10000070000004800002e000000750000001800000061003400001b00003300002d0000a8004aff0000620000002f0000001d000070000001000000008c00000006006200000005) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h163840 : run 2048 st161792 = some st163840 := checkedPairEvent (st:=161407) (span:=2045) (lo:=323105) (len:=2047) (m:=77) (pack:=0x2300004e0000760000330000f5000029003c000019000061000000060000440000ab000011000c00000c000000aa000000930000008e0000030000a80000000a001b000086001b00001700006e) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h163840 : run 2048 st161792 = some st163840 := checkedBothPairEvent (st:=161407) (span:=2045) (lo:=323105) (len:=2047) (m:=77) (pack:=0x2300004e0000760000330000f5000029003c000019000061000000060000440000ab000011000c00000c000000aa000000930000008e0000030000a80000000a001b000086001b00001700006e) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h165888 : run 2048 st163840 = some st165888 := checkedPairEvent (st:=163451) (span:=2046) (lo:=327197) (len:=2048) (m:=99) (pack:=0x2700000e000000002200008500001a0000001d00002b007b00001f0000070000260000004100001900002b0000005800003e00600000340000f100008500001a004500000011002500001f00004b0000003700007b0000001100006000003c00000035) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h165888 : run 2048 st163840 = some st165888 := checkedBothPairEvent (st:=163451) (span:=2046) (lo:=327197) (len:=2048) (m:=99) (pack:=0x2700000e000000002200008500001a0000001d00002b007b00001f0000070000260000004100001900002b0000005800003e00600000340000f100008500001a004500000011002500001f00004b0000003700007b0000001100006000003c00000035) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h167936 : run 2048 st165888 = some st167936 := checkedPairEvent (st:=165496) (span:=2046) (lo:=331291) (len:=2048) (m:=66) (pack:=0x4700a00000002a0000100000007200008d0000005c00000300005f000000c60000d500003900190000670025000001ff000000f10000520000030000000700000030) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h167936 : run 2048 st165888 = some st167936 := checkedBothPairEvent (st:=165496) (span:=2046) (lo:=331291) (len:=2048) (m:=66) (pack:=0x4700a00000002a0000100000007200008d0000005c00000300005f000000c60000d500003900190000670025000001ff000000f10000520000030000000700000030) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h169984 : run 2048 st167936 = some st169984 := checkedPairEvent (st:=167541) (span:=2047) (lo:=335385) (len:=2047) (m:=60) (pack:=0x10000d60000f100008500000600001200000f000000a700003600005a00200000005800005b0000af0000c600008c00240000440000a90000000048) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h169984 : run 2048 st167936 = some st169984 := checkedBothPairEvent (st:=167541) (span:=2047) (lo:=335385) (len:=2047) (m:=60) (pack:=0x10000d60000f100008500000600001200000f000000a700003600005a00200000005800005b0000af0000c600008c00240000440000a90000000048) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h172032 : run 2048 st169984 = some st172032 := checkedPairEvent (st:=169587) (span:=2048) (lo:=339477) (len:=2048) (m:=63) (pack:=0xef00006a0000190000f100003500480000002000001100002f0000ad0000de0000006200008700001f00001000003c00006b000000440000001900002100ce) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h172032 : run 2048 st169984 = some st172032 := checkedBothPairEvent (st:=169587) (span:=2048) (lo:=339477) (len:=2048) (m:=63) (pack:=0xef00006a0000190000f100003500480000002000001100002f0000ad0000de0000006200008700001f00001000003c00006b000000440000001900002100ce) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h174080 : run 2048 st172032 = some st174080 := checkedPairEvent (st:=171634) (span:=2046) (lo:=343571) (len:=2048) (m:=63) (pack:=0x480000c200004900001a0034000084000021000000ac00001100000c000016ff000000e700008600460000000600000f005a00003500008f0000cb00000002) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h174080 : run 2048 st172032 = some st174080 := checkedBothPairEvent (st:=171634) (span:=2046) (lo:=343571) (len:=2048) (m:=63) (pack:=0x480000c200004900001a0034000084000021000000ac00001100000c000016ff000000e700008600460000000600000f005a00003500008f0000cb00000002) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h176128 : run 2048 st174080 = some st176128 := checkedPairEvent (st:=173679) (span:=2046) (lo:=347665) (len:=2047) (m:=84) (pack:=0xc00002700220000002f000000680000003d000004001400006500008a0000c200003e0000002300007600000028000069000044000013002b0000060000002b00007b00000007000057000000970000f7000053) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h176128 : run 2048 st174080 = some st176128 := checkedBothPairEvent (st:=173679) (span:=2046) (lo:=347665) (len:=2047) (m:=84) (pack:=0xc00002700220000002f000000680000003d000004001400006500008a0000c200003e0000002300007600000028000069000044000013002b0000060000002b00007b00000007000057000000970000f7000053) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h178176 : run 2048 st176128 = some st178176 := checkedPairEvent (st:=175724) (span:=2048) (lo:=351757) (len:=2047) (m:=52) (pack:=0x8700001dff00007c0000f100004600003000c20000003b00002000000000006800000057000000cf00004400006e000081000079) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h178176 : run 2048 st176128 = some st178176 := checkedBothPairEvent (st:=175724) (span:=2048) (lo:=351757) (len:=2047) (m:=52) (pack:=0x8700001dff00007c0000f100004600003000c20000003b00002000000000006800000057000000cf00004400006e000081000079) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h180224 : run 2048 st178176 = some st180224 := checkedPairEvent (st:=177771) (span:=2045) (lo:=355849) (len:=2048) (m:=66) (pack:=0x10000e00000b2000031000000480000240033000015000071ff005c0000c40000002a000036000018001900005000000e0000008e00003e000e000000c50000003f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h180224 : run 2048 st178176 = some st180224 := checkedBothPairEvent (st:=177771) (span:=2045) (lo:=355849) (len:=2048) (m:=66) (pack:=0x10000e00000b2000031000000480000240033000015000071ff005c0000c40000002a000036000018001900005000000e0000008e00003e000e000000c50000003f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h182272 : run 2048 st180224 = some st182272 := checkedPairEvent (st:=179815) (span:=2048) (lo:=359943) (len:=2048) (m:=76) (pack:=0x300000000000f00003600004d00002a0000000800a00000190000350000f60000d0000010000000de00008500000000180000210000003c006b00000008000054000000c8000000010000d8) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h182272 : run 2048 st180224 = some st182272 := checkedBothPairEvent (st:=179815) (span:=2048) (lo:=359943) (len:=2048) (m:=76) (pack:=0x300000000000f00003600004d00002a0000000800a00000190000350000f60000d0000010000000de00008500000000180000210000003c006b00000008000054000000c8000000010000d8) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h184320 : run 2048 st182272 = some st184320 := checkedPairEvent (st:=181862) (span:=2049) (lo:=364037) (len:=2047) (m:=79) (pack:=0x7d000006000000720000000700003d0000003c00003f00003c0000000f00008500003400004f000049000016000000060000340000560000750000004e00002800000036000000150000c5ff0000da) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h184320 : run 2048 st182272 = some st184320 := checkedBothPairEvent (st:=181862) (span:=2049) (lo:=364037) (len:=2047) (m:=79) (pack:=0x7d000006000000720000000700003d0000003c00003f00003c0000000f00008500003400004f000049000016000000060000340000560000750000004e00002800000036000000150000c5ff0000da) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h186368 : run 2048 st184320 = some st186368 := checkedPairEvent (st:=183910) (span:=2046) (lo:=368129) (len:=2048) (m:=84) (pack:=0xa500000018ff00001000060000c50010000006000000005cff0000006200001700001a00006b008500003400004f0000100000002e000000000000005e0000004800003100000c002a0000450000002500000004) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h186368 : run 2048 st184320 = some st186368 := checkedBothPairEvent (st:=183910) (span:=2046) (lo:=368129) (len:=2048) (m:=84) (pack:=0xa500000018ff00001000060000c50010000006000000005cff0000006200001700001a00006b008500003400004f0000100000002e000000000000005e0000004800003100000c002a0000450000002500000004) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h188416 : run 2048 st186368 = some st188416 := checkedPairEvent (st:=185955) (span:=2046) (lo:=372223) (len:=2048) (m:=75) (pack:=0x2b000000300000490000160000004d001400000067ff0000570000009700001900001900004f00003b0000b4000010000000610066000100007f0000060000007c0000a800000046000028) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h188416 : run 2048 st186368 = some st188416 := checkedBothPairEvent (st:=185955) (span:=2046) (lo:=372223) (len:=2048) (m:=75) (pack:=0x2b000000300000490000160000004d001400000067ff0000570000009700001900001900004f00003b0000b4000010000000610066000100007f0000060000007c0000a800000046000028) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h190464 : run 2048 st188416 = some st190464 := checkedPairEvent (st:=188000) (span:=2047) (lo:=376317) (len:=2047) (m:=92) (pack:=0xa00004600006a0000610000002100003f00006800000000000021000001000038000000840000220000100000e80000001100000c000025003100800000440000002f0000300000006400002000000001000052ff00000032000048) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h190464 : run 2048 st188416 = some st190464 := checkedBothPairEvent (st:=188000) (span:=2047) (lo:=376317) (len:=2047) (m:=92) (pack:=0xa00004600006a0000610000002100003f00006800000000000021000001000038000000840000220000100000e80000001100000c000025003100800000440000002f0000300000006400002000000001000052ff00000032000048) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h192512 : run 2048 st190464 = some st192512 := checkedPairEvent (st:=190046) (span:=2046) (lo:=380409) (len:=2048) (m:=74) (pack:=0xc0000c600004f000010000000de00001d000066000000580000009600001500008a00ad00000c00008500003b00000000b20000430000002f000000390000005100450000000f000033) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h192512 : run 2048 st190464 = some st192512 := checkedBothPairEvent (st:=190046) (span:=2046) (lo:=380409) (len:=2048) (m:=74) (pack:=0xc0000c600004f000010000000de00001d000066000000580000009600001500008a00ad00000c00008500003b00000000b20000430000002f000000390000005100450000000f000033) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h194560 : run 2048 st192512 = some st194560 := checkedPairEvent (st:=192091) (span:=2045) (lo:=384503) (len:=2048) (m:=70) (pack:=0x9900004e007e000007000069000000190000fa00000032000000070000003c0000f10000840000001900001400000030006000000011006a0000100000080000f1000070004e) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h194560 : run 2048 st192512 = some st194560 := checkedBothPairEvent (st:=192091) (span:=2045) (lo:=384503) (len:=2048) (m:=70) (pack:=0x9900004e007e000007000069000000190000fa00000032000000070000003c0000f10000840000001900001400000030006000000011006a0000100000080000f1000070004e) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h196608 : run 2048 st194560 = some st196608 := checkedPairEvent (st:=194135) (span:=2047) (lo:=388597) (len:=2047) (m:=94) (pack:=0x1400008500001100004f00003400002b000000930000002d0000270000780000720000007c0000480021000022000000320000006200001700001a0000850000a0000005000000240000003d00000e000000460000001c0000004400008b) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h196608 : run 2048 st194560 = some st196608 := checkedBothPairEvent (st:=194135) (span:=2047) (lo:=388597) (len:=2047) (m:=94) (pack:=0x1400008500001100004f00003400002b000000930000002d0000270000780000720000007c0000480021000022000000320000006200001700001a0000850000a0000005000000240000003d00000e000000460000001c0000004400008b) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h198656 : run 2048 st196608 = some st198656 := checkedPairEvent (st:=196181) (span:=2047) (lo:=392689) (len:=2048) (m:=70) (pack:=0x7300003c000000b200008500004b00150000080000850000770000007500000007000000580000a90000f10000210000006100004900001500000000001c0000420097000043) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h198656 : run 2048 st196608 = some st198656 := checkedBothPairEvent (st:=196181) (span:=2047) (lo:=392689) (len:=2048) (m:=70) (pack:=0x7300003c000000b200008500004b00150000080000850000770000007500000007000000580000a90000f10000210000006100004900001500000000001c0000420097000043) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h200704 : run 2048 st198656 = some st200704 := checkedPairEvent (st:=198227) (span:=2047) (lo:=396783) (len:=2048) (m:=59) (pack:=0x5d002b00006e0000150000460000004d00000058000028ff000021000000190000970000f1000054006700920000010000240000007b0000000fff) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h200704 : run 2048 st198656 = some st200704 := checkedBothPairEvent (st:=198227) (span:=2047) (lo:=396783) (len:=2048) (m:=59) (pack:=0x5d002b00006e0000150000460000004d00000058000028ff000021000000190000970000f1000054006700920000010000240000007b0000000fff) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h202752 : run 2048 st200704 = some st202752 := checkedPairEvent (st:=200273) (span:=2048) (lo:=400877) (len:=2047) (m:=79) (pack:=0x320000a800000007000000330000070000f9000000090000700000001a0000ab003100007e000044000000002200000b00000c000007000000e700008d000000130000b00000003c0000730000005e) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h202752 : run 2048 st200704 = some st202752 := checkedBothPairEvent (st:=200273) (span:=2048) (lo:=400877) (len:=2047) (m:=79) (pack:=0x320000a800000007000000330000070000f9000000090000700000001a0000ab003100007e000044000000002200000b00000c000007000000e700008d000000130000b00000003c0000730000005e) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h204800 : run 2048 st202752 = some st204800 := checkedPairEvent (st:=202320) (span:=2046) (lo:=404969) (len:=2048) (m:=85) (pack:=0x7e0000570000002b00001a0035001a006100002f0000000300005c00000014000000190000f10000370000150000190000570000000700000072000085000062004e00000060004800006000000008000084000053) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h204800 : run 2048 st202752 = some st204800 := checkedBothPairEvent (st:=202320) (span:=2046) (lo:=404969) (len:=2048) (m:=85) (pack:=0x7e0000570000002b00001a0035001a006100002f0000000300005c00000014000000190000f10000370000150000190000570000000700000072000085000062004e00000060004800006000000008000084000053) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h206848 : run 2048 st204800 = some st206848 := checkedPairEvent (st:=204365) (span:=2048) (lo:=409063) (len:=2048) (m:=74) (pack:=0x2800002b000000b00000110000850000b900001200000021000022ff000000a500000f000900007300003c000000230000170000008400000010000000070000f10000b400002300001f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h206848 : run 2048 st204800 = some st206848 := checkedBothPairEvent (st:=204365) (span:=2048) (lo:=409063) (len:=2048) (m:=74) (pack:=0x2800002b000000b00000110000850000b900001200000021000022ff000000a500000f000900007300003c000000230000170000008400000010000000070000f10000b400002300001f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h208896 : run 2048 st206848 = some st208896 := checkedPairEvent (st:=206412) (span:=2047) (lo:=413157) (len:=2046) (m:=80) (pack:=0x2100004900000093000000a100000f00007700001f000010006200004d000000850000e800000006000032ff00002b0000330000004d000011000000080000010000a40000002d00003300000c00004f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h208896 : run 2048 st206848 = some st208896 := checkedBothPairEvent (st:=206412) (span:=2047) (lo:=413157) (len:=2046) (m:=80) (pack:=0x2100004900000093000000a100000f00007700001f000010006200004d000000850000e800000006000032ff00002b0000330000004d000011000000080000010000a40000002d00003300000c00004f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h210944 : run 2048 st208896 = some st210944 := checkedPairEvent (st:=208458) (span:=2046) (lo:=417247) (len:=2048) (m:=82) (pack:=0x1000042009300000c000077000002000016000035000092009300000f00000069000000100000006000008500009d00005200000c0020000000050000330000570000009700003400004f000010000000bd) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h210944 : run 2048 st208896 = some st210944 := checkedBothPairEvent (st:=208458) (span:=2046) (lo:=417247) (len:=2048) (m:=82) (pack:=0x1000042009300000c000077000002000016000035000092009300000f00000069000000100000006000008500009d00005200000c0020000000050000330000570000009700003400004f000010000000bd) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h212992 : run 2048 st210944 = some st212992 := checkedPairEvent (st:=210503) (span:=2047) (lo:=421341) (len:=2048) (m:=98) (pack:=0xb90000730000007b00002a00000058000057000000070000005800001700001a0000080060000000570000009700002a00000000004800000c00002f0000003c0000160000170000006b00002300004500001900003500000018007c000058000033) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h212992 : run 2048 st210944 = some st212992 := checkedBothPairEvent (st:=210503) (span:=2047) (lo:=421341) (len:=2048) (m:=98) (pack:=0xb90000730000007b00002a00000058000057000000070000005800001700001a0000080060000000570000009700002a00000000004800000c00002f0000003c0000160000170000006b00002300004500001900003500000018007c000058000033) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h215040 : run 2048 st212992 = some st215040 := checkedPairEvent (st:=212549) (span:=2046) (lo:=425435) (len:=2047) (m:=73) (pack:=0xbe00000800003100750000610000006900002200007200000010000006000000e8000021000000ac00003a0000f2000036001c00006e00001100003400001900002600003900000091) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h215040 : run 2048 st212992 = some st215040 := checkedBothPairEvent (st:=212549) (span:=2046) (lo:=425435) (len:=2047) (m:=73) (pack:=0xbe00000800003100750000610000006900002200007200000010000006000000e8000021000000ac00003a0000f2000036001c00006e00001100003400001900002600003900000091) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h217088 : run 2048 st215040 = some st217088 := checkedPairEvent (st:=214594) (span:=2049) (lo:=429527) (len:=2048) (m:=70) (pack:=0x4200001a0000340000df00001000000c0000770000d70000180000720000001800000047006a0000b1000000080000bb0000003200008500003c0000002e000000008000008f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h217088 : run 2048 st215040 = some st217088 := checkedBothPairEvent (st:=214594) (span:=2049) (lo:=429527) (len:=2048) (m:=70) (pack:=0x4200001a0000340000df00001000000c0000770000d70000180000720000001800000047006a0000b1000000080000bb0000003200008500003c0000002e000000008000008f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h219136 : run 2048 st217088 = some st219136 := checkedPairEvent (st:=216642) (span:=2045) (lo:=433621) (len:=2048) (m:=78) (pack:=0xdf00002a00000000001500005e0000000400b10000850000520000170000840000600000000a000033009700000018000800003f000000430000f10000210048000033000000610000005700000d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h219136 : run 2048 st217088 = some st219136 := checkedBothPairEvent (st:=216642) (span:=2045) (lo:=433621) (len:=2048) (m:=78) (pack:=0xdf00002a00000000001500005e0000000400b10000850000520000170000840000600000000a000033009700000018000800003f000000430000f10000210048000033000000610000005700000d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h221184 : run 2048 st219136 = some st221184 := checkedPairEvent (st:=218686) (span:=2048) (lo:=437715) (len:=2048) (m:=58) (pack:=0x20000500000adff000000f100008500003600000f000000970010000058000000b20000c20000002b00008e000000600000450000003d000012) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h221184 : run 2048 st219136 = some st221184 := checkedBothPairEvent (st:=218686) (span:=2048) (lo:=437715) (len:=2048) (m:=58) (pack:=0x20000500000adff000000f100008500003600000f000000970010000058000000b20000c20000002b00008e000000600000450000003d000012) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h223232 : run 2048 st221184 = some st223232 := checkedPairEvent (st:=220733) (span:=2047) (lo:=441809) (len:=2048) (m:=68) (pack:=0x210000570000003d00003fff001e00001600000000006a00005000005f00000000001f00001a000001ffff0000520000420000003c0000001900008500001e004a000085) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h223232 : run 2048 st221184 = some st223232 := checkedBothPairEvent (st:=220733) (span:=2047) (lo:=441809) (len:=2048) (m:=68) (pack:=0x210000570000003d00003fff001e00001600000000006a00005000005f00000000001f00001a000001ffff0000520000420000003c0000001900008500001e004a000085) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h225280 : run 2048 st223232 = some st225280 := checkedPairEvent (st:=222779) (span:=2047) (lo:=445903) (len:=2047) (m:=72) (pack:=0x8000000ac00009e000d00000000005800001b0000006700006700001d00007b000000070000f10000690000000800e80000850000c400001a00002b00004d000036000034000001) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h225280 : run 2048 st223232 = some st225280 := checkedBothPairEvent (st:=222779) (span:=2047) (lo:=445903) (len:=2047) (m:=72) (pack:=0x8000000ac00009e000d00000000005800001b0000006700006700001d00007b000000070000f10000690000000800e80000850000c400001a00002b00004d000036000034000001) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h227328 : run 2048 st225280 = some st227328 := checkedPairEvent (st:=224825) (span:=2046) (lo:=449995) (len:=2048) (m:=73) (pack:=0x1e0000004800002a0004000000c60000610000005600000900001800190000360000ab000045000019000014000000520000d60000190000ec000012ff000007000000740057000022) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h227328 : run 2048 st225280 = some st227328 := checkedBothPairEvent (st:=224825) (span:=2046) (lo:=449995) (len:=2048) (m:=73) (pack:=0x1e0000004800002a0004000000c60000610000005600000900001800190000360000ab000045000019000014000000520000d60000190000ec000012ff000007000000740057000022) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h229376 : run 2048 st227328 = some st229376 := checkedPairEvent (st:=226870) (span:=2047) (lo:=454089) (len:=2048) (m:=71) (pack:=0x3e0000340000b20000003c0000730000000100000c00001f0000000000900000003a000055001400007b0000003600003b00001b00000020007c0000d300002dff0000ba000042) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h229376 : run 2048 st227328 = some st229376 := checkedBothPairEvent (st:=226870) (span:=2047) (lo:=454089) (len:=2048) (m:=71) (pack:=0x3e0000340000b20000003c0000730000000100000c00001f0000000000900000003a000055001400007b0000003600003b00001b00000020007c0000d300002dff0000ba000042) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h231424 : run 2048 st229376 = some st231424 := checkedPairEvent (st:=228916) (span:=2047) (lo:=458183) (len:=2047) (m:=89) (pack:=0x89000044000009000034000000190000f100004800050000006100000030ff00001a00000f00002f0000001c000000100000003c0000000e0000001000003500006a00008a00001400004f00008500009f0000002f00000015) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h231424 : run 2048 st229376 = some st231424 := checkedBothPairEvent (st:=228916) (span:=2047) (lo:=458183) (len:=2047) (m:=89) (pack:=0x89000044000009000034000000190000f100004800050000006100000030ff00001a00000f00002f0000001c000000100000003c0000000e0000001000003500006a00008a00001400004f00008500009f0000002f00000015) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h233472 : run 2048 st231424 = some st233472 := checkedPairEvent (st:=230962) (span:=2046) (lo:=462275) (len:=2048) (m:=84) (pack:=0x260000001d0000003c0000f100008c000000000063006800002a000000580000220000004600000083000072000000110000003c00220000003a00003600003500ea00002100002f00006e000043000000000020) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h233472 : run 2048 st231424 = some st233472 := checkedBothPairEvent (st:=230962) (span:=2046) (lo:=462275) (len:=2048) (m:=84) (pack:=0x260000001d0000003c0000f100008c000000000063006800002a000000580000220000004600000083000072000000110000003c00220000003a00003600003500ea00002100002f00006e000043000000000020) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h235520 : run 2048 st233472 = some st235520 := checkedPairEvent (st:=233007) (span:=2046) (lo:=466369) (len:=2048) (m:=54) (pack:=0xa700000c00008500008100a9000000140000f100005500004a000010000000960000004500006b000093ff00003b00007a001e00001c) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h235520 : run 2048 st233472 = some st235520 := checkedBothPairEvent (st:=233007) (span:=2046) (lo:=466369) (len:=2048) (m:=54) (pack:=0xa700000c00008500008100a9000000140000f100005500004a000010000000960000004500006b000093ff00003b00007a001e00001c) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h237568 : run 2048 st235520 = some st237568 := checkedPairEvent (st:=235052) (span:=2048) (lo:=470463) (len:=2048) (m:=88) (pack:=0x5f00002a000000080000250000002600006a00003100000047000000490000002f000000310000560000002b0000030000070000004bff00005b0000160000000f00002300b200000f000000b8ff0000060000002b00003c) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h237568 : run 2048 st235520 = some st237568 := checkedBothPairEvent (st:=235052) (span:=2048) (lo:=470463) (len:=2048) (m:=88) (pack:=0x5f00002a000000080000250000002600006a00003100000047000000490000002f000000310000560000002b0000030000070000004bff00005b0000160000000f00002300b200000f000000b8ff0000060000002b00003c) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h239616 : run 2048 st237568 = some st239616 := checkedPairEvent (st:=237099) (span:=2046) (lo:=474557) (len:=2048) (m:=68) (pack:=0x33ff000065000070003c002d0000810000490000002200001900006a0000f10000030000001b000000610000e70000004b000000290000360000890000001a002a000026) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h239616 : run 2048 st237568 = some st239616 := checkedBothPairEvent (st:=237099) (span:=2046) (lo:=474557) (len:=2048) (m:=68) (pack:=0x33ff000065000070003c002d0000810000490000002200001900006a0000f10000030000001b000000610000e70000004b000000290000360000890000001a002a000026) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h241664 : run 2048 st239616 = some st241664 := checkedPairEvent (st:=239144) (span:=2048) (lo:=478651) (len:=2047) (m:=65) (pack:=0x390000570000740000002100003500006a0000f100005b000046ff00380000070000340000220000009600003300006c00002d000000c100005b00002e0000003f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h241664 : run 2048 st239616 = some st241664 := checkedBothPairEvent (st:=239144) (span:=2048) (lo:=478651) (len:=2047) (m:=65) (pack:=0x390000570000740000002100003500006a0000f100005b000046ff00380000070000340000220000009600003300006c00002d000000c100005b00002e0000003f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h243712 : run 2048 st241664 = some st243712 := checkedPairEvent (st:=241191) (span:=2047) (lo:=482743) (len:=2048) (m:=54) (pack:=0x6a00001500008a0000f10000001800000700000041ff0000007c0000f10000850000e300000c0000fa0000002000160000002600004c) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h243712 : run 2048 st241664 = some st243712 := checkedBothPairEvent (st:=241191) (span:=2047) (lo:=482743) (len:=2048) (m:=54) (pack:=0x6a00001500008a0000f10000001800000700000041ff0000007c0000f10000850000e300000c0000fa0000002000160000002600004c) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h245760 : run 2048 st243712 = some st245760 := checkedPairEvent (st:=243237) (span:=2048) (lo:=486837) (len:=2048) (m:=46) (pack:=0x140000f1000004ff000000f90000c40000002a000005000000000600007f00e8000044000000b0ff000007000087) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h245760 : run 2048 st243712 = some st245760 := checkedBothPairEvent (st:=243237) (span:=2048) (lo:=486837) (len:=2048) (m:=46) (pack:=0x140000f1000004ff000000f90000c40000002a000005000000000600007f00e8000044000000b0ff000007000087) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h247808 : run 2048 st245760 = some st247808 := checkedPairEvent (st:=245284) (span:=2044) (lo:=490931) (len:=2048) (m:=82) (pack:=0x9600005f0000002300003e003900420000190000450000002200003d0000001700001700004400001d0000170000000000001900006f00820000c600002800006b006a0000e4007800000700003d00000028) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h247808 : run 2048 st245760 = some st247808 := checkedBothPairEvent (st:=245284) (span:=2044) (lo:=490931) (len:=2048) (m:=82) (pack:=0x9600005f0000002300003e003900420000190000450000002200003d0000001700001700004400001d0000170000000000001900006f00820000c600002800006b006a0000e4007800000700003d00000028) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h249856 : run 2048 st247808 = some st249856 := checkedPairEvent (st:=247327) (span:=2048) (lo:=495025) (len:=2048) (m:=73) (pack:=0x4000003600000c0000090000a00000340000360000005e000000b10000007b0000e0005efe0000002f0000000300002b003400008c0000910000001e00000f00000040000058000000) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h249856 : run 2048 st247808 = some st249856 := checkedBothPairEvent (st:=247327) (span:=2048) (lo:=495025) (len:=2048) (m:=73) (pack:=0x4000003600000c0000090000a00000340000360000005e000000b10000007b0000e0005efe0000002f0000000300002b003400008c0000910000001e00000f00000040000058000000) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h251904 : run 2048 st249856 = some st251904 := checkedPairEvent (st:=249374) (span:=2047) (lo:=499119) (len:=2047) (m:=88) (pack:=0x550000b1000c00008a0000480000003a00000000002a00006e00000b000000730000610000002100000f000000900000004c00002a00000019000061000000270000bf00002800000c003300006b00008000000000000045) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h251904 : run 2048 st249856 = some st251904 := checkedBothPairEvent (st:=249374) (span:=2047) (lo:=499119) (len:=2047) (m:=88) (pack:=0x550000b1000c00008a0000480000003a00000000002a00006e00000b000000730000610000002100000f000000900000004c00002a00000019000061000000270000bf00002800000c003300006b00008000000000000045) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h253952 : run 2048 st251904 = some st253952 := checkedPairEvent (st:=251420) (span:=2048) (lo:=503211) (len:=2048) (m:=89) (pack:=0x30000160000f200100000005700000700000000440000a00000420000170000160000000f000034000050006a00005800006200005600000000e70000070000000f0000610000004e00002200001f0000003000003100009c) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h253952 : run 2048 st251904 = some st253952 := checkedBothPairEvent (st:=251420) (span:=2048) (lo:=503211) (len:=2048) (m:=89) (pack:=0x30000160000f200100000005700000700000000440000a00000420000170000160000000f000034000050006a00005800006200005600000000e70000070000000f0000610000004e00002200001f0000003000003100009c) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h256000 : run 2048 st253952 = some st256000 := checkedPairEvent (st:=253467) (span:=2047) (lo:=507305) (len:=2048) (m:=72) (pack:=0x3000002400450000190000450000004e00003e000034000000004e00008d00006100006b0000340000c20000240000000600004bff001200007a00000008000040000000ae000086) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h256000 : run 2048 st253952 = some st256000 := checkedBothPairEvent (st:=253467) (span:=2047) (lo:=507305) (len:=2048) (m:=72) (pack:=0x3000002400450000190000450000004e00003e000034000000004e00008d00006100006b0000340000c20000240000000600004bff001200007a00000008000040000000ae000086) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h258048 : run 2048 st256000 = some st258048 := checkedPairEvent (st:=255513) (span:=2048) (lo:=511399) (len:=2048) (m:=70) (pack:=0x12ff0000004000004f0000a000000b00004500000b000000120000000f00002b0000000e00000018000097000000d6ff0000280000190000d600001900006a0000240000009a) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h258048 : run 2048 st256000 = some st258048 := checkedBothPairEvent (st:=255513) (span:=2048) (lo:=511399) (len:=2048) (m:=70) (pack:=0x12ff0000004000004f0000a000000b00004500000b000000120000000f00002b0000000e00000018000097000000d6ff0000280000190000d600001900006a0000240000009a) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h260096 : run 2048 st258048 = some st260096 := checkedPairEvent (st:=257560) (span:=2048) (lo:=515493) (len:=2048) (m:=62) (pack:=0x770000f10000850000f100003000000038ff00009300001a00001d009c00000100000e0000000600008500006000001a000000720000670000130000002c) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h260096 : run 2048 st258048 = some st260096 := checkedBothPairEvent (st:=257560) (span:=2048) (lo:=515493) (len:=2048) (m:=62) (pack:=0x770000f10000850000f100003000000038ff00009300001a00001d009c00000100000e0000000600008500006000001a000000720000670000130000002c) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h262144 : run 2048 st260096 = some st262144 := checkedPairEvent (st:=259607) (span:=2045) (lo:=519587) (len:=2048) (m:=97) (pack:=0x1a0000720000390000000000000f00001b0000002f0000080000002b00002b0000470032000011000000a00000730000007b00002300110019000083000000d10000003a00001900000a0000002f00000097000085000066002f00000038000013) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h262144 : run 2048 st260096 = some st262144 := checkedBothPairEvent (st:=259607) (span:=2045) (lo:=519587) (len:=2048) (m:=97) (pack:=0x1a0000720000390000000000000f00001b0000002f0000080000002b00002b0000470032000011000000a00000730000007b00002300110019000083000000d10000003a00001900000a0000002f00000097000085000066002f00000038000013) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h264192 : run 2048 st262144 = some st264192 := checkedPairEvent (st:=261651) (span:=2049) (lo:=523681) (len:=2048) (m:=86) (pack:=0x4800000061000000170000980000008400008600001900004e00005b00002800006a0000610000002100003c00000000005f0000f100000700000057000000060000630000008b00005200001700001800001e00000f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h264192 : run 2048 st262144 = some st264192 := checkedBothPairEvent (st:=261651) (span:=2049) (lo:=523681) (len:=2048) (m:=86) (pack:=0x4800000061000000170000980000008400008600001900004e00005b00002800006a0000610000002100003c00000000005f0000f100000700000057000000060000630000008b00005200001700001800001e00000f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h266240 : run 2048 st264192 = some st266240 := checkedPairEvent (st:=263699) (span:=2046) (lo:=527775) (len:=2047) (m:=86) (pack:=0x9d00003500340000340000610000004900000c00000600000000000000940000de0000001000001900001600005200008f0000600000850000de0000100000001900000b000054000000070000360000080095000018) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h266240 : run 2048 st264192 = some st266240 := checkedBothPairEvent (st:=263699) (span:=2046) (lo:=527775) (len:=2047) (m:=86) (pack:=0x9d00003500340000340000610000004900000c00000600000000000000940000de0000001000001900001600005200008f0000600000850000de0000100000001900000b000054000000070000360000080095000018) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h268288 : run 2048 st266240 = some st268288 := checkedPairEvent (st:=265744) (span:=2047) (lo:=531867) (len:=2048) (m:=80) (pack:=0x470000190000510000009c0000001a0000850000f10000330036000022000000940000010006000000100000450000005cff0000002f000028000005000000002d000018000069000034000085000054) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h268288 : run 2048 st266240 = some st268288 := checkedBothPairEvent (st:=265744) (span:=2047) (lo:=531867) (len:=2048) (m:=80) (pack:=0x470000190000510000009c0000001a0000850000f10000330036000022000000940000010006000000100000450000005cff0000002f000028000005000000002d000018000069000034000085000054) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h270336 : run 2048 st268288 = some st270336 := checkedPairEvent (st:=267790) (span:=2047) (lo:=535961) (len:=2048) (m:=44) (pack:=0x930000850000f10000a90000004eff000038000024ff002100002d0000a800850000c200002d00001a000007) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h270336 : run 2048 st268288 = some st270336 := checkedBothPairEvent (st:=267790) (span:=2047) (lo:=535961) (len:=2048) (m:=44) (pack:=0x930000850000f10000a90000004eff000038000024ff002100002d0000a800850000c200002d00001a000007) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h272384 : run 2048 st270336 = some st272384 := checkedPairEvent (st:=269836) (span:=2048) (lo:=540055) (len:=2048) (m:=47) (pack:=0xa0000160000190000f10000b700a50000170000880000f1000072000000100000f1000027ff000000d60000080055) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h272384 : run 2048 st270336 = some st272384 := checkedBothPairEvent (st:=269836) (span:=2048) (lo:=540055) (len:=2048) (m:=47) (pack:=0xa0000160000190000f10000b700a50000170000880000f1000072000000100000f1000027ff000000d60000080055) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h274432 : run 2048 st272384 = some st274432 := checkedPairEvent (st:=271883) (span:=2048) (lo:=544149) (len:=2048) (m:=54) (pack:=0x530000de0000480000d50000f100001d0000003b00002800005400150000820000006c0000c40000b40000180000a800000046000048) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h274432 : run 2048 st272384 = some st274432 := checkedBothPairEvent (st:=271883) (span:=2048) (lo:=544149) (len:=2048) (m:=54) (pack:=0x530000de0000480000d50000f100001d0000003b00002800005400150000820000006c0000c40000b40000180000a800000046000048) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h276480 : run 2048 st274432 = some st276480 := checkedPairEvent (st:=273930) (span:=2046) (lo:=548243) (len:=2048) (m:=83) (pack:=0x3300001a000019002400b100003400006a00007700000c0000850000170000000000a70000002b00009b00000400004600007a00002d0000210000008c00000008000023004600003400008500009700000004) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h276480 : run 2048 st274432 = some st276480 := checkedBothPairEvent (st:=273930) (span:=2046) (lo:=548243) (len:=2048) (m:=83) (pack:=0x3300001a000019002400b100003400006a00007700000c0000850000170000000000a70000002b00009b00000400004600007a00002d0000210000008c00000008000023004600003400008500009700000004) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h278528 : run 2048 st276480 = some st278528 := checkedPairEvent (st:=275975) (span:=2048) (lo:=552337) (len:=2048) (m:=82) (pack:=0x1a00002d00008500003500003c0000000f00005000190000350000c200630000850000070000004e0000720000002200001900005f0000000000da0000a40000e70000000700003100002500000010000001) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h278528 : run 2048 st276480 = some st278528 := checkedBothPairEvent (st:=275975) (span:=2048) (lo:=552337) (len:=2048) (m:=82) (pack:=0x1a00002d00008500003500003c0000000f00005000190000350000c200630000850000070000004e0000720000002200001900005f0000000000da0000a40000e70000000700003100002500000010000001) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h280576 : run 2048 st278528 = some st280576 := checkedPairEvent (st:=278022) (span:=2049) (lo:=556431) (len:=2047) (m:=81) (pack:=0x4800004400001f000086000044000000c500006b000000170000f10000d400000037000018000f0000002f00005b0000360000310000004c0000130000002d0000a00000002a00002b0000004d0000002a) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h280576 : run 2048 st278528 = some st280576 := checkedBothPairEvent (st:=278022) (span:=2049) (lo:=556431) (len:=2047) (m:=81) (pack:=0x4800004400001f000086000044000000c500006b000000170000f10000d400000037000018000f0000002f00005b0000360000310000004c0000130000002d0000a00000002a00002b0000004d0000002a) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h282624 : run 2048 st280576 = some st282624 := checkedPairEvent (st:=280070) (span:=2046) (lo:=560523) (len:=2049) (m:=73) (pack:=0x240000850000160000006e00d500006000002f0000005d00001900001a00004e0000f10000180000003000002d00000000005cff0000000800001800003d00000018003d00ab000042) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h282624 : run 2048 st280576 = some st282624 := checkedBothPairEvent (st:=280070) (span:=2046) (lo:=560523) (len:=2049) (m:=73) (pack:=0x240000850000160000006e00d500006000002f0000005d00001900001a00004e0000f10000180000003000002d00000000005cff0000000800001800003d00000018003d00ab000042) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h284672 : run 2048 st282624 = some st284672 := checkedPairEvent (st:=282115) (span:=2047) (lo:=564619) (len:=2047) (m:=82) (pack:=0xb000000a400000b000000de0000350000002b00190000460000003c000076000033003c000000000600008e00000027ff0000003300001000005000000e0000008e0000850000340000610000003a000013) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h284672 : run 2048 st282624 = some st284672 := checkedBothPairEvent (st:=282115) (span:=2047) (lo:=564619) (len:=2047) (m:=82) (pack:=0xb000000a400000b000000de0000350000002b00190000460000003c000076000033003c000000000600008e00000027ff0000003300001000005000000e0000008e0000850000340000610000003a000013) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h286720 : run 2048 st284672 = some st286720 := checkedPairEvent (st:=284161) (span:=2046) (lo:=568711) (len:=2048) (m:=70) (pack:=0x45000000580000d800003b000000430001000019000000f10000b40000e700001000340000120000006300010000008f000000004d0000a80000004600001900000069000031) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h286720 : run 2048 st284672 = some st286720 := checkedBothPairEvent (st:=284161) (span:=2046) (lo:=568711) (len:=2048) (m:=70) (pack:=0x45000000580000d800003b000000430001000019000000f10000b40000e700001000340000120000006300010000008f000000004d0000a80000004600001900000069000031) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h288768 : run 2048 st286720 = some st288768 := checkedPairEvent (st:=286206) (span:=2046) (lo:=572805) (len:=2048) (m:=80) (pack:=0x9d006600000a0000004500000600000035005a00003b000022000000c20000003d0000220000008c000000180000000700006d000000020000870000003900005b0000c30000002b000085000042007a) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h288768 : run 2048 st286720 = some st288768 := checkedBothPairEvent (st:=286206) (span:=2046) (lo:=572805) (len:=2048) (m:=80) (pack:=0x9d006600000a0000004500000600000035005a00003b000022000000c20000003d0000220000008c000000180000000700006d000000020000870000003900005b0000c30000002b000085000042007a) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h290816 : run 2048 st288768 = some st290816 := checkedPairEvent (st:=288251) (span:=2048) (lo:=576899) (len:=2048) (m:=74) (pack:=0xf0000280000ad0000cc0000004d000000070000340000610000004600007d0000003100000000c30000000f00000dff0000a100004e0000610000002b00006000007c00000006000005) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h290816 : run 2048 st288768 = some st290816 := checkedBothPairEvent (st:=288251) (span:=2048) (lo:=576899) (len:=2048) (m:=74) (pack:=0xf0000280000ad0000cc0000004d000000070000340000610000004600007d0000003100000000c30000000f00000dff0000a100004e0000610000002b00006000007c00000006000005) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h292864 : run 2048 st290816 = some st292864 := checkedPairEvent (st:=290298) (span:=2048) (lo:=580993) (len:=2048) (m:=88) (pack:=0x1c00000015ff0000770000007700001900006a0000860038000000250000000800005cff000000610000000e0000002b00000f00110000004f00007d00002b0000580000070000001800000014000000400000005700000a) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h292864 : run 2048 st290816 = some st292864 := checkedBothPairEvent (st:=290298) (span:=2048) (lo:=580993) (len:=2048) (m:=88) (pack:=0x1c00000015ff0000770000007700001900006a0000860038000000250000000800005cff000000610000000e0000002b00000f00110000004f00007d00002b0000580000070000001800000014000000400000005700000a) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h294912 : run 2048 st292864 = some st294912 := checkedPairEvent (st:=292345) (span:=2047) (lo:=585087) (len:=2048) (m:=80) (pack:=0x29000000e70000a800120000a000001700003600001000000079ff00040000410000002a000036000043000000610000000f00003d0000460000190000000e000000a00000002100003500004e000045) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h294912 : run 2048 st292864 = some st294912 := checkedBothPairEvent (st:=292345) (span:=2047) (lo:=585087) (len:=2048) (m:=80) (pack:=0x29000000e70000a800120000a000001700003600001000000079ff00040000410000002a000036000043000000610000000f00003d0000460000190000000e000000a00000002100003500004e000045) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h296960 : run 2048 st294912 = some st296960 := checkedPairEvent (st:=294391) (span:=2048) (lo:=589181) (len:=2048) (m:=82) (pack:=0x62000000a90000f100002100000061000061000000008c00003f000d00000000001800005b0000002c0000300000003200008500002b0000005700003b00002d00006000000000960000001c000079000014) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h296960 : run 2048 st294912 = some st296960 := checkedBothPairEvent (st:=294391) (span:=2048) (lo:=589181) (len:=2048) (m:=82) (pack:=0x62000000a90000f100002100000061000061000000008c00003f000d00000000001800005b0000002c0000300000003200008500002b0000005700003b00002d00006000000000960000001c000079000014) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h299008 : run 2048 st296960 = some st299008 := checkedPairEvent (st:=296438) (span:=2045) (lo:=593275) (len:=2047) (m:=75) (pack:=0x200000057000000070000460000770000002f0000001900008500005200c20000460000de000000100000110023000000b900005900000a000f002000003f00006a0000850000bd000032) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h299008 : run 2048 st296960 = some st299008 := checkedBothPairEvent (st:=296438) (span:=2045) (lo:=593275) (len:=2047) (m:=75) (pack:=0x200000057000000070000460000770000002f0000001900008500005200c20000460000de000000100000110023000000b900005900000a000f002000003f00006a0000850000bd000032) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h301056 : run 2048 st299008 = some st301056 := checkedPairEvent (st:=298482) (span:=2046) (lo:=597367) (len:=2049) (m:=73) (pack:=0x470000100000de00001a00004a00660000002100008500005200009d0000220000002b00190000190000d600007c00000006000045000000a90000bb00005700000015003000001f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h301056 : run 2048 st299008 = some st301056 := checkedBothPairEvent (st:=298482) (span:=2046) (lo:=597367) (len:=2049) (m:=73) (pack:=0x470000100000de00001a00004a00660000002100008500005200009d0000220000002b00190000190000d600007c00000006000045000000a90000bb00005700000015003000001f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h303104 : run 2048 st301056 = some st303104 := checkedPairEvent (st:=300527) (span:=2049) (lo:=601463) (len:=2047) (m:=58) (pack:=0x410000f1000019000000840000006a00006c000017000031000092009700008500005700000097000027ff000000620000070000580000006900) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h303104 : run 2048 st301056 = some st303104 := checkedBothPairEvent (st:=300527) (span:=2049) (lo:=601463) (len:=2047) (m:=58) (pack:=0x410000f1000019000000840000006a00006c000017000031000092009700008500005700000097000027ff000000620000070000580000006900) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h305152 : run 2048 st303104 = some st305152 := checkedPairEvent (st:=302575) (span:=2048) (lo:=605555) (len:=2049) (m:=87) (pack:=0x4400000f0000001b0000580000002a0000f10000a00000004e00000f0000002e0000001e0000000e000000970000030000ec0000220000005f00000012006a0000170000002f000000920000bb0000340000060000003b) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h305152 : run 2048 st303104 = some st305152 := checkedBothPairEvent (st:=302575) (span:=2048) (lo:=605555) (len:=2049) (m:=87) (pack:=0x4400000f0000001b0000580000002a0000f10000a00000004e00000f0000002e0000001e0000000e000000970000030000ec0000220000005f00000012006a0000170000002f000000920000bb0000340000060000003b) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h307200 : run 2048 st305152 = some st307200 := checkedPairEvent (st:=304622) (span:=2046) (lo:=609651) (len:=2047) (m:=75) (pack:=0x370000110000830000005800001a007c0000006700000000460000006e0000c0000000f900006a00008500006b00000f0000070000f100004e001b00000c00002f00000018000b00000018) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h307200 : run 2048 st305152 = some st307200 := checkedBothPairEvent (st:=304622) (span:=2046) (lo:=609651) (len:=2047) (m:=75) (pack:=0x370000110000830000005800001a007c0000006700000000460000006e0000c0000000f900006a00008500006b00000f0000070000f100004e001b00000c00002f00000018000b00000018) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h309248 : run 2048 st307200 = some st309248 := checkedPairEvent (st:=306667) (span:=2046) (lo:=613743) (len:=2048) (m:=73) (pack:=0x8300003400002900004000003b0000b400000cff003000001f0000850000500030000000930000004300001900003400003a0000000000220000003c00008500006600930000000028) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h309248 : run 2048 st307200 = some st309248 := checkedBothPairEvent (st:=306667) (span:=2046) (lo:=613743) (len:=2048) (m:=73) (pack:=0x8300003400002900004000003b0000b400000cff003000001f0000850000500030000000930000004300001900003400003a0000000000220000003c00008500006600930000000028) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h311296 : run 2048 st309248 = some st311296 := checkedPairEvent (st:=308712) (span:=2047) (lo:=617837) (len:=2048) (m:=62) (pack:=0x4800006500004a0000003d000031ff0000004d0000007400a90000004f00001c0000006600004800de0000010000310000f1000085000035000033000002) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h311296 : run 2048 st309248 = some st311296 := checkedBothPairEvent (st:=308712) (span:=2047) (lo:=617837) (len:=2048) (m:=62) (pack:=0x4800006500004a0000003d000031ff0000004d0000007400a90000004f00001c0000006600004800de0000010000310000f1000085000035000033000002) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h313344 : run 2048 st311296 = some st313344 := checkedPairEvent (st:=310758) (span:=2046) (lo:=621931) (len:=2048) (m:=87) (pack:=0x49000060002000000028000000060000bb00000e0000250000d00000b400000b0000006900003b00002d00001a000068000000280000005a0000030000650000610000002100003f00002600000b006a0000007b00003d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h313344 : run 2048 st311296 = some st313344 := checkedBothPairEvent (st:=310758) (span:=2046) (lo:=621931) (len:=2048) (m:=87) (pack:=0x49000060002000000028000000060000bb00000e0000250000d00000b400000b0000006900003b00002d00001a000068000000280000005a0000030000650000610000002100003f00002600000b006a0000007b00003d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h315392 : run 2048 st313344 = some st315392 := checkedPairEvent (st:=312803) (span:=2048) (lo:=626025) (len:=2048) (m:=82) (pack:=0x3e000006000000890000005c0000850000c0003f00005b0000340000190000140000002d00000000005700008500002b000000cc0000001000003600004d00001f0000d00000220000008100002100000018) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h315392 : run 2048 st313344 = some st315392 := checkedBothPairEvent (st:=312803) (span:=2048) (lo:=626025) (len:=2048) (m:=82) (pack:=0x3e000006000000890000005c0000850000c0003f00005b0000340000190000140000002d00000000005700008500002b000000cc0000001000003600004d00001f0000d00000220000008100002100000018) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h317440 : run 2048 st315392 = some st317440 := checkedPairEvent (st:=314850) (span:=2046) (lo:=630119) (len:=2048) (m:=99) (pack:=0x2003f00000062000030000011000000070000120000003a00000f00004700004600001a000069000003000000240000e100001500004900002300003500080084000000970000d70000180000290000003000002700006b0000300000520000280003) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h317440 : run 2048 st315392 = some st317440 := checkedBothPairEvent (st:=314850) (span:=2046) (lo:=630119) (len:=2048) (m:=99) (pack:=0x2003f00000062000030000011000000070000120000003a00000f00004700004600001a000069000003000000240000e100001500004900002300003500080084000000970000d70000180000290000003000002700006b0000300000520000280003) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h319488 : run 2048 st317440 = some st319488 := checkedPairEvent (st:=316895) (span:=2047) (lo:=634213) (len:=2048) (m:=57) (pack:=0x4f000021000000cd000016ff000000e70000220000008c0000003d00008500000000c400003200001100003f0089007800008500004f000016) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h319488 : run 2048 st317440 = some st319488 := checkedBothPairEvent (st:=316895) (span:=2047) (lo:=634213) (len:=2048) (m:=57) (pack:=0x4f000021000000cd000016ff000000e70000220000008c0000003d00008500000000c400003200001100003f0089007800008500004f000016) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h321536 : run 2048 st319488 = some st321536 := checkedPairEvent (st:=318941) (span:=2048) (lo:=638307) (len:=2048) (m:=73) (pack:=0x1c00000046000001ff00000000002300d60000c3000000250000000500000000002f0000006a00001900005800003b0000003d0000008500003d000000b1000077000094000056002f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h321536 : run 2048 st319488 = some st321536 := checkedBothPairEvent (st:=318941) (span:=2048) (lo:=638307) (len:=2048) (m:=73) (pack:=0x1c00000046000001ff00000000002300d60000c3000000250000000500000000002f0000006a00001900005800003b0000003d0000008500003d000000b1000077000094000056002f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h323584 : run 2048 st321536 = some st323584 := checkedPairEvent (st:=320988) (span:=2047) (lo:=642401) (len:=2048) (m:=67) (pack:=0x9d000000160000d000000d0000009100004e0000460000003c00004500cb0000004900003b0000b400004d00003600005a0000b100006a0000001800001900000070) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h323584 : run 2048 st321536 = some st323584 := checkedBothPairEvent (st:=320988) (span:=2047) (lo:=642401) (len:=2048) (m:=67) (pack:=0x9d000000160000d000000d0000009100004e0000460000003c00004500cb0000004900003b0000b400004d00003600005a0000b100006a0000001800001900000070) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h325632 : run 2048 st323584 = some st325632 := checkedPairEvent (st:=323034) (span:=2048) (lo:=646495) (len:=2048) (m:=75) (pack:=0x400000260000002d00000000004000000062ff00000f000000df00008600390000270000008d0000220000002c0017000000f10000360000300000001a00003400000f000000a900007500) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h325632 : run 2048 st323584 = some st325632 := checkedBothPairEvent (st:=323034) (span:=2048) (lo:=646495) (len:=2048) (m:=75) (pack:=0x400000260000002d00000000004000000062ff00000f000000df00008600390000270000008d0000220000002c0017000000f10000360000300000001a00003400000f000000a900007500) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h327680 : run 2048 st325632 = some st327680 := checkedPairEvent (st:=325081) (span:=2047) (lo:=650589) (len:=2048) (m:=71) (pack:=0x500005d00b00000170000340000f100000a0000004300000032000073000000300000250000002100008e000000b200000f0000a90000e0001c00000500000072000028000087) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h327680 : run 2048 st325632 = some st327680 := checkedBothPairEvent (st:=325081) (span:=2047) (lo:=650589) (len:=2048) (m:=71) (pack:=0x500005d00b00000170000340000f100000a0000004300000032000073000000300000250000002100008e000000b200000f0000a90000e0001c00000500000072000028000087) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h329728 : run 2048 st327680 = some st329728 := checkedPairEvent (st:=327127) (span:=2047) (lo:=654683) (len:=2048) (m:=73) (pack:=0x360000500057000000c40000000064002e00004900000e00000058000007000000a800003d000061000000320000090000a00000004f0000a800004900001600008d00000061000080) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h329728 : run 2048 st327680 = some st329728 := checkedBothPairEvent (st:=327127) (span:=2047) (lo:=654683) (len:=2048) (m:=73) (pack:=0x360000500057000000c40000000064002e00004900000e00000058000007000000a800003d000061000000320000090000a00000004f0000a800004900001600008d00000061000080) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h331776 : run 2048 st329728 = some st331776 := checkedPairEvent (st:=329173) (span:=2048) (lo:=658777) (len:=2048) (m:=81) (pack:=0x6700000f000000580000070000002c000093ff00003300003b000020000000007f002d0000a60000007d00003300006a000006000000620000390000480000007b00000007000028000089000008000018) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h331776 : run 2048 st329728 = some st331776 := checkedBothPairEvent (st:=329173) (span:=2048) (lo:=658777) (len:=2048) (m:=81) (pack:=0x6700000f000000580000070000002c000093ff00003300003b000020000000007f002d0000a60000007d00003300006a000006000000620000390000480000007b00000007000028000089000008000018) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h333824 : run 2048 st331776 = some st333824 := checkedPairEvent (st:=331220) (span:=2045) (lo:=662871) (len:=2048) (m:=83) (pack:=0x75000000070000003000005700000094002e0000004e0000000000a800190000850000f100008900001500000051003000003c000000220000006c00000800004e0000610000003c00008500001900000002) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h333824 : run 2048 st331776 = some st333824 := checkedBothPairEvent (st:=331220) (span:=2045) (lo:=662871) (len:=2048) (m:=83) (pack:=0x75000000070000003000005700000094002e0000004e0000000000a800190000850000f100008900001500000051003000003c000000220000006c00000800004e0000610000003c00008500001900000002) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h335872 : run 2048 st333824 = some st335872 := checkedPairEvent (st:=333264) (span:=2048) (lo:=666965) (len:=2048) (m:=87) (pack:=0x940073000000490000150000f10000850000790000006200001100004f000061000000cc0000002f000000490000730000006200001700001600000011001b000000320000005c00000300000a00000c00000000003300) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h335872 : run 2048 st333824 = some st335872 := checkedBothPairEvent (st:=333264) (span:=2048) (lo:=666965) (len:=2048) (m:=87) (pack:=0x940073000000490000150000f10000850000790000006200001100004f000061000000cc0000002f000000490000730000006200001700001600000011001b000000320000005c00000300000a00000c00000000003300) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h337920 : run 2048 st335872 = some st337920 := checkedPairEvent (st:=335311) (span:=2048) (lo:=671059) (len:=2047) (m:=112) (pack:=0xa00003200004e0000190000a100003300001900006a0000060000001800150000bf00000000004d0000000f0000004500000018000000290000630000150000490000002200000b0000002600002b00000000000900000030000068000000850000c300000005000000000021000094) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h337920 : run 2048 st335872 = some st337920 := checkedBothPairEvent (st:=335311) (span:=2048) (lo:=671059) (len:=2047) (m:=112) (pack:=0xa00003200004e0000190000a100003300001900006a0000060000001800150000bf00000000004d0000000f0000004500000018000000290000630000150000490000002200000b0000002600002b00000000000900000030000068000000850000c300000005000000000021000094) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h339968 : run 2048 st337920 = some st339968 := checkedPairEvent (st:=337358) (span:=2048) (lo:=675151) (len:=2049) (m:=74) (pack:=0x9b000000060000850000f10000d700009400001700001600320000001000006b0000710000110000a0000000330000070000001eff00002b0000004d0000001a00001300000041000013) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h339968 : run 2048 st337920 = some st339968 := checkedBothPairEvent (st:=337358) (span:=2048) (lo:=675151) (len:=2049) (m:=74) (pack:=0x9b000000060000850000f10000d700009400001700001600320000001000006b0000710000110000a0000000330000070000001eff00002b0000004d0000001a00001300000041000013) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h342016 : run 2048 st339968 = some st342016 := checkedPairEvent (st:=339405) (span:=2048) (lo:=679247) (len:=2047) (m:=86) (pack:=0x440000080000f100003500340000190000005f0000006000000010000084000000b8000000360000360000050000007d00000d00000062003b00002600000e0000004bff0000003000002f0000002f0000000a00004d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h342016 : run 2048 st339968 = some st342016 := checkedBothPairEvent (st:=339405) (span:=2048) (lo:=679247) (len:=2047) (m:=86) (pack:=0x440000080000f100003500340000190000005f0000006000000010000084000000b8000000360000360000050000007d00000d00000062003b00002600000e0000004bff0000003000002f0000002f0000000a00004d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h344064 : run 2048 st342016 = some st344064 := checkedPairEvent (st:=341452) (span:=2047) (lo:=683339) (len:=2049) (m:=71) (pack:=0x6000030000fa000000300000d000006a0000100000003d00003300006a0000190000f1000010000000c30000fa0000000e0000001900000300a30000230000000700003f000012) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h344064 : run 2048 st342016 = some st344064 := checkedBothPairEvent (st:=341452) (span:=2047) (lo:=683339) (len:=2049) (m:=71) (pack:=0x6000030000fa000000300000d000006a0000100000003d00003300006a0000190000f1000010000000c30000fa0000000e0000001900000300a30000230000000700003f000012) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h346112 : run 2048 st344064 = some st346112 := checkedPairEvent (st:=343498) (span:=2047) (lo:=687435) (len:=2047) (m:=80) (pack:=0x490000190000160000004800005200005200007100100000610000002100003f00002f000000120000b200003d000022000000a80000ec0000770000007f000000dc0000110000170000003d000006) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h346112 : run 2048 st344064 = some st346112 := checkedBothPairEvent (st:=343498) (span:=2047) (lo:=687435) (len:=2047) (m:=80) (pack:=0x490000190000160000004800005200005200007100100000610000002100003f00002f000000120000b200003d000022000000a80000ec0000770000007f000000dc0000110000170000003d000006) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h348160 : run 2048 st346112 = some st348160 := checkedPairEvent (st:=345544) (span:=2050) (lo:=691527) (len:=2049) (m:=84) (pack:=0xab0000c70000160000000f000006000000006100190000c400002b00003500001100450000003a00006b000000580000610000000600006a00001d00006600008500003d0000002f0000007f00000f0000006500) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h348160 : run 2048 st346112 = some st348160 := checkedBothPairEvent (st:=345544) (span:=2050) (lo:=691527) (len:=2049) (m:=84) (pack:=0xab0000c70000160000000f000006000000006100190000c400002b00003500001100450000003a00006b000000580000610000000600006a00001d00006600008500003d0000002f0000007f00000f0000006500) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h350208 : run 2048 st348160 = some st350208 := checkedPairEvent (st:=347593) (span:=2048) (lo:=695623) (len:=2047) (m:=79) (pack:=0x14000000590000500000720000000f0000f1000046000000170000e8000000b20000070000009500300000000300002a000000820000e300005e00005b0000190000140000002f000000250000000b) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h350208 : run 2048 st348160 = some st350208 := checkedBothPairEvent (st:=347593) (span:=2048) (lo:=695623) (len:=2047) (m:=79) (pack:=0x14000000590000500000720000000f0000f1000046000000170000e8000000b20000070000009500300000000300002a000000820000e300005e00005b0000190000140000002f000000250000000b) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h352256 : run 2048 st350208 = some st352256 := checkedPairEvent (st:=349640) (span:=2047) (lo:=699715) (len:=2049) (m:=68) (pack:=0x100000007300005100007b002200005800002b00006e00001500006a0000e8000000630000af0000600000008e00006b0006000000a0000000b200100000003200000004) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h352256 : run 2048 st350208 = some st352256 := checkedBothPairEvent (st:=349640) (span:=2047) (lo:=699715) (len:=2049) (m:=68) (pack:=0x100000007300005100007b002200005800002b00006e00001500006a0000e8000000630000af0000600000008e00006b0006000000a0000000b200100000003200000004) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h354304 : run 2048 st352256 = some st354304 := checkedPairEvent (st:=351686) (span:=2046) (lo:=703811) (len:=2047) (m:=65) (pack:=0x5200000000000800007100006300df0000ba0000f100008500004800009d000000070000190000005d0000009200001500009a0000003c00002b00580015000020) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h354304 : run 2048 st352256 = some st354304 := checkedBothPairEvent (st:=351686) (span:=2046) (lo:=703811) (len:=2047) (m:=65) (pack:=0x5200000000000800007100006300df0000ba0000f100008500004800009d000000070000190000005d0000009200001500009a0000003c00002b00580015000020) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h356352 : run 2048 st354304 = some st356352 := checkedPairEvent (st:=353731) (span:=2047) (lo:=707903) (len:=2049) (m:=72) (pack:=0xa70000000e00002d00000dff0000aa002200000006000055ff000061000000450000100000009d0000003e00002b0000005800008c0000003700002800000f0000005700000056) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h356352 : run 2048 st354304 = some st356352 := checkedBothPairEvent (st:=353731) (span:=2047) (lo:=707903) (len:=2049) (m:=72) (pack:=0xa70000000e00002d00000dff0000aa002200000006000055ff000061000000450000100000009d0000003e00002b0000005800008c0000003700002800000f0000005700000056) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h358400 : run 2048 st356352 = some st358400 := checkedPairEvent (st:=355777) (span:=2049) (lo:=711999) (len:=2047) (m:=79) (pack:=0x37000000000700009f000023005b0000008a0000070000005dff0000620000170000160000000100001500a500003400003400004f0000100000001d0000db00008500007b00000072000000070000) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h358400 : run 2048 st356352 = some st358400 := checkedBothPairEvent (st:=355777) (span:=2049) (lo:=711999) (len:=2047) (m:=79) (pack:=0x37000000000700009f000023005b0000008a0000070000005dff0000620000170000160000000100001500a500003400003400004f0000100000001d0000db00008500007b00000072000000070000) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h360448 : run 2048 st358400 = some st360448 := checkedPairEvent (st:=357825) (span:=2048) (lo:=716091) (len:=2049) (m:=47) (pack:=0x3c0000f100008500001000007300006a0000600000d6000000c40000c0000f00000500d1ff0000002c00004f00002a) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h360448 : run 2048 st358400 = some st360448 := checkedBothPairEvent (st:=357825) (span:=2048) (lo:=716091) (len:=2049) (m:=47) (pack:=0x3c0000f100008500001000007300006a0000600000d6000000c40000c0000f00000500d1ff0000002c00004f00002a) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h362496 : run 2048 st360448 = some st362496 := checkedPairEvent (st:=359872) (span:=2047) (lo:=720187) (len:=2048) (m:=52) (pack:=0x27002a00006a0000070000000f0000f10000b0ff00004e00003a00002900008a0000840000001e0000e3000000070000740034ff) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h362496 : run 2048 st360448 = some st362496 := checkedBothPairEvent (st:=359872) (span:=2047) (lo:=720187) (len:=2048) (m:=52) (pack:=0x27002a00006a0000070000000f0000f10000b0ff00004e00003a00002900008a0000840000001e0000e3000000070000740034ff) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h364544 : run 2048 st362496 = some st364544 := checkedPairEvent (st:=361918) (span:=2048) (lo:=724281) (len:=2048) (m:=67) (pack:=0x1700007b0000005f00000000000f000069000007002400000018000000e6000000460000f100001900006a0000720000007c0000340000b400000013ff00009a000004) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h364544 : run 2048 st362496 = some st364544 := checkedBothPairEvent (st:=361918) (span:=2048) (lo:=724281) (len:=2048) (m:=67) (pack:=0x1700007b0000005f00000000000f000069000007002400000018000000e6000000460000f100001900006a0000720000007c0000340000b400000013ff00009a000004) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h366592 : run 2048 st364544 = some st366592 := checkedPairEvent (st:=363965) (span:=2049) (lo:=728375) (len:=2048) (m:=66) (pack:=0x120000040000000000b900003cff00000c0000ae00340000850000f100002800000000000800006000000800003400004b0000006d0000ba0000002f0000db00001d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h366592 : run 2048 st364544 = some st366592 := checkedBothPairEvent (st:=363965) (span:=2049) (lo:=728375) (len:=2048) (m:=66) (pack:=0x120000040000000000b900003cff00000c0000ae00340000850000f100002800000000000800006000000800003400004b0000006d0000ba0000002f0000db00001d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h368640 : run 2048 st366592 = some st368640 := checkedPairEvent (st:=366013) (span:=2047) (lo:=732469) (len:=2048) (m:=69) (pack:=0x700000004d0000000700003600005200004400005600008c0000004600001a006200005700007b00e10000070000007b0000170000d800005000006200007100000900004e) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h368640 : run 2048 st366592 = some st368640 := checkedBothPairEvent (st:=366013) (span:=2047) (lo:=732469) (len:=2048) (m:=69) (pack:=0x700000004d0000000700003600005200004400005600008c0000004600001a006200005700007b00e10000070000007b0000170000d800005000006200007100000900004e) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h370688 : run 2048 st368640 = some st370688 := checkedPairEvent (st:=368059) (span:=2048) (lo:=736563) (len:=2048) (m:=81) (pack:=0x92ff00002e0000002500000002000096000000580000640000001e00001000002f0000009100001a00005500004a000034000036002a00008e0000340000bb000033000000600000001800000007000027) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h370688 : run 2048 st368640 = some st370688 := checkedBothPairEvent (st:=368059) (span:=2048) (lo:=736563) (len:=2048) (m:=81) (pack:=0x92ff00002e0000002500000002000096000000580000640000001e00001000002f0000009100001a00005500004a000034000036002a00008e0000340000bb000033000000600000001800000007000027) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h372736 : run 2048 st370688 = some st372736 := checkedPairEvent (st:=370106) (span:=2047) (lo:=740657) (len:=2048) (m:=77) (pack:=0xa50000d5ff0000002800002a0000003d00006100000021000085000003000016000000c00000110000200000000000690000f100001a002f000015000019002100004900006a00000600000008) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h372736 : run 2048 st370688 = some st372736 := checkedBothPairEvent (st:=370106) (span:=2047) (lo:=740657) (len:=2048) (m:=77) (pack:=0xa50000d5ff0000002800002a0000003d00006100000021000085000003000016000000c00000110000200000000000690000f100001a002f000015000019002100004900006a00000600000008) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h374784 : run 2048 st372736 = some st374784 := checkedPairEvent (st:=372152) (span:=2046) (lo:=744751) (len:=2048) (m:=82) (pack:=0x70000007b0000ae0027000066ff0000000b00002f00000058000036000000990000c000008a0000001b0000001100000032000085000021000000070000006b0000000500004e0000070000008600020009) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h374784 : run 2048 st372736 = some st374784 := checkedBothPairEvent (st:=372152) (span:=2046) (lo:=744751) (len:=2048) (m:=82) (pack:=0x70000007b0000ae0027000066ff0000000b00002f00000058000036000000990000c000008a0000001b0000001100000032000085000021000000070000006b0000000500004e0000070000008600020009) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h376832 : run 2048 st374784 = some st376832 := checkedPairEvent (st:=374197) (span:=2049) (lo:=748845) (len:=2048) (m:=77) (pack:=0x190000030000170000004600003400003300000083ff001000000c0000270000a7000000100000450000003d0000f10000220000005f00000007000057000000460000008a0000c300008a0000) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h376832 : run 2048 st374784 = some st376832 := checkedBothPairEvent (st:=374197) (span:=2049) (lo:=748845) (len:=2048) (m:=77) (pack:=0x190000030000170000004600003400003300000083ff001000000c0000270000a7000000100000450000003d0000f10000220000005f00000007000057000000460000008a0000c300008a0000) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h378880 : run 2048 st376832 = some st378880 := checkedPairEvent (st:=376245) (span:=2046) (lo:=752939) (len:=2048) (m:=66) (pack:=0x600000f100001000002300004e00006500008a0000720000005600000c00c2000000070000003b00001a0000f1000085000078007800000069000035000700000016) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h378880 : run 2048 st376832 = some st378880 := checkedBothPairEvent (st:=376245) (span:=2046) (lo:=752939) (len:=2048) (m:=66) (pack:=0x600000f100001000002300004e00006500008a0000720000005600000c00c2000000070000003b00001a0000f1000085000078007800000069000035000700000016) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h380928 : run 2048 st378880 = some st380928 := checkedPairEvent (st:=378290) (span:=2045) (lo:=757033) (len:=2048) (m:=85) (pack:=0xab0000180000005f00000000005e00000020ff0000bc001900006100007300003c0000003c00090000210000006100008b00000000001000004a00001500000000000500003c001b0000004d000000570000007f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h380928 : run 2048 st378880 = some st380928 := checkedBothPairEvent (st:=378290) (span:=2045) (lo:=757033) (len:=2048) (m:=85) (pack:=0xab0000180000005f00000000005e00000020ff0000bc001900006100007300003c0000003c00090000210000006100008b00000000001000004a00001500000000000500003c001b0000004d000000570000007f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h382976 : run 2048 st380928 = some st382976 := checkedPairEvent (st:=380334) (span:=2050) (lo:=761127) (len:=2048) (m:=93) (pack:=0x3b00006e00008100002a000000230000330000f1000040000000040000005700003400001800000046000000570000b2000000990000160000006100180000000000170000c400002b0000350000240000280000190000070000001f00) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h382976 : run 2048 st380928 = some st382976 := checkedBothPairEvent (st:=380334) (span:=2050) (lo:=761127) (len:=2048) (m:=93) (pack:=0x3b00006e00008100002a000000230000330000f1000040000000040000005700003400001800000046000000570000b2000000990000160000006100180000000000170000c400002b0000350000240000280000190000070000001f00) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h385024 : run 2048 st382976 = some st385024 := checkedPairEvent (st:=382383) (span:=2047) (lo:=765221) (len:=2048) (m:=65) (pack:=0x9000000500032000000460000f1000007000047000027ff000085000045000000a900008500000e00000a0000f10000070000003c0000001700002300005700ca) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h385024 : run 2048 st382976 = some st385024 := checkedBothPairEvent (st:=382383) (span:=2047) (lo:=765221) (len:=2048) (m:=65) (pack:=0x9000000500032000000460000f1000007000047000027ff000085000045000000a900008500000e00000a0000f10000070000003c0000001700002300005700ca) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h387072 : run 2048 st385024 = some st387072 := checkedPairEvent (st:=384429) (span:=2048) (lo:=769315) (len:=2048) (m:=88) (pack:=0x160000f10000160000005b000700000f000000000087000000280000330000340000610000005b0000300000070000005700000058000f000000070000a80000003d0000070000580000002a0000f100009e000000000069) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h387072 : run 2048 st385024 = some st387072 := checkedBothPairEvent (st:=384429) (span:=2048) (lo:=769315) (len:=2048) (m:=88) (pack:=0x160000f10000160000005b000700000f000000000087000000280000330000340000610000005b0000300000070000005700000058000f000000070000a80000003d0000070000580000002a0000f100009e000000000069) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h389120 : run 2048 st387072 = some st389120 := checkedPairEvent (st:=386476) (span:=2048) (lo:=773409) (len:=2048) (m:=99) (pack:=0x2c00003c000000180000002b00006a0000610000002100008500000300006a006600005000003300008500001100001500000000003d000007000011000007000062000017000000ab000000430000120000003a0000610000002f000000d900000026) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h389120 : run 2048 st387072 = some st389120 := checkedBothPairEvent (st:=386476) (span:=2048) (lo:=773409) (len:=2048) (m:=99) (pack:=0x2c00003c000000180000002b00006a0000610000002100008500000300006a006600005000003300008500001100001500000000003d000007000011000007000062000017000000ab000000430000120000003a0000610000002f000000d900000026) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h391168 : run 2048 st389120 = some st391168 := checkedPairEvent (st:=388523) (span:=2047) (lo:=777503) (len:=2048) (m:=73) (pack:=0x8100000014000000250000000e0000001000005c00000000003f00000010000000de000064005d00000079000300007c00000006000010000000de00009300002f00000039ff0000c5) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h391168 : run 2048 st389120 = some st391168 := checkedBothPairEvent (st:=388523) (span:=2047) (lo:=777503) (len:=2048) (m:=73) (pack:=0x8100000014000000250000000e0000001000005c00000000003f00000010000000de000064005d00000079000300007c00000006000010000000de00009300002f00000039ff0000c5) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h393216 : run 2048 st391168 = some st393216 := checkedPairEvent (st:=390569) (span:=2048) (lo:=781597) (len:=2048) (m:=91) (pack:=0x6000000070000007b00000c00007700003200000035000045000000a40000360000d9000007000007000000080000004d000060000000007c002b00001f00005f0000006e0000b20000006800000058000060000021000000000d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h393216 : run 2048 st391168 = some st393216 := checkedBothPairEvent (st:=390569) (span:=2048) (lo:=781597) (len:=2048) (m:=91) (pack:=0x6000000070000007b00000c00007700003200000035000045000000a40000360000d9000007000007000000080000004d000060000000007c002b00001f00005f0000006e0000b20000006800000058000060000021000000000d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h395264 : run 2048 st393216 = some st395264 := checkedPairEvent (st:=392616) (span:=2048) (lo:=785691) (len:=2048) (m:=71) (pack:=0x490000000300003a00340000850000190000d6000007000073000000cc000000320000007c000012000000040000d600001a00006900002d0046000017000000cd0000ab00003d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h395264 : run 2048 st393216 = some st395264 := checkedBothPairEvent (st:=392616) (span:=2048) (lo:=785691) (len:=2048) (m:=71) (pack:=0x490000000300003a00340000850000190000d6000007000073000000cc000000320000007c000012000000040000d600001a00006900002d0046000017000000cd0000ab00003d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h397312 : run 2048 st395264 = some st397312 := checkedPairEvent (st:=394663) (span:=2047) (lo:=789785) (len:=2048) (m:=115) (pack:=0x6900003500002f000000250000006000001e004b00002b000046000000180000002f00000015000017000000009f00000c0000ad00003400002b00000057000097000000360000001f00000f000007000000570000004d00000060002c0000000700000f000000150000002e0000002a00004d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h397312 : run 2048 st395264 = some st397312 := checkedBothPairEvent (st:=394663) (span:=2047) (lo:=789785) (len:=2048) (m:=115) (pack:=0x6900003500002f000000250000006000001e004b00002b000046000000180000002f00000015000017000000009f00000c0000ad00003400002b00000057000097000000360000001f00000f000007000000570000004d00000060002c0000000700000f000000150000002e0000002a00004d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h399360 : run 2048 st397312 = some st399360 := checkedPairEvent (st:=396709) (span:=2047) (lo:=793879) (len:=2049) (m:=50) (pack:=0xc60000003d001b00003b0000b400008a000004ff00006e0000f10000060000007b000000f1000061000000960000007c0001) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h399360 : run 2048 st397312 = some st399360 := checkedBothPairEvent (st:=396709) (span:=2047) (lo:=793879) (len:=2049) (m:=50) (pack:=0xc60000003d001b00003b0000b400008a000004ff00006e0000f10000060000007b000000f1000061000000960000007c0001) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h401408 : run 2048 st399360 = some st401408 := checkedPairEvent (st:=398755) (span:=2048) (lo:=797975) (len:=2047) (m:=75) (pack:=0x440000a600004900005100004e0000060000002400cc0000005f000000100000004e00002c00005f000000850000a80000004600009300000b000000330000bf000027000000040000008e) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h401408 : run 2048 st399360 = some st401408 := checkedBothPairEvent (st:=398755) (span:=2048) (lo:=797975) (len:=2047) (m:=75) (pack:=0x440000a600004900005100004e0000060000002400cc0000005f000000100000004e00002c00005f000000850000a80000004600009300000b000000330000bf000027000000040000008e) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h403456 : run 2048 st401408 = some st403456 := checkedPairEvent (st:=400802) (span:=2047) (lo:=802067) (len:=2049) (m:=66) (pack:=0x5c0000ba00006e00003000004f00001000000072000074007d004f0000f0000000280000b50000003c00000018000000370000140000007300009700000057000041) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h403456 : run 2048 st401408 = some st403456 := checkedBothPairEvent (st:=400802) (span:=2047) (lo:=802067) (len:=2049) (m:=66) (pack:=0x5c0000ba00006e00003000004f00001000000072000074007d004f0000f0000000280000b50000003c00000018000000370000140000007300009700000057000041) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h405504 : run 2048 st403456 = some st405504 := checkedPairEvent (st:=402848) (span:=2047) (lo:=806163) (len:=2047) (m:=76) (pack:=0x3a0000030000190000190000002f000014000049000000610000006100008d0000006100006900001a0000b70012000000000023004f0000f200001c00007600000a0000f10000a000000044) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h405504 : run 2048 st403456 = some st405504 := checkedBothPairEvent (st:=402848) (span:=2047) (lo:=806163) (len:=2047) (m:=76) (pack:=0x3a0000030000190000190000002f000014000049000000610000006100008d0000006100006900001a0000b70012000000000023004f0000f200001c00007600000a0000f10000a000000044) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h407552 : run 2048 st405504 = some st407552 := checkedPairEvent (st:=404894) (span:=2048) (lo:=810255) (len:=2049) (m:=77) (pack:=0xb000000e50000bb00003400007c0000070000150000002d0000000000a70000730000004d0000002f00001600000e000000390000003c004b0000f10000b10000003d0000610000002100004b) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h407552 : run 2048 st405504 = some st407552 := checkedBothPairEvent (st:=404894) (span:=2048) (lo:=810255) (len:=2049) (m:=77) (pack:=0xb000000e50000bb00003400007c0000070000150000002d0000000000a70000730000004d0000002f00001600000e000000390000003c004b0000f10000b10000003d0000610000002100004b) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h409600 : run 2048 st407552 = some st409600 := checkedPairEvent (st:=406941) (span:=2048) (lo:=814351) (len:=2048) (m:=71) (pack:=0x1600002200000045000085000079000000090000070000e80000bb000043ff0000520000a700000700000058000007000f0000002a000000b100000010000035000018000000ba) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h409600 : run 2048 st407552 = some st409600 := checkedBothPairEvent (st:=406941) (span:=2048) (lo:=814351) (len:=2048) (m:=71) (pack:=0x1600002200000045000085000079000000090000070000e80000bb000043ff0000520000a700000700000058000007000f0000002a000000b100000010000035000018000000ba) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h411648 : run 2048 st409600 = some st411648 := checkedPairEvent (st:=408988) (span:=2047) (lo:=818445) (len:=2048) (m:=77) (pack:=0x5000007b0000001900008e000000180000002a00007b000000070000450000aa000019000000af0000ac003400003400008d000060000000009300003100370000550000005400001200000027) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h411648 : run 2048 st409600 = some st411648 := checkedBothPairEvent (st:=408988) (span:=2047) (lo:=818445) (len:=2048) (m:=77) (pack:=0x5000007b0000001900008e000000180000002a00007b000000070000450000aa000019000000af0000ac003400003400008d000060000000009300003100370000550000005400001200000027) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h413696 : run 2048 st411648 = some st413696 := checkedPairEvent (st:=411034) (span:=2048) (lo:=822539) (len:=2048) (m:=64) (pack:=0x1800000094001a0000180000840000000c0000ad00003400002b0000002f000000c1000071000067ff000097000012005200008a000084000000500000050037) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h413696 : run 2048 st411648 = some st413696 := checkedBothPairEvent (st:=411034) (span:=2048) (lo:=822539) (len:=2048) (m:=64) (pack:=0x1800000094001a0000180000840000000c0000ad00003400002b0000002f000000c1000071000067ff000097000012005200008a000084000000500000050037) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h415744 : run 2048 st413696 = some st415744 := checkedPairEvent (st:=413081) (span:=2046) (lo:=826633) (len:=2048) (m:=83) (pack:=0x3d000056000000070000003400b20008005a0000360000620000002f00000022000085000010000000dd000000210000005600000000b10000002700003900003c000000d60000007c0015000000005100000d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h415744 : run 2048 st413696 = some st415744 := checkedBothPairEvent (st:=413081) (span:=2046) (lo:=826633) (len:=2048) (m:=83) (pack:=0x3d000056000000070000003400b20008005a0000360000620000002f00000022000085000010000000dd000000210000005600000000b10000002700003900003c000000d60000007c0015000000005100000d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h417792 : run 2048 st415744 = some st417792 := checkedPairEvent (st:=415126) (span:=2048) (lo:=830727) (len:=2048) (m:=61) (pack:=0x2e000000bb000000070000006800008d0000001e00005f00690000f10000f5000003000000a7000000180000002e000e0000f100007300000f000000b4) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h417792 : run 2048 st415744 = some st417792 := checkedBothPairEvent (st:=415126) (span:=2048) (lo:=830727) (len:=2048) (m:=61) (pack:=0x2e000000bb000000070000006800008d0000001e00005f00690000f10000f5000003000000a7000000180000002e000e0000f100007300000f000000b4) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h419840 : run 2048 st417792 = some st419840 := checkedPairEvent (st:=417173) (span:=2048) (lo:=834821) (len:=2048) (m:=55) (pack:=0x840000f10000060000007c0000e70000000700005900100000de00006b000000460000f100000700007c0000f10000340000070000005e) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h419840 : run 2048 st417792 = some st419840 := checkedBothPairEvent (st:=417173) (span:=2048) (lo:=834821) (len:=2048) (m:=55) (pack:=0x840000f10000060000007c0000e70000000700005900100000de00006b000000460000f100000700007c0000f10000340000070000005e) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h421888 : run 2048 st419840 = some st421888 := checkedPairEvent (st:=419220) (span:=2048) (lo:=838915) (len:=2048) (m:=86) (pack:=0x410000170000000800002300000032000062000017000000970000005700004f00003400002b0000000600006000000058000078002f00000007000000a8000085000010000007000000d500007a000000610000009a) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h421888 : run 2048 st419840 = some st421888 := checkedBothPairEvent (st:=419220) (span:=2048) (lo:=838915) (len:=2048) (m:=86) (pack:=0x410000170000000800002300000032000062000017000000970000005700004f00003400002b0000000600006000000058000078002f00000007000000a8000085000010000007000000d500007a000000610000009a) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h423936 : run 2048 st421888 = some st423936 := checkedPairEvent (st:=421267) (span:=2047) (lo:=843009) (len:=2048) (m:=78) (pack:=0x540000000000060000f100007700000c00000c00002f00000046001b0000002e00001d00007600000033ff00002e00000021000027004200006a0000280000920000960000000e00000097000057) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h423936 : run 2048 st421888 = some st423936 := checkedBothPairEvent (st:=421267) (span:=2047) (lo:=843009) (len:=2048) (m:=78) (pack:=0x540000000000060000f100007700000c00000c00002f00000046001b0000002e00001d00007600000033ff00002e00000021000027004200006a0000280000920000960000000e00000097000057) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h425984 : run 2048 st423936 = some st425984 := checkedPairEvent (st:=423313) (span:=2048) (lo:=847103) (len:=2049) (m:=66) (pack:=0x64000000b10000340000bb000085000096000000580000fa0000004d000000180000002f0000000a0000005800003e009700002a000000080000cc00000010000088) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h425984 : run 2048 st423936 = some st425984 := checkedBothPairEvent (st:=423313) (span:=2048) (lo:=847103) (len:=2049) (m:=66) (pack:=0x64000000b10000340000bb000085000096000000580000fa0000004d000000180000002f0000000a0000005800003e009700002a000000080000cc00000010000088) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h428032 : run 2048 st425984 = some st428032 := checkedPairEvent (st:=425360) (span:=2048) (lo:=851199) (len:=2047) (m:=79) (pack:=0x1f0000220000003c000000170000000067000025000034000000004d00008f00001700000046000001ffff00000c00005c0000850000450000003d00006c005a00002900005a000000002f00000057) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h428032 : run 2048 st425984 = some st428032 := checkedBothPairEvent (st:=425360) (span:=2048) (lo:=851199) (len:=2047) (m:=79) (pack:=0x1f0000220000003c000000170000000067000025000034000000004d00008f00001700000046000001ffff00000c00005c0000850000450000003d00006c005a00002900005a000000002f00000057) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h430080 : run 2048 st428032 = some st430080 := checkedPairEvent (st:=427407) (span:=2048) (lo:=855291) (len:=2049) (m:=82) (pack:=0x1c00340000850000a000004f00008e000000004d000000a70000001600002e0000002a00001f00b60000580000002f0000001b000000120000b900003d00004600001a00004400004e000009000034000066) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h430080 : run 2048 st428032 = some st430080 := checkedBothPairEvent (st:=427407) (span:=2048) (lo:=855291) (len:=2049) (m:=82) (pack:=0x1c00340000850000a000004f00008e000000004d000000a70000001600002e0000002a00001f00b60000580000002f0000001b000000120000b900003d00004600001a00004400004e000009000034000066) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h432128 : run 2048 st430080 = some st432128 := checkedPairEvent (st:=429454) (span:=2047) (lo:=859387) (len:=2048) (m:=64) (pack:=0x160000c3001200008d00000097000019000057000000610000e70000000700008500002e009c00002500001b000000940000080000ed0000520000720000002b) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h432128 : run 2048 st430080 = some st432128 := checkedBothPairEvent (st:=429454) (span:=2047) (lo:=859387) (len:=2048) (m:=64) (pack:=0x160000c3001200008d00000097000019000057000000610000e70000000700008500002e009c00002500001b000000940000080000ed0000520000720000002b) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h434176 : run 2048 st432128 = some st434176 := checkedPairEvent (st:=431500) (span:=2048) (lo:=863481) (len:=2048) (m:=98) (pack:=0x2c00000100000066000006000000100000100000003200000099000f00000600000028000016000000930000006200002f0000006b0000001900002400002000000051000055000035007300002f000000480000bd0000b700000d0000840000002f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h434176 : run 2048 st432128 = some st434176 := checkedBothPairEvent (st:=431500) (span:=2048) (lo:=863481) (len:=2048) (m:=98) (pack:=0x2c00000100000066000006000000100000100000003200000099000f00000600000028000016000000930000006200002f0000006b0000001900002400002000000051000055000035007300002f000000480000bd0000b700000d0000840000002f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h436224 : run 2048 st434176 = some st436224 := checkedPairEvent (st:=433547) (span:=2048) (lo:=867575) (len:=2048) (m:=63) (pack:=0x910000360000f2000057000000340037000028000006000000ad00000c0000004600001900006a0000c800000026000007000000c1ff00003300002d000096) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h436224 : run 2048 st434176 = some st436224 := checkedBothPairEvent (st:=433547) (span:=2048) (lo:=867575) (len:=2048) (m:=63) (pack:=0x910000360000f2000057000000340037000028000006000000ad00000c0000004600001900006a0000c800000026000007000000c1ff00003300002d000096) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h438272 : run 2048 st436224 = some st438272 := checkedPairEvent (st:=435594) (span:=2048) (lo:=871669) (len:=2048) (m:=72) (pack:=0x2900000062000061000000c600003100006100000700003a0000004800001e00ae000016ff0000aa0000610000610000002100006a00008500004600002100001a00002200000003) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h438272 : run 2048 st436224 = some st438272 := checkedBothPairEvent (st:=435594) (span:=2048) (lo:=871669) (len:=2048) (m:=72) (pack:=0x2900000062000061000000c600003100006100000700003a0000004800001e00ae000016ff0000aa0000610000610000002100006a00008500004600002100001a00002200000003) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h440320 : run 2048 st438272 = some st440320 := checkedPairEvent (st:=437641) (span:=2048) (lo:=875763) (len:=2048) (m:=63) (pack:=0x26000000e700006e000026fe0000f10000150003000094ff00000a0000160000000f0000820000006c00005800002b00003500009400002400000900000006) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h440320 : run 2048 st438272 = some st440320 := checkedBothPairEvent (st:=437641) (span:=2048) (lo:=875763) (len:=2048) (m:=63) (pack:=0x26000000e700006e000026fe0000f10000150003000094ff00000a0000160000000f0000820000006c00005800002b00003500009400002400000900000006) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h442368 : run 2048 st440320 = some st442368 := checkedPairEvent (st:=439688) (span:=2048) (lo:=879857) (len:=2048) (m:=64) (pack:=0x3300008500006a0000850000f100003d0000003c0000000e000000320000001c0000b100002300470000a7000000460000850000460000004d000000580000ef) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h442368 : run 2048 st440320 = some st442368 := checkedBothPairEvent (st:=439688) (span:=2048) (lo:=879857) (len:=2048) (m:=64) (pack:=0x3300008500006a0000850000f100003d0000003c0000000e000000320000001c0000b100002300470000a7000000460000850000460000004d000000580000ef) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h444416 : run 2048 st442368 = some st444416 := checkedPairEvent (st:=441735) (span:=2047) (lo:=883951) (len:=2049) (m:=73) (pack:=0xb000000720000190000b200007a0000b400008d0000006100001900006a0000710000005f000000000019000012003b00000019000057000022000000730000860086000049000057) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h444416 : run 2048 st442368 = some st444416 := checkedBothPairEvent (st:=441735) (span:=2047) (lo:=883951) (len:=2049) (m:=73) (pack:=0xb000000720000190000b200007a0000b400008d0000006100001900006a0000710000005f000000000019000012003b00000019000057000022000000730000860086000049000057) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h446464 : run 2048 st444416 = some st446464 := checkedPairEvent (st:=443781) (span:=2047) (lo:=888047) (len:=2047) (m:=82) (pack:=0x830000f70000260000f10000420000004000004f0000960000000700008500002b000000210000b700000100360000190000460000003d00005b00000c000056000000003b00000900000055000000000017) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h446464 : run 2048 st444416 = some st446464 := checkedBothPairEvent (st:=443781) (span:=2047) (lo:=888047) (len:=2047) (m:=82) (pack:=0x830000f70000260000f10000420000004000004f0000960000000700008500002b000000210000b700000100360000190000460000003d00005b00000c000056000000003b00000900000055000000000017) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h448512 : run 2048 st446464 = some st448512 := checkedPairEvent (st:=445827) (span:=2047) (lo:=892139) (len:=2049) (m:=76) (pack:=0x760000210000006100003d000000b10000b40000b00000000f0000850000100000190000080000ba0000310000120000003d0000720000003000003000600000230000bc00003300003e0002) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h448512 : run 2048 st446464 = some st448512 := checkedBothPairEvent (st:=445827) (span:=2047) (lo:=892139) (len:=2049) (m:=76) (pack:=0x760000210000006100003d000000b10000b40000b00000000f0000850000100000190000080000ba0000310000120000003d0000720000003000003000600000230000bc00003300003e0002) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h450560 : run 2048 st448512 = some st450560 := checkedPairEvent (st:=447873) (span:=2047) (lo:=896235) (len:=2048) (m:=75) (pack:=0x3b000058000000960000850000de0000110000c200004900170000360000750000000d000020000000110000a10000003300003300000007000000320000001000009800002000a200007b) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h450560 : run 2048 st448512 = some st450560 := checkedBothPairEvent (st:=447873) (span:=2047) (lo:=896235) (len:=2048) (m:=75) (pack:=0x3b000058000000960000850000de0000110000c200004900170000360000750000000d000020000000110000a10000003300003300000007000000320000001000009800002000a200007b) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h452608 : run 2048 st450560 = some st452608 := checkedPairEvent (st:=449919) (span:=2045) (lo:=900329) (len:=2047) (m:=75) (pack:=0x900006200850000980000450000000f00008500001900010000c20000007b0000f100005000001800000b00000c00002d0000c2000022000000720000004d0000003500001b006f000017) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h452608 : run 2048 st450560 = some st452608 := checkedBothPairEvent (st:=449919) (span:=2045) (lo:=900329) (len:=2047) (m:=75) (pack:=0x900006200850000980000450000000f00008500001900010000c20000007b0000f100005000001800000b00000c00002d0000c2000022000000720000004d0000003500001b006f000017) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h454656 : run 2048 st452608 = some st454656 := checkedPairEvent (st:=451963) (span:=2048) (lo:=904421) (len:=2048) (m:=63) (pack:=0x98006f00008500002b000000c30000310000800000450000009700005e000000ea000000570000003d0000180000e70000000700006a000019000003000066) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h454656 : run 2048 st452608 = some st454656 := checkedBothPairEvent (st:=451963) (span:=2048) (lo:=904421) (len:=2048) (m:=63) (pack:=0x98006f00008500002b000000c30000310000800000450000009700005e000000ea000000570000003d0000180000e70000000700006a000019000003000066) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h456704 : run 2048 st454656 = some st456704 := checkedPairEvent (st:=454010) (span:=2048) (lo:=908515) (len:=2048) (m:=74) (pack:=0x3c0000001800000073000022000030008100000c00005b00000055ff0000003c0000f100008500000000180000f10000060000000e000000050000640000a80000003c00000007000055) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h456704 : run 2048 st454656 = some st456704 := checkedBothPairEvent (st:=454010) (span:=2048) (lo:=908515) (len:=2048) (m:=74) (pack:=0x3c0000001800000073000022000030008100000c00005b00000055ff0000003c0000f100008500000000180000f10000060000000e000000050000640000a80000003c00000007000055) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h458752 : run 2048 st456704 = some st458752 := checkedPairEvent (st:=456057) (span:=2047) (lo:=912609) (len:=2048) (m:=87) (pack:=0xec0000000000160000001000008f00060000000800005b000049000000001000003500001900003300008f00006000007c000000f90000030000007f00000c00002d0000000000a70000000700006a00001900006f0020) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h458752 : run 2048 st456704 = some st458752 := checkedBothPairEvent (st:=456057) (span:=2047) (lo:=912609) (len:=2048) (m:=87) (pack:=0xec0000000000160000001000008f00060000000800005b000049000000001000003500001900003300008f00006000007c000000f90000030000007f00000c00002d0000000000a70000000700006a00001900006f0020) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h460800 : run 2048 st458752 = some st460800 := checkedPairEvent (st:=458103) (span:=2048) (lo:=916703) (len:=2048) (m:=83) (pack:=0x21000000840000d5000000190000460000003c00000900a500002600001900002b000061000000570000007300004200005b00004f0000009f00005700002c000001000000300000610000001f00003600007a) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h460800 : run 2048 st458752 = some st460800 := checkedBothPairEvent (st:=458103) (span:=2048) (lo:=916703) (len:=2048) (m:=83) (pack:=0x21000000840000d5000000190000460000003c00000900a500002600001900002b000061000000570000007300004200005b00004f0000009f00005700002c000001000000300000610000001f00003600007a) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h462848 : run 2048 st460800 = some st462848 := checkedPairEvent (st:=460150) (span:=2048) (lo:=920797) (len:=2049) (m:=68) (pack:=0x34ff0000002b00003500450000005800003d000033002d0000005dff0000220000000b00002f0000006200002900003400004f0000f10000100000007200001c000000b1) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h462848 : run 2048 st460800 = some st462848 := checkedBothPairEvent (st:=460150) (span:=2048) (lo:=920797) (len:=2049) (m:=68) (pack:=0x34ff0000002b00003500450000005800003d000033002d0000005dff0000220000000b00002f0000006200002900003400004f0000f10000100000007200001c000000b1) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h464896 : run 2048 st462848 = some st464896 := checkedPairEvent (st:=462197) (span:=2049) (lo:=924893) (len:=2047) (m:=73) (pack:=0x6d0000a4000000460000b20000009400007f003400000f00000061000000680000001000002a0000005800007f0000006f00001f000000a30000cd00000f0000001600004900000028) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h464896 : run 2048 st462848 = some st464896 := checkedBothPairEvent (st:=462197) (span:=2049) (lo:=924893) (len:=2047) (m:=73) (pack:=0x6d0000a4000000460000b20000009400007f003400000f00000061000000680000001000002a0000005800007f0000006f00001f000000a30000cd00000f0000001600004900000028) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h466944 : run 2048 st464896 = some st466944 := checkedPairEvent (st:=464245) (span:=2048) (lo:=928985) (len:=2049) (m:=67) (pack:=0x520000002a00006000000061000000170000e900003400008600006900002a006200000055ff00008500006a000085000061000000180000330000002f00000c000038) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h466944 : run 2048 st464896 = some st466944 := checkedBothPairEvent (st:=464245) (span:=2048) (lo:=928985) (len:=2049) (m:=67) (pack:=0x520000002a00006000000061000000170000e900003400008600006900002a006200000055ff00008500006a000085000061000000180000330000002f00000c000038) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h468992 : run 2048 st466944 = some st468992 := checkedPairEvent (st:=466292) (span:=2047) (lo:=933081) (len:=2048) (m:=75) (pack:=0x440000f10000eb0000002f000000580000850000d80008000006000000060000200000005e000000010000b300190000003d00004e0000a800001200003300001900006100000006000072) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h468992 : run 2048 st466944 = some st468992 := checkedBothPairEvent (st:=466292) (span:=2047) (lo:=933081) (len:=2048) (m:=75) (pack:=0x440000f10000eb0000002f000000580000850000d80008000006000000060000200000005e000000010000b300190000003d00004e0000a800001200003300001900006100000006000072) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h471040 : run 2048 st468992 = some st471040 := checkedPairEvent (st:=468338) (span:=2048) (lo:=937175) (len:=2048) (m:=91) (pack:=0x5a0000210000009d00000012000057000000a00000002a00002b0000004d000000400000002f00000085000057000051000f000000610000000e0000002b0000b80000390000330000400000280000060000001b000000ca000041) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h471040 : run 2048 st468992 = some st471040 := checkedBothPairEvent (st:=468338) (span:=2048) (lo:=937175) (len:=2048) (m:=91) (pack:=0x5a0000210000009d00000012000057000000a00000002a00002b0000004d000000400000002f00000085000057000051000f000000610000000e0000002b0000b80000390000330000400000280000060000001b000000ca000041) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h473088 : run 2048 st471040 = some st473088 := checkedPairEvent (st:=470385) (span:=2047) (lo:=941269) (len:=2048) (m:=97) (pack:=0x1f0000f100005b0000160000000100002800003500006a008e000007000000210000350000330000220000006000003500004e00001900002000001a000000030054000000130000030000008d0000570000009700008500006100002f00000002) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h473088 : run 2048 st471040 = some st473088 := checkedBothPairEvent (st:=470385) (span:=2047) (lo:=941269) (len:=2048) (m:=97) (pack:=0x1f0000f100005b0000160000000100002800003500006a008e000007000000210000350000330000220000006000003500004e00001900002000001a000000030054000000130000030000008d0000570000009700008500006100002f00000002) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h475136 : run 2048 st473088 = some st475136 := checkedPairEvent (st:=472431) (span:=2047) (lo:=945363) (len:=2048) (m:=78) (pack:=0x500000520000310000d6000019000034000014ff00003e0000090000070000280000a8ff00000015002e000000b30000100000003400220000570000070000005800000a00002800002b00000038) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h475136 : run 2048 st473088 = some st475136 := checkedBothPairEvent (st:=472431) (span:=2047) (lo:=945363) (len:=2048) (m:=78) (pack:=0x500000520000310000d6000019000034000014ff00003e0000090000070000280000a8ff00000015002e000000b30000100000003400220000570000070000005800000a00002800002b00000038) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h477184 : run 2048 st475136 = some st477184 := checkedPairEvent (st:=474477) (span:=2049) (lo:=949457) (len:=2049) (m:=46) (pack:=0xee0000c300000018000086000000960000f100005b0000280000190000d6000034000023002200000081ff0000a1) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h477184 : run 2048 st475136 = some st477184 := checkedBothPairEvent (st:=474477) (span:=2049) (lo:=949457) (len:=2049) (m:=46) (pack:=0xee0000c300000018000086000000960000f100005b0000280000190000d6000034000023002200000081ff0000a1) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h479232 : run 2048 st477184 = some st479232 := checkedPairEvent (st:=476525) (span:=2048) (lo:=953553) (len:=2047) (m:=70) (pack:=0x7c000007000021000024000043ff00007b0000006500000c00008500008e00000057000000060000e700003e00006c001900003300005e0000001b000000008d000085000003) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h479232 : run 2048 st477184 = some st479232 := checkedBothPairEvent (st:=476525) (span:=2048) (lo:=953553) (len:=2047) (m:=70) (pack:=0x7c000007000021000024000043ff00007b0000006500000c00008500008e00000057000000060000e700003e00006c001900003300005e0000001b000000008d000085000003) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h481280 : run 2048 st479232 = some st481280 := checkedPairEvent (st:=478572) (span:=2048) (lo:=957645) (len:=2049) (m:=51) (pack:=0x5d0000b20000220000f100008500009700005800007c0000d6000000680000003d0000cc00090000a9000000b2000018000009) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h481280 : run 2048 st479232 = some st481280 := checkedBothPairEvent (st:=478572) (span:=2048) (lo:=957645) (len:=2049) (m:=51) (pack:=0x5d0000b20000220000f100008500009700005800007c0000d6000000680000003d0000cc00090000a9000000b2000018000009) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h483328 : run 2048 st481280 = some st483328 := checkedPairEvent (st:=480619) (span:=2047) (lo:=961741) (len:=2048) (m:=84) (pack:=0x4e0000003d0000003c0000008c0000000200004900000900003400002100000098001900005800000005ff00003300003900300000f100008500006e000016001700001c0000330000200000000000180000008a) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h483328 : run 2048 st481280 = some st483328 := checkedBothPairEvent (st:=480619) (span:=2047) (lo:=961741) (len:=2048) (m:=84) (pack:=0x4e0000003d0000003c0000008c0000000200004900000900003400002100000098001900005800000005ff00003300003900300000f100008500006e000016001700001c0000330000200000000000180000008a) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h485376 : run 2048 st483328 = some st485376 := checkedPairEvent (st:=482665) (span:=2047) (lo:=965835) (len:=2048) (m:=72) (pack:=0x380000100000004900000d00000e00000024ff000030007c00007b0000002800004900004bff000000b200005f0000000000fa00000f000000220000060035000000000095000012) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h485376 : run 2048 st483328 = some st485376 := checkedBothPairEvent (st:=482665) (span:=2047) (lo:=965835) (len:=2048) (m:=72) (pack:=0x380000100000004900000d00000e00000024ff000030007c00007b0000002800004900004bff000000b200005f0000000000fa00000f000000220000060035000000000095000012) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h487424 : run 2048 st485376 = some st487424 := checkedPairEvent (st:=484711) (span:=2047) (lo:=969929) (len:=2048) (m:=73) (pack:=0x690000a100003f0000280000004600003d00001100000f000000940000360000f20000330000d600003600001500000000a000006a0000190000d7002400450000340000070000000d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h487424 : run 2048 st485376 = some st487424 := checkedBothPairEvent (st:=484711) (span:=2047) (lo:=969929) (len:=2048) (m:=73) (pack:=0x690000a100003f0000280000004600003d00001100000f000000940000360000f20000330000d600003600001500000000a000006a0000190000d7002400450000340000070000000d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h489472 : run 2048 st487424 = some st489472 := checkedPairEvent (st:=486757) (span:=2047) (lo:=974023) (len:=2048) (m:=82) (pack:=0x1300008500004400001200002b00000f0000002300002f0000002e00000000560000a00000460000005800004f0000b400007c00007b003400003d0000008200002d000019000000b100000061002b00001c) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h489472 : run 2048 st487424 = some st489472 := checkedBothPairEvent (st:=486757) (span:=2047) (lo:=974023) (len:=2048) (m:=82) (pack:=0x1300008500004400001200002b00000f0000002300002f0000002e00000000560000a00000460000005800004f0000b400007c00007b003400003d0000008200002d000019000000b100000061002b00001c) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h491520 : run 2048 st489472 = some st491520 := checkedPairEvent (st:=488803) (span:=2047) (lo:=978117) (len:=2049) (m:=56) (pack:=0x41001e0000c200002d00003500004e0000720000007c0000a40000002f00000027ff0000f0000000850000d600001900003c000000810002) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h491520 : run 2048 st489472 = some st491520 := checkedBothPairEvent (st:=488803) (span:=2047) (lo:=978117) (len:=2049) (m:=56) (pack:=0x41001e0000c200002d00003500004e0000720000007c0000a40000002f00000027ff0000f0000000850000d600001900003c000000810002) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h493568 : run 2048 st491520 = some st493568 := checkedPairEvent (st:=490849) (span:=2047) (lo:=982213) (len:=2047) (m:=86) (pack:=0x700006e0000070007000000320000005800006b008500004100002f00000011000dff00004f0000f100008500004f00009f00001100000000000500002f0000005300002d00005600003c000000070000002100000a) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h493568 : run 2048 st491520 = some st493568 := checkedBothPairEvent (st:=490849) (span:=2047) (lo:=982213) (len:=2047) (m:=86) (pack:=0x700006e0000070007000000320000005800006b008500004100002f00000011000dff00004f0000f100008500004f00009f00001100000000000500002f0000005300002d00005600003c000000070000002100000a) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h495616 : run 2048 st493568 = some st495616 := checkedPairEvent (st:=492895) (span:=2047) (lo:=986305) (len:=2049) (m:=62) (pack:=0x6f000000001600310072000019000037000030000000f100005200007900007a00008f0000002200008d0000006100000c000022000000520000f10000e8) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h495616 : run 2048 st493568 = some st495616 := checkedBothPairEvent (st:=492895) (span:=2047) (lo:=986305) (len:=2049) (m:=62) (pack:=0x6f000000001600310072000019000037000030000000f100005200007900007a00008f0000002200008d0000006100000c000022000000520000f10000e8) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h497664 : run 2048 st495616 = some st497664 := checkedPairEvent (st:=494941) (span:=2048) (lo:=990401) (len:=2048) (m:=73) (pack:=0x80000007c00003400003300000071000000007c0000850000a000001700002b00002200000000000f0000001600005b0000440000ab0000570000005800006b0000de0000f1000014) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h497664 : run 2048 st495616 = some st497664 := checkedBothPairEvent (st:=494941) (span:=2048) (lo:=990401) (len:=2048) (m:=73) (pack:=0x80000007c00003400003300000071000000007c0000850000a000001700002b00002200000000000f0000001600005b0000440000ab0000570000005800006b0000de0000f1000014) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h499712 : run 2048 st497664 = some st499712 := checkedPairEvent (st:=496988) (span:=2048) (lo:=994495) (len:=2048) (m:=80) (pack:=0x690000790000001800000023001a00001b0000002f0000005700000097000022000000c20000008e0000520000170000180000720000fc0000002100002b0000a300001f00003100005200004b00001d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h499712 : run 2048 st497664 = some st499712 := checkedBothPairEvent (st:=496988) (span:=2048) (lo:=994495) (len:=2048) (m:=80) (pack:=0x690000790000001800000023001a00001b0000002f0000005700000097000022000000c20000008e0000520000170000180000720000fc0000002100002b0000a300001f00003100005200004b00001d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h501760 : run 2048 st499712 = some st501760 := checkedPairEvent (st:=499035) (span:=2048) (lo:=998589) (len:=2048) (m:=95) (pack:=0x3600002b00008d0000000700000056002f00003b0000220000005f0000003400002a0000008d000000100000005800000e0000007700006b00000000009800000a0000003000007a0000360000850000280000280000009c00002a00000027) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h501760 : run 2048 st499712 = some st501760 := checkedBothPairEvent (st:=499035) (span:=2048) (lo:=998589) (len:=2048) (m:=95) (pack:=0x3600002b00008d0000000700000056002f00003b0000220000005f0000003400002a0000008d000000100000005800000e0000007700006b00000000009800000a0000003000007a0000360000850000280000280000009c00002a00000027) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h503808 : run 2048 st501760 = some st503808 := checkedPairEvent (st:=501082) (span:=2046) (lo:=1002683) (len:=2048) (m:=90) (pack:=0x2f0000009400007e0000000034004200000d00002000000019002a0000000000001f00002200000036000030000000570000008e00004d000036000058000000960000850000950000000008000026000026000007000029ff) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h503808 : run 2048 st501760 = some st503808 := checkedBothPairEvent (st:=501082) (span:=2046) (lo:=1002683) (len:=2048) (m:=90) (pack:=0x2f0000009400007e0000000034004200000d00002000000019002a0000000000001f00002200000036000030000000570000008e00004d000036000058000000960000850000950000000008000026000026000007000029ff) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h505856 : run 2048 st503808 = some st505856 := checkedPairEvent (st:=503127) (span:=2048) (lo:=1006777) (len:=2049) (m:=59) (pack:=0x3d000068ff00490000310000920000005c0000fd000000490000480000006900005b0000820000000f000061000000210000f100004600003000) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h505856 : run 2048 st503808 = some st505856 := checkedBothPairEvent (st:=503127) (span:=2048) (lo:=1006777) (len:=2049) (m:=59) (pack:=0x3d000068ff00490000310000920000005c0000fd000000490000480000006900005b0000820000000f000061000000210000f100004600003000) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h507904 : run 2048 st505856 = some st507904 := checkedPairEvent (st:=505174) (span:=2049) (lo:=1010873) (len:=2048) (m:=56) (pack:=0x63ff000066006f0000de000062000007000000570000004d000000070000c20000370000009600002a000000c4000085000007000000a800) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h507904 : run 2048 st505856 = some st507904 := checkedBothPairEvent (st:=505174) (span:=2049) (lo:=1010873) (len:=2048) (m:=56) (pack:=0x63ff000066006f0000de000062000007000000570000004d000000070000c20000370000009600002a000000c4000085000007000000a800) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h509952 : run 2048 st507904 = some st509952 := checkedPairEvent (st:=507222) (span:=2048) (lo:=1014967) (len:=2048) (m:=65) (pack:=0x5b0000280000f100006f00ad000000580000220000004500003b000008000000a90000860000b1000000000000390000340000650000002700009e00002d00009d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h509952 : run 2048 st507904 = some st509952 := checkedBothPairEvent (st:=507222) (span:=2048) (lo:=1014967) (len:=2048) (m:=65) (pack:=0x5b0000280000f100006f00ad000000580000220000004500003b000008000000a90000860000b1000000000000390000340000650000002700009e00002d00009d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h512000 : run 2048 st509952 = some st512000 := checkedPairEvent (st:=509269) (span:=2048) (lo:=1019061) (len:=2048) (m:=56) (pack:=0x9b0000850000220000003b00002a00002e000020000001001000008e000070ff0000a8000000460000850000530000000100009800007bff) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h512000 : run 2048 st509952 = some st512000 := checkedBothPairEvent (st:=509269) (span:=2048) (lo:=1019061) (len:=2048) (m:=56) (pack:=0x9b0000850000220000003b00002a00002e000020000001001000008e000070ff0000a8000000460000850000530000000100009800007bff) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h514048 : run 2048 st512000 = some st514048 := checkedPairEvent (st:=511316) (span:=2047) (lo:=1023155) (len:=2048) (m:=58) (pack:=0x6000004e00000800006200190000d000000f00140000370000002b00008500001c0000ef0000850000f10000a80000007d000040000093000056) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h514048 : run 2048 st512000 = some st514048 := checkedBothPairEvent (st:=511316) (span:=2047) (lo:=1023155) (len:=2048) (m:=58) (pack:=0x6000004e00000800006200190000d000000f00140000370000002b00008500001c0000ef0000850000f10000a80000007d000040000093000056) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h516096 : run 2048 st514048 = some st516096 := checkedPairEvent (st:=513362) (span:=2047) (lo:=1027249) (len:=2049) (m:=77) (pack:=0xad00002100000007000000320000002700002f0000900000000a00020000210049000000f70000007c0000600000170000006700000c0000850000f10000320000003000002f0000003d0000c7) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h516096 : run 2048 st514048 = some st516096 := checkedBothPairEvent (st:=513362) (span:=2047) (lo:=1027249) (len:=2049) (m:=77) (pack:=0xad00002100000007000000320000002700002f0000900000000a00020000210049000000f70000007c0000600000170000006700000c0000850000f10000320000003000002f0000003d0000c7) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h518144 : run 2048 st516096 = some st518144 := checkedPairEvent (st:=515408) (span:=2048) (lo:=1031345) (len:=2048) (m:=88) (pack:=0x690000003000920000190000610000000600006b000019002d00003b0000600000006100000017000020ff0000210000006200005f00000000000500005b0000280000210000002e00001100008100000022000085000044) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h518144 : run 2048 st516096 = some st518144 := checkedBothPairEvent (st:=515408) (span:=2048) (lo:=1031345) (len:=2048) (m:=88) (pack:=0x690000003000920000190000610000000600006b000019002d00003b0000600000006100000017000020ff0000210000006200005f00000000000500005b0000280000210000002e00001100008100000022000085000044) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h520192 : run 2048 st518144 = some st520192 := checkedPairEvent (st:=517455) (span:=2047) (lo:=1035439) (len:=2048) (m:=84) (pack:=0x200008400000600000068000000490000170000c4000000001e00000000220000f100006f002f000000610000001700000000140000001700000c0000850000ad000000410000e700002300008100000300002e) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h520192 : run 2048 st518144 = some st520192 := checkedBothPairEvent (st:=517455) (span:=2047) (lo:=1035439) (len:=2048) (m:=84) (pack:=0x200008400000600000068000000490000170000c4000000001e00000000220000f100006f002f000000610000001700000000140000001700000c0000850000ad000000410000e700002300008100000300002e) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h522240 : run 2048 st520192 = some st522240 := checkedPairEvent (st:=519501) (span:=2047) (lo:=1039533) (len:=2048) (m:=74) (pack:=0xacff00003400006c00060000002a0000350000000b00005c00003c000000b20000610000005dff00003d00000700000018000000320000005f0000360000290000003e000019000069) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h522240 : run 2048 st520192 = some st522240 := checkedBothPairEvent (st:=519501) (span:=2047) (lo:=1039533) (len:=2048) (m:=74) (pack:=0xacff00003400006c00060000002a0000350000000b00005c00003c000000b20000610000005dff00003d00000700000018000000320000005f0000360000290000003e000019000069) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h524288 : run 2048 st522240 = some st524288 := checkedPairEvent (st:=521547) (span:=2049) (lo:=1043627) (len:=2048) (m:=86) (pack:=0x2e00009f0000570000110000120000003a00003400002b0000005700000800c8000026000000610000110000870000cb00002b0000340000002f000000520000340000850000190000610000004d0000002200005200) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h524288 : run 2048 st522240 = some st524288 := checkedBothPairEvent (st:=521547) (span:=2049) (lo:=1043627) (len:=2048) (m:=86) (pack:=0x2e00009f0000570000110000120000003a00003400002b0000005700000800c8000026000000610000110000870000cb00002b0000340000002f000000520000340000850000190000610000004d0000002200005200) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h526336 : run 2048 st524288 = some st526336 := checkedPairEvent (st:=523595) (span:=2048) (lo:=1047721) (len:=2049) (m:=70) (pack:=0x7000000016ff0000190000ae000600001f00005200003100003c0000003a0000000000730000b2000095000059000000580000190000d60000850000090000003800000a003d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h526336 : run 2048 st524288 = some st526336 := checkedBothPairEvent (st:=523595) (span:=2048) (lo:=1047721) (len:=2049) (m:=70) (pack:=0x7000000016ff0000190000ae000600001f00005200003100003c0000003a0000000000730000b2000095000059000000580000190000d60000850000090000003800000a003d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h528384 : run 2048 st526336 = some st528384 := checkedPairEvent (st:=525642) (span:=2048) (lo:=1051817) (len:=2047) (m:=87) (pack:=0x80000350000190000330000140000040000a000004f0000850000270000002bff000007000058000000570000003c00006a000018000000a100004900000300001000000000f80000310000530000220000000f000041) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h528384 : run 2048 st526336 = some st528384 := checkedBothPairEvent (st:=525642) (span:=2048) (lo:=1051817) (len:=2047) (m:=87) (pack:=0x80000350000190000330000140000040000a000004f0000850000270000002bff000007000058000000570000003c00006a000018000000a100004900000300001000000000f80000310000530000220000000f000041) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h530432 : run 2048 st528384 = some st530432 := checkedPairEvent (st:=527689) (span:=2048) (lo:=1055909) (len:=2049) (m:=71) (pack:=0xbb000000030000850000340000bb000008001900000045000007000056000000000800008400008500003400001900003000002f0000003c000003ff000000fa00007300000073) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h530432 : run 2048 st528384 = some st530432 := checkedBothPairEvent (st:=527689) (span:=2048) (lo:=1055909) (len:=2049) (m:=71) (pack:=0xbb000000030000850000340000bb000008001900000045000007000056000000000800008400008500003400001900003000002f0000003c000003ff000000fa00007300000073) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h532480 : run 2048 st530432 = some st532480 := checkedPairEvent (st:=529736) (span:=2048) (lo:=1060005) (len:=2048) (m:=88) (pack:=0x6b0000190000370000790000080000180000d8000f0000007200003d000000440000003e0000cd00001a00003a00000000000f00001900000c00002e000000b200007c000022000000c20000005f00003600000700000026) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h532480 : run 2048 st530432 = some st532480 := checkedBothPairEvent (st:=529736) (span:=2048) (lo:=1060005) (len:=2048) (m:=88) (pack:=0x6b0000190000370000790000080000180000d8000f0000007200003d000000440000003e0000cd00001a00003a00000000000f00001900000c00002e000000b200007c000022000000c20000005f00003600000700000026) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h534528 : run 2048 st532480 = some st534528 := checkedPairEvent (st:=531783) (span:=2048) (lo:=1064099) (len:=2048) (m:=45) (pack:=0x810000190000006900001eff003f0000d7000018000043ff00003c00000011000001ffff00009800005700001a) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h534528 : run 2048 st532480 = some st534528 := checkedBothPairEvent (st:=531783) (span:=2048) (lo:=1064099) (len:=2048) (m:=45) (pack:=0x810000190000006900001eff003f0000d7000018000043ff00003c00000011000001ffff00009800005700001a) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h536576 : run 2048 st534528 = some st536576 := checkedPairEvent (st:=533830) (span:=2047) (lo:=1068193) (len:=2049) (m:=75) (pack:=0x5000001000004f00000018006b0000720000002f00000030000f0000001e0000f50000f100000f0000007300007b0000002f00000041000050001900006a0000850000070000007b000070) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h536576 : run 2048 st534528 = some st536576 := checkedBothPairEvent (st:=533830) (span:=2047) (lo:=1068193) (len:=2049) (m:=75) (pack:=0x5000001000004f00000018006b0000720000002f00000030000f0000001e0000f50000f100000f0000007300007b0000002f00000041000050001900006a0000850000070000007b000070) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h538624 : run 2048 st536576 = some st538624 := checkedPairEvent (st:=535876) (span:=2048) (lo:=1072289) (len:=2047) (m:=84) (pack:=0x2e0000002b0000520000006c000089000000450000060063000045000000040000005100004f000006000000110000620000000400008e000061000012ff00006e0000007b0000190000d0000000000038000008) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h538624 : run 2048 st536576 = some st538624 := checkedBothPairEvent (st:=535876) (span:=2048) (lo:=1072289) (len:=2047) (m:=84) (pack:=0x2e0000002b0000520000006c000089000000450000060063000045000000040000005100004f000006000000110000620000000400008e000061000012ff00006e0000007b0000190000d0000000000038000008) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h540672 : run 2048 st538624 = some st540672 := checkedPairEvent (st:=537923) (span:=2048) (lo:=1076381) (len:=2049) (m:=68) (pack:=0x220000610000002600003000000e000000220000c6002600003800000033000085000006000000e800006fff0000008e00002200002f0000009b00003c00000046000095) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h540672 : run 2048 st538624 = some st540672 := checkedBothPairEvent (st:=537923) (span:=2048) (lo:=1076381) (len:=2049) (m:=68) (pack:=0x220000610000002600003000000e000000220000c6002600003800000033000085000006000000e800006fff0000008e00002200002f0000009b00003c00000046000095) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h542720 : run 2048 st540672 = some st542720 := checkedPairEvent (st:=539970) (span:=2047) (lo:=1080477) (len:=2048) (m:=81) (pack:=0x1d00000f000000220000850000c40000001900190000006000009800005700006b000018000027000000e300000a0000007800002a00000060000000006000007d00610000000e0000006a000019000048) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h542720 : run 2048 st540672 = some st542720 := checkedBothPairEvent (st:=539970) (span:=2047) (lo:=1080477) (len:=2048) (m:=81) (pack:=0x1d00000f000000220000850000c40000001900190000006000009800005700006b000018000027000000e300000a0000007800002a00000060000000006000007d00610000000e0000006a000019000048) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h544768 : run 2048 st542720 = some st544768 := checkedPairEvent (st:=542016) (span:=2048) (lo:=1084571) (len:=2048) (m:=61) (pack:=0x8400006a0000a500770000003d000019000061000000060000280000c70000c4000000a50000002500004bff000000180000009700003b00004400001b) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h544768 : run 2048 st542720 = some st544768 := checkedBothPairEvent (st:=542016) (span:=2048) (lo:=1084571) (len:=2048) (m:=61) (pack:=0x8400006a0000a500770000003d000019000061000000060000280000c70000c4000000a50000002500004bff000000180000009700003b00004400001b) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h546816 : run 2048 st544768 = some st546816 := checkedPairEvent (st:=544063) (span:=2045) (lo:=1088665) (len:=2049) (m:=73) (pack:=0x200000b00c000009c0038000000d600002f0000002e00000000960000002a00001a00630000170000003c0000230000e800000f0000b10000002b0000de00000010000085000001) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h546816 : run 2048 st544768 = some st546816 := checkedBothPairEvent (st:=544063) (span:=2045) (lo:=1088665) (len:=2049) (m:=73) (pack:=0x200000b00c000009c0038000000d600002f0000002e00000000960000002a00001a00630000170000003c0000230000e800000f0000b10000002b0000de00000010000085000001) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h548864 : run 2048 st546816 = some st548864 := checkedPairEvent (st:=546107) (span:=2049) (lo:=1092761) (len:=2047) (m:=78) (pack:=0xe600004f000009000d00000000000f0000000700007300007c0000100000e5ff00000400000000002d00005f0000003c00000021000085000007000000e200000300006e0000a300001300000400) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h548864 : run 2048 st546816 = some st548864 := checkedBothPairEvent (st:=546107) (span:=2049) (lo:=1092761) (len:=2047) (m:=78) (pack:=0xe600004f000009000d00000000000f0000000700007300007c0000100000e5ff00000400000000002d00005f0000003c00000021000085000007000000e200000300006e0000a300001300000400) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h550912 : run 2048 st548864 = some st550912 := checkedPairEvent (st:=548155) (span:=2048) (lo:=1096853) (len:=2049) (m:=69) (pack:=0x480000003c00000022000063000b0000650000210000002e000067000043ff0000f100000c000077000017000000000004000000a00000002b0000de0000001eff0000000b) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h550912 : run 2048 st548864 = some st550912 := checkedBothPairEvent (st:=548155) (span:=2048) (lo:=1096853) (len:=2049) (m:=69) (pack:=0x480000003c00000022000063000b0000650000210000002e000067000043ff0000f100000c000077000017000000000004000000a00000002b0000de0000001eff0000000b) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h552960 : run 2048 st550912 = some st552960 := checkedPairEvent (st:=550202) (span:=2048) (lo:=1100949) (len:=2048) (m:=66) (pack:=0x5200006e00001800f000007700006000006a00001e00006500001a00000400001700006600005f000000610000002b0000850000f100007a0000000000c20000000f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h552960 : run 2048 st550912 = some st552960 := checkedBothPairEvent (st:=550202) (span:=2048) (lo:=1100949) (len:=2048) (m:=66) (pack:=0x5200006e00001800f000007700006000006a00001e00006500001a00000400001700006600005f000000610000002b0000850000f100007a0000000000c20000000f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h555008 : run 2048 st552960 = some st555008 := checkedPairEvent (st:=552249) (span:=2047) (lo:=1105043) (len:=2048) (m:=95) (pack:=0x6b00001a00001a000f000000a9000019000000440000002f0000002d00000000004e0000b200003400000e00006b0000000c0000650000850000440000a600001f00000e0000006200001000005000002f0000004a007b0000000f0000002f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h555008 : run 2048 st552960 = some st555008 := checkedBothPairEvent (st:=552249) (span:=2047) (lo:=1105043) (len:=2048) (m:=95) (pack:=0x6b00001a00001a000f000000a9000019000000440000002f0000002d00000000004e0000b200003400000e00006b0000000c0000650000850000440000a600001f00000e0000006200001000005000002f0000004a007b0000000f0000002f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h557056 : run 2048 st555008 = some st557056 := checkedPairEvent (st:=554295) (span:=2047) (lo:=1109137) (len:=2049) (m:=73) (pack:=0x6700290000002d0000000000040000005900f1000058000000ad0000ef0000000300001a0000300000220000006b000000100000850000280000370000008d00002fff000000000045) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h557056 : run 2048 st555008 = some st557056 := checkedBothPairEvent (st:=554295) (span:=2047) (lo:=1109137) (len:=2049) (m:=73) (pack:=0x6700290000002d0000000000040000005900f1000058000000ad0000ef0000000300001a0000300000220000006b000000100000850000280000370000008d00002fff000000000045) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h559104 : run 2048 st557056 = some st559104 := checkedPairEvent (st:=556341) (span:=2047) (lo:=1113233) (len:=2047) (m:=78) (pack:=0x25003c00008c0000d80000002b00008e0000006000002a00000058000022000000730000570000de00006200000800100000850000ed00000200002100000049000008000015000000000f00001d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h559104 : run 2048 st557056 = some st559104 := checkedBothPairEvent (st:=556341) (span:=2047) (lo:=1113233) (len:=2047) (m:=78) (pack:=0x25003c00008c0000d80000002b00008e0000006000002a00000058000022000000730000570000de00006200000800100000850000ed00000200002100000049000008000015000000000f00001d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h561152 : run 2048 st559104 = some st561152 := checkedPairEvent (st:=558387) (span:=2047) (lo:=1117325) (len:=2049) (m:=65) (pack:=0x9200003600002a0000002f0000002600005000e200002800000500000000000f0000d600005b0041ff000000320000001000007e000000700000860000f0000008) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h561152 : run 2048 st559104 = some st561152 := checkedBothPairEvent (st:=558387) (span:=2047) (lo:=1117325) (len:=2049) (m:=65) (pack:=0x9200003600002a0000002f0000002600005000e200002800000500000000000f0000d600005b0041ff000000320000001000007e000000700000860000f0000008) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h563200 : run 2048 st561152 = some st563200 := checkedPairEvent (st:=560433) (span:=2048) (lo:=1121421) (len:=2048) (m:=80) (pack:=0x2b000000180000002b0000f10000520000ef0000ba00000200000f000000c600002f0000008400003b000000005000000c0000360000001900004400000000003c00005200009d00002a00000047001e) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h563200 : run 2048 st561152 = some st563200 := checkedBothPairEvent (st:=560433) (span:=2048) (lo:=1121421) (len:=2048) (m:=80) (pack:=0x2b000000180000002b0000f10000520000ef0000ba00000200000f000000c600002f0000008400003b000000005000000c0000360000001900004400000000003c00005200009d00002a00000047001e) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h565248 : run 2048 st563200 = some st565248 := checkedPairEvent (st:=562480) (span:=2047) (lo:=1125515) (len:=2048) (m:=82) (pack:=0x270000000b0000220000004900008500007c0000007200008500003c0000009700008500009f0000006b00001a00003c0000002100000700003600009e00001900003d00006100000065000400004e000011) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h565248 : run 2048 st563200 = some st565248 := checkedBothPairEvent (st:=562480) (span:=2047) (lo:=1125515) (len:=2048) (m:=82) (pack:=0x270000000b0000220000004900008500007c0000007200008500003c0000009700008500009f0000006b00001a00003c0000002100000700003600009e00001900003d00006100000065000400004e000011) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h567296 : run 2048 st565248 = some st567296 := checkedPairEvent (st:=564526) (span:=2048) (lo:=1129609) (len:=2049) (m:=82) (pack:=0x1a0000000f00003d000036000094000000220000850000430000000000a900002100000047000072000000a800007300002d00004c0000005e0000001200007f0000000300002b0000c4000003006600004c) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h567296 : run 2048 st565248 = some st567296 := checkedBothPairEvent (st:=564526) (span:=2048) (lo:=1129609) (len:=2049) (m:=82) (pack:=0x1a0000000f00003d000036000094000000220000850000430000000000a900002100000047000072000000a800007300002d00004c0000005e0000001200007f0000000300002b0000c4000003006600004c) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h569344 : run 2048 st567296 = some st569344 := checkedPairEvent (st:=566573) (span:=2047) (lo:=1133705) (len:=2047) (m:=70) (pack:=0x4700003900009f0000100000003f00009d000031000052000058000000960000f5000000c50000003f00001a00001900004f001700003600008f001a00001100003c00000097) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h569344 : run 2048 st567296 = some st569344 := checkedBothPairEvent (st:=566573) (span:=2047) (lo:=1133705) (len:=2047) (m:=70) (pack:=0x4700003900009f0000100000003f00009d000031000052000058000000960000f5000000c50000003f00001a00001900004f001700003600008f001a00001100003c00000097) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h571392 : run 2048 st569344 = some st571392 := checkedPairEvent (st:=568619) (span:=2048) (lo:=1137797) (len:=2049) (m:=78) (pack:=0x60000003d0000220000009400003600003100005200006b00008400000e0000ad00001700004f00003c000035000000005f0000f10000070000007b0000750005000000df000046000000000026) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h571392 : run 2048 st569344 = some st571392 := checkedBothPairEvent (st:=568619) (span:=2048) (lo:=1137797) (len:=2049) (m:=78) (pack:=0x60000003d0000220000009400003600003100005200006b00008400000e0000ad00001700004f00003c000035000000005f0000f10000070000007b0000750005000000df000046000000000026) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h573440 : run 2048 st571392 = some st573440 := checkedPairEvent (st:=570666) (span:=2048) (lo:=1141893) (len:=2048) (m:=77) (pack:=0x5c00008500001900003000002f000000720000520000790000010000a10000001e00000f00000035ff0000000000600000520000de003f0000001800000013000038000000220000720000006c) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h573440 : run 2048 st571392 = some st573440 := checkedBothPairEvent (st:=570666) (span:=2048) (lo:=1141893) (len:=2048) (m:=77) (pack:=0x5c00008500001900003000002f000000720000520000790000010000a10000001e00000f00000035ff0000000000600000520000de003f0000001800000013000038000000220000720000006c) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h575488 : run 2048 st573440 = some st575488 := checkedPairEvent (st:=572713) (span:=2049) (lo:=1145987) (len:=2048) (m:=85) (pack:=0x900000002f000000a000002a000000c400006e00000b0000000600000057000000180000007b00001b000015000014000000570000f100005b0000160000001000c20000870000070000002100003500005b000001) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h575488 : run 2048 st573440 = some st575488 := checkedBothPairEvent (st:=572713) (span:=2049) (lo:=1145987) (len:=2048) (m:=85) (pack:=0x900000002f000000a000002a000000c400006e00000b0000000600000057000000180000007b00001b000015000014000000570000f100005b0000160000001000c20000870000070000002100003500005b000001) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h577536 : run 2048 st575488 = some st577536 := checkedPairEvent (st:=574761) (span:=2047) (lo:=1150081) (len:=2049) (m:=88) (pack:=0x17000002000000430000007600004e00001f0000280000a6000025000000c900001900000700000018000000440000006100008e00008600007a005a0000210000006100008d000000250000003900000600007d000013) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h577536 : run 2048 st575488 = some st577536 := checkedBothPairEvent (st:=574761) (span:=2047) (lo:=1150081) (len:=2049) (m:=88) (pack:=0x17000002000000430000007600004e00001f0000280000a6000025000000c900001900000700000018000000440000006100008e00008600007a005a0000210000006100008d000000250000003900000600007d000013) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h579584 : run 2048 st577536 = some st579584 := checkedPairEvent (st:=576807) (span:=2049) (lo:=1154177) (len:=2048) (m:=75) (pack:=0x43ff0060000000190000580000860019000000c20000003a00000000005800007c0000007200001b0069000042000000440000001a0000006400002d000000550000670000003700003000) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h579584 : run 2048 st577536 = some st579584 := checkedBothPairEvent (st:=576807) (span:=2049) (lo:=1154177) (len:=2048) (m:=75) (pack:=0x43ff0060000000190000580000860019000000c20000003a00000000005800007c0000007200001b0069000042000000440000001a0000006400002d000000550000670000003700003000) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h581632 : run 2048 st579584 = some st581632 := checkedPairEvent (st:=578855) (span:=2046) (lo:=1158271) (len:=2048) (m:=69) (pack:=0x1300001900001b002a0000a90000960000003d0000ec0000030000850000a000004f000059000f0000000700005e00000200008400000e00006500150000ef0000a6000013) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h581632 : run 2048 st579584 = some st581632 := checkedBothPairEvent (st:=578855) (span:=2046) (lo:=1158271) (len:=2048) (m:=69) (pack:=0x1300001900001b002a0000a90000960000003d0000ec0000030000850000a000004f000059000f0000000700005e00000200008400000e00006500150000ef0000a6000013) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h583680 : run 2048 st581632 = some st583680 := checkedPairEvent (st:=580900) (span:=2048) (lo:=1162365) (len:=2048) (m:=58) (pack:=0x4400006a0000a9000000210000c50000100000003f000017000093ff00000c003800008f000010000037ff000000b400000f00000018000000b1) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h583680 : run 2048 st581632 = some st583680 := checkedBothPairEvent (st:=580900) (span:=2048) (lo:=1162365) (len:=2048) (m:=58) (pack:=0x4400006a0000a9000000210000c50000100000003f000017000093ff00000c003800008f000010000037ff000000b400000f00000018000000b1) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h585728 : run 2048 st583680 = some st585728 := checkedPairEvent (st:=582947) (span:=2048) (lo:=1166459) (len:=2048) (m:=63) (pack:=0x20ff0000000a0000a60000c300000074000000320000002200003d0000001700001f005d00006000000011ff00008a000021000000cd00007c000007000041) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h585728 : run 2048 st583680 = some st585728 := checkedBothPairEvent (st:=582947) (span:=2048) (lo:=1166459) (len:=2048) (m:=63) (pack:=0x20ff0000000a0000a60000c300000074000000320000002200003d0000001700001f005d00006000000011ff00008a000021000000cd00007c000007000041) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h587776 : run 2048 st585728 = some st587776 := checkedPairEvent (st:=584994) (span:=2049) (lo:=1170553) (len:=2049) (m:=81) (pack:=0xa0000150000d500000f000000df00002a000000580000f100000800100000570000005f00000000002f0000db00001800006e0000380000004600001a0000570000000f00003d00003c0000007300002b) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h587776 : run 2048 st585728 = some st587776 := checkedBothPairEvent (st:=584994) (span:=2049) (lo:=1170553) (len:=2049) (m:=81) (pack:=0xa0000150000d500000f000000df00002a000000580000f100000800100000570000005f00000000002f0000db00001800006e0000380000004600001a0000570000000f00003d00003c0000007300002b) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h589824 : run 2048 st587776 = some st589824 := checkedPairEvent (st:=587042) (span:=2047) (lo:=1174649) (len:=2048) (m:=67) (pack:=0x4700000007000000c50000001700007b0000610000007b000000000e000051004bff00000045000019000023000052005f00001b00006800008e000061000095000070) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h589824 : run 2048 st587776 = some st589824 := checkedBothPairEvent (st:=587042) (span:=2047) (lo:=1174649) (len:=2048) (m:=67) (pack:=0x4700000007000000c50000001700007b0000610000007b000000000e000051004bff00000045000019000023000052005f00001b00006800008e000061000095000070) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h591872 : run 2048 st589824 = some st591872 := checkedPairEvent (st:=589088) (span:=2047) (lo:=1178743) (len:=2048) (m:=80) (pack:=0x67000035000044000000490000002f000000970000220000004500000f005f00003000000e0000002200000a000000001aff0000ba00001a000097000000b10000001800000011008100006d0000004f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h591872 : run 2048 st589824 = some st591872 := checkedBothPairEvent (st:=589088) (span:=2047) (lo:=1178743) (len:=2048) (m:=80) (pack:=0x67000035000044000000490000002f000000970000220000004500000f005f00003000000e0000002200000a000000001aff0000ba00001a000097000000b10000001800000011008100006d0000004f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h593920 : run 2048 st591872 = some st593920 := checkedPairEvent (st:=591134) (span:=2049) (lo:=1182837) (len:=2049) (m:=69) (pack:=0x88ff00001900005000150000490000002200008500006b000084000021000000600000007b00005d0000009b0000f100003d00004600002a0000004600000014) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h593920 : run 2048 st591872 = some st593920 := checkedBothPairEvent (st:=591134) (span:=2049) (lo:=1182837) (len:=2049) (m:=69) (pack:=0x88ff00001900005000150000490000002200008500006b000084000021000000600000007b00005d0000009b0000f100003d00004600002a0000004600000014) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h595968 : run 2048 st593920 = some st595968 := checkedPairEvent (st:=593182) (span:=2048) (lo:=1186933) (len:=2047) (m:=75) (pack:=0xc0000730000000f00007000006d000000000f000057000000d80000cb0000f1000019000030000026000007000000060000280000c70000c40000001b0000002f000000e8000002000004) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h595968 : run 2048 st593920 = some st595968 := checkedBothPairEvent (st:=593182) (span:=2048) (lo:=1186933) (len:=2047) (m:=75) (pack:=0xc0000730000000f00007000006d000000000f000057000000d80000cb0000f1000019000030000026000007000000060000280000c70000c40000001b0000002f000000e8000002000004) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h598016 : run 2048 st595968 = some st598016 := checkedPairEvent (st:=595229) (span:=2045) (lo:=1191025) (len:=2049) (m:=62) (pack:=0x1d00cd007b000022000000aa000600003500340000e800000006000050000033000007000000e70000190000bc00004e00007c000000570000970000004b) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h598016 : run 2048 st595968 = some st598016 := checkedBothPairEvent (st:=595229) (span:=2045) (lo:=1191025) (len:=2049) (m:=62) (pack:=0x1d00cd007b000022000000aa000600003500340000e800000006000050000033000007000000e70000190000bc00004e00007c000000570000970000004b) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h600064 : run 2048 st598016 = some st600064 := checkedPairEvent (st:=597273) (span:=2048) (lo:=1195121) (len:=2048) (m:=64) (pack:=0x2b00000c000023004500000079ff0000f00000a20000c10000002d00001900001600002e0000002100000f0000007300006b0000006e0000006c000084000075) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h600064 : run 2048 st598016 = some st600064 := checkedBothPairEvent (st:=597273) (span:=2048) (lo:=1195121) (len:=2048) (m:=64) (pack:=0x2b00000c000023004500000079ff0000f00000a20000c10000002d00001900001600002e0000002100000f0000007300006b0000006e0000006c000084000075) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h602112 : run 2048 st600064 = some st602112 := checkedPairEvent (st:=599320) (span:=2048) (lo:=1199215) (len:=2048) (m:=73) (pack:=0xd6000022000000570000690000005f000049004400000000000600008a00006500006300003c000021000000580000730000d600003400009600000058000036000077000000000004) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h602112 : run 2048 st600064 = some st602112 := checkedBothPairEvent (st:=599320) (span:=2048) (lo:=1199215) (len:=2048) (m:=73) (pack:=0xd6000022000000570000690000005f000049004400000000000600008a00006500006300003c000021000000580000730000d600003400009600000058000036000077000000000004) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h604160 : run 2048 st602112 = some st604160 := checkedPairEvent (st:=601367) (span:=2048) (lo:=1203309) (len:=2049) (m:=68) (pack:=0x1500007300001000005000009400000900002400000094000061000000490000930000f100008500006000008f0000350000300000da00004e00001900001e001500001b) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h604160 : run 2048 st602112 = some st604160 := checkedBothPairEvent (st:=601367) (span:=2048) (lo:=1203309) (len:=2049) (m:=68) (pack:=0x1500007300001000005000009400000900002400000094000061000000490000930000f100008500006000008f0000350000300000da00004e00001900001e001500001b) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h606208 : run 2048 st604160 = some st606208 := checkedPairEvent (st:=603414) (span:=2048) (lo:=1207405) (len:=2048) (m:=77) (pack:=0x220000002100006a00007c000000a8000007000000cc00007300007c00004e000000190000100000070000d60000190000140000002f00000093000000100000a300005b000024009100000032) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h606208 : run 2048 st604160 = some st606208 := checkedBothPairEvent (st:=603414) (span:=2048) (lo:=1207405) (len:=2048) (m:=77) (pack:=0x220000002100006a00007c000000a8000007000000cc00007300007c00004e000000190000100000070000d60000190000140000002f00000093000000100000a300005b000024009100000032) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h608256 : run 2048 st606208 = some st608256 := checkedPairEvent (st:=605461) (span:=2048) (lo:=1211499) (len:=2048) (m:=56) (pack:=0xda0000000b0000300000ba0000a000004f00007200000000000e0000f1000058000000ad0000f500001a00003d006d00002900008500003f) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h608256 : run 2048 st606208 = some st608256 := checkedBothPairEvent (st:=605461) (span:=2048) (lo:=1211499) (len:=2048) (m:=56) (pack:=0xda0000000b0000300000ba0000a000004f00007200000000000e0000f1000058000000ad0000f500001a00003d006d00002900008500003f) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h610304 : run 2048 st608256 = some st610304 := checkedPairEvent (st:=607508) (span:=2046) (lo:=1215593) (len:=2048) (m:=76) (pack:=0x5700004f00005000002a0000000800006200002f0000005a00006b00f10000730000000f00009a0000550000b100000051005700001a0000160000005000001000005f00000000007b000029) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h610304 : run 2048 st608256 = some st610304 := checkedBothPairEvent (st:=607508) (span:=2046) (lo:=1215593) (len:=2048) (m:=76) (pack:=0x5700004f00005000002a0000000800006200002f0000005a00006b00f10000730000000f00009a0000550000b100000051005700001a0000160000005000001000005f00000000007b000029) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h612352 : run 2048 st610304 = some st612352 := checkedPairEvent (st:=609553) (span:=2048) (lo:=1219687) (len:=2048) (m:=77) (pack:=0x100002f0000001d00000f000000004400000000009500001000000021000046000027000053000033000000620000f100007c0000004700001a00002800008400510000b8ff00000045000049) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h612352 : run 2048 st610304 = some st612352 := checkedBothPairEvent (st:=609553) (span:=2048) (lo:=1219687) (len:=2048) (m:=77) (pack:=0x100002f0000001d00000f000000004400000000009500001000000021000046000027000053000033000000620000f100007c0000004700001a00002800008400510000b8ff00000045000049) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h614400 : run 2048 st612352 = some st614400 := checkedPairEvent (st:=611600) (span:=2045) (lo:=1223781) (len:=2049) (m:=65) (pack:=0xb900003d000057000000070000002aff0000003000001900004600000058000033000072000000070000000600008600a10028002700f20000330000f1000033) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h614400 : run 2048 st612352 = some st614400 := checkedBothPairEvent (st:=611600) (span:=2045) (lo:=1223781) (len:=2049) (m:=65) (pack:=0xb900003d000057000000070000002aff0000003000001900004600000058000033000072000000070000000600008600a10028002700f20000330000f1000033) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h616448 : run 2048 st614400 = some st616448 := checkedPairEvent (st:=613644) (span:=2049) (lo:=1227877) (len:=2048) (m:=90) (pack:=0x6400002b0000004d0000004400002d0000330000500000730000007b0000450000003d00006e00004b00360000220000006b0000009400001700003e00000007000000720000510000005e0000003c0000580000002a00003600) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h616448 : run 2048 st614400 = some st616448 := checkedBothPairEvent (st:=613644) (span:=2049) (lo:=1227877) (len:=2048) (m:=90) (pack:=0x6400002b0000004d0000004400002d0000330000500000730000007b0000450000003d00006e00004b00360000220000006b0000009400001700003e00000007000000720000510000005e0000003c0000580000002a00003600) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h618496 : run 2048 st616448 = some st618496 := checkedPairEvent (st:=615692) (span:=2048) (lo:=1231971) (len:=2048) (m:=90) (pack:=0xcb000034000086000019000018000034000056000000000100002800006a000007000000570000001700000000001b0000005300007b0000001f00002e00000008000057000000600000f10000520000170000180000f1000021) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h618496 : run 2048 st616448 = some st618496 := checkedBothPairEvent (st:=615692) (span:=2048) (lo:=1231971) (len:=2048) (m:=90) (pack:=0xcb000034000086000019000018000034000056000000000100002800006a000007000000570000001700000000001b0000005300007b0000001f00002e00000008000057000000600000f10000520000170000180000f1000021) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h620544 : run 2048 st618496 = some st620544 := checkedPairEvent (st:=617739) (span:=2048) (lo:=1236065) (len:=2049) (m:=80) (pack:=0x6a00006c000000df0000350000006a0000003900000010000008002c00000093000000c600004e0000f100001900004f00001000000006000024000000c90000002300003b000000610000001700001e) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h620544 : run 2048 st618496 = some st620544 := checkedBothPairEvent (st:=617739) (span:=2048) (lo:=1236065) (len:=2049) (m:=80) (pack:=0x6a00006c000000df0000350000006a0000003900000010000008002c00000093000000c600004e0000f100001900004f00001000000006000024000000c90000002300003b000000610000001700001e) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h622592 : run 2048 st620544 = some st622592 := checkedPairEvent (st:=619786) (span:=2048) (lo:=1240161) (len:=2048) (m:=69) (pack:=0xd0000004e0000007c0000f00000003000770000009600000019000046000000060000340000f10000850000070000008500006000005c00000042000033000000bb000045) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h622592 : run 2048 st620544 = some st622592 := checkedBothPairEvent (st:=619786) (span:=2048) (lo:=1240161) (len:=2048) (m:=69) (pack:=0xd0000004e0000007c0000f00000003000770000009600000019000046000000060000340000f10000850000070000008500006000005c00000042000033000000bb000045) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h624640 : run 2048 st622592 = some st624640 := checkedPairEvent (st:=621833) (span:=2047) (lo:=1244255) (len:=2048) (m:=72) (pack:=0x90000007c006a00000f000000420063ff0000002a00008100006e00000b000078000019000000190000ba000084000000220000003c00000015ff00001c00004d00004600000001) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h624640 : run 2048 st622592 = some st624640 := checkedBothPairEvent (st:=621833) (span:=2047) (lo:=1244255) (len:=2048) (m:=72) (pack:=0x90000007c006a00000f000000420063ff0000002a00008100006e00000b000078000019000000190000ba000084000000220000003c00000015ff00001c00004d00004600000001) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h626688 : run 2048 st624640 = some st626688 := checkedPairEvent (st:=623879) (span:=2048) (lo:=1248349) (len:=2048) (m:=62) (pack:=0x8c001000008400003700004d0000008500008e0000003300002b000090ff0000006d00005700006200003400002b0000005700004f0000a000005b00000d) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h626688 : run 2048 st624640 = some st626688 := checkedBothPairEvent (st:=623879) (span:=2048) (lo:=1248349) (len:=2048) (m:=62) (pack:=0x8c001000008400003700004d0000008500008e0000003300002b000090ff0000006d00005700006200003400002b0000005700004f0000a000005b00000d) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h628225 : run 1537 st626688 = some st628225 := checkedPairEvent (st:=625926) (span:=1538) (lo:=1252443) (len:=1537) (m:=46) (pack:=0x440000030000520000b80000f100006a00005000003300003d00000045000006000000da00000c0000860000bf) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h628225 : run 1537 st626688 = some st628225 := checkedBothPairEvent (st:=625926) (span:=1538) (lo:=1252443) (len:=1537) (m:=46) (pack:=0x440000030000520000b80000f100006a00005000003300003d00000045000006000000da00000c0000860000bf) (by decide) (by decide +kernel) (by decide +kernel)
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
-theorem h628226 : run 1 st628225 = some st628226 := checkedPairEvent (st:=627463) (span:=1) (lo:=1255515) (len:=1) (m:=1) (pack:=0x0) (by decide) (by decide +kernel) (by decide +kernel)
+theorem h628226 : run 1 st628225 = some st628226 := checkedBothPairEvent (st:=627463) (span:=1) (lo:=1255515) (len:=1) (m:=1) (pack:=0x0) (by decide) (by decide +kernel) (by decide +kernel)
 theorem exactPrefix : run 628225 st0 = some st628225 := (mergeRuns (mergeRuns (mergeRuns (mergeRuns (mergeRuns (mergeRuns (mergeRuns (mergeRuns h2048 h4096) (mergeRuns h6144 h8192)) (mergeRuns (mergeRuns h10240 h12288) (mergeRuns h14336 (mergeRuns h16384 h18432)))) (mergeRuns (mergeRuns (mergeRuns h20480 h22528) (mergeRuns h24576 (mergeRuns h26624 h28672))) (mergeRuns (mergeRuns h30720 h32768) (mergeRuns h34816 (mergeRuns h36864 h38912))))) (mergeRuns (mergeRuns (mergeRuns (mergeRuns h40960 h43008) (mergeRuns h45056 h47104)) (mergeRuns (mergeRuns h49152 h51200) (mergeRuns h53248 (mergeRuns h55296 h57344)))) (mergeRuns (mergeRuns (mergeRuns h59392 h61440) (mergeRuns h63488 (mergeRuns h65536 h67584))) (mergeRuns (mergeRuns h69632 h71680) (mergeRuns h73728 (mergeRuns h75776 h77824)))))) (mergeRuns (mergeRuns (mergeRuns (mergeRuns (mergeRuns h79872 h81920) (mergeRuns h83968 h86016)) (mergeRuns (mergeRuns h88064 h90112) (mergeRuns h92160 (mergeRuns h94208 h96256)))) (mergeRuns (mergeRuns (mergeRuns h98304 h100352) (mergeRuns h102400 (mergeRuns h104448 h106496))) (mergeRuns (mergeRuns h108544 h110592) (mergeRuns h112640 (mergeRuns h114688 h116736))))) (mergeRuns (mergeRuns (mergeRuns (mergeRuns h118784 h120832) (mergeRuns h122880 h124928)) (mergeRuns (mergeRuns h126976 h129024) (mergeRuns h131072 (mergeRuns h133120 h135168)))) (mergeRuns (mergeRuns (mergeRuns h137216 h139264) (mergeRuns h141312 (mergeRuns h143360 h145408))) (mergeRuns (mergeRuns h147456 h149504) (mergeRuns h151552 (mergeRuns h153600 h155648))))))) (mergeRuns (mergeRuns (mergeRuns (mergeRuns (mergeRuns (mergeRuns h157696 h159744) (mergeRuns h161792 h163840)) (mergeRuns (mergeRuns h165888 h167936) (mergeRuns h169984 (mergeRuns h172032 h174080)))) (mergeRuns (mergeRuns (mergeRuns h176128 h178176) (mergeRuns h180224 (mergeRuns h182272 h184320))) (mergeRuns (mergeRuns h186368 h188416) (mergeRuns h190464 (mergeRuns h192512 h194560))))) (mergeRuns (mergeRuns (mergeRuns (mergeRuns h196608 h198656) (mergeRuns h200704 h202752)) (mergeRuns (mergeRuns h204800 h206848) (mergeRuns h208896 (mergeRuns h210944 h212992)))) (mergeRuns (mergeRuns (mergeRuns h215040 h217088) (mergeRuns h219136 (mergeRuns h221184 h223232))) (mergeRuns (mergeRuns h225280 h227328) (mergeRuns h229376 (mergeRuns h231424 h233472)))))) (mergeRuns (mergeRuns (mergeRuns (mergeRuns (mergeRuns h235520 h237568) (mergeRuns h239616 h241664)) (mergeRuns (mergeRuns h243712 h245760) (mergeRuns h247808 (mergeRuns h249856 h251904)))) (mergeRuns (mergeRuns (mergeRuns h253952 h256000) (mergeRuns h258048 (mergeRuns h260096 h262144))) (mergeRuns (mergeRuns h264192 h266240) (mergeRuns h268288 (mergeRuns h270336 h272384))))) (mergeRuns (mergeRuns (mergeRuns (mergeRuns h274432 h276480) (mergeRuns h278528 (mergeRuns h280576 h282624))) (mergeRuns (mergeRuns h284672 h286720) (mergeRuns h288768 (mergeRuns h290816 h292864)))) (mergeRuns (mergeRuns (mergeRuns h294912 h296960) (mergeRuns h299008 (mergeRuns h301056 h303104))) (mergeRuns (mergeRuns h305152 h307200) (mergeRuns h309248 (mergeRuns h311296 h313344)))))))) (mergeRuns (mergeRuns (mergeRuns (mergeRuns (mergeRuns (mergeRuns (mergeRuns h315392 h317440) (mergeRuns h319488 h321536)) (mergeRuns (mergeRuns h323584 h325632) (mergeRuns h327680 (mergeRuns h329728 h331776)))) (mergeRuns (mergeRuns (mergeRuns h333824 h335872) (mergeRuns h337920 (mergeRuns h339968 h342016))) (mergeRuns (mergeRuns h344064 h346112) (mergeRuns h348160 (mergeRuns h350208 h352256))))) (mergeRuns (mergeRuns (mergeRuns (mergeRuns h354304 h356352) (mergeRuns h358400 h360448)) (mergeRuns (mergeRuns h362496 h364544) (mergeRuns h366592 (mergeRuns h368640 h370688)))) (mergeRuns (mergeRuns (mergeRuns h372736 h374784) (mergeRuns h376832 (mergeRuns h378880 h380928))) (mergeRuns (mergeRuns h382976 h385024) (mergeRuns h387072 (mergeRuns h389120 h391168)))))) (mergeRuns (mergeRuns (mergeRuns (mergeRuns (mergeRuns h393216 h395264) (mergeRuns h397312 h399360)) (mergeRuns (mergeRuns h401408 h403456) (mergeRuns h405504 (mergeRuns h407552 h409600)))) (mergeRuns (mergeRuns (mergeRuns h411648 h413696) (mergeRuns h415744 (mergeRuns h417792 h419840))) (mergeRuns (mergeRuns h421888 h423936) (mergeRuns h425984 (mergeRuns h428032 h430080))))) (mergeRuns (mergeRuns (mergeRuns (mergeRuns h432128 h434176) (mergeRuns h436224 (mergeRuns h438272 h440320))) (mergeRuns (mergeRuns h442368 h444416) (mergeRuns h446464 (mergeRuns h448512 h450560)))) (mergeRuns (mergeRuns (mergeRuns h452608 h454656) (mergeRuns h456704 (mergeRuns h458752 h460800))) (mergeRuns (mergeRuns h462848 h464896) (mergeRuns h466944 (mergeRuns h468992 h471040))))))) (mergeRuns (mergeRuns (mergeRuns (mergeRuns (mergeRuns (mergeRuns h473088 h475136) (mergeRuns h477184 h479232)) (mergeRuns (mergeRuns h481280 h483328) (mergeRuns h485376 (mergeRuns h487424 h489472)))) (mergeRuns (mergeRuns (mergeRuns h491520 h493568) (mergeRuns h495616 (mergeRuns h497664 h499712))) (mergeRuns (mergeRuns h501760 h503808) (mergeRuns h505856 (mergeRuns h507904 h509952))))) (mergeRuns (mergeRuns (mergeRuns (mergeRuns h512000 h514048) (mergeRuns h516096 h518144)) (mergeRuns (mergeRuns h520192 h522240) (mergeRuns h524288 (mergeRuns h526336 h528384)))) (mergeRuns (mergeRuns (mergeRuns h530432 h532480) (mergeRuns h534528 (mergeRuns h536576 h538624))) (mergeRuns (mergeRuns h540672 h542720) (mergeRuns h544768 (mergeRuns h546816 h548864)))))) (mergeRuns (mergeRuns (mergeRuns (mergeRuns (mergeRuns h550912 h552960) (mergeRuns h555008 h557056)) (mergeRuns (mergeRuns h559104 h561152) (mergeRuns h563200 (mergeRuns h565248 h567296)))) (mergeRuns (mergeRuns (mergeRuns h569344 h571392) (mergeRuns h573440 (mergeRuns h575488 h577536))) (mergeRuns (mergeRuns h579584 h581632) (mergeRuns h583680 (mergeRuns h585728 h587776))))) (mergeRuns (mergeRuns (mergeRuns (mergeRuns h589824 h591872) (mergeRuns h593920 (mergeRuns h595968 h598016))) (mergeRuns (mergeRuns h600064 h602112) (mergeRuns h604160 (mergeRuns h606208 h608256)))) (mergeRuns (mergeRuns (mergeRuns h610304 h612352) (mergeRuns h614400 (mergeRuns h616448 h618496))) (mergeRuns (mergeRuns h620544 h622592) (mergeRuns h624640 (mergeRuns h626688 h628225)))))))))
 set_option maxRecDepth 1000000 in
 set_option maxHeartbeats 0 in
