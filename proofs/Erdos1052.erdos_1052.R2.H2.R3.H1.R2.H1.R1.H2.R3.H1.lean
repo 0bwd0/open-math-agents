@@ -1,3 +1,4 @@
+-- retrigger check-proof
 import OMAReductions.R_Erdos1052_erdos_1052_R2_H2_R3_H1_R2_H1_R1_H2_R3
 
 private theorem pow_mod_two_odd {p k : ℕ} (h : p % 3 = 2) : p ^ (2 * k + 1) % 3 = 2 := by
