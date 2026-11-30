@@ -103,7 +103,7 @@ private theorem mask_feasible {V : Type*} [Fintype V] [DecidableEq V]
     · simp [hz, hw z]
     · by_cases he : z = j
       · subst z
-        simp only [hj, if_false, if_true]
+        simp only [hj, if_false, if_pos rfl]
         exact ⟨sub_nonneg.mpr hI, hc⟩
       · simp [hz, he, hw z]
   · let t : ℝ := 1 / 2 - (∑ x ∈ I, w x)
