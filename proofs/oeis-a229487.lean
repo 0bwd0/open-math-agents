@@ -56,7 +56,7 @@ theorem dl_sound (m : ℕ) : ∀ fuel d t, t ∈ dl m d fuel → t ∣ m := by
     simp only [dl] at h
     split_ifs at h with hsq hmod
     · simp at h
-    · simp only [List.mem_append, List.mem_cons, List.mem_singleton] at h
+    · simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with (rfl | rfl) | h
       · exact Nat.dvd_of_mod_eq_zero hmod
       · exact ⟨d, (Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hmod)).symm⟩
