@@ -37,7 +37,7 @@ theorem remove_squares (n : ℕ) (hn : 0 < n) :
   | h n ih =>
     by_cases clean : ∀ q : ℕ, q.Prime → Odd q → ¬ q^2 ∣ n
     · exact ⟨n, 1, hn, by simp, by decide, clean, fun _ _ hp => hp⟩
-    push_neg at clean
+    push Not at clean
     obtain ⟨q, hq, oddq, u, hu⟩ := clean
     have hu0 : 0 < u := by
       by_contra! hz
@@ -71,7 +71,7 @@ theorem large_prime_power {b t J : ℕ} (hb : 0 < b) (ht : 0 < t)
     ∃ q : ℕ, q.Prime ∧ q ∣ t ∧ q^J ∣ t := by
   have hn : ¬ t ∣ b^J := fun hd => (not_le_of_gt large) (Nat.le_of_dvd (pow_pos hb _) hd)
   rw [← Nat.factorization_prime_le_iff_dvd ht.ne' (pow_pos hb J).ne'] at hn
-  push_neg at hn
+  push Not at hn
   obtain ⟨q, hq, hbig⟩ := hn
   have hd : q ∣ t := Nat.dvd_of_factorization_pos (by omega)
   have hpos := hq.factorization_pos_of_dvd hb.ne' (support q hq hd)
@@ -83,13 +83,13 @@ theorem main : H1 → H2 → OMA.R_Erdos936_erdos_936_variants_two_pow_add_one_R
   classical
   rintro ⟨B, clean_large⟩ rays
   let clean := fun b : ℕ => ∀ q : ℕ, q.Prime → Odd q → ¬ q^2 ∣ b
-  have heights (b : ℕ) : ∃ J : ℕ, 0 < b → clean b →
-      ∀ q : ℕ, q.Prime → Odd q → q ∣ b →
+  have heights (b : ℕ) : ∃ J : ℕ, ∀ q : ℕ,
+      0 < b → clean b → q.Prime → Odd q → q ∣ b →
         ∃ p : ℕ, p.Prime ∧ p ∣ 2^(b*q^J)+1 ∧ ¬ p ∣ b*q^J ∧ ¬ p^2 ∣ 2^(p-1)-1 := by
     by_cases h : 0 < b ∧ clean b
     · obtain ⟨J,hJ⟩ := rays b h.1 h.2
-      exact ⟨J,fun _ _ => hJ⟩
-    · exact ⟨0,fun hb hc => (h ⟨hb,hc⟩).elim⟩
+      exact ⟨J,fun q _ _ => hJ q⟩
+    · exact ⟨0,fun _ hb hc => (h ⟨hb,hc⟩).elim⟩
   choose J ray using heights
   let M := (Finset.range B).sup (fun b => b*b^(J b))
   filter_upwards [eventually_gt_atTop M] with n hn
@@ -116,7 +116,7 @@ theorem main : H1 → H2 → OMA.R_Erdos936_erdos_936_variants_two_pow_add_one_R
   have hns : n = (b*q^(J b))*s := by rw [hn',hsplit]; ring
   exact lift_witness hns hodds
     (fun p pp hpn => dvd_mul_of_dvd_left (hs p pp hpn) _)
-    (ray b hb cleanb q hq hoddq (hs' q hq hqt))
+    (ray b q hb cleanb hq hoddq (hs' q hq hqt))
 
 /-- Both restrictions are necessary, so the two tests together are equivalent
 to the eventual witness statement. -/
