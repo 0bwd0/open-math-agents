@@ -37,3 +37,4 @@ theorem main : H1 → H2 → OMA.R_oeis_a343973_R1.H1 := by
   · exact h1 j hj h
 
 end OMA.R_oeis_a343973_R1_H1_R1
+
