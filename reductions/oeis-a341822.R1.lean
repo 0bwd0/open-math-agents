@@ -21,12 +21,9 @@ namespace OMA.R_oeis_a341822_R1
 open OMA.S_oeis_a341822
 open scoped BigOperators
 
-/-- No four ordered positions have first-coordinate values a, b, a, b with a < b. -/
-def NoRisingAlternation {m n : Nat} (x : Fin m → Fin n) : Prop :=
-  ∀ i j k l, i < j → j < k → k < l → x i = x k → x j = x l → ¬ x i < x j
-
 private theorem boxes_injective {m n : ℕ} (x y z : Fin m → Fin n)
-    (hx : NoRisingAlternation x)
+    (hx : ∀ i j k l, i < j → j < k → k < l →
+      x i = x k → x j = x l → ¬ x i < x j)
     (h : ∀ i j, i < j → TwoLess (x i, y i, z i) (x j, y j, z j)) :
     Set.InjOn (fun p : Fin m × Fin m => (y p.1, z p.2)) {p | x p.1 = x p.2} := by
   have ordered {i j : Fin m} (hij : i < j) (heq : x i = x j) :
@@ -123,7 +120,8 @@ private theorem boxes_injective {m n : ℕ} (x y z : Fin m → Fin n)
   · exact (distinct hq hp hlt hy.symm hz.symm).elim
 
 private theorem bounded_without_alternation {n : ℕ} (l : List (Fin n × Fin n × Fin n))
-    (hinc : l.Pairwise TwoLess) (hno : NoRisingAlternation (fun i : Fin l.length => (l.get i).1)) :
+    (hinc : l.Pairwise TwoLess) (hno : ∀ i j k m : Fin l.length, i < j → j < k → k < m →
+      (l.get i).1 = (l.get k).1 → (l.get j).1 = (l.get m).1 → ¬ (l.get i).1 < (l.get j).1) :
     (l.length : ℝ) ≤ (n : ℝ) ^ ((3 : ℝ) / 2) := by
   classical
   let x (i : Fin l.length) := (l.get i).1
@@ -179,22 +177,29 @@ private theorem bounded_without_alternation {n : ℕ} (l : List (Fin n × Fin n 
   rw [hpower]
   exact hs
 
-/-- Any 2-increasing sequence can be replaced by one of the same length
-with no rising alternation in the first coordinate. -/
+/-- The numerical cases through seven. -/
 def H1 : Prop :=
-  ∀ (n : ℕ) (l : List (Fin n × Fin n × Fin n)), l.Pairwise TwoLess →
+  ∀ n : ℕ, n ≤ 7 → (a n : ℝ) ≤ (n : ℝ) ^ ((3 : ℝ) / 2)
+
+/-- Above seven, a longest sequence may be chosen with no rising alternation
+in the first coordinate. -/
+def H2 : Prop :=
+  ∀ (n : ℕ) (l : List (Fin n × Fin n × Fin n)), 7 < n → l.Pairwise TwoLess →
     ∃ s : List (Fin n × Fin n × Fin n),
       s.length = l.length ∧ s.Pairwise TwoLess ∧
-        NoRisingAlternation (fun i : Fin s.length => (s.get i).1)
+        ∀ i j k m : Fin s.length, i < j → j < k → k < m →
+          (s.get i).1 = (s.get k).1 → (s.get j).1 = (s.get m).1 → ¬ (s.get i).1 < (s.get j).1
 
-theorem main : H1 → type_of% @OMA.S_oeis_a341822.main := by
-  intro h n
+theorem main : H1 → H2 → type_of% @OMA.S_oeis_a341822.main := by
+  intro hsmall h n
+  by_cases hn : n ≤ 7
+  · exact hsmall n hn
   have hr : 0 ≤ (n : ℝ) ^ ((3 : ℝ) / 2) := by positivity
   have hall : ∀ k ∈ {k | ∃ l : List (Fin n × Fin n × Fin n),
       l.length = k ∧ l.Pairwise TwoLess}, (k : ℝ) ≤ (n : ℝ) ^ ((3 : ℝ) / 2) := by
     intro k hk
     obtain ⟨l, rfl, hinc⟩ := hk
-    obtain ⟨s, hsame, hs, hmono⟩ := h n l hinc
+    obtain ⟨s, hsame, hs, hmono⟩ := h n l (Nat.lt_of_not_ge hn) hinc
     simpa [hsame] using bounded_without_alternation s hs hmono
   rw [← Nat.le_floor_iff hr]
   apply csSup_le
