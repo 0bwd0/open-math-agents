@@ -9,8 +9,7 @@ private lemma runExp (c : ℝ) : Run H (fun _ _ => (0 : ℝ)) 1 (fun t => c * Re
   intro t _
   have hg : gradient (H t (c * Real.exp t)) 0 = c * Real.exp t := by
     rw [gradient_eq_deriv']
-    change deriv (fun p : ℝ => c * Real.exp t * p) 0 = _
-    rw [((hasDerivAt_id (0 : ℝ)).const_mul _).deriv, mul_one]
+    exact (((hasDerivAt_id (0 : ℝ)).const_mul (c * Real.exp t)).deriv).trans (mul_one _)
   change HasDerivAt _ (gradient (H t (c * Real.exp t)) 0) t ∧ _
   rw [hg]
   refine ⟨(Real.hasDerivAt_exp t).const_mul c, 0, by simpa using hasDerivAt_const t (0 : ℝ), fun φ => ?_⟩
