@@ -65,7 +65,9 @@ private theorem shiftedIntegral (V : ValuationSubring K) (F : K[X]) (t : K)
   rw [← hq, coeff_map]
   exact (q.coeff i).property
 
-/-- Moving the evaluation point outside the small ball absorbs arbitrary coefficient denominators. -/
+/-- A lift at zero for a normalized polynomial with coefficients in the field.
+At the shifted point `t⁻¹`, the factor `(C t * X) ^ (m + 1)` evaluates to one.
+Its contribution to the derivative lies in the maximal ideal. -/
 private theorem liftAtZero (V : ValuationSubring K) (hV : HasLift V)
     (F : K[X]) (h0 : F.eval 0 ∈ V.nonunits) (h1 : F.derivative.eval 0 = 1) :
     ∃ z ∈ V.nonunits, F.eval z = 0 := by
@@ -125,6 +127,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_375209.main := by
   have hd : d ≠ 0 := div_ne_zero hPa (mul_ne_zero hη0 hd0)
   have hdW : W.valuation d < 1 := by
     simp [d, map_div₀, map_mul, hηW, hda, W.mem_nonunits_iff.mp ha]
+  -- This normalization fixes the derivative at one and the constant term at η.
   let F := C (d * P.derivative.eval a)⁻¹ * P.comp (C a + C d * X)
   have hF0 : F.eval 0 ∈ V.nonunits := by
     have he : F.eval 0 = η := by
