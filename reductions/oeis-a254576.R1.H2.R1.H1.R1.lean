@@ -44,3 +44,4 @@ theorem main : H1 → H2 → OMA.R_oeis_a254576_R1_H2_R1.H1 := by
     exact h2 p c hp hc hsq h3 (by omega)
 
 end OMA.R_oeis_a254576_R1_H2_R1_H1_R1
+
