@@ -37,7 +37,10 @@ case "${1:-}" in
       echo 'Manual deploy or rerun requested.'
     elif [[ -n $fingerprint ]] &&
       latest=$(gh api "$deployments?environment=$environment&per_page=1") &&
-      id=$(jq -er --arg fingerprint "$fingerprint" '.[0] | select(.payload.fingerprint == $fingerprint) | .id | numbers' <<< "$latest") &&
+      id=$(jq -er --arg fingerprint "$fingerprint" '
+        .[0] | select((.payload | if type == "string" then fromjson? else . end | .fingerprint) == $fingerprint)
+        | .id | numbers
+      ' <<< "$latest") &&
       status=$(gh api "$deployments/$id/statuses?per_page=1" --jq '.[0].state') &&
       [[ $status == success ]]; then
       deploy=false
