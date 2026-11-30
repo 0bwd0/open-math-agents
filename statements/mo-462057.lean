@@ -27,6 +27,8 @@ namespace OMA.S_mo_462057
 open Filter MeasureTheory ProbabilityTheory
 open scoped unitInterval NNReal
 
+variable {n : ℕ}
+
 structure Point (n : ℕ) where
   x : ZMod n
   y : ZMod n
