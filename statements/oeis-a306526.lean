@@ -28,7 +28,7 @@ noncomputable def coincidentBaseCount (bound : ℕ) : ℕ := by
 
 theorem main :
     Tendsto (fun n : ℕ => (coincidentBaseCount n : ℝ) / (n : ℝ))
-      atTop (𝓝 (1 / 4 : ℝ)) := by
+      atTop (nhds (1 / 4 : ℝ)) := by
   sorry
 
 end OMA.S_oeis_a306526
