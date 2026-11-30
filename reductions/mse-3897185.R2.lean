@@ -23,7 +23,7 @@ def H2 : Prop :=
     (∀ q : ℕ, q.Prime → q ∣ 2 * n - 1 → ¬ orderOf (-2 : ZMod q) ∣ n - 1) →
     ¬ Nat.Prime ((n - 1) ^ n + n)
 
-private lemma binomial_linear (t : ℤ) (m : ℕ) :
+lemma binomial_linear (t : ℤ) (m : ℕ) :
     ∃ z : ℤ, (1 + t) ^ m = 1 + m * t + t ^ 2 * z := by
   induction m with
   | zero => exact ⟨0, by simp⟩
