@@ -1,6 +1,10 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R2_H2_R1_H2_R1_H1_R2_H1_R1
 import Mathlib
 
+-- Attribution: the helper lemmas in this file (mem_udiv through prod_eq_two_mul) are taken from
+-- reductions/Erdos1052.erdos_1052.R18.lean on upstream main (pull request #99959, by GitHub user Cameron-Lyons),
+-- reused under the Apache License 2.0.
+
 namespace OMAH1052U
 
 lemma mem_udiv {n d : ℕ} :
