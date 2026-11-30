@@ -618,6 +618,8 @@ def H3 : Prop :=
     st (s*j-3) (s*j-1) ≠ 0
 
 
+section
+
 private lemma fill_preserves_occupied (v : ℕ → ℕ) {k x : ℕ} (h : v x ≠ 0) :
     fill v k x = v x := by
   by_cases hx : x = k
@@ -801,5 +803,7 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_oeis_a381464.main := by
           (aj.trans left.symm) (al.trans right.symm) (by omega))
       rw [left,show k+1-3=k-2 by omega,show k+1-1=k by omega] at obs
       exact obs free
+
+end
 
 end OMA.R_oeis_a381464_R1
