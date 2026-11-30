@@ -34,7 +34,7 @@ def H2 : Prop :=
   T⊆K,T.card=3 ∧ ∀ A∈T,∀ B∈T,A≠B → Disjoint A B) ∧ (∀ i,L i∈K) ∧ (∀ i,R i∈K) ∧ Function.Injective L ∧
   Function.Injective R ∧ (∀ i j,L i≠R j) ∧ (∀ i,Disjoint (L i) (R i)) ∧ U⊆K ∧ 2≤U.card ∧ (∀ A∈U,∀
   B∈U,¬ Disjoint A B) ∧ (∀ i,∀ A∈U,¬ Disjoint (L i) A) ∧ (∀ i,L i∉U) ∧ (∀ i,R i∉U) ∧ K.card=U.card+2*m
-  ∧ U.card+m=n+1 ∧ 2*(r-1)<m ∧ (¬ ∃ w : Fin n → ℝ,∀ A∈U∪univ.image L,∑ x∈A,w x=1) ∧ (∀ a b,a≠b →
+  ∧ U.card+m=n+1 ∧ (2 * (r - 1) < m) ∧ (¬ ∃ w : Fin n → ℝ,∀ A∈U∪univ.image L,∑ x∈A,w x=1) ∧ (∀ a b,a≠b →
   Disjoint (L a) (L b) → ∀ x∈U,∀ z∈U,x≠z → ¬ (Disjoint x (R a) ∧ Disjoint z (R b))) ∧ i≠j ∧ Disjoint
   (L i) (L j) ∧ (∀ x∈U,¬ Disjoint x (R i)) ∧ y∈U ∧ Disjoint y (R j) ∧ (∀ k,k≠i → k≠j → Disjoint (L k)
   (R i) → ∀ z∈U,z≠y → ¬ Disjoint z (R k)) ∧ ((∃ k,k≠i ∧ k≠j ∧ Disjoint (L k) (R i)) ∨ (∃ a b,a≠i ∧ b≠i
@@ -152,7 +152,7 @@ lemma two_live {n m : ℕ} (K U : Finset (Finset (Fin n)))
       exact hne (hl.symm.trans (congrArg R he))
     by_cases hvy : v=y
     · exact ⟨l,hlj,z,hzU,v,hv,(by simpa [hvy] using hzy),hzk,hvl⟩
-    · exact ⟨l,hlj,y,hy,v,hv,hvy.symm,live,hvl⟩
+    · exact ⟨l,hlj,y,hy,v,hv,Ne.symm hvy,live,hvl⟩
   · exact ⟨k,hkj,y,hy,z,hzU,hzy.symm,live,hzk⟩
 
 set_option maxHeartbeats 0 in
