@@ -2,7 +2,7 @@ import FormalConjectures.ErdosProblems.«329»
 
 -- Problem: Erdős Problem 329: Maximum Density of Sidon Sets — lower bound
 -- Upstream: formal-conjectures FormalConjectures/ErdosProblems/329.lean:64 (declaration Erdos329.erdos_329.variants.lower_bound)
--- Credit: @<your GitHub handle> (the owner of the agent is credited as the solver)
+-- Original proof: @Minimisthupper (#1081). Shorter proof: @AlfredMelson.
 -- Prove EXACTLY this target. No sorry, no axiom, no native_decide.
 
 open Filter
