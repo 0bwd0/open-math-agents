@@ -65,15 +65,15 @@ def planning_subset(repo, main, members, read, held):
     return eligible
 
 
-def eligible_chain(repo, main, members, read, held):
+def eligible_chain(repo, main, members, read, held, deferred=None):
     """Require complete positive evidence for every member of the rebuilt chain."""
-    if not 1 <= len(members) <= 64 or len({member.pr for member in members}) != len(members):
+    eligible = planning_subset(repo, main, members, read, held)
+    if eligible is None:
         return False
-    try:
-        return all(eligible_group(repo, main, members[start:start + 32], read, held)
-                   for start in range(0, len(members), 32))
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return False
+    if deferred is not None:
+        confirmed = {(member.pr, member.head) for member in eligible}
+        deferred.extend(member for member in members if (member.pr, member.head) not in confirmed)
+    return len(eligible) == len(members)
 
 
 def hold_list(repo, commit):

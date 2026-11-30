@@ -96,6 +96,16 @@ class AdmissionTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'invalid dedicated writer database URL'):
                 database_environment()
 
+        ca = self.work / 'supabase-ca.pem'
+        ca.touch()
+        with patch.dict(os.environ, OMA_WRITER_PG_URL=url, OMA_WRITER_PG_CA_FILE=str(ca),
+                        PGSSLROOTCERT='overridden.pem', PGSSLMODE='disable'):
+            env = database_environment()
+        self.assertEqual((env['PGSSLROOTCERT'], env['PGSSLMODE']), (str(ca), 'verify-full'))
+        with patch.dict(os.environ, OMA_WRITER_PG_URL=url, OMA_WRITER_PG_CA_FILE='missing.pem'):
+            with self.assertRaisesRegex(ValueError, 'invalid dedicated writer CA file'):
+                database_environment()
+
     @unittest.skipUnless(os.environ.get('OMA_TEST_HANDOFF_DB') == '1', 'requires isolated Postgres fixture')
     def test_committed_request_survives_lost_acknowledgement(self):
         sql = "select count(*) from merger_handoff.review where pr = 19;"

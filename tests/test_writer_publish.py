@@ -152,9 +152,53 @@ class PublisherTest(unittest.TestCase):
         blockers = writer.writer_blockers(self.root, order, [])
         self.assertFalse(writer.writer_turn_clear(blockers, 2, 'proofs/known2.lean'))
         self.assertTrue(writer.writer_turn_clear(blockers, 2, 'proofs/known3.lean'))
+        self.assertEqual(writer.scan_candidates(self.rows, 2, blockers, set()),
+                         ([self.rows[0], self.rows[2]], 3, 1, 'full'))
         older.with_suffix('.lock.path').unlink()
         blockers = writer.writer_blockers(self.root, order, [])
         self.assertFalse(writer.writer_turn_clear(blockers, 2, 'proofs/known3.lean'))
+
+    def test_scan_fills_past_blocked_files_and_preserves_first_sibling(self):
+        rows = [dict(pr=n, head=f'{n:040x}', path=f'proofs/{n}.lean') for n in range(1, 66)]
+        blocked = [(0, row['path']) for row in rows[:31]]
+        deferred = {writer.Revision(rows[31]['pr'], rows[31]['head'])}
+        rows.insert(32, dict(pr=100, head='a' * 40, path=rows[31]['path']))
+        self.assertEqual(writer.scan_candidates(rows, 32, blocked, deferred),
+                         (rows[33:65], 65, 32, 'full'))
+        self.assertEqual(writer.scan_candidates(rows[:36], 32, blocked, deferred),
+                         (rows[33:36], 36, 32, 'queue-exhausted'))
+        with patch.object(writer, 'SCAN_LIMIT', 35):
+            self.assertEqual(writer.scan_candidates(rows, 32, blocked, deferred),
+                             (rows[33:35], 35, 32, 'scan-limit'))
+
+    def test_failed_final_members_leave_other_files_publishable(self):
+        private, order, deadline = self.setup_handoff()
+        calls = []
+
+        def read(members):
+            calls.append([member.pr for member in members])
+            if len(calls) == 2:
+                changed = self.read(members, missing=1)
+                changed['data']['repository']['p2']['headRefOid'] = 'a' * 40
+                return changed
+            return self.read(members)
+
+        publisher = writer.Publisher(self.root, order, private, self.github, deadline,
+                                     self.root / 'main.lock', read, lambda: True, None)
+        with (patch.object(writer, 'store', return_value='t'),
+              patch.object(writer, 'current_plan', return_value=None),
+              patch.object(writer, 'waiting', return_value=self.rows),
+              patch.object(writer, 'restore_completed')):
+            publisher.tick()
+            fenced = writer.remote_tips(private)
+            self.assertEqual(fenced[writer.MAIN], self.main)
+            self.assertIsNone(fenced[writer.JOURNAL])
+            self.assertEqual({member.pr for member in publisher.deferred}, {1, 2})
+            publisher.tick()
+        self.assertEqual(calls, [[1, 2, 3], [1, 2, 3], [3], [3]])
+        after = writer.remote_tips(private)
+        self.assertEqual(writer.git(private, 'diff', '--name-only', self.main, after[writer.MAIN]),
+                         self.rows[2]['path'])
 
     @unittest.skipUnless(os.environ.get('OMA_TEST_WRITER_LIFECYCLE_DB') == '1', 'requires isolated Postgres fixture')
     def test_process_replacement_after_lost_push_and_confirmation_reply(self):
@@ -224,6 +268,20 @@ class PublisherTest(unittest.TestCase):
         snapshot(cold, restore=True)
         self.assertEqual((cold / 'review-rows/105.1').read_text(), extra['queue_row'] + '\n')
         self.assertEqual((cold / 'writer-turns/105.1').read_text(), f"5\t{extra['path']}\n")
+        from writer_admission import verify_teardown
+        from merger_turn import checkpoint
+
+        saved = self.root / 'stopped-checkpoint'
+        saved.mkdir()
+        (saved / 'queue.tsv').touch()
+        (saved / 'done.list').write_text(''.join(f'{p.name}\n' for p in (cold / 'done').iterdir()))
+        checkpoint(cold / 'review-rows', saved)
+        self.assertIn('credits have not settled', verify_teardown(saved))
+        real_store('UPDATE merger_handoff.credit SET acknowledged_at = now();')
+        (saved / 'writer-turns.tsv').write_text('')
+        self.assertIn('filing-order claim for PR #5', verify_teardown(saved))
+        checkpoint(cold / 'review-rows', saved)
+        self.assertIsNone(verify_teardown(saved))
 
 
 if __name__ == '__main__':

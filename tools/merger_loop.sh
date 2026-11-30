@@ -150,6 +150,31 @@ wait_slots() {
 }
 iso() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
 nap() { local S=$1 L=$(( END - $(date -u +%s) )); [ "$S" -gt "$L" ] && S=$L; [ "$S" -gt 0 ] && sleep "$S"; return 0; }
+configure_durable_writer() {
+  local owner delay=2
+  # A failed lookup says nothing about prior ownership. Retry within the
+  # runner deadline rather than handing main to an unreconciled writer.
+  until owner=$(timeout -k 3 20 git -C "$ROOT/base" ls-remote --refs origin refs/heads/merger-writer-owner); do
+    if (( $(date -u +%s) + delay >= END )); then
+      echo 'merger: cannot determine previous writer ownership before the deadline' >&2
+      return 1
+    fi
+    echo "merger: writer ownership lookup failed; retrying in ${delay}s" >&2
+    sleep "$delay"
+    if (( delay < 16 )); then delay=$(( delay * 2 )); fi
+  done
+  if [[ -n $owner && -z ${OMA_WRITER_PG_URL:-} ]]; then
+    echo 'merger: durable writer recovery requires the configured store' >&2
+    return 1
+  fi
+  # An in-place restart can inherit the flag from a retired publisher.
+  export OMA_DEDICATED_WRITER_STORE=0
+  if [[ -n ${OMA_WRITER_PG_URL:-} ]] &&
+     { [[ -n $owner ]] || grep -qE '^use ' "$ROOT/base/.github/merger-dedicated-writer" 2>/dev/null; }; then
+    export OMA_DEDICATED_WRITER_STORE=1
+  fi
+}
+
 # The merger's state (the queue, what was given, refused merges to retry, credits to resend) is pushed every 5 minutes
 # to the branch merger-state, as one commit that replaces the previous one, and read back by the next merger: a
 # hand-over used to drop the whole queue (2,805 items on 28 November). Git, not the API: no budget. Never main.
@@ -647,21 +672,7 @@ verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot
   git -C "$B" clean -fdq -- proofs reductions statements 2>/dev/null || true
 }
 refresh
-# Installing a secret alone leaves the ordinary merger running. Once a
-# publisher has owned the remote, successors must reconcile its claims even
-# if the secret was removed or this job was started before it was installed.
-for attempt in 1 2 3; do
-  if WRITER_OWNER=$(timeout -k 3 20 git -C "$ROOT/base" ls-remote --refs origin refs/heads/merger-writer-owner); then break; fi
-  if (( attempt == 3 )); then echo 'merger: cannot determine previous writer ownership' >&2; exit 1; fi
-  sleep 5
-done
-if [[ -n $WRITER_OWNER && -z ${OMA_WRITER_PG_URL:-} ]]; then
-  echo 'merger: durable writer recovery requires the configured store' >&2; exit 1
-fi
-if [[ -n ${OMA_WRITER_PG_URL:-} ]] &&
-   { [[ -n $WRITER_OWNER ]] || grep -qE '^use ' "$ROOT/base/.github/merger-dedicated-writer" 2>/dev/null; }; then
-  export OMA_DEDICATED_WRITER_STORE=1
-fi
+configure_durable_writer || exit 1
 if [[ -z ${MERGER_RESUME:-} ]]; then
   state_load || { echo "merger: checkpoint restore failed, leaving saved state intact" >&2; exit 1; }
   # A previous runner can have published after its last checkpoint. Start the

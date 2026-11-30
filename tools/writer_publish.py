@@ -24,6 +24,7 @@ MAIN = 'refs/heads/main'
 OWNER = 'refs/heads/merger-writer-owner'
 JOURNAL = group_receipt.REF
 REFS = (MAIN, JOURNAL, OWNER)
+SCAN_LIMIT = 512  # The admission limit's maximum, including same-file siblings.
 
 
 @dataclass(frozen=True)
@@ -192,7 +193,7 @@ def reconcile(repo, plan, tips):
                  f"{literal(plan['journal_after'])});") == 't'
 
 
-def publish(repo, github_repo, plan, rows, root, read, turn_clear, transport=None):
+def publish(repo, github_repo, plan, rows, root, read, turn_clear, transport=None, deferred=None):
     """Publish under the same lock as every ordinary main update."""
     before = {MAIN: plan['main_before'], JOURNAL: plan['journal_before'], OWNER: plan['owner_before']}
     after = {MAIN: plan['main_after'], JOURNAL: plan['journal_after'], OWNER: plan['owner_after']}
@@ -203,7 +204,7 @@ def publish(repo, github_repo, plan, rows, root, read, turn_clear, transport=Non
         return False
     members = [Revision(row['pr'], row['head']) for row in rows]
     held = publication_guard.hold_list(repo, before[MAIN])
-    if not publication_guard.eligible_chain(github_repo, before[MAIN], members, read, held):
+    if not publication_guard.eligible_chain(github_repo, before[MAIN], members, read, held, deferred):
         return False
     if (root / 'budget_low').exists() or (root / 'writer-stop').exists():
         return False
@@ -321,6 +322,25 @@ def return_to_review(root, rows):
     print(f'{datetime.now(timezone.utc):%H:%M:%S} durable writer: returned {len(rows)} checked reviews', flush=True)
 
 
+def scan_candidates(rows, width, blockers, deferred):
+    seen_paths, eligible = set(), []
+    scanned = blocked = 0
+    for row in rows[:SCAN_LIMIT]:
+        scanned += 1
+        if row['path'] in seen_paths:
+            continue
+        # A younger sibling cannot take the place of a deferred first row.
+        seen_paths.add(row['path'])
+        if (Revision(row['pr'], row['head']) in deferred
+                or not writer_turn_clear(blockers, row['pr'], row['path'])):
+            blocked += 1
+            continue
+        eligible.append(row)
+        if len(eligible) == width:
+            return eligible, scanned, blocked, 'full'
+    return eligible, scanned, blocked, 'scan-limit' if scanned < len(rows) else 'queue-exhausted'
+
+
 def locked_transport(repo, *args):
     subprocess.run(['bash', '-c', 'source "$1"; shift; writer_transport "$@"', '_',
                     Path(__file__).resolve().with_name('merger_spacing.sh'), 'timeout', '-k', '3', '35',
@@ -337,6 +357,8 @@ class Publisher:
         self.possible_owner = None
         self.reconciliation = False
         self.prepared = None
+        self.deferred = {}
+        self.last_scan = None
 
     def tick(self):
         root, repo = self.root, self.repo
@@ -416,16 +438,15 @@ class Publisher:
         if not rows:
             next_push.unlink(missing_ok=True)
             return
-        seen_paths = set()
-        candidates = []
-        for row in rows:
-            if row['path'] not in seen_paths:
-                seen_paths.add(row['path'])
-                candidates.append(row)
-            if len(candidates) == width:
-                break
         blockers = writer_blockers(root, self.order_directory, rows)
-        eligible = [row for row in candidates if writer_turn_clear(blockers, row['pr'], row['path'])]
+        now = time.monotonic()
+        self.deferred = {member: expires for member, expires in self.deferred.items() if expires > now}
+        eligible, scanned, blocked, stop = scan_candidates(rows, width, blockers, self.deferred)
+        scan = (len(eligible), width, scanned, blocked, stop)
+        if scan != self.last_scan:
+            print(f'durable writer: selection {len(eligible)}/{width}, scanned={scanned} '
+                  f'blocked={blocked}, stop={stop}', flush=True)
+            self.last_scan = scan
         key = (tips, [row['id'] for row in eligible])
         if self.prepared and self.prepared[0] == key:
             prepared = self.prepared[1]
@@ -437,6 +458,8 @@ class Publisher:
                                    Path(directory), returned) if fetched else None
             return_to_review(root, returned)
             self.prepared = (key, prepared) if prepared else None
+            if prepared:
+                print(f'durable writer: prepared {len(prepared[1])}/{len(eligible)} selected reviews', flush=True)
         else:
             prepared = None
         if not prepared:
@@ -453,16 +476,21 @@ class Publisher:
             # A new ordinary admission cannot reserve a path between this
             # snapshot and the transport. Older DB claims are checked by stage().
             blockers = writer_blockers(root, self.order_directory, waiting())
+            deferred = []
             with publication_attempt(root):
                 self.prepared = None  # Rebuild if a final exact-head read refused a member.
                 self.possible_owner = plan['owner_after']
                 if publish(repo, self.github_repo, plan, members, root, self.read,
-                           lambda row: writer_turn_clear(blockers, row['pr'], row['path']), self.transport):
+                           lambda row: writer_turn_clear(blockers, row['pr'], row['path']), self.transport, deferred):
                     self.owner = plan['owner_after']
                     self.possible_owner = None
                     restore_completed(root)
                     stamp = datetime.now(timezone.utc).strftime('%H:%M:%S')
                     print(f'{stamp} durable writer: {len(members)} merges confirmed at {plan["main_after"]}', flush=True)
+            if deferred:
+                retry_at = time.monotonic() + 30
+                self.deferred.update(dict.fromkeys(deferred, retry_at))
+                print(f'durable writer: deferred {len(deferred)} members after final eligibility check', flush=True)
             next_push.unlink(missing_ok=True)
 
 

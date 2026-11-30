@@ -56,6 +56,7 @@ def checked_request(work, row_file, pr, head, path, mode, lint_file):
 def database_environment():
     env = dict(os.environ, PGCONNECT_TIMEOUT='3')
     url = env.pop('OMA_WRITER_PG_URL', '')
+    ca_file = env.pop('OMA_WRITER_PG_CA_FILE', '')
     if not url:
         return env  # Local isolated test fixture.
     parts = urlsplit(url)
@@ -74,9 +75,11 @@ def database_environment():
     database = unquote(parts.path[1:])
     if not re.fullmatch(r'[A-Za-z0-9_.-]+', database):
         raise ValueError('invalid dedicated writer database name')
+    if ca_file and (not Path(ca_file).is_absolute() or not Path(ca_file).is_file()):
+        raise ValueError('invalid dedicated writer CA file')
     env.update(PGHOST=parts.hostname, PGPORT=str(parts.port or 5432), PGDATABASE=database,
                PGUSER=unquote(parts.username), PGPASSWORD=unquote(parts.password), PGSSLMODE='verify-full',
-               PGSSLROOTCERT='/etc/ssl/certs/ca-certificates.crt')
+               PGSSLROOTCERT=ca_file or '/etc/ssl/certs/ca-certificates.crt')
     return env
 
 
@@ -198,8 +201,45 @@ def snapshot(root, restore=False):
     write(root / 'writer-pending.tsv', ''.join(hints))
 
 
+def verify_teardown(checkpoint):
+    """Check a saved merger checkpoint after admission and publication have stopped."""
+    ready = store("""
+        SELECT (admit_until IS NULL OR admit_until <= statement_timestamp())
+            AND merger_handoff.cooled_down()
+            AND NOT EXISTS (SELECT FROM merger_handoff.waiting())
+            AND NOT EXISTS (SELECT FROM merger_handoff.credit WHERE acknowledged_at IS NULL)
+        FROM merger_handoff.publisher WHERE singleton;
+    """)
+    if ready != 't':
+        return 'admission, publication, pending reviews, or credits have not settled'
+    done = set((checkpoint / 'done.list').read_text().splitlines())
+    queue = set((checkpoint / 'queue.tsv').read_text().splitlines())
+    turns = set((checkpoint / 'writer-turns.tsv').read_text().splitlines())
+    for row in saved_requests('completed'):
+        if f"pr.{row['pr']}.{row['head']}" not in done:
+            return f"checkpoint is missing the publication receipt for PR #{row['pr']}"
+    for row in saved_requests('replay'):
+        if f"pr.{row['pr']}.{row['head']}" in done:
+            continue
+        key = run_key(row)
+        if key in done or row['queue_row'] not in queue or f"{key}\t{row['pr']}\t{row['path']}" not in turns:
+            return f"checkpoint is missing the retry or filing-order claim for PR #{row['pr']}"
+    return None
+
+
 def main(args):
     action, *arguments = args
+    if action == 'preflight' and not arguments:
+        if not os.environ.get('OMA_WRITER_PG_URL') or store('SELECT merger_handoff.cooled_down() IS NOT NULL;') != 't':
+            sys.exit('dedicated writer database preflight failed')
+        print('Dedicated writer database: verified TLS and migration 028 available')
+        return
+    if action == 'verify-teardown':
+        checkpoint, = arguments
+        if issue := verify_teardown(Path(checkpoint)):
+            sys.exit(f'Dedicated writer teardown blocked: {issue}')
+        print('Dedicated writer teardown checks passed')
+        return
     if action == 'state':
         pr, head, *path = arguments
         print(review_state(int(pr), head, *path))
