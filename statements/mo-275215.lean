@@ -17,8 +17,6 @@ open Polynomial MvPolynomial IsLocalRing Algebra
 
 namespace OMA.S_mo_275215
 
-set_option linter.overlappingInstances false
-
 universe u
 
 variable {k : Type u} [CommRing k]
@@ -46,7 +44,7 @@ abbrev associatedGraded {R : Type u} [CommRing R] (I : Ideal R) : Type u :=
 completion the completed local ring of that Veronese at the origin? -/
 theorem main :
     ∀ (k : Type u) [Field k] [IsAlgClosed k] (n d : ℕ) (_ : 0 < d)
-      (R : Type u) [CommRing R] [IsDomain R] [IsIntegrallyClosed R]
+      (R : Type u) [CommRing R] (_ : IsDomain R) [IsIntegrallyClosed R]
       [Algebra k R] [EssFiniteType k R] [IsLocalRing R],
       Function.Surjective (algebraMap k (ResidueField R)) →
         ringKrullDim R = n →
