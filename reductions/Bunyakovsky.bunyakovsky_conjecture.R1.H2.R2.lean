@@ -141,8 +141,8 @@ theorem admissible_of_constant (f : ℤ[X]) (hd : f.natDegree ≠ 0) (hi : Irred
   · refine ⟨0, ?_⟩
     intro g hg
     obtain rfl := Finset.mem_singleton.mp hg
-    simpa only [Nat.cast_zero, eval_zero] using hsmall p hp hpd
-  · letI : Fact p.Prime := ⟨hp⟩
+    simpa only [Nat.cast_zero, coeff_zero_eq_eval_zero] using hsmall p hp hpd
+  · let _ : Fact p.Prime := ⟨hp⟩
     let g := f.map (Int.castRingHom (ZMod p))
     have hg : g ≠ 0 := by
       intro hz
@@ -158,7 +158,8 @@ theorem admissible_of_constant (f : ℤ[X]) (hd : f.natDegree ≠ 0) (hi : Irred
       (by simpa only [Cardinal.mk_fintype, ZMod.card, Nat.cast_lt] using hdeg)
     refine ⟨r.val, ?_⟩
     intro u hu hdiv
-    obtain rfl := Finset.mem_singleton.mp hu
+    have hue : u = f := Finset.mem_singleton.mp hu
+    subst u
     have hz := (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mpr hdiv
     have he := eval_natCast_map (Int.castRingHom (ZMod p)) f r.val
     apply hr
@@ -181,7 +182,7 @@ theorem one_hits_of_parent (parent : OMA.R_Bunyakovsky_bunyakovsky_conjecture_R1
     intro p hp hl
     have := hp.two_le
     have : p = 2 := by omega
-    simpa only [this] using hodd
+    simpa [this] using hodd
   · intro g hdeg hi hlead _ hsmall
     exact one g (by omega) hi hlead hsmall
 
