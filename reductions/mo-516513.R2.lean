@@ -8,10 +8,440 @@ bound the last prime. Each remaining box is either nonabundant or contains
 an abundant divisor with an explicit half-sum. Primitivity forces equality
 with that divisor.
 
+The same half-sum also exists for exactly five distinct primes when
+the largest exceeds 600000. Exponent bounds leave eight families in
+that range. Their divisor bands give the digit sums for every power
+of the last prime.
+
 There are 584 distinct half-sum witnesses. The numbers agree with the two
 rows in T. D. Noe's OEIS A188439 table. The Lean checker verifies the bounds
 and each divisibility and sum identity directly from the certificate data.
 -/
+
+namespace AbundantLayers
+
+open Finset
+
+private def Represents (n k : ℕ) : Prop :=
+  ∃ s ⊆ n.divisors, ∑ d ∈ s, d = k
+
+private def MinusHalf (n deficit : ℕ) : Prop :=
+  ∃ k : ℕ, Represents n k ∧ 2 * k + deficit = n
+
+private theorem rep_of_dvd {m n k : ℕ} (divides : m ∣ n) (positive : n ≠ 0)
+    (rep : Represents m k) : Represents n k := by
+  obtain ⟨s, h, sum⟩ := rep
+  refine ⟨s, ?_, sum⟩
+  intro d hd
+  exact Nat.mem_divisors.mpr ⟨(Nat.mem_divisors.mp (h hd)).1.trans divides, positive⟩
+
+private theorem layer_sum {n p e a b : ℕ} (positive : 0 < n) (prime : p.Prime)
+    (notDvd : ¬ p ∣ n) (ra : Represents n a) (rb : Represents (n * p ^ e) b) :
+    Represents (n * p ^ (e+1)) (a + p * b) := by
+  obtain ⟨s, hs, sumS⟩ := ra
+  obtain ⟨t, ht, sumT⟩ := rb
+  have targetPos : n * p ^ (e + 1) ≠ 0 := (Nat.mul_pos positive (pow_pos prime.pos _)).ne'
+  have targetForm : n * p ^ (e+1) = p * (n * p ^ e) := by rw [pow_succ']; ring
+  let scaled := t.image (fun x => p * x)
+  have disjoint : Disjoint s scaled := by
+    apply Finset.disjoint_left.mpr
+    intro d ds dt
+    obtain ⟨x, _, rfl⟩ := Finset.mem_image.mp dt
+    exact notDvd ((dvd_mul_right p x).trans (Nat.mem_divisors.mp (hs ds)).1)
+  refine ⟨s ∪ scaled, ?_, ?_⟩
+  · intro d hd
+    rcases Finset.mem_union.mp hd with ds | dt
+    · exact Nat.mem_divisors.mpr
+        ⟨(Nat.mem_divisors.mp (hs ds)).1.trans (dvd_mul_right n _), targetPos⟩
+    · obtain ⟨x, xt, rfl⟩ := Finset.mem_image.mp dt
+      exact Nat.mem_divisors.mpr ⟨targetForm ▸ Nat.mul_dvd_mul_left p
+        (Nat.mem_divisors.mp (ht xt)).1, targetPos⟩
+  · rw [Finset.sum_union disjoint]
+    unfold scaled
+    rw [Finset.sum_image, ← Finset.mul_sum, sumS, sumT]
+    intro x _ y _ eq
+    exact Nat.eq_of_mul_eq_mul_left prime.pos eq
+
+private theorem same_deficit_pow {n p d a : ℕ} (positive : 0 < n) (prime : p.Prime)
+    (notDvd : ¬ p ∣ n) (base : MinusHalf n d) (digit : Represents n a)
+    (digitEq : 2 * a + d = p * d) (e : ℕ) : MinusHalf (n * p ^ e) d := by
+  induction e with
+  | zero => simpa using base
+  | succ e ih =>
+    obtain ⟨k, hk, eq⟩ := ih
+    refine ⟨a + p*k, layer_sum positive prime notDvd digit hk, ?_⟩
+    calc
+      2 * (a + p*k) + d = (2*a+d) + p*(2*k) := by ring
+      _ = p*(2*k+d) := by rw [digitEq]; ring
+      _ = n * p^(e+1) := by rw [eq, pow_succ']; ring
+
+private theorem lift_deficit {n p d t a c e : ℕ} (positive : 0 < n) (prime : p.Prime)
+    (notDvd : ¬ p ∣ n) (base : MinusHalf n d) (repeatDigit : Represents n a)
+    (repeatEq : 2 * a + d = p * d) (firstDigit : Represents n c) (firstEq : 2 * c + t = p * d)
+    (power : 0 < e) : MinusHalf (n * p ^ e) t := by
+  obtain ⟨j, rfl⟩ := Nat.exists_eq_succ_of_ne_zero power.ne'
+  obtain ⟨k, hk, eq⟩ := same_deficit_pow positive prime notDvd base repeatDigit repeatEq j
+  refine ⟨c + p*k, layer_sum positive prime notDvd firstDigit hk, ?_⟩
+  calc
+    2 * (c + p*k) + t = (2*c+t) + p*(2*k) := by ring
+    _ = p*(2*k+d) := by rw [firstEq]; ring
+    _ = n * p^(j+1) := by rw [eq, pow_succ']; ring
+
+private theorem lift_plus_half {n p a c e : ℕ} (positive : 0 < n) (prime : p.Prime)
+    (notDvd : ¬ p ∣ n) (base : MinusHalf n 1) (repeatDigit : Represents n a)
+    (repeatEq : 2 * a + 1 = p) (firstDigit : Represents n c) (firstEq : 2 * c = p + 1)
+    (power : 0 < e) : Represents (n * p ^ e) ((n * p ^ e + 1) / 2) := by
+  obtain ⟨j, rfl⟩ := Nat.exists_eq_succ_of_ne_zero power.ne'
+  obtain ⟨k, hk, eq⟩ := same_deficit_pow positive prime notDvd base repeatDigit
+    (by simpa using repeatEq) j
+  have twice : 2 * (c + p*k) = n * p^(j+1) + 1 := by
+    calc
+      2 * (c + p*k) = 2*c + p*(2*k) := by ring
+      _ = p*(2*k+1)+1 := by rw [firstEq]; ring
+      _ = n * p^(j+1) + 1 := by rw [eq, pow_succ']; ring
+  have value : c + p*k = (n * p^(j+1) + 1) / 2 := by omega
+  rw [← value]
+  exact layer_sum positive prime notDvd firstDigit hk
+
+private def ListRep (allowed : List ℕ) (value : ℕ) : Prop :=
+  ∃ s ⊆ allowed.toFinset, ∑ d ∈ s, d = value
+
+private def ListBand (allowed : List ℕ) (lo hi : ℕ) : Prop :=
+  ∀ k : ℕ, lo ≤ k → k ≤ hi → ListRep allowed k
+
+private def checkListRep (allowed : List ℕ) (value : ℕ) (picked : List ℕ) : Bool :=
+  decide picked.Nodup && (picked.all (fun d => decide (d ∈ allowed)) && decide (picked.sum = value))
+
+private theorem checkListRep_sound {allowed picked : List ℕ} {value : ℕ}
+    (checked : checkListRep allowed value picked = true) : ListRep allowed value := by
+  simp only [checkListRep, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at checked
+  obtain ⟨distinct, member, sum⟩ := checked
+  refine ⟨picked.toFinset, ?_, ?_⟩
+  · intro i hi
+    exact List.mem_toFinset.mpr (member i (List.mem_toFinset.mp hi))
+  · rw [List.sum_toFinset _ distinct]
+    simpa using sum
+
+private theorem extendBand {allowed : List ℕ} {lo hi d : ℕ} (reach : ListBand allowed lo hi)
+    (fresh : d ∉ allowed) (step : d ≤ hi - lo + 1) (validInterval : lo ≤ hi) :
+    ListBand (d :: allowed) lo (hi + d) := by
+  intro k lower upper
+  let A := allowed.toFinset
+  have insertEq : (d :: allowed).toFinset = insert d A := by simp [A]
+  by_cases old : k ≤ hi
+  · obtain ⟨s, inside, eq⟩ := reach k lower old
+    exact ⟨s, insertEq ▸ inside.trans (subset_insert d A), eq⟩
+  · obtain ⟨s, inside, eq⟩ := reach (k-d) (by omega) (by omega)
+    have distinct : d ∉ s := fun mem => fresh (List.mem_toFinset.mp (inside mem))
+    refine ⟨insert d s, ?_, ?_⟩
+    · rw [insertEq]
+      exact Finset.insert_subset_insert d inside
+    · rw [Finset.sum_insert distinct, eq]
+      omega
+
+private def checkBandSeed (allowed : List ℕ) (lo hi : ℕ) (witnesses : List (List ℕ)) : Bool :=
+  (List.range (hi - lo + 1)).all (fun j =>
+    match witnesses[j]? with
+    | none => false
+    | some ts => checkListRep allowed (lo + j) ts)
+
+private theorem checkBandSeed_sound {allowed : List ℕ} {lo hi : ℕ} {witnesses : List (List ℕ)}
+    (checked : checkBandSeed allowed lo hi witnesses = true) : ListBand allowed lo hi := by
+  intro k lower upper
+  have inRange : k-lo ∈ List.range (hi-lo+1) := List.mem_range.mpr (by omega)
+  have one := List.all_eq_true.mp checked (k-lo) inRange
+  cases h : witnesses[k-lo]? with
+  | none => simp [h] at one
+  | some picked =>
+    simp only [h] at one
+    have value : lo + (k-lo) = k := by omega
+    rw [value] at one
+    exact checkListRep_sound one
+
+private def checkBandGrowth (lo hi : ℕ) (allowed : List ℕ) : List ℕ → Bool
+  | [] => true
+  | d :: rest =>
+      decide (d ∉ allowed) && (decide (d ≤ hi - lo + 1) && checkBandGrowth lo (hi+d) (d::allowed) rest)
+
+private theorem checkBandGrowth_sound {growth : List ℕ} {allowed : List ℕ} {lo hi : ℕ}
+    (interval : lo ≤ hi) (start : ListBand allowed lo hi)
+    (verified : checkBandGrowth lo hi allowed growth = true) :
+    ListBand (growth.reverse ++ allowed) lo (hi + growth.sum) := by
+  induction growth generalizing allowed hi with
+  | nil => simpa using start
+  | cons d rest ih =>
+    simp only [checkBandGrowth, Bool.and_eq_true, decide_eq_true_eq] at verified
+    obtain ⟨fresh, small, next⟩ := verified
+    have grow := extendBand start fresh small interval
+    have reach := ih (hi := hi+d) (by omega) grow next
+    simpa [List.reverse_cons, List.append_assoc, Nat.add_assoc] using reach
+
+private structure DivisorBand where
+  support : ℕ
+  low : ℕ
+  initialHigh : ℕ
+  initial : List ℕ
+  witnesses : List (List ℕ)
+  growth : List ℕ
+
+private theorem checkedDivisorBand {cert : DivisorBand}
+    (positive : 0 < cert.support) (validInterval : cert.low ≤ cert.initialHigh)
+    (divides : (cert.initial ++ cert.growth).all (fun d => decide (d ∣ cert.support)) = true)
+    (seed : checkBandSeed cert.initial cert.low cert.initialHigh cert.witnesses = true)
+    (growth : checkBandGrowth cert.low cert.initialHigh cert.initial cert.growth = true)
+    {k : ℕ} (lower : cert.low ≤ k) (upper : k ≤ cert.initialHigh + cert.growth.sum) :
+    Represents cert.support k := by
+  obtain ⟨s, contained, total⟩ :=
+    checkBandGrowth_sound validInterval (checkBandSeed_sound seed) growth k lower upper
+  refine ⟨s, ?_, total⟩
+  intro d hd
+  have isListed := List.mem_toFinset.mp (contained hd)
+  have occurs : d ∈ cert.initial ++ cert.growth := by
+    simpa only [List.mem_append, List.mem_reverse, or_comm] using isListed
+  exact Nat.mem_divisors.mpr
+    ⟨of_decide_eq_true (List.all_eq_true.mp divides d occurs), positive.ne'⟩
+
+private theorem checkedRepresent {n k : ℕ} (positive : n ≠ 0) (terms : List ℕ)
+    (nodup : terms.Nodup) (divides : terms.all (fun d => decide (d ∣ n)) = true)
+    (sum : terms.sum = k) : Represents n k := by
+  refine ⟨terms.toFinset, ?_, ?_⟩
+  · intro d hd
+    have h := List.all_eq_true.mp divides d (List.mem_toFinset.mp hd)
+    exact Nat.mem_divisors.mpr ⟨of_decide_eq_true h, positive⟩
+  · rw [List.sum_toFinset _ nodup]
+    simpa using sum
+
+private theorem plusHalf_of_band {n p e lo hi : ℕ} (positive : 0 < n)
+    (prime : p.Prime) (p3 : 3 ≤ p) (notDvd : ¬ p ∣ n) (ePos : 0 < e)
+    (base : MinusHalf n 1)
+    (band : ∀ k : ℕ, lo ≤ k → k ≤ hi → Represents n k)
+    (low : 2 * lo + 1 ≤ p) (high : p + 1 ≤ 2 * hi) :
+    Represents (n * p^e) ((n * p^e + 1) / 2) := by
+  have odd := Nat.odd_iff.mp (prime.odd_of_ne_two (by omega))
+  exact lift_plus_half positive prime notDvd base
+    (band (p / 2) (by omega) (by omega)) (by omega)
+    (band (p / 2 + 1) (by omega) (by omega)) (by omega) ePos
+
+private def wideBand0 : DivisorBand :=
+  ⟨506563875, 12, 36, [1, 3, 5, 9, 15, 17],
+    [[3, 9], [1, 3, 9], [5, 9], [15], [1, 15], [17], [1, 17], [1, 3, 15], [3, 17], [1, 3, 17], [5, 17], [1, 5, 17], [9, 15], [3, 5, 17], [9, 17], [1, 9, 17], [1, 3, 9, 15], [3, 9, 17], [1, 3, 9, 17], [5, 9, 17], [15, 17], [1, 15, 17], [3, 5, 9, 17], [3, 15, 17], [1, 3, 15, 17]],
+    [25, 27, 45, 51, 75, 81, 85, 109, 125, 135, 153, 225, 243, 255, 327, 375, 405, 425, 459, 545, 675, 729, 765, 981, 1125, 1215, 1275, 1377, 1635, 1853, 2025, 2125, 2187, 2295, 2725, 2943, 3375, 3645, 3825, 4131, 4905, 5559, 6075, 6375, 6885, 8175, 8829, 9265, 10125, 10935, 11475, 12393, 13625, 14715, 16677, 18225, 19125, 20655, 24525, 26487, 27795, 30375, 34425]⟩
+
+set_option maxRecDepth 7000 in
+set_option maxHeartbeats 4000000 in
+private theorem wideFamily0 {p e : ℕ}
+    (prime : p.Prime) (notDvd : ¬ p ∣ 506563875) (ePos : 0 < e)
+    (pHigh : p ≤ 750464) (pLow : 600000 < p) :
+    Represents (506563875 * p^e) ((506563875 * p^e + 1) / 2) := by
+  have seed : MinusHalf 506563875 1 :=
+    ⟨253281937, checkedRepresent (by decide) [1, 3, 9, 27, 1377, 20655, 1103625, 6754185, 20262555, 56284875, 168854625]
+      (by decide +kernel) (by decide +kernel) (by decide +kernel), by decide⟩
+  have middle : MinusHalf 506563875 1 := seed
+  have hDvd : 506563875 ∣ 506563875 := by decide
+  have positive : 0 < 506563875 := by decide
+  have band (k : ℕ) (lo : 12 ≤ k) (hi : k ≤ 375233) : Represents 506563875 k := by
+    apply rep_of_dvd hDvd positive.ne'
+    refine checkedDivisorBand (cert := wideBand0) (by decide) (by decide)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) lo ?_
+    exact hi.trans (by decide +kernel)
+  exact plusHalf_of_band positive prime (by omega) notDvd ePos middle band (by omega) (by omega)
+
+private def wideBand1 : DivisorBand :=
+  ⟨12703405921875, 12, 36, [1, 3, 5, 9, 15, 17],
+    [[3, 9], [1, 3, 9], [5, 9], [15], [1, 15], [17], [1, 17], [1, 3, 15], [3, 17], [1, 3, 17], [5, 17], [1, 5, 17], [9, 15], [3, 5, 17], [9, 17], [1, 9, 17], [1, 3, 9, 15], [3, 9, 17], [1, 3, 9, 17], [5, 9, 17], [15, 17], [1, 15, 17], [3, 5, 9, 17], [3, 15, 17], [1, 3, 15, 17]],
+    [25, 27, 45, 51, 75, 81, 85, 125, 135, 153, 225, 227, 243, 255, 289, 375, 405, 425, 459, 625, 675, 681, 729, 765, 867, 1125, 1135, 1215, 1275, 1377, 1445, 1875, 2025, 2043, 2125, 2295, 2601, 3125, 3375, 3405, 3645, 3825, 3859, 4131, 4335, 4913, 5625, 5675, 6075, 6129, 6375, 6885, 7225, 7803, 9375, 10125, 10215, 10625, 11475, 11577, 12393, 13005, 14739, 15625, 16875, 17025, 18225, 18387, 19125, 19295, 20655, 21675, 23409, 24565, 28125, 28375, 30375, 30645, 31875, 34425, 34731, 36125, 39015, 44217, 46875, 50625, 51075, 53125, 55161, 57375, 57885, 61965, 65025]⟩
+
+set_option maxRecDepth 7000 in
+set_option maxHeartbeats 4000000 in
+private theorem wideFamily1 {p e : ℕ}
+    (prime : p.Prime) (notDvd : ¬ p ∣ 12703405921875) (ePos : 0 < e)
+    (pHigh : p ≤ 2421432) (pLow : 600000 < p) :
+    Represents (12703405921875 * p^e) ((12703405921875 * p^e + 1) / 2) := by
+  have seed : MinusHalf 12703405921875 1 :=
+    ⟨6351702960937, checkedRepresent (by decide) [1, 5, 2125, 210681, 10640625, 542671875, 27676265625, 169378745625, 508136236875, 1411489546875, 4234468640625]
+      (by decide +kernel) (by decide +kernel) (by decide +kernel), by decide⟩
+  have middle : MinusHalf 12703405921875 1 := seed
+  have hDvd : 12703405921875 ∣ 12703405921875 := by decide
+  have positive : 0 < 12703405921875 := by decide
+  have band (k : ℕ) (lo : 12 ≤ k) (hi : k ≤ 1210717) : Represents 12703405921875 k := by
+    apply rep_of_dvd hDvd positive.ne'
+    refine checkedDivisorBand (cert := wideBand1) (by decide) (by decide)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) lo ?_
+    exact hi.trans (by decide +kernel)
+  exact plusHalf_of_band positive prime (by omega) notDvd ePos middle band (by omega) (by omega)
+
+private def wideBand2 : DivisorBand :=
+  ⟨2301031546875, 12, 36, [1, 3, 5, 9, 15, 17],
+    [[3, 9], [1, 3, 9], [5, 9], [15], [1, 15], [17], [1, 17], [1, 3, 15], [3, 17], [1, 3, 17], [5, 17], [1, 5, 17], [9, 15], [3, 5, 17], [9, 17], [1, 9, 17], [1, 3, 9, 15], [3, 9, 17], [1, 3, 9, 17], [5, 9, 17], [15, 17], [1, 15, 17], [3, 5, 9, 17], [3, 15, 17], [1, 3, 15, 17]],
+    [25, 27, 45, 51, 75, 81, 85, 125, 135, 153, 225, 233, 243, 255, 289, 375, 405, 425, 459, 625, 675, 699, 729, 765, 867, 1125, 1165, 1215, 1275, 1377, 1445, 1875, 2025, 2097, 2125, 2187, 2295, 2601, 3125, 3375, 3495, 3645, 3825, 3961, 4131, 4335, 5625, 5825, 6075, 6291, 6375, 6885, 7225, 7803, 9375, 10125, 10485, 10625, 10935, 11475, 11883, 12393, 13005, 15625, 16875, 17475, 18225, 18873, 19125, 19805, 20655, 21675, 23409, 28125, 29125, 30375, 31455, 31875, 34425, 35649, 36125, 37179, 39015, 46875, 50625, 52425, 53125, 54675, 56619, 57375, 59415, 61965, 65025, 67337, 70227, 84375, 87375, 91125, 94365, 95625, 99025, 103275, 106947, 108375, 117045, 140625, 145625, 151875, 157275, 159375, 169857, 172125, 178245, 180625, 185895, 195075, 202011, 210681, 253125, 262125, 265625, 273375, 283095, 286875, 297075, 309825, 320841, 325125, 336685, 351135, 421875, 436875, 455625, 471825, 478125, 495125, 509571, 516375, 534735, 541875, 585225, 606033, 632043, 728125, 759375, 786375, 796875, 849285]⟩
+
+set_option maxRecDepth 7000 in
+set_option maxHeartbeats 4000000 in
+private theorem wideFamily2 {p e : ℕ}
+    (prime : p.Prime) (notDvd : ¬ p ∣ 2301031546875) (ePos : 0 < e)
+    (pHigh : p ≤ 36550417) (pLow : 600000 < p) :
+    Represents (2301031546875 * p^e) ((2301031546875 * p^e + 1) / 2) := by
+  have seed : MinusHalf 2301031546875 1 :=
+    ⟨1150515773437, checkedRepresent (by decide) [1, 25, 2187, 145625, 1818099, 98296875, 5013140625, 30680420625, 92041261875, 255670171875, 767010515625]
+      (by decide +kernel) (by decide +kernel) (by decide +kernel), by decide⟩
+  have middle : MinusHalf 2301031546875 1 := seed
+  have hDvd : 2301031546875 ∣ 2301031546875 := by decide
+  have positive : 0 < 2301031546875 := by decide
+  have band (k : ℕ) (lo : 12 ≤ k) (hi : k ≤ 18275209) : Represents 2301031546875 k := by
+    apply rep_of_dvd hDvd positive.ne'
+    refine checkedDivisorBand (cert := wideBand2) (by decide) (by decide)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) lo ?_
+    exact hi.trans (by decide +kernel)
+  exact plusHalf_of_band positive prime (by omega) notDvd ePos middle band (by omega) (by omega)
+
+private def wideBand3 : DivisorBand :=
+  ⟨8092125534375, 12, 36, [1, 3, 5, 9, 15, 17],
+    [[3, 9], [1, 3, 9], [5, 9], [15], [1, 15], [17], [1, 17], [1, 3, 15], [3, 17], [1, 3, 17], [5, 17], [1, 5, 17], [9, 15], [3, 5, 17], [9, 17], [1, 9, 17], [1, 3, 9, 15], [3, 9, 17], [1, 3, 9, 17], [5, 9, 17], [15, 17], [1, 15, 17], [3, 5, 9, 17], [3, 15, 17], [1, 3, 15, 17]],
+    [25, 27, 45, 51, 75, 81, 85, 125, 135, 153, 225, 241, 243, 255, 289, 375, 405, 425, 459, 625, 675, 723, 729, 765, 867, 1125, 1205, 1215, 1275, 1377, 1445, 1875, 2025, 2125, 2169, 2187, 2295, 2601, 3125, 3375, 3615, 3645, 3825, 4097, 4131, 4335, 4913, 5625, 6025, 6075, 6375, 6507, 6885, 7225, 7803, 9375, 10125, 10625, 10845, 10935, 11475, 12291, 12393, 13005, 14739, 16875, 18075, 18225, 19125, 19521, 20485]⟩
+
+set_option maxRecDepth 7000 in
+set_option maxHeartbeats 4000000 in
+private theorem wideFamily3 {p e : ℕ}
+    (prime : p.Prime) (notDvd : ¬ p ∣ 8092125534375) (ePos : 0 < e)
+    (pHigh : p ≤ 662595) (pLow : 600000 < p) :
+    Represents (8092125534375 * p^e) ((8092125534375 * p^e + 1) / 2) := by
+  have seed : MinusHalf 8092125534375 1 :=
+    ⟨4046062767187, checkedRepresent (by decide) [1, 3, 25, 675, 4913, 73695, 6834375, 345684375, 17629903125, 107895007125, 323685021375, 899125059375, 2697375178125]
+      (by decide +kernel) (by decide +kernel) (by decide +kernel), by decide⟩
+  have middle : MinusHalf 8092125534375 1 := seed
+  have hDvd : 8092125534375 ∣ 8092125534375 := by decide
+  have positive : 0 < 8092125534375 := by decide
+  have band (k : ℕ) (lo : 12 ≤ k) (hi : k ≤ 331298) : Represents 8092125534375 k := by
+    apply rep_of_dvd hDvd positive.ne'
+    refine checkedDivisorBand (cert := wideBand3) (by decide) (by decide)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) lo ?_
+    exact hi.trans (by decide +kernel)
+  exact plusHalf_of_band positive prime (by omega) notDvd ePos middle band (by omega) (by omega)
+
+private def wideBand4 : DivisorBand :=
+  ⟨126418475671875, 12, 36, [1, 3, 5, 9, 15, 17],
+    [[3, 9], [1, 3, 9], [5, 9], [15], [1, 15], [17], [1, 17], [1, 3, 15], [3, 17], [1, 3, 17], [5, 17], [1, 5, 17], [9, 15], [3, 5, 17], [9, 17], [1, 9, 17], [1, 3, 9, 15], [3, 9, 17], [1, 3, 9, 17], [5, 9, 17], [15, 17], [1, 15, 17], [3, 5, 9, 17], [3, 15, 17], [1, 3, 15, 17]],
+    [25, 27, 45, 51, 75, 81, 85, 125, 135, 153, 225, 243, 251, 255, 289, 375, 405, 425, 459, 625, 675, 729, 753, 765, 867, 1125, 1215, 1255, 1275, 1377, 1445, 1875, 2025, 2125, 2187, 2259, 2295, 2601, 3125, 3375, 3645, 3765, 3825, 4131, 4267, 4335, 4913, 5625, 6075, 6275, 6375, 6561, 6777, 6885, 7225, 7803, 9375, 10125, 10625, 10935, 11295, 11475, 12393, 12801, 13005, 14739, 15625, 16875, 18225, 18825, 19125, 20331, 20655]⟩
+
+set_option maxRecDepth 7000 in
+set_option maxHeartbeats 4000000 in
+private theorem wideFamily4 {p e j : ℕ}
+    (variablePower : 3 ≤ j)
+    (prime : p.Prime) (notDvd : ¬ p ∣ (25731421875 * 17^j)) (ePos : 0 < e)
+    (pHigh : p ≤ 736606) (pLow : 600000 < p) :
+    Represents ((25731421875 * 17^j) * p^e) (((25731421875 * 17^j) * p^e + 1) / 2) := by
+  have seed : MinusHalf 25731421875 1 :=
+    ⟨12865710937, checkedRepresent (by decide) [1, 75, 2259, 6777, 2278125, 13723425, 41170275, 343085625, 1029256875, 2859046875, 8577140625]
+      (by decide +kernel) (by decide +kernel) (by decide +kernel), by decide⟩
+  have priorDigit : Represents 25731421875 8 :=
+    checkedRepresent (by decide) [3, 5] (by decide +kernel) (by decide +kernel) (by decide)
+  have baseDigit : Represents 25731421875 8 :=
+    checkedRepresent (by decide) [3, 5] (by decide +kernel) (by decide +kernel) (by decide)
+  have middle : MinusHalf (25731421875 * 17^j) 1 :=
+    lift_deficit (p := 17) (by decide) (by norm_num) (by decide) seed priorDigit
+      (by decide) baseDigit (by decide) (by omega)
+  have hDvd : 126418475671875 ∣ (25731421875 * 17^j) := by
+    rw [show 126418475671875 = 25731421875 * 17^3 by decide]
+    exact Nat.mul_dvd_mul (dvd_refl _) (pow_dvd_pow 17 variablePower)
+  have positive : 0 < (25731421875 * 17^j) := by positivity
+  have band (k : ℕ) (lo : 12 ≤ k) (hi : k ≤ 368304) : Represents (25731421875 * 17^j) k := by
+    apply rep_of_dvd hDvd positive.ne'
+    refine checkedDivisorBand (cert := wideBand4) (by decide) (by decide)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) lo ?_
+    exact hi.trans (by decide +kernel)
+  exact plusHalf_of_band positive prime (by omega) notDvd ePos middle band (by omega) (by omega)
+
+private def wideBand5 : DivisorBand :=
+  ⟨632092378359375, 12, 36, [1, 3, 5, 9, 15, 17],
+    [[3, 9], [1, 3, 9], [5, 9], [15], [1, 15], [17], [1, 17], [1, 3, 15], [3, 17], [1, 3, 17], [5, 17], [1, 5, 17], [9, 15], [3, 5, 17], [9, 17], [1, 9, 17], [1, 3, 9, 15], [3, 9, 17], [1, 3, 9, 17], [5, 9, 17], [15, 17], [1, 15, 17], [3, 5, 9, 17], [3, 15, 17], [1, 3, 15, 17]],
+    [25, 27, 45, 51, 75, 81, 85, 125, 135, 153, 225, 243, 251, 255, 289, 375, 405, 425, 459, 625, 675, 729, 753, 765, 867, 1125, 1215, 1255, 1275, 1377, 1445, 1875, 2025, 2125, 2187, 2259, 2295, 2601, 3125, 3375, 3645, 3765, 3825, 4131, 4267, 4335, 4913, 5625, 6075, 6275, 6375, 6561, 6777, 6885, 7225, 7803, 9375, 10125, 10625, 10935, 11295, 11475, 12393, 12801, 13005, 14739, 15625, 16875, 18225, 18825, 19125, 20331, 20655, 21335, 21675, 23409, 24565, 28125, 30375, 31375, 31875, 32805, 33885, 34425, 36125, 37179, 38403, 39015, 44217, 46875, 50625]⟩
+
+set_option maxRecDepth 7000 in
+set_option maxHeartbeats 4000000 in
+private theorem wideFamily5 {p e j : ℕ}
+    (variablePower : 7 ≤ j)
+    (prime : p.Prime) (notDvd : ¬ p ∣ (8090782443 * 5^j)) (ePos : 0 < e)
+    (pHigh : p ≤ 1884645) (pLow : 600000 < p) :
+    Represents ((8090782443 * 5^j) * p^e) (((8090782443 * 5^j) * p^e + 1) / 2) := by
+  have seed : MinusHalf 8090782443 5 :=
+    ⟨4045391219, checkedRepresent (by decide) [1, 3, 9, 17, 27, 243, 4913, 14739, 182979, 1646811, 3699489, 11098467, 33295401, 99886203, 299658609, 898975827, 2696927481]
+      (by decide +kernel) (by decide +kernel) (by decide +kernel), by decide⟩
+  have priorDigit : Represents 8090782443 10 :=
+    checkedRepresent (by decide) [1, 9] (by decide +kernel) (by decide +kernel) (by decide)
+  have baseDigit : Represents 8090782443 12 :=
+    checkedRepresent (by decide) [3, 9] (by decide +kernel) (by decide +kernel) (by decide)
+  have middle : MinusHalf (8090782443 * 5^j) 1 :=
+    lift_deficit (p := 5) (by decide) (by norm_num) (by decide) seed priorDigit
+      (by decide) baseDigit (by decide) (by omega)
+  have hDvd : 632092378359375 ∣ (8090782443 * 5^j) := by
+    rw [show 632092378359375 = 8090782443 * 5^7 by decide]
+    exact Nat.mul_dvd_mul (dvd_refl _) (pow_dvd_pow 5 variablePower)
+  have positive : 0 < (8090782443 * 5^j) := by positivity
+  have band (k : ℕ) (lo : 12 ≤ k) (hi : k ≤ 942323) : Represents (8090782443 * 5^j) k := by
+    apply rep_of_dvd hDvd positive.ne'
+    refine checkedDivisorBand (cert := wideBand5) (by decide) (by decide)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) lo ?_
+    exact hi.trans (by decide +kernel)
+  exact plusHalf_of_band positive prime (by omega) notDvd ePos middle band (by omega) (by omega)
+
+private def wideBand6 : DivisorBand :=
+  ⟨146952546135759, 19, 45, [1, 3, 7, 9, 13, 19, 21],
+    [[19], [1, 19], [21], [1, 21], [1, 3, 19], [3, 21], [1, 3, 21], [7, 19], [1, 7, 19], [7, 21], [1, 7, 21], [9, 21], [1, 9, 21], [1, 3, 7, 21], [3, 9, 21], [13, 21], [1, 13, 21], [1, 3, 13, 19], [3, 13, 21], [1, 3, 13, 21], [7, 13, 19], [19, 21], [1, 19, 21], [1, 7, 13, 21], [3, 19, 21], [1, 3, 19, 21], [1, 3, 7, 13, 21]],
+    [27, 39, 49, 57, 63, 81, 91, 117, 133, 147, 169, 171, 189, 243, 247, 273, 343, 351, 361, 399, 441, 507, 513, 567, 637, 729, 741, 819, 931, 1029, 1053, 1083, 1183, 1197, 1323, 1521, 1539, 1701, 1729, 1911, 2187, 2197, 2223, 2457, 2527, 2793, 3087, 3159, 3211, 3249, 3549, 3591, 3969, 4459, 4563, 4617, 4693, 5103, 5187, 5733, 6517, 6591, 6669, 6859, 7371, 7581, 8281, 8379, 9261, 9477, 9633, 9747, 10647, 10773, 11907, 12103, 13377, 13689, 13851, 14079, 15309, 15379, 15561, 17199, 17689, 19551, 19773, 20007, 20577, 22113, 22477, 22743, 24843, 25137, 27783]⟩
+
+set_option maxRecDepth 7000 in
+set_option maxHeartbeats 4000000 in
+private theorem wideFamily6 {p e : ℕ}
+    (prime : p.Prime) (notDvd : ¬ p ∣ 146952546135759) (ePos : 0 < e)
+    (pHigh : p ≤ 1193806) (pLow : 600000 < p) :
+    Represents (146952546135759 * p^e) ((146952546135759 * p^e + 1) / 2) := by
+  have seed : MinusHalf 146952546135759 1 :=
+    ⟨73476273067879, checkedRepresent (by decide) [3, 21, 441, 8379, 159201, 3889053, 93892851, 4113897879, 67193665357, 428433079113, 2999031553791, 20993220876537, 48984182045253]
+      (by decide +kernel) (by decide +kernel) (by decide +kernel), by decide⟩
+  have middle : MinusHalf 146952546135759 1 := seed
+  have hDvd : 146952546135759 ∣ 146952546135759 := by decide
+  have positive : 0 < 146952546135759 := by decide
+  have band (k : ℕ) (lo : 19 ≤ k) (hi : k ≤ 596904) : Represents 146952546135759 k := by
+    apply rep_of_dvd hDvd positive.ne'
+    refine checkedDivisorBand (cert := wideBand6) (by decide) (by decide)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) lo ?_
+    exact hi.trans (by decide +kernel)
+  exact plusHalf_of_band positive prime (by omega) notDvd ePos middle band (by omega) (by omega)
+
+private def wideBand7 : DivisorBand :=
+  ⟨69609100801149, 19, 45, [1, 3, 7, 9, 13, 19, 21],
+    [[19], [1, 19], [21], [1, 21], [1, 3, 19], [3, 21], [1, 3, 21], [7, 19], [1, 7, 19], [7, 21], [1, 7, 21], [9, 21], [1, 9, 21], [1, 3, 7, 21], [3, 9, 21], [13, 21], [1, 13, 21], [1, 3, 13, 19], [3, 13, 21], [1, 3, 13, 21], [7, 13, 19], [19, 21], [1, 19, 21], [1, 7, 13, 21], [3, 19, 21], [1, 3, 19, 21], [1, 3, 7, 13, 21]],
+    [27, 39, 49, 57, 63, 81, 91, 117, 133, 147, 169, 171, 189, 243, 247, 273, 343, 351, 361, 399, 441, 507, 513, 567, 637, 729, 741, 819, 931, 1029, 1053, 1083, 1183, 1197, 1323, 1521, 1539, 1701, 1729, 1911, 2187, 2197, 2223, 2457, 2527, 2793, 3087, 3159, 3211, 3249, 3549, 3591, 3969, 4459, 4563, 4617, 4693, 5103, 5187, 5733, 6517, 6561, 6591, 6669, 7371, 7581, 8281, 8379, 9261, 9477, 9633, 9747, 10647, 10773, 11907, 12103, 13377, 13689, 13851, 14079, 15309, 15379, 15561, 17199, 17689, 19551, 19683, 19773, 20007, 22113, 22477, 22743, 24843, 25137, 27783, 28431, 28561]⟩
+
+set_option maxRecDepth 7000 in
+set_option maxHeartbeats 4000000 in
+private theorem wideFamily7 {p e j : ℕ}
+    (variablePower : 4 ≤ j)
+    (prime : p.Prime) (notDvd : ¬ p ∣ (2437208109 * 13^j)) (ePos : 0 < e)
+    (pHigh : p ≤ 1276693) (pLow : 600000 < p) :
+    Represents ((2437208109 * 13^j) * p^e) (((2437208109 * 13^j) * p^e + 1) / 2) := by
+  have seed : MinusHalf 2437208109 5 :=
+    ⟨1218604052, checkedRepresent (by decide) [1, 19, 63, 1539, 68229, 1114407, 7105563, 49738941, 348172587, 812402703]
+      (by decide +kernel) (by decide +kernel) (by decide +kernel), by decide⟩
+  have priorDigit : Represents 2437208109 30 :=
+    checkedRepresent (by decide) [3, 27] (by decide +kernel) (by decide +kernel) (by decide)
+  have baseDigit : Represents 2437208109 32 :=
+    checkedRepresent (by decide) [1, 3, 7, 21] (by decide +kernel) (by decide +kernel) (by decide)
+  have middle : MinusHalf (2437208109 * 13^j) 1 :=
+    lift_deficit (p := 13) (by decide) (by norm_num) (by decide) seed priorDigit
+      (by decide) baseDigit (by decide) (by omega)
+  have hDvd : 69609100801149 ∣ (2437208109 * 13^j) := by
+    rw [show 69609100801149 = 2437208109 * 13^4 by decide]
+    exact Nat.mul_dvd_mul (dvd_refl _) (pow_dvd_pow 13 variablePower)
+  have positive : 0 < (2437208109 * 13^j) := by positivity
+  have band (k : ℕ) (lo : 19 ≤ k) (hi : k ≤ 638347) : Represents (2437208109 * 13^j) k := by
+    apply rep_of_dvd hDvd positive.ne'
+    refine checkedDivisorBand (cert := wideBand7) (by decide) (by decide)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) lo ?_
+    exact hi.trans (by decide +kernel)
+  exact plusHalf_of_band positive prime (by omega) notDvd ePos middle band (by omega) (by omega)
+
+end AbundantLayers
 
 namespace PrimitiveAbundant
 
@@ -2088,29 +2518,1121 @@ private theorem half_small_prime_support {n : ℕ} (nOdd : Odd n)
     simp only [List.length_cons] at length
     omega
 
+private def largeFinalCutoff : ℕ := 600000
+
+private theorem excludes_abundant_prefix {ps es : List ℕ} (nodup : ps.Nodup)
+    (prime : ∀ p ∈ ps, p.Prime) {bounds : List ExpRange} (fits : Fits es bounds)
+    {extra : ℕ} (extraLarge : 1 < extra)
+    (prim : ∀ d ∈ (primeValue ps es * extra).properDivisors, ¬ Abundant d)
+    (lower : 2 < valueRatio ps (bounds.map Prod.fst)) : False := by
+  have pos := primeValue_pos prime es
+  have divides := fitDvd (primes := ps) (fits_lower fits)
+  have proper : primeValue ps (bounds.map Prod.fst) ∈ (primeValue ps es * extra).properDivisors :=
+    Nat.mem_properDivisors.mpr ⟨divides.trans (dvd_mul_right _ _),
+      (Nat.le_of_dvd pos divides).trans_lt (lt_mul_of_one_lt_right pos extraLarge)⟩
+  exact prim _ proper ((abundance_ratio_iff nodup prime _).mpr lower)
+
+private def checkFourthLeaf (ps : List ℕ) (limit : ℕ) (i : ℕ) (bounds : List ExpRange) : Bool :=
+  if i = 0 then
+    decide (upperRatio ps bounds * primeLimit (limit + 1) * primeLimit (largeFinalCutoff + 1) ≤ 2)
+  else decide (2 < valueRatio ps (bounds.map Prod.fst))
+
+private def checkFourthLeafTree (ps : List ℕ) (limit : ℕ) (tree : RangeTree) : Bool :=
+  checkRanges (checkFourthLeaf ps limit) (initialRanges ps) tree
+
+private theorem fourthPrime_le {ps es : List ℕ} (nodup : ps.Nodup)
+    (prime : ∀ p ∈ ps, p.Prime) (fits : Fits es (initialRanges ps))
+    {p q e f limit : ℕ} (pPrime : p.Prime) (qPrime : q.Prime) (ePos : 0 < e)
+    (largeFinal : largeFinalCutoff < q) (limitPos : 1 ≤ limit)
+    (abund : 2 < valueRatio ps es * primeRatio p e * primeRatio q f)
+    (primitive : ∀ d ∈ (primeValue ps es * (p^e * q^f)).properDivisors, ¬ Abundant d)
+    {tree : RangeTree} (checked : checkFourthLeafTree ps limit tree = true) :
+    p ≤ limit := by
+  by_contra! high
+  refine checkRanges_sound ?_ fits checked
+  intro i bounds atLeaf leaf
+  by_cases le : i = 0
+  · have tooSmall : upperRatio ps bounds * primeLimit (limit + 1) *
+        primeLimit (largeFinalCutoff + 1) ≤ 2 := by
+      simpa [checkFourthLeaf, le] using leaf
+    have cap := valueRatio_le (fun p h => (prime p h).two_le) atLeaf
+    have positive : 0 ≤ upperRatio ps bounds :=
+      (valueRatio_nonneg (fun p h => (prime p h).two_le)).trans cap
+    have capP := (primeRatio_lt_limit (e := e) pPrime.two_le).le.trans
+      (primeLimit_antitone (show 2 ≤ limit + 1 by omega) (show limit + 1 ≤ p by omega))
+    have capQ := (primeRatio_lt_limit (e := f) qPrime.two_le).le.trans
+      (primeLimit_antitone (by decide : 2 ≤ largeFinalCutoff + 1) (Nat.succ_le_of_lt largeFinal))
+    have capBoth := mul_le_mul cap capP (primeRatio_nonneg pPrime.two_le) positive
+    have h := mul_le_mul capBoth capQ (primeRatio_nonneg qPrime.two_le)
+      (mul_nonneg positive (primeLimit_nonneg (by omega : 2 ≤ limit+1)))
+    exact abund.not_ge (h.trans tooSmall)
+  · have extra : 1 < p^e * q^f := (one_lt_pow₀ pPrime.one_lt ePos.ne').trans_le
+      (Nat.le_mul_of_pos_right _ (pow_pos qPrime.pos _))
+    exact excludes_abundant_prefix nodup prime atLeaf extra primitive
+      (by simpa [checkFourthLeaf, le] using leaf)
+
+private def rangeEncloses (outer inner : ExpRange) : Bool :=
+  decide (outer.1 ≤ inner.1) &&
+    match outer.2, inner.2 with
+    | none, _ => true
+    | some _, none => false
+    | some cap, some top => decide (top ≤ cap)
+
+private theorem rangeEncloses_sound {outer inner : ExpRange} (h : rangeEncloses outer inner = true)
+    {e : ℕ} (member : Within e inner) : Within e outer := by
+  rw [rangeEncloses, Bool.and_eq_true, decide_eq_true_eq] at h
+  refine ⟨h.1.trans member.1, ?_⟩
+  intro cap hc
+  cases outHi : outer.2 with
+  | none => simp [outHi] at hc
+  | some top =>
+    have eq : top = cap := by simpa [outHi] using hc
+    subst cap
+    cases inHi : inner.2 with
+    | none => simp [outHi, inHi] at h
+    | some end' =>
+      exact (member.2 end' (by simp [inHi])).trans
+        (by simpa only [outHi, inHi, decide_eq_true_eq] using h.2)
+
+private def boxEncloses : List ExpRange → List ExpRange → Bool
+  | [], [] => true
+  | a::as, b::bs => rangeEncloses a b && boxEncloses as bs
+  | _, _ => false
+
+private theorem boxEncloses_sound {outer inner : List ExpRange} {es : List ℕ}
+    (member : Fits es inner) (enclosed : boxEncloses outer inner = true) : Fits es outer := by
+  induction member generalizing outer with
+  | nil =>
+    cases outer with
+    | nil => exact .nil
+    | cons => contradiction
+  | cons h _ ih =>
+    cases outer with
+    | nil => contradiction
+    | cons a as =>
+      simp only [boxEncloses, Bool.and_eq_true] at enclosed
+      exact .cons (rangeEncloses_sound enclosed.1 h) (ih enclosed.2)
+
+private structure WideRule where
+  ranges : List ExpRange
+  maxPrime : ℕ
+
+private def WideRuleSound (ps : List ℕ) (row : WideRule) : Prop :=
+  ∀ es : List ℕ, Fits es row.ranges → ∀ q e : ℕ, q.Prime → ¬ q ∣ primeValue ps es →
+    0 < e → q ≤ row.maxPrime → largeFinalCutoff < q → HasHalfSum (primeValue ps es * q^e)
+
+private theorem fits_four {es : List ℕ} {l1 l2 l3 l4 : ExpRange}
+    (fit : Fits es [l1,l2,l3,l4]) :
+    ∃ a b c d : ℕ, es = [a,b,c,d] ∧ Within a l1 ∧ Within b l2 ∧ Within c l3 ∧ Within d l4 := by
+  cases fit with
+  | @cons a _ rest _ ha next =>
+    cases next with
+    | @cons b _ rest _ hb next =>
+      cases next with
+      | @cons c _ rest _ hc next =>
+        cases next with
+        | @cons d _ rest _ hd next =>
+          cases next
+          exact ⟨a,b,c,d,rfl,ha,hb,hc,hd⟩
+
+private theorem within_exact {e k : ℕ} (inside : Within e (k, some k)) : e = k :=
+  le_antisymm (inside.2 k (by simp)) inside.1
+
+private theorem primeValue_second (p q r s a b c d : ℕ) :
+    primeValue [p,q,r,s] [a,b,c,d] = (p^a * r^c * s^d) * q^b := by
+  simp [primeValue, mul_assoc, mul_left_comm, mul_comm]
+
+private theorem primeValue_third (p q r s a b c d : ℕ) :
+    primeValue [p,q,r,s] [a,b,c,d] = (p^a * q^b * s^d) * r^c := by
+  simp [primeValue, mul_assoc, mul_left_comm, mul_comm]
+
+private def wideRule0 : WideRule := ⟨[(7, some 7), (3, some 3), (1, some 1), (1, some 1)], 750464⟩
+private def wideRule1 : WideRule := ⟨[(6, some 6), (6, some 6), (3, some 3), (1, some 1)], 2421432⟩
+private def wideRule2 : WideRule := ⟨[(7, some 7), (6, some 6), (2, some 2), (1, some 1)], 36550417⟩
+private def wideRule3 : WideRule := ⟨[(7, some 7), (5, some 5), (3, some 3), (1, some 1)], 662595⟩
+private def wideRule4 : WideRule := ⟨[(8, some 8), (6, some 6), (3, none), (1, some 1)], 736606⟩
+private def wideRule5 : WideRule := ⟨[(8, some 8), (7, none), (3, some 3), (1, some 1)], 1884645⟩
+private def wideRule6 : WideRule := ⟨[(7, some 7), (3, some 3), (4, some 4), (3, some 3)], 1193806⟩
+private def wideRule7 : WideRule := ⟨[(9, some 9), (3, some 3), (4, none), (2, some 2)], 1276693⟩
+
+private def wideRules (ps : List ℕ) : List WideRule :=
+  if ps = [3, 5, 17, 109] then [wideRule0] else
+  if ps = [3, 5, 17, 227] then [wideRule1] else
+  if ps = [3, 5, 17, 233] then [wideRule2] else
+  if ps = [3, 5, 17, 241] then [wideRule3] else
+  if ps = [3, 5, 17, 251] then [wideRule4, wideRule5] else
+  if ps = [3, 7, 13, 19] then [wideRule6, wideRule7] else
+    []
+
+private theorem wideRule0_sound : WideRuleSound [3, 5, 17, 109] wideRule0 := by
+  intro es fit p e prime notDvd ePos pHigh pLow
+  obtain ⟨a,b,c,d,rfl,ha,hb,hc,hd⟩ := fits_four fit
+  have fixeda := within_exact ha
+  subst a
+  have fixedb := within_exact hb
+  subst b
+  have fixedc := within_exact hc
+  subst c
+  have fixedd := within_exact hd
+  subst d
+  have value : primeValue [3, 5, 17, 109] [7, 3, 1, 1] = 506563875 := by decide
+  have next : ¬ p ∣ 506563875 := fun h => notDvd (value.symm ▸ h)
+  exact value.symm ▸ AbundantLayers.wideFamily0 prime next ePos pHigh pLow
+
+private theorem wideRule1_sound : WideRuleSound [3, 5, 17, 227] wideRule1 := by
+  intro es fit p e prime notDvd ePos pHigh pLow
+  obtain ⟨a,b,c,d,rfl,ha,hb,hc,hd⟩ := fits_four fit
+  have fixeda := within_exact ha
+  subst a
+  have fixedb := within_exact hb
+  subst b
+  have fixedc := within_exact hc
+  subst c
+  have fixedd := within_exact hd
+  subst d
+  have value : primeValue [3, 5, 17, 227] [6, 6, 3, 1] = 12703405921875 := by decide
+  have next : ¬ p ∣ 12703405921875 := fun h => notDvd (value.symm ▸ h)
+  exact value.symm ▸ AbundantLayers.wideFamily1 prime next ePos pHigh pLow
+
+private theorem wideRule2_sound : WideRuleSound [3, 5, 17, 233] wideRule2 := by
+  intro es fit p e prime notDvd ePos pHigh pLow
+  obtain ⟨a,b,c,d,rfl,ha,hb,hc,hd⟩ := fits_four fit
+  have fixeda := within_exact ha
+  subst a
+  have fixedb := within_exact hb
+  subst b
+  have fixedc := within_exact hc
+  subst c
+  have fixedd := within_exact hd
+  subst d
+  have value : primeValue [3, 5, 17, 233] [7, 6, 2, 1] = 2301031546875 := by decide
+  have next : ¬ p ∣ 2301031546875 := fun h => notDvd (value.symm ▸ h)
+  exact value.symm ▸ AbundantLayers.wideFamily2 prime next ePos pHigh pLow
+
+private theorem wideRule3_sound : WideRuleSound [3, 5, 17, 241] wideRule3 := by
+  intro es fit p e prime notDvd ePos pHigh pLow
+  obtain ⟨a,b,c,d,rfl,ha,hb,hc,hd⟩ := fits_four fit
+  have fixeda := within_exact ha
+  subst a
+  have fixedb := within_exact hb
+  subst b
+  have fixedc := within_exact hc
+  subst c
+  have fixedd := within_exact hd
+  subst d
+  have value : primeValue [3, 5, 17, 241] [7, 5, 3, 1] = 8092125534375 := by decide
+  have next : ¬ p ∣ 8092125534375 := fun h => notDvd (value.symm ▸ h)
+  exact value.symm ▸ AbundantLayers.wideFamily3 prime next ePos pHigh pLow
+
+private theorem wideRule4_sound : WideRuleSound [3, 5, 17, 251] wideRule4 := by
+  intro es fit p e prime notDvd ePos pHigh pLow
+  obtain ⟨a,b,c,d,rfl,ha,hb,hc,hd⟩ := fits_four fit
+  have fixeda := within_exact ha
+  subst a
+  have fixedb := within_exact hb
+  subst b
+  have fixedd := within_exact hd
+  subst d
+  have variablePower : 3 ≤ c := hc.1
+  have value : primeValue [3, 5, 17, 251] [8, 6, c, 1] = 25731421875 * 17^c :=
+    (primeValue_third 3 5 17 251 8 6 c 1).trans (congrArg (fun m : ℕ => m * 17^c)
+      (show 3^8 * 5^6 * 251^1 = 25731421875 by decide +kernel))
+  have next : ¬ p ∣ 25731421875 * 17^c := fun h => notDvd (value.symm ▸ h)
+  exact value.symm ▸ AbundantLayers.wideFamily4 variablePower prime next ePos pHigh pLow
+
+private theorem wideRule5_sound : WideRuleSound [3, 5, 17, 251] wideRule5 := by
+  intro es fit p e prime notDvd ePos pHigh pLow
+  obtain ⟨a,b,c,d,rfl,ha,hb,hc,hd⟩ := fits_four fit
+  have fixeda := within_exact ha
+  subst a
+  have fixedc := within_exact hc
+  subst c
+  have fixedd := within_exact hd
+  subst d
+  have variablePower : 7 ≤ b := hb.1
+  have value : primeValue [3, 5, 17, 251] [8, b, 3, 1] = 8090782443 * 5^b :=
+    (primeValue_second 3 5 17 251 8 b 3 1).trans (congrArg (fun m : ℕ => m * 5^b)
+      (show 3^8 * 17^3 * 251^1 = 8090782443 by decide +kernel))
+  have next : ¬ p ∣ 8090782443 * 5^b := fun h => notDvd (value.symm ▸ h)
+  exact value.symm ▸ AbundantLayers.wideFamily5 variablePower prime next ePos pHigh pLow
+
+private theorem wideRule6_sound : WideRuleSound [3, 7, 13, 19] wideRule6 := by
+  intro es fit p e prime notDvd ePos pHigh pLow
+  obtain ⟨a,b,c,d,rfl,ha,hb,hc,hd⟩ := fits_four fit
+  have fixeda := within_exact ha
+  subst a
+  have fixedb := within_exact hb
+  subst b
+  have fixedc := within_exact hc
+  subst c
+  have fixedd := within_exact hd
+  subst d
+  have value : primeValue [3, 7, 13, 19] [7, 3, 4, 3] = 146952546135759 := by decide
+  have next : ¬ p ∣ 146952546135759 := fun h => notDvd (value.symm ▸ h)
+  exact value.symm ▸ AbundantLayers.wideFamily6 prime next ePos pHigh pLow
+
+private theorem wideRule7_sound : WideRuleSound [3, 7, 13, 19] wideRule7 := by
+  intro es fit p e prime notDvd ePos pHigh pLow
+  obtain ⟨a,b,c,d,rfl,ha,hb,hc,hd⟩ := fits_four fit
+  have fixeda := within_exact ha
+  subst a
+  have fixedb := within_exact hb
+  subst b
+  have fixedd := within_exact hd
+  subst d
+  have variablePower : 4 ≤ c := hc.1
+  have value : primeValue [3, 7, 13, 19] [9, 3, c, 2] = 2437208109 * 13^c :=
+    (primeValue_third 3 7 13 19 9 3 c 2).trans (congrArg (fun m : ℕ => m * 13^c)
+      (show 3^9 * 7^3 * 19^2 = 2437208109 by decide +kernel))
+  have next : ¬ p ∣ 2437208109 * 13^c := fun h => notDvd (value.symm ▸ h)
+  exact value.symm ▸ AbundantLayers.wideFamily7 variablePower prime next ePos pHigh pLow
+
+private theorem wideRules_sound {ps : List ℕ} {row : WideRule}
+    (member : row ∈ wideRules ps) : WideRuleSound ps row := by
+  by_cases base0 : ps = [3, 5, 17, 109]
+  · subst ps
+    simp [wideRules] at member
+    subst row
+    exact wideRule0_sound
+  by_cases base1 : ps = [3, 5, 17, 227]
+  · subst ps
+    simp [wideRules] at member
+    subst row
+    exact wideRule1_sound
+  by_cases base2 : ps = [3, 5, 17, 233]
+  · subst ps
+    simp [wideRules] at member
+    subst row
+    exact wideRule2_sound
+  by_cases base3 : ps = [3, 5, 17, 241]
+  · subst ps
+    simp [wideRules] at member
+    subst row
+    exact wideRule3_sound
+  by_cases base4 : ps = [3, 5, 17, 251]
+  · subst ps
+    simp [wideRules] at member
+    rcases member with rfl | rfl
+    · exact wideRule4_sound
+    · exact wideRule5_sound
+  by_cases base5 : ps = [3, 7, 13, 19]
+  · subst ps
+    simp [wideRules] at member
+    rcases member with rfl | rfl
+    · exact wideRule6_sound
+    · exact wideRule7_sound
+  simp [wideRules, base0, base1, base2, base3, base4, base5] at member
+
+private def checkWideLeaf (ps : List ℕ) (i : ℕ) (bounds : List ExpRange) : Bool :=
+  match i with
+  | 0 => decide (upperRatio ps bounds * primeLimit (largeFinalCutoff + 1) ≤ 2)
+  | 1 => decide (2 < valueRatio ps (bounds.map Prod.fst))
+  | j+2 => match (wideRules ps)[j]? with
+    | none => false
+    | some row => boxEncloses row.ranges bounds &&
+        (decide (1 ≤ row.maxPrime) &&
+          decide (upperRatio ps bounds * primeLimit (row.maxPrime + 1) ≤ 2))
+
+private theorem checkWideLeaf_sound {ps es : List ℕ} (nodup : ps.Nodup)
+    (prime : ∀ p ∈ ps, p.Prime) {p e : ℕ}
+    (pPrime : p.Prime) (newP : p ∉ ps) (ePos : 0 < e) (high : largeFinalCutoff < p)
+    (abund : 2 < valueRatio ps es * primeRatio p e)
+    (prim : ∀ d ∈ (primeValue ps es * p^e).properDivisors, ¬ Abundant d)
+    {bounds : List ExpRange} (fits : Fits es bounds) {i : ℕ}
+    (checked : checkWideLeaf ps i bounds = true) : HasHalfSum (primeValue ps es * p^e) := by
+  have cap := valueRatio_le (fun p h => (prime p h).two_le) fits
+  have capPositive := (valueRatio_nonneg (fun p h => (prime p h).two_le)).trans cap
+  have tooHigh {limit : ℕ} (good : 2 ≤ limit + 1) (late : limit < p)
+      (small : upperRatio ps bounds * primeLimit (limit + 1) ≤ 2) : False := by
+    have capP := (primeRatio_lt_limit (e := e) pPrime.two_le).le.trans
+      (primeLimit_antitone good (Nat.succ_le_of_lt late))
+    exact abund.not_ge ((mul_le_mul cap capP (primeRatio_nonneg pPrime.two_le) capPositive).trans small)
+  rcases i with _ | _ | j
+  · exact (tooHigh (by decide) high (of_decide_eq_true checked)).elim
+  · exact (excludes_abundant_prefix nodup prime fits (one_lt_pow₀ pPrime.one_lt ePos.ne') prim
+      (of_decide_eq_true checked)).elim
+  · cases found : (wideRules ps)[j]? with
+    | none => simp [checkWideLeaf, found] at checked
+    | some row =>
+      simp only [checkWideLeaf, found, Bool.and_eq_true, decide_eq_true_eq] at checked
+      have member : row ∈ wideRules ps := List.mem_of_getElem? found
+      have pBound : p ≤ row.maxPrime := by
+        by_contra! late
+        exact tooHigh (Nat.succ_le_succ checked.2.1) late checked.2.2
+      exact wideRules_sound member es (boxEncloses_sound fits checked.1) p e pPrime
+        (not_dvd_primeValue pPrime prime newP es) ePos pBound high
+
+private structure WidePrimeBucket where
+  last : ℕ
+  tree : RangeTree
+
+private def checkWideBucket (ps : List ℕ) (bucket : WidePrimeBucket) : Bool :=
+  let fourPrimes := ps ++ [bucket.last]
+  checkRanges (checkWideLeaf fourPrimes) (initialRanges fourPrimes) bucket.tree
+
+private def CoversWidePrimes (lo hi : ℕ) (buckets : List WidePrimeBucket) : Prop :=
+  ∀ p : Fin (hi+1), lo < p.val → p.val.Prime → p.val ∈ buckets.map WidePrimeBucket.last
+
+private theorem checkedWideBucket_of_prime {ps es : List ℕ} {p q e lo hi : ℕ}
+    (nodup : (ps ++ [p]).Nodup) (valid : ∀ q ∈ ps ++ [p], Nat.Prime q)
+    (fits : Fits es (initialRanges (ps ++ [p])))
+    (qPrime : q.Prime) (newQ : q ∉ ps ++ [p]) (ePos : 0 < e) (qHigh : largeFinalCutoff < q)
+    (abund : 2 < valueRatio (ps ++ [p]) es * primeRatio q e)
+    (prim : ∀ d ∈ (primeValue (ps ++ [p]) es * q^e).properDivisors, ¬ Abundant d)
+    {buckets : List WidePrimeBucket} (checked : buckets.all (checkWideBucket ps) = true)
+    (cover : CoversWidePrimes lo hi buckets) (positive : lo < p) (bounded : p ≤ hi) :
+    HasHalfSum (primeValue (ps ++ [p]) es * q^e) := by
+  have hp : p.Prime := valid p (by simp)
+  obtain ⟨bucket, member, eq⟩ := List.mem_map.mp (cover ⟨p, by omega⟩ positive hp)
+  change bucket.last = p at eq
+  subst p
+  exact checkRanges_sound
+    (fun i _ atLeaf certificate =>
+      checkWideLeaf_sound nodup valid qPrime newQ ePos qHigh abund prim atLeaf (i := i) certificate)
+    fits (List.all_eq_true.mp checked bucket member)
+
+set_option maxRecDepth 6000 in
+private theorem largeGroup3_5_7_bound :
+    checkFourthLeafTree [3, 5, 7] 105 (.split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))) = true := by decide +kernel
+
+private def largeGroup3_5_7_0 : List WidePrimeBucket := [
+  ⟨11, .split 0 1 (.split 1 1 (.split 2 1 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)) (.leaf 1)⟩,
+  ⟨13, .split 0 1 (.split 1 1 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)⟩,
+  ⟨17, .split 0 1 (.split 1 1 (.leaf 0) (.leaf 1)) (.leaf 1)⟩,
+  ⟨19, .split 0 1 (.split 1 1 (.leaf 0) (.split 2 1 (.split 1 2 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1)⟩,
+  ⟨23, .split 0 1 (.split 1 1 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1))) (.leaf 1)⟩,
+  ⟨29, .split 0 1 (.split 1 1 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 2 (.leaf 0) (.leaf 1)))) (.leaf 1)⟩,
+  ⟨31, .split 0 1 (.split 1 1 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 2 (.split 1 3 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))) (.leaf 1)⟩,
+  ⟨37, .split 0 1 (.leaf 0) (.leaf 1)⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_7_0_ok : largeGroup3_5_7_0.all (checkWideBucket [3, 5, 7]) = true := by decide +kernel
+
+private def largeGroup3_5_7_1 : List WidePrimeBucket := [
+  ⟨41, .split 0 1 (.leaf 0) (.leaf 1)⟩,
+  ⟨43, .split 0 1 (.leaf 0) (.leaf 1)⟩,
+  ⟨47, .split 0 1 (.leaf 0) (.leaf 1)⟩,
+  ⟨53, .split 0 1 (.leaf 0) (.leaf 1)⟩,
+  ⟨59, .split 0 1 (.leaf 0) (.leaf 1)⟩,
+  ⟨61, .split 0 1 (.leaf 0) (.leaf 1)⟩,
+  ⟨67, .split 0 1 (.leaf 0) (.leaf 1)⟩,
+  ⟨71, .split 0 1 (.leaf 0) (.leaf 1)⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_7_1_ok : largeGroup3_5_7_1.all (checkWideBucket [3, 5, 7]) = true := by decide +kernel
+
+private def largeGroup3_5_7_2 : List WidePrimeBucket := [
+  ⟨73, .split 0 1 (.leaf 0) (.leaf 1)⟩,
+  ⟨79, .split 0 1 (.leaf 0) (.leaf 1)⟩,
+  ⟨83, .split 0 1 (.leaf 0) (.leaf 1)⟩,
+  ⟨89, .split 0 1 (.leaf 0) (.leaf 1)⟩,
+  ⟨97, .split 0 1 (.leaf 0) (.leaf 1)⟩,
+  ⟨101, .split 0 1 (.leaf 0) (.leaf 1)⟩,
+  ⟨103, .split 0 1 (.leaf 0) (.leaf 1)⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_7_2_ok : largeGroup3_5_7_2.all (checkWideBucket [3, 5, 7]) = true := by decide +kernel
+
+private def largeGroup3_5_7 : List WidePrimeBucket := largeGroup3_5_7_0 ++ largeGroup3_5_7_1 ++ largeGroup3_5_7_2
+
+private theorem largeGroup3_5_7_ok : largeGroup3_5_7.all (checkWideBucket [3, 5, 7]) = true := by
+  simp [largeGroup3_5_7, List.all_append, largeGroup3_5_7_0_ok, largeGroup3_5_7_1_ok, largeGroup3_5_7_2_ok]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_7_covers : CoversWidePrimes 7 105 largeGroup3_5_7 := by
+  unfold CoversWidePrimes
+  decide +kernel
+
+set_option maxRecDepth 6000 in
+private theorem largeGroup3_5_11_bound :
+    checkFourthLeafTree [3, 5, 11] 144 (.split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.leaf 1)))) = true := by decide +kernel
+
+private def largeGroup3_5_11_0 : List WidePrimeBucket := [
+  ⟨13, .split 0 1 (.leaf 0) (.leaf 1)⟩,
+  ⟨17, .split 0 1 (.leaf 0) (.leaf 1)⟩,
+  ⟨19, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))⟩,
+  ⟨23, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.leaf 1)) (.leaf 1))⟩,
+  ⟨29, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.leaf 1)) (.leaf 1))⟩,
+  ⟨31, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.leaf 1)) (.leaf 1))⟩,
+  ⟨37, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.leaf 1)) (.split 1 1 (.split 0 3 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))⟩,
+  ⟨41, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.leaf 1)) (.split 1 1 (.split 0 3 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_11_0_ok : largeGroup3_5_11_0.all (checkWideBucket [3, 5, 11]) = true := by decide +kernel
+
+private def largeGroup3_5_11_1 : List WidePrimeBucket := [
+  ⟨43, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.split 2 1 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))) (.split 1 1 (.split 0 3 (.split 2 1 (.leaf 0) (.split 2 2 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1)) (.leaf 1)))⟩,
+  ⟨47, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1))) (.split 1 1 (.split 0 3 (.leaf 0) (.split 2 1 (.split 0 4 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1)))⟩,
+  ⟨53, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1))) (.split 1 1 (.split 0 3 (.leaf 0) (.split 2 1 (.split 0 4 (.leaf 0) (.split 0 5 (.leaf 0) (.split 0 6 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)))) (.leaf 1))) (.leaf 1)))⟩,
+  ⟨59, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.split 2 1 (.split 1 3 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))) (.split 1 1 (.split 0 3 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1))) (.leaf 1)))⟩,
+  ⟨61, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1)))) (.split 1 1 (.split 0 3 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1))) (.leaf 1)))⟩,
+  ⟨67, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.split 2 1 (.leaf 0) (.split 2 2 (.leaf 0) (.split 3 1 (.leaf 0) (.split 2 3 (.leaf 0) (.leaf 1))))) (.split 2 1 (.leaf 0) (.leaf 1)))) (.split 1 1 (.split 0 3 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 4 (.split 2 2 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))) (.leaf 1)))⟩,
+  ⟨71, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1)))) (.split 1 1 (.split 0 3 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 4 (.split 2 2 (.leaf 0) (.split 3 1 (.leaf 0) (.split 2 3 (.leaf 0) (.leaf 1)))) (.leaf 1)))) (.leaf 1)))⟩,
+  ⟨73, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1)))) (.split 1 1 (.split 0 3 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 4 (.leaf 0) (.leaf 1)))) (.leaf 1)))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_11_1_ok : largeGroup3_5_11_1.all (checkWideBucket [3, 5, 11]) = true := by decide +kernel
+
+private def largeGroup3_5_11_2 : List WidePrimeBucket := [
+  ⟨79, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1)))) (.split 1 1 (.split 0 3 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 4 (.leaf 0) (.leaf 1)))) (.leaf 1)))⟩,
+  ⟨83, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1)))) (.split 1 1 (.split 0 3 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 4 (.leaf 0) (.split 0 5 (.split 2 2 (.leaf 0) (.leaf 1)) (.leaf 1))))) (.leaf 1)))⟩,
+  ⟨89, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1)))) (.split 1 1 (.split 0 3 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 4 (.leaf 0) (.split 0 5 (.leaf 0) (.split 2 2 (.split 0 6 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))))) (.leaf 1)))⟩,
+  ⟨97, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1)))) (.split 1 1 (.split 0 3 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 4 (.leaf 0) (.split 0 5 (.leaf 0) (.split 2 2 (.leaf 0) (.split 0 6 (.leaf 0) (.split 0 7 (.split 3 1 (.split 2 3 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))))))) (.leaf 1)))⟩,
+  ⟨101, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1)))) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨103, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1)))) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨107, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 3 (.split 2 2 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨109, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 3 (.split 2 2 (.leaf 0) (.leaf 1)) (.leaf 1))))) (.split 1 1 (.leaf 0) (.leaf 1)))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_11_2_ok : largeGroup3_5_11_2.all (checkWideBucket [3, 5, 11]) = true := by decide +kernel
+
+private def largeGroup3_5_11_3 : List WidePrimeBucket := [
+  ⟨113, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 3 (.split 2 2 (.leaf 0) (.leaf 1)) (.leaf 1))))) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨127, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 3 (.leaf 0) (.split 2 2 (.split 1 4 (.leaf 0) (.leaf 1)) (.leaf 1)))))) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨131, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 3 (.leaf 0) (.split 2 2 (.leaf 0) (.leaf 1)))))) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨137, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 3 (.leaf 0) (.split 2 2 (.leaf 0) (.split 1 4 (.split 2 3 (.leaf 0) (.split 3 1 (.leaf 0) (.leaf 1))) (.leaf 1))))))) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨139, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 3 (.leaf 0) (.split 2 2 (.leaf 0) (.split 1 4 (.leaf 0) (.leaf 1))))))) (.split 1 1 (.leaf 0) (.leaf 1)))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_11_3_ok : largeGroup3_5_11_3.all (checkWideBucket [3, 5, 11]) = true := by decide +kernel
+
+private def largeGroup3_5_11 : List WidePrimeBucket := largeGroup3_5_11_0 ++ largeGroup3_5_11_1 ++ largeGroup3_5_11_2 ++ largeGroup3_5_11_3
+
+private theorem largeGroup3_5_11_ok : largeGroup3_5_11.all (checkWideBucket [3, 5, 11]) = true := by
+  simp [largeGroup3_5_11, List.all_append, largeGroup3_5_11_0_ok, largeGroup3_5_11_1_ok, largeGroup3_5_11_2_ok, largeGroup3_5_11_3_ok]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_11_covers : CoversWidePrimes 11 144 largeGroup3_5_11 := by
+  unfold CoversWidePrimes
+  decide +kernel
+
+set_option maxRecDepth 6000 in
+private theorem largeGroup3_5_13_bound :
+    checkFourthLeafTree [3, 5, 13] 387 (.split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1))) (.split 1 2 (.split 2 1 (.split 0 4 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))))) = true := by decide +kernel
+
+private def largeGroup3_5_13_0 : List WidePrimeBucket := [
+  ⟨17, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.leaf 1)) (.leaf 1))⟩,
+  ⟨19, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.leaf 1)) (.leaf 1))⟩,
+  ⟨23, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.leaf 1)) (.split 1 1 (.split 0 3 (.split 2 1 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)) (.leaf 1)))⟩,
+  ⟨29, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1))) (.split 1 1 (.split 0 3 (.leaf 0) (.split 2 1 (.split 0 4 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1)))⟩,
+  ⟨31, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1))) (.split 1 1 (.split 0 3 (.leaf 0) (.split 2 1 (.split 0 4 (.leaf 0) (.split 0 5 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))) (.leaf 1)))⟩,
+  ⟨37, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1)))) (.split 1 1 (.split 0 3 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 4 (.leaf 0) (.split 0 5 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1))))) (.leaf 1)))⟩,
+  ⟨41, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 3 (.split 3 1 (.split 2 2 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨43, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 3 (.leaf 0) (.split 3 1 (.split 2 2 (.split 1 4 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))))) (.split 1 1 (.leaf 0) (.leaf 1)))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_13_0_ok : largeGroup3_5_13_0.all (checkWideBucket [3, 5, 13]) = true := by decide +kernel
+
+private def largeGroup3_5_13_1 : List WidePrimeBucket := [
+  ⟨47, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨53, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨59, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨61, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨67, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨71, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨73, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨79, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.leaf 1)))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_13_1_ok : largeGroup3_5_13_1.all (checkWideBucket [3, 5, 13]) = true := by decide +kernel
+
+private def largeGroup3_5_13_2 : List WidePrimeBucket := [
+  ⟨83, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨89, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨97, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨101, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨103, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨107, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨109, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨113, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_13_2_ok : largeGroup3_5_13_2.all (checkWideBucket [3, 5, 13]) = true := by decide +kernel
+
+private def largeGroup3_5_13_3 : List WidePrimeBucket := [
+  ⟨127, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨131, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨137, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨139, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨149, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨151, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨157, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨163, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_13_3_ok : largeGroup3_5_13_3.all (checkWideBucket [3, 5, 13]) = true := by decide +kernel
+
+private def largeGroup3_5_13_4 : List WidePrimeBucket := [
+  ⟨167, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨173, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨179, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨181, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨191, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.split 2 2 (.leaf 0) (.leaf 1))) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨193, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.split 2 2 (.leaf 0) (.leaf 1))) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨197, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.split 2 2 (.leaf 0) (.leaf 1))) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨199, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.split 2 2 (.leaf 0) (.leaf 1))) (.leaf 1)) (.leaf 1))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_13_4_ok : largeGroup3_5_13_4.all (checkWideBucket [3, 5, 13]) = true := by decide +kernel
+
+private def largeGroup3_5_13_5 : List WidePrimeBucket := [
+  ⟨211, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨223, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨227, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨229, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨233, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨239, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨241, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨251, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_13_5_ok : largeGroup3_5_13_5.all (checkWideBucket [3, 5, 13]) = true := by decide +kernel
+
+private def largeGroup3_5_13_6 : List WidePrimeBucket := [
+  ⟨257, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨263, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨269, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨271, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨277, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨281, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨283, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨293, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_13_6_ok : largeGroup3_5_13_6.all (checkWideBucket [3, 5, 13]) = true := by decide +kernel
+
+private def largeGroup3_5_13_7 : List WidePrimeBucket := [
+  ⟨307, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨311, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨313, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨317, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.split 1 4 (.leaf 0) (.leaf 1))) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨331, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.split 1 4 (.leaf 0) (.leaf 1))) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨337, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.split 1 4 (.leaf 0) (.leaf 1))) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨347, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.split 1 4 (.leaf 0) (.split 1 5 (.leaf 0) (.leaf 1)))) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨349, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.leaf 0) (.split 1 4 (.leaf 0) (.split 1 5 (.leaf 0) (.split 1 6 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1))))) (.leaf 1))) (.leaf 1))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_13_7_ok : largeGroup3_5_13_7.all (checkWideBucket [3, 5, 13]) = true := by decide +kernel
+
+private def largeGroup3_5_13_8 : List WidePrimeBucket := [
+  ⟨353, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨359, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨367, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨373, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨379, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨383, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1))) (.leaf 1))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_13_8_ok : largeGroup3_5_13_8.all (checkWideBucket [3, 5, 13]) = true := by decide +kernel
+
+private def largeGroup3_5_13 : List WidePrimeBucket := largeGroup3_5_13_0 ++ largeGroup3_5_13_1 ++ largeGroup3_5_13_2 ++ largeGroup3_5_13_3 ++ largeGroup3_5_13_4 ++ largeGroup3_5_13_5 ++ largeGroup3_5_13_6 ++ largeGroup3_5_13_7 ++ largeGroup3_5_13_8
+
+private theorem largeGroup3_5_13_ok : largeGroup3_5_13.all (checkWideBucket [3, 5, 13]) = true := by
+  simp [largeGroup3_5_13, List.all_append, largeGroup3_5_13_0_ok, largeGroup3_5_13_1_ok, largeGroup3_5_13_2_ok, largeGroup3_5_13_3_ok, largeGroup3_5_13_4_ok, largeGroup3_5_13_5_ok, largeGroup3_5_13_6_ok, largeGroup3_5_13_7_ok, largeGroup3_5_13_8_ok]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_13_covers : CoversWidePrimes 13 387 largeGroup3_5_13 := by
+  unfold CoversWidePrimes
+  decide +kernel
+
+set_option maxRecDepth 6000 in
+private theorem largeGroup3_5_17_bound :
+    checkFourthLeafTree [3, 5, 17] 256 (.leaf 0) = true := by decide +kernel
+
+private def largeGroup3_5_17_0 : List WidePrimeBucket := [
+  ⟨19, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.split 2 1 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))) (.split 1 1 (.split 0 3 (.leaf 0) (.split 0 4 (.split 2 1 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))) (.leaf 1)))⟩,
+  ⟨23, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 3 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1))))) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨29, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨31, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨37, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨41, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.split 3 1 (.leaf 0) (.leaf 1))) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨43, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨47, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_17_0_ok : largeGroup3_5_17_0.all (checkWideBucket [3, 5, 17]) = true := by decide +kernel
+
+private def largeGroup3_5_17_1 : List WidePrimeBucket := [
+  ⟨53, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1))) (.split 1 2 (.split 0 4 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))))⟩,
+  ⟨59, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 3 (.leaf 0) (.split 1 4 (.split 3 1 (.split 2 2 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))) (.split 1 2 (.split 0 4 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))))⟩,
+  ⟨61, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 3 (.leaf 0) (.split 1 4 (.leaf 0) (.split 3 1 (.leaf 0) (.split 2 2 (.leaf 0) (.leaf 1))))))) (.split 1 2 (.split 0 4 (.split 2 1 (.leaf 0) (.split 3 1 (.split 2 2 (.leaf 0) (.leaf 1)) (.leaf 1))) (.split 2 1 (.split 0 5 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1)))))⟩,
+  ⟨67, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1))) (.leaf 1)))))⟩,
+  ⟨71, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1))) (.leaf 1)))))⟩,
+  ⟨73, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1))) (.leaf 1)))))⟩,
+  ⟨79, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 0 6 (.split 2 2 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))) (.split 0 4 (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))))⟩,
+  ⟨83, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 0 6 (.leaf 0) (.split 0 7 (.split 2 2 (.leaf 0) (.split 3 1 (.leaf 0) (.leaf 1))) (.split 2 2 (.leaf 0) (.split 3 1 (.split 0 8 (.leaf 0) (.leaf 1)) (.leaf 1)))))))) (.split 0 4 (.split 2 1 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_17_1_ok : largeGroup3_5_17_1.all (checkWideBucket [3, 5, 17]) = true := by decide +kernel
+
+private def largeGroup3_5_17_2 : List WidePrimeBucket := [
+  ⟨89, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1))))))⟩,
+  ⟨97, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.split 2 1 (.leaf 0) (.leaf 1)) (.split 2 1 (.split 0 5 (.split 1 3 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)) (.leaf 1)))))))⟩,
+  ⟨101, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.split 2 1 (.leaf 0) (.leaf 1)) (.split 2 1 (.split 0 5 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))))))⟩,
+  ⟨103, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.split 2 1 (.leaf 0) (.split 1 3 (.split 2 2 (.leaf 0) (.leaf 1)) (.leaf 1))) (.split 2 1 (.split 0 5 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))))))⟩,
+  ⟨107, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.split 2 1 (.leaf 0) (.split 1 3 (.leaf 0) (.leaf 1))) (.split 2 1 (.split 0 5 (.split 1 3 (.leaf 0) (.leaf 1)) (.split 1 3 (.split 0 6 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1)))))))⟩,
+  ⟨109, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.split 2 1 (.leaf 0) (.split 1 3 (.leaf 0) (.leaf 1))) (.split 2 1 (.split 0 5 (.split 1 3 (.leaf 0) (.leaf 1)) (.split 1 3 (.split 0 6 (.leaf 0) (.split 0 7 (.split 3 1 (.leaf 2) (.leaf 1)) (.leaf 1))) (.leaf 1))) (.leaf 1)))))))⟩,
+  ⟨113, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.split 2 1 (.leaf 0) (.split 1 3 (.leaf 0) (.leaf 1))) (.split 2 1 (.split 0 5 (.split 1 3 (.leaf 0) (.split 1 4 (.leaf 0) (.split 1 5 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)))) (.split 1 3 (.leaf 0) (.leaf 1))) (.leaf 1)))))))⟩,
+  ⟨127, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.split 0 6 (.split 1 4 (.leaf 0) (.split 1 5 (.split 3 1 (.leaf 0) (.leaf 1)) (.split 3 1 (.split 1 6 (.leaf 0) (.leaf 1)) (.leaf 1)))) (.split 1 4 (.split 0 7 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))) (.leaf 1)))))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_17_2_ok : largeGroup3_5_17_2.all (checkWideBucket [3, 5, 17]) = true := by decide +kernel
+
+private def largeGroup3_5_17_3 : List WidePrimeBucket := [
+  ⟨131, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.split 0 6 (.leaf 0) (.split 1 4 (.leaf 0) (.leaf 1))))) (.leaf 1)))))))⟩,
+  ⟨137, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1)))))))⟩,
+  ⟨139, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1)))))))⟩,
+  ⟨149, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))))))))⟩,
+  ⟨151, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))))))))⟩,
+  ⟨157, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.split 1 3 (.leaf 0) (.leaf 1)) (.leaf 1))))))))⟩,
+  ⟨163, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.split 1 3 (.leaf 0) (.leaf 1)) (.split 1 3 (.split 0 6 (.split 2 2 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))))))))⟩,
+  ⟨167, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.split 1 3 (.leaf 0) (.leaf 1)) (.split 1 3 (.split 0 6 (.split 2 2 (.leaf 0) (.split 3 1 (.leaf 0) (.leaf 1))) (.leaf 1)) (.leaf 1)))))))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_17_3_ok : largeGroup3_5_17_3.all (checkWideBucket [3, 5, 17]) = true := by decide +kernel
+
+private def largeGroup3_5_17_4 : List WidePrimeBucket := [
+  ⟨173, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.split 1 3 (.leaf 0) (.split 1 4 (.split 2 2 (.leaf 0) (.leaf 1)) (.leaf 1))) (.split 1 3 (.split 0 6 (.leaf 0) (.split 0 7 (.split 2 2 (.leaf 0) (.leaf 1)) (.split 2 2 (.split 0 8 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))) (.leaf 1)))))))))⟩,
+  ⟨179, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.split 1 3 (.leaf 0) (.split 1 4 (.leaf 0) (.leaf 1))) (.split 1 3 (.split 0 6 (.leaf 0) (.split 0 7 (.leaf 0) (.split 2 2 (.leaf 0) (.split 0 8 (.split 3 1 (.split 2 3 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))) (.leaf 1)))))))))⟩,
+  ⟨181, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.split 1 3 (.leaf 0) (.split 1 4 (.leaf 0) (.split 2 2 (.split 1 5 (.leaf 0) (.leaf 1)) (.leaf 1)))) (.split 1 3 (.split 0 6 (.leaf 0) (.split 0 7 (.leaf 0) (.split 2 2 (.leaf 0) (.split 0 8 (.leaf 0) (.split 3 1 (.leaf 0) (.split 0 9 (.split 2 3 (.leaf 0) (.leaf 1)) (.leaf 1))))))) (.leaf 1)))))))))⟩,
+  ⟨191, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.leaf 1)))))))))⟩,
+  ⟨193, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.leaf 1)))))))))⟩,
+  ⟨197, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.leaf 1)))))))))⟩,
+  ⟨199, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.leaf 1)))))))))⟩,
+  ⟨211, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.split 0 6 (.split 1 4 (.split 2 2 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))))))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_17_4_ok : largeGroup3_5_17_4.all (checkWideBucket [3, 5, 17]) = true := by decide +kernel
+
+private def largeGroup3_5_17_5 : List WidePrimeBucket := [
+  ⟨223, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.split 0 6 (.split 1 4 (.leaf 0) (.split 2 2 (.leaf 0) (.leaf 1))) (.split 1 4 (.split 0 7 (.split 2 2 (.leaf 0) (.leaf 1)) (.split 2 2 (.split 0 8 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))) (.leaf 1)))))))))))⟩,
+  ⟨227, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.split 0 6 (.split 1 4 (.leaf 0) (.split 2 2 (.leaf 0) (.split 1 5 (.leaf 0) (.split 3 1 (.split 1 6 (.split 2 3 (.leaf 2) (.leaf 1)) (.leaf 1)) (.leaf 1))))) (.split 1 4 (.split 0 7 (.split 2 2 (.leaf 0) (.split 3 1 (.split 2 3 (.leaf 0) (.leaf 1)) (.leaf 1))) (.split 2 2 (.leaf 0) (.leaf 1))) (.leaf 1)))))))))))⟩,
+  ⟨229, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.split 0 6 (.split 1 4 (.leaf 0) (.split 2 2 (.leaf 0) (.split 1 5 (.leaf 0) (.split 3 1 (.leaf 0) (.split 1 6 (.leaf 0) (.split 2 3 (.leaf 0) (.leaf 1))))))) (.split 1 4 (.split 0 7 (.leaf 0) (.split 2 2 (.leaf 0) (.leaf 1))) (.leaf 1)))))))))))⟩,
+  ⟨233, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.split 0 6 (.leaf 0) (.split 1 4 (.split 0 7 (.leaf 0) (.split 2 2 (.leaf 0) (.split 0 8 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)))) (.split 0 7 (.split 2 2 (.split 1 5 (.leaf 0) (.split 3 1 (.split 1 6 (.leaf 2) (.leaf 1)) (.leaf 1))) (.leaf 1)) (.leaf 1))))))))))))⟩,
+  ⟨239, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.split 0 6 (.leaf 0) (.split 1 4 (.leaf 0) (.split 0 7 (.split 2 2 (.leaf 0) (.leaf 1)) (.split 2 2 (.split 1 5 (.split 0 8 (.leaf 0) (.split 0 9 (.leaf 0) (.split 3 1 (.leaf 0) (.leaf 1)))) (.split 0 8 (.split 3 1 (.split 1 6 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))) (.leaf 1)))))))))))))⟩,
+  ⟨241, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.split 0 6 (.leaf 0) (.split 1 4 (.leaf 0) (.split 0 7 (.split 2 2 (.leaf 0) (.split 1 5 (.split 3 1 (.split 2 3 (.leaf 2) (.leaf 1)) (.leaf 1)) (.leaf 1))) (.split 2 2 (.split 1 5 (.leaf 0) (.split 0 8 (.leaf 0) (.split 0 9 (.split 3 1 (.split 1 6 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))) (.leaf 1)))))))))))))⟩,
+  ⟨251, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.split 0 6 (.leaf 0) (.split 1 4 (.leaf 0) (.split 0 7 (.leaf 0) (.split 2 2 (.leaf 0) (.split 1 5 (.split 0 8 (.leaf 0) (.split 0 9 (.leaf 0) (.split 3 1 (.leaf 0) (.split 2 3 (.split 0 10 (.leaf 0) (.leaf 1)) (.leaf 1))))) (.split 0 8 (.split 1 6 (.split 3 1 (.leaf 2) (.leaf 1)) (.split 3 1 (.split 2 3 (.leaf 3) (.leaf 1)) (.leaf 1))) (.leaf 1)))))))))))))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_17_5_ok : largeGroup3_5_17_5.all (checkWideBucket [3, 5, 17]) = true := by decide +kernel
+
+private def largeGroup3_5_17 : List WidePrimeBucket := largeGroup3_5_17_0 ++ largeGroup3_5_17_1 ++ largeGroup3_5_17_2 ++ largeGroup3_5_17_3 ++ largeGroup3_5_17_4 ++ largeGroup3_5_17_5
+
+private theorem largeGroup3_5_17_ok : largeGroup3_5_17.all (checkWideBucket [3, 5, 17]) = true := by
+  simp [largeGroup3_5_17, List.all_append, largeGroup3_5_17_0_ok, largeGroup3_5_17_1_ok, largeGroup3_5_17_2_ok, largeGroup3_5_17_3_ok, largeGroup3_5_17_4_ok, largeGroup3_5_17_5_ok]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_17_covers : CoversWidePrimes 17 256 largeGroup3_5_17 := by
+  unfold CoversWidePrimes
+  decide +kernel
+
+set_option maxRecDepth 6000 in
+private theorem largeGroup3_5_19_bound :
+    checkFourthLeafTree [3, 5, 19] 96 (.leaf 0) = true := by decide +kernel
+
+private def largeGroup3_5_19_0 : List WidePrimeBucket := [
+  ⟨23, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨29, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.leaf 1)))⟩,
+  ⟨31, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨37, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.split 1 3 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))) (.leaf 1))))⟩,
+  ⟨41, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 3 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)))) (.split 1 2 (.split 0 4 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))))⟩,
+  ⟨43, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 2 1 (.leaf 0) (.split 1 3 (.leaf 0) (.split 3 1 (.split 1 4 (.leaf 0) (.split 2 2 (.leaf 0) (.leaf 1))) (.leaf 1))))) (.split 1 2 (.split 0 4 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))))⟩,
+  ⟨47, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.split 0 4 (.leaf 0) (.split 2 1 (.split 0 5 (.leaf 0) (.split 0 6 (.leaf 0) (.split 3 1 (.leaf 0) (.leaf 1)))) (.leaf 1))) (.leaf 1)))))⟩,
+  ⟨53, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 0 6 (.split 3 1 (.leaf 0) (.split 2 2 (.leaf 0) (.leaf 1))) (.split 3 1 (.split 0 7 (.split 2 2 (.leaf 0) (.leaf 1)) (.split 2 2 (.split 0 8 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1)))))) (.split 0 4 (.split 2 1 (.split 1 3 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)) (.leaf 1))))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_19_0_ok : largeGroup3_5_19_0.all (checkWideBucket [3, 5, 19]) = true := by decide +kernel
+
+private def largeGroup3_5_19_1 : List WidePrimeBucket := [
+  ⟨59, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1))))))⟩,
+  ⟨61, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.split 2 1 (.leaf 0) (.split 1 3 (.split 3 1 (.split 2 2 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))) (.leaf 1))))))⟩,
+  ⟨67, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.split 2 1 (.leaf 0) (.split 1 3 (.leaf 0) (.split 1 4 (.split 3 1 (.leaf 0) (.split 2 2 (.leaf 0) (.leaf 1))) (.leaf 1)))) (.split 2 1 (.split 0 5 (.split 1 3 (.leaf 0) (.split 1 4 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1))) (.split 1 3 (.split 0 6 (.leaf 0) (.split 0 7 (.split 3 1 (.leaf 0) (.leaf 1)) (.split 3 1 (.leaf 0) (.leaf 1)))) (.leaf 1))) (.leaf 1)))))))⟩,
+  ⟨71, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.split 0 6 (.split 1 4 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))) (.leaf 1)))))))⟩,
+  ⟨73, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.split 0 6 (.split 1 4 (.leaf 0) (.split 3 1 (.leaf 0) (.leaf 1))) (.split 1 4 (.split 0 7 (.split 3 1 (.leaf 0) (.leaf 1)) (.split 3 1 (.split 0 8 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1))))) (.leaf 1)))))))⟩,
+  ⟨79, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.split 1 3 (.leaf 0) (.leaf 1)) (.split 1 3 (.split 0 6 (.split 3 1 (.split 2 2 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)) (.leaf 1)))))))))⟩,
+  ⟨83, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.split 1 3 (.leaf 0) (.split 1 4 (.leaf 0) (.split 2 2 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)))) (.split 1 3 (.split 0 6 (.leaf 0) (.split 0 7 (.leaf 0) (.split 2 2 (.leaf 0) (.split 3 1 (.leaf 0) (.split 0 8 (.leaf 0) (.leaf 1)))))) (.leaf 1)))))))))⟩,
+  ⟨89, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 1 3 (.leaf 0) (.split 0 6 (.split 1 4 (.split 2 2 (.leaf 0) (.split 3 1 (.leaf 0) (.leaf 1))) (.leaf 1)) (.leaf 1))))))))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_19_1_ok : largeGroup3_5_19_1.all (checkWideBucket [3, 5, 19]) = true := by decide +kernel
+
+private def largeGroup3_5_19 : List WidePrimeBucket := largeGroup3_5_19_0 ++ largeGroup3_5_19_1
+
+private theorem largeGroup3_5_19_ok : largeGroup3_5_19.all (checkWideBucket [3, 5, 19]) = true := by
+  simp [largeGroup3_5_19, List.all_append, largeGroup3_5_19_0_ok, largeGroup3_5_19_1_ok]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_19_covers : CoversWidePrimes 19 96 largeGroup3_5_19 := by
+  unfold CoversWidePrimes
+  decide +kernel
+
+set_option maxRecDepth 6000 in
+private theorem largeGroup3_5_23_bound :
+    checkFourthLeafTree [3, 5, 23] 50 (.leaf 0) = true := by decide +kernel
+
+private def largeGroup3_5_23_0 : List WidePrimeBucket := [
+  ⟨29, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 1 3 (.split 2 1 (.leaf 0) (.split 3 1 (.leaf 0) (.leaf 1))) (.split 2 1 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)))) (.split 1 2 (.split 0 4 (.split 2 1 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)) (.leaf 1)))))⟩,
+  ⟨31, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 1 2 (.leaf 0) (.split 1 3 (.leaf 0) (.split 2 1 (.leaf 0) (.split 3 1 (.leaf 0) (.split 1 4 (.leaf 0) (.leaf 1)))))) (.split 1 2 (.split 0 4 (.split 2 1 (.leaf 0) (.split 3 1 (.leaf 0) (.leaf 1))) (.leaf 1)) (.leaf 1)))))⟩,
+  ⟨37, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.split 1 3 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))))⟩,
+  ⟨41, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.split 1 3 (.leaf 0) (.split 2 1 (.leaf 0) (.split 3 1 (.leaf 0) (.leaf 1)))) (.split 0 5 (.split 1 3 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)))))))⟩,
+  ⟨43, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 0 5 (.split 1 3 (.split 2 1 (.leaf 0) (.split 3 1 (.leaf 0) (.leaf 1))) (.split 2 1 (.split 3 1 (.leaf 0) (.split 1 4 (.leaf 0) (.leaf 1))) (.leaf 1))) (.split 1 3 (.split 2 1 (.leaf 0) (.leaf 1)) (.leaf 1))))))))⟩,
+  ⟨47, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 0 5 (.split 1 3 (.leaf 0) (.split 2 1 (.leaf 0) (.split 3 1 (.leaf 0) (.split 1 4 (.leaf 0) (.split 2 2 (.leaf 0) (.split 1 5 (.leaf 0) (.leaf 1))))))) (.split 1 3 (.leaf 0) (.split 2 1 (.leaf 0) (.leaf 1)))))))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_23_0_ok : largeGroup3_5_23_0.all (checkWideBucket [3, 5, 23]) = true := by decide +kernel
+
+private def largeGroup3_5_23 : List WidePrimeBucket := largeGroup3_5_23_0
+
+private theorem largeGroup3_5_23_ok : largeGroup3_5_23.all (checkWideBucket [3, 5, 23]) = true := by
+  exact largeGroup3_5_23_0_ok
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_23_covers : CoversWidePrimes 23 50 largeGroup3_5_23 := by
+  unfold CoversWidePrimes
+  decide +kernel
+
+set_option maxRecDepth 6000 in
+private theorem largeGroup3_5_29_bound :
+    checkFourthLeafTree [3, 5, 29] 34 (.leaf 0) = true := by decide +kernel
+
+private def largeGroup3_5_29_0 : List WidePrimeBucket := [
+  ⟨31, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 4 (.leaf 0) (.split 0 5 (.split 1 3 (.split 2 1 (.leaf 0) (.split 3 1 (.leaf 0) (.leaf 1))) (.split 2 1 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1))) (.split 1 3 (.split 2 1 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_29_0_ok : largeGroup3_5_29_0.all (checkWideBucket [3, 5, 29]) = true := by decide +kernel
+
+private def largeGroup3_5_29 : List WidePrimeBucket := largeGroup3_5_29_0
+
+private theorem largeGroup3_5_29_ok : largeGroup3_5_29.all (checkWideBucket [3, 5, 29]) = true := by
+  exact largeGroup3_5_29_0_ok
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_5_29_covers : CoversWidePrimes 29 34 largeGroup3_5_29 := by
+  unfold CoversWidePrimes
+  decide +kernel
+
+set_option maxRecDepth 6000 in
+private theorem largeGroup3_7_11_bound :
+    checkFourthLeafTree [3, 7, 11] 26 (.leaf 0) = true := by decide +kernel
+
+private def largeGroup3_7_11_0 : List WidePrimeBucket := [
+  ⟨13, .split 0 1 (.leaf 0) (.split 0 2 (.split 1 1 (.leaf 0) (.split 2 1 (.leaf 0) (.split 3 1 (.leaf 0) (.split 1 2 (.split 2 2 (.split 3 2 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1))))) (.split 1 1 (.split 0 3 (.split 2 1 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)) (.leaf 1)))⟩,
+  ⟨17, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.split 0 3 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 4 (.leaf 0) (.split 3 1 (.leaf 0) (.split 0 5 (.split 2 2 (.leaf 0) (.leaf 1)) (.leaf 1)))))) (.split 0 3 (.split 2 1 (.split 3 1 (.leaf 0) (.split 1 2 (.leaf 0) (.leaf 1))) (.leaf 1)) (.leaf 1))))⟩,
+  ⟨19, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.split 2 1 (.leaf 0) (.split 1 2 (.split 3 1 (.leaf 0) (.split 2 2 (.leaf 0) (.leaf 1))) (.split 3 1 (.split 2 2 (.leaf 0) (.leaf 1)) (.leaf 1)))) (.split 2 1 (.split 0 4 (.split 1 2 (.split 3 1 (.leaf 0) (.leaf 1)) (.leaf 1)) (.leaf 1)) (.leaf 1)))))⟩,
+  ⟨23, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 4 (.split 1 2 (.leaf 0) (.split 3 1 (.split 2 2 (.leaf 0) (.split 1 3 (.leaf 0) (.leaf 1))) (.leaf 1))) (.split 1 2 (.split 0 5 (.split 3 1 (.split 2 2 (.leaf 0) (.split 2 3 (.leaf 0) (.leaf 1))) (.leaf 1)) (.leaf 1)) (.leaf 1)))))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_7_11_0_ok : largeGroup3_7_11_0.all (checkWideBucket [3, 7, 11]) = true := by decide +kernel
+
+private def largeGroup3_7_11 : List WidePrimeBucket := largeGroup3_7_11_0
+
+private theorem largeGroup3_7_11_ok : largeGroup3_7_11.all (checkWideBucket [3, 7, 11]) = true := by
+  exact largeGroup3_7_11_0_ok
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_7_11_covers : CoversWidePrimes 11 26 largeGroup3_7_11 := by
+  unfold CoversWidePrimes
+  decide +kernel
+
+set_option maxRecDepth 6000 in
+private theorem largeGroup3_7_13_bound :
+    checkFourthLeafTree [3, 7, 13] 19 (.leaf 0) = true := by decide +kernel
+
+private def largeGroup3_7_13_0 : List WidePrimeBucket := [
+  ⟨17, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 2 1 (.split 0 4 (.leaf 0) (.split 3 1 (.leaf 0) (.split 1 2 (.leaf 0) (.split 0 5 (.leaf 0) (.leaf 1))))) (.split 0 4 (.split 3 1 (.leaf 0) (.split 1 2 (.split 2 2 (.leaf 0) (.split 3 2 (.leaf 0) (.leaf 1))) (.leaf 1))) (.split 3 1 (.split 1 2 (.split 0 5 (.leaf 0) (.split 0 6 (.split 2 2 (.leaf 0) (.leaf 1)) (.leaf 1))) (.leaf 1)) (.leaf 1)))))))⟩,
+  ⟨19, .split 0 1 (.leaf 0) (.split 0 2 (.leaf 0) (.split 1 1 (.leaf 0) (.split 0 3 (.leaf 0) (.split 2 1 (.leaf 0) (.split 0 4 (.leaf 0) (.split 1 2 (.leaf 0) (.split 3 1 (.leaf 0) (.split 0 5 (.leaf 0) (.split 0 6 (.split 2 2 (.leaf 0) (.split 1 3 (.leaf 0) (.split 3 2 (.leaf 0) (.leaf 1)))) (.split 2 2 (.split 1 3 (.leaf 0) (.split 0 7 (.leaf 0) (.split 3 2 (.leaf 0) (.leaf 1)))) (.split 1 3 (.split 0 7 (.split 3 2 (.leaf 0) (.split 2 3 (.leaf 0) (.split 3 3 (.split 2 4 (.leaf 2) (.leaf 1)) (.leaf 1)))) (.split 3 2 (.split 0 8 (.leaf 0) (.split 2 3 (.leaf 0) (.split 0 9 (.leaf 3) (.leaf 1)))) (.leaf 1))) (.leaf 1))))))))))))⟩
+]
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_7_13_0_ok : largeGroup3_7_13_0.all (checkWideBucket [3, 7, 13]) = true := by decide +kernel
+
+private def largeGroup3_7_13 : List WidePrimeBucket := largeGroup3_7_13_0
+
+private theorem largeGroup3_7_13_ok : largeGroup3_7_13.all (checkWideBucket [3, 7, 13]) = true := by
+  exact largeGroup3_7_13_0_ok
+
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 8000000 in
+private theorem largeGroup3_7_13_covers : CoversWidePrimes 13 19 largeGroup3_7_13 := by
+  unfold CoversWidePrimes
+  decide +kernel
+
+private theorem five_prime_floors {p q r s t a b c d e : ℕ}
+    (p3 : 3 ≤ p) (pOdd : p % 2 = 1) (qOdd : q % 2 = 1)
+    (rOdd : r % 2 = 1) (sOdd : s % 2 = 1)
+    (pq : p < q) (qr : q < r) (rs : r < s) (qPrime : q.Prime)
+    (high : largeFinalCutoff < t) (ab : 2 < valueRatio [p,q,r,s,t] [a,b,c,d,e]) :
+    p = 3 ∧ ((q = 5 ∧ r ≤ 30) ∨ (q = 7 ∧ r ≤ 16)) := by
+  have tFloor : 600001 ≤ t := high
+  have pEq : p = 3 := by
+    by_contra ne
+    exact excludes_floors (ps := [p,q,r,s,t]) (es := [a,b,c,d,e]) rfl
+      (.cons (show 5 ≤ p by omega) (.cons (show 7 ≤ q by omega)
+      (.cons (show 9 ≤ r by omega) (.cons (show 11 ≤ s by omega) (.cons tFloor .nil)))))
+      (by decide +kernel) (by decide +kernel) ab
+  have qBound : q ≤ 10 := by
+    by_contra! late
+    exact excludes_floors (ps := [p,q,r,s,t]) (es := [a,b,c,d,e]) rfl
+      (.cons (show 3 ≤ p by omega) (.cons (show 11 ≤ q by omega)
+      (.cons (show 13 ≤ r by omega) (.cons (show 15 ≤ s by omega) (.cons tFloor .nil)))))
+      (by decide +kernel) (by decide +kernel) ab
+  have qNot9 : q ≠ 9 := by intro eq; subst q; exact (by decide : ¬ Nat.Prime 9) qPrime
+  refine ⟨pEq, ?_⟩
+  rcases (show q = 5 ∨ q = 7 by omega) with q5 | q7
+  · refine Or.inl ⟨q5, ?_⟩
+    by_contra! late
+    exact excludes_floors (ps := [p,q,r,s,t]) (es := [a,b,c,d,e]) rfl
+      (.cons (show 3 ≤ p by omega) (.cons (show 5 ≤ q by omega)
+      (.cons (show 31 ≤ r by omega) (.cons (show 33 ≤ s by omega) (.cons tFloor .nil)))))
+      (by decide +kernel) (by decide +kernel) ab
+  · refine Or.inr ⟨q7, ?_⟩
+    by_contra! late
+    exact excludes_floors (ps := [p,q,r,s,t]) (es := [a,b,c,d,e]) rfl
+      (.cons (show 3 ≤ p by omega) (.cons (show 7 ≤ q by omega)
+      (.cons (show 17 ≤ r by omega) (.cons (show 19 ≤ s by omega) (.cons tFloor .nil)))))
+      (by decide +kernel) (by decide +kernel) ab
+
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 4000000 in
+private theorem fifth_case {p q r s t a b c d e : ℕ}
+    (sorted : List.Pairwise (· < ·) [p,q,r,s,t])
+    (valid : ∀ u ∈ [p,q,r,s,t], Nat.Prime u)
+    (odd : ∀ u ∈ [p,q,r,s,t], u % 2 = 1)
+    (positive : ∀ u ∈ [a,b,c,d,e], 0 < u)
+    (abund : Abundant (primeValue [p,q,r,s,t] [a,b,c,d,e]))
+    (prim : ∀ u ∈ (primeValue [p,q,r,s,t] [a,b,c,d,e]).properDivisors, ¬ Abundant u)
+    (high : largeFinalCutoff < t) :
+    HasHalfSum (primeValue [p,q,r,s,t] [a,b,c,d,e]) := by
+  have nodup : ([p,q,r,s,t] : List ℕ).Nodup := sorted.imp (fun h => ne_of_lt h)
+  have ab := (abundance_ratio_iff nodup valid [a,b,c,d,e]).mp abund
+  have pOdd := odd p (by simp)
+  have p2 := (valid p (by simp)).two_le
+  have pq : p < q := (List.pairwise_cons.mp sorted).1 _ (by simp)
+  have tail := (List.pairwise_cons.mp sorted).2
+  have inner := (List.pairwise_cons.mp tail).2
+  have qr : q < r := (List.pairwise_cons.mp tail).1 _ (by simp)
+  have rs : r < s := (List.pairwise_cons.mp inner).1 _ (by simp)
+  have qPrime := valid q (by simp)
+  have rPrime := valid r (by simp)
+  have sPrime := valid s (by simp)
+  have tPrime := valid t (by simp)
+  have ePos := positive e (by simp)
+  have dPos := positive d (by simp)
+  obtain ⟨rfl, shapes⟩ := five_prime_floors (by omega) pOdd (odd q (by simp))
+    (odd r (by simp)) (odd s (by simp)) pq qr rs qPrime high ab
+  have fourNodup : ([3,q,r,s] : List ℕ).Nodup := (List.nodup_append.mp
+    (show ([3,q,r,s] ++ [t]).Nodup from nodup)).1
+  have threeNodup : ([3,q,r] : List ℕ).Nodup := (List.nodup_append.mp
+    (show ([3,q,r] ++ [s]).Nodup from fourNodup)).1
+  have firstThree : ∀ u ∈ [3,q,r], Nat.Prime u := fun u h =>
+    valid u (List.mem_append_left [s,t] h)
+  have firstFour : ∀ u ∈ [3,q,r,s], Nat.Prime u := fun u h =>
+    valid u (List.mem_append_left [t] h)
+  have lastNew : t ∉ ([3,q,r,s] : List ℕ) := by
+    have disjoint := (List.nodup_append.mp (show ([3,q,r,s] ++ [t]).Nodup from nodup)).2.2
+    exact fun member => disjoint t member t (by simp) rfl
+  have positive3 : ∀ u ∈ [a,b,c], 0 < u := fun u h => positive u (List.mem_append_left [d,e] h)
+  have positive4 : ∀ u ∈ [a,b,c,d], 0 < u := fun u h => positive u (List.mem_append_left [e] h)
+  have valueRatio3 :
+      valueRatio [3,q,r,s,t] [a,b,c,d,e] = valueRatio [3,q,r] [a,b,c] * primeRatio s d * primeRatio t e := by
+    simp [valueRatio, mul_assoc]
+  have valueRatio4 :
+      valueRatio [3,q,r,s,t] [a,b,c,d,e] = valueRatio [3,q,r,s] [a,b,c,d] * primeRatio t e :=
+    append_valueRatio (ps := [3,q,r,s]) (es := [a,b,c,d]) rfl t e
+  have value3 :
+      primeValue [3,q,r,s,t] [a,b,c,d,e] = primeValue [3,q,r] [a,b,c] * (s^d * t^e) := by
+    simp [primeValue, mul_assoc]
+  have value4 :
+      primeValue [3,q,r,s,t] [a,b,c,d,e] = primeValue [3,q,r,s] [a,b,c,d] * t^e :=
+    append_primeValue (ps := [3,q,r,s]) (es := [a,b,c,d]) rfl t e
+  have finish {limit : ℕ} {tree : RangeTree} {buckets : List WidePrimeBucket}
+      (boundPos : 1 ≤ limit) (boundChecked : checkFourthLeafTree [3,q,r] limit tree = true)
+      (allChecked : buckets.all (checkWideBucket [3,q,r]) = true)
+      (covers : CoversWidePrimes r limit buckets) :
+      HasHalfSum (primeValue [3,q,r,s,t] [a,b,c,d,e]) := by
+    have sLimit := fourthPrime_le (ps := [3,q,r]) (es := [a,b,c]) (p := s) (q := t)
+      (e := d) (f := e) threeNodup firstThree (fits_initial rfl positive3)
+      sPrime tPrime dPos high boundPos (valueRatio3 ▸ ab) (value3 ▸ prim) boundChecked
+    rw [value4]
+    exact checkedWideBucket_of_prime (ps := [3,q,r]) (es := [a,b,c,d]) (p := s) (q := t)
+      (e := e) fourNodup firstFour
+      (fits_initial rfl positive4) tPrime lastNew ePos high
+      (valueRatio4 ▸ ab) (value4 ▸ prim) allChecked covers rs sLimit
+  rcases shapes with ⟨rfl, limit⟩ | ⟨rfl, limit⟩
+  · have choices : r = 7 ∨ r = 11 ∨ r = 13 ∨ r = 17 ∨ r = 19 ∨ r = 23 ∨ r = 29 := by
+      interval_cases r <;> (try norm_num at rPrime) <;> norm_num
+    rcases choices with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact finish (by decide) largeGroup3_5_7_bound largeGroup3_5_7_ok largeGroup3_5_7_covers
+    · exact finish (by decide) largeGroup3_5_11_bound largeGroup3_5_11_ok largeGroup3_5_11_covers
+    · exact finish (by decide) largeGroup3_5_13_bound largeGroup3_5_13_ok largeGroup3_5_13_covers
+    · exact finish (by decide) largeGroup3_5_17_bound largeGroup3_5_17_ok largeGroup3_5_17_covers
+    · exact finish (by decide) largeGroup3_5_19_bound largeGroup3_5_19_ok largeGroup3_5_19_covers
+    · exact finish (by decide) largeGroup3_5_23_bound largeGroup3_5_23_ok largeGroup3_5_23_covers
+    · exact finish (by decide) largeGroup3_5_29_bound largeGroup3_5_29_ok largeGroup3_5_29_covers
+  · have choices : r = 11 ∨ r = 13 := by
+      interval_cases r <;> (try norm_num at rPrime) <;> norm_num
+    rcases choices with rfl | rfl
+    · exact finish (by decide) largeGroup3_7_11_bound largeGroup3_7_11_ok largeGroup3_7_11_covers
+    · exact finish (by decide) largeGroup3_7_13_bound largeGroup3_7_13_ok largeGroup3_7_13_covers
+
+private theorem list_length_five {xs : List ℕ} (h : xs.length = 5) :
+    ∃ p q r s t, xs = [p,q,r,s,t] := by
+  rcases xs with _ | ⟨p, rest⟩
+  · simp at h
+  rcases rest with _ | ⟨q, rest⟩
+  · simp at h
+  rcases rest with _ | ⟨r, rest⟩
+  · simp at h
+  rcases rest with _ | ⟨s, rest⟩
+  · simp at h
+  rcases rest with _ | ⟨t, rest⟩
+  · simp at h
+  have nil : rest = [] := List.length_eq_zero_iff.mp (by simp only [List.length_cons] at h; omega)
+  exact ⟨p,q,r,s,t,by simp [nil]⟩
+
+private theorem half_large_final_five_primes {n : ℕ} (nOdd : Odd n)
+    (abund : Abundant n) (prim : ∀ d ∈ n.properDivisors, ¬ Abundant d)
+    (five : n.primeFactors.card = 5) (hasLarge : ∃ p ∈ n.primeFactors, largeFinalCutoff < p) :
+    HasHalfSum n := by
+  let ps := n.primeFactors.sort
+  have representation : primeValue ps (ps.map n.factorization) = n := by
+    rw [primeValue_map, ← List.prod_toFinset _ (Finset.sort_nodup _ _),
+      Finset.sort_toFinset, ← Nat.prod_factorization_eq_prod_primeFactors]
+    exact Nat.prod_factorization_pow_eq_self nOdd.pos.ne'
+  have valid : ∀ p ∈ ps, Nat.Prime p :=
+    fun p h => Nat.prime_of_mem_primeFactors (by simpa [ps] using h)
+  have divides : ∀ p ∈ ps, p ∣ n :=
+    fun p h => Nat.dvd_of_mem_primeFactors (by simpa [ps] using h)
+  have odd : ∀ p ∈ ps, p % 2 = 1 := by
+    intro p member
+    have ne : p ≠ 2 := by
+      rintro rfl
+      have oddRem := Nat.odd_iff.mp nOdd
+      have evenRem := Nat.mod_eq_zero_of_dvd (divides 2 member)
+      omega
+    exact Nat.odd_iff.mp ((valid p member).odd_of_ne_two ne)
+  have positive : ∀ e ∈ ps.map n.factorization, 0 < e := by
+    intro e he
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp he
+    exact (valid p hp).factorization_pos_of_dvd nOdd.pos.ne' (divides p hp)
+  have sorted : List.Pairwise (· < ·) ps :=
+    List.sortedLT_iff_pairwise.mp (Finset.sortedLT_sort _)
+  have length : ps.length = 5 := by simpa [ps] using five
+  obtain ⟨p,q,r,s,t,shape⟩ := list_length_five length
+  obtain ⟨big, member, high⟩ := hasLarge
+  have listed : big ∈ ps := by simpa [ps] using member
+  rw [shape] at representation sorted valid odd positive listed
+  have bound : big ≤ t := by
+    have cross := (List.pairwise_append.mp (show
+      List.Pairwise (· < ·) ([p,q,r,s] ++ [t]) from sorted)).2.2
+    rcases List.mem_append.mp (show big ∈ [p,q,r,s] ++ [t] from listed) with first | last
+    · exact (cross big first t (by simp)).le
+    · have eq : big = t := by simpa using last
+      exact eq.le
+  rw [← representation] at abund prim ⊢
+  exact fifth_case sorted valid odd positive abund prim (high.trans_le bound)
+
 end PrimitiveAbundant
 
 namespace OMA.R_mo_516513_R2
 
 open OMA.S_mo_516513
 
-/-- At least five distinct prime factors, including three. -/
+/-- At least five distinct prime factors, including three.
+    If there are exactly five, their maximum is at most 600000. -/
 def H1 : Prop :=
   ∀ n : ℕ, Odd n → IsAbundant n → (∀ d ∈ n.properDivisors, ¬ IsAbundant d) →
-    5 ≤ n.primeFactors.card → 3 ∣ n → ∃ s ⊆ n.divisors, ∑ d ∈ s, d = (n + 1) / 2
+    5 ≤ n.primeFactors.card → 3 ∣ n →
+    (6 ≤ n.primeFactors.card ∨ ∀ p ∈ n.primeFactors, p ≤ 600000) →
+    ∃ s ⊆ n.divisors, ∑ d ∈ s, d = (n + 1) / 2
 
-/-- At least five distinct prime factors, with three absent. -/
+/-- At least five distinct prime factors, with three absent.
+    If there are exactly five, their maximum is at most 600000. -/
 def H2 : Prop :=
   ∀ n : ℕ, Odd n → IsAbundant n → (∀ d ∈ n.properDivisors, ¬ IsAbundant d) →
-    5 ≤ n.primeFactors.card → ¬ 3 ∣ n → ∃ s ⊆ n.divisors, ∑ d ∈ s, d = (n + 1) / 2
+    5 ≤ n.primeFactors.card → ¬ 3 ∣ n →
+    (6 ≤ n.primeFactors.card ∨ ∀ p ∈ n.primeFactors, p ≤ 600000) →
+    ∃ s ⊆ n.divisors, ∑ d ∈ s, d = (n + 1) / 2
 
 theorem main : H1 → H2 → type_of% @OMA.S_mo_516513.main := by
   intro divisible others n odd abundant primitive
   by_cases small : n.primeFactors.card ≤ 4
   · exact PrimitiveAbundant.half_small_prime_support odd abundant primitive small
   · have many : 5 ≤ n.primeFactors.card := by omega
-    by_cases three : 3 ∣ n
-    · exact divisible n odd abundant primitive many three
-    · exact others n odd abundant primitive many three
+    by_cases eliminate : n.primeFactors.card = 5 ∧ ∃ p ∈ n.primeFactors, 600000 < p
+    · exact PrimitiveAbundant.half_large_final_five_primes odd abundant primitive
+        eliminate.1 eliminate.2
+    · have residual : 6 ≤ n.primeFactors.card ∨ ∀ p ∈ n.primeFactors, p ≤ 600000 := by
+        by_cases six : 6 ≤ n.primeFactors.card
+        · exact Or.inl six
+        · refine Or.inr (fun p member => ?_)
+          by_contra! large
+          exact eliminate ⟨by omega, p, member, large⟩
+      by_cases three : 3 ∣ n
+      · exact divisible n odd abundant primitive many three residual
+      · exact others n odd abundant primitive many three residual
 
 end OMA.R_mo_516513_R2
