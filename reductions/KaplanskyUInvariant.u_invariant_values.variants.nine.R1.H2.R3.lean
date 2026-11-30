@@ -335,13 +335,33 @@ theorem nine_squares_example {R : Type*} [CommRing R] [Nontrivial R] (T : Fin 8 
     <;> ring
 
 
-/-- The rational function field of the affine chart is countable. -/
-theorem countable_mvPolynomial_fin (n : ℕ) (K : Type*) [Field K] [Countable K] :
-    Countable (MvPolynomial (Fin n) K) := by
-  have h : Cardinal.mk (MvPolynomial (Fin n) K) ≤ Cardinal.aleph0 := by
-    refine (MvPolynomial.cardinalMk_le_max (σ := Fin n) (R := K)).trans ?_
-    simp [Cardinal.mk_le_aleph0]
-  exact Cardinal.mk_le_aleph0_iff.mp h
+lemma countable_polynomial (R : Type*) [Semiring R] [Countable R] :
+    Countable (Polynomial R) := by
+  let g : Polynomial R → List R :=
+    fun p => (List.range (p.natDegree + 1)).map (fun k => p.coeff k)
+  have hg : Function.Injective g := by
+    intro p q h
+    have hlen : p.natDegree + 1 = q.natDegree + 1 := by
+      have := congrArg List.length h
+      simpa [g] using this
+    ext k
+    by_cases hk : k < p.natDegree + 1
+    · have hk' : k < q.natDegree + 1 := by omega
+      have hget := congrArg (fun l : List R => l[k]?) h
+      simpa [g, hk, hk'] using hget
+    · have hp0 : p.coeff k = 0 := Polynomial.coeff_eq_zero_of_natDegree_lt (by omega)
+      have hq0 : q.coeff k = 0 := Polynomial.coeff_eq_zero_of_natDegree_lt (by omega)
+      rw [hp0, hq0]
+  exact hg.countable
+
+lemma countable_mvPolynomial_fin : ∀ (n : ℕ) (K : Type*) [CommSemiring K] [Countable K],
+    Countable (MvPolynomial (Fin n) K)
+  | 0, K, _, _ => (MvPolynomial.isEmptyAlgEquiv K (Fin 0)).toEquiv.injective.countable
+  | n + 1, K, _, _ => by
+      have _ : Countable (MvPolynomial (Fin n) K) := countable_mvPolynomial_fin n K
+      have _ : Countable (Polynomial (MvPolynomial (Fin n) K)) :=
+        countable_polynomial (MvPolynomial (Fin n) K)
+      exact (MvPolynomial.finSuccEquiv K n).toEquiv.injective.countable
 
 lemma countable_fractionRing (R : Type*) [CommRing R] [IsDomain R] [Countable R] :
     Countable (FractionRing R) := by
