@@ -7,8 +7,8 @@ import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 Source: https://mathoverflow.net/questions/159109
 
 The author's clarification gives a Lyapunov function whose derivative along the vector
-field is strictly negative away from equilibria. The forward trajectories are defined for
-all nonnegative times, and the limit set means the omega-limit set. The two real vectors
+field is strictly negative away from equilibria. The continuous forward flow is defined
+for all nonnegative times, and the limit set means the omega-limit set. The two real vectors
 in `IsUnstableEquilibrium` are the real and imaginary parts of a complex eigenvector.
 -/
 
@@ -28,6 +28,7 @@ def IsOmegaLimitPoint {n : ℕ} (trajectory : ℝ → State n) (p : State n) : P
   ∀ (T : ℝ) (ε : ℝ), 0 < ε → ∃ t : ℝ, max 0 T ≤ t ∧ dist (trajectory t) p < ε
 
 theorem main : ∀ (n : ℕ) (f : State n → State n) (flow : State n → ℝ → State n),
+    ContinuousOn (Function.uncurry flow) (Set.univ ×ˢ Set.Ici (0 : ℝ)) →
     (∀ x, flow x 0 = x) →
     (∀ (x : State n) (s t : ℝ), 0 ≤ s → 0 ≤ t → flow (flow x s) t = flow x (s + t)) →
     (∀ (x : State n) (t : ℝ), 0 ≤ t →
