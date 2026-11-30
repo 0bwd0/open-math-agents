@@ -18,9 +18,11 @@ def H1 : Prop := ∀ i : Fin 4,
 def H2 : Prop := ∀ i : Fin 4, (T i.val 36 : ℝ) / 2^37 <
   (![0.303977, 4.249138, 6.857408, 12.235211] : Fin 4 → ℝ) i
 
-def H3 : Prop := ∀ k n : ℕ, 450 ≤ k → (3:ℝ)/10 ≤ (n:ℝ)/2^(k+1) →
-  (2*(n:ℝ)) * (1 - (if k < 3750 then (1:ℝ)/230000000000 else 900/(k:ℝ)^4)) ≤
-    (step n : ℝ)
+def H3 : Prop := ∀ x : ℝ, Real.exp 300 < x → ∃ p : ℕ,
+  p.Prime ∧ x*(1-1/230126000000) < p ∧ (p:ℝ) ≤ x
+
+def H4 : Prop := ∀ x : ℝ, 1 < x → ∃ p : ℕ,
+  p.Prime ∧ x < p ∧ (p:ℝ) ≤ x*(1+198.2/(Real.log x)^4)
 
 theorem ratio_antitone (r : ℕ) : Antitone (fun k : ℕ => (T r k : ℝ) / 2^(k+1)) := by
   apply antitone_nat_of_succ_le
@@ -43,6 +45,7 @@ theorem ratio_bddBelow (r : ℕ) :
 theorem row_limit (r : ℕ) : RowLimit r (⨅ k : ℕ, (T r k : ℝ) / 2^(k+1)) :=
   tendsto_atTop_ciInf (ratio_antitone r) (ratio_bddBelow r)
 
+set_option maxRecDepth 20000 in
 theorem budget_exists :
     ∃ B : ℕ → ℝ, B 450 = 0 ∧
       (∀ k : ℕ, 450 ≤ k → B k ≤ (201:ℝ)/10000000000) ∧
@@ -85,8 +88,82 @@ theorem budget_exists :
         simp only [B, if_neg hk, if_neg hn, Nat.cast_add, Nat.cast_one, add_sub_cancel_right]
         linarith
 
-theorem lower_uniform (hfinite : H1) (hgap : H3) (i : Fin 4) : ∀ k : ℕ,
+theorem local_gaps (hmedium : H3) (hlarge : H4) :
+    ∀ k n : ℕ, 450 ≤ k → (3:ℝ)/10 ≤ (n:ℝ)/2^(k+1) →
+    (2*(n:ℝ)) * (1-(if k < 3750 then (1:ℝ)/230000000000 else 900/(k:ℝ)^4)) ≤
+      (step n : ℝ) := by
+  intro k n hk hfloor
+  let s : ℝ := 69/100
+  have hs : 0 < s := by norm_num [s]
+  have hbase : (6:ℝ)/5 * 2^k ≤ 2*(n:ℝ) := by
+    have h := (le_div_iff₀ (by positivity : (0:ℝ) < 2^(k+1))).mp hfloor
+    rw [pow_succ] at h
+    linarith
+  have hk2 : (2:ℝ)^2 ≤ (2:ℝ)^k := pow_le_pow_right₀ (by norm_num) (by omega)
+  have hnn : 2 ≤ n := by
+    exact_mod_cast (show (2:ℝ) ≤ n by linarith)
+  have hkpos : (0:ℝ) < k := by exact_mod_cast (show 0 < k by omega)
+  have heg : Real.exp s ≤ 2 := by
+    calc Real.exp s ≤ Real.exp (Real.log 2) :=
+           Real.exp_le_exp.mpr (by dsimp only [s]; linarith [Real.log_two_gt_d9])
+         _ = 2 := Real.exp_log (by norm_num)
+  have he : Real.exp ((k:ℝ)*s) ≤ (2:ℝ)^k := by
+    rw [Real.exp_nat_mul]
+    exact pow_le_pow_left₀ (Real.exp_pos _).le heg _
+  have greatest {p : ℕ} (hpp : p.Prime) (hp : (p:ℝ) ≤ 2*n) : (p:ℝ) ≤ step n := by
+    have hle : p ≤ 2*n := by exact_mod_cast hp
+    have hne : p ≠ 2*n := by
+      rintro rfl
+      rcases (Nat.dvd_prime hpp).mp (show 2 ∣ 2*n from dvd_mul_right 2 n) with h | h <;> omega
+    have hg : p ≤ step n := Nat.le_findGreatest (by omega : p ≤ 2*n-1) hpp
+    exact_mod_cast hg
+  by_cases hband : k < 3750
+  · rw [if_pos hband]
+    have hkreal : (450:ℝ) ≤ k := by exact_mod_cast hk
+    have h300 : Real.exp 300 < Real.exp ((k:ℝ)*s) := by
+      apply Real.exp_lt_exp.mpr
+      dsimp only [s]
+      linarith
+    have threshold : Real.exp 300 < 2*(n:ℝ) :=
+      (h300.trans_le he).trans_le (by linarith [show 0 ≤ (2:ℝ)^k by positivity])
+    obtain ⟨p,pp,pl,pu⟩ := hmedium _ threshold
+    exact (show 2*(n:ℝ)*(1-1/230000000000) ≤ 2*(n:ℝ)*(1-1/230126000000) from
+      mul_le_mul_of_nonneg_left (by norm_num) (by positivity)).trans (pl.le.trans (greatest pp pu))
+  · rw [if_neg hband]
+    let d : ℝ := 900/(k:ℝ)^4
+    let x : ℝ := (2*(n:ℝ))*(1-d)
+    have hk10 : (10:ℝ) ≤ k := by exact_mod_cast (show 10 ≤ k by omega)
+    have h10 : (10:ℝ)^4 ≤ (k:ℝ)^4 := pow_le_pow_left₀ (by norm_num) hk10 _
+    have hdsmall : d ≤ 1/6 := by
+      dsimp only [d]
+      apply (div_le_iff₀ (by positivity)).mpr
+      linarith
+    have hx : (2:ℝ)^k ≤ x := by
+      calc (2:ℝ)^k ≤ ((6:ℝ)/5*2^k)*(1-d) := by
+             nlinarith only [mul_le_mul_of_nonneg_right hdsmall (show 0 ≤ (2:ℝ)^k by positivity)]
+           _ ≤ x := mul_le_mul_of_nonneg_right hbase (by linarith)
+    have hx1 : 1 < x := by linarith
+    have xp : 0 < x := by linarith
+    have hlog : (k:ℝ)*s ≤ Real.log x := (Real.le_log_iff_exp_le xp).mpr (he.trans hx)
+    have hrate : 198.2/(Real.log x)^4 ≤ d := by
+      calc 198.2/(Real.log x)^4 ≤ 198.2/((k:ℝ)*s)^4 :=
+             div_le_div_of_nonneg_left (by norm_num) (by positivity)
+               (pow_le_pow_left₀ (by positivity) hlog 4)
+           _ = (198.2/s^4)/(k:ℝ)^4 := by
+             field_simp [hkpos.ne',hs.ne'] <;> ring
+           _ ≤ d := div_le_div_of_nonneg_right (by norm_num [s]) (by positivity)
+    obtain ⟨p,pp,pl,pu⟩ := hlarge x hx1
+    have hmax : x*(1+d) ≤ 2*(n:ℝ) := by
+      dsimp only [x]
+      nlinarith [mul_nonneg (show 0 ≤ 2*(n:ℝ) by positivity) (sq_nonneg d)]
+    have hp : (p:ℝ) ≤ 2*(n:ℝ) :=
+      pu.trans ((mul_le_mul_of_nonneg_left (by linarith : 1+198.2/(Real.log x)^4 ≤ 1+d)
+        xp.le).trans hmax)
+    exact pl.le.trans (greatest pp hp)
+
+theorem lower_uniform (hfinite : H1) (hmedium : H3) (hlarge : H4) (i : Fin 4) : ∀ k : ℕ,
     (![0.303976, 4.249137, 6.857407, 12.235210] : Fin 4 → ℝ) i ≤ (T i.val k : ℝ)/2^(k+1) := by
+  have hgap := local_gaps hmedium hlarge
   let a (k : ℕ) : ℝ := (T i.val k : ℝ)/2^(k+1)
   let L := (![0.303976, 4.249137, 6.857407, 12.235210] : Fin 4 → ℝ) i
   let d (k : ℕ) : ℝ := if k < 3750 then 1/230000000000 else 900/(k:ℝ)^4
@@ -127,12 +204,12 @@ theorem lower_uniform (hfinite : H1) (hgap : H3) (i : Fin 4) : ∀ k : ℕ,
     exact hi.trans ((by linarith : a 450 * (1 - (201:ℝ)/10000000000) ≤ a 450).trans hsmall)
 
 
-theorem main : H1 → H2 → H3 → type_of% @OMA.S_oeis_a229607.main := by
-  intro hfinite hupper hgap
+theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_oeis_a229607.main := by
+  intro hfinite hupper hmedium hlarge
   have band (i : Fin 4) : ∃ c : ℝ, RowLimit i.val c ∧
       (![0.303976, 4.249137, 6.857407, 12.235210] : Fin 4 → ℝ) i ≤ c ∧
       c < (![0.303977, 4.249138, 6.857408, 12.235211] : Fin 4 → ℝ) i := by
-    exact ⟨_, row_limit i.val, le_ciInf (lower_uniform hfinite hgap i),
+    exact ⟨_, row_limit i.val, le_ciInf (lower_uniform hfinite hmedium hlarge i),
       (ciInf_le (ratio_bddBelow i.val) 36).trans_lt (hupper i)⟩
   exact ⟨fun r => ⟨_, row_limit r⟩, band 0, band 1, band 2, band 3⟩
 
