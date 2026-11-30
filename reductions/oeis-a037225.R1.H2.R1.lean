@@ -25,3 +25,4 @@ theorem main : H1 → H2 → OMA.R_oeis_a037225_R1.H2 := by
   · exact h2 n hE hd hc
 
 end OMA.R_oeis_a037225_R1_H2_R1
+
