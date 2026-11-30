@@ -37,7 +37,7 @@ noncomputable def outer {A B : Type*} (f : Funcoid A B) : Filter (A × B) :=
 
 noncomputable def inner {A B : Type*} (f : Funcoid A B) : Filter (A × B) :=
   ⨆ t : {uv : Ultrafilter A × Ultrafilter B // Linked f uv.1 uv.2},
-    Filter.prod (t.val.1 : Filter A) (t.val.2 : Filter B)
+    ((t.val.1 : Filter A) ×ˢ (t.val.2 : Filter B))
 
 def rectangles {A B : Type*} (s : Finset (Set A × Set B)) : Set (A × B) :=
   {xy | ∃ i ∈ s, xy.1 ∈ i.1 ∧ xy.2 ∈ i.2}
