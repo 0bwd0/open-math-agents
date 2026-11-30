@@ -62,7 +62,7 @@ private theorem arbitrarily_large_multiple (c B : ℕ) :
     ∃ m : ℕ, B < m ∧ IsFibbinary (m * c) := by
   by_cases hc : c = 0
   · subst c
-    exact ⟨B + 1, by omega, by rw [Nat.mul_zero] <;> decide⟩
+    exact ⟨B + 1, by omega, by simp [IsFibbinary]⟩
   have hc0 : 0 < c := Nat.pos_of_ne_zero hc
   let r (n : ℕ) := ∑ j ∈ Finset.range n, 4 ^ j
   let f : Fin (c + 1) → Fin c := fun i => ⟨r i.val % c, Nat.mod_lt _ hc0⟩
@@ -147,7 +147,7 @@ private theorem fresh_next (L : List ℕ) : next L ∉ L := by
 private theorem length_terms (n : ℕ) : (terms n).length = n + 3 := by
   induction n with
   | zero => rfl
-  | succ n ih => simp only [terms, List.length_append, List.length_singleton, ih] <;> omega
+  | succ n ih => simp only [terms, List.length_append, List.length_singleton, ih]
 
 private theorem nodup_terms (n : ℕ) : (terms n).Nodup := by
   induction n with
