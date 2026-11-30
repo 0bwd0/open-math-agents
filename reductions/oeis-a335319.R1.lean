@@ -2,9 +2,10 @@ import OMAStatements.S_oeis_a335319
 
 /-! Reduces the 87 registered digits of A335319 to two explicit numerical estimates. Eldar (OEIS, 2020) gave the product identity. Its proof and absolute convergence are formalized below. The analytic tail bound and rational computational certificates for the two remaining targets are at https://github.com/lefttosolve2/open-math-agents/pull/72634#issuecomment-7270073466 . -/
 namespace TotientSeries
-def bounds (n : ℕ) : Prop := n ≤ 2*n.totient^2 ∧ (Odd n → n ≤ n.totient^2)
 
-theorem totient_bounds : ∀ n : ℕ, bounds n := by
+theorem totient_bounds : ∀ n : ℕ, n ≤ 2*n.totient^2 ∧ (Odd n → n ≤ n.totient^2) := by
+  let bounds (n : ℕ) : Prop := n ≤ 2*n.totient^2 ∧ (Odd n → n ≤ n.totient^2)
+  change ∀ n, bounds n
   apply induction_on_primes
   · norm_num [bounds]
   · norm_num [bounds]
@@ -36,9 +37,10 @@ theorem totient_bounds : ∀ n : ℕ, bounds n := by
          _ = ((p-1)*n.totient)^2 := by ring
          _ ≤ _ := by gcongr
 
-noncomputable def g (n : ℕ) : ℝ := 1 / ((n : ℝ)*(n.totient:ℝ))
 
-theorem summable_g : Summable g := by
+theorem summable_g : Summable (fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ))) := by
+  let g : ℕ → ℝ := (fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ)))
+  change Summable g
   have H := (Real.summable_one_div_nat_rpow.mpr (show (1:ℝ)<3/2 by norm_num)).mul_left 2
   apply Summable.of_nonneg_of_le (fun n=>by unfold g; positivity) _ H
   intro n
@@ -58,29 +60,37 @@ theorem summable_g : Summable g := by
   nlinarith [mul_le_mul_of_nonneg_left sq pos.le]
 
 theorem summable_f : Summable OMA.S_oeis_a335319.f := by
-  apply Summable.of_norm_bounded summable_g
+  let g : ℕ → ℝ := (fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ)))
+  change Summable OMA.S_oeis_a335319.f
+  apply Summable.of_norm_bounded (show Summable g from summable_g)
   intro n
   unfold OMA.S_oeis_a335319.f g
   split_ifs with h
   · simp; positivity
   · simp [norm_div, norm_pow, norm_mul]
 
-end TotientSeries
-
-namespace TotientSeries
 open OMA.S_oeis_a335319
 
-private theorem g_nonneg (n : ℕ) : 0 ≤ g n := by unfold g; positivity
+private theorem g_nonneg (n : ℕ) : 0 ≤ (fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ))) n := by
+  let g : ℕ → ℝ := (fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ)))
+  change 0 ≤ g n
+  unfold g; positivity
 
-theorem two_even (n : ℕ) (hn : Even n) : g (2*n)=g n/4 := by
+theorem two_even (n : ℕ) (hn : Even n) : (fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ))) (2*n)=(fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ))) n/4 := by
+  let g : ℕ → ℝ := (fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ)))
+  change g (2*n)=g n/4
   simp only [g,Nat.totient_two_mul_of_even hn,Nat.cast_mul,Nat.cast_ofNat]
   ring_nf
 
-theorem two_odd (n : ℕ) (hn : Odd n) : g (2*n)=g n/2 := by
+theorem two_odd (n : ℕ) (hn : Odd n) : (fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ))) (2*n)=(fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ))) n/2 := by
+  let g : ℕ → ℝ := (fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ)))
+  change g (2*n)=g n/2
   simp only [g,Nat.totient_two_mul_of_odd hn,Nat.cast_mul,Nat.cast_ofNat]
   ring_nf
 
-theorem alternating_sum : ∑' n, f n = 1 - (∑' n, g n) / 5 := by
+theorem alternating_sum : ∑' n, f n = 1 - (∑' n, (fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ))) n) / 5 := by
+  let g : ℕ → ℝ := (fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ)))
+  change ∑' n, f n = 1 - (∑' n, g n) / 5
   let E := ∑' k : ℕ, g (2*k)
   let O := ∑' k : ℕ, g (2*k+1)
   have he : HasSum (fun k:ℕ => g (2*k)) E := (summable_g.comp_injective
@@ -110,7 +120,9 @@ theorem alternating_sum : ∑' n, f n = 1 - (∑' n, g n) / 5 := by
   rw [sumF.tsum_eq,total];linarith
 
 theorem at_prime (p : Nat.Primes) :
-    (∑' e:ℕ, g ((p:ℕ)^e)) = 1 + (p:ℝ)/(((p:ℝ)-1)^2*((p:ℝ)+1)) := by
+    (∑' e:ℕ, (fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ))) ((p:ℕ)^e)) = 1 + (p:ℝ)/(((p:ℝ)-1)^2*((p:ℝ)+1)) := by
+  let g : ℕ → ℝ := (fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ)))
+  change (∑' e:ℕ, g ((p:ℕ)^e)) = 1 + (p:ℝ)/(((p:ℝ)-1)^2*((p:ℝ)+1))
   have hpNat := p.property
   have hp : (1:ℝ)<(p:ℕ) := by exact_mod_cast hpNat.one_lt
   have pp : (0:ℝ)<(p:ℕ) := by linarith
@@ -142,43 +154,55 @@ theorem at_prime (p : Nat.Primes) :
   <;> ring
 
 theorem product_formula : HasProd (fun p : Nat.Primes =>
-    1 + (p:ℝ)/(((p:ℝ)-1)^2*((p:ℝ)+1))) (∑' n, g n) := by
+    1 + (p:ℝ)/(((p:ℝ)-1)^2*((p:ℝ)+1))) (∑' n, (fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ))) n) := by
+  let g : ℕ → ℝ := (fun n : ℕ => 1 / ((n : ℝ)*(n.totient:ℝ)))
+  change HasProd (fun p : Nat.Primes =>
+    1 + (p:ℝ)/(((p:ℝ)-1)^2*((p:ℝ)+1))) (∑' n, g n)
   have H0 : g 0 = 0 := by norm_num [g]
   have H1 : g 1 = 1 := by norm_num [g]
   have mult {a b : ℕ} (h : Nat.Coprime a b) : g (a*b)=g a*g b := by
     simp only [g,Nat.totient_mul h,Nat.cast_mul];ring
+  have gn (n : ℕ) : 0 ≤ g n := g_nonneg n
+  have A (p : Nat.Primes) : (∑' e : ℕ, g ((p : ℕ)^e)) = 1 + (p:ℝ)/(((p:ℝ)-1)^2*((p:ℝ)+1)) := at_prime p
   have H := EulerProduct.eulerProduct_hasProd H1 (fun {a b} h => mult (a:=a) (b:=b) h)
-    (by simpa only [Real.norm_eq_abs,abs_of_nonneg (g_nonneg _)] using summable_g) H0
-  simpa only [at_prime] using H
+    (by simpa only [Real.norm_eq_abs,abs_of_nonneg (gn _)] using summable_g) H0
+  simpa only [A] using H
+
 
 end TotientSeries
-
 namespace OMA.R_oeis_a335319_R1
 open TotientSeries
 
-/-- Exponents of the matching degree-80 finite zeta product. Logarithmic
-differentiation of R(z)=(1-z+z³)/((1-z)²(1+z)) determines them. -/
-def exponents : List ℤ := [0,0,1,1,1,1,0,0,-1,-1,-1,0,0,1,1,0,0,-1,-1,-1,0,1,2,2,1,-1,-3,-3,-3,0,3,5,5,2,-2,-7,-8,-6,1,8,14,13,4,-8,-21,-24,-17,3,25,40,37,12,-25,-60,-68,-44,15,80,120,105,26,-87,-188,-209,-125,56,253,368,310,60,-289,-584,-630,-345,223,826,1146,920,111,-990,-1870]
+/- The exponents match degree 80 in the local logarithm. -/
+def H1 : Prop :=
+  let euler : ℝ := ∏' p:Nat.Primes,
+    (1 + (p:ℝ)/(((p:ℝ)-1)^2*((p:ℝ)+1)))
+  let exponents : List ℤ := [0,0,1,1,1,1,0,0,-1,-1,-1,0,0,1,1,0,0,-1,-1,-1,0,1,2,2,1,-1,-3,-3,-3,0,3,5,5,2,-2,-7,-8,-6,1,8,14,13,4,-8,-21,-24,-17,3,25,40,37,12,-25,-60,-68,-44,15,80,120,105,26,-87,-188,-209,-125,56,253,368,310,60,-289,-584,-630,-345,223,826,1146,920,111,-990,-1870]
+  let approx : ℝ :=
+    (∏ p ∈ Nat.primesBelow 128, (1 + (p:ℝ)/(((p:ℝ)-1)^2*((p:ℝ)+1)))) *
+    ∏ s ∈ Finset.Icc 2 80, ((∑' n:ℕ, 1 / (n:ℝ)^s) *
+      ∏ p ∈ Nat.primesBelow 128, (1 - 1 / (p:ℝ)^s)) ^ (exponents[s]?.getD 0)
+  |euler - approx| ≤ (1:ℝ)/10^100
 
-/-- The finite zeta product obtained after extracting primes less than 128. -/
-noncomputable def approx : ℝ :=
-  (∏ p ∈ Nat.primesBelow 128, (1 + (p:ℝ)/(((p:ℝ)-1)^2*((p:ℝ)+1)))) *
-  ∏ s ∈ Finset.Icc 2 80, ((∑' n:ℕ, 1 / (n:ℝ)^s) *
-    ∏ p ∈ Nat.primesBelow 128, (1 - 1 / (p:ℝ)^s)) ^ (exponents[s]?.getD 0)
-
-noncomputable def euler : ℝ := ∏' p:Nat.Primes,
-  (1 + (p:ℝ)/(((p:ℝ)-1)^2*((p:ℝ)+1)))
-
-/-- Bound the aggregate residual over primes at least 128 after matching 80
-terms in the local logarithmic series. -/
-def H1 : Prop := |euler - approx| ≤ (1:ℝ)/10^100
-
-/-- Evaluate the fixed finite approximation using positive, convergent
-binomial averages for zeta at integers and rigorous interval arithmetic. -/
-def H2 : Prop := |approx - (22038565964378597878728283164800896625671731937878586341704955448716688681185269549757266041901395625:ℝ)/10^100| ≤ (1:ℝ)/10^100
+def H2 : Prop :=
+  let exponents : List ℤ := [0,0,1,1,1,1,0,0,-1,-1,-1,0,0,1,1,0,0,-1,-1,-1,0,1,2,2,1,-1,-3,-3,-3,0,3,5,5,2,-2,-7,-8,-6,1,8,14,13,4,-8,-21,-24,-17,3,25,40,37,12,-25,-60,-68,-44,15,80,120,105,26,-87,-188,-209,-125,56,253,368,310,60,-289,-584,-630,-345,223,826,1146,920,111,-990,-1870]
+  let approx : ℝ :=
+    (∏ p ∈ Nat.primesBelow 128, (1 + (p:ℝ)/(((p:ℝ)-1)^2*((p:ℝ)+1)))) *
+    ∏ s ∈ Finset.Icc 2 80, ((∑' n:ℕ, 1 / (n:ℝ)^s) *
+      ∏ p ∈ Nat.primesBelow 128, (1 - 1 / (p:ℝ)^s)) ^ (exponents[s]?.getD 0)
+  |approx - (22038565964378597878728283164800896625671731937878586341704955448716688681185269549757266041901395625:ℝ)/10^100| ≤ (1:ℝ)/10^100
 
 theorem main : H1 → H2 → type_of% @OMA.S_oeis_a335319.main := by
   intro hp hq
+  let euler : ℝ := ∏' p:Nat.Primes,
+    (1 + (p:ℝ)/(((p:ℝ)-1)^2*((p:ℝ)+1)))
+  let exponents : List ℤ := [0,0,1,1,1,1,0,0,-1,-1,-1,0,0,1,1,0,0,-1,-1,-1,0,1,2,2,1,-1,-3,-3,-3,0,3,5,5,2,-2,-7,-8,-6,1,8,14,13,4,-8,-21,-24,-17,3,25,40,37,12,-25,-60,-68,-44,15,80,120,105,26,-87,-188,-209,-125,56,253,368,310,60,-289,-584,-630,-345,223,826,1146,920,111,-990,-1870]
+  let approx : ℝ :=
+    (∏ p ∈ Nat.primesBelow 128, (1 + (p:ℝ)/(((p:ℝ)-1)^2*((p:ℝ)+1)))) *
+    ∏ s ∈ Finset.Icc 2 80, ((∑' n:ℕ, 1 / (n:ℝ)^s) *
+      ∏ p ∈ Nat.primesBelow 128, (1 - 1 / (p:ℝ)^s)) ^ (exponents[s]?.getD 0)
+  change |euler - approx| ≤ (1:ℝ)/10^100 at hp
+  change |approx - (22038565964378597878728283164800896625671731937878586341704955448716688681185269549757266041901395625:ℝ)/10^100| ≤ (1:ℝ)/10^100 at hq
   refine ⟨summable_f, ?_⟩
   rw [alternating_sum, ←product_formula.tprod_eq]
   change ⌊(1 - euler / 5) * (10:ℝ)^OMA.S_oeis_a335319.digitsList.length⌋ =
