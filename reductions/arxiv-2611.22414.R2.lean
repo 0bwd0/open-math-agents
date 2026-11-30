@@ -4,10 +4,11 @@ import OMAStatements.S_arxiv_2611_22414
 A reduction of Jiahua Tian's Conjecture E via the spherical Barnes integral.
 The first step is a Gaussian/Wishart identity. The second concerns a concrete
 ordinary integral in spectral coordinates and contains no random matrices.
-The bridge evaluates the confluent reciprocal-factorial determinant, converts the
-spectral Gamma density by reflection, counts vanishing cross-ladder factors, proves positivity
-of the remaining coefficient, and proves the one-sided Tauberian theorem, including zero
-limits, by polynomial approximation and proves the occupation cutoff by exchange.
+The proof evaluates the confluent reciprocal-factorial determinant, applies Gamma reflection,
+proves the occupation cutoff by exchange, and counts the vanishing cross-ladder factors.
+It converts the scalar and ladder residue products into Tian's positive coefficient and
+proves the one-sided Tauberian theorem by polynomial approximation, including zero limits.
+The public residue lemmas below can be reused in the contour calculation for H2.
 For a single rectangular matrix the small-ball result follows unconditionally.
 The two displayed analytic hypotheses concern products of at least two factors.
 -/
@@ -18,6 +19,28 @@ open OMA.S_arxiv_2611_22414
 open Filter MeasureTheory Set Real ProbabilityTheory
 open scoped Topology BigOperators NNReal
 
+/-- Multiplying the Laplace parameter by c divides its leading coefficient by c^a. -/
+private theorem laplace_scale {a K c : ℝ} {q : ℕ} {J : ℝ → ℝ} (hc : 0 < c)
+    (h : Tendsto (fun x : ℝ => x ^ a / (Real.log x) ^ q * J x) atTop (𝓝 K)) :
+    Tendsto (fun t : ℝ => t ^ a / (Real.log t) ^ q * J (c*t)) atTop (𝓝 (K/c^a)) := by
+  have hct : Tendsto (fun t : ℝ => c*t) atTop atTop := tendsto_id.const_mul_atTop hc
+  have hr : Tendsto (fun t : ℝ => 1 + Real.log c / Real.log t) atTop (𝓝 1) := by
+    have hz := (tendsto_const_nhds (x := Real.log c)).div_atTop Real.tendsto_log_atTop
+    simpa using (tendsto_const_nhds (x := (1 : ℝ))).add hz
+  have hadj := (((h.comp hct).mul (hr.pow q)).div_const (c^a))
+  simp only [one_pow, mul_one] at hadj
+  apply hadj.congr'
+  filter_upwards [eventually_gt_atTop (1 : ℝ), hct.eventually (eventually_gt_atTop (1 : ℝ))] with t ht hct'
+  change ((c*t)^a / Real.log (c*t)^q * J (c*t)) * (1 + Real.log c / Real.log t)^q / c^a = _
+  have ht0 : 0 < t := by linarith
+  have hlog : Real.log t ≠ 0 := (Real.log_pos ht).ne'
+  have hsum : Real.log c + Real.log t ≠ 0 := by
+    rw [← Real.log_mul hc.ne' ht0.ne']; exact (Real.log_pos hct').ne'
+  have hratio : 1 + Real.log c / Real.log t = (Real.log c + Real.log t) / Real.log t := by
+    field_simp; ring
+  rw [hratio, Real.mul_rpow hc.le ht0.le, Real.log_mul hc.ne' ht0.ne', div_pow]
+  field_simp [hsum, hlog, (Real.rpow_pos_of_pos hc a).ne']
+
 private theorem karamata {Ω : Type} [MeasurableSpace Ω] (P : Measure Ω)
     [IsProbabilityMeasure P] {X : Ω → ℝ} (hX : Measurable X) (hn : ∀ x, 0 ≤ X x)
     {a K : ℝ} (ha : 0 < a) {q : ℕ}
@@ -26,39 +49,17 @@ private theorem karamata {Ω : Type} [MeasurableSpace Ω] (P : Measure Ω)
     Tendsto (fun ε : ℝ => P.real {x | X x ≤ ε} /
       (ε ^ a * (Real.log (1/ε))^q)) (𝓝[>] 0) (𝓝 K) := by
 
-
-
   -- The normalizing weight for a power with an integral logarithmic correction.
   let weight (a : ℝ) (q : ℕ) (t : ℝ) := t ^ a / (Real.log t) ^ q
 
   have weight_pos {a t : ℝ} (q : ℕ) (ht : 1 < t) : 0 < weight a q t := by
     exact div_pos (Real.rpow_pos_of_pos (by linarith) _) (pow_pos (Real.log_pos ht) _)
 
-
   -- Dilation of the Laplace parameter multiplies the limit by c to the power -a.
   have dilation {a A : ℝ} {q : ℕ} {Z : ℝ → ℝ}
       (h : Tendsto (fun t => weight a q t * Z t) atTop (𝓝 A)) {c : ℝ} (hc : 0 < c) :
       Tendsto (fun t => weight a q t * Z (c * t)) atTop (𝓝 (A / c ^ a)) := by
-    have hct : Tendsto (fun t : ℝ => c * t) atTop atTop :=
-      tendsto_id.const_mul_atTop hc
-    have hr : Tendsto (fun t : ℝ => 1 + Real.log c / Real.log t) atTop (𝓝 1) := by
-      have hz := (tendsto_const_nhds (x := Real.log c)).div_atTop Real.tendsto_log_atTop
-      simpa using (tendsto_const_nhds (x := (1 : ℝ))).add hz
-    have hadj := (((h.comp hct).mul (hr.pow q)).div_const (c ^ a))
-    simp only [one_pow, mul_one] at hadj
-    apply hadj.congr'
-    filter_upwards [eventually_gt_atTop (1 : ℝ), hct.eventually (eventually_gt_atTop (1 : ℝ))] with t ht hct'
-    change (weight a q (c * t) * Z (c * t)) * (1 + Real.log c / Real.log t) ^ q / c ^ a = _
-    have ht0 : 0 < t := by linarith
-    have hlog : Real.log t ≠ 0 := (Real.log_pos ht).ne'
-    have hsum : Real.log c + Real.log t ≠ 0 := by
-      rw [← Real.log_mul hc.ne' ht0.ne']
-      exact (Real.log_pos hct').ne'
-    have hratio : 1 + Real.log c / Real.log t =
-        (Real.log c + Real.log t) / Real.log t := by field_simp; ring
-    dsimp only [weight]
-    rw [hratio, Real.mul_rpow hc.le ht0.le, Real.log_mul hc.ne' ht0.ne', div_pow]
-    field_simp [hsum, hlog, (Real.rpow_pos_of_pos hc a).ne']
+    exact laplace_scale hc h
 
   let y (s : ℝ) := Real.exp (-s)
 
@@ -94,7 +95,6 @@ private theorem karamata {Ω : Type} [MeasurableSpace Ω] (P : Measure Ω)
     congr 1
     ring
 
-
   -- Every moment of the exponentially tilted distribution on the compact unit interval.
   have tilted_moment {Ω : Type} [MeasurableSpace Ω] (P : Measure Ω) (X : Ω → ℝ)
       {a A : ℝ} {q : ℕ}
@@ -106,7 +106,6 @@ private theorem karamata {Ω : Type} [MeasurableSpace Ω] (P : Measure Ω)
     change Tendsto (fun t => weight a q t * ∫ x, y (t * X x) * y (t * X x) ^ k ∂P) _ _
     simp_rw [integral_y_pow]
     exact dilation hl (c := (k : ℝ) + 1) (by positivity)
-
 
   have weighted_integrable {B : Type} [MeasurableSpace B] {m : Measure B}
       {G Z : B → ℝ} (hG : Integrable G m) (hZ : Measurable Z)
@@ -198,7 +197,6 @@ private theorem karamata {Ω : Type} [MeasurableSpace Ω] (P : Measure Ω)
     rw [weighted_polynomial (Z := fun x => y (t * X x)) (sample_y_int P hX hn ht) (y_meas.comp (hX.const_mul _))
         (ae_of_all _ fun x => y_mem (mul_nonneg ht (hn x))) p, Finset.mul_sum]
     exact Finset.sum_congr rfl fun k _ => by dsimp [y]; ring
-
 
   -- Polynomial density extends convergence to every continuous test function on the compactified Laplace variable. The limit is an explicit gamma-kernel integral.
   have continuous_test_limit {Ω : Type} [MeasurableSpace Ω] (P : Measure Ω) [IsFiniteMeasure P]
@@ -404,8 +402,6 @@ private theorem karamata {Ω : Type} [MeasurableSpace Ω] (P : Measure Ω)
   rw [he, Real.inv_rpow hε.le, one_div]
   ring
 
-
-
 /-- Updating one ladder changes the sum by the corresponding one-coordinate difference. -/
 private lemma update_balance {N : ℕ} (e : Fin N → ℕ) (F : Fin N → ℕ → ℕ)
     (i : Fin N) (b : ℕ) :
@@ -597,7 +593,6 @@ private theorem coefficient_pos {N n : ℕ} {ν e : Fin N → ℕ} (he : ∑ j, 
       apply Real.Gamma_pos_of_pos
       positivity
 
-
 -- The following single-factor Laplace calculation is by perturbedmuffin, PR #142127.
 private theorem one_factor_squaredFrobenius (d : Fin 2 → ℕ) (x : MatrixEntry d → ℝ) :
     squaredFrobenius x = ∑ k : MatrixEntry d, x k ^ 2 := by
@@ -762,7 +757,6 @@ private theorem one_factor_normalized_laplace (d : Fin 2 → ℕ) (m : Fin 2)
   rw [← mul_div_assoc, mul_div_cancel_left₀ _ hGamma]
   simpa only [neg_div] using one_factor_laplace_limit d
 
-
 /-- The reflection formula converts the Gamma interaction to the meromorphic tangent
 formula. Mathlib's values on zero denominators agree as well. -/
 private theorem pairWeight_eq (z : ℂ) :
@@ -791,9 +785,7 @@ private theorem pairWeight_eq (z : ℂ) :
   · simp [hc]
   field_simp [hc, hs, hpi, hz]
 
-
 open Polynomial Matrix
-
 
 /-- Translating all nodes preserves the determinant of the matrix of monic falling
 factorials: its evaluation matrix is a Vandermonde times a fixed coefficient matrix. -/
@@ -867,6 +859,249 @@ private theorem reciprocal_factorial_det (m h : ℕ) :
   rw [hrev]
   ring
 
+/-- Within one ladder, reverse the half-integer Gamma factors. -/
+private theorem own_ladder (e : ℕ) :
+    (∏ k ∈ Finset.range e, Real.Gamma (((e:ℝ)-(k:ℝ))/2)) = gammaSuperfactorial e := by
+  classical
+  unfold gammaSuperfactorial
+  apply Finset.prod_bij (fun k _ => e-k)
+  · intro k hk; have := Finset.mem_range.mp hk; exact Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+  · intro k hk l hl h; have := Finset.mem_range.mp hk; have := Finset.mem_range.mp hl; omega
+  · intro v hv; obtain ⟨hv1,hv2⟩ := Finset.mem_Icc.mp hv
+    exact ⟨e-v, Finset.mem_range.mpr (by omega), by omega⟩
+  · intro k hk; rw [Nat.cast_sub (le_of_lt (Finset.mem_range.mp hk))]
+
+/-- Cancelling the filled Gamma factors in the spectral residue gives the constant
+in Tian's original real Gaussian small-ball statement, including empty ladders. -/
+private theorem particle_normalization {N n : ℕ} (ν e : Fin N → ℕ) (he : ∑ i, e i = n) (C : ℕ) :
+    let scalar := ∏ j, ∏ k ∈ Finset.range (e j), Real.Gamma (((ν j:ℝ) + (1+k:ℕ))/2)
+    let own := ∏ j, ∏ k ∈ Finset.range (e j), Real.Gamma (((e j:ℝ)-(k:ℝ))/2)
+    let cross := ∏ i, ∏ j ∈ Finset.univ.erase i,
+      ∏ l ∈ (Finset.range (e j)).filter (fun l => ν i + e i ≠ ν j + l),
+        Real.Gamma (((ν i + e i : ℕ) - (ν j + l : ℝ)) / 2)
+    let Q := ∏ j, ∏ v ∈ Finset.Icc 1 n, Real.Gamma (((ν j:ℝ) + v)/2)
+    (2:ℝ) ^ (-(N:ℝ) * (C:ℝ) / 2) / Real.Gamma ((C:ℝ)/2 + 1) *
+      ((scalar * own * cross) / (gammaSuperfactorial n * Q)) = realParticleConstant n C ν e := by
+  classical
+  dsimp only
+  let F (j : Fin N) (v : ℕ) := Real.Gamma (((ν j:ℝ) + v)/2)
+  have hsplit (j : Fin N) : (∏ v ∈ Finset.Icc 1 n, F j v) =
+      (∏ k ∈ Finset.range (e j), F j (1+k)) * ∏ v ∈ Finset.Icc (e j+1) n, F j v := by
+    have hej : e j ≤ n := by
+      rw [← he]; exact Finset.single_le_sum (fun i _ => Nat.zero_le (e i)) (Finset.mem_univ j)
+    have hcut := (Finset.prod_Ico_consecutive (F j) (show 1 ≤ e j + 1 by omega)
+      (show e j + 1 ≤ n+1 by omega)).symm
+    rw [Finset.prod_Ico_eq_prod_range (F j) 1 (e j+1), Finset.Ico_add_one_right_eq_Icc,
+      Finset.Ico_add_one_right_eq_Icc] at hcut
+    simpa using hcut
+  have hq : (∏ j, ∏ v ∈ Finset.Icc 1 n, F j v) =
+      (∏ j, ∏ k ∈ Finset.range (e j), F j (1+k)) * ∏ j, ∏ v ∈ Finset.Icc (e j+1) n, F j v := by
+    simp_rw [hsplit]; exact Finset.prod_mul_distrib
+  have hs : (∏ j, ∏ k ∈ Finset.range (e j), F j (1+k)) ≠ 0 := by
+    apply Finset.prod_ne_zero_iff.mpr; intro j _
+    apply Finset.prod_ne_zero_iff.mpr; intro k _
+    unfold F
+    exact (Real.Gamma_pos_of_pos (by push_cast; positivity)).ne'
+  dsimp only [F] at hq hs
+  simp_rw [own_ladder]
+  rw [hq]
+  unfold realParticleConstant
+  field_simp [hs]
+
+/-- An entire ladder of pair interactions telescopes before the next residue.
+The only exclusions are the explicitly cancelled Gamma factors. -/
+theorem ladder_telescope (w : ℂ) (e : ℕ)
+    (h : ∀ l < e, Complex.Gamma (w + (l:ℂ)/2) ≠ 0) :
+    let pairWeight (z : ℂ) : ℂ := -z * Complex.tan (Real.pi*z)
+    let gammaRatio (z : ℂ) : ℂ := Complex.Gamma (z+1/2) / Complex.Gamma z
+    Complex.Gamma w * (∏ l ∈ Finset.range e, pairWeight (w + (l:ℂ)/2)) =
+    Complex.Gamma (w + (e:ℂ)/2) * ∏ l ∈ Finset.range e, gammaRatio (-(w + (l:ℂ)/2)) := by
+  let gammaRatio (z : ℂ) : ℂ := Complex.Gamma (z+1/2) / Complex.Gamma z
+  let pairWeight (z : ℂ) : ℂ := -z * Complex.tan (Real.pi*z)
+  change Complex.Gamma w * (∏ l ∈ Finset.range e, pairWeight (w + (l:ℂ)/2)) =
+    Complex.Gamma (w + (e:ℂ)/2) * ∏ l ∈ Finset.range e, gammaRatio (-(w + (l:ℂ)/2))
+  have hpair (z : ℂ) : pairWeight z = gammaRatio z * gammaRatio (-z) := pairWeight_eq z
+  induction e with
+  | zero => simp
+  | succ e ih =>
+    have hp := h e (by omega)
+    have hind := ih (fun l hl => h l (by omega))
+    rw [Finset.prod_range_succ, Finset.prod_range_succ, ← mul_assoc, hind, hpair]
+    have shift : w + ((e+1 : ℕ):ℂ)/2 = w + (e:ℂ)/2 + 1/2 := by push_cast; ring
+    rw [shift]
+    have hc : Complex.Gamma (w + (e:ℂ)/2) * gammaRatio (w + (e:ℂ)/2) =
+        Complex.Gamma (w + (e:ℂ)/2 + 1/2) := by
+      unfold gammaRatio
+      exact (mul_comm _ _).trans (div_mul_cancel₀ _ hp)
+    rw [← hc]
+    ac_rfl
+
+/-- The contribution of the previous particles of the same ladder at its next pole.
+All arguments are positive half-integers. -/
+theorem own_residue (e : ℕ) :
+    (∏ k ∈ Finset.range e,
+      Real.Gamma ((((e:ℝ)-(k:ℝ))/2) + 1/2) / Real.Gamma (((e:ℝ)-(k:ℝ))/2)) =
+      Real.Gamma (((e:ℝ)+1)/2) / Real.Gamma (1/2) := by
+  classical
+  let F (v : ℕ) := Real.Gamma ((v:ℝ)/2)
+  have hF {v : ℕ} (hv : 0 < v) : F v ≠ 0 :=
+    (Real.Gamma_pos_of_pos (by positivity)).ne'
+  have hrev :
+      (∏ k ∈ Finset.range e,
+        Real.Gamma ((((e:ℝ)-(k:ℝ))/2) + 1/2) / Real.Gamma (((e:ℝ)-(k:ℝ))/2)) =
+        ∏ j ∈ Finset.range e, F (j+2) / F (j+1) := by
+    apply Finset.prod_bij (fun k _ => e-1-k)
+    · intro k hk; have := Finset.mem_range.mp hk; exact Finset.mem_range.mpr (by omega)
+    · intro k hk l hl h; have := Finset.mem_range.mp hk; have := Finset.mem_range.mp hl; omega
+    · intro j hj; have := Finset.mem_range.mp hj
+      exact ⟨e-1-j, Finset.mem_range.mpr (by omega), by omega⟩
+    · intro k hk
+      have hh := Finset.mem_range.mp hk
+      have hu : e - 1 - k + 2 = (e-k)+1 := by omega
+      have hv : e - 1 - k + 1 = e-k := by omega
+      rw [hu,hv]
+      simp only [F, Nat.cast_add, Nat.cast_one, Nat.cast_sub hh.le]
+      congr 2; ring
+  have htel (m : ℕ) : (∏ j ∈ Finset.range m, F (j+2)/F (j+1)) = F (m+1)/F 1 := by
+    induction m with
+    | zero => simp [hF (show 0 < 1 by decide)]
+    | succ m ih =>
+      rw [Finset.prod_range_succ, ih]
+      have hp := hF (show 0 < m+1 by omega)
+      field_simp [hp]
+  rw [hrev,htel]
+  simp [F]
+/-- The leading coefficient of a Gamma factor when two distinct shape slopes meet. -/
+theorem scaled_gamma_residue {b : ℂ} (hb : b ≠ 0) :
+    Filter.Tendsto (fun u : ℂ => u * Complex.Gamma (u * b)) (𝓝[≠] 0) (𝓝 b⁻¹) := by
+  have hscale : Filter.Tendsto (fun u : ℂ => u*b) (𝓝[≠] 0) (𝓝[≠] 0) := by
+    apply tendsto_nhdsWithin_iff.mpr
+    refine ⟨?_, eventually_of_mem self_mem_nhdsWithin (fun u hu => ?_)⟩
+    · simpa using ((continuous_id.mul continuous_const).continuousAt (x := (0:ℂ))).tendsto.mono_left
+        nhdsWithin_le_nhds (f := fun u : ℂ => u*b)
+    · exact mul_ne_zero hu hb
+  have h := (Complex.tendsto_self_mul_Gamma_nhds_zero.comp hscale).div_const b
+  simp only [Function.comp_apply, one_div] at h
+  apply h.congr'
+  filter_upwards with u
+  field_simp [hb]
+
+/-- The meromorphic coefficient for a collision of any finite number of shapes. The
+regular Gamma factors may move as well. A continuous prefactor includes the inverse
+Wishart normalizations. The formula includes empty sets and the exponent zero. -/
+theorem gamma_collision_coefficient {ι κ : Type*} (holes : Finset ι) (regular : Finset κ)
+    (slope : ι → ℂ) (gap direction : κ → ℂ) (A : ℂ → ℂ)
+    (hs : ∀ i ∈ holes, slope i ≠ 0)
+    (hg : ∀ j ∈ regular, ∀ k : ℕ, gap j ≠ -(k:ℂ)) (hA : ContinuousAt A 0) :
+    Filter.Tendsto (fun u : ℂ => u ^ holes.card *
+      (A u * (∏ i ∈ holes, Complex.Gamma (u * slope i)) *
+       ∏ j ∈ regular, Complex.Gamma (gap j + u * direction j)))
+      (𝓝[≠] 0) (𝓝 (A 0 * (∏ i ∈ holes, (slope i)⁻¹) *
+       ∏ j ∈ regular, Complex.Gamma (gap j))) := by
+  have hsing := tendsto_finsetProd holes (fun i hi => scaled_gamma_residue (hs i hi))
+  have hreg := tendsto_finsetProd regular (f := fun j (u : ℂ) => Complex.Gamma (gap j + u * direction j))
+    (x := 𝓝[≠] 0) (a := fun j => Complex.Gamma (gap j)) (fun j hj => by
+      have ha : ContinuousAt (fun u : ℂ => gap j + u * direction j) 0 := by fun_prop
+      have hc := (Complex.continuousAt_Gamma (gap j) (hg j hj)).tendsto
+      apply hc.comp
+      simpa using ha.tendsto.mono_left nhdsWithin_le_nhds)
+  apply (((hA.tendsto.mono_left nhdsWithin_le_nhds).mul hsing).mul hreg).congr'
+  filter_upwards with u
+  simp only [Finset.prod_mul_distrib, Finset.prod_const]
+  ring
+
+/-- The actual simple pole at the first unfilled site of an isolated ladder.
+The limit is taken in the complex plane, in any punctured direction. -/
+theorem next_ladder_residue (e : ℕ) :
+    let gammaRatio (z : ℂ) : ℂ := Complex.Gamma (z+1/2) / Complex.Gamma z
+    Tendsto (fun u : ℂ => u * (Complex.Gamma u * ∏ k ∈ Finset.range e,
+       gammaRatio ((((e:ℝ)-(k:ℝ))/2 : ℝ) - u))) (𝓝[≠] 0)
+      (𝓝 ((Real.Gamma (((e:ℝ)+1)/2) / Real.Gamma (1/2) : ℝ) : ℂ)) := by
+  let gammaRatio (z : ℂ) : ℂ := Complex.Gamma (z+1/2) / Complex.Gamma z
+  change Tendsto (fun u : ℂ => u * (Complex.Gamma u * ∏ k ∈ Finset.range e,
+       gammaRatio ((((e:ℝ)-(k:ℝ))/2 : ℝ) - u))) (𝓝[≠] 0)
+      (𝓝 ((Real.Gamma (((e:ℝ)+1)/2) / Real.Gamma (1/2) : ℝ) : ℂ))
+  let g (k : ℕ) : ℝ := ((e:ℝ)-(k:ℝ))/2
+  have hgamma (x : ℝ) (hx : 0 < x) : ContinuousAt Complex.Gamma (x:ℂ) := by
+    apply Complex.continuousAt_Gamma
+    intro m h
+    have h' := congrArg Complex.re h
+    simp only [Complex.ofReal_re, Complex.neg_re, Complex.natCast_re] at h'
+    have hm : 0 ≤ (m:ℝ) := by positivity
+    linarith
+  have hr (k : ℕ) (hk : k ∈ Finset.range e) :
+      Tendsto (fun u : ℂ => gammaRatio ((g k : ℂ) - u)) (𝓝[≠] 0)
+        (𝓝 ((Real.Gamma (g k + 1/2) / Real.Gamma (g k) : ℝ) : ℂ)) := by
+    have hk' : (k:ℝ) < (e:ℝ) := by exact_mod_cast Finset.mem_range.mp hk
+    have hp : 0 < g k := by dsimp [g]; linarith
+    have hn := (hgamma (g k + 1/2) (by linarith)).tendsto
+    have hd := (hgamma (g k) hp).tendsto
+    have ht : Tendsto (fun u : ℂ => (g k:ℂ)-u) (𝓝[≠] 0) (𝓝 (g k:ℂ)) := by
+      have hh : ContinuousAt (fun u : ℂ => (g k:ℂ)-u) 0 := by fun_prop
+      simpa using hh.tendsto.mono_left nhdsWithin_le_nhds
+    have hnum : Tendsto (fun u : ℂ => Complex.Gamma ((g k : ℂ)-u+1/2)) (𝓝[≠] 0)
+        (𝓝 (Complex.Gamma ((g k + 1/2 : ℝ) : ℂ))) :=
+      hn.comp (by simpa using ht.add_const (1/2:ℂ))
+    have hden := hd.comp ht
+    have hNZ := Complex.Gamma_ne_zero_of_re_pos (s := (g k : ℂ)) (by simpa using hp)
+    have hh := hnum.div hden hNZ
+    rw [Complex.Gamma_ofReal, Complex.Gamma_ofReal] at hh
+    rw [← Complex.ofReal_div] at hh
+    apply hh.congr'
+    filter_upwards with u
+    simp only [gammaRatio, Function.comp_apply, Pi.div_apply]
+  have H := Complex.tendsto_self_mul_Gamma_nhds_zero.mul (tendsto_finsetProd (Finset.range e) hr)
+  rw [← own_residue e]
+  simpa only [g, mul_assoc, one_mul, Complex.ofReal_prod] using H
+
+/-- Every translated Gamma factor is nonzero in a sufficiently small punctured disk.
+Its totalized zeros can only be translates of the nonpositive integers. -/
+private theorem gamma_shift_nonzero (z : ℂ) :
+    ∀ᶠ u : ℂ in 𝓝[≠] 0, Complex.Gamma (u+z) ≠ 0 := by
+  obtain ⟨M, hM⟩ := exists_nat_gt (1-z.re)
+  have havoid (v : ℂ) : ∀ᶠ u : ℂ in 𝓝[≠] 0, u ≠ v := by
+    by_cases hv : v = 0
+    · subst v; exact self_mem_nhdsWithin
+    · exact eventually_ne_nhdsWithin (Ne.symm hv)
+  have hsmall : ∀ᶠ u : ℂ in 𝓝[≠] 0, -1 < u.re := by
+    have hr : Tendsto Complex.re (𝓝[≠] 0) (𝓝 (0:ℝ)) :=
+      Complex.continuous_re.continuousAt.tendsto.mono_left nhdsWithin_le_nhds
+    exact hr.eventually (lt_mem_nhds (by norm_num))
+  have hfin : ∀ᶠ u : ℂ in 𝓝[≠] 0, ∀ k ∈ Finset.range M, u ≠ -(k:ℂ)-z :=
+    (eventually_all_finset _).mpr (fun k _ => havoid (-(k:ℂ)-z))
+  filter_upwards [hsmall,hfin] with u hu havoid'
+  refine Complex.Gamma_ne_zero (fun k hk => ?_)
+  have hR := congrArg Complex.re hk
+  simp only [Complex.add_re, Complex.neg_re, Complex.natCast_re] at hR
+  have hk' : k < M := by
+    exact_mod_cast (show (k:ℝ)<(M:ℝ) by linarith)
+  exact havoid' k (Finset.mem_range.mpr hk') ((eq_sub_iff_add_eq).mpr hk)
+
+/-- Residue of the original tangent interaction at the next half-integer site,
+before Gamma telescoping. This applies for any number of previous sites. -/
+theorem unshifted_ladder_residue (e : ℕ) :
+    let pairWeight (z : ℂ) : ℂ := -z * Complex.tan (Real.pi*z)
+    Tendsto (fun u : ℂ => u * (Complex.Gamma (u-(e:ℂ)/2) *
+      ∏ k ∈ Finset.range e, pairWeight (u-(e:ℂ)/2+(k:ℂ)/2))) (𝓝[≠] 0)
+      (𝓝 ((Real.Gamma (((e:ℝ)+1)/2) / Real.Gamma (1/2) : ℝ) : ℂ)) := by
+  let pairWeight (z : ℂ) : ℂ := -z * Complex.tan (Real.pi*z)
+  change Tendsto (fun u : ℂ => u * (Complex.Gamma (u-(e:ℂ)/2) *
+      ∏ k ∈ Finset.range e, pairWeight (u-(e:ℂ)/2+(k:ℂ)/2))) (𝓝[≠] 0)
+      (𝓝 ((Real.Gamma (((e:ℝ)+1)/2) / Real.Gamma (1/2) : ℝ) : ℂ))
+  have hall : ∀ᶠ u : ℂ in 𝓝[≠] 0, ∀ k ∈ Finset.range e,
+      Complex.Gamma (u + (-(e:ℂ)/2+(k:ℂ)/2)) ≠ 0 :=
+    (eventually_all_finset _).mpr (fun k _ => gamma_shift_nonzero _)
+  apply (next_ladder_residue e).congr'
+  filter_upwards [hall] with u hu
+  have hl := ladder_telescope (u-(e:ℂ)/2) e (fun k hk => by
+    rw [show u-(e:ℂ)/2+(k:ℂ)/2 = u + (-(e:ℂ)/2+(k:ℂ)/2) by ring]
+    exact hu k (Finset.mem_range.mpr hk))
+  dsimp only at hl
+  rw [show u - (e:ℂ)/2 + (e:ℂ)/2 = u by ring] at hl
+  have hshift (k : ℕ) : -(u-(e:ℂ)/2+(k:ℂ)/2) = ((((e:ℝ)-(k:ℝ))/2 : ℝ) : ℂ) - u := by
+    push_cast; ring
+  conv_rhs at hl => simp only [hshift]
+  exact congrArg (fun v : ℂ => u*v) hl.symm
 
 /-- Spherical inversion for the radial product of the Wishart factors.
 The ordinate of each contour ranges over the entire real line. -/
@@ -905,8 +1140,13 @@ def H2 : Prop :=
     let a : ℝ := (C : ℝ)/2
     let Z := ∑ i, ∑ j ∈ Finset.univ.erase i,
       ((Finset.range (e j)).filter (fun l => ν i + e i = ν j + l)).card
-    let B (t : ℝ) : ℝ :=
-      let x := (2 : ℝ)^N * t
+    let scalar := ∏ j, ∏ k ∈ Finset.range (e j), Real.Gamma (((ν j:ℝ) + (1+k:ℕ))/2)
+    let own := ∏ j, ∏ k ∈ Finset.range (e j), Real.Gamma (((e j:ℝ)-(k:ℝ))/2)
+    let cross := ∏ i, ∏ j ∈ Finset.univ.erase i,
+      ∏ l ∈ (Finset.range (e j)).filter (fun l => ν i + e i ≠ ν j + l),
+        Real.Gamma (((ν i + e i : ℕ) - (ν j + l : ℝ)) / 2)
+    let Q := ∏ j, ∏ v ∈ Finset.Icc 1 n, Real.Gamma (((ν j:ℝ) + v)/2)
+    let B (x : ℝ) : ℝ :=
       let z (w : Fin n → ℝ) (i : Fin n) : ℂ := 1/8 + Complex.I * (w i : ℂ)
       let integrand (w : Fin n → ℝ) : ℂ :=
         (∏ i, (x : ℂ) ^ z w i * Complex.Gamma (1/2-z w i) *
@@ -917,8 +1157,8 @@ def H2 : Prop :=
         x ^ (-((n : ℝ) * (n+1) / 4)) /
         ((∏ j, ∏ v ∈ Finset.Icc 1 n, Real.Gamma (((ν j : ℝ) + v) / 2)) * (2*Real.pi)^n) *
         (∫ w, integrand w).re
-    Tendsto (fun t : ℝ => (t ^ a / (Real.log t) ^ Z * B t) /
-      (Real.Gamma (a+1) * (D * realParticleConstant n C ν e))) atTop (𝓝 1)
+    Tendsto (fun x : ℝ => x ^ a / (Real.log x) ^ Z * B x) atTop
+      (𝓝 (D * ((scalar * own * cross) / (gammaSuperfactorial n * Q))))
 
 theorem main : H1 → H2 → type_of% @OMA.S_arxiv_2611_22414.main := by
   intro hidentity hasymp N hN d hd m hm e he hmin L hlo hhi
@@ -954,10 +1194,6 @@ theorem main : H1 → H2 → type_of% @OMA.S_arxiv_2611_22414.main := by
   have hN2 : 2 ≤ N := by omega
   have hb := hasymp N n hN2 (hd m) ν e L he hlo hhi hfill
   have hz := zero_gap_count (ν := ν) (L := L) he hfill
-  let A := Real.Gamma (a+1) *
-    (shellVolume (shellSize ν L) (n-levelsBelow ν L) * realParticleConstant n C ν e)
-  have hA : A ≠ 0 := (mul_pos (Real.Gamma_pos_of_pos (by linarith : 0 < a+1))
-    (coefficient_pos he hmin C (shellSize ν L) (n-levelsBelow ν L))).ne'
   have hlevel : levelsBelow ν (L+1) = levelsBelow ν L + shellSize ν L := by
     unfold levelsBelow
     have hpart (j : Fin N) : L+1-ν j = L-ν j + (if ν j ≤ L then 1 else 0) := by
@@ -971,12 +1207,26 @@ theorem main : H1 → H2 → type_of% @OMA.S_arxiv_2611_22414.main := by
   rw [Nat.sub_add_cancel hh] at hdet
   dsimp only at hb
   rw [hz, hdet] at hb
-  have hf := hb.mul_const A
-  simp only [one_mul] at hf
+  let Dstar : ℝ := (∏ j, ∏ k ∈ Finset.range (e j), Real.Gamma (((ν j:ℝ) + (1+k:ℕ))/2)) *
+    (∏ j, ∏ k ∈ Finset.range (e j), Real.Gamma (((e j:ℝ)-(k:ℝ))/2)) *
+    (∏ i, ∏ j ∈ Finset.univ.erase i, ∏ l ∈ (Finset.range (e j)).filter (fun l => ν i + e i ≠ ν j + l),
+      Real.Gamma (((ν i + e i : ℕ) - (ν j + l : ℝ)) / 2)) /
+    (gammaSuperfactorial n * ∏ j, ∏ v ∈ Finset.Icc 1 n, Real.Gamma (((ν j:ℝ) + v)/2))
+  have hnorm := particle_normalization ν e he C
+  change 2 ^ (-(N:ℝ) * (C:ℝ)/2) / Real.Gamma (a+1) * Dstar = realParticleConstant n C ν e at hnorm
+  have hpow : (2:ℝ) ^ (-(N:ℝ) * (C:ℝ)/2) = (((2:ℝ)^N)^a)⁻¹ := by
+    rw [show -(N:ℝ)*(C:ℝ)/2 = -((N:ℝ)*a) by dsimp [a]; ring, Real.rpow_neg (by norm_num),
+      Real.rpow_natCast_mul (by norm_num)]
+  rw [hpow] at hnorm
+  let D := shellVolume (shellSize ν L) (n-levelsBelow ν L)
+  have hG : Real.Gamma (a+1) ≠ 0 := (Real.Gamma_pos_of_pos (by linarith)).ne'
+  have hK : D * Dstar / (((2:ℝ)^N)^a) = Real.Gamma (a+1) * (D * realParticleConstant n C ν e) := by
+    rw [← hnorm]; field_simp [hG]
+  have hf := laplace_scale (c := (2:ℝ)^N) (by positivity) hb
+  change Tendsto _ _ (𝓝 (D * Dstar / (((2:ℝ)^N)^a))) at hf
+  rw [hK] at hf
   apply hf.congr'
   filter_upwards [eventually_gt_atTop (0 : ℝ)] with t ht
-  change (_ / A) * A = _
-  rw [div_mul_cancel₀ _ hA]
   have hid := hidentity N hN2 d hd m hm t ht
   dsimp only at hid
   simp_rw [← pairWeight_eq] at hid
