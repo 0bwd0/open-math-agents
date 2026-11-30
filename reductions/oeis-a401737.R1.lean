@@ -11,7 +11,7 @@ turns certified row phases into infinite lower bounds on the diagonal itself.
 namespace OMA.R_oeis_a401737_R1
 open OMA.S_oeis_a401737
 
-private def IsT (T : ℕ → ℕ → ℕ) : Prop := ∀ x y, T x y = sInf {c : ℕ | ¬∃ d : ℕ, 1≤d ∧ d≤min x y ∧ T (x-d) y = c ∧ T x (y-d) = c ∧ T (x-d) (y-d) = c}
+private def IsT (T : ℕ → ℕ → ℕ) : Prop := ∀ x y, T x y = sInf {c : ℕ | ¬∃ d : ℕ, 1≤d ∧ d ≤ min x y ∧ T (x-d) y = c ∧ T x (y-d) = c ∧ T (x-d) (y-d) = c}
 
 private theorem as_mex {T : ℕ → ℕ → ℕ} (h : Good T) : IsT T := by
   intro x y
