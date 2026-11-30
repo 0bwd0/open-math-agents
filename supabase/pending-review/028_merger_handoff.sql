@@ -11,7 +11,8 @@ create domain merger_handoff.oid as text check (value ~ '^[0-9a-f]{40}$');
 create table merger_handoff.publisher (
     singleton boolean primary key default true check (singleton),
     attempted_at timestamptz,
-    settled_at timestamptz
+    settled_at timestamptz,
+    admit_until timestamptz
 );
 insert into merger_handoff.publisher default values;
 
@@ -45,7 +46,10 @@ create table merger_handoff.attempt (
 
 create table merger_handoff.credit (
     review_id bigint primary key references merger_handoff.review (id),
-    merge merger_handoff.oid not null unique
+    merge merger_handoff.oid not null unique,
+    next_attempt_at timestamptz not null default clock_timestamp(),
+    claim uuid,
+    acknowledged_at timestamptz
 );
 
 create function merger_handoff.offer(item jsonb, pending_limit integer)
@@ -69,7 +73,15 @@ begin
         end if;
         return 'conflict';
     end if;
-    if (select count(*) from review where disposition is null) >= pending_limit then
+    if not exists (select from publisher where singleton and admit_until > clock_timestamp()) then
+        return 'closed';
+    end if;
+    if exists (select from attempt a join lateral jsonb_to_recordset(a.members) m(id bigint) on true
+        join review r on r.id = m.id where r.path = incoming.path and incoming.pr < r.pr) then
+        return 'closed';
+    end if;
+    if ((select count(*) from review where disposition is null) >= pending_limit or
+        (select count(*) from credit where acknowledged_at is null) >= 256) then
         return 'full';
     end if;
     insert into review (pr, head, checked_base, policy_tree, blob, path, mode, queue_row)
@@ -77,6 +89,15 @@ begin
             incoming.blob, incoming.path, incoming.mode, incoming.queue_row);
     return 'acknowledged';
 end;
+$$;
+
+create function merger_handoff.admission(window_end timestamptz)
+returns boolean language sql set search_path = merger_handoff, pg_catalog as $$
+    with changed as (
+        update publisher set admit_until = case when window_end is not null
+            then least(window_end, clock_timestamp() + interval '75 seconds') end where singleton
+        returning singleton
+    ) select exists(select from changed);
 $$;
 
 -- Absence and a failed read have different meanings. Read the exact head and
@@ -97,6 +118,32 @@ $$;
 create function merger_handoff.waiting()
 returns setof merger_handoff.review language sql stable set search_path = merger_handoff, pg_catalog as $$
     select * from review where disposition is null order by pr, id;
+$$;
+
+create function merger_handoff.replay()
+returns setof merger_handoff.review language sql stable set search_path = merger_handoff, pg_catalog as $$
+    select * from review where disposition is null or disposition = 'retry' order by pr, id;
+$$;
+
+-- The original row and its path stay in storage for cold recovery. Release
+-- only after the ordinary journal has a local copy, and never during a push.
+create function merger_handoff.return_to_review(items bigint[])
+returns boolean language plpgsql set search_path = merger_handoff, pg_catalog as $$
+begin
+    perform 1 from publisher where singleton for update;
+    if exists (select from attempt) then
+        return false;
+    end if;
+    update review set disposition = 'retry' where id = any(items) and disposition is null;
+    return true;
+end;
+$$;
+
+create function merger_handoff.completed()
+returns table (pr integer, head merger_handoff.oid, merge merger_handoff.oid, queue_row text)
+language sql stable set search_path = merger_handoff, pg_catalog as $$
+    select r.pr, r.head, c.merge, r.queue_row from review r join credit c on c.review_id = r.id
+    order by r.id;
 $$;
 
 create function merger_handoff.pending(batch_width integer)
@@ -180,6 +227,34 @@ begin
     update publisher set settled_at = clock_timestamp() where singleton;
     return true;
 end;
+$$;
+
+create index credit_waiting on merger_handoff.credit (next_attempt_at, review_id)
+    where acknowledged_at is null;
+
+create function merger_handoff.claim_credit(token uuid, batch_size integer)
+returns table (id bigint, pr integer, head merger_handoff.oid, merge merger_handoff.oid)
+language sql set search_path = merger_handoff, pg_catalog as $$
+    with selected as (
+        select c.review_id from credit c
+        where c.acknowledged_at is null and c.next_attempt_at <= statement_timestamp()
+        order by c.next_attempt_at, c.review_id
+        limit greatest(0, least(batch_size, 32)) for update skip locked
+    ), claimed as (
+        update credit c set claim = token, next_attempt_at = statement_timestamp() + interval '5 minutes'
+        from selected s where c.review_id = s.review_id and token is not null
+        returning c.review_id, c.merge
+    )
+    select r.id, r.pr, r.head, c.merge from claimed c join review r on r.id = c.review_id order by r.id;
+$$;
+
+create function merger_handoff.acknowledge_credit(item_id bigint, token uuid)
+returns boolean language sql set search_path = merger_handoff, pg_catalog as $$
+    with settled as (
+        update credit set acknowledged_at = clock_timestamp(), claim = null
+        where review_id = item_id and claim = token and acknowledged_at is null
+        returning review_id
+    ) select exists(select from settled);
 $$;
 
 create function merger_handoff.cooled_down()

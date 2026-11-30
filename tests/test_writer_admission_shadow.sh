@@ -8,7 +8,7 @@ export ROOT="$fixture" GITHUB_WORKSPACE="$fixture" REPO=fixture/repository
 export MERGER_V2=1 MERGER_V3=1 OMA_ORDER_MODE=use
 cd "$fixture"
 mkdir -p base_1/{tools,data,statements,reductions,content/proposals} base/.github done spool remerge batch/b19-check
-cp "$repo"/tools/{verdict_one.sh,writer_admission.py,merger_turn.py,lint.py} base_1/tools/
+cp "$repo"/tools/{verdict_one.sh,writer_admission.py,merger_turn.py,merger_spacing.sh,lint.py} base_1/tools/
 : > base_1/tools/merge_by_git
 cat > base_1/tools/git_merge.sh <<'SCRIPT'
 printf '%s %s %s %s\n' "$PR" "$HEAD_SHA" "$FPATH" "$MODE" >> "$ROOT/merged.txt"
@@ -99,7 +99,9 @@ SCRIPT
   chmod +x bin/psql
   export PATH="$fixture/bin:$PATH"
   echo 'use 1 4102444800' > base/.github/merger-dedicated-writer
-  touch writer-publisher-ready
+  echo 4102444800 > writer-publisher-ready
+  touch writer-has-claims
+  "$REAL_PSQL" -XAtq -c "select merger_handoff.admission(to_timestamp(4102444800))" >/dev/null
   reserve_merger_turn "$row" b19-check.3
   (set +e; ordered_verdict b19-check "$head" 3 url 0 1 success 'batch #19' batch) & worker=$!
   exec {ORDER_FD}>&-

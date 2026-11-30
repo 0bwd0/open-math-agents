@@ -6,6 +6,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 OID = re.compile(r'[0-9a-f]{40}')
 PATH = re.compile(r"(proofs|statements|reductions)/[A-Za-z0-9_.'-]+\.lean")
@@ -51,9 +53,36 @@ def checked_request(work, row_file, pr, head, path, mode, lint_file):
                 blob=blob, path=path, mode=mode, queue_row=row)
 
 
+def database_environment():
+    env = dict(os.environ, PGCONNECT_TIMEOUT='3')
+    url = env.pop('OMA_WRITER_PG_URL', '')
+    if not url:
+        return env  # Local isolated test fixture.
+    parts = urlsplit(url)
+    parameters = parse_qsl(parts.query, strict_parsing=True, keep_blank_values=True)
+    options = dict(parameters)
+    if (parts.scheme not in ('postgresql', 'postgres') or not parts.hostname or not parts.username
+            or not parts.password or not parts.path.startswith('/') or not parts.path[1:]
+            or parts.fragment or len(parameters) != len(options) or set(options) - {'sslmode'}
+            or options.get('sslmode', 'verify-full') not in ('require', 'verify-full')):
+        raise ValueError('invalid dedicated writer database URL')
+    # libpq accepts native connection fields through the child's environment.
+    # Keep credentials out of argv and require a verified TLS endpoint.
+    for key in list(env):
+        if key.startswith('PG') and key != 'PGCONNECT_TIMEOUT':
+            del env[key]
+    database = unquote(parts.path[1:])
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+', database):
+        raise ValueError('invalid dedicated writer database name')
+    env.update(PGHOST=parts.hostname, PGPORT=str(parts.port or 5432), PGDATABASE=database,
+               PGUSER=unquote(parts.username), PGPASSWORD=unquote(parts.password), PGSSLMODE='verify-full',
+               PGSSLROOTCERT='/etc/ssl/certs/ca-certificates.crt')
+    return env
+
+
 def store(query):
     result = subprocess.run(['psql', '-XAtq', '-v', 'ON_ERROR_STOP=1'],
-                            input=query + '\n', env=dict(os.environ, PGCONNECT_TIMEOUT='3'),
+                            input=query + '\n', env=database_environment(),
                             capture_output=True, text=True, timeout=8)
     if result.returncode:
         raise RuntimeError('durable acknowledgement could not be confirmed')
@@ -71,7 +100,7 @@ def offer(request, limit):
     wire = literal(json.dumps(request, separators=(',', ':')))
     status = store('SET synchronous_commit = on;\n'
                    f'SELECT merger_handoff.offer({wire}::jsonb, {limit});')
-    if status not in ('acknowledged', 'full', 'conflict', 'merged', 'retry'):
+    if status not in ('acknowledged', 'full', 'conflict', 'merged', 'retry', 'closed'):
         raise RuntimeError('invalid durable acknowledgement')
     return status
 
@@ -88,8 +117,10 @@ def review_state(pr, head, path=None):
     return status
 
 
-def waiting():
-    output = store('SELECT row_to_json(r) FROM merger_handoff.waiting() r;')
+def saved_requests(source='waiting'):
+    if source not in ('waiting', 'replay', 'completed'):
+        raise ValueError('unknown durable view')
+    output = store(f'SELECT row_to_json(r) FROM merger_handoff.{source}() r;')
     reviews = [json.loads(line) for line in output.splitlines()]
     for row in reviews:
         fields = row['queue_row'].split('\t')
@@ -97,33 +128,73 @@ def waiting():
                 or type(row['pr']) is not int or not 0 < row['pr'] < 10**9
                 or '\n' in row['queue_row'] or '\r' in row['queue_row']
                 or not re.fullmatch(r'[1-9][0-9]*', fields[2]) or fields[1] != row['head']
-                or not OID.fullmatch(row['head']) or not PATH.fullmatch(row['path'])):
+                or not OID.fullmatch(row['head'])
+                or (not OID.fullmatch(row['merge']) if source == 'completed' else not PATH.fullmatch(row['path']))):
             raise ValueError('invalid original row in the durable review store')
     return reviews
 
 
+def waiting():
+    return saved_requests()
+
+
+def write(destination, content):
+    with tempfile.NamedTemporaryFile(dir=destination.parent, prefix='.' + destination.name + '.',
+                                     mode='w', encoding='utf-8', delete=False) as out:
+        out.write(content)
+    Path(out.name).replace(destination)
+
+
+def run_key(row):
+    run, _, attempt, *_ = row['queue_row'].split('\t')
+    return f'{run}.{attempt}'
+
+
+def restore_request(root, row):
+    key = run_key(row)
+    turn = root / 'writer-turns' / key
+    original = root / 'review-rows' / key
+    if original.exists() and original.read_text() != row['queue_row'] + '\n':
+        raise ValueError('durable request and saved queue row disagree')
+    if not original.exists():
+        write(original, row['queue_row'] + '\n')
+    turn.parent.mkdir(exist_ok=True)
+    write(turn, f"{row['pr']}\t{row['path']}\n")
+
+
+def restore_completed(root):
+    for row in saved_requests('completed'):
+        key = run_key(row)
+        exact = root / 'done' / f"pr.{row['pr']}.{row['head']}"
+        # Record the decision before retiring recovery inputs. The DB remains
+        # the authority if the runner dies before saving its next checkpoint.
+        if not exact.exists():
+            now = int(time.time())
+            with (root / 'writer-decisions.log').open('a') as log:
+                log.write(f"{now} {row['pr']} {row['head']} {row['merge']}\n")
+            exact.touch()
+            with (root / 'verdicts.log').open('a') as log:
+                log.write(f"{now} {row['pr']}\n")
+        (root / 'done' / key).touch()
+        (root / 'review-rows' / key).unlink(missing_ok=True)
+        (root / 'writer-turns' / key).unlink(missing_ok=True)
+
+
 def snapshot(root, restore=False):
     """Publish dispatch hints. A cold start also reconstructs the saved inputs."""
-    def write(destination, content):
-        with tempfile.NamedTemporaryFile(dir=destination.parent, prefix='.' + destination.name + '.',
-                                         mode='w', encoding='utf-8', delete=False) as out:
-            out.write(content)
-        Path(out.name).replace(destination)
+    if restore:
+        restore_completed(root)
+        for row in saved_requests('replay'):
+            key = run_key(row)
+            if (row['disposition'] == 'retry' and
+                    ((root / 'done' / key).exists() or (root / 'done' / f"pr.{row['pr']}.{row['head']}").exists())):
+                (root / 'writer-turns' / key).unlink(missing_ok=True)
+                continue
+            restore_request(root, row)
 
     hints = []
     for row in waiting():
-        run, _, attempt, *_ = row['queue_row'].split('\t')
-        key = f'{run}.{attempt}'
-        hints.append(f"{row['pr']}.{row['head']}\t{key}\n")
-        if restore:
-            turn = root / 'writer-turns' / key
-            turn.parent.mkdir(exist_ok=True)
-            write(turn, f"{row['pr']}\t{row['path']}\n")
-            original = root / 'review-rows' / key
-            if original.exists() and original.read_text() != row['queue_row'] + '\n':
-                raise ValueError('durable request and saved queue row disagree')
-            if not original.exists():
-                write(original, row['queue_row'] + '\n')
+        hints.append(f"{row['pr']}.{row['head']}\t{run_key(row)}\n")
     write(root / 'writer-pending.tsv', ''.join(hints))
 
 

@@ -21,6 +21,7 @@ MAX_TRIAL_SLOTS=56
 # Every GitHub call has a time limit: one call that never answers must not stall all verdicts.
 GH_BIN="$(type -P gh)"; export GH_BIN
 ROOT="$PWD"; mkdir -p "$ROOT/done" "$ROOT/remerge"
+WRITER_PID=""; WRITER_CREDIT_PID=""; LAST_WRITER_CREDIT=0
 # API calls use the GitHub App's installation token when the App is set up (secrets OMA_APP_ID and
 # OMA_APP_PRIVATE_KEY: its own budget, 15,000 calls an hour, apart from GITHUB_TOKEN's, which check-proof and the
 # batch checker share), else GITHUB_TOKEN. Git pushes always use the checkout's GITHUB_TOKEN (a push made with an App
@@ -187,7 +188,10 @@ state_save() {
   date -u +%s > "$D/saved" || return 1
   tail -n 400 "$ROOT/vlog.txt" > "$D/vlog.txt" 2>/dev/null || : > "$D/vlog.txt"
   { tail -n 40 "$ROOT/merger_out.txt" 2>/dev/null; } > "$D/status.txt"
-  T=$(for F in queue.tsv done.list remerge.tsv rejected.txt credit_retry.txt writer-receipt.cursor writer-turns.tsv saved vlog.txt status.txt; do
+  if [[ -f "$ROOT/writer-decisions.log" ]]; then
+    tail -n 2048 "$ROOT/writer-decisions.log" > "$D/writer-decisions.log" || return 1
+  else : > "$D/writer-decisions.log" || return 1; fi
+  T=$(for F in queue.tsv done.list remerge.tsv rejected.txt credit_retry.txt writer-receipt.cursor writer-turns.tsv saved vlog.txt status.txt writer-decisions.log; do
         printf '100644 blob %s\t%s\n' "$($G hash-object -w "$D/$F")" "$F"; done | $G mktree) || return 0
   C=$($G -c user.name=oma-merger -c user.email=oma-merger@users.noreply.github.com commit-tree "$T" -m "merger state") || return 0
   timeout 60 $G push -q --force origin "$C:refs/heads/merger-state" 2>/dev/null && echo "merger: state saved ($(wc -l < "$D/queue.tsv") queued)"
@@ -210,7 +214,7 @@ state_load() {  # a new merger (not a restart in place): what the previous one l
   [ $(( $(date -u +%s) - S )) -lt 43200 ] || { echo "merger: saved state too old, ignored"; return 0; }
   D=$(mktemp -d "$ROOT/state-load.XXXXXXXX") || return 1
   files=$($G ls-tree --name-only "$ref") || return 1
-  for F in queue.tsv done.list remerge.tsv rejected.txt credit_retry.txt writer-receipt.cursor writer-turns.tsv; do
+  for F in queue.tsv done.list remerge.tsv rejected.txt credit_retry.txt writer-receipt.cursor writer-turns.tsv writer-decisions.log; do
     if grep -Fqx "$F" <<< "$files"; then $G show "$ref:$F" > "$D/$F" || return 1
     elif [[ $F == queue.tsv || $F == done.list ]]; then return 1
     else : > "$D/$F" || return 1; fi   # older checkpoints predate some of the retry files
@@ -224,6 +228,9 @@ state_load() {  # a new merger (not a restart in place): what the previous one l
     if [[ "$F" =~ ^[0-9]+$ && "$N" =~ ^[0-9]+$ ]]; then echo "$N" > "$ROOT/remerge/$F" || return 1; fi
   done < "$D/remerge.tsv"
   cat "$D/rejected.txt" >> "$ROOT/rejected.txt" && cat "$D/credit_retry.txt" >> "$CREDIT_RETRY_FILE" || return 1
+  if [[ -s "$D/writer-decisions.log" ]]; then
+    mv "$D/writer-decisions.log" "$ROOT/writer-decisions.log" || return 1
+  fi
   if [[ -s "$D/writer-receipt.cursor" ]]; then
     mv "$D/writer-receipt.cursor" "$ROOT/writer-receipt.cursor" || return 1
   fi
@@ -575,8 +582,14 @@ verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot
     [ "$RM" = 0 ] && RM=1
   fi
   if [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 ]]; then
-    local durable
-    durable=$(python3 -I "$B/tools/writer_admission.py" state "$PR" "$SHA") || return 1
+    local durable pr_record="$ORDER_ROWS/.pr/$ID.$ATT"
+    mkdir -p "$ORDER_ROWS/.pr" && printf '%s\n' "$PR" > "$pr_record.tmp" &&
+      mv "$pr_record.tmp" "$pr_record" || return 1
+    if [[ -e "$ROOT/writer-has-claims" || -e "$ROOT/writer-block-main" ]]; then
+      durable=$(python3 -I "$B/tools/writer_admission.py" state "$PR" "$SHA") || return 1
+    else
+      durable=ordinary
+    fi
     case "$durable" in
       pending) ORDER_RETRY=1; return 0 ;;
       merged) touch "$ROOT/done/pr.$PR.$SHA" || return 1; return 0 ;;
@@ -631,6 +644,17 @@ verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot
   git -C "$B" clean -fdq -- proofs reductions statements 2>/dev/null || true
 }
 refresh
+if [[ -n ${OMA_WRITER_PG_URL:-} ]]; then
+  # Installing a secret alone must leave the ordinary merger running. After
+  # the first trial, the ownership ref keeps recovery mandatory on successors.
+  WRITER_OWNER=
+  if ! WRITER_OWNER=$(timeout -k 3 20 git -C "$ROOT/base" ls-remote --refs origin refs/heads/merger-writer-owner); then
+    echo 'merger: cannot determine previous writer ownership' >&2; exit 1
+  fi
+  if [[ -n $WRITER_OWNER ]] || grep -qE '^use ' "$ROOT/base/.github/merger-dedicated-writer" 2>/dev/null; then
+    export OMA_DEDICATED_WRITER_STORE=1
+  fi
+fi
 if [[ -z ${MERGER_RESUME:-} ]]; then
   state_load || { echo "merger: checkpoint restore failed, leaving saved state intact" >&2; exit 1; }
   # A previous runner can have published after its last checkpoint. Start the
@@ -638,6 +662,17 @@ if [[ -z ${MERGER_RESUME:-} ]]; then
   if [[ -r "$ROOT/base/.github/merger-writer-handoff" || -s "$ROOT/writer-receipt.cursor" ]]; then
     date +%s > /tmp/oma-last-group-push || exit 1
   fi
+fi
+if [[ -n ${OMA_WRITER_PG_URL:-} && ${OMA_DEDICATED_WRITER_STORE:-} == 1 ]]; then
+  command -v psql >/dev/null || { echo 'merger: durable writer requires psql' >&2; exit 1; }
+  export OMA_WRITER_SPACING=1
+  # On cold takeover the old runner has ended. Cover a late transport and
+  # keep fallback closed until the durable attempt has been inspected.
+  if [[ -z ${MERGER_RESUME:-} ]]; then
+    date +%s > /tmp/oma-last-group-push || exit 1
+  fi
+  touch "$ROOT/writer-block-main" || exit 1
+  rm -f "$ROOT/writer-publisher-ready" "$ROOT/writer-stop" "$ROOT/writer-next-push"
 fi
 if [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 ]]; then
   python3 -I "$ROOT/base/tools/writer_admission.py" restore "$ROOT" || exit 1
@@ -650,6 +685,29 @@ HAVE=$(ls -d "$ROOT"/base_* 2>/dev/null | wc -l); FREE=$(review_disk_free) || FR
 MAXS=$(( (${FREE:-0} + HAVE * SZ - 3072) / SZ )); [ "$MAXS" -lt 1 ] && MAXS=1
 [ "$SLOTS" -gt "$MAXS" ] && { echo "merger: disk for $MAXS slots only (copy of main ${SZ} MB, ${FREE} MB free)"; SLOTS=$MAXS; }
 echo "merger: $SLOTS slots"
+start_durable_writer() {
+  local dir="$ROOT/writer-private" tmp
+  [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 && -n ${OMA_WRITER_PG_URL:-} ]] || return 0
+  if [[ ! -d $dir/base/.git ]]; then
+    review_disk_fits "$SZ" || return 1
+    tmp=$(mktemp -d "$ROOT/writer-copy.XXXXXXXX") || return 1
+    if ! ( flock -s -w 20 7 && cp -a "$ROOT/base" "$tmp/base" ) 7>>"$ROOT/base.lock" || ! mv "$tmp" "$dir"; then
+      rm -rf -- "$tmp"; return 1
+    fi
+  fi
+  # The store connection belongs to the trusted merger and its verdicts only.
+  # This publisher process has private refs, index, tree and scratch files.
+  python3 -I "$ROOT/base/tools/writer_publish.py" "$ROOT" "$ORDER_DIR" "$dir/base" "$REPO" "$END" \
+    >> "$ROOT/merger_out.txt" 2>&1 &
+  WRITER_PID=$!
+}
+stop_durable_writer() {
+  [[ -n $WRITER_PID ]] || return 0
+  touch "$ROOT/writer-stop" || return 1
+  rm -f "$ROOT/writer-publisher-ready"
+  wait "$WRITER_PID" || true
+  if [[ -n $WRITER_CREDIT_PID ]]; then wait "$WRITER_CREDIT_PID" || true; fi
+}
 LLID="$$-$(date +%s%N)"; echo "$LLID" > "$ROOT/ledger_loop.id"; bash "$ROOT/base/tools/ledger_post.sh" loop "$LLID" & LLOOP=$!
 SPOOL="$ROOT/spool"; mkdir -p "$SPOOL"; touch watch.txt pending.txt
 spool() { local F="$SPOOL/.c.$BASHPID.$(date +%s%N)"; cat > "$F"; [ -s "$F" ] && mv "$F" "${F/\/.c./\/c.}" || rm -f "$F"; }
@@ -802,7 +860,8 @@ slow_poll() {
     # requests, so the pass had not run since 27 Nov and ~470 labelled pull requests waited for nobody)
     read -r REM _ < <(remaining)
     BACKLOG_EVERY=900; [ -s queue.tsv ] && BACKLOG_EVERY=3600
-    if { [ -z "$BPID" ] || ! kill -0 "$BPID" 2>/dev/null; } && [ $(( NOW - LAST_BACKLOG )) -ge $BACKLOG_EVERY ] &&
+    if [[ ! -e "$ROOT/writer-has-claims" && ! -e "$ROOT/writer-block-main" ]] &&
+       { [ -z "$BPID" ] || ! kill -0 "$BPID" 2>/dev/null; } && [ $(( NOW - LAST_BACKLOG )) -ge $BACKLOG_EVERY ] &&
        [ $(( NOW - LAST_BACKLOG_COPY )) -ge 60 ] && [ "${REM:-0}" -gt 1500 ]; then
       LAST_BACKLOG_COPY=$NOW; B="$ROOT/backlog"
       if ( flock -w 300 7 && rm -rf "$B" && review_disk_fits "$SZ" &&
@@ -834,14 +893,30 @@ stop_pollers() { kill "$FPID" "$SPPID" "$PNPID" 2>/dev/null; wait "$FPID" "$SPPI
 mapfile -t QL < <(awk 'NF' queue.tsv); QI=0; LAST_MERGE=0; LAST_QSAVE=0
 while [ "$(date -u +%s)" -lt "$END" ]; do
   NOW=$(date -u +%s)
+  if [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 && -n ${OMA_WRITER_PG_URL:-} ]]; then
+    if [[ -z $WRITER_PID ]] || ! kill -0 "$WRITER_PID" 2>/dev/null; then
+      if (( NOW >= ${WRITER_RESTART_AFTER:-0} )); then
+        WRITER_RESTART_AFTER=$(( NOW + 30 ))
+        start_durable_writer || echo 'merger: durable writer checkout is unavailable' >&2
+      fi
+    fi
+    if [[ ! -e "$ROOT/budget_low" ]] && (( NOW - LAST_WRITER_CREDIT >= 20 )) &&
+       { [[ -z $WRITER_CREDIT_PID ]] || ! kill -0 "$WRITER_CREDIT_PID" 2>/dev/null; }; then
+      LAST_WRITER_CREDIT=$NOW
+      timeout -k 3 130 python3 -I "$ROOT/base/tools/writer_credit.py" "$ROOT" >> "$ROOT/merger_out.txt" 2>&1 &
+      WRITER_CREDIT_PID=$!
+    fi
+  fi
   if [ $(( NOW - LAST_REFRESH )) -ge 120 ]; then
     LAST_REFRESH=$NOW; refresh
     TKO=$(cat base/tools/merger_takeover 2>/dev/null | tr -cd '0-9')
     if [ -n "$TKO" ] && [ "$START" -lt "$TKO" ] && [ -n "${GITHUB_RUN_ID:-}" ]; then
       echo "merger: takeover asked on main: handing over to the newer job"; break
     fi
-    if [ "$(sha1sum "$SELF" | cut -d' ' -f1)" != "$SELF_SHA" ]; then
-      echo "merger: new version on main, restarting in place"; stop_pollers; wait_slots
+    if [ "$(sha1sum "$SELF" | cut -d' ' -f1)" != "$SELF_SHA" ] ||
+       { [[ -n ${OMA_WRITER_PG_URL:-} && ${OMA_DEDICATED_WRITER_STORE:-} != 1 ]] &&
+         grep -qE '^use ' "$ROOT/base/.github/merger-dedicated-writer" 2>/dev/null; }; then
+      echo "merger: new version on main, restarting in place"; stop_pollers; stop_durable_writer; wait_slots
       printf '%s\n' "${QL[@]:$QI}" | awk 'NF' > queue.tsv
       export MERGER_RESUME=1 MERGER_START=$START MERGER_END=$END MERGER_BPID="" MERGER_LAST_BACKLOG=$NOW MERGER_INITIAL_BACK=$INITIAL_BACK
       exec bash "$SELF"
@@ -891,7 +966,7 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
     if [ -n "${SPID[$i]:-}" ] && kill -0 "${SPID[$i]}" 2>/dev/null; then continue; fi
     [ -n "${SPID[$i]:-}" ] && wait "${SPID[$i]}" 2>/dev/null; SPID[$i]=""
     if [[ -n ${SLOT_TICKET[$i]:-} ]]; then
-      rm -f -- "${SLOT_TICKET[$i]}" "${SLOT_TICKET[$i]}.path" "${SLOT_TICKET[$i]}.path.tmp"
+      rm -f -- "${SLOT_TICKET[$i]}" "${SLOT_TICKET[$i]}.path" "${SLOT_TICKET[$i]}.path.tmp" "${SLOT_TICKET[$i]}.row"
     fi
     unset "SLOT_HEADS[$i]" "SLOT_TICKET[$i]" "SLOT_ROW[$i]" "SLOT_FAST[$i]"
     (( QI < ${#QL[@]} && NOW >= ORDER_ADMIT_AFTER )) && can_admit_review_slot "$i" || continue
@@ -911,12 +986,13 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
     if ! reserve_merger_turn "$ROW" "$ID.$ATT"; then
       # A worker without a saved row could disappear on failure or handover.
       QI=$((QI - 1)); ORDER_ADMIT_AFTER=$((NOW + 30))
+      if [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 ]]; then ORDER_ADMIT_AFTER=$((NOW + 2)); fi
       echo "$(date -u +%H:%M:%S) review admission deferred: unable to save the queue row" >> "$ROOT/merger_out.txt"
       break
     fi
     if ! touch "done/$ID.$ATT"; then
       exec {ORDER_FD}>&-
-      rm -f -- "$OMA_ORDER_TICKET"
+      rm -f -- "$OMA_ORDER_TICKET" "$OMA_ORDER_TICKET.row"
       QI=$((QI - 1)); ORDER_ADMIT_AFTER=$((NOW + 30))
       echo "$(date -u +%H:%M:%S) review admission deferred: unable to mark the run in progress" >> "$ROOT/merger_out.txt"
       break
@@ -943,7 +1019,7 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
   if [ $(( NOW - LAST_QSAVE )) -ge 30 ]; then LAST_QSAVE=$NOW; printf '%s\n' "${QL[@]:$QI}" | awk 'NF' > queue.tmp && mv queue.tmp queue.tsv; fi
   sleep 1
 done
-stop_pollers; wait_slots; printf '%s\n' "${QL[@]:$QI}" | awk 'NF' > queue.tsv; state_save
+stop_pollers; stop_durable_writer; wait_slots; printf '%s\n' "${QL[@]:$QI}" | awk 'NF' > queue.tsv; state_save
 echo stop > "$ROOT/ledger_loop.id"; kill "$LLOOP" 2>/dev/null; bash "$ROOT/base/tools/ledger_post.sh" once   # last lines
 wait
 echo "merger: time is up; the next scheduled run takes over"

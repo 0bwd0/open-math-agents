@@ -4,6 +4,13 @@
 # Needs: GH_TOKEN REPO RUN_URL RUN_ID RUN_ATTEMPT HEAD_SHA [OMA_SITE]; the current directory holds artifact/ (the run's
 # verdict artifact) and base/ (main, with tools/ and data/).
 set -euo pipefail
+if [[ -r base/tools/merger_spacing.sh ]]; then
+  source base/tools/merger_spacing.sh
+elif [[ ${OMA_WRITER_SPACING:-} == 1 ]]; then
+  exit 1
+else
+  writer_api_merge() { gh "$@"; }
+fi
 T0=$(date +%s); TL=""; tick() { TL="$TL $1=$(( $(date +%s) - T0 ))"; }
 trap 'tick end; echo "Tphases=${TL# }"' EXIT
 # Comments and labels go through REST: the GraphQL budget of GITHUB_TOKEN (about 1,000 points an hour for the whole
@@ -132,13 +139,22 @@ trusted_lint() {
 # Its verdict on kind and polarity replaces whatever the untrusted artifact claimed.
 tick decide
 writer_admission_mode() {
-  local control="${GITHUB_WORKSPACE:-}/base/.github/merger-dedicated-writer" mode slots expiry extra
+  local control="${GITHUB_WORKSPACE:-}/base/.github/merger-dedicated-writer" mode slots expiry width extra grant now
   local slot=${PWD##*/work_}
   [[ -n ${OMA_ORDER_TICKET:-} && -n ${OMA_ORDER_ROW:-} && -n ${GITHUB_WORKSPACE:-} &&
      ${OMA_ORDER_MODE:-off} == use && $slot =~ ^[1-9][0-9]*$ && -r $control ]] || return 1
-  read -r mode slots expiry extra < "$control" || return 1
-  [[ ( $mode == shadow || ( $mode == use && ${OMA_DEDICATED_WRITER_STORE:-} == 1 && -f $GITHUB_WORKSPACE/writer-publisher-ready ) ) && $slots =~ ^[1-9][0-9]?$ && $expiry =~ ^[1-9][0-9]{9}$ && -z $extra ]] &&
-    (( slot <= slots && ${EPOCHSECONDS:-$(date -u +%s)} < expiry )) || return 1
+  read -r mode slots expiry width extra < "$control" || return 1
+  now=${EPOCHSECONDS:-$(date -u +%s)}
+  [[ $slots =~ ^[1-9][0-9]?$ && $expiry =~ ^[1-9][0-9]{9}$ && -z $extra ]] &&
+    (( slot <= slots && now < expiry )) || return 1
+  case "$mode" in
+    shadow) [[ -z $width ]] || return 1 ;;
+    use)
+      [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 && ${width:-32} =~ ^(32|48|64)$ ]] &&
+        read -r grant < "$GITHUB_WORKSPACE/writer-publisher-ready" &&
+        [[ $grant =~ ^[1-9][0-9]{9}$ ]] && (( now < grant )) || return 1 ;;
+    *) return 1 ;;
+  esac
   printf "%s\n" "$mode"
 }
 WRITER_ADMISSION=""
@@ -203,7 +219,8 @@ case "$VERDICT" in
       echo "waiting for an older checked writer on $FPATH"
       exit 1
     fi
-    if [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 ]]; then
+    if [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 &&
+          ( -e $GITHUB_WORKSPACE/writer-has-claims || -e $GITHUB_WORKSPACE/writer-block-main || -n $WRITER_ADMISSION ) ]]; then
       # An unconfirmed offer may have committed. Keep the original row and
       # its existing file turn until the publisher or ordinary retry settles it.
       writer_state=$(python3 -I base/tools/writer_admission.py state "$PR" "$HEAD_SHA" "$FPATH") || exit 1
@@ -214,6 +231,9 @@ case "$VERDICT" in
         ordinary) ;;
         *) exit 1 ;;
       esac
+    fi
+    if [[ -n $WRITER_ADMISSION && $(writer_admission_mode) != "$WRITER_ADMISSION" && $WRITER_ADMISSION == use ]]; then
+      exit 1
     fi
     if [[ -n $WRITER_ADMISSION && $(writer_admission_mode) == "$WRITER_ADMISSION" ]] &&
         jq -e '.draft == false' pr.json >/dev/null; then
@@ -235,7 +255,8 @@ case "$VERDICT" in
         case "$status" in
           acknowledged|conflict) touch writer-pending.flag; tick admissionpending; exit 0 ;;
           merged) tick admissionmerged; exit 0 ;;
-          full|retry) ;;  # A complete reply proves there is no unresolved offer for this head.
+        closed|full) exit 1 ;;  # Keep the original row retryable while admission is paused.
+        retry) ;;      # This head was transferred to the ordinary review journal.
           *) exit 1 ;;
         esac
       fi
@@ -284,9 +305,13 @@ case "$VERDICT" in
       for TRY in 1 2 3 4 5 6 7 8; do
                 # REST first (its answer carries the merge commit and it spares the small GraphQL budget); when it answers
         # "Resource not accessible by integration", as it does for many of these pull requests, gh pr merge (GraphQL).
-        if OUT="$(gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=squash -f sha="$HEAD_SHA" 2>&1)"; then
+        HTTP_RC=0
+        if OUT="$(writer_api_merge api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=squash -f sha="$HEAD_SHA" 2>&1)"; then
           MERGED=1; MERGE_SHA="$(printf '%s' "$OUT" | jq -r '.sha // empty' 2>/dev/null || true)"; break
-        elif printf '%s' "$OUT" | grep -q "not accessible by integration" && OUT="$(gh pr merge "$PR" --repo "$REPO" --squash --match-head-commit "$HEAD_SHA" 2>&1)"; then
+        else HTTP_RC=$?; fi
+        if [[ $HTTP_RC == 75 ]]; then exit 1; fi
+        if printf '%s' "$OUT" | grep -q "not accessible by integration" &&
+           OUT="$(writer_api_merge pr merge "$PR" --repo "$REPO" --squash --match-head-commit "$HEAD_SHA" 2>&1)"; then
           # the squash commit's sha from git (no API call; the REST answer can lag behind a GraphQL merge)
           MERGE_SHA="$(git -C base fetch -q --depth 100 origin main 2>/dev/null && git -C base log -100 --format='%H %s' FETCH_HEAD | grep -m1 -E " \(#$PR\)\$" | cut -d' ' -f1 || true)"
           MERGED=1; break

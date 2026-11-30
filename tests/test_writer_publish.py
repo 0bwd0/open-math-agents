@@ -1,10 +1,12 @@
 """Exercise the dedicated publisher against a disposable remote."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+import time
 import unittest
 from unittest.mock import patch
 
@@ -55,6 +57,23 @@ class PublisherTest(unittest.TestCase):
                                   blob=self.git('rev-parse', f'{head}:{path}')))
         self.git('switch', '-q', 'main')
 
+    def setup_handoff(self):
+        shared = self.root / 'base/.github'
+        shared.mkdir()
+        (self.root / 'done').mkdir()
+        (self.root / 'review-rows').mkdir()
+        order = self.root / 'order'
+        order.mkdir()
+        deadline = int(time.time()) + 300
+        (shared / 'merger-dedicated-writer').write_text(f'use 8 {deadline} 32\n')
+        (shared / 'merger-review-order').write_text(f'use {deadline}\n')
+        private = self.root / 'publisher/base'
+        shutil.copytree(self.repo, private)
+        for row in self.rows:
+            row['queue_row'] = f"{100+row['pr']}\t{row['head']}\t1\turl\ttime\tsuccess\tcheck-proof #{row['pr']}"
+            self.git('push', '-q', 'origin', f"{row['head']}:refs/pull/{row['pr']}/head")
+        return private, order, deadline
+
     def git(self, *args, **kwargs):
         return writer.git(self.repo, *args, **kwargs)
 
@@ -103,6 +122,92 @@ class PublisherTest(unittest.TestCase):
         (self.repo / 'data/catalog.json').write_text('{}')
         with self.assertRaisesRegex(ValueError, 'clean checkout'):
             self.prepare()
+
+    def test_ordinary_turn_blocks_only_its_own_file(self):
+        _, order, _ = self.setup_handoff()
+        older = order / '0001.lock'
+        older.touch()
+        older.with_suffix('.lock.row').write_text('80.1\n')
+        older.with_suffix('.lock.path').write_text('proofs/known2.lean\n')
+        pr_dir = self.root / 'review-rows/.pr'
+        pr_dir.mkdir()
+        (pr_dir / '80.1').write_text('1\n')
+        (pr_dir.parent / '80.1').write_text(f"80\t{'a'*40}\t1\turl\ttime\tsuccess\tcheck-proof #1\n")
+        blockers = writer.writer_blockers(self.root, order, [])
+        self.assertFalse(writer.writer_turn_clear(blockers, 2, 'proofs/known2.lean'))
+        self.assertTrue(writer.writer_turn_clear(blockers, 2, 'proofs/known3.lean'))
+        older.with_suffix('.lock.path').unlink()
+        blockers = writer.writer_blockers(self.root, order, [])
+        self.assertFalse(writer.writer_turn_clear(blockers, 2, 'proofs/known3.lean'))
+
+    @unittest.skipUnless(os.environ.get('OMA_TEST_WRITER_LIFECYCLE_DB') == '1', 'requires isolated Postgres fixture')
+    def test_process_replacement_after_lost_push_and_confirmation_reply(self):
+        private, order, deadline = self.setup_handoff()
+        from writer_admission import offer, review_state, snapshot
+
+        def transport(*args):
+            # While metadata and transport run, ordinary admission must wait.
+            with writer.exclusive(self.root / 'writer-dispatch.lock') as acquired:
+                self.assertFalse(acquired)
+            writer.git(private, *args)
+            raise subprocess.TimeoutExpired('git push', 35)
+
+        def publisher(send):
+            return writer.Publisher(self.root, order, private, self.github, deadline, self.root / 'main.lock',
+                                    self.read, lambda: True, send)
+
+        original = publisher(transport)
+        original.tick()
+        self.assertTrue((self.root / 'writer-publisher-ready').is_file())
+        for row in self.rows:
+            self.assertEqual(offer(row, 8), 'acknowledged')
+
+        real_store = writer.store
+
+        def missed_reply(sql):
+            if 'merger_handoff.confirm(' in sql:
+                raise RuntimeError('database reply unavailable')
+            return real_store(sql)
+
+        with patch.object(writer, 'store', side_effect=missed_reply):
+            with self.assertRaisesRegex(RuntimeError, 'database reply unavailable'):
+                original.tick()
+        self.assertTrue((self.root / 'writer-block-main').exists())
+        self.assertIsNotNone(writer.current_plan())
+        self.assertFalse(list((self.root / 'done').glob('pr.*')))
+
+        # The successor inspects the actual Git receipts before permitting a
+        # second attempt or any ordinary writer to reuse the cooldown.
+        successor = publisher(lambda *_: self.fail('recovery opened transport'))
+        successor.tick()
+        self.assertIsNone(writer.current_plan())
+        self.assertEqual(real_store('SELECT merger_handoff.cooled_down();'), 'f')
+        self.assertTrue((self.root / 'writer-block-main').exists())
+        self.assertEqual(len(list((self.root / 'done').glob('pr.*'))), 3)
+        for row in self.rows:
+            self.assertEqual(review_state(row['pr'], row['head']), 'merged')
+        self.assertEqual(real_store('SELECT count(*) FROM merger_handoff.credit;'), '3')
+
+        cold = self.root / 'cold-runner'
+        (cold / 'done').mkdir(parents=True)
+        (cold / 'review-rows').mkdir()
+        snapshot(cold, restore=True)
+        self.assertEqual(len(list((cold / 'done').glob('pr.*'))), 3)
+        self.assertFalse(list((cold / 'review-rows').iterdir()))
+
+        extra = self.rows[0] | {'pr': 5, 'queue_row': self.rows[0]['queue_row'].replace('101\t', '105\t', 1)}
+        writer.admission(self.root, deadline)
+        self.assertEqual(offer(extra, 8), 'acknowledged')
+        real_store("UPDATE merger_handoff.publisher SET settled_at = now() - interval '2 minutes', attempted_at = NULL;")
+        (self.root / 'base/.github/merger-dedicated-writer').unlink()
+        successor.tick()
+        self.assertFalse((self.root / 'writer-publisher-ready').exists())
+        self.assertFalse((self.root / 'writer-block-main').exists())
+        self.assertEqual(review_state(5, extra['head'], extra['path']), 'ordinary')
+        self.assertEqual((self.root / 'review-rows/105.1').read_text(), extra['queue_row'] + '\n')
+        snapshot(cold, restore=True)
+        self.assertEqual((cold / 'review-rows/105.1').read_text(), extra['queue_row'] + '\n')
+        self.assertEqual((cold / 'writer-turns/105.1').read_text(), f"5\t{extra['path']}\n")
 
 
 if __name__ == '__main__':

@@ -6,10 +6,11 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from writer_admission import checked_request, offer, review_state, snapshot, waiting
+from writer_admission import checked_request, database_environment, offer, review_state, snapshot, waiting
 
 
 class AdmissionTest(unittest.TestCase):
@@ -81,15 +82,31 @@ class AdmissionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'lint inputs differ'):
             self.request()
 
+    def test_writer_database_requires_verified_transport(self):
+        url = 'postgresql://worker%40pool:secret%3Aencoded@writer.example:6543/dedicated?sslmode=require'
+        with patch.dict(os.environ, OMA_WRITER_PG_URL=url, PGHOSTADDR='wrong', PGSERVICE='wrong'):
+            env = database_environment()
+        self.assertNotIn('OMA_WRITER_PG_URL', env)
+        self.assertNotIn('PGHOSTADDR', env)
+        self.assertNotIn('PGSERVICE', env)
+        self.assertEqual((env['PGHOST'], env['PGPORT'], env['PGDATABASE'], env['PGUSER']),
+                         ('writer.example', '6543', 'dedicated', 'worker@pool'))
+        self.assertEqual((env['PGPASSWORD'], env['PGSSLMODE']), ('secret:encoded', 'verify-full'))
+        with patch.dict(os.environ, OMA_WRITER_PG_URL=url.replace('require', 'disable')):
+            with self.assertRaisesRegex(ValueError, 'invalid dedicated writer database URL'):
+                database_environment()
+
     @unittest.skipUnless(os.environ.get('OMA_TEST_HANDOFF_DB') == '1', 'requires isolated Postgres fixture')
     def test_committed_request_survives_lost_acknowledgement(self):
         sql = "select count(*) from merger_handoff.review where pr = 19;"
         psql = ['psql', '-XAtq', '-v', 'ON_ERROR_STOP=1']
         self.assertEqual(subprocess.check_output(psql, input=sql, text=True).strip(), '0')
         request = self.request()
+        self.assertEqual(offer(request, 2), 'closed')
+        subprocess.run(psql, input="SELECT merger_handoff.admission(now() + interval '1 minute');",
+                       text=True, check=True, stdout=subprocess.DEVNULL)
         # Only the reply is lost. The fixture forwards the exact SQL to the real database.
         import shutil
-        from unittest.mock import patch
 
         wrapper = self.work / 'psql'
         real_psql = shutil.which('psql')
@@ -117,6 +134,7 @@ class AdmissionTest(unittest.TestCase):
         self.assertEqual([r['pr'] for r in waiting()], [19, 20])
         cold = self.work / 'cold'
         (cold / 'review-rows').mkdir(parents=True)
+        (cold / 'done').mkdir()
         snapshot(cold, restore=True)
         self.assertEqual((cold / 'review-rows/50.1').read_text(), request['queue_row'] + '\n')
         self.assertEqual((cold / 'writer-turns/50.1').read_text(), f'19\t{self.path}\n')
