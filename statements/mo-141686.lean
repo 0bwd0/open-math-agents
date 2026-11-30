@@ -11,7 +11,8 @@ or an even toric grid. This theorem gives the exact answer for every ordinary
 rectangular grid with open boundaries. Each vertex is a pair of integer grid
 coordinates. Two vertices are adjacent exactly when they differ by one step
 in one coordinate. Balance refers to the usual two checkerboard color classes.
-The size counts all vertices of the selected set.
+The size counts all vertices of the selected set. The minimum and maximum
+of the two half-dimensions make the displayed formula invariant under transposition.
 
 Boris Bukh's comment on the original question describes the asymptotic
 construction using opposite checkerboard phases on two rectangular regions.
