@@ -117,9 +117,12 @@ def recover(root, now, active):
     # Keep the row until an attempt finishes; a crash at any point can replay it.
     directory = root / "review-rows"
     eligible = []
+    pending = set()
+    if os.environ.get('OMA_DEDICATED_WRITER_STORE') == '1':
+        pending = {line.split('\t', 1)[1] for line in (root / 'writer-pending.tsv').read_text().splitlines()}
     for key, row in saved_rows(directory).items():
         name = key.decode("ascii")
-        if name in active:
+        if name in active or name in pending:
             continue
         item = directory / name
         # The run title is a scheduling hint. Only the worker that resolves the

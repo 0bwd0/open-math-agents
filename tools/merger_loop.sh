@@ -574,6 +574,16 @@ verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot
     [ "$CONC" = success ] || return 0
     [ "$RM" = 0 ] && RM=1
   fi
+  if [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 ]]; then
+    local durable
+    durable=$(python3 -I "$B/tools/writer_admission.py" state "$PR" "$SHA") || return 1
+    case "$durable" in
+      pending) ORDER_RETRY=1; return 0 ;;
+      merged) touch "$ROOT/done/pr.$PR.$SHA" || return 1; return 0 ;;
+      ordinary) ;;
+      *) return 1 ;;
+    esac
+  fi
   local VT0; VT0=$(date +%s)
   ( cd "$W" && VERDICT_MODE="$MODE" RELINT="$W/relint.json" RUN_ID="$ID" RUN_ATTEMPT="$ATT" HEAD_SHA="$SHA" RUN_URL="$URL" REMERGE="$RM" \
       timeout 900 bash "$B/tools/verdict_one.sh" ) > "$W/log.txt" 2>&1
@@ -588,6 +598,11 @@ verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot
   echo "$SUM"
   # readable while the job runs (the job log is not): the last lines of each verdict go to the saved state (state_save)
   { echo "$(date -u +%H:%M:%S) $SUM"; [ "$RC" = 0 ] || tail -n 4 "$W/log.txt" | cut -c1-300 | sed 's/^/    /'; } >> "$ROOT/vlog.txt"
+  if [[ -e "$W/writer-pending.flag" ]]; then
+    ORDER_RETRY=1
+    git -C "$B" clean -fdq -- proofs reductions statements 2>/dev/null || true
+    return 0
+  fi
   [ -e "$W/stale.flag" ] && return 0
   grep -qE 'REJECTED|already on main' "$W/log.txt" && echo "$PR" >> "$ROOT/rejected.txt"
   # A rejection: verdict_one.sh writes its reason to reason.txt (the grep above only sees what it prints; the verdict
@@ -624,6 +639,11 @@ if [[ -z ${MERGER_RESUME:-} ]]; then
     date +%s > /tmp/oma-last-group-push || exit 1
   fi
 fi
+if [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 ]]; then
+  python3 -I "$ROOT/base/tools/writer_admission.py" restore "$ROOT" || exit 1
+  load_durable_writer_hints
+fi
+LAST_WRITER_SNAPSHOT=0
 # As many slots as the disk holds (each has a full copy of main), keeping 3 GB free.
 SZ=$(du -sm "$ROOT/base" 2>/dev/null | cut -f1); SZ=$(( ${SZ:-500} + 20 ))
 HAVE=$(ls -d "$ROOT"/base_* 2>/dev/null | wc -l); FREE=$(review_disk_free) || FREE=""
@@ -841,6 +861,12 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
     [ "$DROPPED" -gt 0 ] && echo "$(date -u +%H:%M:%S) queue: dropped $DROPPED duplicate check runs, ${#QL[@]} left" >> "$ROOT/merger_out.txt"
   fi
   # every free slot takes the next item at once
+  if [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 ]] && (( NOW - LAST_WRITER_SNAPSHOT >= 10 )); then
+    LAST_WRITER_SNAPSHOT=$NOW
+    if python3 -I "$ROOT/base/tools/writer_admission.py" snapshot "$ROOT"; then
+      load_durable_writer_hints
+    fi
+  fi
   review_order_mode; finish_trial_mode
   review_coalescing_mode
   if (( NOW - LAST_ORDER_RETRY >= 60 )) && [[ ! -e "$ROOT/budget_low" ]]; then
@@ -871,7 +897,7 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
     (( QI < ${#QL[@]} && NOW >= ORDER_ADMIT_AFTER )) && can_admit_review_slot "$i" || continue
     ready_review_slot "$i" || continue
     PICKED_HEAD=""; PICKED_SETTLED=0
-    if [[ "$OMA_ORDER_MODE" = use ]] || (( COALESCE_REVIEWS || ${#HELD_BATCH_ROWS[@]} )); then pick_merger_row || continue; fi
+    if [[ "$OMA_ORDER_MODE" = use ]] || (( COALESCE_REVIEWS || ${#HELD_BATCH_ROWS[@]} || ${#DURABLE_WRITER_HEADS[@]} )); then pick_merger_row || continue; fi
     ROW=${QL[$QI]}
     IFS=$'\t' read -r ID SHA ATT URL UPD CONC TITLE MODE <<< "$ROW"; QI=$((QI + 1))
     [ -e "done/$ID.$ATT" ] && continue

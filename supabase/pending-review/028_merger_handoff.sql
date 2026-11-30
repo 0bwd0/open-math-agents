@@ -10,7 +10,8 @@ create domain merger_handoff.oid as text check (value ~ '^[0-9a-f]{40}$');
 
 create table merger_handoff.publisher (
     singleton boolean primary key default true check (singleton),
-    attempted_at timestamptz
+    attempted_at timestamptz,
+    settled_at timestamptz
 );
 insert into merger_handoff.publisher default values;
 
@@ -25,7 +26,9 @@ create table merger_handoff.review (
     mode text not null check (mode in ('new', 'replace')),
     queue_row text not null check (length(queue_row) between 1 and 4096 and queue_row !~ '[\r\n]'),
     disposition text check (disposition in ('merged', 'retry')),
-    unique (pr, head)
+    unique (pr, head),
+    check (split_part(queue_row, chr(9), 2) = head),
+    check (mode = 'new' or path like 'proofs/%')
 );
 create index review_waiting on merger_handoff.review (path, pr, id) where disposition is null;
 
@@ -57,12 +60,14 @@ begin
     perform 1 from publisher where singleton for update;
     select * into existing from review where pr = incoming.pr and head = incoming.head;
     if found then
-        if existing.disposition is null and
-           (existing.checked_base, existing.policy_tree, existing.blob, existing.path, existing.mode, existing.queue_row)
+        if existing.disposition is not null then
+            return existing.disposition;
+        end if;
+        if (existing.checked_base, existing.policy_tree, existing.blob, existing.path, existing.mode, existing.queue_row)
                = (incoming.checked_base, incoming.policy_tree, incoming.blob, incoming.path, incoming.mode, incoming.queue_row) then
             return 'acknowledged';
         end if;
-        return 'ordinary';
+        return 'conflict';
     end if;
     if (select count(*) from review where disposition is null) >= pending_limit then
         return 'full';
@@ -72,6 +77,26 @@ begin
             incoming.blob, incoming.path, incoming.mode, incoming.queue_row);
     return 'acknowledged';
 end;
+$$;
+
+-- Absence and a failed read have different meanings. Read the exact head and
+-- earlier same-file claims together before the ordinary writer can proceed.
+create function merger_handoff.review_state(
+    number integer, revision merger_handoff.oid, file_path text
+) returns text language sql stable set search_path = merger_handoff, pg_catalog as $$
+    select case
+        when exists (select from review where pr = number and head = revision and disposition = 'merged') then 'merged'
+        when exists (select from review where pr = number and head = revision and disposition is null) then 'pending'
+        when exists (select from review where file_path = path and pr < number and disposition is null) then 'blocked'
+        else 'ordinary'
+    end;
+$$;
+
+-- A replacement runner restores every unresolved claim, including younger
+-- same-file reviews that are not currently selectable by the publisher.
+create function merger_handoff.waiting()
+returns setof merger_handoff.review language sql stable set search_path = merger_handoff, pg_catalog as $$
+    select * from review where disposition is null order by pr, id;
 $$;
 
 create function merger_handoff.pending(batch_width integer)
@@ -88,7 +113,7 @@ declare
     last_attempt timestamptz;
     member_count integer;
 begin
-    select attempted_at into last_attempt from publisher where singleton for update;
+    select greatest(attempted_at, settled_at) into last_attempt from publisher where singleton for update;
     if last_attempt + interval '90 seconds' > clock_timestamp() or exists (select from attempt) then
         return false;
     end if;
@@ -131,6 +156,7 @@ begin
         select id, merge from jsonb_to_recordset(planned.members) m(id bigint, merge oid);
     update review set disposition = 'merged'
         where id in (select id from jsonb_to_recordset(planned.members) m(id bigint));
+    update publisher set settled_at = clock_timestamp() where singleton;
     delete from attempt where singleton;
     return true;
 end;
@@ -148,8 +174,19 @@ begin
     end if;
     delete from attempt where singleton and owner_before <> owner_tip and owner_after <> owner_tip
         and journal_before is not distinct from journal_tip;
-    return found;
+    if not found then
+        return false;
+    end if;
+    update publisher set settled_at = clock_timestamp() where singleton;
+    return true;
 end;
+$$;
+
+create function merger_handoff.cooled_down()
+returns boolean language sql stable set search_path = merger_handoff, pg_catalog as $$
+    select coalesce(greatest(attempted_at, settled_at) + interval '90 seconds' <= statement_timestamp(), true)
+        and not exists (select from attempt)
+    from publisher where singleton;
 $$;
 
 revoke all on all tables in schema merger_handoff from public;

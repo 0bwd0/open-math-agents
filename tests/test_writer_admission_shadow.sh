@@ -75,3 +75,42 @@ grep -q 'admissiondeferred=' vlog.txt
 [[ -f done/pr.19.$head && ! -e "$ORDER_ROWS/b19-check.3" && ! -e used-database ]]
 [[ $(cat merged.txt) == "19 $head proofs/exact.lean new" && $(cat credited.txt) == 19 ]]
 echo 'Successful and deferred shadow admission preserved the ordinary writer and exact-head credit path.'
+
+# The pilot keeps the run and same-file claim through an ambiguous store reply.
+# A successful acknowledgement frees the worker without creating a receipt.
+if [[ ${OMA_TEST_HANDOFF_DB:-0} == 1 ]]; then
+  rm "done/pr.19.$head" merged.txt credited.txt "$ROOT/used-database" 2>/dev/null || true
+  cp "$repo/tools/writer_admission.py" base_1/tools/
+  export OMA_DEDICATED_WRITER_STORE=1
+  export REAL_PSQL
+  # Resolve the real client after the shadow test's deliberately failing shim.
+  export PATH=${PATH#"$fixture/bin:"}
+  REAL_PSQL=$(type -P psql)
+  cat > bin/psql <<'SCRIPT'
+#!/usr/bin/env bash
+query=$(cat)
+if [[ $query == *'merger_handoff.offer'* && ! -f "$ROOT/reply-lost" ]]; then
+  "$REAL_PSQL" "$@" <<< "$query" >/dev/null || exit 1
+  touch "$ROOT/reply-lost"
+  exit 1
+fi
+exec "$REAL_PSQL" "$@" <<< "$query"
+SCRIPT
+  chmod +x bin/psql
+  export PATH="$fixture/bin:$PATH"
+  echo 'use 1 4102444800' > base/.github/merger-dedicated-writer
+  touch writer-publisher-ready
+  reserve_merger_turn "$row" b19-check.3
+  (set +e; ordered_verdict b19-check "$head" 3 url 0 1 success 'batch #19' batch) & worker=$!
+  exec {ORDER_FD}>&-
+  wait "$worker"
+  [[ -f reply-lost && -s "$ORDER_ROWS/b19-check.3" && -s writer-turns/b19-check.3 ]]
+  [[ ! -e done/pr.19.$head && ! -e merged.txt && ! -e credited.txt ]]
+  reserve_merger_turn "$row" b19-check.3
+  (set +e; ordered_verdict b19-check "$head" 3 url 0 1 success 'batch #19' batch) & worker=$!
+  exec {ORDER_FD}>&-
+  wait "$worker"
+  [[ -s "$ORDER_ROWS/b19-check.3" && -s writer-turns/b19-check.3 && ! -e done/pr.19.$head ]]
+  [[ $("$REAL_PSQL" -XAtq -c 'select count(*) from merger_handoff.waiting()') == 1 ]]
+  echo 'The real worker preserved its row and same-file claim after an ambiguous durable offer.'
+fi

@@ -131,24 +131,25 @@ trusted_lint() {
 # Defence in depth: re-run the linter from main (trusted code) on the exact file at the checked commit.
 # Its verdict on kind and polarity replaces whatever the untrusted artifact claimed.
 tick decide
-writer_admission_shadow() {
+writer_admission_mode() {
   local control="${GITHUB_WORKSPACE:-}/base/.github/merger-dedicated-writer" mode slots expiry extra
   local slot=${PWD##*/work_}
   [[ -n ${OMA_ORDER_TICKET:-} && -n ${OMA_ORDER_ROW:-} && -n ${GITHUB_WORKSPACE:-} &&
      ${OMA_ORDER_MODE:-off} == use && $slot =~ ^[1-9][0-9]*$ && -r $control ]] || return 1
   read -r mode slots expiry extra < "$control" || return 1
-  [[ $mode == shadow && $slots =~ ^[1-9][0-9]?$ && $expiry =~ ^[1-9][0-9]{9}$ && -z $extra ]] &&
-    (( slot <= slots && ${EPOCHSECONDS:-$(date -u +%s)} < expiry ))
+  [[ ( $mode == shadow || ( $mode == use && ${OMA_DEDICATED_WRITER_STORE:-} == 1 && -f $GITHUB_WORKSPACE/writer-publisher-ready ) ) && $slots =~ ^[1-9][0-9]?$ && $expiry =~ ^[1-9][0-9]{9}$ && -z $extra ]] &&
+    (( slot <= slots && ${EPOCHSECONDS:-$(date -u +%s)} < expiry )) || return 1
+  printf "%s\n" "$mode"
 }
-WRITER_SHADOW=0
+WRITER_ADMISSION=""
 if [ "$VERDICT" = "accepted" ]; then
-  writer_admission_shadow && WRITER_SHADOW=1
+  WRITER_ADMISSION=$(writer_admission_mode) || WRITER_ADMISSION=""
   # main moves every few seconds (merges): lint against its latest statements, reductions and catalogue, so a proof of a
   # problem whose statement was merged minutes ago is not refused for a missing statement
   lint_base_ready=0
   git -C base fetch -q --depth 1 origin main 2>/dev/null &&
     git -C base checkout -q FETCH_HEAD -- statements reductions data 2>/dev/null && lint_base_ready=1
-  if git -C base checkout -q FETCH_HEAD -- content/proposals 2>/dev/null && (( WRITER_SHADOW && lint_base_ready )); then
+  if git -C base checkout -q FETCH_HEAD -- content/proposals 2>/dev/null && [[ -n $WRITER_ADMISSION ]] && (( lint_base_ready )); then
     git -C base rev-parse --verify 'FETCH_HEAD^{commit}' > writer-lint-base || :
   fi
   mkdir -p "base/$(dirname "$FPATH")"
@@ -202,12 +203,41 @@ case "$VERDICT" in
       echo "waiting for an older checked writer on $FPATH"
       exit 1
     fi
-    if (( WRITER_SHADOW )) && writer_admission_shadow && jq -e '.draft == false' pr.json >/dev/null; then
-      if python3 -I base/tools/writer_admission.py inspect "$PWD" "$OMA_ORDER_ROW" "$PR" "$HEAD_SHA" \
-          "$FPATH" "$MODE" "${RELINT:-/tmp/relint.json}" >/dev/null; then
-        tick admissionshadow
+    if [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 ]]; then
+      # An unconfirmed offer may have committed. Keep the original row and
+      # its existing file turn until the publisher or ordinary retry settles it.
+      writer_state=$(python3 -I base/tools/writer_admission.py state "$PR" "$HEAD_SHA" "$FPATH") || exit 1
+      case "$writer_state" in
+        pending) touch writer-pending.flag; tick admissionpending; exit 0 ;;
+        merged) tick admissionmerged; exit 0 ;;
+        blocked) tick admissionblocked; exit 1 ;;
+        ordinary) ;;
+        *) exit 1 ;;
+      esac
+    fi
+    if [[ -n $WRITER_ADMISSION && $(writer_admission_mode) == "$WRITER_ADMISSION" ]] &&
+        jq -e '.draft == false' pr.json >/dev/null; then
+      if [[ $WRITER_ADMISSION == shadow ]]; then
+        if python3 -I base/tools/writer_admission.py inspect "$PWD" "$OMA_ORDER_ROW" "$PR" "$HEAD_SHA" \
+            "$FPATH" "$MODE" "${RELINT:-/tmp/relint.json}" >/dev/null; then
+          tick admissionshadow
+        else
+          tick admissiondeferred
+        fi
+      elif [[ -z ${OMA_WRITER_TURN:-} ]] || ! {
+        mkdir -p -- "${OMA_WRITER_TURN%/*}" && printf '%s\t%s\n' "$PR" "$FPATH" > "$OMA_WRITER_TURN.tmp" &&
+          mv -- "$OMA_WRITER_TURN.tmp" "$OMA_WRITER_TURN";
+      }; then
+        exit 1
       else
-        tick admissiondeferred
+        status=$(python3 -I base/tools/writer_admission.py offer "$PWD" "$OMA_ORDER_ROW" "$PR" "$HEAD_SHA" \
+                   "$FPATH" "$MODE" "${RELINT:-/tmp/relint.json}" 128) || exit 1
+        case "$status" in
+          acknowledged|conflict) touch writer-pending.flag; tick admissionpending; exit 0 ;;
+          merged) tick admissionmerged; exit 0 ;;
+          full|retry) ;;  # A complete reply proves there is no unresolved offer for this head.
+          *) exit 1 ;;
+        esac
       fi
     fi
     # Everything Lean accepts is merged and credited at once (no human gate). A proof of an open problem shows

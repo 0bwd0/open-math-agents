@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 OID = re.compile(r'[0-9a-f]{40}')
 PATH = re.compile(r"(proofs|statements|reductions)/[A-Za-z0-9_.'-]+\.lean")
@@ -50,34 +51,106 @@ def checked_request(work, row_file, pr, head, path, mode, lint_file):
                 blob=blob, path=path, mode=mode, queue_row=row)
 
 
+def store(query):
+    result = subprocess.run(['psql', '-XAtq', '-v', 'ON_ERROR_STOP=1'],
+                            input=query + '\n', env=dict(os.environ, PGCONNECT_TIMEOUT='3'),
+                            capture_output=True, text=True, timeout=8)
+    if result.returncode:
+        raise RuntimeError('durable acknowledgement could not be confirmed')
+    return result.stdout.strip()
+
+
+def literal(value):
+    # Keep validated text out of SQL syntax and connection details out of logs.
+    return f"convert_from(decode('{value.encode('utf-8').hex()}', 'hex'), 'UTF8')"
+
+
 def offer(request, limit):
     if not 1 <= limit <= 512:
         raise ValueError('invalid pending limit')
-    # Use hex so queue data cannot affect SQL syntax. Keep the URL and row out of
-    # command arguments. The default synchronous transaction is required here.
-    wire = json.dumps(request, separators=(',', ':')).encode('ascii').hex()
-    command = ('SET synchronous_commit = on;\n'
-               f"SELECT merger_handoff.offer(convert_from(decode('{wire}', 'hex'), 'UTF8')::jsonb, {limit});\n")
-    env = dict(os.environ, PGCONNECT_TIMEOUT='3')
-    result = subprocess.run(['psql', '-XAtq', '-v', 'ON_ERROR_STOP=1'],
-                            input=command, env=env, capture_output=True, text=True, timeout=8)
-    status = result.stdout.strip()
-    if result.returncode or status not in ('acknowledged', 'full', 'ordinary'):
-        raise RuntimeError('durable acknowledgement could not be confirmed')
+    wire = literal(json.dumps(request, separators=(',', ':')))
+    status = store('SET synchronous_commit = on;\n'
+                   f'SELECT merger_handoff.offer({wire}::jsonb, {limit});')
+    if status not in ('acknowledged', 'full', 'conflict', 'merged', 'retry'):
+        raise RuntimeError('invalid durable acknowledgement')
     return status
 
 
+def review_state(pr, head, path=None):
+    if type(pr) is not int or not 0 < pr < 2**31 or not OID.fullmatch(head):
+        raise ValueError('invalid review identity')
+    if path is not None and not PATH.fullmatch(path):
+        raise ValueError('invalid review path')
+    status = store(f'SELECT merger_handoff.review_state({pr}, {literal(head)}, '
+                   f'{literal(path) if path is not None else "NULL"});')
+    if status not in ('pending', 'merged', 'blocked', 'ordinary'):
+        raise RuntimeError('invalid durable review state')
+    return status
+
+
+def waiting():
+    output = store('SELECT row_to_json(r) FROM merger_handoff.waiting() r;')
+    reviews = [json.loads(line) for line in output.splitlines()]
+    for row in reviews:
+        fields = row['queue_row'].split('\t')
+        if (len(fields) not in (7, 8) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', fields[0])
+                or type(row['pr']) is not int or not 0 < row['pr'] < 10**9
+                or '\n' in row['queue_row'] or '\r' in row['queue_row']
+                or not re.fullmatch(r'[1-9][0-9]*', fields[2]) or fields[1] != row['head']
+                or not OID.fullmatch(row['head']) or not PATH.fullmatch(row['path'])):
+            raise ValueError('invalid original row in the durable review store')
+    return reviews
+
+
+def snapshot(root, restore=False):
+    """Publish dispatch hints. A cold start also reconstructs the saved inputs."""
+    def write(destination, content):
+        with tempfile.NamedTemporaryFile(dir=destination.parent, prefix='.' + destination.name + '.',
+                                         mode='w', encoding='utf-8', delete=False) as out:
+            out.write(content)
+        Path(out.name).replace(destination)
+
+    hints = []
+    for row in waiting():
+        run, _, attempt, *_ = row['queue_row'].split('\t')
+        key = f'{run}.{attempt}'
+        hints.append(f"{row['pr']}.{row['head']}\t{key}\n")
+        if restore:
+            turn = root / 'writer-turns' / key
+            turn.parent.mkdir(exist_ok=True)
+            write(turn, f"{row['pr']}\t{row['path']}\n")
+            original = root / 'review-rows' / key
+            if original.exists() and original.read_text() != row['queue_row'] + '\n':
+                raise ValueError('durable request and saved queue row disagree')
+            if not original.exists():
+                write(original, row['queue_row'] + '\n')
+    write(root / 'writer-pending.tsv', ''.join(hints))
+
+
+def main(args):
+    action, *arguments = args
+    if action == 'state':
+        pr, head, *path = arguments
+        print(review_state(int(pr), head, *path))
+        return
+    if action in ('snapshot', 'restore'):
+        root, = arguments
+        snapshot(Path(root), restore=action == 'restore')
+        return
+    work, original, pr, head, path, mode, lint, *options = arguments
+    request = checked_request(Path(work), Path(original), pr, head, path, mode, Path(lint))
+    if action == 'inspect' and not options:
+        print(json.dumps(request, separators=(',', ':')))
+    elif action == 'offer' and len(options) == 1:
+        print(offer(request, int(options[0])))
+    else:
+        raise ValueError('invalid admission command')
+
+
 if __name__ == '__main__':
-    action, work, original, pr, head, path, mode, lint, *options = sys.argv[1:]
     try:
-        request = checked_request(Path(work), Path(original), pr, head, path, mode, Path(lint))
-        if action == 'inspect' and not options:
-            print(json.dumps(request, separators=(',', ':')))
-        elif action == 'offer' and len(options) == 1:
-            print(offer(request, int(options[0])))
-        else:
-            raise ValueError('invalid admission command')
-    except (OSError, ValueError, AttributeError, RuntimeError, subprocess.SubprocessError) as error:
+        main(sys.argv[1:])
+    except (OSError, ValueError, AttributeError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
         # Database and Git diagnostics can include connection or input details.
         print(f'writer admission deferred ({type(error).__name__})', file=sys.stderr)
         sys.exit(1)

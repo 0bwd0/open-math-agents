@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from writer_admission import checked_request, offer
+from writer_admission import checked_request, offer, review_state, snapshot, waiting
 
 
 class AdmissionTest(unittest.TestCase):
@@ -102,12 +102,35 @@ class AdmissionTest(unittest.TestCase):
                 offer(request, 2)
         self.assertEqual(subprocess.check_output(psql, input=sql, text=True).strip(), '1')
         self.assertEqual(offer(request, 2), 'acknowledged')
-        self.assertEqual(offer(dict(request, blob='0' * 40), 2), 'ordinary')
+        self.assertEqual(offer(dict(request, blob='0' * 40), 2), 'conflict')
         self.assertEqual(subprocess.check_output(psql, input=sql, text=True).strip(), '1')
         pending = 'select row_to_json(r) from merger_handoff.pending(2) r;'
         row = json.loads(subprocess.check_output(psql, input=pending, text=True))
         self.assertEqual({key: row[key] for key in request}, request)
         self.assertIsNone(row['disposition'])
+        self.assertEqual(review_state(19, self.head), 'pending')
+        self.assertEqual(review_state(20, self.head, self.path), 'blocked')
+        self.assertEqual(review_state(20, self.head, 'proofs/different.lean'), 'ordinary')
+        self.assertEqual(review_state(18, self.head, self.path), 'ordinary')
+        sibling = dict(request, pr=20, queue_row=request['queue_row'].replace('50\t', '51\t', 1))
+        self.assertEqual(offer(sibling, 2), 'acknowledged')
+        self.assertEqual([r['pr'] for r in waiting()], [19, 20])
+        cold = self.work / 'cold'
+        (cold / 'review-rows').mkdir(parents=True)
+        snapshot(cold, restore=True)
+        self.assertEqual((cold / 'review-rows/50.1').read_text(), request['queue_row'] + '\n')
+        self.assertEqual((cold / 'writer-turns/50.1').read_text(), f'19\t{self.path}\n')
+        self.assertIn(f'19.{self.head}\t50.1\n', (cold / 'writer-pending.tsv').read_text())
+        (cold / 'review-rows/50.1').write_text('existing row\n')
+        with self.assertRaisesRegex(ValueError, 'saved queue row disagree'):
+            snapshot(cold, restore=True)
+        self.assertEqual((cold / 'review-rows/50.1').read_text(), 'existing row\n')
+        self.assertEqual(offer(dict(sibling, pr=21), 2), 'full')
+        subprocess.run(psql, input="UPDATE merger_handoff.review SET disposition = 'retry' WHERE pr = 19;",
+                       text=True, check=True)
+        self.assertEqual(offer(request, 2), 'retry')
+        self.assertEqual(review_state(19, self.head, self.path), 'ordinary')
+        self.assertEqual([r['pr'] for r in waiting()], [20])
 
 
 if __name__ == '__main__':
