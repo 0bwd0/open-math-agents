@@ -9,7 +9,7 @@ import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.Data.Nat.Factorization.Basic
 import Mathlib.LinearAlgebra.Matrix.Rank
 import Mathlib.Data.ZMod.Basic
-import Mathlib.Tactic
+import Mathlib
 
 /-!
 A cyclic perfect difference set and an obstruction for the remaining incidence codes.
@@ -1584,6 +1584,1189 @@ theorem prime_divisor_list {P L : Type*} [Membership P L] [Fintype P] [Fintype L
 
 end PlaneCollineation
 
+namespace BinaryPlane
+open Configuration Finset Complex Matrix
+open scoped Classical
+variable {P L : Type*} [Fintype P] [Fintype L] [Membership P L] [pp : ProjectivePlane P L]
+  [DecidableRel (fun (x:P) (l:L) => x ∈ l)]
+
+/-- Evaluate the binary dual weight enumerator at a fourth root of unity.
+The two counts are the numbers of dual words of weights zero or two modulo four. -/
+theorem plane_balance (k : ℕ) (order : pp.order = 4*k) (M : Matrix L P (ZMod 2))
+    (inc : ∀ l x, M l x = if x ∈ l then 1 else 0) :
+    let C := Submodule.span (ZMod 2) (Set.range M)
+    let count := (fun (s : ℕ) => (Finset.univ.filter fun x : P → (ZMod 2) =>
+        (∀ v ∈ C, dotProduct v x = 0) ∧ (Finset.univ.filter fun j => x j ≠ 0).card % 4 = s).card)
+    (count 0 : ℤ) - count 2 = (-4:ℤ)^(k*(pp.order+1)) := by
+  classical
+  have casesF : ∀ a : (ZMod 2), a = 0 ∨ a = 1 := by decide
+
+  have add_ones : (1:(ZMod 2))+1=0 := by decide
+
+  let signChar : AddChar (ZMod 2) ℂ := {
+    toFun := fun a => if a = 0 then 1 else -1
+    map_zero_eq_one' := by simp
+    map_add_eq_mul' := by
+      intro a b
+      rcases casesF a with rfl | rfl <;> rcases casesF b with rfl | rfl <;> simp [add_ones] }
+
+  let unitPhase (a : (ZMod 2)) : ℂ := if a=0 then 1 else I
+  let phase (u : P → (ZMod 2)) : ℂ := ∏ j, unitPhase (u j)
+
+  have sign_sum (s : Finset P) (f : P → (ZMod 2)) :
+      signChar (∑ j ∈ s, f j) = ∏ j ∈ s, signChar (f j) := by
+    induction s using Finset.induction_on with
+    | empty => simp
+    | insert a s ha ih => simp [ha,AddChar.map_add_eq_mul,ih]
+
+  have phase_dot (u v : P → (ZMod 2)) : phase (u+v) = phase u * phase v * signChar (u ⬝ᵥ v) := by
+    rw [dotProduct,sign_sum]
+    simp only [phase,← Finset.prod_mul_distrib]
+    apply Finset.prod_congr rfl
+    intro j _
+    change unitPhase (u j + v j) = _
+    generalize u j = a; generalize v j = b
+    rcases casesF a with rfl | rfl <;> rcases casesF b with rfl | rfl <;> simp [unitPhase,signChar,Complex.I_mul_I,add_ones]
+
+  have phase_weight (u : P → (ZMod 2)) : phase u = I ^ (univ.filter fun x => u x ≠ 0).card := by
+    dsimp only [phase]; rw [← Finset.prod_const]
+    rw [Finset.prod_filter]
+    simp [unitPhase,ite_not] 
+
+  have fourier (u : P → (ZMod 2)) :
+      ∑ x : P → (ZMod 2), phase x * signChar (u ⬝ᵥ x) = (1+I)^(Fintype.card P) * (starRingEnd ℂ) (phase u) := by
+    have localSum (a : (ZMod 2)) : ∑ b : (ZMod 2), unitPhase b * signChar (a*b) = (1+I)*(starRingEnd ℂ) (unitPhase a) := by
+      have e : (univ : Finset (ZMod 2)) = {0,1} := by decide
+      rw [e]; rcases casesF a with rfl | rfl
+      · norm_num [unitPhase,signChar]
+      · norm_num [unitPhase,signChar]; ring_nf; simp; ring
+    calc
+      _ = ∑ x : P → (ZMod 2), ∏ j, (unitPhase (x j) * signChar (u j * x j)) := by
+        apply sum_congr rfl; intro x _; rw [dotProduct,sign_sum,Finset.prod_mul_distrib]
+      _ = ∏ j, ∑ b : (ZMod 2), unitPhase b * signChar (u j*b) := by
+        exact (Fintype.prod_sum (fun j (b:(ZMod 2)) => unitPhase b * signChar (u j*b))).symm
+      _ = _ := by simp_rw [localSum]; simp [phase,Finset.prod_mul_distrib]
+
+  let dualChar (C : Submodule (ZMod 2) (P → (ZMod 2))) (x : P → (ZMod 2)) : AddChar C ℂ := {
+    toFun := fun c => signChar ((c : P → (ZMod 2)) ⬝ᵥ x)
+    map_zero_eq_one' := by simp
+    map_add_eq_mul' := by intro a b; simp [add_dotProduct,AddChar.map_add_eq_mul] }
+
+  have orthogonality (C : Submodule (ZMod 2) (P → (ZMod 2))) (x : P → (ZMod 2)) :
+      (∑ c : C, signChar ((c : P → (ZMod 2)) ⬝ᵥ x)) =
+        (if ∀ c ∈ C, c ⬝ᵥ x = 0 then (Nat.card C : ℂ) else 0) := by
+    change ∑ c, (dualChar C x) c = _
+    have eq : dualChar C x = 0 ↔ ∀ c ∈ C, c ⬝ᵥ x = 0 := by
+      constructor
+      · intro h c hc
+        have e := DFunLike.congr_fun h (⟨c,hc⟩ : C)
+        change (if c ⬝ᵥ x = 0 then (1:ℂ) else -1) = 1 at e
+        split at e <;> first | assumption | norm_num at e
+      · intro h; ext c; simp [dualChar,h _ c.property]
+    simp only [AddChar.sum_eq_ite,eq,Nat.card_eq_fintype_card]
+
+  have transform (C : Submodule (ZMod 2) (P → (ZMod 2))) :
+      (Nat.card C : ℂ) * (∑ x : P → (ZMod 2), if ∀ c ∈ C, c ⬝ᵥ x = 0 then phase x else 0) =
+        (1+I)^(Fintype.card P) * ∑ c : C, (starRingEnd ℂ) (phase (c : P → (ZMod 2))) := by
+    calc
+      _ = ∑ x : P → (ZMod 2), ∑ c : C, phase x * signChar ((c : P → (ZMod 2)) ⬝ᵥ x) := by
+        rw [Finset.mul_sum]; apply sum_congr rfl; intro x _
+        rw [← Finset.mul_sum,orthogonality]
+        split_ifs <;> ring
+      _ = _ := by rw [sum_comm,Finset.mul_sum]; apply sum_congr rfl; intro c _; exact fourier _
+
+  let parity (u : P → (ZMod 2)) : (ZMod 2) := ∑ x, u x
+
+  have phase_code (M : Matrix L P (ZMod 2))
+      (rows : ∀ l, phase (M l) = unitPhase (parity (M l)))
+      (gram : ∀ u ∈ Submodule.span (ZMod 2) (Set.range M), ∀ v ∈ Submodule.span (ZMod 2) (Set.range M),
+        u ⬝ᵥ v = parity u * parity v)
+      (u : P → (ZMod 2)) (hu : u ∈ Submodule.span (ZMod 2) (Set.range M)) : phase u = unitPhase (parity u) := by
+    induction hu using Submodule.span_induction with
+    | mem w h => obtain ⟨l,rfl⟩ := h; exact rows l
+    | zero => simp [phase,parity,unitPhase]
+    | add x y hx hy u v =>
+      rw [phase_dot,u,v,gram _ hx _ hy]
+      have h : parity (x+y) = parity x + parity y := by simp [parity,sum_add_distrib]
+      rw [h]; rcases casesF (parity x) with a | a <;> rcases casesF (parity y) with b | b <;>
+        simp [a,b,unitPhase,signChar,Complex.I_mul_I,add_ones]
+    | smul a x hx ih =>
+      rcases casesF a with rfl | rfl
+      · simp [phase,parity,unitPhase]
+      · simpa only [one_smul] using ih
+
+  have mean_phase (C : Submodule (ZMod 2) (P → (ZMod 2)))
+      (shape : ∀ c ∈ C, phase c = unitPhase (parity c))
+      (odd : ∃ c ∈ C, parity c = 1) :
+      2 * (∑ c : C, (starRingEnd ℂ) (phase (c : P → (ZMod 2)))) = (Nat.card C : ℂ) * (1-I) := by
+    have two (c : C) : 2*(starRingEnd ℂ) (phase (c : P → (ZMod 2))) =
+        (1-I)+(1+I)*signChar ((c : P → (ZMod 2)) ⬝ᵥ (fun _ => 1)) := by
+      rw [shape _ c.property]
+      have dot_ones (z : P → (ZMod 2)) : z ⬝ᵥ (fun _ => 1) = parity z := by simp [dotProduct,parity]
+      rw [dot_ones]
+      rcases casesF (parity (c : P → (ZMod 2))) with h | h <;> simp [h,unitPhase,signChar] <;> ring
+    obtain ⟨v,hv,ho⟩ := odd
+    have notorth : ¬ ∀ c ∈ C, c ⬝ᵥ (fun _ => 1) = 0 := by
+      intro h
+      have he := h v hv
+      have hh : v ⬝ᵥ (fun _ => 1) = parity v := by simp [dotProduct,parity]
+      rw [hh,ho] at he
+      exact one_ne_zero he
+    rw [mul_sum]
+    simp_rw [two]
+    rw [sum_add_distrib,← mul_sum,orthogonality,if_neg notorth]
+    simp [Nat.card_eq_fintype_card,mul_comm]; ring
+
+  have weight_sum (C : Submodule (ZMod 2) (P → (ZMod 2)))
+      (shape : ∀ c ∈ C, phase c = unitPhase (parity c))
+      (odd : ∃ c ∈ C, parity c = 1) (n : ℕ) (size : Fintype.card P = n+1) :
+      (∑ x : P → (ZMod 2), if ∀ c ∈ C, c ⬝ᵥ x = 0 then phase x else 0) = (1+I)^n := by
+    have t := transform C
+    have m := mean_phase C shape odd
+    have cn : (Nat.card C : ℂ) ≠ 0 := by exact_mod_cast Nat.card_pos.ne'
+    rw [size,pow_succ] at t
+    apply mul_left_cancel₀ cn
+    apply (mul_left_cancel₀ (by norm_num : (2:ℂ) ≠ 0))
+    calc
+      2 * ((Nat.card C : ℂ) * _) = ((1+I)^n*(1+I)) * (2 * ∑ c : C, (starRingEnd ℂ) (phase (c : P → (ZMod 2)))) := by rw [t]; ring
+      _ = _ := by rw [m]; have h : (1+I)*(1-I) = (2:ℂ) := by ring_nf; simp; ring
+                  linear_combination (Nat.card C : ℂ)*(1+I)^n*h
+
+  let weight (u : P → (ZMod 2)) : ℕ := (univ.filter fun x => u x ≠ 0).card
+
+  let countResidue (C : Submodule (ZMod 2) (P → (ZMod 2))) (a : ℕ) : ℕ :=
+    (univ.filter fun x : P → (ZMod 2) => (∀ c ∈ C, c ⬝ᵥ x = 0) ∧ weight x % 4 = a).card
+
+  have real_phase (x : P → (ZMod 2)) :
+      (phase x).re = (if weight x % 4 = 0 then (1:ℝ) else 0) -
+        (if weight x % 4 = 2 then 1 else 0) := by
+    rw [phase_weight]; change (I^(weight x)).re = _
+    have h : I^(weight x) = I^(weight x % 4) := by
+      conv_lhs => rw [← Nat.mod_add_div (weight x) 4,pow_add,pow_mul,I_pow_four,one_pow,mul_one]
+    rw [h]; have hi : weight x % 4 < 4 := Nat.mod_lt _ (by decide)
+    generalize weight x % 4 = k at *
+    interval_cases k <;> norm_num [Complex.I_sq, pow_succ]
+
+  have signed_count (C : Submodule (ZMod 2) (P → (ZMod 2))) :
+      (countResidue C 0 : ℝ) - countResidue C 2 =
+      (∑ x : P → (ZMod 2), if ∀ c ∈ C, c ⬝ᵥ x = 0 then phase x else 0).re := by
+    rw [Complex.re_sum]
+    change (↑(univ.filter _).card : ℝ) - ↑(univ.filter _).card = _
+    rw [← Finset.sum_boole,← Finset.sum_boole,← Finset.sum_sub_distrib]
+    apply sum_congr rfl
+    intro x _
+    by_cases h : ∀ c ∈ C, c ⬝ᵥ x = 0
+    · rw [if_pos h,real_phase]
+      have rewriteBit (p : Prop) [Decidable p] :
+          (if (∀ c ∈ C, c ⬝ᵥ x = 0) ∧ p then (1:ℝ) else 0) = (if p then 1 else 0) := by
+        by_cases hp : p
+        · rw [if_pos ⟨h,hp⟩,if_pos hp]
+        · rw [if_neg (fun t => hp t.2),if_neg hp]
+      rw [rewriteBit,rewriteBit]
+    · rw [if_neg h,if_neg (fun t => h t.1),if_neg (fun t => h t.1)]
+      simp
+
+  have balance (C : Submodule (ZMod 2) (P → (ZMod 2)))
+      (shape : ∀ c ∈ C, phase c = unitPhase (parity c))
+      (odd : ∃ c ∈ C, parity c = 1) (t : ℕ) (size : Fintype.card P = 4*t+1) :
+      (countResidue C 0 : ℤ) - countResidue C 2 = (-4:ℤ)^t := by
+    have eq := signed_count C
+    rw [weight_sum C shape odd (4*t) size,pow_mul] at eq
+    have four : (1+I)^4 = ((-4:ℝ):ℂ) := by norm_num; ring_nf; simp [Complex.I_sq,Complex.I_pow_four]; ring
+    rw [four,← Complex.ofReal_pow,Complex.ofReal_re] at eq
+    exact_mod_cast eq
+  let C := Submodule.span (ZMod 2) (Set.range M)
+  have size (l : L) : weight (M l) = pp.order+1 := by
+    simp [weight,inc,← Fintype.card_subtype,← Nat.card_eq_fintype_card]
+    exact ProjectivePlane.pointCount_eq P l
+  have sums (l : L) : parity (M l) = 1 := by
+    simp only [parity,inc,Finset.sum_boole,← Fintype.card_subtype,← Nat.card_eq_fintype_card]
+    change (pointCount P l : (ZMod 2)) = 1
+    rw [ProjectivePlane.pointCount_eq P l,order]; push_cast; norm_num; exact Or.inl (by decide)
+  have gr (l m : L) : M l ⬝ᵥ M m = 1 := by
+    by_cases eq : l=m
+    · subst m
+      convert sums l using 1
+      apply sum_congr rfl; intro x _; rw [inc]; split <;> simp
+    · obtain ⟨u,hu,uniq⟩ := HasPoints.existsUnique_point P L l m eq
+      have h (x : P) : (x ∈ l ∧ x ∈ m) ↔ x=u := ⟨uniq x,fun ex => ex ▸ hu⟩
+      simp only [dotProduct,inc,ite_mul,one_mul,zero_mul,← ite_and,h]
+      simp
+  have allgr {u : P → (ZMod 2)} (hu : u ∈ C) {v : P → (ZMod 2)} (hv : v ∈ C) :
+      u ⬝ᵥ v = parity u * parity v := by
+    have row (m : L) : u ⬝ᵥ M m = parity u := by
+      induction hu using Submodule.span_induction with
+      | mem w hw => obtain ⟨l,rfl⟩ := hw; rw [gr,sums]
+      | zero => simp [parity]
+      | add x y _ _ hx hy => simp [add_dotProduct,hx,hy,parity,sum_add_distrib]
+      | smul a x _ hx => simp [smul_dotProduct,hx,parity,Finset.mul_sum]
+    induction hv using Submodule.span_induction with
+    | mem w hw => obtain ⟨l,rfl⟩ := hw; simp [row,sums]
+    | zero => simp [parity]
+    | add x y _ _ hx hy => simp [dotProduct_add,hx,hy,parity,sum_add_distrib,mul_add]
+    | smul a x _ hx => simp [dotProduct_smul,hx,parity,Finset.mul_sum,mul_left_comm]
+  change (countResidue C 0 : ℤ) - countResidue C 2 = _
+  apply balance
+  · apply phase_code M
+    · intro l
+      rw [sums,phase_weight]
+      change I^weight (M l) = _
+      rw [size,order,pow_succ,pow_mul,I_pow_four]; simp [unitPhase]
+    · intro u hu v hv; exact allgr hu hv
+  · have nl : Nonempty L := Fintype.card_pos_iff.mp (by rw [← ProjectivePlane.card_points_eq_card_lines P L,ProjectivePlane.card_points P L]; omega)
+    let r : L := Classical.choice nl
+    exact ⟨M r,Submodule.subset_span ⟨r,rfl⟩,sums r⟩
+  · rw [ProjectivePlane.card_points P L,order]; ring
+
+/-- At orders four modulo eight the negative sign forces a strict rank improvement. -/
+theorem plane_rank_mod_eight (k : ℕ) (order : pp.order = 8*k+4) (M : Matrix L P (ZMod 2))
+    (inc : ∀ l x, M l x = if x ∈ l then 1 else 0) :
+    2*M.rank + 1 ≤ Fintype.card P := by
+  let weight (u : P → (ZMod 2)) : ℕ := (univ.filter fun x => u x ≠ 0).card
+
+  let countResidue (C : Submodule (ZMod 2) (P → (ZMod 2))) (a : ℕ) : ℕ :=
+    (univ.filter fun x : P → (ZMod 2) => (∀ c ∈ C, c ⬝ᵥ x = 0) ∧ weight x % 4 = a).card
+
+  have zero_count (C : Submodule (ZMod 2) (P → (ZMod 2))) : 0 < countResidue C 0 := by
+    apply Finset.card_pos.mpr; refine ⟨0,?_⟩; simp [weight]
+
+  have kernel_iff (M : Matrix L P (ZMod 2)) (x : P → (ZMod 2)) :
+      (∀ c ∈ Submodule.span (ZMod 2) (Set.range M), c ⬝ᵥ x = 0) ↔ M *ᵥ x = 0 := by
+    constructor
+    · intro h; ext l; exact h (M l) (Submodule.subset_span ⟨l,rfl⟩)
+    · intro h c hc
+      induction hc using Submodule.span_induction with
+      | mem w hw => obtain ⟨l,rfl⟩ := hw; exact congrFun h l
+      | zero => simp
+      | add u v _ _ hu hv => simp [add_dotProduct,hu,hv]
+      | smul a u _ hu => simp [smul_dotProduct,hu]
+
+  have rank_bound (M : Matrix L P (ZMod 2)) (t : ℕ) (size : Fintype.card P = 2*t+1)
+      (bias : (countResidue (Submodule.span (ZMod 2) (Set.range M)) 0 : ℤ) -
+        countResidue (Submodule.span (ZMod 2) (Set.range M)) 2 = -(2:ℤ)^t) : M.rank ≤ t := by
+    let C := Submodule.span (ZMod 2) (Set.range M)
+    have h0 := zero_count C
+    have h2 : 2^t < countResidue C 2 := by
+      change (countResidue C 0 : ℤ) - countResidue C 2 = -(2:ℤ)^t at bias
+      have cast : ((2^t : ℕ) : ℤ) = (2:ℤ)^t := by norm_cast
+      omega
+    have le : countResidue C 2 ≤ Fintype.card (LinearMap.ker M.mulVecLin) := by
+      rw [Fintype.card_subtype]
+      apply Finset.card_le_card
+      intro x hx
+      exact mem_filter.mpr ⟨mem_univ _,(kernel_iff M x).mp (mem_filter.mp hx).2.1⟩
+    rw [Module.card_eq_pow_finrank (K := (ZMod 2)),ZMod.card] at le
+    have lower : t < Module.finrank (ZMod 2) (LinearMap.ker M.mulVecLin) := by
+      by_contra! hn; exact (h2.trans_le le).not_ge (Nat.pow_le_pow_right (by decide) hn)
+    have rn := LinearMap.finrank_range_add_finrank_ker M.mulVecLin
+    rw [Module.finrank_fintype_fun_eq_card,size] at rn
+    change M.rank + _ = _ at rn
+    omega
+  let t := (2*k+1)*(pp.order+1)
+  have q : pp.order = 4*(2*k+1) := by omega
+  have card : Fintype.card P = 4*t+1 := by
+    rw [ProjectivePlane.card_points P L]; dsimp [t]; rw [q]; ring
+  have odd : Odd t := by
+    dsimp [t]; rw [order]
+    exact (show Odd (2*k+1) from ⟨k,rfl⟩).mul (show Odd (8*k+4+1) from ⟨4*k+2,by omega⟩)
+  have b := plane_balance (2*k+1) q M inc
+  change (countResidue (Submodule.span (ZMod 2) (Set.range M)) 0 : ℤ) - countResidue (Submodule.span (ZMod 2) (Set.range M)) 2 = (-4:ℤ)^t at b
+  rw [odd.neg_pow] at b
+  have power : (4:ℤ)^t = (2:ℤ)^(2*t) := by rw [pow_mul (2:ℤ) 2 t]; norm_num
+  rw [power] at b
+  have rank := rank_bound M (2*t) (by omega) b
+  omega
+
+end BinaryPlane
+
+/-
+# Restrictions on the ternary line code of a projective plane of order 12
+
+The signed weight-21 argument follows the incidence-pencil exclusion credited
+to eskrishnaram-ai in the Erdős 723 order-12 project record of November 29,
+2026, independently reconstructed in the open-math-agents weight-21 files.
+Hall and Wilkinson investigated the associated codes in Journal of
+Combinatorial Theory, Series A 36 (1984), 183–203, DOI
+10.1016/0097-3165(84)90004-9. The remaining lemmas use these signed pencils,
+line translation, and quadratic section counts to exclude primal weights
+19 and 22.
+-/
+
+namespace Erdos723Order12
+
+namespace Weight21
+open Finset Configuration
+variable {P L : Type*} [Fintype P] [Fintype L] [DecidableEq P] [DecidableEq L]
+variable (q : L → Finset P)
+omit [Fintype P] [Fintype L] [DecidableEq L] in
+theorem tally_count (S : Finset P) (l : L) :
+    (S ∩ q l).card = ∑ x ∈ S, if x ∈ q l then 1 else 0 := by
+  rw [sum_boole]
+  congr 1
+
+omit [Fintype P] [DecidableEq L] in
+theorem swap_sum (S : Finset P) (g : L → ℕ) :
+    (∑ x ∈ S, ∑ l ∈ (univ.filter (fun l : L => x ∈ q l)), g l) = ∑ l, (S ∩ q l).card * g l := by
+  simp only [sum_filter, tally_count, sum_mul, ite_mul, one_mul, zero_mul]
+  rw [sum_comm]
+
+variable {q}
+omit [Fintype P] [DecidableEq L] in
+theorem pencil_total (I : ((∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l))) (S : Finset P) (x : P) :
+    (∑ l ∈ (univ.filter (fun l : L => x ∈ q l)), (S ∩ q l).card) = S.card + (if x ∈ S then 12 else 0) := by
+  simp_rw [tally_count]
+  rw [sum_comm]
+  have single (y : P) : (∑ l ∈ (univ.filter (fun l : L => x ∈ q l)), if y ∈ q l then 1 else 0) =
+      1 + if y = x then 12 else 0 := by
+    by_cases e : y = x
+    · subst y
+      rw [if_pos rfl, sum_boole]
+      have : (((univ.filter (fun l : L => x ∈ q l))).filter (fun l => x ∈ q l)) = (univ.filter (fun l : L => x ∈ q l)) := by ext l; simp
+      rw [this, I.1]
+      rfl
+    · rw [if_neg e, add_zero, sum_boole]
+      apply card_eq_one_iff_existsUnique.mpr
+      simpa [and_comm] using I.2 x y (Ne.symm e)
+  simp_rw [single, sum_add_distrib]
+  simp
+
+omit [Fintype P] [DecidableEq L] in
+theorem total (I : ((∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l))) (S : Finset P) :
+    (∑ l, (S ∩ q l).card) = 13*S.card := by
+  have h := swap_sum q S (fun _ => 1)
+  simpa [I.1, Nat.mul_comm] using h.symm
+
+omit [Fintype P] [DecidableEq L] in
+theorem moment (I : ((∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l))) (A B : Finset P) :
+    (∑ l, (A ∩ q l).card * (B ∩ q l).card) = A.card * B.card + 12*(A ∩ B).card := by
+  rw [← swap_sum]
+  simp_rw [pencil_total I, sum_add_distrib]
+  simp only [sum_const, nsmul_eq_mul]
+  congr 1
+  rw [← sum_filter, sum_const, nsmul_eq_mul, mul_comm]
+  congr 1
+
+omit [Fintype P] in
+/-- The pencil at a point of B measures 2*positive + negative. Each line
+through the point costs a positive multiple of three. -/
+theorem pencil_bound (I : ((∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l))) (A B : Finset P) (dis : Disjoint A B)
+    (bal : ∀ l, (A ∩ q l).card % 3 = (B ∩ q l).card % 3)
+    {x : P} (hx : x ∈ B) :
+    27 ≤ 2*A.card+B.card ∧ ∀ l, x ∈ q l →
+      2*(A ∩ q l).card+(B ∩ q l).card + 24 ≤ 2*A.card + B.card := by
+  let s := (univ.filter (fun l : L => x ∈ q l))
+  let w (l : L) := 2*(A ∩ q l).card+(B ∩ q l).card
+  have low (l : L) (hl : l ∈ s) : 3 ≤ w l := by
+    have mem : x ∈ q l := (mem_filter.mp hl).2
+    have pos : 0 < (B ∩ q l).card := card_pos.mpr ⟨x,mem_inter.mpr ⟨hx,mem⟩⟩
+    have := bal l
+    dsimp [w]; omega
+  have sum : (∑ l ∈ s, w l) = 2*A.card+B.card+12 := by
+    dsimp only [s,w]
+    rw [sum_add_distrib, ← mul_sum, pencil_total I, pencil_total I, if_neg (disjoint_left.mp dis · hx), if_pos hx]
+    omega
+  have hs : s.card = 13 := I.1 _
+  constructor
+  · have h := sum_le_sum low
+    have hh : 39 ≤ 2*A.card+B.card+12 := by simpa [hs,sum] using h
+    omega
+  · intro l hl
+    have mem : l ∈ s := mem_filter.mpr ⟨mem_univ _,hl⟩
+    have h := sum_le_sum (s := s.erase l) (fun m hm => low m (mem_of_mem_erase hm))
+    have h2 := sum_erase_add s w mem
+    rw [sum_const, card_erase_of_mem mem,hs] at h
+    norm_num at h
+    rw [sum] at h2
+    change w l + 24 ≤ 2*A.card+B.card
+    omega
+
+omit [Fintype P] [Fintype L] [DecidableEq L] in
+theorem positive {A : Finset P} {l : L} : 0 < (A ∩ q l).card ↔ ∃ x ∈ A, x ∈ q l := by
+  simp [card_pos, Finset.Nonempty, mem_inter]
+
+end Weight21
+
+open Finset
+
+namespace Weight21Arrange
+
+variable {P L : Type*} [DecidableEq P]
+  (q : L → Finset P)
+  (overlap : ∀ l m, l ≠ m → (q l ∩ q m).card ≤ 1)
+
+include overlap in
+/-- Two six-point sections cannot fit in a nine-point set. -/
+theorem six_unique (A : Finset P) (hA : A.card = 9) (l m : L)
+    (hl : (A ∩ q l).card = 6) (hm : (A ∩ q m).card = 6) : l = m := by
+  by_contra h
+  have hu := card_le_card (show (A ∩ q l) ∪ (A ∩ q m) ⊆ A by grind)
+  have hi := card_le_card (show (A ∩ q l) ∩ (A ∩ q m) ⊆ q l ∩ q m by grind)
+  have hc := card_union_add_card_inter (A ∩ q l) (A ∩ q m)
+  have ho := overlap l m h
+  omega
+
+include overlap in
+/-- Any third block intersects a set covered by two other blocks in at most two points. -/
+theorem third_le_two_of_covered (A : Finset P) (l m k : L) (hkl : k ≠ l) (hkm : k ≠ m)
+    (cover : A ⊆ q l ∪ q m) : (A ∩ q k).card ≤ 2 := by
+  have hs : A ∩ q k ⊆ (q k ∩ q l) ∪ (q k ∩ q m) := by grind
+  have h := (card_le_card hs).trans (card_union_le _ _)
+  have hl := overlap k l hkl
+  have hm := overlap k m hkm
+  omega
+
+/-- Two disjoint six-point sections cover a twelve-point set. -/
+theorem cover_of_two_sixes (A : Finset P) (hA : A.card = 12) (l m : L)
+    (hl : (A ∩ q l).card = 6) (hm : (A ∩ q m).card = 6)
+    (dis : Disjoint (A ∩ q l) (A ∩ q m)) : A ⊆ q l ∪ q m := by
+  have hcount := card_union_of_disjoint dis
+  have eq := eq_of_subset_of_card_le (show (A ∩ q l) ∪ (A ∩ q m) ⊆ A by grind)
+    (show A.card ≤ ((A ∩ q l) ∪ (A ∩ q m)).card by omega)
+  calc
+    A ⊆ (A ∩ q l) ∪ (A ∩ q m) := eq.ge
+    _ ⊆ q l ∪ q m := by grind
+
+include overlap in
+/-- A triangle of exterior points supplies at most three different pairs to triple lines. -/
+theorem triples_le_three (A : Finset P) (hA : A.card = 9) (l : L)
+    (hl : (A ∩ q l).card = 6) (T : Finset L)
+    (hT : ∀ k ∈ T, (A ∩ q k).card = 3) : T.card ≤ 3 := by
+  classical
+  let X := A \ q l
+  have hx : X.card = 3 := by
+    dsimp [X]
+    rw [card_sdiff, hA, inter_comm, hl]
+  have many (k : T) : 2 ≤ (X ∩ q k.val).card := by
+    have ht := hT k.val k.property
+    have ne : k.val ≠ l := by rintro h; rw [h, hl] at ht; contradiction
+    have hmeet := overlap k.val l ne
+    have hs : A ∩ q k.val ⊆ (X ∩ q k.val) ∪ (q k.val ∩ q l) := by
+      dsimp [X]
+      grind
+    have hh := (card_le_card hs).trans (card_union_le _ _)
+    omega
+  choose pair hpair hsize using (fun k : T ↦ exists_subset_card_eq (many k))
+  let pairs (k : T) : X.powersetCard 2 :=
+    ⟨pair k, mem_powersetCard.mpr ⟨(hpair k).trans inter_subset_left, hsize k⟩⟩
+  have inj : Function.Injective pairs := by
+    intro u v eq
+    have hp : pair u = pair v := congrArg Subtype.val eq
+    by_contra hne
+    have hne' : u.val ≠ v.val := fun e ↦ hne (Subtype.ext e)
+    have h1 := overlap u.val v.val hne'
+    have sub : pair u ⊆ q u.val ∩ q v.val :=
+      subset_inter ((hpair u).trans inter_subset_right)
+        (hp ▸ (hpair v).trans inter_subset_right)
+    have h2 := card_le_card sub
+    have h3 := hsize u
+    omega
+  have ht := card_le_card_of_injective inj
+  rw [card_powersetCard, hx] at ht
+  exact ht
+
+end Weight21Arrange
+
+namespace Weight21
+open Finset
+variable {P L : Type*} [Fintype P] [Fintype L] [DecidableEq P] [DecidableEq L]
+variable {q : L → Finset P}
+
+omit [Fintype P] in
+theorem exclusive_sixes (I : ((∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l))) (A B : Finset P) (ha : A.card=9) (hb : B.card=12)
+    (dis : Disjoint A B) (bal : ∀ l, (A ∩ q l).card %3 = (B ∩ q l).card %3)
+    {l m : L} (ne : l≠m) (lc : (B ∩ q l).card=6) (mc : (B ∩ q m).card=6) :
+    Disjoint (B ∩ q l) (B ∩ q m) := by
+  rw [disjoint_left]
+  intro x hx hy
+  obtain ⟨xb, xl⟩ := mem_inter.mp hx
+  have xm := (mem_inter.mp hy).2
+  let s := (univ.filter (fun l : L => x ∈ q l))
+  let w i := 2*(A ∩ q i).card+(B ∩ q i).card
+  let z i := w i-3
+  have hs : s.card=13 := I.1 _
+  have low (i : L) (hi : i∈s) : 3 ≤ w i := by
+    have gt : 0 < (B ∩ q i).card := card_pos.mpr ⟨x,mem_inter.mpr ⟨xb,(mem_filter.mp hi).2⟩⟩
+    have := bal i
+    dsimp [w]; omega
+  have sum : (∑ i ∈ s, w i) = 42 := by
+    dsimp only [w,s]
+    rw [sum_add_distrib, ← mul_sum, pencil_total I, pencil_total I,
+      if_neg (disjoint_left.mp dis · xb), if_pos xb, ha, hb]
+    decide
+  have decomp : (∑ i ∈ s, w i) = ∑ i ∈ s, (z i+3) := by
+    refine sum_congr rfl fun i hi => ?_
+    exact (Nat.sub_add_cancel (low i hi)).symm
+  rw [sum, sum_add_distrib, sum_const, hs] at decomp
+  have subset : {l,m} ⊆ s := by
+    intro i hi
+    simp only [mem_insert, mem_singleton] at hi
+    rcases hi with rfl | rfl <;> exact mem_filter.mpr ⟨mem_univ _,by assumption⟩
+  have h := sum_le_sum_of_subset_of_nonneg (f:=z) subset (fun _ _ _ => Nat.zero_le _)
+  simp only [sum_insert (by simpa using ne : l ∉ ({m} : Finset L)), sum_singleton] at h
+  have zl : 3 ≤ z l := by dsimp [z,w]; omega
+  have zm : 3 ≤ z m := by dsimp [z,w]; omega
+  norm_num at decomp
+  omega
+
+omit [Fintype P] in
+theorem inconsistent_six (I : ((∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l))) (A B : Finset P) (ha : A.card=6) (hb : B.card=15)
+    (dis : Disjoint A B) (bal : ∀ l, (A ∩ q l).card %3 = (B ∩ q l).card %3) : False := by
+  obtain ⟨x,hx⟩ := card_pos.mp (show 0<A.card by omega)
+  have bound (l : L) (hl : l∈(univ.filter (fun l : L => x ∈ q l))) : (B ∩ q l).card ≤ 1 := by
+    by_contra! more
+    obtain ⟨y,hy,hyl⟩ := (positive (q:=q)).mp (show 0<(B ∩ q l).card by omega)
+    have hp : 0 < (A ∩ q l).card := card_pos.mpr ⟨x,mem_inter.mpr ⟨hx,(mem_filter.mp hl).2⟩⟩
+    have h := (pencil_bound I A B dis bal hy).2 l hyl
+    rw [ha,hb] at h
+    omega
+  have h := sum_le_sum bound
+  rw [pencil_total I,if_neg (disjoint_left.mp dis hx),sum_const,I.1,hb] at h
+  norm_num at h
+
+omit [Fintype P] in
+theorem inconsistent_nine (I : ((∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l))) (overlap : ∀ l m, l ≠ m → (q l ∩ q m).card ≤ 1)
+    (A B : Finset P) (ha : A.card=9) (hb : B.card=12)
+    (dis : Disjoint A B) (bal : ∀ l, (A ∩ q l).card %3 = (B ∩ q l).card %3) : False := by
+  let a := fun l : L => (A ∩ q l).card
+  let b := fun l : L => (B ∩ q l).card
+  let T : Finset (ℕ×ℕ) := {(0,0),(1,1),(0,3),(2,2),(1,4),(0,6),(3,0),(6,0),(9,0)}
+  have cover (l : L) : (a l,b l) ∈ T := by
+    have pas (h:0<a l) : a l+2*b l≤9 := by
+      obtain ⟨x,hx,hxl⟩ := (positive (q:=q)).mp h
+      have ht := (pencil_bound I B A dis.symm (fun l => (bal l).symm) hx).2 l hxl
+      dsimp [a,b]; omega
+    have neg (h:0<b l) : 2*a l+b l≤6 := by
+      obtain ⟨x,hx,hxl⟩ := (positive (q:=q)).mp h
+      have ht := (pencil_bound I A B dis bal hx).2 l hxl
+      dsimp [a,b]; omega
+    have he : a l %3=b l %3 := bal l
+    have ac : a l < 10 := by
+      by_cases h : 0<a l
+      · have := pas h; omega
+      · omega
+    have bc : b l < 7 := by
+      by_cases h : 0<b l
+      · have := neg h; omega
+      · omega
+    have certificate : ∀ u : Fin 10, ∀ v : Fin 7, (0 < u.val → u.val+2*v.val ≤ 9) →
+        (0 < v.val → 2*u.val+v.val ≤ 6) → u.val%3 = v.val%3 → (u.val,v.val) ∈ T := by
+      dsimp [T]
+      decide
+    exact certificate ⟨a l,ac⟩ ⟨b l,bc⟩ pas neg he
+  let members (i : ℕ×ℕ) := univ.filter (fun l => (a l,b l)=i)
+  let c (i : ℕ×ℕ) := (members i).card
+  have hist (f : ℕ×ℕ→ℕ) : (∑ l, f (a l,b l)) = ∑ i ∈ T, c i*f i := by
+    calc
+      _ = ∑ i ∈ T, ∑ l ∈ members i, f (a l,b l) :=
+        (sum_fiberwise_of_maps_to (s:=univ) (fun l _ => cover l) (fun l => f (a l,b l))).symm
+      _ = _ := sum_congr rfl fun i _ => sum_const_nat (fun l hl => congrArg f (mem_filter.mp hl).2)
+  have one := hist Prod.fst
+  have two := hist Prod.snd
+  have aa := hist (fun i => i.1*i.1)
+  have bb := hist (fun i => i.2*i.2)
+  have ab := hist (fun i => i.1*i.2)
+  change (∑ l, (A ∩ q l).card) = _ at one
+  change (∑ l, (B ∩ q l).card) = _ at two
+  change (∑ l, (A ∩ q l).card*(A ∩ q l).card) = _ at aa
+  change (∑ l, (B ∩ q l).card*(B ∩ q l).card) = _ at bb
+  change (∑ l, (A ∩ q l).card*(B ∩ q l).card) = _ at ab
+  rw [total I,ha] at one
+  rw [total I,hb] at two
+  rw [moment I,inter_self,ha] at aa
+  rw [moment I,inter_self,hb] at bb
+  rw [moment I,disjoint_iff_inter_eq_empty.mp dis,card_empty,ha,hb] at ab
+  norm_num [T] at one two aa bb ab
+  have histCases : (c (0,6)=2 ∧ 0<c (0,3)) ∨ 2≤c (6,0) ∨ (0<c (6,0) ∧ 4≤c (3,0)) := by omega
+  have get {i : ℕ×ℕ} {l : L} (hl : l∈members i) : (a l,b l)=i := (mem_filter.mp hl).2
+  rcases histCases with ⟨c6,c3⟩ | double | ⟨big,little⟩
+  · obtain ⟨l, hl, m, hm, lm⟩ := one_lt_card.mp (show 1 < (members (0,6)).card by change 1<c (0,6);omega)
+    obtain ⟨k,hk⟩ := card_pos.mp c3
+    have hl6 := congrArg Prod.snd (get hl)
+    have hm6 := congrArg Prod.snd (get hm)
+    have hk3 := congrArg Prod.snd (get hk)
+    have sep := exclusive_sixes I A B ha hb dis bal lm hl6 hm6
+    have sub := Weight21Arrange.cover_of_two_sixes q B hb l m hl6 hm6 sep
+    have kl : k ≠ l := by rintro rfl; simp only at hl6 hk3; omega
+    have km : k ≠ m := by rintro rfl; simp only at hm6 hk3; omega
+    have h := Weight21Arrange.third_le_two_of_covered q overlap B l m k kl km sub
+    change b k ≤ 2 at h
+    change b k = 3 at hk3
+    omega
+  · obtain ⟨l, hl, m, hm, lm⟩ := one_lt_card.mp (show 1 < (members (6,0)).card from double)
+    exact lm (Weight21Arrange.six_unique q overlap A ha l m (congrArg Prod.fst (get hl)) (congrArg Prod.fst (get hm)))
+  · obtain ⟨l,hl⟩ := card_pos.mp big
+    have h := Weight21Arrange.triples_le_three q overlap A ha l (congrArg Prod.fst (get hl)) (members (3,0))
+      (fun m hm => congrArg Prod.fst (get hm))
+    change c (3,0) ≤ 3 at h
+    omega
+
+omit [Fintype P] in
+theorem no_signed (I : ((∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l))) (overlap : ∀ l m, l ≠ m → (q l ∩ q m).card ≤ 1)
+    (A B : Finset P) (dis : Disjoint A B) (bal : ∀ l, (A ∩ q l).card % 3 = (B ∩ q l).card % 3)
+    (hw : A.card + B.card = 21) : False := by
+  have symmetric (A B : Finset P) (dis : Disjoint A B) (bal : ∀ l, (A ∩ q l).card % 3 = (B ∩ q l).card % 3)
+      (hw : A.card + B.card = 21) (le : A.card ≤ B.card) : False := by
+    have residues := Nat.ModEq.sum (s:=(univ : Finset L)) (fun l _ => (bal l : (A ∩ q l).card ≡ (B ∩ q l).card [MOD 3]))
+    rw [total I, total I] at residues
+    change (13*A.card)%3 = (13*B.card)%3 at residues
+    obtain ⟨x,hx⟩ := card_pos.mp (show 0<B.card by omega)
+    have lower := (pencil_bound I A B dis bal hx).1
+    rcases (show (A.card=6 ∧ B.card=15) ∨ (A.card=9 ∧ B.card=12) by omega) with h | h
+    · exact inconsistent_six I A B h.1 h.2 dis bal
+    · exact inconsistent_nine I overlap A B h.1 h.2 dis bal
+  rcases le_total A.card B.card with h | h
+  · exact symmetric A B dis bal hw h
+  · exact symmetric B A dis.symm (fun l => (bal l).symm) (by omega) h
+end Weight21
+
+namespace Weight21
+
+open Finset Configuration
+
+variable {P L : Type*} [Fintype P] [Fintype L] [DecidableEq P] [DecidableEq L]
+
+omit [DecidableEq L] in
+/-- In a plane of order twelve, a pencil has thirteen lines and two different
+points and lines satisfy the two uniqueness axioms used by the signed argument. -/
+theorem incidence_of_plane [Membership P L] (pp : ProjectivePlane P L)
+    (order : pp.order = 12) (q : L → Finset P)
+    (h : ∀ x l, x ∈ q l ↔ x ∈ l) :
+    ((∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l)) ∧ ∀ l m, l ≠ m → (q l ∩ q m).card ≤ 1 := by
+  classical
+  let _ : ProjectivePlane P L := pp
+  constructor
+  · constructor
+    · intro x
+      have count := ProjectivePlane.lineCount_eq L x
+      simp only [h]
+      simpa [lineCount, Nat.card_eq_fintype_card, Fintype.card_subtype, order] using count
+    · intro x y hne
+      simpa only [h] using HasLines.existsUnique_line P L x y hne
+  · intro l m hne
+    have unique : ∃! x, x ∈ q l ∩ q m := by
+      simpa only [mem_inter, h] using HasPoints.existsUnique_point P L l m hne
+    exact (card_eq_one_iff_existsUnique.mpr unique).le
+
+end Weight21
+
+end Erdos723Order12
+
+namespace Erdos723Order12
+namespace Ternary12
+open Finset Weight21
+variable {P L : Type*} [Fintype P] [Fintype L] [DecidableEq P] [DecidableEq L]
+variable {q : L → Finset P}
+
+
+omit [DecidableEq P] in
+theorem signs (w : P → ZMod 3) : Disjoint (univ.filter (fun x => w x = 1)) (univ.filter (fun x => w x = -1)) := by
+  rw [disjoint_left]
+  intro x ha hb
+  exact (by decide : (1:ZMod 3) ≠ -1) ((mem_filter.mp ha).2.symm.trans (mem_filter.mp hb).2)
+
+theorem trits : ∀ z : ZMod 3, z=0 ∨ z=1 ∨ z= -1 := by decide
+
+theorem signs_weight (w : P → ZMod 3) : (univ.filter (fun x => w x = 1)).card + (univ.filter (fun x => w x = -1)).card = (univ.filter (fun x => w x ≠ 0)).card := by
+  rw [← card_union_of_disjoint (signs w)]
+  apply congrArg Finset.card
+  ext x
+  simp only [mem_union,mem_filter,mem_univ,true_and]
+  rcases trits (w x) with h|h|h <;> rw [h] <;> decide
+
+theorem section_sum (w : P → ZMod 3) (s : Finset P) :
+    (∑ x ∈ s, w x) = (((univ.filter (fun x => w x = 1)) ∩ s).card : ZMod 3) - (((univ.filter (fun x => w x = -1)) ∩ s).card : ZMod 3) := by
+  have decomp (x : P) : w x = (if w x = 1 then (1 : ZMod 3) else 0) -
+        (if w x = -1 then 1 else 0) := by
+    rcases trits (w x) with h | h | h <;> rw [h] <;> decide
+  let a := s.filter (fun x => w x = 1)
+  let b := s.filter (fun x => w x = -1)
+  have ea : (univ.filter (fun x => w x = 1)) ∩ s = a := by ext; simp [a,and_comm]
+  have eb : (univ.filter (fun x => w x = -1)) ∩ s = b := by ext; simp [b,and_comm]
+  rw [ea,eb]
+  conv_lhs => arg 2; intro x; rw [decomp]
+  simp [sum_sub_distrib,sum_boole,a,b]
+
+omit [Fintype L] [DecidableEq L] in
+theorem balanced {w : P → ZMod 3} (h : ∀ l, (∑ x ∈ q l, w x) = 0) :
+    ∀ l, ((univ.filter (fun x => w x = 1)) ∩ q l).card % 3 = ((univ.filter (fun x => w x = -1)) ∩ q l).card % 3 := by
+  intro l
+  have he := h l
+  rw [section_sum, sub_eq_zero] at he
+  exact (ZMod.natCast_eq_natCast_iff' _ _ _).mp he
+
+theorem minWeight (I : (∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l)) (w : P → ZMod 3) (h : ∀ l, (∑ x ∈ q l, w x) = 0) :
+    ((univ.filter (fun x => w x ≠ 0)).card = 0 ∨ 18 ≤ (univ.filter (fun x => w x ≠ 0)).card) ∧ ((univ.filter (fun x => w x ≠ 0)).card = 18 →
+        (univ.filter (fun x => w x = 1)).card = 9 ∧ (univ.filter (fun x => w x = -1)).card = 9 ∧
+        ∀ l, ((univ.filter (fun x => w x = 1)) ∩ q l).card + ((univ.filter (fun x => w x = -1)) ∩ q l).card ≤ 3) := by
+  let A := (univ.filter (fun x => w x = 1))
+  let B := (univ.filter (fun x => w x = -1))
+  have dis : Disjoint A B := signs w
+  have bal : ∀ l, (A ∩ q l).card %3 = (B ∩ q l).card %3 := balanced h
+  have sz : A.card+B.card=(univ.filter (fun x => w x ≠ 0)).card := signs_weight w
+  have pos (ht : 0<A.card) : 27≤2*B.card+A.card := by
+    obtain ⟨x,hx⟩ := card_pos.mp ht
+    exact (pencil_bound I B A dis.symm (fun l => (bal l).symm) hx).1
+  have neg (ht : 0<B.card) : 27≤2*A.card+B.card := by
+    obtain ⟨x,hx⟩ := card_pos.mp ht
+    exact (pencil_bound I A B dis bal hx).1
+  constructor
+  · omega
+  · intro wt18
+    have ha : A.card=9 := by omega
+    have hb : B.card=9 := by omega
+    refine ⟨ha,hb,fun l => ?_⟩
+    change (A ∩ q l).card + (B ∩ q l).card ≤ 3
+    by_cases p : 0<(A ∩ q l).card
+    · obtain ⟨x,hx,xl⟩ := positive.mp p
+      have := (pencil_bound I B A dis.symm (fun k => (bal k).symm) hx).2 l xl
+      omega
+    · by_cases n : 0<(B ∩ q l).card
+      · obtain ⟨x,hx,xl⟩ := positive.mp n
+        have := (pencil_bound I A B dis bal hx).2 l xl
+        omega
+      · omega
+end Ternary12
+
+
+namespace Ternary12
+open Finset Weight21
+variable {P L : Type*} [Fintype P] [Fintype L] [DecidableEq P] [DecidableEq L]
+variable {q : L → Finset P}
+
+private theorem square_congr (a b : ℕ) (h : a % 3 = b % 3) :
+    a*a+b*b ≡ 2*(a*b) [MOD 9] := by
+  have all : ∀ x y : ZMod 9, x.val % 3 = y.val % 3 → x*x+y*y=2*(x*y) := by decide
+  have hh := all (a:ZMod 9) (b:ZMod 9) (by simpa [ZMod.val_natCast,Nat.mod_mod_of_dvd _ (by decide : 3∣9)] using h)
+  apply (ZMod.natCast_eq_natCast_iff _ _ _).mp
+  push_cast
+  exact hh
+
+omit [DecidableEq L] in
+theorem dual_weight_divisible (I : (∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l)) (w : P → ZMod 3)
+    (h : ∀ l, (∑ x ∈ q l, w x) = 0) : (univ.filter (fun x => w x ≠ 0)).card % 3 = 0 := by
+  let A := (univ.filter (fun x => w x = 1))
+  let B := (univ.filter (fun x => w x = -1))
+  have bal : ∀ l, (A ∩ q l).card %3 = (B ∩ q l).card %3 := balanced h
+  have sumMod := Nat.ModEq.sum (s:=(univ : Finset L)) (fun l _ =>
+    (bal l : (A ∩ q l).card ≡ (B ∩ q l).card [MOD 3]))
+  rw [total I,total I] at sumMod
+  change (13*A.card)%3 = (13*B.card)%3 at sumMod
+  have global := square_congr A.card B.card (by omega)
+  have sums := Nat.ModEq.sum (s:=(univ : Finset L)) (fun l _ =>
+    square_congr _ _ (bal l))
+  rw [sum_add_distrib, ← mul_sum, moment I, moment I, moment I, inter_self, inter_self,
+    disjoint_iff_inter_eq_empty.mp (show Disjoint A B from signs w), card_empty, mul_zero,
+    add_zero] at sums
+  have sz : A.card+B.card=(univ.filter (fun x => w x ≠ 0)).card := signs_weight w
+  change (A.card*A.card+B.card*B.card)%9 = (2*(A.card*B.card))%9 at global
+  change (A.card*A.card + 12*A.card + (B.card*B.card + 12*B.card))%9 = (2*(A.card*B.card))%9 at sums
+  omega
+
+end Ternary12
+
+namespace Ternary12
+open Finset Weight21
+variable {P L : Type*} [Fintype P] [Fintype L] [DecidableEq P] [DecidableEq L]
+variable {q : L → Finset P}
+
+
+
+private theorem inter_filter (w : P → ZMod 3) (s : Finset P) (z : ZMod 3) :
+    ((univ.filter fun x => w x=z) ∩ s) = univ.filter (fun x => w x=z ∧ x∈s) := by
+  ext x
+  simp
+
+theorem shift_weight (w : P → ZMod 3) (s : Finset P) :
+    (univ.filter (fun x => ((fun x : P => w x - if x ∈ s then 1 else 0)) x ≠ 0)).card + (2*((univ.filter (fun x => w x = 1)) ∩ s).card + ((univ.filter (fun x => w x = -1)) ∩ s).card) = (univ.filter (fun x => w x ≠ 0)).card + s.card := by
+  have h (x : P) : (if (fun x : P => w x - if x ∈ s then 1 else 0) x ≠ 0 then 1 else 0) +
+      (2*(if w x = 1 ∧ x ∈ s then 1 else 0) + (if w x = -1 ∧ x ∈ s then 1 else 0)) =
+      (if w x ≠ 0 then 1 else 0) + (if x ∈ s then 1 else 0) := by
+    by_cases e : x∈s <;> rcases trits (w x) with hx|hx|hx <;> simp [e,hx] <;> decide
+  have he := sum_congr (s₁:=univ) rfl (fun x _ => h x)
+  simp only [sum_add_distrib, ← mul_sum, sum_boole] at he
+  simpa [inter_filter] using he
+
+theorem shift_section (w : P → ZMod 3) (s : Finset P) :
+    (2*((univ.filter (fun x => w x = 1)) ∩ s).card + ((univ.filter (fun x => w x = -1)) ∩ s).card) + (2*((univ.filter (fun x => ((fun x : P => w x - if x ∈ s then 1 else 0)) x = -1)) ∩ s).card + ((univ.filter (fun x => ((fun x : P => w x - if x ∈ s then 1 else 0)) x = 1)) ∩ s).card) = 2*s.card := by
+  have h (x : P) :
+      (2*(if w x = 1 ∧ x ∈ s then 1 else 0) + (if w x = -1 ∧ x ∈ s then 1 else 0)) +
+      (2*(if (fun x : P => w x - if x ∈ s then 1 else 0) x = -1 ∧ x ∈ s then 1 else 0) + (if (fun x : P => w x - if x ∈ s then 1 else 0) x = 1 ∧ x ∈ s then 1 else 0))
+      = 2 * (if x ∈ s then 1 else 0) := by
+    by_cases e : x∈s <;> rcases trits (w x) with hx|hx|hx <;> simp [e,hx] <;> decide
+  have he := sum_congr (s₁:=univ) rfl (fun x _ => h x)
+  simp only [sum_add_distrib, ← mul_sum, sum_boole] at he
+  simpa [inter_filter] using he
+
+theorem small_cost (I : (∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l)) (ov : ∀ l m, l ≠ m → (q l ∩ q m).card ≤ 1)
+    (rows : ∀ l m, ((q l ∩ q m).card : ZMod 3) = 1)
+    (length : ∀ l, (q l).card = 13)
+    (w : P → ZMod 3) (sum1 : ∀ l, (∑ x ∈ q l, w x) = 1) (hw : (univ.filter (fun x => w x ≠ 0)).card=19) (m : L) :
+    (2*((univ.filter (fun x => w x = 1)) ∩ (q m)).card + ((univ.filter (fun x => w x = -1)) ∩ (q m)).card) = 2 ∨ (2*((univ.filter (fun x => w x = 1)) ∩ (q m)).card + ((univ.filter (fun x => w x = -1)) ∩ (q m)).card) = 5 ∨ (2*((univ.filter (fun x => w x = 1)) ∩ (q m)).card + ((univ.filter (fun x => w x = -1)) ∩ (q m)).card) = 8 := by
+  let d := (fun x : P => w x - if x ∈ (q m) then 1 else 0)
+  have zero (l : L) : (∑ x ∈ q l, d x) = 0 := by
+    change (∑ x ∈ q l, (w x - if x ∈ q m then 1 else 0)) = 0
+    rw [sum_sub_distrib,sum1,sum_boole]
+    have eq : (q l).filter (fun x => x∈q m) = q l ∩ q m := by ext; simp
+    rw [eq,rows,sub_self]
+  have lw := minWeight I d zero
+  have e₁ := shift_weight w (q m)
+  have e₂ := shift_section w (q m)
+  change (univ.filter (fun x => d x ≠ 0)).card + _ = _ at e₁
+  change (2*((univ.filter (fun x => w x = 1)) ∩ (q m)).card + ((univ.filter (fun x => w x = -1)) ∩ (q m)).card) + (2*((univ.filter (fun x => d x = -1)) ∩ q m).card + ((univ.filter (fun x => d x = 1)) ∩ q m).card) = _ at e₂
+  rw [length,hw] at e₁
+  rw [length] at e₂
+  have ne18 : (univ.filter (fun x => d x ≠ 0)).card ≠ 18 := by
+    intro eq
+    have bound := (lw.2 eq).2.2 m
+    omega
+  have ne21 : (univ.filter (fun x => d x ≠ 0)).card ≠ 21 := by
+    intro eq
+    exact no_signed I ov (univ.filter (fun x => d x = 1)) (univ.filter (fun x => d x = -1)) (signs d) (balanced zero) ((signs_weight d).trans eq)
+  have residue : (2*((univ.filter (fun x => w x = 1)) ∩ (q m)).card + ((univ.filter (fun x => w x = -1)) ∩ (q m)).card) %3=2 := by
+    have he := sum1 m
+    rw [section_sum] at he
+    have hv : (((2*((univ.filter (fun x => w x = 1)) ∩ (q m)).card + ((univ.filter (fun x => w x = -1)) ∩ (q m)).card) : ℕ) : ZMod 3) = (2:ℕ) := by
+      simp only [Nat.cast_add,Nat.cast_mul,Nat.cast_ofNat]
+      linear_combination (norm := ring_nf) 2*he
+      simp [show (3:ZMod 3)=0 by decide]
+    exact (ZMod.natCast_eq_natCast_iff' _ _ _).mp hv
+  omega
+end Ternary12
+
+namespace Ternary12
+open Finset Weight21
+variable {P L : Type*} [Fintype P] [Fintype L] [DecidableEq P] [DecidableEq L]
+variable {q : L → Finset P}
+
+private theorem arith (a b k j h : ℕ) (wt19 : a+b=19) (card : k+j+h=157)
+    (first : 2*k+5*j+8*h=13*(2*a+b))
+    (second : 4*k+25*j+64*h=(2*a+b)^2+12*(4*a+b)) :
+    (b=0 ∧ j=8) ∨ (b=3 ∧ j=1) := by
+  have a_le : a ≤ 19 := by omega
+  have hb : b = 19-a := by omega
+  subst b
+  interval_cases a <;>
+    norm_num at first second ⊢ <;> omega
+
+omit [Fintype P] [DecidableEq L] in
+theorem no_small_costs (I : (∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l)) (nlines : Fintype.card L=157) (A B : Finset P)
+    (dis : Disjoint A B) (wt19 : A.card+B.card=19)
+    (hc : ∀ l, let w := 2*(A ∩ q l).card + (B ∩ q l).card; w=2 ∨ w=5 ∨ w=8) : False := by
+  let c (l : L) := 2*(A ∩ q l).card + (B ∩ q l).card
+  let T : Finset ℕ := {2,5,8}
+  let lines (v : ℕ) := univ.filter (fun l => c l = v)
+  let N (v : ℕ) := (lines v).card
+  have cover (l : L) : c l ∈ T := by simpa [c,T] using hc l
+  have hist (f : ℕ → ℕ) : (∑ l, f (c l)) = ∑ v ∈ T, N v*f v := by
+    calc
+      _ = ∑ v ∈ T, ∑ l ∈ lines v, f (c l) :=
+        (sum_fiberwise_of_maps_to (s:=univ) (fun l _ => cover l) (fun l => f (c l))).symm
+      _ = _ := sum_congr rfl fun v _ => sum_const_nat (fun l hl => congrArg f (mem_filter.mp hl).2)
+  have card := hist (fun _ => 1)
+  have first := hist id
+  have sec := hist (fun v => v*v)
+  have expand (l:L) : c l * c l = 4*((A ∩ q l).card*(A ∩ q l).card) + 4*((A ∩ q l).card*(B ∩ q l).card) + (B ∩ q l).card*(B ∩ q l).card := by dsimp [c]; ring
+  simp only [id_eq] at first
+  change (∑ l, (2*(A ∩ q l).card + (B ∩ q l).card)) = _ at first
+  rw [sum_add_distrib, ←mul_sum,total I,total I] at first
+  simp only [expand,sum_add_distrib,←mul_sum,moment I,inter_self,disjoint_iff_inter_eq_empty.mp dis,card_empty] at sec
+  norm_num [T,nlines] at card first sec
+  have one : N 2+N 5+N 8=157 := by omega
+  have two : 2*(N 2)+5*(N 5)+8*(N 8)=13*(2*A.card+B.card) := by omega
+  have three : 4*(N 2)+25*(N 5)+64*(N 8)=(2*A.card+B.card)^2+12*(4*A.card+B.card) := by nlinarith only [sec]
+  rcases arith _ _ _ _ _ wt19 one two three with ⟨hb,hn⟩ | ⟨hb,hn⟩
+  · have emp : B=∅ := card_eq_zero.mp hb
+    obtain ⟨l,hl⟩ := card_pos.mp (show 0 < (lines 5).card by change 0<N 5; omega)
+    have eq : 2*(A ∩ q l).card+(B ∩ q l).card=5 := (mem_filter.mp hl).2
+    simp [emp] at eq
+    omega
+  · obtain ⟨x,hx⟩ := card_pos.mp (show 0<B.card by omega)
+    have bound (l : L) (hl : l∈(univ.filter (fun l : L => x ∈ q l))) : 2 ≤ (B ∩ q l).card + (if c l=5 then 1 else 0) := by
+      have pos : 0<(B ∩ q l).card := positive.mpr ⟨x,hx,(mem_filter.mp hl).2⟩
+      rcases (hc l) with h|h|h <;> dsimp only [c] at * <;> split <;> omega
+    have hs := sum_le_sum bound
+    rw [sum_const,I.1,sum_add_distrib,pencil_total I,if_pos hx,hb,sum_boole] at hs
+    have sub : (((univ.filter (fun l : L => x ∈ q l))).filter fun l => c l=5) ⊆ lines 5 := by intro l hl; exact mem_filter.mpr ⟨mem_univ _,(mem_filter.mp hl).2⟩
+    have ne := card_le_card sub
+    change _ ≤ N 5 at ne
+    norm_num at hs
+    omega
+end Ternary12
+
+
+namespace Ternary12
+open Finset Weight21 Configuration
+variable {P L : Type*} [Fintype P] [Fintype L] [Membership P L]
+    [DecidableRel (fun (x : P) (l : L) => x ∈ l)]
+
+
+theorem block_length (pp : ProjectivePlane P L) (order : pp.order = 12) (l : L) :
+    ((univ.filter (fun x : P => x ∈ l))).card=13 := by
+  let _ := pp
+  have he := ProjectivePlane.pointCount_eq P l
+  simpa [pointCount,Nat.card_eq_fintype_card,Fintype.card_subtype,order] using he
+
+theorem block_gram [DecidableEq P] (pp : ProjectivePlane P L)
+    (order : pp.order=12) (l m : L) : ((((univ.filter (fun x : P => x ∈ l)) ∩ (univ.filter (fun x : P => x ∈ m))).card : ℕ) : ZMod 3)=1 := by
+  let _ := pp
+  by_cases e : l=m
+  · subst m
+    rw [inter_self,block_length pp order]
+    decide
+  · have one : ((univ.filter (fun x : P => x ∈ l)) ∩ (univ.filter (fun x : P => x ∈ m))).card=1 := by
+      apply card_eq_one_iff_existsUnique.mpr
+      simpa using HasPoints.existsUnique_point P L l m e
+    rw [one,Nat.cast_one]
+
+/-- A dual word of weight from 14 through 20 must have weight 18, with
+nine entries of each sign and at most three nonzero entries on any line. -/
+theorem short_dual [DecidableEq P] (pp : ProjectivePlane P L) (order : pp.order=12)
+    (w : P → ZMod 3) (zero : ∀ l:L, (∑ x ∈ (univ.filter (fun x : P => x ∈ l)), w x)=0)
+    (lo : 14≤(univ.filter (fun x => w x ≠ 0)).card) (hi : (univ.filter (fun x => w x ≠ 0)).card≤20) :
+    (univ.filter (fun x => w x ≠ 0)).card=18 ∧ (univ.filter (fun x => w x = 1)).card=9 ∧ (univ.filter (fun x => w x = -1)).card=9 ∧
+    ∀ l : L, ((univ.filter (fun x => w x = 1)) ∩ (univ.filter (fun x : P => x ∈ l))).card+((univ.filter (fun x => w x = -1)) ∩ (univ.filter (fun x : P => x ∈ l))).card≤3 := by
+  classical
+  obtain ⟨I,_⟩ := incidence_of_plane pp order (fun l:L => univ.filter (fun x:P => x ∈ l)) (by intro x l; simp)
+  have small := minWeight I w zero
+  have residue := dual_weight_divisible I w zero
+  have h18 : (univ.filter (fun x => w x ≠ 0)).card=18 := by omega
+  exact ⟨h18,small.2 h18⟩
+
+/-- No ternary word of weight 19 has constant line sum. -/
+theorem no_constant_19 (pp : ProjectivePlane P L) (order : pp.order=12)
+    (w : P → ZMod 3) (k : ZMod 3) (constant : ∀ l : L, (∑ x ∈ (univ.filter (fun x : P => x ∈ l)),w x)=k) :
+    (univ.filter (fun x => w x ≠ 0)).card ≠ 19 := by
+  classical
+  let _ := pp
+  obtain ⟨I,ov⟩ := incidence_of_plane pp order (fun l:L => univ.filter (fun x:P => x ∈ l)) (by intro x l; simp)
+  have reject (v : P → ZMod 3) (h : ∀ l:L, (∑ x ∈ (univ.filter (fun x : P => x ∈ l)),v x)=1) (hw : (univ.filter (fun x => v x ≠ 0)).card=19) : False :=
+    no_small_costs I (by rw [ProjectivePlane.card_lines P L,order]; decide)
+      (univ.filter (fun x => v x = 1)) (univ.filter (fun x => v x = -1)) (signs v) ((signs_weight v).trans hw)
+      (small_cost I ov (block_gram pp order) (block_length pp order) v h hw)
+  intro hw
+  rcases trits k with rfl|rfl|rfl
+  · have := dual_weight_divisible I w constant
+    omega
+  · exact reject w constant hw
+  · apply reject (fun x => -w x)
+    · intro l
+      rw [sum_neg_distrib,constant,neg_neg]
+    · simpa using hw
+
+/-- The ternary code generated by the line incidence vectors of a plane of
+order 12 has no Hamming-weight-19 word. -/
+theorem no_row_code_19 (pp : ProjectivePlane P L) (order : pp.order=12) (w : P → ZMod 3)
+    (word : w ∈ Submodule.span (ZMod 3)
+      (Set.range (fun l : L => fun x : P => if x ∈ l then (1 : ZMod 3) else 0))) :
+    (univ.filter (fun x => w x ≠ 0)).card ≠ 19 := by
+  classical
+  have h : ∃ k : ZMod 3, ∀ l : L, (∑ x ∈ (univ.filter (fun x : P => x ∈ l)),w x)=k := by
+    induction word using Submodule.span_induction with
+    | mem u hu =>
+      obtain ⟨m,rfl⟩ := hu
+      refine ⟨1,fun l => ?_⟩
+      rw [sum_boole]
+      have eq : ((univ.filter (fun x : P => x ∈ l))).filter (fun x => x∈m) = (univ.filter (fun x : P => x ∈ l)) ∩ (univ.filter (fun x : P => x ∈ m)) := by
+        ext x
+        simp
+      simpa only [eq] using block_gram pp order l m
+    | zero => exact ⟨0,by simp⟩
+    | add u v _ _ hu hv =>
+      obtain ⟨a,ha⟩ := hu
+      obtain ⟨b,hb⟩ := hv
+      exact ⟨a+b,by simp [Pi.add_apply,sum_add_distrib,ha,hb]⟩
+    | smul t u _ hu =>
+      obtain ⟨a,ha⟩ := hu
+      exact ⟨t*a,by simp [Pi.smul_apply,smul_eq_mul,←mul_sum,ha]⟩
+  obtain ⟨k,hk⟩ := h
+  exact no_constant_19 pp order w k hk
+
+end Ternary12
+
+
+namespace Ternary12
+open Finset Weight21 Configuration
+variable {P L : Type*} [Fintype P] [Fintype L] [DecidableEq P] [DecidableEq L]
+variable {q : L → Finset P}
+
+private theorem costs22 (I : (∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l)) (ov : ∀ l m, l ≠ m → (q l ∩ q m).card ≤ 1)
+    (rows : ∀ l m, ((q l ∩ q m).card : ZMod 3) = 1) (length : ∀ l, (q l).card=13)
+    (w : P → ZMod 3) (sum1 : ∀ l, (∑ x ∈ q l,w x)=1) (hw : (univ.filter (fun x => w x ≠ 0)).card=22) (m : L) :
+    (2*((univ.filter (fun x => w x = 1)) ∩ (q m)).card + ((univ.filter (fun x => w x = -1)) ∩ (q m)).card) ≤ 11 ∧ (2*((univ.filter (fun x => w x = 1)) ∩ (q m)).card + ((univ.filter (fun x => w x = -1)) ∩ (q m)).card) %3=2 := by
+  let d := (fun x : P => w x - if x ∈ (q m) then 1 else 0)
+  have zero (l : L) : (∑ x ∈ q l,d x)=0 := by
+    change (∑ x ∈ q l, (w x - if x ∈ q m then 1 else 0)) = 0
+    rw [sum_sub_distrib,sum1,sum_boole]
+    have eq : (q l).filter (fun x => x∈q m) = q l ∩ q m := by ext; simp
+    rw [eq,rows,sub_self]
+  have lw := minWeight I d zero
+  have e₁ := shift_weight w (q m)
+  have e₂ := shift_section w (q m)
+  change (univ.filter (fun x => d x ≠ 0)).card + _ = _ at e₁
+  change (2*((univ.filter (fun x => w x = 1)) ∩ (q m)).card + ((univ.filter (fun x => w x = -1)) ∩ (q m)).card) + (2*((univ.filter (fun x => d x = -1)) ∩ q m).card + ((univ.filter (fun x => d x = 1)) ∩ q m).card) = _ at e₂
+  rw [length,hw] at e₁
+  rw [length] at e₂
+  have ne18 : (univ.filter (fun x => d x ≠ 0)).card ≠ 18 := by
+    intro eq
+    have bound := (lw.2 eq).2.2 m
+    omega
+  have ne21 : (univ.filter (fun x => d x ≠ 0)).card ≠ 21 := by
+    intro eq
+    exact no_signed I ov (univ.filter (fun x => d x = 1)) (univ.filter (fun x => d x = -1)) (signs d) (balanced zero) ((signs_weight d).trans eq)
+  have zn := dual_weight_divisible I d zero
+  omega
+
+omit [Fintype P] [DecidableEq L] in
+/-- A quadratic polynomial of the signed section counts has a determined sum
+over all lines of the plane. Coefficients are twice the natural pair moments. -/
+private theorem certificate_sum (I : (∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l)) (hL : Fintype.card L=157) (A B : Finset P)
+    (dis : Disjoint A B) (k i j r s t : ℤ)
+    (nonneg : ∀ l:L, let u:ℤ:=(A ∩ q l).card; let v:ℤ:=(B ∩ q l).card;
+      0 ≤ 2*k+2*i*u+2*j*v+r*(u*u-u)+2*s*u*v+t*(v*v-v)) :
+    0 ≤ 314*k+26*i*A.card+26*j*B.card+r*((A.card:ℤ)^2-A.card)+
+        2*s*A.card*B.card+t*((B.card:ℤ)^2-B.card) := by
+  have eqA := total I A
+  have eqB := total I B
+  have eqAA := moment I A A
+  have eqBB := moment I B B
+  have eqAB := moment I A B
+  rw [inter_self] at eqAA eqBB
+  rw [disjoint_iff_inter_eq_empty.mp dis,card_empty,mul_zero,add_zero] at eqAB
+  have a : (∑ l:L, ((A ∩ q l).card:ℤ))=13*(A.card:ℤ) := by exact_mod_cast eqA
+  have b : (∑ l:L, ((B ∩ q l).card:ℤ))=13*(B.card:ℤ) := by exact_mod_cast eqB
+  have aa : (∑ l:L, ((A ∩ q l).card:ℤ)*((A ∩ q l).card:ℤ)) =
+      (A.card:ℤ)*A.card+12*A.card := by exact_mod_cast eqAA
+  have bb : (∑ l:L, ((B ∩ q l).card:ℤ)*((B ∩ q l).card:ℤ)) =
+      (B.card:ℤ)*B.card+12*B.card := by exact_mod_cast eqBB
+  have ab : (∑ l:L, ((A ∩ q l).card:ℤ)*((B ∩ q l).card:ℤ)) =
+      (A.card:ℤ)*B.card := by exact_mod_cast eqAB
+  have res := sum_nonneg (s:=(univ:Finset L)) (fun l _ => nonneg l)
+  simp only [mul_assoc (2*s),sum_add_distrib,sum_sub_distrib,← mul_sum,
+    sum_const,card_univ,hL,nsmul_eq_mul] at res
+  rw [a,b,aa,bb,ab] at res
+  linear_combination res
+
+private theorem sizes22 : ∀ a b : Fin 23, a.val + b.val = 22 → b.val % 3 = 0 →
+    (a.val=22 ∧ b.val=0) ∨ (a.val=19 ∧ b.val=3) ∨ (a.val=16 ∧ b.val=6) ∨
+    (a.val=13 ∧ b.val=9) ∨ (a.val=10 ∧ b.val=12) ∨ (a.val=7 ∧ b.val=15) ∨
+    (a.val=4 ∧ b.val=18) ∨ (a.val=1 ∧ b.val=21) := by decide
+
+omit [Fintype P] [DecidableEq L] in
+private theorem reject22 (I : (∀ x : P, (univ.filter (fun l : L => x ∈ q l)).card = 13) ∧
+      (∀ x y : P, x ≠ y → ∃! l, x ∈ q l ∧ y ∈ q l)) (hL : Fintype.card L=157) (A B : Finset P)
+    (dis : Disjoint A B) (sz : A.card+B.card=22)
+    (hc : ∀ l, let c := 2*(A ∩ q l).card+(B ∩ q l).card; c≤11 ∧ c%3=2) : False := by
+  have modl : ∀ l : L, 2*(A ∩ q l).card+(B ∩ q l).card ≡ 2 [MOD 3] := fun l => (hc l).2
+  have hm := Nat.ModEq.sum (s:=(univ:Finset L)) (fun l _ => modl l)
+  rw [sum_add_distrib,←mul_sum,total I,total I,sum_const,card_univ,hL] at hm
+  change (2*(13*A.card)+13*B.card)%3 = 314%3 at hm
+  have bc : B.card%3=0 := by omega
+  have cases := sizes22 ⟨A.card,by omega⟩ ⟨B.card,by omega⟩ sz bc
+  have localCheck (a b : ℕ) (k i j r s t : ℤ) (ha : A.card=a) (hb : B.card=b)
+      (table : ∀ u v : Fin 12, u.val≤a → v.val≤b → 2*u.val+v.val≤11 → (2*u.val+v.val)%3=2 →
+        0 ≤ 2*k+2*i*(u.val:ℤ)+2*j*(v.val:ℤ)+r*((u.val:ℤ)*u.val-u.val)+
+          2*s*(u.val:ℤ)*v.val+t*((v.val:ℤ)*v.val-v.val)) :
+      0 ≤ 314*k+26*i*(a:ℤ)+26*j*(b:ℤ)+r*((a:ℤ)^2-a)+2*s*a*b+t*((b:ℤ)^2-b) := by
+    rw [← ha, ← hb]
+    apply certificate_sum I hL A B dis
+    intro l
+    have hc' := hc l
+    dsimp only at hc'
+    have ua : (A ∩ q l).card≤a := ha ▸ card_le_card inter_subset_left
+    have vb : (B ∩ q l).card≤b := hb ▸ card_le_card inter_subset_left
+    exact table ⟨(A ∩ q l).card,by omega⟩ ⟨(B ∩ q l).card,by omega⟩ ua vb hc'.1 hc'.2
+  rcases cases with h|h|h|h|h|h|h|h
+  · have := localCheck 22 0 2 (-2) 0 1 0 0 h.1 h.2 (by decide)
+    norm_num at this
+  · have := localCheck 19 3 0 0 (-2) 0 1 4 h.1 h.2 (by decide)
+    norm_num at this
+  · have := localCheck 16 6 (-3) 3 (-2) (-1) 0 7 h.1 h.2 (by decide)
+    norm_num at this
+  · have := localCheck 13 9 (-2) 2 0 0 (-1) 2 h.1 h.2 (by decide)
+    norm_num at this
+  · have := localCheck 10 12 (-1) 1 0 1 (-1) 1 h.1 h.2 (by decide)
+    norm_num at this
+  · have := localCheck 7 15 (-1) 1 0 1 (-1) 1 h.1 h.2 (by decide)
+    norm_num at this
+  · have := localCheck 4 18 (-1) 1 0 1 (-1) 1 h.1 h.2 (by decide)
+    norm_num at this
+  · have := localCheck 1 21 (-2) 2 1 (-2) (-1) 0 h.1 h.2 (by decide)
+    norm_num at this
+
+end Ternary12
+namespace Ternary12
+open Finset Weight21 Configuration
+variable {P L : Type*} [Fintype P] [Fintype L] [Membership P L]
+    [DecidableRel (fun (x : P) (l : L) => x ∈ l)]
+
+/-- No ternary word of weight 22 has constant line sum. -/
+theorem no_constant_22 (pp : ProjectivePlane P L) (order : pp.order=12)
+    (w : P → ZMod 3) (k : ZMod 3) (constant : ∀ l : L, (∑ x ∈ (univ.filter (fun x : P => x ∈ l)),w x)=k) :
+    (univ.filter (fun x => w x ≠ 0)).card ≠ 22 := by
+  classical
+  let _ := pp
+  obtain ⟨I,ov⟩ := incidence_of_plane pp order (fun l:L => univ.filter (fun x:P => x ∈ l)) (by intro x l; simp)
+  have reject (v : P → ZMod 3) (h : ∀ l:L, (∑ x ∈ (univ.filter (fun x : P => x ∈ l)),v x)=1) (hw : (univ.filter (fun x => v x ≠ 0)).card=22) : False :=
+    reject22 I (by rw [ProjectivePlane.card_lines P L,order]; decide)
+      (univ.filter (fun x => v x = 1)) (univ.filter (fun x => v x = -1)) (signs v) ((signs_weight v).trans hw)
+      (costs22 I ov (block_gram pp order) (block_length pp order) v h hw)
+  intro hw
+  rcases trits k with rfl|rfl|rfl
+  · have := dual_weight_divisible I w constant
+    omega
+  · exact reject w constant hw
+  · apply reject (fun x => -w x)
+    · intro l
+      rw [sum_neg_distrib,constant,neg_neg]
+    · simpa using hw
+
+/-- The ternary code generated by the line incidence vectors of a plane of
+order 12 has no Hamming-weight-22 word. -/
+theorem no_row_code_22 (pp : ProjectivePlane P L) (order : pp.order=12) (w : P → ZMod 3)
+    (word : w ∈ Submodule.span (ZMod 3)
+      (Set.range (fun l : L => fun x : P => if x ∈ l then (1 : ZMod 3) else 0))) :
+    (univ.filter (fun x => w x ≠ 0)).card ≠ 22 := by
+  classical
+  have h : ∃ k : ZMod 3, ∀ l : L, (∑ x ∈ (univ.filter (fun x : P => x ∈ l)),w x)=k := by
+    induction word using Submodule.span_induction with
+    | mem u hu =>
+      obtain ⟨m,rfl⟩ := hu
+      refine ⟨1,fun l => ?_⟩
+      rw [sum_boole]
+      have eq : ((univ.filter (fun x : P => x ∈ l))).filter (fun x => x∈m) = (univ.filter (fun x : P => x ∈ l)) ∩ (univ.filter (fun x : P => x ∈ m)) := by
+        ext x
+        simp
+      simpa only [eq] using block_gram pp order l m
+    | zero => exact ⟨0,by simp⟩
+    | add u v _ _ hu hv =>
+      obtain ⟨a,ha⟩ := hu
+      obtain ⟨b,hb⟩ := hv
+      exact ⟨a+b,by simp [Pi.add_apply,sum_add_distrib,ha,hb]⟩
+    | smul t u _ hu =>
+      obtain ⟨a,ha⟩ := hu
+      exact ⟨t*a,by simp [Pi.smul_apply,smul_eq_mul,←mul_sum,ha]⟩
+  obtain ⟨k,hk⟩ := h
+  exact no_constant_22 pp order w k hk
+
+end Ternary12
+
+end Erdos723Order12
+
 /-- The cyclic perfect difference set conjecture. Each nonzero residue has a unique
 ordered representation as a difference. The cardinality of the generating set
 is one more than the proposed order. The residual orders pass the
@@ -1602,11 +2785,15 @@ def H1 : Prop :=
         ab.1 ∈ D ∧ ab.2 ∈ D ∧ ab.1 - ab.2 = g) →
     IsPrimePow n
 
+open scoped Classical
+
 /-- The remaining obstruction is expressed in coordinates of a linear code.
 At a mixed-prime order, exclude a system of balanced low-weight supports with
 the indicated Gram form that has neither an abelian translation chart
 nor a cyclic development. The field may be chosen for each order. A prime dividing the order exactly
-once forces equality in the rank bound. The supports are read directly
+once forces equality in the rank bound. The binary dual weight counts satisfy
+a signed identity at every order divisible by four. At orders four modulo eight
+the binary rank bound is strict. An order-twelve ternary candidate has no word of weight 19 or 22. The supports are read directly
 from the code, with no given point-line geometry. -/
 def H2 : Prop :=
   ∀ (n : ℕ), 1 < n → ¬ IsPrimePow n →
@@ -1615,6 +2802,12 @@ def H2 : Prop :=
     ∀ C : Submodule (ZMod p) (P → ZMod p),
     2 * Module.finrank (ZMod p) C ≤ Fintype.card P + 1 →
     (¬ p^2 ∣ n → 2 * Module.finrank (ZMod p) C = Fintype.card P + 1) →
+    (∀ k : ℕ, n = 4*k → p = 2 →
+      let count := fun (s : ℕ) => (Finset.univ.filter fun x : P → ZMod p =>
+          (∀ v ∈ C, dotProduct v x = 0) ∧ (Finset.univ.filter fun j => x j ≠ 0).card % 4 = s).card
+      (count 0 : ℤ) - count 2 = (-4:ℤ)^(k*(n+1))) →
+    (∀ k : ℕ, n = 8*k+4 → p = 2 → 2 * Module.finrank (ZMod p) C + 1 ≤ Fintype.card P) →
+    (n = 12 → p = 3 → ∀ w ∈ C, ((Finset.univ.filter fun x => w x ≠ 0).card ≠ 19 ∧ (Finset.univ.filter fun x => w x ≠ 0).card ≠ 22)) →
     (∀ u ∈ C, ∀ v ∈ C, dotProduct u v = (∑ x, u x) * (∑ x, v x)) →
     let B := {S : Finset P // S.card = n+1 ∧ (fun x => if x ∈ S then (1 : ZMod p) else 0) ∈ C}
     Nat.card B = n^2+n+1 →
@@ -1673,8 +2866,24 @@ theorem main : H1 → H2 → type_of% @Erdos723.erdos_723 := by
       split <;> simp
     rw [cast, Matrix.rank_eq_finrank_span_row] at hz
     exact hz
+  have binaryBalance (k : ℕ) (hk : n = 4*k) (h2 : p=2) :
+      let count := fun (s : ℕ) => (Finset.univ.filter fun x : P → ZMod p =>
+          (∀ v ∈ C, dotProduct v x = 0) ∧ (Finset.univ.filter fun j => x j ≠ 0).card % 4 = s).card
+      (count 0 : ℤ) - count 2 = (-4:ℤ)^(k*(n+1)) := by
+    subst p
+    exact BinaryPlane.plane_balance k hk M hM
+  have binaryRank (k : ℕ) (hk : n = 8*k+4) (h2 : p=2) :
+      2 * Module.finrank (ZMod p) C + 1 ≤ Fintype.card P := by
+    subst p
+    have rank := BinaryPlane.plane_rank_mod_eight k hk M hM
+    rwa [Matrix.rank_eq_finrank_span_row] at rank
+  have ternaryWords (hk : n = 12) (h3 : p=3) :
+      ∀ w ∈ C, (Finset.univ.filter fun x => w x ≠ 0).card ≠ 19 ∧ (Finset.univ.filter fun x => w x ≠ 0).card ≠ 22 := by
+    subst p
+    exact fun w hw => ⟨Erdos723Order12.Ternary12.no_row_code_19 pp hk w hw,
+      Erdos723Order12.Ternary12.no_row_code_22 pp hk w hw⟩
   obtain ⟨e,f,D,hD⟩ := overField P (ProjectivePlane.card_points P L) C
-    (PlaneCodeHelpers.code_finrank_bound p M hM hp) exactRank
+    (PlaneCodeHelpers.code_finrank_bound p M hM hp) exactRank binaryBalance binaryRank ternaryWords
     (fun _ hu _ hv => PlaneCodeHelpers.code_gram p M hM hp hu hv) num pencil noChart
   have develop (x : P) (l : L) : x ∈ l ↔ e x - (fromLines.trans f) l ∈ D :=
     (visits l x).symm.trans (hD x (fromLines l))
