@@ -227,9 +227,175 @@ theorem two_letter_gap {L j k : ℕ} (lo : 11 < L) (hj : j < L) (modj : j % 6 = 
   change (25 + 18 * 10 ^ (6 * (j / 6) + 3)) % (7 ^ 8) = (7 * 10 ^ L) % (7 ^ 8)
   rw [show 6 * (j / 6) + 3 = j by omega, eq]
 
-/-- The two-letter case has exactly two fives: the units digit and the digit
-in position j. All other digits are sevens. -/
+/- The decimal exponents in one node of the sieve form the progression
+   start + stride * u. A node either contradicts a lower power of seven or
+   splits into the seven possible residues of u. Euler's theorem supplies
+   the period at each level, without assuming that ten is a primitive root. -/
+theorem exponent_sieve_sound
+    (scan : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool)
+    (leaf : ∀ r step q v g b, scan 0 r step q v g b =
+      decide (10^20 < r ∨ v % (7^40) ≠ b % (7^40)))
+    (node : ∀ f r step q v g b, scan (f+1) r step q v g b =
+      if 10^20 < r ∨ v % q ≠ b % q then true else
+        (List.range 7).all (fun d => scan f (r + step*d) (7*step) (7*q)
+          ((v*g^d) % (7^40)) (g^7 % (7^40)) b))
+    (a b n : ℕ) (limit : n ≤ 10^20)
+    (checked : (List.range 6).all (fun i =>
+      scan 23 i 6 7 ((a*10^i) % (7^40)) (10^6 % (7^40)) b) = true) :
+    ¬ (a*10^n ≡ b [MOD 7^40]) := by
+  intro hit
+  have sound (f s r v g u : ℕ) (depth : s+f=23) (index : n=r+(6*7^s)*u)
+      (value : v ≡ a*10^r [MOD 7^40]) (generator : g ≡ 10^(6*7^s) [MOD 7^40])
+      (ok : scan f r (6*7^s) (7^(s+1)) v g b=true) : False := by
+    induction f generalizing s r v g u with
+    | zero =>
+      have hs : s=23 := by omega
+      have big : 10^20 < 6*7^s := hs ▸ (by decide : 10^20 < 6*7^23)
+      have uz : u=0 := by
+        by_contra! h
+        have := Nat.le_mul_of_pos_right (6*7^s) (by omega : 0<u)
+        omega
+      have nr : n=r := by simpa [uz] using index
+      rw [leaf] at ok
+      have bad := of_decide_eq_true ok
+      have same : v % (7^40) = b % (7^40) := value.trans (nr ▸ hit)
+      exact bad.elim (by omega) (· same)
+    | succ f ih =>
+      have step7 : 7*(6*7^s) = 6*7^(s+1) := by ring
+      have mod7 : 7*7^(s+1) = 7^(s+1+1) := (pow_succ' ..).symm
+      have reduce : 7^(s+1) ∣ (7:ℕ)^40 := pow_dvd_pow _ (by omega)
+      have per : 10^(6*7^s) ≡ 1 [MOD 7^(s+1)] := by
+        have h := Nat.ModEq.pow_totient ((by decide : Nat.Coprime 10 7).pow_right (s+1))
+        rwa [Nat.totient_prime_pow_succ (by decide : Nat.Prime 7),
+          show 7-1=6 by decide, Nat.mul_comm (7^s) 6] at h
+      have inClass : a*10^n ≡ a*10^r [MOD 7^(s+1)] := by
+        rw [index, pow_add (10 : ℕ) r ((6*7^s)*u), pow_mul (10 : ℕ) (6*7^s) u]
+        simpa only [one_pow, mul_one, mul_assoc] using (per.pow u).mul_left (a * 10^r)
+      have eq : v % (7^(s+1)) = b % (7^(s+1)) :=
+        ((value.of_dvd reduce).trans inClass.symm).trans (hit.of_dvd reduce)
+      have unc : ¬ (10^20 < r ∨ v % (7^(s+1)) ≠ b % (7^(s+1))) := by omega
+      rw [node, if_neg unc] at ok
+      have child := List.all_eq_true.mp ok (u%7) (List.mem_range.mpr (Nat.mod_lt _ (by decide)))
+      rw [step7, mod7] at child
+      apply ih (s+1) (r+(6*7^s)*(u%7)) _ _ (u/7) (by omega) _ _ _ child
+      · calc
+          n = r+(6*7^s)*(u%7 + 7*(u/7)) := by rw [Nat.mod_add_div, index]
+          _ = _ := by ring
+      · rw [pow_add (10 : ℕ) r ((6*7^s)*(u%7)), pow_mul (10 : ℕ) (6*7^s) (u%7), ← Nat.mul_assoc]
+        exact (Nat.mod_modEq _ _).trans (value.mul (generator.pow (u%7)))
+      · rw [show 6*7^(s+1)=(6*7^s)*7 by ring, pow_mul (10 : ℕ) (6*7^s) 7]
+        exact (Nat.mod_modEq _ _).trans (generator.pow 7)
+  have start := List.all_eq_true.mp checked (n%6) (List.mem_range.mpr (Nat.mod_lt _ (by decide)))
+  apply sound 23 0 (n%6) _ _ (n/6) (by decide) _ (Nat.mod_modEq _ _) _ start
+  · simpa using (Nat.mod_add_div n 6).symm
+  · decide
+
+/- Each of the 1,000 fixed positions is checked against every opposite
+   exponent through 10^20, using the same search tree for both ends. -/
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 8000000 in
+theorem end_positions_window {L j : ℕ} (cap : L ≤ 10^20) (pos : 0<j) (inner : j < L)
+    (hit : 7*10^L ≡ 25+18*10^j [MOD 7^40]) : 1000 < j ∧ 1000 < L-j := by
+  let scan : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool := Nat.rec
+    (fun r _ _ v _ b => decide (10^20 < r ∨ v % (7^40) ≠ b % (7^40)))
+    (fun _ next r step q v g b =>
+      if 10^20 < r ∨ v % q ≠ b % q then true else
+        (List.range 7).all (fun d => next (r+step*d) (7*step) (7*q)
+          ((v*g^d) % (7^40)) (g^7 % (7^40)) b))
+  let rejects (a b : ℕ) := (List.range 6).all (fun i =>
+    scan 23 i 6 7 ((a*10^i) % (7^40)) (10^6 % (7^40)) b)
+  let ten (i : ℕ) := ((10 : ℕ)^32)^(i/32) * 10^(i%32)
+  have ten_eq (i : ℕ) : ten i = 10^i := by
+    calc
+      ten i = 10^(32*(i/32)) * 10^(i%32) := by rw [pow_mul]
+      _ = 10^(32*(i/32)+i%32) := (pow_add ..).symm
+      _ = 10^i := by rw [Nat.div_add_mod]
+  have checked : ∀ i : Fin 1000, let t := ten (i.val+1)
+      (rejects 7 ((25+18*t) % (7^40)) && rejects ((7*t-18) % (7^40)) 25) = true := by
+    dsimp only [rejects, ten, scan]; decide +kernel
+  have sound (a b n : ℕ) (hn : n ≤ 10^20) (ok : rejects a b=true) :=
+    exponent_sieve_sound scan (fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ _ => rfl) a b n hn ok
+  constructor
+  · by_contra! small
+    have chk := checked ⟨j-1, by omega⟩
+    simp only [show j-1+1=j by omega, ten_eq] at chk
+    have nope := sound 7 _ L cap (Bool.and_eq_true_iff.mp chk).1
+    exact nope (hit.trans (Nat.mod_modEq _ _).symm)
+  · by_contra! small
+    let h := L-j
+    have hp : 0<h := by dsimp [h]; omega
+    have chk := checked ⟨h-1, by dsimp [h]; omega⟩
+    simp only [show h-1+1=h by omega, ten_eq] at chk
+    have bound : 18 ≤ 7*10^h := by
+      have := Nat.pow_le_pow_right (by decide : 0<10) (show 1≤h by omega)
+      omega
+    have eq : 18*10^j+(7*10^h-18)*10^j = 7*10^L := by
+      rw [← Nat.add_mul, Nat.add_sub_cancel' bound, Nat.mul_assoc, ← pow_add]
+      congr 2; dsimp [h]; omega
+    have sum : 18*10^j+(7*10^h-18)*10^j ≡ 18*10^j+25 [MOD 7^40] := by
+      rw [eq, Nat.add_comm (18*10^j) 25]; exact hit
+    have left := Nat.ModEq.add_left_cancel' (18*10^j) sum
+    have nope := sound _ 25 j (by omega) (Bool.and_eq_true_iff.mp chk).2
+    exact nope (((Nat.mod_modEq _ _).mul_right _).trans left)
+
+/- The only hypothesis about logarithms in the following implication is an
+   explicit integer specialization of Yu's published valuation bound. The
+   finite end-position certificate above does not use that hypothesis. -/
+theorem end_positions_of_valuation_estimate {L j : ℕ} (big : 1000<L) (jp : 0<j) (jl : j<L)
+    (hit : 7^(L-2) ∣ 7*10^L-(25+18*10^j))
+    (yu : ∀ a b t s u : ℕ, 0<a → 0<b → 0<t → t≤L → a≤10^(s+2) → b≤10^(s+2) →
+      b<a*10^t → ¬49∣b → 7^u∣a*10^t-b →
+      u ≤ 1 + max (10^15*(s+2)) (L/1000)) :
+    L < 10^16*(min j (L-j)+2) ∧ 1000<j ∧ 1000<L-j := by
+  let h := L-j
+  have hpos : 0<h := by dsimp [h]; omega
+  have powStep : 10^j*10 ≤ (10:ℕ)^L := by
+    simpa only [pow_succ] using Nat.pow_le_pow_right (by decide : 0<10) (show j+1≤L by omega)
+  have powPos : 0 < (10:ℕ)^j := pow_pos (by decide) _
+  have lt : 25+18*10^j < 7*10^L := by omega
+  have n49 : ¬49 ∣ 25+18*10^j := by
+    intro bad
+    have d : 49 ∣ 7*10^L-(25+18*10^j) := (pow_dvd_pow 7 (by omega : 2≤L-2)).trans hit
+    have sum := Nat.dvd_add d bad
+    rw [Nat.sub_add_cancel lt.le] at sum
+    have dv : 7 ∣ (10:ℕ)^L := Nat.dvd_of_mul_dvd_mul_left (by decide : 0<7) sum
+    exact (by decide : ¬7∣10) ((by decide : Nat.Prime 7).dvd_of_dvd_pow dv)
+  have bin (s : ℕ) (z : L-2 ≤ 1+max (10^15*(s+2)) (L/1000)) : L<10^16*(s+2) := by
+    rcases le_total (10^15*(s+2)) (L/1000) with w | w
+    · rw [max_eq_right w] at z; omega
+    · rw [max_eq_left w] at z; omega
+  have left : L<10^16*(j+2) := by
+    apply bin
+    apply yu 7 (25+18*10^j) L j (L-2) (by decide) (by omega) (by omega) le_rfl _ _ lt n49 hit
+    · rw [pow_add]; norm_num; omega
+    · rw [pow_add]; norm_num; omega
+  have ph : 10 ≤ (10:ℕ)^h := Nat.pow_le_pow_right (by decide : 0<10) (show 1≤h by omega)
+  have eq : 18*10^j+(7*10^h-18)*10^j = 7*10^L := by
+    rw [← Nat.add_mul, Nat.add_sub_cancel' (by omega : 18≤7*10^h), Nat.mul_assoc, ← pow_add]
+    congr 2; dsimp [h]; omega
+  have right : L<10^16*(h+2) := by
+    have ah : 7*10^h-18 ≤ 10^(h+2) := by rw [pow_add]; norm_num; omega
+    have bh : 25 ≤ (10:ℕ)^(h+2) := by rw [pow_add]; norm_num; omega
+    have div : 7^(L-2) ∣ (7*10^h-18)*10^j-25 := by
+      rwa [show (7*10^h-18)*10^j-25 = 7*10^L-(25+18*10^j) by omega]
+    exact bin h (yu (7*10^h-18) 25 j h (L-2) (by omega) (by decide) jp jl.le ah bh
+      (by omega) (by decide) div)
+  have linear : L < 10^16*(min j h + 2) := by
+    rcases le_total j h with w | w
+    · rwa [min_eq_left w]
+    · rwa [min_eq_right w]
+  refine ⟨linear, ?_⟩
+  by_cases cap : L ≤ 10^20
+  · apply end_positions_window cap jp jl
+    exact ((Nat.modEq_iff_dvd' lt.le).mpr ((pow_dvd_pow 7 (by omega : 40≤L-2)).trans hit)).symm
+  · change 1000<j ∧ 1000<h
+    omega
+
+/-- The two-letter case has exactly two fives, at positions zero and j. The
+end-position sieve excludes the first thousand offsets on each side for
+lengths through 10^20. -/
 def H1 : Prop := ∀ L j : ℕ, 1000 < L → Odd L → j < L → j % 6 = 3 →
+    (L ≤ 10^20 → 1000 < j ∧ 1000 < L-j) →
     ¬ 225 * 7 ^ (L - 2) * (7 * L - 4) ∣ 7 * 10 ^ L - 25 - 18 * 10 ^ j
 
 /-- In the mixed case the digit sum is a multiple of nine. Removing the
@@ -368,7 +534,13 @@ theorem main : H1 → H2 → OMA.R_oeis_a398768_R1_H1_R1.H3 := by
     have d7 : 7 ^ (L - 2) ∣ k :=
       ((dvd_mul_left _ 25).trans (dvd_mul_right _ (7 * L - 4))).trans rep
     have large := two_letter_gap long jl mj d7 eq
-    apply two L j large odd jl mj
+    have edges (capL : L ≤ 10^20) : 1000 < j ∧ 1000 < L-j := by
+      apply end_positions_window capL (by dsimp [j]; omega) jl
+      have dk : 7^40 ∣ k := (pow_dvd_pow 7 (by omega : 40 ≤ L-2)).trans d7
+      have z : 9*k ≡ 0 [MOD 7^40] := (dvd_mul_of_dvd_right dk 9).modEq_zero_nat
+      rw [← eq, Nat.add_assoc]
+      simpa only [zero_add] using z.add_right (25+18*10^j)
+    apply two L j large odd jl mj edges
     have sub : 7 * 10 ^ L - 25 - 18 * 10 ^ j = 9 * k := by
       rw [← eq, Nat.add_right_comm (9 * k) 25, Nat.add_sub_cancel, Nat.add_sub_cancel]
     have coeff : 225 * 7 ^ (L - 2) * (7 * L - 4) = 9 * (25 * 7 ^ (L - 2) * (7 * L - 4)) := by ring
