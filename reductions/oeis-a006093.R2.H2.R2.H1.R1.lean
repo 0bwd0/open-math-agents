@@ -101,7 +101,7 @@ theorem main : H1 → H2 → OMA.R_oeis_a006093_R2_H2_R2.H1 := by
   let b := t-s+1
   let f (l : ℕ) := if l ∈ A then b*w l else a*w l
   let W := b*(w j-w i)+a*(w t-w s)
-  intro h1 h2 rep parity eqsum
+  intro den region common h1 h2 rep parity eqsum
   have hmon {x y : ℕ} (h : x ≤ y) : w x ≤ w y :=
     Nat.add_le_add_right ((Nat.nth_strictMono Nat.infinite_setOfPred_prime).monotone
       (Nat.sub_le_sub_right h 1)) d
