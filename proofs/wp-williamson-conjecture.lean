@@ -1924,160 +1924,160 @@ def caseAt (i : ℕ) : ℕ × ℕ × ℕ × ℕ := cases7.getD i (0, 0, 0, 0)
 def nCases : ℕ := 195
 
 /-! ### Kernel-checked computations -/
-theorem tg0 : (List.range 4).all (fun p => (gl0 (popN 2 p)).contains (gvN 0 2 p)) = true := by decide +kernel
-theorem tg1 : (List.range 32).all (fun p => (gl1 (popN 5 p)).contains (gvN 2 5 p)) = true := by decide +kernel
-theorem tg2 : (List.range 32).all (fun p => (gl2 (popN 5 p)).contains (gvN 7 5 p)) = true := by decide +kernel
-theorem tg3 : (List.range 32).all (fun p => (gl3 (popN 5 p)).contains (gvN 12 5 p)) = true := by decide +kernel
-theorem t1_0_0_0 : (List.range 6).all (fun n3 => chk1 0 0 0 n3) = true := by decide +kernel
-theorem t1_0_0_1 : (List.range 6).all (fun n3 => chk1 0 0 1 n3) = true := by decide +kernel
-theorem t1_0_0_2 : (List.range 6).all (fun n3 => chk1 0 0 2 n3) = true := by decide +kernel
-theorem t1_0_0_3 : (List.range 6).all (fun n3 => chk1 0 0 3 n3) = true := by decide +kernel
-theorem t1_0_0_4 : (List.range 6).all (fun n3 => chk1 0 0 4 n3) = true := by decide +kernel
-theorem t1_0_0_5 : (List.range 6).all (fun n3 => chk1 0 0 5 n3) = true := by decide +kernel
-theorem t1_0_1_0 : (List.range 6).all (fun n3 => chk1 0 1 0 n3) = true := by decide +kernel
-theorem t1_0_1_1 : (List.range 6).all (fun n3 => chk1 0 1 1 n3) = true := by decide +kernel
-theorem t1_0_1_2 : (List.range 6).all (fun n3 => chk1 0 1 2 n3) = true := by decide +kernel
-theorem t1_0_1_3 : (List.range 6).all (fun n3 => chk1 0 1 3 n3) = true := by decide +kernel
-theorem t1_0_1_4 : (List.range 6).all (fun n3 => chk1 0 1 4 n3) = true := by decide +kernel
-theorem t1_0_1_5 : (List.range 6).all (fun n3 => chk1 0 1 5 n3) = true := by decide +kernel
-theorem t1_0_2_0 : (List.range 6).all (fun n3 => chk1 0 2 0 n3) = true := by decide +kernel
-theorem t1_0_2_1 : (List.range 6).all (fun n3 => chk1 0 2 1 n3) = true := by decide +kernel
-theorem t1_0_2_2 : (List.range 6).all (fun n3 => chk1 0 2 2 n3) = true := by decide +kernel
-theorem t1_0_2_3 : (List.range 6).all (fun n3 => chk1 0 2 3 n3) = true := by decide +kernel
-theorem t1_0_2_4 : (List.range 6).all (fun n3 => chk1 0 2 4 n3) = true := by decide +kernel
-theorem t1_0_2_5 : (List.range 6).all (fun n3 => chk1 0 2 5 n3) = true := by decide +kernel
-theorem t1_0_3_0 : (List.range 6).all (fun n3 => chk1 0 3 0 n3) = true := by decide +kernel
-theorem t1_0_3_1 : (List.range 6).all (fun n3 => chk1 0 3 1 n3) = true := by decide +kernel
-theorem t1_0_3_2 : (List.range 6).all (fun n3 => chk1 0 3 2 n3) = true := by decide +kernel
-theorem t1_0_3_3 : (List.range 6).all (fun n3 => chk1 0 3 3 n3) = true := by decide +kernel
-theorem t1_0_3_4 : (List.range 6).all (fun n3 => chk1 0 3 4 n3) = true := by decide +kernel
-theorem t1_0_3_5 : (List.range 6).all (fun n3 => chk1 0 3 5 n3) = true := by decide +kernel
-theorem t1_0_4_0 : (List.range 6).all (fun n3 => chk1 0 4 0 n3) = true := by decide +kernel
-theorem t1_0_4_1 : (List.range 6).all (fun n3 => chk1 0 4 1 n3) = true := by decide +kernel
-theorem t1_0_4_2 : (List.range 6).all (fun n3 => chk1 0 4 2 n3) = true := by decide +kernel
-theorem t1_0_4_3 : (List.range 6).all (fun n3 => chk1 0 4 3 n3) = true := by decide +kernel
-theorem t1_0_4_4 : (List.range 6).all (fun n3 => chk1 0 4 4 n3) = true := by decide +kernel
-theorem t1_0_4_5 : (List.range 6).all (fun n3 => chk1 0 4 5 n3) = true := by decide +kernel
-theorem t1_0_5_0 : (List.range 6).all (fun n3 => chk1 0 5 0 n3) = true := by decide +kernel
-theorem t1_0_5_1 : (List.range 6).all (fun n3 => chk1 0 5 1 n3) = true := by decide +kernel
-theorem t1_0_5_2 : (List.range 6).all (fun n3 => chk1 0 5 2 n3) = true := by decide +kernel
-theorem t1_0_5_3 : (List.range 6).all (fun n3 => chk1 0 5 3 n3) = true := by decide +kernel
-theorem t1_0_5_4 : (List.range 6).all (fun n3 => chk1 0 5 4 n3) = true := by decide +kernel
-theorem t1_0_5_5 : (List.range 6).all (fun n3 => chk1 0 5 5 n3) = true := by decide +kernel
-theorem t1_1_0_0 : (List.range 6).all (fun n3 => chk1 1 0 0 n3) = true := by decide +kernel
-theorem t1_1_0_1 : (List.range 6).all (fun n3 => chk1 1 0 1 n3) = true := by decide +kernel
-theorem t1_1_0_2 : (List.range 6).all (fun n3 => chk1 1 0 2 n3) = true := by decide +kernel
-theorem t1_1_0_3 : (List.range 6).all (fun n3 => chk1 1 0 3 n3) = true := by decide +kernel
-theorem t1_1_0_4 : (List.range 6).all (fun n3 => chk1 1 0 4 n3) = true := by decide +kernel
-theorem t1_1_0_5 : (List.range 6).all (fun n3 => chk1 1 0 5 n3) = true := by decide +kernel
-theorem t1_1_1_0 : (List.range 6).all (fun n3 => chk1 1 1 0 n3) = true := by decide +kernel
-theorem t1_1_1_1 : (List.range 6).all (fun n3 => chk1 1 1 1 n3) = true := by decide +kernel
-theorem t1_1_1_2 : (List.range 6).all (fun n3 => chk1 1 1 2 n3) = true := by decide +kernel
-theorem t1_1_1_3 : (List.range 6).all (fun n3 => chk1 1 1 3 n3) = true := by decide +kernel
-theorem t1_1_1_4 : (List.range 6).all (fun n3 => chk1 1 1 4 n3) = true := by decide +kernel
-theorem t1_1_1_5 : (List.range 6).all (fun n3 => chk1 1 1 5 n3) = true := by decide +kernel
-theorem t1_1_2_0 : (List.range 6).all (fun n3 => chk1 1 2 0 n3) = true := by decide +kernel
-theorem t1_1_2_1 : (List.range 6).all (fun n3 => chk1 1 2 1 n3) = true := by decide +kernel
-theorem t1_1_2_2 : (List.range 6).all (fun n3 => chk1 1 2 2 n3) = true := by decide +kernel
-theorem t1_1_2_3 : (List.range 6).all (fun n3 => chk1 1 2 3 n3) = true := by decide +kernel
-theorem t1_1_2_4 : (List.range 6).all (fun n3 => chk1 1 2 4 n3) = true := by decide +kernel
-theorem t1_1_2_5 : (List.range 6).all (fun n3 => chk1 1 2 5 n3) = true := by decide +kernel
-theorem t1_1_3_0 : (List.range 6).all (fun n3 => chk1 1 3 0 n3) = true := by decide +kernel
-theorem t1_1_3_1 : (List.range 6).all (fun n3 => chk1 1 3 1 n3) = true := by decide +kernel
-theorem t1_1_3_2 : (List.range 6).all (fun n3 => chk1 1 3 2 n3) = true := by decide +kernel
-theorem t1_1_3_3 : (List.range 6).all (fun n3 => chk1 1 3 3 n3) = true := by decide +kernel
-theorem t1_1_3_4 : (List.range 6).all (fun n3 => chk1 1 3 4 n3) = true := by decide +kernel
-theorem t1_1_3_5 : (List.range 6).all (fun n3 => chk1 1 3 5 n3) = true := by decide +kernel
-theorem t1_1_4_0 : (List.range 6).all (fun n3 => chk1 1 4 0 n3) = true := by decide +kernel
-theorem t1_1_4_1 : (List.range 6).all (fun n3 => chk1 1 4 1 n3) = true := by decide +kernel
-theorem t1_1_4_2 : (List.range 6).all (fun n3 => chk1 1 4 2 n3) = true := by decide +kernel
-theorem t1_1_4_3 : (List.range 6).all (fun n3 => chk1 1 4 3 n3) = true := by decide +kernel
-theorem t1_1_4_4 : (List.range 6).all (fun n3 => chk1 1 4 4 n3) = true := by decide +kernel
-theorem t1_1_4_5 : (List.range 6).all (fun n3 => chk1 1 4 5 n3) = true := by decide +kernel
-theorem t1_1_5_0 : (List.range 6).all (fun n3 => chk1 1 5 0 n3) = true := by decide +kernel
-theorem t1_1_5_1 : (List.range 6).all (fun n3 => chk1 1 5 1 n3) = true := by decide +kernel
-theorem t1_1_5_2 : (List.range 6).all (fun n3 => chk1 1 5 2 n3) = true := by decide +kernel
-theorem t1_1_5_3 : (List.range 6).all (fun n3 => chk1 1 5 3 n3) = true := by decide +kernel
-theorem t1_1_5_4 : (List.range 6).all (fun n3 => chk1 1 5 4 n3) = true := by decide +kernel
-theorem t1_1_5_5 : (List.range 6).all (fun n3 => chk1 1 5 5 n3) = true := by decide +kernel
-theorem t1_2_0_0 : (List.range 6).all (fun n3 => chk1 2 0 0 n3) = true := by decide +kernel
-theorem t1_2_0_1 : (List.range 6).all (fun n3 => chk1 2 0 1 n3) = true := by decide +kernel
-theorem t1_2_0_2 : (List.range 6).all (fun n3 => chk1 2 0 2 n3) = true := by decide +kernel
-theorem t1_2_0_3 : (List.range 6).all (fun n3 => chk1 2 0 3 n3) = true := by decide +kernel
-theorem t1_2_0_4 : (List.range 6).all (fun n3 => chk1 2 0 4 n3) = true := by decide +kernel
-theorem t1_2_0_5 : (List.range 6).all (fun n3 => chk1 2 0 5 n3) = true := by decide +kernel
-theorem t1_2_1_0 : (List.range 6).all (fun n3 => chk1 2 1 0 n3) = true := by decide +kernel
-theorem t1_2_1_1 : (List.range 6).all (fun n3 => chk1 2 1 1 n3) = true := by decide +kernel
-theorem t1_2_1_2 : (List.range 6).all (fun n3 => chk1 2 1 2 n3) = true := by decide +kernel
-theorem t1_2_1_3 : (List.range 6).all (fun n3 => chk1 2 1 3 n3) = true := by decide +kernel
-theorem t1_2_1_4 : (List.range 6).all (fun n3 => chk1 2 1 4 n3) = true := by decide +kernel
-theorem t1_2_1_5 : (List.range 6).all (fun n3 => chk1 2 1 5 n3) = true := by decide +kernel
-theorem t1_2_2_0 : (List.range 6).all (fun n3 => chk1 2 2 0 n3) = true := by decide +kernel
-theorem t1_2_2_1 : (List.range 6).all (fun n3 => chk1 2 2 1 n3) = true := by decide +kernel
-theorem t1_2_2_2 : (List.range 6).all (fun n3 => chk1 2 2 2 n3) = true := by decide +kernel
-theorem t1_2_2_3 : (List.range 6).all (fun n3 => chk1 2 2 3 n3) = true := by decide +kernel
-theorem t1_2_2_4 : (List.range 6).all (fun n3 => chk1 2 2 4 n3) = true := by decide +kernel
-theorem t1_2_2_5 : (List.range 6).all (fun n3 => chk1 2 2 5 n3) = true := by decide +kernel
-theorem t1_2_3_0 : (List.range 6).all (fun n3 => chk1 2 3 0 n3) = true := by decide +kernel
-theorem t1_2_3_1 : (List.range 6).all (fun n3 => chk1 2 3 1 n3) = true := by decide +kernel
-theorem t1_2_3_2 : (List.range 6).all (fun n3 => chk1 2 3 2 n3) = true := by decide +kernel
-theorem t1_2_3_3 : (List.range 6).all (fun n3 => chk1 2 3 3 n3) = true := by decide +kernel
-theorem t1_2_3_4 : (List.range 6).all (fun n3 => chk1 2 3 4 n3) = true := by decide +kernel
-theorem t1_2_3_5 : (List.range 6).all (fun n3 => chk1 2 3 5 n3) = true := by decide +kernel
-theorem t1_2_4_0 : (List.range 6).all (fun n3 => chk1 2 4 0 n3) = true := by decide +kernel
-theorem t1_2_4_1 : (List.range 6).all (fun n3 => chk1 2 4 1 n3) = true := by decide +kernel
-theorem t1_2_4_2 : (List.range 6).all (fun n3 => chk1 2 4 2 n3) = true := by decide +kernel
-theorem t1_2_4_3 : (List.range 6).all (fun n3 => chk1 2 4 3 n3) = true := by decide +kernel
-theorem t1_2_4_4 : (List.range 6).all (fun n3 => chk1 2 4 4 n3) = true := by decide +kernel
-theorem t1_2_4_5 : (List.range 6).all (fun n3 => chk1 2 4 5 n3) = true := by decide +kernel
-theorem t1_2_5_0 : (List.range 6).all (fun n3 => chk1 2 5 0 n3) = true := by decide +kernel
-theorem t1_2_5_1 : (List.range 6).all (fun n3 => chk1 2 5 1 n3) = true := by decide +kernel
-theorem t1_2_5_2 : (List.range 6).all (fun n3 => chk1 2 5 2 n3) = true := by decide +kernel
-theorem t1_2_5_3 : (List.range 6).all (fun n3 => chk1 2 5 3 n3) = true := by decide +kernel
-theorem t1_2_5_4 : (List.range 6).all (fun n3 => chk1 2 5 4 n3) = true := by decide +kernel
-theorem t1_2_5_5 : (List.range 6).all (fun n3 => chk1 2 5 5 n3) = true := by decide +kernel
-theorem t2a : cover4 M7 (Nat.mod Tkey M7) okc (labsBy 8) (labsBy 9) (labsBy 9) (labsBy 11) = true := by decide +kernel
-theorem t2b : cover4 M7 (Nat.mod Tkey M7) okc (labsBy 6) (labsBy 8) (labsBy 9) (labsBy 10) = true := by decide +kernel
-theorem t2c : cover4 M7 (Nat.mod Tkey M7) okc (labsBy 6) (labsBy 7) (labsBy 7) (labsBy 9) = true := by decide +kernel
-theorem t3_0 : (List.range' 0 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_1 : (List.range' 5 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_2 : (List.range' 10 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_3 : (List.range' 15 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_4 : (List.range' 20 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_5 : (List.range' 25 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_6 : (List.range' 30 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_7 : (List.range' 35 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_8 : (List.range' 40 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_9 : (List.range' 45 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_10 : (List.range' 50 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_11 : (List.range' 55 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_12 : (List.range' 60 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_13 : (List.range' 65 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_14 : (List.range' 70 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_15 : (List.range' 75 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_16 : (List.range' 80 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_17 : (List.range' 85 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_18 : (List.range' 90 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_19 : (List.range' 95 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_20 : (List.range' 100 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_21 : (List.range' 105 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_22 : (List.range' 110 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_23 : (List.range' 115 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_24 : (List.range' 120 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_25 : (List.range' 125 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_26 : (List.range' 130 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_27 : (List.range' 135 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_28 : (List.range' 140 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_29 : (List.range' 145 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_30 : (List.range' 150 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_31 : (List.range' 155 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_32 : (List.range' 160 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_33 : (List.range' 165 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_34 : (List.range' 170 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_35 : (List.range' 175 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_36 : (List.range' 180 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_37 : (List.range' 185 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
-theorem t3_38 : (List.range' 190 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def tg0 : (List.range 4).all (fun p => (gl0 (popN 2 p)).contains (gvN 0 2 p)) = true := by decide +kernel
+def tg1 : (List.range 32).all (fun p => (gl1 (popN 5 p)).contains (gvN 2 5 p)) = true := by decide +kernel
+def tg2 : (List.range 32).all (fun p => (gl2 (popN 5 p)).contains (gvN 7 5 p)) = true := by decide +kernel
+def tg3 : (List.range 32).all (fun p => (gl3 (popN 5 p)).contains (gvN 12 5 p)) = true := by decide +kernel
+def t1_0_0_0 : (List.range 6).all (fun n3 => chk1 0 0 0 n3) = true := by decide +kernel
+def t1_0_0_1 : (List.range 6).all (fun n3 => chk1 0 0 1 n3) = true := by decide +kernel
+def t1_0_0_2 : (List.range 6).all (fun n3 => chk1 0 0 2 n3) = true := by decide +kernel
+def t1_0_0_3 : (List.range 6).all (fun n3 => chk1 0 0 3 n3) = true := by decide +kernel
+def t1_0_0_4 : (List.range 6).all (fun n3 => chk1 0 0 4 n3) = true := by decide +kernel
+def t1_0_0_5 : (List.range 6).all (fun n3 => chk1 0 0 5 n3) = true := by decide +kernel
+def t1_0_1_0 : (List.range 6).all (fun n3 => chk1 0 1 0 n3) = true := by decide +kernel
+def t1_0_1_1 : (List.range 6).all (fun n3 => chk1 0 1 1 n3) = true := by decide +kernel
+def t1_0_1_2 : (List.range 6).all (fun n3 => chk1 0 1 2 n3) = true := by decide +kernel
+def t1_0_1_3 : (List.range 6).all (fun n3 => chk1 0 1 3 n3) = true := by decide +kernel
+def t1_0_1_4 : (List.range 6).all (fun n3 => chk1 0 1 4 n3) = true := by decide +kernel
+def t1_0_1_5 : (List.range 6).all (fun n3 => chk1 0 1 5 n3) = true := by decide +kernel
+def t1_0_2_0 : (List.range 6).all (fun n3 => chk1 0 2 0 n3) = true := by decide +kernel
+def t1_0_2_1 : (List.range 6).all (fun n3 => chk1 0 2 1 n3) = true := by decide +kernel
+def t1_0_2_2 : (List.range 6).all (fun n3 => chk1 0 2 2 n3) = true := by decide +kernel
+def t1_0_2_3 : (List.range 6).all (fun n3 => chk1 0 2 3 n3) = true := by decide +kernel
+def t1_0_2_4 : (List.range 6).all (fun n3 => chk1 0 2 4 n3) = true := by decide +kernel
+def t1_0_2_5 : (List.range 6).all (fun n3 => chk1 0 2 5 n3) = true := by decide +kernel
+def t1_0_3_0 : (List.range 6).all (fun n3 => chk1 0 3 0 n3) = true := by decide +kernel
+def t1_0_3_1 : (List.range 6).all (fun n3 => chk1 0 3 1 n3) = true := by decide +kernel
+def t1_0_3_2 : (List.range 6).all (fun n3 => chk1 0 3 2 n3) = true := by decide +kernel
+def t1_0_3_3 : (List.range 6).all (fun n3 => chk1 0 3 3 n3) = true := by decide +kernel
+def t1_0_3_4 : (List.range 6).all (fun n3 => chk1 0 3 4 n3) = true := by decide +kernel
+def t1_0_3_5 : (List.range 6).all (fun n3 => chk1 0 3 5 n3) = true := by decide +kernel
+def t1_0_4_0 : (List.range 6).all (fun n3 => chk1 0 4 0 n3) = true := by decide +kernel
+def t1_0_4_1 : (List.range 6).all (fun n3 => chk1 0 4 1 n3) = true := by decide +kernel
+def t1_0_4_2 : (List.range 6).all (fun n3 => chk1 0 4 2 n3) = true := by decide +kernel
+def t1_0_4_3 : (List.range 6).all (fun n3 => chk1 0 4 3 n3) = true := by decide +kernel
+def t1_0_4_4 : (List.range 6).all (fun n3 => chk1 0 4 4 n3) = true := by decide +kernel
+def t1_0_4_5 : (List.range 6).all (fun n3 => chk1 0 4 5 n3) = true := by decide +kernel
+def t1_0_5_0 : (List.range 6).all (fun n3 => chk1 0 5 0 n3) = true := by decide +kernel
+def t1_0_5_1 : (List.range 6).all (fun n3 => chk1 0 5 1 n3) = true := by decide +kernel
+def t1_0_5_2 : (List.range 6).all (fun n3 => chk1 0 5 2 n3) = true := by decide +kernel
+def t1_0_5_3 : (List.range 6).all (fun n3 => chk1 0 5 3 n3) = true := by decide +kernel
+def t1_0_5_4 : (List.range 6).all (fun n3 => chk1 0 5 4 n3) = true := by decide +kernel
+def t1_0_5_5 : (List.range 6).all (fun n3 => chk1 0 5 5 n3) = true := by decide +kernel
+def t1_1_0_0 : (List.range 6).all (fun n3 => chk1 1 0 0 n3) = true := by decide +kernel
+def t1_1_0_1 : (List.range 6).all (fun n3 => chk1 1 0 1 n3) = true := by decide +kernel
+def t1_1_0_2 : (List.range 6).all (fun n3 => chk1 1 0 2 n3) = true := by decide +kernel
+def t1_1_0_3 : (List.range 6).all (fun n3 => chk1 1 0 3 n3) = true := by decide +kernel
+def t1_1_0_4 : (List.range 6).all (fun n3 => chk1 1 0 4 n3) = true := by decide +kernel
+def t1_1_0_5 : (List.range 6).all (fun n3 => chk1 1 0 5 n3) = true := by decide +kernel
+def t1_1_1_0 : (List.range 6).all (fun n3 => chk1 1 1 0 n3) = true := by decide +kernel
+def t1_1_1_1 : (List.range 6).all (fun n3 => chk1 1 1 1 n3) = true := by decide +kernel
+def t1_1_1_2 : (List.range 6).all (fun n3 => chk1 1 1 2 n3) = true := by decide +kernel
+def t1_1_1_3 : (List.range 6).all (fun n3 => chk1 1 1 3 n3) = true := by decide +kernel
+def t1_1_1_4 : (List.range 6).all (fun n3 => chk1 1 1 4 n3) = true := by decide +kernel
+def t1_1_1_5 : (List.range 6).all (fun n3 => chk1 1 1 5 n3) = true := by decide +kernel
+def t1_1_2_0 : (List.range 6).all (fun n3 => chk1 1 2 0 n3) = true := by decide +kernel
+def t1_1_2_1 : (List.range 6).all (fun n3 => chk1 1 2 1 n3) = true := by decide +kernel
+def t1_1_2_2 : (List.range 6).all (fun n3 => chk1 1 2 2 n3) = true := by decide +kernel
+def t1_1_2_3 : (List.range 6).all (fun n3 => chk1 1 2 3 n3) = true := by decide +kernel
+def t1_1_2_4 : (List.range 6).all (fun n3 => chk1 1 2 4 n3) = true := by decide +kernel
+def t1_1_2_5 : (List.range 6).all (fun n3 => chk1 1 2 5 n3) = true := by decide +kernel
+def t1_1_3_0 : (List.range 6).all (fun n3 => chk1 1 3 0 n3) = true := by decide +kernel
+def t1_1_3_1 : (List.range 6).all (fun n3 => chk1 1 3 1 n3) = true := by decide +kernel
+def t1_1_3_2 : (List.range 6).all (fun n3 => chk1 1 3 2 n3) = true := by decide +kernel
+def t1_1_3_3 : (List.range 6).all (fun n3 => chk1 1 3 3 n3) = true := by decide +kernel
+def t1_1_3_4 : (List.range 6).all (fun n3 => chk1 1 3 4 n3) = true := by decide +kernel
+def t1_1_3_5 : (List.range 6).all (fun n3 => chk1 1 3 5 n3) = true := by decide +kernel
+def t1_1_4_0 : (List.range 6).all (fun n3 => chk1 1 4 0 n3) = true := by decide +kernel
+def t1_1_4_1 : (List.range 6).all (fun n3 => chk1 1 4 1 n3) = true := by decide +kernel
+def t1_1_4_2 : (List.range 6).all (fun n3 => chk1 1 4 2 n3) = true := by decide +kernel
+def t1_1_4_3 : (List.range 6).all (fun n3 => chk1 1 4 3 n3) = true := by decide +kernel
+def t1_1_4_4 : (List.range 6).all (fun n3 => chk1 1 4 4 n3) = true := by decide +kernel
+def t1_1_4_5 : (List.range 6).all (fun n3 => chk1 1 4 5 n3) = true := by decide +kernel
+def t1_1_5_0 : (List.range 6).all (fun n3 => chk1 1 5 0 n3) = true := by decide +kernel
+def t1_1_5_1 : (List.range 6).all (fun n3 => chk1 1 5 1 n3) = true := by decide +kernel
+def t1_1_5_2 : (List.range 6).all (fun n3 => chk1 1 5 2 n3) = true := by decide +kernel
+def t1_1_5_3 : (List.range 6).all (fun n3 => chk1 1 5 3 n3) = true := by decide +kernel
+def t1_1_5_4 : (List.range 6).all (fun n3 => chk1 1 5 4 n3) = true := by decide +kernel
+def t1_1_5_5 : (List.range 6).all (fun n3 => chk1 1 5 5 n3) = true := by decide +kernel
+def t1_2_0_0 : (List.range 6).all (fun n3 => chk1 2 0 0 n3) = true := by decide +kernel
+def t1_2_0_1 : (List.range 6).all (fun n3 => chk1 2 0 1 n3) = true := by decide +kernel
+def t1_2_0_2 : (List.range 6).all (fun n3 => chk1 2 0 2 n3) = true := by decide +kernel
+def t1_2_0_3 : (List.range 6).all (fun n3 => chk1 2 0 3 n3) = true := by decide +kernel
+def t1_2_0_4 : (List.range 6).all (fun n3 => chk1 2 0 4 n3) = true := by decide +kernel
+def t1_2_0_5 : (List.range 6).all (fun n3 => chk1 2 0 5 n3) = true := by decide +kernel
+def t1_2_1_0 : (List.range 6).all (fun n3 => chk1 2 1 0 n3) = true := by decide +kernel
+def t1_2_1_1 : (List.range 6).all (fun n3 => chk1 2 1 1 n3) = true := by decide +kernel
+def t1_2_1_2 : (List.range 6).all (fun n3 => chk1 2 1 2 n3) = true := by decide +kernel
+def t1_2_1_3 : (List.range 6).all (fun n3 => chk1 2 1 3 n3) = true := by decide +kernel
+def t1_2_1_4 : (List.range 6).all (fun n3 => chk1 2 1 4 n3) = true := by decide +kernel
+def t1_2_1_5 : (List.range 6).all (fun n3 => chk1 2 1 5 n3) = true := by decide +kernel
+def t1_2_2_0 : (List.range 6).all (fun n3 => chk1 2 2 0 n3) = true := by decide +kernel
+def t1_2_2_1 : (List.range 6).all (fun n3 => chk1 2 2 1 n3) = true := by decide +kernel
+def t1_2_2_2 : (List.range 6).all (fun n3 => chk1 2 2 2 n3) = true := by decide +kernel
+def t1_2_2_3 : (List.range 6).all (fun n3 => chk1 2 2 3 n3) = true := by decide +kernel
+def t1_2_2_4 : (List.range 6).all (fun n3 => chk1 2 2 4 n3) = true := by decide +kernel
+def t1_2_2_5 : (List.range 6).all (fun n3 => chk1 2 2 5 n3) = true := by decide +kernel
+def t1_2_3_0 : (List.range 6).all (fun n3 => chk1 2 3 0 n3) = true := by decide +kernel
+def t1_2_3_1 : (List.range 6).all (fun n3 => chk1 2 3 1 n3) = true := by decide +kernel
+def t1_2_3_2 : (List.range 6).all (fun n3 => chk1 2 3 2 n3) = true := by decide +kernel
+def t1_2_3_3 : (List.range 6).all (fun n3 => chk1 2 3 3 n3) = true := by decide +kernel
+def t1_2_3_4 : (List.range 6).all (fun n3 => chk1 2 3 4 n3) = true := by decide +kernel
+def t1_2_3_5 : (List.range 6).all (fun n3 => chk1 2 3 5 n3) = true := by decide +kernel
+def t1_2_4_0 : (List.range 6).all (fun n3 => chk1 2 4 0 n3) = true := by decide +kernel
+def t1_2_4_1 : (List.range 6).all (fun n3 => chk1 2 4 1 n3) = true := by decide +kernel
+def t1_2_4_2 : (List.range 6).all (fun n3 => chk1 2 4 2 n3) = true := by decide +kernel
+def t1_2_4_3 : (List.range 6).all (fun n3 => chk1 2 4 3 n3) = true := by decide +kernel
+def t1_2_4_4 : (List.range 6).all (fun n3 => chk1 2 4 4 n3) = true := by decide +kernel
+def t1_2_4_5 : (List.range 6).all (fun n3 => chk1 2 4 5 n3) = true := by decide +kernel
+def t1_2_5_0 : (List.range 6).all (fun n3 => chk1 2 5 0 n3) = true := by decide +kernel
+def t1_2_5_1 : (List.range 6).all (fun n3 => chk1 2 5 1 n3) = true := by decide +kernel
+def t1_2_5_2 : (List.range 6).all (fun n3 => chk1 2 5 2 n3) = true := by decide +kernel
+def t1_2_5_3 : (List.range 6).all (fun n3 => chk1 2 5 3 n3) = true := by decide +kernel
+def t1_2_5_4 : (List.range 6).all (fun n3 => chk1 2 5 4 n3) = true := by decide +kernel
+def t1_2_5_5 : (List.range 6).all (fun n3 => chk1 2 5 5 n3) = true := by decide +kernel
+def t2a : cover4 M7 (Nat.mod Tkey M7) okc (labsBy 8) (labsBy 9) (labsBy 9) (labsBy 11) = true := by decide +kernel
+def t2b : cover4 M7 (Nat.mod Tkey M7) okc (labsBy 6) (labsBy 8) (labsBy 9) (labsBy 10) = true := by decide +kernel
+def t2c : cover4 M7 (Nat.mod Tkey M7) okc (labsBy 6) (labsBy 7) (labsBy 7) (labsBy 9) = true := by decide +kernel
+def t3_0 : (List.range' 0 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_1 : (List.range' 5 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_2 : (List.range' 10 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_3 : (List.range' 15 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_4 : (List.range' 20 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_5 : (List.range' 25 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_6 : (List.range' 30 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_7 : (List.range' 35 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_8 : (List.range' 40 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_9 : (List.range' 45 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_10 : (List.range' 50 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_11 : (List.range' 55 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_12 : (List.range' 60 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_13 : (List.range' 65 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_14 : (List.range' 70 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_15 : (List.range' 75 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_16 : (List.range' 80 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_17 : (List.range' 85 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_18 : (List.range' 90 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_19 : (List.range' 95 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_20 : (List.range' 100 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_21 : (List.range' 105 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_22 : (List.range' 110 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_23 : (List.range' 115 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_24 : (List.range' 120 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_25 : (List.range' 125 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_26 : (List.range' 130 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_27 : (List.range' 135 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_28 : (List.range' 140 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_29 : (List.range' 145 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_30 : (List.range' 150 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_31 : (List.range' 155 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_32 : (List.range' 160 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_33 : (List.range' 165 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_34 : (List.range' 170 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_35 : (List.range' 175 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_36 : (List.range' 180 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_37 : (List.range' 185 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
+def t3_38 : (List.range' 190 5).all (fun i => caseChk (caseAt i)) = true := by decide +kernel
 
 /-! ### Glue between the mathematics and the search (statements) -/
 
@@ -2450,8 +2450,8 @@ def gBfilt : List (List ℤ) → List (ℕ × ℕ)
 def gBallok : List (List ℤ) → Bool
   | [] => true
   | l :: t => gBok l && gBallok t
-theorem gB_filt_eq : filt = gBfilt wvL := by decide +kernel
-theorem gB_wvL_ok : gBallok wvL = true := by decide +kernel
+def gB_filt_eq : filt = gBfilt wvL := by decide +kernel
+def gB_wvL_ok : gBallok wvL = true := by decide +kernel
 theorem gB_okEl_gen {f1 f2 f3 f4 : Fin 17 → Bool} (h : Sol f1 f2 f3 f4) :
     ∀ ls : List (List ℤ), gBallok ls = true → okEl (keyF f1) (gBfilt ls) = true
   | [] => fun _ => rfl
@@ -2660,7 +2660,7 @@ theorem chk1_all (n0 n1 n2 n3 : ℕ) (h0 : n0 ≤ 2) (h1 : n1 ≤ 5) (h2 : n2 �
   · exact List.all_eq_true.mp t1_2_5_3 n3 hn3
   · exact List.all_eq_true.mp t1_2_5_4 n3 hn3
   · exact List.all_eq_true.mp t1_2_5_5 n3 hn3
-theorem cases7_length : cases7.length = 195 := by decide +kernel
+def cases7_length : cases7.length = 195 := by decide +kernel
 theorem case_at (i : ℕ) (hi : i < 195) : caseChk (caseAt i) = true := by
   obtain ⟨k, hk⟩ : ∃ k, k = i / 5 := ⟨_, rfl⟩
   have hk2 : k < 39 := by omega
@@ -2716,8 +2716,8 @@ theorem M7_dvd : M7 ∣ Mm := Nat.dvd_of_mod_eq_zero (by decide +kernel)
 theorem M5_dvd : M5 ∣ Mm := Nat.dvd_of_mod_eq_zero (by decide +kernel)
 theorem MH1_dvd : MH1 ∣ Mm := Nat.dvd_of_mod_eq_zero (by decide +kernel)
 theorem MH2_dvd : MH2 ∣ Mm := Nat.dvd_of_mod_eq_zero (by decide +kernel)
-theorem M7_pos : 0 < M7 := by decide +kernel
-theorem M5_pos : 0 < M5 := by decide +kernel
+def M7_pos : 0 < M7 := by decide +kernel
+def M5_pos : 0 < M5 := by decide +kernel
 
 /-- `Sol` for all powers of the multiplier. -/
 def SolAll (f1 f2 f3 f4 : Fin 17 → Bool) : Prop :=
