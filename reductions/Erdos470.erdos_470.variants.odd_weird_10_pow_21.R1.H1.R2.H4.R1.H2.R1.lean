@@ -26,6 +26,8 @@ def H3 : Prop :=
   ∀ n < 10^21, Odd n → n.Abundant → (∀ d ∈ n.properDivisors, d.Deficient) →
     27 ∣ n → n.primeFactors.card = 11 → n.Pseudoperfect
 
+section
+
 private lemma sumSig (n : ℕ) : sigma 1 n = n.properDivisors.sum id + n := by
   rw [sigma_one_apply, Nat.sum_divisors_eq_sum_properDivisors_add_self]
   rfl
@@ -90,4 +92,6 @@ theorem main : H1 → H2 → H3 → OMA.R_Erdos470_erdos_470_variants_odd_weird_
     rw [sig3]
     simpa only [show ∀ x : ℕ, 2*(3*x) = 6*x by intro x; ring] using
       first m cop.symm (Nat.Odd.of_mul_right odd) ten cap (by omega) (by omega) prim
+end
+
 end OMA.R_Erdos470_erdos_470_variants_odd_weird_10_pow_21_R1_H1_R2_H4_R1_H2_R1
