@@ -55,7 +55,7 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_211209.main) := by
       rcases hcx with hx | hx
       · rw [hx, Equiv.swap_apply_left]; exact fun he => hcy (.inr he.symm)
       · rw [hx, Equiv.swap_apply_right]; exact fun he => hcy (.inl he.symm)
-    refine hdistinct (Coloring.mk f fun x y hxy => ?_) ?_
+    refine hdistinct (Coloring.mk f fun {x y} hxy => ?_) ?_
     · by_cases hx : H.Reachable u x <;> by_cases hy : H.Reachable u y
       · simpa only [f, if_pos hx, if_pos hy] using (Equiv.swap a b).injective.ne (c.valid hxy)
       · simpa only [f, if_pos hx, if_neg hy] using hb hxy hx hy
