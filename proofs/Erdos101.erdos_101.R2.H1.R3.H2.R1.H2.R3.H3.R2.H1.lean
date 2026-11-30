@@ -31,3 +31,4 @@ theorem leaf : OMA.R_Erdos101_erdos_101_R2_H1_R3_H2_R1_H2_R3_H3_R2.H1 := by
 end ODStep_Erdos101_erdos_101_R2_H1_R3_H2_R1_H2_R3_H3_R2_H1
 
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R2_H1_R3_H2_R1_H2_R3_H3_R2.H1 := ODStep_Erdos101_erdos_101_R2_H1_R3_H2_R1_H2_R3_H3_R2_H1.leaf
+
