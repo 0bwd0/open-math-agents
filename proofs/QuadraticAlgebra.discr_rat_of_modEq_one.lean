@@ -36,11 +36,10 @@ theorem fd (hd : d ≡ 1 [ZMOD 4]) : NumberField.discr (K d) = d := by
   have h := Algebra.discr_of_matrix_vecMul b M
   rw [b.toMatrix_map_vecMul v, db, ← hn] at h
   simp only [b, Module.Basis.coe_reindex, Algebra.discr_reindex, ← NumberField.coe_discr] at h
-  change (d : ℚ) = (n : ℚ)^2 * (NumberField.discr (K d) : ℚ) at h
-  have h' : d = n^2 * NumberField.discr (K d) := by exact_mod_cast h
-  have hu : IsUnit n := (Fact.out : Squarefree d) n ⟨_, by simpa [pow_two] using h'⟩
-  simpa [pow_two, Int.isUnit_mul_self hu] using h'.symm
+  norm_num at h
+  norm_cast at h
+  have hu := (Fact.out : Squarefree d) n ⟨_, by simpa [pow_two] using h⟩
+  simpa [pow_two, Int.isUnit_mul_self hu] using h.symm
 end OMA.Q
 
-theorem OMA.solution : type_of% @QuadraticAlgebra.discr_rat_of_modEq_one := by
-  exact OMA.Q.fd
+theorem OMA.solution : type_of% @QuadraticAlgebra.discr_rat_of_modEq_one := OMA.Q.fd
