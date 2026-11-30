@@ -193,12 +193,160 @@ private lemma minimal_restriction {n : ℕ} (odd : Odd n) (hm : 2 ≤ midCount n
     rw [←whole] at gt
     omega
 
--- The two-prime case is restricted to exponents at least m-1 on each prime.
--- Here m is the number of middle divisors, and the replacement must preserve it.
-def H1 : Prop := ∃ B : ℕ, ∀ p q e f : ℕ,
+
+-- Divide the divisors of x into bins according to the binary order of d².
+-- Dividing all members of one bin by a chosen divisor in that bin and then
+-- multiplying by x injects the whole bin into the middle divisors of x².
+theorem dyadic_bound {x h : ℕ} (hx : 0 < x) (top : x ^ 2 ≤ 2 ^ h) :
+    x.divisors.card ≤ (h + 1) * midCount (x ^ 2) := by
+  classical
+  let bin (d : ℕ) := Nat.log 2 (d ^ 2)
+  let D := (x ^ 2).divisors.filter (fun u => x ^ 2 ≤ 2 * u ^ 2 ∧ u ^ 2 < 2 * x ^ 2)
+  have close {a b : ℕ} (hb : 0 < b) (eq : bin a = bin b) : a ^ 2 < 2 * b ^ 2 := by
+    have up := Nat.lt_pow_succ_log_self (b := 2) (by decide) (a ^ 2)
+    have low := Nat.pow_log_le_self 2 (pow_ne_zero 2 hb.ne')
+    change Nat.log 2 (a ^ 2) = Nat.log 2 (b ^ 2) at eq
+    rw [eq,pow_succ 2 (Nat.log 2 (b ^ 2))] at up
+    omega
+  have bins {d : ℕ} (hd : d ∈ x.divisors) : bin d ∈ Finset.range (h + 1) := by
+    have dp := Nat.pos_of_dvd_of_pos (Nat.mem_divisors.mp hd).1 hx
+    have le := Nat.le_of_dvd hx (Nat.mem_divisors.mp hd).1
+    have bound := (Nat.pow_log_le_self 2 (pow_ne_zero 2 dp.ne')).trans
+      ((Nat.pow_le_pow_left le 2).trans top)
+    exact Finset.mem_range.mpr (Nat.lt_succ_of_le ((Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp bound))
+  have fiber (i : ℕ) : (x.divisors.filter (fun d => bin d = i)).card ≤ D.card := by
+    let F := x.divisors.filter (fun d => bin d = i)
+    by_cases nonempty : F.Nonempty
+    · obtain ⟨c,hc⟩ := nonempty
+      obtain ⟨cd,ci⟩ := Finset.mem_filter.mp hc
+      obtain ⟨t,eq⟩ := (Nat.mem_divisors.mp cd).1
+      have tp : 0 < t := by by_contra! hz; simp [show t=0 by omega] at eq; omega
+      have cp := Nat.pos_of_dvd_of_pos (Nat.mem_divisors.mp cd).1 hx
+      apply Finset.card_le_card_of_injOn (s:=F) (fun d => d*t) ?_ (fun a _ b _ hab => Nat.eq_of_mul_eq_mul_right tp hab)
+      intro d hd
+      obtain ⟨dd,di⟩ := Finset.mem_filter.mp hd
+      have dp := Nat.pos_of_dvd_of_pos (Nat.mem_divisors.mp dd).1 hx
+      have low := close dp (ci.trans di.symm)
+      have high := close cp (di.trans ci.symm)
+      have dvd := Nat.mul_dvd_mul (Nat.mem_divisors.mp dd).1 (show t ∣ x from ⟨c,by simpa [Nat.mul_comm] using eq⟩)
+      refine Finset.mem_filter.mpr ⟨Nat.mem_divisors.mpr ⟨by simpa [pow_two] using dvd,pow_ne_zero _ hx.ne'⟩,?_⟩
+      rw [eq,mul_pow,mul_pow]
+      constructor
+      · simpa [Nat.mul_assoc] using Nat.mul_le_mul_right (t^2) low.le
+      · simpa [Nat.mul_assoc] using Nat.mul_lt_mul_of_pos_right high (pow_pos tp 2)
+    · have empty := Finset.not_nonempty_iff_eq_empty.mp nonempty
+      change F.card ≤ _
+      simp [empty]
+  calc
+    x.divisors.card = ∑ i ∈ Finset.range (h+1), (x.divisors.filter (fun d => bin d = i)).card :=
+      Finset.card_eq_sum_card_fiberwise (fun _ hd => bins hd)
+    _ ≤ ∑ _i ∈ Finset.range (h+1), D.card := Finset.sum_le_sum (fun i _ => fiber i)
+    _ = _ := by simp [D,midCount]
+
+private lemma many_primes (r : ℕ) : ∃ c : ℕ, Odd c ∧ r ≤ c.primeFactors.card := by
+  induction r with
+  | zero => exact ⟨1,by decide,Nat.zero_le _⟩
+  | succ r ih =>
+    obtain ⟨c,oc,hc⟩ := ih
+    have cp : 0 < c := by obtain ⟨j,hj⟩ := oc;omega
+    obtain ⟨p,large,hp⟩ := Nat.exists_infinite_primes (c+3)
+    have no : p ∉ c.primeFactors := by
+      intro mem
+      have b := Nat.le_of_dvd cp (Nat.mem_primeFactors.mp mem).2.1
+      omega
+    refine ⟨p*c,(hp.odd_of_ne_two (by omega)).mul oc,?_⟩
+    rw [Nat.primeFactors_mul hp.ne_zero cp.ne',hp.primeFactors]
+    simpa [no] using Nat.succ_le_succ hc
+
+private lemma power_divisors_lower {c L : ℕ} (hc : 0 < c) (hL : 0 < L) :
+    (L+1) ^ c.primeFactors.card ≤ (c ^ L).divisors.card := by
+  rw [Nat.card_divisors (pow_ne_zero _ hc.ne'),Nat.primeFactors_pow _ hL.ne']
+  calc
+    _ = ∏ _p ∈ c.primeFactors, (L+1) := by simp
+    _ ≤ _ := by
+      apply Finset.prod_le_prod'
+      intro p hp
+      have prime := Nat.prime_of_mem_primeFactors hp
+      have pos := prime.factorization_pos_of_dvd hc.ne' (Nat.mem_primeFactors.mp hp).2.1
+      have h := Nat.mul_le_mul_left L pos
+      simpa [Nat.factorization_pow] using (show L+1 ≤ L*c.factorization p+1 by omega)
+
+private lemma divisors_upper {y h r : ℕ} (hy : 0 < y) (top : y ≤ 2^h)
+    (few : y.primeFactors.card ≤ r) : y.divisors.card ≤ (h+1)^r := by
+  rw [Nat.card_divisors hy.ne']
+  calc
+    _ ≤ ∏ _p ∈ y.primeFactors, (h+1) := by
+      apply Finset.prod_le_prod'
+      intro p hp
+      have pp := Nat.prime_of_mem_primeFactors hp
+      have bound := (Nat.pow_le_pow_left pp.two_le (y.factorization p)).trans
+        ((Nat.le_of_dvd hy (Nat.ordProj_dvd y p)).trans top)
+      exact Nat.add_le_add_right ((Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp bound) _
+    _ ≤ _ := by simpa using Nat.pow_le_pow_right (by omega : 0 < h+1) few
+
+-- Both the index and the number of distinct prime factors are unbounded.
+theorem arbitrarily_many_prime_factors (r B : ℕ) :
+    ∃ m : ℕ, B ≤ m ∧ r < (a m).primeFactors.card := by
+  obtain ⟨c,oc,hc⟩ := many_primes (r+3)
+  have cp : 0 < c := by obtain ⟨j,hj⟩ := oc;omega
+  let L := max B ((2*c+1)^(r+2))+1
+  let x := c^L
+  let h := 2*c*L
+  let m := midCount (x^2)
+  have Lpos : 0 < L := by dsimp [L];omega
+  have xp : 0 < x := pow_pos cp L
+  have xodd : Odd (x^2) := (oc.pow (n:=L)).pow
+  have ceiling : x^2 ≤ 2^h := by
+    dsimp [x,h]
+    calc
+      (c^L)^2 ≤ ((2^c)^L)^2 := Nat.pow_le_pow_left (Nat.pow_le_pow_left Nat.lt_two_pow_self.le _) _
+      _ = _ := by rw [←pow_mul,←pow_mul]; congr 1; ring
+  have count := dyadic_bound xp ceiling
+  have lower := (Nat.pow_le_pow_right (by omega : 0 < L+1) hc).trans (power_divisors_lower cp Lpos)
+  have gap : (h+1)^(r+1) < m := by
+    by_contra! small
+    have cap : h+1 ≤ (2*c+1)*(L+1) := by dsimp [h];nlinarith
+    have calc₁ : (L+1)^(r+3) ≤ ((2*c+1)*(L+1))^(r+2) := calc
+      _ ≤ (h+1)*m := lower.trans count
+      _ ≤ (h+1)*(h+1)^(r+1) := Nat.mul_le_mul_left _ small
+      _ = (h+1)^(r+2) := (pow_succ' (h+1) (r+1)).symm
+      _ ≤ _ := Nat.pow_le_pow_left cap _
+    rw [pow_succ (L+1) (r+2),mul_pow] at calc₁
+    have cancel : L+1 ≤ (2*c+1)^(r+2) := Nat.le_of_mul_le_mul_left
+      (by simpa only [Nat.mul_comm ((2*c+1)^(r+2))] using calc₁) (pow_pos (by omega : 0<L+1) _)
+    dsimp [L] at cancel
+    omega
+  have mem : x^2 ∈ {y : ℕ | Odd y ∧ midCount y=m} := ⟨xodd,rfl⟩
+  have least : a m ≤ x^2 := Nat.sInf_le mem
+  have spec : Odd (a m) ∧ midCount (a m)=m := Nat.sInf_mem (s:={y : ℕ | Odd y ∧ midCount y=m}) ⟨_,mem⟩
+  have yp : 0 < a m := by obtain ⟨j,hj⟩ := spec.1;omega
+  have bl : B ≤ L := by dsimp [L];omega
+  have lh : L ≤ h := by dsimp [h];nlinarith
+  have hh : h+1 ≤ (h+1)^(r+1) := Nat.le_pow (by omega)
+  refine ⟨m,by omega,?_⟩
+  by_contra! few
+  have upper := divisors_upper yp (least.trans ceiling) (show (a m).primeFactors.card ≤ r+1 by omega)
+  have sub : midCount (a m) ≤ (a m).divisors.card := Finset.card_le_card (Finset.filter_subset _ _)
+  omega
+
+
+private lemma realizes {m : ℕ} (positive : a m ≠ 0) : Odd (a m) ∧ midCount (a m) = m := by
+  let S := {x : ℕ | Odd x ∧ midCount x = m}
+  have ne : S.Nonempty := by
+    by_contra! empty
+    apply positive
+    change sInf S = 0
+    rw [empty,Nat.sInf_empty]
+  exact Nat.sInf_mem (s:=S) ne
+
+-- There are arbitrarily late terms with at least three prime factors. It
+-- suffices to rule out a return to two primes immediately following an index
+-- whose minimum already has three primes, or whose count is unattained.
+def H1 : Prop := ∃ B : ℕ, ∀ m : ℕ, B ≤ m →
+  (a m = 0 ∨ 3 ≤ (a m).primeFactors.card) → ∀ p q e f : ℕ,
   p.Prime → q.Prime → p ≠ q → Odd (p ^ e * q ^ f) →
-  B ≤ midCount (p ^ e * q ^ f) → midCount (p ^ e * q ^ f) ≤ e + 1 → midCount (p ^ e * q ^ f) ≤ f + 1 →
-  ∃ y < p ^ e * q ^ f, Odd y ∧ midCount y = midCount (p ^ e * q ^ f)
+  midCount (p ^ e * q ^ f) = m + 1 → m ≤ e → m ≤ f →
+  ∃ y < p ^ e * q ^ f, Odd y ∧ midCount y = m + 1
 
 -- In the remaining case every prime-power cofactor has enough divisors.
 -- Every full prime power exceeding twice its cofactor has already been removed.
@@ -211,31 +359,41 @@ def H2 : Prop := ∀ i : ℕ, ∃ B : ℕ, ∀ n : ℕ,
 
 theorem main : H1 → H2 → type_of% @OMA.S_oeis_a354385.main := by
   intro h₁ h₂ k
+  obtain ⟨b₁,replace⟩ := h₁
+  obtain ⟨seed,seed_ge,seed_many⟩ := arbitrarily_many_prime_factors 2 (max 2 b₁)
+  have wide : ∀ m ≥ seed, a m = 0 ∨ 3 ≤ (a m).primeFactors.card := by
+    intro m bound
+    induction m, bound using Nat.le_induction with
+    | base => exact Or.inr seed_many
+    | succ m hbound previous =>
+      by_cases zero : a (m+1) = 0
+      · exact Or.inl zero
+      right
+      by_contra! few
+      let n := a (m+1)
+      obtain ⟨od,cm⟩ := realizes zero
+      change Odd n at od
+      change midCount n = m+1 at cm
+      obtain ⟨p,q,e,f,hp,hq,pq,eq,left,right⟩ := small_support
+        (by obtain ⟨t,ht⟩ := od; omega : 0 < n) (by omega : 2 ≤ midCount n) few
+      have eqc : midCount (p ^ e * q ^ f) = m+1 := eq ▸ cm
+      obtain ⟨y,lt,oy,ey⟩ := replace m (by omega) previous p q e f hp hq pq (eq ▸ od)
+        eqc (by omega) (by omega)
+      have le : n ≤ y := Nat.sInf_le (s:={z : ℕ | Odd z ∧ midCount z = m+1}) ⟨oy,ey⟩
+      omega
   have eventual_prime (i : ℕ) :
-      ∃ N : ℕ, ∀ m ≥ N, Nat.nth Nat.Prime (i + 1) ∣ a m := by
-    obtain ⟨b₁,hsmall⟩ := h₁
+      ∃ N : ℕ, ∀ m ≥ N, Nat.nth Nat.Prime (i+1) ∣ a m := by
     obtain ⟨b₂,hlarge⟩ := h₂ i
-    refine ⟨max 2 (max b₁ b₂),?_⟩
+    refine ⟨max seed b₂,?_⟩
     intro m bound
     by_contra missing
-    let S := {x : ℕ | Odd x ∧ midCount x = m}
-    have ne : S.Nonempty := by
-      by_contra! empty
-      have z : a m = 0 := by change sInf S = 0;rw [empty,Nat.sInf_empty]
-      exact missing (by simp [z])
-    let n := a m
-    have mem : n ∈ S := Nat.sInf_mem ne
-    obtain ⟨od,cm⟩ := mem
-    have least (y : ℕ) (oy : Odd y) (eq : midCount y = midCount n) : n ≤ y :=
-      Nat.sInf_le (s:=S) ⟨oy,eq.trans cm⟩
-    have many : 2 ≤ midCount n := by omega
-    have smaller : ∃ y < n, Odd y ∧ midCount y = midCount n := by
-      by_cases three : 3 ≤ n.primeFactors.card
-      · exact hlarge n od three (by omega) (fun _ _ _ => minimal_restriction od many least) missing
-      · obtain ⟨p,q,e,f,hp,hq,pq,eq,left,right⟩ := small_support (by obtain ⟨t,ht⟩ := od; omega : 0 < n) many (by omega)
-        rw [eq] at od left right cm ⊢
-        exact hsmall p q e f hp hq pq od (by omega) left right
-    obtain ⟨y,lt,oy,ey⟩ := smaller
+    have positive : a m ≠ 0 := fun z => missing (by simp [z])
+    obtain ⟨od,cm⟩ := realizes positive
+    have least (y : ℕ) (oy : Odd y) (eq : midCount y = midCount (a m)) : a m ≤ y :=
+      Nat.sInf_le (s:={z : ℕ | Odd z ∧ midCount z = m}) ⟨oy,eq.trans cm⟩
+    have many : 2 ≤ midCount (a m) := by omega
+    obtain ⟨y,lt,oy,ey⟩ := hlarge (a m) od ((wide m (by omega)).resolve_left positive)
+      (by omega) (fun _ _ _ => minimal_restriction od many least) missing
     exact lt.not_ge (least y oy ey)
   induction k with
   | zero => exact ⟨1,by decide,fun _ _ i hi => by omega⟩
