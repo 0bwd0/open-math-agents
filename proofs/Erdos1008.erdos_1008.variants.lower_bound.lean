@@ -1,5 +1,8 @@
 import FormalConjectures.ErdosProblems.«1008»
 
+-- The original maximal-forest proof is by @Genbox (#25).
+-- This version builds on @jacklarmer's shortening.
+
 open SimpleGraph
 
 theorem OMA.solution : type_of% @Erdos1008.erdos_1008.variants.lower_bound := by
