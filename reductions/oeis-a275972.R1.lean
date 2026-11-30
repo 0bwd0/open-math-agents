@@ -299,40 +299,80 @@ theorem small_main : ∀ n : ℕ,
   intro n
   simpa [smallCount, small, parts, Good] using smallMain n
 
-/-- Large strict partitions do not decrease from a positive even total to the next odd total. -/
-def H1 : Prop := ∀ n : ℕ, Even n → 0 < n →
+/-- The exact four-part contribution satisfies both adjacent comparisons.
+This infinite family has a separate complete Lean proof. -/
+def H1 : Prop :=
+  let b4 := fun n : ℕ =>
+    (((Finset.Icc 1 n).powerset.filter (fun s =>
+      s.sum id = n ∧
+      ∀ A ∈ s.powerset, ∀ B ∈ s.powerset, A.sum id = B.sum id → A = B)).filter
+        (fun s => s.card = 4)).card
+  ∀ n : ℕ, 0 < n → Even n → b4 n ≤ b4 (n-1) ∧ b4 n ≤ b4 (n+1)
+/-- Strict partitions with at least five parts do not decrease from a positive even total to the next odd total. -/
+def H2 : Prop := ∀ n : ℕ, Even n → 0 < n →
   (((Finset.Icc 1 (n)).powerset.filter (fun s =>
     s.sum id = (n) ∧
-    ∀ A ∈ s.powerset, ∀ B ∈ s.powerset, A.sum id = B.sum id → A = B)).filter (fun s => 3 < s.card)).card ≤
+    ∀ A ∈ s.powerset, ∀ B ∈ s.powerset, A.sum id = B.sum id → A = B)).filter (fun s => 4 < s.card)).card ≤
   (((Finset.Icc 1 (n+1)).powerset.filter (fun s =>
     s.sum id = (n+1) ∧
-    ∀ A ∈ s.powerset, ∀ B ∈ s.powerset, A.sum id = B.sum id → A = B)).filter (fun s => 3 < s.card)).card
+    ∀ A ∈ s.powerset, ∀ B ∈ s.powerset, A.sum id = B.sum id → A = B)).filter (fun s => 4 < s.card)).card
 
-/-- Large strict partitions do not increase from an odd total to the next even total. -/
-def H2 : Prop := ∀ n : ℕ, Odd n →
+/-- Strict partitions with at least five parts do not increase from an odd total to the next even total. -/
+def H3 : Prop := ∀ n : ℕ, Odd n →
   (((Finset.Icc 1 (n+1)).powerset.filter (fun s =>
     s.sum id = (n+1) ∧
-    ∀ A ∈ s.powerset, ∀ B ∈ s.powerset, A.sum id = B.sum id → A = B)).filter (fun s => 3 < s.card)).card ≤
+    ∀ A ∈ s.powerset, ∀ B ∈ s.powerset, A.sum id = B.sum id → A = B)).filter (fun s => 4 < s.card)).card ≤
   (((Finset.Icc 1 (n)).powerset.filter (fun s =>
     s.sum id = (n) ∧
-    ∀ A ∈ s.powerset, ∀ B ∈ s.powerset, A.sum id = B.sum id → A = B)).filter (fun s => 3 < s.card)).card
+    ∀ A ∈ s.powerset, ∀ B ∈ s.powerset, A.sum id = B.sum id → A = B)).filter (fun s => 4 < s.card)).card
 
-theorem main : H1 → H2 → type_of% @OMA.S_oeis_a275972.main := by
-  intro h1 h2
+theorem main : H1 → H2 → H3 → type_of% @OMA.S_oeis_a275972.main := by
+  intro h1 h2 h3
   let parts (n : ℕ) := ((Finset.Icc 1 (n)).powerset.filter (fun s =>
     s.sum id = (n) ∧
     ∀ A ∈ s.powerset, ∀ B ∈ s.powerset, A.sum id = B.sum id → A = B))
   let smallCount (n : ℕ) := ((parts n).filter fun s => s.card ≤ 3).card
   let largeCount (n : ℕ) := ((parts n).filter fun s => 3 < s.card).card
+  let fourCount (n : ℕ) := ((parts n).filter fun s => s.card = 4).card
+  let remainingCount (n : ℕ) := ((parts n).filter fun s => 4 < s.card).card
+  have hsplitLarge (n : ℕ) : largeCount n = fourCount n + remainingCount n := by
+    have h := Finset.card_filter_add_card_filter_not
+      (s := (parts n).filter (fun s => 3 < s.card)) (fun s => s.card = 4)
+    have hA : ((parts n).filter (fun s => 3 < s.card)).filter (fun s => s.card = 4) =
+        (parts n).filter (fun s => s.card = 4) := by
+      ext s
+      simp only [Finset.mem_filter]
+      exact ⟨fun h => ⟨h.1.1, h.2⟩, fun h => ⟨⟨h.1, by omega⟩, h.2⟩⟩
+    have hB : ((parts n).filter (fun s => 3 < s.card)).filter (fun s => ¬ s.card = 4) =
+        (parts n).filter (fun s => 4 < s.card) := by
+      ext s
+      simp only [Finset.mem_filter]
+      exact ⟨fun h => ⟨h.1.1, by omega⟩, fun h => ⟨⟨h.1, by omega⟩, by omega⟩⟩
+    rw [hA, hB] at h
+    exact h.symm
   have hsplit (n : ℕ) : OMA.S_oeis_a275972.a n = smallCount n + largeCount n := by
     have h := Finset.card_filter_add_card_filter_not (s := parts n) (fun s => s.card ≤ 3)
     simpa [smallCount, largeCount, Nat.not_le, parts, OMA.S_oeis_a275972.a] using h.symm
   have hs (n : ℕ) : smallCount n < smallCount (n+1) ↔ Even n ∧ 0<n := by
     simpa [smallCount, parts] using small_main n
   have h1' (n : ℕ) (he : Even n) (hn : 0<n) : largeCount n ≤ largeCount (n+1) := by
-    simpa [largeCount, parts] using h1 n he hn
+    have hfour : fourCount n ≤ fourCount (n+1) := by
+      simpa [fourCount, parts] using (h1 n hn he).2
+    have hrest : remainingCount n ≤ remainingCount (n+1) := by
+      simpa [remainingCount, parts] using h2 n he hn
+    rw [hsplitLarge, hsplitLarge]
+    exact Nat.add_le_add hfour hrest
   have h2' (n : ℕ) (ho : Odd n) : largeCount (n+1) ≤ largeCount n := by
-    simpa [largeCount, parts] using h2 n ho
+    have he : Even (n+1) := by
+      rw [Nat.even_iff]
+      obtain ⟨k,hk⟩ := ho
+      omega
+    have hfour : fourCount (n+1) ≤ fourCount n := by
+      simpa [fourCount, parts] using (h1 (n+1) (by omega) he).1
+    have hrest : remainingCount (n+1) ≤ remainingCount n := by
+      simpa [remainingCount, parts] using h3 n ho
+    rw [hsplitLarge, hsplitLarge]
+    exact Nat.add_le_add hfour hrest
   intro n
   rcases n with _ | n
   · decide +kernel
