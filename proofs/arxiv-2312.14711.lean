@@ -2,6 +2,19 @@ import OMAStatements.S_arxiv_2312_14711
 
 open OMA.S_arxiv_2312_14711
 
+private lemma incl {X A B : Type*} [NormedAddCommGroup A] [NormedSpace ℝ A] [CompleteSpace A]
+    [NormedAddCommGroup B] [NormedSpace ℝ B] [CompleteSpace B]
+    (a : X → A →L[ℝ] ℝ) (b : X → B →L[ℝ] ℝ) (hb : Function.Injective (values b))
+    (h : Set.range (values a) ⊆ Set.range (values b)) :
+    ∃ T : A →L[ℝ] B, ∀ v, values b (T v) = values a v := by
+  choose t ht using fun v => h ⟨v, rfl⟩
+  have ev v x : b x (t v) = a x v := congrFun (ht v) x
+  let L : A →ₗ[ℝ] B := ⟨⟨t, fun x y => hb (funext fun j => by simp [values, ev])⟩,
+    fun c x => hb (funext fun j => by simp [values, ev])⟩
+  refine ⟨⟨L, L.continuous_of_seq_closed_graph fun s x y hs hLs => hb (funext fun j => ?_)⟩, ht⟩
+  exact (tendsto_nhds_unique ((((b j).continuous.tendsto y).comp hLs).congr fun n => ev (s n) j)
+    (((a j).continuous.tendsto x).comp hs)).trans (ev x j).symm
+
 theorem OMA.solution : type_of% @OMA.S_arxiv_2312_14711.main := by
   intro X E F _ _ _ _ _ _ _ e f i _ hf hi
   refine ⟨?_, fun ⟨H, h, hh, eh, hf', _⟩ => ?_⟩
@@ -20,18 +33,6 @@ theorem OMA.solution : type_of% @OMA.S_arxiv_2312_14711.main := by
     have hv : V (Kᗮ.starProjection (U v)) = V (U v) :=
       (sub_eq_zero.mp (by rw [← map_sub]; exact hk)).symm
     exact (congrArg (values f) (hv.trans (DFunLike.congr_fun hVU v))).trans (hi v)
-  · have incl {A B : Type*} [NormedAddCommGroup A] [NormedSpace ℝ A] [CompleteSpace A]
-        [NormedAddCommGroup B] [NormedSpace ℝ B] [CompleteSpace B]
-        (a : X → A →L[ℝ] ℝ) (b : X → B →L[ℝ] ℝ) (hb : Function.Injective (values b))
-        (h : Set.range (values a) ⊆ Set.range (values b)) :
-        ∃ T : A →L[ℝ] B, ∀ v, values b (T v) = values a v := by
-      choose t ht using fun v => h ⟨v, rfl⟩
-      have ev v x : b x (t v) = a x v := congrFun (ht v) x
-      let L : A →ₗ[ℝ] B := ⟨⟨t, fun x y => hb (funext fun j => by simp [values, ev])⟩,
-        fun c x => hb (funext fun j => by simp [values, ev])⟩
-      refine ⟨⟨L, L.continuous_of_seq_closed_graph fun s x y hs hLs => hb (funext fun j => ?_)⟩, ht⟩
-      exact (tendsto_nhds_unique ((((b j).continuous.tendsto y).comp hLs).congr fun n => ev (s n) j)
-        (((a j).continuous.tendsto x).comp hs)).trans (ev x j).symm
-    obtain ⟨U, hU⟩ := incl e h hh eh
+  · obtain ⟨U, hU⟩ := incl e h hh eh
     obtain ⟨V, hV⟩ := incl h f hf hf'
     exact ⟨H, U, V, ContinuousLinearMap.ext fun v => hf ((hV (U v)).trans ((hU v).trans (hi v).symm))⟩
