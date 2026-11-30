@@ -56,9 +56,12 @@ theorem quadrant_separation (x y : Plane) (hx : x ∈ unitSquare)
   change corner x ≠ corner y
   intro eq
   have labels : (x 0 < 1/2 ↔ y 0 < 1/2) ∧ (x 1 < 1/2 ↔ y 1 < 1/2) := by
-    by_cases a : x 0 < 1/2 <;> by_cases b : x 1 < 1/2 <;>
-      by_cases c : y 0 < 1/2 <;> by_cases d : y 1 < 1/2 <;>
-      first | (simp [a,b,c,d] <;> done) | (exfalso; revert eq; norm_num [corner,a,b,c,d])
+    let tag (a b : Bool) : Fin 4 :=
+      if a then (if b then 0 else 1) else (if b then 2 else 3)
+    have decode : ∀ a b c d : Bool, tag a b = tag c d → a = c ∧ b = d := by decide
+    obtain ⟨h0,h1⟩ := decode (decide (x 0 < 1/2)) (decide (x 1 < 1/2))
+      (decide (y 0 < 1/2)) (decide (y 1 < 1/2)) (by simpa [tag,corner] using eq)
+    exact ⟨decide_eq_decide.mp h0,decide_eq_decide.mp h1⟩
   have bound (a b : ℝ) (ha : a ∈ Set.Icc 0 1) (hb : b ∈ Set.Icc 0 1)
       (sideEq : a < 1/2 ↔ b < 1/2) : (a-b)^2 ≤ 1/4 := by
     obtain ⟨ha0,ha1⟩ := ha
