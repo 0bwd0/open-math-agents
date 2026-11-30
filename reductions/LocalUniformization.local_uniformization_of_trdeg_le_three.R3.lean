@@ -2,12 +2,14 @@ import FormalConjectures.Wikipedia.LocalUniformization
 import Mathlib
 
 /-!
-Local uniformization in transcendence degrees zero and one, leaving surfaces and
-threefolds as separate hypotheses. For curves this proves finiteness of the
-normalization of the affine line even over an imperfect field. In positive
-characteristic a finite extension of the constants and a root of the parameter
-make the field generators separable, so the finite normalization descends from
-the separable trace theorem. The argument does not assert smoothness at the centre.
+Local uniformization in transcendence degrees zero and one and at centres of
+height at most one on an affine model, leaving the other surface and threefold
+cases as separate hypotheses. Normalization of an affine domain is finite even
+in a finite extension of its fraction field, over an arbitrary base field.
+In positive characteristic, Noether normalization reduces this to a polynomial
+ring. Adjoining finitely many roots of constants and of the independent variables
+makes the field generators separable, so finiteness descends from the separable
+trace theorem. Normality gives regularity in codimension one.
 
 The normalization chart and use of the Dedekind-domain API are based on the
 curve construction in @survexman's reduction #112804. That reduction uses
@@ -24,24 +26,180 @@ open IsLocalRing Polynomial
 
 universe u v
 
-/-- Local uniformization of function fields of surfaces. -/
+/-- Local uniformization for surface valuations with no affine centre of height at most one. -/
 def H1 : Prop := ∀ (k F : Type) [Field k] [Field F] [Algebra k F]
     [Algebra.EssFiniteType k F] (𝒪 : ValuationSubring F)
-    (_hk : ∀ x : k, algebraMap k F x ∈ 𝒪),
-    Algebra.trdeg k F = 2 → 𝒪.HasLocalUniformization k
+    (_hk : ∀ x : k, algebraMap k F x ∈ 𝒪), Algebra.trdeg k F = 2 →
+    (∀ (A : Subalgebra k F) [Algebra.FiniteType k A] [IsFractionRing A F]
+      (hA : ∀ a : A, (a : F) ∈ 𝒪), 1 < (𝒪.centerOn A hA).height) →
+    𝒪.HasLocalUniformization k
 
-/-- Local uniformization of function fields of threefolds. -/
+/-- Local uniformization for threefold valuations with no affine centre of height at most one. -/
 def H2 : Prop := ∀ (k F : Type) [Field k] [Field F] [Algebra k F]
     [Algebra.EssFiniteType k F] (𝒪 : ValuationSubring F)
-    (_hk : ∀ x : k, algebraMap k F x ∈ 𝒪),
-    Algebra.trdeg k F = 3 → 𝒪.HasLocalUniformization k
+    (_hk : ∀ x : k, algebraMap k F x ∈ 𝒪), Algebra.trdeg k F = 3 →
+    (∀ (A : Subalgebra k F) [Algebra.FiniteType k A] [IsFractionRing A F]
+      (hA : ∀ a : A, (a : F) ∈ 𝒪), 1 < (𝒪.centerOn A hA).height) →
+    𝒪.HasLocalUniformization k
 
 section FiniteNormalization
 
 open Module
 open scoped IntermediateField.algebraAdjoinAdjoin
 
-/-- Contract a finite separable normalization after a finite extension of the base ring. -/
+namespace Normalization
+
+open nonZeroDivisors
+
+lemma mem_nonzero_map {P R : Type*} [CommRing P] [IsDomain P] [CommRing R] [IsDomain R]
+    [Algebra P R] (hinj : Function.Injective (algebraMap P R)) :
+    Algebra.algebraMapSubmonoid R P⁰ ≤ R⁰ := by
+  rintro _ ⟨a, ha, rfl⟩
+  exact mem_nonZeroDivisors_iff_ne_zero.mpr (fun h =>
+    (mem_nonZeroDivisors_iff_ne_zero.mp ha) (hinj (h.trans (map_zero _).symm)))
+
+lemma finite_fraction_extension (P R K L : Type*)
+    [CommRing P] [IsDomain P] [CommRing R] [IsDomain R] [Algebra P R]
+    [Field K] [Field L] [Algebra P K] [IsFractionRing P K] [Algebra R L] [IsFractionRing R L]
+    [Algebra P L] [IsScalarTower P R L] [Algebra K L] [IsScalarTower P K L]
+    [Module.Finite P R] (hinj : Function.Injective (algebraMap P R)) : Module.Finite K L := by
+  let M := Algebra.algebraMapSubmonoid R P⁰
+  have hM : M ≤ R⁰ := mem_nonzero_map hinj
+  let S := Localization M
+  have : IsDomain S := IsLocalization.isDomain_of_le_nonZeroDivisors S hM
+  have : Module.Finite (FractionRing P) S := inferInstanceAs (Module.Finite (FractionRing P)
+      (Localization (Algebra.algebraMapSubmonoid R P⁰)))
+  have hF : IsField S := isField_of_isIntegral_of_isField' (Field.toIsField (FractionRing P))
+  let : Field S := hF.toField
+  have : IsFractionRing R S := IsLocalization.of_le M R⁰ hM (fun r hr =>
+    isUnit_iff_ne_zero.mpr (fun h => (mem_nonZeroDivisors_iff_ne_zero.mp hr)
+      ((IsLocalization.injective S hM) (h.trans (map_zero _).symm))))
+  have : IsLocalization M L := IsLocalization.isLocalization_of_algEquiv M
+    (IsLocalization.algEquiv R⁰ S L)
+  exact Module.Finite.of_isLocalization P R P⁰
+
+lemma finite_normalization_tower (P R L : Type*) [CommRing P] [CommRing R] [Field L]
+    [Algebra P R] [Algebra R L] [Algebra P L] [IsScalarTower P R L] [Algebra.IsIntegral P R]
+    [Module.Finite P (integralClosure P L)] : Module.Finite R (integralClosure R L) := by
+  let D := integralClosure R L
+  let : Algebra P D := ((algebraMap R D).comp (algebraMap P R)).toAlgebra
+  have : IsScalarTower P R D := IsScalarTower.of_algebraMap_eq' rfl
+  have : IsScalarTower P D L := IsScalarTower.of_algebraMap_eq (fun a => by
+    change algebraMap P L a = algebraMap R L (algebraMap P R a)
+    exact IsScalarTower.algebraMap_apply P R L a)
+  have hInt : Algebra.IsIntegral P D := Algebra.IsIntegral.trans R
+  let C := integralClosure P L
+  let f : C →ₗ[P] D :=
+    { toFun := fun x => ⟨x.val, x.2.tower_top⟩
+      map_add' := fun _ _ => rfl
+      map_smul' := fun a x => Subtype.ext (by
+        change algebraMap C L (a • x) = algebraMap D L (a • (⟨x.val, x.2.tower_top⟩ : D))
+        change (Algebra.linearMap C L).restrictScalars P (a • x) =
+          (Algebra.linearMap D L).restrictScalars P (a • (⟨x.val, x.2.tower_top⟩ : D))
+        rw [map_smul, map_smul]
+        rfl) }
+  have : Module.Finite P D := Module.Finite.of_surjective f (fun x => by
+    refine ⟨⟨x.val, (Algebra.IsIntegral.isIntegral (R := P) x).map
+      (IsScalarTower.toAlgHom P D L)⟩, rfl⟩)
+  exact Module.Finite.of_restrictScalars_finite P R D
+
+open scoped IntermediateField.algebraAdjoinAdjoin
+
+lemma eval₂_tower_generators {σ k L : Type*} [Field k] [Field L]
+    [Algebra k L] [Algebra (MvPolynomial σ k) L] [IsScalarTower k (MvPolynomial σ k) L]
+    (f : MvPolynomial σ k) :
+    MvPolynomial.eval₂ (algebraMap k L) (fun i => algebraMap (MvPolynomial σ k) L (MvPolynomial.X i)) f =
+      algebraMap (MvPolynomial σ k) L f := by
+  let P := MvPolynomial σ k
+  have h := (MvPolynomial.eval₂_comp_left (algebraMap P L)
+    (algebraMap k P) MvPolynomial.X f).symm
+  change MvPolynomial.eval₂ ((algebraMap P L).comp (algebraMap k P))
+    (fun i => algebraMap P L (MvPolynomial.X i)) f =
+      algebraMap P L (MvPolynomial.eval₂ MvPolynomial.C MvPolynomial.X f) at h
+  rwa [← IsScalarTower.algebraMap_eq, MvPolynomial.eval₂_eta] at h
+
+lemma eval₂_image_generators {σ k L E : Type*} [Field k] [Field L] [Field E]
+    [Algebra k L] [Algebra (MvPolynomial σ k) L] [IsScalarTower k (MvPolynomial σ k) L]
+    (a : L →+* E) (f : MvPolynomial σ k) :
+    MvPolynomial.eval₂ (a.comp (algebraMap k L))
+      (fun i => a (algebraMap (MvPolynomial σ k) L (MvPolynomial.X i))) f =
+        a (algebraMap (MvPolynomial σ k) L f) := by
+  rw [← eval₂_tower_generators (L := L) f, MvPolynomial.eval₂_comp_left]
+  rfl
+
+lemma aeval_image_generators_injective {σ k L E : Type*} [Field k] [Field L] [Field E]
+    [Algebra k L] [Algebra k E] [Algebra (MvPolynomial σ k) L] [IsScalarTower k (MvPolynomial σ k) L]
+    (a : L →+* E) (B : IntermediateField k E)
+    (hB : B.toSubfield ≤ (a.comp (algebraMap k L)).fieldRange)
+    (hinj : Function.Injective (algebraMap (MvPolynomial σ k) L)) :
+    Function.Injective (MvPolynomial.aeval (R := B)
+      (fun i => a (algebraMap (MvPolynomial σ k) L (MvPolynomial.X i)))) := by
+  let e := (a.comp (algebraMap k L)).rangeRestrictFieldEquiv
+  let j : B →+* k := e.symm.toRingHom.comp (Subfield.inclusion hB)
+  have hj : (a.comp (algebraMap k L)).comp j = algebraMap B E := by
+    ext b
+    exact congrArg Subtype.val (e.apply_symm_apply (Subfield.inclusion hB b))
+  have heq (f : MvPolynomial σ B) :
+      a (algebraMap (MvPolynomial σ k) L (MvPolynomial.map j f)) =
+        (MvPolynomial.aeval (R := B)
+          (fun i => a (algebraMap (MvPolynomial σ k) L (MvPolynomial.X i)))) f := by
+    rw [← eval₂_image_generators, MvPolynomial.eval₂_map, hj]
+    rfl
+  intro f g h
+  apply MvPolynomial.map_injective j j.injective
+  apply hinj
+  apply a.injective
+  simpa only [heq] using h
+
+set_option maxHeartbeats 600000 in
+lemma finite_mv_coeffs {σ k K L E : Type*} [Field k] [Field K] [Field L] [Field E]
+    [Algebra k L] [Algebra k E] [Algebra (MvPolynomial σ k) K] [IsFractionRing (MvPolynomial σ k) K]
+    [Algebra (MvPolynomial σ k) L] [IsScalarTower k (MvPolynomial σ k) L]
+    [Algebra K L] [IsScalarTower (MvPolynomial σ k) K L]
+    (a : L →+* E) {J : Type*} [Finite J] (f : J → K)
+    (ha : ∀ c : k, IsIntegral k (a (algebraMap k L c))) :
+    ∃ s : Finset E, (∀ x ∈ s, IsIntegral k x) ∧
+      (∀ x ∈ s, x ∈ (a.comp (algebraMap k L)).fieldRange) ∧
+      ∀ j, a (algebraMap K L (f j)) ∈ IntermediateField.adjoin
+        (IntermediateField.adjoin k (s : Set E))
+        (Set.range fun i => a (algebraMap (MvPolynomial σ k) L (MvPolynomial.X i))) := by
+  classical
+  let P := MvPolynomial σ k
+  let := Fintype.ofFinite J
+  choose U V hrep using fun (j : J) => IsFractionRing.div_surjective P (f j)
+  let u (i : σ) := a (algebraMap P L (MvPolynomial.X i))
+  let g := a.comp (algebraMap k L)
+  let S (W : J → P) := Finset.univ.biUnion fun j =>
+    (W j).support.image fun m => g ((W j).coeff m)
+  let s := S U ∪ S V
+  let B := IntermediateField.adjoin k (s : Set E)
+  let Q := IntermediateField.adjoin B (Set.range u)
+  have hs (x : E) (hx : x ∈ s) : ∃ c : k, g c = x := by
+    have hs' (W : J → P) (hx : x ∈ S W) : ∃ c : k, g c = x := by
+      obtain ⟨j, -, hj⟩ := Finset.mem_biUnion.mp hx
+      obtain ⟨m, -, hm⟩ := Finset.mem_image.mp hj
+      exact ⟨_, hm⟩
+    exact (Finset.mem_union.mp hx).elim (hs' U) (hs' V)
+  have hpol (W : J → P) (hW : S W ⊆ s) (j : J) : a (algebraMap P L (W j)) ∈ Q := by
+    rw [← eval₂_image_generators]
+    change MvPolynomial.eval₂ g u (W j) ∈ Q
+    rw [MvPolynomial.eval₂_eq]
+    refine Q.sum_mem fun m hm => Q.mul_mem ?_ ?_
+    · have hB : g ((W j).coeff m) ∈ B := IntermediateField.subset_adjoin k _ <|
+        hW <| Finset.mem_biUnion.mpr ⟨j, Finset.mem_univ j, Finset.mem_image.mpr ⟨m, hm, rfl⟩⟩
+      exact Q.algebraMap_mem (⟨_, hB⟩ : B)
+    · exact Q.prod_mem fun i _ => pow_mem
+        (IntermediateField.subset_adjoin B (Set.range u) (Set.mem_range_self i)) (m i)
+  refine ⟨s, fun x hx => ?_, hs, fun j => ?_⟩
+  · obtain ⟨c, rfl⟩ := hs x hx
+    exact ha c
+  · change a (algebraMap K L (f j)) ∈ Q
+    rw [← (hrep j).2, map_div₀, map_div₀, ← IsScalarTower.algebraMap_apply P K L,
+      ← IsScalarTower.algebraMap_apply P K L]
+    exact Q.div_mem (hpol U Finset.subset_union_left j) (hpol V Finset.subset_union_right j)
+
+open Polynomial Module
+
 lemma finite_integralClosure_of_separable_overring
     (A B K L M : Type*) [CommRing A] [IsDomain A] [IsNoetherianRing A]
     [CommRing B] [IsDomain B] [IsNoetherianRing B] [IsIntegrallyClosed B]
@@ -106,111 +264,269 @@ lemma isSeparable_of_mapped_coeffs
   change a (aeval x (minpoly K x)) = 0
   rw [minpoly.aeval, map_zero]
 
-lemma finite_rational_coeffs
-    (k F E : Type*) [Field k] [Field F] [Field E] [Algebra k F] [Algebra k E]
-    (a : F →+* E) (t : F)
-    (ha : ∀ c : k, IsIntegral k (a (algebraMap k F c)))
-    {ι : Type*} [Finite ι] (f : ι → IntermediateField.adjoin k ({t} : Set F)) :
-    ∃ s : Finset E, (∀ x ∈ s, IsIntegral k x) ∧
-      ∀ i, a (f i : F) ∈ IntermediateField.adjoin
-        (IntermediateField.adjoin k (s : Set E)) ({a t} : Set E) := by
-  classical
-  let := Fintype.ofFinite ι
-  have hrepr (i : ι) := (IntermediateField.mem_adjoin_simple_iff k (f i : F)).mp (f i).2
-  choose P Q h using hrepr
-  let g := a.comp (algebraMap k F)
-  let s (V : ι → k[X]) : Finset E := Finset.univ.biUnion fun i =>
-    (V i).support.image fun n => g ((V i).coeff n)
-  let S := s P ∪ s Q
-  let B := IntermediateField.adjoin k (S : Set E)
-  let K := IntermediateField.adjoin B ({a t} : Set E)
-  have hs (V : ι → k[X]) (y : E) (hy : y ∈ s V) : IsIntegral k y := by
-    obtain ⟨i, -, hi⟩ := Finset.mem_biUnion.mp hy
-    obtain ⟨n, -, rfl⟩ := Finset.mem_image.mp hi
-    exact ha _
-  have hg (V : ι → k[X]) (hV : s V ⊆ S) (i : ι) : eval₂ g (a t) (V i) ∈ K := by
-    rw [eval₂_eq_sum, Polynomial.sum]
-    apply K.sum_mem
-    intro n hn
-    apply K.mul_mem
-    · have hB : g ((V i).coeff n) ∈ B := IntermediateField.subset_adjoin k _ <|
-        hV <| Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ i, Finset.mem_image.mpr ⟨n, hn, rfl⟩⟩
-      exact K.algebraMap_mem (⟨_, hB⟩ : B)
-    · exact pow_mem (IntermediateField.mem_adjoin_simple_self B (a t)) n
-  refine ⟨S, fun y hy => (Finset.mem_union.mp hy).elim (hs P y) (hs Q y), ?_⟩
-  intro i
-  change a (f i : F) ∈ K
-  rw [h i, map_div₀ a]
-  have heval (v : k[X]) : eval₂ g (a t) v = a (aeval t v) := by
-    change eval₂ (a.comp (algebraMap k F)) (a t) v = a (eval₂ (algebraMap k F) t v)
-    rw [← eval₂_map, eval₂_at_apply, eval_map]
-  rw [← heval, ← heval]
-  exact K.div_mem (hg P Finset.subset_union_left i) (hg Q Finset.subset_union_right i)
-
-lemma map_mem_adjoin_root
-    {k F E : Type*} [Field k] [Field F] [Field E] [Algebra k F] [Algebra F E]
-    [Algebra k E] [IsScalarTower k F E] (B : IntermediateField k E)
-    {u : E} {t : F} {q : ℕ} (hu : u ^ q = algebraMap F E t)
-    (x : Algebra.adjoin k ({t} : Set F)) : algebraMap F E (x : F) ∈ Algebra.adjoin B ({u} : Set E) := by
-  let R := Algebra.adjoin B ({u} : Set E)
-  refine Algebra.adjoin_induction (s := ({t} : Set F)) (p := fun x _ => algebraMap F E x ∈ R)
-    ?_ ?_ ?_ ?_ x.2
-  · intro z hz
-    rcases Set.mem_singleton_iff.mp hz with rfl
-    rw [← hu]
-    exact R.pow_mem (Algebra.self_mem_adjoin_singleton B u) q
-  · intro c
-    rw [← IsScalarTower.algebraMap_apply k F E, IsScalarTower.algebraMap_apply k B E]
-    exact R.algebraMap_mem _
-  · intro x y _ _ hx hy
-    rw [map_add]
-    exact R.add_mem hx hy
-  · intro x y _ _ hx hy
-    rw [map_mul]
-    exact R.mul_mem hx hy
-
-set_option maxHeartbeats 1000000 in
-lemma finite_adjoin_overring
+set_option maxHeartbeats 700000 in
+lemma finite_adjoin_overring_many {σ : Type*} [Finite σ]
     (k A E : Type*) [Field k] [CommRing A] [IsNoetherianRing A] [Field E]
     [Algebra k A] [Algebra k E] [Algebra A E] [IsScalarTower k A E]
-    (s : Finset E) (u : E) (hs : ∀ x ∈ s, IsIntegral k x) (hu : IsIntegral A u)
-    [Algebra A (Algebra.adjoin (IntermediateField.adjoin k (s : Set E)) ({u} : Set E))]
-    [IsScalarTower A (Algebra.adjoin (IntermediateField.adjoin k (s : Set E)) ({u} : Set E)) E] :
-    Module.Finite A (Algebra.adjoin (IntermediateField.adjoin k (s : Set E)) ({u} : Set E)) := by
+    (s : Finset E) (u : σ → E) (hs : ∀ x ∈ s, IsIntegral k x) (hu : ∀ i, IsIntegral A (u i))
+    [Algebra A (Algebra.adjoin (IntermediateField.adjoin k (s : Set E)) (Set.range u))]
+    [IsScalarTower A (Algebra.adjoin (IntermediateField.adjoin k (s : Set E)) (Set.range u)) E] :
+    Module.Finite A (Algebra.adjoin (IntermediateField.adjoin k (s : Set E)) (Set.range u)) := by
   let B := IntermediateField.adjoin k (s : Set E)
-  let R := Algebra.adjoin B ({u} : Set E)
-  let D := Algebra.adjoin A ((s : Set E) ∪ {u})
+  let R := Algebra.adjoin B (Set.range u)
+  let D := Algebra.adjoin A ((s : Set E) ∪ Set.range u)
   have : Module.Finite A D := by
-    apply Algebra.finite_adjoin_of_finite_of_isIntegral (s.finite_toSet.union (Set.finite_singleton u))
-    intro x hx
-    rcases hx with hx | hx
+    apply Algebra.finite_adjoin_of_finite_of_isIntegral (s.finite_toSet.union (Set.finite_range u))
+    rintro x (hx | ⟨i, rfl⟩)
     · exact (hs x hx).tower_top
-    · simpa only [Set.mem_singleton_iff.mp hx] using hu
+    · exact hu i
   have hB : B.toSubalgebra ≤ D.restrictScalars k := by
     change (IntermediateField.adjoin k (s : Set E)).toSubalgebra ≤ D.restrictScalars k
     rw [IntermediateField.adjoin_toSubalgebra_of_isAlgebraic (fun x hx => (hs x hx).isAlgebraic)]
-    refine Algebra.adjoin_le ?_
-    intro x hx
-    change x ∈ D
-    exact Algebra.subset_adjoin (show x ∈ (s : Set E) ∪ {u} from Or.inl hx)
+    exact Algebra.adjoin_le (fun x hx => Algebra.subset_adjoin (Or.inl hx))
   let D' : Subalgebra B E :=
     { D.toSubring with algebraMap_mem' := fun b => hB b.2 }
-  have hR : R ≤ D' := by
-    refine Algebra.adjoin_le ?_
-    intro x hx
-    change x ∈ D
-    exact Algebra.subset_adjoin (show x ∈ (s : Set E) ∪ {u} from Or.inr hx)
+  have hR : R ≤ D' := Algebra.adjoin_le (fun x hx => Algebra.subset_adjoin (Or.inr hx))
   let f : R →ₗ[A] D :=
     { toFun := fun x => ⟨(x : E), hR x.2⟩
       map_add' := fun _ _ => rfl
       map_smul' := fun a x => Subtype.ext <| by
-        change (algebraMap R E) (a • x) = (algebraMap D E) (a • (⟨(x : E), _⟩ : D))
-        rw [show ∀ r : R, algebraMap R E (a • r) = a • algebraMap R E r from
-              ((Algebra.linearMap R E).restrictScalars A).map_smul a,
-            show ∀ d : D, algebraMap D E (a • d) = a • algebraMap D E d from
-              ((Algebra.linearMap D E).restrictScalars A).map_smul a]
+        change (Algebra.linearMap R E).restrictScalars A (a • x) =
+          (Algebra.linearMap D E).restrictScalars A (a • (⟨(x : E), _⟩ : D))
+        rw [map_smul, map_smul]
         rfl }
   exact Module.Finite.of_injective f fun x y h => Subtype.ext (congrArg (fun d : D => (d : E)) h)
+
+set_option maxHeartbeats 2500000 in
+lemma finite_normalization_polynomial_pos {σ : Type*} [Finite σ]
+    (k K L : Type*) [Field k] [Field K] [Field L] [Algebra k L]
+    [Algebra (MvPolynomial σ k) L] [IsScalarTower k (MvPolynomial σ k) L]
+    [Algebra (MvPolynomial σ k) K] [IsFractionRing (MvPolynomial σ k) K]
+    [Algebra K L] [IsScalarTower (MvPolynomial σ k) K L] [Module.Finite K L]
+    (hPL : Function.Injective (algebraMap (MvPolynomial σ k) L))
+    (p : ℕ) [Fact p.Prime] [CharP k p] :
+    Module.Finite (MvPolynomial σ k) (integralClosure (MvPolynomial σ k) L) := by
+  classical
+  let P := MvPolynomial σ k
+  have : CharP K p := charP_of_injective_algebraMap (IsFractionRing.injective P K) p
+  obtain ⟨n, hn⟩ := exists_uniform_pow_isSeparable K L p
+  let d := p ^ n
+  let E := AlgebraicClosure L
+  have : CharP E p := charP_of_injective_algebraMap (algebraMap k E).injective p
+  have : PerfectRing E p := PerfectField.toPerfectRing p
+  let a : L →+* E := (iterateFrobeniusEquiv E p n).symm.toRingHom.comp (algebraMap L E)
+  have hpow (x : L) : a x ^ d = algebraMap L E x := by
+    rw [← iterateFrobeniusEquiv_def]
+    exact (iterateFrobeniusEquiv E p n).apply_symm_apply (algebraMap L E x)
+  have hd : 0 < d := pow_pos (Fact.out : p.Prime).pos _
+  have ha (c : k) : IsIntegral k (a (algebraMap k L c)) := by
+    apply IsIntegral.of_pow hd
+    rw [hpow, ← IsScalarTower.algebraMap_apply k L E]
+    exact isIntegral_algebraMap
+  let ι := Module.Free.ChooseBasisIndex K L
+  let b : Basis ι K L := Module.Free.chooseBasis K L
+  let pol (i : ι) := minpoly K (b i ^ d)
+  let J := (i : ι) × ↥(pol i).support
+  obtain ⟨s, hs, hsC, hcoeff⟩ := finite_mv_coeffs (σ := σ) a (fun j : J => (pol j.1).coeff j.2) ha
+  let t (i : σ) := algebraMap P L (MvPolynomial.X i)
+  let u (i : σ) := a (t i)
+  let B := IntermediateField.adjoin k (s : Set E)
+  let Q := IntermediateField.adjoin B (Set.range u)
+  let R := Algebra.adjoin B (Set.range u)
+  let C : IntermediateField k E :=
+    { (a.comp (algebraMap k L)).fieldRange with
+      algebraMap_mem' := fun c => by
+        refine ⟨c ^ d, ?_⟩
+        change a (algebraMap k L (c ^ d)) = algebraMap k E c
+        rw [map_pow (algebraMap k L), map_pow a, hpow, IsScalarTower.algebraMap_apply k L E] }
+  have hBC : B ≤ C := IntermediateField.adjoin_le_iff.mpr hsC
+  have huind : AlgebraicIndependent B u := aeval_image_generators_injective a B hBC hPL
+  have hsep (i : ι) : IsSeparable Q (algebraMap L E (b i)) := by
+    have H := isSeparable_of_mapped_coeffs Q a (b i ^ d) (hn (b i))
+      (fun j hj => ⟨⟨_, hcoeff ⟨i, j, hj⟩⟩, rfl⟩)
+    rwa [map_pow a, hpow] at H
+  let aPE : Algebra P E := ((algebraMap L E).comp (algebraMap P L)).toAlgebra
+  let : SMul P E := aPE.toSMul
+  let : SMul L E := (inferInstance : Algebra L E).toSMul
+  let : SMul k E := (inferInstance : Algebra k E).toSMul
+  have : IsScalarTower P L E := IsScalarTower.of_algebraMap_eq' rfl
+  have : IsScalarTower k P E := IsScalarTower.of_algebraMap_eq fun c => by
+    change algebraMap k E c = algebraMap L E (algebraMap P L (algebraMap k P c))
+    rw [← IsScalarTower.algebraMap_apply k P L, ← IsScalarTower.algebraMap_apply k L E]
+  have hPE (f : P) : algebraMap P E f ∈ R := by
+    have heq := MvPolynomial.eval₂_comp_left (algebraMap L E) (algebraMap k L) t f
+    rw [eval₂_tower_generators] at heq
+    simp only [← IsScalarTower.algebraMap_eq k L E, Function.comp_def] at heq
+    have huPow : (fun i => algebraMap L E (t i)) = (fun i => u i ^ d) :=
+      funext (fun i => (hpow (t i)).symm)
+    rw [huPow] at heq
+    rw [IsScalarTower.algebraMap_apply P L E, heq, MvPolynomial.eval₂_eq]
+    refine R.sum_mem fun m _ => R.mul_mem ?_ ?_
+    · rw [IsScalarTower.algebraMap_apply k B E]
+      exact R.algebraMap_mem _
+    · exact R.prod_mem fun i _ => R.pow_mem (R.pow_mem
+        (Algebra.subset_adjoin (Set.mem_range_self (f := u) i)) d) (m i)
+  let : Algebra P R := ((algebraMap P E).codRestrict R.toSubring hPE).toAlgebra
+  have : IsScalarTower P R E := IsScalarTower.of_algebraMap_eq' rfl
+  have hu (i : σ) : IsIntegral P (u i) := by
+    refine ⟨X ^ d - Polynomial.C (MvPolynomial.X i), monic_X_pow_sub_C _ (ne_of_gt hd), ?_⟩
+    change aeval (u i) (X ^ d - Polynomial.C (MvPolynomial.X i)) = 0
+    simp only [map_sub, map_pow, aeval_X, aeval_C]
+    exact sub_eq_zero.mpr (hpow (t i))
+  have : Module.Finite P R := finite_adjoin_overring_many k P E s u hs hu
+  have : IsIntegrallyClosed R := IsIntegrallyClosed.of_equiv huind.aevalEquiv.toRingEquiv
+  have : IsNoetherianRing R := isNoetherianRing_of_ringEquiv _ huind.aevalEquiv.toRingEquiv
+  have hK (x : K) : algebraMap L E (algebraMap K L x) ∈ Q := by
+    obtain ⟨f, g, -, heq⟩ := IsFractionRing.div_surjective P x
+    rw [← heq, map_div₀, map_div₀, ← IsScalarTower.algebraMap_apply P K L,
+      ← IsScalarTower.algebraMap_apply P K L]
+    exact Q.div_mem (IntermediateField.algebra_adjoin_le_adjoin B (Set.range u) (hPE f))
+      (IntermediateField.algebra_adjoin_le_adjoin B (Set.range u) (hPE g))
+  let g (i : ι) := algebraMap L E (b i)
+  let M := IntermediateField.adjoin Q (Set.range g)
+  have : Finite (Set.range g) := (Set.finite_range g).to_subtype
+  have : Module.Finite Q M := IntermediateField.finiteDimensional_adjoin
+    (fun _ ⟨i, hi⟩ => hi ▸ (hsep i).isIntegral)
+  have : Algebra.IsSeparable Q M := (IntermediateField.isSeparable_adjoin_iff_isSeparable _ _).mpr
+    (fun _ ⟨i, hi⟩ => hi ▸ hsep i)
+  have hM (x : L) : algebraMap L E x ∈ M := by
+    let := Fintype.ofFinite ι
+    rw [← b.sum_repr x, map_sum]
+    refine M.sum_mem fun i _ => ?_
+    rw [Algebra.smul_def, map_mul]
+    exact M.mul_mem (M.algebraMap_mem (⟨_, hK (b.repr x i)⟩ : Q))
+      (IntermediateField.subset_adjoin Q _ (Set.mem_range_self (f := g) i))
+  let aLM : Algebra L M := ((algebraMap L E).codRestrict M.toSubring hM).toAlgebra
+  let aPM : Algebra P M := ((algebraMap L M).comp (algebraMap P L)).toAlgebra
+  let : SMul L M := aLM.toSMul
+  let : SMul P M := aPM.toSMul
+  let : SMul P L := (inferInstance : Algebra P L).toSMul
+  have : IsScalarTower P L M := IsScalarTower.of_algebraMap_eq' rfl
+  let aRM : Algebra R M := ((algebraMap Q M).comp (algebraMap R Q)).toAlgebra
+  let : SMul R M := aRM.toSMul
+  have : IsScalarTower R Q M := IsScalarTower.of_algebraMap_eq' rfl
+  have : IsScalarTower P R M := IsScalarTower.of_algebraMap_eq (fun _ => Subtype.ext rfl)
+  exact finite_integralClosure_of_separable_overring P R Q L M
+
+set_option maxHeartbeats 950000 in
+lemma finite_normalization_extension (k R K L : Type*) [Field k]
+    [CommRing R] [IsDomain R] [Algebra k R] [Algebra.FiniteType k R]
+    [Field K] [Algebra R K] [IsFractionRing R K] [Field L] [Algebra R L]
+    [Algebra K L] [IsScalarTower R K L] [Module.Finite K L] :
+    Module.Finite R (integralClosure R L) := by
+  obtain ⟨n, f, hfinj, hfin⟩ := exists_finite_inj_algHom_of_fg k R
+  let P := MvPolynomial (Fin n) k
+  let : Algebra P R := f.toRingHom.toAlgebra
+  have : Module.Finite P R := RingHom.finite_algebraMap.mp hfin
+  let g : P →+* K := (algebraMap R K).comp f.toRingHom
+  have hginj : Function.Injective g := (IsFractionRing.injective R K).comp hfinj
+  let : Algebra P K := g.toAlgebra
+  have : IsScalarTower P R K := IsScalarTower.of_algebraMap_eq' rfl
+  let K₀ := FractionRing P
+  let : Algebra K₀ K := (IsFractionRing.lift hginj : K₀ →+* K).toAlgebra
+  have : IsScalarTower P K₀ K := IsScalarTower.of_algebraMap_eq (fun a =>
+    (IsFractionRing.lift_algebraMap hginj a).symm)
+  have : Module.Finite K₀ K := finite_fraction_extension P R K₀ K hfinj
+  let : Algebra P L := ((algebraMap K L).comp g).toAlgebra
+  let : Algebra K₀ L := ((algebraMap K L).comp (algebraMap K₀ K)).toAlgebra
+  let : Algebra k L := ((algebraMap R L).comp (algebraMap k R)).toAlgebra
+  have : IsScalarTower K₀ K L := IsScalarTower.of_algebraMap_eq' rfl
+  have : IsScalarTower P R L := IsScalarTower.of_algebraMap_eq (fun a => by
+    change algebraMap K L (algebraMap R K (f a)) = algebraMap R L (f a)
+    exact (IsScalarTower.algebraMap_apply R K L _).symm)
+  have : IsScalarTower k P L := IsScalarTower.of_algebraMap_eq (fun c => by
+    rw [IsScalarTower.algebraMap_apply P R L]
+    change algebraMap R L (algebraMap k R c) = algebraMap R L (f (algebraMap k P c))
+    rw [f.commutes])
+  have : IsScalarTower P K₀ L := IsScalarTower.of_algebraMap_eq (fun a => by
+    change algebraMap K L (g a) = algebraMap K L (algebraMap K₀ K (algebraMap P K₀ a))
+    exact congrArg (algebraMap K L) (IsFractionRing.lift_algebraMap hginj a).symm)
+  have : Module.Finite K₀ L := Module.Finite.trans K L
+  have hPL : Function.Injective (algebraMap P L) := (algebraMap K L).injective.comp hginj
+  have : Module.Finite P (integralClosure P L) := by
+    have : CharP k (ringChar k) := ringChar.charP k
+    rcases CharP.char_is_prime_or_zero k (ringChar k) with hp | h0
+    · have : Fact (ringChar k).Prime := ⟨hp⟩
+      exact finite_normalization_polynomial_pos (σ := Fin n) k K₀ L hPL (ringChar k)
+    · have : CharP k 0 := h0 ▸ ringChar.charP k
+      have : CharZero k := CharP.charP_to_charZero k
+      exact IsIntegralClosure.finite P K₀ L _
+  exact finite_normalization_tower P R L
+
+lemma finite_normalization_affine (k R L : Type*) [Field k]
+    [CommRing R] [IsDomain R] [Algebra k R] [Algebra.FiniteType k R]
+    [Field L] [Algebra R L] [IsFractionRing R L] : Module.Finite R (integralClosure R L) :=
+  finite_normalization_extension k R L L
+
+open IsLocalRing
+
+lemma height_le_under {A B : Type*} [CommRing A] [CommRing B] [Algebra A B]
+    [Algebra.IsIntegral A B] (Q : Ideal B) [Q.IsPrime] : Q.height ≤ (Q.under A).height := by
+  let q : PrimeSpectrum B := ⟨Q, ‹Q.IsPrime›⟩
+  let f := PrimeSpectrum.comap (algebraMap A B)
+  change q.asIdeal.height ≤ (f q).asIdeal.height
+  rw [PrimeSpectrum.height_eq_orderHeight, PrimeSpectrum.height_eq_orderHeight, ← WithBot.coe_le_coe,
+    Order.height_eq_krullDim_Iic, Order.height_eq_krullDim_Iic]
+  refine Order.krullDim_le_of_strictMono (fun (P : Set.Iic q) ↦ (⟨f P.1, ?_⟩ : Set.Iic (f q))) ?_
+  · exact Ideal.comap_mono P.2
+  · intro P P' h
+    have h' : P.1.asIdeal < P'.1.asIdeal := h
+    let : P.1.asIdeal.IsPrime := P.1.2
+    exact Ideal.IsIntegral.comap_lt_comap h'
+
+lemma regular_at_prime_of_normal {A : Type*} [CommRing A] [IsDomain A] [IsNoetherianRing A]
+    [IsIntegrallyClosed A] (P : Ideal A) [P.IsPrime] (h : P.height ≤ 1) :
+    IsRegularLocalRing (Localization.AtPrime P) := by
+  let B := Localization.AtPrime P
+  have hh : ringKrullDim B ≤ 1 := by
+    rw [IsLocalization.AtPrime.ringKrullDim_eq_height P B]
+    exact WithBot.coe_le_coe.mpr h
+  have : Ring.KrullDimLE 1 B := Ring.krullDimLE_iff.mpr hh
+  have : Ring.DimensionLEOne B := ⟨fun hne hp ↦ hp.isMaximal_of_ne_bot hne⟩
+  have : IsIntegrallyClosed B := isIntegrallyClosed_of_isLocalization B P.primeCompl
+    P.primeCompl_le_nonZeroDivisors
+  have : IsDedekindDomain B := { (inferInstance : IsNoetherian B B),
+    (inferInstance : IsIntegrallyClosed B), (inferInstance : Ring.DimensionLEOne B) with }
+  exact IsRegularLocalRing.of_isRegularRing_of_isLocalRing B
+
+lemma uniformize_normal {k F : Type*} [Field k] [Field F] [Algebra k F]
+    (𝒪 : ValuationSubring F) (A : Subalgebra k F) [Algebra.FiniteType k A]
+    [IsFractionRing A F] [IsIntegrallyClosed A] (hA : ∀ a : A, (a : F) ∈ 𝒪)
+    (hP : (𝒪.centerOn A hA).height ≤ 1) : 𝒪.HasLocalUniformization k := by
+  let : IsNoetherianRing A := Algebra.FiniteType.isNoetherianRing k A
+  exact ⟨A, hA, inferInstance, inferInstance, regular_at_prime_of_normal _ hP⟩
+
+lemma uniformize_codim_one {k F : Type*} [Field k] [Field F] [Algebra k F]
+    (𝒪 : ValuationSubring F) (A : Subalgebra k F) [Algebra.FiniteType k A]
+    [IsFractionRing A F] (hA : ∀ a : A, (a : F) ∈ 𝒪)
+    (hP : (𝒪.centerOn A hA).height ≤ 1) : 𝒪.HasLocalUniformization k := by
+  have : Module.Finite A (integralClosure A F) := finite_normalization_affine k A F
+  let : Algebra A 𝒪 := (A.val.toRingHom.codRestrict 𝒪 hA).toAlgebra
+  have : IsScalarTower A 𝒪 F := IsScalarTower.of_algebraMap_eq' rfl
+  let C := integralClosure A F
+  let B := C.restrictScalars k
+  let : Algebra A B := (inferInstance : Algebra A C)
+  let : Algebra k C := (inferInstance : Algebra k B)
+  have : IsScalarTower k A C := IsScalarTower.of_algebraMap_eq' rfl
+  have hFT : Algebra.FiniteType k C := Algebra.FiniteType.trans
+    (inferInstance : Algebra.FiniteType k A) (inferInstance : Algebra.FiniteType A C)
+  have : Algebra.FiniteType k B := hFT
+  have hFrac : IsFractionRing C F := IsIntegralClosure.isFractionRing_of_finite_extension A F F C
+  have : IsFractionRing B F := hFrac
+  have : IsIntegrallyClosed C := (isIntegrallyClosed_iff F).mpr fun h ↦
+    ⟨IsIntegralClosure.mk' C _ (isIntegral_trans (R := A) _ h),
+      IsIntegralClosure.algebraMap_mk' _ _ _⟩
+  have : IsIntegrallyClosed B := ‹IsIntegrallyClosed C›
+  have hBO (x : B) : (x : F) ∈ 𝒪 := by
+    obtain ⟨y, hy⟩ := (isIntegrallyClosed_iff F).mp (inferInstance : IsIntegrallyClosed 𝒪)
+      (x.2.tower_top : IsIntegral 𝒪 (x : F))
+    exact hy ▸ y.2
+  have hInt : Algebra.IsIntegral A C := IsIntegralClosure.isIntegral_algebra A F
+  have : Algebra.IsIntegral A B := hInt
+  have hcenter : (𝒪.centerOn B hBO).under A = 𝒪.centerOn A hA := rfl
+  exact uniformize_normal 𝒪 B hBO ((height_le_under (A := A) _).trans (hcenter ▸ hP))
+
+end Normalization
 
 lemma isPrincipalIdealRing_adjoin_singleton
     (B E : Type*) [Field B] [Field E] [Algebra B E] (u : E) :
@@ -218,97 +534,6 @@ lemma isPrincipalIdealRing_adjoin_singleton
   rw [Algebra.adjoin_singleton_eq_range_aeval]
   exact IsPrincipalIdealRing.of_surjective (aeval u).rangeRestrict.toRingHom
     (AlgHom.rangeRestrict_surjective _)
-
-set_option maxHeartbeats 2200000 in
-lemma finite_normalization_simple
-    (k F : Type*) [Field k] [Field F] [Algebra k F] (t : F)
-    [Module.Finite (IntermediateField.adjoin k ({t} : Set F)) F]
-    (p : ℕ) [Fact p.Prime] [CharP k p] :
-    Module.Finite (Algebra.adjoin k ({t} : Set F))
-      (integralClosure (Algebra.adjoin k ({t} : Set F)) F) := by
-  classical
-  let A := Algebra.adjoin k ({t} : Set F)
-  let K := IntermediateField.adjoin k ({t} : Set F)
-  have : CharP K p := charP_of_injective_algebraMap (algebraMap k K).injective p
-  obtain ⟨n, hn⟩ := exists_uniform_pow_isSeparable K F p
-  let E := AlgebraicClosure F
-  have : CharP E p := charP_of_injective_algebraMap (algebraMap k E).injective p
-  have : PerfectRing E p := PerfectField.toPerfectRing p
-  let a : F →+* E := (iterateFrobeniusEquiv E p n).symm.toRingHom.comp (algebraMap F E)
-  have hpow (x : F) : a x ^ p ^ n = algebraMap F E x := by
-    rw [← iterateFrobeniusEquiv_def]
-    exact (iterateFrobeniusEquiv E p n).apply_symm_apply (algebraMap F E x)
-  have hq : 0 < p ^ n := pow_pos (Fact.out : p.Prime).pos _
-  have ha (c : k) : IsIntegral k (a (algebraMap k F c)) := by
-    apply IsIntegral.of_pow hq
-    rw [hpow, ← IsScalarTower.algebraMap_apply k F E]
-    exact isIntegral_algebraMap
-  let ι := Module.Free.ChooseBasisIndex K F
-  let b : Basis ι K F := Module.Free.chooseBasis K F
-  let P (i : ι) : K[X] := minpoly K (b i ^ p ^ n)
-  let J := (i : ι) × ↥(P i).support
-  obtain ⟨s, hs, hcoeff⟩ := finite_rational_coeffs k F E a t ha
-    (fun j : J => (P j.1).coeff j.2)
-  let u := a t
-  let B := IntermediateField.adjoin k (s : Set E)
-  let R := Algebra.adjoin B ({u} : Set E)
-  let Q := IntermediateField.adjoin B ({u} : Set E)
-  have hsep (i : ι) : IsSeparable Q (algebraMap F E (b i)) := by
-    have H := isSeparable_of_mapped_coeffs Q a (b i ^ p ^ n) (hn (b i))
-      (fun j hj => ⟨⟨_, hcoeff ⟨i, j, hj⟩⟩, rfl⟩)
-    rwa [map_pow a, hpow] at H
-  let j := IsScalarTower.toAlgHom k F E
-  have hK : K ≤ (Q.restrictScalars k).comap j := by
-    refine IntermediateField.adjoin_le_iff.mpr ?_
-    intro z hz
-    change algebraMap F E z ∈ Q
-    rw [Set.mem_singleton_iff.mp hz, ← hpow t]
-    exact pow_mem (IntermediateField.mem_adjoin_simple_self B u) (p ^ n)
-  let g (i : ι) := algebraMap F E (b i)
-  let M := IntermediateField.adjoin Q (Set.range g)
-  let _ : Finite (Set.range g) := (Set.finite_range g).to_subtype
-  have : Module.Finite Q M := IntermediateField.finiteDimensional_adjoin (fun _ ⟨i, hi⟩ => hi ▸ (hsep i).isIntegral)
-  have : Algebra.IsSeparable Q M := (IntermediateField.isSeparable_adjoin_iff_isSeparable _ _).mpr
-    (fun _ ⟨i, hi⟩ => hi ▸ hsep i)
-  have hM (x : F) : algebraMap F E x ∈ M := by
-    let := Fintype.ofFinite ι
-    rw [← b.sum_repr x, map_sum]
-    refine M.sum_mem fun i _ => ?_
-    rw [Algebra.smul_def, map_mul]
-    refine M.mul_mem ?_ (IntermediateField.subset_adjoin Q _ ⟨i, rfl⟩)
-    exact M.algebraMap_mem (⟨_, hK (b.repr x i).2⟩ : Q)
-  -- Use the scalar actions from the indicated algebra maps in the towers.
-  letI aAE : Algebra A E := ((algebraMap F E).comp (algebraMap A F)).toAlgebra
-  letI : SMul A E := aAE.toSMul
-  letI : SMul k E := (inferInstance : Algebra k E).toSMul
-  have : IsScalarTower k A E := IsScalarTower.of_algebraMap_eq (R := k) (S := A) (A := E)
-    (fun c => IsScalarTower.algebraMap_apply k F E c)
-  letI : Algebra A R := ((algebraMap A E).codRestrict R.toSubring
-    (map_mem_adjoin_root B (hpow t))).toAlgebra
-  letI : SMul R E := (inferInstance : Algebra R E).toSMul
-  have : IsScalarTower A R E :=
-    IsScalarTower.of_algebraMap_eq' (R := A) (S := R) (A := E) rfl
-  have : IsPrincipalIdealRing A := isPrincipalIdealRing_adjoin_singleton k F t
-  have : IsPrincipalIdealRing R := isPrincipalIdealRing_adjoin_singleton B E u
-  have ht : IsIntegral A u := by
-    let tA : A := ⟨t, Algebra.self_mem_adjoin_singleton k t⟩
-    refine ⟨X ^ (p ^ n) - C tA, monic_X_pow_sub_C _ (ne_of_gt hq), ?_⟩
-    change aeval u (X ^ (p ^ n) - C tA) = 0
-    simp only [map_sub, map_pow, aeval_X, aeval_C]
-    exact sub_eq_zero.mpr (hpow t)
-  have : Module.Finite A R := finite_adjoin_overring k A E s u hs ht
-  letI aFM : Algebra F M := ((algebraMap F E).codRestrict M.toSubring hM).toAlgebra
-  letI aAM : Algebra A M := ((algebraMap F M).comp (algebraMap A F)).toAlgebra
-  letI : SMul F M := aFM.toSMul
-  letI : SMul A M := aAM.toSMul
-  letI : SMul A F := (inferInstance : Algebra A F).toSMul
-  have : IsScalarTower A F M := IsScalarTower.of_algebraMap_eq' (R := A) (S := F) (A := M) rfl
-  letI aRM : Algebra R M := ((algebraMap Q M).comp (algebraMap R Q)).toAlgebra
-  letI : SMul R M := aRM.toSMul
-  have : IsScalarTower R Q M := IsScalarTower.of_algebraMap_eq' (R := R) (S := Q) (A := M) rfl
-  have : IsScalarTower A R M := IsScalarTower.of_algebraMap_eq (R := A) (S := R) (A := M)
-    (fun _ => Subtype.ext rfl)
-  exact finite_integralClosure_of_separable_overring A R Q F M
 
 private lemma uniformize_algebraic
     (k F : Type*) [Field k] [Field F] [Algebra k F] [Algebra.EssFiniteType k F]
@@ -383,15 +608,8 @@ private lemma uniformize_curve
   let : Algebra A 𝒪 := (A.val.toRingHom.codRestrict 𝒪 hAO).toAlgebra
   have : IsScalarTower A 𝒪 F := IsScalarTower.of_algebraMap_eq' rfl
   let C := integralClosure A F
-  have : Module.Finite A C := by
-    have : CharP k (ringChar k) := ringChar.charP k
-    rcases CharP.char_is_prime_or_zero k (ringChar k) with hp | hz
-    · have : Fact (ringChar k).Prime := ⟨hp⟩
-      exact finite_normalization_simple k F t (ringChar k)
-    · have : CharP k 0 := hz ▸ ringChar.charP k
-      have : CharZero k := CharP.charP_to_charZero k
-      have : CharZero K := charZero_of_injective_algebraMap (algebraMap k K).injective
-      exact IsIntegralClosure.finite A K F C
+  have : Algebra.FiniteType k A := Algebra.FiniteType.adjoin_of_finite (Set.finite_singleton t)
+  have : Module.Finite A C := Normalization.finite_normalization_extension k A K F
   have : IsFractionRing C F := IsIntegralClosure.isFractionRing_of_finite_extension A K F C
   have : Algebra.IsIntegral A C := IsIntegralClosure.isIntegral_algebra A F
   have : IsDedekindDomain C :=
@@ -409,7 +627,6 @@ private lemma uniformize_curve
     exact hy ▸ y.2
   have : IsDedekindDomain B := ‹IsDedekindDomain C›
   have : IsFractionRing B F := ‹IsFractionRing C F›
-  have : Algebra.FiniteType k A := Algebra.FiniteType.adjoin_of_finite (Set.finite_singleton t)
   have : Algebra.FiniteType A C := inferInstance
   let : Algebra k C := (inferInstance : Algebra k B)
   have : IsScalarTower k A C := IsScalarTower.of_algebraMap_eq' rfl
@@ -429,12 +646,19 @@ private lemma local_uniformization_of_trdeg_le_three_type0
   have hle : d ≤ 3 := by
     rw [hd] at hF
     exact_mod_cast hF
+  by_cases h : ∃ (A : Subalgebra k F) (hA : ∀ a : A, (a : F) ∈ 𝒪),
+      Algebra.FiniteType k A ∧ IsFractionRing A F ∧ (𝒪.centerOn A hA).height ≤ 1
+  · obtain ⟨A, hA, hfin, hfield, hheight⟩ := h
+    exact Normalization.uniformize_codim_one 𝒪 A hA hheight
+  have hdeep (A : Subalgebra k F) [Algebra.FiniteType k A] [IsFractionRing A F]
+      (hA : ∀ a : A, (a : F) ∈ 𝒪) : 1 < (𝒪.centerOn A hA).height :=
+    lt_of_not_ge (fun hheight => h ⟨A, hA, inferInstance, inferInstance, hheight⟩)
   interval_cases d
   · have : Algebra.IsAlgebraic k F := trdeg_eq_zero_iff.mp (by simpa using hd)
     exact uniformize_algebraic k F 𝒪 hk
   · exact uniformize_curve k F 𝒪 hk (by simpa using hd)
-  · exact h1 k F 𝒪 hk (by exact_mod_cast hd)
-  · exact h2 k F 𝒪 hk (by exact_mod_cast hd)
+  · exact h1 k F 𝒪 hk (by exact_mod_cast hd) (fun A _ _ hA => hdeep A hA)
+  · exact h2 k F 𝒪 hk (by exact_mod_cast hd) (fun A _ _ hA => hdeep A hA)
 
 section
 
