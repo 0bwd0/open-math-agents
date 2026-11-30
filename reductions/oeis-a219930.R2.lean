@@ -17,7 +17,14 @@ of b#/q after n is at most n(1+1/q); its totient is strictly smaller than
 that of n. This excludes n from the weak tail minima. Setting q=17 forces
 2, 3 and 5 whenever n is at least 510510. In particular the separate OEIS
 conjecture of arbitrarily late exceptions to divisibility by 30 is false.
-Using q=5 and a finite check shows that every odd term belongs to {1,3}.
+Using q=5 and a finite check shows that the odd terms are exactly 1 and 3.
+
+For the sharp cutoff, compare the Euler product in three ranges of n
+against the next multiple of 210 or 2310. Above 1680 this already forces
+30. A pure bounded-factorization algorithm, proved equal to the library
+totient, checks the remaining intervals. The last first-record exception
+is 714. The two later weak exceptions 924 and 1092 repeat values reached
+at 900 and 1080, so their presence does not affect the first-record cutoff.
 
 Masser and Shiu, *On sparsely totient numbers* (1986), and Das, Eyyunni and
 Patil, *Combinatorial properties of sparsely totient numbers* (2019), study the
@@ -384,6 +391,584 @@ theorem odd_multiples {n : ℕ} (odd : Odd n) (term : IsTerm n) :
   rcases odd_weak term.1 odd with rfl | rfl
   · exact squarefree_multiples 1 squarefree_one
   · exact squarefree_multiples 3 ((Nat.prime_iff.mp (by decide : Nat.Prime 3)).squarefree)
+end OMA.TotientLeft
+
+namespace OMA.TotientLeft
+open Finset Nat OMA.S_oeis_a219930
+
+/-- A set of small primes minimizes the product when it has the specified cardinality. -/
+theorem ordered_product {s v : Finset ℕ} {b : ℕ} (hb : 1 ≤ b)
+    (small : ∀ x∈s, x ≤ b) (big : ∀ x∈v\s, b ≤ x) (h : s.card ≤ v.card) :
+    (∏ x ∈ s, x) ≤ ∏ x ∈ v, x := by
+  have A := Finset.prod_le_pow_card (s\v) (fun i : ℕ => i) b
+    (fun i hi => small i (Finset.mem_sdiff.mp hi).1)
+  have B := Finset.pow_card_le_prod (v\s) (fun i : ℕ => i) b big
+  have C := Nat.pow_le_pow_right hb (count_missing s v h)
+  rw [split_prod (fun x => x) s v,split_prod (fun x => x) v s,Finset.inter_comm v s]
+  exact Nat.mul_le_mul_right _ (A.trans (C.trans B))
+
+/-- Below the smallest product of the allowed number of distinct primes, their count drops. -/
+theorem support_cap {n b : ℕ} {s : Finset ℕ} (hn : 0 < n) (hb : 1 ≤ b)
+    (small : ∀ x∈s, x≤b) (covered : ∀ x∈n.primeFactors, x<b → x∈s)
+    (limit : n < ∏ x ∈ s, x) : n.primeFactors.card < s.card := by
+  by_contra! bad
+  have H := ordered_product hb small (v:=n.primeFactors) (fun x hx => by
+    obtain ⟨hxv,hxs⟩ := Finset.mem_sdiff.mp hx
+    by_contra! hx
+    exact hxs (covered x hxv hx)) bad
+  exact (not_lt_of_ge (H.trans (Nat.le_of_dvd hn (Nat.prod_primeFactors_dvd n)))) limit
+
+/-- With at most this many primes, the initial prime segment minimizes the Euler product. -/
+theorem ratio_minimal {n b : ℕ} (hb : 2 ≤ b)
+    (h : n.primeFactors.card ≤ (primesLE b).card) :
+    (∏ x ∈ primesLE b, factor x) ≤ ∏ x ∈ n.primeFactors, factor x := by
+  let s := primesLE b
+  let v := n.primeFactors
+  let M := s\v
+  let E := v\s
+  have small : (∏ p ∈ M, factor p) ≤ factor b ^ M.card := by
+    calc
+      _ ≤ ∏ _p ∈ M, factor b := Finset.prod_le_prod
+        (fun p hp => (factor_positive (Nat.prime_of_mem_primesLE (Finset.mem_sdiff.mp hp).1).two_le).le)
+        (fun p hp => factor_increasing (Nat.prime_of_mem_primesLE (Finset.mem_sdiff.mp hp).1).pos
+          (Nat.le_of_mem_primesLE (Finset.mem_sdiff.mp hp).1))
+      _ = _ := by simp
+  have big : factor b ^ E.card ≤ ∏ p ∈ E, factor p := by
+    calc
+      _ = ∏ _p ∈ E, factor b := by simp
+      _ ≤ _ := Finset.prod_le_prod (fun _ _ => (factor_positive hb).le) (fun p hp => by
+        obtain ⟨pv,ps⟩ := Finset.mem_sdiff.mp hp
+        apply factor_increasing (by omega)
+        by_contra! bad
+        exact ps (Nat.mem_primesLE.mpr ⟨by omega,Nat.prime_of_mem_primeFactors pv⟩))
+  have cmp : factor b ^ M.card ≤ factor b ^ E.card :=
+    pow_le_pow_of_le_one (factor_positive hb).le (factor_at_most_one b) (count_missing v s h)
+  have pos : 0 ≤ ∏ p ∈ s∩v, factor p := Finset.prod_nonneg fun p hp =>
+    (factor_positive (Nat.prime_of_mem_primesLE (Finset.mem_inter.mp hp).1).two_le).le
+  change (∏ x ∈ s, factor x) ≤ ∏ x ∈ v, factor x
+  rw [split_prod factor s v,split_prod factor v s,Finset.inter_comm v s]
+  exact mul_le_mul_of_nonneg_right (small.trans (cmp.trans big)) pos
+
+/-- Every primorial is a weak totient tail minimum. -/
+theorem weak_primorial {j : ℕ} (hj : 2 ≤ j) : IsLowerBoundPoint (primorial j) := by
+  refine ⟨primorial_pos _,fun n hn => ?_⟩
+  obtain ⟨b,jb,fit,count⟩ := choose_cut hn
+  have ratio := ratio_minimal (hj.trans jb) count
+  have positive : 0 ≤ ∏ p ∈ primesLE b, factor p := Finset.prod_nonneg fun p hp =>
+    (factor_positive (Nat.prime_of_mem_primesLE hp).two_le).le
+  have A : (primorial b).totient ≤ n.totient := by
+    have v := mul_le_mul (show (primorial b : ℚ) ≤ n by exact_mod_cast fit) ratio positive (by positivity : (0:ℚ)≤n)
+    have R : ((primorial b).totient : ℚ) ≤ (n.totient : ℚ) := by
+      rw [Nat.totient_eq_mul_prod_factors, Nat.totient_eq_mul_prod_factors, primeFactors_primorial]
+      exact v
+    exact_mod_cast R
+  have B := Nat.totient_dvd_of_dvd (primorial_dvd_primorial jb)
+  exact (Nat.le_of_dvd (Nat.totient_pos.mpr (primorial_pos _)) B).trans A
+
+end OMA.TotientLeft
+
+namespace OMA.TotientLeft
+open Finset Nat OMA.S_oeis_a219930
+
+/-- Upper bound from the next multiple of D; true also for weak minima in a tie. -/
+theorem competitor_bound {n D : ℕ} (hd : 0 < D) (low : IsLowerBoundPoint n) :
+    (n.totient : ℚ)*D ≤ (n+D : ℕ)* (D.totient : ℚ) := by
+  let m := (n/D+1)*D
+  have mlo : n ≤ m := by
+    dsimp [m]; have := Nat.mod_lt n hd; have := Nat.mod_add_div n D
+    rw [Nat.mul_comm D] at this;rw [Nat.add_mul];omega
+  have mhi : m ≤ n+D := by
+    dsimp [m];rw [Nat.add_mul,one_mul];exact Nat.add_le_add_right (Nat.div_mul_le_self _ _) _
+  have pos : 0 < m := (show 0 < n from low.1).trans_le mlo
+  have contained := Nat.primeFactors_mono (show D∣m from Nat.dvd_mul_left D _) (by omega : m≠0)
+  let V := ∏ p ∈ D.primeFactors, factor p
+  have reduced : (∏ p ∈ m.primeFactors, factor p) ≤ V :=
+    Finset.prod_le_prod_of_subset_of_le_one contained
+      (fun p hp => (factor_positive (Nat.prime_of_mem_primeFactors hp).two_le).le)
+      (fun p _ _ => factor_at_most_one p)
+  have vpos : 0≤V := Finset.prod_nonneg fun p hp =>
+    (factor_positive (Nat.prime_of_mem_primeFactors hp).two_le).le
+  have less : (n.totient : ℚ) ≤ (n+D : ℕ)*V := by
+    calc
+      _ ≤ (m.totient : ℚ) := by exact_mod_cast low.2 m mlo
+      _ = _ := Nat.totient_eq_mul_prod_factors _
+      _ ≤ _ := mul_le_mul (by exact_mod_cast mhi) reduced
+        (Finset.prod_nonneg fun p hp => (factor_positive (Nat.prime_of_mem_primeFactors hp).two_le).le) (by positivity)
+  have val : (D.totient : ℚ) = D*V := Nat.totient_eq_mul_prod_factors D
+  rw [val];nlinarith [mul_le_mul_of_nonneg_right less (by positivity : (0:ℚ)≤D)]
+
+/-- For a prime missing from {2,3,5}, use 5 as the worst omitted Euler factor. -/
+theorem five_lower {n r b : ℕ} (rb : r≤5) (hr : r.Prime) (hb : 5≤b) (miss : ¬ r∣n)
+    (cap : n.primeFactors.card≤(primesLE b).card) :
+    (n:ℚ)*((∏ p ∈ primesLE b, factor p)*factor b/factor 5) ≤ n.totient := by
+  have F := missing_factor (b:=b) (by omega) hr (by omega)
+    (fun hin => miss (Nat.dvd_of_mem_primeFactors hin)) cap
+  have Vpos : 0≤∏ p ∈ n.primeFactors, factor p := Finset.prod_nonneg fun p hp =>
+    (factor_positive (Nat.prime_of_mem_primeFactors hp).two_le).le
+  have B := F.trans (mul_le_mul_of_nonneg_left (factor_increasing hr.pos rb) Vpos)
+  rw [Nat.totient_eq_mul_prod_factors]
+  exact mul_le_mul_of_nonneg_left ((div_le_iff₀ (factor_positive (by decide : 2≤5))).mpr B) (by positivity)
+
+theorem initial_cap {n j : ℕ} (hn : 0<n) (hj : 1≤j) (lim : n<primorial j) :
+    n.primeFactors.card < (primesLE j).card := by
+  apply support_cap (b:=j) hn hj (fun x hx => Nat.le_of_mem_primesLE hx) _ lim
+  intro x hx small
+  exact Nat.mem_primesLE.mpr ⟨small.le,Nat.prime_of_mem_primeFactors hx⟩
+
+theorem five_cap {r n : ℕ} (hn : 0<n) (bound : n<6006) (rr : r=2 ∨ r=3 ∨ r=5) (miss : ¬ r∣n) :
+    n.primeFactors.card ≤ (primesLE 10).card := by
+  let s := (primesLE 13).erase r
+  have lim : n < ∏ p ∈ s, p := by
+    rcases rr with rfl|rfl|rfl <;> exact bound.trans_le (by decide)
+  have cap := support_cap (b:=13) hn (by decide) (s:=s)
+    (fun p hp => Nat.le_of_mem_primesLE (Finset.mem_of_mem_erase hp)) (fun x hx le => by
+      exact Finset.mem_erase.mpr ⟨fun e => miss (e ▸ Nat.dvd_of_mem_primeFactors hx),
+        Nat.mem_primesLE.mpr ⟨le.le,Nat.prime_of_mem_primeFactors hx⟩⟩) lim
+  have sz : s.card = 5 := by rcases rr with rfl|rfl|rfl <;> decide
+  have other : (primesLE 10).card = 4 := by decide
+  omega
+
+end OMA.TotientLeft
+
+namespace OMA.TotientLeft
+open Finset Nat
+
+private def testPrimes : List ℕ := [2,3,5,7,11,13,17,19,23,29,31,37,41,43,47]
+
+private def scanDivisor (n : ℕ) : List ℕ → ℕ
+  | [] => n
+  | p::tail => if p∣n then p else scanDivisor n tail
+
+private theorem scan_valid {n : ℕ} (hn : 2≤n) (ps : List ℕ)
+    (pos : ∀ p∈ps, 2≤p) : 2 ≤ scanDivisor n ps ∧ scanDivisor n ps ∣ n := by
+  induction ps with
+  | nil => exact ⟨hn,dvd_refl _⟩
+  | cons p ps ih =>
+    simp only [scanDivisor];split_ifs with d
+    · exact ⟨pos p (by simp),d⟩
+    · exact ih (fun q h => pos q (List.mem_cons_of_mem _ h))
+
+private theorem scan_le_present {n q : ℕ} (ps : List ℕ) (sorted : ps.Pairwise (· ≤ ·))
+    (mem : q∈ps) (div : q∣n) : scanDivisor n ps ≤ q := by
+  induction ps with
+  | nil => simp at mem
+  | cons p ps ih =>
+    simp only [List.pairwise_cons] at sorted
+    rcases List.mem_cons.mp mem with rfl|later
+    · simp [scanDivisor,div]
+    · simp only [scanDivisor];split_ifs
+      · exact sorted.1 _ later
+      · exact ih sorted.2 later
+
+private def trialDivisor (n : ℕ) : ℕ := scanDivisor n testPrimes
+
+private theorem trialDivisor_eq {n : ℕ} (hn : 2 ≤ n) (bound : n ≤ 2500) :
+    trialDivisor n = n.minFac := by
+  have pos : ∀ p∈testPrimes, 2≤p := by intro p hp; simp only [testPrimes,List.mem_cons,List.not_mem_nil,or_false] at hp;omega
+  have valid := scan_valid hn testPrimes pos
+  have min := Nat.minFac_le_of_dvd valid.1 valid.2
+  apply Nat.le_antisymm _ min
+  by_cases prime : n.Prime
+  · rw [prime.minFac_eq];exact Nat.le_of_dvd (by omega) valid.2
+  · have sq := Nat.minFac_sq_le_self (show 0 < n by omega) prime
+    have small : n.minFac ≤ 50 := by nlinarith
+    have hp := Nat.minFac_prime (show n≠1 by omega)
+    have listed : primesLE 50 = testPrimes.toFinset := by decide
+    have incl : n.minFac∈testPrimes := by
+      apply List.mem_toFinset.mp
+      rw [← listed]
+      exact Nat.mem_primesLE.mpr ⟨small,hp⟩
+    exact scan_le_present testPrimes (by decide) incl (Nat.minFac_dvd _)
+
+private def trialTotient : ℕ → ℕ → ℕ
+  | 0, n => n
+  | fuel+1, n => if n<2 then n else
+      let p := trialDivisor n
+      let m := n/p
+      (if p∣m then p else p-1) * trialTotient fuel m
+
+private theorem trialTotient_eq {fuel n : ℕ} (small : n < 2^(fuel+1)) (bound : n ≤ 2500) :
+    trialTotient fuel n = n.totient := by
+  induction fuel generalizing n with
+  | zero =>
+    have bound : n<2 := by simpa using small
+    interval_cases n <;> rfl
+  | succ fuel ih =>
+    by_cases hn : n<2
+    · interval_cases n <;> rfl
+    · let p := trialDivisor n
+      let m := n/p
+      have pe : p = n.minFac := trialDivisor_eq (by omega) bound
+      have prime : p.Prime := pe ▸ Nat.minFac_prime (show n≠1 by omega)
+      have div : p∣n := pe ▸ Nat.minFac_dvd n
+      have product : p*m = n := Nat.mul_div_cancel' div
+      have next : m<2^(fuel+1) := by
+        apply (Nat.div_lt_iff_lt_mul prime.pos).mpr
+        calc
+          n < 2^(fuel+1)*2 := by simpa [pow_succ] using small
+          _ ≤ _ := Nat.mul_le_mul_left _ prime.two_le
+      have rest := ih next ((Nat.div_le_self _ _).trans bound)
+      simp only [trialTotient,if_neg hn]
+      change (if p∣m then p else p-1) * trialTotient fuel m = n.totient
+      rw [rest,←product]
+      split_ifs with d
+      · exact (Nat.totient_mul_of_prime_of_dvd prime d).symm
+      · exact (Nat.totient_mul_of_prime_of_not_dvd prime d).symm
+
+private def fastPhi (n : ℕ) : ℕ := if n≤2500 then trialTotient 12 n else n.totient
+
+theorem fastPhi_eq (n : ℕ) : fastPhi n = n.totient := by
+  by_cases h : n≤2500
+  · exact (if_pos h).trans (trialTotient_eq (by omega) h)
+  · exact if_neg h
+
+end OMA.TotientLeft
+
+namespace OMA.TotientLeft
+open Finset Nat OMA.S_oeis_a219930
+
+private def localWitness (n : ℕ) : ℕ := if n = 858 then 870 else ((n+209)/210)*210
+
+private def localCheck (n : ℕ) : Bool :=
+  let v := fastPhi n
+  (decide (n < 714) || decide (192 ≤ v)) &&
+  (decide (n < 900) || decide (240 ≤ v)) &&
+  (decide (n < 1080) || decide (288 ≤ v)) &&
+  (decide (n < 691) || decide (714 ≤ n) || decide (v ≠ 192)) &&
+  (decide (n < 715) || decide (1680 < n) || decide (30 ∣ n) || decide (n = 924) ||
+    decide (n = 1092) || decide (fastPhi (localWitness n) < v))
+
+end OMA.TotientLeft
+
+namespace OMA.TotientLeft
+open Finset Nat OMA.S_oeis_a219930
+
+/-- A sharper bound from three explicit competitor moduli and prime-support counts. -/
+theorem thirty_after_1680 {n : ℕ} (large : 1680 < n) (low : IsLowerBoundPoint n) : 30∣n := by
+  by_cases tail : 510510 ≤ n
+  · exact thirty_dvd tail low
+  by_contra absent
+  obtain ⟨r,which,missing⟩ : ∃ r : ℕ, (r=2 ∨ r=3 ∨ r=5) ∧ ¬ r∣n := by
+    by_cases two : 2∣n
+    · by_cases three : 3∣n
+      · exact ⟨5,Or.inr (Or.inr rfl),by omega⟩
+      · exact ⟨3,Or.inr (Or.inl rfl),three⟩
+    · exact ⟨2,Or.inl rfl,two⟩
+  have rp : r.Prime := by rcases which with rfl|rfl|rfl <;> decide
+  have rb : r≤5 := by omega
+  have D210 : (210:ℕ).totient = 48 := (fastPhi_eq 210).symm.trans (by decide)
+  by_cases first : n < 6006
+  · have cap := five_cap low.1 first which missing
+    have dep := five_lower (n:=n) (b:=10) rb rp (by decide) missing cap
+    have ratio : (∏ p ∈ primesLE 10, factor p)*factor 10/factor 5 = 9/35 := by
+        norm_num [show primesLE 10 = ({2,3,5,7} : Finset ℕ) by decide, factor]
+    rw [ratio] at dep
+    have cmp := competitor_bound (D:=210) (by decide) low
+    rw [D210] at cmp;push_cast at cmp
+    have N : (1680:ℚ)<n := by exact_mod_cast large
+    linarith
+  by_cases middle : n < 30030
+  · have cap := initial_cap (j:=13) low.1 (by decide) (show n < primorial 13 by
+      exact middle.trans_eq (by decide))
+    have C13 : (primesLE 13).card = 6 := by decide
+    have C12 : (primesLE 12).card = 5 := by decide
+    have dep := five_lower (n:=n) (b:=12) rb rp (by decide) missing (by omega)
+    have ratio : (∏ p ∈ primesLE 12, factor p)*factor 12/factor 5 = 5/21 := by
+        norm_num [show primesLE 12 = ({2,3,5,7,11} : Finset ℕ) by decide, factor]
+    rw [ratio] at dep
+    have cmp := competitor_bound (D:=210) (by decide) low
+    rw [D210] at cmp;push_cast at cmp
+    have N : (6006:ℚ)≤n := by exact_mod_cast Nat.le_of_not_gt first
+    linarith
+  have cap := initial_cap (j:=17) low.1 (by decide) (show n < primorial 17 by
+    exact (Nat.lt_of_not_ge tail).trans_eq (by decide))
+  have C17 : (primesLE 17).card = 7 := by decide
+  have C16 : (primesLE 16).card = 6 := by decide
+  have dep := five_lower (n:=n) (b:=16) rb rp (by decide) missing (by omega)
+  have ratio : (∏ p ∈ primesLE 16, factor p)*factor 16/factor 5 = 225/1001 := by
+      norm_num [show primesLE 16 = ({2,3,5,7,11,13} : Finset ℕ) by decide, factor]
+  rw [ratio] at dep
+  have cmp := competitor_bound (D:=2310) (by decide) low
+  have D2310 : (2310:ℕ).totient = 480 := (fastPhi_eq 2310).symm.trans (by decide)
+  rw [D2310] at cmp;push_cast at cmp
+  have N : (30030:ℚ)≤n := by exact_mod_cast Nat.le_of_not_gt middle
+  linarith
+
+end OMA.TotientLeft
+
+namespace OMA.TotientLeft
+
+private def checkedRange (a : ℕ) : ℕ → Bool
+  | 0 => true
+  | t+1 => localCheck (a+t) && checkedRange a t
+
+private def HoldsOn (a b : ℕ) := ∀ n : ℕ, a≤n → n<b → localCheck n = true
+
+private theorem checked_imp {a t : ℕ} (result : checkedRange a t = true) : HoldsOn a (a+t) := by
+  induction t with
+  | zero => intro n lo hi;omega
+  | succ t ih =>
+    simp only [checkedRange,Bool.and_eq_true] at result
+    intro n lo hi
+    by_cases e : n=a+t
+    · simpa [e] using result.1
+    · exact ih result.2 n lo (by omega)
+
+private theorem combine {a b c : ℕ} (l : HoldsOn a b) (r : HoldsOn b c) : HoldsOn a c := by
+  intro n lo hi
+  by_cases midway : n<b
+  · exact l n lo midway
+  · exact r n (by omega) hi
+
+/-- The bounded arithmetic certificates cover adjacent intervals. Each one uses
+only the pure totient evaluator proved equal to `Nat.totient`. -/
+private theorem block0 : HoldsOn 691 723 :=
+  checked_imp (a:=691) (t:=32) (by decide)
+private theorem block1 : HoldsOn 723 755 :=
+  checked_imp (a:=723) (t:=32) (by decide)
+private theorem block2 : HoldsOn 755 787 :=
+  checked_imp (a:=755) (t:=32) (by decide)
+private theorem block3 : HoldsOn 787 819 :=
+  checked_imp (a:=787) (t:=32) (by decide)
+private theorem block4 : HoldsOn 819 851 :=
+  checked_imp (a:=819) (t:=32) (by decide)
+private theorem block5 : HoldsOn 851 883 :=
+  checked_imp (a:=851) (t:=32) (by decide)
+private theorem block6 : HoldsOn 883 915 :=
+  checked_imp (a:=883) (t:=32) (by decide)
+private theorem block7 : HoldsOn 915 947 :=
+  checked_imp (a:=915) (t:=32) (by decide)
+private theorem block8 : HoldsOn 947 979 :=
+  checked_imp (a:=947) (t:=32) (by decide)
+private theorem block9 : HoldsOn 979 1011 :=
+  checked_imp (a:=979) (t:=32) (by decide)
+private theorem block10 : HoldsOn 1011 1043 :=
+  checked_imp (a:=1011) (t:=32) (by decide)
+private theorem block11 : HoldsOn 1043 1075 :=
+  checked_imp (a:=1043) (t:=32) (by decide)
+private theorem block12 : HoldsOn 1075 1107 :=
+  checked_imp (a:=1075) (t:=32) (by decide)
+private theorem block13 : HoldsOn 1107 1139 :=
+  checked_imp (a:=1107) (t:=32) (by decide)
+private theorem block14 : HoldsOn 1139 1171 :=
+  checked_imp (a:=1139) (t:=32) (by decide)
+private theorem block15 : HoldsOn 1171 1203 :=
+  checked_imp (a:=1171) (t:=32) (by decide)
+private theorem block16 : HoldsOn 1203 1235 :=
+  checked_imp (a:=1203) (t:=32) (by decide)
+private theorem block17 : HoldsOn 1235 1267 :=
+  checked_imp (a:=1235) (t:=32) (by decide)
+private theorem block18 : HoldsOn 1267 1299 :=
+  checked_imp (a:=1267) (t:=32) (by decide)
+private theorem block19 : HoldsOn 1299 1331 :=
+  checked_imp (a:=1299) (t:=32) (by decide)
+private theorem block20 : HoldsOn 1331 1363 :=
+  checked_imp (a:=1331) (t:=32) (by decide)
+private theorem block21 : HoldsOn 1363 1395 :=
+  checked_imp (a:=1363) (t:=32) (by decide)
+private theorem block22 : HoldsOn 1395 1427 :=
+  checked_imp (a:=1395) (t:=32) (by decide)
+private theorem block23 : HoldsOn 1427 1459 :=
+  checked_imp (a:=1427) (t:=32) (by decide)
+private theorem block24 : HoldsOn 1459 1491 :=
+  checked_imp (a:=1459) (t:=32) (by decide)
+private theorem block25 : HoldsOn 1491 1523 :=
+  checked_imp (a:=1491) (t:=32) (by decide)
+private theorem block26 : HoldsOn 1523 1555 :=
+  checked_imp (a:=1523) (t:=32) (by decide)
+private theorem block27 : HoldsOn 1555 1587 :=
+  checked_imp (a:=1555) (t:=32) (by decide)
+private theorem block28 : HoldsOn 1587 1619 :=
+  checked_imp (a:=1587) (t:=32) (by decide)
+private theorem block29 : HoldsOn 1619 1651 :=
+  checked_imp (a:=1619) (t:=32) (by decide)
+private theorem block30 : HoldsOn 1651 1683 :=
+  checked_imp (a:=1651) (t:=32) (by decide)
+private theorem block31 : HoldsOn 1683 1715 :=
+  checked_imp (a:=1683) (t:=32) (by decide)
+private theorem block32 : HoldsOn 1715 1747 :=
+  checked_imp (a:=1715) (t:=32) (by decide)
+private theorem block33 : HoldsOn 1747 1779 :=
+  checked_imp (a:=1747) (t:=32) (by decide)
+private theorem block34 : HoldsOn 1779 1811 :=
+  checked_imp (a:=1779) (t:=32) (by decide)
+private theorem block35 : HoldsOn 1811 1843 :=
+  checked_imp (a:=1811) (t:=32) (by decide)
+private theorem block36 : HoldsOn 1843 1875 :=
+  checked_imp (a:=1843) (t:=32) (by decide)
+private theorem block37 : HoldsOn 1875 1907 :=
+  checked_imp (a:=1875) (t:=32) (by decide)
+private theorem block38 : HoldsOn 1907 1939 :=
+  checked_imp (a:=1907) (t:=32) (by decide)
+private theorem block39 : HoldsOn 1939 1971 :=
+  checked_imp (a:=1939) (t:=32) (by decide)
+private theorem block40 : HoldsOn 1971 2003 :=
+  checked_imp (a:=1971) (t:=32) (by decide)
+private theorem block41 : HoldsOn 2003 2035 :=
+  checked_imp (a:=2003) (t:=32) (by decide)
+private theorem block42 : HoldsOn 2035 2067 :=
+  checked_imp (a:=2035) (t:=32) (by decide)
+private theorem block43 : HoldsOn 2067 2099 :=
+  checked_imp (a:=2067) (t:=32) (by decide)
+private theorem block44 : HoldsOn 2099 2131 :=
+  checked_imp (a:=2099) (t:=32) (by decide)
+private theorem block45 : HoldsOn 2131 2163 :=
+  checked_imp (a:=2131) (t:=32) (by decide)
+private theorem block46 : HoldsOn 2163 2195 :=
+  checked_imp (a:=2163) (t:=32) (by decide)
+private theorem block47 : HoldsOn 2195 2227 :=
+  checked_imp (a:=2195) (t:=32) (by decide)
+private theorem block48 : HoldsOn 2227 2259 :=
+  checked_imp (a:=2227) (t:=32) (by decide)
+private theorem block49 : HoldsOn 2259 2291 :=
+  checked_imp (a:=2259) (t:=32) (by decide)
+private theorem block50 : HoldsOn 2291 2311 :=
+  checked_imp (a:=2291) (t:=20) (by decide)
+private theorem join0 : HoldsOn 691 755 := combine block0 block1
+private theorem join1 : HoldsOn 755 819 := combine block2 block3
+private theorem join2 : HoldsOn 819 883 := combine block4 block5
+private theorem join3 : HoldsOn 883 947 := combine block6 block7
+private theorem join4 : HoldsOn 947 1011 := combine block8 block9
+private theorem join5 : HoldsOn 1011 1075 := combine block10 block11
+private theorem join6 : HoldsOn 1075 1139 := combine block12 block13
+private theorem join7 : HoldsOn 1139 1203 := combine block14 block15
+private theorem join8 : HoldsOn 1203 1267 := combine block16 block17
+private theorem join9 : HoldsOn 1267 1331 := combine block18 block19
+private theorem join10 : HoldsOn 1331 1395 := combine block20 block21
+private theorem join11 : HoldsOn 1395 1459 := combine block22 block23
+private theorem join12 : HoldsOn 1459 1523 := combine block24 block25
+private theorem join13 : HoldsOn 1523 1587 := combine block26 block27
+private theorem join14 : HoldsOn 1587 1651 := combine block28 block29
+private theorem join15 : HoldsOn 1651 1715 := combine block30 block31
+private theorem join16 : HoldsOn 1715 1779 := combine block32 block33
+private theorem join17 : HoldsOn 1779 1843 := combine block34 block35
+private theorem join18 : HoldsOn 1843 1907 := combine block36 block37
+private theorem join19 : HoldsOn 1907 1971 := combine block38 block39
+private theorem join20 : HoldsOn 1971 2035 := combine block40 block41
+private theorem join21 : HoldsOn 2035 2099 := combine block42 block43
+private theorem join22 : HoldsOn 2099 2163 := combine block44 block45
+private theorem join23 : HoldsOn 2163 2227 := combine block46 block47
+private theorem join24 : HoldsOn 2227 2291 := combine block48 block49
+private theorem join25 : HoldsOn 691 819 := combine join0 join1
+private theorem join26 : HoldsOn 819 947 := combine join2 join3
+private theorem join27 : HoldsOn 947 1075 := combine join4 join5
+private theorem join28 : HoldsOn 1075 1203 := combine join6 join7
+private theorem join29 : HoldsOn 1203 1331 := combine join8 join9
+private theorem join30 : HoldsOn 1331 1459 := combine join10 join11
+private theorem join31 : HoldsOn 1459 1587 := combine join12 join13
+private theorem join32 : HoldsOn 1587 1715 := combine join14 join15
+private theorem join33 : HoldsOn 1715 1843 := combine join16 join17
+private theorem join34 : HoldsOn 1843 1971 := combine join18 join19
+private theorem join35 : HoldsOn 1971 2099 := combine join20 join21
+private theorem join36 : HoldsOn 2099 2227 := combine join22 join23
+private theorem join37 : HoldsOn 2227 2311 := combine join24 block50
+private theorem join38 : HoldsOn 691 947 := combine join25 join26
+private theorem join39 : HoldsOn 947 1203 := combine join27 join28
+private theorem join40 : HoldsOn 1203 1459 := combine join29 join30
+private theorem join41 : HoldsOn 1459 1715 := combine join31 join32
+private theorem join42 : HoldsOn 1715 1971 := combine join33 join34
+private theorem join43 : HoldsOn 1971 2227 := combine join35 join36
+private theorem join44 : HoldsOn 691 1203 := combine join38 join39
+private theorem join45 : HoldsOn 1203 1715 := combine join40 join41
+private theorem join46 : HoldsOn 1715 2227 := combine join42 join43
+private theorem join47 : HoldsOn 691 1715 := combine join44 join45
+private theorem join48 : HoldsOn 1715 2311 := combine join46 join37
+private theorem join49 : HoldsOn 691 2311 := combine join47 join48
+
+theorem local_check_all (n : ℕ) (lo : 691≤n) (hi : n≤2310) : localCheck n = true :=
+  join49 n lo (by omega)
+
+end OMA.TotientLeft
+
+namespace OMA.TotientLeft
+open Nat Finset OMA.S_oeis_a219930
+
+private theorem local_check_spec {n : ℕ} (lo : 691≤n) (hi : n≤2310) :
+    (714≤n → 192≤n.totient) ∧ (900≤n → 240≤n.totient) ∧ (1080≤n → 288≤n.totient) ∧
+    (n<714 → n.totient≠192) ∧ (715≤n → n≤1680 → ¬30∣n → n≠924 → n≠1092 →
+      (localWitness n).totient < n.totient) := by
+  have checked := local_check_all n lo hi
+  simp only [localCheck, Bool.and_eq_true, Bool.or_eq_true,decide_eq_true_eq,fastPhi_eq] at checked
+  omega
+
+private theorem large_totient {n : ℕ} (h : 2310≤n) : 480≤n.totient := by
+  have P : primorial 11 = 2310 := by decide
+  have H := (weak_primorial (j:=11) (by decide)).2 n (P.trans_le h)
+  rw [P] at H
+  have e : (2310:ℕ).totient = 480 := (fastPhi_eq _).symm.trans (by decide)
+  simpa [e] using H
+
+private theorem four_weak : IsLowerBoundPoint 714 ∧ IsLowerBoundPoint 900 ∧
+    IsLowerBoundPoint 1080 ∧ IsLowerBoundPoint 1092 := by
+  have lb (n : ℕ) (hn : 714≤n) :
+      192≤n.totient ∧ (900≤n → 240≤n.totient) ∧ (1080≤n → 288≤n.totient) := by
+    by_cases big : 2310≤n
+    · have := large_totient big;omega
+    · have h := local_check_spec (n:=n) (by omega) (by omega);omega
+  have v714 : (714:ℕ).totient = 192 := (fastPhi_eq _).symm.trans (by decide)
+  have v900 : (900:ℕ).totient = 240 := (fastPhi_eq _).symm.trans (by decide)
+  have v1080 : (1080:ℕ).totient = 288 := (fastPhi_eq _).symm.trans (by decide)
+  have v1092 : (1092:ℕ).totient = 288 := (fastPhi_eq _).symm.trans (by decide)
+  refine ⟨⟨by decide,fun n hn => ?_⟩,⟨by decide,fun n hn => ?_⟩,
+    ⟨by decide,fun n hn => ?_⟩,⟨by decide,fun n hn => ?_⟩⟩
+  · rw [v714];exact (lb n hn).1
+  · rw [v900];exact (lb n (by omega)).2.1 hn
+  · rw [v1080];exact (lb n (by omega)).2.2 hn
+  · rw [v1092];exact (lb n (by omega)).2.2 (by omega)
+
+private theorem term_714 : IsTerm 714 := by
+  refine ⟨four_weak.1,fun k hk low eqn => ?_⟩
+  have p : (714:ℕ).totient = 192 := (fastPhi_eq _).symm.trans (by decide)
+  by_cases ahead : 691≤k
+  · exact (local_check_spec ahead (by omega)).2.2.2.1 hk (eqn.trans p)
+  · have witness := low.2 690 (by omega)
+    have v : (690:ℕ).totient = 176 := (fastPhi_eq _).symm.trans (by decide)
+    omega
+
+/-- Above 714, the only weak minima that are exceptions to divisibility by 30 are 924 and 1092. -/
+theorem exceptional_weak_above_714 {n : ℕ} (hn : 714<n) (low : IsLowerBoundPoint n)
+    (miss : ¬30∣n) : n=924 ∨ n=1092 := by
+  by_contra! both
+  by_cases big : 1680<n
+  · exact miss (thirty_after_1680 big low)
+  have drop := (local_check_spec (n:=n) (by omega) (by omega)).2.2.2.2 hn (by omega) miss both.1 both.2
+  have ahead : n≤localWitness n := by
+    unfold localWitness
+    split_ifs with h
+    · omega
+    · omega
+  exact (not_lt_of_ge (low.2 _ ahead)) drop
+
+/-- Both exceptional weak points above 714 are attained. -/
+theorem weak_exception_iff {n : ℕ} (hn : 714<n) :
+    (IsLowerBoundPoint n ∧ ¬30∣n) ↔ n=924 ∨ n=1092 := by
+  refine ⟨fun h => exceptional_weak_above_714 hn h.1 h.2,?_⟩
+  rintro (rfl|rfl)
+  · have eqn : (924:ℕ).totient = (900:ℕ).totient := by
+      rw [←fastPhi_eq,←fastPhi_eq];decide
+    refine ⟨⟨by decide,fun m hm => ?_⟩,by decide⟩
+    rw [eqn];exact four_weak.2.1.2 m (by omega)
+  · exact ⟨four_weak.2.2.2,by decide⟩
+
+/-- 1092 is the last weak tail minimum not divisible by 30. -/
+theorem greatest_weak_exception : IsGreatest {n : ℕ | IsLowerBoundPoint n ∧ ¬30∣n} 1092 := by
+  refine ⟨⟨four_weak.2.2.2,by decide⟩,?_⟩
+  rintro n ⟨lower,miss⟩
+  by_cases e : n≤714
+  · omega
+  · have := exceptional_weak_above_714 (by omega) lower miss;omega
+
+/-- 714 is the last first-record term of A219930 not divisible by 30. -/
+theorem greatest_term_exception : IsGreatest {n : ℕ | IsTerm n ∧ ¬30∣n} 714 := by
+  refine ⟨⟨term_714,by decide⟩,?_⟩
+  rintro n ⟨term,miss⟩
+  by_contra! large
+  rcases exceptional_weak_above_714 large term.1 miss with rfl|rfl
+  · apply term.2 900 (by decide) four_weak.2.1
+    rw [←fastPhi_eq,←fastPhi_eq];decide
+  · apply term.2 1080 (by decide) four_weak.2.2.1
+    rw [←fastPhi_eq,←fastPhi_eq];decide
+
 end OMA.TotientLeft
 
 namespace OMA.R_oeis_a219930_R2
