@@ -114,22 +114,6 @@ lemma ordered_pair_budget_int {n : ℕ} (K : Finset (Finset (Fin n)))
   simpa only [heq] using hcast
 
 
-/-- The matching augmentation requested by the parent. -/
-def Augmented {n : ℕ} (K : Finset (Finset (Fin n))) (m : ℕ) : Prop :=
-  ∃ l r' : Fin (m + 1) → Finset (Fin n), (∀ i, l i ∈ K) ∧ (∀ i, r' i ∈ K) ∧
-    Function.Injective l ∧ Function.Injective r' ∧ (∀ i j, l i ≠ r' j) ∧ ∀ i, Disjoint (l i) (r' i)
-
-/-- `a` is the matching size within the exceptional factor-critical component;
-`b` is the sum of those sizes in the other odd components of the barrier. -/
-def SpectralWitness (n r m : ℕ) : Prop :=
-  ∃ a b : ℕ, 2 ≤ a ∧ a+b ≤ m ∧ b < a ∧
-    ((r : ℤ)-1)^2*((a : ℤ)+(b : ℤ)+1) ≤ (m : ℤ)*((a : ℤ)-(b : ℤ)) ∧
-    ((r : ℤ)-1)^2*(2*(a : ℤ)+1)*((a : ℤ)+(b : ℤ)+1) ≤
-      2*((a : ℤ)^2+1)*((a : ℤ)-(b : ℤ)) ∧
-    ((r : ℤ)-1)^2*(2*(a : ℤ)+1)*((a : ℤ)+1) ≤ 2*(a : ℤ)*((a : ℤ)^2+1) ∧
-    ((r : ℤ)-1)^2*(100*(a : ℤ)^2+323*(a : ℤ)+150) < 100*(a : ℤ)*((a : ℤ)^2+1) ∧
-    ((r : ℤ)-1)^2*(n : ℤ) < (((r : ℤ)-1)^2+(r : ℤ)^2)*((a : ℤ)-(b : ℤ))
-
 /-- General spectral certificate extraction in a triangle-free disjointness graph. -/
 def H1 : Prop :=
   ∀ (n r m : ℕ) (K : Finset (Finset (Fin n))),
@@ -137,7 +121,14 @@ def H1 : Prop :=
     (∀ A ∈ K, ∀ B ∈ K, A ≠ B → (A ∩ B).card ≤ 1) →
     (∀ T ∈ K, n ≤ ((K.erase T).filter fun A => (T ∩ A).Nonempty).card) →
     (¬ ∃ T ⊆ K, T.card = 3 ∧ ∀ A ∈ T, ∀ B ∈ T, A ≠ B → Disjoint A B) →
-    K.card = n + m + 1 → ¬ Augmented K m → SpectralWitness n r m
+    K.card = n + m + 1 → ¬ (∃ l r' : Fin (m + 1) → Finset (Fin n), (∀ i, l i ∈ K) ∧ (∀ i, r' i ∈ K) ∧
+    Function.Injective l ∧ Function.Injective r' ∧ (∀ i j, l i ≠ r' j) ∧ ∀ i, Disjoint (l i) (r' i)) → (∃ a b : ℕ, 2 ≤ a ∧ a+b ≤ m ∧ b < a ∧
+    ((r : ℤ)-1)^2*((a : ℤ)+(b : ℤ)+1) ≤ (m : ℤ)*((a : ℤ)-(b : ℤ)) ∧
+    ((r : ℤ)-1)^2*(2*(a : ℤ)+1)*((a : ℤ)+(b : ℤ)+1) ≤
+      2*((a : ℤ)^2+1)*((a : ℤ)-(b : ℤ)) ∧
+    ((r : ℤ)-1)^2*(2*(a : ℤ)+1)*((a : ℤ)+1) ≤ 2*(a : ℤ)*((a : ℤ)^2+1) ∧
+    ((r : ℤ)-1)^2*(100*(a : ℤ)^2+323*(a : ℤ)+150) < 100*(a : ℤ)*((a : ℤ)^2+1) ∧
+    ((r : ℤ)-1)^2*(n : ℤ) < (((r : ℤ)-1)^2+(r : ℤ)^2)*((a : ℤ)-(b : ℤ)))
 
 lemma component_lower (R a : ℤ) (hR : 4 ≤ R) (ha : 2 ≤ a)
     (h2 : R*(2*a+1)*(a+1) ≤ 2*a*(a^2+1))
@@ -170,7 +161,13 @@ lemma component_lower_large (R a : ℤ) (hR : 49 ≤ R) (ha : R+3 ≤ a)
   have hs := mul_nonneg (show 0 ≤ R by omega) (show 0 ≤ R-49 by omega)
   nlinarith only [h3,hs,hR]
 
-lemma matching_lower {n r m : ℕ} (hr : 3 ≤ r) (hw : SpectralWitness n r m) :
+lemma matching_lower {n r m : ℕ} (hr : 3 ≤ r) (hw : ∃ a b : ℕ, 2 ≤ a ∧ a+b ≤ m ∧ b < a ∧
+    ((r : ℤ)-1)^2*((a : ℤ)+(b : ℤ)+1) ≤ (m : ℤ)*((a : ℤ)-(b : ℤ)) ∧
+    ((r : ℤ)-1)^2*(2*(a : ℤ)+1)*((a : ℤ)+(b : ℤ)+1) ≤
+      2*((a : ℤ)^2+1)*((a : ℤ)-(b : ℤ)) ∧
+    ((r : ℤ)-1)^2*(2*(a : ℤ)+1)*((a : ℤ)+1) ≤ 2*(a : ℤ)*((a : ℤ)^2+1) ∧
+    ((r : ℤ)-1)^2*(100*(a : ℤ)^2+323*(a : ℤ)+150) < 100*(a : ℤ)*((a : ℤ)^2+1) ∧
+    ((r : ℤ)-1)^2*(n : ℤ) < (((r : ℤ)-1)^2+(r : ℤ)^2)*((a : ℤ)-(b : ℤ))) :
     ((r : ℤ)-1)^2+3 ≤ (m : ℤ) ∧
     (8 ≤ r → ((r : ℤ)-1)^2+4 ≤ (m : ℤ)) := by
   obtain ⟨a,b,ha,hab,hba,hdeg,hcross,hmant,hcube,hdensity⟩ := hw
@@ -209,7 +206,13 @@ lemma cross_trace_to_density (R r n a b t : ℤ)
   have hnt := mul_le_mul_of_nonneg_left ht (le_of_lt hR)
   nlinarith only [hsmall,hnt]
 
-lemma matching_density {n r m : ℕ} (hw : SpectralWitness n r m) :
+lemma matching_density {n r m : ℕ} (hw : ∃ a b : ℕ, 2 ≤ a ∧ a+b ≤ m ∧ b < a ∧
+    ((r : ℤ)-1)^2*((a : ℤ)+(b : ℤ)+1) ≤ (m : ℤ)*((a : ℤ)-(b : ℤ)) ∧
+    ((r : ℤ)-1)^2*(2*(a : ℤ)+1)*((a : ℤ)+(b : ℤ)+1) ≤
+      2*((a : ℤ)^2+1)*((a : ℤ)-(b : ℤ)) ∧
+    ((r : ℤ)-1)^2*(2*(a : ℤ)+1)*((a : ℤ)+1) ≤ 2*(a : ℤ)*((a : ℤ)^2+1) ∧
+    ((r : ℤ)-1)^2*(100*(a : ℤ)^2+323*(a : ℤ)+150) < 100*(a : ℤ)*((a : ℤ)^2+1) ∧
+    ((r : ℤ)-1)^2*(n : ℤ) < (((r : ℤ)-1)^2+(r : ℤ)^2)*((a : ℤ)-(b : ℤ))) :
     ((r : ℤ)-1)^2*(n : ℤ) < (((r : ℤ)-1)^2+(r : ℤ)^2)*(m : ℤ) := by
   obtain ⟨a,b,ha,hab,hba,hdeg,hcross,hmant,hcube,hdensity⟩ := hw
   have ham : a ≤ m := by omega
@@ -236,56 +239,41 @@ lemma uniform_pair_budget {n r : ℕ} (K : Finset (Finset (Fin n)))
   rw [hconst] at hsum
   simpa only [mul_assoc] using hsum.trans (ordered_pair_budget_int K linear)
 
-/-- Parent hypotheses kept intact in the residual problem. -/
-def Setup (n r m : ℕ) (K : Finset (Finset (Fin n)))
-    (L R : Fin m → Finset (Fin n)) (U : Finset (Finset (Fin n))) : Prop :=
-    3 ≤ r ∧ r * r + r - 1 ≤ n ∧
-    n ≤ r * ((n - r) / (r - 1)) ∧ (∃ T ∈ K, T.card = r) ∧ (∀ A ∈ K, r ≤ A.card) ∧
-    (∀ A ∈ K, ∀ B ∈ K, A ≠ B → (A ∩ B).card ≤ 1) ∧
-    (∀ T ∈ K, n ≤ ((K.erase T).filter fun A => (T ∩ A).Nonempty).card) ∧
-    3 ≤ (K.filter fun A => 3 ≤ A.card).card ∧
-    (¬ ∃ e : Fin n ≃ Fin n, ∀ A ∈ K.image (Finset.map e.toEmbedding),
-      3 ≤ A.card → ∃ l r : Fin n, A = Finset.Icc l r) ∧
-    (¬ ∃ L R : Finset (Finset (Fin n)), L ∪ R = K ∧ Disjoint L R ∧
-      (∀ A ∈ L, ∀ B ∈ L, A ≠ B → (A ∩ B).Nonempty) ∧
-      (∀ A ∈ R, ∀ B ∈ R, A ≠ B → (A ∩ B).Nonempty)) ∧
-    (¬ ∃ T ⊆ K, T.card = 3 ∧ ∀ A ∈ T, ∀ B ∈ T, A ≠ B → Disjoint A B) ∧
-    (∀ i, L i ∈ K) ∧ (∀ i, R i ∈ K) ∧ Function.Injective L ∧ Function.Injective R ∧
-    (∀ i j, L i ≠ R j) ∧ (∀ i, Disjoint (L i) (R i)) ∧ U ⊆ K ∧ 2 ≤ U.card ∧
-    (∀ A ∈ U, ∀ B ∈ U, ¬ Disjoint A B) ∧ (∀ i, ∀ A ∈ U, ¬ Disjoint (L i) A) ∧
-    (∀ i, L i ∉ U) ∧ (∀ i, R i ∉ U) ∧ K.card = U.card + 2 * m ∧
-    U.card + m = n + 1 ∧ 2 * (r - 1) < m ∧
-    (¬ ∃ w : Fin n → ℝ, ∀ A ∈ U ∪ univ.image L, ∑ i ∈ A, w i = 1) ∧
-    (∀ a b, a ≠ b → Disjoint (L a) (L b) → ∀ y₁ ∈ U, ∀ y₂ ∈ U, y₁ ≠ y₂ →
-      ¬ (Disjoint y₁ (R a) ∧ Disjoint y₂ (R b))) ∧
-    (∃ i j, i ≠ j ∧ Disjoint (L i) (L j) ∧
-      (∀ x ∈ U, ¬ Disjoint x (R i) ∧ ¬ Disjoint x (R j)) ∧
-      ((∃ k, k ≠ i ∧ k ≠ j ∧ Disjoint (L k) (R i)) ∨
-       (∃ a b, a ≠ i ∧ b ≠ i ∧ a ≠ b ∧ Disjoint (L a) (L b))))
-
-/-- Residual high-m problem, with all original hypotheses and the new constraints. -/
+/-- The remaining augmentation problem. The original size-count and matching
+conditions are retained, together with the explicit spectral certificate.
+The two redundant cardinality bounds follow from the other assumptions;
+matching_lower, matching_density and uniform_pair_budget can recover the
+arithmetic constraints for the residual step. -/
 def H2 : Prop :=
-  ∀ (n r m : ℕ) (K : Finset (Finset (Fin n)))
-    (L R : Fin m → Finset (Fin n)) (U : Finset (Finset (Fin n))),
-    Setup n r m K L R U → SpectralWitness n r m →
-    ((r : ℤ)-1)^2+3 ≤ (m : ℤ) → (8 ≤ r → ((r : ℤ)-1)^2+4 ≤ (m : ℤ)) →
-    (K.card : ℤ)*(r : ℤ)*((r : ℤ)-1) ≤ (n : ℤ)*((n : ℤ)-1) →
-    ((r : ℤ)-1)^2*(n : ℤ) < (((r : ℤ)-1)^2+(r : ℤ)^2)*(m : ℤ) →
-    Augmented K m
+  ∀ (n r m : ℕ) (K U : Finset (Finset (Fin n)))
+    (L R : Fin m → Finset (Fin n)),
+    (3 ≤ r ∧ r * r + r - 1 ≤ n ∧ n ≤ r * ((n - r) / (r - 1)) ∧ (∃ T ∈ K, T.card = r) ∧ (∀ A ∈ K, r ≤ A.card) ∧
+    (∀ A ∈ K, ∀ B ∈ K, A ≠ B → (A ∩ B).card ≤ 1) ∧ (∀ T ∈ K, n ≤ ((K.erase T).filter fun A => (T ∩
+    A).Nonempty).card) ∧ (¬ ∃ e : Fin n ≃ Fin n, ∀ A ∈ K.image (Finset.map e.toEmbedding), 3 ≤ A.card → ∃ l r
+    : Fin n, A = Finset.Icc l r) ∧ (¬ ∃ L R : Finset (Finset (Fin n)), L ∪ R = K ∧ Disjoint L R ∧ (∀ A ∈ L, ∀
+    B ∈ L, A ≠ B → (A ∩ B).Nonempty) ∧ (∀ A ∈ R, ∀ B ∈ R, A ≠ B → (A ∩ B).Nonempty)) ∧ (¬ ∃ T ⊆ K, T.card = 3
+    ∧ ∀ A ∈ T, ∀ B ∈ T, A ≠ B → Disjoint A B) ∧ (∀ i, L i ∈ K) ∧ (∀ i, R i ∈ K) ∧ Function.Injective L ∧
+    Function.Injective R ∧ (∀ i j, L i ≠ R j) ∧ (∀ i, Disjoint (L i) (R i)) ∧ U ⊆ K ∧ 2 ≤ U.card ∧ (∀ A ∈ U, ∀
+    B ∈ U, ¬ Disjoint A B) ∧ (∀ i, ∀ A ∈ U, ¬ Disjoint (L i) A) ∧ (∀ i, L i ∉ U) ∧ (∀ i, R i ∉ U) ∧ K.card =
+    U.card + 2 * m ∧ U.card + m = n + 1 ∧ (¬ ∃ w : Fin n → ℝ, ∀ A ∈ U ∪ univ.image L, ∑ i ∈ A, w i = 1) ∧ (∀ a
+    b, a ≠ b → Disjoint (L a) (L b) → ∀ y₁ ∈ U, ∀ y₂ ∈ U, y₁ ≠ y₂ → ¬ (Disjoint y₁ (R a) ∧ Disjoint y₂ (R b)))
+    ∧ (∃ i j, i ≠ j ∧ Disjoint (L i) (L j) ∧ (∀ x ∈ U, ¬ Disjoint x (R i) ∧ ¬ Disjoint x (R j)) ∧ ((∃ k, k ≠ i
+    ∧ k ≠ j ∧ Disjoint (L k) (R i)) ∨ (∃ a b, a ≠ i ∧ b ≠ i ∧ a ≠ b ∧ Disjoint (L a) (L b))))) → (∃ a b : ℕ, 2
+    ≤ a ∧ a+b ≤ m ∧ b < a ∧ ((r : ℤ)-1)^2*((a : ℤ)+(b : ℤ)+1) ≤ (m : ℤ)*((a : ℤ)-(b : ℤ)) ∧ ((r :
+    ℤ)-1)^2*(2*(a : ℤ)+1)*((a : ℤ)+(b : ℤ)+1) ≤ 2*((a : ℤ)^2+1)*((a : ℤ)-(b : ℤ)) ∧ ((r : ℤ)-1)^2*(2*(a :
+    ℤ)+1)*((a : ℤ)+1) ≤ 2*(a : ℤ)*((a : ℤ)^2+1) ∧ ((r : ℤ)-1)^2*(100*(a : ℤ)^2+323*(a : ℤ)+150) < 100*(a :
+    ℤ)*((a : ℤ)^2+1) ∧ ((r : ℤ)-1)^2*(n : ℤ) < (((r : ℤ)-1)^2+(r : ℤ)^2)*((a : ℤ)-(b : ℤ))) → (∃ l r' : Fin (m
+    + 1) → Finset (Fin n), (∀ i, l i ∈ K) ∧ (∀ i, r' i ∈ K) ∧ Function.Injective l ∧ Function.Injective r' ∧
+    (∀ i j, l i ≠ r' j) ∧ ∀ i, Disjoint (l i) (r' i))
 
-set_option maxHeartbeats 0 in
 theorem main : H1 → H2 → OMA.R_Erdos19_erdos_19_R1_H2_R1_H2_R1_H1_R1_H1_R1.H2 := by
   intro h1 h2 n r K hr gap pack witness size linear degree many disorder nonsplit tri
     m L R U lk rk il ir apart matched sub hu2 um lm lo ro count total band weight five deadPair
-  change Augmented K m
   by_contra hn
   have hk : K.card = n+m+1 := by omega
   have hs := h1 n r m K hr size linear degree tri hk hn
-  obtain ⟨hm,hm8⟩ := matching_lower hr hs
-  have hb := uniform_pair_budget K hr size linear
-  have cfg : Setup n r m K L R U :=
-    ⟨hr,gap,pack,witness,size,linear,degree,many,disorder,nonsplit,tri,
-     lk,rk,il,ir,apart,matched,sub,hu2,um,lm,lo,ro,count,total,band,weight,five,deadPair⟩
-  exact hn (h2 n r m K L R U cfg hs hm hm8 hb (matching_density hs))
+  exact hn (h2 n r m K U L R
+    ⟨hr,gap,pack,witness,size,linear,degree,disorder,nonsplit,tri,
+     lk,rk,il,ir,apart,matched,sub,hu2,um,lm,lo,ro,count,total,weight,five,deadPair⟩ hs)
 
 end OMA.R_Erdos19_erdos_19_R1_H2_R1_H2_R1_H1_R1_H1_R1_H2_R1
