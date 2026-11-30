@@ -19,7 +19,7 @@ open scoped BigOperators Interval
 
 /-- A305444: the product of `p - 2` over the odd prime divisors of `n`. -/
 def oddPrimeFactorProduct (n : ℕ) : ℕ :=
-  ∏ p in n.primeFactors.filter (fun p => p ≠ 2), (p - 2)
+  ∏ p ∈ n.primeFactors.filter (fun p => p ≠ 2), (p - 2)
 
 /-- The twin-prime constant `C₂ = ∏_{p prime, p ≥ 3} (1 - 1/(p - 1)²)`. -/
 noncomputable def twinPrimeConstant : ℝ :=
@@ -31,7 +31,7 @@ The reciprocal of A305444's local factor:
 `∏_{p prime, p > 2, p ∣ m} (p - 1)/(p - 2)`.
 -/
 noncomputable def oddPrimeRatio (m : ℕ) : ℝ :=
-  ∏ p in m.primeFactors.filter (fun p => p ≠ 2),
+  ∏ p ∈ m.primeFactors.filter (fun p => p ≠ 2),
     (((p : ℕ) : ℝ) - 1) / (((p : ℕ) : ℝ) - 2)
 
 /-- The number of prime pairs `(p, p + 2m)` with `p ≤ n`. -/
@@ -52,7 +52,7 @@ theorem main :
       Tendsto
         (fun n : ℕ =>
           (primePairCount m n : ℝ) / logarithmicIntegralTwo (n : ℝ))
-        atTop (𝓝 (2 * twinPrimeConstant * oddPrimeRatio m)) := by
+        atTop (nhds (2 * twinPrimeConstant * oddPrimeRatio m)) := by
   sorry
 
 end OMA.S_oeis_a305444
