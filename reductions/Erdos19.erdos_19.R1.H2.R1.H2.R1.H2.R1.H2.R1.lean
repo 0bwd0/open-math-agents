@@ -36,7 +36,7 @@ def H1 : Prop :=
       ((S=P ∧ c=i ∧ z=x) ∨ (S=Q ∧ c=j ∧ z=y)) ∧ c∈S ∧
       ∀ w : Finset (Fin n) → ℝ,(∀ A,0≤w A) →
       2*(∑ h∈S,(w z+w (L h))*w (R h))+2*w (L c)*(∑ h∈S.erase c,w (L h)) ≤
-        ((z.card:ℝ)-1)*w z^2+∑ h∈S,(((L h).card:ℝ)-1)*w (L h)^2+(((R h).card:ℝ)-1)*w (R h)^2
+        ((z.card:ℝ)-1)*w z^2+(∑ h∈S,((((L h).card:ℝ)-1)*w (L h)^2+(((R h).card:ℝ)-1)*w (R h)^2))
 
 /-- The uniform-size energy of the mandatory flower, with integral weights. -/
 lemma uniform_energy (h k : ℤ) :
@@ -80,9 +80,9 @@ def H2 : Prop :=
     ∀ (m : ℕ) (L R : Fin m → Finset (Fin n)) (U : Finset (Finset (Fin n))),
     (∀ i,L i∈K) → (∀ i,R i∈K) → Function.Injective L → Function.Injective R → (∀ i j,L i≠R j) →
     (∀ i,Disjoint (L i) (R i)) → U⊆K → (∀ A∈U,∀ B∈U,¬ Disjoint A B) → (∀ i,∀ A∈U,¬ Disjoint (L i) A) →
-    (∀ i,L i∉U) → (∀ i,R i∉U) → K.card=U.card+2*m → n<U.card+m → 4*(r-1)≤m →
+    (∀ i,L i∉U) → (∀ i,R i∉U) → (K.card=U.card+2*m) → (n < U.card+m) → (4*(r-1)≤m) →
     (∃ g : (U∪univ.image L : Finset _) → ℝ,(∃ A,g A≠0) ∧ (∑ A,g A)=0 ∧
-      (∀ A,A.val∈U → g A=0) ∧ ∀ i : Fin n,∑ B,g B*(if i∈B.val then 1 else 0)=0) →
+      (∀ A,A.val∈U → g A=0) ∧ ∀ i : Fin n,(∑ B,g B*(if i∈B.val then 1 else 0))=0) →
     ∀ (P Q : Finset (Fin m)) (i j : Fin m) (x y : Finset (Fin n)),
     Disjoint P Q → i∈P → j∈Q → r≤P.card → r≤Q.card →
     (∀ a∈P,a≠i → Disjoint (L i) (L a)) → (∀ b∈Q,b≠j → Disjoint (L j) (L b)) → x∈U → y∈U →
@@ -92,7 +92,7 @@ def H2 : Prop :=
       ((S=P ∧ c=i ∧ z=x) ∨ (S=Q ∧ c=j ∧ z=y)) ∧ c∈S ∧
       ∀ w : Finset (Fin n) → ℝ,(∀ A,0≤w A) →
       2*(∑ h∈S,(w z+w (L h))*w (R h))+2*w (L c)*(∑ h∈S.erase c,w (L h)) ≤
-        ((z.card:ℝ)-1)*w z^2+∑ h∈S,(((L h).card:ℝ)-1)*w (L h)^2+(((R h).card:ℝ)-1)*w (R h)^2) →
+        ((z.card:ℝ)-1)*w z^2+(∑ h∈S,((((L h).card:ℝ)-1)*w (L h)^2+(((R h).card:ℝ)-1)*w (R h)^2))) →
     ∃ l v : Fin (m+1) → Finset (Fin n),(∀ i,l i∈K) ∧ (∀ i,v i∈K) ∧ Function.Injective l ∧
       Function.Injective v ∧ (∀ i j,l i≠v j) ∧ ∀ i,Disjoint (l i) (v i)
 
