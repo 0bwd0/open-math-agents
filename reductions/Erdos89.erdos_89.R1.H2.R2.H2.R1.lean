@@ -62,7 +62,7 @@ private theorem distance_from_energy {X : Type} [MetricSpace X]
   change n ≤ k * (4*B+1) * (D+1)
   by_cases hn : 2 ≤ n
   · have hnpos : 0 < n := by omega
-    have hcard : E.card = n*n-n := Finset.offDiag_card
+    have hcard : E.card = n*n-n := Finset.offDiag_card S
     have hhalf : n*n ≤ 2*E.card := by
       have hnle : n ≤ n*n := by
         simpa using Nat.mul_le_mul_left n (show 1 ≤ n by omega)
@@ -85,7 +85,10 @@ private theorem distance_from_energy {X : Type} [MetricSpace X]
         _ ≤ 4*(D*Q.card) := Nat.mul_le_mul_left _ hc
         _ ≤ 4*(D*(B*k*n^3)) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hE)
         _ = _ := by ring
-    have hh : n ≤ 4*B*k*D := (mul_le_mul_right_iff₀ (pow_pos hnpos 3)).mp hb
+    have hh : n ≤ 4*B*k*D := by
+      apply le_of_not_gt
+      intro hlt
+      exact (not_lt_of_ge hb) (mul_lt_mul_of_pos_right hlt (pow_pos hnpos 3))
     calc
       n ≤ 4*B*k*D := hh
       _ = k*(4*B)*D := by ring
