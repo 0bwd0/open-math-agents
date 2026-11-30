@@ -4,67 +4,11 @@ import Mathlib
 namespace OMA.P_oeis_a229487
 open OMA.S_oeis_a229487
 
-/-- trial division: true when some e with d ≤ e, e * e ≤ m divides m (searching fuel steps). -/
-def fd (m : ℕ) : ℕ → ℕ → Bool
-  | _, 0 => false
-  | d, fuel + 1 => if m < d * d then false else if m % d = 0 then true else fd m (d + 1) fuel
-
-theorem fd_true (m : ℕ) : ∀ fuel d, fd m d fuel = true → ∃ e, d ≤ e ∧ e * e ≤ m ∧ m % e = 0 := by
-  intro fuel
-  induction fuel with
-  | zero => intro d h; simp [fd] at h
-  | succ f ih =>
-    intro d h
-    simp only [fd] at h
-    split_ifs at h with h1 h2
-    · exact ⟨d, le_rfl, by omega, h2⟩
-    · obtain ⟨e, he, he2, he3⟩ := ih (d + 1) h
-      exact ⟨e, by omega, he2, he3⟩
-
-theorem fd_false (m : ℕ) : ∀ fuel d, fd m d fuel = false → m < (d + fuel) * (d + fuel) →
-    ∀ e, d ≤ e → e * e ≤ m → m % e ≠ 0 := by
-  intro fuel
-  induction fuel with
-  | zero =>
-    intro d _ hm e he he2
-    have : d * d ≤ e * e := Nat.mul_le_mul he he
-    simp at hm; omega
-  | succ f ih =>
-    intro d h hm e he he2
-    simp only [fd] at h
-    split_ifs at h with h1 h2
-    · have : d * d ≤ e * e := Nat.mul_le_mul he he
-      omega
-    · rcases Nat.eq_or_lt_of_le he with h3 | h3
-      · subst h3; exact h2
-      · exact ih (d + 1) h (by rw [show d + 1 + f = d + (f + 1) by omega]; exact hm) e h3 he2
-
-def isP (m : ℕ) : Bool := decide (2 ≤ m) && !fd m 2 m
+-- Use Mathlib's least-factor routine in the certificate's primality checks.
+def isP (m : ℕ) : Bool := decide (2 ≤ m ∧ m.minFac = m)
 
 theorem isP_iff (m : ℕ) : isP m = true ↔ m.Prime := by
-  unfold isP
-  constructor
-  · intro h
-    simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at h
-    obtain ⟨h1, h2⟩ := h
-    by_contra hp
-    have hsq := Nat.minFac_sq_le_self (by omega) hp
-    have hmp : (Nat.minFac m).Prime := Nat.minFac_prime (by omega)
-    have h2le := hmp.two_le
-    have hlt : m < (2 + m) * (2 + m) := by nlinarith
-    exact fd_false m m 2 h2 hlt (Nat.minFac m) h2le (by nlinarith)
-      (Nat.mod_eq_zero_of_dvd (Nat.minFac_dvd m))
-  · intro hp
-    have h2 := hp.two_le
-    simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true']
-    refine ⟨h2, ?_⟩
-    cases hf : fd m 2 m
-    · rfl
-    · obtain ⟨e, he, he2, he3⟩ := fd_true m m 2 hf
-      have hd : e ∣ m := Nat.dvd_of_mod_eq_zero he3
-      rcases hp.eq_one_or_self_of_dvd e hd with h | h
-      · omega
-      · subst h; nlinarith
+  rw [isP, decide_eq_true_eq, Nat.prime_def_minFac]
 
 
 def dl (m : ℕ) : ℕ → ℕ → List ℕ
