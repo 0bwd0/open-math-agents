@@ -44,6 +44,19 @@ private theorem step_ge (n : ℕ) (hn : 1 < n) : n ≤ σ 1 n - 1 := by
 
 
 
+private theorem square_of_even_exponents {n : ℕ} (hn : n ≠ 0)
+    (he : ∀ p : ℕ, p.Prime → Even (n.factorization p)) : IsSquare n := by
+  refine ⟨∏ p ∈ n.primeFactors, p ^ (n.factorization p / 2), ?_⟩
+  calc
+    n = ∏ p ∈ n.primeFactors, p ^ n.factorization p := Nat.prod_primeFactors_pow_factorization hn
+    _ = _ := by
+      rw [← Finset.prod_mul_distrib]
+      apply Finset.prod_congr rfl
+      intro p hp
+      rw [← pow_add]
+      obtain ⟨k,hk⟩ := he p (Nat.prime_of_mem_primeFactors hp)
+      exact congrArg (fun e : ℕ => p^e) (by omega)
+
 private theorem square_shape {n : ℕ} (hn : n ≠ 0) (h : Odd (σ 1 n)) :
     IsSquare n ∨ IsSquare (2*n) := by
   have he {p : ℕ} (hp : p.Prime) (h2 : p ≠ 2) : Even (n.factorization p) := by
@@ -52,13 +65,13 @@ private theorem square_shape {n : ℕ} (hn : n ≠ 0) (h : Odd (σ 1 n)) :
     · simp [Nat.factorization_eq_zero_of_not_dvd hd]
   by_cases h2 : Even (n.factorization 2)
   · left
-    apply Nat.isSquare_iff_even_factorization.mpr
+    apply square_of_even_exponents hn
     intro p hp
     by_cases eq : p = 2
     · simpa [eq] using h2
     · exact he hp eq
   · right
-    apply Nat.isSquare_iff_even_factorization.mpr
+    apply square_of_even_exponents (Nat.mul_ne_zero (by decide) hn)
     intro p hp
     rw [Nat.factorization_mul (by decide : (2:ℕ) ≠ 0) hn, Finsupp.add_apply,
       Nat.prime_two.factorization]
@@ -175,7 +188,8 @@ theorem main : H1 → H2 → OMA.R_Erdos409_erdos_409_variants_sigma_prime_termi
     rw [step] at evNext
     obtain ⟨v,hv⟩ := evNext
     change σ 1 (f i) - 1 = _ at hv
-    have grows := step_ge (f i) (by have := large i; omega)
+    have hlarge := large i
+    have grows := step_ge (f i) (by omega)
     exact square_shape (by have := large i; omega) ⟨v, by omega⟩
   apply confined
   refine ⟨f, fun i => ?_⟩
