@@ -62,7 +62,7 @@ private theorem arbitrarily_large_multiple (c B : ℕ) :
     ∃ m : ℕ, B < m ∧ IsFibbinary (m * c) := by
   by_cases hc : c = 0
   · subst c
-    exact ⟨B + 1, by omega, by decide⟩
+    exact ⟨B + 1, by omega, by rw [Nat.mul_zero] <;> decide⟩
   have hc0 : 0 < c := Nat.pos_of_ne_zero hc
   let r (n : ℕ) := ∑ j ∈ Finset.range n, 4 ^ j
   let f : Fin (c + 1) → Fin c := fun i => ⟨r i.val % c, Nat.mod_lt _ hc0⟩
@@ -72,7 +72,11 @@ private theorem arbitrarily_large_multiple (c B : ℕ) :
     simp only [Fintype.card_fin] at hcard
     omega
   obtain ⟨x, y, he, hd⟩ : ∃ x y, f x = f y ∧ x ≠ y := by
-    simpa only [Function.Injective, not_forall, not_imp] using noninjective
+    by_contra hc
+    apply noninjective
+    intro x y he
+    by_contra hne
+    exact hc ⟨x, y, he, hne⟩
   have he' : r x.val ≡ r y.val [MOD c] := congrArg Fin.val he
   have hd' : x.val ≠ y.val := fun h => hd (Fin.ext h)
   have hxy : ∃ i j : ℕ, i < j ∧ r j ≡ r i [MOD c] := by
@@ -143,12 +147,15 @@ private theorem fresh_next (L : List ℕ) : next L ∉ L := by
 private theorem length_terms (n : ℕ) : (terms n).length = n + 3 := by
   induction n with
   | zero => rfl
-  | succ n ih => simp only [terms, List.length_append, List.length_singleton, ih]; omega
+  | succ n ih => simp only [terms, List.length_append, List.length_singleton, ih] <;> omega
 
 private theorem nodup_terms (n : ℕ) : (terms n).Nodup := by
   induction n with
   | zero => decide
-  | succ n ih => simp [terms, List.nodup_append, ih, fresh_next]
+  | succ n ih =>
+    simp [terms, List.nodup_append, ih]
+    intro a ha he
+    exact fresh_next _ (he ▸ ha)
 
 private theorem prefix_value {i n m : ℕ} (h : n ≤ m) (hi : i < n + 3) :
     (terms m).getD i 0 = (terms n).getD i 0 := by
