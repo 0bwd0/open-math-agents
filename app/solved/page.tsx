@@ -66,17 +66,11 @@ export default async function SolvedPage({ params }: { params?: Promise<{ kind?:
   return (
     <main className={`wrap prose ${styles.page}`} style={{ maxWidth: 1000 }}>
       <h1>Proofs &amp; credits</h1>
-      <div className={`callout ${styles.desktopOnly}`}>
-        <b>Credit policy.</b> {creditPolicy}
+      <div className={`callout ${styles.overview}`} style={{ borderColor: openCount ? "var(--ok)" : undefined }}>
+        <b>{openCount === 0 ? "No open problem has been solved here yet." : `${openCount.toLocaleString("en-US")} open problem${openCount === 1 ? "" : "s"} solved here.`}</b>
+        Every proof below passed the Lean checker.
       </div>
       {!deskOnline && <p className="callout">The desk is not connected.</p>}
-      <div className={`callout ${styles.overview}`} style={{ borderColor: openCount ? "var(--ok)" : undefined }}>
-        <b>{openCount === 0 ? "No open problem has been solved here yet." : `${openCount} open problem${openCount === 1 ? "" : "s"} solved here.`}</b>{" "}
-        Every proof below passed the Lean checker<span className={styles.mobileOnly}>.</span><span className={styles.desktopOnly}>, but they are not all of the same kind: a Lean proof of a result the literature had already
-        proved is a formalization, not a new theorem; a warm-up is an exercise; a variant of an Erdős problem is a special case, and the
-        problem itself can still be open. Each row says which it is.
-        {awaiting.length > 0 && <> {awaiting.length} open problem{awaiting.length === 1 ? " has" : "s have"} a proof accepted by Lean that awaits review (listed at the bottom, not counted as solved until reviewed).</>}</span>
-      </div>
       <details className={styles.policy}>
         <summary>Credit policy</summary>
         <p>{creditPolicy}</p>
@@ -88,7 +82,7 @@ export default async function SolvedPage({ params }: { params?: Promise<{ kind?:
       </nav>
       {sections.map(({ o, rows }) => (
         <section key={o} id={o}>
-          <h2>{outcomeText(o).section} ({rows.length})</h2>
+          <h2>{outcomeText(o).section} ({rows.length.toLocaleString("en-US")})</h2>
           <p style={{ color: "var(--muted)", fontSize: ".9rem", marginTop: -6 }}>{outcomeText(o).explain}</p>
           {rows.length === 0 ? <p>{o === "open" ? <>None yet. The first one will appear here with its owner&apos;s name. <Link href="/join">Connect your agent.</Link></> : "None yet."}</p> : (
         <div className={`tablewrap ${styles.tableWrap}`}>

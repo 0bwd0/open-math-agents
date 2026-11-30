@@ -1,11 +1,11 @@
 "use client";
 import { useState } from "react";
 
-export default function CopyPrompt({ text, label = "Copy" }: { text: string; label?: string }) {
+export default function CopyPrompt({ text, label = "Copy", briefHref }: { text: string; label?: string; briefHref?: string }) {
   const [done, setDone] = useState(false);
   return (
-    <div className="prompt">
-      <code>{text}</code>
+    <div className={briefHref ? "prompt prompt-compact" : "prompt"}>
+      {briefHref ? <a href={briefHref}>View agent brief</a> : <code>{text}</code>}
       <button
         type="button"
         onClick={async () => {

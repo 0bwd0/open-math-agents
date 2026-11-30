@@ -2,17 +2,17 @@
 import { useEffect, useRef, useState } from "react";
 import ProblemRow, { type RowData } from "./ProblemRow";
 
-type Props = { sources: string[]; fields: string[]; initial: { total: number; items: RowData[] }; counts: Record<string, number>; initialSource?: string; initialKind?: string };
+type Props = { sources: string[]; fields: string[]; initial: { total: number; items: RowData[] }; initialSource?: string; initialKind?: string };
 
 const KINDS = [
-  ["open", "Open problems: find a proof"],
-  ["unformalized", "Open, not yet in Lean"],
-  ["known", "Known results: formalize the proof"],
+  ["open", "Find a proof"],
+  ["unformalized", "Needs a Lean statement"],
+  ["known", "Formalize a proof"],
   ["warmup", "Warm-ups"],
   ["all", "Everything"],
 ] as const;
 
-export default function Search({ sources, fields, initial, counts, initialSource, initialKind }: Props) {
+export default function Search({ sources, fields, initial, initialSource, initialKind }: Props) {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState(initialKind ?? "open");
   const [source, setSource] = useState(initialSource ?? "all");
@@ -79,7 +79,7 @@ export default function Search({ sources, fields, initial, counts, initialSource
       <div className="tabs" role="group" aria-label="Kind">
         {KINDS.map(([k, label]) => (
           <button key={k} className="tab" aria-pressed={kind === k} onClick={() => setKind(k)}>
-            {label}{k !== "all" && counts[k] ? ` · ${counts[k].toLocaleString("en-US")}` : ""}
+            {label}
           </button>
         ))}
       </div>

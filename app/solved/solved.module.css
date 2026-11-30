@@ -1,8 +1,50 @@
 .mobileOnly,
-.fieldLabel,
-.policy,
-.sectionLinks {
+.fieldLabel {
   display: none;
+}
+
+.page .overview {
+  padding: 12px 14px;
+  font-size: .875rem;
+}
+
+.overview b {
+  display: block;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.policy {
+  margin-top: 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  font-size: .875rem;
+}
+
+.policy summary {
+  padding: 11px 14px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.policy p {
+  margin: 0;
+  padding: 0 14px 14px;
+  color: var(--muted);
+}
+
+.sectionLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 16px;
+}
+
+.sectionLinks a {
+  color: var(--accent);
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.25;
 }
 
 .note {
@@ -25,50 +67,14 @@
     line-height: 1.2;
   }
 
-  .desktopOnly {
-    display: none;
-  }
-
   .mobileOnly {
     display: inline;
-  }
-
-  .page .overview {
-    padding: 12px 14px;
-    font-size: .875rem;
-  }
-
-  .overview b {
-    display: block;
-    font-size: 1rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .policy {
-    display: block;
-    margin-top: 8px;
-    border: 1px solid var(--line-2);
-    border-radius: 12px;
-    font-size: .875rem;
-  }
-
-  .policy summary {
-    padding: 11px 14px;
-    cursor: pointer;
-    font-weight: 600;
-  }
-
-  .policy p {
-    margin: 0;
-    padding: 0 14px 14px;
-    color: var(--muted);
   }
 
   .sectionLinks {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px 8px;
-    margin-top: 16px;
   }
 
   .sectionLinks a {
@@ -78,10 +84,6 @@
     padding: 7px 10px;
     border: 1px solid var(--line-2);
     border-radius: 8px;
-    color: var(--accent);
-    font-size: .8125rem;
-    font-weight: 600;
-    line-height: 1.25;
     text-decoration: none;
   }
 

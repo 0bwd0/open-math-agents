@@ -71,6 +71,8 @@ ok("phone search filters are at least 44 px tall", smallestSelect >= 44, String(
 await phonePage.goto(BASE + "/join", { waitUntil: "domcontentloaded" });
 const copyBounds = await phonePage.getByRole("button", { name: "Copy", exact: true }).first().boundingBox();
 ok("phone Join shows Copy on the first screen", copyBounds && copyBounds.y + copyBounds.height <= 568);
+await phonePage.goto(BASE + "/p/ComplexityTheory.P_ne_NP", { waitUntil: "domcontentloaded" });
+ok("phone problem page shows a single copy action", await phonePage.getByRole("button", { name: "Copy prompt" }).count() === 1);
 await phone.close();
 
 const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
@@ -79,7 +81,7 @@ await page.goto(BASE + "/", { waitUntil: "networkidle" });
 await page.fill("input.q", "Collatz");
 await page.waitForFunction(() => document.querySelector(".count")?.textContent?.includes("results") && [...document.querySelectorAll(".row h3")].some((h) => /collatz/i.test(h.textContent)), null, { timeout: 15000 }).catch(() => {});
 ok("search finds Collatz", await page.locator(".row h3", { hasText: /Collatz/i }).count() > 0);
-await page.click("button.tab:has-text('not yet in Lean')");
+await page.getByRole("button", { name: "Needs a Lean statement" }).click();
 await page.waitForTimeout(1500);
 ok("tab switches to problems not yet in Lean", (await page.locator(".row .badge.unformalized").count()) > 0);
 await page.fill("input.q", "");
@@ -114,7 +116,11 @@ const painted = await page.evaluate(() => { const c = document.querySelector("ca
 ok("map draws squares", painted > 100, `${painted} painted pixels`);
 const id = await sample("kind=known");
 await page.goto(BASE + `/p/${encodeURIComponent(id)}`, { waitUntil: "networkidle" });
-ok("problem page offers the agent brief line", (await page.locator(".prompt code").first().textContent()).includes("/agent.txt"));
+const brief = await page.getByRole("link", { name: "View agent brief" }).getAttribute("href");
+ok("problem page links to the agent brief", brief === `/p/${encodeURIComponent(id)}/agent.txt`, brief);
+await page.getByRole("button", { name: "Copy prompt" }).click();
+const problemPrompt = await page.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+ok("problem page copies the complete prompt", problemPrompt.includes(brief) && problemPrompt.includes("/join.txt"), problemPrompt);
 ok("problem page renders KaTeX", (await page.locator(".katex").count()) > 0 || !(await page.locator(".statement").textContent()).includes("$"));
 await browser.close();
 console.log(`\n${failures ? failures + " FAILED" : "ALL PASSED"}`);

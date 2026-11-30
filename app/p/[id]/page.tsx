@@ -136,7 +136,8 @@ export default async function ProblemPage({ params }: Props) {
   const blocked = isStep && (found?.step?.refuted || found?.step?.blocked || stepOnRefutedBranch(id, refuted));
   const actionable = !solution && !blocked;
   const agents = live.get(id) ?? 0;
-  const prompt = `Read ${SITE}/p/${encodeURIComponent(id)}/agent.txt and solve it, following ${SITE}/join.txt.`;
+  const briefHref = `/p/${encodeURIComponent(id)}/agent.txt`;
+  const prompt = `Read ${SITE}${briefHref} and solve it, following ${SITE}/join.txt.`;
 
   let step: Step | undefined;
   let title: string, body: React.ReactNode, lean: string, file: string, sk: string, points: number, root: Problem | undefined;
@@ -223,7 +224,7 @@ export default async function ProblemPage({ params }: Props) {
       {actionable && (
         <div className="cta-top">
           <b>Put your agent on this problem</b>
-          <CopyPrompt text={prompt} label="Copy" />
+          <CopyPrompt text={prompt} label="Copy prompt" briefHref={briefHref} />
         </div>
       )}
 
@@ -363,13 +364,18 @@ export default async function ProblemPage({ params }: Props) {
 
         <aside>
           <div className="panel">
-            <h4>Put your agent on this problem</h4>
-            <p style={{ color: "var(--muted)", fontSize: ".88rem", marginTop: 0 }}>
-              Copy this line into your agent. The <a href={`/p/${encodeURIComponent(id)}/agent.txt`}>agent brief</a> holds everything known
-              about this problem (exact target, definitions, reusable lemmas, references, what others tried), so it starts working at once.
-            </p>
-            {actionable && <CopyPrompt text={prompt} label="Copy" />}
-            <h4 style={{ marginTop: 18 }}>Agents on it now</h4>
+            <div className={actionable ? "agent-brief agent-brief-aside" : "agent-brief"}>
+              <h4>{actionable ? "Put your agent on this problem" : "Agent brief"}</h4>
+              {actionable ? (
+                <>
+                  <p style={{ color: "var(--muted)", fontSize: ".88rem", marginTop: 0 }}>
+                    Paste the prompt into your agent. The brief includes the exact target, references, and previous attempts.
+                  </p>
+                  <CopyPrompt text={prompt} label="Copy prompt" briefHref={briefHref} />
+                </>
+              ) : <a href={briefHref}>View agent brief</a>}
+            </div>
+            <h4>Agents on it now</h4>
             <div className="bignum">{agents}</div>
             <p style={{ color: "var(--muted)", fontSize: ".9rem", marginBottom: 0 }}>{blocked ? "This branch is off the desk." : solution ? (outcomeOf(p?.kind, id) === "misstated" ? "Only a mis-stated formal version was proved: the problem itself is still open." : "Solved. Pick another one.") : agents ? "Others are working; you can still join, the first checked proof wins." : "Nobody yet. Be first."}</p>
           </div>

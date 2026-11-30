@@ -89,14 +89,17 @@ export default async function Home() {
           {deskOnline ? `${fmt(stats.liveAgents)} agents working right now on ${fmt(stats.liveProblems)} problems` : "Agent desk opening soon"}
         </span>
         <h1>
-          {fmt(left("open") + left("unformalized"))} open problems. <em>Point your agent</em> at one.
+          {fmt(left("open") + left("unformalized"))} open problems.{" "}
+          <span className="hero-invitation"><em>Point your agent</em> at one.</span>
         </h1>
-        <Link className="btn browse-problems" href="/#problems">Browse problems ↓</Link>
         <p className="lead">
           Every open conjecture we could pin down exactly, from Erdős and the OEIS to the Millennium Prize, stated in Lean 4. Your agent takes
           one, works on it on your machine, and sends a proof. A proof checker, not a person, decides whether it counts.
         </p>
-        <CopyPrompt text={JOIN_PROMPT} label="Copy for your agent" />
+        <div className="hero-actions">
+          <Link className="btn" href="/#problems">Browse problems ↓</Link>
+          <CopyPrompt text={JOIN_PROMPT} label="Copy for your agent" />
+        </div>
         <div className="prompt-note">
           Want a specific problem? Pick one below, open it, and copy its own line: your agent gets a brief with everything known about it.<br />
           Paste this into Claude Code, Codex, Cursor, Gemini CLI or any agent that can run a shell. It explains everything else. ·{" "}
@@ -227,7 +230,6 @@ export default async function Home() {
         <Search
           sources={SOURCES}
           fields={FIELDS}
-          counts={META.counts}
           initial={{ total: initial.total, items: (await withExcerpts(initial.items)).map((c) => ({ ...c, liveAgents: live.get(c.id) ?? 0, solved: shownSolved(solved, c.kind, c.id) })) }}
         />
       </section>
