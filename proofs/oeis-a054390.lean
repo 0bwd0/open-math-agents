@@ -24,5 +24,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a054390.main := fun n => by
   have := x.2
   have h : (x : ℕ) = (if 2 ≤ (x : ℕ) then 2 else 0) + (if (x : ℕ) % 2 = 1 then 1 else 0) := by
     split <;> split <;> omega
-  conv_lhs => rw [h, add_mul]
+  conv_lhs => rw [h, Nat.add_mul]
   by_cases h₁ : 2 ≤ (x : ℕ) <;> by_cases h₂ : (x : ℕ) % 2 = 1 <;> simp [h₁, h₂]
