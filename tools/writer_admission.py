@@ -187,7 +187,7 @@ def snapshot(root, restore=False):
         for row in saved_requests('replay'):
             key = run_key(row)
             if (row['disposition'] == 'retry' and
-                    ((root / 'done' / key).exists() or (root / 'done' / f"pr.{row['pr']}.{row['head']}").exists())):
+                    (root / 'done' / f"pr.{row['pr']}.{row['head']}").exists()):
                 (root / 'writer-turns' / key).unlink(missing_ok=True)
                 continue
             restore_request(root, row)

@@ -220,7 +220,7 @@ case "$VERDICT" in
       exit 1
     fi
     if [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 &&
-          ( -e $GITHUB_WORKSPACE/writer-has-claims || -e $GITHUB_WORKSPACE/writer-block-main || -n $WRITER_ADMISSION ) ]]; then
+          ( -e $GITHUB_WORKSPACE/writer-has-claims || -e $GITHUB_WORKSPACE/writer-block-main || $WRITER_ADMISSION == use ) ]]; then
       # An unconfirmed offer may have committed. Keep the original row and
       # its existing file turn until the publisher or ordinary retry settles it.
       writer_state=$(python3 -I base/tools/writer_admission.py state "$PR" "$HEAD_SHA" "$FPATH") || exit 1
@@ -295,7 +295,7 @@ case "$VERDICT" in
       fi
       if [ "$GMRC" = 3 ]; then exit 1; fi  # The original review row stays available after a deferred grouped push.
       if [ "$MERGED" = 0 ] && [ "$GMRC" != 2 ]; then
-      if [ "${REMERGE:-0}" = 0 ]; then comment "$MSG"; fi   # a merge retry does not repeat the verdict
+      if [[ ${OMA_WRITER_SPACING:-} != 1 && ${REMERGE:-0} == 0 ]]; then comment "$MSG"; fi
       # Many verdicts merge at once: GitHub refuses a merge when main moved a moment before ("Base branch
       # was modified"). That is a race, not a rejection: retry with a random pause, a few times.
       # GitHub never merges a draft: an accepted draft is marked ready first.
@@ -303,6 +303,15 @@ case "$VERDICT" in
         gh pr ready "$PR" --repo "$REPO" || true
       fi
       for TRY in 1 2 3 4 5 6 7 8; do
+        if [[ ${OMA_WRITER_SPACING:-} == 1 && -n ${OMA_ORDER_ROW:-} &&
+              -e ${OMA_ORDER_ROW%/*}/.graphql-merge/${OMA_ORDER_ROW##*/} ]]; then
+          HTTP_RC=0
+          OUT="$(writer_api_merge pr merge "$PR" --repo "$REPO" --squash --match-head-commit "$HEAD_SHA" 2>&1)" || HTTP_RC=$?
+          if [[ $HTTP_RC == 75 ]]; then exit 1; fi
+          if [[ $HTTP_RC == 0 ]]; then MERGED=1; break; fi
+          echo "merge attempt $TRY: $OUT"
+          break
+        fi
                 # REST first (its answer carries the merge commit and it spares the small GraphQL budget); when it answers
         # "Resource not accessible by integration", as it does for many of these pull requests, gh pr merge (GraphQL).
         HTTP_RC=0
@@ -310,11 +319,23 @@ case "$VERDICT" in
           MERGED=1; MERGE_SHA="$(printf '%s' "$OUT" | jq -r '.sha // empty' 2>/dev/null || true)"; break
         else HTTP_RC=$?; fi
         if [[ $HTTP_RC == 75 ]]; then exit 1; fi
-        if printf '%s' "$OUT" | grep -q "not accessible by integration" &&
-           OUT="$(writer_api_merge pr merge "$PR" --repo "$REPO" --squash --match-head-commit "$HEAD_SHA" 2>&1)"; then
-          # the squash commit's sha from git (no API call; the REST answer can lag behind a GraphQL merge)
-          MERGE_SHA="$(git -C base fetch -q --depth 100 origin main 2>/dev/null && git -C base log -100 --format='%H %s' FETCH_HEAD | grep -m1 -E " \(#$PR\)\$" | cut -d' ' -f1 || true)"
-          MERGED=1; break
+        if printf '%s' "$OUT" | grep -q "not accessible by integration"; then
+          if [[ ${OMA_WRITER_SPACING:-} == 1 ]]; then
+            # The REST attempt consumed this window. Use the usual GraphQL
+            # fallback on the next exact review rather than repeating REST.
+            if [[ -n ${OMA_ORDER_ROW:-} ]] && mkdir -p "${OMA_ORDER_ROW%/*}/.graphql-merge"; then
+              touch "${OMA_ORDER_ROW%/*}/.graphql-merge/${OMA_ORDER_ROW##*/}"
+            fi
+            exit 1
+          fi
+          HTTP_RC=0
+          OUT="$(writer_api_merge pr merge "$PR" --repo "$REPO" --squash --match-head-commit "$HEAD_SHA" 2>&1)" || HTTP_RC=$?
+          if [[ $HTTP_RC == 75 ]]; then exit 1; fi
+          if [[ $HTTP_RC == 0 ]]; then
+            # GitHub's REST answer can lag behind a GraphQL merge.
+            MERGE_SHA="$(git -C base fetch -q --depth 100 origin main 2>/dev/null && git -C base log -100 --format='%H %s' FETCH_HEAD | grep -m1 -E " \(#$PR\)\$" | cut -d' ' -f1 || true)"
+            MERGED=1; break
+          fi
         fi
         echo "merge attempt $TRY: $OUT"
         echo "$OUT" | grep -qiE "base branch was modified|try the merge again|is not mergeable|still a draft|timeout|502|503" || break

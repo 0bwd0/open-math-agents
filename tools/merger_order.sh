@@ -38,7 +38,8 @@ finish_ordered_review() {
   if [[ $status == 0 && $ORDER_RETRY == 0 ]]; then
     # Workers finish independently. Only the local receipt snapshot takes an
     # exclusive lock. A failed lock leaves the original row available to retry.
-    ( flock -s -w 30 9 && rm -f -- "${OMA_WRITER_TURN:-$ORDER_ROW}" "$ORDER_ROW" "$ORDER_ROWS/.pr/${ORDER_ROW##*/}" ) 9>> "$ROOT/review-checkpoint.lock"
+    ( flock -s -w 30 9 && rm -f -- "${OMA_WRITER_TURN:-$ORDER_ROW}" "$ORDER_ROW" \
+      "$ORDER_ROWS/.pr/${ORDER_ROW##*/}" "$ORDER_ROWS/.graphql-merge/${ORDER_ROW##*/}" ) 9>> "$ROOT/review-checkpoint.lock"
   fi
 }
 ordered_verdict() {
