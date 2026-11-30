@@ -8,8 +8,8 @@ open scoped Classical
 
 namespace OMA.R_Erdos89_erdos_89_R1_H2_R1_H1_R1_H2_R1
 
-private theorem weighted_fiber_count {α β γ : Type} (U : Finset α)
-    (f : α → β) (g : β → γ) (L W : γ → ℕ)
+private theorem weighted_fiber_count (U : Finset ((ℤ × ℤ) × (ℤ × ℤ)))
+    (f : (ℤ × ℤ) × (ℤ × ℤ) → ℤ × ℤ) (g : ℤ × ℤ → ℤ) (L W : ℤ → ℕ)
     (hW : ∀ r ∈ U.image (g ∘ f), ((U.image f).filter fun v => g v = r).card ≤ W r)
     (hL : ∀ v ∈ U.image f, (U.filter fun e => f e = v).card ≤ L (g v)) :
     U.card ≤ ∑ r ∈ U.image (g ∘ f), L r * W r := by
@@ -31,7 +31,9 @@ private theorem weighted_fiber_count {α β γ : Type} (U : Finset α)
       obtain ⟨heE, hev⟩ := Finset.mem_filter.mp he
       have heE' : e ∈ E := heE
       exact Finset.mem_filter.mpr ⟨(Finset.mem_filter.mp heE').1, hev⟩
-    exact (Finset.card_le_card hsub).trans (hvr ▸ hL v hvU))
+    have hvbound := hL v hvU
+    rw [hvr] at hvbound
+    exact (Finset.card_le_card hsub).trans hvbound)
   change E.card ≤ L r * W r
   exact hc.trans (Nat.mul_le_mul_left _ (hW r hr))
 
@@ -124,7 +126,7 @@ theorem main : H1 → H2 → OMA.R_Erdos89_erdos_89_R1_H2_R1_H1_R1.H2 := by
       dsimp [U]
       rw [Finset.card_biUnion hDis]
       calc
-        _ = ∑ T ∈ F, k*k-k := Finset.sum_congr rfl fun T hT => by
+        _ = ∑ T ∈ F, (k*k-k) := Finset.sum_congr rfl fun T hT => by
           rw [Finset.offDiag_card T, (blocks T hT).1]
         _ = _ := by simp
     by_cases easy : ∃ L : ℤ → ℕ,
