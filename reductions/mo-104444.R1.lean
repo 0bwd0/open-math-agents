@@ -1,27 +1,37 @@
 import OMAStatements.S_mo_104444
 
 /-!
-# Five-term geometric progressions modulo a composite integer
+# Montgomery's short modular geometric progressions
 
-Peter Montgomery asks for integer lifts of a modular geometric progression
-of length five, of height O(N^(2/3)), whose integer Hankel determinant is
-nonzero. This file proves an unconditional upper bound 3 N^(5/6) for every
-positive modulus. It obtains the conjectured exponent on both sides of
-perfect cubes and for moduli that split into three comparable coprime factors.
-The determinant of any qualifying progression is divisible by N². Consequently
-its height B satisfies N² ≤ 6 B³, so 2/3 is the smallest possible exponent.
+Peter Montgomery asks for five integer lifts of a geometric progression modulo N
+with height O(N^(2/3)) and nonzero integer Hankel determinant. For every ε > 0
+this file proves a bound O_ε(N^(2/3+ε)) for all N ≥ 1. The denominator-free
+explicit bound is 4 · 64⁶ · 729^ω(N) · N^(2/3), where ω counts distinct prime
+factors. It gives the requested exponent uniformly on all moduli with at most k
+distinct prime factors for each fixed k, including all semiprimes. A separate
+lower bound N² ≤ 6 B³ holds for every admissible progression of height B.
 
-For the general bound, Dirichlet approximation supplies a small multiplier
-that controls the fifth lift while preserving a nonzero determinant. In the
-three-factor construction the Chinese remainder theorem combines local ratios
-0, 1 and −1, and the resulting integer determinant is exactly 4 N². Two
-residual claims split the other composite moduli according to whether they
-have a divisor between N^(1/3) and N^(2/3).
+Here is the reason the factor count enters. The units modulo N have at most
+3^ω(N) classes modulo cubes. Two sufficiently small primes from the same
+class give a positive integer A that is a modular cube and a rational noncube.
+If r³ = A mod N, simultaneous approximation to r and r² in a square grid
+produces three small initial lifts q,t,u. The last two lifts can be taken to be
+Aq and At. The determinant is the negative of a cubic norm, and an elementary
+integer identity proves it is nonzero. Chebyshev's lower bound for the number
+of primes and the bound D^ω(N) = O_ε(N^ε) make the estimates uniform.
 
-Montgomery's question: https://mathoverflow.net/questions/104444 .
-The four-term base construction is discussed by Koo, Jo and Kwon,
-https://eprint.iacr.org/2011/292 . The catalog statement is by @mradon1337.
-@i-kacba's desk note discusses the distinct conditional route in Coxon's paper.
+Two more explicit constructions give the catalog exponent near cubes and for
+products of three comparable pairwise-coprime factors. The latter combines the
+ratios 0, 1 and −1 by CRT and has determinant 4 N². Two residual claims split
+the remaining moduli according to whether they have a divisor in the middle
+range [N^(1/3), N^(2/3)]. Both residual claims exclude all moduli with at most
+two distinct prime divisors. The constant-uniform claim at exponent 2/3 on
+all composite moduli remains open.
+
+Montgomery's question is https://mathoverflow.net/questions/104444 . Koo, Jo
+and Kwon discuss the base four-term construction at https://eprint.iacr.org/2011/292 .
+The catalog statement is by @mradon1337. @i-kacba's desk note discusses a
+different conditional construction from Coxon's paper.
 -/
 
 namespace MO104444
@@ -277,12 +287,416 @@ theorem triple (u v w : ℕ) (uv : u.Coprime v) (uw : u.Coprime w) (vw : v.Copri
 
 end MO104444
 
+namespace MO104444
+open OMA.S_mo_104444
+
+/-- The cubic norm cannot vanish when A is not a rational cube and q is
+nonzero. The two eliminations produce a putative cube root with nonzero
+denominator, entirely over the integers. -/
+theorem cubic_norm_ne {A q t u : ℤ} (hq : q ≠ 0)
+    (noncube : ∀ x y : ℤ, y ≠ 0 → x^3 ≠ A*y^3) :
+    u^3 + A*t^3 + A^2*q^3 - 3*A*q*t*u ≠ 0 := by
+  intro zero
+  let b := A*q^2-u*t
+  let d := t^2-u*q
+  by_cases dz : d = 0
+  · have du : u*q=t^2 := by dsimp [d] at dz; linarith
+    have vanish : (A*q^3-t^3)^2=0 := by
+      calc
+        _ = (u*q)^3+A*t^3*q^3+A^2*q^6 - 3*A*q^3*t*(u*q) := by rw [du]; ring
+        _ = q^3*(u^3 + A*t^3 + A^2*q^3 - 3*A*q*t*u) := by ring
+        _ = 0 := by rw [zero,mul_zero]
+    have h := eq_zero_of_pow_eq_zero vanish
+    apply noncube t q hq
+    linarith
+  · apply noncube b d dz
+    have identity : b^3 - A*d^3 = (A*q^3-t^3)*(u^3+A*t^3+A^2*q^3-3*A*q*t*u) := by
+      dsimp [b,d]; ring
+    rw [zero,mul_zero] at identity
+    linarith
+
+/-- If a bounded rational noncube A has a modular cube root r, three
+small initial lifts determine a nonsingular five-term progression with
+height increased by a factor of at most max(1, |A|). -/
+theorem cubic_lifts (N : ℕ) (A q t u : ℤ) (r : ZMod N) (root : r^3 = (A:ZMod N))
+    (hq : q ≠ 0) (ht : (t:ZMod N) = q*r) (hu : (u:ZMod N) = q*r^2)
+    (noncube : ∀ x y : ℤ, y ≠ 0 → x^3 ≠ A*y^3) {B : ℤ}
+    (bq : |q| ≤ B) (bt : |t| ≤ B) (bu : |u| ≤ B) :
+    ∃ a : Fin 5 → ℤ, (∃ c r : ZMod N, ∀ i : Fin 5, (a i : ZMod N) = c*r^(i:ℕ)) ∧
+      (∀ i : Fin 5, |a i| ≤ max 1 |A| * B) ∧ hankelDet a ≠ 0 := by
+  let a : Fin 5 → ℤ := ![q,t,u,A*q,A*t]
+  have four : r^4 = (A:ZMod N)*r := by rw [show 4 = (3:ℕ)+1 by decide,pow_succ,root]
+  refine ⟨a,⟨q,r,?_⟩,?_,?_⟩
+  · intro i
+    fin_cases i <;> simp [a,Matrix.cons_val,ht,hu,root,four] <;> ring
+  · intro i
+    have b0 : 0 ≤ B := (abs_nonneg q).trans bq
+    have base : B ≤ max 1 |A| * B := by
+      calc _ = 1*B := by ring
+           _ ≤ _ := by gcongr; exact le_max_left _ _
+    have mult (x : ℤ) (hx : |x| ≤ B) : |A*x| ≤ max 1 |A| * B := by
+      rw [abs_mul]
+      gcongr; exact le_max_right _ _
+    fin_cases i <;> first | exact bq.trans base | exact bt.trans base | exact bu.trans base | exact mult q bq | exact mult t bt
+  · have det : hankelDet a = -(u^3+A*t^3+A^2*q^3-3*A*q*t*u) := by
+      simp [a,hankelDet,Matrix.det_fin_three,Matrix.cons_val]; ring
+    exact det.symm ▸ neg_ne_zero.mpr (cubic_norm_ne hq noncube)
+
+end MO104444
+
+namespace MO104444
+open OMA.S_mo_104444
+
+/-- Two-dimensional simultaneous approximation in the residue square.
+The grid has L² cells, each of side L², and N ≤ L³. -/
+theorem simultaneous (N L : ℕ) (hn : 0 < N) (hL : 0 < L) (size : N ≤ L^3)
+    (r : ZMod N) : ∃ q t u : ℤ, q ≠ 0 ∧ |q| ≤ (L:ℤ)^2 ∧ |t| ≤ (L:ℤ)^2 ∧
+      |u| ≤ (L:ℤ)^2 ∧ (t:ZMod N)=q*r ∧ (u:ZMod N)=q*r^2 := by
+  haveI : NeZero N := ⟨hn.ne'⟩
+  let side := L^2
+  have sidepos : 0 < side := pow_pos hL _
+  let slot (z : ZMod N) : Fin L := ⟨z.val / side, (Nat.div_lt_iff_lt_mul sidepos).2 (by
+    calc z.val < N := z.val_lt
+         _ ≤ L^3 := size
+         _ = L*side := by dsimp [side]; ring)⟩
+  let box (i : Fin (side+1)) := (slot ((i:ℕ)*r), slot ((i:ℕ)*r^2))
+  have collision : ¬Function.Injective box := by
+    intro inj
+    have h := Fintype.card_le_of_injective box inj
+    simp [side, pow_two] at h
+  obtain ⟨i,j,same,diff⟩ := Function.not_injective_iff.mp collision
+  have close {x y : ZMod N} (h : slot x = slot y) : |(x.val:ℤ)-y.val| ≤ (side:ℤ) := by
+    have hdiv : x.val / side = y.val / side := congrArg Fin.val h
+    have hx := Nat.mod_add_div x.val side
+    have hy := Nat.mod_add_div y.val side
+    rw [hdiv] at hx
+    have xm := Nat.mod_lt x.val sidepos
+    have ym := Nat.mod_lt y.val sidepos
+    rw [abs_le]
+    omega
+  let q : ℤ := (i.val:ℤ)-j.val
+  let t : ℤ := (((i:ℕ)*r).val:ℤ)-((j:ℕ)*r).val
+  let u : ℤ := (((i:ℕ)*r^2).val:ℤ)-((j:ℕ)*r^2).val
+  refine ⟨q,t,u,?_,?_,?_,?_,?_,?_⟩
+  · intro eq
+    apply diff
+    apply Fin.ext
+    dsimp [q] at eq
+    omega
+  · have hi := i.isLt
+    have hj := j.isLt
+    have bound : |q| ≤ (side:ℤ) := by dsimp [q]; rw [abs_le]; omega
+    exact_mod_cast bound
+  · simpa only [t,side,Nat.cast_pow] using close (congrArg Prod.fst same)
+  · simpa only [u,side,Nat.cast_pow] using close (congrArg Prod.snd same)
+  · dsimp [t,q]; push_cast; simp [sub_mul]
+  · dsimp [u,q]; push_cast; simp [sub_mul]
+
+/-- A bounded cubic nonresidue over ℚ that has a cube root modulo N
+suffices for the optimal exponent, with an explicit uniform constant. -/
+theorem sharp_from_cubic (N : ℕ) (hn : 0 < N) (A : ℤ) (r : ZMod N)
+    (root : r^3=(A:ZMod N)) (noncube : ∀ x y : ℤ, y ≠ 0 → x^3 ≠ A*y^3) :
+    ∃ a : Fin 5 → ℤ, (∃ c r : ZMod N, ∀ i : Fin 5, (a i : ZMod N) = c*r^(i:ℕ)) ∧
+      (∀ i : Fin 5, (|a i| : ℝ) ≤ (4*max 1 |(A:ℝ)|)*(N:ℝ)^((2:ℝ)/3)) ∧ hankelDet a ≠ 0 := by
+  let x : ℝ := (N:ℝ)^((1:ℝ)/3)
+  have npos : 0 < (N:ℝ) := by exact_mod_cast hn
+  have n1 : 1 ≤ (N:ℝ) := by exact_mod_cast hn
+  have x1 : 1 ≤ x := Real.one_le_rpow n1 (by norm_num)
+  have x0 : 0 < x := by linarith
+  have power (j : ℕ) : x^j = (N:ℝ)^(((1:ℝ)/3)*j) :=
+    (Real.rpow_mul_natCast npos.le _ j).symm
+  have x3 : x^3 = N := by rw [power]; norm_num
+  have x2 : x^2 = (N:ℝ)^((2:ℝ)/3) := by rw [power]; norm_num
+  let L : ℕ := ⌈x⌉₊
+  have low : x ≤ (L:ℝ) := Nat.le_ceil _
+  have up : (L:ℝ) ≤ 2*x := by
+    calc (L:ℝ) ≤ x+1 := (Nat.ceil_lt_add_one x0.le).le
+         _ ≤ _ := by linarith
+  have size : N ≤ L^3 := by
+    have real : (N:ℝ) ≤ (L:ℝ)^3 := by rw [← x3]; gcongr
+    exact_mod_cast real
+  have Lpos : 0 < L := Nat.ceil_pos.mpr x0
+  obtain ⟨q,t,u,hq,bq,bt,bu,ht,hu⟩ := simultaneous N L hn Lpos size r
+  obtain ⟨a,gp,bound,nz⟩ := cubic_lifts N A q t u r root hq ht hu noncube bq bt bu
+  refine ⟨a,gp,fun i => ?_,nz⟩
+  rw [← x2]
+  calc (|a i|:ℝ) ≤ max 1 |(A:ℝ)| * (L:ℝ)^2 := by exact_mod_cast bound i
+       _ ≤ max 1 |(A:ℝ)| * (2*x)^2 := by gcongr
+       _ = _ := by ring
+
+end MO104444
+
+namespace MO104444
+
+/-- The cube kernel embeds into the product of the local cube kernels. -/
+theorem cube_kernel_product {G H K : Type*} [CommGroup G] [CommGroup H] [CommGroup K]
+    [Finite H] [Finite K] (e : G ≃* H × K) :
+    Nat.card (powMonoidHom 3 : G →* G).ker ≤
+      Nat.card (powMonoidHom 3 : H →* H).ker * Nat.card (powMonoidHom 3 : K →* K).ker := by
+  let toPair (x : (powMonoidHom 3 : G →* G).ker) :
+      (powMonoidHom 3 : H →* H).ker × (powMonoidHom 3 : K →* K).ker := by
+    have h : (x:G)^3=1 := x.property
+    have mapped : (e (x:G))^3 = 1 := by rw [←map_pow,h,map_one]
+    exact ⟨⟨(e x).1,congrArg Prod.fst mapped⟩,⟨(e x).2,congrArg Prod.snd mapped⟩⟩
+  rw [← Nat.card_prod]
+  apply Nat.card_le_card_of_injective toPair
+  intro x y h
+  apply Subtype.ext
+  apply e.injective
+  exact Prod.ext (congrArg (fun z => z.1.val) h) (congrArg (fun z => z.2.val) h)
+
+/-- The quotient of the units modulo N by cubes has at most
+3^(number of distinct prime factors of N) elements. -/
+theorem cube_class_count (N : ℕ) (hn : 0 < N) :
+    (powMonoidHom 3 : (ZMod N)ˣ →* (ZMod N)ˣ).range.index ≤ 3^N.primeFactors.card := by
+  haveI : NeZero N := ⟨hn.ne'⟩
+  rw [Subgroup.index_range]
+  suffices general : ∀ M : ℕ, 0<M → Nat.card (powMonoidHom 3 : (ZMod M)ˣ →* (ZMod M)ˣ).ker ≤
+      3^M.primeFactors.card by exact general N hn
+  apply Nat.recOnPosPrimePosCoprime
+  · intro p e hp he _
+    rw [Nat.primeFactors_pow p he.ne',hp.primeFactors,Finset.card_singleton,pow_one]
+    haveI : NeZero (p^e) := ⟨pow_ne_zero _ hp.ne_zero⟩
+    by_cases two : p=2
+    · subst p
+      obtain e|e := e
+      · omega
+      let G := (ZMod (2^(e+1)))ˣ
+      have card : Nat.card G = 2^e := by
+        rw [Nat.card_eq_fintype_card,ZMod.card_units_eq_totient,Nat.totient_prime_pow_succ Nat.prime_two]
+        simp
+      have cop : (Nat.card G).Coprime 3 := by rw [card]; exact (by decide : Nat.Coprime 2 3).pow_left _
+      have inj : Function.Injective (powMonoidHom 3 : G →* G) := (powCoprime cop).injective
+      have kk := (MonoidHom.ker_eq_bot_iff _).mpr inj
+      rw [kk]
+      simp
+    · haveI := ZMod.isCyclic_units_of_prime_pow p hp two e
+      rw [IsCyclic.card_powMonoidHom_ker]
+      exact Nat.le_of_dvd (by decide) (Nat.gcd_dvd_right _ _)
+  · omega
+  · intro _
+    simp [Nat.card_eq_fintype_card]
+  · intro a b ha hb co iha ihb _
+    haveI : NeZero a := ⟨by omega⟩
+    haveI : NeZero b := ⟨by omega⟩
+    let e := (Units.mapEquiv (ZMod.chineseRemainder co).toMulEquiv).trans .prodUnits
+    rw [Nat.primeFactors_mul (by omega) (by omega), Finset.card_union_of_disjoint co.disjoint_primeFactors,pow_add]
+    exact (cube_kernel_product e).trans (Nat.mul_le_mul (iha (by omega)) (ihb (by omega)))
+
+end MO104444
+
+namespace MO104444
+open OMA.S_mo_104444
+
+/-- Distinct primes with exponents one and two give a rational noncube:
+the valuation at the first prime is one modulo three. -/
+theorem two_primes_noncube {p z : ℕ} (hp : p.Prime) (hz : z.Prime) (distinct : p ≠ z)
+    (x y : ℤ) (hy : y ≠ 0) : x^3 ≠ (p:ℤ)*z^2*y^3 := by
+  intro eq
+  have hy0 : y.natAbs ≠ 0 := Int.natAbs_ne_zero.mpr hy
+  have h : x.natAbs^3 = p*z^2*y.natAbs^3 := by simpa [Int.natAbs_mul] using congrArg Int.natAbs eq
+  have hx0 : x.natAbs ≠ 0 := by
+    intro z0
+    rw [z0] at h
+    have positive := mul_pos (mul_pos hp.pos (pow_pos hz.pos 2)) (pow_pos (Nat.pos_of_ne_zero hy0) 3)
+    omega
+  have hz0 := Nat.factorization_eq_zero_of_not_dvd (show ¬p∣z from fun d => distinct ((Nat.prime_dvd_prime_iff_eq hp hz).mp d))
+  have f := congrArg (fun n : ℕ => n.factorization p) h
+  simp [Nat.factorization_mul (mul_ne_zero hp.ne_zero (pow_ne_zero 2 hz.ne_zero)) (pow_ne_zero 3 hy0),
+    Nat.factorization_mul hp.ne_zero (pow_ne_zero 2 hz.ne_zero), Nat.factorization_pow,
+    hp.factorization_self,hz0] at f
+  omega
+
+/-- If enough primes lie below M, two coprime-to-N primes fall into the
+same cubic residue class. Their product with exponents one and two supplies
+both the modular cube and the rational noncube at height at most M³. -/
+theorem small_cubic_witness (N M : ℕ) (hn : 0 < N)
+    (enough : 3^N.primeFactors.card + N.primeFactors.card < M.primeCounting) :
+    ∃ A : ℕ, 0 < A ∧ A ≤ M^3 ∧ (∃ r : ZMod N, r^3 = A) ∧
+      ∀ x y : ℤ, y ≠ 0 → x^3 ≠ (A:ℤ)*y^3 := by
+  classical
+  haveI : NeZero N := ⟨hn.ne'⟩
+  let S := (Nat.primesLE M) \ N.primeFactors
+  have plenty : 3^N.primeFactors.card < S.card := by
+    have h : (Nat.primesLE M).card ≤ S.card + N.primeFactors.card := by
+      calc _ ≤ (S ∪ N.primeFactors).card := Finset.card_le_card (by
+             intro j hj
+             by_cases used : j∈N.primeFactors
+             · exact Finset.mem_union_right _ used
+             · exact Finset.mem_union_left _ (Finset.mem_sdiff.mpr ⟨hj,used⟩))
+           _ ≤ _ := Finset.card_union_le _ _
+    rw [Nat.primesLE_card_eq_primeCounting] at h
+    omega
+  have facts (p : S) : p.val.Prime ∧ p.val ≤ M ∧ p.val.Coprime N := by
+    obtain ⟨inP,notP⟩ := Finset.mem_sdiff.mp p.property
+    have prime := Nat.prime_of_mem_primesLE inP
+    exact ⟨prime,(Nat.mem_primesLE.mp inP).1,prime.coprime_iff_not_dvd.mpr
+      (fun d => notP (Nat.mem_primeFactors.mpr ⟨prime,d,hn.ne'⟩))⟩
+  let G := (ZMod N)ˣ
+  let H := (powMonoidHom 3 : G →* G).range
+  let unit (p : S) : G := ZMod.unitOfCoprime p.val (facts p).2.2
+  let cls (p : S) : G ⧸ H := QuotientGroup.mk (unit p)
+  have collision : ¬ Function.Injective cls := by
+    intro inj
+    have bound := Nat.card_le_card_of_injective cls inj
+    have cq : Nat.card (G ⧸ H) = H.index := rfl
+    rw [cq,Nat.card_eq_fintype_card,Fintype.card_coe] at bound
+    exact (not_le_of_gt plenty) (bound.trans (cube_class_count N hn))
+  obtain ⟨x,y,same,neq⟩ := Function.not_injective_iff.mp collision
+  have inH : (unit x)⁻¹ * unit y ∈ H := QuotientGroup.eq.mp same
+  obtain ⟨v,hv⟩ := inH
+  have root : (v*(unit x))^3 = (unit y)*(unit x)^2 := by
+    rw [mul_pow,show v^3=(unit x)⁻¹*unit y from hv]
+    calc
+      _ = unit y*(unit x)^2*((unit x)⁻¹*unit x) := by rw [pow_succ (unit x) 2]; ac_rfl
+      _ = _ := by simp
+  refine ⟨y.val*x.val^2, mul_pos (facts y).1.pos (pow_pos (facts x).1.pos 2),?_,?_,?_⟩
+  · calc _ ≤ M*M^2 := by gcongr <;> exact (facts _).2.1
+         _ = _ := by ring
+  · refine ⟨((v*unit x : G) : ZMod N),?_⟩
+    let valG : G →* ZMod N := Units.coeHom _
+    have rr := congrArg valG root
+    change valG ((v*unit x)^3) = valG (unit y*(unit x)^2) at rr
+    rw [map_pow,map_mul valG (unit y),map_pow] at rr
+    change ((v*unit x : G):ZMod N)^3 = ((unit y:G):ZMod N) * ((unit x:G):ZMod N)^2 at rr
+    have ev (p : S) : ((unit p:G):ZMod N) = p.val := ZMod.coe_unitOfCoprime _ _
+    rw [ev,ev] at rr
+    push_cast
+    exact rr
+  · intro q t ht
+    exact_mod_cast two_primes_noncube (facts y).1 (facts x).1 (fun h => neq (Subtype.ext h.symm)) q t ht
+
+end MO104444
+
+namespace MO104444
+
+/-- A convenient explicit weak form of the Chebyshev lower bound. -/
+theorem enough_primes (k : ℕ) : k < ((16*(k+1))^2).primeCounting := by
+  let l : ℕ := 16*(k+1)
+  have l1 : 1 ≤ (l:ℝ) := by exact_mod_cast (show 1 ≤ l by dsimp [l]; omega)
+  have lpos : 0 < (l:ℝ) := by linarith
+  have log2 : 1/2 ≤ Real.log 2 := by
+    have h := Real.one_sub_inv_le_log_of_pos (by norm_num : (0:ℝ)<2)
+    norm_num at h ⊢; linarith
+  have ln : Real.log ((l:ℝ)^2) ≤ 2*l := by
+    rw [Real.log_pow]; norm_num only [Nat.cast_ofNat]; nlinarith [Real.log_le_sub_one_of_pos lpos]
+  have ln1 : Real.log ((l:ℝ)^2+1) ≤ 2*((l:ℝ)+1) := by
+    calc _ ≤ Real.log (((l:ℝ)+1)^2) := Real.log_le_log (by positivity) (by nlinarith)
+         _ ≤ _ := by rw [Real.log_pow]; norm_num only [Nat.cast_ofNat]; nlinarith [Real.log_le_sub_one_of_pos (by positivity : 0<(l:ℝ)+1)]
+  have positive : 0 < Real.log ((l:ℝ)^2) := Real.log_pos (by dsimp [l]; push_cast; nlinarith [show 0≤(k:ℝ) by positivity])
+  have cheb := Chebyshev.pi_ge (l^2)
+  push_cast at cheb
+  have low := (div_le_iff₀ positive).mp cheb
+  by_contra! bound
+  have kr : ((l^2).primeCounting:ℝ) ≤ k := by exact_mod_cast bound
+  have up : ((l^2).primeCounting:ℝ)*Real.log ((l:ℝ)^2) ≤ k*(2*l) := by gcongr
+  have lower := mul_le_mul_of_nonneg_left log2 (sq_nonneg (l:ℝ))
+  dsimp [l] at lower low ln1 up
+  push_cast at lower low ln1 up
+  nlinarith [show 0 ≤ (k:ℝ)^2 by positivity,show 0 ≤ (k:ℝ) by positivity]
+
+/-- For every fixed D and every positive epsilon, the weight D^ω(N)
+is at most a constant times N^epsilon. Split distinct prime divisors
+at a fixed threshold; the product of all the larger primes divides N. -/
+theorem prime_factor_weight (D ε : ℝ) (D1 : 1≤D) (e : 0<ε) :
+    ∃ C : ℝ, 0<C ∧ ∀ N : ℕ, 0<N → D^N.primeFactors.card ≤ C*(N:ℝ)^ε := by
+  classical
+  have eventually := ((tendsto_rpow_atTop e).comp tendsto_natCast_atTop_atTop).eventually_ge_atTop D
+  obtain ⟨M,large⟩ := Filter.eventually_atTop.mp eventually
+  have threshold : D ≤ (M:ℝ)^ε := large M le_rfl
+  have d0 : 0<D := by linarith
+  refine ⟨D^M,pow_pos d0 _,?_⟩
+  intro N hn
+  let small := N.primeFactors.filter (fun p => p<M)
+  let big := N.primeFactors.filter (fun p => ¬p<M)
+  have count : small.card+big.card=N.primeFactors.card := Finset.card_filter_add_card_filter_not _
+  have cap : small.card ≤ M := by
+    calc _ ≤ (Finset.range M).card := Finset.card_le_card (fun i hi => Finset.mem_range.mpr (Finset.mem_filter.mp hi).2)
+         _ = M := Finset.card_range _
+  have prod : M^big.card ≤ N := by
+    calc _ = ∏ _p ∈ big,M := by simp
+         _ ≤ ∏ p ∈ big,p := Finset.prod_le_prod' (fun p hp => by simpa using (Finset.mem_filter.mp hp).2)
+         _ ≤ N := Nat.le_of_dvd hn ((Finset.prod_dvd_prod_of_subset big N.primeFactors id (Finset.filter_subset _ _)).trans (Nat.prod_primeFactors_dvd N))
+  rw [← count,pow_add]
+  gcongr
+  calc
+      _ ≤ ((M:ℝ)^ε)^big.card := by gcongr
+      _ = ((M:ℝ)^big.card)^ε := by
+        rw [←Real.rpow_mul_natCast (Nat.cast_nonneg M),←Real.rpow_natCast_mul (Nat.cast_nonneg M),mul_comm ε]
+      _ ≤ _ := Real.rpow_le_rpow (by positivity) (by exact_mod_cast prod) e.le
+
+end MO104444
+
+namespace MO104444
+open OMA.S_mo_104444
+
+/-- A uniform height bound with an explicit loss depending only on the
+number of distinct prime divisors of the modulus. -/
+theorem prime_factor_upper (N : ℕ) (hn : 0<N) :
+    ∃ a : Fin 5 → ℤ, (∃ c r : ZMod N, ∀ i : Fin 5, (a i : ZMod N) = c*r^(i:ℕ)) ∧
+      (∀ i : Fin 5, (|a i| : ℝ) ≤ (4*64^6*(729:ℝ)^N.primeFactors.card)*(N:ℝ)^((2:ℝ)/3)) ∧ hankelDet a ≠ 0 := by
+  let k := N.primeFactors.card
+  let Q := 3^k+k
+  let M := (16*(Q+1))^2
+  have enough : 3^N.primeFactors.card + N.primeFactors.card < M.primeCounting := enough_primes Q
+  obtain ⟨A,posA,cap,⟨r,root⟩,noncube⟩ := small_cubic_witness N M hn enough
+  obtain ⟨a,gp,height,nz⟩ := sharp_from_cubic N hn (A:ℤ) r (by exact_mod_cast root) noncube
+  have kl : k ≤ (3:ℕ)^k := (Nat.lt_pow_self (by decide : 1<3)).le
+  have one : (1:ℕ) ≤ 3^k := Nat.succ_le_of_lt (by positivity)
+  have small : Q+1 ≤ 4*3^k := by dsimp [Q]; omega
+  have lim : A ≤ 64^6*729^k := by
+    calc A ≤ M^3 := cap
+         _ = (16*(Q+1))^6 := by dsimp [M]; ring
+         _ ≤ (16*(4*3^k))^6 := by gcongr
+         _ = (64*(3^k))^6 := by congr 1; ring
+         _ = 64^6*(3^k)^6 := mul_pow _ _ _
+         _ = 64^6*((3^6)^k) := by rw [←pow_mul,←pow_mul,Nat.mul_comm k 6]
+         _ = _ := by norm_num
+  have ar : 1≤(A:ℝ) := by exact_mod_cast posA
+  have al : (A:ℝ) ≤ 64^6*729^k := by exact_mod_cast lim
+  refine ⟨a,gp,fun i => (height i).trans ?_,nz⟩
+  push_cast
+  rw [abs_of_nonneg (by positivity : (0:ℝ)≤A),max_eq_right ar]
+  apply mul_le_mul_of_nonneg_right _ (by positivity)
+  calc 4*(A:ℝ) ≤ 4*(64^6*729^k) := by gcongr
+       _ = _ := by dsimp [k]; ring
+
+/-- The catalog exponent is attained uniformly on all moduli having at
+most k distinct prime factors, in particular on all semiprimes. -/
+theorem bounded_factors (k : ℕ) : ∃ C : ℝ, 0<C ∧ ∀ N : ℕ, 0<N → N.primeFactors.card ≤ k →
+    ∃ a : Fin 5 → ℤ, (∃ c r : ZMod N, ∀ i : Fin 5, (a i : ZMod N) = c*r^(i:ℕ)) ∧
+      (∀ i : Fin 5, (|a i| : ℝ) ≤ C*(N:ℝ)^((2:ℝ)/3)) ∧ hankelDet a ≠ 0 := by
+  refine ⟨4*64^6*(729:ℝ)^k,by positivity,?_⟩
+  intro N hn few
+  obtain ⟨a,gp,height,nz⟩ := prime_factor_upper N hn
+  refine ⟨a,gp,fun i => (height i).trans ?_,nz⟩
+  exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left
+    (pow_le_pow_right₀ (by norm_num : (1:ℝ) ≤ 729) few) (by positivity)) (by positivity)
+
+/-- The Hankel condition and all five height bounds are unconditional
+at every exponent strictly greater than 2/3, uniformly over all moduli. -/
+theorem near_optimal (ε : ℝ) (e : 0<ε) : ∃ C : ℝ, 0<C ∧ ∀ N : ℕ, 0<N →
+    ∃ a : Fin 5 → ℤ, (∃ c r : ZMod N, ∀ i : Fin 5, (a i : ZMod N) = c*r^(i:ℕ)) ∧
+      (∀ i : Fin 5, (|a i| : ℝ) ≤ C*(N:ℝ)^((2:ℝ)/3+ε)) ∧ hankelDet a ≠ 0 := by
+  obtain ⟨C,pos,weight⟩ := prime_factor_weight 729 ε (by norm_num) e
+  refine ⟨4*64^6*C,by positivity,?_⟩
+  intro N hn
+  obtain ⟨a,gp,height,nz⟩ := prime_factor_upper N hn
+  refine ⟨a,gp,fun i => (height i).trans ?_,nz⟩
+  rw [Real.rpow_add (by exact_mod_cast hn : 0<(N:ℝ))]
+  calc
+    _ ≤ (4*64^6*(C*(N:ℝ)^ε)) * (N:ℝ)^((2:ℝ)/3) := by gcongr; exact weight N hn
+    _ = _ := by ring
+
+end MO104444
+
 namespace OMA.R_mo_104444_R1
 open OMA.S_mo_104444
 
 /-- Remaining moduli with a divisor between the cube root and its square:
-exclude the near-cube and three-factor certificates proved above. -/
-def H1 : Prop := ∃ C : ℝ, 0 < C ∧ ∀ N : ℕ, 1 < N → ¬ N.Prime →
+exclude moduli having at most two distinct prime factors, and exclude
+the near-cube and three-factor certificates proved above. -/
+def H1 : Prop := ∃ C : ℝ, 0 < C ∧ ∀ N : ℕ, 1 < N → ¬ N.Prime → 3 ≤ N.primeFactors.card →
     (∃ d : ℕ, d ∣ N ∧ N ≤ d^3 ∧ d^3 ≤ N^2) →
     (∀ m : ℕ, (m:ℤ) < |(m:ℤ)^3-N|) →
     (∀ u v w : ℕ, N = u*v*w → u.Coprime v → u.Coprime w → v.Coprime w →
@@ -291,7 +705,7 @@ def H1 : Prop := ∃ C : ℝ, 0 < C ∧ ∀ N : ℕ, 1 < N → ¬ N.Prime →
       (∀ i : Fin 5, (|a i| : ℝ) ≤ C*(N:ℝ)^((2:ℝ)/3)) ∧ hankelDet a ≠ 0
 
 /-- Remaining moduli without a divisor in that middle range. -/
-def H2 : Prop := ∃ C : ℝ, 0 < C ∧ ∀ N : ℕ, 1 < N → ¬ N.Prime →
+def H2 : Prop := ∃ C : ℝ, 0 < C ∧ ∀ N : ℕ, 1 < N → ¬ N.Prime → 3 ≤ N.primeFactors.card →
     (¬∃ d : ℕ, d ∣ N ∧ N ≤ d^3 ∧ d^3 ≤ N^2) →
     (∀ m : ℕ, (m:ℤ) < |(m:ℤ)^3-N|) →
     (∀ u v w : ℕ, N = u*v*w → u.Coprime v → u.Coprime w → v.Coprime w →
@@ -302,12 +716,14 @@ def H2 : Prop := ∃ C : ℝ, 0 < C ∧ ∀ N : ℕ, 1 < N → ¬ N.Prime →
 /-- The original bound implies both independent residual statements. -/
 theorem necessary (h : type_of% @OMA.S_mo_104444.main) : H1 ∧ H2 := by
   obtain ⟨C,hC,h⟩ := h
-  exact ⟨⟨C,hC,fun N hn hp _ _ _ => h N hn hp⟩,⟨C,hC,fun N hn hp _ _ _ => h N hn hp⟩⟩
+  exact ⟨⟨C,hC,fun N hn hp _ _ _ _ => h N hn hp⟩,⟨C,hC,fun N hn hp _ _ _ _ => h N hn hp⟩⟩
 
 theorem main : H1 → H2 → type_of% @OMA.S_mo_104444.main := by
   rintro ⟨C,hC,h1⟩ ⟨D,hD,h2⟩
-  let K := max 4 (max C D)
-  have four : 4 ≤ K := le_max_left _ _
+  obtain ⟨E,hE,smallFactors⟩ := MO104444.bounded_factors 2
+  let K := max (max 4 E) (max C D)
+  have four : 4 ≤ K := (le_max_left 4 E).trans (le_max_left _ _)
+  have hEK : E ≤ K := (le_max_right 4 E).trans (le_max_left _ _)
   have hCK : C ≤ K := (le_max_left C D).trans (le_max_right _ _)
   have hDK : D ≤ K := (le_max_right C D).trans (le_max_right _ _)
   refine ⟨K,by linarith,?_⟩
@@ -319,6 +735,9 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_104444.main := by
         (∀ i : Fin 5, (|a i| : ℝ) ≤ K*(N:ℝ)^((2:ℝ)/3)) ∧ hankelDet a ≠ 0 := by
     obtain ⟨a,gp,bounds,nz⟩ := h
     exact ⟨a,gp,fun i => (bounds i).trans (mul_le_mul_of_nonneg_right hB (by positivity)),nz⟩
+  by_cases few : N.primeFactors.card ≤ 2
+  · exact increase hEK (smallFactors N (by omega) few)
+  have many : 3 ≤ N.primeFactors.card := by omega
   by_cases near : ∃ m : ℕ, |(m:ℤ)^3-N| ≤ m
   · obtain ⟨m,hit⟩ := near
     exact increase four (MO104444.near_cube N m (by omega) hit)
@@ -334,7 +753,7 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_104444.main := by
     positivity
   push_neg at triple
   by_cases balanced : ∃ d : ℕ, d ∣ N ∧ N ≤ d^3 ∧ d^3 ≤ N^2
-  · exact increase hCK (h1 N hn hp balanced near triple)
-  · exact increase hDK (h2 N hn hp balanced near triple)
+  · exact increase hCK (h1 N hn hp many balanced near triple)
+  · exact increase hDK (h2 N hn hp many balanced near triple)
 
 end OMA.R_mo_104444_R1
