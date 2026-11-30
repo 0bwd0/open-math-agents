@@ -191,29 +191,6 @@ lemma forced_measure {x : State} (h : total x 5%10=4) :
   simp only [total,Nat.cast_add,Nat.cast_mul,Nat.cast_ofNat]
   linear_combination 81*cast
 
-/-- Every compatible suffix has two different compatible extensions at some later digit. -/
-theorem eventually_branches (x : State) (hx : Valid x) :
-    ∃ y, Reach x y ∧ ∃ a b, a≠b ∧ Legal y a ∧ Legal y b := by
-  generalize hm : (measure x).natAbs = m
-  induction m using Nat.strong_induction_on generalizing x with
-  | h m ih =>
-    rcases choices (x.q%10) (Nat.mod_lt _ (by decide)) with ⟨a,b,hab,ha,hb,hA,hB⟩ | ⟨_,h5,he⟩
-    · exact ⟨x,.refl,a,b,hab,⟨ha,by rwa [total_mod hx]⟩,⟨hb,by rwa [total_mod hx]⟩⟩
-    · have h4 : total x 5%10=4 := (total_mod hx 5).trans he
-      have e := forced_measure h4
-      have en := congrArg Int.natAbs e
-      rw [Int.natAbs_mul] at en
-      have pos : measure x ≠ 0 := by
-        intro h0
-        have hp := hx.2.1
-        unfold measure at h0
-        omega
-      have lt : (measure (extend x 5)).natAbs < m := by
-        change 10*(measure (extend x 5)).natAbs=(measure x).natAbs at en
-        have := Int.natAbs_ne_zero.mpr pos
-        omega
-      obtain ⟨y,hy,hs⟩ := ih _ lt (extend x 5) (valid_extend hx 5) rfl
-      exact ⟨y,(Reach.step (.refl : Reach x x) 5 ⟨h5,by rw [h4]; decide⟩).trans hy,hs⟩
 end SquareDigits
 
 namespace SquareDigits
@@ -245,40 +222,10 @@ def Good (x : State) : Prop := Valid x ∧ Clean x.p x.r ∧ Clean x.p x.s
 lemma good_step {x : State} (hx : Good x) {d : ℕ} (h : Legal x d) : Good (extend x d) :=
   ⟨valid_extend hx.1 _,clean_push hx.2.1 h.1,clean_push hx.2.2 h.2⟩
 
-theorem reach_good {x y : State} (hx : Good x) (h : Reach x y) : Good y := by
-  induction h with
-  | refl => exact hx
-  | step _ _ hd ih => exact good_step ih hd
-
-lemma start_good : Good ⟨1000,441,481,194⟩ := by
-  refine ⟨⟨by decide,by decide,by decide,by decide,21,2,0,by decide,by decide⟩,?_,?_⟩ <;>
-    unfold Clean <;> decide
-
 private lemma has_child (x : State) (h : Valid x) : ∃ d, Legal x d := by
   rcases choices (x.q%10) (Nat.mod_lt _ (by decide)) with ⟨a,b,_,ha,_,hA,_⟩ | ⟨_,h5,he⟩
   · exact ⟨a,ha,by rwa [total_mod h]⟩
   · exact ⟨5,h5,by rw [total_mod h,he]; decide⟩
-
-theorem arbitrarily_long (x : State) (hx : Good x) (j : ℕ) :
-    ∃ y, Reach x y ∧ Good y ∧ y.p = x.p*10^j := by
-  induction j with
-  | zero => exact ⟨x,.refl,hx,by simp⟩
-  | succ j ih =>
-    obtain ⟨y,hr,hy,he⟩ := ih
-    obtain ⟨d,hd⟩ := has_child y hy.1
-    exact ⟨extend y d,hr.step d hd,good_step hy hd,by change 10*y.p= _; rw [he,pow_succ]; ring⟩
-
-/-- These are simultaneous square and fourth-power residues of an ordinary integer. -/
-theorem actual_roots (x : State) (hx : Good x) : ∃ w : ℤ,
-    w^2 % (x.p:ℤ)=(x.r:ℤ) ∧ w^4 % (x.p:ℤ)=(x.s:ℤ) := by
-  obtain ⟨w,t,u,_,he⟩ := hx.1.2.2.2.2
-  have q := congrArg (fun v : ℕ => (v:ℤ)) hx.1.2.2.2.1
-  push_cast at q
-  have hr : (x.r:ℤ) % (x.p:ℤ) = (x.r:ℤ) := Int.emod_eq_of_lt (by positivity) (by exact_mod_cast hx.2.1.2.1)
-  have hs : (x.s:ℤ) % (x.p:ℤ) = (x.s:ℤ) := Int.emod_eq_of_lt (by positivity) (by exact_mod_cast hx.2.2.2.1)
-  refine ⟨w,by rw [he,Int.add_mul_emod_self_left,hr],?_⟩
-  rw [show w^4 = (w^2)^2 by ring,he,show ((x.r:ℤ)+x.p*u)^2=(x.r:ℤ)^2+(x.p:ℤ)*(2*x.r*u+x.p*u^2) by ring,
-    Int.add_mul_emod_self_left,q,Int.add_mul_emod_self_left,hs]
 
 end SquareDigits
 
