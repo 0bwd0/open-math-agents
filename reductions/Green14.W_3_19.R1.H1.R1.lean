@@ -6,6 +6,10 @@ import Mathlib.Data.Finset.Powerset
 /-!
 # Single-point extensions of extremal red sets on 348 sites
 
+This refinement of the central interval argument in PR 2262 is by @er3s56.
+The underlying value was computed by Ahmed, Kullmann, and Snevily
+(arXiv:1102.5433, §3.1).
+
 The parent step has a red site within distance two of the center of a
 349-site interval. Both tests below use only the prefix indexed from 0 to 347.
 
