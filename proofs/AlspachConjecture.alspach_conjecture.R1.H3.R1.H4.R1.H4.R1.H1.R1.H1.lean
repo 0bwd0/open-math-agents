@@ -2217,31 +2217,6 @@ theorem count_covered_eq_coverage (C : Family V) (e : Sym2 V) :
     · rw [if_neg h, count_eq_zero_of_notMem h]
 
 open Classical in
-theorem realizes_off_matching (I : (completeGraph V).Subgraph) (P : Family V)
-    (full : covered P + I.spanningCoe.edgeFinset.val = allEdges V) :
-    ∃ D : Multiset (SimpleGraph.Cycle (completeGraph V \ I.spanningCoe)),
-      IsCycleDecomposition _ D ∧ lengths D = lengths P := by
-  classical
-  apply realize_packing P
-  intro e
-  have h := congrArg (count e) full
-  rw [count_add,count_covered_eq_coverage] at h
-  induction e using Sym2.ind with
-  | h a b =>
-    rw [full_count] at h
-    by_cases hi : I.Adj a b
-    · have one := nodup_iff_count_eq_one.mp I.spanningCoe.edgeFinset.nodup _
-        (mem_edgeFinset.mpr hi : s(a,b) ∈ I.spanningCoe.edgeFinset)
-      change coverage P s(a,b) = if a ≠ b ∧ ¬ I.Adj a b then 1 else 0
-      rw [if_neg (fun hh => hh.2 hi)]
-      rw [one,if_neg (I.adj_sub hi)] at h
-      omega
-    · have zero := count_eq_zero_of_notMem (show s(a,b) ∉ I.spanningCoe.edgeFinset.val from
-        fun hm => hi (mem_edgeFinset.mp hm))
-      change coverage P s(a,b) = if a ≠ b ∧ ¬ I.Adj a b then 1 else 0
-      rw [zero,add_zero] at h
-      by_cases eq : a = b <;> simpa [eq,hi] using h
-
 open Classical in
 theorem matching_complement_edges (I : (completeGraph V).Subgraph) :
     (completeGraph V \ I.spanningCoe).edgeFinset.val + I.spanningCoe.edgeFinset.val = allEdges V := by
@@ -2299,9 +2274,6 @@ def Realizes (n : ℕ) (a : Multiset ℕ) : Prop :=
     ∃ C : Multiset (Cycle (completeGraph (Fin n) \ I.spanningCoe)),
       IsCycleDecomposition _ C ∧ lengths C = a)
 
-def AlspachHolds (n : ℕ) : Prop :=
-  ∀ a : Multiset ℕ, (∀ x ∈ a, 3 ≤ x ∧ x ≤ n) → a.sum = edgeBudget n → Realizes n a
-
 structure IsAncestorList (n : ℕ) (a : Multiset ℕ) : Prop where
   bounds : ∀ x ∈ a, 3 ≤ x ∧ x ≤ n
   total : a.sum = edgeBudget n
@@ -2314,31 +2286,6 @@ structure IsAncestorList (n : ℕ) (a : Multiset ℕ) : Prop where
 
 def middleSum (n : ℕ) (a : Multiset ℕ) :=
   (a.filter (fun x => 6 ≤ x ∧ x < n)).sum
-
-theorem sum_by_length {n : ℕ} (hn : 6 ≤ n) (a : Multiset ℕ)
-    (hb : ∀ x ∈ a, 3 ≤ x ∧ x ≤ n) :
-    a.sum = 3*a.count 3 + 4*a.count 4 + 5*a.count 5 + middleSum n a + n*a.count n := by
-  induction a using Multiset.induction_on with
-  | empty => simp [middleSum]
-  | cons x a ih =>
-    have h := hb x (by simp)
-    have hsum := ih (fun y hy => hb y (by simp [hy]))
-    simp only [Multiset.sum_cons, middleSum, Multiset.filter_cons,
-      Multiset.count_cons] at *
-    split_ifs <;> simp_all only [Multiset.sum_add, Multiset.sum_singleton, Multiset.sum_zero, Nat.zero_add, Nat.mul_add, Nat.mul_one,
-      Nat.add_zero] <;> omega
-
-theorem middleSum_le {n : ℕ} {a : Multiset ℕ} (ha : IsAncestorList n a)
-    {d : ℕ} (hd : ∀ x ∈ a, 6 ≤ x → x < n → x ≤ d) : middleSum n a ≤ d := by
-  let s := a.filter (fun x => 6 ≤ x ∧ x < n)
-  have hs : s.card ≤ 1 := ha.middle
-  change s.sum ≤ d
-  rcases Nat.eq_zero_or_pos s.card with h | h
-  · simp [Multiset.card_eq_zero.mp h]
-  · obtain ⟨x, hx⟩ := Multiset.card_eq_one.mp (show s.card = 1 by omega)
-    have hm : x ∈ s := by simp [hx]
-    obtain ⟨hm, hl, hu⟩ := Multiset.mem_filter.mp hm
-    simpa [hx] using hd x hm hl hu
 
 end BHP
 end
@@ -2401,14 +2348,6 @@ theorem extract_cycle {C : Multiset (Cycle G)} {a : Multiset ℕ} {k : ℕ}
   simpa only [lengths, Multiset.map_cons, hk, Multiset.singleton_add, add_comm a] using hl
 
 open Classical in
-theorem coverage_after_removal [Fintype V] [DecidableEq V] [DecidableRel G.Adj]
-    {c : Cycle G} {D : Multiset (Cycle G)} (hc : IsCycleDecomposition G (c ::ₘ D))
-    {e : Sym2 V} (he : e ∈ G.edgeSet) : coverage D e = if e ∈ c.edges then 0 else 1 := by
-  classical
-  have h := (decomposition_iff_coverage _).mp hc e (mem_edgeFinset.mpr he)
-  by_cases hmem : e ∈ c.edges <;> simp only [coverage, Multiset.filter_cons, hmem, if_true, if_false, Multiset.card_add,
-    Multiset.card_singleton, Multiset.card_zero] at h ⊢ <;> omega
-
 def cyclicVertex (c : Cycle G) {m : ℕ} (hm : c.length = m) : Fin m ↪ V where
   toFun i := c.walk.getVert i
   inj' := by
@@ -2442,39 +2381,6 @@ theorem cyclic_edges (c : Cycle G) {m : ℕ} [NeZero m] (hm : c.length = m) (e :
       exact ⟨⟨j,hl ▸ hj⟩,by rwa [cyclic_succ]⟩
     · rintro ⟨i,hi⟩
       exact ⟨i.val,hl ▸ i.isLt,by rwa [cyclic_succ] at hi⟩
-
-theorem hamilton_orientation [Fintype V] (c : Cycle G) (hm : c.length = Fintype.card V) :
-    ∃ σ : Equiv.Perm V, (∀ u, σ (σ u) ≠ u) ∧
-      ∀ e, e ∈ c.edges ↔ ∃ u, s(u,σ u) = e := by
-  classical
-  let m := Fintype.card V
-  have h3 : 3 ≤ m := by change 3 ≤ Fintype.card V; rw [← hm]; exact c.isCycle.three_le_length
-  let : NeZero m := ⟨by omega⟩
-  let f := cyclicVertex c (m := m) hm
-  let q : Fin m ≃ V := Equiv.ofBijective f ((Fintype.bijective_iff_injective_and_card f).mpr
-    ⟨f.injective,Fintype.card_fin m⟩)
-  let σ := (q.symm.trans (finRotate m)).trans q
-  have hs (i : Fin m) : σ (q i) = q (i+1) := by simp [σ,finRotate_apply]
-  refine ⟨σ,?_,?_⟩
-  · intro u
-    obtain ⟨i,rfl⟩ := q.surjective u
-    rw [hs,hs]
-    intro he
-    have hn : (1+1 : Fin m) = 0 := by
-      have := q.injective he
-      rwa [add_assoc, add_eq_left] at this
-    have hone : (1 : Fin m).val = 1 := Nat.mod_eq_of_lt (show 1 < m by omega)
-    have ht := congrArg Fin.val hn
-    rw [Fin.val_add,hone,Nat.mod_eq_of_lt (show 1+1 < m by omega)] at ht
-    exact (by decide : (2 : ℕ) ≠ 0) ht
-  · intro e
-    rw [cyclic_edges c hm]
-    constructor
-    · rintro ⟨i,hi⟩
-      exact ⟨q i,by rwa [hs]⟩
-    · rintro ⟨u,hu⟩
-      obtain ⟨i,rfl⟩ := q.surjective u
-      exact ⟨i,by rwa [hs] at hu⟩
 
 end BHP
 end
