@@ -290,7 +290,9 @@ theorem determinant_test {F ι : Type*} [Field F] [NeZero (2 : F)] [Fintype ι]
       change (∑ i,a i*(q v*u i-B u v*v i)^2) = _
       change _ = (q v)^2*(∑ i,a i*(u i)^2) -
         (2*(q v)*(B u v))*(∑ i,a i*u i*v i)+(B u v)^2*(∑ i,a i*(v i)^2)
-      rw [Finset.mul_sum,Finset.mul_sum,Finset.mul_sum,← Finset.sum_sub_distrib,
+      rw [Finset.mul_sum Finset.univ (fun i => a i*(u i)^2) ((q v)^2),
+        Finset.mul_sum Finset.univ (fun i => a i*u i*v i) (2*q v*B u v),
+        Finset.mul_sum Finset.univ (fun i => a i*(v i)^2) ((B u v)^2),← Finset.sum_sub_distrib,
         ← Finset.sum_add_distrib]
       apply Finset.sum_congr rfl
       intro i _
@@ -306,7 +308,8 @@ theorem determinant_test {F ι : Type*} [Field F] [NeZero (2 : F)] [Fintype ι]
       linear_combination -(q v)*h
     · calc
         B U V = (w*q v)*(∑ i,a i*u i*v i) - (w*B u v)*(∑ i,a i*(v i)^2) := by
-          rw [Finset.mul_sum,Finset.mul_sum,← Finset.sum_sub_distrib]
+          rw [Finset.mul_sum Finset.univ (fun i => a i*u i*v i) (w*q v),
+            Finset.mul_sum Finset.univ (fun i => a i*(v i)^2) (w*B u v),← Finset.sum_sub_distrib]
           apply Finset.sum_congr rfl
           intro i _
           dsimp only [U,V]
@@ -314,11 +317,29 @@ theorem determinant_test {F ι : Type*} [Field F] [NeZero (2 : F)] [Fintype ι]
         _ = 0 := by change (w*q v)*B u v-(w*B u v)*q v=0; ring
 
 
+/-- For the nine-square form the polynomial obstruction already fails with
+imaginary coordinates in a fixed two-dimensional subspace. -/
+theorem nine_squares_example {R : Type*} [CommRing R] [Nontrivial R] (T : Fin 8 → R) :
+    ∃ U V : Fin 9 → R, V ≠ 0 ∧ (∀ i, 2 ≤ i.val → V i = 0) ∧
+      (∑ i,(U i)^2) = (1+∑ j,(T j)^2)*(∑ i,(V i)^2) ∧ (∑ i,U i*V i)=0 := by
+  let t := T 0
+  let U : Fin 9 → R := ![-t*T 1,T 1,T 2-t*T 3,t*T 2+T 3,T 4-t*T 5,t*T 4+T 5,
+    T 6-t*T 7,t*T 6+T 7,1+t^2]
+  let V : Fin 9 → R := ![1,t,0,0,0,0,0,0,0]
+  refine ⟨U,V,fun h => one_ne_zero (congrFun h 0),?_,?_,?_⟩
+  · intro i hi
+    fin_cases i <;> norm_num [V] at *
+  · simp [U,V,t,Fin.sum_univ_succ]
+    <;> ring
+  · simp [U,V,t,Fin.sum_univ_succ]
+    <;> ring
+
+
 /-- The rational function field of the affine chart is countable. -/
 theorem countable_mvPolynomial_fin (n : ℕ) (K : Type*) [Field K] [Countable K] :
     Countable (MvPolynomial (Fin n) K) := by
   have h : Cardinal.mk (MvPolynomial (Fin n) K) ≤ Cardinal.aleph0 := by
-    refine MvPolynomial.cardinalMk_le_max.trans ?_
+    refine (MvPolynomial.cardinalMk_le_max (σ := Fin n) (R := K)).trans ?_
     simp [Cardinal.mk_le_aleph0]
   exact Cardinal.mk_le_aleph0_iff.mp h
 
@@ -659,11 +680,12 @@ theorem main : H1 → H2 → H3 → OMA.R_KaplanskyUInvariant_u_invariant_values
         simp only [δ,p,map_add,map_sum,map_mul,map_pow,hC,map_inv₀]
         rw [← mul_assoc,mul_neg,mul_inv_cancel₀ hb8,neg_one_mul]
       obtain ⟨hr,hi⟩ := (split_form (fun i => algebraMap K L (a i)) δ x).mp hx
-      obtain ⟨hU,hV⟩ := clear_pair (fun i => (MvPolynomial.C (a i) : R))
+      obtain ⟨hU,hV⟩ := clear_pair (R := R) (F := L) (fun i => (MvPolynomial.C (a i) : R))
         (MvPolynomial.C (b 8)) p hfirst (fun i => (x i).re) (fun i => (x i).im) (by
-          simp only [hC]
+          change algebraMap K L (b 8)*(∑ i,algebraMap K L (a i)*(x i).re^2) =
+            algebraMap R L p*(∑ i,algebraMap K L (a i)*(x i).im^2)
           linear_combination (algebraMap K L (b 8))*hr -
-            (∑ i,algebraMap K L (a i)*(x i).im^2)*hd) (by simpa only [hC] using hi)
+            (∑ i,algebraMap K L (a i)*(x i).im^2)*hd) hi
       funext i
       exact QuadraticAlgebra.ext (congrFun hU i) (congrFun hV i)
     · intro c hc u hu T hT
