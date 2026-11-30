@@ -59,7 +59,9 @@ theorem solution : type_of% @OMA.S_oeis_a346212.main := by
       omega
     · rw [abs_of_nonpos (sub_nonpos.mpr h)]
       omega
-  · refine ⟨5, by decide, (by decide), (by decide), ?_⟩
+  · refine ⟨5, by decide, Nat.prime_five.squarefree,
+      (Nat.squarefree_mul (by norm_num : Nat.Coprime 2 3)).2
+        ⟨Nat.squarefree_two, Nat.prime_three.squarefree⟩, ?_⟩
     have h5 : K 5 = 5 := eq_of_prime_factor (by decide) (by decide) (by decide)
     have h6 : K 6 = 3 := eq_of_prime_factor (by decide) (by decide) (by decide)
     change |(K 6 : ℤ) - K 5| = 2
