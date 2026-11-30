@@ -45,3 +45,5 @@ theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H2_R1_H3_R3_H2_R1_H2_R3.H2 
     (P.filter pred).card ≤ ∑ p ∈ P.filter pred, (1 + p ^ e p).factorization 3 := hcard
     _ ≤ ∑ p ∈ P, (1 + p ^ e p).factorization 3 := hsum
     _ = (∏ p ∈ P, (1 + p ^ e p)).factorization 3 := hprod
+
+-- retrigger check
