@@ -252,6 +252,97 @@ theorem summand_prime_power {n x y z g A B q : ℕ} (hn : 1 ≤ n) (hx : 0 < x)
   have := Nat.le_of_dvd (by omega : 0 < u-1) hdiv
   omega
 
+private theorem no_seventh_plus_one {b d : ℕ} (he : b^7+1=9*d^8) : False := by
+  have hpos : 0 < d := by
+    by_contra h
+    simp [show d=0 by omega] at he
+  by_cases hd : d%2=1
+  · have table : ∀ i j : Fin 16, (j.val%2=1) →
+        ((i.val^7)%16+1)%16 ≠ (9*((j.val^8)%16))%16 := by decide +kernel
+    have hm := congrArg (·%16) he
+    change (b^7+1)%16=(9*d^8)%16 at hm
+    rw [Nat.add_mod,Nat.mul_mod,Nat.pow_mod b,Nat.pow_mod d] at hm
+    exact table ⟨b%16,by omega⟩ ⟨d%16,by omega⟩ (by change d%16%2=1; omega) (by simpa using hm)
+  let t := 3*d^4
+  have ht : 3 ≤ t := by
+    have hp := Nat.pow_pos hpos (n:=4)
+    dsimp [t]; omega
+  have te : t%2=0 := by
+    dsimp [t]
+    rw [Nat.mul_mod,Nat.pow_mod d]
+    simp [show d%2=0 by omega]
+  let a := t-1
+  have at1 : a+1=t := by dsimp [a]; omega
+  have oa : Odd a := ⟨a/2, by omega⟩
+  have hc : a.Coprime (t+1) := by
+    rw [show t+1=a+2 by omega]
+    exact Nat.coprime_self_add_right.mpr oa.coprime_two_right
+  have sq : t^2=9*d^8 := by dsimp [t]; ring
+  have pr : a*(t+1)=b^7 := by
+    have key : a*(t+1)+1=t^2 := by rw [←at1]; ring
+    omega
+  have unit1 : IsUnit (gcd a (t+1)) := by rw [gcd_eq_nat_gcd,hc.gcd_eq_one]; exact isUnit_one
+  have unit2 : IsUnit (gcd (t+1) a) := by rw [gcd_comm]; exact unit1
+  obtain ⟨w,hw⟩ := exists_eq_pow_of_mul_eq_pow unit1 pr
+  obtain ⟨v,hv⟩ := exists_eq_pow_of_mul_eq_pow unit2 ((Nat.mul_comm (t+1) a).trans pr)
+  have hwpos : 1 ≤ w := by
+    by_contra h
+    simp [show w=0 by omega] at hw
+    omega
+  have hvw : w+1 ≤ v := by
+    by_contra h
+    have := Nat.pow_le_pow_left (by omega : v ≤ w) 7
+    omega
+  obtain ⟨l,hl⟩ := Nat.exists_eq_add_of_le hwpos
+  have gap : w^7+3 ≤ (w+1)^7 := by rw [hl]; ring_nf; omega
+  have := Nat.pow_le_pow_left hvw 7
+  omega
+
+/-- At index six, a normalized sum with 3-adic valuation two still gives the conjectured bound. -/
+theorem even_six_three {x y z g A B : ℕ} (hx : 0 < x) (hg : 0 < g) (hA : 0 < A) (hB : 0 < B)
+    (hab : A.Coprime B) (h1 : x^6=A*g) (h2 : y^7=B*g) (h3 : z^8=(A+B)*g)
+    (hval : (A+B).factorization 3=2) : 2^21*3^8 ≤ x := by
+  have hp : Nat.Prime 3 := by decide
+  have hpc : 3 ∣ A+B := by
+    by_contra h
+    have := Nat.factorization_eq_zero_of_not_dvd h
+    omega
+  obtain ⟨t,j,hj,ht,hdiv⟩ := denominator_valuation (n:=6) (by decide) hx hg hA hB hab h1 h2 h3 hp hpc
+  rw [hval] at ht
+  have ht3 : 3 ≤ t := by omega
+  have dvs : 3^21 ∣ x := dvd_trans (pow_dvd_pow (3:ℕ) (show 21 ≤ (6+1)*t by omega)) hdiv
+  obtain ⟨u,hu⟩ := dvs
+  by_cases hu2 : 2 ≤ u
+  · have hh := Nat.mul_le_mul_left (3^21) hu2
+    rw [hu]
+    exact (by decide : 2^21*3^8 ≤ 3^21*2).trans hh
+  have x3 : x = 3^21 := by
+    have : u=1 := by
+      by_contra hz
+      have h0 : u=0 := by omega
+      simp [h0] at hu
+      omega
+    simpa [this] using hu
+  have hqa : ¬3 ∣ A := fun h => Nat.not_coprime_of_dvd_of_dvd hp.one_lt h hpc (Nat.coprime_self_add_right.mpr hab)
+  have hqb : ¬3 ∣ B := fun h => Nat.not_coprime_of_dvd_of_dvd hp.one_lt h hpc (Nat.coprime_add_self_right.mpr hab.symm)
+  have hC : 0 < A+B := by omega
+  have fx := congrArg (fun m : ℕ => m.factorization 3) h1
+  have fy := congrArg (fun m : ℕ => m.factorization 3) h2
+  have fz := congrArg (fun m : ℕ => m.factorization 3) h3
+  simp only [x3,Nat.factorization_pow, Nat.factorization_mul hA.ne' hg.ne',
+    Nat.factorization_mul hB.ne' hg.ne', Nat.factorization_mul hC.ne' hg.ne',
+    Finsupp.add_apply, Finsupp.smul_apply, smul_eq_mul,hp.factorization_self,
+    Nat.factorization_eq_zero_of_not_dvd hqa,Nat.factorization_eq_zero_of_not_dvd hqb,hval,zero_add] at fx fy fz
+  have hypos : 0 < y := by by_contra h; simp [show y=0 by omega] at h2; omega
+  have hzpos : 0 < z := by by_contra h; simp [show z=0 by omega] at h3; omega
+  obtain ⟨b,hby⟩ := (hp.pow_dvd_iff_le_factorization hypos.ne').mpr (show 18 ≤ y.factorization 3 by omega)
+  obtain ⟨d,hdz⟩ := (hp.pow_dvd_iff_le_factorization hzpos.ne').mpr (show 16 ≤ z.factorization 3 by omega)
+  have total : x^6+y^7=z^8 := by rw [h1,h2,←Nat.add_mul,←h3]
+  rw [x3,hby,hdz,mul_pow,mul_pow] at total
+  norm_num at total
+  exfalso
+  exact no_seventh_plus_one (b:=b) (d:=d) (by omega)
+
 /-- For even n the normalized numerator A has even valuation at each prime. -/
 theorem numerator_even {n x z g A B p : ℕ} (he : n % 2 = 0)
     (hg : 0 < g) (hA : 0 < A) (hab : A.Coprime B)
@@ -283,7 +374,7 @@ def H1 : Prop := ∀ n x y z g A B : ℕ, 4 < n → n % 2 = 1 →
     2^((n+1)^2/2) ≤ x
 
 /-- Even indices. Both normalized outer terms have even prime exponents.
-Most odd primes of exponent two in the normalized sum, and a simultaneous
+All odd primes of exponent two in the normalized sum, and a simultaneous
 exponent two at 2 and exponent one at an odd prime of B, are excluded. -/
 def H2 : Prop := ∀ n x y z g A B : ℕ, 4 < n → n % 2 = 0 →
     0 < x → 0 < y → 0 < z → 0 < g → 0 < A → 0 < B → A.Coprime B →
@@ -291,7 +382,7 @@ def H2 : Prop := ∀ n x y z g A B : ℕ, 4 < n → n % 2 = 0 →
     (∀ p : ℕ, p.Prime → p ∣ A → A.factorization p % 2 = 0) →
     (∀ p : ℕ, p.Prime → p ∣ A+B →
       (A+B).factorization p % 2 = 0 ∧
-      (3 ≤ p → (8 ≤ n ∨ 5 ≤ p) → (A+B).factorization p ≠ 2)) →
+      (3 ≤ p → (A+B).factorization p ≠ 2)) →
     ((A+B).factorization 2 = 2 → ∀ q : ℕ, q.Prime → 2 ≠ q → B.factorization q ≠ 1) →
     2^(n*(n+1)/2)*3^(n+2) ≤ x
 
@@ -336,10 +427,17 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a302174.main := by
       constructor
       · have hm := congrArg (· % 2) hv
         simpa [Nat.add_mod, Nat.mul_mod, he] using hm
-      · intro hp3 hs htwo
+      · intro hp3 htwo
         rw [htwo] at hv
-        exact (Nat.not_le_of_gt hbad) (even_local_bound
-          (by omega) he hp3 hs hv (Nat.le_of_dvd hx hd))
+        by_cases hs : 8 ≤ n ∨ 5 ≤ p
+        · exact (Nat.not_le_of_gt hbad) (even_local_bound
+            (by omega) he hp3 hs hv (Nat.le_of_dvd hx hd))
+        · have hn6 : n = 6 := by omega
+          have hp4 : p ≠ 4 := by rintro rfl; exact (by decide : ¬Nat.Prime 4) hp
+          have hp' : p = 3 := by omega
+          subst n
+          subst p
+          exact (Nat.not_le_of_gt hbad) (even_six_three hx hg hA hB hab h1 h2 h3 htwo)
     · intro htwo q hq hne hone
       have hd2 : 2 ∣ A+B := by
         by_contra h
