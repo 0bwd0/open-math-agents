@@ -12,6 +12,11 @@ namespace OMA.R_oeis_a218867_R2
 
 open OMA.S_oeis_a218867
 
+private theorem indexPrimes {a : ℕ} (ha : (6 * a + 1).Prime ∧ (6 * a + 5).Prime) :
+    (6 * a + 5).Prime ∧ (6 * a + 5 - 4).Prime := by
+  have h : 6 * a + 5 - 4 = 6 * a + 1 := by omega
+  exact ⟨ha.2, h ▸ ha.1⟩
+
 /-- Weighted sum representations for the five sum residues. The second clause
 allows the exceptional starting prime `q = 3`. -/
 def H1 : Prop :=
@@ -25,11 +30,6 @@ def H1 : Prop :=
 def H2 : Prop :=
   let CousinIndex := fun a : ℕ => (6 * a + 1).Prime ∧ (6 * a + 5).Prime
   ∀ m : ℕ, 8333 ≤ m → ∃ a : ℕ, CousinIndex a ∧ CousinIndex (a + m) ∧ 2 * a ≤ m
-
-private theorem indexPrimes {a : ℕ} (ha : (6 * a + 1).Prime ∧ (6 * a + 5).Prime) :
-    (6 * a + 5).Prime ∧ (6 * a + 5 - 4).Prime := by
-  have h : 6 * a + 5 - 4 = 6 * a + 1 := by omega
-  exact ⟨ha.2, h ▸ ha.1⟩
 
 theorem main : H1 → H2 → type_of% @OMA.S_oeis_a218867.main := by
   intro hs hd n hn he
