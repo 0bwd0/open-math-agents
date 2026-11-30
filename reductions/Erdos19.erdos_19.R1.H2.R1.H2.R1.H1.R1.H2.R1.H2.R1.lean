@@ -24,7 +24,7 @@ def H1 : Prop :=
     2 ≤ s → (∀ X∈K,∀ Y∈K,X≠Y → (X∩Y).card≤1) → F⊆K →
     A∈K → B∈K → C∈K → D∈K → E∈K →
     A≠B → A≠C → A≠D → A≠E → B≠C → B≠D → B≠E → C≠D → C≠E → D≠E →
-    A.card≤s → B.card≤s → C.card≤s → D.card≤s → E.card≤s →
+    A.card ≤ s → B.card ≤ s → C.card ≤ s → D.card ≤ s → E.card ≤ s →
     Disjoint A B → Disjoint B C → Disjoint C D → Disjoint D E → Disjoint E A →
     ¬ Disjoint A C → ¬ Disjoint A D → ¬ Disjoint B D → ¬ Disjoint B E → ¬ Disjoint C E →
     (∀ X∈F, X≠A ∧ X≠B ∧ X≠C ∧ X≠D ∧ X≠E) →
@@ -51,7 +51,7 @@ def H2 : Prop :=
     (¬ Disjoint (L k) (L i) ∧ ¬ Disjoint (L k) (L j) ∧ ¬ Disjoint (L k) (R i) ∧ ¬ Disjoint (L k) (R j)))) →
     s=max x.card (max (R i).card (max (L i).card (max (L j).card (R j).card))) →
     F=U.erase x ∪ ((univ : Finset (Fin m)).filter fun k => ∃ y∈U,y≠x ∧ Disjoint y (R k)).image L →
-    F.card≤s*(s-1) → (F.filter fun A => A.card≤3).card≤5 → (F.filter fun A => A.card≤4).card≤5*(s-2) →
+    F.card ≤ s*(s-1) → (F.filter fun A => A.card≤3).card≤5 → (F.filter fun A => A.card≤4).card≤5*(s-2) →
     ∃ l v : Fin (m+1) → Finset (Fin n),(∀ t,l t∈K) ∧ (∀ t,v t∈K) ∧ Function.Injective l ∧
     Function.Injective v ∧ (∀ a b,l a≠v b) ∧ ∀ t,Disjoint (l t) (v t)
 
@@ -60,7 +60,7 @@ lemma pattern_bounds (s N N3 N4 f0 f1 f2 q : ℕ) (hs : 2 ≤ s)
     (hN : N=f0+f1+f2) (hp : 5*f0+2*f1≤5*(s-2)^2)
     (h1 : f1+q≤5*(s-2)) (h2 : f2≤q) (h5 : f2≤5)
     (h3 : N3≤f2) (h4 : N4≤f1+f2) :
-    N≤s*(s-1) ∧ N3≤5 ∧ N4≤5*(s-2) := by
+    N ≤ s*(s-1) ∧ N3≤5 ∧ N4≤5*(s-2) := by
   let t := s-2
   have hst : s=t+2 := by dsimp [t]; omega
   have he : s*(s-1)=t^2+3*t+2 := by
@@ -83,14 +83,14 @@ theorem main : H1 → H2 → OMA.R_Erdos19_erdos_19_R1_H2_R1_H2_R1_H1_R1_H2_R1.H
   have hxK := sub hx
   have xRi : Disjoint x (R i) := (unique x hx).1.mpr rfl
   have xRj : Disjoint x (R j) := (unique x hx).2.mpr rfl
-  have hxs : x.card≤s := le_max_left _ _
-  have hrs : r≤s := (size x hxK).trans hxs
-  have hs : 2≤s := by omega
-  have riS : (R i).card≤s := (le_max_left _ _).trans (le_max_right _ _)
-  have liS : (L i).card≤s := (le_max_left _ _).trans ((le_max_right _ _).trans (le_max_right _ _))
-  have ljS : (L j).card≤s := (le_max_left _ _).trans ((le_max_right _ _).trans
+  have hxs : x.card ≤ s := le_max_left _ _
+  have hrs : r ≤ s := (size x hxK).trans hxs
+  have hs : 2 ≤ s := by omega
+  have riS : (R i).card ≤ s := (le_max_left _ _).trans (le_max_right _ _)
+  have liS : (L i).card ≤ s := (le_max_left _ _).trans ((le_max_right _ _).trans (le_max_right _ _))
+  have ljS : (L j).card ≤ s := (le_max_left _ _).trans ((le_max_right _ _).trans
     ((le_max_right _ _).trans (le_max_right _ _)))
-  have rjS : (R j).card≤s := (le_max_right _ _).trans ((le_max_right _ _).trans
+  have rjS : (R j).card ≤ s := (le_max_right _ _).trans ((le_max_right _ _).trans
     ((le_max_right _ _).trans (le_max_right _ _)))
   have qinfo (k : Fin m) (hk : ∃ y∈U,y≠x ∧ Disjoint y (R k)) :
       k≠i ∧ k≠j ∧ (¬ Disjoint (L k) (L i) ∧ ¬ Disjoint (L k) (L j) ∧
