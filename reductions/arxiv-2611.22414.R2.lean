@@ -4,7 +4,8 @@ import OMAStatements.S_arxiv_2611_22414
 A reduction of Jiahua Tian's Conjecture E via the spherical Barnes integral.
 The first step is a Gaussian/Wishart identity. The second concerns a concrete
 ordinary integral in spectral coordinates and contains no random matrices.
-The bridge counts all vanishing cross-ladder Gamma factors, proves positivity
+The bridge evaluates the confluent reciprocal-factorial determinant, converts the
+spectral Gamma density by reflection, counts vanishing cross-ladder factors, proves positivity
 of the remaining coefficient, and proves the one-sided Tauberian theorem, including zero
 limits, by polynomial approximation and proves the occupation cutoff by exchange.
 For a single rectangular matrix the small-ball result follows unconditionally.
@@ -762,6 +763,111 @@ private theorem one_factor_normalized_laplace (d : Fin 2 → ℕ) (m : Fin 2)
   simpa only [neg_div] using one_factor_laplace_limit d
 
 
+/-- The reflection formula converts the Gamma interaction to the meromorphic tangent
+formula. Mathlib's values on zero denominators agree as well. -/
+private theorem pairWeight_eq (z : ℂ) :
+    -z * Complex.tan (Real.pi * z) =
+    (Complex.Gamma (z + 1/2) / Complex.Gamma z) *
+    (Complex.Gamma (-z + 1/2) / Complex.Gamma (-z)) := by
+  by_cases hz : z = 0
+  · simp [hz, Complex.Gamma_zero]
+  have hnum := Complex.Gamma_mul_Gamma_one_sub (z + 1/2)
+  rw [show (1 : ℂ) - (z + 1/2) = -z + 1/2 by ring,
+    show (Real.pi : ℂ) * (z + 1/2) = (Real.pi : ℂ)*z + (Real.pi : ℂ)/2 by ring,
+    Complex.sin_add_pi_div_two] at hnum
+  have hrec := Complex.Gamma_add_one (-z) (neg_ne_zero.mpr hz)
+  have href := Complex.Gamma_mul_Gamma_one_sub z
+  rw [show (1 : ℂ) - z = -z + 1 by ring, hrec] at href
+  have hden : Complex.Gamma z * Complex.Gamma (-z) =
+      ((Real.pi : ℂ) / Complex.sin (Real.pi * z)) / (-z) := by
+    apply (eq_div_iff (neg_ne_zero.mpr hz)).mpr
+    calc _ = Complex.Gamma z * (-z * Complex.Gamma (-z)) := by ring
+         _ = _ := href
+  rw [div_mul_div_comm, hnum, hden, Complex.tan_eq_sin_div_cos]
+  have hpi : (Real.pi : ℂ) ≠ 0 := by exact_mod_cast Real.pi_ne_zero
+  by_cases hs : Complex.sin (Real.pi * z) = 0
+  · simp [hs]
+  by_cases hc : Complex.cos (Real.pi * z) = 0
+  · simp [hc]
+  field_simp [hc, hs, hpi, hz]
+
+
+open Polynomial Matrix
+
+
+/-- Translating all nodes preserves the determinant of the matrix of monic falling
+factorials: its evaluation matrix is a Vandermonde times a fixed coefficient matrix. -/
+private theorem translated_falling_det (h m : ℕ) :
+    (Matrix.of (fun i j : Fin h => ((m + (i : ℕ)).descFactorial (j : ℕ) : ℝ))).det =
+    ∏ i : Fin h, ((i : ℕ).factorial : ℝ) := by
+  classical
+  let C : Matrix (Fin h) (Fin h) ℝ := Matrix.of (fun k j => (descPochhammer ℝ (j:ℕ)).coeff (k:ℕ))
+  let V (v : Fin h → ℝ) : Matrix (Fin h) (Fin h) ℝ :=
+    Matrix.of (fun i j => (descPochhammer ℝ (j:ℕ)).eval (v i))
+  have hv (v : Fin h → ℝ) : V v = Matrix.vandermonde v * C := by
+    ext i j
+    change (descPochhammer ℝ (j:ℕ)).eval (v i) = ∑ k : Fin h, v i ^ (k:ℕ) * (descPochhammer ℝ (j:ℕ)).coeff (k:ℕ)
+    rw [Polynomial.eval_eq_sum_range' (n := h) (by simp [descPochhammer_natDegree])]
+    rw [Fin.sum_univ_eq_sum_range (fun k => v i ^ k * (descPochhammer ℝ (j:ℕ)).coeff k)]
+    exact Finset.sum_congr rfl fun _ _ => mul_comm _ _
+  let B (t : ℕ) : Matrix (Fin h) (Fin h) ℝ :=
+    Matrix.of (fun i j => ((t + (i : ℕ)).descFactorial (j:ℕ) : ℝ))
+  have hb (t : ℕ) : B t = V (fun i => (i:ℝ) + t) := by
+    ext i j
+    change ((t + (i:ℕ)).descFactorial (j:ℕ) : ℝ) = (descPochhammer ℝ (j:ℕ)).eval ((i:ℝ) + t)
+    rw [show (i:ℝ) + t = ((t + (i : ℕ) : ℕ) : ℝ) by push_cast; ring, descPochhammer_eval_eq_descFactorial]
+  have hd : (B m).det = (B 0).det := by
+    rw [hb m, hb 0, hv, hv, Matrix.det_mul, Matrix.det_mul]
+    simp
+  have tri : (B 0).IsLowerTriangular := by
+    intro i j hij
+    change i < j at hij
+    change ((0 + (i:ℕ)).descFactorial (j:ℕ) : ℝ) = 0
+    simp [Nat.descFactorial_of_lt hij]
+  change (B m).det = _
+  rw [hd, Matrix.det_of_isLowerTriangular _ tri]
+  exact Finset.prod_congr rfl fun i _ => by simp [B, Nat.descFactorial_self]
+
+/-- The confluent determinant in the coefficient of the top logarithm. A reciprocal
+negative factorial is zero, including the upper-right corner when the shell is wide. -/
+private theorem reciprocal_factorial_det (m h : ℕ) :
+    (Matrix.of (fun i j : Fin h => if (j:ℕ) ≤ m + (i:ℕ) then
+      (((m + (i:ℕ) - (j:ℕ)).factorial : ℝ))⁻¹ else 0)).det =
+    shellVolume (m+h) h := by
+  classical
+  let B : Matrix (Fin h) (Fin h) ℝ := Matrix.of fun i j =>
+    ((m + (i:ℕ)).descFactorial (j:ℕ) : ℝ)
+  have hmat :
+      Matrix.of (fun i j : Fin h => if (j:ℕ) ≤ m + (i:ℕ) then
+        (((m+(i:ℕ)-(j:ℕ)).factorial : ℝ))⁻¹ else 0) =
+      Matrix.of (fun i j : Fin h => (((m+(i:ℕ)).factorial : ℝ))⁻¹ * B i j) := by
+    ext i j
+    simp only [Matrix.of_apply, B]
+    split_ifs with hj
+    · have H := Nat.factorial_mul_descFactorial hj
+      have HC : ((m+(i:ℕ)-(j:ℕ)).factorial : ℝ) *
+          ((m+(i:ℕ)).descFactorial (j:ℕ) : ℝ) = ((m+(i:ℕ)).factorial : ℝ) := by exact_mod_cast H
+      have p1 : ((m+(i:ℕ)).factorial : ℝ) ≠ 0 := by positivity
+      have p2 : ((m+(i:ℕ)-(j:ℕ)).factorial : ℝ) ≠ 0 := by positivity
+      field_simp [p1,p2]
+      linarith
+    · simp [Nat.descFactorial_of_lt (Nat.lt_of_not_ge hj)]
+  rw [hmat, Matrix.det_mul_column]
+  change _ * (Matrix.of (fun i j : Fin h => ((m+(i:ℕ)).descFactorial (j:ℕ) : ℝ))).det = _
+  rw [translated_falling_det, Fin.prod_univ_eq_prod_range (fun i => (((m+i).factorial:ℝ))⁻¹),
+    Fin.prod_univ_eq_prod_range (fun i => (i.factorial:ℝ))]
+  simp only [shellVolume, div_eq_mul_inv, Finset.prod_mul_distrib, Finset.prod_inv_distrib]
+  have hrev : (∏ s ∈ Finset.range h, ((m+h-1-s).factorial:ℝ)) =
+      ∏ s ∈ Finset.range h, ((m+s).factorial:ℝ) := by
+    rw [← Finset.prod_range_reflect (fun s => ((m+s).factorial:ℝ)) h]
+    apply Finset.prod_congr rfl
+    intro s hs
+    have hh := Finset.mem_range.mp hs
+    rw [show m+h-1-s = m+(h-1-s) by omega]
+  rw [hrev]
+  ring
+
+
 /-- Spherical inversion for the radial product of the Wishart factors.
 The ordinate of each contour ranges over the entire real line. -/
 def H1 : Prop :=
@@ -777,7 +883,8 @@ def H1 : Prop :=
       (∏ i, (x : ℂ) ^ z w i * Complex.Gamma (1/2-z w i) *
         ∏ j, Complex.Gamma ((ν j : ℂ)/2 + z w i)) *
       ∏ i, ∏ k ∈ Finset.univ.filter (fun k : Fin n => i < k),
-        -(z w i - z w k) * Complex.tan ((Real.pi : ℂ) * (z w i - z w k))
+        (Complex.Gamma ((z w i - z w k) + 1/2) / Complex.Gamma (z w i - z w k)) *
+        (Complex.Gamma (-(z w i - z w k) + 1/2) / Complex.Gamma (-(z w i - z w k)))
     Real.Gamma (1/2)^n / ((n.factorial : ℝ) * gammaSuperfactorial n) *
       x ^ (-((n : ℝ) * (n+1) / 4)) /
       ((∏ j, ∏ v ∈ Finset.Icc 1 n, Real.Gamma (((ν j : ℝ) + v) / 2)) * (2*Real.pi)^n) *
@@ -792,6 +899,9 @@ def H2 : Prop :=
     let C := occupationCost n ν e
     let μ := shellSize ν L
     let h := n - levelsBelow ν L
+    let m := μ-h
+    let D := (Matrix.of (fun i j : Fin h => if (j:ℕ) ≤ m + (i:ℕ) then
+      (((m + (i:ℕ) - (j:ℕ)).factorial : ℝ))⁻¹ else 0)).det
     let a : ℝ := (C : ℝ)/2
     let Z := ∑ i, ∑ j ∈ Finset.univ.erase i,
       ((Finset.range (e j)).filter (fun l => ν i + e i = ν j + l)).card
@@ -808,7 +918,7 @@ def H2 : Prop :=
         ((∏ j, ∏ v ∈ Finset.Icc 1 n, Real.Gamma (((ν j : ℝ) + v) / 2)) * (2*Real.pi)^n) *
         (∫ w, integrand w).re
     Tendsto (fun t : ℝ => (t ^ a / (Real.log t) ^ Z * B t) /
-      (Real.Gamma (a+1) * (shellVolume μ h * realParticleConstant n C ν e))) atTop (𝓝 1)
+      (Real.Gamma (a+1) * (D * realParticleConstant n C ν e))) atTop (𝓝 1)
 
 theorem main : H1 → H2 → type_of% @OMA.S_arxiv_2611_22414.main := by
   intro hidentity hasymp N hN d hd m hm e he hmin L hlo hhi
@@ -848,16 +958,30 @@ theorem main : H1 → H2 → type_of% @OMA.S_arxiv_2611_22414.main := by
     (shellVolume (shellSize ν L) (n-levelsBelow ν L) * realParticleConstant n C ν e)
   have hA : A ≠ 0 := (mul_pos (Real.Gamma_pos_of_pos (by linarith : 0 < a+1))
     (coefficient_pos he hmin C (shellSize ν L) (n-levelsBelow ν L))).ne'
+  have hlevel : levelsBelow ν (L+1) = levelsBelow ν L + shellSize ν L := by
+    unfold levelsBelow
+    have hpart (j : Fin N) : L+1-ν j = L-ν j + (if ν j ≤ L then 1 else 0) := by
+      split <;> omega
+    simp_rw [hpart]
+    simp [Finset.sum_add_distrib, shellSize]
+  have hh : n - levelsBelow ν L ≤ shellSize ν L := by
+    change n ≤ levelsBelow ν (L+1) at hhi
+    omega
+  have hdet := reciprocal_factorial_det (shellSize ν L - (n - levelsBelow ν L)) (n - levelsBelow ν L)
+  rw [Nat.sub_add_cancel hh] at hdet
   dsimp only at hb
-  rw [hz] at hb
+  rw [hz, hdet] at hb
   have hf := hb.mul_const A
   simp only [one_mul] at hf
   apply hf.congr'
   filter_upwards [eventually_gt_atTop (0 : ℝ)] with t ht
   change (_ / A) * A = _
   rw [div_mul_cancel₀ _ hA]
+  have hid := hidentity N hN2 d hd m hm t ht
+  dsimp only at hid
+  simp_rw [← pairWeight_eq] at hid
   exact congrArg (fun z : ℝ => t ^ a / (Real.log t) ^
     ((n - levelsBelow ν L) * (shellSize ν L - (n - levelsBelow ν L))) * z)
-    (hidentity N hN2 d hd m hm t ht).symm
+    hid.symm
 
 end OMA.R_arxiv_2611_22414_R2
