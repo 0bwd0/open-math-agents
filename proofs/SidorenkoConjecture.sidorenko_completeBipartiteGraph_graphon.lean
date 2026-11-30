@@ -6,6 +6,8 @@ import FormalConjectures.Wikipedia.SidorenkoConjecture
 Proof that every complete bipartite graph `K_{A, B}` satisfies Sidorenko's inequality
 `graphonEdgeDensity W ^ e(K_{A, B}) ≤ graphonHomDensity K_{A, B} W` for every graphon `W`,
 using Fubini's theorem on product spaces and two applications of Jensen's inequality.
+This shortening uses nonnegative integral monotonicity for the average bounds and
+inlines the two graphon value-bound wrappers.
 -/
 
 -- Problem: Sidorenko's conjecture (1993)
@@ -43,14 +45,6 @@ private lemma graphonHomIntegrand_completeBipartiteGraph {A B : Type*} [Fintype 
   rw [Fintype.prod_prod_type_right]
   rfl
 
-private lemma graphon_val_nonneg (W : LimitObjects.Graphon) (p : UnitInterval × UnitInterval) :
-    0 ≤ (W p : ℝ) :=
-  (W p).property.1
-
-private lemma graphon_val_le_one (W : LimitObjects.Graphon) (p : UnitInterval × UnitInterval) :
-    (W p : ℝ) ≤ 1 :=
-  (W p).property.2
-
 private lemma measurable_graphon_val (W : LimitObjects.Graphon) :
     Measurable (fun p : UnitInterval × UnitInterval => (W p : ℝ)) :=
   continuous_subtype_val.measurable.comp W.measurable
@@ -64,10 +58,10 @@ private lemma integrable_of_mem_unit {α : Type*} [MeasurableSpace α] {μ : Mea
     exact h1 x)
 
 private lemma integral_le_one_of_le_one {α : Type*} [MeasurableSpace α] {μ : Measure α}
-    [IsProbabilityMeasure μ] {f : α → ℝ} (hf : Integrable f μ) (h1 : ∀ x, f x ≤ 1) :
+    [IsProbabilityMeasure μ] {f : α → ℝ} (h0 : ∀ x, 0 ≤ f x) (h1 : ∀ x, f x ≤ 1) :
     ∫ x, f x ∂μ ≤ 1 := by
-  calc ∫ x, f x ∂μ ≤ ∫ _ : α, (1 : ℝ) ∂μ := integral_mono hf (integrable_const 1) h1
-    _ = 1 := by simp
+  simpa using integral_mono_of_nonneg (μ := μ) (Filter.Eventually.of_forall h0)
+    (integrable_const (1 : ℝ)) (Filter.Eventually.of_forall h1)
 
 private lemma integral_pow_ge_pow_integral {α : Type*} [MeasurableSpace α] {μ : Measure α}
     [IsProbabilityMeasure μ] {f : α → ℝ} (hm : Measurable f)
@@ -98,11 +92,11 @@ theorem OMA.solution :
       hW_meas.comp (((measurable_pi_apply a).comp measurable_fst).prodMk measurable_snd)
   have hprodA_nonneg : ∀ (x : A → UnitInterval) (u : UnitInterval),
       0 ≤ ∏ a : A, (W (x a, u) : ℝ) :=
-    fun x u => Finset.prod_nonneg fun a _ => graphon_val_nonneg W (x a, u)
+    fun x u => Finset.prod_nonneg fun a _ => (W (x a, u)).property.1
   have hprodA_le_one : ∀ (x : A → UnitInterval) (u : UnitInterval),
       ∏ a : A, (W (x a, u) : ℝ) ≤ 1 :=
-    fun x u => Finset.prod_le_one (fun a _ => graphon_val_nonneg W (x a, u))
-      (fun a _ => graphon_val_le_one W (x a, u))
+    fun x u => Finset.prod_le_one (fun a _ => (W (x a, u)).property.1)
+      (fun a _ => (W (x a, u)).property.2)
   have hprodAB_meas : Measurable (fun p : (A → UnitInterval) × (B → UnitInterval) =>
       ∏ b : B, ∏ a : A, (W (p.1 a, p.2 b) : ℝ)) :=
     Finset.measurable_prod Finset.univ fun b _ =>
@@ -131,12 +125,7 @@ theorem OMA.solution :
   have hF_nonneg : ∀ x, 0 ≤ F x :=
     fun x => integral_nonneg fun u => hprodA_nonneg x u
   have hF_le_one : ∀ x, F x ≤ 1 := fun x =>
-    integral_le_one_of_le_one
-      (integrable_of_mem_unit
-        (hprodA_meas.comp (measurable_const.prodMk measurable_id))
-        (fun u => hprodA_nonneg x u)
-        (fun u => hprodA_le_one x u))
-      (fun u => hprodA_le_one x u)
+    integral_le_one_of_le_one (hprodA_nonneg x) (hprodA_le_one x)
   have hjensenB : (∫ x : A → UnitInterval, F x ∂μA) ^ Fintype.card B ≤
       ∫ x : A → UnitInterval, (F x) ^ Fintype.card B ∂μA :=
     integral_pow_ge_pow_integral hF_meas hF_nonneg hF_le_one (Fintype.card B)
@@ -156,14 +145,10 @@ theorem OMA.solution :
           exact integral_fintype_prod_eq_pow (fun v : UnitInterval => (W (v, u) : ℝ))
   have hG_meas : Measurable G := hW_meas.stronglyMeasurable.integral_prod_left'.measurable
   have hG_nonneg : ∀ u, 0 ≤ G u :=
-    fun u => integral_nonneg fun v => graphon_val_nonneg W (v, u)
+    fun u => integral_nonneg fun v => (W (v, u)).property.1
   have hG_le_one : ∀ u, G u ≤ 1 := fun u =>
-    integral_le_one_of_le_one
-      (integrable_of_mem_unit
-        (hW_meas.comp (measurable_id.prodMk measurable_const))
-        (fun v => graphon_val_nonneg W (v, u))
-        (fun v => graphon_val_le_one W (v, u)))
-      (fun v => graphon_val_le_one W (v, u))
+    integral_le_one_of_le_one (fun v => (W (v, u)).property.1)
+      (fun v => (W (v, u)).property.2)
   have hjensenA : (∫ u : UnitInterval, G u ∂volume) ^ Fintype.card A ≤
       ∫ u : UnitInterval, (G u) ^ Fintype.card A ∂volume :=
     integral_pow_ge_pow_integral hG_meas hG_nonneg hG_le_one (Fintype.card A)
@@ -171,11 +156,11 @@ theorem OMA.solution :
     unfold graphonEdgeDensity G
     have hW_int : Integrable (fun p : UnitInterval × UnitInterval => (W p : ℝ))
         (volume.prod volume) :=
-      integrable_of_mem_unit hW_meas (graphon_val_nonneg W) (graphon_val_le_one W)
+      integrable_of_mem_unit hW_meas (fun p => (W p).property.1) (fun p => (W p).property.2)
     exact (MeasureTheory.integral_prod_symm (fun p : UnitInterval × UnitInterval => (W p : ℝ))
       hW_int).symm
   have hedge_nonneg : 0 ≤ graphonEdgeDensity W :=
-    integral_nonneg (graphon_val_nonneg W)
+    integral_nonneg (fun p => (W p).property.1)
   rw [card_edgeFinset_completeBipartiteGraph, pow_mul, hhom]
   calc ((graphonEdgeDensity W) ^ Fintype.card A) ^ Fintype.card B
       ≤ (∫ x : A → UnitInterval, F x ∂μA) ^ Fintype.card B := by
