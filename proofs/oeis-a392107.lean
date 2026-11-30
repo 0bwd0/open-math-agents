@@ -50,3 +50,4 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a392107.main) := by
       intro n hn
       exact oeis_a392107_lt_three_of_firstAt_one hn.2)
   exact hinf hfin
+
