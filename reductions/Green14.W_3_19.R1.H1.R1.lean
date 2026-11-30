@@ -17,7 +17,9 @@ For a blue extension, enlarge the red set until every additional red site
 would form a triple. A blue 18-term progression in this larger red coloring
 is still blue in the original coloring. A finite weighted count settles every
 case with at most five red sites on the incoming progressions. The six-site
-threshold for those rows alone is sharp. Apply the test in both orientations.
+threshold for those rows alone is sharp. At every scale, the six red offsets
+17, 20, 22, 29, 31, 34 force the 18 offsets 0, 3, ..., 51 blue, so any such
+copy aligned with the endpoint is settled as well. Apply the test in both orientations.
 If both endpoints are red, the midpoint is blue, settling the center-red case.
 
 For a red extension, delete redundant red sites while retaining 0 and the
@@ -38,6 +40,8 @@ def H1 : Prop :=
       a ∈ insert x S ∧ a + d ∈ insert x S ∧ a + 2 * d ∈ insert x S) →
     6 ≤ (S.filter (fun x => ∃ d : Fin 19, 0 < 348 - x ∧
       348 - x ≤ 18 * (d.val + 1) ∧ (d.val + 1) ∣ (348 - x))).card →
+    (∀ a h : ℕ, 0 < h → a + 54 * h = 348 →
+      ¬ (∀ u ∈ ([17, 20, 22, 29, 31, 34] : List ℕ), a + u * h ∈ S)) →
     ∃ a d : ℕ, 0 < d ∧ a + 18 * d = 348 ∧ ∀ t : Fin 18, a + t.val * d ∉ S
 
 /-- A minimal transversal with the two protected red sites must contain an incoming red pair. -/
@@ -151,6 +155,33 @@ lemma six_distances_attain :
   refine ⟨{12, 13, 19, 90, 112, 187}, ?_⟩
   decide
 
+/-- Six red sites force a whole 18-term row outside any set free of red triples. -/
+lemma six_red_force_blue (S : Finset ℕ) (a h : ℕ) (hh : 0 < h)
+    (free : ∀ p d : ℕ, 0 < d → p ∈ S → p + d ∈ S → p + 2 * d ∉ S)
+    (red : ∀ u ∈ ([17, 20, 22, 29, 31, 34] : List ℕ), a + u * h ∈ S) :
+    ∀ t : Fin 18, a + t.val * (3 * h) ∉ S := by
+  let triple (t : Fin 18) : ℕ × ℕ :=
+    ([(0, 17), (3, 14), (6, 14), (9, 11), (12, 5), (15, 7),
+      (18, 2), (20, 1), (20, 2), (17, 5), (29, 1), (29, 2),
+      (22, 7), (29, 5), (20, 11), (17, 14), (20, 14), (17, 17)] :
+      List (ℕ × ℕ)).getD t.val (0, 0)
+  have cert : ∀ t : Fin 18, 0 < (triple t).2 ∧ ∀ j : Fin 3,
+      (triple t).1 + j.val * (triple t).2 ∈ ([17, 20, 22, 29, 31, 34] : List ℕ) ∨
+      (triple t).1 + j.val * (triple t).2 = t.val * 3 := by
+    dsimp only [triple]
+    decide
+  intro t ht
+  obtain ⟨hd, cover⟩ := cert t
+  have member (j : Fin 3) : a + ((triple t).1 + j.val * (triple t).2) * h ∈ S := by
+    rcases cover j with prescribed | target
+    · exact red _ prescribed
+    · rw [target, Nat.mul_assoc]
+      exact ht
+  apply free (a + (triple t).1 * h) ((triple t).2 * h) (Nat.mul_pos hd hh)
+  · simpa using member 0
+  · simpa [Nat.add_mul, Nat.add_assoc] using member 1
+  · simpa [Nat.add_mul, Nat.mul_assoc, Nat.add_assoc] using member 2
+
 lemma prefix_data (w : ℕ → Bool)
     (free : ∀ a d : ℕ, 0 < d → a + 2 * d < 349 →
       w a = true → w (a + d) = true → w (a + 2 * d) ≠ true)
@@ -207,8 +238,16 @@ lemma right_endpoint (test : H1) (w : ℕ → Bool)
     · refine ⟨18 - t.val, ?_⟩
       change 348 - x = step * (18 - t.val)
       exact delta.trans (Nat.mul_comm _ _)
-  obtain ⟨a, d, hd, hend, blue⟩ := test M hbound ⟨c, hcenter, hc₁, hc₂⟩ good covers
-    (fun x hx => saturated x (Finset.mem_range.mpr hx)) (six_predecessors M incoming)
+  have row : ∃ a d : ℕ, 0 < d ∧ a + 18 * d = 348 ∧
+      ∀ t : Fin 18, a + t.val * d ∉ M := by
+    by_cases pattern : ∃ a h : ℕ, 0 < h ∧ a + 54 * h = 348 ∧
+        ∀ u ∈ ([17, 20, 22, 29, 31, 34] : List ℕ), a + u * h ∈ M
+    · obtain ⟨a, h, hh, edge, red⟩ := pattern
+      exact ⟨a, 3 * h, by omega, by omega, six_red_force_blue M a h hh good red⟩
+    · exact test M hbound ⟨c, hcenter, hc₁, hc₂⟩ good covers
+        (fun x hx => saturated x (Finset.mem_range.mpr hx)) (six_predecessors M incoming)
+        (fun a h hh edge red => pattern ⟨a, h, hh, edge, red⟩)
+  obtain ⟨a, d, hd, hend, blue⟩ := row
   obtain ⟨t, ht⟩ := hit a d hd (by omega)
   by_cases last : t.val = 18
   · simpa only [last, hend] using ht
