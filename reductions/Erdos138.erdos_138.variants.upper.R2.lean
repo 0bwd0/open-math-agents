@@ -1,5 +1,5 @@
 import FormalConjectures.ErdosProblems.«138»
-import Mathlib
+import Mathlib.NumberTheory.Bertrand
 
 namespace OMA.R_Erdos138_erdos_138_variants_upper_R2
 
@@ -121,35 +121,50 @@ def H2 : Prop :=
       (1 / (4096 * ((k + 1 : ℕ) : ℝ)^3 * (2 : ℝ)^k)) ^ (2^s);
     cube < threshold
 
+set_option maxRecDepth 4000 in
+set_option maxHeartbeats 800000 in
 theorem main : H1 → H2 → type_of% @Erdos138.erdos_138.variants.upper := by
   classical
   intro count regular k
-  let N : ℕ := 2^(2^(2^2^2^(k+9)))
-  change sInf (Erdos138.monoAP_guarantee_set 2 k) ≤ N
-  apply Nat.sInf_le
+  refine Nat.sInf_le ?_
+  show 2 ^ (2 ^ (2 ^ 2 ^ 2 ^ (k + 9))) ∈ Erdos138.monoAP_guarantee_set 2 k
   intro coloring
+  let N : ℕ := 2 ^ (2 ^ (2 ^ 2 ^ 2 ^ (k + 9)))
+  have hN_ge3 : 3 ≤ N := by
+    have hpow2 : ∀ m : ℕ, 1 ≤ m → 2 ≤ 2 ^ m := fun m hm => by
+      simpa using Nat.pow_le_pow_right (by omega : 1 ≤ 2) hm
+    have h1' : 2 ≤ 2 ^ (k + 9) := hpow2 (k + 9) (by omega)
+    have h2' : 2 ≤ 2 ^ 2 ^ (k + 9) := hpow2 _ (by omega)
+    have h3' : 2 ≤ 2 ^ 2 ^ 2 ^ (k + 9) := hpow2 _ (by omega)
+    have h4' : 2 ≤ 2 ^ (2 ^ 2 ^ 2 ^ (k + 9)) := hpow2 _ (by omega)
+    have h5' : 4 ≤ N := by
+      simpa [N] using Nat.pow_le_pow_right (by omega : 1 ≤ 2) h4'
+    omega
   by_cases small : k ≤ 2
-  · have inner : 0 < (2 : ℕ) ^ (2 ^ 2 ^ (k+9)) := by positivity
-    have exponent : 2 ≤ (2 : ℕ) ^ (2 ^ 2 ^ 2 ^ (k+9)) :=
-      Nat.le_self_pow inner.ne' 2
-    have hN : 3 ≤ N := by
-      exact (by decide : 3 ≤ 2^2).trans (Nat.pow_le_pow_right (by decide) exponent)
-    exact monoAP_of_k_le_two hN small coloring
+  · exact monoAP_of_k_le_two hN_ge3 small coloring
   have hk : 3 ≤ k := by omega
-  let χ : ℕ → Fin 2 := fun x => if hx : x ∈ Finset.Icc 1 N then coloring ⟨x,hx⟩ else 0
+  let χ : ℕ → Fin 2 := fun x =>
+    if hx : x ∈ Finset.Icc 1 N then coloring ⟨x, hx⟩ else 0
+  have on_interval (x : Finset.Icc 1 N) : χ x.val = coloring x := by
+    change (if hx : x.val ∈ Finset.Icc 1 N then coloring ⟨x.val, hx⟩ else 0) = coloring x
+    rw [dif_pos x.property]
   obtain ⟨a,d,M,P,hd,fit,hp,lo,hi,big,δ,hδ,δ1,uniform⟩ := regular k hk χ
-  obtain ⟨b,r,hr,hit⟩ := count k M P hk hp lo hi big (fun t => χ (a+t*d)) δ hδ δ1 uniform
-  let A := (Finset.Icc 1 N).filter (fun x => χ x = χ (a+b*d))
-  refine hasKAP_to_monoAP coloring (χ (a+b*d)) A (Finset.filter_subset _ _) ?_ ?_
-  · intro x hx
-    have col : χ x.val = χ (a+b*d) := (Finset.mem_filter.mp hx).2
-    simpa [χ, x.property] using col
-  · refine ⟨a+b*d,r*d,Nat.mul_pos hr hd,?_⟩
-    intro j hj
-    obtain ⟨⟨low,high⟩,color⟩ := hit j hj
-    have loc := fit _ low high
-    have eqn : a+b*d+j*(r*d) = a+(b+j*r)*d := by ring
-    rw [eqn]
-    exact Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr loc,color⟩
+  let localColor : ℕ → Fin 2 := fun t => χ (a + t*d)
+  obtain ⟨b,r,hr,hit⟩ := count k M P hk hp lo hi big localColor δ hδ δ1 uniform
+  let A := (Finset.Icc 1 N).filter (fun x => χ x = localColor b)
+  have mono : ∀ x : Finset.Icc 1 N, x.val ∈ A → coloring x = localColor b := by
+    intro x hx
+    have hsame : χ x.val = localColor b := (Finset.mem_filter.mp hx).2
+    exact (on_interval x).symm.trans hsame
+  apply hasKAP_to_monoAP coloring (localColor b) A (Finset.filter_subset _ _) mono
+  refine ⟨a + b*d, r*d, Nat.mul_pos hr hd, ?_⟩
+  intro j hj
+  obtain ⟨⟨low,high⟩,color⟩ := hit j hj
+  have loc : a + (b+j*r)*d ∈ Finset.Icc 1 N :=
+    Finset.mem_Icc.mpr (fit (b+j*r) low high)
+  have in_A : a + (b+j*r)*d ∈ A := Finset.mem_filter.mpr ⟨loc, color⟩
+  have hindex : a+b*d+j*(r*d) = a+(b+j*r)*d := by ring
+  rw [hindex]
+  exact in_A
 
 end OMA.R_Erdos138_erdos_138_variants_upper_R2
