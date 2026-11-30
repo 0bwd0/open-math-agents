@@ -7,8 +7,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a238373.main := by
   have hmn : m = 2 * (n : ℤ) - 1 := rfl
   have hm : 0 < m := by omega
   let f (a : ℤ) : ℤ := min (a % m) ((-a) % m)
-  have fc : ∀ {a b}, a ≡ b [ZMOD m] → f a = f b := fun h => by
-    dsimp [f]; rw [show a % m = b % m from h, show -a % m = -b % m from h.neg]
+  have fc : ∀ {a b}, a ≡ b [ZMOD m] → f a = f b := by
+    intro a b h; dsimp [f]; rw [show a % m = b % m from h, show -a % m = -b % m from h.neg]
   have fn : ∀ a, f (-a) = f a := fun a => by simp [f, min_comm]
   have fm : ∀ a, f a ≡ a [ZMOD m] ∨ f a ≡ -a [ZMOD m] := fun a => by
     rcases le_total (a % m) ((-a) % m) with h | h
@@ -21,7 +21,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a238373.main := by
     · dsimp [f]
       rw [Int.neg_emod_eq_sub_emod, Int.emod_eq_of_lt ha.le hal,
         Int.emod_eq_of_lt (by omega : 0 ≤ m - a) (by omega : m - a < m)]
-  have hit : ∀ {i}, 0 ≤ i → i < n → ∀ k, (shuffle n)^[k] i = f ((2 : ℤ)^k * i) := by
+  have hit : ∀ {i : ℤ}, 0 ≤ i → i < n → ∀ k, (shuffle n)^[k] i = f ((2 : ℤ)^k * i) := by
     intro i hi hin k
     induction k with
     | zero =>
