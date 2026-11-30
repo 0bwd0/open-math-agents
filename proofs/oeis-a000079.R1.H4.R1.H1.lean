@@ -3,6 +3,7 @@ import Mathlib
 
 -- Step oeis-a000079.R1.H4.R1.H1: hypothesis H1 of reduction oeis-a000079.R1.H4.R1
 -- Credit: @EtienneLefranc
+-- Checker retrigger: no check-proof run was queued on the original opening.
 
 /-!
 Uniform hailstone descent on the 70 residue classes modulo 8192 isolated by the
