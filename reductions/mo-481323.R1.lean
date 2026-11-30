@@ -58,7 +58,7 @@ theorem quadrant_separation (x y : Plane) (hx : x ∈ unitSquare)
   have labels : (x 0 < 1/2 ↔ y 0 < 1/2) ∧ (x 1 < 1/2 ↔ y 1 < 1/2) := by
     by_cases a : x 0 < 1/2 <;> by_cases b : x 1 < 1/2 <;>
       by_cases c : y 0 < 1/2 <;> by_cases d : y 1 < 1/2 <;>
-      norm_num [corner,a,b,c,d] at eq ⊢
+      first | (simp [a,b,c,d] <;> done) | (exfalso; revert eq; norm_num [corner,a,b,c,d])
   have bound (a b : ℝ) (ha : a ∈ Set.Icc 0 1) (hb : b ∈ Set.Icc 0 1)
       (sideEq : a < 1/2 ↔ b < 1/2) : (a-b)^2 ≤ 1/4 := by
     obtain ⟨ha0,ha1⟩ := ha
@@ -112,7 +112,7 @@ theorem cyclic_quadrant_pairs {n : ℕ} (color : Fin n → Fin 4)
           (if color (finRotate n i) = a then 1 else 0)) :=
         Finset.sum_congr rfl (fun i _ => rowEdge a _ _ (different i))
       _ = 0 := by
-        rw [Finset.sum_add_distrib, (finRotate n).sum_comp
+        rw [Finset.sum_add_distrib, Equiv.sum_comp (finRotate n)
           (fun i => if color i = a then (1 : ZMod 2) else 0)]
         exact CharTwo.add_self_eq_zero _
   have total : m 0 1 + m 0 2 + m 0 3 + m 1 2 + m 1 3 + m 2 3 = (n : ZMod 2) := by
@@ -132,6 +132,39 @@ theorem cyclic_quadrant_pairs {n : ℕ} (color : Fin n → Fin 4)
   change (∀ a, (∑ b, M a b) = 0) → (_ ↔ (∃ i j, M i j = 1) ∧ (∃ i, ∀ j, M i j = 0)) at r
   rw [← hm] at r
   simpa only [total,ZMod.natCast_eq_one_iff_odd] using r rows
+
+/-- A unit direction strictly between two unit directions making an acute or
+right angle is a sum of positive multiples of those directions, both less than
+one. With a base from A to B, this produces an interior intersection of the
+two arms from A in direction d and from B in direction -c. -/
+theorem intersecting_unit_arms (cx cy ex ey dx dy : ℝ)
+    (cxpos : 0 < cx) (expos : 0 < ex) (dxpos : 0 < dx)
+    (hc : cx^2+cy^2 = 1) (he : ex^2+ey^2 = 1) (hd : dx^2+dy^2 = 1)
+    (left : 0 < cx*ey-cy*ex) (right : 0 < ex*dy-ey*dx)
+    (angle : 0 ≤ cx*dx+cy*dy) :
+    ∃ t s : ℝ, 0 < t ∧ t < 1 ∧ 0 < s ∧ s < 1 ∧
+      t*dx = ex-s*cx ∧ t*dy = ey-s*cy := by
+  have pos : 0 < cx*dy-cy*dx := by
+    have h : 0 < ex*(cx*dy-cy*dx) := by
+      nlinarith only [mul_pos cxpos right,mul_pos dxpos left]
+    exact pos_of_mul_pos_right h expos.le
+  let t := (cx*ey-cy*ex)/(cx*dy-cy*dx)
+  let s := (ex*dy-ey*dx)/(cx*dy-cy*dx)
+  have ht : 0 < t := div_pos left pos
+  have hs : 0 < s := div_pos right pos
+  have hx : ex = t*dx+s*cx := by dsimp [t,s]; field_simp [pos.ne']; ring
+  have hy : ey = t*dy+s*cy := by dsimp [t,s]; field_simp [pos.ne']; ring
+  have energy : 1 = t^2+s^2+2*t*s*(cx*dx+cy*dy) := calc
+    1 = ex^2+ey^2 := he.symm
+    _ = t^2*(dx^2+dy^2)+s^2*(cx^2+cy^2)+2*t*s*(cx*dx+cy*dy) := by rw [hx,hy]; ring
+    _ = _ := by rw [hd,hc]; ring
+  have hcross : 0 ≤ 2*t*s*(cx*dx+cy*dy) := by positivity
+  have bound (a b : ℝ) (ha : 0 < a) (hb : 0 < b) (h : a^2+b^2 ≤ 1) : a < 1 := by
+    by_contra! high
+    nlinarith only [h,sq_pos_of_pos hb,
+      mul_nonneg (sub_nonneg.mpr high) (show 0 ≤ a+1 by linarith)]
+  exact ⟨t,s,ht,bound t s ht hs (by linarith),hs,bound s t hs ht (by linarith),
+    by linarith only [hx],by linarith only [hy]⟩
 
 theorem main : H1 → H2 → type_of% @OMA.S_mo_481323.main := by
   intro nonempty missing n hn v hinj hsq hlen hsimple hframe
