@@ -10,7 +10,7 @@ private def S : Matrix (Fin 8) (Fin 8) ℤ := reindex e8 e8 (H ⊗ₖ (H ⊗ₖ 
 
 theorem OMA.solution : type_of% @OMA.S_mo_351790.main := by
   have hSS : ∀ i j, (Sᵀ * S) i j = if i = j then 8 else 0 := by decide +kernel
-  have hpm : ∀ i j, S i j = 1 ∨ S i j = -1 := by decide +kernel
+  have hpm : ∀ i j, S i j ^ 2 = 1 := by decide +kernel
   have h7 : ∀ i, S i 7 = 1 ∧ S 7 i = 1 := by decide +kernel
   have hdet : S.det = 4096 := by rw [S, det_reindex_self, det_kronecker, det_kronecker]; decide
   let c : ℝ := (Real.sqrt 8)⁻¹
@@ -27,6 +27,6 @@ theorem OMA.solution : type_of% @OMA.S_mo_351790.main := by
     simp only [eq_intCast, Int.cast_ofNat]
     linear_combination (c ^ 6 * 512 + c ^ 4 * 64 + c ^ 2 * 8 + 1) * hcsq
   · have ha (a b : Fin 8) : |(c • f S) a b| = c := by
-      rcases hpm a b with h | h <;> simp [f, h, abs_of_pos hc]
+      rcases sq_eq_one_iff.mp (hpm a b) with h | h <;> simp [f, h, abs_of_pos hc]
     rw [ha, ha]
   · simp [f, (h7 i).1, (h7 i).2, hc]
