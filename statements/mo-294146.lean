@@ -13,7 +13,7 @@ The poster suspects the kernel is not even finitely generated, but
 does not prove this. There are no answers or comments.
 -/
 
-open scoped Manifold
+open scoped ContDiff Manifold
 open Algebra.TensorProduct Ideal RingTheory.Sequence
 
 namespace OMA.S_mo_294146
@@ -41,8 +41,8 @@ theorem main :
     ∀ {E H M : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
       [FiniteDimensional ℝ E] [TopologicalSpace H] [TopologicalSpace M]
       [ChartedSpace H M] (I : ModelWithCorners ℝ E H)
-      [IsManifold I ω M] [CompactSpace M],
-      IsLodaySmooth ℝ (C^ω⟮I, M; ℝ⟯) := by
+      [IsManifold I ∞ M] [CompactSpace M],
+      IsLodaySmooth ℝ (C^∞⟮I, M; ℝ⟯) := by
   sorry
 
 end OMA.S_mo_294146
