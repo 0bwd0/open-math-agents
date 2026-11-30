@@ -14,7 +14,7 @@ private lemma rk_le (m : ℕ) (A : Matrix (Fin m) (Fin m) ℝ) (h : (A - Aᵀ).d
       rw [sub_eq_add_neg]; unfold Matrix.rank; rw [mulVecLin_add]
       exact (Submodule.finrank_mono (LinearMap.range_add_le _ _)).trans (Submodule.finrank_add_le_finrank_add_finrank _ _)
     have hn : (-Aᵀ).rank ≤ A.rank := by
-      rw [← rank_transpose A]; simpa using rank_mul_le_left Aᵀ (-1)
+      rw [show -Aᵀ = Aᵀ * (-1) by simp, ← rank_transpose A]; exact rank_mul_le_left _ _
     omega
 
 theorem OMA.solution : type_of% @OMA.S_mo_88509.main := ⟨rk_le, fun k => by
