@@ -279,7 +279,7 @@ theorem join_paths {V W : Type*} [Fintype V] (T : SimpleGraph V) [DecidableRel T
 theorem main : H1 → H2 → OMA.R_Arxiv_2001_02665_kotzig_conjecture_large_R1_H2_R1.H2 := by
   intro forest finish
   filter_upwards [forest,finish] with n hn₁ hn₂
-  intro T _ tree _ k hk cap close res div paths
+  intro L T _ tree _ k hk cap close res div paths
   obtain ⟨Q,qi,qa,qb⟩ := paths
   let B := n/(6400*k)
   let h := Nat.sqrt (Nat.sqrt (Nat.log 2 k))
