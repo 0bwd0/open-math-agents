@@ -11,6 +11,8 @@ and V = P V^4 satisfies P V^3 = 1. Set W = V/(1+X), H = P/(1+X)
 and T = X^(2L) V^2. The reciprocal pair is H(1+T), H(1+T+T^2).
 The Frobenius coefficient identities bound the number of deviations from
 H in each member of the pair. H has every coefficient from degree 3L on.
+Writing v and w for the support counts of V and W in an initial interval,
+the two reciprocal series together have at most 6L + 2v + 5w zeros there.
 The construction addresses the original question for arbitrary series.
 -/
 
@@ -415,7 +417,7 @@ theorem zero_bound (L : ℕ) (hp : 0<L) (V W A : PS)
     (ha : A=(1+X^(3*L)*ones) +
         X^(2*L)*(V^2+X^(3*L)*((1+X)*W^2)))
     (hb : A⁻¹=A+X^(4*L)*W) (n : ℕ) :
-    zeros A n + zeros A⁻¹ n ≤ 6*L + 6*(wt W n + wt V n) := by
+    zeros A n + zeros A⁻¹ n ≤ 6*L + 2*wt V n + 5*wt W n := by
   let E : PS := X^(2*L)*(V^2+X^(3*L)*((1+X)*W^2))
   have wlin : wt ((1+X)*W^2) n ≤ 2*wt W n := by
     rw [add_mul,one_mul]
