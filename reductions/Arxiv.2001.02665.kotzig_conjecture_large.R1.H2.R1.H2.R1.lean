@@ -312,7 +312,7 @@ theorem main : H1 → H2 → OMA.R_Arxiv_2001_02665_kotzig_conjecture_large_R1_H
   have pi : ∀ a j b l, P a j=P b l → a=b ∧ j=l := by
     intro a j b l eq
     obtain ⟨ha,hj⟩ := qi _ _ _ _ eq
-    exact ⟨Fin.ext (congrArg Fin.val ha),hj⟩
+    exact ⟨Fin.ext (congrArg (fun t : Fin B => t.val) ha),hj⟩
   have ends (a : Fin m) (j : Fin (k+1)) (hj : j=0 ∨ j=Fin.last k) : core (P a j) := by
     intro ⟨b,l,hl,hl',he⟩
     obtain ⟨rfl,rfl⟩ := pi _ _ _ _ he
