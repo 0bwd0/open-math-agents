@@ -3564,6 +3564,754 @@ theorem short_dual_word_fifty {P L : Type*} [Fintype P] [Fintype L] [DecidableEq
 
 end BinaryPlane
 
+namespace OrderTwelveFrequency
+open Finset
+open scoped Classical
+
+variable {P : Type*} [Fintype P] [DecidableEq P]
+
+/-- Split a uniform j-subset into its part inside X and its complement in that subset. -/
+theorem count_inter (X : Finset P) (j i : ℕ) (hi : i ≤ j) :
+    (((univ : Finset P).powersetCard j).filter (fun T => (X ∩ T).card = i)).card =
+      X.card.choose i * (Fintype.card P-X.card).choose (j-i) := by
+  classical
+  let parts := X.powersetCard i ×ˢ ((univ : Finset P) \ X).powersetCard (j-i)
+  have size : parts.card = X.card.choose i * (Fintype.card P-X.card).choose (j-i) := by
+    simp [parts,card_sdiff_of_subset (subset_univ X)]
+  rw [←size]
+  apply card_bij (fun T _ => (X ∩ T,T \ X))
+  · intro T ht
+    obtain ⟨ht,eq⟩ := mem_filter.mp ht
+    have tsize := (mem_powersetCard.mp ht).2
+    apply mem_product.mpr
+    refine ⟨mem_powersetCard.mpr ⟨inter_subset_left,eq⟩,mem_powersetCard.mpr ⟨?_,?_⟩⟩
+    · intro x hx
+      exact mem_sdiff.mpr ⟨mem_univ _,(mem_sdiff.mp hx).2⟩
+    · change (T \ X).card = j-i
+      have h := card_sdiff_add_card_inter T X
+      rw [inter_comm] at h
+      omega
+  · intro U _ V _ eq
+    have left : X ∩ U = X ∩ V := congrArg Prod.fst eq
+    have right : U \ X = V \ X := congrArg Prod.snd eq
+    ext x
+    have h₁ : x ∈ X ∩ U ↔ x ∈ X ∩ V := by rw [left]
+    have h₂ : x ∈ U \ X ↔ x ∈ V \ X := by rw [right]
+    simp only [mem_inter,mem_sdiff] at h₁ h₂
+    tauto
+  · rintro ⟨A,B⟩ hab
+    obtain ⟨ha,hb⟩ := mem_product.mp hab
+    obtain ⟨ax,asz⟩ := mem_powersetCard.mp ha
+    obtain ⟨bout,bsz⟩ := mem_powersetCard.mp hb
+    have dis : Disjoint A B := disjoint_left.mpr (fun _ ha hb => (mem_sdiff.mp (bout hb)).2 (ax ha))
+    have inside : X ∩ (A ∪ B) = A := by
+      ext x; simp only [mem_inter,mem_union]
+      constructor
+      · rintro ⟨hx,ha|hb⟩
+        · exact ha
+        · exact False.elim ((mem_sdiff.mp (bout hb)).2 hx)
+      · exact fun ha => ⟨ax ha,Or.inl ha⟩
+    have outside : (A ∪ B) \ X = B := by
+      ext x; simp only [mem_sdiff,mem_union]
+      constructor
+      · rintro ⟨ha|hb,hx⟩
+        · exact False.elim (hx (ax ha))
+        · exact hb
+      · exact fun hb => ⟨Or.inr hb,(mem_sdiff.mp (bout hb)).2⟩
+    refine ⟨A ∪ B,mem_filter.mpr ⟨mem_powersetCard.mpr ⟨subset_univ _,?_⟩,(congrArg Finset.card inside).trans asz⟩,?_⟩
+    · rw [card_union_of_disjoint dis,asz,bsz]; omega
+    · exact Prod.ext inside outside
+
+theorem public_no_thirty {P : Type*} [Fintype P] [DecidableEq P] (size : Fintype.card P = 157)
+    (E : Finset (Finset P)) (ne : E.Nonempty)
+    (grid : ∀ X∈E, ∃ i : Fin 27, X.card=30+4*i.val)
+    (pos : ∀ T : Finset P, T.card%4≤1 → 0 ≤ ∑ X∈E, (-1:ℤ)^(X∩T).card)
+    (neg : ∀ T : Finset P, 2≤T.card%4 → (∑ X∈E, (-1:ℤ)^(X∩T).card)≤0)
+    (zeroT : ∀ T : Finset P, (T.card%4=2 ∧ T.card<30) ∨ (T.card%4=3 ∧ 131*T.card+157*13<157*30) →
+      (∑ X∈E, (-1:ℤ)^(X∩T).card)=0) : False := by
+  classical
+  let K (j w : ℕ) : ℤ := ∑ i ∈ range (j+1),
+    (-1:ℤ)^i * (w.choose i : ℤ) * ((157-w).choose (j-i) : ℤ)
+  have kraw_one (j : ℕ) (X : Finset P) :
+      K j X.card = ∑ T ∈ (univ : Finset P).powersetCard j, (-1:ℤ)^(X ∩ T).card := by
+    let shell := (univ : Finset P).powersetCard j
+    let overlap (T : Finset P) := (X ∩ T).card
+    have maps (T) (ht : T ∈ shell) : overlap T ∈ range (j+1) := by
+      have hT := (mem_powersetCard.mp ht).2
+      have bound : overlap T ≤ T.card := card_le_card inter_subset_right
+      exact mem_range.mpr (by omega)
+    rw [← sum_fiberwise_of_maps_to' maps (fun k : ℕ => (-1:ℤ)^k)]
+    unfold K
+    apply sum_congr rfl
+    intro i hi
+    rw [sum_const,nsmul_eq_mul]
+    have c := count_inter X j i (by have h := mem_range.mp hi; omega)
+    change (shell.filter (fun T => overlap T=i)).card = _ at c
+    rw [c,size,Nat.cast_mul]
+    ring
+  have summed (j : ℕ) : (∑ X∈E, K j X.card) =
+      ∑ T ∈ (univ : Finset P).powersetCard j, ∑ X∈E, (-1:ℤ)^(X∩T).card := by
+    simp_rw [kraw_one]
+    rw [sum_comm]
+  have positive (j : ℕ) (hj : j%4≤1) : 0 ≤ ∑ X∈E, K j X.card := by
+    rw [summed]
+    exact sum_nonneg (fun T hT => pos T ((mem_powersetCard.mp hT).2.symm ▸ hj))
+  have negative (j : ℕ) (hj : 2≤j%4) : (∑ X∈E, K j X.card) ≤ 0 := by
+    rw [summed]
+    exact sum_nonpos (fun T hT => neg T ((mem_powersetCard.mp hT).2.symm ▸ hj))
+  have zero (j : ℕ) (hj : (j%4=2 ∧ j<30) ∨ (j%4=3 ∧ 131*j+157*13<157*30)) : (∑ X∈E, K j X.card) = 0 := by
+    rw [summed]
+    exact sum_eq_zero (fun T hT => zeroT T ((mem_powersetCard.mp hT).2.symm ▸ hj))
+  let coefficient26 : Fin 27 → ℤ := ![-64641696, -15436729, -3933125, -6381102, -11969286, -2949184, -602504, -1053570, -1906170, -484561, -74501, -143724, -250908, -65800, -6776, -15204, -25620, -6931, -359, -1110, -1806, -504, 0, -42, -66, -19, 1]
+
+  let value26 (w : ℕ) : ℤ :=
+    -33227040 + ∑ i : Fin 27, coefficient26 i * K (i.val+1) w
+  have grid26 (t : Fin 27) : 0 ≤ value26 (30+4*t.val) := by
+    revert t
+    simp only [value26,coefficient26,K,Nat.choose_eq_descFactorial_div_factorial]
+    decide +kernel
+
+  have coefficient26_sign (i : Fin 27) : let j := i.val+1
+      ((j%4 ≤ 1 ∧ coefficient26 i ≤ 0) ∨
+        ((j%4=2 ∧ j<30) ∨ (j%4=3 ∧ 131*j+157*13 < 157*30)) ∨
+        (2 ≤ j%4 ∧ 0 ≤ coefficient26 i)) := by
+    revert i
+    decide +kernel
+  have positive_grid : 0 ≤ ∑ X ∈ E, value26 X.card := by
+    apply Finset.sum_nonneg
+    intro X hX
+    obtain ⟨t,e⟩ := grid X hX
+    rw [e]
+    exact grid26 t
+  have negTerms : (∑ i : Fin 27, coefficient26 i * ∑ X ∈ E, K (i.val+1) X.card) ≤ 0 := by
+    apply Finset.sum_nonpos
+    intro i _
+    rcases coefficient26_sign i with ⟨s,h⟩ | dead | ⟨s,h⟩
+    · exact mul_nonpos_of_nonpos_of_nonneg h (positive _ s)
+    · rw [zero _ dead,mul_zero]
+    · exact mul_nonpos_of_nonneg_of_nonpos h (negative _ s)
+  have calcSum : (∑ X ∈ E, value26 X.card) =
+      (E.card : ℤ)*(-33227040) + ∑ i : Fin 27, coefficient26 i * ∑ X ∈ E, K (i.val+1) X.card := by
+    simp only [value26,sum_add_distrib,sum_const,nsmul_eq_mul]
+    rw [Finset.sum_comm]
+    simp_rw [Finset.mul_sum]
+  have pos : 0 < (E.card : ℤ) := by exact_mod_cast Finset.card_pos.mpr ne
+  omega
+end OrderTwelveFrequency
+
+namespace Erdos723Order12.BinaryFrequency
+open Finset Configuration
+open scoped Classical symmDiff
+
+section Data
+variable {P L : Type*} [Fintype L] [DecidableEq P] [Fintype P]
+variable (D : { block : L → Finset P //
+  (∀ l, (block l).card = 13) ∧
+  (∀ x : P, (univ.filter fun l => x ∈ block l).card = 13) ∧
+  Fintype.card L = 157 ∧
+  (∀ l m, l ≠ m → (block l ∩ block m).card = 1) ∧
+  (∀ x y, x ≠ y → ∃! l, x ∈ block l ∧ y ∈ block l) })
+variable (E : Finset (Finset P))
+variable (hE : ∀ B, B ∈ E ↔ (∀ l : L, 2 ∣ (B ∩ D.val l).card) ∧ B.card % 4 = 2)
+omit [Fintype P] in
+private theorem symmCard (X Y : Finset P) :
+    (X ∆ Y).card + 2*(X ∩ Y).card = X.card+Y.card := by
+  have sub : X ∩ Y ⊆ X ∪ Y := inter_subset_left.trans subset_union_left
+  have del := card_sdiff_add_card_eq_card sub
+  have add := card_union_add_card_inter X Y
+  rw [symmDiff_eq_sup_sdiff_inf]
+  change ((X ∪ Y) \ (X ∩ Y)).card + 2*(X ∩ Y).card = _
+  omega
+
+omit [Fintype P] in
+include hE in
+private theorem odd_shift (T : Finset P) (oddline : ∀ l, (T ∩ D.val l).card % 2=1)
+    (res : T.card%4=3) (l : L) : T ∆ D.val l ∈ E := by
+  apply (hE _).mpr
+  constructor
+  · intro k
+    have a := oddline k
+    have b : (D.val l ∩ D.val k).card % 2=1 := by
+      by_cases h : l=k
+      · subst k; rw [inter_self,D.property.1]
+      · rw [D.property.2.2.2.1 l k h]
+    have sec : (T ∆ D.val l) ∩ D.val k = (T ∩ D.val k) ∆ (D.val l ∩ D.val k) := inf_symmDiff_distrib_right _ _ _
+    rw [sec]
+    have c := symmCard (T ∩ D.val k) (D.val l ∩ D.val k)
+    omega
+  · have a := symmCard T (D.val l)
+    rw [D.property.1] at a
+    have b := oddline l
+    omega
+
+omit [Fintype P] in
+include hE in
+private theorem odd_weight_lower {m : Nat} (lower : ∀ X ∈ E, m ≤ X.card)
+    (T : Finset P) (oddline : ∀ l, (T ∩ D.val l).card%2=1)
+    (res : T.card%4=3) : 157*m ≤ 131*T.card + 157*13 := by
+  classical
+  have sections (l : L) : m + 2*(T ∩ D.val l).card ≤ T.card+13 := by
+    have h := lower _ (odd_shift D E hE T oddline res l)
+    have e := symmCard T (D.val l)
+    rw [D.property.1] at e
+    omega
+  have total : (∑ l : L, (T ∩ D.val l).card) = T.card*13 := by
+    have one (l : L) : (T ∩ D.val l).card = ∑ y ∈ T, if y ∈ D.val l then 1 else 0 := by
+      rw [sum_boole]; congr 1
+    simp_rw [one]
+    rw [sum_comm]
+    simp_rw [sum_boole,D.property.2.1]
+    simp
+  have all := sum_le_sum (s := (univ : Finset L)) (fun l _ => sections l)
+  rw [sum_add_distrib,←mul_sum,total] at all
+  simp [D.property.2.2.1] at all
+  omega
+
+include hE in
+private theorem even_weight_upper {m : Nat} (lower : ∀ X ∈ E, m ≤ X.card)
+    (size : Fintype.card P=157) (X : Finset P) (mem : X∈E) :
+    131*X.card + 157*m ≤ 157*144 := by
+  classical
+  obtain ⟨ev,res⟩ := (hE _).mp mem
+  have ct := card_sdiff_add_card_eq_card (subset_univ X)
+  rw [card_univ,size] at ct
+  let T := univ \ X
+  have sizeT : T.card + X.card = 157 := ct
+  have oddline (l : L) : (T ∩ D.val l).card%2=1 := by
+    have eq : T ∩ D.val l = D.val l \ (X ∩ D.val l) := by ext y; simp [T]; tauto
+    have bound := card_sdiff_add_card_eq_card (inter_subset_right (s₁ := X) (s₂ := D.val l))
+    rw [D.property.1] at bound
+    have h := ev l
+    rw [eq]; omega
+  have lo := odd_weight_lower D E hE lower T oddline (by omega)
+  omega
+
+omit [Fintype P] in
+/-- The common parity of all line sections is the parity of the support. -/
+private theorem constant_parity (T : Finset P)
+    (constant : ∀ l m, (T ∩ D.val l).card % 2 = (T ∩ D.val m).card % 2) (k : L) :
+    (T ∩ D.val k).card % 2 = T.card % 2 := by
+  classical
+  have total : ∑ l : L, (T ∩ D.val l).card = T.card*13 := by
+    have one (l : L) : (T ∩ D.val l).card = ∑ y ∈ T, if y ∈ D.val l then 1 else 0 := by
+      rw [sum_boole]; congr 1
+    simp_rw [one]
+    rw [sum_comm]
+    simp_rw [sum_boole,D.property.2.1]
+    simp
+  have eq := Nat.ModEq.sum (s := (univ : Finset L)) (f := fun m => (T ∩ D.val m).card)
+    (g := fun _ => (T ∩ D.val k).card) (n := 2) (fun l _ => constant l k)
+  change (∑ l : L, (T ∩ D.val l).card) % 2 = (∑ _ : L, (T ∩ D.val k).card) % 2 at eq
+  simp only [total,sum_const,nsmul_eq_mul,card_univ,D.property.2.2.1] at eq
+  omega
+
+
+include hE in
+theorem grid_from_minimum (lower : ∀ X ∈ E, 30 ≤ X.card) (size : Fintype.card P = 157) :
+    ∀ X ∈ E, ∃ i : Fin 27, X.card = 30+4*i.val := by
+  intro X hX
+  have lo := lower X hX
+  have hi := even_weight_upper D E hE lower size X hX
+  have res := ((hE X).mp hX).2
+  exact ⟨⟨(X.card-30)/4,by omega⟩,by dsimp; omega⟩
+
+omit [Fintype P] in
+include hE in
+theorem dead_from_minimum {m : ℕ} (lower : ∀ X ∈ E, m ≤ X.card)
+    (mixed : ∀ (T : Finset P) (l k : L), (T ∩ D.val l).card % 2 ≠ (T ∩ D.val k).card % 2 →
+      (∑ X ∈ E, (-1:ℤ)^(X ∩ T).card) = 0)
+    (T : Finset P) (dead : (T.card%4=2 ∧ T.card < m) ∨ (T.card%4=3 ∧ 131*T.card + 157*13 < 157*m)) :
+    (∑ X ∈ E, (-1:ℤ)^(X ∩ T).card) = 0 := by
+  classical
+  by_cases constant : ∀ l k, (T ∩ D.val l).card % 2 = (T ∩ D.val k).card % 2
+  · have parity := constant_parity D T constant
+    exfalso
+    rcases dead with ⟨ee,lt⟩ | ⟨oo,lt⟩
+    · have even (k : L) : 2 ∣ (T ∩ D.val k).card := by have := parity k; omega
+      exact (Nat.not_le_of_lt lt) (lower _ ((hE T).mpr ⟨even,ee⟩))
+    · have odd (k : L) : (T ∩ D.val k).card%2=1 := by have := parity k; omega
+      exact (Nat.not_le_of_lt lt) (odd_weight_lower D E hE lower T odd oo)
+  · push Not at constant
+    obtain ⟨l,k,flip⟩ := constant
+    exact mixed T l k flip
+
+omit [Fintype P] in
+include hE in
+private theorem shifted_member (X : Finset P) (hX : X ∈ E) {l m : L} (ne : l ≠ m) :
+    X ∆ (D.val l ∆ D.val m) ∈ E := by
+  classical
+  obtain ⟨ev,res⟩ := (hE X).mp hX
+  let U := D.val l ∆ D.val m
+  have sz : U.card = 24 := by
+    have sz := symmCard (D.val l) (D.val m)
+    rw [D.property.1,D.property.1,D.property.2.2.2.1 l m ne] at sz
+    change (D.val l ∆ D.val m).card = 24
+    omega
+  have odd (i j : L) : (D.val i ∩ D.val j).card%2=1 := by
+    by_cases same : i=j
+    · subst j; simp [D.property.1]
+    · simp [D.property.2.2.2.1 i j same]
+  have evenU (k : L) : 2 ∣ (U ∩ D.val k).card := by
+    have dist : U ∩ D.val k = (D.val l ∩ D.val k) ∆ (D.val m ∩ D.val k) :=
+      inf_symmDiff_distrib_right _ _ _
+    have e := symmCard (D.val l ∩ D.val k) (D.val m ∩ D.val k)
+    rw [←dist] at e
+    have a := odd l k
+    have b := odd m k
+    omega
+  apply (hE _).mpr
+  constructor
+  · intro k
+    have dist : (X ∆ U) ∩ D.val k = (X ∩ D.val k) ∆ (U ∩ D.val k) := inf_symmDiff_distrib_right _ _ _
+    have e := symmCard (X ∩ D.val k) (U ∩ D.val k)
+    rw [←dist] at e
+    change 2 ∣ ((X ∆ U) ∩ D.val k).card
+    have a := ev k
+    have b := evenU k
+    omega
+  · have dist : X ∩ U = (X ∩ D.val l) ∆ (X ∩ D.val m) := inf_symmDiff_distrib_left _ _ _
+    have e := symmCard (X ∩ D.val l) (X ∩ D.val m)
+    rw [←dist] at e
+    have a := ev l
+    have b := ev m
+    have p := symmCard X U
+    change (X ∆ U).card%4=2
+    omega
+
+omit [Fintype P] in
+include hE in
+theorem mixed_character (T : Finset P) {l m : L}
+    (flip : (T ∩ D.val l).card%2 ≠ (T ∩ D.val m).card%2) :
+    (∑ X ∈ E, (-1:ℤ)^(X ∩ T).card) = 0 := by
+  classical
+  have ne : l ≠ m := by rintro rfl; exact flip rfl
+  let U := D.val l ∆ D.val m
+  have odd : (U ∩ T).card%2=1 := by
+    have dist : T ∩ U = (T ∩ D.val l) ∆ (T ∩ D.val m) := inf_symmDiff_distrib_left _ _ _
+    have e := symmCard (T ∩ D.val l) (T ∩ D.val m)
+    rw [←dist,inter_comm T U] at e
+    omega
+  have inv : Function.Involutive (fun X : Finset P => X ∆ U) := fun _ => symmDiff_symmDiff_cancel_right _ _
+  have stays (X : Finset P) : X ∈ E ↔ X ∆ U ∈ E := by
+    exact ⟨fun hx => shifted_member D E hE X hx ne,fun hx => by
+      have two : (X ∆ U) ∆ U ∈ E := shifted_member D E hE (X ∆ U) hx ne
+      simpa only [symmDiff_symmDiff_cancel_right] using two⟩
+  have neg (X : Finset P) : (-1:ℤ)^(X ∩ T).card = -((-1:ℤ)^((X ∆ U) ∩ T).card) := by
+    have dist : (X ∆ U) ∩ T = (X ∩ T) ∆ (U ∩ T) := inf_symmDiff_distrib_right _ _ _
+    have e := symmCard (X ∩ T) (U ∩ T)
+    rw [←dist] at e
+    simp only [neg_one_pow_eq_ite,Nat.even_iff]
+    split_ifs <;> omega
+  have h := Finset.sum_bijective (s:=E) (t:=E) (f:=fun X => (-1:ℤ)^(X ∩ T).card)
+    (g:=fun X => -((-1:ℤ)^(X ∩ T).card)) (fun X => X ∆ U) inv.bijective stays (fun X _ => neg X)
+  rw [sum_neg_distrib] at h
+  omega
+
+end Data
+end Erdos723Order12.BinaryFrequency
+
+namespace OrderTwelveCosetPublic
+open Finset
+open scoped symmDiff
+
+set_option maxHeartbeats 2500000 in
+/-- The sign of each intersection character of the weight-two-mod-four family
+in an order-twelve plane is determined by its degree modulo four. -/
+theorem coefficient_sign {P L : Type*} [Fintype L] [DecidableEq P] [Fintype P]
+    (block : L → Finset P) (line : ∀ l, (block l).card = 13)
+    (pencil : ∀ x : P, (univ.filter fun l => x ∈ block l).card = 13)
+    (E0 E2 : Finset (Finset P))
+    (h0 : ∀ X, X ∈ E0 ↔ (∀ l : L, 2 ∣ (X ∩ block l).card) ∧ X.card%4 = 0)
+    (h2 : ∀ X, X ∈ E2 ↔ (∀ l : L, 2 ∣ (X ∩ block l).card) ∧ X.card%4 = 2)
+    (mixed : ∀ T : Finset P, (∃ l m, (T ∩ block l).card%2 ≠ (T ∩ block m).card%2) →
+      (∑ X ∈ E2, (-1:ℤ)^(X∩T).card) = 0)
+    (balance : E0.card + 2^78 = E2.card) (size : Fintype.card P = 157) (T : Finset P) :
+    (T.card%4 ≤ 1 → 0 ≤ ∑ X ∈ E2, (-1:ℤ)^(X∩T).card) ∧
+    (2 ≤ T.card%4 → (∑ X ∈ E2, (-1:ℤ)^(X∩T).card) ≤ 0) := by
+  classical
+  let evenSet (X : Finset P) := ∀ l : L, 2 ∣ (X ∩ block l).card
+  let fam (r : ℕ) : Finset (Finset P) := univ.filter fun X => evenSet X ∧ X.card%4 = r
+  have mem_family {r : ℕ} {X : Finset P} : X ∈ fam r ↔ evenSet X ∧ X.card%4=r := by simp [fam]
+  have eq0 : E0 = fam 0 := by ext X; exact (h0 X).trans mem_family.symm
+  have eq2 : E2 = fam 2 := by ext X; exact (h2 X).trans mem_family.symm
+  rw [eq0,eq2] at balance
+  rw [eq2] at mixed ⊢
+  let chi (X T : Finset P) : ℤ := (-1:ℤ)^(X ∩ T).card
+
+  let quad (X : Finset P) : ℤ := (-1:ℤ)^(X.card / 2)
+
+  have symm_card (A B : Finset P) :
+      (A ∆ B).card + 2*(A ∩ B).card = A.card+B.card := by
+    have sub : A ∩ B ⊆ A ∪ B := inter_subset_left.trans subset_union_left
+    have del := card_sdiff_add_card_eq_card sub
+    have add := card_union_add_card_inter A B
+    rw [symmDiff_eq_sup_sdiff_inf]
+    change ((A ∪ B) \ (A ∩ B)).card + 2*(A ∩ B).card = _
+    omega
+
+  have chi_add (X U T : Finset P) : chi (X ∆ U) T = chi X T * chi U T := by
+    have dist : (X ∆ U) ∩ T = (X ∩ T) ∆ (U ∩ T) := inf_symmDiff_distrib_right _ _ _
+    have e := symm_card (X ∩ T) (U ∩ T)
+    rw [← dist] at e
+    simp only [chi,neg_one_pow_eq_ite,Nat.even_iff]; split_ifs <;> omega
+
+  have quad_add (X U : Finset P) (xe : 2 ∣ X.card) (ue : 2 ∣ U.card) :
+      quad (X ∆ U) = quad X * quad U * chi X U := by
+    have e := symm_card X U
+    simp only [quad,chi,neg_one_pow_eq_ite,Nat.even_iff]; split_ifs <;> omega
+
+
+  have even_add {X U : Finset P} (hx : evenSet X) (hu : evenSet U) : evenSet (X ∆ U) := by
+    intro l
+    have dist : (X ∆ U) ∩ block l = (X ∩ block l) ∆ (U ∩ block l) := inf_symmDiff_distrib_right _ _ _
+    have e := symm_card (X ∩ block l) (U ∩ block l)
+    rw [← dist] at e
+    have a := hx l; have b := hu l; omega
+
+  have incidence_sum (X : Finset P) : ∑ l, (X ∩ block l).card = X.card*13 := by
+    have eq (l : L) : (X ∩ block l).card = ∑ x ∈ X, if x ∈ block l then 1 else 0 := by
+      rw [sum_boole]; congr 1
+    simp_rw [eq]
+    rw [sum_comm]
+    simp only [sum_boole,pencil,sum_const,nsmul_eq_mul]
+    norm_num
+
+  have even_card {X : Finset P} (hx : evenSet X) : 2 ∣ X.card := by
+    have even := Finset.dvd_sum (fun (l : L) (_ : l ∈ univ) => hx l)
+    rw [incidence_sum X] at even
+    omega
+
+  let kernel : Finset (Finset P) :=  univ.filter evenSet
+
+  let full (T : Finset P) : ℤ := ∑ X ∈ kernel, chi X T
+  let signed (T : Finset P) : ℤ := ∑ X ∈ kernel, quad X * chi X T
+  let coefficient (T : Finset P) : ℤ := ∑ X ∈ fam 2, (-1:ℤ)^(X∩T).card
+
+  have translation (U : Finset P) (hu : evenSet U) (f : Finset P → ℤ) :
+      (∑ X ∈ kernel, f X) = ∑ X ∈ kernel, f (X ∆ U) := by
+    have inv : Function.Involutive (fun X : Finset P => X ∆ U) := fun _ => symmDiff_symmDiff_cancel_right _ _
+    apply (Finset.sum_bijective (fun X => X ∆ U) inv.bijective (s := kernel ) (t := kernel ) (f := fun X => f (X ∆ U)) (g := f) ?_ (fun _ _ => rfl)).symm
+    intro X
+    simp only [kernel,mem_filter,mem_univ,true_and]
+    exact ⟨fun h => even_add h hu, fun h => by simpa only [symmDiff_symmDiff_cancel_right] using even_add h hu⟩
+
+  have chi_sq (X T : Finset P) : chi X T * chi X T = 1 := by
+    simp only [chi,neg_one_pow_eq_ite]; split_ifs <;> norm_num
+
+  have signed_shift (T U : Finset P) (hu : evenSet U) :
+      signed (T ∆ U) = quad U * chi U T * signed T := by
+    unfold signed
+    rw [translation U hu (fun X => quad X * chi X (T ∆ U)),Finset.mul_sum]
+    apply sum_congr rfl
+    intro X hX
+    have hx := (mem_filter.mp (show X ∈ univ.filter evenSet from hX)).2
+    have sym (a b : Finset P) : chi a b = chi b a := by simp only [chi,inter_comm]
+    rw [quad_add X U (even_card hx) (even_card hu),sym (X ∆ U) (T ∆ U),chi_add,sym T (X ∆ U),sym U (X ∆ U),chi_add,chi_add]
+    have uu : chi U U = 1 := by simp [chi,Nat.even_iff,Nat.mod_eq_zero_of_dvd (even_card hu)]
+    rw [uu]
+    linear_combination quad X * quad U * chi X T * chi U T * chi_sq X U
+
+  have sum_residue (f : Finset P → ℤ) :
+      (∑ X ∈ kernel,f X) = (∑ X ∈ fam 0, f X) + ∑ X ∈ fam 2, f X := by
+    have eq : kernel = fam 0 ∪ fam 2 := by
+      ext X; simp only [kernel,mem_filter,mem_univ,true_and,mem_union,mem_family]
+      constructor
+      · intro h; have := even_card h; by_cases z : X.card%4=0 <;> first | exact Or.inl ⟨h,z⟩ | exact Or.inr ⟨h,by omega⟩
+      · rintro (⟨h,_⟩|⟨h,_⟩) <;> exact h
+    rw [eq,sum_union]
+    apply disjoint_left.mpr; intro X h g
+    have a := (mem_family.mp h).2; have b := (mem_family.mp g).2; omega
+
+  have difference (T : Finset P) : full T - 2*coefficient T = signed T := by
+    dsimp only [signed,full]; rw [sum_residue,sum_residue]
+    have pos : ∀ X ∈ fam 0, quad X * chi X T = chi X T := by
+      intro X hx; have := (mem_family.mp hx).2
+      simp only [quad,neg_one_pow_eq_ite,Nat.even_iff]; split_ifs <;> omega
+    have neg : ∀ X ∈ fam 2, quad X * chi X T = -chi X T := by
+      intro X hx; have := (mem_family.mp hx).2
+      simp only [quad,neg_one_pow_eq_ite,Nat.even_iff]; split_ifs <;> omega
+    rw [sum_congr rfl pos,sum_congr rfl neg,sum_neg_distrib]
+    change _ - 2*(∑ X ∈ fam 2, chi X T) = _; ring
+
+
+
+  have signed_empty (balance : (fam 0).card + 2^78 = (fam 2).card) :
+      signed ∅ = -(2:ℤ)^78 := by
+    have h := difference ∅
+    dsimp only [full,coefficient] at h; rw [sum_residue] at h
+    simp only [chi,inter_empty,card_empty,pow_zero,sum_const,nsmul_eq_mul,mul_one] at h
+    zify at balance
+    omega
+
+  have full_value (T : Finset P) :
+      full T = if ∀ X ∈ kernel, chi X T = 1 then ((kernel ).card : ℤ) else 0 := by
+    split_ifs with trivial
+    · simp only [full,Finset.sum_congr rfl trivial,sum_const,nsmul_eq_mul,mul_one]
+    · push Not at trivial
+      obtain ⟨U,hU,bad⟩ := trivial
+      have neg : chi U T = -1 := by unfold chi at *; rw [neg_one_pow_eq_ite] at *; split_ifs at * <;> omega
+      have ev := (mem_filter.mp (show U ∈ univ.filter evenSet from hU)).2
+      have h := translation U ev (fun X => chi X T)
+      simp only [chi_add,neg,mul_neg_one,sum_neg_distrib] at h
+      unfold full; omega
+
+  have complement_chi {X : Finset P} (hX : evenSet X) (T : Finset P) :
+      chi X Tᶜ = chi X T := by
+    have sub : X ∩ Tᶜ = X \ T := by ext x; simp
+    have eq := card_sdiff_add_card_inter X T
+    have ev := even_card hX
+    simp only [chi,sub,neg_one_pow_eq_ite,Nat.even_iff]; split_ifs <;> omega
+
+  have coefficient_compl (T : Finset P) : coefficient Tᶜ = coefficient T := by
+    apply Finset.sum_congr rfl
+    intro X hx; exact complement_chi (mem_family.mp hx).1 T
+
+  have coefficient_even (balance : (fam 0).card + 2^78 = (fam 2).card)
+      (T : Finset P) (ht : evenSet T) :
+      2 * coefficient T = full T + quad T * 2^78 := by
+    have s := signed_shift ∅ T ht
+    simp only [show (∅ : Finset P) ∆ T = T from bot_symmDiff T,chi,inter_empty,card_empty,pow_zero,mul_one,signed_empty balance] at s
+    have d := difference T; linarith
+
+  have coefficient_even_sign (balance : (fam 0).card + 2^78 = (fam 2).card)
+      (T : Finset P) (ht : evenSet T) :
+      (T.card%4=0 → 0 ≤ coefficient T) ∧ (T.card%4=2 → coefficient T ≤ 0) := by
+    have e := coefficient_even balance T ht
+    have kk := full_value T
+    constructor
+    · intro h
+      have q : quad T = 1 := by simp only [quad,neg_one_pow_eq_ite,Nat.even_iff]; split_ifs <;> omega
+      rw [q] at e; split_ifs at kk <;> omega
+    · intro h
+      have q : quad T = -1 := by simp only [quad,neg_one_pow_eq_ite,Nat.even_iff]; split_ifs <;> omega
+      rw [q] at e
+      split_ifs at kk with triv
+      · have exc : coefficient T = ((fam 2).card : ℤ) := by
+          change (∑ X ∈ fam 2, chi X T) = _
+          rw [sum_congr rfl (fun X hx => triv X (by simpa only [kernel,mem_filter,mem_univ,true_and] using (mem_family.mp hx).1))]
+          simp
+        have card := sum_residue (fun _ => 1)
+        simp at card; zify at balance; omega
+      · omega
+
+  have finalSign (T : Finset P) :
+      (T.card % 4 ≤ 1 → 0 ≤ coefficient T) ∧ (2 ≤ T.card % 4 → coefficient T ≤ 0) := by
+    by_cases mixedT : ∃ l m, (T ∩ block l).card % 2 ≠ (T ∩ block m).card % 2
+    · obtain ⟨l,m,hm⟩ := mixedT; rw [show coefficient T = 0 from mixed T ⟨l,m,hm⟩]; omega
+    push Not at mixedT
+    by_cases evenT : evenSet T
+    · have e := even_card evenT
+      have s := coefficient_even_sign balance T evenT
+      exact ⟨fun h => s.1 (by omega),fun h => s.2 (by omega)⟩
+    · unfold evenSet at evenT
+      push Not at evenT
+      obtain ⟨l,hl⟩ := evenT
+      have ev : evenSet Tᶜ := by
+        intro m
+        have eq : Tᶜ ∩ block m = block m \ T := by ext x; simp [and_comm]
+        rw [eq]
+        have e := card_sdiff_add_card_inter (block m) T
+        rw [line,inter_comm (block m)] at e
+        have := mixedT l m
+        omega
+      have q := even_card ev
+      have d := card_compl_add_card T
+      rw [size] at d
+      have s := coefficient_even_sign balance Tᶜ ev
+      rw [coefficient_compl] at s
+      exact ⟨fun h => s.1 (by omega),fun h => s.2 (by omega)⟩
+  exact finalSign T
+
+end OrderTwelveCosetPublic
+
+namespace Erdos723Order12.BinaryFrequency
+open Finset Configuration
+open scoped Classical
+
+section Bound
+variable {P L : Type*} [Fintype L] [DecidableEq P] [Fintype P]
+variable (D : { block : L → Finset P //
+  (∀ l, (block l).card = 13) ∧
+  (∀ x : P, (univ.filter fun l => x ∈ block l).card = 13) ∧
+  Fintype.card L = 157 ∧
+  (∀ l m, l ≠ m → (block l ∩ block m).card = 1) ∧
+  (∀ x y, x ≠ y → ∃! l, x ∈ block l ∧ y ∈ block l) })
+
+private theorem small_by_sign (E : Finset (Finset P))
+    (hE : ∀ B, B ∈ E ↔ (∀ l : L, 2 ∣ (B ∩ D.val l).card) ∧ B.card % 4 = 2)
+    (ne : E.Nonempty) (size : Fintype.card P = 157)
+    (sign : ∀ T : Finset P, (T.card%4≤1 → 0 ≤ ∑ X ∈ E, (-1:ℤ)^(X ∩ T).card) ∧
+      (2≤T.card%4 → (∑ X ∈ E, (-1:ℤ)^(X ∩ T).card) ≤ 0)) : ∃ S ∈ E, S.card ≤ 26 := by
+  classical
+  by_contra! none
+  have lower (X : Finset P) (hX : X ∈ E) : 30 ≤ X.card := by
+    have p := ((hE X).mp hX).2
+    have q := none X hX
+    omega
+  exact OrderTwelveFrequency.public_no_thirty size E ne (grid_from_minimum D E hE lower size)
+    (fun T => (sign T).1) (fun T => (sign T).2)
+    (dead_from_minimum D E hE lower (fun T _ _ => mixed_character D E hE T))
+end Bound
+
+section Plane
+variable {P L : Type*} [Fintype P] [Fintype L] [DecidableEq P]
+  [Membership P L] [DecidableRel (fun (x : P) (l : L) => x ∈ l)]
+private theorem plane_data (pp : ProjectivePlane P L) (ord : pp.order = 12) :
+    ∃ D : { block : L → Finset P //
+  (∀ l, (block l).card = 13) ∧
+  (∀ x : P, (univ.filter fun l => x ∈ block l).card = 13) ∧
+  Fintype.card L = 157 ∧
+  (∀ l m, l ≠ m → (block l ∩ block m).card = 1) ∧
+  (∀ x y, x ≠ y → ∃! l, x ∈ block l ∧ y ∈ block l) }, ∀ x l, x ∈ D.val l ↔ x ∈ l := by
+  classical
+  let _ := pp
+  let block (l : L) := univ.filter (fun x : P => x ∈ l)
+  have mem (x : P) (l : L) : x ∈ block l ↔ x ∈ l := by simp [block]
+  refine ⟨⟨block,?_,?_,?_,?_,?_⟩,mem⟩
+  · intro l
+    simpa [block,pointCount,Nat.card_eq_fintype_card,Fintype.card_subtype,ord] using
+      (ProjectivePlane.pointCount_eq P l)
+  · intro x
+    simpa [mem,lineCount,Nat.card_eq_fintype_card,Fintype.card_subtype,ord] using
+      (ProjectivePlane.lineCount_eq L x)
+  · simpa [ord] using ProjectivePlane.card_lines P L
+  · intro l m ne
+    apply card_eq_one_iff_existsUnique.mpr
+    simpa only [mem_inter,mem] using HasPoints.existsUnique_point P L l m ne
+  · intro x y ne
+    simpa only [mem] using HasLines.existsUnique_line P L x y ne
+
+/-- The binary residue-class counts, incidence geometry and signed shell moments
+force an even support of size at most twenty-six in the two-modulo-four class. -/
+theorem small_support26 (pp : ProjectivePlane P L) (ord : pp.order = 12)
+    (E0 E2 : Finset (Finset P))
+    (h0 : ∀ B, B ∈ E0 ↔ (∀ l : L, 2 ∣ (B.filter (fun x => x ∈ l)).card) ∧ B.card%4 = 0)
+    (h2 : ∀ B, B ∈ E2 ↔ (∀ l : L, 2 ∣ (B.filter (fun x => x ∈ l)).card) ∧ B.card%4 = 2)
+    (balance : E0.card + 2^78 = E2.card) (ne : E2.Nonempty) : ∃ S ∈ E2, S.card ≤ 26 := by
+  classical
+  let _ : ProjectivePlane P L := pp
+  obtain ⟨D,mem⟩ := plane_data pp ord
+  have trace (B : Finset P) (l : L) : B ∩ D.val l = B.filter (fun x => x ∈ l) := by
+    ext x; simp [mem]
+  have g0 (B : Finset P) : B ∈ E0 ↔ (∀ l : L, 2 ∣ (B ∩ D.val l).card) ∧ B.card%4=0 := by
+    simpa only [trace] using h0 B
+  have g2 (B : Finset P) : B ∈ E2 ↔ (∀ l : L, 2 ∣ (B ∩ D.val l).card) ∧ B.card%4=2 := by
+    simpa only [trace] using h2 B
+  have size : Fintype.card P = 157 := by rw [ProjectivePlane.card_points P L,ord]; decide
+  apply small_by_sign D E2 g2 ne size
+  apply OrderTwelveCosetPublic.coefficient_sign D.val D.property.1 D.property.2.1 E0 E2 g0 g2 _ balance size
+  rintro T ⟨l,m,flip⟩
+  exact mixed_character D E2 g2 T flip
+
+end Plane
+end Erdos723Order12.BinaryFrequency
+
+namespace BinaryPlane
+open Finset Configuration Matrix
+open scoped Classical
+variable {P L : Type*} [Fintype P] [Fintype L] [DecidableEq P]
+    [Membership P L] [DecidableRel (fun (x : P) (l : L) => x ∈ l)]
+
+/-- Count binary dual words by their point sets. -/
+theorem support_count_equal (M : Matrix L P (ZMod 2))
+    (inc : ∀ l x, M l x = if x ∈ l then 1 else 0) (c : ℕ) :
+    let C := Submodule.span (ZMod 2) (Set.range M)
+    (univ.filter fun w : P → ZMod 2 => (∀ v∈C, v ⬝ᵥ w = 0) ∧
+      (univ.filter fun x => w x ≠ 0).card%4=c).card =
+     (univ.filter fun S : Finset P => (∀ l : L, 2 ∣ (S.filter fun x => x∈l).card) ∧ S.card%4=c).card := by
+  classical
+  let C := Submodule.span (ZMod 2) (Set.range M)
+  let supp (w : P → ZMod 2) := univ.filter fun x => w x ≠ 0
+  let vec (S : Finset P) (x : P) : ZMod 2 := if x ∈ S then 1 else 0
+  have casesF : ∀ a : ZMod 2, a=0 ∨ a=1 := by decide
+  have eqv : Function.Bijective supp := by
+    have left : Function.LeftInverse vec supp := by
+      intro w; funext x
+      rcases casesF (w x) with e | e <;> simp [vec,supp,e]
+    have right : Function.RightInverse vec supp := by
+      intro S; ext x; simp [supp,vec]
+    exact ⟨left.injective,right.surjective⟩
+  apply Finset.card_bijective supp eqv
+  intro w
+  simp only [mem_filter,mem_univ,true_and]
+  have sub : (∀ v∈C, v ⬝ᵥ w = 0) ↔ ∀ l, M l ⬝ᵥ w = 0 := by
+    refine ⟨fun h l => h (M l) (Submodule.subset_span ⟨l,rfl⟩),?_⟩
+    intro h v hv
+    induction hv using Submodule.span_induction with
+    | mem y hy => obtain ⟨l,rfl⟩ := hy; exact h l
+    | zero => simp
+    | add x y _ _ hx hy => simp [add_dotProduct,hx,hy]
+    | smul a x _ hx => simp [smul_dotProduct,hx]
+  have dot (l : L) : M l ⬝ᵥ w = (((supp w).filter fun x => x ∈ l).card : ZMod 2) := by
+    have scale (x : P) : M l x * w x = if x ∈ supp w ∧ x ∈ l then 1 else 0 := by
+      rcases casesF (w x) with e | e <;> by_cases hl : x ∈ l <;> simp [supp,e,inc,hl]
+    have filt : (univ.filter fun x => x ∈ supp w ∧ x ∈ l) = (supp w).filter fun x => x∈l := by ext x; simp
+    simp only [dotProduct,scale,Finset.sum_boole,filt]
+  change ((∀ v∈C, v ⬝ᵥ w = 0) ∧ (supp w).card %4=c) ↔ _
+  rw [sub]
+  simp_rw [dot,ZMod.natCast_eq_zero_iff]
+
+/-- The class with residue two contains exactly 2^78 more supports than the class with residue zero. -/
+theorem support_balance_twelve [pp : ProjectivePlane P L] (ord : pp.order=12) (M : Matrix L P (ZMod 2))
+    (inc : ∀ l x, M l x = if x ∈ l then 1 else 0) :
+    let E := fun (c : ℕ) => univ.filter fun S : Finset P =>
+      (∀ l : L, 2 ∣ (S.filter fun x => x ∈ l).card) ∧ S.card%4=c
+    (E 0).card + 2^78 = (E 2).card := by
+  have diff := plane_balance 3 (by omega : pp.order = 4*3) M inc
+  have power : (-4:ℤ)^(3*(pp.order+1)) = -(2:ℤ)^78 := by rw [ord]; norm_num
+  have numeric {a b : ℕ} (h : (a:ℤ)-b = -(2:ℤ)^78) : a+2^78=b := by omega
+  have result := numeric (diff.trans power)
+  dsimp only at result
+  dsimp only
+  rw [← support_count_equal M inc 0, ← support_count_equal M inc 2]
+  convert result using 2 <;> try apply congrArg Finset.card
+  all_goals (ext x; simp)
+
+end BinaryPlane
+
+namespace BinaryPlane
+open Configuration Finset Matrix
+open scoped Classical
+
+set_option maxHeartbeats 350000 in
+theorem short_dual_word_twenty_six {P L : Type*} [Fintype P] [Fintype L] [DecidableEq P]
+    [Membership P L] [pp : ProjectivePlane P L] [DecidableRel (fun (x : P) (l : L) => x ∈ l)]
+    (ord : pp.order = 12) (M : Matrix L P (ZMod 2))
+    (inc : ∀ l x, M l x = if x ∈ l then 1 else 0) :
+    let C := Submodule.span (ZMod 2) (Set.range M)
+    ∃ w : P → ZMod 2, (∀ v ∈ C, dotProduct v w = 0) ∧
+      let s := (univ.filter fun x => w x ≠ 0).card
+      14 ≤ s ∧ s ≤ 26 ∧ s % 4 = 2 := by
+  classical
+  let C := Submodule.span (ZMod 2) (Set.range M)
+  let E (c : ℕ) := univ.filter fun S : Finset P =>
+    (∀ l : L, 2 ∣ (S.filter fun x => x∈l).card) ∧ S.card%4=c
+  have mem (c : ℕ) (S : Finset P) : S∈E c ↔ (∀ l : L, 2 ∣ (S.filter fun x => x∈l).card) ∧ S.card%4=c := by simp [E]
+  have bal : (E 0).card + 2^78 = (E 2).card := support_balance_twelve ord M inc
+  have nz : (E 2).Nonempty := card_pos.mp (by omega)
+  obtain ⟨S,hS,upper⟩ := Erdos723Order12.BinaryFrequency.small_support26 pp ord (E 0) (E 2) (mem 0) (mem 2) bal nz
+  obtain ⟨even,res⟩ := (mem 2 S).mp hS
+  have lower := Erdos723Order12.BinaryProjection.even_lower pp ord S even (card_pos.mp (by omega))
+  let w := fun x => if x ∈ S then (1:ZMod 2) else 0
+  have support : univ.filter (fun x => w x ≠ 0) = S := by ext x; simp [w]
+  refine ⟨w,?_,?_⟩
+  · intro v hv
+    induction hv using Submodule.span_induction with
+    | mem y hy =>
+      obtain ⟨l,rfl⟩ := hy
+      have scale (x : P) : M l x * w x = if x ∈ S ∧ x ∈ l then 1 else 0 := by
+        by_cases hs : x ∈ S <;> by_cases hl : x ∈ l <;> simp [w,inc,hs,hl]
+      have n : M l ⬝ᵥ w = ((S.filter fun x => x ∈ l).card : ZMod 2) := by
+        have filt : (univ.filter fun x => x ∈ S ∧ x ∈ l) = S.filter fun x => x ∈ l := by ext x; simp
+        simp only [dotProduct,scale,Finset.sum_boole,filt]
+      exact n.trans ((ZMod.natCast_eq_zero_iff _ _).mpr (even l))
+    | zero => simp
+    | add x y _ _ hx hy => simp [add_dotProduct,hx,hy]
+    | smul a x _ hx => simp [smul_dotProduct,hx]
+  · simpa only [support] using And.intro lower (And.intro upper res)
+
+end BinaryPlane
+
 open scoped Classical
 
 /-- The remaining obstruction is expressed in coordinates of a linear code.
@@ -3573,7 +4321,7 @@ nor a cyclic development. The field may be chosen for each order. A prime dividi
 once forces equality in the rank bound. The binary dual weight counts satisfy
 a signed identity at every order divisible by four. At orders four modulo eight
 the binary rank bound is strict.
-At order twelve the binary dual has a word of weight between 14 and 50,
+At order twelve the binary dual has a word of weight between 14 and 26,
 congruent to two modulo four. The ternary code has no word of weight 19 or 22. The supports are read directly
 from the code, with no given point-line geometry. -/
 def H2 : Prop :=
@@ -3591,7 +4339,7 @@ def H2 : Prop :=
     (n = 12 → p = 3 → ∀ w ∈ C, ((Finset.univ.filter fun x => w x ≠ 0).card ≠ 19 ∧ (Finset.univ.filter fun x => w x ≠ 0).card ≠ 22)) →
     (n = 12 → p = 2 → ∃ w : P → ZMod p, (∀ v ∈ C, dotProduct v w = 0) ∧
       let s := (Finset.univ.filter fun x => w x ≠ 0).card
-      14 ≤ s ∧ s ≤ 50 ∧ s % 4 = 2) →
+      14 ≤ s ∧ s ≤ 26 ∧ s % 4 = 2) →
     (∀ u ∈ C, ∀ v ∈ C, dotProduct u v = (∑ x, u x) * (∑ x, v x)) →
     let B := {S : Finset P // S.card = n+1 ∧ (fun x => if x ∈ S then (1 : ZMod p) else 0) ∈ C}
     Nat.card B = n^2+n+1 →
@@ -3669,9 +4417,9 @@ theorem main : H1 → H2 → type_of% @Erdos723.erdos_723 := by
   have binaryShort (hk : n = 12) (h2 : p = 2) :
       ∃ w : P → ZMod p, (∀ v ∈ C, dotProduct v w = 0) ∧
       let s := (Finset.univ.filter fun x => w x ≠ 0).card
-      14 ≤ s ∧ s ≤ 50 ∧ s % 4 = 2 := by
+      14 ≤ s ∧ s ≤ 26 ∧ s % 4 = 2 := by
     subst p
-    exact BinaryPlane.short_dual_word_fifty hk M hM
+    exact BinaryPlane.short_dual_word_twenty_six hk M hM
   obtain ⟨e,f,D,hD⟩ := overField P (ProjectivePlane.card_points P L) C
     (PlaneCodeHelpers.code_finrank_bound p M hM hp) exactRank binaryBalance binaryRank ternaryWords binaryShort
     (fun _ hu _ hv => PlaneCodeHelpers.code_gram p M hM hp hu hv) num pencil noChart
