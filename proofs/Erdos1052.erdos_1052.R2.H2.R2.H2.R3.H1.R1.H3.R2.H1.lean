@@ -35,3 +35,5 @@ theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H2_R2_H2_R3_H1_R1_H3_R2.H1 
     omega
   rw [Nat.factorization_def _ Nat.prime_two]
   exact hv
+
+-- retrigger check
