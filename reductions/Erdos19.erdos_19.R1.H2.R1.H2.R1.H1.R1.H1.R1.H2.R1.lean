@@ -5,7 +5,8 @@ Credit: @AmfixXx (Certyfikat). Parent reduction by @sanchan, PR #24900.
 The spectral witness is a separate hypothesis: it comes from a maximal
 Tutte–Berge barrier, the incidence Gram matrix, and the second and third
 moments of the normalized adjacency matrix of an exceptional component.
-The arithmetic adapter and ordered-pair budget below are unconditional.
+The arithmetic adapter and ordered-pair/cross-intersection budgets below are unconditional.
+The refined witness also implies a linear upper bound on the ground-set size n.
 -/
 namespace OMA.R_Erdos19_erdos_19_R1_H2_R1_H2_R1_H1_R1_H1_R1_H2_R1
 
@@ -28,6 +29,53 @@ lemma no_two_common {n : ℕ} {K : Finset (Finset (Fin n))}
   rw [Finset.card_pair hxy] at hcard
   have hlin := linear A hA B hB hAB
   omega
+
+/-- If every block of F meets two disjoint blocks A and B, its two
+intersection points identify it uniquely. No matching theory is needed here. -/
+lemma cross_intersection_budget {n : ℕ} (K F : Finset (Finset (Fin n)))
+    (sub : F ⊆ K) (A B : Finset (Fin n)) (hd : Disjoint A B)
+    (meetA : ∀ X ∈ F, (X ∩ A).Nonempty)
+    (meetB : ∀ X ∈ F, (X ∩ B).Nonempty)
+    (linear : ∀ X ∈ K, ∀ Y ∈ K, X ≠ Y → (X ∩ Y).card ≤ 1) :
+    F.card ≤ A.card * B.card := by
+  classical
+  let P : Finset (Fin n) → Finset (Fin n × Fin n) :=
+    fun X => (X ∩ A) ×ˢ (X ∩ B)
+  have disj : (F : Set (Finset (Fin n))).PairwiseDisjoint P := by
+    intro X hX Y hY hXY
+    change Disjoint (P X) (P Y)
+    rw [Finset.disjoint_left]
+    intro p hpX hpY
+    change p ∈ (X ∩ A) ×ˢ (X ∩ B) at hpX
+    change p ∈ (Y ∩ A) ×ˢ (Y ∩ B) at hpY
+    obtain ⟨hxX,hyX⟩ := Finset.mem_product.mp hpX
+    obtain ⟨hxY,hyY⟩ := Finset.mem_product.mp hpY
+    have hne : p.1 ≠ p.2 := by
+      intro heq
+      have hb : p.1 ∈ B := by rw [heq]; exact (Finset.mem_inter.mp hyX).2
+      exact Finset.disjoint_left.mp hd (Finset.mem_inter.mp hxX).2 hb
+    exact no_two_common linear (sub hX) (sub hY) hXY hne
+      (Finset.mem_inter.mp hxX).1 (Finset.mem_inter.mp hyX).1
+      (Finset.mem_inter.mp hxY).1 (Finset.mem_inter.mp hyY).1
+  have covers : F.biUnion P ⊆ A ×ˢ B := by
+    intro p hp
+    obtain ⟨X,hX,hpX⟩ := Finset.mem_biUnion.mp hp
+    change p ∈ (X ∩ A) ×ˢ (X ∩ B) at hpX
+    obtain ⟨hx,hy⟩ := Finset.mem_product.mp hpX
+    exact Finset.mem_product.mpr ⟨(Finset.mem_inter.mp hx).2,(Finset.mem_inter.mp hy).2⟩
+  have hsum : (∑ _X ∈ F, (1 : ℕ)) ≤ ∑ X ∈ F, (P X).card := by
+    apply Finset.sum_le_sum
+    intro X hX
+    obtain ⟨x,hx⟩ := meetA X hX
+    obtain ⟨y,hy⟩ := meetB X hX
+    have hn : (P X).Nonempty := ⟨(x,y), Finset.mem_product.mpr ⟨hx,hy⟩⟩
+    have hpos : 0 < (P X).card := Finset.card_pos.mpr hn
+    omega
+  calc F.card = ∑ _X ∈ F, (1 : ℕ) := by simp
+    _ ≤ ∑ X ∈ F, (P X).card := hsum
+    _ = (F.biUnion P).card := (Finset.card_biUnion disj).symm
+    _ ≤ (A ×ˢ B).card := Finset.card_le_card covers
+    _ = A.card * B.card := Finset.card_product A B
 
 /-- Every ordered pair of distinct points is counted by at most one block. -/
 lemma ordered_pair_budget {n : ℕ} (K : Finset (Finset (Fin n)))
@@ -73,13 +121,14 @@ def Augmented {n : ℕ} (K : Finset (Finset (Fin n))) (m : ℕ) : Prop :=
 
 /-- `a` is the matching size within the exceptional factor-critical component;
 `b` is the sum of those sizes in the other odd components of the barrier. -/
-def SpectralWitness (r m : ℕ) : Prop :=
+def SpectralWitness (n r m : ℕ) : Prop :=
   ∃ a b : ℕ, 2 ≤ a ∧ a+b ≤ m ∧ b < a ∧
     ((r : ℤ)-1)^2*((a : ℤ)+(b : ℤ)+1) ≤ (m : ℤ)*((a : ℤ)-(b : ℤ)) ∧
     ((r : ℤ)-1)^2*(2*(a : ℤ)+1)*((a : ℤ)+(b : ℤ)+1) ≤
       2*((a : ℤ)^2+1)*((a : ℤ)-(b : ℤ)) ∧
     ((r : ℤ)-1)^2*(2*(a : ℤ)+1)*((a : ℤ)+1) ≤ 2*(a : ℤ)*((a : ℤ)^2+1) ∧
-    ((r : ℤ)-1)^2*(100*(a : ℤ)^2+323*(a : ℤ)+150) < 100*(a : ℤ)*((a : ℤ)^2+1)
+    ((r : ℤ)-1)^2*(100*(a : ℤ)^2+323*(a : ℤ)+150) < 100*(a : ℤ)*((a : ℤ)^2+1) ∧
+    ((r : ℤ)-1)^2*(n : ℤ) < (((r : ℤ)-1)^2+(r : ℤ)^2)*((a : ℤ)-(b : ℤ))
 
 /-- General spectral certificate extraction in a triangle-free disjointness graph. -/
 def H1 : Prop :=
@@ -88,7 +137,7 @@ def H1 : Prop :=
     (∀ A ∈ K, ∀ B ∈ K, A ≠ B → (A ∩ B).card ≤ 1) →
     (∀ T ∈ K, n ≤ ((K.erase T).filter fun A => (T ∩ A).Nonempty).card) →
     (¬ ∃ T ⊆ K, T.card = 3 ∧ ∀ A ∈ T, ∀ B ∈ T, A ≠ B → Disjoint A B) →
-    K.card = n + m + 1 → ¬ Augmented K m → SpectralWitness r m
+    K.card = n + m + 1 → ¬ Augmented K m → SpectralWitness n r m
 
 lemma component_lower (R a : ℤ) (hR : 4 ≤ R) (ha : 2 ≤ a)
     (h2 : R*(2*a+1)*(a+1) ≤ 2*a*(a^2+1))
@@ -121,10 +170,10 @@ lemma component_lower_large (R a : ℤ) (hR : 49 ≤ R) (ha : R+3 ≤ a)
   have hs := mul_nonneg (show 0 ≤ R by omega) (show 0 ≤ R-49 by omega)
   nlinarith only [h3,hs,hR]
 
-lemma matching_lower {r m : ℕ} (hr : 3 ≤ r) (hw : SpectralWitness r m) :
+lemma matching_lower {n r m : ℕ} (hr : 3 ≤ r) (hw : SpectralWitness n r m) :
     ((r : ℤ)-1)^2+3 ≤ (m : ℤ) ∧
     (8 ≤ r → ((r : ℤ)-1)^2+4 ≤ (m : ℤ)) := by
-  obtain ⟨a,b,ha,hab,hba,hdeg,hcross,hmant,hcube⟩ := hw
+  obtain ⟨a,b,ha,hab,hba,hdeg,hcross,hmant,hcube,hdensity⟩ := hw
   have hrI : (3 : ℤ) ≤ (r : ℤ) := by exact_mod_cast hr
   have haI : (2 : ℤ) ≤ (a : ℤ) := by exact_mod_cast ha
   have ham : a ≤ m := by omega
@@ -138,6 +187,37 @@ lemma matching_lower {r m : ℕ} (hr : 3 ≤ r) (hw : SpectralWitness r m) :
   have h49 : 49 ≤ ((r : ℤ)-1)^2 := by
     nlinarith only [mul_nonneg (show 0 ≤ (r : ℤ)-8 by omega) (show 0 ≤ (r : ℤ)+6 by omega)]
   exact (component_lower_large _ _ h49 hl hcube).trans hamI
+
+/-- Arithmetic adapter from the cross-component trace bound. -/
+lemma cross_trace_to_density (R r n a b t : ℤ)
+    (hR : 0 < R) (hr : 0 < r) (ha : 2 ≤ a) (hb : 0 ≤ b) (hba : b < a)
+    (ht : n-a+b ≤ t) (htpos : 0 ≤ t)
+    (hcross : R*t*((2*a+1)*(a+b+1)) ≤ 2*r^2*(a^2+1)*(a-b)) :
+    R*n < (R+r^2)*(a-b) := by
+  have hF : 0 < (2*a+1)*(a+b+1) := mul_pos (by omega) (by omega)
+  have hD : 0 < (2*a+1)*(a+b+1)-2*(a^2+1) := by
+    nlinarith only [mul_nonneg (show 0 ≤ a by omega) hb,ha,hb]
+  have hc : 0 < r^2*(a-b) := mul_pos (pow_pos hr _) (by omega)
+  have hstrict : R*t*((2*a+1)*(a+b+1)) < (r^2*(a-b))*((2*a+1)*(a+b+1)) := by
+    calc R*t*((2*a+1)*(a+b+1)) ≤ 2*r^2*(a^2+1)*(a-b) := hcross
+      _ = (r^2*(a-b))*(2*(a^2+1)) := by ring
+      _ < (r^2*(a-b))*((2*a+1)*(a+b+1)) :=
+        mul_lt_mul_of_pos_left (sub_pos.mp hD) hc
+  have hsmall : R*t < r^2*(a-b) := by
+    by_contra! hn
+    exact (not_lt_of_ge (mul_le_mul_of_nonneg_right hn (le_of_lt hF))) hstrict
+  have hnt := mul_le_mul_of_nonneg_left ht (le_of_lt hR)
+  nlinarith only [hsmall,hnt]
+
+lemma matching_density {n r m : ℕ} (hw : SpectralWitness n r m) :
+    ((r : ℤ)-1)^2*(n : ℤ) < (((r : ℤ)-1)^2+(r : ℤ)^2)*(m : ℤ) := by
+  obtain ⟨a,b,ha,hab,hba,hdeg,hcross,hmant,hcube,hdensity⟩ := hw
+  have ham : a ≤ m := by omega
+  have hamI : (a : ℤ) ≤ (m : ℤ) := by exact_mod_cast ham
+  have hbI : 0 ≤ (b : ℤ) := by positivity
+  have hmono : (a : ℤ)-(b : ℤ) ≤ (m : ℤ) := by omega
+  have hc : 0 ≤ ((r : ℤ)-1)^2+(r : ℤ)^2 := by positivity
+  exact hdensity.trans_le (mul_le_mul_of_nonneg_left hmono hc)
 
 lemma uniform_pair_budget {n r : ℕ} (K : Finset (Finset (Fin n)))
     (hr : 3 ≤ r) (size : ∀ A ∈ K, r ≤ A.card)
@@ -187,9 +267,10 @@ def Setup (n r m : ℕ) (K : Finset (Finset (Fin n)))
 def H2 : Prop :=
   ∀ (n r m : ℕ) (K : Finset (Finset (Fin n)))
     (L R : Fin m → Finset (Fin n)) (U : Finset (Finset (Fin n))),
-    Setup n r m K L R U → SpectralWitness r m →
+    Setup n r m K L R U → SpectralWitness n r m →
     ((r : ℤ)-1)^2+3 ≤ (m : ℤ) → (8 ≤ r → ((r : ℤ)-1)^2+4 ≤ (m : ℤ)) →
     (K.card : ℤ)*(r : ℤ)*((r : ℤ)-1) ≤ (n : ℤ)*((n : ℤ)-1) →
+    ((r : ℤ)-1)^2*(n : ℤ) < (((r : ℤ)-1)^2+(r : ℤ)^2)*(m : ℤ) →
     Augmented K m
 
 set_option maxHeartbeats 0 in
@@ -205,6 +286,6 @@ theorem main : H1 → H2 → OMA.R_Erdos19_erdos_19_R1_H2_R1_H2_R1_H1_R1_H1_R1.H
   have cfg : Setup n r m K L R U :=
     ⟨hr,gap,pack,witness,size,linear,degree,many,disorder,nonsplit,tri,
      lk,rk,il,ir,apart,matched,sub,hu2,um,lm,lo,ro,count,total,band,weight,five,deadPair⟩
-  exact hn (h2 n r m K L R U cfg hs hm hm8 hb)
+  exact hn (h2 n r m K L R U cfg hs hm hm8 hb (matching_density hs))
 
 end OMA.R_Erdos19_erdos_19_R1_H2_R1_H2_R1_H1_R1_H1_R1_H2_R1
