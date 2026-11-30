@@ -7744,6 +7744,244 @@ end
 
 section
 
+open SeatingCanonicalPlanes SeatingPlaneEvaluator SeatingDeletionJets SeatingAffineGraph SeatingRadixCount
+open SeatingPackedNaturals SeatingRadixJets SeatingBitEvaluator SeatingSharedBase
+
+namespace SeatingCachedMasks
+
+abbrev Entry := P × ℕ
+
+def digit (n : ℕ) (p : Option P) : ℕ :=
+  match p with
+  | none => 0
+  | some q => 1 <<< (8*natKey n q)
+
+def original (g : P) : Option P := if g.1=g.2.1 then none else some (canon g.1 g.2.1 g.2.2)
+
+def cache (n : ℕ) (g : P) : Entry := (g,digit n (original g))
+
+lemma untouched (q g : P) (l : g.1≠q.2.1) (r : g.2.1≠q.2.1) : reduced q g=original g := by
+  simp [reduced,newLeft,newRight,newCoord,newBias,restricted,shift,original,left,right,bias,l,r]
+
+def projected (n : ℕ) (q : P) (g : Entry) : ℕ :=
+  if g.1.1=q.2.1 ∨ g.1.2.1=q.2.1 then digit n (reduced q g.1) else g.2
+
+def maskFor (n : ℕ) (q : P) : List Entry → ℕ
+  | [] => 0
+  | g::gs => projected n q g ||| maskFor n q gs
+
+lemma projected_cache (n : ℕ) (q g : P) : projected n q (cache n g)=digit n (reduced q g) := by
+  change (if g.1=q.2.1 ∨ g.2.1=q.2.1 then _ else _)=_
+  split
+  · rfl
+  · rename_i h
+    rw [untouched q g (fun e => h (Or.inl e)) (fun e => h (Or.inr e))]; rfl
+
+lemma masked (n : ℕ) (q : P) (l : List P) : maskFor n q (l.map (cache n))=
+    mask (natKey n) (l.filterMap (reduced q)) := by
+  induction l with
+  | nil => rfl
+  | cons g l ih =>
+    simp only [List.map_cons,maskFor,projected_cache,ih]
+    cases e : reduced q g <;> simp [List.filterMap_cons,e,digit,mask]
+
+def pairSum (n : ℕ) : List Entry → ℤ
+  | [] => 0
+  | q::qs => pairSum n qs+((maskFor n q.1 qs%255:ℕ):ℤ)
+
+def fastTwo (n : ℕ) (l : List P) := pairSum n (l.map (cache n))
+
+lemma correct_two (n : ℕ) (l : List P) : fastTwo n l=two (natKey n) l := by
+  unfold fastTwo
+  induction l with
+  | nil => rfl
+  | cons q l ih => simp only [List.map_cons,pairSum,cache,ih,masked,two]
+
+def fastThree (n : ℕ) : List P → ℤ
+  | [] => 0
+  | q::qs => fastThree n qs-fastTwo n (restrictList (natKey n) q qs)
+
+lemma correct_three (n : ℕ) (l : List P) : fastThree n l=three (natKey n) l := by
+  induction l with
+  | nil => rfl
+  | cons q l ih => rw [fastThree,three,ih,correct_two]
+
+def fastCorrections (n : ℕ) (base : List P) : List P → ℤ
+  | [] => 0
+  | q::qs => fastCorrections n base qs+fastTwo n (restrictList (natKey n) q (qs++base))
+
+lemma correct_corrections (n : ℕ) (base pre : List P) : fastCorrections n base pre=corrections n base pre := by
+  induction pre with
+  | nil => rfl
+  | cons q l ih => rw [fastCorrections,corrections,ih,correct_two]
+
+end SeatingCachedMasks
+
+end
+
+section
+
+open SeatingCachedMasks SeatingCanonicalPlanes SeatingSharedBase SeatingPlaneEvaluator
+open SeatingPackedNaturals SeatingBitEvaluator SeatingRadixJets
+
+namespace SeatingPivotMasks
+
+def hit (v : ℕ) (g : Entry) : Prop := g.1.1=v ∨ g.1.2.1=v
+instance (v : ℕ) (g : Entry) : Decidable (hit v g) := inferInstanceAs (Decidable (_ ∨ _))
+
+structure Bucket where
+  stable : ℕ
+  incident : List Entry
+  total : ℤ
+
+def scan (n v : ℕ) : List Entry → Bucket
+  | [] => ⟨0,[],0⟩
+  | q::qs =>
+    let b := scan n v qs
+    let score := if q.1.2.1=v then b.total+(((b.stable ||| maskFor n q.1 b.incident)%255:ℕ):ℤ) else b.total
+    if hit v q then ⟨b.stable,q::b.incident,score⟩ else ⟨q.2 ||| b.stable,b.incident,score⟩
+
+lemma scan_mask (n : ℕ) (q : P) (l : List Entry) :
+    (scan n q.2.1 l).stable ||| maskFor n q (scan n q.2.1 l).incident=maskFor n q l := by
+  induction l with
+  | nil => simp [scan,maskFor]
+  | cons g l ih =>
+    by_cases h : hit q.2.1 g
+    · have commute (a b c : ℕ) : a ||| (b ||| c)=b ||| (a ||| c) := by
+        rw [←Nat.lor_assoc,Nat.lor_comm a b,Nat.lor_assoc]
+      simp only [scan,if_pos h,maskFor]
+      rw [commute]
+      exact
+        congrArg (fun x => projected n q g ||| x) ih
+    · have hg : projected n q g=g.2 := if_neg h
+      simpa only [scan,if_neg h,maskFor,hg,Nat.lor_assoc] using congrArg (fun x => g.2 ||| x) ih
+
+def subsetTotal (n : ℕ) (p : ℕ → Bool) : List Entry → ℤ
+  | [] => 0
+  | q::qs => subsetTotal n p qs+(if p q.1.2.1 then ((maskFor n q.1 qs%255:ℕ):ℤ) else 0)
+
+lemma scan_total (n v : ℕ) (l : List Entry) :
+    (scan n v l).total=subsetTotal n (fun a => a==v) l := by
+  induction l with
+  | nil => rfl
+  | cons q l ih =>
+    by_cases e : q.1.2.1=v
+    · subst v
+      simp only [scan,subsetTotal,beq_self_eq_true,if_true,scan_mask,ih]
+      split <;> rfl
+    · have eb : (q.1.2.1==v)=false := by simpa using e
+      simp only [scan,subsetTotal,eb,if_neg e,Bool.false_eq_true,if_false,add_zero,ih]
+      split <;> rfl
+
+def groups (n : ℕ) (l : List Entry) : ℕ → ℤ
+  | 0 => 0
+  | j+1 => groups n l j+(scan n j l).total
+
+lemma split_subset (n j : ℕ) (l : List Entry) :
+    subsetTotal n (fun a => decide (j≤a)) l=subsetTotal n (fun a => a==j) l+
+      subsetTotal n (fun a => decide (j+1≤a)) l := by
+  induction l with
+  | nil => rfl
+  | cons q qs ih =>
+    simp only [subsetTotal,decide_eq_true_eq,beq_iff_eq,ih]
+    rcases lt_trichotomy q.1.2.1 j with h|eq|h
+    · rw [if_neg (by omega),if_neg (by omega),if_neg (by omega)]; ring
+    · rw [if_pos (by omega),if_pos eq,if_neg (by omega)]; ring
+    · rw [if_pos (by omega),if_neg (by omega),if_pos (by omega)]; ring
+
+lemma grouped (n j : ℕ) (l : List Entry) : groups n l j+subsetTotal n (fun a => decide (j≤a)) l=pairSum n l := by
+  induction j with
+  | zero =>
+    simp only [groups,zero_add]
+    induction l with
+    | nil => rfl
+    | cons q qs ih =>
+      simp only [pairSum,subsetTotal,Nat.zero_le,decide_true,if_true] at ih ⊢
+      rw [ih]
+  | succ j ih => rw [groups,add_assoc,scan_total,←split_subset,ih]
+
+/-- Once a pivot coordinate is fixed, all planes missing it contribute a single
+shared mask throughout the contraction scan. -/
+def pairs (n : ℕ) (l : List P) : ℤ :=
+  let entries := l.map (cache n)
+  groups n entries n+subsetTotal n (fun a => decide (n≤a)) entries
+
+lemma correct (n : ℕ) (l : List P) : pairs n l=two (natKey n) l :=
+  (grouped n n _).trans (correct_two n l)
+
+def cubic (n : ℕ) : List P → ℤ
+  | [] => 0
+  | q::qs => cubic n qs-pairs n (restrictList (natKey n) q qs)
+
+lemma cubic_eq (n : ℕ) (l : List P) : cubic n l=three (natKey n) l := by
+  induction l <;> simp_all only [cubic,three,correct]
+
+def delta (n : ℕ) (base : List P) : List P → ℤ
+  | [] => 0
+  | q::qs => delta n base qs+pairs n (restrictList (natKey n) q (qs++base))
+
+lemma delta_eq (n : ℕ) (base pre : List P) : delta n base pre=corrections n base pre := by
+  induction pre <;> simp_all only [delta,corrections,correct]
+
+end SeatingPivotMasks
+
+end
+
+section
+
+open SeatingSharedBase SeatingPackedNaturals SeatingRadixJets SeatingBitEvaluator SeatingExactJet
+open SeatingPivotMasks
+
+namespace SeatingPivotBlocks
+
+def piece (n : ℕ) (base : List P) : ℕ → List P → ℤ
+  | 0,_ => 0
+  | _+1,[] => 0
+  | k+1,q::qs => pairs n (restrictList (natKey n) q (qs++base))+piece n base k qs
+
+lemma split (n : ℕ) (base l : List P) (k : ℕ) :
+    delta n base l=piece n base k l+delta n base (l.drop k) := by
+  induction k generalizing l with
+  | zero => simp [piece]
+  | succ k ih =>
+    cases l with
+    | nil => simp [delta,piece]
+    | cons q qs =>
+      simp only [piece,delta,List.drop_succ_cons]
+      rw [ih qs]; ring
+
+lemma window (n : ℕ) (base l : List P) (i k : ℕ) (a b : ℤ)
+    (t : piece n base k (l.drop i)=a) (rest : delta n base (l.drop (i+k))=b) :
+    delta n base (l.drop i)=a+b := by
+  rw [split n base (l.drop i) k,t,List.drop_drop,rest]
+
+lemma chunk {n : ℕ} {base l : List P} {i : ℕ} (k : ℕ) (a : ℤ) {b : ℤ}
+    (rest : delta n base (l.drop (i+k))=b) (t : piece n base k (l.drop i)=a) :
+    delta n base (l.drop i)=a+b := window n base l i k a b t rest
+
+lemma last (n : ℕ) (base l : List P) (i : ℕ) (h : l.length ≤ i) : delta n base (l.drop i)=0 := by
+  rw [List.drop_eq_nil_iff.mpr h]; rfl
+
+lemma base_eq (n : ℕ) (l : List P) : three (natKey n) l= -delta n [] l := by
+  induction l with
+  | nil => simp [three,delta]
+  | cons q qs ih =>
+    simp only [three,delta,List.append_nil,SeatingPivotMasks.correct,ih]; ring
+
+lemma unit_scaled (n : ℕ) (pre base : List P) (b : ℤ) :
+    scaled n (fromBase n pre base b) 3=
+    48*(b-delta n base pre)+24*(n:ℤ)*(n-1)*pairs n (pre++base)
+      -2*(n:ℤ)*(n-1)*(n+1)*(3*n-2)*(pre.length+base.length:ℕ)
+      +(n:ℤ)^2*(n-1)^2*(n+1)*(n+2) := by
+  simp only [scaled,fromBase,SeatingPivotMasks.correct,delta_eq]
+  ring
+
+end SeatingPivotBlocks
+
+end
+
+section
+
 open SeatingSharedBase SeatingSignOrbits SeatingOrderedSamples SeatingRadixJets SeatingPackedNaturals SeatingExactJet
 
 namespace SeatingCase0x0
@@ -8266,57 +8504,107 @@ section
 
 open SeatingSharedBase SeatingSignOrbits SeatingOrderedSamples SeatingRadixJets SeatingPackedNaturals SeatingExactJet
 
+open SeatingPivotBlocks SeatingPivotMasks
+
 namespace SeatingCase0x4
 
 def base : List P := [(0,2,0),(1,3,0),(0,4,0),(2,4,0),(1,5,0),(3,5,0),(0,6,0),(2,6,0),(4,6,0),(1,7,0),(3,7,0),(5,7,0),(0,2,-1),(1,3,-1),(0,4,-1),(2,4,-1),(1,5,-1),(3,5,-1),(0,6,-1),(2,6,-1),(4,6,-1),(1,7,-1),(3,7,-1),(5,7,-1),(0,2,1),(1,3,1),(0,4,1),(2,4,1),(1,5,1),(3,5,1),(0,6,1),(2,6,1),(4,6,1),(1,7,1),(3,7,1),(5,7,1)]
 
+private lemma bulk36 : delta 8 [] (base.drop 36)=0 := last _ _ _ _ (by decide)
+
 set_option maxRecDepth 30000 in
-set_option maxHeartbeats 9000000 in
-lemma base_value : three (natKey (0+2*4)) base=-4272 := by decide +kernel
+private lemma bulk24 : delta 8 [] (base.drop 24)=208 :=
+  chunk 12 208 bulk36 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk9 : delta 8 [] (base.drop 9)=2135 :=
+  chunk 15 1927 bulk24 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk0 : delta 8 [] (base.drop 0)=4272 :=
+  chunk 9 2137 bulk9 (by decide +kernel)
+
+lemma base_value : three (natKey (0+2*4)) base=-4272 := by
+  rw [base_eq,show delta 8 [] base=4272 from bulk0]
 
 def pre0 : List P := [(0,1,-1),(2,3,-1),(4,5,-1),(6,7,-1),(0,1,1),(2,3,1),(4,5,1),(6,7,1)]
+
+private lemma part0at8 : delta 8 base (pre0.drop 8)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part0at0 : delta 8 base (pre0.drop 0)=5152 :=
+  chunk 8 5152 part0at8 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value0 : SeatingRadixJets.compute 0 (fun _ : Fin 4 => 1) (standard 4 0) 3=-3456 := by
   have h : raw 0 (fun _ : Fin 4 => 1) (standard 4 0)=pre0++base := by decide +kernel
-  rw [unit_value 0 4 (standard 4 0) pre0 base (-4272) h (by decide) base_value]
+  rw [unit_value 0 4 (standard 4 0) pre0 base (-4272) h (by decide) base_value,unit_scaled]
+  rw [show delta 8 base pre0=5152 from part0at0]
   decide +kernel
 
 def pre1 : List P := [(0,1,0),(2,3,-1),(4,5,-1),(6,7,-1),(2,3,1),(4,5,1),(6,7,1)]
+
+private lemma part1at7 : delta 8 base (pre1.drop 7)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part1at0 : delta 8 base (pre1.drop 0)=4398 :=
+  chunk 7 4398 part1at7 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value1 : SeatingRadixJets.compute 0 (fun _ : Fin 4 => 1) (standard 4 1) 3=-1536 := by
   have h : raw 0 (fun _ : Fin 4 => 1) (standard 4 1)=pre1++base := by decide +kernel
-  rw [unit_value 0 4 (standard 4 1) pre1 base (-4272) h (by decide) base_value]
+  rw [unit_value 0 4 (standard 4 1) pre1 base (-4272) h (by decide) base_value,unit_scaled]
+  rw [show delta 8 base pre1=4398 from part1at0]
   decide +kernel
 
 def pre2 : List P := [(0,1,0),(2,3,0),(4,5,-1),(6,7,-1),(4,5,1),(6,7,1)]
+
+private lemma part2at6 : delta 8 base (pre2.drop 6)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part2at0 : delta 8 base (pre2.drop 0)=3681 :=
+  chunk 6 3681 part2at6 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value2 : SeatingRadixJets.compute 0 (fun _ : Fin 4 => 1) (standard 4 2) 3=-48 := by
   have h : raw 0 (fun _ : Fin 4 => 1) (standard 4 2)=pre2++base := by decide +kernel
-  rw [unit_value 0 4 (standard 4 2) pre2 base (-4272) h (by decide) base_value]
+  rw [unit_value 0 4 (standard 4 2) pre2 base (-4272) h (by decide) base_value,unit_scaled]
+  rw [show delta 8 base pre2=3681 from part2at0]
   decide +kernel
 
 def pre3 : List P := [(0,1,0),(2,3,0),(4,5,0),(6,7,-1),(6,7,1)]
+
+private lemma part3at5 : delta 8 base (pre3.drop 5)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part3at0 : delta 8 base (pre3.drop 0)=3000 :=
+  chunk 5 3000 part3at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value3 : SeatingRadixJets.compute 0 (fun _ : Fin 4 => 1) (standard 4 3) 3=1056 := by
   have h : raw 0 (fun _ : Fin 4 => 1) (standard 4 3)=pre3++base := by decide +kernel
-  rw [unit_value 0 4 (standard 4 3) pre3 base (-4272) h (by decide) base_value]
+  rw [unit_value 0 4 (standard 4 3) pre3 base (-4272) h (by decide) base_value,unit_scaled]
+  rw [show delta 8 base pre3=3000 from part3at0]
   decide +kernel
 
 def pre4 : List P := [(0,1,0),(2,3,0),(4,5,0),(6,7,0)]
+
+private lemma part4at4 : delta 8 base (pre4.drop 4)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part4at0 : delta 8 base (pre4.drop 0)=2354 :=
+  chunk 4 2354 part4at4 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value4 : SeatingRadixJets.compute 0 (fun _ : Fin 4 => 1) (standard 4 4) 3=1824 := by
   have h : raw 0 (fun _ : Fin 4 => 1) (standard 4 4)=pre4++base := by decide +kernel
-  rw [unit_value 0 4 (standard 4 4) pre4 base (-4272) h (by decide) base_value]
+  rw [unit_value 0 4 (standard 4 4) pre4 base (-4272) h (by decide) base_value,unit_scaled]
+  rw [show delta 8 base pre4=2354 from part4at0]
   decide +kernel
 
 def values : ℕ → ℤ
@@ -8351,48 +8639,87 @@ section
 
 open SeatingSharedBase SeatingSignOrbits SeatingOrderedSamples SeatingRadixJets SeatingPackedNaturals SeatingExactJet
 
+open SeatingPivotBlocks SeatingPivotMasks
+
 namespace SeatingCase1x3
 
 def base : List P := [(0,1,0),(0,2,0),(0,3,0),(1,3,0),(0,4,0),(2,4,0),(0,5,0),(1,5,0),(3,5,0),(0,6,0),(2,6,0),(4,6,0),(0,1,-1),(0,2,-1),(0,3,-1),(1,3,-1),(0,4,-1),(2,4,-1),(0,5,-1),(1,5,-1),(3,5,-1),(0,6,-1),(2,6,-1),(4,6,-1),(1,3,1),(2,4,1),(1,5,1),(3,5,1),(2,6,1),(4,6,1)]
 
+private lemma bulk30 : delta 7 [] (base.drop 30)=0 := last _ _ _ _ (by decide)
+
 set_option maxRecDepth 30000 in
-set_option maxHeartbeats 9000000 in
-lemma base_value : three (natKey (1+2*3)) base=-2460 := by decide +kernel
+private lemma bulk15 : delta 7 [] (base.drop 15)=357 :=
+  chunk 15 357 bulk30 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk0 : delta 7 [] (base.drop 0)=2460 :=
+  chunk 15 2103 bulk15 (by decide +kernel)
+
+lemma base_value : three (natKey (1+2*3)) base=-2460 := by
+  rw [base_eq,show delta 7 [] base=2460 from bulk0]
 
 def pre0 : List P := [(1,2,-1),(3,4,-1),(5,6,-1),(1,2,1),(3,4,1),(5,6,1)]
+
+private lemma part0at6 : delta 7 base (pre0.drop 6)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part0at0 : delta 7 base (pre0.drop 0)=2354 :=
+  chunk 6 2354 part0at6 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value0 : SeatingRadixJets.compute 1 (fun _ : Fin 3 => 1) (standard 3 0) 3=-240 := by
   have h : raw 1 (fun _ : Fin 3 => 1) (standard 3 0)=pre0++base := by decide +kernel
-  rw [unit_value 1 3 (standard 3 0) pre0 base (-2460) h (by decide) base_value]
+  rw [unit_value 1 3 (standard 3 0) pre0 base (-2460) h (by decide) base_value,unit_scaled]
+  rw [show delta 7 base pre0=2354 from part0at0]
   decide +kernel
 
 def pre1 : List P := [(1,2,0),(3,4,-1),(5,6,-1),(3,4,1),(5,6,1)]
+
+private lemma part1at5 : delta 7 base (pre1.drop 5)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part1at0 : delta 7 base (pre1.drop 0)=1881 :=
+  chunk 5 1881 part1at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value1 : SeatingRadixJets.compute 1 (fun _ : Fin 3 => 1) (standard 3 1) 3=960 := by
   have h : raw 1 (fun _ : Fin 3 => 1) (standard 3 1)=pre1++base := by decide +kernel
-  rw [unit_value 1 3 (standard 3 1) pre1 base (-2460) h (by decide) base_value]
+  rw [unit_value 1 3 (standard 3 1) pre1 base (-2460) h (by decide) base_value,unit_scaled]
+  rw [show delta 7 base pre1=1881 from part1at0]
   decide +kernel
 
 def pre2 : List P := [(1,2,0),(3,4,0),(5,6,-1),(5,6,1)]
+
+private lemma part2at4 : delta 7 base (pre2.drop 4)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part2at0 : delta 7 base (pre2.drop 0)=1437 :=
+  chunk 4 1437 part2at4 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value2 : SeatingRadixJets.compute 1 (fun _ : Fin 3 => 1) (standard 3 2) 3=1776 := by
   have h : raw 1 (fun _ : Fin 3 => 1) (standard 3 2)=pre2++base := by decide +kernel
-  rw [unit_value 1 3 (standard 3 2) pre2 base (-2460) h (by decide) base_value]
+  rw [unit_value 1 3 (standard 3 2) pre2 base (-2460) h (by decide) base_value,unit_scaled]
+  rw [show delta 7 base pre2=1437 from part2at0]
   decide +kernel
 
 def pre3 : List P := [(1,2,0),(3,4,0),(5,6,0)]
+
+private lemma part3at3 : delta 7 base (pre3.drop 3)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part3at0 : delta 7 base (pre3.drop 0)=1021 :=
+  chunk 3 1021 part3at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value3 : SeatingRadixJets.compute 1 (fun _ : Fin 3 => 1) (standard 3 3) 3=2256 := by
   have h : raw 1 (fun _ : Fin 3 => 1) (standard 3 3)=pre3++base := by decide +kernel
-  rw [unit_value 1 3 (standard 3 3) pre3 base (-2460) h (by decide) base_value]
+  rw [unit_value 1 3 (standard 3 3) pre3 base (-2460) h (by decide) base_value,unit_scaled]
+  rw [show delta 7 base pre3=1021 from part3at0]
   decide +kernel
 
 def values : ℕ → ℤ
@@ -8581,66 +8908,159 @@ section
 
 open SeatingSharedBase SeatingSignOrbits SeatingOrderedSamples SeatingRadixJets SeatingPackedNaturals SeatingExactJet
 
+open SeatingPivotBlocks SeatingPivotMasks
+
 namespace SeatingCase0x5
 
 def base : List P := [(0,2,0),(1,3,0),(0,4,0),(2,4,0),(1,5,0),(3,5,0),(0,6,0),(2,6,0),(4,6,0),(1,7,0),(3,7,0),(5,7,0),(0,8,0),(2,8,0),(4,8,0),(6,8,0),(1,9,0),(3,9,0),(5,9,0),(7,9,0),(0,2,-1),(1,3,-1),(0,4,-1),(2,4,-1),(1,5,-1),(3,5,-1),(0,6,-1),(2,6,-1),(4,6,-1),(1,7,-1),(3,7,-1),(5,7,-1),(0,8,-1),(2,8,-1),(4,8,-1),(6,8,-1),(1,9,-1),(3,9,-1),(5,9,-1),(7,9,-1),(0,2,1),(1,3,1),(0,4,1),(2,4,1),(1,5,1),(3,5,1),(0,6,1),(2,6,1),(4,6,1),(1,7,1),(3,7,1),(5,7,1),(0,8,1),(2,8,1),(4,8,1),(6,8,1),(1,9,1),(3,9,1),(5,9,1),(7,9,1)]
 
+private lemma bulk60 : delta 10 [] (base.drop 60)=0 := last _ _ _ _ (by decide)
+
 set_option maxRecDepth 30000 in
-set_option maxHeartbeats 9000000 in
-lemma base_value : three (natKey (0+2*5)) base=-23400 := by decide +kernel
+private lemma bulk48 : delta 10 [] (base.drop 48)=213 :=
+  chunk 12 213 bulk60 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk33 : delta 10 [] (base.drop 33)=2659 :=
+  chunk 15 2446 bulk48 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk24 : delta 10 [] (base.drop 24)=6361 :=
+  chunk 9 3702 bulk33 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk15 : delta 10 [] (base.drop 15)=11442 :=
+  chunk 9 5081 bulk24 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk10 : delta 10 [] (base.drop 10)=14754 :=
+  chunk 5 3312 bulk15 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk5 : delta 10 [] (base.drop 5)=18743 :=
+  chunk 5 3989 bulk10 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk0 : delta 10 [] (base.drop 0)=23400 :=
+  chunk 5 4657 bulk5 (by decide +kernel)
+
+lemma base_value : three (natKey (0+2*5)) base=-23400 := by
+  rw [base_eq,show delta 10 [] base=23400 from bulk0]
 
 def pre0 : List P := [(0,1,-1),(2,3,-1),(4,5,-1),(6,7,-1),(8,9,-1),(0,1,1),(2,3,1),(4,5,1),(6,7,1),(8,9,1)]
+
+private lemma part0at10 : delta 10 base (pre0.drop 10)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part0at5 : delta 10 base (pre0.drop 5)=8430 :=
+  chunk 5 8430 part0at10 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part0at0 : delta 10 base (pre0.drop 0)=18100 :=
+  chunk 5 9670 part0at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value0 : SeatingRadixJets.compute 0 (fun _ : Fin 5 => 1) (standard 5 0) 3=-30000 := by
   have h : raw 0 (fun _ : Fin 5 => 1) (standard 5 0)=pre0++base := by decide +kernel
-  rw [unit_value 0 5 (standard 5 0) pre0 base (-23400) h (by decide) base_value]
+  rw [unit_value 0 5 (standard 5 0) pre0 base (-23400) h (by decide) base_value,unit_scaled]
+  rw [show delta 10 base pre0=18100 from part0at0]
   decide +kernel
 
 def pre1 : List P := [(0,1,0),(2,3,-1),(4,5,-1),(6,7,-1),(8,9,-1),(2,3,1),(4,5,1),(6,7,1),(8,9,1)]
+
+private lemma part1at9 : delta 10 base (pre1.drop 9)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part1at5 : delta 10 base (pre1.drop 5)=6626 :=
+  chunk 4 6626 part1at9 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part1at0 : delta 10 base (pre1.drop 0)=16042 :=
+  chunk 5 9416 part1at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value1 : SeatingRadixJets.compute 0 (fun _ : Fin 5 => 1) (standard 5 1) 3=-22656 := by
   have h : raw 0 (fun _ : Fin 5 => 1) (standard 5 1)=pre1++base := by decide +kernel
-  rw [unit_value 0 5 (standard 5 1) pre1 base (-23400) h (by decide) base_value]
+  rw [unit_value 0 5 (standard 5 1) pre1 base (-23400) h (by decide) base_value,unit_scaled]
+  rw [show delta 10 base pre1=16042 from part1at0]
   decide +kernel
 
 def pre2 : List P := [(0,1,0),(2,3,0),(4,5,-1),(6,7,-1),(8,9,-1),(4,5,1),(6,7,1),(8,9,1)]
+
+private lemma part2at8 : delta 10 base (pre2.drop 8)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part2at5 : delta 10 base (pre2.drop 5)=4882 :=
+  chunk 3 4882 part2at8 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part2at0 : delta 10 base (pre2.drop 0)=14047 :=
+  chunk 5 9165 part2at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value2 : SeatingRadixJets.compute 0 (fun _ : Fin 5 => 1) (standard 5 2) 3=-16176 := by
   have h : raw 0 (fun _ : Fin 5 => 1) (standard 5 2)=pre2++base := by decide +kernel
-  rw [unit_value 0 5 (standard 5 2) pre2 base (-23400) h (by decide) base_value]
+  rw [unit_value 0 5 (standard 5 2) pre2 base (-23400) h (by decide) base_value,unit_scaled]
+  rw [show delta 10 base pre2=14047 from part2at0]
   decide +kernel
 
 def pre3 : List P := [(0,1,0),(2,3,0),(4,5,0),(6,7,-1),(8,9,-1),(6,7,1),(8,9,1)]
+
+private lemma part3at7 : delta 10 base (pre3.drop 7)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part3at5 : delta 10 base (pre3.drop 5)=3197 :=
+  chunk 2 3197 part3at7 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part3at0 : delta 10 base (pre3.drop 0)=12114 :=
+  chunk 5 8917 part3at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value3 : SeatingRadixJets.compute 0 (fun _ : Fin 5 => 1) (standard 5 3) 3=-10512 := by
   have h : raw 0 (fun _ : Fin 5 => 1) (standard 5 3)=pre3++base := by decide +kernel
-  rw [unit_value 0 5 (standard 5 3) pre3 base (-23400) h (by decide) base_value]
+  rw [unit_value 0 5 (standard 5 3) pre3 base (-23400) h (by decide) base_value,unit_scaled]
+  rw [show delta 10 base pre3=12114 from part3at0]
   decide +kernel
 
 def pre4 : List P := [(0,1,0),(2,3,0),(4,5,0),(6,7,0),(8,9,-1),(8,9,1)]
+
+private lemma part4at6 : delta 10 base (pre4.drop 6)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part4at5 : delta 10 base (pre4.drop 5)=1570 :=
+  chunk 1 1570 part4at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part4at0 : delta 10 base (pre4.drop 0)=10242 :=
+  chunk 5 8672 part4at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value4 : SeatingRadixJets.compute 0 (fun _ : Fin 5 => 1) (standard 5 4) 3=-5616 := by
   have h : raw 0 (fun _ : Fin 5 => 1) (standard 5 4)=pre4++base := by decide +kernel
-  rw [unit_value 0 5 (standard 5 4) pre4 base (-23400) h (by decide) base_value]
+  rw [unit_value 0 5 (standard 5 4) pre4 base (-23400) h (by decide) base_value,unit_scaled]
+  rw [show delta 10 base pre4=10242 from part4at0]
   decide +kernel
 
 def pre5 : List P := [(0,1,0),(2,3,0),(4,5,0),(6,7,0),(8,9,0)]
+
+private lemma part5at5 : delta 10 base (pre5.drop 5)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part5at0 : delta 10 base (pre5.drop 0)=8430 :=
+  chunk 5 8430 part5at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value5 : SeatingRadixJets.compute 0 (fun _ : Fin 5 => 1) (standard 5 5) 3=-1440 := by
   have h : raw 0 (fun _ : Fin 5 => 1) (standard 5 5)=pre5++base := by decide +kernel
-  rw [unit_value 0 5 (standard 5 5) pre5 base (-23400) h (by decide) base_value]
+  rw [unit_value 0 5 (standard 5 5) pre5 base (-23400) h (by decide) base_value,unit_scaled]
+  rw [show delta 10 base pre5=8430 from part5at0]
   decide +kernel
 
 def values : ℕ → ℤ
@@ -8677,57 +9097,127 @@ section
 
 open SeatingSharedBase SeatingSignOrbits SeatingOrderedSamples SeatingRadixJets SeatingPackedNaturals SeatingExactJet
 
+open SeatingPivotBlocks SeatingPivotMasks
+
 namespace SeatingCase1x4
 
 def base : List P := [(0,1,0),(0,2,0),(0,3,0),(1,3,0),(0,4,0),(2,4,0),(0,5,0),(1,5,0),(3,5,0),(0,6,0),(2,6,0),(4,6,0),(0,7,0),(1,7,0),(3,7,0),(5,7,0),(0,8,0),(2,8,0),(4,8,0),(6,8,0),(0,1,-1),(0,2,-1),(0,3,-1),(1,3,-1),(0,4,-1),(2,4,-1),(0,5,-1),(1,5,-1),(3,5,-1),(0,6,-1),(2,6,-1),(4,6,-1),(0,7,-1),(1,7,-1),(3,7,-1),(5,7,-1),(0,8,-1),(2,8,-1),(4,8,-1),(6,8,-1),(1,3,1),(2,4,1),(1,5,1),(3,5,1),(2,6,1),(4,6,1),(1,7,1),(3,7,1),(5,7,1),(2,8,1),(4,8,1),(6,8,1)]
 
+private lemma bulk52 : delta 9 [] (base.drop 52)=0 := last _ _ _ _ (by decide)
+
 set_option maxRecDepth 30000 in
-set_option maxHeartbeats 9000000 in
-lemma base_value : three (natKey (1+2*4)) base=-15184 := by decide +kernel
+private lemma bulk38 : delta 9 [] (base.drop 38)=321 :=
+  chunk 14 321 bulk52 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk23 : delta 9 [] (base.drop 23)=3206 :=
+  chunk 15 2885 bulk38 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk14 : delta 9 [] (base.drop 14)=6565 :=
+  chunk 9 3359 bulk23 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk5 : delta 9 [] (base.drop 5)=11408 :=
+  chunk 9 4843 bulk14 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk0 : delta 9 [] (base.drop 0)=15184 :=
+  chunk 5 3776 bulk5 (by decide +kernel)
+
+lemma base_value : three (natKey (1+2*4)) base=-15184 := by
+  rw [base_eq,show delta 9 [] base=15184 from bulk0]
 
 def pre0 : List P := [(1,2,-1),(3,4,-1),(5,6,-1),(7,8,-1),(1,2,1),(3,4,1),(5,6,1),(7,8,1)]
+
+private lemma part0at8 : delta 9 base (pre0.drop 8)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part0at5 : delta 9 base (pre0.drop 5)=3502 :=
+  chunk 3 3502 part0at8 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part0at0 : delta 9 base (pre0.drop 0)=10144 :=
+  chunk 5 6642 part0at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value0 : SeatingRadixJets.compute 1 (fun _ : Fin 4 => 1) (standard 4 0) 3=-23424 := by
   have h : raw 1 (fun _ : Fin 4 => 1) (standard 4 0)=pre0++base := by decide +kernel
-  rw [unit_value 1 4 (standard 4 0) pre0 base (-15184) h (by decide) base_value]
+  rw [unit_value 1 4 (standard 4 0) pre0 base (-15184) h (by decide) base_value,unit_scaled]
+  rw [show delta 9 base pre0=10144 from part0at0]
   decide +kernel
 
 def pre1 : List P := [(1,2,0),(3,4,-1),(5,6,-1),(7,8,-1),(3,4,1),(5,6,1),(7,8,1)]
+
+private lemma part1at7 : delta 9 base (pre1.drop 7)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part1at5 : delta 9 base (pre1.drop 5)=2287 :=
+  chunk 2 2287 part1at7 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part1at0 : delta 9 base (pre1.drop 0)=8676 :=
+  chunk 5 6389 part1at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value1 : SeatingRadixJets.compute 1 (fun _ : Fin 4 => 1) (standard 4 1) 3=-17184 := by
   have h : raw 1 (fun _ : Fin 4 => 1) (standard 4 1)=pre1++base := by decide +kernel
-  rw [unit_value 1 4 (standard 4 1) pre1 base (-15184) h (by decide) base_value]
+  rw [unit_value 1 4 (standard 4 1) pre1 base (-15184) h (by decide) base_value,unit_scaled]
+  rw [show delta 9 base pre1=8676 from part1at0]
   decide +kernel
 
 def pre2 : List P := [(1,2,0),(3,4,0),(5,6,-1),(7,8,-1),(5,6,1),(7,8,1)]
+
+private lemma part2at6 : delta 9 base (pre2.drop 6)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part2at5 : delta 9 base (pre2.drop 5)=1120 :=
+  chunk 1 1120 part2at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part2at0 : delta 9 base (pre2.drop 0)=7261 :=
+  chunk 5 6141 part2at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value2 : SeatingRadixJets.compute 1 (fun _ : Fin 4 => 1) (standard 4 2) 3=-11760 := by
   have h : raw 1 (fun _ : Fin 4 => 1) (standard 4 2)=pre2++base := by decide +kernel
-  rw [unit_value 1 4 (standard 4 2) pre2 base (-15184) h (by decide) base_value]
+  rw [unit_value 1 4 (standard 4 2) pre2 base (-15184) h (by decide) base_value,unit_scaled]
+  rw [show delta 9 base pre2=7261 from part2at0]
   decide +kernel
 
 def pre3 : List P := [(1,2,0),(3,4,0),(5,6,0),(7,8,-1),(7,8,1)]
+
+private lemma part3at5 : delta 9 base (pre3.drop 5)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part3at0 : delta 9 base (pre3.drop 0)=5898 :=
+  chunk 5 5898 part3at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value3 : SeatingRadixJets.compute 1 (fun _ : Fin 4 => 1) (standard 4 3) 3=-7104 := by
   have h : raw 1 (fun _ : Fin 4 => 1) (standard 4 3)=pre3++base := by decide +kernel
-  rw [unit_value 1 4 (standard 4 3) pre3 base (-15184) h (by decide) base_value]
+  rw [unit_value 1 4 (standard 4 3) pre3 base (-15184) h (by decide) base_value,unit_scaled]
+  rw [show delta 9 base pre3=5898 from part3at0]
   decide +kernel
 
 def pre4 : List P := [(1,2,0),(3,4,0),(5,6,0),(7,8,0)]
+
+private lemma part4at4 : delta 9 base (pre4.drop 4)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part4at0 : delta 9 base (pre4.drop 0)=4586 :=
+  chunk 4 4586 part4at4 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value4 : SeatingRadixJets.compute 1 (fun _ : Fin 4 => 1) (standard 4 4) 3=-3168 := by
   have h : raw 1 (fun _ : Fin 4 => 1) (standard 4 4)=pre4++base := by decide +kernel
-  rw [unit_value 1 4 (standard 4 4) pre4 base (-15184) h (by decide) base_value]
+  rw [unit_value 1 4 (standard 4 4) pre4 base (-15184) h (by decide) base_value,unit_scaled]
+  rw [show delta 9 base pre4=4586 from part4at0]
   decide +kernel
 
 def values : ℕ → ℤ
@@ -8762,48 +9252,95 @@ section
 
 open SeatingSharedBase SeatingSignOrbits SeatingOrderedSamples SeatingRadixJets SeatingPackedNaturals SeatingExactJet
 
+open SeatingPivotBlocks SeatingPivotMasks
+
 namespace SeatingCase2x3
 
 def base : List P := [(0,1,0),(0,2,0),(1,2,0),(0,3,0),(1,3,0),(0,4,0),(1,4,0),(2,4,0),(0,5,0),(1,5,0),(3,5,0),(0,6,0),(1,6,0),(2,6,0),(4,6,0),(0,7,0),(1,7,0),(3,7,0),(5,7,0),(0,2,-1),(1,2,-1),(0,3,-1),(1,3,-1),(0,4,-1),(1,4,-1),(2,4,-1),(0,5,-1),(1,5,-1),(3,5,-1),(0,6,-1),(1,6,-1),(2,6,-1),(4,6,-1),(0,7,-1),(1,7,-1),(3,7,-1),(5,7,-1),(2,4,1),(3,5,1),(2,6,1),(4,6,1),(3,7,1),(5,7,1)]
 
+private lemma bulk43 : delta 8 [] (base.drop 43)=0 := last _ _ _ _ (by decide)
+
 set_option maxRecDepth 30000 in
-set_option maxHeartbeats 9000000 in
-lemma base_value : three (natKey (2+2*3)) base=-8335 := by decide +kernel
+private lemma bulk33 : delta 8 [] (base.drop 33)=99 :=
+  chunk 10 99 bulk43 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk18 : delta 8 [] (base.drop 18)=1962 :=
+  chunk 15 1863 bulk33 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk9 : delta 8 [] (base.drop 9)=4336 :=
+  chunk 9 2374 bulk18 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk0 : delta 8 [] (base.drop 0)=8335 :=
+  chunk 9 3999 bulk9 (by decide +kernel)
+
+lemma base_value : three (natKey (2+2*3)) base=-8335 := by
+  rw [base_eq,show delta 8 [] base=8335 from bulk0]
 
 def pre0 : List P := [(2,3,-1),(4,5,-1),(6,7,-1),(2,3,1),(4,5,1),(6,7,1)]
+
+private lemma part0at6 : delta 8 base (pre0.drop 6)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part0at0 : delta 8 base (pre0.drop 0)=4694 :=
+  chunk 6 4694 part0at6 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value0 : SeatingRadixJets.compute 2 (fun _ : Fin 3 => 1) (standard 3 0) 3=-9168 := by
   have h : raw 2 (fun _ : Fin 3 => 1) (standard 3 0)=pre0++base := by decide +kernel
-  rw [unit_value 2 3 (standard 3 0) pre0 base (-8335) h (by decide) base_value]
+  rw [unit_value 2 3 (standard 3 0) pre0 base (-8335) h (by decide) base_value,unit_scaled]
+  rw [show delta 8 base pre0=4694 from part0at0]
   decide +kernel
 
 def pre1 : List P := [(2,3,0),(4,5,-1),(6,7,-1),(4,5,1),(6,7,1)]
+
+private lemma part1at5 : delta 8 base (pre1.drop 5)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part1at0 : delta 8 base (pre1.drop 0)=3761 :=
+  chunk 5 3761 part1at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value1 : SeatingRadixJets.compute 2 (fun _ : Fin 3 => 1) (standard 3 1) 3=-5376 := by
   have h : raw 2 (fun _ : Fin 3 => 1) (standard 3 1)=pre1++base := by decide +kernel
-  rw [unit_value 2 3 (standard 3 1) pre1 base (-8335) h (by decide) base_value]
+  rw [unit_value 2 3 (standard 3 1) pre1 base (-8335) h (by decide) base_value,unit_scaled]
+  rw [show delta 8 base pre1=3761 from part1at0]
   decide +kernel
 
 def pre2 : List P := [(2,3,0),(4,5,0),(6,7,-1),(6,7,1)]
+
+private lemma part2at4 : delta 8 base (pre2.drop 4)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part2at0 : delta 8 base (pre2.drop 0)=2870 :=
+  chunk 4 2870 part2at4 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value2 : SeatingRadixJets.compute 2 (fun _ : Fin 3 => 1) (standard 3 2) 3=-2256 := by
   have h : raw 2 (fun _ : Fin 3 => 1) (standard 3 2)=pre2++base := by decide +kernel
-  rw [unit_value 2 3 (standard 3 2) pre2 base (-8335) h (by decide) base_value]
+  rw [unit_value 2 3 (standard 3 2) pre2 base (-8335) h (by decide) base_value,unit_scaled]
+  rw [show delta 8 base pre2=2870 from part2at0]
   decide +kernel
 
 def pre3 : List P := [(2,3,0),(4,5,0),(6,7,0)]
+
+private lemma part3at3 : delta 8 base (pre3.drop 3)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part3at0 : delta 8 base (pre3.drop 0)=2020 :=
+  chunk 3 2020 part3at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value3 : SeatingRadixJets.compute 2 (fun _ : Fin 3 => 1) (standard 3 3) 3=240 := by
   have h : raw 2 (fun _ : Fin 3 => 1) (standard 3 3)=pre3++base := by decide +kernel
-  rw [unit_value 2 3 (standard 3 3) pre3 base (-8335) h (by decide) base_value]
+  rw [unit_value 2 3 (standard 3 3) pre3 base (-8335) h (by decide) base_value,unit_scaled]
+  rw [show delta 8 base pre3=2020 from part3at0]
   decide +kernel
 
 def values : ℕ → ℤ
@@ -8836,39 +9373,75 @@ section
 
 open SeatingSharedBase SeatingSignOrbits SeatingOrderedSamples SeatingRadixJets SeatingPackedNaturals SeatingExactJet
 
+open SeatingPivotBlocks SeatingPivotMasks
+
 namespace SeatingCase3x2
 
 def base : List P := [(0,1,0),(0,2,0),(1,2,0),(0,3,0),(1,3,0),(2,3,0),(0,4,0),(1,4,0),(2,4,0),(0,5,0),(1,5,0),(2,5,0),(3,5,0),(0,6,0),(1,6,0),(2,6,0),(4,6,0),(0,3,-1),(1,3,-1),(2,3,-1),(0,4,-1),(1,4,-1),(2,4,-1),(0,5,-1),(1,5,-1),(2,5,-1),(3,5,-1),(0,6,-1),(1,6,-1),(2,6,-1),(4,6,-1),(3,5,1),(4,6,1)]
 
+private lemma bulk33 : delta 7 [] (base.drop 33)=0 := last _ _ _ _ (by decide)
+
 set_option maxRecDepth 30000 in
-set_option maxHeartbeats 9000000 in
-lemma base_value : three (natKey (3+2*2)) base=-3495 := by decide +kernel
+private lemma bulk24 : delta 7 [] (base.drop 24)=69 :=
+  chunk 9 69 bulk33 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk9 : delta 7 [] (base.drop 9)=1479 :=
+  chunk 15 1410 bulk24 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk0 : delta 7 [] (base.drop 0)=3495 :=
+  chunk 9 2016 bulk9 (by decide +kernel)
+
+lemma base_value : three (natKey (3+2*2)) base=-3495 := by
+  rw [base_eq,show delta 7 [] base=3495 from bulk0]
 
 def pre0 : List P := [(3,4,-1),(5,6,-1),(3,4,1),(5,6,1)]
+
+private lemma part0at4 : delta 7 base (pre0.drop 4)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part0at0 : delta 7 base (pre0.drop 0)=1548 :=
+  chunk 4 1548 part0at4 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value0 : SeatingRadixJets.compute 3 (fun _ : Fin 2 => 1) (standard 2 0) 3=2208 := by
   have h : raw 3 (fun _ : Fin 2 => 1) (standard 2 0)=pre0++base := by decide +kernel
-  rw [unit_value 3 2 (standard 2 0) pre0 base (-3495) h (by decide) base_value]
+  rw [unit_value 3 2 (standard 2 0) pre0 base (-3495) h (by decide) base_value,unit_scaled]
+  rw [show delta 7 base pre0=1548 from part0at0]
   decide +kernel
 
 def pre1 : List P := [(3,4,0),(5,6,-1),(5,6,1)]
+
+private lemma part1at3 : delta 7 base (pre1.drop 3)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part1at0 : delta 7 base (pre1.drop 0)=1061 :=
+  chunk 3 1061 part1at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value1 : SeatingRadixJets.compute 3 (fun _ : Fin 2 => 1) (standard 2 1) 3=3072 := by
   have h : raw 3 (fun _ : Fin 2 => 1) (standard 2 1)=pre1++base := by decide +kernel
-  rw [unit_value 3 2 (standard 2 1) pre1 base (-3495) h (by decide) base_value]
+  rw [unit_value 3 2 (standard 2 1) pre1 base (-3495) h (by decide) base_value,unit_scaled]
+  rw [show delta 7 base pre1=1061 from part1at0]
   decide +kernel
 
 def pre2 : List P := [(3,4,0),(5,6,0)]
+
+private lemma part2at2 : delta 7 base (pre2.drop 2)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part2at0 : delta 7 base (pre2.drop 0)=604 :=
+  chunk 2 604 part2at2 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value2 : SeatingRadixJets.compute 3 (fun _ : Fin 2 => 1) (standard 2 2) 3=3504 := by
   have h : raw 3 (fun _ : Fin 2 => 1) (standard 2 2)=pre2++base := by decide +kernel
-  rw [unit_value 3 2 (standard 2 2) pre2 base (-3495) h (by decide) base_value]
+  rw [unit_value 3 2 (standard 2 2) pre2 base (-3495) h (by decide) base_value,unit_scaled]
+  rw [show delta 7 base pre2=604 from part2at0]
   decide +kernel
 
 def values : ℕ → ℤ
@@ -8992,75 +9565,251 @@ section
 
 open SeatingSharedBase SeatingSignOrbits SeatingOrderedSamples SeatingRadixJets SeatingPackedNaturals SeatingExactJet
 
+open SeatingPivotBlocks SeatingPivotMasks
+
 namespace SeatingCase0x6
 
 def base : List P := [(0,2,0),(1,3,0),(0,4,0),(2,4,0),(1,5,0),(3,5,0),(0,6,0),(2,6,0),(4,6,0),(1,7,0),(3,7,0),(5,7,0),(0,8,0),(2,8,0),(4,8,0),(6,8,0),(1,9,0),(3,9,0),(5,9,0),(7,9,0),(0,10,0),(2,10,0),(4,10,0),(6,10,0),(8,10,0),(1,11,0),(3,11,0),(5,11,0),(7,11,0),(9,11,0),(0,2,-1),(1,3,-1),(0,4,-1),(2,4,-1),(1,5,-1),(3,5,-1),(0,6,-1),(2,6,-1),(4,6,-1),(1,7,-1),(3,7,-1),(5,7,-1),(0,8,-1),(2,8,-1),(4,8,-1),(6,8,-1),(1,9,-1),(3,9,-1),(5,9,-1),(7,9,-1),(0,10,-1),(2,10,-1),(4,10,-1),(6,10,-1),(8,10,-1),(1,11,-1),(3,11,-1),(5,11,-1),(7,11,-1),(9,11,-1),(0,2,1),(1,3,1),(0,4,1),(2,4,1),(1,5,1),(3,5,1),(0,6,1),(2,6,1),(4,6,1),(1,7,1),(3,7,1),(5,7,1),(0,8,1),(2,8,1),(4,8,1),(6,8,1),(1,9,1),(3,9,1),(5,9,1),(7,9,1),(0,10,1),(2,10,1),(4,10,1),(6,10,1),(8,10,1),(1,11,1),(3,11,1),(5,11,1),(7,11,1),(9,11,1)]
 
+private lemma bulk90 : delta 12 [] (base.drop 90)=0 := last _ _ _ _ (by decide)
+
 set_option maxRecDepth 30000 in
-set_option maxHeartbeats 9000000 in
-lemma base_value : three (natKey (0+2*6)) base=-86760 := by decide +kernel
+private lemma bulk76 : delta 12 [] (base.drop 76)=354 :=
+  chunk 14 354 bulk90 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk61 : delta 12 [] (base.drop 61)=3564 :=
+  chunk 15 3210 bulk76 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk52 : delta 12 [] (base.drop 52)=7955 :=
+  chunk 9 4391 bulk61 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk43 : delta 12 [] (base.drop 43)=15079 :=
+  chunk 9 7124 bulk52 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk38 : delta 12 [] (base.drop 38)=20479 :=
+  chunk 5 5400 bulk43 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk33 : delta 12 [] (base.drop 33)=27063 :=
+  chunk 5 6584 bulk38 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk28 : delta 12 [] (base.drop 28)=34062 :=
+  chunk 5 6999 bulk33 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk23 : delta 12 [] (base.drop 23)=40917 :=
+  chunk 5 6855 bulk28 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk18 : delta 12 [] (base.drop 18)=48838 :=
+  chunk 5 7921 bulk23 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk15 : delta 12 [] (base.drop 15)=54102 :=
+  chunk 3 5264 bulk18 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk12 : delta 12 [] (base.drop 12)=59836 :=
+  chunk 3 5734 bulk15 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk9 : delta 12 [] (base.drop 9)=65906 :=
+  chunk 3 6070 bulk12 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk6 : delta 12 [] (base.drop 6)=72480 :=
+  chunk 3 6574 bulk9 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk3 : delta 12 [] (base.drop 3)=79410 :=
+  chunk 3 6930 bulk6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk0 : delta 12 [] (base.drop 0)=86760 :=
+  chunk 3 7350 bulk3 (by decide +kernel)
+
+lemma base_value : three (natKey (0+2*6)) base=-86760 := by
+  rw [base_eq,show delta 12 [] base=86760 from bulk0]
 
 def pre0 : List P := [(0,1,-1),(2,3,-1),(4,5,-1),(6,7,-1),(8,9,-1),(10,11,-1),(0,1,1),(2,3,1),(4,5,1),(6,7,1),(8,9,1),(10,11,1)]
+
+private lemma part0at12 : delta 12 base (pre0.drop 12)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part0at9 : delta 12 base (pre0.drop 9)=11167 :=
+  chunk 3 11167 part0at12 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part0at6 : delta 12 base (pre0.drop 6)=23135 :=
+  chunk 3 11968 part0at9 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part0at3 : delta 12 base (pre0.drop 3)=35679 :=
+  chunk 3 12544 part0at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part0at0 : delta 12 base (pre0.drop 0)=49060 :=
+  chunk 3 13381 part0at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value0 : SeatingRadixJets.compute 0 (fun _ : Fin 6 => 1) (standard 6 0) 3=-123168 := by
   have h : raw 0 (fun _ : Fin 6 => 1) (standard 6 0)=pre0++base := by decide +kernel
-  rw [unit_value 0 6 (standard 6 0) pre0 base (-86760) h (by decide) base_value]
+  rw [unit_value 0 6 (standard 6 0) pre0 base (-86760) h (by decide) base_value,unit_scaled]
+  rw [show delta 12 base pre0=49060 from part0at0]
   decide +kernel
 
 def pre1 : List P := [(0,1,0),(2,3,-1),(4,5,-1),(6,7,-1),(8,9,-1),(10,11,-1),(2,3,1),(4,5,1),(6,7,1),(8,9,1),(10,11,1)]
+
+private lemma part1at11 : delta 12 base (pre1.drop 11)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part1at9 : delta 12 base (pre1.drop 9)=7357 :=
+  chunk 2 7357 part1at11 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part1at6 : delta 12 base (pre1.drop 6)=19055 :=
+  chunk 3 11698 part1at9 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part1at3 : delta 12 base (pre1.drop 3)=31317 :=
+  chunk 3 12262 part1at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part1at0 : delta 12 base (pre1.drop 0)=44505 :=
+  chunk 3 13188 part1at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value1 : SeatingRadixJets.compute 0 (fun _ : Fin 6 => 1) (standard 6 1) 3=-104640 := by
   have h : raw 0 (fun _ : Fin 6 => 1) (standard 6 1)=pre1++base := by decide +kernel
-  rw [unit_value 0 6 (standard 6 1) pre1 base (-86760) h (by decide) base_value]
+  rw [unit_value 0 6 (standard 6 1) pre1 base (-86760) h (by decide) base_value,unit_scaled]
+  rw [show delta 12 base pre1=44505 from part1at0]
   decide +kernel
 
 def pre2 : List P := [(0,1,0),(2,3,0),(4,5,-1),(6,7,-1),(8,9,-1),(10,11,-1),(4,5,1),(6,7,1),(8,9,1),(10,11,1)]
+
+private lemma part2at10 : delta 12 base (pre2.drop 10)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part2at9 : delta 12 base (pre2.drop 9)=3635 :=
+  chunk 1 3635 part2at10 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part2at6 : delta 12 base (pre2.drop 6)=15066 :=
+  chunk 3 11431 part2at9 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part2at3 : delta 12 base (pre2.drop 3)=27049 :=
+  chunk 3 11983 part2at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part2at0 : delta 12 base (pre2.drop 0)=40045 :=
+  chunk 3 12996 part2at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value2 : SeatingRadixJets.compute 0 (fun _ : Fin 6 => 1) (standard 6 2) 3=-87504 := by
   have h : raw 0 (fun _ : Fin 6 => 1) (standard 6 2)=pre2++base := by decide +kernel
-  rw [unit_value 0 6 (standard 6 2) pre2 base (-86760) h (by decide) base_value]
+  rw [unit_value 0 6 (standard 6 2) pre2 base (-86760) h (by decide) base_value,unit_scaled]
+  rw [show delta 12 base pre2=40045 from part2at0]
   decide +kernel
 
 def pre3 : List P := [(0,1,0),(2,3,0),(4,5,0),(6,7,-1),(8,9,-1),(10,11,-1),(6,7,1),(8,9,1),(10,11,1)]
+
+private lemma part3at9 : delta 12 base (pre3.drop 9)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part3at6 : delta 12 base (pre3.drop 6)=11167 :=
+  chunk 3 11167 part3at9 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part3at3 : delta 12 base (pre3.drop 3)=22874 :=
+  chunk 3 11707 part3at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part3at0 : delta 12 base (pre3.drop 0)=35679 :=
+  chunk 3 12805 part3at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value3 : SeatingRadixJets.compute 0 (fun _ : Fin 6 => 1) (standard 6 3) 3=-71712 := by
   have h : raw 0 (fun _ : Fin 6 => 1) (standard 6 3)=pre3++base := by decide +kernel
-  rw [unit_value 0 6 (standard 6 3) pre3 base (-86760) h (by decide) base_value]
+  rw [unit_value 0 6 (standard 6 3) pre3 base (-86760) h (by decide) base_value,unit_scaled]
+  rw [show delta 12 base pre3=35679 from part3at0]
   decide +kernel
 
 def pre4 : List P := [(0,1,0),(2,3,0),(4,5,0),(6,7,0),(8,9,-1),(10,11,-1),(8,9,1),(10,11,1)]
+
+private lemma part4at8 : delta 12 base (pre4.drop 8)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part4at6 : delta 12 base (pre4.drop 6)=7357 :=
+  chunk 2 7357 part4at8 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part4at3 : delta 12 base (pre4.drop 3)=18883 :=
+  chunk 3 11526 part4at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part4at0 : delta 12 base (pre4.drop 0)=31406 :=
+  chunk 3 12523 part4at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value4 : SeatingRadixJets.compute 0 (fun _ : Fin 6 => 1) (standard 6 4) 3=-57216 := by
   have h : raw 0 (fun _ : Fin 6 => 1) (standard 6 4)=pre4++base := by decide +kernel
-  rw [unit_value 0 6 (standard 6 4) pre4 base (-86760) h (by decide) base_value]
+  rw [unit_value 0 6 (standard 6 4) pre4 base (-86760) h (by decide) base_value,unit_scaled]
+  rw [show delta 12 base pre4=31406 from part4at0]
   decide +kernel
 
 def pre5 : List P := [(0,1,0),(2,3,0),(4,5,0),(6,7,0),(8,9,0),(10,11,-1),(10,11,1)]
+
+private lemma part5at7 : delta 12 base (pre5.drop 7)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part5at6 : delta 12 base (pre5.drop 6)=3635 :=
+  chunk 1 3635 part5at7 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part5at3 : delta 12 base (pre5.drop 3)=14981 :=
+  chunk 3 11346 part5at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part5at0 : delta 12 base (pre5.drop 0)=27225 :=
+  chunk 3 12244 part5at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value5 : SeatingRadixJets.compute 0 (fun _ : Fin 6 => 1) (standard 6 5) 3=-43968 := by
   have h : raw 0 (fun _ : Fin 6 => 1) (standard 6 5)=pre5++base := by decide +kernel
-  rw [unit_value 0 6 (standard 6 5) pre5 base (-86760) h (by decide) base_value]
+  rw [unit_value 0 6 (standard 6 5) pre5 base (-86760) h (by decide) base_value,unit_scaled]
+  rw [show delta 12 base pre5=27225 from part5at0]
   decide +kernel
 
 def pre6 : List P := [(0,1,0),(2,3,0),(4,5,0),(6,7,0),(8,9,0),(10,11,0)]
+
+private lemma part6at6 : delta 12 base (pre6.drop 6)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part6at3 : delta 12 base (pre6.drop 3)=11167 :=
+  chunk 3 11167 part6at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part6at0 : delta 12 base (pre6.drop 0)=23135 :=
+  chunk 3 11968 part6at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value6 : SeatingRadixJets.compute 0 (fun _ : Fin 6 => 1) (standard 6 6) 3=-31920 := by
   have h : raw 0 (fun _ : Fin 6 => 1) (standard 6 6)=pre6++base := by decide +kernel
-  rw [unit_value 0 6 (standard 6 6) pre6 base (-86760) h (by decide) base_value]
+  rw [unit_value 0 6 (standard 6 6) pre6 base (-86760) h (by decide) base_value,unit_scaled]
+  rw [show delta 12 base pre6=23135 from part6at0]
   decide +kernel
 
 def values : ℕ → ℤ
@@ -9099,66 +9848,203 @@ section
 
 open SeatingSharedBase SeatingSignOrbits SeatingOrderedSamples SeatingRadixJets SeatingPackedNaturals SeatingExactJet
 
+open SeatingPivotBlocks SeatingPivotMasks
+
 namespace SeatingCase1x5
 
 def base : List P := [(0,1,0),(0,2,0),(0,3,0),(1,3,0),(0,4,0),(2,4,0),(0,5,0),(1,5,0),(3,5,0),(0,6,0),(2,6,0),(4,6,0),(0,7,0),(1,7,0),(3,7,0),(5,7,0),(0,8,0),(2,8,0),(4,8,0),(6,8,0),(0,9,0),(1,9,0),(3,9,0),(5,9,0),(7,9,0),(0,10,0),(2,10,0),(4,10,0),(6,10,0),(8,10,0),(0,1,-1),(0,2,-1),(0,3,-1),(1,3,-1),(0,4,-1),(2,4,-1),(0,5,-1),(1,5,-1),(3,5,-1),(0,6,-1),(2,6,-1),(4,6,-1),(0,7,-1),(1,7,-1),(3,7,-1),(5,7,-1),(0,8,-1),(2,8,-1),(4,8,-1),(6,8,-1),(0,9,-1),(1,9,-1),(3,9,-1),(5,9,-1),(7,9,-1),(0,10,-1),(2,10,-1),(4,10,-1),(6,10,-1),(8,10,-1),(1,3,1),(2,4,1),(1,5,1),(3,5,1),(2,6,1),(4,6,1),(1,7,1),(3,7,1),(5,7,1),(2,8,1),(4,8,1),(6,8,1),(1,9,1),(3,9,1),(5,9,1),(7,9,1),(2,10,1),(4,10,1),(6,10,1),(8,10,1)]
 
+private lemma bulk80 : delta 11 [] (base.drop 80)=0 := last _ _ _ _ (by decide)
+
 set_option maxRecDepth 30000 in
-set_option maxHeartbeats 9000000 in
-lemma base_value : three (natKey (1+2*5)) base=-60800 := by decide +kernel
+private lemma bulk79 : delta 11 [] (base.drop 79)=0 :=
+  chunk 1 0 bulk80 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk64 : delta 11 [] (base.drop 64)=540 :=
+  chunk 15 540 bulk79 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk49 : delta 11 [] (base.drop 49)=4121 :=
+  chunk 15 3581 bulk64 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk40 : delta 11 [] (base.drop 40)=9021 :=
+  chunk 9 4900 bulk49 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk31 : delta 11 [] (base.drop 31)=17016 :=
+  chunk 9 7995 bulk40 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk26 : delta 11 [] (base.drop 26)=21564 :=
+  chunk 5 4548 bulk31 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk21 : delta 11 [] (base.drop 21)=26838 :=
+  chunk 5 5274 bulk26 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk16 : delta 11 [] (base.drop 16)=33208 :=
+  chunk 5 6370 bulk21 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk11 : delta 11 [] (base.drop 11)=40417 :=
+  chunk 5 7209 bulk16 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk6 : delta 11 [] (base.drop 6)=48894 :=
+  chunk 5 8477 bulk11 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk3 : delta 11 [] (base.drop 3)=54410 :=
+  chunk 3 5516 bulk6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk0 : delta 11 [] (base.drop 0)=60800 :=
+  chunk 3 6390 bulk3 (by decide +kernel)
+
+lemma base_value : three (natKey (1+2*5)) base=-60800 := by
+  rw [base_eq,show delta 11 [] base=60800 from bulk0]
 
 def pre0 : List P := [(1,2,-1),(3,4,-1),(5,6,-1),(7,8,-1),(9,10,-1),(1,2,1),(3,4,1),(5,6,1),(7,8,1),(9,10,1)]
+
+private lemma part0at10 : delta 11 base (pre0.drop 10)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part0at9 : delta 11 base (pre0.drop 9)=2782 :=
+  chunk 1 2782 part0at10 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part0at6 : delta 11 base (pre0.drop 6)=11582 :=
+  chunk 3 8800 part0at9 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part0at3 : delta 11 base (pre0.drop 3)=20940 :=
+  chunk 3 9358 part0at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part0at0 : delta 11 base (pre0.drop 0)=30940 :=
+  chunk 3 10000 part0at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value0 : SeatingRadixJets.compute 1 (fun _ : Fin 5 => 1) (standard 5 0) 3=-113520 := by
   have h : raw 1 (fun _ : Fin 5 => 1) (standard 5 0)=pre0++base := by decide +kernel
-  rw [unit_value 1 5 (standard 5 0) pre0 base (-60800) h (by decide) base_value]
+  rw [unit_value 1 5 (standard 5 0) pre0 base (-60800) h (by decide) base_value,unit_scaled]
+  rw [show delta 11 base pre0=30940 from part0at0]
   decide +kernel
 
 def pre1 : List P := [(1,2,0),(3,4,-1),(5,6,-1),(7,8,-1),(9,10,-1),(3,4,1),(5,6,1),(7,8,1),(9,10,1)]
+
+private lemma part1at9 : delta 11 base (pre1.drop 9)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part1at6 : delta 11 base (pre1.drop 6)=8572 :=
+  chunk 3 8572 part1at9 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part1at3 : delta 11 base (pre1.drop 3)=17691 :=
+  chunk 3 9119 part1at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part1at0 : delta 11 base (pre1.drop 0)=27450 :=
+  chunk 3 9759 part1at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value1 : SeatingRadixJets.compute 1 (fun _ : Fin 5 => 1) (standard 5 1) 3=-96480 := by
   have h : raw 1 (fun _ : Fin 5 => 1) (standard 5 1)=pre1++base := by decide +kernel
-  rw [unit_value 1 5 (standard 5 1) pre1 base (-60800) h (by decide) base_value]
+  rw [unit_value 1 5 (standard 5 1) pre1 base (-60800) h (by decide) base_value,unit_scaled]
+  rw [show delta 11 base pre1=27450 from part1at0]
   decide +kernel
 
 def pre2 : List P := [(1,2,0),(3,4,0),(5,6,-1),(7,8,-1),(9,10,-1),(5,6,1),(7,8,1),(9,10,1)]
+
+private lemma part2at8 : delta 11 base (pre2.drop 8)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part2at6 : delta 11 base (pre2.drop 6)=5639 :=
+  chunk 2 5639 part2at8 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part2at3 : delta 11 base (pre2.drop 3)=14522 :=
+  chunk 3 8883 part2at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part2at0 : delta 11 base (pre2.drop 0)=24043 :=
+  chunk 3 9521 part2at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value2 : SeatingRadixJets.compute 1 (fun _ : Fin 5 => 1) (standard 5 2) 3=-80784 := by
   have h : raw 1 (fun _ : Fin 5 => 1) (standard 5 2)=pre2++base := by decide +kernel
-  rw [unit_value 1 5 (standard 5 2) pre2 base (-60800) h (by decide) base_value]
+  rw [unit_value 1 5 (standard 5 2) pre2 base (-60800) h (by decide) base_value,unit_scaled]
+  rw [show delta 11 base pre2=24043 from part2at0]
   decide +kernel
 
 def pre3 : List P := [(1,2,0),(3,4,0),(5,6,0),(7,8,-1),(9,10,-1),(7,8,1),(9,10,1)]
+
+private lemma part3at7 : delta 11 base (pre3.drop 7)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part3at6 : delta 11 base (pre3.drop 6)=2782 :=
+  chunk 1 2782 part3at7 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part3at3 : delta 11 base (pre3.drop 3)=11432 :=
+  chunk 3 8650 part3at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part3at0 : delta 11 base (pre3.drop 0)=20718 :=
+  chunk 3 9286 part3at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value3 : SeatingRadixJets.compute 1 (fun _ : Fin 5 => 1) (standard 5 3) 3=-66384 := by
   have h : raw 1 (fun _ : Fin 5 => 1) (standard 5 3)=pre3++base := by decide +kernel
-  rw [unit_value 1 5 (standard 5 3) pre3 base (-60800) h (by decide) base_value]
+  rw [unit_value 1 5 (standard 5 3) pre3 base (-60800) h (by decide) base_value,unit_scaled]
+  rw [show delta 11 base pre3=20718 from part3at0]
   decide +kernel
 
 def pre4 : List P := [(1,2,0),(3,4,0),(5,6,0),(7,8,0),(9,10,-1),(9,10,1)]
+
+private lemma part4at6 : delta 11 base (pre4.drop 6)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part4at3 : delta 11 base (pre4.drop 3)=8428 :=
+  chunk 3 8428 part4at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part4at0 : delta 11 base (pre4.drop 0)=17474 :=
+  chunk 3 9046 part4at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value4 : SeatingRadixJets.compute 1 (fun _ : Fin 5 => 1) (standard 5 4) 3=-53232 := by
   have h : raw 1 (fun _ : Fin 5 => 1) (standard 5 4)=pre4++base := by decide +kernel
-  rw [unit_value 1 5 (standard 5 4) pre4 base (-60800) h (by decide) base_value]
+  rw [unit_value 1 5 (standard 5 4) pre4 base (-60800) h (by decide) base_value,unit_scaled]
+  rw [show delta 11 base pre4=17474 from part4at0]
   decide +kernel
 
 def pre5 : List P := [(1,2,0),(3,4,0),(5,6,0),(7,8,0),(9,10,0)]
+
+private lemma part5at5 : delta 11 base (pre5.drop 5)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part5at3 : delta 11 base (pre5.drop 3)=5501 :=
+  chunk 2 5501 part5at5 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part5at0 : delta 11 base (pre5.drop 0)=14310 :=
+  chunk 3 8809 part5at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value5 : SeatingRadixJets.compute 1 (fun _ : Fin 5 => 1) (standard 5 5) 3=-41280 := by
   have h : raw 1 (fun _ : Fin 5 => 1) (standard 5 5)=pre5++base := by decide +kernel
-  rw [unit_value 1 5 (standard 5 5) pre5 base (-60800) h (by decide) base_value]
+  rw [unit_value 1 5 (standard 5 5) pre5 base (-60800) h (by decide) base_value,unit_scaled]
+  rw [show delta 11 base pre5=14310 from part5at0]
   decide +kernel
 
 def values : ℕ → ℤ
@@ -9195,57 +10081,143 @@ section
 
 open SeatingSharedBase SeatingSignOrbits SeatingOrderedSamples SeatingRadixJets SeatingPackedNaturals SeatingExactJet
 
+open SeatingPivotBlocks SeatingPivotMasks
+
 namespace SeatingCase2x4
 
 def base : List P := [(0,1,0),(0,2,0),(1,2,0),(0,3,0),(1,3,0),(0,4,0),(1,4,0),(2,4,0),(0,5,0),(1,5,0),(3,5,0),(0,6,0),(1,6,0),(2,6,0),(4,6,0),(0,7,0),(1,7,0),(3,7,0),(5,7,0),(0,8,0),(1,8,0),(2,8,0),(4,8,0),(6,8,0),(0,9,0),(1,9,0),(3,9,0),(5,9,0),(7,9,0),(0,2,-1),(1,2,-1),(0,3,-1),(1,3,-1),(0,4,-1),(1,4,-1),(2,4,-1),(0,5,-1),(1,5,-1),(3,5,-1),(0,6,-1),(1,6,-1),(2,6,-1),(4,6,-1),(0,7,-1),(1,7,-1),(3,7,-1),(5,7,-1),(0,8,-1),(1,8,-1),(2,8,-1),(4,8,-1),(6,8,-1),(0,9,-1),(1,9,-1),(3,9,-1),(5,9,-1),(7,9,-1),(2,4,1),(3,5,1),(2,6,1),(4,6,1),(3,7,1),(5,7,1),(2,8,1),(4,8,1),(6,8,1),(3,9,1),(5,9,1),(7,9,1)]
 
+private lemma bulk69 : delta 10 [] (base.drop 69)=0 := last _ _ _ _ (by decide)
+
 set_option maxRecDepth 30000 in
-set_option maxHeartbeats 9000000 in
-lemma base_value : three (natKey (2+2*4)) base=-38442 := by decide +kernel
+private lemma bulk68 : delta 10 [] (base.drop 68)=0 :=
+  chunk 1 0 bulk69 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk53 : delta 10 [] (base.drop 53)=494 :=
+  chunk 15 494 bulk68 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk38 : delta 10 [] (base.drop 38)=4060 :=
+  chunk 15 3566 bulk53 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk29 : delta 10 [] (base.drop 29)=9152 :=
+  chunk 9 5092 bulk38 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk20 : delta 10 [] (base.drop 20)=14988 :=
+  chunk 9 5836 bulk29 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk15 : delta 10 [] (base.drop 15)=19486 :=
+  chunk 5 4498 bulk20 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk10 : delta 10 [] (base.drop 10)=24716 :=
+  chunk 5 5230 bulk15 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk5 : delta 10 [] (base.drop 5)=31225 :=
+  chunk 5 6509 bulk10 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk0 : delta 10 [] (base.drop 0)=38442 :=
+  chunk 5 7217 bulk5 (by decide +kernel)
+
+lemma base_value : three (natKey (2+2*4)) base=-38442 := by
+  rw [base_eq,show delta 10 [] base=38442 from bulk0]
 
 def pre0 : List P := [(2,3,-1),(4,5,-1),(6,7,-1),(8,9,-1),(2,3,1),(4,5,1),(6,7,1),(8,9,1)]
+
+private lemma part0at8 : delta 10 base (pre0.drop 8)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part0at3 : delta 10 base (pre0.drop 3)=10461 :=
+  chunk 5 10461 part0at8 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part0at0 : delta 10 base (pre0.drop 0)=17368 :=
+  chunk 3 6907 part0at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value0 : SeatingRadixJets.compute 2 (fun _ : Fin 4 => 1) (standard 4 0) 3=-76800 := by
   have h : raw 2 (fun _ : Fin 4 => 1) (standard 4 0)=pre0++base := by decide +kernel
-  rw [unit_value 2 4 (standard 4 0) pre0 base (-38442) h (by decide) base_value]
+  rw [unit_value 2 4 (standard 4 0) pre0 base (-38442) h (by decide) base_value,unit_scaled]
+  rw [show delta 10 base pre0=17368 from part0at0]
   decide +kernel
 
 def pre1 : List P := [(2,3,0),(4,5,-1),(6,7,-1),(8,9,-1),(4,5,1),(6,7,1),(8,9,1)]
+
+private lemma part1at7 : delta 10 base (pre1.drop 7)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part1at3 : delta 10 base (pre1.drop 3)=8228 :=
+  chunk 4 8228 part1at7 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part1at0 : delta 10 base (pre1.drop 0)=14874 :=
+  chunk 3 6646 part1at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value1 : SeatingRadixJets.compute 2 (fun _ : Fin 4 => 1) (standard 4 1) 3=-63648 := by
   have h : raw 2 (fun _ : Fin 4 => 1) (standard 4 1)=pre1++base := by decide +kernel
-  rw [unit_value 2 4 (standard 4 1) pre1 base (-38442) h (by decide) base_value]
+  rw [unit_value 2 4 (standard 4 1) pre1 base (-38442) h (by decide) base_value,unit_scaled]
+  rw [show delta 10 base pre1=14874 from part1at0]
   decide +kernel
 
 def pre2 : List P := [(2,3,0),(4,5,0),(6,7,-1),(8,9,-1),(6,7,1),(8,9,1)]
+
+private lemma part2at6 : delta 10 base (pre2.drop 6)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part2at3 : delta 10 base (pre2.drop 3)=6060 :=
+  chunk 3 6060 part2at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part2at0 : delta 10 base (pre2.drop 0)=12450 :=
+  chunk 3 6390 part2at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value2 : SeatingRadixJets.compute 2 (fun _ : Fin 4 => 1) (standard 4 2) 3=-51696 := by
   have h : raw 2 (fun _ : Fin 4 => 1) (standard 4 2)=pre2++base := by decide +kernel
-  rw [unit_value 2 4 (standard 4 2) pre2 base (-38442) h (by decide) base_value]
+  rw [unit_value 2 4 (standard 4 2) pre2 base (-38442) h (by decide) base_value,unit_scaled]
+  rw [show delta 10 base pre2=12450 from part2at0]
   decide +kernel
 
 def pre3 : List P := [(2,3,0),(4,5,0),(6,7,0),(8,9,-1),(8,9,1)]
+
+private lemma part3at5 : delta 10 base (pre3.drop 5)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part3at0 : delta 10 base (pre3.drop 0)=10095 :=
+  chunk 5 10095 part3at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value3 : SeatingRadixJets.compute 2 (fun _ : Fin 4 => 1) (standard 4 3) 3=-40896 := by
   have h : raw 2 (fun _ : Fin 4 => 1) (standard 4 3)=pre3++base := by decide +kernel
-  rw [unit_value 2 4 (standard 4 3) pre3 base (-38442) h (by decide) base_value]
+  rw [unit_value 2 4 (standard 4 3) pre3 base (-38442) h (by decide) base_value,unit_scaled]
+  rw [show delta 10 base pre3=10095 from part3at0]
   decide +kernel
 
 def pre4 : List P := [(2,3,0),(4,5,0),(6,7,0),(8,9,0)]
+
+private lemma part4at4 : delta 10 base (pre4.drop 4)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part4at0 : delta 10 base (pre4.drop 0)=7808 :=
+  chunk 4 7808 part4at4 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value4 : SeatingRadixJets.compute 2 (fun _ : Fin 4 => 1) (standard 4 4) 3=-31200 := by
   have h : raw 2 (fun _ : Fin 4 => 1) (standard 4 4)=pre4++base := by decide +kernel
-  rw [unit_value 2 4 (standard 4 4) pre4 base (-38442) h (by decide) base_value]
+  rw [unit_value 2 4 (standard 4 4) pre4 base (-38442) h (by decide) base_value,unit_scaled]
+  rw [show delta 10 base pre4=7808 from part4at0]
   decide +kernel
 
 def values : ℕ → ℤ
@@ -9280,48 +10252,107 @@ section
 
 open SeatingSharedBase SeatingSignOrbits SeatingOrderedSamples SeatingRadixJets SeatingPackedNaturals SeatingExactJet
 
+open SeatingPivotBlocks SeatingPivotMasks
+
 namespace SeatingCase3x3
 
 def base : List P := [(0,1,0),(0,2,0),(1,2,0),(0,3,0),(1,3,0),(2,3,0),(0,4,0),(1,4,0),(2,4,0),(0,5,0),(1,5,0),(2,5,0),(3,5,0),(0,6,0),(1,6,0),(2,6,0),(4,6,0),(0,7,0),(1,7,0),(2,7,0),(3,7,0),(5,7,0),(0,8,0),(1,8,0),(2,8,0),(4,8,0),(6,8,0),(0,3,-1),(1,3,-1),(2,3,-1),(0,4,-1),(1,4,-1),(2,4,-1),(0,5,-1),(1,5,-1),(2,5,-1),(3,5,-1),(0,6,-1),(1,6,-1),(2,6,-1),(4,6,-1),(0,7,-1),(1,7,-1),(2,7,-1),(3,7,-1),(5,7,-1),(0,8,-1),(1,8,-1),(2,8,-1),(4,8,-1),(6,8,-1),(3,5,1),(4,6,1),(3,7,1),(5,7,1),(4,8,1),(6,8,1)]
 
+private lemma bulk57 : delta 9 [] (base.drop 57)=0 := last _ _ _ _ (by decide)
+
 set_option maxRecDepth 30000 in
-set_option maxHeartbeats 9000000 in
-lemma base_value : three (natKey (3+2*3)) base=-20961 := by decide +kernel
+private lemma bulk43 : delta 9 [] (base.drop 43)=308 :=
+  chunk 14 308 bulk57 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk28 : delta 9 [] (base.drop 28)=3377 :=
+  chunk 15 3069 bulk43 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk19 : delta 9 [] (base.drop 19)=6752 :=
+  chunk 9 3375 bulk28 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk10 : delta 9 [] (base.drop 10)=12334 :=
+  chunk 9 5582 bulk19 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk5 : delta 9 [] (base.drop 5)=16624 :=
+  chunk 5 4290 bulk10 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk0 : delta 9 [] (base.drop 0)=20961 :=
+  chunk 5 4337 bulk5 (by decide +kernel)
+
+lemma base_value : three (natKey (3+2*3)) base=-20961 := by
+  rw [base_eq,show delta 9 [] base=20961 from bulk0]
 
 def pre0 : List P := [(3,4,-1),(5,6,-1),(7,8,-1),(3,4,1),(5,6,1),(7,8,1)]
+
+private lemma part0at6 : delta 9 base (pre0.drop 6)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part0at5 : delta 9 base (pre0.drop 5)=1260 :=
+  chunk 1 1260 part0at6 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma part0at0 : delta 9 base (pre0.drop 0)=8156 :=
+  chunk 5 6896 part0at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value0 : SeatingRadixJets.compute 3 (fun _ : Fin 3 => 1) (standard 3 0) 3=-31632 := by
   have h : raw 3 (fun _ : Fin 3 => 1) (standard 3 0)=pre0++base := by decide +kernel
-  rw [unit_value 3 3 (standard 3 0) pre0 base (-20961) h (by decide) base_value]
+  rw [unit_value 3 3 (standard 3 0) pre0 base (-20961) h (by decide) base_value,unit_scaled]
+  rw [show delta 9 base pre0=8156 from part0at0]
   decide +kernel
 
 def pre1 : List P := [(3,4,0),(5,6,-1),(7,8,-1),(5,6,1),(7,8,1)]
+
+private lemma part1at5 : delta 9 base (pre1.drop 5)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part1at0 : delta 9 base (pre1.drop 0)=6549 :=
+  chunk 5 6549 part1at5 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value1 : SeatingRadixJets.compute 3 (fun _ : Fin 3 => 1) (standard 3 1) 3=-23904 := by
   have h : raw 3 (fun _ : Fin 3 => 1) (standard 3 1)=pre1++base := by decide +kernel
-  rw [unit_value 3 3 (standard 3 1) pre1 base (-20961) h (by decide) base_value]
+  rw [unit_value 3 3 (standard 3 1) pre1 base (-20961) h (by decide) base_value,unit_scaled]
+  rw [show delta 9 base pre1=6549 from part1at0]
   decide +kernel
 
 def pre2 : List P := [(3,4,0),(5,6,0),(7,8,-1),(7,8,1)]
+
+private lemma part2at4 : delta 9 base (pre2.drop 4)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part2at0 : delta 9 base (pre2.drop 0)=4998 :=
+  chunk 4 4998 part2at4 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value2 : SeatingRadixJets.compute 3 (fun _ : Fin 3 => 1) (standard 3 2) 3=-17136 := by
   have h : raw 3 (fun _ : Fin 3 => 1) (standard 3 2)=pre2++base := by decide +kernel
-  rw [unit_value 3 3 (standard 3 2) pre2 base (-20961) h (by decide) base_value]
+  rw [unit_value 3 3 (standard 3 2) pre2 base (-20961) h (by decide) base_value,unit_scaled]
+  rw [show delta 9 base pre2=4998 from part2at0]
   decide +kernel
 
 def pre3 : List P := [(3,4,0),(5,6,0),(7,8,0)]
+
+private lemma part3at3 : delta 9 base (pre3.drop 3)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part3at0 : delta 9 base (pre3.drop 0)=3502 :=
+  chunk 3 3502 part3at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value3 : SeatingRadixJets.compute 3 (fun _ : Fin 3 => 1) (standard 3 3) 3=-11280 := by
   have h : raw 3 (fun _ : Fin 3 => 1) (standard 3 3)=pre3++base := by decide +kernel
-  rw [unit_value 3 3 (standard 3 3) pre3 base (-20961) h (by decide) base_value]
+  rw [unit_value 3 3 (standard 3 3) pre3 base (-20961) h (by decide) base_value,unit_scaled]
+  rw [show delta 9 base pre3=3502 from part3at0]
   decide +kernel
 
 def values : ℕ → ℤ
@@ -9354,39 +10385,79 @@ section
 
 open SeatingSharedBase SeatingSignOrbits SeatingOrderedSamples SeatingRadixJets SeatingPackedNaturals SeatingExactJet
 
+open SeatingPivotBlocks SeatingPivotMasks
+
 namespace SeatingCase4x2
 
 def base : List P := [(0,1,0),(0,2,0),(1,2,0),(0,3,0),(1,3,0),(2,3,0),(0,4,0),(1,4,0),(2,4,0),(3,4,0),(0,5,0),(1,5,0),(2,5,0),(3,5,0),(0,6,0),(1,6,0),(2,6,0),(3,6,0),(4,6,0),(0,7,0),(1,7,0),(2,7,0),(3,7,0),(5,7,0),(0,4,-1),(1,4,-1),(2,4,-1),(3,4,-1),(0,5,-1),(1,5,-1),(2,5,-1),(3,5,-1),(0,6,-1),(1,6,-1),(2,6,-1),(3,6,-1),(4,6,-1),(0,7,-1),(1,7,-1),(2,7,-1),(3,7,-1),(5,7,-1),(4,6,1),(5,7,1)]
 
+private lemma bulk44 : delta 8 [] (base.drop 44)=0 := last _ _ _ _ (by decide)
+
 set_option maxRecDepth 30000 in
-set_option maxHeartbeats 9000000 in
-lemma base_value : three (natKey (4+2*2)) base=-9022 := by decide +kernel
+private lemma bulk33 : delta 8 [] (base.drop 33)=144 :=
+  chunk 11 144 bulk44 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk18 : delta 8 [] (base.drop 18)=2048 :=
+  chunk 15 1904 bulk33 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk9 : delta 8 [] (base.drop 9)=5008 :=
+  chunk 9 2960 bulk18 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk0 : delta 8 [] (base.drop 0)=9022 :=
+  chunk 9 4014 bulk9 (by decide +kernel)
+
+lemma base_value : three (natKey (4+2*2)) base=-9022 := by
+  rw [base_eq,show delta 8 [] base=9022 from bulk0]
 
 def pre0 : List P := [(4,5,-1),(6,7,-1),(4,5,1),(6,7,1)]
+
+private lemma part0at4 : delta 8 base (pre0.drop 4)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part0at0 : delta 8 base (pre0.drop 0)=2808 :=
+  chunk 4 2808 part0at4 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value0 : SeatingRadixJets.compute 4 (fun _ : Fin 2 => 1) (standard 2 0) 3=-672 := by
   have h : raw 4 (fun _ : Fin 2 => 1) (standard 2 0)=pre0++base := by decide +kernel
-  rw [unit_value 4 2 (standard 2 0) pre0 base (-9022) h (by decide) base_value]
+  rw [unit_value 4 2 (standard 2 0) pre0 base (-9022) h (by decide) base_value,unit_scaled]
+  rw [show delta 8 base pre0=2808 from part0at0]
   decide +kernel
 
 def pre1 : List P := [(4,5,0),(6,7,-1),(6,7,1)]
+
+private lemma part1at3 : delta 8 base (pre1.drop 3)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part1at0 : delta 8 base (pre1.drop 0)=1936 :=
+  chunk 3 1936 part1at3 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value1 : SeatingRadixJets.compute 4 (fun _ : Fin 2 => 1) (standard 2 1) 3=1536 := by
   have h : raw 4 (fun _ : Fin 2 => 1) (standard 2 1)=pre1++base := by decide +kernel
-  rw [unit_value 4 2 (standard 2 1) pre1 base (-9022) h (by decide) base_value]
+  rw [unit_value 4 2 (standard 2 1) pre1 base (-9022) h (by decide) base_value,unit_scaled]
+  rw [show delta 8 base pre1=1936 from part1at0]
   decide +kernel
 
 def pre2 : List P := [(4,5,0),(6,7,0)]
+
+private lemma part2at2 : delta 8 base (pre2.drop 2)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part2at0 : delta 8 base (pre2.drop 0)=1105 :=
+  chunk 2 1105 part2at2 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value2 : SeatingRadixJets.compute 4 (fun _ : Fin 2 => 1) (standard 2 2) 3=3120 := by
   have h : raw 4 (fun _ : Fin 2 => 1) (standard 2 2)=pre2++base := by decide +kernel
-  rw [unit_value 4 2 (standard 2 2) pre2 base (-9022) h (by decide) base_value]
+  rw [unit_value 4 2 (standard 2 2) pre2 base (-9022) h (by decide) base_value,unit_scaled]
+  rw [show delta 8 base pre2=1105 from part2at0]
   decide +kernel
 
 def values : ℕ → ℤ
@@ -9417,30 +10488,55 @@ section
 
 open SeatingSharedBase SeatingSignOrbits SeatingOrderedSamples SeatingRadixJets SeatingPackedNaturals SeatingExactJet
 
+open SeatingPivotBlocks SeatingPivotMasks
+
 namespace SeatingCase5x1
 
 def base : List P := [(0,1,0),(0,2,0),(1,2,0),(0,3,0),(1,3,0),(2,3,0),(0,4,0),(1,4,0),(2,4,0),(3,4,0),(0,5,0),(1,5,0),(2,5,0),(3,5,0),(4,5,0),(0,6,0),(1,6,0),(2,6,0),(3,6,0),(4,6,0),(0,5,-1),(1,5,-1),(2,5,-1),(3,5,-1),(4,5,-1),(0,6,-1),(1,6,-1),(2,6,-1),(3,6,-1),(4,6,-1)]
 
+private lemma bulk30 : delta 7 [] (base.drop 30)=0 := last _ _ _ _ (by decide)
+
 set_option maxRecDepth 30000 in
-set_option maxHeartbeats 9000000 in
-lemma base_value : three (natKey (5+2*1)) base=-2490 := by decide +kernel
+private lemma bulk15 : delta 7 [] (base.drop 15)=370 :=
+  chunk 15 370 bulk30 (by decide +kernel)
+
+set_option maxRecDepth 30000 in
+private lemma bulk0 : delta 7 [] (base.drop 0)=2490 :=
+  chunk 15 2120 bulk15 (by decide +kernel)
+
+lemma base_value : three (natKey (5+2*1)) base=-2490 := by
+  rw [base_eq,show delta 7 [] base=2490 from bulk0]
 
 def pre0 : List P := [(5,6,-1),(5,6,1)]
+
+private lemma part0at2 : delta 7 base (pre0.drop 2)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part0at0 : delta 7 base (pre0.drop 0)=490 :=
+  chunk 2 490 part0at2 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value0 : SeatingRadixJets.compute 5 (fun _ : Fin 1 => 1) (standard 1 0) 3=3792 := by
   have h : raw 5 (fun _ : Fin 1 => 1) (standard 1 0)=pre0++base := by decide +kernel
-  rw [unit_value 5 1 (standard 1 0) pre0 base (-2490) h (by decide) base_value]
+  rw [unit_value 5 1 (standard 1 0) pre0 base (-2490) h (by decide) base_value,unit_scaled]
+  rw [show delta 7 base pre0=490 from part0at0]
   decide +kernel
 
 def pre1 : List P := [(5,6,0)]
+
+private lemma part1at1 : delta 7 base (pre1.drop 1)=0 := last _ _ _ _ (by decide)
+
+set_option maxRecDepth 30000 in
+private lemma part1at0 : delta 7 base (pre1.drop 0)=155 :=
+  chunk 1 155 part1at1 (by decide +kernel)
 
 set_option maxRecDepth 30000 in
 set_option maxHeartbeats 9000000 in
 lemma value1 : SeatingRadixJets.compute 5 (fun _ : Fin 1 => 1) (standard 1 1) 3=2400 := by
   have h : raw 5 (fun _ : Fin 1 => 1) (standard 1 1)=pre1++base := by decide +kernel
-  rw [unit_value 5 1 (standard 1 1) pre1 base (-2490) h (by decide) base_value]
+  rw [unit_value 5 1 (standard 1 1) pre1 base (-2490) h (by decide) base_value,unit_scaled]
+  rw [show delta 7 base pre1=155 from part1at0]
   decide +kernel
 
 def values : ℕ → ℤ
@@ -9534,6 +10630,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0m : compute 0 (weighted (lastExtra 1)) (signs 1 0 false) 2=-96 := by
   have h : raw 0 (weighted (lastExtra 1)) (signs 1 0 false)=pre0m++base := by decide +kernel
   refine (two_value 0 1 (weighted (lastExtra 1)) (signs 1 0 false) (pre0m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre0p : List P := [(0,1,0)]
@@ -9543,6 +10641,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0p : compute 0 (weighted (lastExtra 1)) (signs 1 0 true) 2=192 := by
   have h : raw 0 (weighted (lastExtra 1)) (signs 1 0 true)=pre0p++base := by decide +kernel
   refine (two_value 0 1 (weighted (lastExtra 1)) (signs 1 0 true) (pre0p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def values : ℕ → Bool → ℤ
@@ -9600,6 +10700,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0m : compute 0 (weighted (lastExtra 2)) (signs 2 0 false) 2=-144 := by
   have h : raw 0 (weighted (lastExtra 2)) (signs 2 0 false)=pre0m++base := by decide +kernel
   refine (two_value 0 2 (weighted (lastExtra 2)) (signs 2 0 false) (pre0m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre0p : List P := [(2,3,0),(0,1,-1),(0,1,1)]
@@ -9609,6 +10711,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0p : compute 0 (weighted (lastExtra 2)) (signs 2 0 true) 2=-144 := by
   have h : raw 0 (weighted (lastExtra 2)) (signs 2 0 true)=pre0p++base := by decide +kernel
   refine (two_value 0 2 (weighted (lastExtra 2)) (signs 2 0 true) (pre0p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1m : List P := [(0,1,0),(2,3,0),(2,3,-2),(2,3,2)]
@@ -9618,6 +10722,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1m : compute 0 (weighted (lastExtra 2)) (signs 2 1 false) 2=-192 := by
   have h : raw 0 (weighted (lastExtra 2)) (signs 2 1 false)=pre1m++base := by decide +kernel
   refine (two_value 0 2 (weighted (lastExtra 2)) (signs 2 1 false) (pre1m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1p : List P := [(0,1,0),(2,3,0)]
@@ -9627,6 +10733,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1p : compute 0 (weighted (lastExtra 2)) (signs 2 1 true) 2=-96 := by
   have h : raw 0 (weighted (lastExtra 2)) (signs 2 1 true)=pre1p++base := by decide +kernel
   refine (two_value 0 2 (weighted (lastExtra 2)) (signs 2 1 true) (pre1p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def values : ℕ → Bool → ℤ
@@ -9675,6 +10783,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0m : compute 1 (weighted (lastExtra 1)) (signs 1 0 false) 2=-336 := by
   have h : raw 1 (weighted (lastExtra 1)) (signs 1 0 false)=pre0m++base := by decide +kernel
   refine (two_value 1 1 (weighted (lastExtra 1)) (signs 1 0 false) (pre0m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre0p : List P := [(1,2,0)]
@@ -9684,6 +10794,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0p : compute 1 (weighted (lastExtra 1)) (signs 1 0 true) 2=-240 := by
   have h : raw 1 (weighted (lastExtra 1)) (signs 1 0 true)=pre0p++base := by decide +kernel
   refine (two_value 1 1 (weighted (lastExtra 1)) (signs 1 0 true) (pre0p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def values : ℕ → Bool → ℤ
@@ -9741,6 +10853,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0m : compute 0 (weighted (lastExtra 3)) (signs 3 0 false) 2=384 := by
   have h : raw 0 (weighted (lastExtra 3)) (signs 3 0 false)=pre0m++base := by decide +kernel
   refine (two_value 0 3 (weighted (lastExtra 3)) (signs 3 0 false) (pre0m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre0p : List P := [(4,5,0),(0,1,-1),(2,3,-1),(0,1,1),(2,3,1)]
@@ -9750,6 +10864,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0p : compute 0 (weighted (lastExtra 3)) (signs 3 0 true) 2=-96 := by
   have h : raw 0 (weighted (lastExtra 3)) (signs 3 0 true)=pre0p++base := by decide +kernel
   refine (two_value 0 3 (weighted (lastExtra 3)) (signs 3 0 true) (pre0p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1m : List P := [(0,1,0),(4,5,0),(2,3,-1),(2,3,1),(4,5,-2),(4,5,2)]
@@ -9759,6 +10875,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1m : compute 0 (weighted (lastExtra 3)) (signs 3 1 false) 2=96 := by
   have h : raw 0 (weighted (lastExtra 3)) (signs 3 1 false)=pre1m++base := by decide +kernel
   refine (two_value 0 3 (weighted (lastExtra 3)) (signs 3 1 false) (pre1m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1p : List P := [(0,1,0),(4,5,0),(2,3,-1),(2,3,1)]
@@ -9768,6 +10886,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1p : compute 0 (weighted (lastExtra 3)) (signs 3 1 true) 2=-288 := by
   have h : raw 0 (weighted (lastExtra 3)) (signs 3 1 true)=pre1p++base := by decide +kernel
   refine (two_value 0 3 (weighted (lastExtra 3)) (signs 3 1 true) (pre1p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre2m : List P := [(0,1,0),(2,3,0),(4,5,0),(4,5,-2),(4,5,2)]
@@ -9777,6 +10897,8 @@ set_option maxHeartbeats 9000000 in
 lemma val2m : compute 0 (weighted (lastExtra 3)) (signs 3 2 false) 2=-144 := by
   have h : raw 0 (weighted (lastExtra 3)) (signs 3 2 false)=pre2m++base := by decide +kernel
   refine (two_value 0 3 (weighted (lastExtra 3)) (signs 3 2 false) (pre2m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre2p : List P := [(0,1,0),(2,3,0),(4,5,0)]
@@ -9786,6 +10908,8 @@ set_option maxHeartbeats 9000000 in
 lemma val2p : compute 0 (weighted (lastExtra 3)) (signs 3 2 true) 2=-432 := by
   have h : raw 0 (weighted (lastExtra 3)) (signs 3 2 true)=pre2p++base := by decide +kernel
   refine (two_value 0 3 (weighted (lastExtra 3)) (signs 3 2 true) (pre2p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def values : ℕ → Bool → ℤ
@@ -9838,6 +10962,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0m : compute 1 (weighted (lastExtra 2)) (signs 2 0 false) 2=240 := by
   have h : raw 1 (weighted (lastExtra 2)) (signs 2 0 false)=pre0m++base := by decide +kernel
   refine (two_value 1 2 (weighted (lastExtra 2)) (signs 2 0 false) (pre0m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre0p : List P := [(3,4,0),(1,2,-1),(1,2,1)]
@@ -9847,6 +10973,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0p : compute 1 (weighted (lastExtra 2)) (signs 2 0 true) 2=-144 := by
   have h : raw 1 (weighted (lastExtra 2)) (signs 2 0 true)=pre0p++base := by decide +kernel
   refine (two_value 1 2 (weighted (lastExtra 2)) (signs 2 0 true) (pre0p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1m : List P := [(1,2,0),(3,4,0),(3,4,-2),(3,4,2)]
@@ -9856,6 +10984,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1m : compute 1 (weighted (lastExtra 2)) (signs 2 1 false) 2=-48 := by
   have h : raw 1 (weighted (lastExtra 2)) (signs 2 1 false)=pre1m++base := by decide +kernel
   refine (two_value 1 2 (weighted (lastExtra 2)) (signs 2 1 false) (pre1m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1p : List P := [(1,2,0),(3,4,0)]
@@ -9865,6 +10995,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1p : compute 1 (weighted (lastExtra 2)) (signs 2 1 true) 2=-336 := by
   have h : raw 1 (weighted (lastExtra 2)) (signs 2 1 true)=pre1p++base := by decide +kernel
   refine (two_value 1 2 (weighted (lastExtra 2)) (signs 2 1 true) (pre1p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def values : ℕ → Bool → ℤ
@@ -9913,6 +11045,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0m : compute 2 (weighted (lastExtra 1)) (signs 1 0 false) 2=-288 := by
   have h : raw 2 (weighted (lastExtra 1)) (signs 1 0 false)=pre0m++base := by decide +kernel
   refine (two_value 2 1 (weighted (lastExtra 1)) (signs 1 0 false) (pre0m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre0p : List P := [(2,3,0)]
@@ -9922,6 +11056,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0p : compute 2 (weighted (lastExtra 1)) (signs 1 0 true) 2=-384 := by
   have h : raw 2 (weighted (lastExtra 1)) (signs 1 0 true)=pre0p++base := by decide +kernel
   refine (two_value 2 1 (weighted (lastExtra 1)) (signs 1 0 true) (pre0p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def values : ℕ → Bool → ℤ
@@ -9979,6 +11115,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0m : compute 0 (weighted (lastExtra 4)) (signs 4 0 false) 2=2640 := by
   have h : raw 0 (weighted (lastExtra 4)) (signs 4 0 false)=pre0m++base := by decide +kernel
   refine (two_value 0 4 (weighted (lastExtra 4)) (signs 4 0 false) (pre0m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre0p : List P := [(6,7,0),(0,1,-1),(2,3,-1),(4,5,-1),(0,1,1),(2,3,1),(4,5,1)]
@@ -9988,6 +11126,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0p : compute 0 (weighted (lastExtra 4)) (signs 4 0 true) 2=1488 := by
   have h : raw 0 (weighted (lastExtra 4)) (signs 4 0 true)=pre0p++base := by decide +kernel
   refine (two_value 0 4 (weighted (lastExtra 4)) (signs 4 0 true) (pre0p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1m : List P := [(0,1,0),(6,7,0),(2,3,-1),(4,5,-1),(2,3,1),(4,5,1),(6,7,-2),(6,7,2)]
@@ -9997,6 +11137,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1m : compute 0 (weighted (lastExtra 4)) (signs 4 1 false) 2=2016 := by
   have h : raw 0 (weighted (lastExtra 4)) (signs 4 1 false)=pre1m++base := by decide +kernel
   refine (two_value 0 4 (weighted (lastExtra 4)) (signs 4 1 false) (pre1m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1p : List P := [(0,1,0),(6,7,0),(2,3,-1),(4,5,-1),(2,3,1),(4,5,1)]
@@ -10006,6 +11148,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1p : compute 0 (weighted (lastExtra 4)) (signs 4 1 true) 2=960 := by
   have h : raw 0 (weighted (lastExtra 4)) (signs 4 1 true)=pre1p++base := by decide +kernel
   refine (two_value 0 4 (weighted (lastExtra 4)) (signs 4 1 true) (pre1p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre2m : List P := [(0,1,0),(2,3,0),(6,7,0),(4,5,-1),(4,5,1),(6,7,-2),(6,7,2)]
@@ -10015,6 +11159,8 @@ set_option maxHeartbeats 9000000 in
 lemma val2m : compute 0 (weighted (lastExtra 4)) (signs 4 2 false) 2=1440 := by
   have h : raw 0 (weighted (lastExtra 4)) (signs 4 2 false)=pre2m++base := by decide +kernel
   refine (two_value 0 4 (weighted (lastExtra 4)) (signs 4 2 false) (pre2m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre2p : List P := [(0,1,0),(2,3,0),(6,7,0),(4,5,-1),(4,5,1)]
@@ -10024,6 +11170,8 @@ set_option maxHeartbeats 9000000 in
 lemma val2p : compute 0 (weighted (lastExtra 4)) (signs 4 2 true) 2=480 := by
   have h : raw 0 (weighted (lastExtra 4)) (signs 4 2 true)=pre2p++base := by decide +kernel
   refine (two_value 0 4 (weighted (lastExtra 4)) (signs 4 2 true) (pre2p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre3m : List P := [(0,1,0),(2,3,0),(4,5,0),(6,7,0),(6,7,-2),(6,7,2)]
@@ -10033,6 +11181,8 @@ set_option maxHeartbeats 9000000 in
 lemma val3m : compute 0 (weighted (lastExtra 4)) (signs 4 3 false) 2=912 := by
   have h : raw 0 (weighted (lastExtra 4)) (signs 4 3 false)=pre3m++base := by decide +kernel
   refine (two_value 0 4 (weighted (lastExtra 4)) (signs 4 3 false) (pre3m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre3p : List P := [(0,1,0),(2,3,0),(4,5,0),(6,7,0)]
@@ -10042,6 +11192,8 @@ set_option maxHeartbeats 9000000 in
 lemma val3p : compute 0 (weighted (lastExtra 4)) (signs 4 3 true) 2=48 := by
   have h : raw 0 (weighted (lastExtra 4)) (signs 4 3 true)=pre3p++base := by decide +kernel
   refine (two_value 0 4 (weighted (lastExtra 4)) (signs 4 3 true) (pre3p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def values : ℕ → Bool → ℤ
@@ -10098,6 +11250,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0m : compute 1 (weighted (lastExtra 3)) (signs 3 0 false) 2=2640 := by
   have h : raw 1 (weighted (lastExtra 3)) (signs 3 0 false)=pre0m++base := by decide +kernel
   refine (two_value 1 3 (weighted (lastExtra 3)) (signs 3 0 false) (pre0m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre0p : List P := [(5,6,0),(1,2,-1),(3,4,-1),(1,2,1),(3,4,1)]
@@ -10107,6 +11261,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0p : compute 1 (weighted (lastExtra 3)) (signs 3 0 true) 2=1584 := by
   have h : raw 1 (weighted (lastExtra 3)) (signs 3 0 true)=pre0p++base := by decide +kernel
   refine (two_value 1 3 (weighted (lastExtra 3)) (signs 3 0 true) (pre0p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1m : List P := [(1,2,0),(5,6,0),(3,4,-1),(3,4,1),(5,6,-2),(5,6,2)]
@@ -10116,6 +11272,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1m : compute 1 (weighted (lastExtra 3)) (signs 3 1 false) 2=2016 := by
   have h : raw 1 (weighted (lastExtra 3)) (signs 3 1 false)=pre1m++base := by decide +kernel
   refine (two_value 1 3 (weighted (lastExtra 3)) (signs 3 1 false) (pre1m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1p : List P := [(1,2,0),(5,6,0),(3,4,-1),(3,4,1)]
@@ -10125,6 +11283,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1p : compute 1 (weighted (lastExtra 3)) (signs 3 1 true) 2=1056 := by
   have h : raw 1 (weighted (lastExtra 3)) (signs 3 1 true)=pre1p++base := by decide +kernel
   refine (two_value 1 3 (weighted (lastExtra 3)) (signs 3 1 true) (pre1p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre2m : List P := [(1,2,0),(3,4,0),(5,6,0),(5,6,-2),(5,6,2)]
@@ -10134,6 +11294,8 @@ set_option maxHeartbeats 9000000 in
 lemma val2m : compute 1 (weighted (lastExtra 3)) (signs 3 2 false) 2=1440 := by
   have h : raw 1 (weighted (lastExtra 3)) (signs 3 2 false)=pre2m++base := by decide +kernel
   refine (two_value 1 3 (weighted (lastExtra 3)) (signs 3 2 false) (pre2m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre2p : List P := [(1,2,0),(3,4,0),(5,6,0)]
@@ -10143,6 +11305,8 @@ set_option maxHeartbeats 9000000 in
 lemma val2p : compute 1 (weighted (lastExtra 3)) (signs 3 2 true) 2=576 := by
   have h : raw 1 (weighted (lastExtra 3)) (signs 3 2 true)=pre2p++base := by decide +kernel
   refine (two_value 1 3 (weighted (lastExtra 3)) (signs 3 2 true) (pre2p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def values : ℕ → Bool → ℤ
@@ -10195,6 +11359,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0m : compute 2 (weighted (lastExtra 2)) (signs 2 0 false) 2=1584 := by
   have h : raw 2 (weighted (lastExtra 2)) (signs 2 0 false)=pre0m++base := by decide +kernel
   refine (two_value 2 2 (weighted (lastExtra 2)) (signs 2 0 false) (pre0m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre0p : List P := [(4,5,0),(2,3,-1),(2,3,1)]
@@ -10204,6 +11370,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0p : compute 2 (weighted (lastExtra 2)) (signs 2 0 true) 2=816 := by
   have h : raw 2 (weighted (lastExtra 2)) (signs 2 0 true)=pre0p++base := by decide +kernel
   refine (two_value 2 2 (weighted (lastExtra 2)) (signs 2 0 true) (pre0p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1m : List P := [(2,3,0),(4,5,0),(4,5,-2),(4,5,2)]
@@ -10213,6 +11381,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1m : compute 2 (weighted (lastExtra 2)) (signs 2 1 false) 2=1056 := by
   have h : raw 2 (weighted (lastExtra 2)) (signs 2 1 false)=pre1m++base := by decide +kernel
   refine (two_value 2 2 (weighted (lastExtra 2)) (signs 2 1 false) (pre1m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1p : List P := [(2,3,0),(4,5,0)]
@@ -10222,6 +11392,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1p : compute 2 (weighted (lastExtra 2)) (signs 2 1 true) 2=384 := by
   have h : raw 2 (weighted (lastExtra 2)) (signs 2 1 true)=pre1p++base := by decide +kernel
   refine (two_value 2 2 (weighted (lastExtra 2)) (signs 2 1 true) (pre1p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def values : ℕ → Bool → ℤ
@@ -10270,6 +11442,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0m : compute 3 (weighted (lastExtra 1)) (signs 1 0 false) 2=48 := by
   have h : raw 3 (weighted (lastExtra 1)) (signs 1 0 false)=pre0m++base := by decide +kernel
   refine (two_value 3 1 (weighted (lastExtra 1)) (signs 1 0 false) (pre0m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre0p : List P := [(3,4,0)]
@@ -10279,6 +11453,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0p : compute 3 (weighted (lastExtra 1)) (signs 1 0 true) 2=-240 := by
   have h : raw 3 (weighted (lastExtra 1)) (signs 1 0 true)=pre0p++base := by decide +kernel
   refine (two_value 3 1 (weighted (lastExtra 1)) (signs 1 0 true) (pre0p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def values : ℕ → Bool → ℤ
@@ -10336,6 +11512,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0m : compute 0 (weighted (lastExtra 5)) (signs 5 0 false) 2=8352 := by
   have h : raw 0 (weighted (lastExtra 5)) (signs 5 0 false)=pre0m++base := by decide +kernel
   refine (two_value 0 5 (weighted (lastExtra 5)) (signs 5 0 false) (pre0m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre0p : List P := [(8,9,0),(0,1,-1),(2,3,-1),(4,5,-1),(6,7,-1),(0,1,1),(2,3,1),(4,5,1),(6,7,1)]
@@ -10345,6 +11523,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0p : compute 0 (weighted (lastExtra 5)) (signs 5 0 true) 2=6336 := by
   have h : raw 0 (weighted (lastExtra 5)) (signs 5 0 true)=pre0p++base := by decide +kernel
   refine (two_value 0 5 (weighted (lastExtra 5)) (signs 5 0 true) (pre0p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1m : List P := [(0,1,0),(8,9,0),(2,3,-1),(4,5,-1),(6,7,-1),(2,3,1),(4,5,1),(6,7,1),(8,9,-2),(8,9,2)]
@@ -10354,6 +11534,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1m : compute 0 (weighted (lastExtra 5)) (signs 5 1 false) 2=7296 := by
   have h : raw 0 (weighted (lastExtra 5)) (signs 5 1 false)=pre1m++base := by decide +kernel
   refine (two_value 0 5 (weighted (lastExtra 5)) (signs 5 1 false) (pre1m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1p : List P := [(0,1,0),(8,9,0),(2,3,-1),(4,5,-1),(6,7,-1),(2,3,1),(4,5,1),(6,7,1)]
@@ -10363,6 +11545,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1p : compute 0 (weighted (lastExtra 5)) (signs 5 1 true) 2=5376 := by
   have h : raw 0 (weighted (lastExtra 5)) (signs 5 1 true)=pre1p++base := by decide +kernel
   refine (two_value 0 5 (weighted (lastExtra 5)) (signs 5 1 true) (pre1p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre2m : List P := [(0,1,0),(2,3,0),(8,9,0),(4,5,-1),(6,7,-1),(4,5,1),(6,7,1),(8,9,-2),(8,9,2)]
@@ -10372,6 +11556,8 @@ set_option maxHeartbeats 9000000 in
 lemma val2m : compute 0 (weighted (lastExtra 5)) (signs 5 2 false) 2=6288 := by
   have h : raw 0 (weighted (lastExtra 5)) (signs 5 2 false)=pre2m++base := by decide +kernel
   refine (two_value 0 5 (weighted (lastExtra 5)) (signs 5 2 false) (pre2m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre2p : List P := [(0,1,0),(2,3,0),(8,9,0),(4,5,-1),(6,7,-1),(4,5,1),(6,7,1)]
@@ -10381,6 +11567,8 @@ set_option maxHeartbeats 9000000 in
 lemma val2p : compute 0 (weighted (lastExtra 5)) (signs 5 2 true) 2=4464 := by
   have h : raw 0 (weighted (lastExtra 5)) (signs 5 2 true)=pre2p++base := by decide +kernel
   refine (two_value 0 5 (weighted (lastExtra 5)) (signs 5 2 true) (pre2p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre3m : List P := [(0,1,0),(2,3,0),(4,5,0),(8,9,0),(6,7,-1),(6,7,1),(8,9,-2),(8,9,2)]
@@ -10390,6 +11578,8 @@ set_option maxHeartbeats 9000000 in
 lemma val3m : compute 0 (weighted (lastExtra 5)) (signs 5 3 false) 2=5328 := by
   have h : raw 0 (weighted (lastExtra 5)) (signs 5 3 false)=pre3m++base := by decide +kernel
   refine (two_value 0 5 (weighted (lastExtra 5)) (signs 5 3 false) (pre3m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre3p : List P := [(0,1,0),(2,3,0),(4,5,0),(8,9,0),(6,7,-1),(6,7,1)]
@@ -10399,6 +11589,8 @@ set_option maxHeartbeats 9000000 in
 lemma val3p : compute 0 (weighted (lastExtra 5)) (signs 5 3 true) 2=3600 := by
   have h : raw 0 (weighted (lastExtra 5)) (signs 5 3 true)=pre3p++base := by decide +kernel
   refine (two_value 0 5 (weighted (lastExtra 5)) (signs 5 3 true) (pre3p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre4m : List P := [(0,1,0),(2,3,0),(4,5,0),(6,7,0),(8,9,0),(8,9,-2),(8,9,2)]
@@ -10408,6 +11600,8 @@ set_option maxHeartbeats 9000000 in
 lemma val4m : compute 0 (weighted (lastExtra 5)) (signs 5 4 false) 2=4416 := by
   have h : raw 0 (weighted (lastExtra 5)) (signs 5 4 false)=pre4m++base := by decide +kernel
   refine (two_value 0 5 (weighted (lastExtra 5)) (signs 5 4 false) (pre4m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre4p : List P := [(0,1,0),(2,3,0),(4,5,0),(6,7,0),(8,9,0)]
@@ -10417,6 +11611,8 @@ set_option maxHeartbeats 9000000 in
 lemma val4p : compute 0 (weighted (lastExtra 5)) (signs 5 4 true) 2=2784 := by
   have h : raw 0 (weighted (lastExtra 5)) (signs 5 4 true)=pre4p++base := by decide +kernel
   refine (two_value 0 5 (weighted (lastExtra 5)) (signs 5 4 true) (pre4p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def values : ℕ → Bool → ℤ
@@ -10477,6 +11673,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0m : compute 1 (weighted (lastExtra 4)) (signs 4 0 false) 2=8592 := by
   have h : raw 1 (weighted (lastExtra 4)) (signs 4 0 false)=pre0m++base := by decide +kernel
   refine (two_value 1 4 (weighted (lastExtra 4)) (signs 4 0 false) (pre0m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre0p : List P := [(7,8,0),(1,2,-1),(3,4,-1),(5,6,-1),(1,2,1),(3,4,1),(5,6,1)]
@@ -10486,6 +11684,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0p : compute 1 (weighted (lastExtra 4)) (signs 4 0 true) 2=6672 := by
   have h : raw 1 (weighted (lastExtra 4)) (signs 4 0 true)=pre0p++base := by decide +kernel
   refine (two_value 1 4 (weighted (lastExtra 4)) (signs 4 0 true) (pre0p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1m : List P := [(1,2,0),(7,8,0),(3,4,-1),(5,6,-1),(3,4,1),(5,6,1),(7,8,-2),(7,8,2)]
@@ -10495,6 +11695,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1m : compute 1 (weighted (lastExtra 4)) (signs 4 1 false) 2=7536 := by
   have h : raw 1 (weighted (lastExtra 4)) (signs 4 1 false)=pre1m++base := by decide +kernel
   refine (two_value 1 4 (weighted (lastExtra 4)) (signs 4 1 false) (pre1m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1p : List P := [(1,2,0),(7,8,0),(3,4,-1),(5,6,-1),(3,4,1),(5,6,1)]
@@ -10504,6 +11706,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1p : compute 1 (weighted (lastExtra 4)) (signs 4 1 true) 2=5712 := by
   have h : raw 1 (weighted (lastExtra 4)) (signs 4 1 true)=pre1p++base := by decide +kernel
   refine (two_value 1 4 (weighted (lastExtra 4)) (signs 4 1 true) (pre1p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre2m : List P := [(1,2,0),(3,4,0),(7,8,0),(5,6,-1),(5,6,1),(7,8,-2),(7,8,2)]
@@ -10513,6 +11717,8 @@ set_option maxHeartbeats 9000000 in
 lemma val2m : compute 1 (weighted (lastExtra 4)) (signs 4 2 false) 2=6528 := by
   have h : raw 1 (weighted (lastExtra 4)) (signs 4 2 false)=pre2m++base := by decide +kernel
   refine (two_value 1 4 (weighted (lastExtra 4)) (signs 4 2 false) (pre2m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre2p : List P := [(1,2,0),(3,4,0),(7,8,0),(5,6,-1),(5,6,1)]
@@ -10522,6 +11728,8 @@ set_option maxHeartbeats 9000000 in
 lemma val2p : compute 1 (weighted (lastExtra 4)) (signs 4 2 true) 2=4800 := by
   have h : raw 1 (weighted (lastExtra 4)) (signs 4 2 true)=pre2p++base := by decide +kernel
   refine (two_value 1 4 (weighted (lastExtra 4)) (signs 4 2 true) (pre2p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre3m : List P := [(1,2,0),(3,4,0),(5,6,0),(7,8,0),(7,8,-2),(7,8,2)]
@@ -10531,6 +11739,8 @@ set_option maxHeartbeats 9000000 in
 lemma val3m : compute 1 (weighted (lastExtra 4)) (signs 4 3 false) 2=5568 := by
   have h : raw 1 (weighted (lastExtra 4)) (signs 4 3 false)=pre3m++base := by decide +kernel
   refine (two_value 1 4 (weighted (lastExtra 4)) (signs 4 3 false) (pre3m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre3p : List P := [(1,2,0),(3,4,0),(5,6,0),(7,8,0)]
@@ -10540,6 +11750,8 @@ set_option maxHeartbeats 9000000 in
 lemma val3p : compute 1 (weighted (lastExtra 4)) (signs 4 3 true) 2=3936 := by
   have h : raw 1 (weighted (lastExtra 4)) (signs 4 3 true)=pre3p++base := by decide +kernel
   refine (two_value 1 4 (weighted (lastExtra 4)) (signs 4 3 true) (pre3p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def values : ℕ → Bool → ℤ
@@ -10596,6 +11808,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0m : compute 2 (weighted (lastExtra 3)) (signs 3 0 false) 2=6912 := by
   have h : raw 2 (weighted (lastExtra 3)) (signs 3 0 false)=pre0m++base := by decide +kernel
   refine (two_value 2 3 (weighted (lastExtra 3)) (signs 3 0 false) (pre0m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre0p : List P := [(6,7,0),(2,3,-1),(4,5,-1),(2,3,1),(4,5,1)]
@@ -10605,6 +11819,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0p : compute 2 (weighted (lastExtra 3)) (signs 3 0 true) 2=5280 := by
   have h : raw 2 (weighted (lastExtra 3)) (signs 3 0 true)=pre0p++base := by decide +kernel
   refine (two_value 2 3 (weighted (lastExtra 3)) (signs 3 0 true) (pre0p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1m : List P := [(2,3,0),(6,7,0),(4,5,-1),(4,5,1),(6,7,-2),(6,7,2)]
@@ -10614,6 +11830,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1m : compute 2 (weighted (lastExtra 3)) (signs 3 1 false) 2=5952 := by
   have h : raw 2 (weighted (lastExtra 3)) (signs 3 1 false)=pre1m++base := by decide +kernel
   refine (two_value 2 3 (weighted (lastExtra 3)) (signs 3 1 false) (pre1m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1p : List P := [(2,3,0),(6,7,0),(4,5,-1),(4,5,1)]
@@ -10623,6 +11841,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1p : compute 2 (weighted (lastExtra 3)) (signs 3 1 true) 2=4416 := by
   have h : raw 2 (weighted (lastExtra 3)) (signs 3 1 true)=pre1p++base := by decide +kernel
   refine (two_value 2 3 (weighted (lastExtra 3)) (signs 3 1 true) (pre1p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre2m : List P := [(2,3,0),(4,5,0),(6,7,0),(6,7,-2),(6,7,2)]
@@ -10632,6 +11852,8 @@ set_option maxHeartbeats 9000000 in
 lemma val2m : compute 2 (weighted (lastExtra 3)) (signs 3 2 false) 2=5040 := by
   have h : raw 2 (weighted (lastExtra 3)) (signs 3 2 false)=pre2m++base := by decide +kernel
   refine (two_value 2 3 (weighted (lastExtra 3)) (signs 3 2 false) (pre2m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre2p : List P := [(2,3,0),(4,5,0),(6,7,0)]
@@ -10641,6 +11863,8 @@ set_option maxHeartbeats 9000000 in
 lemma val2p : compute 2 (weighted (lastExtra 3)) (signs 3 2 true) 2=3600 := by
   have h : raw 2 (weighted (lastExtra 3)) (signs 3 2 true)=pre2p++base := by decide +kernel
   refine (two_value 2 3 (weighted (lastExtra 3)) (signs 3 2 true) (pre2p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def values : ℕ → Bool → ℤ
@@ -10693,6 +11917,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0m : compute 3 (weighted (lastExtra 2)) (signs 2 0 false) 2=3888 := by
   have h : raw 3 (weighted (lastExtra 2)) (signs 2 0 false)=pre0m++base := by decide +kernel
   refine (two_value 3 2 (weighted (lastExtra 2)) (signs 2 0 false) (pre0m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre0p : List P := [(5,6,0),(3,4,-1),(3,4,1)]
@@ -10702,6 +11928,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0p : compute 3 (weighted (lastExtra 2)) (signs 2 0 true) 2=2736 := by
   have h : raw 3 (weighted (lastExtra 2)) (signs 2 0 true)=pre0p++base := by decide +kernel
   refine (two_value 3 2 (weighted (lastExtra 2)) (signs 2 0 true) (pre0p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1m : List P := [(3,4,0),(5,6,0),(5,6,-2),(5,6,2)]
@@ -10711,6 +11939,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1m : compute 3 (weighted (lastExtra 2)) (signs 2 1 false) 2=3120 := by
   have h : raw 3 (weighted (lastExtra 2)) (signs 2 1 false)=pre1m++base := by decide +kernel
   refine (two_value 3 2 (weighted (lastExtra 2)) (signs 2 1 false) (pre1m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre1p : List P := [(3,4,0),(5,6,0)]
@@ -10720,6 +11950,8 @@ set_option maxHeartbeats 9000000 in
 lemma val1p : compute 3 (weighted (lastExtra 2)) (signs 2 1 true) 2=2064 := by
   have h : raw 3 (weighted (lastExtra 2)) (signs 2 1 true)=pre1p++base := by decide +kernel
   refine (two_value 3 2 (weighted (lastExtra 2)) (signs 2 1 true) (pre1p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def values : ℕ → Bool → ℤ
@@ -10768,6 +12000,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0m : compute 4 (weighted (lastExtra 1)) (signs 1 0 false) 2=672 := by
   have h : raw 4 (weighted (lastExtra 1)) (signs 1 0 false)=pre0m++base := by decide +kernel
   refine (two_value 4 1 (weighted (lastExtra 1)) (signs 1 0 false) (pre0m++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def pre0p : List P := [(4,5,0)]
@@ -10777,6 +12011,8 @@ set_option maxHeartbeats 9000000 in
 lemma val0p : compute 4 (weighted (lastExtra 1)) (signs 1 0 true) 2=192 := by
   have h : raw 4 (weighted (lastExtra 1)) (signs 1 0 true)=pre0p++base := by decide +kernel
   refine (two_value 4 1 (weighted (lastExtra 1)) (signs 1 0 true) (pre0p++base) h (by decide)).trans ?_
+  dsimp only
+  rw [←SeatingPivotMasks.correct]
   decide +kernel
 
 def values : ℕ → Bool → ℤ
