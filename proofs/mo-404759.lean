@@ -38,7 +38,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_404759.main := by
   have hB : μ.real ({x | ε / 2 ≤ ‖Z x - C x‖} ∩ A) ≤
       (μ.restrict A).real {x | ε ^ 2 / 4 ≤ (Z x - C x) ^ 2} :=
     (measureReal_mono (Set.inter_subset_inter_left A fun x hx => by
-      rw [Set.mem_setOf_eq, Real.norm_eq_abs] at hx
+      rw [Set.mem_ofPred_eq, Real.norm_eq_abs] at hx
       show ε ^ 2 / 4 ≤ _
       nlinarith [sq_abs (Z x - C x)])).trans
       (ENNReal.toReal_mono (measure_ne_top _ _) (Measure.le_restrict_apply _ _))
@@ -47,7 +47,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_404759.main := by
   have hcover : {x | ε ≤ ‖Z x - α‖} ⊆ {x | ε / 2 ≤ ‖C x - α‖} ∪
       {x | η ≤ ‖V x - 0‖} ∪ ({x | ε / 2 ≤ ‖Z x - C x‖} ∩ A) := by
     intro x hx
-    simp only [Set.mem_setOf_eq, Set.mem_union, Set.mem_inter_iff, A, Real.norm_eq_abs, sub_zero] at hx ⊢
+    simp only [Set.mem_ofPred_eq, Set.mem_union, Set.mem_inter_iff, A, Real.norm_eq_abs, sub_zero] at hx ⊢
     by_cases h1 : ε / 2 ≤ |C x - α|
     · exact Or.inl (Or.inl h1)
     · by_cases h2 : η ≤ |V x|
@@ -56,7 +56,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_404759.main := by
   have hcov : μ.real {x | ε ≤ ‖Z x - α‖} ≤ μ.real {x | ε / 2 ≤ ‖C x - α‖} +
       μ.real {x | η ≤ ‖V x - 0‖} + μ.real ({x | ε / 2 ≤ ‖Z x - C x‖} ∩ A) :=
     (measureReal_mono hcover).trans <| (measureReal_union_le _ _).trans <|
-      add_le_add_right (measureReal_union_le _ _) _
+      add_le_add (measureReal_union_le _ _) le_rfl
   have b1 : μ.real {x | ε / 2 ≤ ‖C x - α‖} < δ / 3 := a1.2
   have b2 : μ.real {x | η ≤ ‖V x - 0‖} < δ / 3 := a2.2
   linarith
