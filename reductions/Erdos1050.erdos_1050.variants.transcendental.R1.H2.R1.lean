@@ -98,7 +98,7 @@ theorem outer_certificate {p : Polynomial ℚ} (hp : Irreducible p) (hd : 2 ≤ 
   exact (mul_le_mul_of_nonneg_left hsum hr0).trans_lt ((by linarith : r*B<ε).trans_le (hsep d))
 
 theorem radius_tendsto : Tendsto (fun n : ℕ => 2 / (2 : ℝ)^n) atTop (𝓝 0) := by
-  simpa [mul_div_assoc] using
+  simpa [div_eq_mul_inv] using
     (tendsto_pow_const_div_const_pow_of_one_lt 0 (show (1 : ℝ) < 2 by norm_num)).const_mul 2
 
 theorem prefix_tendsto (t : ℤ) :
@@ -157,7 +157,11 @@ theorem all_shifts (hp : H1) (hn : H2) (t : ℤ) : t ≠ 0 → Transcendental �
       have c : IsAlgebraic ℚ (1/(1+(u:ℝ))) := by
         exact_mod_cast (isAlgebraic_algebraMap (A := ℝ) (1/(1+(u:ℚ))))
       have two : IsAlgebraic ℚ (2:ℝ) := isAlgebraic_algebraMap (2:ℚ)
-      convert (hbad.mul two).sub c using 1 <;> ring
+      let y : ℝ := ∑' n : ℕ, 1/((2:ℝ)^(n+1)+(u:ℝ))
+      change IsAlgebraic ℚ y
+      have ey : y = ((1/(1+(u:ℝ))+y)/2)*2-1/(1+(u:ℝ)) := by ring
+      rw [ey]
+      exact (hbad.mul two).sub c
     · rcases lt_or_gt_of_ne ht with hneg | hpos
       · exact hn t hneg ho
       · exact hp t hpos ho
@@ -170,7 +174,7 @@ theorem eventual_test (p : Polynomial ℚ) (a : ℕ → ℚ) (x : ℝ)
   have hlim : Tendsto (fun n => |g.eval (a n : ℝ)|) atTop (𝓝 |g.eval x|) :=
     (g.continuousAt.tendsto.comp ha).abs
   have hpos : 0 < |g.eval x| := abs_pos.mpr (by simpa only [g,eval_map,aeval_def] using hx)
-  have eval (n : ℕ) : g.eval (a n : ℝ) = (p.eval (a n) : ℝ) := by
+  have eval (n : ℕ) : g.eval (a n : ℝ) = ((p.eval (a n) : ℚ) : ℝ) := by
     change g.eval (algebraMap ℚ ℝ (a n)) = _
     rw [show g = p.map (algebraMap ℚ ℝ) from rfl,eval_map,eval₂_at_apply] <;> rfl
   let B (y r : ℝ) := ∑ i ∈ range (p.natDegree+1), |(p.coeff i : ℝ)| * i * (|y|+r)^(i-1)
@@ -186,13 +190,41 @@ theorem eventual_test (p : Polynomial ℚ) (a : ℕ → ℚ) (x : ℝ)
   dsimp only
   exact_mod_cast h
 
+/-- Neither root of the golden-ratio polynomial occurs at an admissible shift. -/
+set_option maxRecDepth 12000 in
+set_option maxHeartbeats 1500000 in
+theorem golden_exclusion (t : ℤ) (ht : t ≠ 0)
+    (hnp : ∀ n : ℕ, 1 ≤ n → t ≠ -(2 : ℤ)^n) :
+    let y : ℝ := (∑' n : ℕ, 1 / ((2 : ℝ)^(n+1)+(t:ℝ)))
+    y^2-y-1 ≠ 0 := by
+  let p : Polynomial ℚ := X^2-X-C 1
+  have hd : p.natDegree = 2 := by dsimp [p]; compute_degree!
+  have slope (a r : ℚ) :
+      (∑ i ∈ range (p.natDegree+1), |p.coeff i| * i * (|a|+r)^(i-1)) =
+        1+2*(|a|+r) := by
+    rw [hd]
+    norm_num [sum_range_succ,p,coeff_X_pow,coeff_X,coeff_C] <;> ring
+  have ev (a : ℚ) : p.eval a = a^2-a-1 := by simp [p]
+  have h := OMA.R_Erdos1050_erdos_1050_variants_transcendental_R1.excludes_of_certificate p 7 9
+  dsimp only at h
+  simp_rw [slope,ev] at h
+  have ho : ∀ d ∈ Icc (-128:ℤ) 128,
+      (5/64:ℚ)*(1+2*(|1/(d:ℚ)|+5/64)) < |(1/(d:ℚ))^2-1/(d:ℚ)-1| := by decide +kernel
+  have hi : ∀ t ∈ Ioo (-256:ℤ) 256, t ≠ 0 →
+      (∀ j ∈ range 8, t ≠ -(2:ℤ)^(j+1)) →
+      let a := ∑ n ∈ range 9, 1/((2:ℚ)^(n+1)+t)
+      (1/256:ℚ)*(1+2*(|a|+1/256)) < |a^2-a-1| := by decide +kernel
+  have hx := h (by decide) (by norm_num at ho ⊢; exact ho)
+    (by norm_num at hi ⊢; exact hi) t ht hnp
+  simpa [p] using hx
+
 theorem main : H1 → H2 → OMA.R_Erdos1050_erdos_1050_variants_transcendental_R1.H2 := by
   intro hp hn p hmon hirr hdeg hex
   obtain ⟨K,hK⟩ := outer_certificate hirr hdeg
   let S := Ioo (-(2:ℤ)^(K+1)) (2^(K+1))
   have tests : ∀ᶠ L : ℕ in atTop, ∀ t ∈ S, t ≠ 0 →
       (2/(2:ℚ)^L) * (∑ i ∈ range (p.natDegree+1),
-        |p.coeff i|*i*(|(∑ n ∈ range L, 1 / ((2 : ℚ)^(n+1)+(t:ℚ)))|+2/(2:ℚ)^L)^(i-1)) < |p.eval ((∑ n ∈ range L, 1 / ((2 : ℚ)^(n+1)+(t:ℚ))))| := by
+        |p.coeff i| * i * (|(∑ n ∈ range L, 1 / ((2 : ℚ)^(n+1)+(t:ℚ)))| + 2/(2:ℚ)^L)^(i-1)) < |p.eval ((∑ n ∈ range L, 1 / ((2 : ℚ)^(n+1)+(t:ℚ))))| := by
     apply (eventually_all_finset S).mpr
     intro t ht
     by_cases hzero : t = 0
