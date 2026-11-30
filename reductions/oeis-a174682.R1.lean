@@ -21,9 +21,9 @@ classes of the even number `2 * n` modulo 4:
 
 So the two are genuinely different statements about sums of two prime-indexed primes.  Each is
 a consequence of the target: the even (resp. odd) exceptions form a finite set of naturals,
-hence are bounded, and beyond that bound every even (resp. odd) `n` is a half-sum.  So each
-hypothesis is strictly weaker than the target.  Together they give it, because every natural
-number is even or odd (`main`).
+hence are bounded, and beyond that bound every even (resp. odd) `n` is a half-sum.  This is
+proved below (`H1_of_target`, `H2_of_target`), so each hypothesis is strictly weaker than the
+target.  Together they give it, because every natural number is even or odd (`main`).
 -/
 
 namespace OMA.R_oeis_a174682_R1
@@ -41,6 +41,25 @@ two primes with prime subscripts. -/
 def H2 : Prop :=
   ∃ N : ℕ, ∀ n : ℕ, N ≤ n → Odd n →
     ∃ p q : ℕ, isPrimeWithPrimeSubscript p ∧ isPrimeWithPrimeSubscript q ∧ p + q = 2 * n
+
+/-- The target implies `H1`: a finite set of naturals is bounded (`Set.Finite.bddAbove`), and
+beyond that bound no exception exists, whatever the parity of `n`. -/
+lemma H1_of_target (h : type_of% @OMA.S_oeis_a174682.main) : H1 := by
+  obtain ⟨B, hB⟩ := bddAbove_def.mp h.bddAbove
+  refine ⟨B + 1, ?_⟩
+  intro n hn _
+  by_contra hrep
+  have hle : n ≤ B := hB n hrep
+  omega
+
+/-- The target implies `H2`, for the same reason. -/
+lemma H2_of_target (h : type_of% @OMA.S_oeis_a174682.main) : H2 := by
+  obtain ⟨B, hB⟩ := bddAbove_def.mp h.bddAbove
+  refine ⟨B + 1, ?_⟩
+  intro n hn _
+  by_contra hrep
+  have hle : n ≤ B := hB n hrep
+  omega
 
 /-- The two parity classes of half-sums cover all of `ℕ`, so the two tails give finiteness. -/
 theorem main : H1 → H2 → type_of% @OMA.S_oeis_a174682.main := by
