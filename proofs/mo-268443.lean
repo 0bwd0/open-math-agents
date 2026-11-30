@@ -10,6 +10,12 @@ theorem OMA.solution : type_of% @OMA.S_mo_268443.main := by
     if s i ∧ s j then (if i = j then -1 else 1) else if i = j then 2 else 0
   have hPA : P * A = B * P := by decide +kernel
   have hPP : P * P = Matrix.diagonal (fun _ => (4 : ℤ)) := by decide +kernel
+  have hm01 : B.map (fun x => x * (x - 1)) = 0 := by decide +kernel
+  have h01 : ∀ i j, B i j = 0 ∨ B i j = 1 := by
+    intro i j
+    have h := congrFun (congrFun hm01 i) j
+    simp only [Matrix.map_apply, Matrix.zero_apply, mul_eq_zero, sub_eq_zero] at h
+    exact h
   have hcp : B.charpoly = A.charpoly := by
     let f := Int.castRingHom ℚ
     let Q : Matrix (Fin 14) (Fin 14) ℚ := (1 / 2 : ℚ) • P.map f
@@ -36,7 +42,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_268443.main := by
       rwa [hu] at hc
     rw [Matrix.charpoly_map, Matrix.charpoly_map] at h2
     exact Polynomial.map_injective f (RingHom.injective_int f) h2
-  refine ⟨B, by unfold Matrix.IsSymm; decide +kernel, by decide +kernel, by decide +kernel, hcp, ?_⟩
+  refine ⟨B, by unfold Matrix.IsSymm; decide +kernel, h01, by decide +kernel, hcp, ?_⟩
   rintro ⟨σ, hσ⟩
   have h07 : σ.symm 0 = σ.symm 7 := by
     apply (by decide +kernel : Function.Injective (fun i : Fin 14 => A i))
