@@ -16,6 +16,7 @@ import Mathlib.Data.Fintype.Pi
 import Mathlib.Data.Fintype.Prod
 import Mathlib.Data.Fin.VecNotation
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Tactic.Abel
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.NormNum
@@ -9145,26 +9146,61 @@ end
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 1000000 in
 mutual
+theorem padded_length_bridge (n V S A B : ℕ) (hv : n+1≤V) (hs : V≤S) :
+    n≤A+(S+1)+B := by omega
+private theorem d6PaddedBridgeSync : True := True.intro
+end
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1000000 in
+mutual
+theorem right_extensions_bridge (K : Set (List ℕ))
+    (hfac : ∀ w ∈ K, ∀ v, v <:+: w → v ∈ K)
+    (p : List ℕ) (hb : Bispecial K p) :
+    ∃ b b' : ℕ, b≠b' ∧ p++[b] ∈ K ∧ p++[b'] ∈ K := by
+  obtain ⟨a,a',b,b',hne,h₁,h₂⟩ := hb.2
+  refine ⟨b,b',hne,?_,?_⟩
+  · exact hfac (a::(p++[b])) h₁ (p++[b]) (List.suffix_cons a (p++[b])).isInfix
+  · exact hfac (a'::(p++[b'])) h₂ (p++[b']) (List.suffix_cons a' (p++[b'])).isInfix
+private theorem d6RightBridgeSync : True := True.intro
+end
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1000000 in
+mutual
+theorem ninth_length_bridge (n V S : ℕ) (hv : 9*n+1≤V) (hs : V≤S) :
+    n≤S+1 := by omega
+private theorem d6NinthBridgeSync : True := True.intro
+end
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1000000 in
+mutual
 theorem long_right_special (n : ℕ) : ∃ p : List ℕ, n≤p.length ∧
     ∃ a b : ℕ, a≠b ∧ p++[a] ∈ L ∧ p++[b] ∈ L := by
-  let a := D6.RichSeedFamilies.st (D6.RichSeedFamilies.aSeed 0) n
-  let B := cp a.castSucc 9
-  let v := D6.RichSeedFamilies.chain 0 n
-  let p := B.reverse++code 0 tau v++B
-  have hG : HasGraph v (corner a a 3) := D6.RichSeedFamilies.chain_graph 0 n
-  have hdata := corner_coded_data a
-  have hb : Bispecial L p :=
-    (D6.RichCodeBranches.semantic_bisp (image_pal_graph hG B hdata.1)).mpr hdata.2
+  let v := D6.RichSeedFamilies.chain 0 (9*n)
+  let p := code 0 tau v
+  have hstate : D6.RichSeedFamilies.st 0 (9*n)=(0 : Fin 9) := by
+    apply Fin.ext
+    simp [D6.RichSeedFamilies.st,Nat.mul_mod]
+  have hG : HasGraph v (corner 0 0 3) := by
+    have h := D6.RichSeedFamilies.chain_graph 0 (9*n)
+    change HasGraph v (corner (D6.RichSeedFamilies.st 0 (9*n))
+      (D6.RichSeedFamilies.st 0 (9*n)) 3) at h
+    simpa only [hstate] using h
+  have hdata := corner_coded_data (0 : Fin 9)
+  have hb : Bispecial L p := by
+    have hg := (D6.RichCodeBranches.semantic_bisp
+      (image_pal_graph hG [] (by simp))).mpr hdata.2
+    simpa only [List.reverse_nil,List.nil_append,List.append_nil] using hg
   have hlen : n≤p.length := by
-    have hv : n+1≤v.length := chain_length n
+    have hv : 9*n+1≤v.length := chain_length (9*n)
     have hs := sigma_length v
-    simp only [p,code_tail,List.length_append,List.length_cons,List.length_reverse]
+    simp only [p,code_tail,List.length_cons]
     dsimp only [D6.RichImageEdges.sigma] at hs
-    omega
-  obtain ⟨y,y',z,z',hne,h₁,h₂⟩ := hb.2
-  refine ⟨p,hlen,z,z',hne,?_,?_⟩
-  · exact D6.RichCodedStructure.factorial _ h₁ _ (List.suffix_cons y _).isInfix
-  · exact D6.RichCodedStructure.factorial _ h₂ _ (List.suffix_cons y' _).isInfix
+    exact ninth_length_bridge n v.length _ hv hs
+  refine ⟨p,hlen,?_⟩
+  exact right_extensions_bridge L D6.RichCodedStructure.factorial p hb
 private theorem d6sync598 : True := True.intro
 end
 
@@ -10416,66 +10452,16 @@ end D6.RichLower
 
 namespace D6.RichRootDefs
 
-open scoped ENNReal
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-def factor {α : Type} (w : ℕ → α) (start len : ℕ) : List α :=
-  List.ofFn (fun j : Fin len => w (start + j.val))
-
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-def palindromicFactors {α : Type} [DecidableEq α] (w : List α) : Finset (List α) :=
-  ((Finset.range (w.length + 1)).biUnion (fun i =>
-    (Finset.range (w.length - i + 1)).image (fun k => (w.drop i).take k))).filter
-      (fun p => p.reverse = p)
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-def IsRich {α : Type} [DecidableEq α] (w : ℕ → α) : Prop :=
-  ∀ i n : ℕ, (palindromicFactors (factor w i n)).card = n + 1
-
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-def Exponents {α : Type} (w : ℕ → α) (minPeriod : ℕ) : Set ℝ≥0∞ :=
-  {e | ∃ i len n : ℕ, 0 < len ∧ 0 < n ∧ minPeriod ≤ n ∧
-    (∀ j : ℕ, j + n < len → w (i + j) = w (i + j + n)) ∧
-    e = (len : ℝ≥0∞) / (n : ℝ≥0∞)}
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-noncomputable def criticalExponent {α : Type} (w : ℕ → α) : ℝ≥0∞ :=
-  sSup (Exponents w 0)
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-noncomputable def asymptoticExponent {α : Type} (w : ℕ → α) : ℝ≥0∞ :=
-  if criticalExponent w = ⊤ then ⊤
-  else ⨅ N : ℕ, sSup (Exponents w N)
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-noncomputable def repetitionThreshold (d : ℕ) : ℝ≥0∞ :=
-  sInf {a | ∃ w : ℕ → Fin d, IsRich w ∧ a = criticalExponent w}
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-def substitution (d i : ℕ) : List ℕ :=
-  if i + 1 < d then [0, i + 1] else [0, d - 1, d - 1]
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-def iterateFromZero (d : ℕ) : ℕ → List ℕ
-  | 0 => [0]
-  | k + 1 => (iterateFromZero d k).flatMap (substitution d)
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
-def IsSubstitutionWord (d : ℕ) (w : ℕ → ℕ) : Prop :=
-  ∀ k, factor w 0 (iterateFromZero d k).length = iterateFromZero d k
-
+noncomputable abbrev factor := @_root_.OMA.S_arxiv_2611_13676.factor
+noncomputable abbrev palindromicFactors := @_root_.OMA.S_arxiv_2611_13676.palindromicFactors
+noncomputable abbrev IsRich := @_root_.OMA.S_arxiv_2611_13676.IsRich
+noncomputable abbrev Exponents := @_root_.OMA.S_arxiv_2611_13676.Exponents
+noncomputable abbrev criticalExponent := @_root_.OMA.S_arxiv_2611_13676.criticalExponent
+noncomputable abbrev asymptoticExponent := @_root_.OMA.S_arxiv_2611_13676.asymptoticExponent
+noncomputable abbrev repetitionThreshold := @_root_.OMA.S_arxiv_2611_13676.repetitionThreshold
+noncomputable abbrev substitution := @_root_.OMA.S_arxiv_2611_13676.substitution
+noncomputable abbrev iterateFromZero := @_root_.OMA.S_arxiv_2611_13676.iterateFromZero
+noncomputable abbrev IsSubstitutionWord := @_root_.OMA.S_arxiv_2611_13676.IsSubstitutionWord
 
 end D6.RichRootDefs
 
@@ -10655,14 +10641,15 @@ end
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 1000000 in
 mutual
-theorem target_iterate_eq (k : ℕ) : iterateFromZero 9 k=D6.RichSubstitution.iterateFromZero 9 k := by
-  have hsub : substitution 9 = D6.RichSubstitution.substitution 9 := by
+theorem target_iterate_eq (k : ℕ) : OMA.S_arxiv_2611_13676.iterateFromZero 9 k=D6.RichSubstitution.iterateFromZero 9 k := by
+  have hsub : OMA.S_arxiv_2611_13676.substitution 9 = D6.RichSubstitution.substitution 9 := by
     funext i
     rfl
   induction k with
   | zero => rfl
   | succ k ih =>
-    rw [iterateFromZero,D6.RichSubstitution.iterateFromZero,ih,hsub]
+    rw [OMA.S_arxiv_2611_13676.iterateFromZero.eq_def,D6.RichSubstitution.iterateFromZero]
+    simpa only [Nat.add_one,ih,hsub]
 private theorem d6sync657 : True := True.intro
 end
 
@@ -10674,9 +10661,9 @@ theorem asymptotic_lower (u : ℕ → ℕ) (hu : IsSubstitutionWord 9 u) :
   have hu' : ∀ k, List.ofFn (fun j : Fin (D6.RichSubstitution.iterateFromZero 9 k).length => u j.val)=
       D6.RichSubstitution.iterateFromZero 9 k := by
     intro k
-    simpa only [factor,Nat.zero_add,target_iterate_eq,Fin.val_cast] using hu k
+    simpa only [factor,OMA.S_arxiv_2611_13676.factor,Nat.zero_add,target_iterate_eq,Fin.val_cast] using hu k
   classical
-  unfold asymptoticExponent
+  unfold asymptoticExponent OMA.S_arxiv_2611_13676.asymptoticExponent
   split_ifs
   · exact le_top
   · apply le_iInf
@@ -10733,7 +10720,14 @@ set_option maxRecDepth 8192 in
 set_option maxHeartbeats 1000000 in
 mutual
 theorem strict_gap : upper<D6.RichExactLower.lower := by
-  norm_num [upper,D6.RichExactLower.lower]
+  unfold upper D6.RichExactLower.lower
+  apply (ENNReal.div_lt_iff (Or.inl (by norm_num)) (Or.inl (by norm_num))).mpr
+  have he : (2059284 : ℝ≥0∞)/1000000*641=(2059284*641)/1000000 := by
+    simp only [div_eq_mul_inv]
+    ac_rfl
+  rw [he]
+  apply (ENNReal.lt_div_iff_mul_lt (Or.inl (by norm_num)) (Or.inl (by norm_num))).mpr
+  exact_mod_cast (by norm_num : (1320 : ℕ)*1000000<2059284*641)
 private theorem d6sync661 : True := True.intro
 end
 
@@ -10794,7 +10788,7 @@ theorem candidate_refutes :
     have hper' := ofFn_periodic (fun j => (w j).val) i len p
       (by intro j hj; exact congrArg Fin.val (hper j hj))
     have hmap : (List.ofFn (fun j : Fin len => w (i+j.val))).map Fin.val=
-        List.ofFn (fun j : Fin len => (w (i+j.val)).val) := by rw [List.map_ofFn]
+        List.ofFn (fun j : Fin len => (w (i+j.val)).val) := by simp only [List.map_ofFn,Function.comp_def]
     rw [hmap] at hW
     have hh := D6.RichAllUpper.language_period_bound _ hW p hp hper'
     simpa only [List.length_ofFn] using hh
