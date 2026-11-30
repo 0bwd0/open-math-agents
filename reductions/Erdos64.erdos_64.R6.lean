@@ -7,18 +7,35 @@ import Mathlib.Combinatorics.SimpleGraph.DeleteEdges
 
 /-!
 Reduce to connected non-bipartite graphs without a 4-cycle in which suitable pairs of
-vertices are joined by a simple path of length 2^k with k at least 2, on top of the
-cubic / mixed split of R1.
+vertices are joined by a simple path of length 2^k with k at least 2, and which contain no
+equal-length subdivision of a smaller graph of minimum degree three, on top of the
+cubic / mixed split of R1.  Three descents on a counterexample with the fewest vertices are
+proved here.
 
-The new ingredient is vertex identification.  Take distinct vertices x and y whose common
-neighbours all have degree at least four (in particular any pair with no common neighbour)
-and suppose there is no simple x-y path of length 2^k with k at least 2.  If x and y have
-two common neighbours there is a 4-cycle.  Otherwise merge y into x: the quotient has one
-vertex fewer, still has minimum degree at least three, and each of its cycles avoids the
-merged vertex, or uses two edges coming from x, or two edges coming from y, so it lifts to
-a cycle of G of the same length; the remaining possibility, one edge from each, is a simple
-x-y path of that length.  Path linkage at an edge excludes a proper 2-colouring, and pairs
-with a common neighbour are joined by a 2-path, so the graph is connected.
+Identification.  Take distinct vertices x and y whose common neighbours all have degree at
+least four (in particular any pair with no common neighbour) and suppose there is no simple
+x-y path of length 2^k with k at least 2.  If x and y have two common neighbours there is a
+4-cycle.  Otherwise merge y into x: the quotient has one vertex fewer, still has minimum
+degree at least three, and each of its cycles avoids the merged vertex, or uses two edges
+coming from x, or two edges coming from y, so it lifts to a cycle of G of the same length;
+the remaining possibility, one edge from each, is a simple x-y path of that length.  Path
+linkage at an edge excludes a proper 2-colouring, and pairs with a common neighbour are
+joined by a 2-path, so the graph is connected.
+
+Projection.  Let S be a nonempty independent set such that no vertex has exactly one or at
+least three neighbours in S.  Join two vertices of S when they have a common neighbour.
+Without a 4-cycle this graph on S has minimum degree at least three, it has fewer vertices,
+and each of its cycles, of length L, lifts through the midpoints to a cycle of G of length
+2L.  So every nonempty independent set has a vertex with exactly one or at least three
+neighbours in it.
+
+Subdivision.  Let T be a nonempty proper set of vertices, K a graph on T of minimum degree
+at least three, and suppose every edge of K is realised in G by a path of the same length
+2^j, these paths meeting T only in their ends and meeting each other only in T.  Then a
+cycle of length 2^k in K lifts to a cycle of length 2^(j+k) in G.  So there is no such
+configuration; for j = 0 this says that no subgraph on a proper vertex subset has minimum
+degree at least three.  The projection is the case j = 1; it is kept as a separate
+hypothesis because it is stated without walks.
 
 The identification argument was written, without Lean, in a team note on this problem dated
 2026-11-29; the cubic / mixed split with its edge and vertex deletions is that of R1.
@@ -35,6 +52,16 @@ def H1 : Prop :=
     (∀ x y w1 w2 : V, x ≠ y → G.Adj x w1 → G.Adj y w1 → G.Adj x w2 → G.Adj y w2 → w1 = w2) →
     (∀ x y : V, x ≠ y → (∀ w, G.Adj x w → ¬ G.Adj y w) →
       ∃ (k : ℕ) (p : G.Walk x y), 2 ≤ k ∧ p.IsPath ∧ p.length = 2 ^ k) →
+    (∀ S : Set V, S.Nonempty → (∀ a ∈ S, ∀ b ∈ S, ¬ G.Adj a b) →
+      ∃ v, (∃ a ∈ S, G.Adj v a ∧ ∀ b ∈ S, G.Adj v b → b = a) ∨
+        ∃ a ∈ S, ∃ b ∈ S, ∃ c ∈ S, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧ G.Adj v a ∧ G.Adj v b ∧ G.Adj v c) →
+    (∀ (T : Set V) (K : SimpleGraph T) (j : ℕ) (P : ∀ a b : T, K.Adj a b → G.Walk a.1 b.1),
+      T.Nonempty → T ≠ Set.univ →
+      (∀ a : T, ∃ b c d : T, b ≠ c ∧ b ≠ d ∧ c ≠ d ∧ K.Adj a b ∧ K.Adj a c ∧ K.Adj a d) →
+      (∀ a b (h : K.Adj a b), (P a b h).IsPath ∧ (P a b h).length = 2 ^ j) →
+      (∀ a b (h : K.Adj a b) (c : T), c.1 ∈ (P a b h).support → c = a ∨ c = b) →
+      (∀ a b (h : K.Adj a b) c d (h' : K.Adj c d), s(a, b) ≠ s(c, d) →
+        ∀ x ∈ (P a b h).support, x ∈ (P c d h').support → x ∈ T) → False) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 -- The noncubic case after removing dispensable edges and vertices.
@@ -47,6 +74,16 @@ def H2 : Prop :=
     (∀ x y w1 w2 : V, x ≠ y → G.Adj x w1 → G.Adj y w1 → G.Adj x w2 → G.Adj y w2 → w1 = w2) →
     (∀ x y : V, x ≠ y → (∀ w, G.Adj x w → G.Adj y w → 3 < G.degree w) →
       ∃ (k : ℕ) (p : G.Walk x y), 2 ≤ k ∧ p.IsPath ∧ p.length = 2 ^ k) →
+    (∀ S : Set V, S.Nonempty → (∀ a ∈ S, ∀ b ∈ S, ¬ G.Adj a b) →
+      ∃ v, (∃ a ∈ S, G.Adj v a ∧ ∀ b ∈ S, G.Adj v b → b = a) ∨
+        ∃ a ∈ S, ∃ b ∈ S, ∃ c ∈ S, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧ G.Adj v a ∧ G.Adj v b ∧ G.Adj v c) →
+    (∀ (T : Set V) (K : SimpleGraph T) (j : ℕ) (P : ∀ a b : T, K.Adj a b → G.Walk a.1 b.1),
+      T.Nonempty → T ≠ Set.univ →
+      (∀ a : T, ∃ b c d : T, b ≠ c ∧ b ≠ d ∧ c ≠ d ∧ K.Adj a b ∧ K.Adj a c ∧ K.Adj a d) →
+      (∀ a b (h : K.Adj a b), (P a b h).IsPath ∧ (P a b h).length = 2 ^ j) →
+      (∀ a b (h : K.Adj a b) (c : T), c.1 ∈ (P a b h).support → c = a ∨ c = b) →
+      (∀ a b (h : K.Adj a b) c d (h' : K.Adj c d), s(a, b) ≠ s(c, d) →
+        ∀ x ∈ (P a b h).support, x ∈ (P c d h').support → x ∈ T) → False) →
     ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k
 
 theorem nonempty_of_min_degree {V : Type} [Fintype V] (G : SimpleGraph V)
@@ -451,6 +488,377 @@ theorem four_cycle {V : Type} (G : SimpleGraph V) {x y w1 w2 : V} (hxy : x ≠ y
     · exact hz h
     · exact h3.ne (List.mem_singleton.mp h)
 
+/-- A path of the projection lifts to a path of twice its length, alternating between
+vertices of `S` and midpoints outside `S`. -/
+theorem lift_path {V : Type} (G : SimpleGraph V) (S : Set V)
+    (indep : ∀ a ∈ S, ∀ b ∈ S, ¬ G.Adj a b)
+    (three : ∀ m a b c, a ∈ S → b ∈ S → c ∈ S → G.Adj m a → G.Adj m b → G.Adj m c →
+      a = b ∨ a = c ∨ b = c)
+    (H : SimpleGraph {v // v ∈ S})
+    (hH : ∀ a b : {v // v ∈ S}, H.Adj a b → ∃ m, G.Adj a.1 m ∧ G.Adj b.1 m)
+    {u a : {v // v ∈ S}} (p : H.Walk u a) (hp : p.IsPath) :
+    ∃ lp : G.Walk u.1 a.1, lp.IsPath ∧ lp.length = 2 * p.length ∧
+      ∀ x ∈ lp.support, (∃ h : x ∈ S, (⟨x, h⟩ : {v // v ∈ S}) ∈ p.support) ∨
+        (x ∉ S ∧ ∃ b c : {v // v ∈ S}, s(b, c) ∈ p.edges ∧ G.Adj x b.1 ∧ G.Adj x c.1) := by
+  induction p with
+  | nil =>
+    refine ⟨Walk.nil, Walk.IsPath.nil, rfl, ?_⟩
+    intro x hx
+    rw [Walk.support_nil, List.mem_singleton] at hx
+    subst hx
+    exact Or.inl ⟨Subtype.property _, by simp⟩
+  | @cons u w a h q ih =>
+    rw [Walk.cons_isPath_iff] at hp
+    obtain ⟨hq, huq⟩ := hp
+    obtain ⟨lq, hlq, hlen, hsup⟩ := ih hq
+    obtain ⟨m, hum, hwm⟩ := hH u w h
+    have hmS : m ∉ S := fun hm => indep u.1 u.2 m hm hum
+    have hmlq : m ∉ lq.support := by
+      intro hm
+      rcases hsup m hm with ⟨hmS', _⟩ | ⟨_, b, c, hbc, hmb, hmc⟩
+      · exact hmS hmS'
+      · have hbne : b ≠ c := (q.adj_of_mem_edges hbc).ne
+        have hb : b ∈ q.support := q.fst_mem_support_of_mem_edges hbc
+        have hc : c ∈ q.support := q.snd_mem_support_of_mem_edges hbc
+        have hub : u ≠ b := fun e => huq (e ▸ hb)
+        have huc : u ≠ c := fun e => huq (e ▸ hc)
+        have huw : u ≠ w := h.ne
+        have e1 := three m u.1 w.1 b.1 u.2 w.2 b.2 hum.symm hwm.symm hmb
+        have e2 := three m u.1 w.1 c.1 u.2 w.2 c.2 hum.symm hwm.symm hmc
+        have hwb : w = b := by
+          rcases e1 with e | e | e
+          · exact absurd (Subtype.ext e) huw
+          · exact absurd (Subtype.ext e) hub
+          · exact Subtype.ext e
+        have hwc : w = c := by
+          rcases e2 with e | e | e
+          · exact absurd (Subtype.ext e) huw
+          · exact absurd (Subtype.ext e) huc
+          · exact Subtype.ext e
+        exact hbne (hwb.symm.trans hwc)
+    have hulq : u.1 ∉ lq.support := by
+      intro hu
+      rcases hsup u.1 hu with ⟨_, hmem⟩ | ⟨hnot, _⟩
+      · exact huq hmem
+      · exact hnot u.2
+    refine ⟨Walk.cons hum (Walk.cons hwm.symm lq), ?_, ?_, ?_⟩
+    · rw [Walk.cons_isPath_iff, Walk.cons_isPath_iff, Walk.support_cons]
+      refine ⟨⟨hlq, hmlq⟩, ?_⟩
+      intro hmem
+      rcases List.mem_cons.mp hmem with e | e
+      · exact hmS (e ▸ u.2)
+      · exact hulq e
+    · simp only [Walk.length_cons]
+      omega
+    · intro x hx
+      rw [Walk.support_cons, Walk.support_cons] at hx
+      rcases List.mem_cons.mp hx with e | hx
+      · subst e
+        exact Or.inl ⟨u.2, by simp⟩
+      rcases List.mem_cons.mp hx with e | hx
+      · subst e
+        exact Or.inr ⟨hmS, u, w, by simp, hum.symm, hwm.symm⟩
+      · rcases hsup x hx with ⟨hxS, hmem⟩ | ⟨hxS, b, c, hbc, hxb, hxc⟩
+        · exact Or.inl ⟨hxS, by simp [hmem]⟩
+        · exact Or.inr ⟨hxS, b, c, by simp [hbc], hxb, hxc⟩
+
+/-- A cycle of the projection lifts to a cycle of twice its length. -/
+theorem lift_proj_cycle {V : Type} (G : SimpleGraph V) (S : Set V)
+    (indep : ∀ a ∈ S, ∀ b ∈ S, ¬ G.Adj a b)
+    (three : ∀ m a b c, a ∈ S → b ∈ S → c ∈ S → G.Adj m a → G.Adj m b → G.Adj m c →
+      a = b ∨ a = c ∨ b = c)
+    (H : SimpleGraph {v // v ∈ S})
+    (hH : ∀ a b : {v // v ∈ S}, H.Adj a b → ∃ m, G.Adj a.1 m ∧ G.Adj b.1 m)
+    {a : {v // v ∈ S}} (C : H.Walk a a) (hC : C.IsCycle) :
+    ∃ (v : V) (C2 : G.Walk v v), C2.IsCycle ∧ C2.length = 2 * C.length := by
+  cases C with
+  | nil => exact absurd hC (by simp)
+  | @cons _ u _ h p =>
+    rw [Walk.cons_isCycle_iff] at hC
+    obtain ⟨hp, hedge⟩ := hC
+    obtain ⟨lp, hlp, hlen, hsup⟩ := lift_path G S indep three H hH p hp
+    obtain ⟨m, ham, hum⟩ := hH a u h
+    have hmS : m ∉ S := fun hm => indep a.1 a.2 m hm ham
+    have hau : a ≠ u := h.ne
+    have hmlp : m ∉ lp.support := by
+      intro hm
+      rcases hsup m hm with ⟨hmS', _⟩ | ⟨_, b, c, hbc, hmb, hmc⟩
+      · exact hmS hmS'
+      · have hbne : b ≠ c := (p.adj_of_mem_edges hbc).ne
+        have e1 := three m a.1 u.1 b.1 a.2 u.2 b.2 ham.symm hum.symm hmb
+        have e2 := three m a.1 u.1 c.1 a.2 u.2 c.2 ham.symm hum.symm hmc
+        have hb : a = b ∨ u = b := by
+          rcases e1 with e | e | e
+          · exact absurd (Subtype.ext e) hau
+          · exact Or.inl (Subtype.ext e)
+          · exact Or.inr (Subtype.ext e)
+        have hc : a = c ∨ u = c := by
+          rcases e2 with e | e | e
+          · exact absurd (Subtype.ext e) hau
+          · exact Or.inl (Subtype.ext e)
+          · exact Or.inr (Subtype.ext e)
+        rcases hb with hb | hb <;> rcases hc with hc | hc
+        · exact hbne (hb.symm.trans hc)
+        · subst hb hc
+          exact hedge hbc
+        · subst hb hc
+          apply hedge
+          rw [Sym2.eq_swap]
+          exact hbc
+        · exact hbne (hb.symm.trans hc)
+    refine ⟨a.1, Walk.cons ham (Walk.cons hum.symm lp), ?_, ?_⟩
+    · rw [Walk.cons_isCycle_iff, Walk.cons_isPath_iff]
+      refine ⟨⟨hlp, hmlp⟩, ?_⟩
+      rw [Walk.edges_cons]
+      intro hmem
+      rcases List.mem_cons.mp hmem with e | e
+      · rcases Sym2.eq_iff.mp e with ⟨e1, _⟩ | ⟨e1, _⟩
+        · exact hmS (e1 ▸ a.2)
+        · exact hau (Subtype.ext e1)
+      · exact hmlp (lp.snd_mem_support_of_mem_edges e)
+    · simp only [Walk.length_cons]
+      omega
+
+/-- The projection step: a nonempty independent set `S` such that no vertex has exactly one
+or at least three neighbours in `S` gives a graph on `S`, of minimum degree at least three,
+whose cycles lift to cycles of twice their length. -/
+theorem project_step {V : Type} [Fintype V] (G : SimpleGraph V) [DecidableRel G.Adj]
+    (minimum : 3 ≤ G.minDegree)
+    (square : ∀ x y w1 w2 : V, x ≠ y → G.Adj x w1 → G.Adj y w1 → G.Adj x w2 → G.Adj y w2 →
+      w1 = w2)
+    (S : Set V) (hS : S.Nonempty) (indep : ∀ a ∈ S, ∀ b ∈ S, ¬ G.Adj a b)
+    (other : ∀ v a, a ∈ S → G.Adj v a → ∃ b ∈ S, b ≠ a ∧ G.Adj v b)
+    (three : ∀ m a b c, a ∈ S → b ∈ S → c ∈ S → G.Adj m a → G.Adj m b → G.Adj m c →
+      a = b ∨ a = c ∨ b = c)
+    (ih : ∀ (W : Type) (H : SimpleGraph W) [Fintype W] [DecidableRel H.Adj],
+      Fintype.card W < Fintype.card V → 3 ≤ H.minDegree →
+      ∃ (k : ℕ) (v : W) (c : H.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k) :
+    ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  classical
+  have hdeg : ∀ v, 3 ≤ G.degree v := fun v => minimum.trans (G.minDegree_le_degree v)
+  have other' : ∀ (a : {v // v ∈ S}) (m : V), G.Adj a.1 m →
+      ∃ b : {v // v ∈ S}, b ≠ a ∧ G.Adj m b.1 := by
+    intro a m ham
+    obtain ⟨b, hb, hne, hmb⟩ := other m a.1 a.2 ham.symm
+    exact ⟨⟨b, hb⟩, fun e => hne (congrArg Subtype.val e), hmb⟩
+  let H : SimpleGraph {v // v ∈ S} := SimpleGraph.fromRel
+    (fun a b => ∃ m, G.Adj a.1 m ∧ G.Adj b.1 m)
+  have hH : ∀ a b : {v // v ∈ S}, H.Adj a b → ∃ m, G.Adj a.1 m ∧ G.Adj b.1 m := by
+    intro a b h
+    rcases h.2 with ⟨m, h1, h2⟩ | ⟨m, h1, h2⟩
+    · exact ⟨m, h1, h2⟩
+    · exact ⟨m, h2, h1⟩
+  have hH2 : ∀ a b : {v // v ∈ S}, a ≠ b → (∃ m, G.Adj a.1 m ∧ G.Adj b.1 m) → H.Adj a b :=
+    fun a b hne h => ⟨hne, Or.inl h⟩
+  obtain ⟨s0, hs0⟩ := hS
+  have : Nonempty {v // v ∈ S} := ⟨⟨s0, hs0⟩⟩
+  have minimumH : 3 ≤ H.minDegree := by
+    apply H.le_minDegree_of_forall_le_degree
+    intro a
+    let g : V → {v // v ∈ S} := fun m =>
+      if h : ∃ b : {v // v ∈ S}, b ≠ a ∧ G.Adj m b.1 then Classical.choose h else a
+    have gspec : ∀ m, G.Adj a.1 m → g m ≠ a ∧ G.Adj m (g m).1 := by
+      intro m ham
+      have h := other' a m ham
+      have hg : g m = Classical.choose h := dif_pos h
+      rw [hg]
+      exact Classical.choose_spec h
+    have hle : (G.neighborFinset a.1).card ≤ (H.neighborFinset a).card := by
+      apply Finset.card_le_card_of_injOn g
+      · intro m hm
+        rw [Finset.mem_coe, mem_neighborFinset] at hm ⊢
+        exact hH2 a (g m) (gspec m hm).1.symm ⟨m, hm, (gspec m hm).2.symm⟩
+      · intro m1 hm1 m2 hm2 e
+        rw [Finset.mem_coe, mem_neighborFinset] at hm1 hm2
+        have h1 := gspec m1 hm1
+        have h2 := gspec m2 hm2
+        rw [← e] at h2
+        exact square a.1 (g m1).1 m1 m2 (fun e' => h1.1 (Subtype.ext e').symm) hm1 h1.2.symm
+          hm2 h2.2.symm
+    have := hdeg a.1
+    rw [← card_neighborFinset_eq_degree] at this ⊢
+    omega
+  have positive : 0 < G.degree s0 := Nat.lt_of_lt_of_le (by decide) (hdeg s0)
+  obtain ⟨t, ht⟩ := (G.degree_pos_iff_exists_adj s0).mp positive
+  have smaller : Fintype.card {v // v ∈ S} < Fintype.card V :=
+    Fintype.card_subtype_lt (x := t) (fun h => indep s0 hs0 t h ht)
+  obtain ⟨k, v, C, hk, hC, hl⟩ := ih _ H smaller minimumH
+  obtain ⟨v2, C2, hC2, hl2⟩ := lift_proj_cycle G S indep three H hH C hC
+  exact ⟨k + 1, v2, C2, by omega, hC2, by rw [hl2, hl, pow_succ, mul_comm]⟩
+
+/-- Two paths that meet only at their common endpoint concatenate to a path. -/
+theorem append_isPath {V : Type} (G : SimpleGraph V) {a b c : V} (p : G.Walk a b)
+    (q : G.Walk b c) (hp : p.IsPath) (hq : q.IsPath)
+    (h : ∀ x ∈ p.support, x ∈ q.support → x = b) : (p.append q).IsPath := by
+  induction p with
+  | nil => simpa using hq
+  | @cons a a' b e p' ih =>
+    rw [Walk.cons_isPath_iff] at hp
+    rw [Walk.cons_append, Walk.cons_isPath_iff]
+    refine ⟨ih q hp.1 hq (fun x hx hxq => h x (by simp [hx]) hxq), ?_⟩
+    rw [Walk.mem_support_append_iff]
+    rintro (h1 | h2)
+    · exact hp.2 h1
+    · have hab : a = b := h a (by simp) h2
+      apply hp.2
+      rw [hab]
+      exact p'.end_mem_support
+
+/-- A path of length at least two and a return path that meets it only at the two ends
+close up to a cycle. -/
+theorem close_append {V : Type} (G : SimpleGraph V) {x y : V} (w : G.Walk x y)
+    (lp : G.Walk y x) (hw : w.IsPath) (hlp : lp.IsPath) (hlen : 2 ≤ w.length)
+    (hint : ∀ z ∈ w.support, z ∈ lp.support → z = x ∨ z = y) : (w.append lp).IsCycle := by
+  cases w with
+  | nil => simp at hlen
+  | @cons _ x1 _ e w' =>
+    rw [Walk.cons_isPath_iff] at hw
+    rw [Walk.cons_append, Walk.cons_isCycle_iff]
+    constructor
+    · apply append_isPath G w' lp hw.1 hlp
+      intro z hz hzl
+      rcases hint z (by simp [hz]) hzl with h | h
+      · exact absurd (h ▸ hz) hw.2
+      · exact h
+    · rw [Walk.edges_append]
+      intro hmem
+      rcases List.mem_append.mp hmem with h | h
+      · exact hw.2 (w'.fst_mem_support_of_mem_edges h)
+      · have hx1 : x1 ∈ lp.support := lp.snd_mem_support_of_mem_edges h
+        rcases hint x1 (by simp) hx1 with h1 | h1
+        · exact e.ne h1.symm
+        · subst h1
+          cases w' with
+          | nil => simp at hlen
+          | cons e' w'' =>
+            have hw1 := hw.1
+            rw [Walk.cons_isPath_iff] at hw1
+            exact hw1.2 w''.end_mem_support
+
+/-- In a subdivision whose edges are paths of a common length `L`, a path of the underlying
+graph lifts to a path `L` times as long. -/
+theorem lift_sub_path {V : Type} (G : SimpleGraph V) (T : Set V) (H : SimpleGraph T) (L : ℕ)
+    (P : ∀ a b : T, H.Adj a b → G.Walk a.1 b.1)
+    (hP : ∀ a b (h : H.Adj a b), (P a b h).IsPath ∧ (P a b h).length = L)
+    (branch : ∀ a b (h : H.Adj a b) (c : T), c.1 ∈ (P a b h).support → c = a ∨ c = b)
+    (disj : ∀ a b (h : H.Adj a b) c d (h' : H.Adj c d), s(a, b) ≠ s(c, d) →
+      ∀ x ∈ (P a b h).support, x ∈ (P c d h').support → x ∈ T)
+    {u a : T} (p : H.Walk u a) (hp : p.IsPath) :
+    ∃ lp : G.Walk u.1 a.1, lp.IsPath ∧ lp.length = L * p.length ∧
+      ∀ x ∈ lp.support, x = a.1 ∨
+        ∃ b c, ∃ h : H.Adj b c, s(b, c) ∈ p.edges ∧ x ∈ (P b c h).support := by
+  induction p with
+  | nil => exact ⟨Walk.nil, Walk.IsPath.nil, by simp, fun x hx => Or.inl (by simpa using hx)⟩
+  | @cons u w a h q ih =>
+    rw [Walk.cons_isPath_iff] at hp
+    obtain ⟨hq, huq⟩ := hp
+    obtain ⟨lq, hlq, hlen, hsup⟩ := ih hq
+    obtain ⟨hPp, hPl⟩ := hP u w h
+    have hmeet : ∀ x ∈ (P u w h).support, x ∈ lq.support → x = w.1 := by
+      intro x hx1 hx2
+      have key : ∀ c : T, c.1 = x → c ∈ q.support → x = w.1 := by
+        intro c hcx hcq
+        rcases branch u w h c (by rw [hcx]; exact hx1) with e | e
+        · exact absurd (e ▸ hcq) huq
+        · rw [← hcx, e]
+      rcases hsup x hx2 with e | ⟨b, c, hbc, hmem, hx3⟩
+      · exact key a e.symm q.end_mem_support
+      · have hb : b ∈ q.support := q.fst_mem_support_of_mem_edges hmem
+        have hc : c ∈ q.support := q.snd_mem_support_of_mem_edges hmem
+        have hne : s(u, w) ≠ s(b, c) := by
+          intro e
+          rcases Sym2.eq_iff.mp e with ⟨e1, _⟩ | ⟨e1, _⟩
+          · exact huq (e1 ▸ hb)
+          · exact huq (e1 ▸ hc)
+        have hxT : x ∈ T := disj u w h b c hbc hne x hx1 hx3
+        rcases branch b c hbc ⟨x, hxT⟩ hx3 with e | e
+        · exact key ⟨x, hxT⟩ rfl (by rw [e]; exact hb)
+        · exact key ⟨x, hxT⟩ rfl (by rw [e]; exact hc)
+    refine ⟨(P u w h).append lq, append_isPath G _ _ hPp hlq hmeet, ?_, ?_⟩
+    · rw [Walk.length_append, hPl, hlen, Walk.length_cons]
+      ring
+    · intro x hx
+      rw [Walk.mem_support_append_iff] at hx
+      rcases hx with hx | hx
+      · exact Or.inr ⟨u, w, h, by simp, hx⟩
+      · rcases hsup x hx with e | ⟨b, c, hbc, hmem, hx3⟩
+        · exact Or.inl e
+        · exact Or.inr ⟨b, c, hbc, by simp [hmem], hx3⟩
+
+/-- In a subdivision whose edges are paths of a common length `L ≥ 2`, a cycle of the
+underlying graph lifts to a cycle `L` times as long. -/
+theorem lift_sub_cycle {V : Type} (G : SimpleGraph V) (T : Set V) (H : SimpleGraph T) (L : ℕ)
+    (hL : 2 ≤ L) (P : ∀ a b : T, H.Adj a b → G.Walk a.1 b.1)
+    (hP : ∀ a b (h : H.Adj a b), (P a b h).IsPath ∧ (P a b h).length = L)
+    (branch : ∀ a b (h : H.Adj a b) (c : T), c.1 ∈ (P a b h).support → c = a ∨ c = b)
+    (disj : ∀ a b (h : H.Adj a b) c d (h' : H.Adj c d), s(a, b) ≠ s(c, d) →
+      ∀ x ∈ (P a b h).support, x ∈ (P c d h').support → x ∈ T)
+    {a : T} (C : H.Walk a a) (hC : C.IsCycle) :
+    ∃ (v : V) (C2 : G.Walk v v), C2.IsCycle ∧ C2.length = L * C.length := by
+  cases C with
+  | nil => exact absurd hC (by simp)
+  | @cons _ u _ h p =>
+    rw [Walk.cons_isCycle_iff] at hC
+    obtain ⟨hp, hedge⟩ := hC
+    obtain ⟨lp, hlp, hlen, hsup⟩ := lift_sub_path G T H L P hP branch disj p hp
+    obtain ⟨hPp, hPl⟩ := hP a u h
+    refine ⟨a.1, (P a u h).append lp, close_append G _ lp hPp hlp (by omega) ?_, ?_⟩
+    · intro z hz1 hz2
+      rcases hsup z hz2 with e | ⟨b, c, hbc, hmem, hz3⟩
+      · exact Or.inl e
+      · have hne : s(a, u) ≠ s(b, c) := fun e => hedge (e ▸ hmem)
+        have hzT : z ∈ T := disj a u h b c hbc hne z hz1 hz3
+        rcases branch a u h ⟨z, hzT⟩ hz1 with e | e
+        · exact Or.inl (congrArg Subtype.val e)
+        · exact Or.inr (congrArg Subtype.val e)
+    · rw [Walk.length_append, hPl, hlen, Walk.length_cons]
+      ring
+
+/-- The subdivision step: if the graph contains, on a proper vertex subset `T`, a subdivision
+of a graph `H` of minimum degree at least three in which every edge of `H` is a path of the
+same length `2 ^ j`, then it has a cycle of length a power of two (given the statement for
+all graphs on fewer vertices). -/
+theorem subdivision_step {V : Type} [Fintype V] (G : SimpleGraph V) [DecidableRel G.Adj]
+    (T : Set V) (H : SimpleGraph T) (j : ℕ) (P : ∀ a b : T, H.Adj a b → G.Walk a.1 b.1)
+    (hT : T.Nonempty) (proper : T ≠ Set.univ)
+    (deg3 : ∀ a : T, ∃ b c d : T, b ≠ c ∧ b ≠ d ∧ c ≠ d ∧ H.Adj a b ∧ H.Adj a c ∧ H.Adj a d)
+    (hP : ∀ a b (h : H.Adj a b), (P a b h).IsPath ∧ (P a b h).length = 2 ^ j)
+    (branch : ∀ a b (h : H.Adj a b) (c : T), c.1 ∈ (P a b h).support → c = a ∨ c = b)
+    (disj : ∀ a b (h : H.Adj a b) c d (h' : H.Adj c d), s(a, b) ≠ s(c, d) →
+      ∀ x ∈ (P a b h).support, x ∈ (P c d h').support → x ∈ T)
+    (ih : ∀ (W : Type) (K : SimpleGraph W) [Fintype W] [DecidableRel K.Adj],
+      Fintype.card W < Fintype.card V → 3 ≤ K.minDegree →
+      ∃ (k : ℕ) (v : W) (c : K.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k) :
+    ∃ (k : ℕ) (v : V) (c : G.Walk v v), 2 ≤ k ∧ c.IsCycle ∧ c.length = 2 ^ k := by
+  classical
+  obtain ⟨t0, ht0⟩ := hT
+  have : Nonempty T := ⟨⟨t0, ht0⟩⟩
+  have minimumH : 3 ≤ H.minDegree := by
+    apply H.le_minDegree_of_forall_le_degree
+    intro a
+    obtain ⟨b, c, d, hbc, hbd, hcd, hab, hac, had⟩ := deg3 a
+    rw [← card_neighborFinset_eq_degree]
+    exact Finset.two_lt_card.mpr ⟨b, by simpa using hab, c, by simpa using hac, d,
+      by simpa using had, hbc, hbd, hcd⟩
+  have smaller : Fintype.card T < Fintype.card V := by
+    have hex : ∃ x, x ∉ T := by
+      by_contra hall
+      push Not at hall
+      exact proper (Set.eq_univ_of_forall hall)
+    obtain ⟨x, hx⟩ := hex
+    exact Fintype.card_subtype_lt (x := x) hx
+  obtain ⟨k, v, C, hk, hC, hl⟩ := ih _ H smaller minimumH
+  rcases Nat.eq_zero_or_pos j with hj | hj
+  · subst hj
+    let φ : H →g G := ⟨Subtype.val, fun {a b} h =>
+      Walk.adj_of_length_eq_one (by simpa using (hP a b h).2)⟩
+    exact ⟨k, v.1, C.map φ, hk, hC.map Subtype.val_injective, by simpa using hl⟩
+  · have hL : 2 ≤ 2 ^ j := by
+      calc 2 = 2 ^ 1 := rfl
+        _ ≤ 2 ^ j := Nat.pow_le_pow_right (by decide) hj
+    obtain ⟨v2, C2, hC2, hl2⟩ := lift_sub_cycle G T H (2 ^ j) hL P hP branch disj C hC
+    exact ⟨j + k, v2, C2, by omega, hC2, by rw [hl2, hl, pow_add]⟩
+
 /-- Path linkage rules out a proper two-colouring. -/
 theorem not_bipartite_of_linked {V : Type} [Fintype V] (G : SimpleGraph V)
     [DecidableRel G.Adj] (minimum : 3 ≤ G.minDegree)
@@ -510,6 +918,45 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
       · push Not at square
         obtain ⟨x, y, w1, w2, hxy, h1, h2, h3, h4, hw⟩ := square
         exact four_cycle G hxy hw h1 h2 h3 h4
+      by_cases odd_set : ∀ S : Set V, S.Nonempty → (∀ a ∈ S, ∀ b ∈ S, ¬ G.Adj a b) →
+          ∃ v, (∃ a ∈ S, G.Adj v a ∧ ∀ b ∈ S, G.Adj v b → b = a) ∨
+            ∃ a ∈ S, ∃ b ∈ S, ∃ c ∈ S, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧
+              G.Adj v a ∧ G.Adj v b ∧ G.Adj v c
+      swap
+      · have found : ∃ S : Set V, S.Nonempty ∧ (∀ a ∈ S, ∀ b ∈ S, ¬ G.Adj a b) ∧
+            ∀ v, ¬ ((∃ a ∈ S, G.Adj v a ∧ ∀ b ∈ S, G.Adj v b → b = a) ∨
+              ∃ a ∈ S, ∃ b ∈ S, ∃ c ∈ S, a ≠ b ∧ a ≠ c ∧ b ≠ c ∧
+                G.Adj v a ∧ G.Adj v b ∧ G.Adj v c) := by
+          by_contra hcon
+          apply odd_set
+          intro S hS hind
+          by_contra hv
+          exact hcon ⟨S, hS, hind, fun v hvv => hv ⟨v, hvv⟩⟩
+        obtain ⟨S, hS, indep, hneg⟩ := found
+        refine project_step G minimum square S hS indep ?_ ?_
+          (fun W H _ _ hlt hmin => ihV _ (hn ▸ hlt) _ W H rfl rfl hmin)
+        · intro v a ha hva
+          by_contra hc
+          exact hneg v (Or.inl ⟨a, ha, hva, fun b hb hvb => by
+            by_contra hne
+            exact hc ⟨b, hb, hne, hvb⟩⟩)
+        · intro m a b c ha hb hc hma hmb hmc
+          by_contra hne
+          push Not at hne
+          exact hneg m (Or.inr ⟨a, ha, b, hb, c, hc, hne.1, hne.2.1, hne.2.2, hma, hmb, hmc⟩)
+      by_cases no_sub : ∀ (T : Set V) (K : SimpleGraph T) (j : ℕ)
+          (P : ∀ a b : T, K.Adj a b → G.Walk a.1 b.1), T.Nonempty → T ≠ Set.univ →
+          (∀ a : T, ∃ b c d : T, b ≠ c ∧ b ≠ d ∧ c ≠ d ∧ K.Adj a b ∧ K.Adj a c ∧ K.Adj a d) →
+          (∀ a b (h : K.Adj a b), (P a b h).IsPath ∧ (P a b h).length = 2 ^ j) →
+          (∀ a b (h : K.Adj a b) (c : T), c.1 ∈ (P a b h).support → c = a ∨ c = b) →
+          (∀ a b (h : K.Adj a b) c d (h' : K.Adj c d), s(a, b) ≠ s(c, d) →
+            ∀ x ∈ (P a b h).support, x ∈ (P c d h').support → x ∈ T) → False
+      swap
+      · by_contra hcon
+        apply no_sub
+        intro T K j P hT proper deg3 hP branch disj
+        exact hcon (subdivision_step G T K j P hT proper deg3 hP branch disj
+          (fun W H _ _ hlt hmin => ihV _ (hn ▸ hlt) _ W H rfl rfl hmin))
       by_cases linked : ∀ x y : V, x ≠ y → (∀ w, G.Adj x w → G.Adj y w → 3 < G.degree w) →
           ∃ (k : ℕ) (p : G.Walk x y), 2 ≤ k ∧ p.IsPath ∧ p.length = 2 ^ k
       swap
@@ -526,7 +973,7 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
       have connected : G.Connected := connected_of_linked G linked0
       have odd : ¬ G.IsBipartite := not_bipartite_of_linked G minimum linked0
       by_cases uniform : ∀ v, G.degree v = 3
-      · exact cubic V G uniform connected odd square linked0
+      · exact cubic V G uniform connected odd square linked0 odd_set no_sub
       have mixedDegrees : ∃ v, 3 < G.degree v := by
         rw [not_forall] at uniform
         obtain ⟨v, hv⟩ := uniform
@@ -535,7 +982,7 @@ theorem solve_restricted (cubic : H1) (mixed : H2) (n : ℕ) :
       by_cases edgeCondition : ∀ ⦃a b⦄, G.Adj a b → G.degree a = 3 ∨ G.degree b = 3
       · by_cases vertexCondition : ∀ a, ∃ b, G.Adj a b ∧ G.degree b = 3
         · exact mixed V G minimum mixedDegrees edgeCondition vertexCondition connected odd
-            square linked
+            square linked odd_set no_sub
         · rw [not_forall] at vertexCondition
           obtain ⟨a, bad⟩ := vertexCondition
           let S : Set V := {v | v ≠ a}
