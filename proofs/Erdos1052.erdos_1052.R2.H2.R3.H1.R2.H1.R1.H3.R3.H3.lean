@@ -27,3 +27,5 @@ theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H2_R3_H1_R2_H1_R1_H3_R3.H3 
   have hcop : Nat.Coprime (1 + 2 ^ a) (2 ^ (a + 1)) := (Odd.coprime_two_right hodd).pow_right _
   have hdiv : 1 + 2 ^ a ∣ n / 2 ^ a := Nat.Coprime.dvd_of_dvd_mul_left hcop hz_dvd
   rwa [add_comm] at hdiv
+
+-- retrigger check
