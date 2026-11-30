@@ -7,3 +7,5 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R1_H2_R3_H2_R2_H2_R3_H3_R1_H2_R2
   apply Nat.le_log_of_pow_le hp.one_lt
   have hmod : n % p ^ j ≤ n := Nat.mod_le _ _
   omega
+
+-- retrigger check
