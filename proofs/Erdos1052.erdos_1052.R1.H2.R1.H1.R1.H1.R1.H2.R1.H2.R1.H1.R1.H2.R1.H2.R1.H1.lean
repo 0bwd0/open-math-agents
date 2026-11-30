@@ -1558,7 +1558,6 @@ private theorem node_59 : Impossible ⟨3,2,8,∅⟩ := by
   · exact node_58
 theorem key_2_8_proof : Impossible ⟨3,2,8,∅⟩ := node_59
 end ZComponents
-
 theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H2_R1_H2_R1_H1_R1_H2_R1_H2_R1.H1 := by
   refine ⟨520000, ?_⟩
   intro n perfect rep ex hodd _ _ _ _ _ _ _ hq_ex _
@@ -1594,11 +1593,11 @@ theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H2_R1_H2_
     have heq : 2 = T + 1 := (Nat.prime_dvd_prime_iff_eq Nat.prime_two hp).mp hd
     omega
   have hres : a % (2 * T) = T := by
-    have hq2 : q = 2 * (q / 2) + 1 := by omega
-    have ha_eq : a = T + 2 * T * (q / 2) := by
+    obtain ⟨k, hk⟩ : ∃ k, q = 2 * k + 1 := ⟨q / 2, by omega⟩
+    have ha_eq : a = T + 2 * T * k := by
       calc a = T * q := hTq.symm
-           _ = T * (2 * (q / 2) + 1) := by rw [hq2]
-           _ = T + 2 * T * (q / 2) := by ring
+           _ = T * (2 * k + 1) := by rw [hk]
+           _ = T + 2 * T * k := by ring
     rw [ha_eq, Nat.add_mul_mod_self_left]
     exact Nat.mod_eq_of_lt (by omega)
   have hbound := ZComponents.exact_bound ZComponents.key_2_8_proof
