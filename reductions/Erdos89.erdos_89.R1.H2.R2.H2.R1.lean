@@ -10,56 +10,6 @@ open scoped Classical
 
 namespace OMA.R_Erdos89_erdos_89_R1_H2_R2_H2_R1
 
-/-- Sparse middle richness scales or few rotation multipliers imply the
-required energy bound. This is the known easy regime: the outer scales and
-translations cost O(k n^3), light middle shells cost O(k n^3), and there are
-at most k heavy shells, each of cost O(n^3). For a fixed multiplier at most
-n^3 ordered distance quadruples are possible. -/
-def H1 : Prop :=
-  let X := {x : ℝ² // ∀ i : Fin 2, IsIntegral ℤ (x i)}
-  ∃ C : ℕ, ∀ (S : Finset X) (k : ℕ), 0 < k →
-    (S.card : ℝ) ≤ Real.exp ((k : ℝ)^2) →
-    let z := fun x : X => Complex.mk (x.val 0) (x.val 1)
-    let E := S.offDiag
-    let Q := (E ×ˢ E).filter fun t => dist t.1.1 t.1.2 = dist t.2.1 t.2.2
-    let a := fun t : (X × X) × (X × X) =>
-      (z t.2.2 - z t.2.1) / (z t.1.2 - z t.1.1)
-    let b := fun t : (X × X) × (X × X) => z t.2.1 - a t * z t.1.1
-    let m := fun t : (X × X) × (X × X) =>
-      ((S ×ˢ S).filter fun e => z e.2 = a t * z e.1 + b t).card
-    let M := Q.filter fun t => a t ≠ 1 ∧ 2^k < m t ∧ 2^k * m t < S.card
-    let j := fun t => Nat.log 2 (m t)
-    let J := (M.image j).filter fun l =>
-      S.card^3 < k * (M.filter fun t => j t = l).card
-    (J.card ≤ k ∨ (M.image a).card ≤ k) →
-    Q.card ≤ C * k * S.card^3
-
-/-- The outstanding inverse problem is restricted to minimizing sets with
-many heavy middle richness scales and many distinct rotation multipliers.
-Their distance counts need not be controlled by the full second moment. -/
-def H2 : Prop :=
-  let X := {x : ℝ² // ∀ i : Fin 2, IsIntegral ℤ (x i)}
-  ∃ C : ℕ, ∀ (S : Finset X) (k : ℕ), 0 < k →
-    (S.card : ℝ) ≤ Real.exp ((k : ℝ)^2) →
-    distinctDistances S = minimalDistinctDistances X S.card →
-    (∀ p ∈ S, ∀ q ∈ S, p ≠ q → ∀ P : MvPolynomial (Fin 2) ℝ,
-      P ≠ 0 → P.totalDegree ≤ k →
-      2 * (S.filter fun x => MvPolynomial.eval ![dist x p, dist x q] P = 0).card < S.card) →
-    let z := fun x : X => Complex.mk (x.val 0) (x.val 1)
-    let E := S.offDiag
-    let Q := (E ×ˢ E).filter fun t => dist t.1.1 t.1.2 = dist t.2.1 t.2.2
-    let a := fun t : (X × X) × (X × X) =>
-      (z t.2.2 - z t.2.1) / (z t.1.2 - z t.1.1)
-    let b := fun t : (X × X) × (X × X) => z t.2.1 - a t * z t.1.1
-    let m := fun t : (X × X) × (X × X) =>
-      ((S ×ˢ S).filter fun e => z e.2 = a t * z e.1 + b t).card
-    let M := Q.filter fun t => a t ≠ 1 ∧ 2^k < m t ∧ 2^k * m t < S.card
-    let j := fun t => Nat.log 2 (m t)
-    let J := (M.image j).filter fun l =>
-      S.card^3 < k * (M.filter fun t => j t = l).card
-    k < J.card → k < (M.image a).card →
-    S.card ≤ k * C * (distinctDistances S+1)
-
 /-- Counting ordered pairs in each fiber and applying Cauchy--Schwarz. -/
 private theorem equal_fiber_energy {A B : Type} (E : Finset A) (f : A → B) :
     E.card^2 ≤ (E.image f).card *
@@ -144,7 +94,56 @@ private theorem distance_from_energy {X : Type} [MetricSpace X]
     have hpos : 0 < k*(4*B+1)*(D+1) := by positivity
     exact hsmall.trans (by omega)
 
-set_option maxHeartbeats 1000000 in
+/-- Sparse middle richness scales or few rotation multipliers imply the
+required energy bound. This is the known easy regime: the outer scales and
+translations cost O(k n^3), light middle shells cost O(k n^3), and there are
+at most k heavy shells, each of cost O(n^3). For a fixed multiplier at most
+n^3 ordered distance quadruples are possible. -/
+def H1 : Prop :=
+  let X := {x : ℝ² // ∀ i : Fin 2, IsIntegral ℤ (x i)}
+  ∃ C : ℕ, ∀ (S : Finset X) (k : ℕ), 0 < k →
+    (S.card : ℝ) ≤ Real.exp ((k : ℝ)^2) →
+    let z := fun x : X => Complex.mk (x.val 0) (x.val 1)
+    let E := S.offDiag
+    let Q := (E ×ˢ E).filter fun t => dist t.1.1 t.1.2 = dist t.2.1 t.2.2
+    let a := fun t : (X × X) × (X × X) =>
+      (z t.2.2 - z t.2.1) / (z t.1.2 - z t.1.1)
+    let b := fun t : (X × X) × (X × X) => z t.2.1 - a t * z t.1.1
+    let m := fun t : (X × X) × (X × X) =>
+      ((S ×ˢ S).filter fun e => z e.2 = a t * z e.1 + b t).card
+    let M := Q.filter fun t => a t ≠ 1 ∧ 2^k < m t ∧ 2^k * m t < S.card
+    let j := fun t => Nat.log 2 (m t)
+    let J := (M.image j).filter fun l =>
+      S.card^3 < k * (M.filter fun t => j t = l).card
+    (J.card ≤ k ∨ (M.image a).card ≤ k) →
+    Q.card ≤ C * k * S.card^3
+
+/-- The outstanding inverse problem is restricted to minimizing sets with
+many heavy middle richness scales and many distinct rotation multipliers.
+Their distance counts need not be controlled by the full second moment. -/
+def H2 : Prop :=
+  let X := {x : ℝ² // ∀ i : Fin 2, IsIntegral ℤ (x i)}
+  ∃ C : ℕ, ∀ (S : Finset X) (k : ℕ), 0 < k →
+    (S.card : ℝ) ≤ Real.exp ((k : ℝ)^2) →
+    distinctDistances S = minimalDistinctDistances X S.card →
+    (∀ p ∈ S, ∀ q ∈ S, p ≠ q → ∀ P : MvPolynomial (Fin 2) ℝ,
+      P ≠ 0 → P.totalDegree ≤ k →
+      2 * (S.filter fun x => MvPolynomial.eval ![dist x p, dist x q] P = 0).card < S.card) →
+    let z := fun x : X => Complex.mk (x.val 0) (x.val 1)
+    let E := S.offDiag
+    let Q := (E ×ˢ E).filter fun t => dist t.1.1 t.1.2 = dist t.2.1 t.2.2
+    let a := fun t : (X × X) × (X × X) =>
+      (z t.2.2 - z t.2.1) / (z t.1.2 - z t.1.1)
+    let b := fun t : (X × X) × (X × X) => z t.2.1 - a t * z t.1.1
+    let m := fun t : (X × X) × (X × X) =>
+      ((S ×ˢ S).filter fun e => z e.2 = a t * z e.1 + b t).card
+    let M := Q.filter fun t => a t ≠ 1 ∧ 2^k < m t ∧ 2^k * m t < S.card
+    let j := fun t => Nat.log 2 (m t)
+    let J := (M.image j).filter fun l =>
+      S.card^3 < k * (M.filter fun t => j t = l).card
+    k < J.card → k < (M.image a).card →
+    S.card ≤ k * C * (distinctDistances S+1)
+
 theorem main : H1 → H2 → OMA.R_Erdos89_erdos_89_R1_H2_R2.H2 := by
   classical
   intro hlow hhard
