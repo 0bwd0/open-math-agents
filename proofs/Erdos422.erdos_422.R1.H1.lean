@@ -36,7 +36,12 @@ theorem OMA.solution : OMA.R_Erdos422_erdos_422_R1.H1 := by
     obtain ⟨p, rfl⟩ : ∃ p : ℕ+, (p : ℕ) = n := ⟨⟨n, by omega⟩, rfl⟩
     have hp : 2 < p := by change 2 < (p : ℕ); omega
     obtain ⟨a, b, c⟩ := hrec p hp
-    rw [gsub (p := p) (q := 1) (by change 1 < (p : ℕ); omega), gsub hp]
+    have q1 : g ((p : ℕ) - 1) = (f (p - 1) : ℕ) := by
+      simpa only [PNat.val_ofNat] using
+        gsub (p := p) (q := 1) (by change 1 < (p : ℕ); omega)
+    have q2 : g ((p : ℕ) - 2) = (f (p - 2) : ℕ) := by
+      simpa only [PNat.val_ofNat] using gsub hp
+    rw [q1, q2]
     rw [gsub a, gsub b, hg', c, PNat.add_coe]
     exact ⟨a, b, rfl⟩
   have key := H g g0 g1 g2 gpos grec
