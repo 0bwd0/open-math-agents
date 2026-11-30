@@ -53,7 +53,7 @@ theorem main :
       ∀ (M P : C ⥤ ModuleCat.{v} K),
         Projective M →
         IsCoproductOfRepresentables K C M →
-        IsDirectSummand P M →
+        IsDirectSummand K C P M →
         HasIndecomposableDecomposition K C P := by
   sorry
 
