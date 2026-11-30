@@ -41,7 +41,7 @@ def H1 : Prop :=
       (∀ a (j : Fin k), T.Adj (Q a j.castSucc) (Q a j.succ)) →
       (∀ a (j : Fin (k+1)), 0 < j.val → j.val < k → T.degree (Q a j) = 2) →
     let core (x : Fin (n+1)) := ¬∃ (a : Fin B) (j : Fin (k+1)),
-      a.val<m ∧ 0<j.val ∧ j.val<k ∧ Q a j=x
+      a.val < m ∧ 0 < j.val ∧ j.val < k ∧ Q a j=x
     ∃ (N : ℕ) (w : Fin N → ℝ) (U V₀ : Fin N → Finset (Fin (2*n+1)))
         (C C₀ : Fin N → Finset ℕ),
         ((∀ i, 0 ≤ w i) ∧ (∑ i, w i) = 1 ∧
@@ -94,7 +94,7 @@ def H2 : Prop :=
           ∃ Y : Fin m → Fin (k+1) → Fin (2*n+1),
             (∀ a j b l, Y a j=Y b l → a=b ∧ j=l) ∧
             (∀ a j, j=0 ∨ j=Fin.last k → Y a j=E a j) ∧
-            (∀ a j, 0<j.val → j.val<k → Y a j ∈ U i ∪ V₀ i) ∧
+            (∀ a j, 0 < j.val → j.val < k → Y a j ∈ U i ∪ V₀ i) ∧
             (∀ a (j : Fin k), col (Y a j.castSucc) (Y a j.succ) ∈ D) ∧
             ∀ a (j : Fin k) b (l : Fin k), col (Y a j.castSucc) (Y a j.succ) =
               col (Y b l.castSucc) (Y b l.succ) → a=b ∧ j=l
@@ -121,12 +121,12 @@ theorem interior_neighbors {V : Type*} [Fintype V] (T : SimpleGraph V) [Decidabl
     intro x hx
     simp only [Finset.mem_insert,Finset.mem_singleton] at hx
     rcases hx with rfl|rfl
-    · exact T.mem_neighborFinset.mpr (hu ▸ (ad a u).symm)
-    · exact T.mem_neighborFinset.mpr (hw ▸ ad a w)
+    · exact (T.mem_neighborFinset _ _).mpr (hu ▸ (ad a u).symm)
+    · exact (T.mem_neighborFinset _ _).mpr (hw ▸ ad a w)
   have he : ({P a u.castSucc, P a w.succ} : Finset V) = T.neighborFinset (P a j) :=
     Finset.eq_of_subset_of_card_le sub (by
       rw [T.card_neighborFinset_eq_degree, bare a j hj jk, Finset.card_pair diff])
-  have hm := T.mem_neighborFinset.mpr hv
+  have hm := (T.mem_neighborFinset _ _).mpr hv
   rw [← he] at hm
   rcases Finset.mem_insert.mp hm with h|h
   · subst v
@@ -161,12 +161,12 @@ theorem retained_degree_two {V : Type*} [Fintype V] (T : SimpleGraph V) [Decidab
     · intro z hz
       simp only [Finset.mem_insert,Finset.mem_singleton] at hz
       rcases hz with rfl|rfl
-      · exact T.mem_neighborFinset.mpr (hu ▸ (ad a u).symm)
-      · exact T.mem_neighborFinset.mpr (hw ▸ ad a w)
+      · exact (T.mem_neighborFinset _ _).mpr (hu ▸ (ad a u).symm)
+      · exact (T.mem_neighborFinset _ _).mpr (hw ▸ ad a w)
     · rw [T.card_neighborFinset_eq_degree, bare a j hj jk, Finset.card_pair diff]
   refine ⟨_,_,diff,hu ▸ (ad a u).symm,hw ▸ ad a w,?_,?_⟩
   · intro z hz
-    have h := T.mem_neighborFinset.mpr hz
+    have h := (T.mem_neighborFinset _ _).mpr hz
     rw [← pair] at h
     simpa using h
   · intro b hb h
@@ -214,14 +214,14 @@ theorem join_paths {V W : Type*} [Fintype V] (T : SimpleGraph V) [DecidableRel T
   let g (x : V) := if h : ∃ e, loc e = x then Y h.choose.1 h.choose.2 else f x
   have on (a j) : g (P a j) = Y a j := by
     have h : ∃ e, loc e = P a j := ⟨(a,j), rfl⟩
-    rw [g,dif_pos h]
+    simp only [g,dif_pos h]
     obtain ⟨h1,h2⟩ := inj _ _ _ _ h.choose_spec
     rw [h1,h2]
   have off (x) (hx : core x) : g x = f x := by
     by_cases h : ∃ e, loc e = x
     · obtain ⟨⟨a,j⟩,rfl⟩ := h
       have bound := j.isLt
-      have nd : ¬ (0<j.val ∧ j.val<k) := fun e => (hc _).mp hx ⟨a,j,e.1,e.2,rfl⟩
+      have nd : ¬ (0 < j.val ∧ j.val < k) := fun e => (hc _).mp hx ⟨a,j,e.1,e.2,rfl⟩
       exact (on a j).trans (ends a j (by
         rcases Nat.eq_zero_or_pos j.val with e|e
         · exact Or.inl (Fin.ext e)
@@ -245,7 +245,7 @@ theorem join_paths {V W : Type*} [Fintype V] (T : SimpleGraph V) [DecidableRel T
       obtain ⟨rfl,rfl⟩ := yi _ _ _ _ he
       rfl
   have cover (u v) (h : T.Adj u v) : (core u ∧ core v) ∨
-      ∃ a (j : Fin k), s(u,v)=s(P a j.castSucc,P a j.succ) := by
+      ∃ (a : Fin m) (j : Fin k), s(u,v)=s(P a j.castSucc,P a j.succ) := by
     by_cases hu : core u
     · by_cases hv : core v
       · exact Or.inl ⟨hu,hv⟩
@@ -293,7 +293,7 @@ theorem main : H1 → H2 → OMA.R_Arxiv_2001_02665_kotzig_conjecture_large_R1_H
     ((min_le_left ..).trans (Nat.div_le_self B 2))⟩ j
   let core (x : Fin (n+1)) := ¬∃ a j, 0 < j.val ∧ j.val < k ∧ P a j = x
   let kept (x : Fin (n+1)) := ¬∃ (a : Fin B) (j : Fin (k+1)),
-    a.val<m ∧ 0<j.val ∧ j.val<k ∧ Q a j=x
+    a.val < m ∧ 0 < j.val ∧ j.val < k ∧ Q a j=x
   have same (x) : kept x ↔ core x := by
     constructor
     · intro h ⟨a,j,hj,jk,eq⟩
