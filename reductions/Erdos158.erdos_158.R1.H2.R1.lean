@@ -3,9 +3,9 @@ import OMAReductions.R_Erdos158_erdos_158_R1
 /-!
 # Short monochromatic double sums in a putative counterexample to Erdős 158
 
-The parent reduction by @marcusbuffett (#20895) separates the classical Sidon case.
+The parent reduction (PR #20895) separates the classical Sidon case.
 The finite block identities and the annular Cauchy--Schwarz argument used below
-adapt @ppleskov's proof of the classical sibling (#27798). Erdős, Sárközy and Sós
+adapt the proof of the classical sibling (PR #27798). Erdős, Sárközy and Sós
 posed the general question in On sum sets of Sidon sets, I (1994), Problem 9.
 
 Assume that a set of nonnegative integers with at most two unordered
