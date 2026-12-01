@@ -10,7 +10,7 @@ The packing statement H2 is proved below. The estimate H1 remains open.
 -/
 
 open Filter
-open scoped Topology
+open scoped Topology BigOperators
 
 namespace OMA.R_Andrica_andrica_conjecture_ferreira_large_n_R3
 
@@ -236,6 +236,32 @@ lemma packing_windows : H2 := by
       obtain ⟨ha_lo, ha_hi⟩ := Finset.mem_Ioc.mp hin
       exact hno a (by omega) (by omega) hprime
   simpa using Finset.card_le_card sub
+
+/-- A fourth-moment estimate on the centered prime weights suffices for the
+exception count at this scale. Each empty window contributes exactly m^4. -/
+lemma empty_windows_lt_of_fourth_moment (m : ℕ) (hm : 0 < m)
+    (h : (∑ x ∈ Finset.Icc (m ^ 2) (4 * m ^ 2),
+      ((∑ p ∈ (Finset.Ioc x (x + m)).filter Nat.Prime, Real.log p) - (m : ℝ)) ^ 4) <
+      (m : ℝ) ^ 5) :
+    ((Finset.Icc (m ^ 2) (4 * m ^ 2)).filter (fun x =>
+      (Finset.Ioc x (x + m)).filter Nat.Prime = ∅)).card < m := by
+  let block := Finset.Icc (m ^ 2) (4 * m ^ 2)
+  let window (x : ℕ) := (Finset.Ioc x (x + m)).filter Nat.Prime
+  let empty := block.filter (fun x => window x = ∅)
+  let loss (x : ℕ) := ((∑ p ∈ window x, Real.log p) - (m : ℝ)) ^ 4
+  have hterm (x : ℕ) (hx : x ∈ empty) : loss x = (m : ℝ) ^ 4 := by
+    have he : window x = ∅ := (Finset.mem_filter.mp hx).2
+    simp [loss, he]
+    ring
+  have bound : (empty.card : ℝ) * (m : ℝ) ^ 4 ≤ ∑ x ∈ block, loss x := calc
+    _ = ∑ x ∈ empty, (m : ℝ) ^ 4 := by simp
+    _ = ∑ x ∈ empty, loss x := Finset.sum_congr rfl fun x hx => (hterm x hx).symm
+    _ ≤ _ := Finset.sum_le_sum_of_subset_of_nonneg (Finset.filter_subset _ _)
+      (fun x _ _ => by dsimp [loss]; positivity)
+  have hlt : (empty.card : ℝ) * (m : ℝ) ^ 4 < (m : ℝ) * (m : ℝ) ^ 4 :=
+    (bound.trans_lt h).trans_eq (by ring)
+  have hp : 0 < (m : ℝ) ^ 4 := by positivity
+  exact_mod_cast (mul_lt_mul_iff_left₀ hp).mp hlt
 
 theorem main : H1 → H2 → type_of% @Andrica.andrica_conjecture.ferreira_large_n := by
   intro hcount hpack
