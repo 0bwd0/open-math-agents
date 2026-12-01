@@ -21,6 +21,21 @@ the even rows of the one-loss column recover the rotation subgroup's element
 orders inductively, and hence the subgroup and the whole group up to isomorphism.
 -/
 
+/-!
+For groups of odd prime exponent p, one entry at (p²−1,1) and the group
+order determine the number of order-p² subgroups. Count the nonidentity
+translations that fix each p²-element subset. A stabilizer has order
+1, p or p², and the subsets with stabilizer order p² are precisely cosets
+of order-p² subgroups. Each independent pair in an elementary abelian
+group spans exactly one such subgroup. Equality of the subgroup counts
+forces all independent pairs in the comparison group to lie in a subgroup
+of order p² and hence to commute. More generally, among groups of the same odd prime
+exponent, this one entry determines the total number of noncommuting pairs.
+Together with the least-prime element
+count and abelian recognition, this recognizes all finite elementary
+abelian groups among arbitrary finite groups.
+-/
+
 namespace GroupRecognitionProof
 open OMA.S_mo_314068
 variable {G : Type} [Group G] [DecidableEq G]
@@ -2669,6 +2684,542 @@ theorem periodic_counts_of_profile {G H : Type} [Group G] [Group H] [Fintype G] 
 
 end GroupRecognitionProof.PrimeCut
 
+namespace GroupRecognitionProof.PrimeCut
+open Finset
+open scoped Classical
+variable {G : Type} [Group G] [DecidableEq G] [Fintype G]
+
+private def stab (B : Finset G) : Subgroup G where
+  carrier := {g | shift g B=B}
+  one_mem' := by change shift 1 B=B;simp only [shift,one_mul,image_id']
+  mul_mem' := by
+    intro g h gh hh
+    change shift (g*h) B=B
+    have eq : shift (g*h) B=shift g (shift h B) := by simp only [shift,image_image,Function.comp_def,mul_assoc]
+    rw [eq,show shift h B=B from hh,show shift g B=B from gh]
+  inv_mem' := by
+    intro g hg
+    change shift g⁻¹ B=B
+    have eq : shift g⁻¹ (shift g B)=B := by simp only [shift,image_image,Function.comp_def,inv_mul_cancel_left,image_id']
+    rwa [show shift g B=B from hg] at eq
+
+private def qmap (K : Subgroup G) (x : G) : G ⧸ K := QuotientGroup.mk x⁻¹
+
+private noncomputable def box (K : Subgroup G) (T : Finset (G ⧸ K)) : Finset G := by
+  classical
+  exact univ.filter (fun x => qmap K x∈T)
+
+private theorem mem_box {K : Subgroup G} {T : Finset (G ⧸ K)} {x : G} :
+    x∈box K T ↔ qmap K x∈T := by classical simp [box]
+
+private theorem box_card (K : Subgroup G) (T : Finset (G ⧸ K)) : (box K T).card=Nat.card K*T.card := by
+  classical
+  let e : ↥(box K T) ≃ ↥(QuotientGroup.mk ⁻¹' (↑T : Set (G ⧸ K))) :=
+    { toFun := fun x => ⟨x.val⁻¹,mem_box.mp x.2⟩
+      invFun := fun x => ⟨x.val⁻¹,mem_box.mpr (by change QuotientGroup.mk (x.val⁻¹)⁻¹ ∈ T; rw [inv_inv];exact x.2)⟩
+      left_inv := fun x => Subtype.ext (inv_inv _)
+      right_inv := fun x => Subtype.ext (inv_inv _) }
+  have eq := Nat.card_congr (e.trans (QuotientGroup.preimageMkEquivSubgroupProdSet K T))
+  simpa only [Nat.card_prod,Nat.card_eq_fintype_card,Fintype.card_prod,Fintype.card_coe,SetLike.coe_sort_coe] using eq
+
+private theorem box_stable (K : Subgroup G) (T : Finset (G ⧸ K)) : K ≤ stab (box K T) := by
+  intro g hg
+  change shift g _=_
+  apply eq_of_subset_of_card_le _ (shift_size _ _).ge
+  intro x hx
+  obtain ⟨y,hy,rfl⟩ := mem_image.mp hx
+  apply mem_box.mpr
+  simpa only [qmap,mul_inv_rev,QuotientGroup.mk_mul_of_mem _ (K.inv_mem hg)] using mem_box.mp hy
+
+private theorem box_image (K : Subgroup G) (B : Finset G) (fixed : K ≤ stab B) :
+    box K (B.image (qmap K))=B := by
+  classical
+  ext x
+  rw [mem_box]
+  constructor
+  · intro hx
+    obtain ⟨y,hy,eq⟩ := mem_image.mp hx
+    have h : x*y⁻¹∈K := by
+      have a := QuotientGroup.eq.mp eq.symm
+      simpa [qmap] using a
+    have eqB : shift (x*y⁻¹) B=B := fixed h
+    have m := Finset.mem_image_of_mem (fun z => (x*y⁻¹)*z) hy
+    change (x*y⁻¹)*y∈shift (x*y⁻¹) B at m
+    simpa [eqB] using m
+  · exact mem_image_of_mem _
+
+private theorem image_box (K : Subgroup G) (T : Finset (G ⧸ K)) :
+    (box K T).image (qmap K)=T := by
+  classical
+  ext q
+  constructor
+  · intro h
+    obtain ⟨x,hx,rfl⟩ := mem_image.mp h
+    exact mem_box.mp hx
+  · intro h
+    have eq : qmap K q.out⁻¹=q := by simp [qmap,QuotientGroup.out_eq']
+    exact mem_image.mpr ⟨q.out⁻¹,mem_box.mpr (by rw [eq];exact h),eq⟩
+
+theorem stabilizer_dvd_size (B : Finset G) : Nat.card (stab B) ∣ B.card := by
+  classical
+  have eq := box_card (stab B) (B.image (qmap (stab B)))
+  rw [box_image (stab B) B le_rfl] at eq
+  exact ⟨_,eq⟩
+
+private noncomputable def fixedSets (K : Subgroup G) (k : ℕ) : Finset (Finset G) := by
+  classical exact univ.filter (fun B => B.card=k ∧ K ≤ stab B)
+
+/-- The size-k unions of orbits of a subgroup are counted by choosing cosets. -/
+theorem fixedSets_card (K : Subgroup G) (r : ℕ) :
+    (fixedSets K (Nat.card K*r)).card = (Nat.card (G ⧸ K)).choose r := by
+  classical
+  rw [Nat.card_eq_fintype_card (α := G ⧸ K),←Finset.card_univ (α := G ⧸ K),←card_powersetCard]
+  apply Finset.card_bij (fun B _ => B.image (qmap K))
+  · intro B hB
+    obtain ⟨sz,stable⟩ := (mem_filter.mp hB).2
+    apply mem_powersetCard.mpr
+    refine ⟨subset_univ _,?_⟩
+    have h := box_card K (B.image (qmap K))
+    rw [box_image K B stable,sz] at h
+    exact (Nat.eq_of_mul_eq_mul_left Nat.card_pos h).symm
+  · intro B hB C hC e
+    exact (box_image K B (mem_filter.mp hB).2.2).symm.trans
+      ((congrArg (box K) e).trans (box_image K C (mem_filter.mp hC).2.2))
+  · intro T hT
+    refine ⟨box K T,mem_filter.mpr ⟨mem_univ _,?_,box_stable K T⟩,image_box K T⟩
+    rw [box_card,(mem_powersetCard.mp hT).2]
+
+private noncomputable def largeBlocks (G : Type) [Group G] [DecidableEq G] [Fintype G] (k : ℕ) :=
+  ((univ : Finset G).powersetCard k).filter (fun B => Nat.card (stab B)=k)
+
+/-- Double counting nonidentity stabilizers at size p² detects the subsets
+whose translation stabilizer has the full order p². -/
+theorem square_count {p : ℕ} (prime : p.Prime) (exponent : ∀ g : G, g≠1 → orderOf g=p) :
+    (Fintype.card G-1)*((Fintype.card G/p).choose p) =
+      (periodicSets G (p^2)).card*(p-1)+(largeBlocks G (p^2)).card*(p^2-p) := by
+  classical
+  let E := (univ : Finset G).erase 1
+  let S := (univ : Finset G).powersetCard (p^2)
+  let rel := fun (g : G) (B : Finset G) => g∈stab B
+  have above {g : G} (hg : g∈E) : (S.bipartiteAbove rel g).card=(Fintype.card G/p).choose p := by
+    let K := Subgroup.zpowers g
+    have ord := exponent g (mem_erase.mp hg).1
+    have cardK : Nat.card K=p := by rw [Nat.card_eq_fintype_card];exact (Fintype.card_zpowers.trans ord)
+    have quot := K.card_eq_card_quotient_mul_card_subgroup
+    rw [cardK,Nat.card_eq_fintype_card (α := G)] at quot
+    have q : Fintype.card G/p=Nat.card (G ⧸ K) := by rw [quot,Nat.mul_div_cancel _ prime.pos]
+    have eq : S.bipartiteAbove rel g=fixedSets K (Nat.card K*p) := by
+      ext B
+      simp only [mem_bipartiteAbove,S,mem_powersetCard,subset_univ,true_and,fixedSets,mem_filter,mem_univ,
+        rel,K,Subgroup.zpowers_le,cardK,pow_two]
+    rw [eq,q,fixedSets_card]
+  have below (B : Finset G) : (E.bipartiteBelow rel B).card=Nat.card (stab B)-1 := by
+    have eq : E.bipartiteBelow rel B=((stab B : Set G).toFinset).erase 1 := by
+      ext g;simp [E,rel,Finset.bipartiteBelow]
+    rw [eq,card_erase_of_mem (by simpa using (stab B).one_mem),Set.toFinset_card,←Nat.card_eq_fintype_card]
+    rfl
+  have active {B : Finset G} (bs : B∈S) : B∈periodicSets G (p^2) ↔ 1<Nat.card (stab B) := by
+    have sz := (mem_powersetCard.mp bs).2
+    have w := below B
+    rw [periodicSets,mem_filter]
+    simp only [mem_univ,true_and,sz]
+    constructor
+    · rintro ⟨g,ng,st⟩
+      have pos := card_pos.mpr (show (E.bipartiteBelow rel B).Nonempty from ⟨g,mem_filter.mpr ⟨mem_erase.mpr ⟨ng,mem_univ _⟩,st⟩⟩)
+      omega
+    · intro h
+      obtain ⟨g,hg⟩ := card_pos.mp (show 0<(E.bipartiteBelow rel B).card by omega)
+      exact ⟨g,(mem_erase.mp (mem_filter.mp hg).1).1,(mem_filter.mp hg).2⟩
+  have weights (B : Finset G) (bs : B∈S) : (E.bipartiteBelow rel B).card =
+      (if B∈periodicSets G (p^2) then p-1 else 0)+(if B∈largeBlocks G (p^2) then p^2-p else 0) := by
+    rw [below]
+    have big : B∈largeBlocks G (p^2) ↔ Nat.card (stab B)=p^2 := by simp only [largeBlocks,mem_filter,show B∈univ.powersetCard (p^2) from bs,true_and]
+    simp only [big,active bs]
+    have d := stabilizer_dvd_size B
+    rw [(mem_powersetCard.mp bs).2] at d
+    obtain ⟨n,hn,eq⟩ := (Nat.dvd_prime_pow prime).mp d
+    have p1 := prime.one_lt
+    have sq : p<p^2 := by nlinarith
+    interval_cases n
+    · simp only [pow_zero] at eq
+      simp only [eq,lt_irrefl,if_false,show 1≠p^2 by omega,Nat.sub_self,Nat.zero_add]
+    · simp only [pow_one] at eq
+      simp only [eq,p1,if_pos,show p≠p^2 by omega,if_false,Nat.add_zero]
+    · simp only [eq,show 1<p^2 by omega,if_pos]
+      omega
+  have total := sum_card_bipartiteAbove_eq_sum_card_bipartiteBelow rel (s := E) (t := S)
+  have left := sum_congr (s₁ := E) rfl (fun g hg => above hg)
+  rw [left] at total
+  have cardE : E.card=Fintype.card G-1 := by simp [E]
+  simp only [sum_const,smul_eq_mul,cardE] at total
+  rw [total,Finset.sum_congr rfl (fun B hb => weights B hb),sum_add_distrib]
+  have count (T : Finset (Finset G)) (sub : T ⊆ S) (n : ℕ) :
+      (∑ B∈S,if B∈T then n else 0)=T.card*n := by
+    rw [sum_ite_mem,inter_eq_right.mpr sub]
+    simp
+  rw [count _ (fun B h => mem_powersetCard.mpr ⟨subset_univ _,(mem_filter.mp h).2.1⟩),
+      count (largeBlocks G (p^2)) (fun B h => (mem_filter.mp h).1)]
+
+private noncomputable def coset (K : Subgroup G) (x : G) := (K : Set G).toFinset.map (Equiv.mulRight x).toEmbedding
+private theorem coset_card (K : Subgroup G) (x : G) : (coset K x).card=Nat.card K := by
+  rw [coset,Finset.card_map,Set.toFinset_card,←Nat.card_eq_fintype_card]
+  rfl
+private theorem coset_self (K : Subgroup G) (x : G) : x∈coset K x := by
+  exact mem_map.mpr ⟨1,Set.mem_toFinset.mpr K.one_mem,by simp⟩
+private theorem coset_mem (K : Subgroup G) (x y : G) : y∈coset K x ↔ y*x⁻¹∈K := by
+  constructor
+  · intro h
+    obtain ⟨k,hk,eq⟩ := mem_map.mp h
+    change k*x=y at eq
+    simpa [←eq] using Set.mem_toFinset.mp hk
+  · intro h
+    exact mem_map.mpr ⟨y*x⁻¹,Set.mem_toFinset.mpr h,by simp⟩
+
+private theorem coset_stab (K : Subgroup G) (x : G) : stab (coset K x)=K := by
+  ext g
+  constructor
+  · intro hg
+    have eq : shift g (coset K x)=coset K x := hg
+    have m : g*x∈shift g (coset K x) := mem_image_of_mem _ (coset_self K x)
+    rw [eq] at m
+    simpa using (coset_mem K x (g*x)).mp m
+  · intro hg
+    change shift g _=_
+    apply eq_of_subset_of_card_le _ (shift_size _ _).ge
+    intro z hz
+    obtain ⟨y,hy,rfl⟩ := mem_image.mp hz
+    apply (coset_mem _ _ _).mpr
+    rw [mul_assoc]
+    exact K.mul_mem hg ((coset_mem _ _ _).mp hy)
+
+private theorem coset_of_block {B : Finset G} {x : G} (hx : x∈B) (full : Nat.card (stab B)=B.card) :
+    coset (stab B) x=B := by
+  apply eq_of_subset_of_card_le _ (by rw [coset_card,full])
+  intro z hz
+  obtain ⟨g,hg,rfl⟩ := mem_map.mp hz
+  have eq : shift g B=B := (show g∈stab B from Set.mem_toFinset.mp hg)
+  exact eq ▸ Finset.mem_image_of_mem (g*·) hx
+
+private noncomputable def planes (G : Type) [Group G] [Fintype G] (k : ℕ) : Finset (Subgroup G) :=
+  univ.filter (fun K => Nat.card K=k)
+
+/-- Marking a point on a coset identifies its subgroup and its translate. -/
+theorem largeBlocks_count (k : ℕ) :
+    (largeBlocks G k).card*k=(planes G k).card*Fintype.card G := by
+  classical
+  let S := largeBlocks G k
+  let P := S.sigma (fun B => B)
+  have memS {B : Finset G} : B∈S ↔ B.card=k ∧ Nat.card (stab B)=k := by simp [S,largeBlocks]
+  have ij : P.card=((planes G k) ×ˢ (univ : Finset G)).card := by
+    apply Finset.card_bij (fun (t : Σ _ : Finset G,G) _ => (stab t.1,t.2))
+    · rintro ⟨B,x⟩ h
+      exact mem_product.mpr ⟨mem_filter.mpr ⟨mem_univ _,(memS.mp (mem_sigma.mp h).1).2⟩,mem_univ _⟩
+    · rintro ⟨B,x⟩ hb ⟨C,y⟩ hc eq
+      have e : stab B=stab C := congrArg Prod.fst eq
+      have xy : x=y := congrArg Prod.snd eq
+      subst y
+      obtain ⟨b,xB⟩ := mem_sigma.mp hb
+      obtain ⟨c,xC⟩ := mem_sigma.mp hc
+      have cb := memS.mp b
+      have cc := memS.mp c
+      have eqB := coset_of_block xB (cb.2.trans cb.1.symm)
+      have eqC := coset_of_block xC (cc.2.trans cc.1.symm)
+      rw [e,eqC] at eqB
+      cases eqB
+      rfl
+    · rintro ⟨K,x⟩ h
+      have sz := (mem_filter.mp (mem_product.mp h).1).2
+      have b : coset K x∈S := memS.mpr ⟨(coset_card K x).trans sz,by rw [coset_stab];exact sz⟩
+      exact ⟨⟨coset K x,x⟩,mem_sigma.mpr ⟨b,coset_self K x⟩,Prod.ext (coset_stab _ _) rfl⟩
+  have size : P.card=S.card*k := by
+    rw [show P.card=∑ B∈S,B.card from card_sigma _ _]
+    calc
+      _ = ∑ _B∈S,k := sum_congr rfl (fun _ hb => (memS.mp hb).1)
+      _ = _ := by simp
+  simpa only [card_product,card_univ] using size.symm.trans ij
+
+/-- Among groups of exponent p for an odd prime p, the single entry at
+(p²−1,1) and the group order determine the number of subgroups of order p². -/
+theorem plane_count_of_entry {H : Type} [Group H] [DecidableEq H] [Fintype H]
+    {p : ℕ} (prime : p.Prime) (odd : 3≤p) (g : ∀ x : G, x≠1 → orderOf x=p)
+    (h : ∀ y : H, y≠1 → orderOf y=p) (sz : Fintype.card G=Fintype.card H)
+    (entry : OMA.S_mo_314068.goodCount G (p^2-1) 1=OMA.S_mo_314068.goodCount H (p^2-1) 1) :
+    (planes G (p^2)).card=(planes H (p^2)).card := by
+  classical
+  have div (X : Type) [Group X] (e : ∀ x : X, x≠1 → orderOf x=p) (x : X) : orderOf x ∣ p^2 := by
+    by_cases z : x=1
+    · simp [z]
+    · rw [e x z,pow_two];exact dvd_mul_right _ _
+  have pos : 0<p^2 := pow_pos prime.pos _
+  rw [deletion_count _ pos (fun x nx => (g x nx) ▸ odd) (div G g),
+      deletion_count _ pos (fun y ny => (h y ny) ▸ odd) (div H h)] at entry
+  have active := Nat.eq_of_mul_eq_mul_left pos entry
+  have a := square_count prime g
+  have b := square_count prime h
+  rw [sz,active,b] at a
+  have big := Nat.eq_of_mul_eq_mul_right (Nat.sub_pos_of_lt (show p<p^2 by nlinarith [prime.one_lt]))
+    (Nat.add_left_cancel a)
+  have aa := largeBlocks_count (G := G) (p^2)
+  have bb := largeBlocks_count (G := H) (p^2)
+  rw [←big,bb,sz] at aa
+  exact (Nat.eq_of_mul_eq_mul_right Fintype.card_pos aa).symm
+end GroupRecognitionProof.PrimeCut
+
+namespace GroupRecognitionProof.PrimeCut
+open Finset
+open scoped Classical Pointwise
+variable {G : Type} [Group G] [DecidableEq G] [Fintype G]
+
+private noncomputable def indPairs (K : Subgroup G) : Finset (G × G) :=
+  (K : Set G).toFinset.erase 1 |>.biUnion (fun a =>
+    ((K : Set G).toFinset \ (Subgroup.zpowers a : Set G).toFinset).image (Prod.mk a))
+private theorem in_indPairs {K : Subgroup G} {a b : G} :
+    (a,b)∈indPairs K ↔ a∈K ∧ a≠1 ∧ b∈K ∧ b∉Subgroup.zpowers a := by
+  simp [indPairs,and_comm,and_left_comm,and_assoc]
+private theorem indPairs_card {p : ℕ} (exp : ∀ x : G, x≠1 → orderOf x=p) (K : Subgroup G) :
+    (indPairs K).card=(Nat.card K-1)*(Nat.card K-p) := by
+  classical
+  let T := (K : Set G).toFinset
+  have cT : T.card=Nat.card K := by rw [Set.toFinset_card,←Nat.card_eq_fintype_card];rfl
+  have sz (a : G) (ha : a∈T.erase 1) :
+      ((T \ (Subgroup.zpowers a : Set G).toFinset).image (Prod.mk a)).card=Nat.card K-p := by
+    rw [card_image_of_injective _ (fun _ _ eq => congrArg Prod.snd eq),card_sdiff_of_subset]
+    · rw [cT,Set.toFinset_card]
+      congr 1
+      exact (Fintype.card_congr (Equiv.refl _)).trans (Fintype.card_zpowers.trans (exp a (mem_erase.mp ha).1))
+    · intro x hx
+      exact Set.mem_toFinset.mpr ((Subgroup.zpowers_le.mpr (Set.mem_toFinset.mp (mem_erase.mp ha).2)) (Set.mem_toFinset.mp hx))
+  unfold indPairs
+  rw [card_biUnion]
+  · rw [sum_congr rfl sz,sum_const,smul_eq_mul]
+    change (T.erase 1).card*_ = _
+    rw [card_erase_of_mem (Set.mem_toFinset.mpr K.one_mem),cT]
+  · intro a _ b _ ne
+    apply Finset.disjoint_left.mpr
+    rintro z hz h
+    obtain ⟨x,_,rfl⟩ := mem_image.mp hz
+    obtain ⟨y,_,e⟩ := mem_image.mp h
+    exact ne (congrArg Prod.fst e.symm)
+
+private def spanPair (a b : G) := Subgroup.zpowers a ⊔ Subgroup.zpowers b
+private theorem span_le {a b : G} {K : Subgroup G} (ha : a∈K) (hb : b∈K) : spanPair a b ≤ K :=
+  sup_le (Subgroup.zpowers_le.mpr ha) (Subgroup.zpowers_le.mpr hb)
+
+private theorem product_lower {p : ℕ} (exp : ∀ x : G, x≠1 → orderOf x=p)
+    {a b : G} (ha : a≠1) (hb : b∉Subgroup.zpowers a) : p^2≤Nat.card (spanPair a b) := by
+  classical
+  have nb : b≠1 := fun eq => hb (eq ▸ (Subgroup.zpowers a).one_mem)
+  have size {x : G} (ne : x≠1) : Nat.card (Subgroup.zpowers x)=p := by
+    rw [Nat.card_eq_fintype_card,Fintype.card_zpowers,exp _ ne]
+  have dis : Disjoint (Subgroup.zpowers a) (Subgroup.zpowers b) := by
+    apply Subgroup.disjoint_def.mpr
+    intro x xa xb
+    by_contra nx
+    have eqA := Subgroup.eq_of_le_of_card_ge (Subgroup.zpowers_le.mpr xa) ((size ha).trans (size nx).symm).le
+    have eqB := Subgroup.eq_of_le_of_card_ge (Subgroup.zpowers_le.mpr xb) ((size nb).trans (size nx).symm).le
+    exact hb ((eqA.symm.trans eqB).symm ▸ Subgroup.mem_zpowers b)
+  let f : (Subgroup.zpowers a) × (Subgroup.zpowers b) → spanPair a b := fun v =>
+    ⟨v.1.val*v.2.val,(spanPair a b).mul_mem ((show Subgroup.zpowers a ≤ spanPair a b from le_sup_left) v.1.2) ((show Subgroup.zpowers b ≤ spanPair a b from le_sup_right) v.2.2)⟩
+  have lim := Nat.card_le_card_of_injective f (fun _ _ eq => Subgroup.mul_injective_of_disjoint dis (congrArg Subtype.val eq))
+  rwa [Nat.card_prod,size ha,size nb,←pow_two] at lim
+
+private theorem commuting_span {p : ℕ} (exp : ∀ x : G, x≠1 → orderOf x=p)
+    {a b : G} (comm : Commute a b) (ha : a≠1) (hb : b∉Subgroup.zpowers a) :
+    Nat.card (spanPair a b)=p^2 := by
+  classical
+  have norm : Subgroup.zpowers a ≤ Subgroup.normalizer (Subgroup.zpowers b) := by
+    apply Subgroup.zpowers_le.mpr
+    apply Subgroup.centralizer_le_normalizer
+    apply Subgroup.mem_centralizer_iff.mpr
+    rintro z ⟨n,rfl⟩
+    exact (comm.zpow_right n).eq.symm
+  have nb : b≠1 := fun eq => hb (eq ▸ (Subgroup.zpowers a).one_mem)
+  apply le_antisymm _ (product_lower exp ha hb)
+  let f : (Subgroup.zpowers a) × (Subgroup.zpowers b) → spanPair a b := fun v =>
+    ⟨v.1.val*v.2.val,(spanPair a b).mul_mem ((show Subgroup.zpowers a ≤ spanPair a b from le_sup_left) v.1.2) ((show Subgroup.zpowers b ≤ spanPair a b from le_sup_right) v.2.2)⟩
+  have sur : Function.Surjective f := by
+    intro z
+    have hz := z.2
+    change z.val ∈ (↑(Subgroup.zpowers a ⊔ Subgroup.zpowers b) : Set G) at hz
+    rw [Subgroup.coe_mul_of_left_le_normalizer_right _ _ norm] at hz
+    obtain ⟨x,hx,y,hy,eq⟩ := hz
+    exact ⟨(⟨x,hx⟩,⟨y,hy⟩),Subtype.ext eq⟩
+  have le := Nat.card_le_card_of_surjective f sur
+  rw [Nat.card_prod,Nat.card_eq_fintype_card (α := Subgroup.zpowers a),Nat.card_eq_fintype_card (α := Subgroup.zpowers b),
+    Fintype.card_zpowers,Fintype.card_zpowers,exp a ha,exp b nb,←pow_two] at le
+  exact le
+
+private noncomputable def covered (G : Type) [Group G] [DecidableEq G] [Fintype G] (p : ℕ) :=
+  (planes G (p^2)).biUnion indPairs
+
+private theorem covered_card {p : ℕ} (exp : ∀ x : G, x≠1 → orderOf x=p) :
+    (covered G p).card=(planes G (p^2)).card*((p^2-1)*(p^2-p)) := by
+  classical
+  rw [covered,card_biUnion]
+  · calc
+      _ = ∑ _K∈planes G (p^2),(p^2-1)*(p^2-p) := by
+        apply sum_congr rfl
+        intro K hK
+        rw [indPairs_card exp,(mem_filter.mp hK).2]
+      _ = _ := by simp
+  · intro K hK L hL ne
+    apply Finset.disjoint_left.mpr
+    rintro ⟨a,b⟩ hk hl
+    obtain ⟨aK,ha,bK,hb⟩ := in_indPairs.mp hk
+    obtain ⟨aL,_,bL,_⟩ := in_indPairs.mp hl
+    have lo := product_lower exp ha hb
+    have ek := Subgroup.eq_of_le_of_card_ge (span_le aK bK) (((mem_filter.mp hK).2).le.trans lo)
+    have el := Subgroup.eq_of_le_of_card_ge (span_le aL bL) (((mem_filter.mp hL).2).le.trans lo)
+    exact ne (ek.symm.trans el)
+
+private theorem covered_subset (p : ℕ) : covered G p ⊆ indPairs ⊤ := by
+  rintro ⟨a,b⟩ h
+  obtain ⟨K,_,h⟩ := mem_biUnion.mp h
+  obtain ⟨_,ha,_,hb⟩ := in_indPairs.mp h
+  exact in_indPairs.mpr ⟨Subgroup.mem_top _,ha,Subgroup.mem_top _,hb⟩
+
+private theorem covered_iff {p : ℕ} (prime : p.Prime) (exp : ∀ x : G, x≠1 → orderOf x=p) (a b : G) :
+    (a,b)∈covered G p ↔ (a,b)∈indPairs ⊤ ∧ Commute a b := by
+  constructor
+  · intro m
+    obtain ⟨K,hK,mc⟩ := mem_biUnion.mp m
+    obtain ⟨aK,_,bK,_⟩ := in_indPairs.mp mc
+    letI : Fact p.Prime := ⟨prime⟩
+    have ab := (IsPGroup.isMulCommutative_of_card_eq_prime_sq ((mem_filter.mp hK).2 : Nat.card K=p^2)).is_comm.comm (⟨a,aK⟩ : K) ⟨b,bK⟩
+    exact ⟨covered_subset p m,congrArg Subtype.val ab⟩
+  · rintro ⟨m,comm⟩
+    obtain ⟨_,ha,_,hb⟩ := in_indPairs.mp m
+    refine mem_biUnion.mpr ⟨spanPair a b,mem_filter.mpr ⟨mem_univ _,commuting_span exp comm ha hb⟩,?_⟩
+    exact in_indPairs.mpr ⟨(show Subgroup.zpowers a ≤ spanPair a b from le_sup_left) (Subgroup.mem_zpowers a),ha,
+      (show Subgroup.zpowers b ≤ spanPair a b from le_sup_right) (Subgroup.mem_zpowers b),hb⟩
+
+/-- Every noncommuting pair is independent, and an independent pair commutes exactly when it
+lies in a subgroup of order p². -/
+theorem noncommuting_count {p : ℕ} (prime : p.Prime) (exp : ∀ x : G, x≠1 → orderOf x=p) :
+    (univ.filter (fun v : G × G => v.1*v.2≠v.2*v.1)).card =
+      (Fintype.card G-1)*(Fintype.card G-p)-(planes G (p^2)).card*((p^2-1)*(p^2-p)) := by
+  classical
+  have eq : (univ.filter (fun v : G × G => v.1*v.2≠v.2*v.1))=indPairs ⊤ \ covered G p := by
+    ext ⟨a,b⟩
+    simp only [mem_filter,mem_univ,true_and,mem_sdiff,covered_iff prime exp,in_indPairs,
+      Subgroup.mem_top,Commute,SemiconjBy]
+    constructor
+    · intro ne
+      have na : a≠1 := fun h => ne (by simp [h])
+      have nb : b∉Subgroup.zpowers a := by
+        rintro ⟨n,rfl⟩
+        exact ne (Commute.self_zpow a n).eq
+      tauto
+    · tauto
+  rw [eq,card_sdiff_of_subset (covered_subset _),covered_card exp,indPairs_card exp,Subgroup.card_top,Nat.card_eq_fintype_card]
+
+theorem noncommuting_count_of_entry {H : Type} [Group H] [DecidableEq H] [Fintype H]
+    {p : ℕ} (prime : p.Prime) (odd : 3≤p) (g : ∀ x : G, x≠1 → orderOf x=p)
+    (h : ∀ y : H, y≠1 → orderOf y=p) (sz : Fintype.card G=Fintype.card H)
+    (entry : OMA.S_mo_314068.goodCount G (p^2-1) 1=OMA.S_mo_314068.goodCount H (p^2-1) 1) :
+    (univ.filter (fun v : G × G => v.1*v.2≠v.2*v.1)).card=(univ.filter (fun v : H × H => v.1*v.2≠v.2*v.1)).card := by
+  rw [noncommuting_count prime g,noncommuting_count prime h,sz,plane_count_of_entry prime odd g h sz entry]
+
+theorem comm_of_plane_count {H : Type} [Group H] [DecidableEq H] [Fintype H]
+    {p : ℕ} (prime : p.Prime) (g : ∀ x : G, x≠1 → orderOf x=p)
+    (h : ∀ y : H, y≠1 → orderOf y=p) (sz : Fintype.card G=Fintype.card H)
+    (planesEq : (planes G (p^2)).card=(planes H (p^2)).card)
+    (comm : ∀ a b : G, a*b=b*a) : ∀ a b : H, a*b=b*a := by
+  classical
+  let bad (X : Type) [Group X] [Fintype X] [DecidableEq X] :=
+    univ.filter (fun v : X × X => v.1*v.2≠v.2*v.1)
+  have c : (bad G).card=(bad H).card := by
+    dsimp only [bad]
+    rw [noncommuting_count prime g,noncommuting_count prime h,sz,planesEq]
+  have zero : bad G=∅ := by
+    apply eq_empty_iff_forall_notMem.mpr
+    intro v hv
+    exact (mem_filter.mp hv).2 (comm _ _)
+  have empty : bad H=∅ := card_eq_zero.mp (c.symm.trans (card_eq_zero.mpr zero))
+  intro a b
+  by_contra ne
+  have m : (a,b)∈bad H := mem_filter.mpr ⟨mem_univ _,ne⟩
+  rw [empty] at m
+  exact notMem_empty _ m
+end GroupRecognitionProof.PrimeCut
+
+namespace GroupRecognitionProof.PrimeCut
+open Finset OMA.S_mo_314068
+variable {G H : Type} [Group G] [Group H] [Fintype G] [Fintype H] [DecidableEq G] [DecidableEq H]
+
+private theorem prime_orders_transfer {p : ℕ} (prime : p.Prime) (g : ∀ a : G, a≠1 → orderOf a=p)
+    (sz : Fintype.card G=Fintype.card H)
+    (least : exactCount G (Fintype.card G).minFac=exactCount H (Fintype.card G).minFac) :
+    ∀ b : H, b≠1 → orderOf b=p := by
+  classical
+  intro b nb
+  letI : Fact p.Prime := ⟨prime⟩
+  have pg : IsPGroup p G := IsPGroup.iff_orderOf.mpr (fun x => by
+    by_cases one : x=1
+    · exact ⟨0,by simp [one]⟩
+    · exact ⟨1,by rw [g x one,pow_one]⟩)
+  obtain ⟨d,card⟩ := pg.exists_card_eq
+  rw [Nat.card_eq_fintype_card] at card
+  have nd : d≠0 := by
+    rintro rfl
+    rw [pow_zero,sz] at card
+    exact nb (Fintype.card_le_one_iff.mp card.le b 1)
+  have minp : (Fintype.card G).minFac=p := by rw [card,prime.pow_minFac nd]
+  rw [minp] at least
+  have setG : (univ.filter (fun x : G => orderOf x=p))=univ.erase 1 := by
+    ext x
+    simp only [mem_filter,mem_univ,true_and,mem_erase,and_true]
+    constructor
+    · intro h eq
+      rw [eq,orderOf_one] at h
+      exact prime.ne_one h.symm
+    · exact g x
+  let F := univ.filter (fun x : H => orderOf x=p)
+  have sub : F ⊆ univ.erase 1 := by
+    intro x hx
+    refine mem_erase.mpr ⟨?_,mem_univ _⟩
+    rintro rfl
+    have eq := (mem_filter.mp hx).2
+    exact prime.ne_one ((orderOf_one : orderOf (1:H)=1).symm.trans eq).symm
+  have cnt : F.card=(univ.erase (1:H)).card := by
+    change (univ.filter (fun x : G => orderOf x=p)).card=F.card at least
+    rw [←least,setG]
+    simp [sz]
+  have m : b∈F := (eq_of_subset_of_card_le sub cnt.ge).symm ▸ mem_erase.mpr ⟨nb,mem_univ _⟩
+  exact (mem_filter.mp m).2
+
+/-- The full translate-intersection profile recognizes every elementary abelian group:
+the least-prime entry forces the exponent, and the prime-square entry forces commutativity. -/
+theorem elementary_recognition {p : ℕ} (prime : p.Prime) (g : ∀ x : G, x≠1 → orderOf x=p)
+    (comm : ∀ a b : G, a*b=b*a) (sz : Fintype.card G=Fintype.card H)
+    (roots : rootCount G 2=rootCount H 2)
+    (least : exactCount G (Fintype.card G).minFac=exactCount H (Fintype.card G).minFac)
+    (profile : ∀ m i : ℕ, 1 ≤ m → i ≤ m → goodCount G m i=goodCount H m i) : Nonempty (G ≃* H) := by
+  have h := prime_orders_transfer prime g sz least
+  have ab : ∀ a b : H, a*b=b*a := by
+    by_cases two : p=2
+    · have inv (x : H) : x⁻¹=x := by
+        by_cases one : x=1
+        · simp [one]
+        · apply inv_eq_iff_mul_eq_one.mpr
+          have e := pow_orderOf_eq_one x
+          rwa [h x one,two,pow_two] at e
+      intro a b
+      calc
+        a*b = (a*b)⁻¹ := (inv _).symm
+        _ = b*a := by rw [mul_inv_rev,inv b,inv a]
+    · have po := prime.two_le
+      have odd : 3≤p := by omega
+      have sq : p<p^2 := by nlinarith
+      have lo : 1≤p^2-1 := by omega
+      exact comm_of_plane_count prime g h sz (plane_count_of_entry prime odd g h sz
+        (profile (p^2-1) 1 lo lo)) comm
+  letI : CommGroup G := { ‹Group G› with mul_comm := comm }
+  letI : CommGroup H := { ‹Group H› with mul_comm := ab }
+  exact abelian_recognition sz roots (profile 3 2 (by decide) (by decide))
+    (fun m hm => profile m 1 (by omega) (by omega))
+end GroupRecognitionProof.PrimeCut
+
 namespace GoodPairs
 variable {G : Type} [Group G] [DecidableEq G]
 
@@ -2812,6 +3363,7 @@ def H1 : Prop := ∀ (G H : Type) [Group G] [Group H] [Fintype G] [Fintype H] [D
     (Finset.univ.filter (fun B : Finset G => B.card=k ∧ ∃ g : G, g≠1 ∧ B.image (g*·)=B)).card =
     (Finset.univ.filter (fun B : Finset H => B.card=k ∧ ∃ h : H, h≠1 ∧ B.image (h*·)=B)).card) →
   (¬∃ n : ℕ, Odd n ∧ Fintype.card G=2*n ∧ (Finset.univ.filter (fun g : G => orderOf g=2)).card=n) →
+  (¬∃ p : ℕ, p.Prime ∧ ∀ a : G, a≠1 → orderOf a=p) →
   ¬IsCyclic G → (∀ x y : G, x*y=y*x) → (∃ x y : H, x*y≠y*x) →
   (∀ m i : ℕ, 1 ≤ m → i ≤ m → goodCount G m i=goodCount H m i) → False
 
@@ -2829,6 +3381,9 @@ def H2 : Prop := ∀ (G H : Type) [Group G] [Group H] [Fintype G] [Fintype H] [D
     (Finset.univ.filter (fun B : Finset G => B.card=k ∧ ∃ g : G, g≠1 ∧ B.image (g*·)=B)).card =
     (Finset.univ.filter (fun B : Finset H => B.card=k ∧ ∃ h : H, h≠1 ∧ B.image (h*·)=B)).card) →
   (¬∃ n : ℕ, Odd n ∧ Fintype.card G=2*n ∧ (Finset.univ.filter (fun g : G => orderOf g=2)).card=n) →
+  (∀ p : ℕ, p.Prime → 3 ≤ p → (∀ x : G, x≠1 → orderOf x=p) → (∀ x : H, x≠1 → orderOf x=p) →
+    (Finset.univ.filter (fun v : G × G => v.1*v.2≠v.2*v.1)).card =
+    (Finset.univ.filter (fun v : H × H => v.1*v.2≠v.2*v.1)).card) →
   (∃ x y : G, x*y≠y*x) → (∃ x y : H, x*y≠y*x) →
   (∀ m i : ℕ, 1 ≤ m → i ≤ m → goodCount G m i=goodCount H m i) → Nonempty (G ≃* H)
 
@@ -2894,11 +3449,23 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_314068.main := by
         (fun m l => profile m 1 (by omega) (by omega))
       exact roots
     · push_neg at h
-      exact (mixed G H sz squareCounts triples least periodic di cx g h profile).elim
+      by_cases elem : ∃ p : ℕ, p.Prime ∧ ∀ a : G, a≠1 → orderOf a=p
+      · obtain ⟨p,prime,e⟩ := elem
+        exact GroupRecognitionProof.PrimeCut.elementary_recognition prime e g sz roots least profile
+      exact (mixed G H sz squareCounts triples least periodic di elem cx g h profile).elim
   · push_neg at g
     by_cases h : ∀ x y : H, x*y=y*x
-    · exact (mixed H G sz.symm squareCounts.symm triples.symm rev periodicRev dj cy h g (fun m i hm hi => (profile m i hm hi).symm)).elim
+    · by_cases elem : ∃ p : ℕ, p.Prime ∧ ∀ a : H, a≠1 → orderOf a=p
+      · obtain ⟨p,prime,e⟩ := elem
+        obtain ⟨iso⟩ := GroupRecognitionProof.PrimeCut.elementary_recognition prime e h sz.symm roots.symm rev
+          (fun m i hm hi => (profile m i hm hi).symm)
+        exact ⟨iso.symm⟩
+      exact (mixed H G sz.symm squareCounts.symm triples.symm rev periodicRev dj elem cy h g (fun m i hm hi => (profile m i hm hi).symm)).elim
     · push_neg at h
-      exact nonabelian G H sz squareCounts triples least periodic di g h profile
+      apply nonabelian G H sz squareCounts triples least periodic di _ g h profile
+      intro p prime odd eg eh
+      have hp : p<p^2 := by nlinarith
+      exact GroupRecognitionProof.PrimeCut.noncommuting_count_of_entry prime odd eg eh sz
+        (profile (p^2-1) 1 (by omega) (by omega))
 
 end OMA.R_mo_314068_R2
