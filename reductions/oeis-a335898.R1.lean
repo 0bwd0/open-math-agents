@@ -56,16 +56,14 @@ private theorem read_at {i j : ℕ} (hi : i < j+3) : (pref j).getD i 0=a i := by
   · exact agree h (by omega)
   · exact (agree h hi).symm
 
-private def child (i : ℕ) := i/a i
 
-theorem recurrence (k : ℕ) : a (k+3)=a (child (k+2))+a (child (k+1)) := by
+theorem recurrence (k : ℕ) : a (k+3)=a (((k+2) / a (k+2)))+a (((k+1) / a (k+1))) := by
   rw [←read_at (j:=k+1) (by omega : k+3 < k+1+3),pref,
       List.getD_append_right _ _ _ _ (by rw [plen]),plen,Nat.sub_self]
   simp only [List.getD_cons_zero, Nat.reduceSubDiff]
   rw [read_at (by omega : k+2 < k+3),read_at (by omega : k+1 < k+3),
       read_at (by have := Nat.div_le_self (k+2) (a (k+2)); omega),
       read_at (by have := Nat.div_le_self (k+1) (a (k+1)); omega)]
-  rfl
 
 theorem basic (n : ℕ) : a n ≤ n ∧ (0 < n → 0 < a n) ∧ (3 ≤ n → 2 ≤ a n) := by
   induction n using Nat.strong_induction_on with
@@ -75,21 +73,21 @@ theorem basic (n : ℕ) : a n ≤ n ∧ (0 < n → 0 < a n) ∧ (3 ≤ n → 2 �
     obtain ⟨k,rfl⟩ : ∃ k, n=k+3 := ⟨n-3,by omega⟩
     have h1 := ih (k+2) (by omega)
     have h2 := ih (k+1) (by omega)
-    have c1 : 0 < child (k+2) := Nat.div_pos h1.1 (h1.2.1 (by omega))
-    have c2 : 0 < child (k+1) := Nat.div_pos h2.1 (h2.2.1 (by omega))
-    have l1 : child (k+2) ≤ (k+2)/2 := Nat.div_le_div_left (h1.2.2 (by omega)) (by decide)
-    have l2 : child (k+1) ≤ (k+1)/2 := Nat.div_le_div_left (h2.2.2 (by omega)) (by decide)
-    have b1 := ih (child (k+2)) (by omega)
-    have b2 := ih (child (k+1)) (by omega)
+    have c1 : 0 < ((k+2) / a (k+2)) := Nat.div_pos h1.1 (h1.2.1 (by omega))
+    have c2 : 0 < ((k+1) / a (k+1)) := Nat.div_pos h2.1 (h2.2.1 (by omega))
+    have l1 : ((k+2) / a (k+2)) ≤ (k+2)/2 := Nat.div_le_div_left (h1.2.2 (by omega)) (by decide)
+    have l2 : ((k+1) / a (k+1)) ≤ (k+1)/2 := Nat.div_le_div_left (h2.2.2 (by omega)) (by decide)
+    have b1 := ih (((k+2) / a (k+2))) (by omega)
+    have b2 := ih (((k+1) / a (k+1))) (by omega)
     have := b1.2.1 c1
     have := b2.2.1 c2
     rw [recurrence]
     exact ⟨by omega,by omega,by omega⟩
 
-theorem child_pos {j : ℕ} (h : 0 < j) : 0 < child j := Nat.div_pos (basic j).1 ((basic j).2.1 h)
+theorem child_pos {j : ℕ} (h : 0 < j) : 0 < (j / a j) := Nat.div_pos (basic j).1 ((basic j).2.1 h)
 
 theorem no_adjacent_twos {j : ℕ} (h : 6 ≤ j) (hj : a j=2) : 3 ≤ a (j+1) := by
-  have lo : 3 ≤ child j := by unfold child;rw [hj];omega
+  have lo : 3 ≤ (j / a j) := by rw [hj];omega
   obtain ⟨k,rfl⟩ : ∃ k,j=k+2 := ⟨j-2,by omega⟩
   rw [show k+2+1=k+3 by omega,recurrence]
   have := (basic _).2.2 lo
@@ -100,8 +98,8 @@ theorem no_adjacent_twos {j : ℕ} (h : 6 ≤ j) (hj : a j=2) : 3 ≤ a (j+1) :=
 theorem asymmetric_children {n : ℕ} (hn : 8 ≤ n) :
     ∃ u v : ℕ, 0 < u ∧ 0 < v ∧ 2*u ≤ n ∧ 3*v ≤ n ∧ a n=a u+a v := by
   obtain ⟨k,rfl⟩ : ∃ k,n=k+3 := ⟨n-3,by omega⟩
-  have ub (j m : ℕ) (h : m ≤ a j) : m*child j ≤ j :=
-    (Nat.mul_le_mul_right (child j) h).trans (Nat.mul_div_le j (a j))
+  have ub (j m : ℕ) (h : m ≤ a j) : m*(j / a j) ≤ j :=
+    (Nat.mul_le_mul_right ((j / a j)) h).trans (Nat.mul_div_le j (a j))
   have h1 := (basic (k+1)).2.2 (by omega)
   have h2 := (basic (k+2)).2.2 (by omega)
   have p1 := child_pos (by omega : 0 < k+1)
@@ -156,7 +154,7 @@ theorem sublinear (D : ℕ) : ∃ N : ℕ, ∀ n ≥ N, D*a n ≤ n := by
   have hbad := Nat.mul_lt_mul_of_pos_right bad (by positivity : 0 < 5^j)
   nlinarith only [lower,hcn,hub,hn,hbad]
 
-theorem child_escapes (D : ℕ) : ∃ N : ℕ, ∀ n ≥ N, D ≤ child n := by
+theorem child_escapes (D : ℕ) : ∃ N : ℕ, ∀ n ≥ N, D ≤ (n / a n) := by
   obtain ⟨N,H⟩ := sublinear D
   refine ⟨N+1, fun n hn => ?_⟩
   exact (Nat.le_div_iff_mul_le ((basic n).2.1 (by omega))).2 (H _ (by omega))
@@ -190,22 +188,22 @@ theorem subpower (k : ℕ) : ∃ C : ℕ, 0 < C ∧ ∀ n, 0 < n → (a n)^k ≤
       dsimp [C] at *
       omega
     obtain ⟨j,rfl⟩ : ∃ j,n=j+3 := ⟨n-3,by omega⟩
-    have bound (i : ℕ) (hi : M ≤ i) : 2^k*child i ≤ i :=
-      (Nat.mul_le_mul_right (child i) (H i hi)).trans (Nat.mul_div_le i (a i))
+    have bound (i : ℕ) (hi : M ≤ i) : 2^k*(i / a i) ≤ i :=
+      (Nat.mul_le_mul_right ((i / a i)) (H i hi)).trans (Nat.mul_div_le i (a i))
     have aux (i : ℕ) (hi : 0 < i) (hm : M ≤ i) (hlt : i < j+3) :
-        (2*a (child i))^k ≤ C*(j+3) := by
-      have less : child i < j+3 := (Nat.div_le_self ..).trans_lt hlt
-      have hchild := ih (child i) less (child_pos hi)
+        (2*a ((i / a i)))^k ≤ C*(j+3) := by
+      have less : (i / a i) < j+3 := (Nat.div_le_self ..).trans_lt hlt
+      have hchild := ih ((i / a i)) less (child_pos hi)
       rw [mul_pow]
       calc
-        2^k*a (child i)^k ≤ 2^k*(C*child i) := Nat.mul_le_mul_left _ hchild
-        _ = C*(2^k*child i) := by ring
+        2^k*a ((i / a i))^k ≤ 2^k*(C*(i / a i)) := Nat.mul_le_mul_left _ hchild
+        _ = C*(2^k*(i / a i)) := by ring
         _ ≤ C*(j+3) := Nat.mul_le_mul_left _ ((bound i hm).trans hlt.le)
     rw [recurrence]
-    rcases le_total (a (child (j+1))) (a (child (j+2))) with h|h
-    · exact (Nat.pow_le_pow_left (by omega : _ ≤ 2*a (child (j+2))) k).trans
+    rcases le_total (a (((j+1) / a (j+1)))) (a (((j+2) / a (j+2)))) with h|h
+    · exact (Nat.pow_le_pow_left (by omega : _ ≤ 2*a (((j+2) / a (j+2)))) k).trans
         (aux _ (by omega) (by omega) (by omega))
-    · exact (Nat.pow_le_pow_left (by omega : _ ≤ 2*a (child (j+1))) k).trans
+    · exact (Nat.pow_le_pow_left (by omega : _ ≤ 2*a (((j+1) / a (j+1)))) k).trans
         (aux _ (by omega) (by omega) (by omega))
 
 end BookerAlkan
@@ -221,10 +219,10 @@ theorem sharp_square (n : ℕ) : 11*(a n)^2 ≤ 16*n ∧ (14 ≤ n → 4 ≤ a n
     · interval_cases n <;> decide
     obtain ⟨j,rfl⟩ : ∃ j,n=j+3 := ⟨n-3,by omega⟩
     have aux (i : ℕ) (hi : 14 ≤ i) (hil : i < j+3) :
-        11*(2*a (child i))^2 ≤ 16*(j+3) ∧ 3 ≤ child i := by
+        11*(2*a ((i / a i)))^2 ≤ 16*(j+3) ∧ 3 ≤ (i / a i) := by
       obtain ⟨hpow,hfour⟩ := ih i hil
-      have hu := (Nat.mul_le_mul_right (child i) (hfour hi)).trans (Nat.mul_div_le i (a i))
-      have hloc := (ih (child i) ((Nat.div_le_self ..).trans_lt hil)).1
+      have hu := (Nat.mul_le_mul_right ((i / a i)) (hfour hi)).trans (Nat.mul_div_le i (a i))
+      have hloc := (ih ((i / a i)) ((Nat.div_le_self ..).trans_lt hil)).1
       constructor
       · nlinarith only [hu,hloc,hil.le]
       · apply (Nat.le_div_iff_mul_le ((basic i).2.1 (by omega))).2
@@ -236,41 +234,41 @@ theorem sharp_square (n : ℕ) : 11*(a n)^2 ≤ 16*n ∧ (14 ≤ n → 4 ≤ a n
     have h2 := aux (j+2) (by omega) (by omega)
     rw [recurrence]
     constructor
-    · rcases le_total (a (child (j+1))) (a (child (j+2))) with h|h
-      · exact (Nat.mul_le_mul_left 11 (Nat.pow_le_pow_left (by omega : _ ≤ 2*a (child (j+2))) 2)).trans h2.1
-      · exact (Nat.mul_le_mul_left 11 (Nat.pow_le_pow_left (by omega : _ ≤ 2*a (child (j+1))) 2)).trans h1.1
+    · rcases le_total (a (((j+1) / a (j+1)))) (a (((j+2) / a (j+2)))) with h|h
+      · exact (Nat.mul_le_mul_left 11 (Nat.pow_le_pow_left (by omega : _ ≤ 2*a (((j+2) / a (j+2)))) 2)).trans h2.1
+      · exact (Nat.mul_le_mul_left 11 (Nat.pow_le_pow_left (by omega : _ ≤ 2*a (((j+1) / a (j+1)))) 2)).trans h1.1
     · have b1 := (basic _).2.2 h1.2
       have b2 := (basic _).2.2 h2.2
       omega
 
 theorem square_equality : 11*(a 11)^2 = 16*11 := by decide
 
-private theorem backward_product (j : ℕ) : 2*(j+3) ≤ 5*child (j+2)*child (j+1) := by
+private theorem backward_product (j : ℕ) : 2*(j+3) ≤ 5*((j+2) / a (j+2))*((j+1) / a (j+1)) := by
   by_cases sm : j < 20
   · interval_cases j <;> decide
-  have aux (i : ℕ) (hi : 20 ≤ i) : 2*(i+2) ≤ 5*(child i)^2 := by
+  have aux (i : ℕ) (hi : 20 ≤ i) : 2*(i+2) ≤ 5*((i / a i))^2 := by
     have h := (sharp_square i).1
     have hp := (basic i).2.1 (by omega : 0 < i)
-    have hq : i < (child i+1)*a i :=
-      (Nat.div_lt_iff_lt_mul hp).1 (by change child i < child i+1;omega)
-    have hupper : 11*a i < 16*(child i+1) := by
-      suffices hh : (11*a i)*a i < (16*(child i+1))*a i from Nat.lt_of_mul_lt_mul_right hh
+    have hq : i < ((i / a i)+1)*a i :=
+      (Nat.div_lt_iff_lt_mul hp).1 (by omega)
+    have hupper : 11*a i < 16*((i / a i)+1) := by
+      suffices hh : (11*a i)*a i < (16*((i / a i)+1))*a i from Nat.lt_of_mul_lt_mul_right hh
       nlinarith only [h,hq]
-    have hc : 4 ≤ child i := by
+    have hc : 4 ≤ (i / a i) := by
       by_contra! bad
       have : a i ≤ 5 := by omega
-      have bound := Nat.mul_le_mul (by omega : child i+1 ≤ 4) this
+      have bound := Nat.mul_le_mul (by omega : (i / a i)+1 ≤ 4) this
       omega
-    have scale := Nat.mul_lt_mul_of_pos_left hupper (by omega : 0 < child i+1)
-    have diff : child i=child i-4+4 := by omega
+    have scale := Nat.mul_lt_mul_of_pos_left hupper (by omega : 0 < (i / a i)+1)
+    have diff : (i / a i)=(i / a i)-4+4 := by omega
     rw [diff] at scale hq ⊢
-    nlinarith only [scale,hq,Nat.zero_le ((child i-4)^2),Nat.zero_le (child i-4)]
+    nlinarith only [scale,hq,Nat.zero_le (((i / a i)-4)^2),Nat.zero_le ((i / a i)-4)]
   have h1 := aux (j+1) (by omega)
   have h2 := aux (j+2) (by omega)
-  rcases le_total (child (j+1)) (child (j+2)) with h|h
-  · have hs := Nat.mul_le_mul_right (child (j+1)) h
+  rcases le_total (((j+1) / a (j+1))) (((j+2) / a (j+2))) with h|h
+  · have hs := Nat.mul_le_mul_right (((j+1) / a (j+1))) h
     nlinarith only [hs,h1]
-  · have hs := Nat.mul_le_mul_left (child (j+2)) h
+  · have hs := Nat.mul_le_mul_left (((j+2) / a (j+2))) h
     nlinarith only [hs,h2]
 
 /-- An explicit finite cutoff for all occurrences of every value. -/
@@ -280,8 +278,8 @@ theorem index_bound (n : ℕ) : 5*n ≤ 2*5^(a n) := by
     by_cases small : n < 3
     · interval_cases n <;> decide
     obtain ⟨j,rfl⟩ : ∃ j,n=j+3 := ⟨n-3,by omega⟩
-    have h1 := ih (child (j+1)) ((Nat.div_le_self ..).trans_lt (by omega : j+1 < j+3))
-    have h2 := ih (child (j+2)) ((Nat.div_le_self ..).trans_lt (by omega : j+2 < j+3))
+    have h1 := ih (((j+1) / a (j+1))) ((Nat.div_le_self ..).trans_lt (by omega : j+1 < j+3))
+    have h2 := ih (((j+2) / a (j+2))) ((Nat.div_le_self ..).trans_lt (by omega : j+2 < j+3))
     have prod := Nat.mul_le_mul h2 h1
     have ind := backward_product j
     rw [recurrence,pow_add]
@@ -325,8 +323,8 @@ theorem window (t : ℕ) (ht : 2≤t) : ∃ n, 0<n ∧ t ≤ a n ∧ a n ≤ 2*t
     have := hbase n small
     omega
   obtain ⟨j,hj⟩ : ∃ j,n=j+3 := ⟨n-3,by omega⟩
-  have aux (i : ℕ) (h : i<n) : a (child i)<t := by
-    have lt : child i < n := (Nat.div_le_self ..).trans_lt h
+  have aux (i : ℕ) (h : i<n) : a ((i / a i))<t := by
+    have lt : (i / a i) < n := (Nat.div_le_self ..).trans_lt h
     exact Nat.lt_of_not_ge (Nat.find_min existsP lt)
   have h1 := aux (j+1) (by omega)
   have h2 := aux (j+2) (by omega)
