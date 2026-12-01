@@ -1,5 +1,6 @@
 import OMAStatements.S_mo_60191
 
+
 namespace TriangleSurface
 
 open Set MeasureTheory
@@ -581,5 +582,1053 @@ theorem unbounded_euclidean (n : ℕ) (r : ℝ) :
 end
 end TriangleSurface.Wide
 
+
+namespace Bacher.PlanarHeptagon
+
+noncomputable section
+
+/-! The exact moment cancellation and limiting length quotient of the seven-vertex examples. -/
+
+def height (h k w : ℝ) : ℝ := 4*(k-h)/(3*(k+h)^2*h*w^2)+2*h*w/3
+
+theorem moment_cancellation {h k w : ℝ} (hh : 0<h) (hk : h<k) (hw : 0<w) :
+    -(h*w^2*(height h k w-2*h*w/3))+
+      (∫ u in (0:ℝ)..(2/(k+h)), ((1-h*u)^2-(1-k*u)^2))=0 := by
+  let P (u : ℝ) := (k-h)*u^2+(h^2-k^2)*u^3/3
+  have d (u : ℝ) : HasDerivAt P ((1-h*u)^2-(1-k*u)^2) u := by
+    let i := hasDerivAt_id u
+    dsimp [P]
+    convert! (((i.pow 2).const_mul (k-h)).add
+      (((i.pow 3).const_mul (h^2-k^2)).div_const 3)) using 1
+    simp [id]
+    ring
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt
+      (fun x _ => d x) (Continuous.intervalIntegrable (by fun_prop) _ _)]
+  dsimp [height,P]
+  have hsum : 0<k+h := by linarith
+  field_simp
+  ring
+
+def lengthRatio (n : ℝ) : ℝ :=
+  let A := Real.sqrt (n^4+1)
+  let B := Real.sqrt (n^4+n^2)
+  ((1/n^2+2/(n+1))*A+(2/(n+1)-1/n)*B)/(1+B/n)
+
+theorem ratio_lower_estimate {n : ℝ} (hn : 2≤n) : 3-9/n < lengthRatio n := by
+  have hn0 : 0<n := by linarith
+  let A := Real.sqrt (n^4+1)
+  let B := Real.sqrt (n^4+n^2)
+  have hA : n^2≤A := by
+    dsimp [A]
+    rw [Real.le_sqrt (by positivity) (by positivity)]
+    nlinarith [sq_nonneg n]
+  have hB : n^2≤B := by
+    dsimp [B]
+    rw [Real.le_sqrt (by positivity) (by positivity)]
+    nlinarith [sq_nonneg n]
+  have hB' : B≤n^2+1 := by
+    dsimp [B]
+    rw [Real.sqrt_le_iff]
+    constructor <;> nlinarith [sq_nonneg n]
+  have hδ : 0 ≤ 2/(n+1)-1/n := by
+    rw [sub_nonneg,div_le_div_iff₀ (by positivity) (by positivity)]
+    linarith
+  have hp : 0 ≤ 1/n^2+2/(n+1) := by positivity
+  have hnum := add_le_add (mul_le_mul_of_nonneg_left hA hp) (mul_le_mul_of_nonneg_left hB hδ)
+  have heq : (1/n^2+2/(n+1))*n^2+(2/(n+1)-1/n)*n^2=3*n-3+4/(n+1) := by
+    field_simp
+    ring
+  rw [heq] at hnum
+  have hden : 0<1+B/n := by dsimp [B]; positivity
+  have hden' : 1+B/n≤1+n+1/n := by
+    have h₁ := div_le_div_of_nonneg_right hB' hn0.le
+    have h₂ : (n^2+1)/n=n+1/n := by
+      field_simp
+    rw [h₂] at h₁
+    linarith
+  change 3-9/n < ((1/n^2+2/(n+1))*A+(2/(n+1)-1/n)*B)/(1+B/n)
+  apply (lt_div_iff₀ hden).mpr
+  by_cases hpos : 0≤3-9/n
+  · have h₀ := mul_le_mul_of_nonneg_left hden' hpos
+    have hh : (3-9/n)*(1+n+1/n) < 3*n-3 := by
+      field_simp
+      nlinarith [sq_nonneg n]
+    linarith [show 0<4/(n+1) by positivity]
+  · have hneg := mul_neg_of_neg_of_pos (lt_of_not_ge hpos) hden
+    linarith [show 0<4/(n+1) by positivity]
+
+theorem arbitrarily_close_from_below {r : ℝ} (hr : r<3) :
+    ∃ n : ℕ, 2≤n ∧ r<lengthRatio n := by
+  obtain ⟨n,hn⟩ := exists_nat_gt (max 2 (9/(3-r)))
+  have h₁ : (2:ℝ)<n := lt_of_le_of_lt (le_max_left ..) hn
+  have h₂ : 9/(3-r)<n := lt_of_le_of_lt (le_max_right ..) hn
+  have hn0 : 0<(n:ℝ) := by linarith
+  have hh := (div_lt_iff₀ (sub_pos.mpr hr)).mp h₂
+  refine ⟨n,by exact_mod_cast h₁.le,lt_trans ?_ (ratio_lower_estimate h₁.le)⟩
+  have hdiv : 9/(n:ℝ)<3-r := (div_lt_iff₀ hn0).mpr (by nlinarith)
+  linarith
+
+end
+end Bacher.PlanarHeptagon
+
+/-! Exact weighted areas and component aggregation in the planar reflection proof. -/
+
+namespace Bacher.PlanarWingMoments
+
+open Set MeasureTheory
+
+theorem affine_product_integral (c a u b l : ℝ) :
+    (∫ x in (0:ℝ)..l, (c+a*x)*(u+b*x)) =
+      c*u*l+(c*b+a*u)*l^2/2+a*b*l^3/3 := by
+  let P (x : ℝ) := c*u*x+(c*b+a*u)*x^2/2+a*b*x^3/3
+  have hP (x : ℝ) : HasDerivAt P ((c+a*x)*(u+b*x)) x := by
+    let i := hasDerivAt_id x
+    dsimp [P]
+    convert! (((i.const_mul (c*u)).add (((i.pow 2).const_mul (c*b+a*u)).div_const 2)).add
+      (((i.pow 3).const_mul (a*b)).div_const 3)) using 1
+    simp [id]
+    ring
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt
+      (fun x _ => hP x) (Continuous.intervalIntegrable (by fun_prop) _ _)]
+  simp [P]
+
+/-- A wing of concave width at least zero at its tip contains the chord triangle.
+The moment estimate retains the x-weight. -/
+theorem right_wing_moment {W : ℝ → ℝ} {c p : ℝ} (hc : 0 ≤ c) (hp : 0 < p)
+    (hcv : ConcaveOn ℝ (Icc 0 p) W) (hcont : ContinuousOn W (Icc 0 p)) (hend : 0 ≤ W p) :
+    W 0*p*(c+p/3)/2 ≤ ∫ x in (0:ℝ)..p, (c+x)*W x := by
+  have chord (x : ℝ) (hx : x ∈ Icc 0 p) : W 0+(-W 0/p)*x ≤ W x := by
+    obtain ⟨ha,hb⟩ := hx
+    rcases ha.eq_or_lt with e|ha
+    · simp [←e]
+    rcases hb.eq_or_lt with e|hb
+    · subst x
+      simpa [div_mul_cancel₀ _ hp.ne'] using hend
+    have h := hcv.slope_anti_adjacent (x := (0:ℝ)) (y := x) (z := p)
+      (by exact ⟨le_rfl,hp.le⟩) (by exact ⟨hp.le,le_rfl⟩) ha hb
+    rw [div_le_div_iff₀ (sub_pos.mpr hb) (sub_pos.mpr ha)] at h
+    apply le_of_mul_le_mul_right (a := p) _ hp
+    field_simp
+    nlinarith [mul_nonneg hend ha.le]
+  have hi := intervalIntegral.integral_mono_on (μ := volume) hp.le
+    (Continuous.intervalIntegrable (show Continuous (fun x : ℝ => (c+1*x)*(W 0+(-W 0/p)*x)) by
+      fun_prop) 0 p)
+    (ContinuousOn.intervalIntegrable_of_Icc hp.le
+      (show ContinuousOn (fun x : ℝ => (c+x)*W x) (Icc 0 p) from
+        (continuous_const.add continuous_id).continuousOn.mul hcont))
+    (fun x hx => by simpa using mul_le_mul_of_nonneg_left (chord x hx) (add_nonneg hc hx.1))
+  rw [affine_product_integral] at hi
+  convert hi using 1
+  field_simp
+  ring
+
+/-- One mismatch interval contributes at most this to the absolute negative moment. -/
+noncomputable def componentMoment (c l : ℝ) := c*l^2/2-l^3/6
+
+theorem component_bound {w : ℝ → ℝ} {c l : ℝ} (hl : 0 ≤ l) (hlc : l ≤ c)
+    (hcont : ContinuousOn w (Icc 0 l)) (hw : ∀ x ∈ Icc 0 l, w x ≤ l-x) :
+    (∫ x in (0:ℝ)..l, (c-x)*w x) ≤ componentMoment c l := by
+  have hi := intervalIntegral.integral_mono_on (μ := volume) hl
+    (ContinuousOn.intervalIntegrable_of_Icc hl
+      (show ContinuousOn (fun x : ℝ => (c-x)*w x) (Icc 0 l) from
+       (continuous_const.sub continuous_id).continuousOn.mul hcont))
+    (Continuous.intervalIntegrable (show Continuous (fun x : ℝ => (c+(-1)*x)*(l+(-1)*x)) by
+      fun_prop) 0 l)
+    (fun x hx => by simpa [sub_eq_add_neg] using
+      mul_le_mul_of_nonneg_left (hw x hx) (sub_nonneg.mpr (hx.2.trans hlc)))
+  rw [affine_product_integral] at hi
+  convert hi using 1
+  unfold componentMoment
+  ring
+
+theorem component_superadditive {c a b : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b) (hc : a+b ≤ c) :
+    componentMoment c a+componentMoment c b ≤ componentMoment c (a+b) := by
+  unfold componentMoment
+  nlinarith [mul_nonneg (mul_nonneg ha hb) (show 0 ≤ c-(a+b)/2 by linarith)]
+
+end Bacher.PlanarWingMoments
+
+namespace Bacher.HeptagonBody
+
+open Set MeasureTheory
+
+noncomputable section
+
+abbrev Plane := ℝ × ℝ
+
+structure Shape where
+  k : ℝ
+  m : ℝ
+  w : ℝ
+  hk : 1 < k
+  hw : 0 < w
+  hwm : w < m
+
+namespace Shape
+
+variable (s : Shape)
+
+def height := s.m+1
+def wing := 2/(s.k+1)
+def mid := 1/s.k
+def upper (x : ℝ) := min (s.height-s.w) (s.height-|x|)
+def lower (x : ℝ) := max (|x|-s.height) (s.k*(|x|-s.m)-1)
+
+def body : Set Plane := {p | s.lower p.1 ≤ p.2 ∧ p.2 ≤ s.upper p.1}
+def exterior : Set Plane := {p ∈ frontier s.body | -p ∉ s.body}
+def inner : Set Plane := {p ∈ frontier s.body | -p ∈ interior s.body}
+
+theorem upper_cont : Continuous s.upper := by unfold upper; fun_prop
+theorem lower_cont : Continuous s.lower := by unfold lower; fun_prop
+
+theorem closed_body : IsClosed s.body :=
+  (isClosed_le (s.lower_cont.comp continuous_fst) continuous_snd).inter
+    (isClosed_le continuous_snd (s.upper_cont.comp continuous_fst))
+
+theorem interior_iff (x y : ℝ) :
+    (x,y) ∈ interior s.body ↔ s.lower x < y ∧ y < s.upper x := by
+  constructor
+  · intro h
+    obtain ⟨e,he,hball⟩ := Metric.mem_nhds_iff.mp (mem_interior_iff_mem_nhds.mp h)
+    have hv (z : ℝ) (hz : |z|<e) : (x,y+z)∈s.body := by
+      apply hball
+      rw [Metric.mem_ball,Prod.dist_eq,Real.dist_eq,Real.dist_eq]
+      simp [show y+z-y=z by ring,hz]
+    have h₁ := (hv (e/2) (by rw [abs_of_pos (by positivity)]; linarith)).2
+    have h₂ := (hv (-e/2) (by rw [abs_of_neg (by linarith)]; linarith)).1
+    exact ⟨by dsimp at h₂; linarith, by dsimp at h₁; linarith⟩
+  · intro h
+    have op : IsOpen {p : Plane | s.lower p.1<p.2 ∧ p.2< s.upper p.1} :=
+      (isOpen_lt (s.lower_cont.comp continuous_fst) continuous_snd).inter
+        (isOpen_lt continuous_snd (s.upper_cont.comp continuous_fst))
+    apply op.subset_interior_iff.mpr _ h
+    exact fun _ hp => ⟨hp.1.le,hp.2.le⟩
+
+theorem frontier_iff (x y : ℝ) :
+    (x,y)∈frontier s.body ↔
+      (s.lower x≤y ∧ y≤ s.upper x) ∧ (y=s.lower x ∨ y=s.upper x) := by
+  rw [frontier,s.closed_body.closure_eq]
+  change (s.lower x ≤ y ∧ y ≤ s.upper x) ∧ (x,y)∉interior s.body ↔ _
+  rw [s.interior_iff]
+  grind
+
+theorem upper_neg (x : ℝ) : s.upper (-x)=s.upper x := by simp [upper]
+theorem lower_neg (x : ℝ) : s.lower (-x)=s.lower x := by simp [lower]
+
+theorem reflection_inner (x y : ℝ) :
+    (x,y)∈s.inner ↔ (x,y)∈frontier s.body ∧ s.lower x < -y ∧ -y < s.upper x := by
+  change ((x,y)∈frontier s.body ∧ (-x,-y)∈interior s.body) ↔ _
+  rw [s.interior_iff,s.upper_neg,s.lower_neg]
+
+theorem reflection_exterior (x y : ℝ) :
+    (x,y)∈s.exterior ↔ (x,y)∈frontier s.body ∧ (-y< s.lower x ∨ s.upper x < -y) := by
+  change ((x,y)∈frontier s.body ∧ ¬(s.lower (-x)≤ -y ∧ -y≤ s.upper (-x))) ↔ _
+  rw [s.upper_neg,s.lower_neg]
+  grind
+
+theorem mid_pos : 0< s.mid := by unfold mid; have := s.hk; positivity
+theorem wing_pos : 0< s.wing := by unfold wing; have := s.hk; positivity
+theorem mid_lt_wing : s.mid< s.wing := by
+  have hk := s.hk
+  unfold mid wing
+  rw [div_lt_div_iff₀ (by positivity) (by positivity)]
+  linarith
+theorem wing_lt_one : s.wing<1 := by
+  have hk := s.hk
+  unfold wing
+  rw [div_lt_one (by positivity)]
+  linarith
+
+theorem wing_identity : (s.k+1)*s.wing=2 := by
+  unfold wing
+  have h : s.k+1 ≠ 0 := by linarith [s.hk]
+  field_simp
+
+theorem mid_identity : s.k*s.mid=1 := by
+  unfold mid
+  apply mul_one_div_cancel
+  linarith [s.hk]
+
+theorem upper_central {x : ℝ} (hx : |x|≤ s.w) : s.upper x=s.height-s.w :=
+  min_eq_left (by linarith)
+theorem upper_outer {x : ℝ} (hx : s.w≤|x|) : s.upper x=s.height-|x| :=
+  min_eq_right (by linarith)
+theorem lower_central {x : ℝ} (hx : |x|≤ s.m) : s.lower x=|x|-s.height := by
+  apply max_eq_left
+  unfold height
+  nlinarith [mul_nonneg (sub_nonneg.mpr s.hk.le) (sub_nonneg.mpr hx)]
+theorem lower_outer {x : ℝ} (hx : s.m≤|x|) : s.lower x=s.k*(|x|-s.m)-1 := by
+  apply max_eq_right
+  unfold height
+  nlinarith [mul_nonneg (sub_nonneg.mpr s.hk.le) (sub_nonneg.mpr hx)]
+
+theorem slice_nonempty (x : ℝ) : s.lower x ≤ s.upper x ↔ |x| ≤ s.m+s.wing := by
+  rcases le_or_gt |x| s.m with hm|hm
+  · rw [s.lower_central hm]
+    have hw := s.wing_pos
+    have hm' := s.hwm
+    unfold upper height
+    rw [le_min_iff]
+    constructor <;> intro h
+    · linarith
+    · constructor <;> linarith
+  · rw [s.upper_outer (s.hwm.le.trans hm.le),s.lower_outer hm.le]
+    have hk : 0< s.k+1 := by linarith [s.hk]
+    have h := s.wing_identity
+    have scale := (mul_le_mul_iff_right₀ hk (b := |x|-s.m) (c := s.wing))
+    unfold height
+    constructor
+    · intro w
+      have := scale.mp (by nlinarith only [h,w])
+      linarith
+    · intro w
+      have := scale.mpr (by linarith)
+      nlinarith only [this,h]
+
+theorem upper_pos {x : ℝ} (hx : |x|≤ s.m+s.wing) : 0< s.upper x := by
+  unfold upper height
+  rw [lt_min_iff]
+  constructor <;> linarith [s.hwm,s.wing_lt_one]
+
+theorem gap_below (x : ℝ) : s.upper x+s.lower x<0 ↔ |x|< s.w := by
+  rcases lt_or_ge |x| s.w with hw|hw
+  · rw [s.upper_central hw.le,s.lower_central (hw.le.trans s.hwm.le)]
+    constructor <;> intro h <;> linarith
+  · rw [s.upper_outer hw]
+    rcases le_or_gt |x| s.m with hm|hm
+    · rw [s.lower_central hm]
+      constructor <;> intro h <;> linarith
+    · rw [s.lower_outer hm.le]
+      unfold height
+      have H := mul_pos (sub_pos.mpr s.hk) (sub_pos.mpr hm)
+      constructor <;> intro h <;> nlinarith
+
+theorem gap_above (x : ℝ) : 0< s.upper x+s.lower x ↔ s.m< |x| := by
+  rcases le_or_gt |x| s.m with hm|hm
+  · rw [s.lower_central hm]
+    have h := min_le_right (s.height-s.w) (s.height-|x|)
+    change 0 < min (s.height-s.w) (s.height-|x|)+(|x|-s.height) ↔ _
+    constructor <;> intro w <;> linarith
+  · rw [s.upper_outer (s.hwm.le.trans hm.le),s.lower_outer hm.le]
+    unfold height
+    have H := mul_pos (sub_pos.mpr s.hk) (sub_pos.mpr hm)
+    constructor <;> intro w <;> nlinarith
+
+theorem lower_negative_outer {x : ℝ} (hm : s.m≤|x|) :
+    s.lower x<0 ↔ |x|< s.m+s.mid := by
+  rw [s.lower_outer hm]
+  have hk : 0< s.k := by linarith [s.hk]
+  have id := s.mid_identity
+  have scale := mul_lt_mul_iff_right₀ hk (b := |x|-s.m) (c := s.mid)
+  constructor
+  · intro h
+    have := scale.mp (by nlinarith only [h,id])
+    linarith
+  · intro h
+    have := scale.mpr (by linarith)
+    nlinarith only [this,id]
+
+theorem inner_iff (x y : ℝ) : (x,y)∈s.inner ↔
+    (|x|< s.w ∧ y=s.height-s.w) ∨
+    (s.m< |x| ∧ |x|< s.m+s.mid ∧ y=s.k*(|x|-s.m)-1) := by
+  rw [s.reflection_inner,s.frontier_iff]
+  constructor
+  · rintro ⟨⟨⟨hl,hu⟩,hy|hy⟩,h₁,h₂⟩
+    · have hx := (s.gap_above x).mp (by linarith)
+      exact Or.inr ⟨hx,(s.lower_negative_outer hx.le).mp (by linarith),
+        hy.trans (s.lower_outer hx.le)⟩
+    · have hx := (s.gap_below x).mp (by linarith)
+      exact Or.inl ⟨hx,hy.trans (s.upper_central hx.le)⟩
+  · rintro (⟨hx,hy⟩|⟨hx,hx',hy⟩)
+    · have hu := s.upper_central hx.le
+      have h := (s.gap_below x).mpr hx
+      have p := s.upper_pos (x := x) (by linarith [s.hwm,s.wing_pos])
+      grind
+    · have hl := s.lower_outer hx.le
+      have h := (s.gap_above x).mpr hx
+      have p := (s.lower_negative_outer hx.le).mpr hx'
+      grind
+
+theorem exterior_iff (x y : ℝ) : (x,y)∈s.exterior ↔
+    (|x|< s.w ∧ y=|x|-s.height) ∨
+    (s.m< |x| ∧ |x|≤ s.m+s.wing ∧ y=s.height-|x|) ∨
+    (s.m+s.mid< |x| ∧ |x|≤ s.m+s.wing ∧ y=s.k*(|x|-s.m)-1) := by
+  rw [s.reflection_exterior,s.frontier_iff]
+  have lowerPos (x : ℝ) (h : 0< s.lower x) : s.m+s.mid< |x| := by
+    by_cases hm : |x|≤ s.m
+    · rw [s.lower_central hm] at h
+      unfold height at h
+      linarith
+    rw [s.lower_outer (by linarith)] at h
+    have hk : 0< s.k := by linarith [s.hk]
+    have := (mul_lt_mul_iff_right₀ hk (b := s.mid) (c := |x|-s.m)).mp
+      (by nlinarith only [h,s.mid_identity])
+    linarith
+  constructor
+  · rintro ⟨⟨⟨hl,hu⟩,hy|hy⟩,hout⟩
+    all_goals have bound := (s.slice_nonempty x).mp (hl.trans hu)
+    · rcases hout with h|h
+      · have hx := lowerPos x (by linarith)
+        have hm : s.m< |x| := by linarith [s.mid_pos]
+        exact Or.inr (Or.inr ⟨hx,bound,hy.trans (s.lower_outer hm.le)⟩)
+      · have hx := (s.gap_below x).mp (by linarith)
+        exact Or.inl ⟨hx,hy.trans (s.lower_central (hx.le.trans s.hwm.le))⟩
+    · rcases hout with h|h
+      · have hx := (s.gap_above x).mp (by linarith)
+        exact Or.inr (Or.inl ⟨hx,bound,hy.trans (s.upper_outer (s.hwm.le.trans hx.le))⟩)
+      · linarith [s.upper_pos bound]
+  · rintro (⟨hx,hy⟩|⟨hx,hx',hy⟩|⟨hx,hx',hy⟩)
+    · have hl := s.lower_central (hx.le.trans s.hwm.le)
+      have hu := s.upper_pos (x := x) (by linarith [s.hwm,s.wing_pos])
+      have h := (s.gap_below x).mpr hx
+      grind
+    · have hu := s.upper_outer (s.hwm.le.trans hx.le)
+      have h := (s.gap_above x).mpr hx
+      have nn := (s.slice_nonempty x).mpr hx'
+      grind
+    · have hm : s.m< |x| := by linarith [s.mid_pos]
+      have hk : 0< s.k := by linarith [s.hk]
+      have hl := s.lower_outer hm.le
+      have h := (mul_lt_mul_iff_right₀ hk (b := s.mid) (c := |x|-s.m)).mpr (by linarith)
+      have hpos : 0< s.lower x := by nlinarith only [hl,h,s.mid_identity]
+      have nn := (s.slice_nonempty x).mpr hx'
+      grind
+
+theorem body_constraints (x y : ℝ) : (x,y) ∈ s.body ↔
+    y ≤ s.height-s.w ∧ |x|+y ≤ s.height ∧ |x|-y ≤ s.height ∧
+    s.k*|x|-y ≤ s.k*s.m+1 := by
+  change max _ _ ≤ y ∧ y ≤ min _ _ ↔ _
+  simp only [max_le_iff,le_min_iff]
+  constructor
+  · rintro ⟨⟨A,B⟩,C,D⟩
+    exact ⟨C,by linarith,by linarith,by nlinarith⟩
+  · rintro ⟨A,B,C,D⟩
+    exact ⟨⟨by linarith,by nlinarith⟩,A,by linarith⟩
+
+theorem convex_body : Convex ℝ s.body := by
+  rintro ⟨x,y⟩ h₁ ⟨u,v⟩ h₂ a b ha hb hab
+  obtain ⟨A,B,C,D⟩ := (s.body_constraints x y).mp h₁
+  obtain ⟨A',B',C',D'⟩ := (s.body_constraints u v).mp h₂
+  change (a*x+b*u,a*y+b*v) ∈ s.body
+  rw [s.body_constraints]
+  have step {x y t : ℝ} (hx : x≤t) (hy : y≤t) : a*x+b*y≤t := by
+    calc
+      _≤a*t+b*t := add_le_add (mul_le_mul_of_nonneg_left hx ha) (mul_le_mul_of_nonneg_left hy hb)
+      _=t := by rw [←add_mul,hab,one_mul]
+  have h : |a*x+b*u|≤a*|x|+b*|u| := by
+    simpa [abs_mul,abs_of_nonneg ha,abs_of_nonneg hb] using abs_add_le (a*x) (b*u)
+  exact ⟨step A A',by nlinarith only [step B B',h],by nlinarith only [step C C',h],
+    by nlinarith only [step D D',mul_le_mul_of_nonneg_left h (show 0≤ s.k by linarith [s.hk])]⟩
+
+theorem compact_body : IsCompact s.body := by
+  have hbox : IsCompact (Icc (-(s.m+s.wing)) (s.m+s.wing) ×ˢ Icc (-s.height) s.height) :=
+    isCompact_Icc.prod isCompact_Icc
+  apply hbox.of_isClosed_subset s.closed_body
+  rintro ⟨x,y⟩ h
+  have bound := (s.slice_nonempty x).mp (h.1.trans h.2)
+  have ⟨h₁,h₂⟩ := abs_le.mp bound
+  obtain ⟨A,_,C,_⟩ := (s.body_constraints x y).mp h
+  exact ⟨⟨h₁,h₂⟩,⟨by linarith [abs_nonneg x],by linarith [s.hw]⟩⟩
+
+theorem zero_interior : (0 : Plane) ∈ interior s.body := by
+  change ((0:ℝ),0) ∈ interior s.body
+  rw [s.interior_iff,s.upper_central (by simpa using s.hw.le),
+    s.lower_central (by simpa using s.hw.le.trans s.hwm.le)]
+  simp only [abs_zero,zero_sub,height]
+  constructor <;> linarith [s.hw,s.hwm]
+end Shape
+end
+end Bacher.HeptagonBody
+
+namespace Bacher.HeptagonBody.Shape
+
+open Set MeasureTheory
+
+noncomputable section
+
+private theorem slice_indicator (s : Shape) (x y : ℝ) :
+    s.body.indicator Prod.snd (x,y) = (Icc (s.lower x) (s.upper x)).indicator id y := by
+  classical
+  by_cases h : s.lower x≤y ∧ y≤ s.upper x
+  · rw [Set.indicator_of_mem (show (x,y)∈s.body from h),
+      Set.indicator_of_mem (show y∈Icc (s.lower x) (s.upper x) from h)]; rfl
+  · rw [Set.indicator_of_notMem (show (x,y)∉s.body from h),
+      Set.indicator_of_notMem (show y∉Icc (s.lower x) (s.upper x) from h)]
+
+theorem vertical_moment (s : Shape) :
+    (∫ p in s.body, p.2) =
+       ∫ x in (-(s.m+s.wing))..(s.m+s.wing), (s.upper x^2-s.lower x^2)/2 := by
+  let b := s.m+s.wing
+  have hb : 0≤b := by dsimp [b]; linarith [s.hw,s.hwm,s.wing_pos]
+  have hs := s.closed_body.measurableSet
+  have hi : IntegrableOn Prod.snd s.body :=
+    continuous_snd.continuousOn.integrableOn_compact s.compact_body
+  rw [← integral_indicator hs]
+  change (∫ p : ℝ × ℝ, s.body.indicator Prod.snd p ∂volume.prod volume) = _
+  rw [integral_prod _ (hi.integrable_indicator hs)]
+  have he (x : ℝ) : (∫ y, s.body.indicator Prod.snd (x,y)) =
+      (Icc (-b) b).indicator (fun x => (s.upper x^2-s.lower x^2)/2) x := by
+    simp only [slice_indicator]
+    rw [integral_indicator measurableSet_Icc]
+    by_cases h : x∈Icc (-b) b
+    · rw [indicator_of_mem h,integral_Icc_eq_integral_Ioc,←intervalIntegral.integral_of_le]
+      · simp [id,integral_id]
+      · exact (s.slice_nonempty x).mpr (abs_le.mpr h)
+    · have hn : s.upper x<s.lower x := lt_of_not_ge (fun w => h (abs_le.mp ((s.slice_nonempty x).mp w)))
+      simp [Icc_eq_empty_of_lt hn,indicator_of_notMem h]
+  simp_rw [he]
+  rw [integral_indicator measurableSet_Icc,integral_Icc_eq_integral_Ioc,
+    intervalIntegral.integral_of_le (show -(s.m+s.wing)≤ s.m+s.wing by dsimp [b] at hb; linarith)]
+
+theorem vertical_zero (s : Shape) (hh : s.height=Bacher.PlanarHeptagon.height 1 s.k s.w) :
+    (∫ p in s.body, p.2)=0 := by
+  let F := fun x : ℝ => s.upper x^2-s.lower x^2
+  let b := s.m+s.wing
+  have hF : Continuous F := (s.upper_cont.pow 2).sub (s.lower_cont.pow 2)
+  have heven (x : ℝ) : F (-x)=F x := by simp [F,s.upper_neg,s.lower_neg]
+  have H₁ : (∫ x in (0:ℝ)..s.w, F x) = -(s.w^2*(s.height-2*s.w/3)) := by
+    have e : (∫ x in (0:ℝ)..s.w, F x) =
+        ∫ x in (0:ℝ)..s.w, (-s.w+1*x)*((2*s.height-s.w)+(-1)*x) := by
+      apply intervalIntegral.integral_congr
+      intro x hx
+      rw [uIcc_of_le s.hw.le] at hx
+      have h : |x|=x := abs_of_nonneg hx.1
+      dsimp [F]
+      rw [s.upper_central (x := x) (by rw [h]; exact hx.2),
+        s.lower_central (x := x) (by rw [h]; exact hx.2.trans s.hwm.le),h]
+      ring
+    rw [e,Bacher.PlanarWingMoments.affine_product_integral]
+    ring
+  have H₂ : (∫ x in s.w..s.m, F x) = 0 := by
+    have e : (∫ x in s.w..s.m, F x) = ∫ _x in s.w..s.m, (0:ℝ) := by
+      apply intervalIntegral.integral_congr
+      intro x hx
+      rw [uIcc_of_le s.hwm.le] at hx
+      have h : |x|=x := abs_of_nonneg (s.hw.le.trans hx.1)
+      dsimp [F]
+      rw [s.upper_outer (x := x) (by rw [h]; exact hx.1),
+        s.lower_central (x := x) (by rw [h]; exact hx.2),h]
+      ring
+    simpa using e
+  have H₃ : (∫ x in s.m..b, F x) =
+    ∫ u in (0:ℝ)..s.wing, ((1-u)^2-(1-s.k*u)^2) := by
+    have e := intervalIntegral.integral_comp_add_left (a := 0) (b := s.wing) F s.m
+    simp only [add_zero] at e
+    rw [←e]
+    apply intervalIntegral.integral_congr
+    intro x hx
+    rw [uIcc_of_le s.wing_pos.le] at hx
+    have h : |s.m+x|=s.m+x := abs_of_nonneg (by linarith [s.hw,s.hwm,hx.1])
+    dsimp [F]
+    rw [s.upper_outer (by rw [h]; linarith [s.hwm,hx.1]),
+      s.lower_outer (by rw [h]; linarith [hx.1]),h]
+    unfold height
+    ring
+  have half : (∫ x in (0:ℝ)..b, F x)=0 := by
+    rw [←intervalIntegral.integral_add_adjacent_intervals
+      (hF.intervalIntegrable 0 s.w) (hF.intervalIntegrable s.w b),
+      ←intervalIntegral.integral_add_adjacent_intervals
+      (hF.intervalIntegrable s.w s.m) (hF.intervalIntegrable s.m b),
+      H₁,H₂,H₃,zero_add]
+    have h := Bacher.PlanarHeptagon.moment_cancellation (h := 1) (k := s.k) (w := s.w)
+      (by norm_num) s.hk s.hw
+    simpa [hh,wing] using h
+  have evenhalf := intervalIntegral.integral_comp_neg (a := 0) (b := b) F
+  simp only [heven,neg_zero,half] at evenhalf
+  rw [s.vertical_moment]
+  change (∫ x in (-b)..b, F x/2)=0
+  rw [intervalIntegral.integral_div,←intervalIntegral.integral_add_adjacent_intervals
+    (hF.intervalIntegrable (-b) 0) (hF.intervalIntegrable 0 b),←evenhalf,half]
+  norm_num
+
+theorem horizontal_zero (s : Shape) : (∫ p in s.body, p.1)=0 := by
+  let e := (MeasurableEquiv.neg ℝ).prodCongr (MeasurableEquiv.refl ℝ)
+  have mp : MeasurePreserving e volume volume :=
+    (Measure.measurePreserving_neg (volume : Measure ℝ)).prod
+      (MeasurePreserving.id (volume : Measure ℝ))
+  have h := mp.setIntegral_preimage_emb e.measurableEmbedding Prod.fst s.body
+  have he : e ⁻¹' s.body=s.body := by
+    ext ⟨x,y⟩
+    change (s.lower (-x)≤y ∧ y≤ s.upper (-x)) ↔ (s.lower x≤y ∧ y≤ s.upper x)
+    rw [s.lower_neg,s.upper_neg]
+  rw [he] at h
+  change (∫ p in s.body, -p.1)=∫ p in s.body, p.1 at h
+  rw [integral_neg] at h
+  linarith
+
+theorem moment_zero (s : Shape) (hh : s.height=Bacher.PlanarHeptagon.height 1 s.k s.w) :
+    (∫ p in s.body, p)=0 := by
+  have hi : IntegrableOn (fun p : Plane => p) s.body :=
+    continuous_id.continuousOn.integrableOn_compact s.compact_body
+  have A := (ContinuousLinearMap.fst ℝ ℝ ℝ).integral_comp_comm hi
+  have B := (ContinuousLinearMap.snd ℝ ℝ ℝ).integral_comp_comm hi
+  apply Prod.ext
+  · exact A.symm.trans s.horizontal_zero
+  · exact B.symm.trans (s.vertical_zero hh)
+
+end
+end Bacher.HeptagonBody.Shape
+
+namespace Bacher.HeptagonBody.Shape
+
+open Set
+
+noncomputable section
+
+inductive OutsideEdge | center | top | steep deriving DecidableEq
+
+instance : Fintype OutsideEdge :=
+  ⟨{.center,.top,.steep},by intro i; cases i <;> simp⟩
+
+def signed (sign : Bool) (t : ℝ) : ℝ := if sign then t else -t
+
+@[simp] theorem signed_abs (sign : Bool) (t : ℝ) : |signed sign t|=|t| := by
+  cases sign <;> simp [signed]
+
+def slope (s : Shape) : OutsideEdge → ℝ
+  | .center => 1
+  | .top => -1
+  | .steep => s.k
+
+def intercept (s : Shape) : OutsideEdge → ℝ
+  | .center => -s.height
+  | .top => s.height
+  | .steep => -s.k*s.m-1
+
+def leftEnd (s : Shape) : OutsideEdge → ℝ
+  | .center => 0
+  | .top => s.m
+  | .steep => s.m+s.mid
+
+def rightEnd (s : Shape) : OutsideEdge → ℝ
+  | .center => s.w
+  | .top => s.m+s.wing
+  | .steep => s.m+s.wing
+
+def ray (sign : Bool) (a b x : ℝ) : Plane := (signed sign x,a*x+b)
+
+def outsideArc (s : Shape) (i : Bool × OutsideEdge) : Set Plane :=
+  ray i.1 (s.slope i.2) (s.intercept i.2) '' Ioo (s.leftEnd i.2) (s.rightEnd i.2)
+
+theorem leftEnd_nonneg (s : Shape) (i : OutsideEdge) : 0≤ s.leftEnd i := by
+  cases i <;> dsimp [leftEnd] <;> linarith [s.hw,s.hwm,s.mid_pos]
+
+theorem end_lt (s : Shape) (i : OutsideEdge) : s.leftEnd i< s.rightEnd i := by
+  cases i <;> dsimp [leftEnd,rightEnd] <;> linarith [s.hw,s.wing_pos,s.mid_lt_wing]
+
+theorem arc_subset (s : Shape) (i : Bool × OutsideEdge) : s.outsideArc i ⊆ s.exterior := by
+  rintro _ ⟨t,⟨hl,hr⟩,rfl⟩
+  have ht : 0<t := lt_of_le_of_lt (s.leftEnd_nonneg i.2) hl
+  rw [ray,s.exterior_iff,signed_abs,abs_of_pos ht]
+  obtain ⟨sign,i⟩ := i
+  cases i <;> simp only [slope,intercept,leftEnd,rightEnd] at *
+  · exact Or.inl ⟨hr,by ring⟩
+  · exact Or.inr (Or.inl ⟨hl,hr.le,by ring⟩)
+  · exact Or.inr (Or.inr ⟨hl,hr.le,by ring⟩)
+
+theorem arc_disjoint (s : Shape) : Pairwise (fun i j => Disjoint (s.outsideArc i) (s.outsideArc j)) := by
+  rintro ⟨i,A⟩ ⟨j,B⟩ hne
+  rw [Set.disjoint_left]
+  rintro _ ⟨x,⟨hx,hx'⟩,rfl⟩ ⟨y,⟨hy,hy'⟩,he⟩
+  have px : 0<x := lt_of_le_of_lt (s.leftEnd_nonneg A) hx
+  have py : 0<y := lt_of_le_of_lt (s.leftEnd_nonneg B) hy
+  have ex : signed j y=signed i x := congrArg Prod.fst he
+  have ey : s.slope B*y+s.intercept B=s.slope A*x+s.intercept A := congrArg Prod.snd he
+  have same : j=i := by
+    cases i <;> cases j <;> simp_all [signed] <;> linarith
+  subst j
+  have xy : y=x := by cases i <;> simpa [signed] using ex
+  subst y
+  change s.leftEnd A<x at hx
+  change x< s.rightEnd A at hx'
+  change s.leftEnd B<x at hy
+  change x< s.rightEnd B at hy'
+  have kpos : 0< s.k+1 := by linarith [s.hk]
+  have impossible (h : x< s.m+s.wing) :
+      s.k*x+(-s.k*s.m-1) ≠ -1*x+s.height := by
+    intro heq
+    unfold height at heq
+    nlinarith only [mul_pos kpos (sub_pos.mpr h),s.wing_identity,heq]
+  cases A <;> cases B <;> simp only [leftEnd,rightEnd,slope,intercept] at *
+  all_goals first | exact hne rfl | exact impossible hx' ey | exact impossible hy' ey.symm |
+    linarith [s.hwm,s.mid_pos]
+
+def innerCap (s : Shape) : Set Plane :=
+    (fun t : ℝ => (t,s.height-s.w)) '' Ioo (-s.w) s.w
+
+def innerSide (s : Shape) (b : Bool) : Set Plane :=
+    ray b s.k (-s.k*s.m-1) '' Ioo s.m (s.m+s.mid)
+
+theorem inner_union (s : Shape) : s.inner=s.innerCap ∪ s.innerSide false ∪ s.innerSide true := by
+  ext ⟨x,y⟩
+  rw [s.inner_iff]
+  have hm : 0< s.m := lt_trans s.hw s.hwm
+  constructor
+  · rintro (⟨hx,rfl⟩|⟨hx,hb,hy⟩)
+    · exact Or.inl (Or.inl ⟨x,abs_lt.mp hx,rfl⟩)
+    · rcases le_or_gt 0 x with h|h
+      · rw [abs_of_nonneg h] at hx hb hy
+        exact Or.inr ⟨x,⟨hx,hb⟩,by dsimp [ray,signed]; congr 1; nlinarith⟩
+      · rw [abs_of_neg h] at hx hb hy
+        exact Or.inl (Or.inr ⟨-x,⟨hx,hb⟩,by simp [ray,signed]; nlinarith⟩)
+  · rintro ((⟨t,h,e⟩|⟨t,⟨hl,hr⟩,e⟩)|⟨t,⟨hl,hr⟩,e⟩)
+    · obtain ⟨rfl,rfl⟩ := Prod.mk.inj e
+      exact Or.inl ⟨abs_lt.mpr h,rfl⟩
+    all_goals
+      obtain ⟨rfl,rfl⟩ := Prod.mk.inj e
+      simp only [signed_abs,abs_of_pos (lt_trans hm hl)]
+      exact Or.inr ⟨hl,hr,by ring⟩
+
+theorem exterior_covered (s : Shape) : s.exterior ⊆
+    ⋃ i : Bool × OutsideEdge, ray i.1 (s.slope i.2) (s.intercept i.2) ''
+      Icc (s.leftEnd i.2) (s.rightEnd i.2) := by
+  rintro ⟨x,y⟩ h
+  let sign := decide (0≤x)
+  have hs : signed sign |x|=x := by
+    by_cases hx : 0≤x
+    · simp [signed,sign,hx,abs_of_nonneg hx]
+    · simp [signed,sign,hx,abs_of_neg (lt_of_not_ge hx)]
+  rcases (s.exterior_iff x y).mp h with ⟨hx,hy⟩|⟨hx,hb,hy⟩|⟨hx,hb,hy⟩
+  · exact mem_iUnion.mpr ⟨(sign,.center),|x|,⟨abs_nonneg _,hx.le⟩,
+      by ext <;> simp [ray,hs,slope,intercept,hy]; ring⟩
+  · exact mem_iUnion.mpr ⟨(sign,.top),|x|,⟨hx.le,hb⟩,
+      by ext <;> simp [ray,hs,slope,intercept,hy]; ring⟩
+  · exact mem_iUnion.mpr ⟨(sign,.steep),|x|,⟨hx.le,hb⟩,
+      by ext <;> simp [ray,hs,slope,intercept,hy]; ring⟩
+
+end
+end Bacher.HeptagonBody.Shape
+
+namespace Bacher.HeptagonChart
+
+open Set MeasureTheory
+open scoped ENNReal
+
+noncomputable section
+
+abbrev Plane := ℝ × ℝ
+abbrev E := EuclideanSpace ℝ (Fin 2)
+
+def point (x y : ℝ) : E := WithLp.toLp 2 ![x,y]
+
+@[simp] theorem coordinate_zero (x y : ℝ) : point x y 0=x := rfl
+@[simp] theorem coordinate_one (x y : ℝ) : point x y 1=y := rfl
+
+def chart (a : ℝ) (ha : a ≠ 0) : Plane ≃L[ℝ] E :=
+  LinearEquiv.toContinuousLinearEquiv {
+    toFun := fun p => point (a*p.1) p.2
+    invFun := fun p => (p 0/a,p 1)
+    left_inv := by rintro ⟨x,y⟩; simp [ha]
+    right_inv := by
+      intro p
+      ext i
+      fin_cases i <;> simp
+      field_simp
+    map_add' := by
+      rintro ⟨x,y⟩ ⟨z,w⟩
+      ext i
+      fin_cases i <;> simp [point,mul_add]
+    map_smul' := by
+      rintro c ⟨x,y⟩
+      ext i
+      fin_cases i <;> simp [point,mul_left_comm] }
+
+def line (a s t x : ℝ) : E := point (a*x) (s*x+t)
+
+theorem line_eq (a s t : ℝ) :
+    line a s t = (AffineMap.lineMap (point 0 t) (point a (s+t)) : ℝ → E) := by
+  funext x
+  rw [AffineMap.lineMap_apply_module]
+  ext i
+  fin_cases i <;> simp [line,point] <;> ring
+
+theorem line_dist (a s t : ℝ) : dist (point 0 t) (point a (s+t))=Real.sqrt (a^2+s^2) := by
+  simp [EuclideanSpace.dist_eq,Fin.sum_univ_two,point,Real.dist_eq]
+
+theorem line_measure (a s t : ℝ) (S : Set ℝ) :
+    μH[1] (line a s t '' S) = ENNReal.ofReal (Real.sqrt (a^2+s^2))*volume S := by
+  rw [line_eq,hausdorffMeasure_lineMap_image,hausdorffMeasure_real]
+  change ((nndist (point 0 t) (point a (s+t)) : ℝ≥0∞)*volume S) = _
+  rw [← ENNReal.ofReal_coe_nnreal]
+  simp [line_dist]
+
+theorem measurable_line_image {a s t : ℝ} (ha : a≠0) {S : Set ℝ} (hS : MeasurableSet S) :
+    MeasurableSet (line a s t '' S) := by
+  have e : line a s t '' S = (fun p : E => p 0/a) ⁻¹' S ∩ {p : E | p 1=s*(p 0/a)+t} := by
+    ext p
+    constructor
+    · rintro ⟨x,hx,rfl⟩
+      simpa [line,ha] using hx
+    · rintro ⟨hx,hy⟩
+      refine ⟨p 0/a,hx,?_⟩
+      ext i
+      fin_cases i <;> simp [line] <;> first | exact hy.symm | field_simp
+  rw [e]
+  exact (hS.preimage (by fun_prop)).inter (isClosed_eq (by fun_prop) (by fun_prop)).measurableSet
+
+end
+end Bacher.HeptagonChart
+
+namespace Bacher.HeptagonBody.Shape
+
+open Set MeasureTheory Bacher.HeptagonChart
+open scoped ENNReal
+
+noncomputable section
+
+theorem chart_ray_image {a : ℝ} (ha : a≠0) (b : Bool) (k h : ℝ) (S : Set ℝ) :
+    chart a ha '' (ray b k h '' S) = line (signed b a) k h '' S := by
+  rw [image_image]
+  congr 1
+  funext x
+  change point (a*signed b x) (k*x+h)=point (signed b a*x) (k*x+h)
+  cases b <;> simp [signed]
+
+theorem ray_length {a : ℝ} (ha : a≠0) (b : Bool) (k h : ℝ) (S : Set ℝ) :
+    μH[1] (chart a ha '' (ray b k h '' S)) =
+    ENNReal.ofReal (Real.sqrt (a^2+k^2))*volume S := by
+  rw [chart_ray_image ha,line_measure]
+  cases b <;> simp [signed]
+
+theorem measurable_ray {a : ℝ} (ha : a≠0) (b : Bool) (k h : ℝ) {S : Set ℝ}
+    (hS : MeasurableSet S) : MeasurableSet (chart a ha '' (ray b k h '' S)) := by
+  rw [chart_ray_image ha]
+  exact measurable_line_image (by cases b <;> simp [signed,ha]) hS
+
+def edgeLength (s : Shape) (a : ℝ) (i : OutsideEdge) : ℝ :=
+  (s.rightEnd i-s.leftEnd i)*Real.sqrt (a^2+s.slope i^2)
+
+theorem outside_arc_length (s : Shape) {a : ℝ} (ha : a≠0) (i : Bool × OutsideEdge) :
+    μH[1] (chart a ha '' s.outsideArc i) = ENNReal.ofReal (s.edgeLength a i.2) := by
+  rw [outsideArc,ray_length,Real.volume_Ioo,← ENNReal.ofReal_mul (Real.sqrt_nonneg _)]
+  simp only [edgeLength,mul_comm]
+
+theorem outer_lower (s : Shape) {a : ℝ} (ha : a≠0) :
+    ENNReal.ofReal (2*((s.w+s.wing)*Real.sqrt (a^2+1)
+      +(s.wing-s.mid)*Real.sqrt (a^2+s.k^2))) ≤ μH[1] (chart a ha '' s.exterior) := by
+  let E := fun i : Bool × OutsideEdge => chart a ha '' s.outsideArc i
+  have small : (⋃ i, E i) ⊆ chart a ha '' s.exterior :=
+    iUnion_subset (fun i => image_mono (s.arc_subset i))
+  have dis : Pairwise (fun i j => Disjoint (E i) (E j)) := by
+    intro i j h
+    exact Set.disjoint_image_of_injective (chart a ha).injective (s.arc_disjoint h)
+  have mb (i : Bool × OutsideEdge) : MeasurableSet (E i) :=
+    measurable_ray ha i.1 _ _ measurableSet_Ioo
+  have hl := measure_mono (μ := μH[1]) small
+  rw [measure_iUnion dis mb,tsum_fintype] at hl
+  simp only [E,s.outside_arc_length ha] at hl
+  have np (i : Bool × OutsideEdge) : 0≤ s.edgeLength a i.2 :=
+    mul_nonneg (sub_nonneg.mpr (s.end_lt i.2).le) (Real.sqrt_nonneg _)
+  rw [← ENNReal.ofReal_sum_of_nonneg (fun i _ => np i)] at hl
+  have univE : (Finset.univ : Finset OutsideEdge)={.center,.top,.steep} := rfl
+  convert hl using 2
+  rw [Fintype.sum_prod_type,Fintype.sum_bool]
+  simp [univE,edgeLength,rightEnd,leftEnd,slope]
+  ring
+
+theorem outer_finite (s : Shape) {a : ℝ} (ha : a≠0) :
+    μH[1] (chart a ha '' s.exterior)≠⊤ := by
+  have hs := image_mono (f := chart a ha) s.exterior_covered
+  rw [Set.image_iUnion] at hs
+  apply ne_top_of_le_ne_top _ ((measure_mono (μ := μH[1]) hs).trans (measure_iUnion_le _))
+  rw [tsum_fintype]
+  simp only [ray_length,Real.volume_Icc]
+  exact ENNReal.sum_ne_top.mpr (fun _ _ => ENNReal.mul_ne_top ENNReal.ofReal_ne_top ENNReal.ofReal_ne_top)
+
+theorem inner_upper (s : Shape) {a : ℝ} (ha : 0<a) :
+    μH[1] (chart a ha.ne' '' s.inner) ≤
+    ENNReal.ofReal (2*(s.w*a+s.mid*Real.sqrt (a^2+s.k^2))) := by
+  rw [s.inner_union,image_union,image_union]
+  have A : μH[1] (chart a ha.ne' '' s.innerCap) =
+      ENNReal.ofReal (2*s.w*a) := by
+    have e : s.innerCap=ray true 0 (s.height-s.w) '' Ioo (-s.w) s.w := by
+      change (fun x => (x,s.height-s.w)) '' _ =
+        (fun x => (signed true x,0*x+(s.height-s.w))) '' _
+      simp [signed]
+    rw [e,ray_length,Real.volume_Ioo,← ENNReal.ofReal_mul (Real.sqrt_nonneg _)]
+    rw [show a^2+(0:ℝ)^2=a^2 by ring,Real.sqrt_sq ha.le]
+    congr 1
+    ring
+  have B (b : Bool) : μH[1] (chart a ha.ne' '' s.innerSide b) =
+      ENNReal.ofReal (s.mid*Real.sqrt (a^2+s.k^2)) := by
+    rw [innerSide,ray_length,Real.volume_Ioo,← ENNReal.ofReal_mul (Real.sqrt_nonneg _)]
+    simp [mul_comm]
+  have hX := measure_union_le (μ := μH[1]) (chart a ha.ne' '' s.innerCap)
+    (chart a ha.ne' '' s.innerSide false)
+  have hY := measure_union_le (μ := μH[1])
+    (chart a ha.ne' '' s.innerCap ∪ chart a ha.ne' '' s.innerSide false)
+    (chart a ha.ne' '' s.innerSide true)
+  apply (hY.trans (add_le_add_left hX _)).trans_eq
+  have hw := s.hw
+  have hm := s.mid_pos
+  rw [A,B,B,←ENNReal.ofReal_add (by positivity) (by positivity),
+    ←ENNReal.ofReal_add (by positivity) (by positivity)]
+  congr 1
+  ring
+
+theorem inner_positive (s : Shape) {a : ℝ} (ha : 0<a) :
+    0<μH[1] (chart a ha.ne' '' s.inner) := by
+  have sub : ray true 0 (s.height-s.w) '' Ioo (-s.w) s.w ⊆ s.inner := by
+    rw [s.inner_union]
+    intro p h
+    apply Or.inl (Or.inl _)
+    simpa [innerCap,ray,signed] using h
+  have hh := measure_mono (μ := μH[1]) (image_mono (f := chart a ha.ne') sub)
+  rw [ray_length,Real.volume_Ioo] at hh
+  apply lt_of_lt_of_le _ hh
+  exact ENNReal.mul_pos (ENNReal.ofReal_pos.mpr (Real.sqrt_pos.mpr (by positivity))).ne'
+    (ENNReal.ofReal_pos.mpr (by linarith [s.hw])).ne'
+
+end
+end Bacher.HeptagonBody.Shape
+
+namespace Bacher.HeptagonSharpness
+
+open Set MeasureTheory HeptagonBody HeptagonChart
+open scoped ENNReal
+
+noncomputable section
+
+private theorem height_admissible {n : ℝ} (hn : 3≤n) :
+    1/n^2 < PlanarHeptagon.height 1 n (1/n^2)-1 := by
+  let z := n-3
+  have hz : 0≤z := sub_nonneg.mpr hn
+  have hn' : n=z+3 := by unfold z; ring
+  rw [hn']
+  unfold PlanarHeptagon.height
+  field_simp
+  ring_nf
+  linarith only [hz,pow_nonneg hz 2,pow_nonneg hz 3,pow_nonneg hz 4,
+    pow_nonneg hz 5,pow_nonneg hz 6,pow_nonneg hz 7]
+
+def family (n : ℝ) (hn : 3≤n) : Shape where
+  k := n
+  m := PlanarHeptagon.height 1 n (1/n^2)-1
+  w := 1/n^2
+  hk := by linarith
+  hw := by positivity
+  hwm := height_admissible hn
+
+private theorem centered (s : Shape) {a : ℝ} (ha : a ≠ 0)
+    (hh : s.height=PlanarHeptagon.height 1 s.k s.w) :
+    (∫ p in chart a ha '' s.body, p) = 0 := by
+  let e := chart a ha
+  let : (volume : Measure HeptagonBody.Plane).IsAddHaarMeasure := by
+    change ((volume : Measure ℝ).prod (volume : Measure ℝ)).IsAddHaarMeasure
+    infer_instance
+  obtain ⟨c,_,hc⟩ := e.symm.toLinearEquiv.toLinearMap.exists_map_addHaar_eq_smul_addHaar
+    volume volume e.symm.surjective
+  have mapEq : Measure.map e.symm volume=c • volume := hc
+  have ch := e.symm.toHomeomorph.isClosedEmbedding.setIntegral_map (μ := volume)
+    (f := fun q : HeptagonBody.Plane => e q) s.body
+  change (∫ q in s.body, e q ∂Measure.map e.symm volume) =
+    ∫ p in e.symm ⁻¹' s.body, e (e.symm p) at ch
+  rw [mapEq] at ch
+  simp only [e.apply_symm_apply,Measure.restrict_smul,integral_smul_measure] at ch
+  have hi : IntegrableOn (fun p : HeptagonBody.Plane => p) s.body :=
+    continuous_id.continuousOn.integrableOn_compact s.compact_body
+  have hzero := e.toContinuousLinearMap.integral_comp_comm hi
+  change (∫ p in s.body, e p) = e (∫ p in s.body, p) at hzero
+  rw [s.moment_zero hh,map_zero] at hzero
+  rw [hzero,smul_zero] at ch
+  change (∫ p in e '' s.body, p)=0
+  simpa only [e.image_eq_preimage_symm] using ch.symm
+
+private theorem map_frontier (e : HeptagonBody.Plane ≃L[ℝ] E) (C : Set HeptagonBody.Plane) :
+    e '' frontier C=frontier (e '' C) := e.toHomeomorph.image_frontier C
+
+private theorem map_interior (e : HeptagonBody.Plane ≃L[ℝ] E) (C : Set HeptagonBody.Plane) :
+    e '' interior C=interior (e '' C) := e.toHomeomorph.image_interior C
+
+private theorem outer_transport (s : Shape) {a : ℝ} (ha : a≠0) :
+    {p ∈ frontier (chart a ha '' s.body) | -p∉chart a ha '' s.body} =
+    chart a ha '' s.exterior := by
+  let e := chart a ha
+  ext y
+  obtain ⟨x,rfl⟩ := e.surjective y
+  change (e x ∈ frontier (e '' s.body) ∧ -e x∉e '' s.body) ↔ e x∈e '' s.exterior
+  rw [←map_frontier,←e.map_neg]
+  simp only [e.injective.mem_set_image]
+  rfl
+
+private theorem inner_transport (s : Shape) {a : ℝ} (ha : a≠0) :
+    {p ∈ frontier (chart a ha '' s.body) | -p∈interior (chart a ha '' s.body)} =
+    chart a ha '' s.inner := by
+  let e := chart a ha
+  ext y
+  obtain ⟨x,rfl⟩ := e.surjective y
+  change (e x ∈ frontier (e '' s.body) ∧ -e x∈interior (e '' s.body)) ↔ e x∈e '' s.inner
+  rw [←map_frontier,←map_interior,←e.map_neg]
+  simp only [e.injective.mem_set_image]
+  rfl
+
+theorem sharpness (r : ℝ) (hr : r<3) : ∃ C : Set E,
+    IsCompact C ∧ Convex ℝ C ∧ (0:E)∈interior C ∧ (∫ x in C, x)=0 ∧
+    0<(μH[1] {p ∈ frontier C | -p∈interior C}).toReal ∧
+    r < (μH[1] {p ∈ frontier C | -p∉C}).toReal /
+      (μH[1] {p ∈ frontier C | -p∈interior C}).toReal := by
+  let R := max r 0
+  have hR : R<3 := max_lt hr (by norm_num)
+  have hR0 : 0≤R := le_max_right .. 
+  obtain ⟨N,hN⟩ := exists_nat_gt (max 3 (9/(3-R)))
+  let n : ℝ := N
+  have hn : 3≤n := (lt_of_le_of_lt (le_max_left ..) hN).le
+  have hn0 : 0<n := by linarith
+  have rn : 9/(3-R)<n := lt_of_le_of_lt (le_max_right ..) hN
+  have hratio : R<PlanarHeptagon.lengthRatio n := by
+    have hh := (div_lt_iff₀ (sub_pos.mpr hR)).mp rn
+    have hdiv : 9/n<3-R := (div_lt_iff₀ hn0).mpr (by nlinarith)
+    exact lt_trans (by linarith) (PlanarHeptagon.ratio_lower_estimate (by linarith))
+  let s := family n hn
+  have ha : 0<n^2 := by positivity
+  let e := chart (n^2) ha.ne'
+  refine ⟨e '' s.body,s.compact_body.image e.continuous,s.convex_body.linear_image
+      e.toLinearEquiv.toLinearMap,?_,centered s ha.ne' ?_,?_,?_⟩
+  · rw [←map_interior]
+    exact ⟨0,s.zero_interior,map_zero e⟩
+  · dsimp [s,family,Shape.height]
+    ring
+  · rw [inner_transport]
+    exact ENNReal.toReal_pos (s.inner_positive ha).ne'
+      (ne_top_of_le_ne_top ENNReal.ofReal_ne_top (s.inner_upper ha))
+  · rw [inner_transport,outer_transport]
+    have fe := s.outer_finite ha.ne'
+    have fi := ne_top_of_le_ne_top ENNReal.ofReal_ne_top (s.inner_upper ha)
+    have pos := ENNReal.toReal_pos (s.inner_positive ha).ne' fi
+    have hL := ENNReal.toReal_mono fe (s.outer_lower ha.ne')
+    have hU := ENNReal.toReal_mono ENNReal.ofReal_ne_top (s.inner_upper ha)
+    let A := Real.sqrt (n^4+1)
+    let B := Real.sqrt (n^4+n^2)
+    have hp : 0≤(s.w+s.wing)*Real.sqrt ((n^2)^2+1)+
+      (s.wing-s.mid)*Real.sqrt ((n^2)^2+s.k^2) := by
+      have := s.hw
+      have := s.wing_pos
+      have := s.mid_lt_wing
+      positivity
+    rw [ENNReal.toReal_ofReal (mul_nonneg (by norm_num) hp)] at hL
+    rw [ENNReal.toReal_ofReal (by have := s.hw; have := s.mid_pos; positivity)] at hU
+    have n4 : (n^2)^2 = n^4 := by ring
+    change R<((1/n^2+2/(n+1))*A+(2/(n+1)-1/n)*B)/(1+B/n) at hratio
+    have de : 0<1+B/n := by dsimp [B]; positivity
+    have hgap := (lt_div_iff₀ de).mp hratio
+    change _ ≤ 2*(1/n^2*n^2+1/n*Real.sqrt ((n^2)^2+n^2)) at hU
+    change 2*((1/n^2+2/(n+1))*Real.sqrt ((n^2)^2+1)+
+      (2/(n+1)-1/n)*Real.sqrt ((n^2)^2+n^2)) ≤ _ at hL
+    rw [n4] at hL hU
+    rw [one_div_mul_cancel (ne_of_gt ha)] at hU
+    change _ ≤ 2*(1+1/n*B) at hU
+    change 2*((1/n^2+2/(n+1))*A+(2/(n+1)-1/n)*B) ≤ _ at hL
+    apply (le_max_left r 0).trans_lt ((lt_div_iff₀ pos).mpr ?_)
+    calc
+      _ ≤ R * (2*(1+1/n*B)) := mul_le_mul_of_nonneg_left hU hR0
+      _ < 2*((1/n^2+2/(n+1))*A+(2/(n+1)-1/n)*B) := by
+        rw [show 1/n*B=B/n by ring]
+        linarith
+      _ ≤ _ := hL
+
+end
+end Bacher.HeptagonSharpness
+
+
 theorem OMA.solution : type_of% @OMA.S_mo_60191.main :=
-  TriangleSurface.Wide.unbounded_euclidean
+  ⟨TriangleSurface.Wide.unbounded_euclidean, Bacher.HeptagonSharpness.sharpness⟩
