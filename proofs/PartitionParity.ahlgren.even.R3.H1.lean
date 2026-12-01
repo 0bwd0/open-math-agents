@@ -44,13 +44,13 @@ open scoped PowerSeries.WithPiTopology in
 private lemma partitionSeries_mul_pentagonal :
     (PowerSeries.mk fun i => (Nat.partitionNumber i : ZMod 2)) *
       PowerSeries.pentagonalSeries (ZMod 2) = 1 := by
-  letI : TopologicalSpace (ZMod 2) := ⊥
-  haveI : DiscreteTopology (ZMod 2) := ⟨rfl⟩
+  let : TopologicalSpace (ZMod 2) := ⊥
+  have : DiscreteTopology (ZMod 2) := ⟨rfl⟩
   have hcard : ∀ n : ℕ, (Nat.Partition.restricted n (fun _ => True)).card =
       Nat.partitionNumber n := by
     intro n
     change (Finset.univ.filter fun x : Nat.Partition n => ∀ i ∈ x.parts, True).card =
-      Finset.univ.card
+      (Finset.univ : Finset (Nat.Partition n)).card
     simp
   have hP : (PowerSeries.mk fun i => (Nat.partitionNumber i : ZMod 2)) =
       ∏' i : ℕ, ∑' j : ℕ, ((PowerSeries.X : PS2) ^ (i + 1)) ^ j := by
@@ -86,7 +86,7 @@ private lemma expand_two_eq_sq (f : PS2) :
     PowerSeries.expand 2 (by decide) f = f ^ 2 := by
   ext n
   rw [sq, PowerSeries.coeff_expand, PowerSeries.coeff_mul]
-  let s := Finset.antidiagonal n
+  let s := Finset.HasAntidiagonal.antidiagonal n
   let s_lt := s.filter (fun p => p.1 < p.2)
   let s_gt := s.filter (fun p => p.2 < p.1)
   let s_eq := s.filter (fun p => p.1 = p.2)
@@ -114,15 +114,15 @@ private lemma expand_two_eq_sq (f : PS2) :
       ∑ p ∈ s_gt, PowerSeries.coeff p.1 f * PowerSeries.coeff p.2 f := by
     refine Finset.sum_bij (fun p _ => (p.2, p.1)) ?_ ?_ ?_ ?_
     · intro p hp
-      simp only [s_lt, s_gt, s, Finset.mem_filter, Finset.mem_antidiagonal] at hp ⊢
+      simp only [s_lt, s_gt, s, Finset.mem_filter, Finset.HasAntidiagonal.mem_antidiagonal] at hp ⊢
       exact ⟨by omega, hp.2⟩
     · intro p₁ _ p₂ _ h
       have h' := Prod.mk.inj h
       exact Prod.ext h'.2 h'.1
     · intro p hp
-      simp only [s_gt, s, Finset.mem_filter, Finset.mem_antidiagonal] at hp
+      simp only [s_gt, s, Finset.mem_filter, Finset.HasAntidiagonal.mem_antidiagonal] at hp
       refine ⟨(p.2, p.1), ?_, Prod.ext rfl rfl⟩
-      simp only [s_lt, s, Finset.mem_filter, Finset.mem_antidiagonal]
+      simp only [s_lt, s, Finset.mem_filter, Finset.HasAntidiagonal.mem_antidiagonal]
       exact ⟨by omega, hp.2⟩
     · intro p _
       exact mul_comm _ _
@@ -137,14 +137,14 @@ private lemma expand_two_eq_sq (f : PS2) :
     rw [hdiv]
     have hseq : s_eq = {(k, k)} := by
       ext ⟨a, b⟩
-      simp only [s_eq, s, Finset.mem_filter, Finset.mem_antidiagonal, Finset.mem_singleton,
+      simp only [s_eq, s, Finset.mem_filter, Finset.HasAntidiagonal.mem_antidiagonal, Finset.mem_singleton,
         Prod.mk.injEq]
       omega
     rw [hseq, Finset.sum_singleton, zmod2_mul_self]
   · rw [if_neg h2]
     symm
     refine Finset.sum_eq_zero fun p hp => ?_
-    simp only [s_eq, s, Finset.mem_filter, Finset.mem_antidiagonal] at hp
+    simp only [s_eq, s, Finset.mem_filter, Finset.HasAntidiagonal.mem_antidiagonal] at hp
     exact (h2 ⟨p.1, by omega⟩).elim
 
 private lemma expand_four_eq_pow_four (f : PS2) :
@@ -182,12 +182,12 @@ private lemma expand16_mul_partition_eq :
 private def tri (k : ℕ) : ℕ := k * (k + 1) / 2
 
 private lemma two_mul_tri (k : ℕ) : 2 * tri k = k * (k + 1) := by
-  rcases even_or_odd' k with ⟨m, rfl | rfl⟩
-  · unfold tri
-    rw [show 2 * m * (2 * m + 1) = 2 * (m * (2 * m + 1)) by ring,
+  have hpar : k = 2 * (k / 2) ∨ k = 2 * (k / 2) + 1 := by omega
+  set m := k / 2
+  rcases hpar with hk | hk
+  · rw [hk, tri, show 2 * m * (2 * m + 1) = 2 * (m * (2 * m + 1)) by ring,
       Nat.mul_div_cancel_left _ (by decide)]
-  · unfold tri
-    rw [show (2 * m + 1) * (2 * m + 1 + 1) = 2 * ((2 * m + 1) * (m + 1)) by ring,
+  · rw [hk, tri, show (2 * m + 1) * (2 * m + 1 + 1) = 2 * ((2 * m + 1) * (m + 1)) by ring,
       Nat.mul_div_cancel_left _ (by decide)]
 
 private lemma tri_succ (k : ℕ) : tri (k + 1) = tri k + (k + 1) := by
@@ -264,7 +264,7 @@ private lemma coeff_mul_congr {n : ℕ} {f₁ g₁ f₂ g₂ : PS2}
     PowerSeries.coeff n (f₁ * f₂) = PowerSeries.coeff n (g₁ * g₂) := by
   rw [PowerSeries.coeff_mul, PowerSeries.coeff_mul]
   refine Finset.sum_congr rfl fun p hp => ?_
-  have hsum : p.1 + p.2 = n := Finset.mem_antidiagonal.mp hp
+  have hsum : p.1 + p.2 = n := Finset.HasAntidiagonal.mem_antidiagonal.mp hp
   rw [h1 p.1 (by omega), h2 p.2 (by omega)]
 
 private noncomputable def AN (N : ℕ) : Polynomial PS2 :=
@@ -355,7 +355,7 @@ private lemma PN_coeff_top (N : ℕ) : (PN N).coeff (2 * N) = qS ^ tri N := by
   rw [PN, Polynomial.coeff_mul, Finset.sum_eq_single (N, N)]
   · rw [AN_coeff_top, BN_coeff_top, mul_one]
   · intro x hx hne
-    have hsum : x.1 + x.2 = 2 * N := Finset.mem_antidiagonal.mp hx
+    have hsum : x.1 + x.2 = 2 * N := Finset.HasAntidiagonal.mem_antidiagonal.mp hx
     by_cases h1 : N < x.1
     · rw [Polynomial.natDegree_le_iff_coeff_eq_zero.mp (AN_natDegree_le N) x.1 h1, zero_mul]
     · have h2 : N < x.2 := by
@@ -363,7 +363,7 @@ private lemma PN_coeff_top (N : ℕ) : (PN N).coeff (2 * N) = qS ^ tri N := by
         exact hne (Prod.ext (by omega) (by omega))
       rw [Polynomial.natDegree_le_iff_coeff_eq_zero.mp (BN_natDegree_le N) x.2 h2, mul_zero]
   · intro hnot
-    exact absurd (Finset.mem_antidiagonal.mpr (by omega)) hnot
+    exact absurd (Finset.HasAntidiagonal.mem_antidiagonal.mpr (by omega)) hnot
 
 private lemma AN_comp_eq (M : ℕ) :
     (Polynomial.C (1 : PS2) + Polynomial.C qS * Polynomial.X) *
@@ -541,9 +541,9 @@ private lemma PN_coeff_D_formula (N : ℕ) (hN : 1 ≤ N) :
           _ = qS ^ triIdx N i * D (2 * N) := hih
       have htri : triIdx N i = (i - N) + triIdx N (i - 1) := by
         by_cases hEq : i = N
-        · subst hEq
+        · rw [hEq]
           unfold triIdx
-          rw [if_pos le_rfl, if_neg (by omega)]
+          rw [if_pos le_rfl, if_neg (by omega), Nat.sub_self]
           simp [tri]
         · unfold triIdx
           rw [if_pos hNi, if_pos (by omega)]
@@ -638,7 +638,9 @@ private lemma coeff_D_mul_PN_coeff (N i n : ℕ) (hN : 1 ≤ N) (hi : i ≤ 2 * 
         omega
     set d := n - triIdx N i
     have hnd : n = d + triIdx N i := by omega
-    rw [hnd, mul_assoc, qS, PowerSeries.coeff_X_pow_mul]
+    rw [hnd, mul_assoc,
+      show qS ^ triIdx N i = (PowerSeries.X : PS2) ^ triIdx N i from rfl,
+      PowerSeries.coeff_X_pow_mul]
     have hstrip2 : PowerSeries.coeff d
         ((∏ j ∈ Finset.Ico (N + k) (2 * N), (1 - qS ^ (j + 1))) *
           (∏ j ∈ Finset.Ico (N - k) N, (1 - qS ^ (j + 1)))) =
@@ -671,8 +673,12 @@ private lemma eval_one_PN_deriv (M : ℕ) :
     dsimp only [Q]
     ring
   rw [hfac, Polynomial.derivative_mul, Polynomial.derivative_add, Polynomial.derivative_X,
-    Polynomial.derivative_C, add_zero, one_mul, Polynomial.eval_add, Polynomial.eval_mul,
-    Polynomial.eval_add, Polynomial.eval_X, Polynomial.eval_C, ps2_add_self, zero_mul, add_zero]
+    Polynomial.derivative_C, add_zero, one_mul, Polynomial.eval_add]
+  have hzero :
+      Polynomial.eval (1 : PS2) ((Polynomial.X + Polynomial.C (1 : PS2)) * Q.derivative) = 0 := by
+    rw [Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_X, Polynomial.eval_C,
+      ps2_add_self, zero_mul]
+  rw [hzero, add_zero]
   dsimp only [Q]
   rw [Polynomial.eval_mul]
   congr 1
@@ -716,6 +722,7 @@ private lemma eval_one_PN_deriv_sum (N : ℕ) (hN : 1 ≤ N) :
   rw [hstep1, hshift, show 2 * N = N + N by omega, Finset.sum_range_add,
     ← Finset.sum_range_reflect g N, ← Finset.sum_add_distrib]
 
+open Classical in
 private lemma coeff_pentagonal_cube (n : ℕ) :
     PowerSeries.coeff n ((PowerSeries.pentagonalSeries (ZMod 2)) ^ 3) =
       if ∃ k : ℕ, n = tri k then 1 else 0 := by
@@ -799,11 +806,12 @@ private lemma not_tri_add_four_tri {n : ℕ} (hn : n % 9 = 2) (a b : ℕ) :
 
 end OMA_Proof_PartitionParity_R3_H1
 
+open Classical in
 theorem OMA.solution : OMA.R_PartitionParity_ahlgren_even_R3.H1 := by
   intro n hn
   rw [OMA_Proof_PartitionParity_R3_H1.expand16_mul_partition_eq, PowerSeries.coeff_mul]
   refine Finset.sum_eq_zero fun p hp => ?_
-  have hp_sum : p.1 + p.2 = n := Finset.mem_antidiagonal.mp hp
+  have hp_sum : p.1 + p.2 = n := Finset.HasAntidiagonal.mem_antidiagonal.mp hp
   rw [OMA_Proof_PartitionParity_R3_H1.coeff_pentagonal_cube, PowerSeries.coeff_expand]
   split_ifs with h1 h2
   · rw [OMA_Proof_PartitionParity_R3_H1.coeff_pentagonal_cube]
