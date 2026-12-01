@@ -502,7 +502,6 @@ namespace OMA.R_WeighingMatrix_weighing_matrix_conjecture_R2
 
 open WeighingMatrix Matrix
 
--- Direct sum and Sylvester doubling lemmas adapted from the first reduction by @desenyon.
 private theorem pack {ι : Type} [Fintype ι] [DecidableEq ι] {n w : ℕ}
     (e : Fin n ≃ ι) (M : Matrix ι ι ℤ)
     (entries : ∀ i j, M i j = -1 ∨ M i j = 0 ∨ M i j = 1)
