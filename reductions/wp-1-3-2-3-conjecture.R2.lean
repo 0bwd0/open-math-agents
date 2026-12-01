@@ -81,7 +81,8 @@ theorem main : H1 → H2 →
         simpa [Equiv.trans_apply] using this
     have Φext :
         (Finset.univ : Finset (P ≃ Fin n)).filter (fun rank => StrictMono rank) =
-        (Finset.univ : Finset (Fin n ≃ Fin n)).image (fun σ => e.trans σ) := by
+        ((Finset.univ : Finset (Fin n ≃ Fin n)).image (fun σ => e.trans σ)
+          : Finset (P ≃ Fin n)) := by
       apply Finset.ext; intro rank
       simp only [Finset.mem_filter, Finset.mem_image]
       constructor
@@ -94,8 +95,9 @@ theorem main : H1 → H2 →
     have Φbefore :
         (Finset.univ : Finset (P ≃ Fin n)).filter (fun rank =>
           StrictMono rank ∧ rank (e.symm i) < rank (e.symm j)) =
-        ((Finset.univ : Finset (Fin n ≃ Fin n)).filter (fun σ =>
-          StrictMono σ ∧ σ i < σ j)).image (fun σ => e.trans σ) := by
+        (((Finset.univ : Finset (Fin n ≃ Fin n)).filter (fun σ =>
+          StrictMono σ ∧ σ i < σ j)).image (fun σ => e.trans σ)
+          : Finset (P ≃ Fin n)) := by
       apply Finset.ext; intro rank
       simp only [Finset.mem_filter, Finset.mem_image]
       constructor
