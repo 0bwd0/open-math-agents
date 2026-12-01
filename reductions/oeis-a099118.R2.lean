@@ -8,7 +8,9 @@ Using the critical prime powers described by T. D. Noe (2004), we prove that a c
 on two coprime inputs u,v forces the common value below the product of their binary logarithms.
 A finite Euler product then bounds the number of neighbor coincidences below X by
 O(X^(1/2+epsilon)) for every epsilon>0. The residual hypotheses isolate distinct-prime
-semiprime values from those with an extra cofactor. The full conjecture remains open.
+semiprime values from those with an extra cofactor. If n < 2^k and k ≥ 256, a common factorial index m satisfies
+m · floor(log₂(k)/2)² ≤ k². For any fixed C, collisions controlled by a prime
+p ≤ C on either side have count O(X^b) for every b > 0. The full conjecture remains open.
 
 Source: https://oeis.org/A099118 ; T. D. Noe’s arithmetic description, September 2004,
 https://www.primepuzzles.net/conjectures/conj_037.htm . Catalogue statement by @bear20252026.
@@ -122,21 +124,19 @@ namespace OMA.KempnerNeighbors
 open ArithmeticFunction
 open scoped ArithmeticFunction.zeta
 
-private noncomputable def weight (s : ℝ) (hs : 0 < s) : ArithmeticFunction ℝ :=
-  ⟨fun n => (n:ℝ)^(-s), by simp [Real.zero_rpow (neg_ne_zero.mpr hs.ne')]⟩
-
-private theorem wmul {s : ℝ} (hs : 0 < s) : (weight s hs).IsMultiplicative := by
-  constructor
-  · change ((↑(1:ℕ):ℝ)^(-s))=1; simp
-  · intro m n _
-    change ((↑(m*n):ℝ)^(-s))=_
-    rw [Nat.cast_mul,Real.mul_rpow (by positivity) (by positivity)];rfl
-
 private theorem divisor_product (m : ℕ) (hm : 0 < m) (s : ℝ) (hs : 0 < s) :
     (∑ d ∈ m.divisors, (d:ℝ)^(-s)) =
        ∏ p ∈ m.primeFactors, ∑ j ∈ Finset.range (m.factorization p+1), ((p:ℝ)^(-s))^j := by
-  let g : ArithmeticFunction ℝ := weight s hs * ζ
-  have G : g.IsMultiplicative := (wmul hs).mul isMultiplicative_zeta.natCast
+  let weight : ArithmeticFunction ℝ :=
+    ⟨fun n => (n:ℝ)^(-s), by simp [Real.zero_rpow (neg_ne_zero.mpr hs.ne')]⟩
+  have wmul : weight.IsMultiplicative := by
+    constructor
+    · change ((↑(1:ℕ):ℝ)^(-s))=1; simp
+    · intro m n _
+      change ((↑(m*n):ℝ)^(-s))=_
+      rw [Nat.cast_mul,Real.mul_rpow (by positivity) (by positivity)];rfl
+  let g : ArithmeticFunction ℝ := weight * ζ
+  have G : g.IsMultiplicative := wmul.mul isMultiplicative_zeta.natCast
   have eval (n : ℕ) : g n = ∑ d ∈ n.divisors, (d:ℝ)^(-s) := coe_mul_zeta_apply
   rw [←eval]
   calc
@@ -194,7 +194,6 @@ namespace OMA.KempnerNeighbors
 open OMA.S_oeis_a099118
 open Filter
 
-private noncomputable def hits (N : ℕ) : Finset ℕ := (Finset.Ico 1 N).filter (fun n => kempner n = kempner (n+1))
 
 private theorem harmonic_bound (m : ℕ) {s : ℝ} (hs : 0 < s) (hs1 : s < 1) :
     (∑ i ∈ Finset.range m, ((i+1:ℕ):ℝ)^(-s)) ≤ 1+(m:ℝ)^(1-s)/(1-s) := by
@@ -215,7 +214,7 @@ private theorem harmonic_bound (m : ℕ) {s : ℝ} (hs : 0 < s) (hs1 : s < 1) :
     have hpos : 0 < 1-s := by linarith
     linarith [div_nonneg (by norm_num : (0:ℝ) ≤ 1) hpos.le,sub_div ((↑m+1:ℝ)^(1-s)) 1 (1-s)]
 
-private theorem dyadic_member {k n : ℕ} (h : n ∈ hits (2^k)) : n ∣ (k^2).factorial := by
+private theorem dyadic_member {k n : ℕ} (h : n ∈ ((Finset.Ico 1 (2^k)).filter (fun n => kempner n = kempner (n+1)))) : n ∣ (k^2).factorial := by
   obtain ⟨bd,eq⟩ := Finset.mem_filter.mp h
   obtain ⟨hn,hN⟩ := Finset.mem_Ico.mp bd
   have B := neighbor_value_bound (n:=n) (m:=kempner n) (by omega) rfl eq.symm
@@ -223,38 +222,47 @@ private theorem dyadic_member {k n : ℕ} (h : n ∈ hits (2^k)) : n ∣ (k^2).f
     simpa using Nat.log_mono_right (b:=2) (show n+1≤2^k by omega)
   exact (least_fact (by omega : 0 < n)).1.trans (Nat.factorial_dvd_factorial (B.trans (Nat.pow_le_pow_left L _)))
 
-/-- Rankin's method, here applied to neighbor coincidences below a dyadic
-endpoint. Every such input divides (k²)! when the endpoint is 2^k. -/
-theorem dyadic_count (k : ℕ) {s : ℝ} (hs : 0 < s) (hs1 : s < 1) :
-    ((hits (2^k)).card : ℝ) ≤ (2:ℝ)^((k:ℝ)*s) *
-      Real.exp ((1+((↑(k^2:ℕ):ℝ))^(1-s)/(1-s))/(1-(2:ℝ)^(-s))) := by
-  let U := hits (2^k)
+private theorem divisor_subset_count (k M : ℕ) (U : Finset ℕ)
+    (bounds : ∀ n ∈ U, 0 < n ∧ n ≤ 2^k) (D : U ⊆ M.factorial.divisors)
+    {s : ℝ} (hs : 0 < s) (hs1 : s < 1) :
+    (U.card : ℝ) ≤ (2:ℝ)^((k:ℝ)*s) *
+      Real.exp ((1+((M:ℝ))^(1-s)/(1-s))/(1-(2:ℝ)^(-s))) := by
   let N : ℝ := (2:ℝ)^((k:ℝ)*s)
   have bound (n : ℕ) (h : n ∈ U) : 1 ≤ N*(n:ℝ)^(-s) := by
-    obtain ⟨lo,hi⟩:=Finset.mem_Ico.mp (Finset.mem_filter.mp h).1
+    obtain ⟨lo,hi⟩ := bounds n h
     have npos : 0 < (n:ℝ) := by exact_mod_cast (show 0 < n by omega)
-    have nle : (n:ℝ) ≤ (2:ℝ)^k := by exact_mod_cast hi.le
+    have nle : (n:ℝ) ≤ (2:ℝ)^k := by exact_mod_cast hi
     rw [Real.rpow_neg npos.le]
     rw [←div_eq_mul_inv,le_div_iff₀ (Real.rpow_pos_of_pos npos _),one_mul]
     dsimp [N]
     rw [Real.rpow_natCast_mul (by norm_num)]
     exact Real.rpow_le_rpow npos.le nle hs.le
-  have D : U ⊆ (k^2).factorial.divisors := by
-    intro n h;exact Nat.mem_divisors.mpr ⟨dyadic_member h,Nat.factorial_ne_zero _⟩
   have den : 0 ≤ 1-(2:ℝ)^(-s) := by have B := Real.rpow_lt_one_of_one_lt_of_neg (by norm_num : (1:ℝ)<2) (by linarith : -s<0);linarith
   calc
-    _ = ∑ _n ∈ U, (1:ℝ) := by simp [U]
+    _ = ∑ _n ∈ U, (1:ℝ) := by simp
     _ ≤ ∑ n ∈ U, N*(n:ℝ)^(-s) := Finset.sum_le_sum bound
     _ = N*∑ n ∈ U, (n:ℝ)^(-s) := (Finset.mul_sum ..).symm
-    _ ≤ N*∑ n ∈ (k^2).factorial.divisors, (n:ℝ)^(-s) := by
+    _ ≤ N*∑ n ∈ M.factorial.divisors, (n:ℝ)^(-s) := by
       exact mul_le_mul_of_nonneg_left (Finset.sum_le_sum_of_subset_of_nonneg D (fun _ _ _=>by positivity)) (by dsimp [N];positivity)
-    _ ≤ N * Real.exp ((∑ i ∈ Finset.range (k^2), ((i+1:ℕ):ℝ)^(-s))/(1-(2:ℝ)^(-s))) :=
-      mul_le_mul_of_nonneg_left (ranked_factorial_divisors (k^2) s hs) (by dsimp [N];positivity)
+    _ ≤ N * Real.exp ((∑ i ∈ Finset.range M, ((i+1:ℕ):ℝ)^(-s))/(1-(2:ℝ)^(-s))) :=
+      mul_le_mul_of_nonneg_left (ranked_factorial_divisors M s hs) (by dsimp [N];positivity)
     _ ≤ _ := by
       apply mul_le_mul_of_nonneg_left _ (by dsimp [N];positivity)
       apply Real.exp_le_exp.mpr
       apply div_le_div_of_nonneg_right _ den
-      exact harmonic_bound (k^2) hs hs1
+      exact harmonic_bound M hs hs1
+
+/-- Rankin's method, here applied to neighbor coincidences below a dyadic
+endpoint. Every such input divides (k²)! when the endpoint is 2^k. -/
+theorem dyadic_count (k : ℕ) {s : ℝ} (hs : 0 < s) (hs1 : s < 1) :
+    ((((Finset.Ico 1 (2^k)).filter (fun n => kempner n = kempner (n+1)))).card : ℝ) ≤ (2:ℝ)^((k:ℝ)*s) *
+      Real.exp ((1+((↑(k^2:ℕ):ℝ))^(1-s)/(1-s))/(1-(2:ℝ)^(-s))) := by
+  apply divisor_subset_count k (k^2) _ _ _ hs hs1
+  · intro n h
+    obtain ⟨left,right⟩ := Finset.mem_Ico.mp (Finset.mem_filter.mp h).1
+    omega
+  · intro n h
+    exact Nat.mem_divisors.mpr ⟨dyadic_member h,Nat.factorial_ne_zero _⟩
 
 end OMA.KempnerNeighbors
 
@@ -283,7 +291,7 @@ private theorem scaled_cost {s : ℝ} (hlo : 1/2 < s) (_hhi : s < 1) :
 /-- Along dyadic endpoints the counting exponent is at most one half,
 with an arbitrarily small positive slack. -/
 theorem dyadic_sparsity {b : ℝ} (hb : 1/2 < b) :
-    ∀ᶠ k : ℕ in atTop, ((hits (2^k)).card:ℝ) ≤ (2:ℝ)^((k:ℝ)*b) := by
+    ∀ᶠ k : ℕ in atTop, ((((Finset.Ico 1 (2^k)).filter (fun n => kempner n = kempner (n+1)))).card:ℝ) ≤ (2:ℝ)^((k:ℝ)*b) := by
   let s := (1/2 + min b 1)/2
   have bound_m : (1/2:ℝ) < min b 1 := lt_min hb (by norm_num)
   have sml : 1/2<s := by dsimp [s];linarith
@@ -303,7 +311,7 @@ theorem dyadic_sparsity {b : ℝ} (hb : 1/2 < b) :
 /-- Below every sufficiently large cutoff N the count is at most
 (2N)^b for every real power b>1/2. -/
 theorem sparse_neighbors {b : ℝ} (hb : 1/2 < b) :
-    ∀ᶠ N : ℕ in atTop, ((hits N).card:ℝ) ≤ (2*(N:ℝ))^b := by
+    ∀ᶠ N : ℕ in atTop, ((((Finset.Ico 1 N).filter (fun n => kempner n = kempner (n+1)))).card:ℝ) ≤ (2*(N:ℝ))^b := by
   obtain ⟨K,HK⟩ := eventually_atTop.mp (dyadic_sparsity hb)
   filter_upwards [eventually_ge_atTop (2^K), eventually_ge_atTop 2] with N H HN
   let j := Nat.log 2 N
@@ -311,13 +319,13 @@ theorem sparse_neighbors {b : ℝ} (hb : 1/2 < b) :
   have B := HK (j+1) (by omega)
   have lo : 2^j ≤ N := Nat.pow_log_le_self _ (by omega)
   have hi : N < 2^(j+1) := Nat.lt_pow_succ_log_self (by decide) _
-  have sub : hits N ⊆ hits (2^(j+1)) := by
+  have sub : ((Finset.Ico 1 N).filter (fun n => kempner n = kempner (n+1))) ⊆ ((Finset.Ico 1 (2^(j+1))).filter (fun n => kempner n = kempner (n+1))) := by
     intro x h
     obtain ⟨bd,eq⟩:=Finset.mem_filter.mp h
     exact Finset.mem_filter.mpr ⟨Finset.mem_Ico.mpr ⟨(Finset.mem_Ico.mp bd).1,
       ((Finset.mem_Ico.mp bd).2.trans hi)⟩,eq⟩
   calc
-    _ ≤ ((hits (2^(j+1))).card:ℝ) := by exact_mod_cast Finset.card_le_card sub
+    _ ≤ ((((Finset.Ico 1 (2^(j+1))).filter (fun n => kempner n = kempner (n+1)))).card:ℝ) := by exact_mod_cast Finset.card_le_card sub
     _ ≤ _ := B
     _ ≤ _ := by
       rw [Real.rpow_natCast_mul (by norm_num)]
@@ -386,6 +394,172 @@ private theorem implication {n m p q : ℕ} (N : 0 < n) (M : 0 < m)
     (force _ _ (by omega) Q ((dvd_mul_left _ _).trans dv) V).symm
 
 end OMA.KempnerNeighbors
+
+namespace OMA.KempnerNeighbors
+open OMA.S_oeis_a099118 Filter
+open scoped Topology Classical
+
+/-- The exponential correction for a factorial of index Ck is sublinear
+in k for every positive reciprocal-power weight s < 1. -/
+private theorem linear_cost (C : ℕ) {s : ℝ} (hs : 0 < s) :
+    Tendsto (fun k : ℕ => ((1+((C*k:ℕ):ℝ)^(1-s)/(1-s))/(1-(2:ℝ)^(-s)))/(k:ℝ))
+      atTop (𝓝 0) := by
+  have rev : Tendsto (fun k : ℕ => (k:ℝ)⁻¹) atTop (𝓝 0) :=
+    tendsto_inv_atTop_zero.comp tendsto_natCast_atTop_atTop
+  have pw := (tendsto_rpow_neg_atTop hs).comp tendsto_natCast_atTop_atTop
+  have T := (rev.add ((pw.const_mul ((C:ℝ)^(1-s))).div_const (1-s))).div_const (1-(2:ℝ)^(-s))
+  simp only [mul_zero,zero_div,zero_add] at T
+  apply T.congr'
+  filter_upwards [eventually_ge_atTop 1] with k hk
+  have K : 0 < (k:ℝ) := by exact_mod_cast (show 0 < k by omega)
+  change ((k:ℝ)⁻¹ + (C:ℝ)^(1-s)*(k:ℝ)^(-s)/(1-s))/(1-(2:ℝ)^(-s)) = _
+  push_cast
+  have pwDiv : (k:ℝ)^(1-s)/(k:ℝ) = (k:ℝ)^(-s) := by
+    rw [← Real.rpow_sub_one K.ne',show (1-s)-1= -s by ring]
+  rw [← pwDiv,Real.mul_rpow (by positivity : (0:ℝ) ≤ C) K.le]
+  ring
+
+/-- Below 2^k the set of positive integers with factorial index at most Ck
+has cardinality at most 2^(bk), eventually for every b>0 and fixed C. -/
+theorem small_index_dyadic (C : ℕ) {b : ℝ} (hb : 0 < b) :
+    ∀ᶠ k : ℕ in atTop,
+      (((Finset.Ico 1 (2^k)).filter (fun n => kempner n ≤ C*k)).card : ℝ) ≤
+        (2:ℝ)^((k:ℝ)*b) := by
+  let s := min b 1 / 2
+  have pos : 0 < min b 1 := lt_min hb (by norm_num)
+  have hs : 0 < s := by dsimp [s];linarith
+  have bs : s < b := by dsimp [s];linarith [min_le_left b (1:ℝ)]
+  have su : s < 1 := by dsimp [s];linarith [min_le_right b (1:ℝ)]
+  have L := (tendsto_order.mp (linear_cost C hs)).2
+    ((b-s)*Real.log 2) (mul_pos (sub_pos.mpr bs) (Real.log_pos (by norm_num)))
+  filter_upwards [L,eventually_ge_atTop 1] with k hk hk0
+  let U := (Finset.Ico 1 (2^k)).filter (fun n => kempner n ≤ C*k)
+  have bounds (n : ℕ) (h : n ∈ U) : 0 < n ∧ n ≤ 2^k := by
+    obtain ⟨l,r⟩ := Finset.mem_Ico.mp (Finset.mem_filter.mp h).1
+    omega
+  have divides : U ⊆ (C*k).factorial.divisors := by
+    intro n h
+    exact Nat.mem_divisors.mpr ⟨(least_fact (bounds n h).1).1.trans
+      (Nat.factorial_dvd_factorial (Finset.mem_filter.mp h).2),Nat.factorial_ne_zero _⟩
+  apply (divisor_subset_count k (C*k) U bounds divides hs su).trans
+  have K : 0 < (k:ℝ) := by exact_mod_cast (show 0<k by omega)
+  have small := (div_lt_iff₀ K).mp hk
+  rw [Real.rpow_def_of_pos (by norm_num : (0:ℝ)<2) ((k:ℝ)*s),
+      Real.rpow_def_of_pos (by norm_num : (0:ℝ)<2) ((k:ℝ)*b),← Real.exp_add]
+  apply Real.exp_le_exp.mpr
+  linarith only [small,show (b-s)*Real.log 2*(k:ℝ)=Real.log 2*((k:ℝ)*b)-Real.log 2*((k:ℝ)*s) by ring]
+
+/-- A prime power dividing either neighbor controls a collision if its own
+least factorial index already equals the common value. -/
+private theorem controlled_index {n k C m p e : ℕ} (hn : 0 < n) (bound : n < 2^k)
+    (P : p.Prime) (small : p ≤ C) (eq : kempner (p^e) = m)
+    (dv : p^e ∣ n ∨ p^e ∣ n+1) : m ≤ C*k := by
+  have lower : 2^e ≤ 2^k := by
+    apply (Nat.pow_le_pow_left P.two_le e).trans
+    rcases dv with l | r
+    · exact (Nat.le_of_dvd hn l).trans bound.le
+    · exact (Nat.le_of_dvd (Nat.succ_pos _) r).trans bound
+  have exp : e ≤ k := by simpa using (Nat.le_log_of_pow_le (by decide : 1<2) lower)
+  rw [← eq]
+  exact ((least_fact (pow_pos P.pos _)).2 _ (factorial_pow p e P.pos)).trans (Nat.mul_le_mul small exp)
+
+/-- For a fixed bound on the controlling prime, the count of neighbor
+collisions below N is eventually smaller than (2N)^b for *every* b>0. -/
+theorem bounded_prime_collisions (C : ℕ) {b : ℝ} (hb : 0 < b) :
+    ∀ᶠ N : ℕ in atTop, (((Finset.Ico 1 N).filter (fun n =>
+      kempner n = kempner (n+1) ∧ ∃ p e : ℕ, p.Prime ∧ p ≤ C ∧
+        kempner (p^e) = kempner n ∧ (p^e ∣ n ∨ p^e ∣ n+1))).card : ℝ) ≤ (2*(N:ℝ))^b := by
+  classical
+  obtain ⟨K, all⟩ := eventually_atTop.mp (small_index_dyadic C hb)
+  filter_upwards [eventually_ge_atTop (2^K),eventually_ge_atTop 2] with N large pos
+  let j := Nat.log 2 N
+  have lo : 2^j ≤ N := Nat.pow_log_le_self _ (by omega)
+  have hi : N < 2^(j+1) := Nat.lt_pow_succ_log_self (by decide) _
+  have kbound : K ≤ j := Nat.le_log_of_pow_le (by decide) large
+  apply le_trans _ ((all (j+1) (by omega)).trans ?_)
+  · exact_mod_cast Finset.card_le_card (by
+      intro n h
+      obtain ⟨bd,_,p,e,P,small,eq,dv⟩ := Finset.mem_filter.mp h
+      obtain ⟨left,right⟩ := Finset.mem_Ico.mp bd
+      exact Finset.mem_filter.mpr ⟨Finset.mem_Ico.mpr ⟨left,right.trans hi⟩,
+        controlled_index (by omega) (right.trans hi) P small eq dv⟩)
+  · rw [Real.rpow_natCast_mul (by norm_num)]
+    apply Real.rpow_le_rpow (by positivity) _ hb.le
+    rw [pow_succ]
+    have L : (2:ℝ)^j ≤ N := by exact_mod_cast lo
+    linarith
+
+/-- A tunable bound for every possible collision. Small critical primes
+force m ≤ 2^t k. With two large critical primes, both exponents are ≤ k/t. -/
+theorem collision_scale {n k m t : ℕ} (hn : 0 < n) (bound : n < 2^k)
+    (room : 2^t*t^2 ≤ k) (one : kempner n=m) (two : kempner (n+1)=m) :
+    t^2*m ≤ k^2 := by
+  by_cases zero : m=0
+  · simp [zero]
+  have forPrime {r a : ℕ} (R : r.Prime) (dv : r^a ≤ 2^k)
+      (definition : a=(m-1).factorial.factorization r+1) :
+      t*a ≤ k ∨ t^2*m ≤ k^2 := by
+    by_cases large : 2^t ≤ r
+    · left
+      have E : 2^(t*a) ≤ 2^k := by
+        rw [pow_mul];exact (Nat.pow_le_pow_left large a).trans dv
+      simpa using (Nat.le_log_of_pow_le (by decide : 1<2) E)
+    · right
+      have exp : a ≤ k := by
+        have E := (Nat.pow_le_pow_left R.two_le a).trans dv
+        simpa using (Nat.le_log_of_pow_le (by decide : 1<2) E)
+      have need : m ≤ r*a := by
+        by_contra! h
+        have dx := (factorial_pow r a R.pos).trans (Nat.factorial_dvd_factorial (by omega : r*a ≤ m-1))
+        have impossible := (R.pow_dvd_iff_le_factorization (Nat.factorial_ne_zero _)).mp dx
+        omega
+      calc
+        t^2*m ≤ t^2*(r*a) := Nat.mul_le_mul_left _ need
+        _ = (r*t^2)*a := by ring
+        _ ≤ k*k := Nat.mul_le_mul ((Nat.mul_le_mul_right _ (by omega : r≤2^t)).trans room) exp
+        _ = _ := by ring
+  obtain ⟨p',q',e',f',P',Q',_,_,de,df,powerP,powerQ,_,_,prod⟩ :=
+    coprime_collision hn (Nat.succ_pos n) (by omega) (by simp [Nat.coprime_self_add_right]) one two
+  rcases forPrime P' ((Nat.le_of_dvd hn powerP).trans bound.le) de with low | result
+  · rcases forPrime Q' ((Nat.le_of_dvd (Nat.succ_pos n) powerQ).trans bound) df with small | result
+    · calc
+        t^2*m ≤ t^2*(e'*f') := Nat.mul_le_mul_left _ prod
+        _ = (t*e')*(t*f') := by ring
+        _ ≤ k*k := Nat.mul_le_mul low small
+        _ = _ := by ring
+    · exact result
+  · exact result
+
+/-- For n < 2^k, k ≥ 256, the common factorial index is at most
+k² / floor(log₂(k)/2)². This improves the earlier k² bound by
+an unbounded factor throughout the possible collision set. -/
+theorem double_log_bound {n k m : ℕ} (hn : 0 < n) (bound : n < 2^k)
+    (large : 256 ≤ k) (one : kempner n=m) (two : kempner (n+1)=m) :
+    (Nat.log 2 k / 2)^2*m ≤ k^2 := by
+  let t := Nat.log 2 k / 2
+  have four : 4 ≤ t := by
+    have lg := Nat.le_log_of_pow_le (by decide : 1<2) (show 2^8 ≤ k from large)
+    dsimp [t];omega
+  have sq (j : ℕ) (hj : 4 ≤ j) : j^2 ≤ 2^j := by
+    obtain ⟨i,rfl⟩ := Nat.exists_eq_add_of_le hj
+    induction i with
+    | zero => decide
+    | succ i ih =>
+      rw [show 4+(i+1)=(4+i)+1 by omega,pow_succ 2 (4+i)]
+      calc
+        (4+i+1)^2 ≤ (4+i)^2*2 := by
+          have identity : (4+i+1)^2 + (i^2+6*i+7) = (4+i)^2*2 := by ring
+          exact Nat.le.intro identity
+        _ ≤ _ := Nat.mul_le_mul_right 2 (ih (by omega))
+  have enough : 2^t*t^2 ≤ k := calc
+    2^t*t^2 ≤ 2^t*2^t := Nat.mul_le_mul_left _ (sq t four)
+    _ = 2^(t+t) := (pow_add 2 t t).symm
+    _ ≤ 2^Nat.log 2 k := Nat.pow_le_pow_right (by decide) (by dsimp [t];omega)
+    _ ≤ k := Nat.pow_log_le_self _ (by omega)
+  exact collision_scale hn bound enough one two
+
+end OMA.KempnerNeighbors
+
 
 namespace OMA.R_oeis_a099118_R2
 open OMA.KempnerNeighbors OMA.S_oeis_a099118
