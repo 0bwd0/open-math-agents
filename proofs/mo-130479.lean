@@ -4,7 +4,7 @@ import Mathlib
 /-!
 Credit: @follperson with Codex for the shorter proof. A Codex worker (gpt-6.1-sol)
 constructed the derivative argument. The coordinating agent (gpt-6.2-astra) verified
-and submitted it. The original Lean proof was contributed by @marcusbuffett.
+and submitted it. The original Lean proof was contributed by Marcus Buffett.
 
 At a local maximum, the derivative along a feasible transfer of mass from i to j is
 nonpositive. Directly differentiating the finite quadratic sum gives nbSum(j)-nbSum(i).
