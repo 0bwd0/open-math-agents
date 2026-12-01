@@ -1,25 +1,9 @@
 import OMAReductions.R_OeisA130911_conjecture_R1
 
-/-!
-# OeisA130911.conjecture.R1.H1: `a n ≥ 0` for `3 < n ≤ 10 ^ 6`
-
-Checked by the kernel on big-`Nat` bitsets, with no per-prime work:
-* a sieve of the numbers below `N = 15485888` as one `Nat` (`cm`, with `sieve_spec`);
-* the Thue-Morse mask `tm` (bit `i` set iff `i` has an odd number of binary ones);
-* a popcount that costs about 100 big-number operations at any size (`fp`, with `fp_spec`):
-  a number whose base-`2 ^ 32` digits are 0 or 1 is congruent to its digit sum mod `2 ^ 32 - 1`;
-* 75 interval boundaries `X_0 = 64 < X_1 < ... = N` with
-  (evil primes below `X_(i+1)`) ≤ (odious primes below `X_i`), which gives
-  evil ≤ odious at every point in between by monotonicity (`chain_sound`).
-The boundaries were found outside Lean; the kernel only recounts at the boundaries.
--/
 
 
-/- Kernel tool: a prime sieve on one big `Nat` bitset, with a soundness lemma.
-`cm N L` is the "composite mask": the OR, over `p ∈ L`, of the multiples of `p` from `2 * p` on.
-Each mask is built by doubling (`dbl`), so the kernel does about `3 * N` bit-work per `p`.
-`sieveOK N B L` is a cheap Bool side check; `sieve_spec` then says bit `i` of `cm N L` is clear
-exactly when `i` is prime, for `2 ≤ i < N`. -/
+
+
 
 namespace KT
 
@@ -41,7 +25,7 @@ theorem allBelow_spec (p : ℕ → Bool) (n : ℕ) :
     · intro h
       exact ⟨h n (Nat.lt_succ_self n), fun x hx => h x (Nat.lt_succ_of_lt hx)⟩
 
-/-- Bits at the multiples of `p` below `p * 2 ^ j`. -/
+
 def dbl (p : ℕ) : ℕ → ℕ
   | 0 => 1
   | j + 1 => dbl p j ||| (dbl p j <<< (p * 2 ^ j))
@@ -82,7 +66,7 @@ theorem dbl_testBit (p : ℕ) (hp : 0 < p) (j i : ℕ) :
 
 def pj (N p : ℕ) : ℕ := Nat.log2 (N / p) + 1
 
-/-- Bits at the multiples of `p` from `2 * p` on (up to past `N` when `N ≤ p * 2 ^ pj N p`). -/
+
 def pm (N p : ℕ) : ℕ := dbl p (pj N p) <<< (2 * p)
 
 theorem pm_testBit (N p : ℕ) (hp : 0 < p) (i : ℕ) :
@@ -100,7 +84,7 @@ theorem pm_testBit (N p : ℕ) (hp : 0 < p) (i : ℕ) :
   · rintro ⟨h1, h2, h3⟩
     exact ⟨h1, Nat.dvd_sub h2 hd, by omega⟩
 
-/-- The composite mask. -/
+
 def cm (N : ℕ) : List ℕ → ℕ
   | [] => 0
   | p :: L => pm N p ||| cm N L
@@ -115,8 +99,7 @@ theorem cm_testBit (N : ℕ) (L : List ℕ) (hL : ∀ p ∈ L, 0 < p) (i : ℕ) 
       ih (fun q hq => hL q (by simp [hq]))]
     simp
 
-/-- Evaluate `m` once in the kernel and hand `f` the resulting literal: matching `m + 1` against
-`k + 1` binds `k` to a numeral, so a big mask is not recomputed at every use inside `f`. -/
+
 def withVal {α : Type} (m : ℕ) (f : ℕ → α) : α :=
   match m + 1 with
   | 0 => f m
@@ -124,8 +107,7 @@ def withVal {α : Type} (m : ℕ) (f : ℕ → α) : α :=
 
 theorem withVal_eq {α : Type} (m : ℕ) (f : ℕ → α) : withVal m f = f m := rfl
 
-/-- Side conditions, checked by the kernel: `L` reaches `√N`, every entry is at least 2 and its
-mask reaches `N`, and every `d ≤ B` outside `L` is already marked composite. -/
+
 def sieveOK (N B : ℕ) (L : List ℕ) : Bool :=
   decide (N ≤ (B + 1) ^ 2) &&
   L.all (fun p => decide (2 ≤ p) && decide (N ≤ p * 2 ^ pj N p)) &&
@@ -175,22 +157,6 @@ theorem sieve_spec (N B : ℕ) (L : List ℕ) (h : sieveOK N B L = true) (i : �
     exact sound i (by simpa using hc) hpr
 
 
-/-- Count of `f` on `[lo, lo + 2 ^ d)` by binary splitting (recursion depth `d`, no thunk chain). -/
-def cntR (f : ℕ → Bool) : ℕ → ℕ → ℕ
-  | 0, lo => cond (f lo) 1 0
-  | d + 1, lo => cntR f d lo + cntR f d (lo + 2 ^ d)
-
-theorem cntR_spec (f : ℕ → Bool) (d lo : ℕ) :
-    Nat.count (fun i => f i = true) (lo + 2 ^ d) =
-      Nat.count (fun i => f i = true) lo + cntR f d lo := by
-  induction d generalizing lo with
-  | zero =>
-    rw [pow_zero, Nat.count_succ, cntR]
-    cases f lo <;> simp
-  | succ d ih =>
-    have : lo + 2 ^ (d + 1) = lo + 2 ^ d + 2 ^ d := by rw [pow_succ]; ring
-    rw [this, ih, ih, cntR]
-    ring
 
 theorem count_congr (p q : ℕ → Prop) [DecidablePred p] [DecidablePred q] (n : ℕ)
     (h : ∀ i < n, p i ↔ q i) : Nat.count p n = Nat.count q n := by
@@ -200,29 +166,7 @@ theorem count_congr (p q : ℕ → Prop) [DecidablePred p] [DecidablePred q] (n 
     rw [Nat.count_succ, Nat.count_succ, ih (fun i hi => h i (by omega))]
     simp only [h n (by omega)]
 
-/-- Prime counting from the sieve: the number of primes below `2 ^ d`. -/
-theorem primeCounting'_two_pow (N B : ℕ) (L : List ℕ) (h : sieveOK N B L = true) (d : ℕ)
-    (hd : 2 ^ d ≤ N) :
-    Nat.primeCounting' (2 ^ d) =
-      withVal (cm N L) fun m => cntR (fun i => decide (2 ≤ i) && !m.testBit i) d 0 := by
-  rw [withVal_eq]
-  have := cntR_spec (fun i => decide (2 ≤ i) && !(cm N L).testBit i) d 0
-  rw [Nat.count_zero, zero_add, zero_add] at this
-  rw [← this, Nat.primeCounting']
-  apply count_congr
-  intro i hi
-  by_cases h2 : 2 ≤ i
-  · rw [← sieve_spec N B L h i h2 (by omega)]
-    simp [h2]
-  · have : ¬ i.Prime := fun hp => h2 hp.two_le
-    simp [h2, this]
 
-/- ## Fast verified popcount: about `3 * w` big-`Nat` operations for any size.
-For each residue `r < w`, `(x >>> r) &&& R` keeps one bit per `w`-bit field (`R` has a 1 at the
-bottom of each field), and a number whose base-`2 ^ w` digits are 0/1 is congruent to its digit
-sum modulo `2 ^ w - 1`. So one `%` counts the set bits at positions `≡ r mod w`. -/
-
-/-- Spec popcount of the low `k` bits. -/
 def pcS : ℕ → ℕ → ℕ
   | 0, _ => 0
   | k + 1, x => x % 2 + pcS k (x >>> 1)
@@ -257,7 +201,7 @@ theorem pcS_eq_count (k x : ℕ) : pcS k x = Nat.count (fun i => x.testBit i = t
     rw [Nat.count_succ, Nat.count_zero, Nat.testBit_zero]
     rcases Nat.mod_two_eq_zero_or_one x with h | h <;> simp [h]
 
-/-- Spec count of the set bits at positions `0, w, 2w, ..., (n-1)w`. -/
+
 def cntS (w : ℕ) : ℕ → ℕ → ℕ
   | 0, _ => 0
   | n + 1, x => x % 2 + cntS w n (x >>> w)
@@ -271,7 +215,7 @@ theorem cntS_le (w n x : ℕ) : cntS w n x ≤ n := by
     rw [cntS]
     omega
 
-/-- The repunit in base `2 ^ w` with `n` digits. -/
+
 def rep (w : ℕ) : ℕ → ℕ
   | 0 => 0
   | n + 1 => 2 ^ w * rep w n + 1
@@ -318,7 +262,7 @@ theorem land_rep_mod (w : ℕ) (hw : 0 < w) (n x : ℕ) (hn : n < 2 ^ w - 1) :
   have := cntS_le w n x
   omega
 
-/-- The fast popcount: `r` residues, `R` the repunit. -/
+
 def fp (w R : ℕ) : ℕ → ℕ → ℕ
   | 0, _ => 0
   | r + 1, x => (x &&& R) % (2 ^ w - 1) + fp w R r (x >>> 1)
@@ -362,79 +306,13 @@ theorem rep_eq (w : ℕ) (hw : 0 < w) (n : ℕ) : rep w n = (2 ^ (w * n) - 1) / 
   rw [pow_mul, hM, show M + 1 - 1 = M by omega, ← key n, Nat.add_sub_cancel]
   exact (Nat.mul_div_cancel _ hMpos).symm
 
-/-- **Fast popcount, soundness.** With `R = (2^(w*n) - 1) / (2^w - 1)` and `n < 2^w - 1`,
-`fp w R w x` is the number of set bits of `x` below `w * n`. -/
+
 theorem fp_spec (w n : ℕ) (hw : 0 < w) (hn : n < 2 ^ w - 1) (x : ℕ) :
     fp w ((2 ^ (w * n) - 1) / (2 ^ w - 1)) w x =
       Nat.count (fun i => x.testBit i = true) (w * n) := by
   rw [← rep_eq w hw, fp_eq w hw n hn, sum_cntS, pcS_eq_count]
 
-/-- Primes plus marked composites fill `[2, X)`. -/
-theorem count_prime_add_marked (N B : ℕ) (L : List ℕ) (h : sieveOK N B L = true) (X : ℕ)
-    (hX : X ≤ N) :
-    Nat.count Nat.Prime X + Nat.count (fun i => (cm N L).testBit i = true) X + min X 2 = X := by
-  have h' := h
-  simp only [sieveOK, withVal_eq, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h'
-  have hL := h'.1.2
-  have hpos : ∀ p ∈ L, 0 < p := fun p hp => by have := (hL p hp).1; omega
-  induction X with
-  | zero => simp
-  | succ X ih =>
-    have ih' := ih (by omega)
-    rw [Nat.count_succ, Nat.count_succ]
-    by_cases h2 : 2 ≤ X
-    · have hs := sieve_spec N B L h X h2 (by omega)
-      by_cases hb : (cm N L).testBit X = true
-      · have hnp : ¬ X.Prime := fun hp => by rw [hs.2 hp] at hb; cases hb
-        simp only [hb, hnp, if_true, if_false]
-        omega
-      · have hb' : (cm N L).testBit X = false := by simpa using hb
-        have hp : X.Prime := hs.1 hb'
-        simp only [hb', hp, if_true, Bool.false_eq_true, if_false]
-        omega
-    · have hnp : ¬ X.Prime := fun hp => h2 hp.two_le
-      have hb : ¬ (cm N L).testBit X = true := by
-        intro hb
-        obtain ⟨p, hp, h1, -, -⟩ := (cm_testBit N L hpos X).1 hb
-        have := (hL p hp).1
-        omega
-      have hb' : (cm N L).testBit X = false := by simpa using hb
-      simp only [hb', hnp, Bool.false_eq_true, if_false]
-      omega
 
-/-- **Prime counting in about `3 * w` big operations after the sieve.** -/
-theorem primeCounting'_fast (N B : ℕ) (L : List ℕ) (h : sieveOK N B L = true) (w n : ℕ)
-    (hw : 0 < w) (hn : n < 2 ^ w - 1) (hX : w * n ≤ N) (h2 : 2 ≤ w * n) :
-    Nat.primeCounting' (w * n) + 2 +
-      (withVal (cm N L) fun m => fp w ((2 ^ (w * n) - 1) / (2 ^ w - 1)) w m) = w * n := by
-  rw [withVal_eq, fp_spec w n hw hn]
-  have := count_prime_add_marked N B L h (w * n) hX
-  rw [Nat.primeCounting']
-  omega
-
-/-- The same with the kernel-computed popcount `v` passed in, so that no tactic has to
-traverse the big mask term: use `(by decide +kernel)` for `hv`. -/
-theorem primeCounting'_fast' (N B : ℕ) (L : List ℕ) (h : sieveOK N B L = true) (w n : ℕ)
-    (hw : 0 < w) (hn : n < 2 ^ w - 1) (hX : w * n ≤ N) (h2 : 2 ≤ w * n) (v : ℕ)
-    (hv : (withVal (cm N L) fun m => fp w ((2 ^ (w * n) - 1) / (2 ^ w - 1)) w m) = v) :
-    Nat.primeCounting' (w * n) + 2 + v = w * n :=
-  hv ▸ primeCounting'_fast N B L h w n hw hn hX h2
-
-/-- Ready-to-use form: all numerals are explicit arguments, so neither the elaborator nor the
-kernel has to compare `primeCounting' (w * n)` with `primeCounting' X` by unfolding.
-Use `(by norm_num)` for the side goals and `(by decide +kernel)` for `hv`. -/
-theorem primeCounting'_val (N B : ℕ) (L : List ℕ) (h : sieveOK N B L = true) (w n : ℕ)
-    (hw : 0 < w) (hn : n < 2 ^ w - 1) (v r X : ℕ) (hXe : w * n = X) (hX : X ≤ N) (h2 : 2 ≤ X)
-    (hv : (withVal (cm N L) fun m => fp w ((2 ^ (w * n) - 1) / (2 ^ w - 1)) w m) = v)
-    (hr : r + 2 + v = X) : Nat.primeCounting' X = r := by
-  subst hXe
-  have := primeCounting'_fast' N B L h w n hw hn hX h2 v hv
-  omega
-
-
-/- ## Odious/evil prime walk (OeisA130911): Thue-Morse mask and an interval chain check -/
-
-/-- Thue-Morse mask: bit `i < 2 ^ k` is set iff `i` has an odd number of binary ones. -/
 def tm : ℕ → ℕ
   | 0 => 0
   | k + 1 => (fun t => t ||| ((2 ^ (2 ^ k) - 1 - t) <<< (2 ^ k))) (tm k)
@@ -495,7 +373,7 @@ theorem tm_testBit (k i : ℕ) :
       · have hj : ¬ (i - 2 ^ k < 2 ^ k) := by rw [pow_succ] at h2; omega
         simp [h1, h2, hj]
 
-/-- Sum over the first `n` primes as a sum over the primes below the `n`-th prime. -/
+
 theorem sum_nth_prime (f : ℕ → ℤ) (n : ℕ) :
     ∑ i ∈ Finset.range n, f (Nat.nth Nat.Prime i) =
       ∑ p ∈ (Finset.range (Nat.nth Nat.Prime n)).filter Nat.Prime, f p := by
@@ -521,7 +399,7 @@ theorem sum_nth_prime (f : ℕ → ℤ) (n : ℕ) :
         · exact ⟨hlt.trans (Nat.nth_strictMono Nat.infinite_setOfPred_prime (Nat.lt_succ_self n)), hq⟩
     rw [Finset.sum_range_succ, ih, hset, Finset.sum_insert (by simp), add_comm]
 
-/-- Counts of odious and evil primes below `X`. -/
+
 def Oc (X : ℕ) : ℕ := Nat.count (fun i => Nat.Prime i ∧ (Nat.digits 2 i).sum % 2 = 1) X
 def Ec (X : ℕ) : ℕ := Nat.count (fun i => Nat.Prime i ∧ ¬ (Nat.digits 2 i).sum % 2 = 1) X
 
@@ -564,8 +442,7 @@ theorem FP_spec (n x : ℕ) (hn : n < 2 ^ 32 - 1) :
     FP n x = Nat.count (fun i => x.testBit i = true) (32 * n) :=
   fp_spec 32 n (by norm_num) hn x
 
-/-- The interval chain: consecutive boundaries `32 * a ≤ 32 * b` with
-`E(32 b) ≤ O(32 a)`, read off the two masks. -/
+
 def chain (N zo u : ℕ) : ℕ → List ℕ → Bool
   | _, [] => true
   | a, b :: rest =>
@@ -614,7 +491,7 @@ theorem Oc_add_Ec_le (X : ℕ) : Oc X + Ec X ≤ Nat.count Nat.Prime X := by
       simp only [hp, ho, true_and, false_and, not_true_eq_false, not_false_eq_true, if_true,
         if_false] <;> omega
 
-/-- The two masks count odious primes and (by complement) evil primes. -/
+
 theorem masks_spec (N B k : ℕ) (L : List ℕ) (h : sieveOK N B L = true) (hk : N ≤ 2 ^ k) :
     (∀ X, X ≤ N → 2 ≤ X →
       Nat.count (fun i => (tm k ^^^ (tm k &&& cm N L)).testBit i = true) X = Oc X + 1) ∧
@@ -697,8 +574,7 @@ theorem masks_spec (N B k : ℕ) (L : List ℕ) (h : sieveOK N B L = true) (hk :
       · rw [if_pos hc, if_neg hc]
         omega
 
-/-- One kernel run: sieve side conditions, the small range `8 ≤ x ≤ 64` bit by bit, the interval
-chain from 64 to `N`, and at least `K` primes below `N`. -/
+
 def fullCheck (N B k nb K : ℕ) (L bounds : List ℕ) : Bool :=
   decide (N ≤ (B + 1) ^ 2) &&
   L.all (fun p => decide (2 ≤ p) && decide (N ≤ p * 2 ^ pj N p)) &&

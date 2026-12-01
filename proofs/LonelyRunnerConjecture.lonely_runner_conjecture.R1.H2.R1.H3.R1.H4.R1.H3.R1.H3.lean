@@ -1,34 +1,13 @@
 import OMAReductions.R_LonelyRunnerConjecture_lonely_runner_conjecture_R1_H2_R1_H3_R1_H4_R1_H3_R1
 import Mathlib
 
-/-!
-# Eight lonely runners: the prime sieve on 149 (a1 3..4)
 
-Step `LonelyRunnerConjecture.lonely_runner_conjecture.R1.H2.R1.H3.R1.H4.R1.H3.R1.H3`: for every sorted residue tuple `a` (`a 0 = 1`, `a` monotone, `a 6 ≤ p / 2`) in the
-range above and every lift `y` of `a` with one to five even entries and an entry divisible by 8,
-some `s` has `s * y i % (8 * p)` in `[p, 7p]` for all `i`, so `s / (8p)` is a lonely time.
-
-Proof. For each tuple the kernel (`mainCheck`, `mainCheck2`, by `decide +kernel`) either finds
-`s ≤ p / 2` putting the seven residues in `[p/8, 7p/8]` mod `p`, so that `8s` works mod `8p`
-(bitmask rows, vectorized over `a 6` with guard bits), or checks a certificate for every lift: with
-`s = Lα + pβ` at level `L ∈ {2, 4, 8}`, the boxes `(α, β)` cover the lifts mod `L` (`liftCheck`;
-what level 2 leaves goes to level 4, what level 4 leaves goes to level 8; `okL_sound`).
-The sieve is that of Rosenfeld (arXiv:2509.14111), whose theorem the eight-runner case is, with the
-setup of Trakulthongchai (arXiv:2511.22427).
--/
 
 namespace LR8
 
-/-! ## Kernel helpers -/
 
-/-- `force x f = f x`, but the kernel evaluates `x` once before continuing. -/
-def force {α : Type} (x : ℕ) (f : ℕ → α) : α :=
-  Nat.rec (motive := fun _ => α) (f 0) (fun m _ => f (m + 1)) x
 
-theorem force_eq {α : Type} (x : ℕ) (f : ℕ → α) : force x f = f x := by
-  cases x <;> rfl
 
-/-- Run `f lo`, `f (lo + 1)`, ..., `f (lo + n - 1)` on a state, stopping at the first `none`. -/
 def forUp {σ : Type} (f : ℕ → σ → Option σ) : ℕ → ℕ → σ → Option σ :=
   Nat.rec (motive := fun _ => ℕ → σ → Option σ) (fun _ s => some s)
     (fun _ ih lo s => match f lo s with
@@ -54,7 +33,7 @@ theorem forUp_sound {σ : Type} {f : ℕ → σ → Option σ} {P : ℕ → Prop
       · subst h3; exact hf _ _ _ hfl
       · exact ih (lo + 1) s1 s' h a h3 (by omega)
 
-/-- Run `f` over the entries of a list on a state, stopping at the first `none`. -/
+
 def forL {σ : Type} (f : ℕ → σ → Option σ) : List ℕ → σ → Option σ :=
   List.rec (motive := fun _ => σ → Option σ) (fun s => some s)
     (fun d _ ih s => match f d s with
@@ -80,9 +59,9 @@ theorem forL_sound {σ : Type} {f : ℕ → σ → Option σ} {P : ℕ → Prop}
       · exact hf _ _ _ hfd
       · exact ih s1 s' h a ha
 
-/-! ## Slot sums -/
 
-/-- `slots B f n = ∑_{a < n} f a * 2^(B * a)`: the values `f a` side by side in slots of `B` bits. -/
+
+
 def slots (B : ℕ) (f : ℕ → ℕ) : ℕ → ℕ
   | 0 => 0
   | n + 1 => slots B f n + f n * 2 ^ (B * n)
@@ -143,16 +122,16 @@ theorem slots_add (B : ℕ) (f g : ℕ → ℕ) (n : ℕ) :
   | zero => simp [slots]
   | succ n ih => rw [slots, slots, slots, ← ih]; ring
 
-/-! ## Rows: the level `p` test -/
 
-/-- `s * a mod p` lies in `[p/8, 7p/8]`. -/
+
+
 def good (p a s : ℕ) : Bool := Nat.ble p (8 * (s * a % p)) && Nat.ble (8 * (s * a % p)) (7 * p)
 
 theorem good_iff {p a s : ℕ} :
     good p a s = true ↔ p ≤ 8 * (s * a % p) ∧ 8 * (s * a % p) ≤ 7 * p := by
   simp [good, Nat.ble_eq]
 
-/-- Bit `s < W` is set iff `good p a s`. -/
+
 def row (p W a : ℕ) : ℕ := slots 1 (fun s => bif good p a s then 1 else 0) W
 
 theorem row_lt (p W a : ℕ) : row p W a < 2 ^ W := by
@@ -168,7 +147,7 @@ theorem testBit_row {p W a s : ℕ} (hs : s < W) : (row p W a).testBit s = good 
   rw [row, this]
   cases good p a s <;> simp
 
-/-- The rows `0..h` of `p` (with `h = p / 2`, row width `W = h + 1`) in slots of `W + 1` bits. -/
+
 def TB (p : ℕ) : ℕ := slots (p / 2 + 1 + 1) (row p (p / 2 + 1)) (p / 2 + 1)
 def RR (p : ℕ) : ℕ := slots (p / 2 + 1 + 1) (fun _ => 1) (p / 2 + 1)
 def OO (p : ℕ) : ℕ := slots (p / 2 + 1 + 1) (fun _ => 2 ^ (p / 2 + 1) - 1) (p / 2 + 1)
@@ -194,7 +173,7 @@ theorem rowAt_eq (p a : ℕ) (ha : a ≤ p / 2) :
     (TB p >>> ((p / 2 + 1 + 1) * a)) &&& (2 ^ (p / 2 + 1) - 1) = row p (p / 2 + 1) a :=
   slotAt_eq _ _ _ (fun a => row_lt _ _ _) a (by omega)
 
-/-- Guard bit `W` of slot `a` is set iff the slot `m &&& row a` is zero. -/
+
 def zeroBits (T R O G m : ℕ) : ℕ := Nat.xor (Nat.land (Nat.add (Nat.land (Nat.mul m R) T) O) G) G
 
 theorem zeroBits_eq (T R O G m : ℕ) : zeroBits T R O G m = ((((m * R) &&& T) + O) &&& G) ^^^ G := rfl
@@ -251,10 +230,9 @@ theorem testBit_zeroBits (p m a : ℕ) (hm : m < 2 ^ (p / 2 + 1)) (ha : a ≤ p 
       decide (m &&& row p (p / 2 + 1) a = 0) :=
   testBit_zeroBits_gen _ _ _ _ (fun a => row_lt _ _ _) hm a (by omega)
 
-/-! ## The target property of a sorted residue tuple -/
 
-/-- Every lift `y` of the residues `t` (mod `p`) with one to five even entries and an entry divisible
-by 8 has a lonely time `s / (8p)`. -/
+
+
 def Q (p : ℕ) (t : List ℕ) : Prop :=
   ∀ y : Fin 7 → ℕ, (∀ i : Fin 7, y i % p = t.getD i 0) →
     1 ≤ (Finset.univ.filter (fun i => 2 ∣ y i)).card →
@@ -273,10 +251,9 @@ theorem Q_of_good {p : ℕ} {t : List ℕ} (s : ℕ) (hs : ∀ i < 7, good p (t.
   rw [h1, h2]
   exact ⟨g1, g2⟩
 
-/-! ## Lifts: levels `2p`, `4p`, `8p` -/
 
-/-- At level `L`, for `y ≡ t (mod p)` and `y ≡ c (mod L)`, the residue of `(Lα + pβ) y` mod `Lp`
-lies in `[Lp/8, 7Lp/8]`. -/
+
+
 def okL (p L α β t c : ℕ) : Bool :=
   Nat.ble (L * p) (8 * ((L * (α * t % p) + p * (β * c % L)) % (L * p))) &&
     Nat.ble (8 * ((L * (α * t % p) + p * (β * c % L)) % (L * p))) (7 * (L * p))
@@ -305,7 +282,7 @@ theorem okL_sound (p L K α β y t c : ℕ) (hL : 0 < L) (hLK : L * K = 8)
       rw [← Nat.mul_assoc, hLK, show L * (7 * p) = 7 * (L * p) by ring]; exact h2
     exact Nat.le_of_mul_le_mul_left this hL
 
-/-- The lift bits `b ∈ {0, 1}` (lift `c = u + (L/2) b`) allowed in one slot by the box `(α, β)`. -/
+
 def allow (p L α β t u : ℕ) : ℕ :=
   (bif okL p L α β t u then 1 else 0) + (bif okL p L α β t (u + L / 2) then 2 else 0)
 
@@ -314,7 +291,7 @@ theorem testBit_allow (p L α β t u b : ℕ) (hb : b < 2) :
   interval_cases b <;> cases h0 : okL p L α β t u <;> cases h1 : okL p L α β t (u + L / 2) <;>
     simp [allow, h0, h1] <;> decide
 
-/-- The box `∏ₖ A_k` over `{0,1}^n` (bit `b` of slot `k` at stride `2^k`), times `acc`. -/
+
 def goB : List ℕ → ℕ → ℕ → ℕ
   | [], _, acc => acc
   | A :: As, st, acc =>
@@ -419,7 +396,7 @@ theorem idxB_range_bit (b : ℕ → ℕ) (hb : ∀ i < 7, b i < 2) (i : ℕ) (hi
   have := hb 6 (by norm_num)
   interval_cases i <;> simp <;> omega
 
-/-- The boxes listed in `ds`; entry `d` stands for `α = (d - 1) % 128`, `β = (d - 1) / 128`. -/
+
 def masks (p L : ℕ) (t : List ℕ) (u : ℕ → ℕ) (d : ℕ) : List ℕ :=
   (List.range 7).map (fun i => allow p L ((d - 1) % 128) ((d - 1) / 128) (t.getD i 0) (u i))
 
@@ -440,7 +417,7 @@ theorem testBit_orB {p L : ℕ} {t : List ℕ} {u : ℕ → ℕ} {g : ℕ} :
     · exact ⟨d, h'⟩
     · exact ih h'
 
-/-- A box containing the lift bits `b` makes its time lonely for those lifts in every slot. -/
+
 theorem box_ok {p L : ℕ} {t : List ℕ} {u b : ℕ → ℕ} {d : ℕ} (hb : ∀ i < 7, b i < 2)
     (h : (boxB (masks p L t u d)).testBit (idxB ((List.range 7).map b)) = true) :
     ∀ i < 7, okL p L ((d - 1) % 128) ((d - 1) / 128) (t.getD i 0) (u i + L / 2 * b i) = true := by
@@ -466,7 +443,7 @@ theorem mem_of_maskOf {g : ℕ} : ∀ ds : List ℕ, (maskOf ds).testBit g = tru
     · obtain ⟨d', hd', he⟩ := ih h'
       exact ⟨d', by simp [hd'], he⟩
 
-/-- The lift bits with some slot `u + (L/2) b = 0` (`u i = 0` and `b i = 0`). -/
+
 def zmask (u : ℕ → ℕ) : ℕ :=
   (2 ^ 128 - 1) ^^^ boxB ((List.range 7).map (fun i => bif Nat.beq (u i) 0 then 2 else 3))
 
@@ -486,7 +463,7 @@ theorem testBit_zmask {u b : ℕ → ℕ} (hb : ∀ i < 7, b i < 2) (i : ℕ) (h
   rw [h1, h2]
   rfl
 
-/-- Parity vectors (bit `i` = parity of slot `i`) with one to five even entries. -/
+
 def T2 : ℕ := 170141183460469231713240559637879521000
 
 theorem testBit_T2 : ∀ g < 128,
@@ -494,18 +471,18 @@ theorem testBit_T2 : ∀ g < 128,
     (Finset.univ.filter (fun i : Fin 7 => g.testBit i = false)).card ≤ 5 → T2.testBit g = true := by
   decide +kernel
 
-/-- Read 12-bit digits until a zero digit. -/
+
 def readL : ℕ → ℕ → List ℕ × ℕ
   | 0, n => ([], n)
   | k + 1, n => bif Nat.beq (n % 4096) 0 then ([], n / 4096) else
       (n % 4096 :: (readL k (n / 4096)).1, (readL k (n / 4096)).2)
 
-/-- Level `8p` for the class `v` mod 4: the boxes cover every lift with a slot `≡ 0 (mod 8)`. -/
+
 def check8 (p : ℕ) (t : List ℕ) (v : ℕ → ℕ) (n : ℕ) : Option ℕ :=
   bif Nat.beq (zmask v &&& orB p 8 t v (readL 128 n).1) (zmask v) then some (readL 128 n).2
   else none
 
-/-- Level `4p` for the parity class `g`; the classes left go to level `8p`. -/
+
 def check4 (p : ℕ) (t : List ℕ) (g n : ℕ) : Option ℕ :=
   let u : ℕ → ℕ := fun i => (g >>> i) % 2
   let b4 := readL 128 n
@@ -515,7 +492,7 @@ def check4 (p : ℕ) (t : List ℕ) (g n : ℕ) : Option ℕ :=
     forL (fun d m => check8 p t (fun i => u i + 2 * (((d - 1) >>> i) % 2)) m) vs.1 vs.2
   else none
 
-/-- Level `2p`; the parity classes left go to level `4p`. -/
+
 def liftCheck (p : ℕ) (t : List ℕ) (n : ℕ) : Bool :=
   let b2 := readL 128 n
   let U := T2 ^^^ (T2 &&& orB p 2 t (fun _ => 0) b2.1)
@@ -531,7 +508,7 @@ theorem Q_of_lift {p : ℕ} {t : List ℕ} {n : ℕ} (hl : liftCheck p t n = tru
   intro y hy h2lo h2hi h8
   let yf : ℕ → ℕ := fun i => if h : i < 7 then y ⟨i, h⟩ else 0
   have hyf : ∀ i : Fin 7, yf i = y i := fun i => by simp [yf, i.isLt]
-  -- a lonely time from a box at level L
+  
   have fin : ∀ (L K α β : ℕ), 0 < L → L * K = 8 →
       (∀ i < 7, okL p L α β (t.getD i 0) (yf i % L) = true) →
       ∃ s : ℕ, ∀ i, p ≤ s * y i % (8 * p) ∧ s * y i % (8 * p) ≤ 7 * p := by
@@ -546,7 +523,7 @@ theorem Q_of_lift {p : ℕ} {t : List ℕ} {n : ℕ} (hl : liftCheck p t n = tru
   have hU2' := Nat.eq_of_beq_eq_true hU2
   rw [Option.isSome_iff_exists] at hfor2
   obtain ⟨n', hn'⟩ := hfor2
-  -- level 2
+  
   let b2 : ℕ → ℕ := fun i => yf i % 2
   have hb2 : ∀ i < 7, b2 i < 2 := fun i _ => Nat.mod_lt _ (by norm_num)
   set g2 := idxB ((List.range 7).map b2) with hg2
@@ -572,7 +549,7 @@ theorem Q_of_lift {p : ℕ} {t : List ℕ} {n : ℕ} (hl : liftCheck p t n = tru
   have hin2 := uncovered hT2 hc2
   rw [← hU2'] at hin2
   obtain ⟨du, hdu, hdu'⟩ := mem_of_maskOf _ hin2
-  -- level 4 for the parity class g2
+  
   have h4 := forL_sound (P := fun d => ∃ m m', check4 p t (d - 1) m = some m') (fun a s s' hs => ⟨s, s', hs⟩)
     _ _ _ hn' du hdu
   obtain ⟨m, m', hm⟩ := h4
@@ -602,7 +579,7 @@ theorem Q_of_lift {p : ℕ} {t : List ℕ} {n : ℕ} (hl : liftCheck p t n = tru
   have hin4 := uncovered hT4 hc4
   rw [← hU4'] at hin4
   obtain ⟨dv, hdv, hdv'⟩ := mem_of_maskOf _ hin4
-  -- level 8 for the class v = u + 2 b4
+  
   have h8' := forL_sound (P := fun d => ∃ k k',
       check8 p t (fun i => u i + 2 * (((d - 1) >>> i) % 2)) k = some k')
     (fun a s s' hs => ⟨s, s', hs⟩) _ _ _ hm dv hdv
@@ -630,46 +607,13 @@ theorem Q_of_lift {p : ℕ} {t : List ℕ} {n : ℕ} (hl : liftCheck p t n = tru
   have e : v i + 8 / 2 * b8 i = yf i % 8 := by rw [hv' i hi]; simp only [b8]; omega
   rw [← e]; exact this i hi
 
-/-! ## The level `p` loop over sorted tuples -/
+
 
 def liftStep (p : ℕ) (t : List ℕ) (s : List ℕ) : Option (List ℕ) :=
   match s with
   | [] => none
   | c :: cs => bif liftCheck p t c then some cs else none
 
-/-- Sorted tuples `(1, a1, ..., a6)`, `lo ≤ a1 < lo + n`, `a6 ≤ h = p / 2`: either the vectorized
-level `p` test finds a lonely time `s / p`, or the next certificate proves the lifts. -/
-def mainCheck (p lo n : ℕ) (cs : List ℕ) : Option (List ℕ) :=
-  let h := p / 2
-  let T := TB p
-  let R := RR p
-  let O := OO p
-  let G := GG p
-  let B := h + 1 + 1
-  let M := 2 ^ (h + 1) - 1
-  let m0 := Nat.land (Nat.shiftRight T (Nat.mul B 1)) M
-  forUp (fun a1 s =>
-    let m1 := Nat.land m0 (Nat.land (Nat.shiftRight T (Nat.mul B a1)) M)
-    forUp (fun a2 s =>
-      let m2 := Nat.land m1 (Nat.land (Nat.shiftRight T (Nat.mul B a2)) M)
-      forUp (fun a3 s =>
-        let m3 := Nat.land m2 (Nat.land (Nat.shiftRight T (Nat.mul B a3)) M)
-        forUp (fun a4 s =>
-          let m4 := Nat.land m3 (Nat.land (Nat.shiftRight T (Nat.mul B a4)) M)
-          forUp (fun a5 s =>
-            let K := Nat.shiftRight
-              (zeroBits T R O G (Nat.land m4 (Nat.land (Nat.shiftRight T (Nat.mul B a5)) M)))
-              (Nat.mul B a5)
-            bif Nat.beq K 0 then some s else
-            forUp (fun a6 s =>
-              bif K.testBit ((h + 1 + 1) * (a6 - a5) + (h + 1)) then
-                liftStep p [1, a1, a2, a3, a4, a5, a6] s
-              else some s) (h + 1 - a5) a5 s)
-          (h + 1 - a4) a4 s)
-        (h + 1 - a3) a3 s)
-      (h + 1 - a2) a2 s)
-    (h + 1 - a1) a1 s)
-  n lo cs
 
 theorem Q_of_mask {p a1 a2 a3 a4 a5 a6 : ℕ}
     (hne : row p (p / 2 + 1) 1 &&& row p (p / 2 + 1) a1 &&& row p (p / 2 + 1) a2 &&&
@@ -687,79 +631,6 @@ theorem Q_of_mask {p a1 a2 a3 a4 a5 a6 : ℕ}
   refine Q_of_good s (fun i hi => ?_)
   interval_cases i <;> simpa
 
-theorem mainCheck_sound {p lo n : ℕ} {cs cs' : List ℕ} (h : mainCheck p lo n cs = some cs') :
-    ∀ a1 a2 a3 a4 a5 a6, lo ≤ a1 → a1 < lo + n → 1 ≤ a1 → a1 ≤ a2 → a2 ≤ a3 → a3 ≤ a4 →
-      a4 ≤ a5 → a5 ≤ a6 → a6 ≤ p / 2 → Q p [1, a1, a2, a3, a4, a5, a6] := by
-  simp only [mainCheck] at h
-  have hra : ∀ a ≤ p / 2,
-      Nat.land (Nat.shiftRight (TB p) (Nat.mul (p / 2 + 1 + 1) a)) (2 ^ (p / 2 + 1) - 1) =
-        row p (p / 2 + 1) a :=
-    fun a ha => rowAt_eq p a ha
-  intro a1 a2 a3 a4 a5 a6 hlo hhi h1 h12 h23 h34 h45 h56 h6
-  refine forUp_sound (P := fun b1 => 1 ≤ b1 → ∀ b2 b3 b4 b5 b6, b1 ≤ b2 → b2 ≤ b3 → b3 ≤ b4 →
-      b4 ≤ b5 → b5 ≤ b6 → b6 ≤ p / 2 → Q p [1, b1, b2, b3, b4, b5, b6]) ?_ n lo cs cs' h a1 hlo hhi
-      h1 a2 a3 a4 a5 a6 h12 h23 h34 h45 h56 h6
-  intro b1 s1 s1' hs1 hb1 b2 b3 b4 b5 b6 g12 g23 g34 g45 g56 g6
-  refine forUp_sound (P := fun c2 => ∀ c3 c4 c5 c6, c2 ≤ c3 → c3 ≤ c4 → c4 ≤ c5 → c5 ≤ c6 →
-      c6 ≤ p / 2 → Q p [1, b1, c2, c3, c4, c5, c6]) ?_ _ b1 s1 s1' hs1 b2 g12 (by omega)
-      b3 b4 b5 b6 g23 g34 g45 g56 g6
-  intro c2 s2 s2' hs2 c3 c4 c5 c6 k23 k34 k45 k56 k6
-  refine forUp_sound (P := fun d3 => ∀ d4 d5 d6, d3 ≤ d4 → d4 ≤ d5 → d5 ≤ d6 → d6 ≤ p / 2 →
-      Q p [1, b1, c2, d3, d4, d5, d6]) ?_ _ c2 s2 s2' hs2 c3 k23 (by omega) c4 c5 c6 k34 k45 k56 k6
-  intro d3 s3 s3' hs3 d4 d5 d6 l34 l45 l56 l6
-  refine forUp_sound (P := fun e4 => ∀ e5 e6, e4 ≤ e5 → e5 ≤ e6 → e6 ≤ p / 2 →
-      Q p [1, b1, c2, d3, e4, e5, e6]) ?_ _ d3 s3 s3' hs3 d4 l34 (by omega) d5 d6 l45 l56 l6
-  intro e4 s4 s4' hs4 e5 e6 m45 m56 m6
-  refine forUp_sound (P := fun f5 => ∀ f6, f5 ≤ f6 → f6 ≤ p / 2 →
-      Q p [1, b1, c2, d3, e4, f5, f6]) ?_ _ e4 s4 s4' hs4 e5 m45 (by omega) e6 m56 m6
-  intro f5 s5 s5' hs5 f6 n56 n6
-  have hb1h : b1 ≤ p / 2 := by omega
-  have hc2h : c2 ≤ p / 2 := by omega
-  have hd3h : d3 ≤ p / 2 := by omega
-  have he4h : e4 ≤ p / 2 := by omega
-  have hf5h : f5 ≤ p / 2 := by omega
-  rw [hra 1 (by omega), hra b1 hb1h, hra c2 hc2h, hra d3 hd3h, hra e4 he4h, hra f5 hf5h] at hs5
-  set m5 := Nat.land (Nat.land (Nat.land (Nat.land (Nat.land (row p (p / 2 + 1) 1)
-    (row p (p / 2 + 1) b1)) (row p (p / 2 + 1) c2)) (row p (p / 2 + 1) d3))
-    (row p (p / 2 + 1) e4)) (row p (p / 2 + 1) f5) with hm5
-  set K := Nat.shiftRight (zeroBits (TB p) (RR p) (OO p) (GG p) m5) (Nat.mul (p / 2 + 1 + 1) f5)
-    with hKdef
-  have hm5lt : m5 < 2 ^ (p / 2 + 1) := Nat.and_lt_two_pow _ (row_lt _ _ _)
-  have hK : ∀ a6, f5 ≤ a6 → a6 ≤ p / 2 →
-      K.testBit ((p / 2 + 1 + 1) * (a6 - f5) + (p / 2 + 1)) =
-        decide (m5 &&& row p (p / 2 + 1) a6 = 0) := by
-    intro a6 ha6 ha6'
-    show ((zeroBits (TB p) (RR p) (OO p) (GG p) m5) >>> ((p / 2 + 1 + 1) * f5)).testBit _ = _
-    rw [Nat.testBit_shiftRight, ← testBit_zeroBits p m5 a6 hm5lt ha6']
-    congr 1
-    have : (p / 2 + 1 + 1) * a6 = (p / 2 + 1 + 1) * f5 + (p / 2 + 1 + 1) * (a6 - f5) := by
-      rw [← Nat.mul_add, Nat.add_sub_cancel' ha6]
-    omega
-  have hgood : ∀ a6, f5 ≤ a6 → a6 ≤ p / 2 →
-      K.testBit ((p / 2 + 1 + 1) * (a6 - f5) + (p / 2 + 1)) = false →
-        Q p [1, b1, c2, d3, e4, f5, a6] := by
-    intro a6 ha6 ha6' hf
-    rw [hK a6 ha6 ha6'] at hf
-    exact Q_of_mask (of_decide_eq_false hf)
-  cases hk0 : Nat.beq K 0
-  · rw [hk0, cond_false] at hs5
-    refine forUp_sound (P := fun g6 => f5 ≤ g6 → g6 ≤ p / 2 → Q p [1, b1, c2, d3, e4, f5, g6]) ?_ _
-      f5 s5 s5' hs5 f6 n56 (by omega) n56 n6
-    intro g6 s6 s6' hs6 hg6 hg6'
-    cases hbit : K.testBit ((p / 2 + 1 + 1) * (g6 - f5) + (p / 2 + 1))
-    · exact hgood g6 hg6 hg6' hbit
-    · rw [hbit, cond_true] at hs6
-      unfold liftStep at hs6
-      split at hs6
-      · simp at hs6
-      · rename_i c cs
-        cases hl : liftCheck p [1, b1, c2, d3, e4, f5, g6] c
-        · rw [hl] at hs6; simp at hs6
-        · exact Q_of_lift hl
-  · have hk : K = 0 := Nat.eq_of_beq_eq_true hk0
-    exact hgood f6 n56 n6 (by rw [hk]; simp)
-
-/-- `mainCheck` for one value `a1` and `lo2 ≤ a2 < lo2 + n2` (`a1 ≤ lo2`). -/
 def mainCheck2 (p a1 lo2 n2 : ℕ) (cs : List ℕ) : Option (List ℕ) :=
   let h := p / 2
   let T := TB p
@@ -858,7 +729,7 @@ theorem mainCheck2_sound {p a1 lo2 n2 : ℕ} {cs cs' : List ℕ} (h : mainCheck2
   · have hk : K = 0 := Nat.eq_of_beq_eq_true hk0
     exact hgood f6 n56 n6 (by rw [hk]; simp)
 
-/-- The leaf statement for the sorted tuples with `a 1 = a1` and `lo2 ≤ a 2 < lo2 + n2`. -/
+
 theorem leaf2 {p a1 lo2 n2 : ℕ} {cs cs' : List ℕ} (h : mainCheck2 p a1 lo2 n2 cs = some cs') :
     ∀ a : Fin 7 → ℕ, a 1 = a1 → lo2 ≤ a 2 → a 2 < lo2 + n2 → a 0 = 1 → Monotone a →
       a 6 ≤ p / 2 → ∀ y : Fin 7 → ℕ, (∀ i, y i % p = a i) →
@@ -878,26 +749,7 @@ theorem leaf2 {p a1 lo2 n2 : ℕ} {cs cs' : List ℕ} (h : mainCheck2 p a1 lo2 n
   · simp [ha1]
   all_goals rfl
 
-/-- The leaf statement for the sorted tuples with `lo ≤ a 1 < lo + n`. -/
-theorem leaf {p lo n : ℕ} {cs cs' : List ℕ} (h : mainCheck p lo n cs = some cs') :
-    ∀ a : Fin 7 → ℕ, lo ≤ a 1 → a 1 < lo + n → a 0 = 1 → Monotone a → a 6 ≤ p / 2 →
-      ∀ y : Fin 7 → ℕ, (∀ i, y i % p = a i) →
-      1 ≤ (Finset.univ.filter (fun i => 2 ∣ y i)).card →
-      (Finset.univ.filter (fun i => 2 ∣ y i)).card ≤ 5 → (∃ i, 8 ∣ y i) →
-      ∃ s : ℕ, ∀ i, p ≤ s * y i % (8 * p) ∧ s * y i % (8 * p) ≤ 7 * p := by
-  intro a hlo hhi h0 hmono h6 y hy
-  have m : ∀ i j : Fin 7, i ≤ j → a i ≤ a j := fun i j hij => hmono hij
-  have hQ := mainCheck_sound h (a 1) (a 2) (a 3) (a 4) (a 5) (a 6) hlo hhi
-    (by have := m 0 1 (by decide); omega) (m 1 2 (by decide)) (m 2 3 (by decide))
-    (m 3 4 (by decide)) (m 4 5 (by decide)) (m 5 6 (by decide)) h6
-  apply hQ y
-  intro i
-  rw [hy i]
-  fin_cases i
-  · simp [h0]
-  all_goals rfl
 
--- p = 149, a1 = 3, a2 in [3, 5], 9 certified tuples
 theorem c0 : mainCheck2 149 3 3 3
     [0x0b608a0b90ac09e0b30a5099086,
     0x0a30a10ac0c409e0860b30990c108a,
@@ -910,39 +762,39 @@ theorem c0 : mainCheck2 149 3 3 3
     0x08d0a009a0990960b2] = some [] := by
   decide +kernel
 
--- p = 149, a1 = 3, a2 in [6, 8], 0 certified tuples
+
 theorem c1 : mainCheck2 149 3 6 3
     [] = some [] := by
   decide +kernel
 
--- p = 149, a1 = 3, a2 in [9, 12], 0 certified tuples
+
 theorem c2 : mainCheck2 149 3 9 4
     [] = some [] := by
   decide +kernel
 
--- p = 149, a1 = 3, a2 in [13, 17], 0 certified tuples
+
 theorem c3 : mainCheck2 149 3 13 5
     [] = some [] := by
   decide +kernel
 
--- p = 149, a1 = 3, a2 in [18, 24], 1 certified tuples
+
 theorem c4 : mainCheck2 149 3 18 7
     [0x0820a50a10aa0a90a7] = some [] := by
   decide +kernel
 
--- p = 149, a1 = 3, a2 in [25, 36], 3 certified tuples
+
 theorem c5 : mainCheck2 149 3 25 12
     [0x0a40a50890a30a70a1,
     0x09608a0b209809b0b40950a50a30a2082,
     0x2ac0ac0c12970970003ac1ac1c139719700007d04100019509519a09a0891af0af1a80a81a70a700003d00009609409b09d0b00ae0aa0a80a90a7088] = some [] := by
   decide +kernel
 
--- p = 149, a1 = 3, a2 in [37, 74], 0 certified tuples
+
 theorem c6 : mainCheck2 149 3 37 38
     [] = some [] := by
   decide +kernel
 
--- p = 149, a1 = 4, a2 in [4, 6], 18 certified tuples
+
 theorem c7 : mainCheck2 149 4 4 3
     [0x0a30c60a10c109a086,
     0x19318700009308700004e03900019409419109118908918708708d0000760000b709408a0ac0bc0860a509a,
@@ -964,33 +816,33 @@ theorem c7 : mainCheck2 149 4 4 3
     0x0af0940a409d09b086] = some [] := by
   decide +kernel
 
--- p = 149, a1 = 4, a2 in [7, 9], 0 certified tuples
+
 theorem c8 : mainCheck2 149 4 7 3
     [] = some [] := by
   decide +kernel
 
--- p = 149, a1 = 4, a2 in [10, 13], 0 certified tuples
+
 theorem c9 : mainCheck2 149 4 10 4
     [] = some [] := by
   decide +kernel
 
--- p = 149, a1 = 4, a2 in [14, 18], 1 certified tuples
+
 theorem c10 : mainCheck2 149 4 14 5
     [0x08309c09909f0af0ab] = some [] := by
   decide +kernel
 
--- p = 149, a1 = 4, a2 in [19, 25], 2 certified tuples
+
 theorem c11 : mainCheck2 149 4 19 7
     [0x08209a09d0a009c09f,
     0x08209b09c09d09a099] = some [] := by
   decide +kernel
 
--- p = 149, a1 = 4, a2 in [26, 39], 1 certified tuples
+
 theorem c12 : mainCheck2 149 4 26 14
     [0x0ab0c109b0950a20860b2] = some [] := by
   decide +kernel
 
--- p = 149, a1 = 4, a2 in [40, 74], 2 certified tuples
+
 theorem c13 : mainCheck2 149 4 40 35
     [0x0b10880ad0a10c90ac0900bf082,
     0x29209238618618e00039219228608608e00004e01900018808818f08f0871a50a519f09f1860860000560000950940880b50a10960c80860c5082] = some [] := by

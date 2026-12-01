@@ -1,10 +1,10 @@
 import OMAStatements.S_oeis_a024399
 
--- Problem: OEIS A024399 (statement with S(n) in ℤ and the floor taken in ℚ), Mathar's recurrence and g.f. for floor(e_3(S(n)) / e_1(S(n))), where S(n) is
--- the first N = n + 2 numbers 3i + 2. By induction on N (e_k(c :: s) = e_k(s) + c e_(k-1)(s)):
--- 2 e_1 = N (3N + 1), 8 e_2 = N (N - 1)(3N - 1)(3N + 2), 48 e_3 = N (N - 1)(N - 2)(3N + 1)(9N^2 - 3N - 8).
--- Hence 24 e_3 = e_1 T with T = n (n + 1)(9N^2 - 3N - 8), and T = 8 [n = 1 mod 3] (mod 24), so
--- 24 a(n) = T - 8 [n = 1 mod 3]. This quasi-polynomial satisfies the recurrence, and the g.f. follows.
+
+
+
+
+
 
 namespace OMA.A024399
 
@@ -61,14 +61,6 @@ lemma floor_lemma_q (E1 E3 Tn k r : ℤ) (hE : 0 < E1) (h : 24 * E3 = E1 * Tn) (
     exact_mod_cast this
   · have : E3 < (k + 1) * E1 := by nlinarith [mul_lt_mul_of_pos_right hr1 hE]
     exact_mod_cast this
-
-lemma floor_lemma (E1 E3 Tn k r : ℤ) (hE : 0 < E1) (h : 24 * E3 = E1 * Tn) (hk : Tn = 24 * k + r)
-    (hr0 : 0 ≤ r) (hr1 : r < 24) : E3 / E1 = k := by
-  have h1 : k ≤ E3 / E1 := by
-    rw [Int.le_ediv_iff_mul_le hE]; nlinarith [mul_nonneg hr0 hE.le]
-  have h2 : E3 / E1 < k + 1 := by
-    rw [Int.ediv_lt_iff_lt_mul hE]; nlinarith [mul_lt_mul_of_pos_right hr1 hE]
-  omega
 
 lemma a_closed (n : ℕ) : 24 * (a n : ℤ) = T n - 8 * ind n := by
   obtain ⟨h1, -, h3⟩ := closed (n + 2)

@@ -1,22 +1,7 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H3_R1_H4_R1_H3_R3_H2_R1_H1_R1
 import Mathlib
 
-/-!
-# Bounding the marked prime factors of gcd(2^a+1,a)
 
-With a positive binary exponent a, all primes equal to 2 modulo 3 in the
-binary source 2^a+1 are odd. The unitary divisor product puts them in n.
-If all simple odd primes are equal to 1 modulo 3, each such prime is
-repeated. This controls the whole binary-source family, hence its subset
-in the gcd.
-
-We use the reciprocal obstruction and the resulting absolute cardinality
-bound from Thunfischpirat, PR #87500:
-https://github.com/lefttosolve2/open-math-agents/pull/87500 .
-The forest and Mersenne-endpoint balance in that proof adapt the merged
-PR #70701. The current parent is PR #70599. The helping lemmas are
-included here because this submission imports only its registered parent.
--/
 namespace OMA.E1052.RepeatedPrimeBound
 namespace PrimeReciprocals
 
@@ -39,7 +24,7 @@ private theorem sparse_count :
     exact_mod_cast (by linarith : (262144 : ℝ) * (Nat.primeCounting n : ℝ) ≤ (n : ℝ))
   exact eventually_atTop.mp he
 
-/-- At large cardinalities, distinct primes all at least the cardinality have small harmonic mass. -/
+
 theorem small_sum : ∃ K : ℕ, ∀ S : Finset ℕ, K ≤ S.card →
     (∀ z ∈ S, z.Prime ∧ S.card ≤ z) → (∑ z ∈ S, (1 : ℚ) / z) ≤ 1 / 256 := by
   classical
@@ -84,7 +69,7 @@ theorem small_sum : ∃ K : ℕ, ∀ S : Finset ℕ, K ≤ S.card →
 
 end PrimeReciprocals
 
-/- Reciprocal sums of finite sets of smooth integers with prescribed divisors. -/
+
 
 namespace SmoothSum
 open Finset
@@ -141,9 +126,7 @@ theorem envelope (G : Finset ℕ) (N : ℕ) (hg : (∑ z∈G, 1/(z:ℚ)) ≤ 3/5
   have upper := unwound.trans (mul_le_mul_of_nonneg_right hg (sum_nonneg (fun _ _ => by positivity)))
   linarith
 
-/-- Each integer in the sum has at least one divisor in the smaller set.
-The generator set can include 2, and the estimate is uniform in the
-largest element of the finite support. -/
+
 theorem charged_sum {G S T : Finset ℕ} (hg : (∑ z∈G, 1/(z:ℚ)) ≤ 3/5)
     (hs : (∑ z∈S, 1/(z:ℚ)) ≤ 1/100) (pos : ∀ n∈T, 0<n)
     (smooth : ∀ n∈T, n.primeFactors ⊆ G) (hit : ∀ n∈T, ∃ z∈S, z∣n) :
@@ -159,47 +142,6 @@ theorem charged_sum {G S T : Finset ℕ} (hg : (∑ z∈G, 1/(z:ℚ)) ≤ 3/5)
   exact factors.trans ((mul_le_mul hs cap (sum_nonneg (fun _ _ => by positivity))
     (by norm_num)).trans (by norm_num))
 
-/-- The reciprocal leaf factors have the form 1 − 2/(p+1). A lower
-bound for their product gives a single cap for all charged leaves. -/
-theorem shifted_product {G S L : Finset ℕ} (hg : (∑ z∈G, 1/(z:ℚ)) ≤ 3/5)
-    (hs : (∑ z∈S, 1/(z:ℚ)) ≤ 1/100) (two : ∀ p∈L, 2≤p)
-    (smooth : ∀ p∈L, (p+1).primeFactors ⊆ G) (hit : ∀ p∈L, ∃ z∈S, z∣p+1) :
-    (∏ p∈L, ((p:ℚ)+1)/((p:ℚ)-1)) ≤ 20/19 := by
-  let T := L.image (fun p => p+1)
-  have sum := charged_sum (T:=T) hg hs (fun _ h => by
-    obtain ⟨p,_,rfl⟩ := mem_image.mp h; omega) (fun _ h => by
-    obtain ⟨p,hp,rfl⟩ := mem_image.mp h; exact smooth p hp) (fun _ h => by
-    obtain ⟨p,hp,rfl⟩ := mem_image.mp h; exact hit p hp)
-  rw [show T=L.image (fun p=>p+1) from rfl, sum_image (fun _ _ _ _ eq => by omega)] at sum
-  push_cast at sum
-  have linear (U : Finset ℕ) (ge : ∀ p∈U, 2≤p) :
-      1-(∑p∈U, (2:ℚ)/((p:ℚ)+1)) ≤ ∏p∈U,(1-2/((p:ℚ)+1)) := by
-    induction U using Finset.induction_on with
-    | empty => simp
-    | @insert p U hp ih =>
-      have gp : (2:ℚ)≤p := by exact_mod_cast ge p (mem_insert_self _ _)
-      have sub := ih (fun q h => ge q (mem_insert_of_mem h))
-      have pos : 0 ≤ 1-2/((p:ℚ)+1) := sub_nonneg.mpr
-        ((div_le_one (by positivity)).mpr (by linarith))
-      have nonneg : (0:ℚ)≤ ∑q∈U,(2:ℚ)/((q:ℚ)+1) := sum_nonneg (fun _ _ => by positivity)
-      rw [prod_insert hp,sum_insert hp]
-      exact (by nlinarith only [mul_nonneg nonneg (show (0:ℚ)≤2/((p:ℚ)+1) by positivity)] :
-        1-(2/((p:ℚ)+1)+∑q∈U,(2:ℚ)/((q:ℚ)+1)) ≤
-          (1-2/((p:ℚ)+1))*(1-∑q∈U,(2:ℚ)/((q:ℚ)+1))).trans
-        (mul_le_mul_of_nonneg_left sub pos)
-  have total : (∑p∈L,(2:ℚ)/((p:ℚ)+1)) = 2*(∑p∈L,(1:ℚ)/((p:ℚ)+1)) := by
-    rw [mul_sum]; apply sum_congr rfl; intro p _; ring
-  have lower := linear L two
-  rw [total] at lower
-  have min : (19/20:ℚ) ≤ ∏p∈L,(1-2/((p:ℚ)+1)) := by linarith
-  calc _ = (∏p∈L,(1-2/((p:ℚ)+1)))⁻¹ := by
-           rw [←prod_inv_distrib]
-           apply prod_congr rfl; intro p hp
-           have ge : (2:ℚ)≤p := by exact_mod_cast two p hp
-           have eq : 1-2/((p:ℚ)+1)=((p:ℚ)-1)/((p:ℚ)+1) := by field_simp; ring
-           rw [eq,inv_div]
-       _ ≤ (19/20:ℚ)⁻¹ := inv_anti₀ (by norm_num) min
-       _ = _ := by norm_num
 
 end SmoothSum
 
@@ -284,11 +226,7 @@ theorem leaves {S L : Finset ℕ} (nos2 : 2 ∉ S)
 
 end LeafBounds
 
-/- A reciprocal-sum obstruction for unitary perfect numbers coprime to three.
-The balance normalization, application of the path theorem and treatment of
-pure Mersenne leaves are adapted from the accepted proof in PR 70701. The
-estimate for the other leaves counts distinct positive integers with smooth
-shifts. -/
+
 namespace UnitaryBalance
 open Finset
 
@@ -331,7 +269,7 @@ private theorem pressure_with_smooth {n : ℕ} {S : Finset ℕ} (hn : Erdos1052.
     (2:ℚ) ≤ 1025/1024*(100/99)*((10/9)*((β 3*β 7*β 31*β 127)*(2048/2047))) := by
   have hn0 : n ≠ 0 := hn.2.ne'
   have h2 : 2 ∣ n := Nat.dvd_of_factorization_pos (by omega)
-  -- the balance equation with kernel supported on S
+  
   have hs : ∀ r ∈ n.primeFactors, r ≠ 2 → r ∉ S → n.factorization r = 1 := by
     intro r hr hr2 hrS
     have hrp := Nat.prime_of_mem_primeFactors hr
@@ -386,7 +324,7 @@ private theorem pressure_with_smooth {n : ℕ} {S : Finset ℕ} (hn : Erdos1052.
       exact h4 p a1 a2 a3 c b1 b2 b3 hcp hne
   obtain ⟨L, hLP, hLleaf, hpress⟩ :=
     OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1.master_gen hP hK hK0 E β hB' h4'
-  -- the leaves
+  
   have hβpos : ∀ p ∈ P, 0 < β p := fun p hp => by
     have h0 : (0 : ℚ) ≤ 1 / (p : ℚ) := by positivity
     linarith [(hB' p hp).1]
@@ -486,8 +424,7 @@ theorem no_small_sum {n : ℕ} {S : Finset ℕ} (hn : Erdos1052.IsUnitaryPerfect
 
 end UnitaryBalance
 
-/- A uniform bound on the number of repeated primes bounds every marked
-subfamily of the binary source in the dense-kernel branch. -/
+
 
 namespace NinthConclusion
 open Finset
@@ -506,8 +443,7 @@ theorem cardinality_of_reciprocal_obstruction
   have small := hK S more.le (fun z hz => ⟨((hS z).mp hz).1, large z hz⟩)
   exact obstruction hn hS no3 a (small.trans (by norm_num))
 
-/-- All prime divisors of the binary source that are 2 modulo 3, except
-2 itself, belong to the repeated set when all simple primes are 1 modulo 3. -/
+
 private theorem marked_mem {n q : ℕ} {S : Finset ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
     (hS : ∀ p, p ∈ S ↔ p.Prime ∧ p ≠ 2 ∧ p^2 ∣ n) (a : 0<n.factorization 2)
     (simple : ∀ p∈n.primeFactors, p ≠ 2 → n.factorization p=1 → p%3=1)
