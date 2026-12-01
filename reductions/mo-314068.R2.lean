@@ -10,6 +10,17 @@ The one-loss entry before the least prime divisor recovers its element-order cou
 The orbit-segment lemmas incorporate the earlier proof of hypothesis H3.
 Credit: @Oceanswave. -/
 
+/-!
+The table also recognizes generalized dihedral groups with odd-order rotation
+subgroup among all finite groups. For a group of order 2n, with n odd, the
+pair count detects whether precisely n elements are involutions. Burnside
+transfer then supplies a normal index-two rotation subgroup. Every element
+outside it is a reflection, acting on the rotations by inversion. In an
+even-sized subset a reflection cannot move exactly one point out. This lets
+the even rows of the one-loss column recover the rotation subgroup's element
+orders inductively, and hence the subgroup and the whole group up to isomorphism.
+-/
+
 namespace GroupRecognitionProof
 open OMA.S_mo_314068
 variable {G : Type} [Group G] [DecidableEq G]
@@ -548,24 +559,23 @@ private theorem sdiff_transport {X Y : Type} [Group X] [Group Y] [DecidableEq X]
     simp only [shift,Finset.map_eq_image,Finset.image_image,Equiv.toEmbedding_apply,Function.comp_def,mul]
   rw [shiftEq,← Finset.map_sdiff,Finset.card_map]
 
-/-- Short witnesses depend only on the group they inhabit and the number of
-its cosets in the ambient group. -/
-theorem short_transport {X Y : Type} [Group X] [Group Y] [Fintype X] [Fintype Y]
+/-- Transport every subset with a one-point loss using the subgroup containing its witnesses. -/
+theorem short_transport_losses {X Y : Type} [Group X] [Group Y] [Fintype X] [Fintype Y]
     [DecidableEq X] [DecidableEq Y] (K : Subgroup X) (L : Subgroup Y) [K.Normal] [L.Normal] (e : K ≃* L)
-    {m : ℕ} (sx : ∀ g : X, orderOf g < m → g∈K) (sy : ∀ g : Y, orderOf g < m → g∈L)
+    {m : ℕ} (sx : ∀ g : X, orderOf g < m → ∀ A : Finset X, A.card=m → (A \ shift g A).card=1 → g∈K) (sy : ∀ g : Y, orderOf g < m → ∀ B : Finset Y, B.card=m → (B \ shift g B).card=1 → g∈L)
     (sz : Nat.card X=Nat.card Y) : shortCount X m=shortCount Y m := by
   classical
   obtain ⟨f,act⟩ := equivariant_relabel K L e sz
-  have move {A : Finset X} :
+  have move {A : Finset X} (szA : A.card=m) :
       (∃ g : X, orderOf g < m ∧ (A \ shift g A).card=1) ↔
       ∃ h : Y, orderOf h < m ∧ (A.map f.toEmbedding \ shift h (A.map f.toEmbedding)).card=1 := by
     constructor
     · rintro ⟨g,hg,h⟩
-      let k : K := ⟨g,sx g hg⟩
+      let k : K := ⟨g,sx g hg A szA h⟩
       refine ⟨(e k).val,?_,(sdiff_transport f (act k) A).trans h⟩
       simpa only [Subgroup.orderOf_coe,e.orderOf_eq] using (show orderOf k < m from by simpa [k] using hg)
     · rintro ⟨h,hh,hn⟩
-      let l : L := ⟨h,sy h hh⟩
+      let l : L := ⟨h,sy h hh _ (by simpa using szA) hn⟩
       let k := e.symm l
       have leq : e k=l := e.apply_symm_apply l
       refine ⟨k.val,?_,?_⟩
@@ -577,15 +587,22 @@ theorem short_transport {X Y : Type} [Group X] [Group Y] [Fintype X] [Fintype Y]
   apply Finset.card_bij (fun A _ => A.map f.toEmbedding)
   · intro A ha
     obtain ⟨eq,h⟩ := (Finset.mem_filter.mp ha).2
-    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _,by simpa using eq,move.mp h⟩
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _,by simpa using eq,(move eq).mp h⟩
   · intro A _ B _ h
     exact Finset.map_injective _ h
   · intro B h
     let A := B.map f.symm.toEmbedding
     have eq : A.map f.toEmbedding=B := by simp [A,Finset.map_map]
     obtain ⟨szB,hB⟩ := (Finset.mem_filter.mp h).2
-    refine ⟨A,Finset.mem_filter.mpr ⟨Finset.mem_univ _,by simpa [A] using szB,move.mpr (eq.symm ▸ hB)⟩,eq⟩
+    refine ⟨A,Finset.mem_filter.mpr ⟨Finset.mem_univ _,by simpa [A] using szB,(move (by simpa [A] using szB)).mpr (eq.symm ▸ hB)⟩,eq⟩
 
+/-- Short witnesses depend only on the group they inhabit and the number of
+its cosets in the ambient group. -/
+theorem short_transport {X Y : Type} [Group X] [Group Y] [Fintype X] [Fintype Y]
+    [DecidableEq X] [DecidableEq Y] (K : Subgroup X) (L : Subgroup Y) [K.Normal] [L.Normal] (e : K ≃* L)
+    {m : ℕ} (sx : ∀ g : X, orderOf g < m → g∈K) (sy : ∀ g : Y, orderOf g < m → g∈L)
+    (sz : Nat.card X=Nat.card Y) : shortCount X m=shortCount Y m := by
+  exact short_transport_losses K L e (fun g h _ _ _ => sx g h) (fun g h _ _ _ => sy g h) sz
 
 private theorem split_primary (X : Type) [CommGroup X] [Fintype X] :
     ∃ (ι : Type) (_ : Fintype ι) (q a : ι → ℕ), (∀ i, (q i).Prime) ∧ (∀ i, 0<a i) ∧
@@ -2052,6 +2069,333 @@ theorem cyclic_recognition {X Y : Type} [Group X] [Group Y] [IsCyclic Y]
 end GroupRecognitionProof
 
 open OMA.S_mo_314068
+namespace GroupRecognitionProof
+open Finset Subgroup
+
+/-- A group of twice odd order has a normal subgroup of index two. -/
+theorem odd_kernel (G : Type) [Group G] [Fintype G] {n : ℕ} (hn : Odd n) (sz : Nat.card G=2*n) :
+    ∃ K : Subgroup G, K.Normal ∧ K.index=2 ∧ Nat.card K=n := by
+  classical
+  let P : Sylow 2 G := Classical.arbitrary _
+  have mn : (Nat.card G).minFac=2 := (Nat.minFac_eq_two_iff _).mpr (sz ▸ dvd_mul_right 2 n)
+  have n0 : n≠0 := by obtain ⟨a,ha⟩ := hn;omega
+  have no : ¬2∣n := by obtain ⟨a,ha⟩ := hn;omega
+  have pc : Nat.card P=2 := by
+    rw [P.card_eq_multiplicity,sz,Nat.factorization_mul (by decide) n0]
+    simp [Nat.factorization_eq_zero_of_not_dvd no,Nat.Prime.factorization_self Nat.prime_two]
+  have cy : IsCyclic P := isCyclic_of_prime_card pc
+  have e := IsCyclic.isComplement' mn cy
+  let K := (MonoidHom.transferSylow P (cy.normalizer_le_centralizer mn)).ker
+  have co : K.IsComplement' P := e
+  have ix : K.index=2 := co.symm.index_eq_card.trans pc
+  have sz' := co.card_mul_card
+  change Nat.card K * Nat.card P=Nat.card G at sz'
+  rw [pc,sz] at sz'
+  exact ⟨K,inferInstance,ix,by omega⟩
+
+/-- When the number of involutions is exactly half the order, every element
+outside the odd kernel is an involution, and the kernel is abelian. -/
+theorem characterize_reflections (G : Type) [Group G] [Fintype G] [DecidableEq G] {n : ℕ} (hn : Odd n)
+    (sz : Nat.card G=2*n) (invCount : (Finset.univ.filter (fun x : G => orderOf x=2)).card=n) :
+    ∃ K : Subgroup G, K.Normal ∧ K.index=2 ∧ Nat.card K=n ∧
+      (∀ g : G, g∉K ↔ orderOf g=2) ∧ (∀ x y : K, x*y=y*x) := by
+  classical
+  obtain ⟨K,hK,ix,ks⟩ := odd_kernel G hn sz
+  have no : ¬2∣n := by obtain ⟨a,ha⟩ := hn;omega
+  have avoid {g : G} (h : orderOf g=2) : g∉K := by
+    intro hg
+    have hd := orderOf_dvd_natCard (⟨g,hg⟩ : K)
+    rw [← Subgroup.orderOf_coe,ks] at hd
+    change orderOf g ∣ n at hd
+    rw [h] at hd
+    exact no hd
+  let D := Finset.univ.filter (fun g : G => g ∉ K)
+  have Dcard : D.card=n := by
+    have eq : D=(Finset.univ.filter (fun g : G => g ∈ K))ᶜ := by ext;simp [D]
+    rw [eq,Finset.card_compl]
+    have kcard : (Finset.univ.filter (fun g : G => g∈K)).card = Nat.card K := by
+      rw [← Fintype.card_subtype, Nat.card_eq_fintype_card]
+    rw [kcard,ks,←Nat.card_eq_fintype_card,sz];omega
+  have sets : Finset.univ.filter (fun g : G => orderOf g=2) = D := by
+    apply Finset.eq_of_subset_of_card_le
+    · intro g hg
+      exact Finset.mem_filter.mpr ⟨Finset.mem_univ _,avoid (Finset.mem_filter.mp hg).2⟩
+    · omega
+  have rr (g : G) : g∉K ↔ orderOf g=2 := by
+    have hh := Finset.ext_iff.mp sets g
+    simpa only [D,Finset.mem_filter,Finset.mem_univ,true_and] using hh.symm
+  refine ⟨K,hK,ix,ks,rr,?_⟩
+  obtain ⟨t,ht⟩ := Finset.card_pos.mp (show 0 < D.card by rw [Dcard];obtain ⟨a,ha⟩ := hn;omega)
+  have ht' : t∉K := (Finset.mem_filter.mp ht).2
+  have inv_eq (g : G) (hnk : g∉K) : g⁻¹=g := inv_eq_of_mul_eq_one_left (by
+    have z := pow_orderOf_eq_one g;rw [(rr g).mp hnk,pow_two] at z;exact z)
+  have tx (x : K) : t*x.val*t⁻¹=x.val⁻¹ := by
+    have nt : t*x.val∉K := fun mem => ht' ((K.mul_mem_cancel_right x.2).mp mem)
+    have e := inv_eq _ nt
+    rw [mul_inv_rev,inv_eq t ht'] at e
+    calc
+      _ = (x.val⁻¹*t)*t⁻¹ := by rw [e]
+      _ = _ := by group
+  intro x y
+  apply Subtype.ext
+  have h := tx (x*y)
+  simp only [Subgroup.coe_mul,mul_inv_rev] at h
+  have prod : t*(x.val*y.val)*t⁻¹ = (t*x.val*t⁻¹)*(t*y.val*t⁻¹) := by group
+  rw [prod,tx,tx] at h
+  simpa only [mul_inv_rev,inv_inv,Subgroup.coe_mul] using (congrArg Inv.inv h).symm
+
+end GroupRecognitionProof
+
+namespace GroupRecognitionProof
+open Subgroup
+
+private theorem reflect_conj {G : Type} [Group G] (A : Subgroup G)
+    (refl : ∀ g : G, g∉A ↔ orderOf g=2) {t : G} (ht : t∉A) (a : A) :
+    t*a.val*t⁻¹=a.val⁻¹ := by
+  have inv_eq (g : G) (hnk : g∉A) : g⁻¹=g := inv_eq_of_mul_eq_one_left (by
+    have z := pow_orderOf_eq_one g;rw [(refl g).mp hnk,pow_two] at z;exact z)
+  have nt : t*a.val∉A := fun mem => ht ((A.mul_mem_cancel_right a.2).mp mem)
+  have e := inv_eq _ nt
+  rw [mul_inv_rev,inv_eq t ht] at e
+  calc
+    _ = (a.val⁻¹*t)*t⁻¹ := by rw [e]
+    _ = _ := by group
+
+private theorem reflection_complement {G : Type} [Group G] [Fintype G] (A : Subgroup G) {n : ℕ}
+    (hn : Odd n) (cardA : Nat.card A=n) (sz : Nat.card G=2*n) :
+    ∃ P : Subgroup G, Nat.card P=2 ∧ A.IsComplement' P := by
+  have hd : 2∣Nat.card G := sz ▸ dvd_mul_right 2 n
+  obtain ⟨g,hg⟩ := exists_prime_orderOf_dvd_card' 2 hd
+  let P := Subgroup.zpowers g
+  have pc : Nat.card P=2 := (Nat.card_zpowers g).trans hg
+  refine ⟨P,pc,Subgroup.isComplement'_of_coprime ?_ ?_⟩
+  · rw [cardA,pc,sz,mul_comm]
+  · rwa [cardA,pc,Nat.coprime_two_right]
+
+private theorem complement_nontrivial {G : Type} [Group G] [Finite G] {A P : Subgroup G}
+    (cp : A.IsComplement' P) {p : P} (hp : p≠1) : p.val∉A := by
+  intro ha
+  exact hp (Subtype.ext (Subgroup.disjoint_def.mp cp.disjoint ha p.2))
+
+/-- An isomorphism of the rotation kernels extends over the two reflection cosets. -/
+theorem reflection_extend {X Y : Type} [Group X] [Group Y] [Fintype X] [Fintype Y]
+    (A : Subgroup X) (B : Subgroup Y) [A.Normal] [B.Normal] {n : ℕ} (hn : Odd n)
+    (sx : Nat.card X=2*n) (sy : Nat.card Y=2*n) (ax : Nat.card A=n) (by' : Nat.card B=n)
+    (rx : ∀ x : X, x∉A ↔ orderOf x=2) (ry : ∀ y : Y, y∉B ↔ orderOf y=2)
+    (e : A ≃* B) : Nonempty (X ≃* Y) := by
+  classical
+  obtain ⟨P,pc,cp⟩ := reflection_complement A hn ax sx
+  obtain ⟨Q,qc,cq⟩ := reflection_complement B hn by' sy
+  let f : P ≃* Q := mulEquivOfPrimeCardEq pc qc
+  apply Nonempty.intro
+  apply (SemidirectProduct.mulEquivSubgroup cp).symm.trans
+  apply MulEquiv.trans _ (SemidirectProduct.mulEquivSubgroup cq)
+  apply SemidirectProduct.congr e f
+  intro p
+  by_cases hp : p=1
+  · subst p;simp;rfl
+  · have hp' : f p≠1 := by intro h;exact hp (f.injective (h.trans f.map_one.symm))
+    have hx := complement_nontrivial cp hp
+    have hy := complement_nontrivial cq hp'
+    ext a
+    have e₁ : ((A.normalizerMonoidHom).comp (Subgroup.inclusion (A.normalizer_eq_top ▸ le_top : P ≤ Subgroup.normalizer A))) p a = a⁻¹ :=
+      Subtype.ext (reflect_conj A rx hx a)
+    have e₂ := reflect_conj B ry hy (e a)
+    change (e (((A.normalizerMonoidHom).comp (Subgroup.inclusion (A.normalizer_eq_top ▸ le_top : P ≤ Subgroup.normalizer A))) p a)).val = (f p).val * (e a).val * (f p).val⁻¹
+    rw [e₁,e₂,map_inv]
+    rfl
+
+end GroupRecognitionProof
+
+namespace GroupRecognitionProof
+open Finset Subgroup OMA.S_mo_314068
+open scoped IsMulCommutative
+private noncomputable def kernelPart {X : Type} [Group X] (A : Subgroup X) [IsMulCommutative A] (d : ℕ) :=
+  (torsion A d).map A.subtype
+
+private theorem mem_kernelPart {X : Type} [Group X] (A : Subgroup X) [IsMulCommutative A] (d : ℕ) (x : X) :
+    x∈kernelPart A d ↔ x∈A ∧ x^d=1 := by
+  constructor
+  · rintro ⟨a,ha,rfl⟩
+    exact ⟨a.2,congrArg Subtype.val (show a^d=1 from ha)⟩
+  · rintro ⟨ha,h⟩
+    refine ⟨⟨x,ha⟩,?_,rfl⟩
+    change (⟨x,ha⟩:A)^d=1
+    exact Subtype.ext h
+
+private theorem kernelPart_normal {X : Type} [Group X] (A : Subgroup X) [A.Normal] [IsMulCommutative A] (d : ℕ) :
+    (kernelPart A d).Normal where
+  conj_mem x hx g := by
+    rw [mem_kernelPart] at hx ⊢
+    refine ⟨Subgroup.Normal.conj_mem (inferInstance : A.Normal) x hx.1 g,?_⟩
+    change (MulAut.conj g x)^d=1
+    rw [←map_pow,hx.2,map_one]
+
+private theorem all_short_inside {X : Type} [Group X] [Fintype X] [DecidableEq X] (A : Subgroup X) [IsMulCommutative A]
+    (outside : ∀ g : X, g∉A ↔ orderOf g=2) {m : ℕ} (he : Even m) (g : X) (hg : orderOf g < m)
+    (F : Finset X) (sf : F.card=m) (loss : (F \ shift g F).card=1) : g∈kernelPart A (horizon (m-1)) := by
+  rw [mem_kernelPart]
+  refine ⟨?_,orderOf_dvd_iff_pow_eq_one.mp (divides_horizon (orderOf_pos g) (by omega))⟩
+  by_contra n
+  have h := order_not_dvd_of_one_loss g F loss
+  rw [(outside g).mp n,sf] at h
+  exact h (even_iff_two_dvd.mp he)
+
+theorem short_reflections {X Y : Type} [Group X] [Group Y] [Fintype X] [Fintype Y]
+    [DecidableEq X] [DecidableEq Y] (A : Subgroup X) (B : Subgroup Y) [A.Normal] [B.Normal]
+    [IsMulCommutative A] [IsMulCommutative B] {m : ℕ} (hm : 2 ≤ m) (ev : Even m) (size : Nat.card X=Nat.card Y)
+    (rx : ∀ g : X, g∉A ↔ orderOf g=2) (ry : ∀ g : Y, g∉B ↔ orderOf g=2)
+    (old : ∀ r : ℕ, r < m → rootCount A r=rootCount B r) : shortCount X m=shortCount Y m := by
+  classical
+  let d := horizon (m-1)
+  have same (p : ℕ) (hp : p.Prime) (j : ℕ) : rootCount (torsion A d) (p^j)=rootCount (torsion B d) (p^j) := by
+    rw [torsion_roots,torsion_roots]
+    obtain ⟨k,_,eq⟩ := (Nat.dvd_prime_pow hp).mp (Nat.gcd_dvd_right d (p^j))
+    have div : p^k ∣ d := eq ▸ Nat.gcd_dvd_left d (p^j)
+    have bound := horizon_bound hp div
+    apply old
+    rw [eq]
+    omega
+  obtain ⟨e⟩ := iso_of_prime_roots same
+  let ix := (torsion A d).equivMapOfInjective A.subtype Subtype.val_injective
+  let iy := (torsion B d).equivMapOfInjective B.subtype Subtype.val_injective
+  let := kernelPart_normal A d
+  let := kernelPart_normal B d
+  exact short_transport_losses (kernelPart A d) (kernelPart B d) (ix.symm.trans (e.trans iy))
+    (all_short_inside A rx ev) (all_short_inside B ry ev) size
+
+end GroupRecognitionProof
+
+namespace GroupRecognitionProof
+open Finset Subgroup OMA.S_mo_314068
+
+theorem inside_count {G : Type} [Group G] [Fintype G] [DecidableEq G] (A : Subgroup G) [Fintype A]
+    (refl : ∀ x : G, x∉A ↔ orderOf x=2) {d : ℕ} (hd : d≠2) : exactCount A d=exactCount G d := by
+  classical
+  unfold exactCount
+  apply Finset.card_bij (fun (x:A) _ => (x:G))
+  · intro x hx
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _,by simpa only [Subgroup.orderOf_coe] using (Finset.mem_filter.mp hx).2⟩
+  · intro a _ b _ eq;exact Subtype.ext eq
+  · intro g hg
+    have o := (Finset.mem_filter.mp hg).2
+    have mem : g∈A := by by_contra bad;exact hd (o.symm.trans ((refl g).mp bad))
+    exact ⟨⟨g,mem⟩,Finset.mem_filter.mpr ⟨Finset.mem_univ _,by rwa [←Subgroup.orderOf_coe]⟩,rfl⟩
+
+theorem even_kernel_count {G : Type} [Group G] [Fintype G] {n d : ℕ} (hn : Odd n) (A : Subgroup G) [Fintype A]
+    (sz : Nat.card A=n) (even : Even d) : exactCount A d=0 := by
+  classical
+  apply Finset.card_eq_zero.mpr
+  apply Finset.eq_empty_iff_forall_notMem.mpr
+  intro x hx
+  have h := (Finset.mem_filter.mp hx).2
+  have dv := orderOf_dvd_natCard x
+  rw [h,sz] at dv
+  obtain ⟨u,hu⟩ := hn
+  have bad := (even_iff_two_dvd.mp even).trans dv
+  omega
+
+theorem empty_reflection_pairs {G : Type} [Group G] [Fintype G] (A : Subgroup G)
+    (ix : A.index=2) (refl : ∀ x : G, x∉A ↔ orderOf x=2) : involutionPairs G=∅ := by
+  classical
+  apply Finset.eq_empty_iff_forall_notMem.mpr
+  rintro ⟨x,y⟩ h
+  obtain ⟨mem,comm⟩ := Finset.mem_filter.mp h
+  obtain ⟨hx,hy,ne⟩ := Finset.mem_offDiag.mp mem
+  have ox := (Finset.mem_filter.mp hx).2
+  have oy := (Finset.mem_filter.mp hy).2
+  change orderOf x=2 at ox
+  change orderOf y=2 at oy
+  have nx := (refl x).mpr ox
+  have ny := (refl y).mpr oy
+  have inside := (Subgroup.mul_mem_iff_of_index_two ix).mpr (iff_of_false nx ny)
+  have px := pow_orderOf_eq_one x
+  have py := pow_orderOf_eq_one y
+  rw [ox] at px;rw [oy] at py
+  change Commute x y at comm
+  have sq : (x*y)^2=1 := by rw [comm.mul_pow,px,py,one_mul]
+  have dv := orderOf_dvd_iff_pow_eq_one.mpr sq
+  rcases (Nat.dvd_prime Nat.prime_two).mp dv with id|two
+  · have id' := orderOf_eq_one_iff.mp id
+    have ex : x*y=x*x := id'.trans ((pow_two x) ▸ px).symm
+    exact ne (mul_left_cancel ex).symm
+  · exact (refl _).mpr two inside
+
+theorem reflect_three {X Y : Type} [Group X] [Group Y] [Fintype X] [Fintype Y] [DecidableEq X] [DecidableEq Y]
+    (A : Subgroup X) (B : Subgroup Y) [Fintype A] [Fintype B] {n : ℕ} (hn : Odd n)
+    (ax : Nat.card A=n) (by' : Nat.card B=n) (ix : A.index=2) (iy : B.index=2)
+    (rx : ∀ x : X, x∉A ↔ orderOf x=2) (ry : ∀ y : Y, y∉B ↔ orderOf y=2)
+    (sz : Fintype.card X=Fintype.card Y) (single : goodCount X 3 2=goodCount Y 3 2) :
+    exactCount X 3=exactCount Y 3 := by
+  have sig := same_triple_signature sz single
+  rw [tripleSignature,tripleSignature,empty_reflection_pairs A ix rx,empty_reflection_pairs B iy ry,
+    ←inside_count A rx (by decide : 4≠2),←inside_count B ry (by decide : 4≠2),
+    even_kernel_count hn A ax (by decide : Even 4),even_kernel_count hn B by' (by decide : Even 4)] at sig
+  simpa using sig
+
+end GroupRecognitionProof
+
+namespace GroupRecognitionProof
+open Set Finset Subgroup OMA.S_mo_314068
+open scoped IsMulCommutative
+
+/-- The number of single-departure subsets of every even size, together with
+one triple entry, recovers the odd-order rotation kernel. -/
+theorem reflection_recognition {X Y : Type} [Group X] [Group Y] [Fintype X] [Fintype Y] [DecidableEq X] [DecidableEq Y]
+    {n : ℕ} (hn : Odd n) (sx : Nat.card X=2*n) (sy : Nat.card Y=2*n)
+    (tx : (Finset.univ.filter (fun x : X => orderOf x=2)).card=n)
+    (ty : (Finset.univ.filter (fun y : Y => orderOf y=2)).card=n)
+    (single : goodCount X 3 2=goodCount Y 3 2)
+    (column : ∀ m : ℕ, 4 ≤ m → Even m → goodCount X m 1=goodCount Y m 1) : Nonempty (X ≃* Y) := by
+  classical
+  obtain ⟨A,na,ix,ax,rx,ca⟩ := characterize_reflections X hn sx tx
+  obtain ⟨B,nb,iy,bx,ry,cb⟩ := characterize_reflections Y hn sy ty
+  let : IsMulCommutative A := ⟨⟨ca⟩⟩
+  let : IsMulCommutative B := ⟨⟨cb⟩⟩
+  have sz : Fintype.card X=Fintype.card Y := by simpa only [Nat.card_eq_fintype_card] using sx.trans sy.symm
+  have c₃ := reflect_three A B hn ax bx ix iy rx ry sz single
+  have c₂ : exactCount X 2=exactCount Y 2 := tx.trans ty.symm
+  have rot (r : ℕ) (eq : exactCount X r=exactCount Y r) : exactCount A r=exactCount B r := by
+    by_cases r2 : r=2
+    · subst r;rw [even_kernel_count hn A ax (by decide : Even 2),even_kernel_count hn B bx (by decide : Even 2)]
+    · rw [inside_count A rx r2,inside_count B ry r2,eq]
+  have all (k : ℕ) : exactCount X k=exactCount Y k := by
+    induction k using Nat.strong_induction_on with
+    | h k ih =>
+      by_cases small : k≤3
+      · obtain ⟨x₀,x₁,_⟩ := low_exact X
+        obtain ⟨y₀,y₁,_⟩ := low_exact Y
+        interval_cases k <;> omega
+      by_cases ev : Even k
+      · rw [←inside_count A rx (by omega : k≠2),←inside_count B ry (by omega : k≠2),
+          even_kernel_count hn A ax ev,even_kernel_count hn B bx ev]
+      · let m := k-1
+        have me : Even m := by
+          rw [even_iff_two_dvd] at ev ⊢
+          dsimp [m];omega
+        have ml : 4 ≤ m := by rw [even_iff_two_dvd] at ev;dsimp [m];omega
+        have mk : m+1=k := by dsimp [m];omega
+        have rootEq (r : ℕ) (hr : r < m) : rootCount A r=rootCount B r := by
+          rcases Nat.eq_zero_or_pos r with rfl|pos
+          · rw [root_filter,root_filter];simpa using
+              (show Fintype.card A=Fintype.card B by simpa only [Nat.card_eq_fintype_card] using ax.trans bx.symm)
+          · rw [roots_sum A pos,roots_sum B pos]
+            apply Finset.sum_congr rfl
+            intro d hd
+            have dr := Nat.le_of_dvd pos (Nat.dvd_of_mem_divisors hd)
+            exact rot d (ih d (by omega))
+        have shorts := short_reflections A B (by omega : 2 ≤ m) me (sx.trans sy.symm) rx ry rootEq
+        have eq := recover_given_short (by omega : 3 ≤ m) sz (column m ml me) shorts (fun r hr => ih r (by omega))
+        rwa [mk] at eq
+  obtain ⟨e⟩ : Nonempty (A ≃* B) := by
+    apply iso_of_prime_roots
+    intro p hp j
+    rw [roots_sum A (pow_pos hp.pos _),roots_sum B (pow_pos hp.pos _)]
+    exact Finset.sum_congr rfl (fun d _ => rot d (all d))
+  exact reflection_extend A B hn sx sy ax bx rx ry e
+
+end GroupRecognitionProof
+
 namespace GoodPairs
 variable {G : Type} [Group G] [DecidableEq G]
 
@@ -2190,6 +2534,7 @@ def H1 : Prop := ∀ (G H : Type) [Group G] [Group H] [Fintype G] [Fintype H] [D
   (((Finset.univ.filter (fun a : H => orderOf a=2)).offDiag).filter (fun v => v.1*v.2=v.2*v.1)).card + (Finset.univ.filter (fun a : H => orderOf a=3)).card + 3*(Finset.univ.filter (fun a : H => orderOf a=4)).card →
   (Finset.univ.filter (fun x : G => orderOf x=(Fintype.card G).minFac)).card =
   (Finset.univ.filter (fun x : H => orderOf x=(Fintype.card G).minFac)).card →
+  (¬∃ n : ℕ, Odd n ∧ Fintype.card G=2*n ∧ (Finset.univ.filter (fun g : G => orderOf g=2)).card=n) →
   ¬IsCyclic G → (∀ x y : G, x*y=y*x) → (∃ x y : H, x*y≠y*x) →
   (∀ m i : ℕ, 1 ≤ m → i ≤ m → goodCount G m i=goodCount H m i) → False
 
@@ -2202,6 +2547,7 @@ def H2 : Prop := ∀ (G H : Type) [Group G] [Group H] [Fintype G] [Fintype H] [D
   (((Finset.univ.filter (fun a : H => orderOf a=2)).offDiag).filter (fun v => v.1*v.2=v.2*v.1)).card + (Finset.univ.filter (fun a : H => orderOf a=3)).card + 3*(Finset.univ.filter (fun a : H => orderOf a=4)).card →
   (Finset.univ.filter (fun x : G => orderOf x=(Fintype.card G).minFac)).card =
   (Finset.univ.filter (fun x : H => orderOf x=(Fintype.card G).minFac)).card →
+  (¬∃ n : ℕ, Odd n ∧ Fintype.card G=2*n ∧ (Finset.univ.filter (fun g : G => orderOf g=2)).card=n) →
   (∃ x y : G, x*y≠y*x) → (∃ x y : H, x*y≠y*x) →
   (∀ m i : ℕ, 1 ≤ m → i ≤ m → goodCount G m i=goodCount H m i) → Nonempty (G ≃* H)
 
@@ -2230,6 +2576,23 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_314068.main := by
     have a := split G
     have b := split H
     omega
+  have ti : (Finset.univ.filter (fun g : G => orderOf g=2)).card =
+      (Finset.univ.filter (fun h : H => orderOf h=2)).card := by
+    have a := (GroupRecognitionProof.low_exact G).2.2
+    have b := (GroupRecognitionProof.low_exact H).2.2
+    change GroupRecognitionProof.exactCount G 2=GroupRecognitionProof.exactCount H 2
+    omega
+  by_cases di : ∃ n : ℕ, Odd n ∧ Fintype.card G=2*n ∧
+      (Finset.univ.filter (fun g : G => orderOf g=2)).card=n
+  · obtain ⟨n,odd,order,inv⟩ := di
+    exact GroupRecognitionProof.reflection_recognition odd
+      (by simpa only [Nat.card_eq_fintype_card] using order)
+      (by simpa only [Nat.card_eq_fintype_card] using sz.symm.trans order)
+      inv (ti.symm.trans inv) (profile 3 2 (by decide) (by decide))
+      (fun m hm _ => profile m 1 (by omega) (by omega))
+  have dj : ¬∃ n : ℕ, Odd n ∧ Fintype.card H=2*n ∧ (Finset.univ.filter (fun h : H => orderOf h=2)).card=n := by
+    rintro ⟨n,odd,order,inv⟩
+    exact di ⟨n,odd,sz.trans order,ti.trans inv⟩
   by_cases cy : IsCyclic H
   · letI := cy
     exact GroupRecognitionProof.cyclic_recognition sz roots (profile 3 2 (by decide) (by decide))
@@ -2247,11 +2610,11 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_314068.main := by
         (fun m l => profile m 1 (by omega) (by omega))
       exact roots
     · push_neg at h
-      exact (mixed G H sz squareCounts triples least cx g h profile).elim
+      exact (mixed G H sz squareCounts triples least di cx g h profile).elim
   · push_neg at g
     by_cases h : ∀ x y : H, x*y=y*x
-    · exact (mixed H G sz.symm squareCounts.symm triples.symm rev cy h g (fun m i hm hi => (profile m i hm hi).symm)).elim
+    · exact (mixed H G sz.symm squareCounts.symm triples.symm rev dj cy h g (fun m i hm hi => (profile m i hm hi).symm)).elim
     · push_neg at h
-      exact nonabelian G H sz squareCounts triples least g h profile
+      exact nonabelian G H sz squareCounts triples least di g h profile
 
 end OMA.R_mo_314068_R2
