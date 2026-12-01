@@ -275,31 +275,8 @@ noncomputable def v (K : Type u) [Field K] [ValuativeRel K] [TopologicalSpace K]
  
 
 @[simp]
-theorem v_apply (K : Type u) [Field K] [ValuativeRel K] [TopologicalSpace K]
-    [IsNonarchimedeanLocalField K] (x : Additive Kˣ) :
-    v K x =
-      Multiplicative.toAdd
-        (WithZero.unzero
-          (x := (_root_.IsNonarchimedeanLocalField.valueGroupWithZeroIsoInt K)
-            (ValuativeRel.valuation K ((Additive.toMul x : Kˣ) : K)))
-          (by simp)) :=
-  rfl
  
 @[simp]
-theorem v_one (K : Type u) [Field K] [ValuativeRel K] [TopologicalSpace K]
-    [IsNonarchimedeanLocalField K] :
-    v K (Additive.ofMul (1 : Kˣ)) = 0 := by
-  dsimp [v]
-  have hunzero :
-      WithZero.unzero
-        (x := (_root_.IsNonarchimedeanLocalField.valueGroupWithZeroIsoInt K)
-          (ValuativeRel.valuation K (((1 : Kˣ) : K))))
-        (by simp) = (1 : Multiplicative Int) := by
-    apply WithZero.coe_injective
-    rw [WithZero.coe_unzero]
-    simp
-  rw [hunzero]
-  exact toAdd_one
  
 def integerUnitsToFieldUnits (K : Type u) [Field K] [ValuativeRel K] : 𝒪[K]ˣ →* Kˣ :=
   Units.map (algebraMap 𝒪[K] K).toMonoidHom
@@ -312,24 +289,6 @@ theorem integerUnitsToFieldUnits_apply (K : Type u) [Field K] [ValuativeRel K]
   rfl
  
 @[simp]
-theorem v_integerUnitsToFieldUnits (K : Type u) [Field K] [ValuativeRel K]
-    [TopologicalSpace K] [IsNonarchimedeanLocalField K] (x : 𝒪[K]ˣ) :
-    v K (Additive.ofMul (integerUnitsToFieldUnits K x)) = 0 := by
-  have hxv :
-      ValuativeRel.valuation K ((integerUnitsToFieldUnits K x : Kˣ) : K) = 1 := by
-    simpa [integerUnitsToFieldUnits] using
-      (Valuation.Integers.valuation_unit
-        (Valuation.integer.integers (ValuativeRel.valuation K)) x)
-  rw [v_apply]
-  apply (WithZero.toAdd_unzero_eq_iff _ 0).2
-  change
-    (_root_.IsNonarchimedeanLocalField.valueGroupWithZeroIsoInt K)
-        (ValuativeRel.valuation K
-          ((integerUnitsToFieldUnits K x : Kˣ) : K)) =
-      ((Multiplicative.ofAdd (0 : Int) : Multiplicative Int) :
-        WithZero (Multiplicative Int))
-  rw [hxv, map_one]
-  rfl
 end IsNonarchimedeanLocalField
 end
 end LocalFieldTheory
@@ -506,9 +465,6 @@ theorem principalUnits_antitone (K : Type u) [Field K] [ValuativeRel K]
   intro u hu
   exact Ideal.pow_le_pow_right h hu
  
-theorem principalUnits_succ_le (K : Type u) [Field K] [ValuativeRel K] (n : Nat) :
-    principalUnits K (n + 1) ≤ principalUnits K n :=
-  principalUnits_antitone K (Nat.le_succ n)
  
 def IntegerUnitsPrincipalQuot (K : Type u) [Field K] [ValuativeRel K]
     (n : Nat) : Type u :=
@@ -523,61 +479,20 @@ instance integerUnitsPrincipalQuotCommGroup
  
 
 
-def integerUnitsPrincipalQuotConcreteEquiv
-    (K : Type u) [Field K] [ValuativeRel K] (n : Nat) :
-    IntegerUnitsPrincipalQuot K n ≃* (𝒪[K]ˣ ⧸ principalUnits K n) := by
-  change (𝒪[K]ˣ ⧸ principalUnits K n) ≃* (𝒪[K]ˣ ⧸ principalUnits K n)
-  exact MulEquiv.refl _
  
-def integerUnitsPrincipalQuotMk (K : Type u) [Field K] [ValuativeRel K]
-    (n : Nat) : 𝒪[K]ˣ →* IntegerUnitsPrincipalQuot K n := by
-  change 𝒪[K]ˣ →* (𝒪[K]ˣ ⧸ principalUnits K n)
-  exact QuotientGroup.mk' (principalUnits K n)
  
 
 @[simp]
-theorem integerUnitsPrincipalQuotConcreteEquiv_mk
-    (K : Type u) [Field K] [ValuativeRel K] (n : Nat) (u : 𝒪[K]ˣ) :
-    integerUnitsPrincipalQuotConcreteEquiv K n
-        (integerUnitsPrincipalQuotMk K n u) =
-      QuotientGroup.mk u :=
-  rfl
  
 
 @[simp]
-theorem integerUnitsPrincipalQuotMk_eq_one_iff
-    (K : Type u) [Field K] [ValuativeRel K] (n : Nat) (u : 𝒪[K]ˣ) :
-    integerUnitsPrincipalQuotMk K n u = 1 ↔ u ∈ principalUnits K n := by
-  change QuotientGroup.mk' (principalUnits K n) u = 1 ↔ _
-  exact QuotientGroup.eq_one_iff (N := principalUnits K n) u
  
 
 @[simp]
-theorem integerUnitsPrincipalQuotMk_eq_iff_div_mem
-    (K : Type u) [Field K] [ValuativeRel K] (n : Nat) (u v : 𝒪[K]ˣ) :
-    integerUnitsPrincipalQuotMk K n u =
-        integerUnitsPrincipalQuotMk K n v ↔
-      u / v ∈ principalUnits K n := by
-  change (QuotientGroup.mk u : 𝒪[K]ˣ ⧸ principalUnits K n) =
-      QuotientGroup.mk v ↔ _
-  exact QuotientGroup.eq_iff_div_mem (N := principalUnits K n)
  
-def integerUnitsPrincipalQuotLift
-    {K : Type u} {M : Type*} [Field K] [ValuativeRel K] [Group M]
-    (n : Nat) (f : 𝒪[K]ˣ →* M) (h : principalUnits K n ≤ f.ker) :
-    IntegerUnitsPrincipalQuot K n →* M := by
-  change (𝒪[K]ˣ ⧸ principalUnits K n) →* M
-  exact QuotientGroup.lift (principalUnits K n) f h
  
 
 @[simp]
-theorem integerUnitsPrincipalQuotLift_mk
-    {K : Type u} {M : Type*} [Field K] [ValuativeRel K] [Group M]
-    (n : Nat) (f : 𝒪[K]ˣ →* M) (h : principalUnits K n ≤ f.ker)
-    (u : 𝒪[K]ˣ) :
-    integerUnitsPrincipalQuotLift n f h
-        (integerUnitsPrincipalQuotMk K n u) = f u :=
-  rfl
 end
 end LocalFieldTheory
 end
@@ -637,14 +552,6 @@ def principalUnitsSuccQuotLift
  
 
 @[simp]
-theorem principalUnitsSuccQuotLift_mk
-    {K : Type u} {M : Type*} [Field K] [ValuativeRel K] [Group M]
-    (n : Nat) (f : principalUnits K n →* M)
-    (h : (principalUnits K (n + 1)).subgroupOf
-      (principalUnits K n) ≤ f.ker) (x : principalUnits K n) :
-    principalUnitsSuccQuotLift n f h
-        (principalUnitsSuccQuotMk K n x) = f x :=
-  rfl
  
 protected theorem PrincipalUnitsSuccQuot.inductionOn
     {K : Type u} [Field K] [ValuativeRel K] (n : Nat)
@@ -1029,46 +936,15 @@ theorem exists_tendsto_principalUnitsCorrectionProduct_sub_one_mem
  
 
 @[simp]
-theorem principalUnitsSuccQuotConcreteEquiv_mk
-    (K : Type u) [Field K] [ValuativeRel K]
-    (n : Nat) (u : principalUnits K n) :
-    principalUnitsSuccQuotConcreteEquiv K n
-        (principalUnitsSuccQuotMk K n u) =
-      QuotientGroup.mk u :=
-  rfl
  
-def principalUnitsSuccIncl (K : Type u) [Field K] [ValuativeRel K] (n : Nat) :
-    principalUnits K (n + 1) →* principalUnits K n where
-  toFun u := ⟨u.1, principalUnits_succ_le K n u.2⟩
-  map_one' := rfl
-  map_mul' := by
-    intro a b
-    rfl
  
 
-theorem principalUnitsSuccIncl_range
-    (K : Type u) [Field K] [ValuativeRel K] (n : Nat) :
-    MonoidHom.range (principalUnitsSuccIncl K n) =
-      (principalUnits K (n + 1)).subgroupOf (principalUnits K n) := by
-  ext u
-  constructor
-  · intro hu
-    rcases hu with ⟨v, hv⟩
-    rw [← hv]
-    exact v.2
-  · intro hu
-    exact ⟨⟨u.1, hu⟩, by ext; rfl⟩
  
 theorem principalUnitsSuccQuotMk_surjective
     (K : Type u) [Field K] [ValuativeRel K] (n : Nat) :
     Function.Surjective (principalUnitsSuccQuotMk K n) :=
   QuotientGroup.mk'_surjective ((principalUnits K (n + 1)).subgroupOf (principalUnits K n))
  
-theorem principalUnitsSuccQuotMk_ker (K : Type u) [Field K] [ValuativeRel K] (n : Nat) :
-    MonoidHom.ker (principalUnitsSuccQuotMk K n) =
-      (principalUnits K (n + 1)).subgroupOf (principalUnits K n) :=
-  QuotientGroup.ker_mk'
-    (N := (principalUnits K (n + 1)).subgroupOf (principalUnits K n))
  
 theorem principalUnitsSuccQuotMk_eq_one_iff
     (K : Type u) [Field K] [ValuativeRel K] (n : Nat)
@@ -1103,25 +979,9 @@ theorem principalUnitsSuccQuotMk_eq_iff_div_mem
     exact (QuotientGroup.eq_iff_div_mem
       (N := (principalUnits K (n + 1)).subgroupOf (principalUnits K n))).mpr h
  
-theorem principalUnitsSuccIncl_exact
-    (K : Type u) [Field K] [ValuativeRel K] (n : Nat) :
-    MonoidHom.range (principalUnitsSuccIncl K n) =
-      MonoidHom.ker (principalUnitsSuccQuotMk K n) := by
-  rw [principalUnitsSuccIncl_range, principalUnitsSuccQuotMk_ker]
  
-theorem principalUnitsSuccIncl_mem_ker
-    (K : Type u) [Field K] [ValuativeRel K] (n : Nat)
-    (u : principalUnits K (n + 1)) :
-    principalUnitsSuccIncl K n u ∈ MonoidHom.ker (principalUnitsSuccQuotMk K n) := by
-  rw [← principalUnitsSuccIncl_exact K n]
-  exact ⟨u, rfl⟩
  
 @[simp]
-theorem principalUnitsSuccQuotMk_comp_incl_apply
-    (K : Type u) [Field K] [ValuativeRel K] (n : Nat)
-    (u : principalUnits K (n + 1)) :
-    principalUnitsSuccQuotMk K n (principalUnitsSuccIncl K n u) = 1 := by
-  exact principalUnitsSuccIncl_mem_ker K n u
  
 
 theorem mem_principalUnits_succ_subgroupOf_iff
@@ -1805,72 +1665,12 @@ noncomputable def maximalIdealPowSuccQuotAddEquivPrincipalUnitsSuccQuot
  
 
 @[simp]
-theorem maximalIdealPowSuccQuotAddEquivPrincipalUnitsSuccQuot_apply
-    (K : Type u) [Field K] [ValuativeRel K] (n : Nat) (hn : 1 ≤ n)
-    (x : MaximalIdealPowSuccQuot K n) :
-    maximalIdealPowSuccQuotAddEquivPrincipalUnitsSuccQuot K n hn x =
-      principalUnitsSuccQuotOfMaximalIdealPowSuccQuotAdd K n hn x :=
-  rfl
  
 
 
-noncomputable def maximalIdealPowSuccQuotMulEquivPrincipalUnitsSuccQuot
-    (K : Type u) [Field K] [ValuativeRel K] (n : Nat) (hn : 1 ≤ n) :
-    Multiplicative (MaximalIdealPowSuccQuot K n) ≃*
-      PrincipalUnitsSuccQuot K n where
-  toFun x :=
-    Additive.toMul
-      (maximalIdealPowSuccQuotAddEquivPrincipalUnitsSuccQuot K n hn
-        (Multiplicative.toAdd x))
-  invFun x :=
-    Multiplicative.ofAdd
-      ((maximalIdealPowSuccQuotAddEquivPrincipalUnitsSuccQuot K n hn).symm
-        (Additive.ofMul x))
-  left_inv := by
-    intro x
-    change Multiplicative.ofAdd
-        ((maximalIdealPowSuccQuotAddEquivPrincipalUnitsSuccQuot K n hn).symm
-          (maximalIdealPowSuccQuotAddEquivPrincipalUnitsSuccQuot K n hn
-            (Multiplicative.toAdd x))) =
-      Multiplicative.ofAdd (Multiplicative.toAdd x)
-    exact congrArg Multiplicative.ofAdd
-      ((maximalIdealPowSuccQuotAddEquivPrincipalUnitsSuccQuot K n hn).left_inv
-        (Multiplicative.toAdd x))
-  right_inv := by
-    intro x
-    change Additive.toMul
-        (maximalIdealPowSuccQuotAddEquivPrincipalUnitsSuccQuot K n hn
-          ((maximalIdealPowSuccQuotAddEquivPrincipalUnitsSuccQuot K n hn).symm
-            (Additive.ofMul x))) =
-      Additive.toMul (Additive.ofMul x)
-    exact congrArg Additive.toMul
-      ((maximalIdealPowSuccQuotAddEquivPrincipalUnitsSuccQuot K n hn).right_inv
-        (Additive.ofMul x))
-  map_mul' := by
-    intro x y
-    rw [show Multiplicative.toAdd (x * y) =
-        Multiplicative.toAdd x + Multiplicative.toAdd y from rfl]
-    change Additive.toMul
-        (maximalIdealPowSuccQuotAddEquivPrincipalUnitsSuccQuot K n hn
-          (Multiplicative.toAdd x + Multiplicative.toAdd y)) =
-      Additive.toMul
-        (maximalIdealPowSuccQuotAddEquivPrincipalUnitsSuccQuot K n hn
-          (Multiplicative.toAdd x) +
-        maximalIdealPowSuccQuotAddEquivPrincipalUnitsSuccQuot K n hn
-          (Multiplicative.toAdd y))
-    exact congrArg Additive.toMul
-      ((maximalIdealPowSuccQuotAddEquivPrincipalUnitsSuccQuot K n hn).map_add
-        (Multiplicative.toAdd x) (Multiplicative.toAdd y))
  
 
 @[simp]
-theorem maximalIdealPowSuccQuotMulEquivPrincipalUnitsSuccQuot_apply
-    (K : Type u) [Field K] [ValuativeRel K] (n : Nat) (hn : 1 ≤ n)
-    (x : MaximalIdealPowSuccQuot K n) :
-    maximalIdealPowSuccQuotMulEquivPrincipalUnitsSuccQuot K n hn
-        (Multiplicative.ofAdd x) =
-      principalUnitsSuccQuotOfMaximalIdealPowSuccQuot K n hn x :=
-  rfl
 end
 end LocalFieldTheory
 end
@@ -1930,123 +1730,10 @@ theorem integerRingEquiv_mem_maximalIdeal_pow
     rw [integerRingEquiv_map_maximalIdeal_pow K e n] at hxmap
     exact hxmap
  
-def maximalIdealPowMapEquivOfIntegerRingEquiv
-    (K : Type u) [Field K] [ValuativeRel K]
-    (n : Nat) (e : 𝒪[K] ≃+* 𝒪[K]) :
-    ((𝓂[K] ^ n : Ideal 𝒪[K]) : Type u) ≃+
-      ((𝓂[K] ^ n : Ideal 𝒪[K]) : Type u) where
-  toFun a := ⟨e (a : 𝒪[K]), (integerRingEquiv_mem_maximalIdeal_pow K e n a).2 a.2⟩
-  invFun a :=
-    ⟨e.symm (a : 𝒪[K]), (integerRingEquiv_mem_maximalIdeal_pow K e.symm n a).2 a.2⟩
-  left_inv := by
-    intro a
-    ext
-    simp
-  right_inv := by
-    intro a
-    ext
-    simp
-  map_add' := by
-    intro a b
-    ext
-    simp
-private theorem maximalIdealPowSuccQuotMapOfIntegerRingEquiv_respects
-    (K : Type u) [Field K] [ValuativeRel K]
-    (n : Nat) (e : 𝒪[K] ≃+* 𝒪[K])
-    (a b : ((𝓂[K] ^ n : Ideal 𝒪[K]) : Type u))
-    (hab : a - b ∈ maximalIdealPowSuccSubmodule K n) :
-    maximalIdealPowSuccQuotMk K n
-        (maximalIdealPowMapEquivOfIntegerRingEquiv K n e a) =
-      maximalIdealPowSuccQuotMk K n
-        (maximalIdealPowMapEquivOfIntegerRingEquiv K n e b) := by
-  apply (maximalIdealPowSuccQuotMk_eq_iff K n _ _).2
-  rw [mem_maximalIdealPowSuccSubmodule_iff]
-  change e (a : 𝒪[K]) - e (b : 𝒪[K]) ∈
-    (𝓂[K] ^ (n + 1) : Ideal 𝒪[K])
-  rw [← map_sub]
-  exact (integerRingEquiv_mem_maximalIdeal_pow K e (n + 1)
-    ((a - b : (𝓂[K] ^ n : Ideal 𝒪[K])) : 𝒪[K])).2
-      ((mem_maximalIdealPowSuccSubmodule_iff K n (a - b)).1 hab)
  
-def maximalIdealPowSuccQuotMapOfIntegerRingEquiv
-    (K : Type u) [Field K] [ValuativeRel K]
-    (n : Nat) (e : 𝒪[K] ≃+* 𝒪[K]) :
-    MaximalIdealPowSuccQuot K n →+ MaximalIdealPowSuccQuot K n := by
-  let f : MaximalIdealPowSuccQuot K n → MaximalIdealPowSuccQuot K n :=
-    maximalIdealPowSuccQuotLift n
-      (fun a => maximalIdealPowSuccQuotMk K n
-        (maximalIdealPowMapEquivOfIntegerRingEquiv K n e a))
-      (maximalIdealPowSuccQuotMapOfIntegerRingEquiv_respects K n e)
-  refine
-    { toFun := f
-      map_zero' := ?_
-      map_add' := ?_ }
-  · change f 0 = 0
-    rw [← map_zero (maximalIdealPowSuccQuotMk K n)]
-    dsimp only [f]
-    rw [maximalIdealPowSuccQuotLift_mk, map_zero, map_zero]
-  · intro x y
-    change f (x + y) = f x + f y
-    refine MaximalIdealPowSuccQuot.inductionOn₂ n
-      (motive := fun x' y' => f (x' + y') = f x' + f y') x y ?_
-    intro a b
-    rw [← map_add (maximalIdealPowSuccQuotMk K n)]
-    dsimp only [f]
-    rw [maximalIdealPowSuccQuotLift_mk,
-      maximalIdealPowSuccQuotLift_mk,
-      maximalIdealPowSuccQuotLift_mk, map_add, map_add]
  
 
-theorem maximalIdealPowSuccQuotMapOfIntegerRingEquiv_mk
-    (K : Type u) [Field K] [ValuativeRel K]
-    (n : Nat) (e : 𝒪[K] ≃+* 𝒪[K])
-    (a : ((𝓂[K] ^ n : Ideal 𝒪[K]) : Type u)) :
-    maximalIdealPowSuccQuotMapOfIntegerRingEquiv K n e
-        (maximalIdealPowSuccQuotMk K n a) =
-      maximalIdealPowSuccQuotMk K n
-        (maximalIdealPowMapEquivOfIntegerRingEquiv K n e a) := by
-  change maximalIdealPowSuccQuotLift n
-      (fun b => maximalIdealPowSuccQuotMk K n
-        (maximalIdealPowMapEquivOfIntegerRingEquiv K n e b))
-      (maximalIdealPowSuccQuotMapOfIntegerRingEquiv_respects K n e)
-      (maximalIdealPowSuccQuotMk K n a) =
-    maximalIdealPowSuccQuotMk K n
-      (maximalIdealPowMapEquivOfIntegerRingEquiv K n e a)
-  exact maximalIdealPowSuccQuotLift_mk n _ _ a
  
-def maximalIdealPowSuccQuotMapEquivOfIntegerRingEquiv
-    (K : Type u) [Field K] [ValuativeRel K]
-    (n : Nat) (e : 𝒪[K] ≃+* 𝒪[K]) :
-    MaximalIdealPowSuccQuot K n ≃+ MaximalIdealPowSuccQuot K n where
-  toFun := maximalIdealPowSuccQuotMapOfIntegerRingEquiv K n e
-  invFun := maximalIdealPowSuccQuotMapOfIntegerRingEquiv K n e.symm
-  left_inv := by
-    intro x
-    refine MaximalIdealPowSuccQuot.inductionOn n
-      (motive := fun x' =>
-        maximalIdealPowSuccQuotMapOfIntegerRingEquiv K n e.symm
-            (maximalIdealPowSuccQuotMapOfIntegerRingEquiv K n e x') = x')
-      x ?_
-    intro a
-    rw [maximalIdealPowSuccQuotMapOfIntegerRingEquiv_mk,
-      maximalIdealPowSuccQuotMapOfIntegerRingEquiv_mk]
-    have h := (maximalIdealPowMapEquivOfIntegerRingEquiv K n e).left_inv a
-    exact congrArg (maximalIdealPowSuccQuotMk K n) h
-  right_inv := by
-    intro x
-    refine MaximalIdealPowSuccQuot.inductionOn n
-      (motive := fun x' =>
-        maximalIdealPowSuccQuotMapOfIntegerRingEquiv K n e
-            (maximalIdealPowSuccQuotMapOfIntegerRingEquiv K n e.symm x') = x')
-      x ?_
-    intro a
-    rw [maximalIdealPowSuccQuotMapOfIntegerRingEquiv_mk,
-      maximalIdealPowSuccQuotMapOfIntegerRingEquiv_mk]
-    have h := (maximalIdealPowMapEquivOfIntegerRingEquiv K n e).right_inv a
-    exact congrArg (maximalIdealPowSuccQuotMk K n) h
-  map_add' := by
-    intro x y
-    exact map_add (maximalIdealPowSuccQuotMapOfIntegerRingEquiv K n e) x y
  
 theorem principalUnits_integerRingEquiv_mem_self
     (K : Type u) [Field K] [ValuativeRel K]
@@ -2079,175 +1766,19 @@ def principalUnitsMapEquivOfIntegerRingEquiv
     ext
     simp
  
-def principalUnitsSuccQuotMapOfIntegerRingEquiv
-    (K : Type u) [Field K] [ValuativeRel K]
-    (n : Nat) (e : 𝒪[K] ≃+* 𝒪[K]) :
-    PrincipalUnitsSuccQuot K n →* PrincipalUnitsSuccQuot K n :=
-  principalUnitsSuccQuotLift n
-    ((principalUnitsSuccQuotMk K n).comp
-      (principalUnitsMapEquivOfIntegerRingEquiv K n e).toMonoidHom)
-    (by
-      intro u hu
-      rw [MonoidHom.mem_ker, MonoidHom.comp_apply,
-        principalUnitsSuccQuotMk_eq_one_iff]
-      exact principalUnits_integerRingEquiv_mem_self K (n + 1) e u.1 hu)
  
 
-theorem principalUnitsSuccQuotMapOfIntegerRingEquiv_apply
-    (K : Type u) [Field K] [ValuativeRel K]
-    (n : Nat) (e : 𝒪[K] ≃+* 𝒪[K]) (u : principalUnits K n) :
-    principalUnitsSuccQuotMapOfIntegerRingEquiv K n e
-        (principalUnitsSuccQuotMk K n u) =
-      principalUnitsSuccQuotMk K n
-        (principalUnitsMapEquivOfIntegerRingEquiv K n e u) :=
-  rfl
  
-def principalUnitsSuccQuotMapEquivOfIntegerRingEquiv
-    (K : Type u) [Field K] [ValuativeRel K]
-    (n : Nat) (e : 𝒪[K] ≃+* 𝒪[K]) :
-    PrincipalUnitsSuccQuot K n ≃* PrincipalUnitsSuccQuot K n where
-  toFun := principalUnitsSuccQuotMapOfIntegerRingEquiv K n e
-  invFun := principalUnitsSuccQuotMapOfIntegerRingEquiv K n e.symm
-  left_inv := by
-    intro x
-    refine PrincipalUnitsSuccQuot.inductionOn n
-      (motive := fun x' =>
-        principalUnitsSuccQuotMapOfIntegerRingEquiv K n e.symm
-            (principalUnitsSuccQuotMapOfIntegerRingEquiv K n e x') = x')
-      x ?_
-    intro u
-    rw [principalUnitsSuccQuotMapOfIntegerRingEquiv_apply,
-      principalUnitsSuccQuotMapOfIntegerRingEquiv_apply]
-    have h := (principalUnitsMapEquivOfIntegerRingEquiv K n e).left_inv u
-    exact congrArg
-      (fun z : principalUnits K n =>
-        principalUnitsSuccQuotMk K n z) h
-  right_inv := by
-    intro x
-    refine PrincipalUnitsSuccQuot.inductionOn n
-      (motive := fun x' =>
-        principalUnitsSuccQuotMapOfIntegerRingEquiv K n e
-            (principalUnitsSuccQuotMapOfIntegerRingEquiv K n e.symm x') = x')
-      x ?_
-    intro u
-    rw [principalUnitsSuccQuotMapOfIntegerRingEquiv_apply,
-      principalUnitsSuccQuotMapOfIntegerRingEquiv_apply]
-    have h := (principalUnitsMapEquivOfIntegerRingEquiv K n e).right_inv u
-    exact congrArg
-      (fun z : principalUnits K n =>
-        principalUnitsSuccQuotMk K n z) h
-  map_mul' := by
-    intro x y
-    exact map_mul (principalUnitsSuccQuotMapOfIntegerRingEquiv K n e) x y
  
 
-def principalUnitsSuccQuotAddEquivOfIntegerRingEquiv
-    (K : Type u) [Field K] [ValuativeRel K]
-    (n : Nat) (e : 𝒪[K] ≃+* 𝒪[K]) :
-    Additive (PrincipalUnitsSuccQuot K n) ≃+
-      Additive (PrincipalUnitsSuccQuot K n) where
-  toFun x :=
-    Additive.ofMul
-      (principalUnitsSuccQuotMapEquivOfIntegerRingEquiv K n e (Additive.toMul x))
-  invFun x :=
-    Additive.ofMul
-      (principalUnitsSuccQuotMapEquivOfIntegerRingEquiv K n e.symm (Additive.toMul x))
-  left_inv := by
-    intro x
-    change Additive.ofMul
-        (principalUnitsSuccQuotMapEquivOfIntegerRingEquiv K n e.symm
-          (principalUnitsSuccQuotMapEquivOfIntegerRingEquiv K n e (Additive.toMul x))) =
-      Additive.ofMul (Additive.toMul x)
-    exact congrArg Additive.ofMul
-      ((principalUnitsSuccQuotMapEquivOfIntegerRingEquiv K n e).left_inv
-        (Additive.toMul x))
-  right_inv := by
-    intro x
-    change Additive.ofMul
-        (principalUnitsSuccQuotMapEquivOfIntegerRingEquiv K n e
-          (principalUnitsSuccQuotMapEquivOfIntegerRingEquiv K n e.symm
-            (Additive.toMul x))) =
-      Additive.ofMul (Additive.toMul x)
-    exact congrArg Additive.ofMul
-      ((principalUnitsSuccQuotMapEquivOfIntegerRingEquiv K n e).right_inv
-        (Additive.toMul x))
-  map_add' := by
-    intro x y
-    change Additive.ofMul
-        (principalUnitsSuccQuotMapEquivOfIntegerRingEquiv K n e
-          (Additive.toMul (x + y))) =
-      Additive.ofMul
-        (principalUnitsSuccQuotMapEquivOfIntegerRingEquiv K n e (Additive.toMul x) *
-          principalUnitsSuccQuotMapEquivOfIntegerRingEquiv K n e (Additive.toMul y))
-    rw [show Additive.toMul (x + y) = Additive.toMul x * Additive.toMul y from rfl]
-    rw [map_mul]
  
 
 @[simp]
-theorem principalUnitsSuccQuotAddEquivOfIntegerRingEquiv_apply
-    (K : Type u) [Field K] [ValuativeRel K]
-    (n : Nat) (e : 𝒪[K] ≃+* 𝒪[K]) (x : PrincipalUnitsSuccQuot K n) :
-    principalUnitsSuccQuotAddEquivOfIntegerRingEquiv K n e (Additive.ofMul x) =
-      Additive.ofMul (principalUnitsSuccQuotMapEquivOfIntegerRingEquiv K n e x) :=
-  rfl
  
 
-def maximalIdealPowSuccQuotMultiplicativeMapEquivOfIntegerRingEquiv
-    (K : Type u) [Field K] [ValuativeRel K]
-    (n : Nat) (e : 𝒪[K] ≃+* 𝒪[K]) :
-    Multiplicative (MaximalIdealPowSuccQuot K n) ≃*
-      Multiplicative (MaximalIdealPowSuccQuot K n) where
-  toFun x :=
-    Multiplicative.ofAdd
-      (maximalIdealPowSuccQuotMapEquivOfIntegerRingEquiv K n e
-        (Multiplicative.toAdd x))
-  invFun x :=
-    Multiplicative.ofAdd
-      (maximalIdealPowSuccQuotMapEquivOfIntegerRingEquiv K n e.symm
-        (Multiplicative.toAdd x))
-  left_inv := by
-    intro x
-    change Multiplicative.ofAdd
-        (maximalIdealPowSuccQuotMapEquivOfIntegerRingEquiv K n e.symm
-          (maximalIdealPowSuccQuotMapEquivOfIntegerRingEquiv K n e
-            (Multiplicative.toAdd x))) =
-      Multiplicative.ofAdd (Multiplicative.toAdd x)
-    exact congrArg Multiplicative.ofAdd
-      ((maximalIdealPowSuccQuotMapEquivOfIntegerRingEquiv K n e).left_inv
-        (Multiplicative.toAdd x))
-  right_inv := by
-    intro x
-    change Multiplicative.ofAdd
-        (maximalIdealPowSuccQuotMapEquivOfIntegerRingEquiv K n e
-          (maximalIdealPowSuccQuotMapEquivOfIntegerRingEquiv K n e.symm
-            (Multiplicative.toAdd x))) =
-      Multiplicative.ofAdd (Multiplicative.toAdd x)
-    exact congrArg Multiplicative.ofAdd
-      ((maximalIdealPowSuccQuotMapEquivOfIntegerRingEquiv K n e).right_inv
-        (Multiplicative.toAdd x))
-  map_mul' := by
-    intro x y
-    change Multiplicative.ofAdd
-        (maximalIdealPowSuccQuotMapEquivOfIntegerRingEquiv K n e
-          (Multiplicative.toAdd (x * y))) =
-      Multiplicative.ofAdd
-        (maximalIdealPowSuccQuotMapEquivOfIntegerRingEquiv K n e
-          (Multiplicative.toAdd x) +
-        maximalIdealPowSuccQuotMapEquivOfIntegerRingEquiv K n e
-          (Multiplicative.toAdd y))
-    rw [show Multiplicative.toAdd (x * y) =
-        Multiplicative.toAdd x + Multiplicative.toAdd y from rfl]
-    rw [map_add]
  
 
 @[simp]
-theorem maximalIdealPowSuccQuotMultiplicativeMapEquivOfIntegerRingEquiv_apply
-    (K : Type u) [Field K] [ValuativeRel K]
-    (n : Nat) (e : 𝒪[K] ≃+* 𝒪[K]) (x : MaximalIdealPowSuccQuot K n) :
-    maximalIdealPowSuccQuotMultiplicativeMapEquivOfIntegerRingEquiv K n e
-        (Multiplicative.ofAdd x) =
-      Multiplicative.ofAdd (maximalIdealPowSuccQuotMapEquivOfIntegerRingEquiv K n e x) :=
-  rfl
 end
 end LocalFieldTheory
 end
@@ -2258,20 +1789,6 @@ namespace LocalFieldTheory
 noncomputable section
 universe u
  
-def additiveEquivOfMulEquiv {A B : Type u} [Group A] [Group B] (e : A ≃* B) :
-    Additive A ≃+ Additive B where
-  toFun := fun a => Additive.ofMul (e (Additive.toMul a))
-  invFun := fun b => Additive.ofMul (e.symm (Additive.toMul b))
-  left_inv := by
-    intro a
-    simp
-  right_inv := by
-    intro b
-    simp
-  map_add' := by
-    intro a b
-    ext
-    exact e.map_mul _ _
 end
 end LocalFieldTheory
 end
@@ -2300,10 +1817,6 @@ def residueUnitsConcreteEquiv
  
 
 @[simp]
-theorem residueUnitsConcreteEquiv_apply
-    (K : Type u) [Field K] [ValuativeRel K] (u : ResidueUnits K) :
-    residueUnitsConcreteEquiv K u = u :=
-  rfl
  
 abbrev IntegerUnitsModPrincipalUnits
     (K : Type u) [Field K] [ValuativeRel K] : Type u :=
@@ -2402,10 +1915,6 @@ theorem principalUnits_one_eq_ker_integerUnitsToResidueUnits
   rw [← map_one (IsLocalRing.residue 𝒪[K]), ← map_sub]
   exact Ideal.Quotient.eq_zero_iff_mem.symm
  
-theorem integerUnitsToResidueUnits_eq_one_iff_mem_principalUnits_one
-    (K : Type u) [Field K] [ValuativeRel K] (x : 𝒪[K]ˣ) :
-    integerUnitsToResidueUnits K x = 1 ↔ x ∈ principalUnits K 1 := by
-  rw [principalUnits_one_eq_ker_integerUnitsToResidueUnits K, MonoidHom.mem_ker]
  
 theorem integerUnitsToResidueUnits_surjective (K : Type u) [Field K] [ValuativeRel K] :
     Function.Surjective (integerUnitsToResidueUnits K) :=
@@ -2435,10 +1944,6 @@ theorem integerUnitsModPrincipalUnitsEquivResidueUnits_mk
     QuotientGroup.quotientKerEquivOfRightInverse_apply,
     QuotientGroup.kerLift_mk]
  
-def integerUnitsModPrincipalUnitsAddEquivResidueUnits
-    (K : Type u) [Field K] [ValuativeRel K] :
-    Additive (IntegerUnitsModPrincipalUnits K) ≃+ Additive (ResidueUnits K) :=
-  additiveEquivOfMulEquiv (integerUnitsModPrincipalUnitsEquivResidueUnits K)
  
 theorem IntegerUnitsModPrincipalUnits_mk_eq_mk_iff
     (K : Type u) [Field K] [ValuativeRel K] (x y : 𝒪[K]ˣ) :
@@ -2459,13 +1964,6 @@ theorem IntegerUnitsModPrincipalUnits_mk_eq_one_iff
     exact QuotientGroup.eq_one_iff (N := principalUnits K 1) x
  
 @[simp]
-theorem integerUnitsModPrincipalUnitsAddEquivResidueUnits_mk
-    (K : Type u) [Field K] [ValuativeRel K] (x : 𝒪[K]ˣ) :
-    integerUnitsModPrincipalUnitsAddEquivResidueUnits K
-        (Additive.ofMul (integerUnitsModPrincipalUnitsMk K x)) =
-      Additive.ofMul (integerUnitsToResidueUnits K x) := by
-  exact congrArg Additive.ofMul
-    (integerUnitsModPrincipalUnitsEquivResidueUnits_mk K x)
 end
 end LocalFieldTheory
 end
@@ -2492,12 +1990,6 @@ instance integerRingMapOfValuationExtension_isLocalHom (K L : Type u)
   infer_instance
  
 @[simp]
-theorem integerRingMapOfValuationExtension_apply (K L : Type u)
-    [Field K] [ValuativeRel K] [Field L] [ValuativeRel L] [Algebra K L]
-    [Valuation.HasExtension (ValuativeRel.valuation K) (ValuativeRel.valuation L)]
-    (x : 𝒪[K]) :
-    integerRingMapOfValuationExtension K L x = algebraMap 𝒪[K] 𝒪[L] x :=
-  rfl
  
 
 
@@ -2541,13 +2033,6 @@ def residueUnitsMapOfValuationExtension (K L : Type u) [Field K] [ValuativeRel K
  
 
 @[simp]
-theorem residueUnitsMapOfValuationExtension_apply (K L : Type u)
-    [Field K] [ValuativeRel K] [Field L] [ValuativeRel L] [Algebra K L]
-    [Valuation.HasExtension (ValuativeRel.valuation K) (ValuativeRel.valuation L)]
-    (u : 𝓀[K]ˣ) :
-    ((residueUnitsMapOfValuationExtension K L u : 𝓀[L]ˣ) : 𝓀[L]) =
-      algebraMap 𝓀[K] 𝓀[L] (u : 𝓀[K]) :=
-  rfl
  
 theorem residueUnitsMapOfValuationExtension_injective (K L : Type u)
     [Field K] [ValuativeRel K] [Field L] [ValuativeRel L] [Algebra K L]
@@ -2582,39 +2067,9 @@ theorem residueUnitsMap_integerUnitsToResidueUnits (K L : Type u)
   ext
   rfl
  
-theorem integerUnitsMapOfValuationExtension_mem_principalUnits_one (K L : Type u)
-    [Field K] [ValuativeRel K] [Field L] [ValuativeRel L] [Algebra K L]
-    [Valuation.HasExtension (ValuativeRel.valuation K) (ValuativeRel.valuation L)]
-    (u : 𝒪[K]ˣ) (hu : u ∈ principalUnits K 1) :
-    integerUnitsMapOfValuationExtension K L u ∈ principalUnits L 1 := by
-  rw [← integerUnitsToResidueUnits_eq_one_iff_mem_principalUnits_one L]
-  rw [← residueUnitsMap_integerUnitsToResidueUnits K L u]
-  rw [(integerUnitsToResidueUnits_eq_one_iff_mem_principalUnits_one K u).2 hu]
-  exact map_one (residueUnitsMapOfValuationExtension K L)
  
-def integerUnitsModPrincipalUnitsMapOfValuationExtension (K L : Type u)
-    [Field K] [ValuativeRel K] [Field L] [ValuativeRel L] [Algebra K L]
-    [Valuation.HasExtension (ValuativeRel.valuation K) (ValuativeRel.valuation L)] :
-    IntegerUnitsModPrincipalUnits K →* IntegerUnitsModPrincipalUnits L :=
-  integerUnitsModPrincipalUnitsLift
-    ((integerUnitsModPrincipalUnitsMk L).comp
-      (integerUnitsMapOfValuationExtension K L))
-    (by
-      intro u hu
-      rw [MonoidHom.mem_ker, MonoidHom.comp_apply,
-        IntegerUnitsModPrincipalUnits_mk_eq_one_iff]
-      exact integerUnitsMapOfValuationExtension_mem_principalUnits_one K L u hu)
  
 @[simp]
-theorem integerUnitsModPrincipalUnitsMapOfValuationExtension_mk (K L : Type u)
-    [Field K] [ValuativeRel K] [Field L] [ValuativeRel L] [Algebra K L]
-    [Valuation.HasExtension (ValuativeRel.valuation K) (ValuativeRel.valuation L)]
-    (u : 𝒪[K]ˣ) :
-    integerUnitsModPrincipalUnitsMapOfValuationExtension K L
-        (integerUnitsModPrincipalUnitsMk K u) =
-      integerUnitsModPrincipalUnitsMk L
-        (integerUnitsMapOfValuationExtension K L u) :=
-  rfl
  
 
 
@@ -2872,15 +2327,6 @@ theorem galoisGroupIntegerRingEquivOfIsIntegralClosure_apply
   rfl
  
 @[simp]
-theorem galoisGroupIntegerRingEquivOfIsIntegralClosure_symm_apply
-    (K L : Type u) [Field K] [ValuativeRel K] [Field L] [ValuativeRel L]
-    [Algebra K L]
-    [Valuation.HasExtension (ValuativeRel.valuation K) (ValuativeRel.valuation L)]
-    [IsIntegralClosure 𝒪[L] 𝒪[K] L]
-    (σ : Gal(L / K)) (x : 𝒪[L]) :
-    (((galoisGroupIntegerRingEquivOfIsIntegralClosure K L σ).symm x : 𝒪[L]) : L) =
-      σ.symm (x : L) :=
-  rfl
  
 
 def galoisGroupIntegerRingEquivHomOfIsIntegralClosure
@@ -3182,13 +2628,6 @@ def galoisGroupResidueAlgEquivHomOfIsIntegralClosure (K L : Type u)
  
 
 @[simp]
-theorem galoisGroupResidueAlgEquivHomOfIsIntegralClosure_apply (K L : Type u)
-    [Field K] [ValuativeRel K] [Field L] [ValuativeRel L] [Algebra K L]
-    [Valuation.HasExtension (ValuativeRel.valuation K) (ValuativeRel.valuation L)]
-    [IsIntegralClosure 𝒪[L] 𝒪[K] L] (σ : Gal(L / K)) :
-    galoisGroupResidueAlgEquivHomOfIsIntegralClosure K L σ =
-      galoisGroupResidueAlgEquivOfIsIntegralClosure K L σ :=
-  rfl
  
 
 theorem galoisGroup_sum_residue_eq_residueAlgEquiv_sum_of_isIntegralClosure
@@ -3536,19 +2975,9 @@ open scoped ValuativeRel
 
 
 
-def integerRingModMaximalIdealAddEquivResidue
-    (K : Type u) [Field K] [ValuativeRel K] :
-    (𝒪[K] ⧸ (𝓂[K] : Ideal 𝒪[K])) ≃+ 𝓀[K] :=
-  AddEquiv.refl _
  
 
 @[simp]
-theorem integerRingModMaximalIdealAddEquivResidue_mk
-    (K : Type u) [Field K] [ValuativeRel K] (x : 𝒪[K]) :
-    integerRingModMaximalIdealAddEquivResidue K
-        (Ideal.Quotient.mk (𝓂[K] : Ideal 𝒪[K]) x) =
-      IsLocalRing.residue 𝒪[K] x :=
-  rfl
  
 
 def chosenIntegerRingUniformizer
@@ -3572,38 +3001,16 @@ theorem chosenIntegerRingUniformizer_maximalIdeal_eq
 
 
 
-def integerRingUniformizerFieldUnit
-    (K : Type u) [Field K] [ValuativeRel K] [TopologicalSpace K]
-    [IsNonarchimedeanLocalField K] : Kˣ :=
-  Units.mk0 (((chosenIntegerRingUniformizer K : 𝒪[K]) : K)) (by
-    intro h
-    exact (chosenIntegerRingUniformizer_irreducible K).ne_zero (Subtype.ext h))
  
 
 @[simp]
-theorem integerRingUniformizerFieldUnit_coe
-    (K : Type u) [Field K] [ValuativeRel K] [TopologicalSpace K]
-    [IsNonarchimedeanLocalField K] :
-    ((integerRingUniformizerFieldUnit K : Kˣ) : K) =
-      (((chosenIntegerRingUniformizer K : 𝒪[K]) : K)) :=
-  rfl
  
 
 
 
 
-def inverseIntegerRingUniformizerFieldUnit
-    (K : Type u) [Field K] [ValuativeRel K] [TopologicalSpace K]
-    [IsNonarchimedeanLocalField K] : Kˣ :=
-  (integerRingUniformizerFieldUnit K)⁻¹
  
 @[simp]
-theorem inverseIntegerRingUniformizerFieldUnit_coe
-    (K : Type u) [Field K] [ValuativeRel K] [TopologicalSpace K]
-    [IsNonarchimedeanLocalField K] :
-    ((inverseIntegerRingUniformizerFieldUnit K : Kˣ) : K) =
-      (((chosenIntegerRingUniformizer K : 𝒪[K]) : K))⁻¹ :=
-  rfl
  
 
 theorem maximalIdeal_pow_eq_span_uniformizer_pow_of_irreducible
@@ -3830,75 +3237,16 @@ theorem principalUnitsSuccQuotAddEquivResidueOfIrreducible_symm_residue
 
 
 
-noncomputable def principalUnitsSuccQuotUniformizerCoord
-    (K : Type u) [Field K] [ValuativeRel K] [TopologicalSpace K]
-    [IsNonarchimedeanLocalField K] (ϖ : 𝒪[K]) (hϖ : Irreducible ϖ)
-    (n : Nat) (hn : 1 ≤ n) (r : 𝒪[K]) :
-    PrincipalUnitsSuccQuot K n :=
-  principalUnitsSuccQuotMk K n
-    (principalUnitOneAddOfMemPowSubgroup K hn
-      ((maximalIdealPowMulUniformizerPowMap K ϖ hϖ n r :
-        (𝓂[K] ^ n : Ideal 𝒪[K])) : 𝒪[K])
-      (maximalIdealPowMulUniformizerPowMap K ϖ hϖ n r).2)
  
 @[simp]
-theorem principalUnitsSuccQuotUniformizerCoord_zero
-    (K : Type u) [Field K] [ValuativeRel K] [TopologicalSpace K]
-    [IsNonarchimedeanLocalField K] (ϖ : 𝒪[K]) (hϖ : Irreducible ϖ)
-    (n : Nat) (hn : 1 ≤ n) :
-    principalUnitsSuccQuotUniformizerCoord K ϖ hϖ n hn 0 = 1 := by
-  change principalUnitsSuccQuotOfIdealPow K n hn
-      (maximalIdealPowMulUniformizerPowMap K ϖ hϖ n 0) = 1
-  rw [map_zero]
-  exact principalUnitsSuccQuotOfIdealPow_zero K n hn
  
 
 
-theorem principalUnitsSuccQuotUniformizerCoord_add
-    (K : Type u) [Field K] [ValuativeRel K] [TopologicalSpace K]
-    [IsNonarchimedeanLocalField K] (ϖ : 𝒪[K]) (hϖ : Irreducible ϖ)
-    (n : Nat) (hn : 1 ≤ n) (r s : 𝒪[K]) :
-    principalUnitsSuccQuotUniformizerCoord K ϖ hϖ n hn (r + s) =
-      principalUnitsSuccQuotUniformizerCoord K ϖ hϖ n hn r *
-        principalUnitsSuccQuotUniformizerCoord K ϖ hϖ n hn s := by
-  change principalUnitsSuccQuotOfIdealPow K n hn
-      (maximalIdealPowMulUniformizerPowMap K ϖ hϖ n (r + s)) =
-    principalUnitsSuccQuotOfIdealPow K n hn
-        (maximalIdealPowMulUniformizerPowMap K ϖ hϖ n r) *
-      principalUnitsSuccQuotOfIdealPow K n hn
-        (maximalIdealPowMulUniformizerPowMap K ϖ hϖ n s)
-  rw [map_add]
-  exact principalUnitsSuccQuotOfIdealPow_add K n hn
-    (maximalIdealPowMulUniformizerPowMap K ϖ hϖ n r)
-    (maximalIdealPowMulUniformizerPowMap K ϖ hϖ n s)
  
 
-noncomputable def principalUnitsSuccQuotUniformizerCoordAddHom
-    (K : Type u) [Field K] [ValuativeRel K] [TopologicalSpace K]
-    [IsNonarchimedeanLocalField K] (ϖ : 𝒪[K]) (hϖ : Irreducible ϖ)
-    (n : Nat) (hn : 1 ≤ n) :
-    𝒪[K] →+ Additive (PrincipalUnitsSuccQuot K n) where
-  toFun r := Additive.ofMul (principalUnitsSuccQuotUniformizerCoord K ϖ hϖ n hn r)
-  map_zero' := by
-    change Additive.ofMul (principalUnitsSuccQuotUniformizerCoord K ϖ hϖ n hn 0) = 0
-    rw [principalUnitsSuccQuotUniformizerCoord_zero]
-    rfl
-  map_add' r s := by
-    change Additive.ofMul (principalUnitsSuccQuotUniformizerCoord K ϖ hϖ n hn (r + s)) =
-      Additive.ofMul (principalUnitsSuccQuotUniformizerCoord K ϖ hϖ n hn r) +
-        Additive.ofMul (principalUnitsSuccQuotUniformizerCoord K ϖ hϖ n hn s)
-    rw [principalUnitsSuccQuotUniformizerCoord_add]
-    rfl
  
 
 @[simp]
-theorem principalUnitsSuccQuotUniformizerCoordAddHom_apply
-    (K : Type u) [Field K] [ValuativeRel K] [TopologicalSpace K]
-    [IsNonarchimedeanLocalField K] (ϖ : 𝒪[K]) (hϖ : Irreducible ϖ)
-    (n : Nat) (hn : 1 ≤ n) (r : 𝒪[K]) :
-    principalUnitsSuccQuotUniformizerCoordAddHom K ϖ hϖ n hn r =
-      Additive.ofMul (principalUnitsSuccQuotUniformizerCoord K ϖ hϖ n hn r) :=
-  rfl
 end
 end LocalFieldTheory
 end
@@ -4051,17 +3399,6 @@ def maximalIdealPowMapOfUnramifiedValuation (K L : Type u)
  
 
 @[simp]
-theorem maximalIdealPowMapOfUnramifiedValuation_apply (K L : Type u)
-    [Field K] [ValuativeRel K] [TopologicalSpace K] [IsNonarchimedeanLocalField K]
-    [Field L] [ValuativeRel L] [TopologicalSpace L] [IsNonarchimedeanLocalField L]
-    [Algebra K L] [FiniteDimensional K L]
-    [Valuation.HasExtension (ValuativeRel.valuation K) (ValuativeRel.valuation L)]
-    [Module.Finite 𝒪[K] 𝒪[L]]
-    [LocalFieldTheory.IsNonarchimedeanLocalField.IsUnramifiedValuedExtension K L]
-    (n : Nat) (a : ((𝓂[K] ^ n : Ideal 𝒪[K]) : Type u)) :
-    (maximalIdealPowMapOfUnramifiedValuation K L n a : 𝒪[L]) =
-      integerRingMapOfValuationExtension K L (a : 𝒪[K]) :=
-  rfl
  
 
 def maximalIdealPowSuccQuotMapOfUnramifiedValuation (K L : Type u)
@@ -4596,18 +3933,6 @@ noncomputable def galoisGroupEquivResidueAlgEquivOfUnramifiedValuationOfIsIntegr
  
 
 @[simp]
-theorem galoisGroupEquivResidueAlgEquivOfUnramifiedValuationOfIsIntegralClosure_apply
-    (K L : Type u) [Field K] [ValuativeRel K] [TopologicalSpace K]
-    [IsNonarchimedeanLocalField K] [Field L] [ValuativeRel L] [TopologicalSpace L]
-    [IsNonarchimedeanLocalField L] [Algebra K L] [FiniteDimensional K L]
-    [IsGalois K L]
-    [Valuation.HasExtension (ValuativeRel.valuation K) (ValuativeRel.valuation L)]
-    [IsIntegralClosure 𝒪[L] 𝒪[K] L] [Module.Finite 𝒪[K] 𝒪[L]]
-    [LocalFieldTheory.IsNonarchimedeanLocalField.IsUnramifiedValuedExtension K L]
-    (σ : Gal(L / K)) :
-    galoisGroupEquivResidueAlgEquivOfUnramifiedValuationOfIsIntegralClosure K L σ =
-      galoisGroupResidueAlgEquivOfIsIntegralClosure K L σ :=
-  rfl
  
 
 
@@ -9339,11 +8664,6 @@ def infiniteAdeleComponentAlgHom
       (NumberField.InfiniteAdeleRing K)
       (FiniteAdeleRing (𝓞 K) K))
 @[simp]
-theorem infiniteAdeleComponentAlgHom_apply
-    (v : InfinitePlace K)
-    (a : NumberField.AdeleRing (𝓞 K) K) :
-    infiniteAdeleComponentAlgHom v a = a.1 v :=
-  rfl
  
 
 def relativeAdeleInfiniteComponent
@@ -9379,11 +8699,6 @@ def finiteAdeleComponentAlgHom
       intro x
       rfl }
 @[simp]
-theorem finiteAdeleComponentAlgHom_apply
-    (v : HeightOneSpectrum (𝓞 K))
-    (a : NumberField.AdeleRing (𝓞 K) K) :
-    finiteAdeleComponentAlgHom v a = a.2 v :=
-  rfl
 omit [NumberField L] [FiniteDimensional K L] in
  
 
@@ -10240,30 +9555,8 @@ variable {K : Type*} [Field K] [NumberField K]
 namespace RayClass
  
 
-def infinitePositiveSubgroup (v : InfinitePlace K) :
-    Subgroup v.Completionˣ where
-  carrier := {x | ∀ hv : v.IsReal,
-    0 < NumberField.InfinitePlace.Completion.extensionEmbeddingOfIsReal
-      hv (x : v.Completion)}
-  one_mem' hv := by simp
-  mul_mem' {x y} hx hy hv := by
-    change 0 <
-      NumberField.InfinitePlace.Completion.extensionEmbeddingOfIsReal
-        hv ((x : v.Completion) * (y : v.Completion))
-    rw [map_mul]
-    exact mul_pos (hx hv) (hy hv)
-  inv_mem' {x} hx hv := by
-    rw [Units.val_inv_eq_inv_val, map_inv₀]
-    exact inv_pos.mpr (hx hv)
 omit [NumberField K] in
 @[simp]
-theorem mem_infinitePositiveSubgroup_iff
-    (v : InfinitePlace K) (x : v.Completionˣ) :
-    x ∈ infinitePositiveSubgroup v ↔
-      ∀ hv : v.IsReal,
-        0 < NumberField.InfinitePlace.Completion.extensionEmbeddingOfIsReal
-          hv (x : v.Completion) :=
-  Iff.rfl
 end RayClass
 end
 end
@@ -10478,54 +9771,6 @@ omit [NumberField K] in
  
 
 
-theorem exists_infinitePositiveSubgroup_nthRoot
-    (v : InfinitePlace K)
-    (n : ℕ) (hn : 0 < n)
-    (x : v.Completionˣ)
-    (hx : x ∈ RayClass.infinitePositiveSubgroup v) :
-    ∃ y : v.Completionˣ, y ^ n = x := by
-  by_cases hv : v.IsReal
-  · let e : v.Completion ≃+* ℝ :=
-      InfinitePlace.Completion.ringEquivRealOfIsReal hv
-    let eu : v.Completionˣ ≃* ℝˣ :=
-      Units.mapEquiv e.toMulEquiv
-    have hxpos : 0 < ((eu x : ℝˣ) : ℝ) := by
-      exact
-        ((RayClass.mem_infinitePositiveSubgroup_iff v x).mp hx) hv
-    let yr : ℝ :=
-      ((eu x : ℝˣ) : ℝ) ^ ((n : ℝ)⁻¹)
-    have hyrpow :
-        yr ^ n = ((eu x : ℝˣ) : ℝ) := by
-      exact Real.rpow_inv_natCast_pow hxpos.le hn.ne'
-    have hyrne : yr ≠ 0 := by
-      intro hyr
-      rw [hyr, zero_pow hn.ne'] at hyrpow
-      exact (eu x).ne_zero hyrpow.symm
-    let yu : ℝˣ := Units.mk0 yr hyrne
-    refine ⟨eu.symm yu, ?_⟩
-    apply eu.injective
-    simp only [map_pow, eu.apply_symm_apply]
-    apply Units.ext
-    exact hyrpow
-  · have hvc : v.IsComplex :=
-      InfinitePlace.not_isReal_iff_isComplex.mp hv
-    let e : v.Completion ≃+* ℂ :=
-      InfinitePlace.Completion.ringEquivComplexOfIsComplex hvc
-    let eu : v.Completionˣ ≃* ℂˣ :=
-      Units.mapEquiv e.toMulEquiv
-    obtain ⟨z, hz⟩ :=
-      IsAlgClosed.exists_pow_nat_eq
-        ((eu x : ℂˣ) : ℂ) hn
-    have hz0 : z ≠ 0 := by
-      intro hzero
-      rw [hzero, zero_pow hn.ne'] at hz
-      exact (eu x).ne_zero hz.symm
-    let zu : ℂˣ := Units.mk0 z hz0
-    refine ⟨eu.symm zu, ?_⟩
-    apply eu.injective
-    simp only [map_pow, eu.apply_symm_apply]
-    apply Units.ext
-    exact hz
 variable {L : Type} [Field L] [Algebra K L]
     [FiniteDimensional K L]
  
@@ -10541,32 +9786,6 @@ def infiniteTensorNormSubgroup
   (infiniteTensorDetNorm (K := K) (L := L) v).range
  
 
-theorem infinitePositiveSubgroup_le_infiniteTensorNormSubgroup
-    (v : InfinitePlace K) :
-    RayClass.infinitePositiveSubgroup v ≤
-      infiniteTensorNormSubgroup (K := K) (L := L) v := by
-  intro x hx
-  let n := Module.finrank K L
-  have hn : 0 < n :=
-    Module.finrank_pos
-  obtain ⟨y, hy⟩ :=
-    exists_infinitePositiveSubgroup_nthRoot
-      v n hn x hx
-  let z : (v.Completion ⊗[K] L)ˣ :=
-    Units.map
-      (algebraMap v.Completion
-        (v.Completion ⊗[K] L)).toMonoidHom y
-  refine ⟨z, ?_⟩
-  apply Units.ext
-  change
-    Algebra.norm v.Completion
-        (algebraMap v.Completion
-          (v.Completion ⊗[K] L)
-          (y : v.Completion)) =
-      (x : v.Completion)
-  rw [Algebra.norm_algebraMap,
-    Module.finrank_baseChange]
-  exact congrArg Units.val hy
 end
 end
 
@@ -10693,149 +9912,22 @@ namespace IdeleGroup
 variable {K : Type*} [Field K] [NumberField K]
  
 
-private def infinitePlaceValue
-    (v : InfinitePlace K)
-    (x : v.Completionˣ) :
-    (w : InfinitePlace K) → w.Completionˣ :=
-  Pi.mulSingle
-    (M := fun u : InfinitePlace K ↦ u.Completionˣ)
-    v x
 omit [NumberField K] in
 @[simp]
-private theorem infinitePlaceValue_same
-    (v : InfinitePlace K)
-    (x : v.Completionˣ) :
-    infinitePlaceValue v x v = x := by
-  exact Pi.mulSingle_eq_same
-    (M := fun u : InfinitePlace K ↦ u.Completionˣ) v x
 omit [NumberField K] in
 @[simp]
-private theorem infinitePlaceValue_of_ne
-    (v w : InfinitePlace K)
-    (x : v.Completionˣ)
-    (h : w ≠ v) :
-    infinitePlaceValue v x w = 1 := by
-  exact Pi.mulSingle_eq_of_ne
-    (M := fun u : InfinitePlace K ↦ u.Completionˣ) h x
  
 
-def infinitePlaceIdele
-    (v : InfinitePlace K) :
-    v.Completionˣ →* IdeleGroup K where
-  toFun x :=
-    (ContinuousMulEquiv.piUnits.symm
-      (infinitePlaceValue v x), 1)
-  map_one' := by
-    have hvalue : infinitePlaceValue v 1 = 1 := by
-      funext w
-      by_cases hw : w = v
-      · subst w
-        exact infinitePlaceValue_same v 1
-      · exact infinitePlaceValue_of_ne v w 1 hw
-    apply Prod.ext
-    · change
-        ContinuousMulEquiv.piUnits.symm
-            (infinitePlaceValue v 1) = 1
-      rw [hvalue, map_one]
-    · simp
-  map_mul' x y := by
-    have hvalue :
-        infinitePlaceValue v (x * y) =
-          infinitePlaceValue v x * infinitePlaceValue v y := by
-      funext w
-      by_cases hw : w = v
-      · subst w
-        simp
-      · simp [infinitePlaceValue_of_ne v w x hw,
-          infinitePlaceValue_of_ne v w y hw,
-          infinitePlaceValue_of_ne v w (x * y) hw]
-    apply Prod.ext
-    · change
-        ContinuousMulEquiv.piUnits.symm
-            (infinitePlaceValue v (x * y)) =
-          ContinuousMulEquiv.piUnits.symm
-              (infinitePlaceValue v x) *
-            ContinuousMulEquiv.piUnits.symm
-              (infinitePlaceValue v y)
-      rw [hvalue, map_mul]
-    · simp
  
-private def finitePlaceValue
-    (v : HeightOneSpectrum (𝓞 K))
-    (x : (v.adicCompletion K)ˣ)
-    (w : HeightOneSpectrum (𝓞 K)) :
-    (w.adicCompletion K)ˣ :=
-  if h : w = v then h.symm ▸ x else 1
 @[simp]
-private theorem finitePlaceValue_same
-    (v : HeightOneSpectrum (𝓞 K))
-    (x : (v.adicCompletion K)ˣ) :
-    finitePlaceValue v x v = x := by
-  simp [finitePlaceValue]
 @[simp]
-private theorem finitePlaceValue_of_ne
-    (v w : HeightOneSpectrum (𝓞 K))
-    (x : (v.adicCompletion K)ˣ)
-    (h : w ≠ v) :
-    finitePlaceValue v x w = 1 := by
-  simp [finitePlaceValue, h]
  
 
-def finitePlaceIdele
-    (v : HeightOneSpectrum (𝓞 K)) :
-    (v.adicCompletion K)ˣ →* IdeleGroup K where
-  toFun x :=
-    (1,
-      ⟨finitePlaceValue v x, by
-        have hAway :
-            ∀ᶠ w : HeightOneSpectrum (𝓞 K) in Filter.cofinite,
-              w ≠ v := by
-          rw [Filter.eventually_cofinite]
-          simp
-        filter_upwards [hAway] with w hw
-        rw [finitePlaceValue_of_ne v w x hw]
-        exact Subgroup.one_mem _⟩)
-  map_one' := by
-    apply Prod.ext
-    · rfl
-    · apply RestrictedProduct.ext
-      intro w
-      change finitePlaceValue v 1 w = (1 : (w.adicCompletion K)ˣ)
-      by_cases hw : w = v
-      · subst w
-        simp
-      · simp [finitePlaceValue_of_ne v w 1 hw]
-  map_mul' x y := by
-    apply Prod.ext
-    · simp
-    · apply RestrictedProduct.ext
-      intro w
-      change finitePlaceValue v (x * y) w =
-        finitePlaceValue v x w * finitePlaceValue v y w
-      by_cases hw : w = v
-      · subst w
-        simp
-      · simp [finitePlaceValue_of_ne v w x hw,
-          finitePlaceValue_of_ne v w y hw,
-          finitePlaceValue_of_ne v w (x * y) hw]
  
 
 @[simp]
-theorem finitePlaceIdele_finiteComponent_same
-    (v : HeightOneSpectrum (𝓞 K))
-    (x : (v.adicCompletion K)ˣ) :
-    IdeleGroup.finiteComponent v
-        (finitePlaceIdele v x) = x :=
-  finitePlaceValue_same v x
  
 @[simp]
-theorem finitePlaceIdele_finiteComponent_of_ne
-    (v w : HeightOneSpectrum (𝓞 K))
-    (x : (v.adicCompletion K)ˣ)
-    (h : w ≠ v) :
-    IdeleGroup.finiteComponent w
-        (finitePlaceIdele v x) = 1 :=
-  finitePlaceValue_of_ne v w x h
 end IdeleGroup
 namespace RelativeIdeleGroup
 section Relative
@@ -10879,52 +9971,9 @@ variable {D N:Type} [Field D] [NumberField D] [Field N] [Algebra D N] [FiniteDim
 abbrev U (u:(𝓞 D)ˣ):Dˣ:=Units.map (algebraMap (𝓞 D) D).toMonoidHom u
 abbrev a (u:(𝓞 D)ˣ):IdeleGroup D:=principalIdele D (U u)
 abbrev x (u:(𝓞 D)ˣ) (v:HeightOneSpectrum (𝓞 D)): (v.adicCompletion D)ˣ:=finiteComponent v (a u)
-abbrev single (u:(𝓞 D)ˣ) (v:HeightOneSpectrum (𝓞 D)):=finitePlaceIdele v (x u v)
 abbrev A (D:Type) [Field D] [NumberField D]:=AdeleRing (𝓞 D) D
 abbrev rel (D N:Type) [Field D] [NumberField D] [Field N] [Algebra D N]:Subgroup (A D)ˣ:=
   (Units.map (algebraMap D (A D)).toMonoidHom).range ⊔ (Units.map (Algebra.norm (A D) : A D⊗[D]N →* A D)).range
-theorem mem_of_norm (u:(𝓞 D)ˣ) (v:HeightOneSpectrum (𝓞 D))
-    (h:a u/single u v∈(RelativeIdeleGroup.norm D N).range):
-    equivAdeleRingUnits (single u v) ∈rel D N := by
-  obtain ⟨t,ht⟩:=h
-  apply Subgroup.mem_sup.mpr
-  refine ⟨_,⟨U u,rfl⟩,_,⟨t⁻¹,rfl⟩,?_⟩
-  apply equivAdeleRingUnits.symm.injective
-  rw [map_mul,map_inv,map_inv,MulEquiv.symm_apply_apply]
-  change a u * (RelativeIdeleGroup.norm D N t)⁻¹=single u v
-  rw [ht,inv_div, mul_comm,div_mul_cancel]
-theorem complex_norm (complex:∀ i:InfinitePlace D,i.IsComplex) (b:IdeleGroup D) (i:InfinitePlace D):
-    infiniteComponent i b∈infiniteTensorNormSubgroup (L:=N) i := by
-  apply infinitePositiveSubgroup_le_infiniteTensorNormSubgroup
-  apply (RayClass.mem_infinitePositiveSubgroup_iff _ _).mpr
-  intro hi
-  exact (InfinitePlace.not_isReal_iff_isComplex.mpr (complex i) hi).elim
-theorem assemble (u:(𝓞 D)ˣ) (v:HeightOneSpectrum (𝓞 D))
-    (complex:∀ i:InfinitePlace D,i.IsComplex)
-    (z:∀ s:HeightOneSpectrum (𝓞 D),(s.adicCompletion D⊗[D]N)ˣ)
-    (hz:∀ s,s≠v → localTensorNorm (L:=N) s (z s)=x u s)
-    (hint:∀ᶠ s in Filter.cofinite, RelativeBasisIntegralUnitAt (K:=D) (L:=N) s (z s)) :
-    equivAdeleRingUnits (single u v) ∈ rel D N := by
-  classical
-  let y (s:HeightOneSpectrum (𝓞 D)) : (s.adicCompletion D⊗[D]N)ˣ:=if s=v then 1 else z s
-  apply mem_of_norm
-  apply idele_mem_relativeNorm_range_of_localNorms_with_integralPreimages _ (complex_norm complex _) y
-  · intro s
-    rw [map_div]
-    by_cases e:s=v
-    · subst s
-      rw [show y v=1 by simp [y],map_one,show finiteComponent v (single u v)=x u v from finitePlaceIdele_finiteComponent_same _ _,x,div_self']
-    · simp [y,e,single,finitePlaceIdele_finiteComponent_of_ne _ _ _ e,hz _ e,x]
-  · filter_upwards [Filter.eventually_cofinite_ne v,hint] with s hs hi
-    simpa [y,hs] using hi
-theorem canonical (u:(𝓞 D)ˣ) (v:HeightOneSpectrum (𝓞 D))
-    (h:equivAdeleRingUnits (single u v)∈rel D N) :
-    ∃ z:(A D)ˣ,z.val.1=1 ∧ z.val.2 v=(u.val.val:v.adicCompletion D) ∧
-    (∀ w:HeightOneSpectrum (𝓞 D),w≠v → z.val.2 w=1) ∧ z∈rel D N := by
-  refine ⟨equivAdeleRingUnits (single u v),rfl,?_,?_,h⟩
-  · exact congrArg Units.val (finitePlaceIdele_finiteComponent_same v (x u v))
-  · intro w hw
-    exact congrArg Units.val (finitePlaceIdele_finiteComponent_of_ne v w (x u v) hw)
 end
 end TunnellPrincipalGluing
 end
@@ -11019,41 +10068,6 @@ theorem above (v:HeightOneSpectrum (𝓞 D)) :
   let w:{w:HeightOneSpectrum (𝓞 N)// finitePlaceBelow (K:=D) w=v}:=⟨t,HeightOneSpectrum.ext h.over.symm⟩
   exact ⟨t,h,finitePlaceAdicCompletionMap D N v w,finitePlaceAdicCompletionMap_continuous D N v w,
     finitePlaceAdicCompletionMap_coe D N v w⟩
-theorem local_units (v:HeightOneSpectrum (𝓞 D)) (t:HeightOneSpectrum (𝓞 N)) (ht:t.asIdeal.LiesOver v.asIdeal)
-    (hr:t.asIdeal.ramificationIdx (𝓞 D)=1) (f:v.adicCompletion D→+*t.adicCompletion N) (hf:Continuous f)
-    (hc:∀ d:D,f (d:v.adicCompletion D)=(algebraMap D N d:t.adicCompletion N)) (u:(𝓞 D)ˣ) :
-    let V:=v.adicCompletion D
-    let W:=t.adicCompletion N
-    let O:=v.adicCompletionIntegers D
-    letI:Algebra V W:=f.toAlgebra
-    letI:Algebra O W:=Algebra.compHom W (algebraMap O V)
-    ∃ y:Wˣ,Algebra.norm V (y:W)=algebraMap D V u.val.val ∧ IsIntegral O (y:W) ∧ IsIntegral O (↑(y⁻¹):W) := by
-  let K := v.adicCompletion D
-  let L := t.adicCompletion N
-  letI : Algebra K L := f.toAlgebra
-  letI : ValuativeRel K := ValuativeRel.ofValuation (Valued.v : Valuation K ℤᵐ⁰)
-  letI : ValuativeRel L := ValuativeRel.ofValuation (Valued.v : Valuation L ℤᵐ⁰)
-  letI : t.asIdeal.LiesOver v.asIdeal := ht
-  haveI hK : IsNonarchimedeanLocalField K := TunnellCompletionUnits.localStructure v
-  haveI hL : IsNonarchimedeanLocalField L := TunnellCompletionUnits.localStructure t
-  obtain ⟨hfd,hgal⟩ := TunnellDenseCompletions.fields v t f hf hc
-  letI : FiniteDimensional K L := hfd
-  letI : IsGalois K L := hgal
-  letI he : Valuation.HasExtension (ValuativeRel.valuation K) (ValuativeRel.valuation L) :=
-    TunnellDenseCompletions.extension v t hr f hf hc
-  haveI : IsIntegralClosure ((ValuativeRel.valuation (L)).integer) ((ValuativeRel.valuation (K)).integer) L := localCompleteDVF_integerRing_isIntegralClosure K L
-  haveI : Module.Finite ((ValuativeRel.valuation (K)).integer) ((ValuativeRel.valuation (L)).integer) := IsIntegralClosure.finite ((ValuativeRel.valuation (K)).integer) K L ((ValuativeRel.valuation (L)).integer)
-  have hi := @TunnellUnramifiedCompletion.indices D N _ _ _ _ _ _ _ v t ht f hf hc hK hL he hr
-  letI : IsUnramifiedValuedExtension K L := ⟨hi⟩
-  obtain ⟨a,ha⟩ := TunnellCompletionUnits.unit D v u
-  obtain ⟨y,hy⟩ := normIntegerUnits_surjective_unramified_of_isIntegralClosure K L a
-  letI:Algebra (v.adicCompletionIntegers D) L:=Algebra.compHom L (algebraMap (v.adicCompletionIntegers D) K)
-  have integ (b:(ValuativeRel.valuation L).integer):IsIntegral (v.adicCompletionIntegers D) (b:L):=by
-    have h:IsIntegral (ValuativeRel.valuation K).integer (b:L):=(IsIntegralClosure.isIntegral (ValuativeRel.valuation K).integer L b).algebraMap
-    exact IsIntegral.map_of_comp_eq (TunnellAdicLocalField.integers v).toRingHom (RingHom.id L) (by ext x; rfl) h
-  exact ⟨IsNonarchimedeanLocalField.integerUnitsToFieldUnits L y,
-    (congrArg (fun b : ((ValuativeRel.valuation (K)).integer)ˣ => (b.val : K)) hy).trans ha,
-    integ y.val,integ (y⁻¹).val⟩
 end
 end TunnellIntegralUnramifiedUnit
 end

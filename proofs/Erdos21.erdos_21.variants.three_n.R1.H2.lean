@@ -581,13 +581,6 @@ theorem pE_mono (hP : IsPMF P) {f g : (ι → α) → ℝ} (h : ∀ ω, f ω ≤
     pE P f ≤ pE P g :=
   sum_le_sum fun ω _ => mul_le_mul_of_nonneg_left (h ω) (pw_nonneg hP ω)
 
-/-- Monotonicity only needs the inequality on outcomes of positive weight. -/
-theorem pE_mono_supp (hP : IsPMF P) {f g : (ι → α) → ℝ} (h : ∀ ω, 0 < pw P ω → f ω ≤ g ω) :
-    pE P f ≤ pE P g := by
-  refine sum_le_sum fun ω _ => ?_
-  rcases (pw_nonneg hP ω).lt_or_eq with hpos | hzero
-  · exact mul_le_mul_of_nonneg_left (h ω hpos) hpos.le
-  · rw [← hzero]; simp
 
 theorem pE_nonneg (hP : IsPMF P) {f : (ι → α) → ℝ} (h : ∀ ω, 0 ≤ f ω) : 0 ≤ pE P f := by
   have := pE_mono hP (f := fun _ => (0 : ℝ)) h
@@ -621,11 +614,6 @@ theorem pProb_nonneg (hP : IsPMF P) (S : (ι → α) → Prop) : 0 ≤ pProb P S
   unfold pProb
   exact pE_nonneg hP fun ω => by split_ifs <;> norm_num
 
-theorem pProb_le_one (hP : IsPMF P) (S : (ι → α) → Prop) : pProb P S ≤ 1 := by
-  classical
-  unfold pProb
-  calc _ ≤ pE P (fun _ => (1 : ℝ)) := pE_mono hP fun ω => by split_ifs <;> norm_num
-    _ = 1 := pE_const hP 1
 
 theorem pProb_mono (hP : IsPMF P) {S T : (ι → α) → Prop} (h : ∀ ω, S ω → T ω) :
     pProb P S ≤ pProb P T := by
@@ -659,17 +647,6 @@ theorem pProb_or_le (hP : IsPMF P) (S T : (ι → α) → Prop) :
   refine pE_mono hP fun ω => ?_
   by_cases hs : S ω <;> by_cases ht : T ω <;> simp [hs, ht]
 
-theorem pProb_not (hP : IsPMF P) (S : (ι → α) → Prop) :
-    pProb P (fun ω => ¬ S ω) = 1 - pProb P S := by
-  classical
-  unfold pProb
-  have h := pE_sub (P := P) (fun _ => (1 : ℝ)) (fun ω => if S ω then 1 else 0)
-  rw [pE_const hP] at h
-  rw [← h]
-  congr 1; funext ω
-  by_cases hs : S ω <;> simp [hs]
-
-/-- If an event has probability `< 1`, some outcome of positive weight avoids it. -/
 theorem exists_of_pProb_lt_one (hP : IsPMF P) {S : (ι → α) → Prop} (h : pProb P S < 1) :
     ∃ ω, 0 < pw P ω ∧ ¬ S ω := by
   classical
@@ -685,21 +662,6 @@ theorem exists_of_pProb_lt_one (hP : IsPMF P) {S : (ι → α) → Prop} (h : pP
     rw [this, sum_pw hP]
   linarith
 
-/-- Probability of the event that a function is at least `t` is at most `E f / t`
-(Markov's inequality, for nonnegative `f`). -/
-theorem pProb_ge_le_markov (hP : IsPMF P) {f : (ι → α) → ℝ} (hf : ∀ ω, 0 ≤ f ω) {t : ℝ}
-    (ht : 0 < t) : pProb P (fun ω => t ≤ f ω) ≤ pE P f / t := by
-  classical
-  rw [le_div_iff₀ ht]
-  unfold pProb
-  rw [mul_comm, ← pE_const_mul]
-  refine pE_mono hP fun ω => ?_
-  split_ifs with h
-  · linarith
-  · linarith [hf ω]
-
-
-/-- A probability is the expectation of any indicator function of the event. -/
 theorem pProb_eq_pE (S : (ι → α) → Prop) (g : (ι → α) → ℝ) (h1 : ∀ ω, S ω → g ω = 1)
     (h0 : ∀ ω, ¬ S ω → g ω = 0) : pProb P S = pE P g := by
   classical
@@ -731,10 +693,6 @@ theorem pProb_cylinder (hP : IsPMF P) (S : Finset ι) (x : ι → α) :
     obtain ⟨i, hi, hne⟩ := h
     exact prod_eq_zero (mem_univ i) (by simp [hi, hne])
 
-/-- Probability of the complement of a cylinder event. -/
-theorem pProb_not_cylinder (hP : IsPMF P) (S : Finset ι) (x : ι → α) :
-    pProb P (fun ω => ¬ ∀ i ∈ S, ω i = x i) = 1 - ∏ i ∈ S, P i (x i) := by
-  rw [pProb_not hP, pProb_cylinder hP]
 
 theorem pProb_congr {S T : (ι → α) → Prop} (h : ∀ ω, S ω ↔ T ω) : pProb P S = pProb P T := by
   have : S = T := funext fun ω => propext (h ω)
@@ -1323,12 +1281,7 @@ theorem abs_card_filter_sub_le {β : Type*} [DecidableEq β] (s : Finset β) (p 
       exact_mod_cast this
     linarith
 
-theorem codegree_le_degree (A : Finset (Finset V)) (u w : V) : codegree A u w ≤ degree A u :=
-  card_le_card fun f hf => by
-    simp only [mem_filter] at hf ⊢; exact ⟨hf.1, hf.2.1⟩
 
-theorem degree_mono {A B : Finset (Finset V)} (h : A ⊆ B) (v : V) : degree A v ≤ degree B v :=
-  card_le_card (filter_subset_filter _ h)
 
 theorem codegree_mono {A B : Finset (Finset V)} (h : A ⊆ B) (u w : V) :
     codegree A u w ≤ codegree B u w :=
@@ -5512,358 +5465,34 @@ set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma lemma1 (r : ℕ) (J : Finset (Finset V)) (huni : IsUniform r J)
-    (hint : Intersecting J) (hdeg : ∀ v, edgeDeg J v ≤ 3) :
-    J.card ≤ 2 * r + 1 := by
-  by_contra! h_contra;
-  -- By double counting, we have $\sum_{F \in J} |E \cap F| = \sum_{v \in E} \deg_J(v)$.
-  have h_double_count : ∀ E ∈ J, ∑ F ∈ J, (E ∩ F).card = ∑ v ∈ E, edgeDeg J v := by
-    intro E hE
-    have h_double_count : ∑ F ∈ J, (E ∩ F).card = ∑ v ∈ E, ∑ F ∈ J, if v ∈ F then 1 else 0 := by
-      rw [ Finset.sum_comm, Finset.sum_congr rfl ] ; aesop;
-    simp_all +decide [ edgeDeg ];
-  -- Since J is intersecting, for each F ∈ J, (E ∩ F).Nonempty, so 1 ≤ (E ∩ F).card. Therefore
-  have h_card_inter : ∀ E ∈ J, ∑ F ∈ J, (E ∩ F).card ≥ (J.card - 1) + r := by
-    intro E hE
-    have h_card_inter : ∀ F ∈ J, F ≠ E → (E ∩ F).card ≥ 1 := by
-      exact fun F hF hne => Finset.card_pos.mpr ( by have := ‹Intersecting J› E hE F hF; aesop );
-    rw [ ← Finset.sum_erase_add _ _ hE ];
-    exact add_le_add ( le_trans ( by simp +decide [ Finset.card_erase_of_mem hE ] ) ( Finset.sum_le_sum fun x hx => h_card_inter x ( Finset.mem_of_mem_erase hx ) ( Finset.ne_of_mem_erase hx ) ) ) ( by simp +decide [ huni E hE ] );
-  rcases J.eq_empty_or_nonempty with ( rfl | ⟨ E, hE ⟩ ) <;> simp_all +decide;
-  exact absurd ( h_card_inter E hE ) ( by have := huni E hE; have := Finset.sum_le_sum fun v ( hv : v ∈ E ) => hdeg v; norm_num at *; omega )
-
-/- ## Lemma 2 (link-graph support bound) -/
-
-/-
-Geometric fact: a 2-edge `g` meeting two disjoint 2-edges `e`, `f` lies in `e ∪ f`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma edge_in_union {e f g : Finset V} (he : e.card = 2) (hf : f.card = 2)
-    (hef : Disjoint e f) (hg : g.card = 2)
-    (hge : (g ∩ e).Nonempty) (hgf : (g ∩ f).Nonempty) : g ⊆ e ∪ f := by
-  obtain ⟨ x, hx ⟩ := hge; obtain ⟨ y, hy ⟩ := hgf; simp_all +decide [ Finset.disjoint_left ] ;
-  intro z hz; have := Finset.card_eq_two.mp hg; obtain ⟨ u, v, huv ⟩ := this; aesop;
-
-/-
-The support of a graph whose edges are subsets of `U` is contained in `U`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma support_card_le {U : Finset V} {G : Finset (Finset V)}
-    (hG : ∀ e ∈ G, e ⊆ U) : (G.biUnion id).card ≤ U.card := by
-  exact Finset.card_le_card ( Finset.biUnion_subset.mpr hG )
-
-/-
-A pairwise-intersecting family of 2-element edges is a star or a triangle:
-either its support has size at most `3`, or all edges share a common vertex.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma star_or_triangle {G : Finset (Finset V)} (hcard : ∀ e ∈ G, e.card = 2)
-    (hpi : ∀ e ∈ G, ∀ f ∈ G, (e ∩ f).Nonempty) :
-    (G.biUnion id).card ≤ 3 ∨ ∃ c, ∀ e ∈ G, c ∈ e := by
-  by_cases h : ∃ c, ∀ e ∈ G, c ∈ e;
-  · exact Or.inr h;
-  · by_cases hG_empty : G = ∅;
-    · aesop;
-    · obtain ⟨e0, he0⟩ : ∃ e0 ∈ G, True := by
-        exact Exists.elim ( Finset.nonempty_of_ne_empty hG_empty ) fun e he => ⟨ e, he, trivial ⟩
-      obtain ⟨a, b, hab⟩ : ∃ a b : V, a ≠ b ∧ e0 = {a, b} := by
-        have := Finset.card_eq_two.mp ( hcard e0 he0.1 ) ; tauto;
-      obtain ⟨e1, he1, ha⟩ : ∃ e1 ∈ G, a ∉ e1 := by
-        exact by push_neg at h; exact h a;
-      obtain ⟨c, hc⟩ : ∃ c : V, c ≠ a ∧ c ≠ b ∧ e1 = {b, c} := by
-        have := hpi e0 he0.1 e1 he1; simp_all +decide [ Finset.Nonempty ] ;
-        have := Finset.card_eq_two.mp ( hcard e1 he1 ) ; obtain ⟨ c, d, hcd ⟩ := this; use if c = b then d else c; aesop;
-      obtain ⟨e2, he2, hb⟩ : ∃ e2 ∈ G, b ∉ e2 := by
-        exact not_forall_not.mp fun contra => h ⟨ b, fun e he => by aesop ⟩
-      obtain ⟨ha2, hc2⟩ : a ∈ e2 ∧ c ∈ e2 := by
-        obtain ⟨ x, hx ⟩ := hpi _ he0.1 _ he2; obtain ⟨ y, hy ⟩ := hpi _ he1 _ he2; simp_all +decide [ Finset.Nonempty ] ;
-        grind
-      have he2_eq : e2 = {a, c} := by
-        rw [ Finset.eq_of_subset_of_card_le ( Finset.insert_subset_iff.mpr ⟨ ha2, Finset.singleton_subset_iff.mpr hc2 ⟩ ) ] ; aesop
-      have h_support : ∀ e ∈ G, e = {a, b} ∨ e = {b, c} ∨ e = {a, c} := by
-        intro e he; specialize hpi e he; simp_all +decide [ Finset.Nonempty ] ;
-        have := Finset.card_eq_two.mp ( hcard e he ) ; obtain ⟨ x, y, hxy ⟩ := this; simp_all +decide [ Finset.ext_iff ] ;
-        grind
-      have h_support_card : (G.biUnion id).card ≤ 3 := by
-        refine' le_trans ( Finset.card_le_card _ ) _;
-        exact { a, b, c };
-        · intro x hx; obtain ⟨ e, he, hx ⟩ := Finset.mem_biUnion.mp hx; specialize h_support e he; aesop;
-        · grind +qlia
-      exact Or.inl h_support_card
-
-/-
-**Lemma 2, Case A.** The colour class `Ga` contains two vertex-disjoint edges.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma lemma2_caseA (U : Finset V) (Ga Gb Gc : Finset (Finset V))
-    (ha : ∀ e ∈ Ga, e.card = 2 ∧ e ⊆ U) (hb : ∀ e ∈ Gb, e.card = 2 ∧ e ⊆ U)
-    (hc : ∀ e ∈ Gc, e.card = 2 ∧ e ⊆ U)
-    (hdab : Disjoint Ga Gb) (hdac : Disjoint Ga Gc) (hdbc : Disjoint Gb Gc)
-    (hcab : ∀ e ∈ Ga, ∀ f ∈ Gb, (e ∩ f).Nonempty)
-    (hcac : ∀ e ∈ Ga, ∀ f ∈ Gc, (e ∩ f).Nonempty)
-    (hcbc : ∀ e ∈ Gb, ∀ f ∈ Gc, (e ∩ f).Nonempty)
-    (e f : Finset V) (he : e ∈ Ga) (hf : f ∈ Ga) (hef : Disjoint e f) :
-    (Ga.biUnion id).card + (Gb.biUnion id).card + (Gc.biUnion id).card
-      ≤ max 12 (U.card + 4) := by
-  -- Let W := e ∪ f; e ∩ f = ∅ and W.card = 4.
-  set W := e ∪ f with hW_def
-  have hW_card : W.card = 4 := by
-    rw [ Finset.card_union_of_disjoint hef, ha e he |>.1, ha f hf |>.1 ];
-  -- First establish hW : ∀ g ∈ Gb ∪ Gc, g ⊆ W.
-  have hW : ∀ g ∈ Gb ∪ Gc, g ⊆ W := by
-    intro g hg; by_cases hg' : g ∈ Gb <;> simp_all +decide [ Finset.disjoint_left ] ;
-    · have hW : (g ∩ e).Nonempty ∧ (g ∩ f).Nonempty := by
-        exact ⟨ by simpa only [ Finset.inter_comm ] using hcab e he g hg', by simpa only [ Finset.inter_comm ] using hcab f hf g hg' ⟩;
-      have := edge_in_union ( ha e he |>.1 ) ( ha f hf |>.1 ) ( Finset.disjoint_left.mpr hef ) ( hb g hg' |>.1 ) hW.1 hW.2; aesop;
-    · apply edge_in_union;
-      any_goals rw [ Finset.inter_comm ] ; exact hcac _ ‹_› _ ‹_›;
-      · exact ha e he |>.1;
-      · exact ha f hf |>.1;
-      · exact Finset.disjoint_left.mpr hef;
-      · exact hc g hg |>.1;
-  by_cases h_common : ∃ c, ∀ g ∈ Gb ∪ Gc, c ∈ g;
-  · obtain ⟨ c, hc ⟩ := h_common
-    have hGbGc_card : (Gb ∪ Gc).card ≤ 2 := by
-      -- Choose f' ∈ {e,f} with c ∉ f'.
-      obtain ⟨f', hf'⟩ : ∃ f' ∈ [e, f], c ∉ f' := by
-        by_cases hc_e : c ∈ e <;> by_cases hc_f : c ∈ f <;> simp_all +decide [ Finset.disjoint_left ];
-      -- Every g ∈ Gb ∪ Gc satisfies c ∈ g, g ⊆ W, and (g ∩ f').Nonempty (g meets the Ga-edge f' by the relevant cross hypothesis + inter_comm); with g.card = 2 and c ∉ f', g = {c, y}, y ∈ f'.
-      have hGbGc_subset : ∀ g ∈ Gb ∪ Gc, ∃ y ∈ f', g = {c, y} := by
-        intro g hg
-        have hg_subset : g ⊆ W := hW g hg
-        have hg_card : g.card = 2 := by
-          grind
-        have hg_inter : (g ∩ f').Nonempty := by
-          by_cases hgGb : g ∈ Gb <;> by_cases hgGc : g ∈ Gc <;> simp_all +decide [ Finset.disjoint_left ];
-          · exact hcab _ ( hf'.1.elim ( fun h => h.symm ▸ he ) fun h => h.symm ▸ hf ) _ hgGb |> fun ⟨ x, hx ⟩ => ⟨ x, by aesop ⟩;
-          · exact hcac _ ( hf'.1.elim ( fun h => h.symm ▸ he ) fun h => h.symm ▸ hf ) _ hgGc |> fun ⟨ x, hx ⟩ => ⟨ x, by aesop ⟩
-        have hg_form : ∃ y ∈ f', g = {c, y} := by
-          obtain ⟨ y, hy ⟩ := hg_inter;
-          use y;
-          rw [ Finset.eq_of_subset_of_card_le ( Finset.insert_subset_iff.mpr ⟨ hc g hg, Finset.singleton_subset_iff.mpr ( Finset.mem_of_mem_inter_left hy ) ⟩ ) ] ; aesop;
-          grind
-        exact hg_form;
-      have hGbGc_subset : Gb ∪ Gc ⊆ Finset.image (fun y => {c, y}) f' := by
-        intro g hg; obtain ⟨ y, hy, rfl ⟩ := hGbGc_subset g hg; exact Finset.mem_image_of_mem _ hy;
-      exact le_trans ( Finset.card_le_card hGbGc_subset ) ( Finset.card_image_le.trans ( by aesop ) );
-    have hGbGc_card : (Gb.biUnion id).card ≤ 2 * Gb.card ∧ (Gc.biUnion id).card ≤ 2 * Gc.card := by
-      exact ⟨ le_trans ( Finset.card_biUnion_le ) ( by simpa [ mul_comm ] using Finset.sum_le_sum fun x hx => hb x hx |>.1.le ), le_trans ( Finset.card_biUnion_le ) ( by simpa [ mul_comm ] using Finset.sum_le_sum fun x hx => ‹∀ e ∈ Gc, e.card = 2 ∧ e ⊆ U› x hx |>.1.le ) ⟩;
-    have hGa_card : (Ga.biUnion id).card ≤ U.card := by
-      exact Finset.card_le_card ( Finset.biUnion_subset.mpr fun x hx => ha x hx |>.2 );
-    simp_all +decide [ Finset.disjoint_iff_inter_eq_empty ];
-    grind;
-  · -- Prove ∀ h ∈ Ga, h ⊆ W.
-    have hGa_subset_W : ∀ h ∈ Ga, h ⊆ W := by
-      intro h hh
-      have h_meet : ∀ g ∈ Gb ∪ Gc, (h ∩ g).Nonempty := by
-        grind;
-      -- If ∃ p q ∈ Gb ∪ Gc with Disjoint p q, then p,q ⊆ W (hW) disjoint card-2, h meets both, edge_in_union gives h ⊆ p ∪ q ⊆ W.
-      by_cases h_disjoint : ∃ p q, p ∈ Gb ∪ Gc ∧ q ∈ Gb ∪ Gc ∧ Disjoint p q;
-      · obtain ⟨ p, q, hp, hq, hpq ⟩ := h_disjoint;
-        have h_subset : h ⊆ p ∪ q := by
-          apply edge_in_union;
-          any_goals solve_by_elim;
-          · grind;
-          · grind;
-          · exact ha h hh |>.1;
-        exact h_subset.trans ( Finset.union_subset ( hW p hp ) ( hW q hq ) );
-      · -- Apply star_or_triangle to Gb ∪ Gc; the common-vertex disjunct is excluded by hypothesis, so its support T := (Gb∪Gc).biUnion id has T.card ≤ 3 and (by hW) T ⊆ W.
-        obtain ⟨T, hT⟩ : ∃ T : Finset V, T = (Gb ∪ Gc).biUnion id ∧ T.card ≤ 3 ∧ T ⊆ W := by
-          have := star_or_triangle ( show ∀ e ∈ Gb ∪ Gc, e.card = 2 from ?_ ) ( show ∀ e ∈ Gb ∪ Gc, ∀ f ∈ Gb ∪ Gc, ( e ∩ f ).Nonempty from ?_ );
-          · exact ⟨ _, rfl, this.resolve_right h_common, Finset.biUnion_subset.mpr fun x hx => hW x hx ⟩;
-          · grind;
-          · simp_all +decide [ Finset.disjoint_left ];
-            exact fun e he f hf => by obtain ⟨ x, hx₁, hx₂ ⟩ := h_disjoint e he f hf; exact ⟨ x, Finset.mem_inter_of_mem hx₁ hx₂ ⟩ ;
-        -- If h had a vertex outside T, h's other vertex would lie in every edge of Gb∪Gc (to meet each), i.e. be a common vertex — contradiction; so both vertices of h are in T, giving h ⊆ T ⊆ W.
-        by_contra h_contra
-        obtain ⟨v, hv⟩ : ∃ v ∈ h, v ∉ T := by
-          exact Finset.not_subset.mp fun h' => h_contra <| h'.trans hT.2.2;
-        obtain ⟨w, hw⟩ : ∃ w ∈ h, w ≠ v := by
-          exact Finset.exists_mem_ne ( by linarith [ ha h hh ] ) v;
-        have h_w_in_T : ∀ g ∈ Gb ∪ Gc, w ∈ g := by
-          intro g hg; specialize h_meet g hg; simp_all +decide [ Finset.Nonempty ] ;
-          obtain ⟨ x, hx₁, hx₂ ⟩ := h_meet; have := Finset.card_eq_two.mp ( ha _ hh |>.1 ) ; obtain ⟨ y, z, hy, hz, h ⟩ := this; simp_all +decide [ Finset.subset_iff ] ;
-          grind +revert;
-        exact h_common ⟨ w, h_w_in_T ⟩;
-    -- Then Va, Vb, Vc ⊆ W (Va by this, Vb,Vc by hW), each card ≤ 4, total ≤ 12 (le_max_left).
-    have hVa_subset_W : (Ga.biUnion id) ⊆ W := by
-      exact Finset.biUnion_subset.mpr hGa_subset_W
-    have hVb_subset_W : (Gb.biUnion id) ⊆ W := by
-      exact Finset.biUnion_subset.mpr fun g hg => hW g ( Finset.mem_union_left _ hg )
-    have hVc_subset_W : (Gc.biUnion id) ⊆ W := by
-      exact Finset.biUnion_subset.mpr fun g hg => hW g ( Finset.mem_union_right _ hg );
-    exact le_trans ( add_le_add_three ( Finset.card_le_card hVa_subset_W ) ( Finset.card_le_card hVb_subset_W ) ( Finset.card_le_card hVc_subset_W ) ) ( by simp +decide [ hW_card ] )
-
-/-
-**Lemma 2, Case B.** Every colour class is pairwise intersecting.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma lemma2_caseB (U : Finset V) (G1 G2 G3 : Finset (Finset V))
-    (h1 : ∀ e ∈ G1, e.card = 2 ∧ e ⊆ U) (h2 : ∀ e ∈ G2, e.card = 2 ∧ e ⊆ U)
-    (h3 : ∀ e ∈ G3, e.card = 2 ∧ e ⊆ U)
-    (hd12 : Disjoint G1 G2) (hd13 : Disjoint G1 G3) (hd23 : Disjoint G2 G3)
-    (hc12 : ∀ e ∈ G1, ∀ f ∈ G2, (e ∩ f).Nonempty)
-    (hc13 : ∀ e ∈ G1, ∀ f ∈ G3, (e ∩ f).Nonempty)
-    (hc23 : ∀ e ∈ G2, ∀ f ∈ G3, (e ∩ f).Nonempty)
-    (hpi1 : ∀ e ∈ G1, ∀ f ∈ G1, (e ∩ f).Nonempty)
-    (hpi2 : ∀ e ∈ G2, ∀ f ∈ G2, (e ∩ f).Nonempty)
-    (hpi3 : ∀ e ∈ G3, ∀ f ∈ G3, (e ∩ f).Nonempty) :
-    (G1.biUnion id).card + (G2.biUnion id).card + (G3.biUnion id).card
-      ≤ max 12 (U.card + 4) := by
-  by_cases h : ( G1.biUnion id ).card ≤ 4 ∧ ( G2.biUnion id ).card ≤ 4 ∧ ( G3.biUnion id ).card ≤ 4 <;> simp_all +decide;
-  · grind;
-  · -- By the symmetry of the hypotheses you may treat the three possibilities the same way; describe it for the class whose support is ≥ 5, call it Ga (one of G1,G2,G3), with the other two Gb, Gc.
-    suffices h_symm : ∀ (Ga Gb Gc : Finset (Finset V)),
-      (∀ e ∈ Ga, e.card = 2 ∧ e ⊆ U) →
-      (∀ e ∈ Gb, e.card = 2 ∧ e ⊆ U) →
-      (∀ e ∈ Gc, e.card = 2 ∧ e ⊆ U) →
-      Disjoint Ga Gb →
-      Disjoint Ga Gc →
-      Disjoint Gb Gc →
-      (∀ e ∈ Ga, ∀ f ∈ Gb, (e ∩ f).Nonempty) →
-      (∀ e ∈ Ga, ∀ f ∈ Gc, (e ∩ f).Nonempty) →
-      (∀ e ∈ Gb, ∀ f ∈ Gc, (e ∩ f).Nonempty) →
-      (∀ e ∈ Ga, ∀ f ∈ Ga, (e ∩ f).Nonempty) →
-      (∀ e ∈ Gb, ∀ f ∈ Gb, (e ∩ f).Nonempty) →
-      (∀ e ∈ Gc, ∀ f ∈ Gc, (e ∩ f).Nonempty) →
-      (Ga.biUnion id).card ≥ 5 →
-      (Ga.biUnion id).card + (Gb.biUnion id).card + (Gc.biUnion id).card ≤ U.card + 4 by
-        by_cases h1 : (G1.biUnion id).card ≥ 5;
-        · exact Or.inr ( h_symm G1 G2 G3 ‹_› ‹_› ‹_› hd12 hd13 hd23 hc12 hc13 hc23 hpi1 hpi2 hpi3 h1 );
-        · by_cases h2 : (G2.biUnion id).card ≥ 5;
-          · specialize h_symm G2 G1 G3 ; simp_all +decide [ add_comm, add_left_comm, add_assoc ];
-            exact Or.inr ( h_symm ( Finset.disjoint_left.mpr fun x hx1 hx2 => Finset.disjoint_left.mp hd12 hx2 hx1 ) fun e he f hf => by simpa only [ Finset.inter_comm ] using hc12 f hf e he );
-          · specialize h_symm G3 G1 G2 ; simp_all +decide [ add_comm, add_left_comm, add_assoc ];
-            exact Or.inr ( h_symm ( Finset.disjoint_left.mpr fun x hx1 hx2 => Finset.disjoint_left.mp hd13 hx2 hx1 ) ( Finset.disjoint_left.mpr fun x hx1 hx2 => Finset.disjoint_left.mp hd23 hx2 hx1 ) ( fun e he f hf => by simpa only [ Finset.inter_comm ] using hc13 f hf e he ) ( fun e he f hf => by simpa only [ Finset.inter_comm ] using hc23 f hf e he ) ( by linarith [ h ( by linarith ) ( by linarith ) ] ) );
-    intros Ga Gb Gc ha hb hc hdab hdac hdbc hcab hcac hcbc hpiGa hpiGb hpiGc hGa_card
-    obtain ⟨c, hcGa⟩ : ∃ c, ∀ e ∈ Ga, c ∈ e := by
-      have := star_or_triangle ( fun e he => ha e he |>.1 ) hpiGa;
-      exact this.resolve_left ( by linarith )
-    have hcU : c ∈ U := by
-      exact ha _ ( Classical.choose_spec ( Finset.nonempty_of_ne_empty ( by aesop_cat ) ) ) |>.2 ( hcGa _ ( Classical.choose_spec ( Finset.nonempty_of_ne_empty ( by aesop_cat ) ) ) )
-    have hcGb : ∀ g ∈ Gb, c ∈ g := by
-      intro g hg
-      by_contra hcGb_contra
-      have h_leaves : (Ga.biUnion id \ {c}).card ≥ 4 := by
-        grind;
-      have h_leaves_subset : ∀ x ∈ Ga.biUnion id \ {c}, x ∈ g := by
-        simp_all +decide [ Finset.Nonempty ];
-        intro x e he hx hx'; specialize hcab e he g hg; obtain ⟨ y, hy, hy' ⟩ := hcab; have := ha e he; have := hb g hg; simp_all +decide [ Finset.card_eq_two ] ;
-        grind;
-      exact absurd ( Finset.card_le_card h_leaves_subset ) ( by linarith [ hb g hg ] )
-    have hcGc : ∀ g ∈ Gc, c ∈ g := by
-      intro g hg
-      by_contra hgc
-      have h_leaves : (Ga.biUnion id \ {c}).card ≥ 4 := by
-        grind;
-      have h_leaves_subset : (Ga.biUnion id \ {c}) ⊆ g := by
-        intro x hx; simp_all +decide ;
-        obtain ⟨ ⟨ e, he, hx ⟩, hx' ⟩ := hx;
-        obtain ⟨ y, hy ⟩ := hcac e he g hg;
-        have := Finset.eq_of_subset_of_card_le ( Finset.insert_subset hx ( Finset.singleton_subset_iff.mpr ( hcGa e he ) ) ) ; simp_all +decide ;
-        grind;
-      exact absurd ( Finset.card_le_card h_leaves_subset ) ( by linarith [ hc g hg ] );
-    have h_inter : ∀ x ≠ c, (x ∈ (Ga.biUnion id) ∧ x ∈ (Gb.biUnion id)) ∨ (x ∈ (Ga.biUnion id) ∧ x ∈ (Gc.biUnion id)) ∨ (x ∈ (Gb.biUnion id) ∧ x ∈ (Gc.biUnion id)) → False := by
-      simp_all +decide [ Finset.disjoint_left ];
-      refine' fun x hx => ⟨ _, _, _ ⟩;
-      · intro e he hx f hf; have := ha e he; have := hb f hf; simp_all +decide [ Finset.card_eq_two ] ;
-        grind;
-      · intro e he hx f hf hxf; have := ha e he; have := hc f hf; simp_all +decide [ Finset.card_eq_two ] ;
-        grind;
-      · intro e he hx f hf hx'; have := hb e he; have := hc f hf; simp_all +decide [ Finset.subset_iff ] ;
-        have := Finset.eq_of_subset_of_card_le ( show { x, c } ⊆ e from Finset.insert_subset_iff.mpr ⟨ hx, Finset.singleton_subset_iff.mpr ( hcGb e he ) ⟩ ) ; have := Finset.eq_of_subset_of_card_le ( show { x, c } ⊆ f from Finset.insert_subset_iff.mpr ⟨ hx', Finset.singleton_subset_iff.mpr ( hcGc f hf ) ⟩ ) ; simp_all +decide ;
-    have h_inter_card : (Ga.biUnion id ∩ Gb.biUnion id).card ≤ 1 ∧ (Ga.biUnion id ∩ Gc.biUnion id).card ≤ 1 ∧ (Gb.biUnion id ∩ Gc.biUnion id).card ≤ 1 := by
-      refine' ⟨ Finset.card_le_one.mpr _, Finset.card_le_one.mpr _, Finset.card_le_one.mpr _ ⟩;
-      · grind;
-      · grind +splitIndPred;
-      · grind;
-    have h_union_card : (Ga.biUnion id ∪ Gb.biUnion id ∪ Gc.biUnion id).card ≤ U.card := by
-      exact Finset.card_le_card ( Finset.union_subset ( Finset.union_subset ( Finset.biUnion_subset.mpr fun e he => ha e he |>.2 ) ( Finset.biUnion_subset.mpr fun e he => hb e he |>.2 ) ) ( Finset.biUnion_subset.mpr fun e he => hc e he |>.2 ) );
-    have := Finset.card_union_add_card_inter ( Ga.biUnion id ) ( Gb.biUnion id ) ; simp_all +decide ;
-    have := Finset.card_union_add_card_inter ( Ga.biUnion id ∪ Gb.biUnion id ) ( Gc.biUnion id ) ; simp_all +decide ;
-    rw [ Finset.union_inter_distrib_right ] at this;
-    linarith [ show Finset.card ( Ga.biUnion id ∩ Gc.biUnion id ∪ Gb.biUnion id ∩ Gc.biUnion id ) ≤ 2 by exact le_trans ( Finset.card_union_le _ _ ) ( by linarith ) ]
-
-/-
-**Lemma 2.** Let `G1, G2, G3` be the three colour classes of a simple graph on
-the vertex set `U`, with edges being `2`-element subsets of `U`.  Assume the three
-classes are pairwise edge-disjoint and that no two vertex-disjoint edges have
-different colours (cross-intersecting condition).  Then the total size of the
-three colour supports is at most `max 12 (|U| + 4)`.
-
-The proof is split into helper lemmas `edge_in_union`, `support_card_le`,
-`star_or_triangle`, and the two cases `lemma2_caseA` and `lemma2_caseB`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma lemma2 (U : Finset V) (G1 G2 G3 : Finset (Finset V))
-    (h1 : ∀ e ∈ G1, e.card = 2 ∧ e ⊆ U) (h2 : ∀ e ∈ G2, e.card = 2 ∧ e ⊆ U)
-    (h3 : ∀ e ∈ G3, e.card = 2 ∧ e ⊆ U)
-    (hd12 : Disjoint G1 G2) (hd13 : Disjoint G1 G3) (hd23 : Disjoint G2 G3)
-    (hc12 : ∀ e ∈ G1, ∀ f ∈ G2, (e ∩ f).Nonempty)
-    (hc13 : ∀ e ∈ G1, ∀ f ∈ G3, (e ∩ f).Nonempty)
-    (hc23 : ∀ e ∈ G2, ∀ f ∈ G3, (e ∩ f).Nonempty) :
-    (G1.biUnion id).card + (G2.biUnion id).card + (G3.biUnion id).card
-      ≤ max 12 (U.card + 4) := by
-  by_cases h_caseA : ∃ e ∈ G1, ∃ f ∈ G1, Disjoint e f;
-  · obtain ⟨ e, he, f, hf, hef ⟩ := h_caseA; exact lemma2_caseA U G1 G2 G3 h1 h2 h3 hd12 hd13 hd23 hc12 hc13 hc23 e f he hf hef;
-  · by_cases h_caseB : ∃ e ∈ G2, ∃ f ∈ G2, Disjoint e f;
-    · convert lemma2_caseA U G2 G1 G3 _ _ _ _ _ _ _ _ using 1;
-      any_goals tauto;
-      · grind;
-      · exact fun e he f hf => by simpa only [ Finset.inter_comm ] using hc12 f hf e he;
-    · by_cases h_caseC : ∃ e ∈ G3, ∃ f ∈ G3, Disjoint e f;
-      · have := lemma2_caseA U G3 G1 G2 ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_;
-        any_goals tauto;
-        · grind;
-        · exact fun e he f hf => by simpa only [ Finset.inter_comm ] using hc13 f hf e he;
-        · exact fun e he f hf => by simpa only [ Finset.inter_comm ] using hc23 f hf e he;
-      · apply lemma2_caseB U G1 G2 G3 h1 h2 h3 hd12 hd13 hd23 hc12 hc13 hc23;
-        · exact fun e he f hf => Finset.not_disjoint_iff_nonempty_inter.mp fun h => h_caseA ⟨ e, he, f, hf, h ⟩;
-        · exact fun e he f hf => Finset.not_disjoint_iff_nonempty_inter.mp fun h => h_caseB ⟨ e, he, f, hf, h ⟩;
-        · exact fun e he f hf => Finset.not_disjoint_iff_nonempty_inter.mp fun h => h_caseC ⟨ e, he, f, hf, h ⟩
-
-/- ## Lemma 3 (arithmetic) -/
-
-/-
-**Lemma 3.** A purely arithmetic inequality used to bound the cover number.
-Here `K = max 12 (u + 4)` and `d` is allowed to be negative.  The hypothesis
-`h2` is the integer form of `d ≤ 1 + (K - u) t / (2u)`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma lemma3 (u : ℕ) (hu : 1 ≤ u) (t : ℕ) (d : ℤ) (K : ℤ)
-    (hK : K = max 12 ((u : ℤ) + 4))
-    (h1 : (t : ℤ) ≤ (u : ℤ) - 2 * d + 1)
-    (h2 : 2 * (u : ℤ) * (d - 1) ≤ (K - u) * t) :
-    d + 4 * (((u + 1) / 2 : ℕ) : ℤ) - 2 * (u : ℤ) ≤ 4 := by
-  norm_num [ Nat.cast_div ] at *;
-  cases max_cases ( 12 : ℤ ) ( u + 4 ) <;> nlinarith [ Int.mul_ediv_add_emod ( u + 1 ) 2, Int.emod_nonneg ( u + 1 ) two_ne_zero, Int.emod_lt_of_pos ( u + 1 ) two_pos ]
-
-/- ## Lemma 4 (residual cover bound)
-
-We form the auxiliary `3`-uniform system `T` on the points `E(J)` whose edges are
-the size-`3` blocks `B_v = {A ∈ E(J) : v ∈ A}`, take a maximum matching `M`, and
-count around the unmatched points.  The deep counting step is `eq4_nat`. -/
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
@@ -5897,68 +5526,14 @@ set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma exists_max_matching (J : Finset (Finset V)) :
-    ∃ M : Finset (Finset (Finset V)), IsMatching J M ∧
-      ∀ M', IsMatching J M' → M'.card ≤ M.card := by
-  apply Classical.byContradiction
-  intro h_no_max;
-  -- Let's denote the set of all matchings by `𝓜`.
-  set M_set := {M : Finset (Finset (Finset V)) | IsMatching J M};
-  -- Since $M_set$ is nonempty and finite, it must have a maximum element.
-  have h_max : ∃ M ∈ M_set, ∀ M' ∈ M_set, M'.card ≤ M.card := by
-    apply_rules [ Set.exists_max_image ];
-    · exact Set.finite_iff_bddAbove.mpr ⟨ Finset.powerset J, fun M hM => Finset.le_iff_subset.mpr fun S hS => Finset.mem_powerset.mpr <| hM.1 S hS |> fun h => h.2.choose_spec ▸ Finset.filter_subset _ _ ⟩;
-    · exact ⟨ ∅, by unfold M_set IsMatching; simp +decide ⟩;
-  exact h_no_max ⟨ h_max.choose, h_max.choose_spec.1, fun M' hM' => h_max.choose_spec.2 M' hM' ⟩
-
-/-
-Maximality forbids a good triple inside the unmatched set `U = E(J) \ ⋃ M`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma no_good_triple_in_U (J : Finset (Finset V)) (M : Finset (Finset (Finset V)))
-    (hM : IsMatching J M) (hMmax : ∀ M', IsMatching J M' → M'.card ≤ M.card)
-    {S : Finset (Finset V)} (hS : IsGoodTriple J S) (hSU : S ⊆ J \ M.biUnion id) :
-    False := by
-  contrapose! hMmax;
-  refine' ⟨ Insert.insert S M, _, _ ⟩ <;> simp_all +decide [ IsMatching ];
-  · simp_all +decide [ Finset.subset_iff, Finset.disjoint_left ];
-    grind;
-  · rw [ Finset.card_insert_of_notMem ];
-    · exact Nat.lt_succ_self _;
-    · intro hSM; have := hSU ( Classical.choose_spec ( Finset.card_pos.mp ( by linarith [ hS.1 ] ) ) ) ; simp_all +decide [ Finset.subset_iff ] ;
-      exact this.2 _ hSM ( Classical.choose_spec ( Finset.card_pos.mp ( by linarith [ hS.1 ] ) ) )
-
-/-
-The number of edges splits as `q = 3t + u` (`t = |M|`, `u = |U|`).
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma matching_q (J : Finset (Finset V)) (M : Finset (Finset (Finset V)))
-    (hM : IsMatching J M) :
-    J.card = 3 * M.card + (J \ M.biUnion id).card := by
-  rw [ show J.card = ( M.biUnion id ).card + ( J \ M.biUnion id ).card from ?_, show 3 * M.card = ( M.biUnion id ).card from ?_ ];
-  · rw [ Finset.card_biUnion ];
-    · rw [ Finset.sum_const_nat ];
-      rw [ mul_comm ];
-      exact fun x hx => hM.1 x hx |>.1;
-    · exact fun x hx y hy hxy => hM.2 x hx y hy hxy;
-  · rw [ ← Finset.card_union_of_disjoint, Finset.union_sdiff_of_subset ];
-    · intro x hx
-      obtain ⟨S, hS⟩ := Finset.mem_biUnion.mp hx
-      have hS_block : S = block J (Classical.choose (hM.1 S hS.1).2) := by
-        exact Classical.choose_spec ( hM.1 S hS.1 |>.2 );
-      exact Finset.mem_filter.mp ( hS_block ▸ hS.2 ) |>.1;
-    · exact Finset.disjoint_sdiff
-
-/-
-An intersecting family can be covered by `⌈n/2⌉` vertices (pair up edges; each
-pair shares a vertex).
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
@@ -5989,81 +5564,26 @@ set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma matching_cover (J : Finset (Finset V)) (hint : Intersecting J)
-    (M : Finset (Finset (Finset V))) (hM : IsMatching J M) :
-    coverNum J ≤ M.card + ((J \ M.biUnion id).card + 1) / 2 := by
-  -- Construct a cover of $J$ of size at most $M.card + ((J \ M.biUnion id).card + 1) / 2$.
-  obtain ⟨C, hC⟩ : ∃ C : Finset V, (∀ E ∈ J, ∃ v ∈ C, v ∈ E) ∧ C.card ≤ M.card + ((J \ M.biUnion id).card + 1) / 2 := by
-    -- Let $C_c$ be the set of vertices in the matched part.
-    obtain ⟨Cc, hCc⟩ : ∃Cc : Finset V, (∀ E ∈ M.biUnion id, ∃ v ∈ Cc, v ∈ E) ∧ Cc.card ≤ M.card := by
-      have hCc : ∀ S ∈ M, ∃ v, v ∈ S.biUnion id ∧ S = block J v := by
-        intro S hS
-        obtain ⟨v, hv⟩ := hM.left S hS |>.2
-        use v
-        simp [hv];
-        have := hM.1 S hS; simp_all +decide [ IsGoodTriple ] ;
-        exact Exists.elim ( Finset.card_pos.mp ( by linarith ) ) fun x hx => ⟨ x, hx, by unfold block at hx; aesop ⟩;
-      choose! v hv hv' using hCc;
-      refine' ⟨ Finset.image ( fun S : M => v S S.2 ) Finset.univ, _, _ ⟩;
-      · simp +decide [ Finset.mem_biUnion ];
-        grind +locals;
-      · exact Finset.card_image_le.trans ( by simp +decide );
-    -- Let $C_u$ be the set of vertices in the unmatched part.
-    obtain ⟨Cu, hCu⟩ : ∃ Cu : Finset V, (∀ E ∈ J \ M.biUnion id, ∃ v ∈ Cu, v ∈ E) ∧ Cu.card ≤ ((J \ M.biUnion id).card + 1) / 2 := by
-      apply intersecting_cover_half;
-      exact fun x hx y hy => ‹∀ E ∈ J, ∀ F ∈ J, ( E ∩ F ).Nonempty› x ( Finset.mem_sdiff.mp hx |>.1 ) y ( Finset.mem_sdiff.mp hy |>.1 );
-    use Cc ∪ Cu;
-    exact ⟨ fun E hE => if hE' : E ∈ M.biUnion id then by obtain ⟨ v, hv₁, hv₂ ⟩ := hCc.1 E hE'; exact ⟨ v, Finset.mem_union_left _ hv₁, hv₂ ⟩ else by obtain ⟨ v, hv₁, hv₂ ⟩ := hCu.1 E ( Finset.mem_sdiff.mpr ⟨ hE, hE' ⟩ ) ; exact ⟨ v, Finset.mem_union_right _ hv₁, hv₂ ⟩, le_trans ( Finset.card_union_le _ _ ) ( add_le_add hCc.2 hCu.2 ) ⟩;
-  exact le_trans ( coverNum_le hC.1 ) hC.2
-
-/- ### Machinery for equation (4)
-
-We abbreviate `C = ⋃ M` (matched points), `U = E(J) \ C` (unmatched points),
-`t = |M|`, `u = |U|`.  `selVerts` are the chosen witnesses for `2`-subsets of `U`,
-`coveredUC` the set of `U`–`C` pairs covered by a selected witness, and
-`linkGraph p` the colour class of `p` in a matched triple. -/
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-/-- The witness vertices chosen for the `2`-element subsets of `U` (via `ω`). -/
-def selVerts (J : Finset (Finset V)) (M : Finset (Finset (Finset V)))
-    (ω : Finset (Finset V) → V) : Finset V :=
-  ((J \ M.biUnion id).powersetCard 2).image ω
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-/-- `U`–`C` pairs covered by a selected witness. -/
-def coveredUC (J : Finset (Finset V)) (M : Finset (Finset (Finset V)))
-    (ω : Finset (Finset V) → V) : Finset (Finset V × Finset V) :=
-  ((J \ M.biUnion id) ×ˢ M.biUnion id).filter
-    (fun pr => ∃ v ∈ selVerts J M ω, v ∈ pr.1 ∧ v ∈ pr.2)
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-/-- For a point `p ∈ C`, the number of `U`-points `x` with `(x,p)` covered. -/
-def gCount (J : Finset (Finset V)) (M : Finset (Finset (Finset V)))
-    (ω : Finset (Finset V) → V) (p : Finset V) : ℕ :=
-  ((J \ M.biUnion id).filter
-    (fun x => ∃ v ∈ selVerts J M ω, v ∈ x ∧ v ∈ p)).card
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-/-- The colour class of `p`: `2`-subsets `s` of `U` whose witness block is `s ∪ {p}`. -/
-def linkGraph (J : Finset (Finset V)) (M : Finset (Finset (Finset V)))
-    (ω : Finset (Finset V) → V) (p : Finset V) : Finset (Finset (Finset V)) :=
-  ((J \ M.biUnion id).powersetCard 2).filter (fun s => block J (ω s) = insert p s)
-
-/-
-Double counting: total vertex–`U` incidences equal `u * r`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
@@ -6091,385 +5611,60 @@ set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma card_matched (J : Finset (Finset V)) (M : Finset (Finset (Finset V)))
-    (hM : IsMatching J M) : (M.biUnion id).card = 3 * M.card := by
-  rw [ Finset.card_biUnion ];
-  · rw [ Finset.sum_const_nat ];
-    rw [ mul_comm ];
-    exact fun x hx => hM.1 x hx |>.1;
-  · exact fun x hx y hy hxy => hM.2 x hx y hy hxy
-
-/-
-A witness function for `U`-pairs: injective, with `ω s` a common vertex of the
-two edges of `s`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma exists_witness (J : Finset (Finset V)) (hint : Intersecting J)
-    (hdeg : ∀ v, edgeDeg J v ≤ 3)
-    (M : Finset (Finset (Finset V))) (hM : IsMatching J M)
-    (hMmax : ∀ M', IsMatching J M' → M'.card ≤ M.card)
-    (hu : 0 < (J \ M.biUnion id).card) :
-    ∃ ω : Finset (Finset V) → V,
-      (∀ s ∈ (J \ M.biUnion id).powersetCard 2, ∀ x ∈ s, ω s ∈ x) ∧
-      Set.InjOn ω ↑((J \ M.biUnion id).powersetCard 2) := by
-  by_contra! h_contra;
-  obtain ⟨ω, hω⟩ : ∃ ω : Finset (Finset V) → V, (∀ s ∈ Finset.powersetCard 2 (J \ M.biUnion id), ∀ x ∈ s, ω s ∈ x) := by
-    have hω_exists : ∀ s ∈ Finset.powersetCard 2 (J \ M.biUnion id), ∃ v, ∀ x ∈ s, v ∈ x := by
-      simp +decide [ Finset.mem_powersetCard ];
-      intro s hs hs'; rw [ Finset.card_eq_two ] at hs'; obtain ⟨ x, y, hxy ⟩ := hs'; simp_all +decide [ Finset.subset_iff ] ;
-      exact Exists.elim ( ‹Intersecting J› x hs.1.1 y hs.2.1 ) fun v hv => ⟨ v, by aesop ⟩;
-    exact ⟨ fun s => if hs : s ∈ Finset.powersetCard 2 ( J \ M.biUnion id ) then Classical.choose ( hω_exists s hs ) else Classical.choice ( show Nonempty V from by
-                                                                                                                                              obtain ⟨ x, hx ⟩ := Finset.card_pos.mp hu; exact ⟨ Classical.choose ( Finset.card_pos.mp ( show 0 < Finset.card x from Finset.card_pos.mpr ( Intersecting.edge_nonempty ‹_› ( Finset.mem_sdiff.mp hx |>.1 ) ) ) ) ⟩ ; ), fun s hs x hx => by simpa [ hs ] using Classical.choose_spec ( hω_exists s hs ) x hx ⟩;
-  obtain ⟨s, s', hs, hs', h_eq⟩ : ∃ s s' : Finset (Finset V), s ∈ Finset.powersetCard 2 (J \ M.biUnion id) ∧ s' ∈ Finset.powersetCard 2 (J \ M.biUnion id) ∧ s ≠ s' ∧ ω s = ω s' := by
-    specialize h_contra ω hω;
-    simp_all +decide [ Set.InjOn ];
-    exact ⟨ _, ⟨ h_contra.choose_spec.1, h_contra.choose_spec.2.1 ⟩, _, ⟨ h_contra.choose_spec.2.2.choose_spec.1, h_contra.choose_spec.2.2.choose_spec.2.1 ⟩, h_contra.choose_spec.2.2.choose_spec.2.2.2, h_contra.choose_spec.2.2.choose_spec.2.2.1 ⟩;
-  have h_card : (s ∪ s').card ≤ 3 := by
-    have h_card : (s ∪ s').card ≤ (J.filter (fun A => ω s ∈ A)).card := by
-      refine Finset.card_le_card ?_;
-      grind;
-    exact h_card.trans ( hdeg _ );
-  have h_card_eq : (s ∪ s').card = 3 := by
-    have h_card_eq : (s ∩ s').card ≤ 1 := by
-      have := Finset.mem_powersetCard.mp hs; have := Finset.mem_powersetCard.mp hs'; simp_all +decide ;
-      exact Nat.le_of_lt_succ ( lt_of_le_of_ne ( Nat.le_trans ( Finset.card_le_card ( Finset.inter_subset_left ) ) ( by linarith ) ) fun h => h_eq.1 <| Finset.eq_of_subset_of_card_le ( Finset.inter_subset_left ) ( by linarith ) |> fun h' => Finset.eq_of_subset_of_card_le ( Finset.inter_subset_right ) ( by linarith ) |> fun h'' => by aesop );
-    grind;
-  have h_card_eq : s ∪ s' = block J (ω s) := by
-    refine' Finset.eq_of_subset_of_card_le ( fun x hx => _ ) _;
-    · grind +locals;
-    · exact le_trans ( hdeg _ ) ( by linarith );
-  have h_card_eq : IsGoodTriple J (block J (ω s)) := by
-    exact ⟨ by aesop, ω s, rfl ⟩;
-  apply no_good_triple_in_U J M hM hMmax h_card_eq;
-  grind
-
-/-
-Lower bound from witnesses: `∑_{v ∈ Sel} a(v) ≥ u(u-1)`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma witness_lower (J : Finset (Finset V))
-    (M : Finset (Finset (Finset V)))
-    (ω : Finset (Finset V) → V)
-    (hωmem : ∀ s ∈ (J \ M.biUnion id).powersetCard 2, ∀ x ∈ s, ω s ∈ x)
-    (hωinj : Set.InjOn ω ↑((J \ M.biUnion id).powersetCard 2)) :
-    (J \ M.biUnion id).card * ((J \ M.biUnion id).card - 1)
-      ≤ ∑ v ∈ selVerts J M ω, (block J v ∩ (J \ M.biUnion id)).card := by
-  rw [ selVerts ];
-  rw [ Finset.sum_image <| by tauto ];
-  refine' le_trans _ ( Finset.sum_le_sum fun s hs => Finset.card_mono <| show s ⊆ block J ( ω s ) ∩ ( J \ M.biUnion id ) from _ );
-  · rw [ Finset.sum_congr rfl fun x hx => Finset.mem_powersetCard.mp hx |>.2 ] ; simp +decide [ Nat.choose_two_right ];
-    rw [ Nat.div_mul_cancel ( even_iff_two_dvd.mp ( Nat.even_mul_pred_self _ ) ) ];
-  · simp_all +decide [ Finset.subset_iff, block ]
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-/-- Matched points are edges of `J`. -/
-lemma matched_subset (J : Finset (Finset V)) (M : Finset (Finset (Finset V)))
-    (hM : IsMatching J M) : M.biUnion id ⊆ J := by
-  intro b hb
-  obtain ⟨S, hSM, hbS⟩ := Finset.mem_biUnion.mp hb
-  obtain ⟨_, v, rfl⟩ := hM.1 S hSM
-  exact Finset.filter_subset _ _ hbS
-
-/-
-Unselected lower bound: total `U`–`C` pairs `≤` covered-by-selected plus
-`2 ∑_{w ∉ Sel} a(w)`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma unsel_lower (J : Finset (Finset V)) (hint : Intersecting J)
-    (hdeg : ∀ v, edgeDeg J v ≤ 3)
-    (M : Finset (Finset (Finset V))) (hM : IsMatching J M)
-    (ω : Finset (Finset V) → V) :
-    ((J \ M.biUnion id) ×ˢ M.biUnion id).card
-      ≤ (coveredUC J M ω).card
-        + 2 * ∑ v ∈ J.biUnion id \ selVerts J M ω,
-            (block J v ∩ (J \ M.biUnion id)).card := by
-  have h_card_biUnion : ((J \ M.biUnion id) ×ˢ M.biUnion id \ coveredUC J M ω).card ≤ ∑ v ∈ (J.biUnion id) \ selVerts J M ω, ((J \ M.biUnion id).filter (fun x => v ∈ x)).card * ((M.biUnion id).filter (fun x => v ∈ x)).card := by
-    have h_card_biUnion : ((J \ M.biUnion id) ×ˢ M.biUnion id \ coveredUC J M ω) ⊆ Finset.biUnion ((J.biUnion id) \ selVerts J M ω) (fun v => ((J \ M.biUnion id).filter (fun x => v ∈ x)) ×ˢ ((M.biUnion id).filter (fun x => v ∈ x))) := by
-      intro x hx; simp_all +decide ;
-      obtain ⟨ v, hv ⟩ := Finset.nonempty_iff_ne_empty.2 ( show x.1 ∩ x.2 ≠ ∅ from by
-                                                            exact Finset.Nonempty.ne_empty ( by have := ‹Intersecting J› x.1 hx.1.1.1 x.2 ( by obtain ⟨ a, ha, ha' ⟩ := hx.1.2; exact Finset.mem_of_subset ( matched_subset J M hM ) ( Finset.mem_biUnion.2 ⟨ a, ha, ha' ⟩ ) ) ; aesop ) );
-      refine' ⟨ v, ⟨ ⟨ x.1, hx.1.1.1, Finset.mem_of_mem_inter_left hv ⟩, _ ⟩, Finset.mem_of_mem_inter_left hv, Finset.mem_of_mem_inter_right hv ⟩;
-      contrapose! hx; unfold coveredUC at *; aesop;
-    exact le_trans ( Finset.card_le_card h_card_biUnion ) ( Finset.card_biUnion_le.trans ( Finset.sum_le_sum fun _ _ => by rw [ Finset.card_product ] ) );
-  -- For each $v \in J.biUnion id \ selVerts J M ω$, we have $(J \ M.biUnion id).filter (fun x => v ∈ x)).card * ((M.biUnion id).filter (fun x => v ∈ x)).card ≤ 2 * (block J v ∩ (J \ M.biUnion id)).card$.
-  have h_card_filter : ∀ v ∈ (J.biUnion id) \ selVerts J M ω, ((J \ M.biUnion id).filter (fun x => v ∈ x)).card * ((M.biUnion id).filter (fun x => v ∈ x)).card ≤ 2 * (block J v ∩ (J \ M.biUnion id)).card := by
-    intro v hv
-    have h_card_filter : ((J \ M.biUnion id).filter (fun x => v ∈ x)).card + ((M.biUnion id).filter (fun x => v ∈ x)).card ≤ 3 := by
-      rw [ ← Finset.card_union_of_disjoint ];
-      · refine' le_trans ( Finset.card_le_card _ ) ( hdeg v );
-        simp +contextual [ Finset.subset_iff ];
-        rintro x ( hx | hx ) <;> simp_all +decide [ Finset.mem_biUnion ];
-        exact matched_subset J M hM ( Finset.mem_biUnion.mpr ⟨ _, hx.1.choose_spec.1, hx.1.choose_spec.2 ⟩ );
-      · simp +contextual [ Finset.disjoint_left ];
-    have h_card_filter : (block J v ∩ (J \ M.biUnion id)).card = ((J \ M.biUnion id).filter (fun x => v ∈ x)).card := by
-      congr 1 with x ; simp +decide [ block ];
-      tauto;
-    rcases n : Finset.card ( Finset.filter ( fun x => v ∈ x ) ( J \ M.biUnion id ) ) with ( _ | _ | _ | _ | n ) <;> rcases n' : Finset.card ( Finset.filter ( fun x => v ∈ x ) ( M.biUnion id ) ) with ( _ | _ | _ | _ | n' ) <;> simp_all +arith +decide only;
-  rw [ ← Finset.card_sdiff_add_card_inter ];
-  rw [ add_comm ];
-  refine' add_le_add _ _;
-  any_goals exact coveredUC J M ω;
-  · exact Finset.card_le_card fun x hx => by aesop;
-  · exact h_card_biUnion.trans ( by rw [ Finset.mul_sum _ _ _ ] ; exact Finset.sum_le_sum h_card_filter )
-
-/-
-Regrouping: `|coveredUC| = ∑_{p ∈ C} g(p)`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma coveredUC_regroup (J : Finset (Finset V)) (M : Finset (Finset (Finset V)))
-    (ω : Finset (Finset V) → V) :
-    (coveredUC J M ω).card = ∑ p ∈ M.biUnion id, gCount J M ω p := by
-  simp +decide only [coveredUC, Finset.card_filter];
-  rw [ Finset.sum_product ];
-  rw [ Finset.sum_comm, Finset.sum_congr rfl ] ; aesop
-
-/-
-For each point `p ∈ C`, `g(p) ≤ |support(linkGraph p)|`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma gCount_le_support (J : Finset (Finset V)) (hdeg : ∀ v, edgeDeg J v ≤ 3)
-    (M : Finset (Finset (Finset V))) (hM : IsMatching J M)
-    (ω : Finset (Finset V) → V)
-    (hωmem : ∀ s ∈ (J \ M.biUnion id).powersetCard 2, ∀ x ∈ s, ω s ∈ x)
-    {p : Finset V} (hp : p ∈ M.biUnion id) :
-    gCount J M ω p ≤ ((linkGraph J M ω p).biUnion id).card := by
-  refine Finset.card_mono ?_;
-  intro x hx
-  obtain ⟨v, hv_sel, hv_x, hv_p⟩ := Finset.mem_filter.mp hx |>.2
-  have hv_block : block J v = insert p (Classical.choose (Finset.mem_image.mp hv_sel)) := by
-    have hv_block : block J v ⊇ insert p (Classical.choose (Finset.mem_image.mp hv_sel)) := by
-      grind +locals;
-    have hv_block_card : (block J v).card ≤ 3 := by
-      exact hdeg v;
-    have hv_block_card_eq : (insert p (Classical.choose (Finset.mem_image.mp hv_sel))).card = 3 := by
-      grind +suggestions;
-    rw [ Finset.eq_of_subset_of_card_le hv_block ( by linarith ) ];
-  refine' Finset.mem_biUnion.mpr ⟨ Classical.choose ( Finset.mem_image.mp hv_sel ), _, _ ⟩ <;> simp_all +decide [ Finset.ext_iff ];
-  · simp_all +decide [ Finset.mem_powersetCard, linkGraph ];
-    grind;
-  · grind +locals
-
-/-
-Edges of a link graph are `2`-subsets of `U`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma linkGraph_edges (J : Finset (Finset V)) (M : Finset (Finset (Finset V)))
-    (ω : Finset (Finset V) → V) (p : Finset V) :
-    ∀ e ∈ linkGraph J M ω p, e.card = 2 ∧ e ⊆ (J \ M.biUnion id) := by
-  intro e he; rw [ linkGraph ] at he; rw [ Finset.mem_filter ] at he; rw [ Finset.mem_powersetCard ] at he; aesop;
-
-/-
-Distinct colours give edge-disjoint link graphs (for matched points `p, p'`).
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma linkGraph_disjoint (J : Finset (Finset V)) (M : Finset (Finset (Finset V)))
-    (ω : Finset (Finset V) → V) {p p' : Finset V}
-    (hpC : p ∈ M.biUnion id) (hp'C : p' ∈ M.biUnion id) (h : p ≠ p') :
-    Disjoint (linkGraph J M ω p) (linkGraph J M ω p') := by
-  refine Finset.disjoint_left.mpr ?_;
-  intro e he he'; simp_all +decide ;
-  have := Finset.mem_filter.mp he; have := Finset.mem_filter.mp he'; simp_all +decide [ Finset.subset_iff, Finset.ext_iff ] ;
-  grind +splitImp
-
-/-
-**Cross-intersecting (maximality).** Two link edges of different colours within a
-matched triple cannot be vertex-disjoint.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma linkGraph_cross (J : Finset (Finset V))
-    (M : Finset (Finset (Finset V))) (hM : IsMatching J M)
-    (hMmax : ∀ M', IsMatching J M' → M'.card ≤ M.card)
-    (ω : Finset (Finset V) → V)
-    {S : Finset (Finset V)} (hS : S ∈ M) {p p' : Finset V}
-    (hp : p ∈ S) (hp' : p' ∈ S) (hpp' : p ≠ p')
-    {e f : Finset (Finset V)}
-    (he : e ∈ linkGraph J M ω p) (hf : f ∈ linkGraph J M ω p') :
-    (e ∩ f).Nonempty := by
-  contrapose! hMmax;
-  refine' ⟨ Insert.insert ( { p } ∪ e ) ( Insert.insert ( { p' } ∪ f ) ( M.erase S ) ), _, _ ⟩ <;> simp_all +decide [ IsMatching ];
-  · refine' ⟨ _, _, _, _ ⟩;
-    · unfold linkGraph at he hf; simp_all +decide [ IsGoodTriple ] ;
-      grind +suggestions;
-    · refine' ⟨ _, _ ⟩;
-      · simp_all +decide [ Finset.disjoint_left, Finset.ext_iff ];
-        intro x hx; have := Finset.mem_powersetCard.mp ( Finset.mem_filter.mp he |>.1 ) ; have := Finset.mem_powersetCard.mp ( Finset.mem_filter.mp hf |>.1 ) ; simp_all +decide [ Finset.subset_iff ] ;
-        grind;
-      · intro a ha₁ ha₂ ha₃; have := hM.2 _ hS _ ha₂; simp_all +decide [ Finset.disjoint_left ] ;
-        grind +locals;
-    · refine' ⟨ _, _ ⟩;
-      · intro h; simp_all +decide [ Finset.disjoint_left, Finset.ext_iff ] ;
-        refine' ⟨ _, _, _ ⟩ <;> contrapose! hMmax <;> simp_all +decide [ linkGraph ];
-        · grind;
-        · grind;
-        · exact ⟨ _, hMmax.choose_spec.2, hMmax.choose_spec.1 ⟩;
-      · intro a ha₁ ha₂ ha₃; have := hM.2 _ hS _ ha₂; simp_all +decide [ Finset.disjoint_left ] ;
-        refine' ⟨ this ( Ne.symm ha₁ ) hp', _ ⟩;
-        intro x hx₁ hx₂; have := Finset.mem_sdiff.mp ( Finset.mem_powersetCard.mp ( Finset.mem_filter.mp hf |>.1 ) |>.1 hx₁ ) ; simp_all +decide ;
-    · intro T hTS hTM; have := hM.2 _ hTM _ hS hTS; simp_all +decide [ Finset.disjoint_left ] ;
-      simp_all +decide [ linkGraph ];
-      grind;
-  · simp_all +decide [ Finset.subset_iff, linkGraph ];
-    grind
-
-/-
-Per matched triple, the colour-support sum is `≤ K` (link graphs + `lemma2`).
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma per_triple_bound (J : Finset (Finset V))
-    (hdeg : ∀ v, edgeDeg J v ≤ 3)
-    (M : Finset (Finset (Finset V))) (hM : IsMatching J M)
-    (hMmax : ∀ M', IsMatching J M' → M'.card ≤ M.card)
-    (ω : Finset (Finset V) → V)
-    (hωmem : ∀ s ∈ (J \ M.biUnion id).powersetCard 2, ∀ x ∈ s, ω s ∈ x)
-    {S : Finset (Finset V)} (hS : S ∈ M) :
-    ∑ p ∈ S, gCount J M ω p ≤ max 12 ((J \ M.biUnion id).card + 4) := by
-  rcases hM.1 S hS with ⟨ hS₁, hS₂ ⟩;
-  rcases Finset.card_eq_three.mp hS₁ with ⟨ a, b, c, hab, hbc, hac ⟩;
-  have h_sum_le_K : (gCount J M ω a) + (gCount J M ω b) + (gCount J M ω c) ≤ max 12 ((J \ M.biUnion id).card + 4) := by
-    refine' le_trans _ ( lemma2 ( J \ M.biUnion id ) ( linkGraph J M ω a ) ( linkGraph J M ω b ) ( linkGraph J M ω c ) _ _ _ _ _ _ _ _ _ );
-    any_goals intro e he f hf; exact linkGraph_cross J M hM hMmax ω hS (by simp +decide [ hac ] ) (by simp +decide [ hac ] ) (by tauto) he hf;
-    any_goals exact linkGraph_edges J M ω _;
-    · gcongr;
-      · apply gCount_le_support J hdeg M hM ω hωmem;
-        exact Finset.mem_biUnion.mpr ⟨ S, hS, by simp +decide [ hac ] ⟩;
-      · apply gCount_le_support J hdeg M hM ω hωmem;
-        exact Finset.mem_biUnion.mpr ⟨ S, hS, by simp +decide [ hac ] ⟩;
-      · apply gCount_le_support J hdeg M hM ω hωmem;
-        exact Finset.mem_biUnion.mpr ⟨ S, hS, by simp +decide [ hac ] ⟩;
-    · apply linkGraph_disjoint;
-      · exact Finset.mem_biUnion.mpr ⟨ S, hS, by simp +decide [ hac ] ⟩;
-      · exact Finset.mem_biUnion.mpr ⟨ S, hS, by simp +decide [ hac ] ⟩;
-      · exact hab;
-    · apply linkGraph_disjoint;
-      · exact Finset.mem_biUnion.mpr ⟨ S, hS, by simp +decide [ hac ] ⟩;
-      · exact Finset.mem_biUnion.mpr ⟨ S, hS, by simp +decide [ hac ] ⟩;
-      · exact hbc;
-    · apply linkGraph_disjoint;
-      · exact Finset.mem_biUnion.mpr ⟨ S, hS, by simp +decide [ hac ] ⟩;
-      · exact Finset.mem_biUnion.mpr ⟨ S, hS, by simp +decide [ hac ] ⟩;
-      · tauto;
-  grind
-
-/-
-`S ≤ t K`: covered `U`–`C` pairs are at most `t · K`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma S_bound (J : Finset (Finset V))
-    (hdeg : ∀ v, edgeDeg J v ≤ 3)
-    (M : Finset (Finset (Finset V))) (hM : IsMatching J M)
-    (hMmax : ∀ M', IsMatching J M' → M'.card ≤ M.card)
-    (ω : Finset (Finset V) → V)
-    (hωmem : ∀ s ∈ (J \ M.biUnion id).powersetCard 2, ∀ x ∈ s, ω s ∈ x) :
-    (coveredUC J M ω).card ≤ M.card * max 12 ((J \ M.biUnion id).card + 4) := by
-  rw [ coveredUC_regroup ];
-  rw [ Finset.sum_biUnion ];
-  · have hsum :
-        (∑ x ∈ M, ∑ p ∈ x, gCount J M ω p) ≤
-          ∑ _x ∈ M, max 12 ((J \ M.biUnion id).card + 4) :=
-      Finset.sum_le_sum (fun _ hx ↦ per_triple_bound J hdeg M hM hMmax ω hωmem hx)
-    simpa [nsmul_eq_mul] using hsum
-  · exact fun x hx y hy hxy => hM.2 x hx y hy hxy
-
-/-
-**Equation (4).** The core counting inequality obtained from a maximum matching
-via the link graphs and `lemma2`.  Here `t = |M|`, `u = |U|`, and
-`K = max 12 (u + 4)`; the inequality is the cleared-denominators form of
-`u r ≥ u(u-1) + (3tu - tK)/2`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma eq4_nat (r : ℕ) (J : Finset (Finset V)) (huni : IsUniform r J)
-    (hint : Intersecting J) (hdeg : ∀ v, edgeDeg J v ≤ 3)
-    (M : Finset (Finset (Finset V))) (hM : IsMatching J M)
-    (hMmax : ∀ M', IsMatching J M' → M'.card ≤ M.card)
-    (hu : 0 < (J \ M.biUnion id).card) :
-    2 * (J \ M.biUnion id).card * ((J \ M.biUnion id).card - 1)
-        + 3 * M.card * (J \ M.biUnion id).card
-      ≤ 2 * (J \ M.biUnion id).card * r
-        + M.card * max 12 ((J \ M.biUnion id).card + 4) := by
-  obtain ⟨ω, hωmem, hωinj⟩ := exists_witness J ‹_› ‹_› M ‹_› ‹_› hu;
-  have hsplit : ∑ v ∈ J.biUnion id, (block J v ∩ (J \ M.biUnion id)).card = ∑ v ∈ selVerts J M ω, (block J v ∩ (J \ M.biUnion id)).card + ∑ v ∈ J.biUnion id \ selVerts J M ω, (block J v ∩ (J \ M.biUnion id)).card := by
-    rw [ add_comm, Finset.sum_sdiff <| show selVerts J M ω ⊆ J.biUnion id from ?_ ];
-    intro v hv; obtain ⟨ s, hs, rfl ⟩ := Finset.mem_image.mp hv; specialize hωmem s hs; simp_all +decide [ Finset.subset_iff ] ;
-    exact Exists.elim ( Finset.card_pos.mp ( by linarith ) ) fun x hx => ⟨ x, hs.1 hx |>.1, hωmem x hx ⟩;
-  have := unsel_lower J ‹_› ‹_› M ‹_› ω; simp_all +decide [ Finset.card_product ] ;
-  have := S_bound J hdeg M hM hMmax ω; simp_all +decide ;
-  have := card_matched J M hM; simp_all +decide [ mul_comm, mul_assoc ] ;
-  linarith [ incid_total r J huni M, witness_lower J M ω ( fun s hs x hx => hωmem s ( Finset.mem_powersetCard.mp hs |>.1 ) ( Finset.mem_powersetCard.mp hs |>.2 ) x hx ) hωinj ]
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-/-- **Lemma 4.** An `r`-uniform intersecting hypergraph `J` of maximum degree `≤ 3`
-with `q` edges satisfies `4 τ(J) ≤ q + r + 4`. -/
-lemma lemma4 (r : ℕ) (J : Finset (Finset V)) (huni : IsUniform r J)
-    (hint : Intersecting J) (hdeg : ∀ v, edgeDeg J v ≤ 3) :
-    4 * coverNum J ≤ J.card + r + 4 := by
-  obtain ⟨M, hM, hMmax⟩ := exists_max_matching J
-  have hq := matching_q J M hM
-  have hcov := matching_cover J hint M hM
-  have hl1 := lemma1 r J huni hint hdeg
-  set t := M.card with ht
-  set u := (J \ M.biUnion id).card with hudef
-  -- hq : J.card = 3*t + u ; hcov : coverNum J ≤ t + (u+1)/2 ; hl1 : J.card ≤ 2r+1
-  rcases Nat.eq_zero_or_pos u with hu0 | hupos
-  · omega
-  · have heq4 := eq4_nat r J huni hint hdeg M hM hMmax hupos
-    rw [← ht, ← hudef] at heq4
-    have h5 := lemma3 u hupos t ((u : ℤ) + t - r) (max 12 ((u : ℤ) + 4)) rfl
-      (by omega)
-      (by
-        have h : ((2 * u * (u - 1) + 3 * t * u : ℕ) : ℤ)
-            ≤ ((2 * u * r + t * max 12 (u + 4) : ℕ) : ℤ) := by exact_mod_cast heq4
-        push_cast [Nat.cast_sub (show 1 ≤ u by omega)] at h
-        nlinarith [h])
-    omega
-
-/- ## The peeling reduction (Key Lemma) -/
-
-/-
-**Key Lemma.** For every `r`-uniform intersecting hypergraph `H`,
-`4 τ(H) ≤ |E(H)| + r + 4`.
-
-Proved by induction on the number of edges: if some vertex has degree `≥ 4`, peel
-it off; otherwise the maximum degree is `≤ 3` and `lemma4` applies.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
@@ -6517,32 +5712,11 @@ set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-/-- **Theorem 1.** Every `r`-uniform intersecting hypergraph `H` with cover number
-`r` has at least `3r − 4` edges (stated as `3 * r ≤ |E(H)| + 4`).
-
-The hypothesis `hr : 0 < r` is kept to match the paper's statement ("for every
-positive integer `r`"); the proof does not actually need it. -/
-theorem theorem1 (r : ℕ) (hr : 0 < r) (H : Finset (Finset V))
-    (huni : IsUniform r H) (hint : Intersecting H) (hcover : coverNum H = r) :
-    3 * r ≤ H.card + 4 := by
-  have hkey := keyLemma r H huni hint
-  rw [hcover] at hkey
-  omega
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-/-- **Theorem 1**, in the form `g(r) ≥ 3r − 4` using truncated subtraction.
-
-The hypothesis `hr : 0 < r` is kept to match the paper's statement; it is not
-needed by the proof. -/
-theorem theorem1' (r : ℕ) (hr : 0 < r) (H : Finset (Finset V))
-    (huni : IsUniform r H) (hint : Intersecting H) (hcover : coverNum H = r) :
-    3 * r - 4 ≤ H.card := by
-  have := theorem1 r hr H huni hint hcover
-  omega
-/- ## The black-box input: Corollary 1 (Kahn's small-codegree theorem) -/
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
@@ -6779,39 +5953,6 @@ set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-/-- `KahnTheorem` implies the actual-degree rank-`4` corollary. -/
-theorem kahnDegreeCorollary_of_kahnTheorem
-    (kahn : KahnTheorem.{u}) : KahnDegreeCorollary.{u} := by
-  intro γ hγ
-  obtain ⟨δ, hδ, D₀, hD₀⟩ := kahn 4 (by norm_num) γ hγ
-  refine ⟨max D₀ (⌈1 / δ⌉₊ + 1), ?_⟩
-  intro D hD α _ ι _ W B _ hB4 hdeg hcodeg
-  have hDD₀ : D₀ ≤ D := le_trans (le_max_left _ _) hD
-  have hDceil : (⌈1 / δ⌉₊ : ℝ) ≤ (D : ℝ) := by
-    exact_mod_cast le_trans (Nat.le_add_right _ 1) (le_trans (le_max_right _ _) hD)
-  have hδD : 1 ≤ δ * (D : ℝ) := by
-    nlinarith [Nat.le_ceil (1 / δ), mul_div_cancel₀ 1 hδ.ne']
-  obtain ⟨k, col, hk, hcol, hproper⟩ :=
-    hD₀ D hDD₀ W B
-      (fun w hw => (hB4 w hw).le)
-      hdeg
-      (fun p q hpq =>
-        le_trans (Nat.cast_le.mpr (hcodeg p q hpq)) (by norm_num; exact hδD))
-  obtain ⟨M, hMsub, hMdisj, hMcard⟩ :=
-    kahn_pigeonhole_matching W B k col hcol hproper
-  refine ⟨M, hMsub, hMdisj, ?_⟩
-  exact hMcard.trans
-    (mul_le_mul_of_nonneg_right hk (Nat.cast_nonneg M.card))
-
-/- ## The peeling reduction for degree `≥ 5` -/
-
-/-
-**The degree-`5` peeling reduction (equation (6)).**  Starting from an
-`r`-uniform intersecting hypergraph `H`, repeatedly remove all edges through a
-vertex of current degree at least `5`.  This produces a subfamily `J ⊆ H` of
-maximum degree `≤ 4`, together with a count `k` of peeled vertices, with
-`|E(J)| + 5k ≤ |E(H)|` and `τ(H) ≤ k + τ(J)`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
@@ -7374,40 +6515,14 @@ set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma tau_real_arith (τ m4 w q r ε : ℝ) (hq : 0 < q)
-    (hτ : τ ≤ q / 2 - m4 + 1 / 2)
-    (hm : 3 * w - ε * q * q ≤ q * m4)
-    (hw : 2 * q * (q - 1) ≤ 4 * w + 5 * q * r) :
-    τ ≤ 15 * r / 4 - q + ε * q + 2 := by
-  nlinarith [ mul_pos hq hq ]
-
-/-
-Casting helper for the cover bound `τ ≤ q/2 − m + 1/2`.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma tau_cast (c m q : ℕ) (h : c ≤ m + (q - 4 * m + 1) / 2) (h2 : 4 * m ≤ q) :
-    (c : ℝ) ≤ (q : ℝ) / 2 - (m : ℝ) + 1 / 2 := by
-  field_simp;
-  norm_cast;
-  rw [ Int.subNatNat_eq_coe ] ; omega
-
-/-
-Casting helper: clearing the denominator in the Kahn matching bound.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-lemma kahn_mul (w q ε a : ℝ) (hq : 0 < q) (h : 3 * w / q - ε * q ≤ a) :
-    3 * w - ε * q * q ≤ q * a := by
-  nlinarith [ mul_div_cancel₀ ( 3 * w ) hq.ne' ]
-
-/-
-Casting helper: `2·C(q,2) = q(q−1)` turns equation (10) into real form.
--/
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
@@ -7546,41 +6661,6 @@ set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-/-- **The large-`q` cover bound.**  For every `ε > 0` there is a threshold `n₀`
-so that any `r`-uniform intersecting hypergraph `J` of maximum degree `≤ 4` with
-at least `n₀` edges satisfies `τ(J) ≤ 15r/4 − q + ε q + 2`. -/
-lemma tau_largeQ (kahn : KahnCorollary.{u}) (ε : ℝ) (hε : 0 < ε) :
-    ∃ n₀ : ℕ, ∀ (r : ℕ) {V : Type u} [DecidableEq V] (J : Finset (Finset V)),
-      IsUniform r J → Intersecting J → (∀ v, edgeDeg J v ≤ 4) → n₀ ≤ J.card →
-      (coverNum J : ℝ) ≤ 15 * (r : ℝ) / 4 - (J.card : ℝ) + ε * (J.card : ℝ) + 2 := by
-  obtain ⟨n₀, hn₀⟩ := kahn ε hε
-  refine ⟨max n₀ 1, ?_⟩
-  intro r V _ J hJ₁ hJ₂ hJ₃ hJ₄
-  have hq1 : 1 ≤ J.card := le_trans (le_max_right n₀ 1) hJ₄
-  have hqn₀ : n₀ ≤ J.card := le_trans (le_max_left n₀ 1) hJ₄
-  obtain ⟨W', hW'sub, hW'codeg, hW'count⟩ := Qlin_exists r J hJ₁ hJ₂ hJ₃
-  have hBsub : ∀ v ∈ W', block J v ⊆ J := fun v _ => Finset.filter_subset _ _
-  have hBcard : ∀ v ∈ W', (block J v).card = 4 := by
-    intro v hv
-    have hv4 := hW'sub hv
-    simp only [deg4Verts, Finset.mem_filter] at hv4
-    rw [← edgeDeg_eq_block_card]; exact hv4.2
-  obtain ⟨M, hMsub, hMdisj, hMbound⟩ :=
-    hn₀ J.card hqn₀ (α := Finset V) (ι := V) (ground := J) (W := W') (B := block J)
-      rfl hBsub hBcard hW'codeg
-  have hMblockcard : ∀ v ∈ M, (block J v).card = 4 := fun v hv => hBcard v (hMsub hv)
-  have hMblocksub : ∀ v ∈ M, block J v ⊆ J := fun v hv => hBsub v (hMsub hv)
-  have hcover := matching_cover4 J hJ₂ M hMblockcard hMdisj
-  have hmatched := matched_blocks_card J M hMblockcard hMblocksub hMdisj
-  have hqpos : (0 : ℝ) < (J.card : ℝ) := by exact_mod_cast hq1
-  have hτ : (coverNum J : ℝ) ≤ (J.card : ℝ) / 2 - (M.card : ℝ) + 1 / 2 :=
-    tau_cast _ _ _ hcover hmatched
-  have hm : 3 * (W'.card : ℝ) - ε * (J.card : ℝ) * (J.card : ℝ) ≤ (J.card : ℝ) * (M.card : ℝ) :=
-    kahn_mul _ _ _ _ hqpos hMbound
-  have hwineq : 2 * (J.card : ℝ) * ((J.card : ℝ) - 1)
-      ≤ 4 * (W'.card : ℝ) + 5 * (J.card : ℝ) * (r : ℝ) :=
-    choose_cast _ _ _ hq1 hW'count
-  exact tau_real_arith _ _ _ _ _ _ hqpos hτ hm hwineq
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
@@ -7805,72 +6885,21 @@ set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-/-- **Theorem 1 (i).**  For every positive integer `r`, every `r`-uniform
-intersecting hypergraph `H` with cover number `r` has `g(r) ≥ 3r − 4` edges. -/
-theorem theorem1_i (r : ℕ) (hr : 0 < r) {V : Type u} [DecidableEq V]
-    (H : Finset (Finset V))
-    (huni : IsUniform r H) (hint : Intersecting H) (hcover : coverNum H = r) :
-    3 * r - 4 ≤ H.card :=
-  theorem1' r hr H huni hint hcover
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-/-- **Theorem 1 (ii).**  For every `ε > 0` there is `r₀` such that, for every
-`r ≥ r₀`, every `r`-uniform intersecting hypergraph `H` with cover number `r`
-has `g(r) ≥ ((41 - √19)/12 − ε) r` edges. -/
-theorem theorem1_ii (kahn : KahnTheorem.{u}) :
-    ∀ ε : ℝ, 0 < ε → ∃ r₀ : ℕ, ∀ (r : ℕ), r₀ ≤ r →
-      ∀ {V : Type u} [DecidableEq V] (H : Finset (Finset V)),
-        IsUniform r H → Intersecting H → coverNum H = r →
-        ((41 - Real.sqrt 19) / 12 - ε) * (r : ℝ) ≤ (H.card : ℝ) := by
-  simpa [asymptoticConstant] using
-    theorem3 (kahnDegreeCorollary_of_kahnTheorem kahn)
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-/-- **Theorem 1.**  Both parts (i) and (ii) together, given Kahn's theorem as a
-black box. -/
-theorem theorem1_full (kahn : KahnTheorem.{u}) :
-    (∀ (r : ℕ), 0 < r → ∀ {V : Type u} [DecidableEq V] (H : Finset (Finset V)),
-        IsUniform r H → Intersecting H → coverNum H = r → 3 * r - 4 ≤ H.card)
-    ∧
-    (∀ ε : ℝ, 0 < ε → ∃ r₀ : ℕ, ∀ (r : ℕ), r₀ ≤ r →
-        ∀ {V : Type u} [DecidableEq V] (H : Finset (Finset V)),
-          IsUniform r H → Intersecting H → coverNum H = r →
-          ((41 - Real.sqrt 19) / 12 - ε) * (r : ℝ) ≤ (H.card : ℝ)) :=
-  ⟨fun r hr _ _ H huni hint hcov => theorem1_i r hr H huni hint hcov,
-   theorem1_ii kahn⟩
 
 set_option maxHeartbeats 8000000 in
 set_option maxRecDepth 4000 in
 set_option synthInstance.maxHeartbeats 20000 in
 set_option synthInstance.maxSize 128 in
-/-- **Corollary.**  Since `(41 - √19)/12 > 3`, part (ii) implies `g(r) > 3r`
-for all sufficiently large `r`: there is `r₀` such that, for every `r ≥ r₀`,
-every `r`-uniform intersecting hypergraph `H` with cover number `r` has more
-than `3r` edges.  This crosses the threshold `g(r) < 3r` that Erdős explicitly
-noted was unresolved. -/
-theorem corollary_gt_3r (kahn : KahnTheorem.{u}) :
-    ∃ r₀ : ℕ, ∀ (r : ℕ), r₀ ≤ r →
-      ∀ {V : Type u} [DecidableEq V] (H : Finset (Finset V)),
-        IsUniform r H → Intersecting H → coverNum H = r →
-        3 * r < H.card := by
-  obtain ⟨r₀, h⟩ := theorem1_ii kahn (1 / 100) (by norm_num)
-  refine ⟨max r₀ 1, ?_⟩
-  intro r hr V _ H huni hint hcov
-  have hr₀ : r₀ ≤ r := le_trans (le_max_left _ _) hr
-  have hr1 : 1 ≤ r := le_trans (le_max_right _ _) hr
-  have hb := h r hr₀ H huni hint hcov
-  have hreal : (3 : ℝ) * (r : ℝ) < (H.card : ℝ) := by
-    have hs0 : 0 ≤ Real.sqrt 19 := Real.sqrt_nonneg _
-    have hs2 : (Real.sqrt 19) ^ 2 = (19 : ℝ) := sqrt19_sq
-    have hrpos : (1 : ℝ) ≤ (r : ℝ) := by exact_mod_cast hr1
-    nlinarith
-  exact_mod_cast hreal
 
 end ErdosLovasz
 namespace ErdosLovasz
