@@ -37,8 +37,7 @@ lemma popular_extract {ι : Type*} [Fintype ι] [DecidableEq ι] (F : ι → ℝ
   classical
   let H : Finset ι := Finset.univ.filter (fun i => M * η / 2 ≤ F i)
   refine ⟨H, ?_, fun i hi => (Finset.mem_filter.mp hi).2⟩
-  have hsplit : ∑ i : ι, F i = ∑ i ∈ H, F i + ∑ i ∈ Finset.univ \ H, F i := by
-    rw [add_comm, Finset.sum_sdiff (Finset.subset_univ H)]
+  have hsplit : ∑ i : ι, F i = ∑ i ∈ H, F i + ∑ i ∈ Finset.univ \ H, F i := by simp
   have hH_le : ∑ i ∈ H, F i ≤ (H.card : ℝ) * M := by
     calc ∑ i ∈ H, F i ≤ ∑ _i ∈ H, M := Finset.sum_le_sum fun i _ => hFM i
       _ = (H.card : ℝ) * M := by simp
@@ -46,16 +45,13 @@ lemma popular_extract {ι : Type*} [Fintype ι] [DecidableEq ι] (F : ι → ℝ
     calc ∑ i ∈ Finset.univ \ H, F i
         ≤ ∑ _i ∈ Finset.univ \ H, (M * η / 2) := by
           refine Finset.sum_le_sum fun i hi => ?_
-          have hnot : ¬ (M * η / 2 ≤ F i) := by
-            intro hge
-            exact (Finset.mem_sdiff.mp hi).2 (Finset.mem_filter.mpr ⟨Finset.mem_univ i, hge⟩)
+          have hnot : ¬ (M * η / 2 ≤ F i) := by grind
           linarith
       _ = ((Finset.univ \ H).card : ℝ) * (M * η / 2) := by simp
       _ ≤ (Fintype.card ι : ℝ) * (M * η / 2) := by
           refine mul_le_mul_of_nonneg_right ?_ (by positivity)
           exact_mod_cast (Finset.card_le_card (Finset.subset_univ _)).trans_eq (Finset.card_univ)
-  have htot : (Fintype.card ι : ℝ) * M * η ≤ (H.card : ℝ) * M + (Fintype.card ι : ℝ) * (M * η / 2) := by
-    linarith [hsum, hsplit, hH_le, hHc_le]
+  have htot : (Fintype.card ι : ℝ) * M * η ≤ (H.card : ℝ) * M + (Fintype.card ι : ℝ) * (M * η / 2) := by grind
   have hmul : ((Fintype.card ι : ℝ) * η / 2) * M ≤ (H.card : ℝ) * M := by linarith
   exact le_of_mul_le_mul_right hmul hM
 
