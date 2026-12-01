@@ -29,40 +29,11 @@ theorem OMA.solution : OMA.R_riemannZeta_simple_prop_lt_R2.H1 := by
         exact_mod_cast hT₀ T hT
       have hbound : (a : ℝ) / (b : ℝ) - (Ns riemannZeta T (2 * T) : ℝ) /
           (N riemannZeta T (2 * T) : ℝ) ≤ 1 / (j : ℝ) := by
-        have hpos : (0 : ℝ) < (j : ℝ) * (b : ℝ) * (N riemannZeta T (2 * T) : ℝ) := by positivity
-        have heq : ((a : ℝ) / (b : ℝ) - (Ns riemannZeta T (2 * T) : ℝ) /
-            (N riemannZeta T (2 * T) : ℝ) - 1 / (j : ℝ)) *
-            ((j : ℝ) * (b : ℝ) * (N riemannZeta T (2 * T) : ℝ)) =
-            (j : ℝ) * (a : ℝ) * (N riemannZeta T (2 * T) : ℝ) -
-              ((j : ℝ) * (b : ℝ) * (Ns riemannZeta T (2 * T) : ℝ) +
-                (b : ℝ) * (N riemannZeta T (2 * T) : ℝ)) := by
-          field_simp
-          ring
-        have key : ((a : ℝ) / (b : ℝ) - (Ns riemannZeta T (2 * T) : ℝ) /
-            (N riemannZeta T (2 * T) : ℝ) - 1 / (j : ℝ)) *
-            ((j : ℝ) * (b : ℝ) * (N riemannZeta T (2 * T) : ℝ)) ≤ 0 := by
-          rw [heq]
-          linarith
-        have hle : (a : ℝ) / (b : ℝ) - (Ns riemannZeta T (2 * T) : ℝ) /
-            (N riemannZeta T (2 * T) : ℝ) - 1 / (j : ℝ) ≤ 0 := by
-          by_contra hc
-          have hcpos : (0 : ℝ) < (a : ℝ) / (b : ℝ) - (Ns riemannZeta T (2 * T) : ℝ) /
-              (N riemannZeta T (2 * T) : ℝ) - 1 / (j : ℝ) := not_le.mp hc
-          have hprod : (0 : ℝ) < ((a : ℝ) / (b : ℝ) - (Ns riemannZeta T (2 * T) : ℝ) /
-              (N riemannZeta T (2 * T) : ℝ) - 1 / (j : ℝ)) *
-              ((j : ℝ) * (b : ℝ) * (N riemannZeta T (2 * T) : ℝ)) := mul_pos hcpos hpos
-          linarith
-        linarith
-      have hnonneg : (0 : ℝ) ≤ max 0 ((a : ℝ) / (b : ℝ) - (Ns riemannZeta T (2 * T) : ℝ) /
-          (N riemannZeta T (2 * T) : ℝ)) := le_max_left _ _
-      have hle : max 0 ((a : ℝ) / (b : ℝ) - (Ns riemannZeta T (2 * T) : ℝ) /
-          (N riemannZeta T (2 * T) : ℝ)) ≤ 1 / (j : ℝ) := by
-        apply max_le
-        · positivity
-        · exact hbound
-      simp only [Pi.one_apply, norm_one, mul_one]
-      rw [Real.norm_eq_abs, abs_of_nonneg hnonneg]
-      linarith
+        field_simp
+        linarith only [hcast]
+      simp only [Pi.one_apply, norm_one, mul_one, Real.norm_eq_abs]
+      rw [abs_of_nonneg (le_max_left (0 : ℝ) _)]
+      exact max_le hε.le (hbound.trans hjlt.le)
   · intro T _hTpos
     dsimp only
     by_cases hN : N riemannZeta T (2 * T) = 0
@@ -73,17 +44,5 @@ theorem OMA.solution : OMA.R_riemannZeta_simple_prop_lt_R2.H1 := by
     · rw [if_neg hN]
       have hnR : (0 : ℝ) < (N riemannZeta T (2 * T) : ℝ) := by
         exact_mod_cast Nat.pos_of_ne_zero hN
-      have h1 : (a : ℝ) / (b : ℝ) - max 0 ((a : ℝ) / (b : ℝ) -
-          (Ns riemannZeta T (2 * T) : ℝ) / (N riemannZeta T (2 * T) : ℝ)) ≤
-          (Ns riemannZeta T (2 * T) : ℝ) / (N riemannZeta T (2 * T) : ℝ) := by
-        have h2 : (a : ℝ) / (b : ℝ) - (Ns riemannZeta T (2 * T) : ℝ) /
-            (N riemannZeta T (2 * T) : ℝ) ≤ max 0 ((a : ℝ) / (b : ℝ) -
-              (Ns riemannZeta T (2 * T) : ℝ) / (N riemannZeta T (2 * T) : ℝ)) := le_max_right _ _
-        linarith
-      calc ((a : ℝ) / (b : ℝ) - max 0 ((a : ℝ) / (b : ℝ) -
-            (Ns riemannZeta T (2 * T) : ℝ) / (N riemannZeta T (2 * T) : ℝ))) *
-            (N riemannZeta T (2 * T) : ℝ) ≤
-            ((Ns riemannZeta T (2 * T) : ℝ) / (N riemannZeta T (2 * T) : ℝ)) *
-              (N riemannZeta T (2 * T) : ℝ) :=
-            mul_le_mul_of_nonneg_right h1 (le_of_lt hnR)
-        _ = (Ns riemannZeta T (2 * T) : ℝ) := div_mul_cancel₀ _ (ne_of_gt hnR)
+      apply (le_div_iff₀ hnR).mp
+      exact sub_le_comm.mp (le_max_right _ _)
