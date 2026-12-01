@@ -10,16 +10,7 @@ theorem bitUnion_spec (f : ℕ → ℕ) (k n : ℕ) :
     (bitUnion f k).testBit n = true ↔ ∃ i < k, (f i).testBit n = true := by
   induction k with
   | zero => simp [bitUnion]
-  | succ k ih =>
-    rw [bitUnion, Nat.testBit_or, Bool.or_eq_true, ih]
-    constructor
-    · rintro (⟨i, hi, h⟩ | h)
-      · exact ⟨i, by omega, h⟩
-      · exact ⟨k, by omega, h⟩
-    · rintro ⟨i, hi, h⟩
-      rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hi) with hlt | rfl
-      · exact Or.inl ⟨i, hlt, h⟩
-      · exact Or.inr h
+  | succ k ih => simp only [bitUnion, Nat.testBit_or, Bool.or_eq_true, ih, Nat.exists_lt_succ_right]
 
 -- Each shift adds one summand to every represented index.
 def squares : ℕ := bitUnion (fun z => 1 <<< (z ^ 2)) 613
@@ -33,34 +24,14 @@ theorem single_spec (a n : ℕ) :
   rw [Nat.shiftLeft_eq, Nat.one_mul, Nat.testBit_two_pow]
   simp [eq_comm]
 
-theorem shift_spec (b a n : ℕ) :
-    (b <<< a).testBit n = true ↔ ∃ m, b.testBit m = true ∧ n = a + m := by
-  rw [Nat.testBit_shiftLeft, Bool.and_eq_true, decide_eq_true_eq]
-  constructor
-  · rintro ⟨ha, h⟩
-    exact ⟨n - a, h, by omega⟩
-  · rintro ⟨m, h, rfl⟩
-    simpa using h
-
-theorem squares_spec (n : ℕ) :
-    squares.testBit n = true ↔ ∃ z < 613, n = z ^ 2 := by
-  simp only [squares, bitUnion_spec, single_spec]
-
-theorem quadratic_spec (n : ℕ) : quadratic.testBit n = true ↔
-    ∃ y < 434, ∃ z < 613, n = 2 * y ^ 2 + z ^ 2 := by
-  simp only [quadratic, bitUnion_spec, shift_spec, squares_spec]
-  constructor
-  · rintro ⟨y, hy, m, ⟨z, hz, rfl⟩, rfl⟩
-    exact ⟨y, hy, z, hz, rfl⟩
-  · rintro ⟨y, hy, z, hz, rfl⟩
-    exact ⟨y, hy, _, ⟨z, hz, rfl⟩, rfl⟩
-
 theorem represented_spec (n : ℕ) (hn : n ≤ 375565) : represented.testBit n = true ↔
     ∃ x y z : ℕ, n = x ^ 3 + 2 * y ^ 2 + z ^ 2 := by
-  simp only [represented, bitUnion_spec, shift_spec, quadratic_spec]
+  simp only [represented, quadratic, bitUnion_spec, Nat.testBit_shiftLeft,
+    Bool.and_eq_true, decide_eq_true_eq]
+  simp only [squares, bitUnion_spec, single_spec]
   constructor
-  · rintro ⟨x, hx, m, ⟨y, hy, z, hz, rfl⟩, rfl⟩
-    exact ⟨x, y, z, (Nat.add_assoc ..).symm⟩
+  · rintro ⟨x, _, hx, y, _, hy, z, _, hz⟩
+    exact ⟨x, y, z, by omega⟩
   · rintro ⟨x, y, z, he⟩
     have hx : x < 73 := by
       by_contra! h
@@ -77,7 +48,7 @@ theorem represented_spec (n : ℕ) (hn : n ≤ 375565) : represented.testBit n =
       have hpow := Nat.pow_le_pow_left h 2
       norm_num at hpow
       omega
-    exact ⟨x, hx, _, ⟨y, hy, z, hz, rfl⟩, he.trans (Nat.add_assoc ..)⟩
+    exact ⟨x, hx, by omega, y, hy, by omega, z, hz, by omega⟩
 
 def exceptions : List ℕ := [
   15, 21, 47, 53, 79, 85, 92, 111, 117, 120, 181, 183, 245, 309, 311, 335,
@@ -116,21 +87,16 @@ theorem certificate : listBits exceptions = (below ^^^ represented) &&& below :=
 
 theorem exceptions_spec (n : ℕ) : n ∈ exceptions ↔
     0 < n ∧ n ≤ 375565 ∧ ¬ ∃ x y z : ℕ, n = x ^ 3 + 2 * y ^ 2 + z ^ 2 := by
+  by_cases hz : n = 0
+  · subst n
+    simp only [lt_irrefl, false_and, iff_false]
+    decide +kernel
   rw [← listBits_spec, certificate, Nat.testBit_and, Nat.testBit_xor,
     below, Nat.testBit_two_pow_sub_one]
   by_cases hn : n ≤ 375565
   · have hlt : n < 375566 := by omega
-    have hzero : n = 0 → ∃ x y z : ℕ, n = x ^ 3 + 2 * y ^ 2 + z ^ 2 := by
-      rintro rfl
-      exact ⟨0, 0, 0, rfl⟩
-    cases hb : represented.testBit n with
-    | false =>
-      have hrep := mt (represented_spec n hn).2 (by simp [hb])
-      simp [hlt, hn, hrep, show 0 < n by
-        by_contra! h
-        exact hrep (hzero (by omega))]
-    | true => simp [hlt, hn, (represented_spec n hn).1 hb]
-  · have hlt : ¬ n < 375566 := by omega
+    simp [hlt, hn, Nat.pos_of_ne_zero hz, ← represented_spec n hn]
+  · have hlt : ¬n < 375566 := by omega
     simp [hlt, hn]
 
 end A275169Finite
