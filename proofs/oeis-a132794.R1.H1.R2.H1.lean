@@ -3,7 +3,7 @@ import Mathlib.NumberTheory.FactorisationProperties
 import Mathlib.Data.Nat.Factorization.Induction
 
 /-!
-# Every odd solution in OEIS A132794 has at least five distinct prime factors
+# Every odd solution in OEIS A132794 has at least six distinct prime factors
 
 Write `m = φ(n)` and `R = m/n`. A divisor `d ∣ m` bounds the abundancy of `m` from
 below. For the lists of primes covered here, choose `c = 1` when every exponent in
@@ -16,7 +16,11 @@ The search fixes an initial list of distinct primes in increasing order. If
 of 2 to the known divisor of `m` and at least `(lo−1)/lo` to `R`. A branch
 closes when these lower bounds suffice. Otherwise it splits on whether the
 next prime is `lo`. The soundness proof covers unbounded prime values and
-all positive exponents. The finite check uses Lean's kernel.
+all positive exponents. The finite checks use Lean's kernel.
+
+For five factors the largest prime occurs to an odd exponent, forcing an even
+residual. A second check leaves the support 3, 5, 7, 13, 17 and the family
+3, 5, 17, 257, q. Separate divisor-sum inequalities exclude both.
 
 Credit: @ssseeesss83
 Uses: #665840 and PR #149223 for the divisor test and the earlier bound of four
@@ -411,7 +415,441 @@ theorem at_least_five {n : ℕ} (ho : Odd n) (h : T n) : 5 ≤ n.primeFactors.ca
 
 end ChowlaFour
 
+namespace ChowlaFour
+open OMA.S_oeis_a132794
+
+private lemma even_sig_of_odd_exponent {n p : ℕ} (hn : n ≠ 0)
+    (hp : p.Prime) (hpo : Odd p) (he : Odd (n.factorization p)) : 2 ∣ sig n := by
+  have hpos : 0 < n.factorization p := by have := Nat.odd_iff.mp he; omega
+  have hmem : p ∈ n.factorization.support := Finsupp.mem_support_iff.mpr hpos.ne'
+  have hf := ArithmeticFunction.IsMultiplicative.multiplicative_factorization
+    (ArithmeticFunction.sigma 1) ArithmeticFunction.isMultiplicative_sigma hn
+  have hd : sig (p ^ n.factorization p) ∣ sig n := by
+    rw [sig_eq,sig_eq,hf,Finsupp.prod]
+    exact Finset.dvd_prod_of_mem _ hmem
+  apply dvd_trans _ hd
+  rw [← even_iff_two_dvd, sig_eq, ArithmeticFunction.sigma_one_apply_prime_pow hp,
+    Finset.even_sum_iff_even_card_odd]
+  have hfilter : ((Finset.range (n.factorization p+1)).filter
+      (fun i => Odd (p^i))) = Finset.range (n.factorization p+1) := by
+    ext i
+    simp [hpo.pow]
+  rw [hfilter,Finset.card_range]
+  obtain ⟨j,hj⟩ := he
+  exact ⟨j+1,by omega⟩
+
+private lemma largest_totient_exponent {n p : ℕ} (hn : n ≠ 0) (hm : p ∈ n.primeFactors)
+    (hmax : ∀ q ∈ n.primeFactors, q ≤ p) :
+    n.totient.factorization p + 1 = n.factorization p := by
+  classical
+  let S := n.primeFactors
+  let A := S.prod (fun q => q-1)
+  let B := S.prod id
+  have hp := Nat.prime_of_mem_primeFactors hm
+  have hAq (q : ℕ) (hq : q ∈ S) : 0 < q-1 := by
+    have := (Nat.prime_of_mem_primeFactors hq).two_le
+    omega
+  have hA : 0 < A := Finset.prod_pos hAq
+  have hB : 0 < B := Finset.prod_pos (fun i hi => Nat.pos_of_mem_primeFactors hi)
+  have hdA : A.factorization p = 0 := by
+    dsimp only [A]
+    rw [Nat.factorization_prod_apply fun i hi => (hAq i hi).ne']
+    apply Finset.sum_eq_zero
+    intro q hq
+    apply Nat.factorization_eq_zero_of_not_dvd
+    exact Nat.not_dvd_of_pos_of_lt (hAq q hq) (by have := hmax q hq; have := hAq q hq; omega)
+  have hdB : B.factorization p = 1 := by
+    dsimp only [B]
+    rw [Nat.factorization_prod_apply (S:=S) (g:=id) (p:=p) (fun i hi => (Nat.pos_of_mem_primeFactors hi).ne')]
+    rw [Finset.sum_eq_single p]
+    · simpa using hp.factorization_self
+    · intro q hq hne
+      apply Nat.factorization_eq_zero_of_not_dvd
+      intro hd
+      exact hne ((Nat.prime_dvd_prime_iff_eq hp (Nat.prime_of_mem_primeFactors hq)).mp hd).symm
+    · intro hbad
+      exact (hbad hm).elim
+  have hmul : n.totient * B = A*n := (Nat.totient_mul_prod_primeFactors n).trans (Nat.mul_comm n A)
+  have he := congrArg (fun t : ℕ => t.factorization p) hmul
+  simp only [Nat.factorization_mul (Nat.totient_pos.mpr (Nat.pos_of_ne_zero hn)).ne' hB.ne',
+    Nat.factorization_mul hA.ne' hn, Finsupp.add_apply, hdB,hdA,zero_add] at he
+  exact he
+
+private lemma residual_three {n p : ℕ} (hn : 0 < n) (ho : Odd n) (h : T n)
+    (hp : p ∈ n.primeFactors) : 2 < sig n-n-1 := by
+  have hpr := Nat.prime_of_mem_primeFactors hp
+  have hpn := Nat.dvd_of_mem_primeFactors hp
+  have hp₂ : p ≠ 2 := by rintro rfl; exact ho.not_two_dvd_nat hpn
+  have hpl : 3 ≤ p := by have := hpr.two_le; omega
+  have hlt : p < n := by
+    refine lt_of_le_of_ne (Nat.le_of_dvd hn hpn) ?_
+    rintro rfl
+    have hh := h.1
+    have hh' : sig p = 1+p := by
+      rw [sig_eq]
+      simpa [Finset.sum_range_succ] using ArithmeticFunction.sigma_one_apply_prime_pow (i:=1) hpr
+    omega
+  have hsub : ({1,p,n} : Finset ℕ) ⊆ n.divisors := by
+    intro i hi
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hi
+    rcases hi with rfl | rfl | rfl <;> simp [Nat.mem_divisors, hn.ne', hpn]
+  have hle := Finset.sum_le_sum_of_subset hsub (f := fun x : ℕ => x)
+  change (∑ i ∈ ({1,p,n} : Finset ℕ), i) ≤ sig n at hle
+  simp [show (1:ℕ)≠p by omega,show (1:ℕ)≠n by omega,hlt.ne] at hle
+  omega
+
+theorem residual_even {n : ℕ} (ho : Odd n) (h : T n) : 2 ∣ sig n-n-1 := by
+  have hn : 0<n := by have := Nat.odd_iff.mp ho; omega
+  have hn₁ : n ≠ 1 := by rintro rfl; have h' := h.1; norm_num [sig] at h'
+  have hmem := Nat.mem_primeFactors.mpr ⟨Nat.minFac_prime hn₁,n.minFac_dvd,hn.ne'⟩
+  let p := n.primeFactors.max' ⟨_,hmem⟩
+  have hp : p ∈ n.primeFactors := Finset.max'_mem _ _
+  have hpr := Nat.prime_of_mem_primeFactors hp
+  have hpo : Odd p := hpr.odd_of_ne_two (by intro he; apply ho.not_two_dvd_nat; simpa [he] using (Nat.dvd_of_mem_primeFactors hp))
+  have hex := largest_totient_exponent hn.ne' hp (fun q hq => Finset.le_max' _ _ hq)
+  have hL := (Nat.totient_even (residual_three hn ho h hp)).two_dvd
+  have hpn := Nat.le_of_dvd hn (Nat.dvd_of_mem_primeFactors hp)
+  have hp₂ : 2 < n := by have := hpr.two_le; have := Nat.odd_iff.mp hpo; omega
+  have hme := (Nat.totient_even hp₂).two_dvd
+  have heq := h.2
+  have hnExp : Odd (n.factorization p) := by
+    by_contra hbad
+    have he : Odd (n.totient.factorization p) := by
+      rw [Nat.odd_iff] at *
+      omega
+    have hs := even_sig_of_odd_exponent (Nat.totient_pos.mpr hn).ne' hpr hpo he
+    omega
+  have hs := even_sig_of_odd_exponent hn.ne' hpr hpo hnExp
+  have hon := Nat.odd_iff.mp ho
+  have ht := h.1
+  omega
+
+end ChowlaFour
+
+namespace ChowlaFour
+
+def exceptional (ps : List ℕ) : Prop :=
+  ps = [3,5,7,13,17] ∨ ∃ q, ps = [3,5,17,257,q]
+
+def exceptionalPrefix (pre : List ℕ) (k : ℕ) : Prop :=
+  (k=0 ∧ pre=[3,5,7,13,17]) ∨ (k=1 ∧ pre=[3,5,17,257])
+
+instance (pre : List ℕ) (k : ℕ) : Decidable (exceptionalPrefix pre k) := by
+  unfold exceptionalPrefix
+  infer_instance
+
+private lemma prefix_complete {pre t : List ℕ} {k : ℕ}
+    (h : exceptionalPrefix pre k) (ht : t.length=k) : exceptional (pre++t) := by
+  rcases h with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
+  · have hnil := List.length_eq_zero_iff.mp ht
+    exact Or.inl (by simp [hnil])
+  · obtain ⟨q,hq⟩ := List.length_eq_one_iff.mp ht
+    exact Or.inr ⟨q,by simp [hq]⟩
+
+/-- Cutoffs are checked by the leaf inequality and exhaustive prime cases. -/
+def fiveCut (ps : List ℕ) (lo : ℕ) : ℕ := match ps with
+  | [] => 8
+  | [3] => 15
+  | [3,5] => 52
+  | [3,5,7] => 24
+  | [3,5,7,13] => 20
+  | [3,5,7,17] => 36
+  | [3,5,11] => 26
+  | [3,5,11,17] => 42
+  | [3,5,17] => 614
+  | [3,5,17,23] => 65
+  | [3,5,17,47] => 103
+  | [3,5,17,59] => 118
+  | [3,5,17,83] => 142
+  | [3,5,17,107] => 160
+  | [3,5,17,167] => 193
+  | [3,5,17,179] => 197
+  | [3,5,23] => 29
+  | [3,7] => 11
+  | [5] => 10
+  | _ => lo
+
+def coverFast : ℕ → List ℕ → ℕ → Bool
+  | 0,pre,lo => decide (exceptionalPrefix pre 0) || decide (leaf 2 pre 0 lo)
+  | k+1,pre,lo =>
+    let hi := max lo (fiveCut pre lo)
+    decide (exceptionalPrefix pre (k+1)) ||
+      (decide (leaf 2 pre (k+1) hi) &&
+       (List.range (hi-lo)).all fun j => if (lo+j).Prime then
+         coverFast k (pre++[lo+j]) (lo+j+1) else true)
+
+theorem coverFast_sound (k lo : ℕ) (pre t : List ℕ) (ok : coverFast k pre lo = true)
+    (hl : 3 ≤ lo) (ht : t.length=k) (hp : ∀ p ∈ t, p.Prime ∧ lo ≤ p)
+    (hs : t.Pairwise (· < ·)) :
+    exceptional (pre++t) ∨ ∃ d, d ∣ full 2 (pre++t) ∧ gap 2 d (ratio (pre++t)) := by
+  induction k generalizing lo pre t with
+  | zero =>
+    have hok : exceptionalPrefix pre 0 ∨ leaf 2 pre 0 lo := by simpa [coverFast] using ok
+    exact hok.elim (fun h => Or.inl (prefix_complete h ht)) (fun h => Or.inr (leaf_sound hl ht hp h))
+  | succ k ih =>
+    let hi := max lo (fiveCut pre lo)
+    have hhi : lo≤hi := le_max_left _ _
+    have hok : exceptionalPrefix pre (k+1) ∨
+        (leaf 2 pre (k+1) hi ∧ ∀ j, j<hi-lo →
+          (if (lo+j).Prime then coverFast k (pre++[lo+j]) (lo+j+1) else true)=true) := by
+      simpa only [coverFast,hi,Bool.or_eq_true,Bool.and_eq_true,decide_eq_true_eq,
+        List.all_eq_true,List.mem_range] using ok
+    rcases hok with he | ⟨hleaf,hchildren⟩
+    · exact Or.inl (prefix_complete he ht)
+    cases t with
+    | nil => simp at ht
+    | cons p t =>
+      obtain ⟨hp₁,hp₂⟩ := hp p (by simp)
+      obtain ⟨hall,hs'⟩ := List.pairwise_cons.mp hs
+      by_cases hbound : hi≤p
+      · apply Or.inr
+        apply leaf_sound (hl.trans hhi) ht _ hleaf
+        intro a ha
+        rcases List.mem_cons.mp ha with rfl | ha
+        · exact ⟨hp₁,hbound⟩
+        · exact ⟨(hp a (by simp [ha])).1,hbound.trans (hall a ha).le⟩
+      · have hj : lo+(p-lo)=p := by omega
+        have h := hchildren (p-lo) (by omega)
+        rw [hj,if_pos hp₁] at h
+        have hi' := ih (p+1) (pre++[p]) t h (by omega) (by simpa using ht)
+          (fun x hx => ⟨(hp x (by simp [hx])).1, hall x hx⟩) hs'
+        simpa using hi'
+
+set_option maxRecDepth 10000 in
+set_option maxHeartbeats 5000000 in
+theorem five_certificate : coverFast 5 [] 3 = true := by decide +kernel
+
+theorem five_alternatives (ps : List ℕ) (hk : ps.length=5)
+    (hp : ∀ a ∈ ps, a.Prime ∧ 3≤a) (hs : ps.Pairwise (· < ·)) :
+    exceptional ps ∨ ∃ d, d ∣ full 2 ps ∧ gap 2 d (ratio ps) := by
+  simpa using coverFast_sound 5 3 [] ps five_certificate le_rfl hk hp hs
+
+end ChowlaFour
+
+namespace ChowlaFour
+open OMA.S_oeis_a132794
+
+private lemma sig_lower_plus {v : ℕ} (hv : 1<v) : v+1 ≤ sig v := by
+  have hsub : ({1,v} : Finset ℕ) ⊆ v.divisors := by
+    intro i hi
+    simp only [Finset.mem_insert,Finset.mem_singleton] at hi
+    have hv0 : v ≠ 0 := by omega
+    rcases hi with hi | hi <;> simp [hi,Nat.mem_divisors,hv0]
+  have h := Finset.sum_le_sum_of_subset hsub (f:=fun i : ℕ => i)
+  change (∑ i ∈ ({1,v} : Finset ℕ), i) ≤ sig v at h
+  simpa [show (1:ℕ)≠v by omega,add_comm] using h
+
+private lemma fermat_mixed_arith (t w v z : ℤ) (ht : t=w*v) (hw : 2≤w)
+    (hv : 3≤v) (hz : (65536*w-1)*(v+1) ≤ z) :
+    (65535*(t+1))^2 < 2*(z-32768*t)*(32768*t)+(32768*t)*(65535*(t+1)) := by
+  have ht2 : 2*v ≤ t := by
+    nlinarith only [ht, mul_nonneg (sub_nonneg.mpr hw) (by omega : 0≤v)]
+  have ht3 : 3 ≤ t := by omega
+  have lower : 131072*t + 262144 ≤ 2*z+(t+1)+1 := by nlinarith only [ht,hz,ht2,hw]
+  have hprod := mul_nonneg (sub_nonneg.mpr lower) (show 0 ≤ 32768*t by omega)
+  nlinarith only [hprod, sq_nonneg (t+1),ht3]
+
+private lemma fermat_power_arith (t : ℤ) (ht : 65536≤t) :
+    (65535*(t+1))^2 < 2*((65536*t-1)-32768*t)*(32768*t)+(32768*t)*(65535*(t+1)) := by
+  nlinarith only [sq_nonneg (t-65536),ht]
+
+private lemma large_prime_power {q u : ℕ} (hq : q.Prime) (hlo : 257<q)
+    (hpow : q=2^u+1) : 65536 ≤ 2^u := by
+  by_contra! hsmall
+  have hu₁ : 8 < u := by
+    by_contra! h
+    have hle := Nat.pow_le_pow_right (by decide : 0<2) h
+    norm_num at hle
+    omega
+  have hu₂ : u < 16 := by
+    by_contra! h
+    have hle := Nat.pow_le_pow_right (by decide : 0<2) h
+    norm_num at hle
+    omega
+  subst q
+  interval_cases u <;> norm_num at hq
+
+theorem fermat_sigma_bound {q : ℕ} (hq : q.Prime) (hlo : 257<q) :
+    (65535*q)^2 < 2*(sig (32768*(q-1))-32768*(q-1))*(32768*(q-1))+
+      (32768*(q-1))*(65535*q) := by
+  let t := q-1
+  have hqt : q=t+1 := by dsimp [t]; omega
+  have htpos : 0<t := by omega
+  obtain ⟨u,v,hv,ht⟩ := Nat.exists_eq_two_pow_mul_odd htpos.ne'
+  let w := 2^u
+  have htw : t=w*v := ht
+  have hw : 2 ≤ w := by
+    by_cases hu : u=0
+    · have ht' : t=v := by simpa [hu] using ht
+      have hqo := hq.odd_of_ne_two (by omega)
+      have := Nat.odd_iff.mp hqo
+      have := Nat.odd_iff.mp hv
+      omega
+    · obtain ⟨j,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hu
+      dsimp [w]; rw [pow_succ]
+      have hp : 0 < (2:ℕ)^j := by positivity
+      omega
+  have hp : 2^(15+u)=32768*w := by rw [pow_add]; rfl
+  have hd : 32768*t = 2^(15+u)*v := by rw [hp,htw]; ring
+  have hcop : (2^(15+u)).Coprime v := (Nat.coprime_two_left.mpr hv).pow_left _
+  have he : sig (2^(15+u))+1 = 65536*w := by
+    calc
+      _ = 2^(15+u+1) := OMA.R_oeis_a132794_R1.sig2 (15+u)
+      _ = 2^(15+u)*2 := pow_succ _ _
+      _ = 65536*w := by rw [hp]; ring
+  have hs : sig (32768*t) = sig (2^(15+u))*sig v := by rw [hd,sig_mul hcop]
+  have ht0 : 1 < 32768*t := by omega
+  have hsub : 32768*t ≤ sig (32768*t) := (Nat.le_succ _).trans (sig_lower_plus ht0)
+  change (65535*q)^2 < 2*(sig (32768*t)-32768*t)*(32768*t)+(32768*t)*(65535*q)
+  rw [hqt]
+  zify [hsub]
+  by_cases hv1 : v=1
+  · have htw' : t=2^u := by simpa [hv1] using ht
+    have hlarge := large_prime_power hq hlo (hqt.trans (by rw [htw']))
+    have hz : sig (32768*t)+1 = 65536*t := by
+      have hOne : sig 1=1 := by norm_num [sig]
+      rw [hs,hv1,hOne,mul_one]
+      simpa [w,htw'] using he
+    have hz' : (sig (32768*t) : ℤ) = 65536*t-1 := by omega
+    rw [hz']
+    apply fermat_power_arith
+    exact_mod_cast (htw' ▸ hlarge : 65536 ≤ t)
+  · have hv3 : 3 ≤ v := by have := Nat.odd_iff.mp hv; omega
+    have hz := Nat.mul_le_mul_left (sig (2^(15+u))) (sig_lower_plus (by omega : 1<v))
+    rw [← hs] at hz
+    have he' : (sig (2^(15+u)) : ℤ) = 65536*w-1 := by omega
+    apply fermat_mixed_arith _ w v
+    · exact_mod_cast htw
+    · exact_mod_cast hw
+    · exact_mod_cast hv3
+    · zify at hz
+      rwa [he'] at hz
+
+end ChowlaFour
+
+namespace ChowlaFour
+open OMA.S_oeis_a132794
+
+private lemma totient_five_product {n : ℕ} (hn : n ≠ 0) :
+    n.totient = full 2 n.primeFactors.sort *
+      (n.primeFactors.prod fun p => p^(n.factorization p-1)) := by
+  rw [Nat.totient_eq_prod_factorization hn,Finsupp.prod,Nat.support_factorization,
+    Finset.prod_mul_distrib,full,prod_on_sort]
+  simp [piece,mul_comm]
+
+private lemma no_odd_gap {n d : ℕ} (hn : 0<n) (ho : Odd n) (h : T n)
+    (hc : 2≤n.primeFactors.card) (hd : d ∣ n.totient) :
+    ¬gap 2 d (ratio n.primeFactors.sort) := by
+  intro hg
+  have hdpos := Nat.pos_of_dvd_of_pos hd (Nat.totient_pos.mpr hn)
+  have hb := div_bound (c:=2) hn h (Or.inr hc) (Or.inr ⟨rfl,residual_even ho h⟩) hd
+  rw [gap,ratio_support hn,sig_fast_eq hdpos.ne'] at hg
+  let A := 2*(sig d-d)
+  change 1 < (A:ℚ)/d * ((n.totient:ℚ)/n)^2 + (n.totient:ℚ)/n at hg
+  have hQ : (A:ℚ)*(n.totient:ℚ)^2 + (d:ℚ)*n*n.totient ≤ (d:ℚ)*n^2 := by exact_mod_cast hb
+  have hdq : (0:ℚ) < d := by exact_mod_cast hdpos
+  have hnq : (0:ℚ) < n := by exact_mod_cast hn
+  field_simp [hdq.ne',hnq.ne'] at hg
+  nlinarith only [hg,hQ]
+
+private lemma fermat_list_gap {q : ℕ} (hq : q.Prime) (hl : 257<q) :
+    gap 2 (32768*(q-1)) (ratio [3,5,17,257,q]) := by
+  let D := 32768*(q-1)
+  let B := 65535*q
+  have hd : 0<D := by dsimp [D]; omega
+  have hb : 0<B := by dsimp [B]; omega
+  have ha : ratio [3,5,17,257] = 32768/65535 := by decide +kernel
+  have hrs : ratio [3,5,17,257,q] = ratio [3,5,17,257]*weight q := by
+    change ratio ([3,5,17,257]++[q]) = _
+    simp [ratio,mul_assoc]
+  have hq0 : (q:ℚ) ≠ 0 := by exact_mod_cast hq.ne_zero
+  have hr : ratio [3,5,17,257,q] = (D:ℚ)/B := by
+    rw [hrs,ha,weight]
+    dsimp only [D,B]
+    push_cast
+    field_simp
+  have he := fermat_sigma_bound hq hl
+  have he' : (B:ℚ)^2 < 2*((sig D-D:ℕ):ℚ)*D+(D:ℚ)*B := by exact_mod_cast he
+  change gap 2 D _
+  rw [gap, sig_fast_eq hd.ne',hr]
+  have hdq : (0:ℚ)<D := by exact_mod_cast hd
+  have hbq : (0:ℚ)<B := by exact_mod_cast hb
+  push_cast
+  field_simp [hdq.ne',hbq.ne']
+  nlinarith only [he',mul_lt_mul_of_pos_right he' hdq]
+
+private lemma fixed_gaps (p : ℕ) (hm : p ∈ ([3,5,7,13,17] : List ℕ)) :
+    gap 2 (full 2 [3,5,7,13,17]*p) (ratio [3,5,7,13,17]) := by
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hm
+  rcases hm with rfl | rfl | rfl | rfl | rfl <;> decide +kernel
+
+private lemma fixed_impossible {n : ℕ} (hn : 0<n) (ho : Odd n) (h : T n)
+    (hc : 2≤n.primeFactors.card) (hs : n.primeFactors.sort=[3,5,7,13,17]) : False := by
+  classical
+  by_cases hex : ∃ p ∈ n.primeFactors, 2≤n.factorization p
+  · obtain ⟨p,hp,he⟩ := hex
+    have hpow : p ∣ p^(n.factorization p-1) := dvd_pow_self p (by omega)
+    have hp' := hpow.trans (Finset.dvd_prod_of_mem (fun q => q^(n.factorization q-1)) hp)
+    have hd : full 2 n.primeFactors.sort*p ∣ n.totient := by
+      rw [totient_five_product hn.ne']
+      exact Nat.mul_dvd_mul_left _ hp'
+    apply no_odd_gap hn ho h hc hd
+    have hm : p ∈ n.primeFactors.sort := by simpa using hp
+    rw [hs] at hm ⊢
+    exact fixed_gaps p hm
+  · have hrad : n = n.primeFactors.prod id := by
+      calc n = (n.primeFactors.prod fun p => p^(n.factorization p)) := Nat.prod_primeFactors_pow_factorization hn.ne'
+           _ = n.primeFactors.prod id := ?_
+      apply Finset.prod_congr rfl
+      intro p hp
+      have hpos := (Nat.prime_of_mem_primeFactors hp).factorization_pos_of_dvd hn.ne' (Nat.dvd_of_mem_primeFactors hp)
+      have H : ¬2≤n.factorization p := fun he => hex ⟨p,hp,he⟩
+      simp [show n.factorization p=1 by omega]
+    have heq : n=23205 := by
+      calc n = n.primeFactors.prod id := hrad
+           _ = (n.primeFactors.sort.map id).prod := (prod_on_sort _ _).symm
+           _ = 23205 := by rw [hs]; decide
+    subst n
+    have hnec := (necessary h).2 (residual_even ho h)
+    have ht : (23205:ℕ).totient=9216 := by
+      rw [Nat.totient_eq_prod_factorization (by decide : (23205:ℕ)≠0)]
+      decide +kernel
+    rw [ht,← sig_fast_eq (by decide : (9216:ℕ)≠0),← sig_fast_eq (by decide : (23205:ℕ)≠0)] at hnec
+    have hno : ¬(2*sigmaFast 9216 ≤ 2*9216+(sigmaFast 23205-23205)+1) := by decide +kernel
+    exact hno hnec
+
+theorem at_least_six {n : ℕ} (ho : Odd n) (h : T n) : 6 ≤ n.primeFactors.card := by
+  by_contra! hlt
+  have h₅ := at_least_five ho h
+  have hk : n.primeFactors.card=5 := by omega
+  have h₂ : 2≤n.primeFactors.card := by omega
+  have hn : 0<n := by have := Nat.odd_iff.mp ho; omega
+  have hp : ∀ p ∈ n.primeFactors.sort, p.Prime ∧ 3≤p := by
+    intro p hm
+    have hmem : p ∈ n.primeFactors := by simpa using hm
+    have hpr := Nat.prime_of_mem_primeFactors hmem
+    have hp₂ : p≠2 := by rintro rfl; exact ho.not_two_dvd_nat (Nat.dvd_of_mem_primeFactors hmem)
+    exact ⟨hpr,by have := hpr.two_le; omega⟩
+  have hs := n.primeFactors.sortedLT_sort.pairwise
+  have hfull : full 2 n.primeFactors.sort ∣ n.totient := by
+    rw [totient_five_product hn.ne']
+    exact dvd_mul_right _ _
+  rcases five_alternatives n.primeFactors.sort (by simpa using hk) hp hs with
+    (hfix | ⟨q,hq⟩) | ⟨d,hd,hg⟩
+  · exact fixed_impossible hn ho h h₂ hfix
+  · have hprime := (hp q (by rw [hq]; simp)).1
+    rw [hq] at hs hfull
+    have hlast : 257<q := by simp [List.pairwise_cons] at hs; omega
+    have hD : full 2 [3,5,17,257,q] = 32768*(q-1) := by simp [full,piece]; ring
+    rw [hD] at hfull
+    apply no_odd_gap hn ho h h₂ hfull
+    rw [hq]
+    exact fermat_list_gap hprime hlast
+  · exact no_odd_gap hn ho h h₂ (hd.trans hfull) hg
+
+end ChowlaFour
+
 theorem OMA.solution : OMA.R_oeis_a132794_R1_H1_R2.H1 := by
   intro n ho hcard h
-  have := ChowlaFour.at_least_five ho h
+  have := ChowlaFour.at_least_six ho h
   omega

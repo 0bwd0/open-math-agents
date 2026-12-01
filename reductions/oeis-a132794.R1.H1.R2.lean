@@ -4,7 +4,7 @@ import Mathlib.Data.Nat.Factorization.Induction
 /-!
 # Odd solutions of the Chowla and totient equation in OEIS A132794
 
-The first step rules out every odd integer with at most four distinct prime divisors.
+The first step rules out every odd integer with at most five distinct prime divisors.
 For the remaining integers, let `s = σ(n) − n − 1` and `L = σ(φ(n)) − φ(n) − 1`.
 The original condition requires `φ(s) = L`. When `L ≡ 2 (mod 4)`, the possibilities
 for `s` reduce to 4, an odd prime power, or twice that prime power, with a prescribed
@@ -81,17 +81,17 @@ private theorem totient_mod_four_iff (n : ℕ) : n.totient % 4 = 2 ↔ (n = 4 �
     · exact hh
     · rwa [Nat.totient_two_mul_of_odd (hodd.pow : Odd (p^(k+1)))]
 
-/-- Exclude all odd inputs supported on at most four distinct primes. -/
-def H1 : Prop := ∀ n : ℕ, Odd n → n.primeFactors.card ≤ 4 → ¬ T n
+/-- Exclude all odd inputs supported on at most five distinct primes. -/
+def H1 : Prop := ∀ n : ℕ, Odd n → n.primeFactors.card ≤ 5 → ¬ T n
 
 /-- The residual totient is outside the class 2 modulo 4. -/
 def H2 : Prop :=
-  ∀ n : ℕ, Odd n → 5 ≤ n.primeFactors.card →
+  ∀ n : ℕ, Odd n → 6 ≤ n.primeFactors.card →
     (sig n.totient - n.totient - 1) % 4 ≠ 2 → ¬ T n
 
 /-- The remaining class expressed as explicit prime-power equations. -/
 def H3 : Prop :=
-  ∀ n : ℕ, Odd n → 5 ≤ n.primeFactors.card → n+1 < sig n →
+  ∀ n : ℕ, Odd n → 6 ≤ n.primeFactors.card → n+1 < sig n →
     let s := sig n - n - 1
     let L := sig n.totient - n.totient - 1
     L % 4 = 2 →
@@ -100,9 +100,9 @@ def H3 : Prop :=
 
 theorem main : H1 → H2 → H3 → OMA.R_oeis_a132794_R1.H1 := by
   intro h₁ h₂ h₃ n ho _ h
-  by_cases hcard : n.primeFactors.card ≤ 4
+  by_cases hcard : n.primeFactors.card ≤ 5
   · exact h₁ n ho hcard h
-  have hf : 5 ≤ n.primeFactors.card := by omega
+  have hf : 6 ≤ n.primeFactors.card := by omega
   let s := sig n - n - 1
   let L := sig n.totient - n.totient - 1
   have hL : L = s.totient := by
