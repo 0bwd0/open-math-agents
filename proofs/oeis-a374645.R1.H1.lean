@@ -31,7 +31,7 @@ private lemma candidate_exists {l : List ℕ} (h : HasWitness l) :
   have hc : x.Coprime u :=
     (Nat.coprime_add_mul_left_right x 1 _).mpr (by simp)
   have hcp : x.Coprime p := (hp.coprime_iff_not_dvd.mpr hpx).symm
-  have hpos : 0 < p * u := Nat.mul_pos hp.pos (by dsimp [u]; omega)
+  have hpos : 0 < p * u := (Nat.zero_le _).trans_lt hlarge
   refine ⟨p * u, hpos, fun hm => ?_, hcp.mul_right hc, t, ht, hg, ?_⟩
   · exact (not_lt_of_ge (List.le_sum_of_mem hm)) hlarge
   · exact hp.one_lt.trans_le <| Nat.le_of_dvd (Nat.gcd_pos_of_pos_left _ hpos)
@@ -48,12 +48,10 @@ private lemma tab_spec (k : ℕ) : HasWitness (tab k) ∧ (tab k).Nodup := by
     have hy : 1 ≤ y ∧ y ∉ l ∧ Ok l y := Nat.sInf_mem (candidate_exists ih.1)
     obtain ⟨_, hnovel, hc, t, ht, htx, hyt⟩ := hy
     change HasWitness (l ++ [y]) ∧ (l ++ [y]).Nodup
-    have htl := List.dropLast_subset l ht
     obtain ⟨p, hp, hd⟩ := Nat.exists_prime_and_dvd (ne_of_gt htx)
-    have hpt := hd.trans (Nat.gcd_dvd_left _ _)
     have hpx := hd.trans (Nat.gcd_dvd_right _ _)
-    refine ⟨⟨t, ?_, ?_, p, hp, hpt, ?_⟩, ?_⟩
-    · simpa [List.dropLast_append_cons] using htl
+    refine ⟨⟨t, ?_, ?_, p, hp, hd.trans (Nat.gcd_dvd_left _ _), ?_⟩, ?_⟩
+    · simpa [List.dropLast_append_cons] using List.dropLast_subset l ht
     · simpa [List.getLastD_concat, Nat.gcd_comm] using hyt
     · rw [List.getLastD_concat]
       exact hp.coprime_iff_not_dvd.mp (hc.of_dvd_left hpx)
