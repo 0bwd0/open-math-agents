@@ -1082,3 +1082,5 @@ end OMA.P_mo_261530
 
 theorem OMA.solution : type_of% @OMA.S_mo_261530.main :=
   OMA.P_mo_261530.proof_main
+
+-- check re-trigger
