@@ -237,3 +237,4 @@ end OMA.S_oeis_a048331
 theorem OMA.solution : OMA.R_oeis_a048331_R1.H2 := by
   intro n hn
   exact OMA.S_oeis_a048331.a_recurrence n hn
+-- oma: re-armed for check-proof (#170787) 1796158404
