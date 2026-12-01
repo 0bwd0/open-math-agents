@@ -908,15 +908,9 @@ open EntropySlice EntropyConeBridge EntropyStability EntropyCounts EntropyFixtur
 open EntropyLargeRatio EntropyFixtureMembership EntropyClosedCone
 namespace EntropyFinalBridge
 
-abbrev ProjectedTable (j k N : ℕ) := Fin N → Fin j → Fin k
 
 /- A finite combinatorial obligation. No entropy or inequalities occur in it.
 For each subset, exhibit its image and identical positive fibre sizes. -/
-def LargeTable (k : ℕ) : Prop := ∃ (q K N : ℕ) (_ : 2 ≤ q) (_ : 0 < N)
-    (f : ProjectedTable 4 K N), ∀ S : Idx 4, ∃ (s : Finset (S.1 → Fin K)) (F : ℕ),
-      s.card = supportCard (size k-1) q (modulus k) (maskOf S) ∧
-      0 < s.card ∧ 0 < F ∧ N = s.card*F ∧
-      ∀ y, (univ.filter fun a => restr S (f a)=y).card = if y∈s then F else 0
 
 theorem add_coords (a b : Weights ℝ) : coords maskOf (a+b)=coords maskOf a+coords maskOf b := by
   funext S
@@ -2115,8 +2109,6 @@ theorem degree_table : ∀ v : Fin 13, B.degree v = deg v := by decide
 
 def localColour : Fin 13 → Fin 13 → Fin 2 := ![![0,1,1,0,1,0,0,0,0,0,0,0,0],![1,0,0,0,0,0,0,0,0,0,0,0,1],![1,0,0,0,0,0,0,0,0,0,0,0,0],![1,0,0,0,0,0,0,0,0,0,0,0,0],![1,0,0,0,0,0,0,0,0,0,0,0,0],![1,0,0,0,0,0,0,0,0,0,0,0,0],![0,1,0,0,0,0,0,1,0,1,0,1,0],![0,0,0,0,0,0,0,0,1,0,0,0,0],![0,0,0,0,0,0,0,1,0,1,0,0,0],![0,0,0,0,0,0,0,0,1,0,1,0,0],![0,0,0,0,0,0,0,0,0,1,0,1,0],![0,0,0,0,0,0,0,0,0,0,1,0,1],![0,1,0,0,0,0,0,0,0,0,0,1,0]]
 
-theorem local_valid : ∀ v i j : Fin 13,
-    B.Adj v i → B.Adj v j → B.Adj i j → localColour v i ≠ localColour v j := by decide
 
 def stepData : Fin 10 → Fin 13 × Fin 13 × Fin 13 × Fin 13 :=
   ![(5,0,1,0),(12,6,1,6),(4,0,5,1),(3,0,4,5),(2,0,3,4),
@@ -3692,12 +3684,6 @@ theorem push_comp {Y Z : Type*} [Fintype Y] [Fintype Z] (p : X → ℝ) (f : X �
   have hh := sum_push_weight p f (fun y => if g y=z then 1 else 0)
   simpa [push,Function.comp_def,ite_mul,mul_ite] using hh
 
-theorem ent_nonneg (p : X → ℝ) (hp : ∀ x,0≤p x) (hs : ∑ x,p x=1) : 0 ≤ ent p := by
-  apply sum_nonneg
-  intro x _
-  apply Real.negMulLog_nonneg (hp x)
-  rw [← hs]
-  exact single_le_sum (fun y _ => hp y) (mem_univ x)
 
 theorem ent_upper (p : X → ℝ) (hp : ∀ x,0≤p x) (hs : ∑ x,p x=1) :
     ent p ≤ log (Fintype.card X : ℝ) := by
@@ -3919,6 +3905,7 @@ instance (I : Index) : Nonempty (Projection f I) :=
 def Flat : Prop := ∀ I : Index, ∃ F : Nat, 0 < F ∧
   ∀ w : Ω, Nat.card {z : Ω // project f I z=project f I w}=F
 
+omit [Fintype Ω] [Fintype K] [Nonempty Ω] in
 theorem projection_fibres (I : Index) (F : Nat)
     (hf : ∀ w : Ω,Nat.card {z : Ω // project f I z=project f I w}=F) :
     ∀ p : Projection f I, Nat.card {z : Ω // projectionMap f I z=p}=F := by
@@ -3932,6 +3919,7 @@ theorem projection_fibres (I : Index) (F : Nat)
       · intro h; apply Subtype.ext; exact h.trans hw)
   exact (Nat.card_congr he).trans (hf w)
 
+omit [Fintype Ω] [Fintype K] [Nonempty Ω] in
 theorem projection_all_card (hf : Function.Injective f) : Nat.card (Projection f allIndex)=Nat.card Ω := by
   classical
   have inj : Function.Injective (projectionMap f allIndex) := by
@@ -3945,6 +3933,7 @@ theorem projection_all_card (hf : Function.Injective f) : Nat.card (Projection f
     exact ⟨w,Subtype.ext hw⟩
   exact (Nat.card_congr (Equiv.ofBijective _ ⟨inj,surj⟩)).symm
 
+omit [Fintype K] in
 theorem model_positive : ∀ c : Coordinate, 0<dataCount (sort f) (Target f) c := by
   classical
   intro c
@@ -4283,17 +4272,93 @@ theorem rows_pos (t : Fin 4) : 0<rows t := by fin_cases t <;> decide
 
 theorem row_injective : ∀ t : Fin 4,Function.Injective (row t) := by intro t; fin_cases t <;> decide +kernel
 
+
+/- Own smaller finite certificate: translate every fibre to the zero fibre
+by xor. Only the zero-fibre sizes are evaluated; image sizes follow from
+counting the equal fibres. The table/rank data remain credited to #34235. -/
+def rowExp (t : Fin 4) : Nat := if t=0 ∨ t=1 then 2 else if t=2 then 3 else 5
+
+lemma rows_pow (t : Fin 4) : rows t = 2 ^ rowExp t := by
+  fin_cases t <;> decide +kernel
+
+def rowXor (t : Fin 4) (a b : Fin (rows t)) : Fin (rows t) :=
+  ⟨a.val ^^^ b.val, by
+    exact (Nat.xor_lt_two_pow (a.isLt.trans_eq (rows_pow t))
+      (b.isLt.trans_eq (rows_pow t))).trans_eq (rows_pow t).symm⟩
+
+lemma rowXor_involution (t : Fin 4) (a b : Fin (rows t)) :
+    rowXor t (rowXor t b a) a = b := by
+  apply Fin.ext
+  change (b.val ^^^ a.val) ^^^ a.val = b.val
+  rw [Nat.xor_assoc, Nat.xor_self, Nat.xor_zero]
+
+def zeroRow (t : Fin 4) : Fin (rows t) := ⟨0, rows_pos t⟩
+
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem counts : ∀ (t : Fin 4) (S : Finset (Fin 4)),
+lemma translate_zero : ∀ (t : Fin 4) (a b : Fin (rows t)) (i : Fin 4),
+    row t (rowXor t b a) i = row t (zeroRow t) i ↔ row t b i = row t a i := by
+  intro t
+  fin_cases t <;> decide +kernel
+
+lemma translated_projection (t : Fin 4) (S : Finset (Fin 4)) (a b : Fin (rows t)) :
+    (fun i : S => row t (rowXor t b a) i.val) = (fun i : S => row t (zeroRow t) i.val) ↔
+      (fun i : S => row t b i.val) = (fun i : S => row t a i.val) := by
+  constructor
+  · intro h
+    funext i
+    exact (translate_zero t a b i.val).mp (congrFun h i)
+  · intro h
+    funext i
+    exact (translate_zero t a b i.val).mpr (congrFun h i)
+
+lemma same_fibre_card (t : Fin 4) (S : Finset (Fin 4)) (a : Fin (rows t)) :
+    Nat.card {b : Fin (rows t) // (fun i : S => row t b i.val) = (fun i : S => row t a i.val)} =
+      Nat.card {b : Fin (rows t) // (fun i : S => row t b i.val) = (fun i : S => row t (zeroRow t) i.val)} := by
+  let e : Fin (rows t) ≃ Fin (rows t) :=
+    ⟨fun b => rowXor t b a, fun b => rowXor t b a,
+      fun b => rowXor_involution t a b, fun b => rowXor_involution t a b⟩
+  exact Nat.card_congr (e.subtypeEquiv fun b => (translated_projection t S a b).symm)
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 4000000 in
+lemma zero_fibre_counts : ∀ (t : Fin 4) (S : Finset (Fin 4)),
+    (univ.filter fun b : Fin (rows t) =>
+      (fun i : S => row t b i.val) = (fun i : S => row t (zeroRow t) i.val)).card *
+      2 ^ (rank t (code S)) = rows t := by
+  intro t S
+  fin_cases t <;> fin_cases S <;> decide +kernel
+
+lemma counts : ∀ (t : Fin 4) (S : Finset (Fin 4)),
     (univ.image (fun a : Fin (rows t) => fun i : S => row t a i.val)).card = 2^(rank t (code S)) ∧
     ∀ a, (univ.filter fun b => (fun i : S => row t b i.val)=(fun i : S => row t a i.val)).card *
       2^(rank t (code S)) = rows t := by
   intro t S
-  fin_cases t <;> fin_cases S <;> decide +kernel
+  classical
+  letI : Nonempty (Fin (rows t)) := ⟨zeroRow t⟩
+  let f : Fin (rows t) → S → Fin 32 := fun a i => row t a i.val
+  let c0 := (univ.filter fun b : Fin (rows t) => f b = f (zeroRow t)).card
+  have hr : EntropyRegularRows.Regular f c0 := by
+    intro a
+    have hh := same_fibre_card t S a
+    simpa only [EntropyRegularRows.mult, Nat.card_eq_fintype_card, Fintype.card_subtype] using hh
+  obtain ⟨_, hcpos, htotal, _⟩ := EntropyRegularRows.histogram f c0 hr
+  have hzero : c0 * 2 ^ (rank t (code S)) = rows t := zero_fibre_counts t S
+  constructor
+  · apply Nat.eq_of_mul_eq_mul_right hcpos
+    calc
+      _ = rows t := by simpa only [Fintype.card_fin] using htotal.symm
+      _ = _ := by rw [← hzero, Nat.mul_comm]
+  · intro a
+    have hh : (univ.filter fun b : Fin (rows t) => f b = f a).card = c0 := by
+      simpa only [EntropyRegularRows.mult, Nat.card_eq_fintype_card, Fintype.card_subtype] using hr a
+    change (univ.filter fun b : Fin (rows t) => f b = f a).card * 2 ^ (rank t (code S)) = rows t
+    rw [hh]
+    exact hzero
 
 variable {Ω K : Type} [Fintype Ω] [Fintype K] [DecidableEq K]
 
+omit [Fintype K] in
 theorem projection_card (f : Ω → Fin 4 → K) (I : Index) :
     Nat.card (Projection f I)=(univ.image (project f I)).card := by
   classical
@@ -4416,6 +4481,7 @@ theorem strong_largeTable (k : ℕ) (hg : FiniteGeometry k) : StrongLargeTable k
 
 variable {Ω X : Type} [Fintype Ω] [Fintype X] [DecidableEq X]
 
+omit [Fintype X] in
 theorem histogram_range (f : Ω → X) (s : Finset X) (F : Nat) (hF : 0<F)
     (hist : ∀ y,(univ.filter fun a => f a=y).card=if y∈s then F else 0) :
     Set.range f=(s : Set X) := by
@@ -4727,13 +4793,6 @@ theorem no_description (k : Nat) (A : Fin k → Fin 47 → ℝ) :
 
 end TropicalNonpolyhedral
 
-theorem TropicalRoot.whole_disproof : ¬ (∀ (s : Nat) (v : Fin s → Nat)
-    (H : (i : Fin s) → SimpleGraph (Fin (v i))),
-    (∀ i,(H i).Connected) → ∃ (k : Nat) (A : Matrix (Fin k) (Fin s) ℚ),
-      TropicalRoot.tropicalization v H={x | ∀ j : Fin k,0≤∑ i : Fin s,(A j i : ℝ)*x i}) := by
-  intro h
-  obtain ⟨k,A,hA⟩ := h 47 TropicalProfile.sizes TropicalProfile.graphs TropicalProfile.graphs_connected
-  exact TropicalNonpolyhedral.no_description k (fun j i => (A j i : ℝ)) hA
 /-! Final target wrapper: append only when every ingredient compiles cleanly. -/
 theorem OMA.disproof : ¬ (type_of% @OMA.S_arxiv_2108_06377.main) := by
   intro h
