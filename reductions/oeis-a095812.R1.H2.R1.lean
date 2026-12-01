@@ -575,7 +575,7 @@ private theorem checked_index (i : ℕ) (hi : i < 34) :
   have checked := List.all_eq_true.mp checked_masks i (List.mem_range.mpr hi)
   change (checkIndex packedNumber (consecutiveSlots 0 1 1734518) i &&
     checkWitness packedNumber i) = true at checked
-  exact Bool.and_eq_true.mp checked
+  exact Bool.and_eq_true_iff.mp checked
 
 theorem certified_membership : OMA.R_oeis_a095812_R1.H1 := by
   intro i hi
@@ -584,8 +584,8 @@ theorem certified_membership : OMA.R_oeis_a095812_R1.H1 := by
   have checked := (checked_index i hi').2
   change (decide (value ≤ 1734517) && (decide (value % 4 ≠ 0) &&
     (((packedNumber >>> (25 * value)) % (2 ^ 25)) == 6 * (i + 1)))) = true at checked
-  obtain ⟨upper, rest⟩ := Bool.and_eq_true.mp checked
-  obtain ⟨nondvd, eq⟩ := Bool.and_eq_true.mp rest
+  obtain ⟨upper, rest⟩ := Bool.and_eq_true_iff.mp checked
+  obtain ⟨nondvd, eq⟩ := Bool.and_eq_true_iff.mp rest
   have hB : value ≤ 1734517 := of_decide_eq_true upper
   have hmod : value % 4 ≠ 0 := of_decide_eq_true nondvd
   have hd : (packedNumber >>> (25 * value)) % (2 ^ 25) = 6 * (i + 1) := eq_of_beq eq
