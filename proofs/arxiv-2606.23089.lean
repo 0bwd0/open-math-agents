@@ -4,11 +4,8 @@ open OMA.S_arxiv_2606_23089
 
 private lemma right_limit_le {g : ℝ → ℝ} (hg : Continuous g) {r b : ℝ}
     (hb : ∀ t, r < t → b ≤ g t) : b ≤ g r := by
-  have hclosed : IsClosed {t : ℝ | b ≤ g t} := isClosed_le continuous_const hg
-  have hclosure : closure (Set.Ioi r) ⊆ {t | b ≤ g t} :=
-    closure_minimal (fun t ht => hb t ht) hclosed
-  have hr : r ∈ closure (Set.Ioi r) := by rw [closure_Ioi]; exact Set.mem_Ici.mpr le_rfl
-  exact hclosure hr
+  exact closure_minimal (t := {x : ℝ | b ≤ g x}) (fun t (ht : t ∈ Set.Ioi r) => hb t ht)
+    (isClosed_le continuous_const hg) (by rw [closure_Ioi]; exact le_rfl)
 
 private lemma reflection_eq {g : ℝ → ℝ} (hg : Continuous g)
     (hmono : ∀ x y, |x| < |y| → g x < g y) {r : ℝ} (hr : 0 ≤ r) :
@@ -27,14 +24,11 @@ theorem OMA.solution : type_of% @OMA.S_arxiv_2606_23089.main := by
   intro f hf hs L a hL ha _
   let r := a / 2
   have hr : 0 ≤ r := by dsimp [r]; linarith
-  have hx (y : ℝ) : f (r, y) = f (-r, y) := by
-    have hc : Continuous (fun x : ℝ => f (x, y)) := hf.comp (continuous_id.prodMk continuous_const)
-    exact reflection_eq hc (fun x x' h => hs.1 x' x y h) hr
-  have hy (x : ℝ) : f (x, r) = f (x, -r) := by
-    have hc : Continuous (fun y : ℝ => -f (x, y)) :=
-      (hf.comp (continuous_const.prodMk continuous_id)).neg
-    have he := reflection_eq hc (fun y y' h => neg_lt_neg (hs.2 x y' y h)) hr
-    exact neg_injective he
+  have hx (y : ℝ) : f (r, y) = f (-r, y) :=
+    reflection_eq (hf.comp (continuous_id.prodMk continuous_const)) (fun x x' h => hs.1 x' x y h) hr
+  have hy (x : ℝ) : f (x, r) = f (x, -r) := neg_injective
+    (reflection_eq (g := fun y => -f (x, y)) (hf.comp (continuous_const.prodMk continuous_id)).neg
+      (fun y y' h => neg_lt_neg (hs.2 x y' y h)) hr)
   refine ⟨(0, 0), by simpa using (show (0 : ℝ) ≤ L / 2 by linarith),
     by simpa using (show (0 : ℝ) ≤ L / 2 by linarith), (r, 0), (0, r), ?_⟩
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩

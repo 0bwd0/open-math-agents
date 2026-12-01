@@ -7,8 +7,8 @@ open PowerSeries
 Proof sketch. The neighbor condition with `x 0 = 0` reduces to `x 1 ≠ 0`, `x 3 ≠ x 4` and
 `¬(x 2 = x 1 ∧ x 2 = x 3)`. The map `x ↦ (x 1, (x 2 - x 1, x 3 - x 1), x 4 - x 3)` is a bijection
 onto `{b ≠ 0} × {(u, v) ≠ (0, 0)} × {w ≠ 0}`, so `a n = n * (n * (n + 2)) * n = n ^ 4 + 2 n ^ 3`.
-The recurrence is then a polynomial identity. For the g.f., multiplying `mk p` by `1 - X` gives
-`mk (Δ p) + C (p (-1))`; five steps reach the zero sequence and leave a polynomial in `X`.
+The recurrence is then a polynomial identity. For the generating function, multiplication by (1 − X)⁵
+takes the fifth finite difference. Its coefficients vanish from degree five onward.
 -/
 
 namespace R221464
@@ -121,17 +121,6 @@ theorem a_eq (n : ℕ) : (a n : ℤ) = (n : ℤ) ^ 4 + 2 * (n : ℤ) ^ 3 := by
   push_cast
   ring
 
-theorem D (f g : ℕ → ℤ) (c : ℤ) (h0 : g 0 = f 0 - c) (hs : ∀ k : ℕ, g (k + 1) = f (k + 1) - f k) :
-    (1 - PowerSeries.X) * mk f = mk g + PowerSeries.C c := by
-  ext k
-  rcases k with _ | k
-  · rw [sub_mul, one_mul, map_sub, map_add, coeff_mk, coeff_mk,
-      coeff_zero_X_mul, coeff_zero_C, h0]
-    ring
-  · rw [sub_mul, one_mul, map_sub, map_add, coeff_mk, coeff_mk,
-      coeff_succ_X_mul, coeff_mk, coeff_C, hs]
-    simp
-
 end R221464
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a221464.main := by
@@ -143,27 +132,20 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a221464.main := by
     simp only [R221464.a_eq]
     push_cast
     ring
-  · have hA : mk (fun n => (OMA.S_oeis_a221464.a n : ℤ)) =
-        mk (fun n : ℕ => (n : ℤ) ^ 4 + 2 * (n : ℤ) ^ 3) :=
-      congrArg mk (funext R221464.a_eq)
-    have e1 : (1 - PowerSeries.X) * mk (fun n : ℕ => (n : ℤ) ^ 4 + 2 * (n : ℤ) ^ 3) =
-        mk (fun n : ℕ => 4 * (n : ℤ) ^ 3 - 2 * (n : ℤ) + 1) + PowerSeries.C (-1) :=
-      R221464.D _ _ _ (by norm_num) (fun k => by push_cast; ring)
-    have e2 : (1 - PowerSeries.X) * mk (fun n : ℕ => 4 * (n : ℤ) ^ 3 - 2 * (n : ℤ) + 1) =
-        mk (fun n : ℕ => 12 * (n : ℤ) ^ 2 - 12 * (n : ℤ) + 2) + PowerSeries.C (-1) :=
-      R221464.D _ _ _ (by norm_num) (fun k => by push_cast; ring)
-    have e3 : (1 - PowerSeries.X) * mk (fun n : ℕ => 12 * (n : ℤ) ^ 2 - 12 * (n : ℤ) + 2) =
-        mk (fun n : ℕ => 24 * (n : ℤ) - 24) + PowerSeries.C 26 :=
-      R221464.D _ _ _ (by norm_num) (fun k => by push_cast; ring)
-    have e4 : (1 - PowerSeries.X) * mk (fun n : ℕ => 24 * (n : ℤ) - 24) =
-        mk (fun _ : ℕ => (24 : ℤ)) + PowerSeries.C (-48) :=
-      R221464.D _ _ _ (by norm_num) (fun k => by push_cast; ring)
-    have e5 : (1 - PowerSeries.X) * mk (fun _ : ℕ => (24 : ℤ)) =
-        mk (fun _ : ℕ => (0 : ℤ)) + PowerSeries.C 24 :=
-      R221464.D _ _ _ (by norm_num) (fun k => by norm_num)
-    have hz : mk (fun _ : ℕ => (0 : ℤ)) = 0 := by
-      ext k
-      simp
-    simp only [map_neg, map_one, map_ofNat] at e1 e2 e3 e4 e5
-    linear_combination (1 - PowerSeries.X) ^ 5 * hA + (1 - PowerSeries.X) ^ 4 * e1 +
-      (1 - PowerSeries.X) ^ 3 * e2 + (1 - PowerSeries.X) ^ 2 * e3 + (1 - PowerSeries.X) * e4 + e5 + hz
+  · let f : PowerSeries ℤ := mk (fun n => (OMA.S_oeis_a221464.a n : ℤ))
+    change (1-X)^5 * f = _
+    have den : (1-X)^5 * f = f - C 5 * (X^1*f) + C 10 * (X^2*f)
+        - C 10 * (X^3*f) + C 5 * (X^4*f) - X^5*f := by
+      simp only [map_ofNat]
+      ring
+    have num : (X * (3 + 17*X + 5*X^2 - X^3) : PowerSeries ℤ) =
+        C 3 * X^1 + C 17 * X^2 + C 5 * X^3 - X^4 := by
+      simp only [map_ofNat]
+      ring
+    rw [den, num]
+    ext n
+    simp only [map_add, map_sub, coeff_C_mul, coeff_X_pow_mul', coeff_X_pow, f, coeff_mk,
+      R221464.a_eq]
+    by_cases h : n < 5
+    · interval_cases n <;> norm_num
+    · simp (disch := omega) [Nat.cast_sub] <;> ring

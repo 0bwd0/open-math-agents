@@ -38,31 +38,19 @@ private theorem deck : SameDeck R S := by
   refine ⟨perm matchCard (fun {_ _} => hm _ _), fun v => ?_⟩
   exact ⟨perm (relabel v) (fun {_ _} => hf v _ _), hc v⟩
 
-/-- A vertex whose outgoing neighborhood consists of a directed triangle. -/
-private def TriangleNeighborhood (D : V → V → Prop) : Prop :=
-  ∃ v a b c, D v a ∧ D v b ∧ D v c ∧ D a b ∧ D b c ∧ D c a ∧
-    ∀ z, D v z → z = a ∨ z = b ∨ z = c
+private instance (a b : V) : Decidable (R a b) := by unfold R; infer_instance
+private instance (a b : V) : Decidable (S a b) := by unfold S; infer_instance
 
-private theorem transport {D E : V → V → Prop} (h : Iso D E)
-    (t : TriangleNeighborhood D) : TriangleNeighborhood E := by
-  obtain ⟨f, hf⟩ := h
-  obtain ⟨v, a, b, c, ha, hb, hc, hab, hbc, hca, hall⟩ := t
-  refine ⟨f v, f a, f b, f c, (hf _ _).mp ha, (hf _ _).mp hb,
-    (hf _ _).mp hc, (hf _ _).mp hab, (hf _ _).mp hbc, (hf _ _).mp hca, ?_⟩
-  intro z hz
-  obtain ⟨u, rfl⟩ := f.surjective z
-  rcases hall u ((hf _ _).mpr hz) with rfl | rfl | rfl <;> simp
-
+/-- In R the unique vertex of outdegree two points to the vertex of outdegree three. -/
 set_option maxRecDepth 8192 in
 private theorem notIso : ¬ Iso R S := by
-  have hr : TriangleNeighborhood R := by
-    refine ⟨2, 1, 5, 7, ?_⟩
-    unfold R
-    decide
-  have hs : ¬ TriangleNeighborhood S := by
-    unfold TriangleNeighborhood S
-    decide
-  exact fun h => hs (transport h hr)
+  rintro ⟨f, hf⟩
+  have degree (a : V) : Fintype.card {b // R a b} = Fintype.card {b // S (f a) b} :=
+    Fintype.card_congr (f.subtypeEquiv fun b => hf a b)
+  have forbidden : ∀ a b : V, S a b →
+      ¬ (Fintype.card {v // S a v} = 2 ∧ Fintype.card {v // S b v} = 3) := by decide
+  exact forbidden (f 4) (f 2) ((hf 4 2).mp (by decide))
+    ⟨(degree 4).symm.trans (by decide), (degree 2).symm.trans (by decide)⟩
 
 theorem witness : ∃ r : V → V → Prop, Oriented r ∧ ¬ Reconstructible r := by
   have hr : Oriented R := by unfold Oriented R; decide
