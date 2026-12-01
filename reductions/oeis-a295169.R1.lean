@@ -32,6 +32,53 @@ local-count and simultaneous-avoidance results.
 Source: Thomas Ordowski, OEIS A295169 (2017); statement by @JeremyDevs.
 Credit @perturbedmuffin for prior desk observations on squarefree shape
 and the quadratic residue obstructions, including the modulus-five case.
+
+## Written proof of H1 using a published sieve
+
+Fix a positive odd squarefree seed s with n prime factors. For every positive
+divisor pair d e = s form the two integer polynomials
+  F_d(T) = 4 d² + e² T²,   G_d(T) = 4 d² T² + e².
+If q > s is prime, factoring q out of either member of a pair with product
+s q shows that the complete list of divisor sums at s q is precisely the
+list of F_d(q) and G_d(q). This is the content of extension_pair.
+
+These are primitive quadratics. The factors d,e are coprime and odd, so
+the leading and constant coefficients in each polynomial are coprime.
+Their positivity on the real line gives irreducibility over the rationals,
+hence over the integers by Gauss's lemma. They are pairwise nonassociate.
+Within a family the coefficients determine d, and across families the
+constant coefficients have different parity. All leading coefficients
+are positive. Let H be their product and g the number of factors.
+
+For each prime p, polynomial_admissibility supplies a unit class a mod p
+at which every one of these polynomials is nonzero. Thus the number of
+roots of H among the units is strictly less than p−1, including at p=2.
+This verifies the local hypothesis of Franze and Kao, “Almost-prime
+values of reducible polynomials at prime arguments”, Lemma 6.1.
+https://arxiv.org/abs/1812.11280
+
+In their notation take X = li(x), τ₁ = 1/2, and choose a fixed integer
+v₀ > 2 large enough that f_g(v₀/2) > 0, which exists by their (23).
+With y = X^(1/v₀), Lemma 6.1 and (9) give a positive lower bound of
+order X/(log y)^g for the number of primes x < q ≤ 2x with no prime
+divisor of H(q) below y, for all sufficiently large x. The power
+growth of y matters here. Merely avoiding each fixed finite set would
+give no uniform bound on the number of prime factors.
+
+Put z = floor(y) and v = 2v₀. Then z^v is asymptotic to X², so z^v ≥ 2x
+eventually. Given any cutoff B, choose x sufficiently large that z > B,
+z ≥ 2 and q > max(2,5s²). Hence q ≤ z^v, and every prime divisor of every
+divisor sum is at least z. Each divisor sum is at most 5s²q² ≤ q³ ≤ z^(3v).
+It therefore has at most 3v prime factors, counted with multiplicity.
+The same v works for every cutoff B. The integer s q is odd and squarefree
+and has n+1 prime factors. For zero prime factors take 1, whose only sum is 5.
+This proves H1. The descent from boundedly many prime factors to one prime,
+H2, remains open.
+
+The Lean theorem h1_of_prime_argument_sieve proves the arithmetic transfer
+with the cited lower-bound sieve as an explicit hypothesis. The analytic
+sieve estimate itself is supplied by the published paper.
+
 -/
 
 namespace OrdowskiDivisors
@@ -80,9 +127,9 @@ end OrdowskiDivisors
 namespace OrdowskiDivisors
 
 /-- The modular factor pairs split into two independent square-root fibers. -/
-private def factorEquiv (F : Type*) [Field F] (h2 : (2:F)≠0) (K : F) :
-    {v : F×F // v.1*v.2=K ∧ (2*v.1)^2+v.2^2=0} ≃
-      {u : F // u^2=K} × {u : F // u^2= -K} where
+private theorem factor_card (F : Type*) [Field F] (h2 : (2:F)≠0) (K : F) :
+    Nat.card {v : F×F // v.1*v.2=K ∧ (2*v.1)^2+v.2^2=0} =
+    Nat.card ({u : F // u^2=K} × {u : F // u^2= -K}) := Nat.card_congr {
   toFun z := let h := (factor_coordinates F h2 K _ _).1 z.2
              (⟨_,h.1⟩,⟨_,h.2⟩)
   invFun z := ⟨((z.1.1+z.2.1)/2,z.1.1-z.2.1),(factor_coordinates F h2 K _ _).2 (by
@@ -95,7 +142,7 @@ private def factorEquiv (F : Type*) [Field F] (h2 : (2:F)≠0) (K : F) :
     apply Prod.ext <;> dsimp <;> field_simp <;> ring
   right_inv := by
     rintro ⟨⟨u,hu⟩,⟨v,hv⟩⟩
-    apply Prod.ext <;> apply Subtype.ext <;> dsimp <;> field_simp <;> ring
+    apply Prod.ext <;> apply Subtype.ext <;> dsimp <;> field_simp <;> ring }
 
 private theorem root_count (F : Type*) [Field F] [Fintype F] [DecidableEq F] (dec : ∀ a : F, Decidable (IsSquare a)) (h2 : (2:F)≠0)
     {K : F} (hK : K≠0) : Nat.card {u : F // u^2=K} = if IsSquare K then 2 else 0 := by
@@ -128,7 +175,7 @@ theorem number_of_factor_pairs (p : ℕ) [Fact p.Prime] (h2 : p≠2) {K : ZMod p
   have hn : (2:ZMod p) ≠ 0 := by
     change ((2:ℕ):ZMod p) ≠ 0
     exact fun z => h2 ((Nat.prime_dvd_prime_iff_eq Fact.out Nat.prime_two).1 ((ZMod.natCast_eq_zero_iff ..).1 z))
-  rw [Nat.card_congr (factorEquiv (ZMod p) hn K),Nat.card_prod,
+  rw [factor_card (ZMod p) hn K,Nat.card_prod,
       root_count _ (fun _ => inferInstance) hn hK,root_count _ (fun _ => inferInstance) hn (neg_ne_zero.mpr hK)]
   by_cases ha : IsSquare K <;> by_cases hb : IsSquare (-K) <;> simp [ha,hb]
 
@@ -296,18 +343,63 @@ theorem prime_of_factor_count {v : ℕ} (hv : 1 < v) (h : v.primeFactorsList.len
 
 end OrdowskiDivisors
 
+namespace OrdowskiDivisors
+
+/-- The fixed family of quadratics at a prime argument has a unit residue
+avoiding the entire product at every rational prime. -/
+theorem polynomial_admissibility {s : ℕ} (hs : 0<s) (ho : Odd s) (sf : Squarefree s)
+    (p : ℕ) (P : p.Prime) : ∃ a : ℕ, ¬p∣a ∧ ∀ d e : ℕ, d*e=s →
+      ¬p∣(2*d)^2+(e*a)^2 ∧ ¬p∣(2*d*a)^2+e^2 := by
+  obtain ⟨q,lt,_,Q,_,_,_,free⟩ := rough_extensions hs ho sf {p} (by simpa using P) p
+  refine ⟨q,fun h => (Nat.ne_of_lt lt) ((Nat.prime_dvd_prime_iff_eq P Q).1 h),?_⟩
+  intro d e de
+  constructor
+  · exact free d (e*q) (by rw [← Nat.mul_assoc,de]) p (by simp)
+  · simpa only [Nat.mul_assoc] using free (d*q) e (by rw [mul_right_comm,de]) p (by simp)
+
+/-- A size bound and a least-prime-factor bound give a bound on the
+number of prime factors with multiplicity. -/
+theorem rough_factor_count {m z r : ℕ} (hm : 0 < m) (hz : 1<z) (bound : m ≤ z^r)
+    (rough : ∀ p : ℕ, p.Prime → p∣m → z≤p) : m.primeFactorsList.length ≤ r := by
+  have lower (l : List ℕ) (hl : ∀ a∈l, z≤a) : z^l.length ≤ l.prod := by
+    induction l with
+    | nil => simp
+    | cons a l ih =>
+      rw [List.length_cons,pow_succ,List.prod_cons,mul_comm a]
+      exact Nat.mul_le_mul (ih (fun p hp => hl p (by simp [hp]))) (hl a (by simp))
+  have h := lower m.primeFactorsList (fun p hp => rough p
+    (Nat.prime_of_mem_primeFactorsList hp) (Nat.dvd_of_mem_primeFactorsList hp))
+  rw [Nat.prod_primeFactorsList hm.ne'] at h
+  exact (pow_le_pow_iff_right₀ hz).mp (h.trans bound)
+
+/-- Divisors of the one-prime extension come from one of the two
+quadratic families indexed by the divisor pairs of the seed. -/
+theorem extension_pair {s q D E : ℕ} (Q : q.Prime) (h : D*E=s*q) :
+    (∃ d e : ℕ, d*e=s ∧ D=d*q ∧ E=e) ∨
+    (∃ d e : ℕ, d*e=s ∧ D=d ∧ E=e*q) := by
+  have div : q∣D*E := h ▸ dvd_mul_left q s
+  rcases Q.dvd_mul.mp div with u|v
+  · obtain ⟨a,ha⟩:=u
+    refine Or.inl ⟨a,E,Nat.eq_of_mul_eq_mul_left Q.pos ?_,ha.trans (mul_comm q a),rfl⟩
+    calc q*(a*E) = D*E := by rw [←mul_assoc,←ha]
+         _ = q*s := h.trans (mul_comm s q)
+  · obtain ⟨a,ha⟩:=v
+    refine Or.inr ⟨D,a,Nat.eq_of_mul_eq_mul_left Q.pos ?_,rfl,ha.trans (mul_comm q a)⟩
+    calc q*(D*a) = D*E := by rw [ha,mul_left_comm]
+         _ = q*s := h.trans (mul_comm s q)
+
+end OrdowskiDivisors
+
 namespace OMA.R_oeis_a295169_R1
 
 open OrdowskiDivisors
 
-private def persistent (n r : ℕ) : Prop := ∀ B : ℕ, ∃ k : ℕ, 0 < k ∧
+private theorem valid_persists (h : type_of% @OMA.S_oeis_a295169.main) (n r : ℕ) :
+    (∀ B : ℕ, ∃ k : ℕ, 0 < k ∧
   k.primeFactorsList.length=n ∧ Odd k ∧ Squarefree k ∧
   ∀ d e : ℕ, d*e=k →
-    ((2*d)^2+e^2).primeFactorsList.length ≤ r ∧
-    (((2*d)^2+e^2).Prime ∨ ∀ p : ℕ, p.Prime → p≤B → ¬p∣(2*d)^2+e^2)
-
-private theorem valid_persists (h : type_of% @OMA.S_oeis_a295169.main) (n r : ℕ) :
-    persistent n (r+1) := by
+    ((2*d)^2+e^2).primeFactorsList.length ≤ r+1 ∧
+    (((2*d)^2+e^2).Prime ∨ ∀ p : ℕ, p.Prime → p≤B → ¬p∣(2*d)^2+e^2)) := by
   obtain ⟨k,hk,hn,hh⟩ := h n (Nat.zero_le _)
   have hprime (d e : ℕ) (he : d*e=k) : ((2*d)^2+e^2).Prime := by
     have hd : d ∣ k := ⟨e,he.symm⟩
@@ -337,12 +429,75 @@ def H2 : Prop := ∀ n r : ℕ,
     ∀ d e : ℕ, d*e=k → ((2*d)^2+e^2).primeFactorsList.length ≤ r+1 ∧
       (((2*d)^2+e^2).Prime ∨ ∀ p : ℕ, p.Prime → p≤B → ¬p∣(2*d)^2+e^2)
 
+/-- Arithmetic transfer of the positive-power sifting range in Franze and
+Kao, Lemma 6.1, to the first registered hypothesis. The analytic estimate
+is an explicit input to this Lean theorem. Its application is described above. -/
+theorem h1_of_prime_argument_sieve
+    (sieve : ∀ s : ℕ, 0<s → Odd s → Squarefree s → ∃ v : ℕ, ∀ B : ℕ,
+      ∃ q z : ℕ, q.Prime ∧ max 2 (5*s^2)<q ∧ B<z ∧ 1<z ∧ q≤z^v ∧
+        ∀ d e : ℕ, d*e=s → ∀ p : ℕ, p.Prime → p<z →
+          ¬p∣(2*d)^2+(e*q)^2 ∧ ¬p∣(2*d*q)^2+e^2) : H1 := by
+  intro n
+  cases n with
+  | zero =>
+    refine ⟨0,fun B => ⟨1,by decide,by simp,by decide,squarefree_one,?_⟩⟩
+    intro d e de
+    have hd : d=1 := Nat.eq_one_of_dvd_one (de ▸ dvd_mul_right d e)
+    have he : e=1 := Nat.eq_one_of_dvd_one (de ▸ dvd_mul_left e d)
+    subst d;subst e
+    have five : Nat.Prime 5 := by decide
+    refine ⟨?_,Or.inl five⟩
+    change (Nat.primeFactorsList 5).length ≤ 1
+    simp [Nat.primeFactorsList_prime five]
+  | succ n =>
+    obtain ⟨s,hs,length,odd,squarefree⟩ := OrdowskiDivisors.seed_length n
+    obtain ⟨v,sift⟩ := sieve s hs odd squarefree
+    refine ⟨3*v,?_⟩
+    intro B
+    obtain ⟨q,z,Q,big,cut,hz,size,clear⟩ := sift B
+    have qs : 5*s^2<q := (le_max_right _ _).trans_lt big
+    have gt : s<q := by nlinarith [Nat.le_mul_self s]
+    have gt2 : 2<q := (le_max_left _ _).trans_lt big
+    have cop := (Q.coprime_iff_not_dvd.mpr (Nat.not_dvd_of_pos_of_lt hs gt)).symm
+    have length' := (Nat.perm_primeFactorsList_mul hs.ne' Q.ne_zero).length_eq
+    refine ⟨s*q,Nat.mul_pos hs Q.pos,?_,odd.mul (Nat.odd_iff.mpr (Q.eq_two_or_odd.resolve_left (by omega))),
+      (Nat.squarefree_mul cop).mpr ⟨squarefree,Q.squarefree⟩,?_⟩
+    · simpa [Nat.primeFactorsList_prime Q,length] using length'
+    intro D E fact
+    let m := (2*D)^2+E^2
+    have Kpos := Nat.mul_pos hs Q.pos
+    have pairPos : 0 < D*E := fact.symm ▸ Kpos
+    have dp := Nat.pos_of_mul_pos_right pairPos
+    have ep := Nat.pos_of_mul_pos_left pairPos
+    have limD : D ≤ s*q := fact ▸ Nat.le_mul_of_pos_right D ep
+    have limE : E ≤ s*q := fact ▸ Nat.le_mul_of_pos_left E dp
+    have limit : m ≤ z^(3*v) := calc
+      m ≤ (2*(s*q))^2+(s*q)^2 := Nat.add_le_add
+        (Nat.pow_le_pow_left (Nat.mul_le_mul_left 2 limD) _) (Nat.pow_le_pow_left limE _)
+      _ = (5*s^2)*q^2 := by ring
+      _ ≤ q*q^2 := Nat.mul_le_mul_right _ qs.le
+      _ = q^3 := by ring
+      _ ≤ (z^v)^3 := Nat.pow_le_pow_left size _
+      _ = z^(3*v) := by rw [←pow_mul,mul_comm v]
+    have free (p : ℕ) (P : p.Prime) (lt : p<z) : ¬p∣m := by
+      rcases extension_pair Q fact with ⟨d,e,de,U,V⟩|⟨d,e,de,U,V⟩
+      · simpa [m,U,V,Nat.mul_assoc] using (clear d e de p P lt).2
+      · simpa [m,U,V] using (clear d e de p P lt).1
+    have mp : 0 < m := by dsimp [m];positivity
+    exact ⟨(rough_factor_count mp hz limit (fun p P dvd => Nat.le_of_not_gt fun lt => free p P lt dvd)).trans
+      (Nat.le_succ _),Or.inr (fun p P sm => free p P (by omega))⟩
+
 theorem necessary (h : type_of% @OMA.S_oeis_a295169.main) : H1 ∧ H2 :=
   ⟨fun n => ⟨0,valid_persists h n 0⟩,fun n r _ => valid_persists h n r⟩
 
 theorem main : H1 → H2 → type_of% @OMA.S_oeis_a295169.main := by
   intro hh down n _
   obtain ⟨r,hr⟩ := hh n
+  let persistent (n r : ℕ) : Prop := ∀ B : ℕ, ∃ k : ℕ, 0 < k ∧
+    k.primeFactorsList.length=n ∧ Odd k ∧ Squarefree k ∧
+    ∀ d e : ℕ, d*e=k →
+      ((2*d)^2+e^2).primeFactorsList.length ≤ r ∧
+      (((2*d)^2+e^2).Prime ∨ ∀ p : ℕ, p.Prime → p≤B → ¬p∣(2*d)^2+e^2)
   have descend (t : ℕ) : persistent n (t+1) → persistent n 1 := by
     induction t with
     | zero => exact id
