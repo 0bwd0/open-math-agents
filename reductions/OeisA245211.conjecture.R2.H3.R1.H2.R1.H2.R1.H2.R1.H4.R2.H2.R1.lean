@@ -72,95 +72,95 @@ private theorem factor_primality :
   have prime_2179 : Nat.Prime 2179 :=
     prime_of_lucas 2179 7 [2, 3, 3, 11, 11] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_3033169 : Nat.Prime 3033169 :=
     prime_of_lucas 3033169 7 [2, 2, 2, 2, 3, 29, 2179] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | exact prime_2179 | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_7553921 : Nat.Prime 7553921 :=
     prime_of_lucas 7553921 3 [2, 2, 2, 2, 2, 2, 2, 5, 11, 29, 37] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_35521 : Nat.Prime 35521 :=
     prime_of_lucas 35521 7 [2, 2, 2, 2, 2, 2, 3, 5, 37] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_180689251 : Nat.Prime 180689251 :=
     prime_of_lucas 180689251 2 [2, 3, 5, 5, 5, 7, 127, 271] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_17681 : Nat.Prime 17681 :=
     prime_of_lucas 17681 3 [2, 2, 2, 2, 5, 13, 17] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_35363 : Nat.Prime 35363 :=
     prime_of_lucas 35363 2 [2, 17681] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | exact prime_17681 | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_113515231 : Nat.Prime 113515231 :=
     prime_of_lucas 113515231 7 [2, 3, 5, 107, 35363] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | exact prime_35363 | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_76736296157 : Nat.Prime 76736296157 :=
     prime_of_lucas 76736296157 2 [2, 2, 13, 13, 113515231] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | exact prime_113515231 | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_999802854724715300883845411 : Nat.Prime 999802854724715300883845411 :=
     prime_of_lucas 999802854724715300883845411 6 [2, 5, 7, 29, 35521, 180689251, 76736296157] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | exact prime_35521 | exact prime_180689251 | exact prime_76736296157 | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_9084611 : Nat.Prime 9084611 :=
     prime_of_lucas 9084611 6 [2, 5, 37, 43, 571] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_5419 : Nat.Prime 5419 :=
     prime_of_lucas 5419 3 [2, 3, 3, 7, 43] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_2932031007403 : Nat.Prime 2932031007403 :=
     prime_of_lucas 2932031007403 3 [2, 3, 7, 7, 43, 127, 337, 5419] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | exact prime_5419 | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_1229 : Nat.Prime 1229 :=
     prime_of_lucas 1229 2 [2, 2, 307] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_2012741 : Nat.Prime 2012741 :=
     prime_of_lucas 2012741 7 [2, 2, 5, 157, 641] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_4424004719 : Nat.Prime 4424004719 :=
     prime_of_lucas 4424004719 7 [2, 7, 157, 2012741] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | exact prime_2012741 | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_1043923545532993 : Nat.Prime 1043923545532993 :=
     prime_of_lucas 1043923545532993 5 [2, 2, 2, 2, 2, 2, 3, 1229, 4424004719] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | exact prime_1229 | exact prime_4424004719 | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_1543 : Nat.Prime 1543 :=
     prime_of_lucas 1543 5 [2, 3, 257] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_18169 : Nat.Prime 18169 :=
     prime_of_lucas 18169 11 [2, 2, 2, 3, 757] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_89897 : Nat.Prime 89897 :=
     prime_of_lucas 89897 3 [2, 2, 2, 17, 661] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_217900075680453541 : Nat.Prime 217900075680453541 :=
     prime_of_lucas 217900075680453541 13 [2, 2, 3, 5, 11, 131, 1543, 18169, 89897] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | exact prime_1543 | exact prime_18169 | exact prime_89897 | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_71907024974549668531 : Nat.Prime 71907024974549668531 :=
     prime_of_lucas 71907024974549668531 2 [2, 3, 5, 11, 217900075680453541] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | exact prime_217900075680453541 | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   have prime_59904608378705661377430182608711698924130721 : Nat.Prime 59904608378705661377430182608711698924130721 :=
     prime_of_lucas 59904608378705661377430182608711698924130721 3 [2, 2, 2, 2, 2, 5, 43, 193, 601, 1043923545532993, 71907024974549668531] (by norm_num) (by norm_num)
       (by intro x hx; fin_cases hx <;> first | exact prime_1043923545532993 | exact prime_71907024974549668531 | norm_num)
-      (by norm_num) (by dsimp only [powModFuel]; decide +kernel) (by dsimp only [powModFuel]; decide +kernel)
+      (by norm_num) (by decide +kernel) (by decide +kernel)
   constructor
   · intro p hp
     fin_cases hp <;> first
@@ -363,11 +363,11 @@ private theorem excluded_counts :
         next_value (q := 19) 10 (by decide) (s19 i)⟩
     have anchor : X t = fixed := by
       simp only [X, fixed, Prod.mk.injEq]
-      exact ⟨gap_fixed (q := 3) 2 (by decide) (by dsimp only [gapValue]; decide +kernel) d t hgap x3 n3 s3,
-        gap_fixed (q := 5) 3 (by decide) (by dsimp only [gapValue]; decide +kernel) d t hgap x5 n5 s5,
-        gap_fixed (q := 11) 6 (by decide) (by dsimp only [gapValue]; decide +kernel) d t hgap x11 n11 s11,
-        gap_fixed (q := 13) 7 (by decide) (by dsimp only [gapValue]; decide +kernel) d t hgap x13 n13 s13,
-        gap_fixed (q := 19) 10 (by decide) (by dsimp only [gapValue]; decide +kernel) d t hgap x19 n19 s19⟩
+      exact ⟨gap_fixed (q := 3) 2 (by decide) (by decide +kernel) d t hgap x3 n3 s3,
+        gap_fixed (q := 5) 3 (by decide) (by decide +kernel) d t hgap x5 n5 s5,
+        gap_fixed (q := 11) 6 (by decide) (by decide +kernel) d t hgap x11 n11 s11,
+        gap_fixed (q := 13) 7 (by decide) (by decide +kernel) d t hgap x13 n13 s13,
+        gap_fixed (q := 19) 10 (by decide) (by decide +kernel) d t hgap x19 n19 s19⟩
     let offset (j : Fin L.length) := (pos j - t).val
     let remaining (k : ℕ) := univ.filter (fun j : Fin L.length => k ≤ offset j)
     let chosen (k : ℕ) := univ.filter (fun j : Fin L.length => offset j = k)
@@ -1176,11 +1176,11 @@ private theorem excluded_counts :
     apply exclude_fixed_point (r := 145) hs hcount (by decide) (by decide)
     apply obstruction factors145 cert145
     · exact factor_primality.1
-    · dsimp only [factors145]; decide
-    · dsimp only [factors145]; decide
-    · dsimp only [cert145, factors145, fixed, State]; decide +kernel
-    · dsimp only [cert145, factors145, fixed, State]; decide +kernel
-    · dsimp only [cert145, factors145, allowed, advance, State]; decide +kernel
+    · decide
+    · decide
+    · decide +kernel
+    · decide +kernel
+    · decide +kernel
   let factors215 : List ℕ := [3, 11, 9084611, 2932031007403, 59904608378705661377430182608711698924130721]
   let cert215 : List (Finset (Fin factors215.length) × State) := [
     ({0,1,2,3,4}, 2, 4, 10, 12, 18),
@@ -1485,11 +1485,11 @@ private theorem excluded_counts :
     apply exclude_fixed_point (r := 215) hs hcount (by decide) (by decide)
     apply obstruction factors215 cert215
     · exact factor_primality.2
-    · dsimp only [factors215]; decide
-    · dsimp only [factors215]; decide
-    · dsimp only [cert215, factors215, fixed, State]; decide +kernel
-    · dsimp only [cert215, factors215, fixed, State]; decide +kernel
-    · dsimp only [cert215, factors215, allowed, advance, State]; decide +kernel
+    · decide
+    · decide
+    · decide +kernel
+    · decide +kernel
+    · decide +kernel
   exact ⟨fun n => excluded145 (n := n), fun n => excluded215 (n := n)⟩
 
 def H1 : Prop :=
