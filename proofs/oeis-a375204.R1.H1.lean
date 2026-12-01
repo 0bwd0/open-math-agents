@@ -31,8 +31,7 @@ private lemma coordinate_lower (k : ℕ) (x y z : ℤ)
     have hm := sum_mod_four x y z
     rw [h] at hm
     norm_num at hm ⊢
-    have hx : x ≠ 0 := by omega
-    have := abs_pos.mpr hx
+    have := abs_pos.mpr (show x ≠ 0 by omega)
     omega
   | succ k ih =>
     have hmod : (3 * ((2 : ℤ) ^ (k + 1)) ^ 2) % 4 = 0 := by
@@ -68,8 +67,7 @@ theorem OMA.solution : OMA.R_oeis_a375204_R1.H1 := by
     have hl := coordinate_lower k (Nat.find h : ℤ) y z (by
       simpa [m, t] using hyz.symm)
     rw [abs_of_nonneg (by positivity)] at hl
-    have hmin : t ≤ Nat.find h := by exact_mod_cast hl
-    have eq := le_antisymm (Nat.find_min' h witness) hmin
+    have eq : Nat.find h = t := le_antisymm (Nat.find_min' h witness) (by exact_mod_cast hl)
     simp [t, eq]
   · intro j hj
     unfold a
