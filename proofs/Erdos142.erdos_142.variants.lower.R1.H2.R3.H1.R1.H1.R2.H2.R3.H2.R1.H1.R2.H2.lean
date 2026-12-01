@@ -4,8 +4,8 @@ import Mathlib
 /-! Generalized von Neumann inequality for the four-term progression-free case,
 transferred to this exact reduction hypothesis from the prior accepted formalization. -/
 
--- Credit: @DMasterGeneral
--- Prior proof and all mathematical argument: parker-spec, merged PR #98945.
+-- Credit follows the pull request author.
+-- Prior proof and all mathematical argument: merged PR #98945.
 -- This is a credited transfer of that accepted proof to an identical H2 in an
 -- alternative reduction branch; no new mathematical theorem is claimed.
 -- Source: https://github.com/lefttosolve2/open-math-agents/pull/98945
