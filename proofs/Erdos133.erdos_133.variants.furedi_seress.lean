@@ -53,12 +53,12 @@ The proof of H1 from chebyshev_asymptotic (OMA.PNT.exists_prime_of_theta_lt, OMA
 --   chebyshev_asymptotic. So nothing from Support.lean, Log/Basic.lean or Consequences.lean remains, and
 --   the section PNTX_Conseq now contains only the new H1 proof.
 -- Replaced declarations: smooth_urysohn_support_Ioo (restated for the symmetric case and proved from
---   Mathlib's ContDiffBump), hh_integrable (now proved directly, integrability only), bound_sum_log,
---   bound_sum_log0, bound_I1' and bound_main (the constant 1 + 2 * π ^ 2 is replaced by
---   1 + ∫ t in Ioi 0, hh (1 / (2 * π)) t), IsBigO.natCast (now stated as the top-level
+--   Mathlib's ContDiffBump), hh_integrable (now proved directly, integrability only), bound_I1',
+--   bound_main and limiting_cor_W21 (the constant 1 + 2 * π ^ 2 is replaced by
+--   1 + ∫ t in Ioi 0, hh (1 / (2 * π)) t, also in the constant M of limiting_cor_W21), IsBigO.natCast (now stated as the top-level
 --   Asymptotics.IsBigO.natCast); the proofs of W21_approximation, exists_trunc, interval_approx_inf,
---   interval_approx_sup, limiting_cor_W21 and WienerIkeharaInterval were rewritten.
--- H1 is no longer derived from chebyshev_asymptotic: OMA.PNT.exists_prime_of_theta_lt (now for real z < y)
+--   interval_approx_sup, limiting_cor_W21, residue_nonneg and WienerIkeharaInterval were rewritten.
+-- H1 is no longer derived from chebyshev_asymptotic: OMA.PNT.exists_prime_of_theta_lt (now for real z and y)
 --   and OMA.PNT.h1 are restated and proved directly from WeakPNT and Mathlib's Chebyshev bounds
 --   (psi_sub_theta_le_mul_sqrt, theta_le_psi); h1 now gives a prime p with (1 - δ) * y < p ≤ y for all
 --   large real y, and OMA.Scale133.upper_of_planes was restated and reproved for this form.
@@ -2210,8 +2210,7 @@ theorem residue_nonneg {f : ℕ → ℝ} (hpos : 0 ≤ f)
   obtain ⟨ε, ψ, h1, h2, h3, h4, -⟩ := (interval_approx_sup zero_lt_one one_lt_two).exists
   have key := @wiener_ikehara_smooth_real A G f ψ hf hcheby hG hG' h1 h2 h3
   have l2 : 0 ≤ ψ := by apply le_trans _ h4 ; apply indicator_nonneg ; simp
-  have l1 : ∀ᶠ x in atTop, 0 ≤ S ψ x := hSnonneg l2
-  have l3 : 0 ≤ A * ∫ (y : ℝ) in Ioi 0, ψ y := ge_of_tendsto key l1
+  have l3 : 0 ≤ A * ∫ (y : ℝ) in Ioi 0, ψ y := ge_of_tendsto key (hSnonneg l2)
   have l4 : 0 < ∫ (y : ℝ) in Ioi 0, ψ y := by
     have r1 : 0 ≤ᵐ[Measure.restrict volume (Ioi 0)] ψ := Eventually.of_forall l2
     have r2 : IntegrableOn (fun y ↦ ψ y) (Ioi 0) volume :=
@@ -2247,10 +2246,9 @@ lemma WienerIkeharaInterval {f : ℕ → ℝ} (hpos : 0 ≤ f) (hf : ∀ (σ' : 
   let Iab : ℝ → ℝ := indicator (Ico a b) 1
   change Tendsto (S Iab) atTop (𝓝 (A * (b - a)))
   have hIab : HasCompactSupport Iab := by simpa [Iab, HasCompactSupport, tsupport, hb.ne] using isCompact_Icc
-  have Iab_nonneg : ∀ᶠ x : ℝ in atTop, 0 ≤ S Iab x := hSnonneg (indicator_nonneg (by simp))
   have Iab2 : IsBoundedUnder (· ≤ ·) atTop (S Iab) := by
     obtain ⟨C, hC⟩ := hcheby ; exact ⟨C * 2 * b, WI_sum_Iab_le' hpos hC (by linarith)⟩
-  have Iab3 : IsBoundedUnder (· ≥ ·) atTop (S Iab) := ⟨0, Iab_nonneg⟩
+  have Iab3 : IsBoundedUnder (· ≥ ·) atTop (S Iab) := ⟨0, hSnonneg (indicator_nonneg (by simp))⟩
   have Iab0 : IsCoboundedUnder (· ≥ ·) atTop (S Iab) := Iab2.isCoboundedUnder_ge
   have Iab1 : IsCoboundedUnder (· ≤ ·) atTop (S Iab) := Iab3.isCoboundedUnder_le
 
@@ -2261,9 +2259,7 @@ lemma WienerIkeharaInterval {f : ℕ → ℝ} (hpos : 0 ≤ f) (hf : ∀ (σ' : 
       have l1 : Tendsto (S ψ) atTop _ := wiener_ikehara_smooth_real hf hcheby hG hG' h1 h2 h3
       have l6 : S Iab ≤ᶠ[atTop] S ψ := by
         filter_upwards [eventually_gt_atTop 0] with x hx using WI_sum_le hpos h4 hx hIab h2
-      have l5 : IsBoundedUnder (· ≤ ·) atTop (S ψ) := l1.isBoundedUnder_le
-      have l3 : limsup (S Iab) atTop ≤ limsup (S ψ) atTop := limsup_le_limsup l6 Iab1 l5
-      apply l3.trans ; rw [l1.limsup_eq] ; gcongr
+      apply (limsup_le_limsup l6 Iab1 l1.isBoundedUnder_le).trans ; rw [l1.limsup_eq] ; gcongr
     exact ge_of_tendsto ((Continuous.tendsto' (by fun_prop) 0 _ (by simp)).mono_left nhdsWithin_le_nhds) l_sup
 
   -- Bound from below by a smooth function
@@ -2273,9 +2269,7 @@ lemma WienerIkeharaInterval {f : ℕ → ℝ} (hpos : 0 ≤ f) (hf : ∀ (σ' : 
       have l1 : Tendsto (S ψ) atTop _ := wiener_ikehara_smooth_real hf hcheby hG hG' h1 h2 h3
       have l2 : S ψ ≤ᶠ[atTop] S Iab := by
         filter_upwards [eventually_gt_atTop 0] with x hx using WI_sum_le hpos h5 hx h2 hIab
-      have l4 : IsBoundedUnder (· ≥ ·) atTop (S ψ) := l1.isBoundedUnder_ge
-      have l3 : liminf (S ψ) atTop ≤ liminf (S Iab) atTop := liminf_le_liminf l2 l4 Iab0
-      apply le_trans ?_ l3 ; rw [l1.liminf_eq] ; gcongr
+      apply le_trans ?_ (liminf_le_liminf l2 l1.isBoundedUnder_ge Iab0) ; rw [l1.liminf_eq] ; gcongr
     exact le_of_tendsto ((Continuous.tendsto' (by fun_prop) 0 _ (by simp)).mono_left nhdsWithin_le_nhds) l_inf
 
   -- Combine the two bounds
@@ -2450,7 +2444,7 @@ theorem OMA.PNT.h1 (δ : ℝ) (hδ : 0 < δ) (h1 : δ < 1) :
     field_simp at B
     have s := sqrt_pos.2 h1
     by_contra! H
-    nlinarith [mul_le_mul_of_nonneg_left (H.trans (theta_le_psi _)) s.le, mul_le_mul_of_nonneg_left (hC y) s.le, congrArg (C * ·) (mul_self_sqrt h1.le), mul_lt_mul_of_pos_left A s, mul_nonneg (mul_nonneg s.le (sq_nonneg δ)) h1.le]
+    linarith only [B, mul_le_mul_of_nonneg_left (H.trans (theta_le_psi _)) s.le, mul_le_mul_of_nonneg_left (hC y) s.le, congrArg (C * ·) (mul_self_sqrt h1.le), mul_lt_mul_of_pos_left A s, mul_nonneg (mul_nonneg s.le (sq_nonneg δ)) h1.le]
   · filter_upwards [eventually_gt_atTop 0] with x hx
     simp [cumsum, psi_eq_sum_Icc, Nat.range_succ_eq_Icc_zero]
     field_simp
@@ -2739,26 +2733,31 @@ theorem upper_of_planes
   have : Fact q.Prime := ⟨hq⟩
   have hn : (n:ℝ) = 3 * x ^ 2 := by simp [x, div_pow]; ring
   have hx : √(n:ℝ) = √3 * x := (mul_div_cancel₀ _ (by positivity)).symm
-  have h3 : (3:ℝ) * q ^ 2 + 2 * q ≤ n := by nlinarith
-  have h3' : 3*q^2+2*q ≤ n := by exact_mod_cast h3
   have h40 : 0 < 40 / ε := by positivity
-  have hq3 : (3:ℝ) < q := by nlinarith [mul_le_mul_of_nonneg_right hδ' (by linarith : (0:ℝ) ≤ x + -1)]
+  have h1x : (0:ℝ) ≤ x + -1 := by linarith only [hL, h40]
+  have h3 : (3:ℝ) * q ^ 2 + 2 * q ≤ n := by linarith only [mul_le_mul hhi hhi (Nat.cast_nonneg q) h1x, hn, h1x, hhi]
+  have h3' : 3*q^2+2*q ≤ n := by exact_mod_cast h3
+  have hδx := mul_le_mul_of_nonneg_right hδ' h1x
+  have hq3 : (3:ℝ) < q := by linarith only [hlo, hδx, hL, h40]
   set r := n-(3*q^2+2*q)
   have hb := build q r (r/q+1) (by exact_mod_cast hq3.le) (by rw [add_mul, one_mul]; exact (Nat.lt_div_mul_add hq.pos).le)
   rw [Nat.add_sub_cancel' h3'] at hb
   have hr : (r:ℝ) = n - (3*q^2+2*q) := by rw [Nat.cast_sub h3']; push_cast; ring
   have hk : ((r/q : ℕ) : ℝ) * q ≤ r := by exact_mod_cast Nat.div_mul_le_self r q
   have hf : (Erdos133.f n : ℝ) ≤ 2*q+2*((r/q : ℕ)+1)+2 := by exact_mod_cast hb
-  rw [add_mul, hx, show 2 / √3 * (√3 * x) = 2 * x by field_simp]
-  have hd : x - q ≤ 1 + δ * x := by nlinarith
-  have hq2 : x ≤ 2 * q := by nlinarith
-  have hεx : 40 ≤ ε * x := by nlinarith [mul_le_mul_of_nonneg_left hL hε.le, div_mul_cancel₀ (40:ℝ) hε.ne']
+  rw [add_mul, hx, ← mul_assoc, div_mul_cancel₀ _ (by positivity : √3 ≠ 0)]
+  have hd : x - q ≤ 1 + δ * x := by linarith only [hlo, hε']
+  have hq2 : x ≤ 2 * q := by linarith only [hlo, hδx, hL, h40]
+  have hεx : 40 ≤ ε * x := by linarith only [hε, mul_le_mul_of_nonneg_left hL hε.le, div_mul_cancel₀ (40:ℝ) hε.ne']
+  have hqx : (q:ℝ) ≤ x := by linarith only [hhi]
+  have hx0 : (0:ℝ) ≤ x := by linarith only [h1x]
+  have hex : 0 ≤ ε * x := by linarith only [hεx]
   have key : (2*q+2*((r/q : ℕ):ℝ)+4) * q ≤ (2+ε)*x*q := by
-    nlinarith [mul_le_mul_of_nonneg_right hd (by linarith : (0:ℝ) ≤ 3*x+2*q), mul_le_mul_of_nonneg_right hδ (sq_nonneg x),
-      mul_le_mul_of_nonneg_left hq2 (by linarith : 0 ≤ ε * x), mul_le_mul_of_nonneg_right hεx (by linarith : (0:ℝ) ≤ x),
-      mul_le_mul_of_nonneg_left (by linarith : (q:ℝ) ≤ x) (by nlinarith : 0 ≤ δ * x)]
+    linear_combination 2*hk + 2*mul_le_mul_of_nonneg_right hd (by linarith only [hqx, hq3] : (0:ℝ) ≤ 3*x+2*q) +
+      4*mul_le_mul_of_nonneg_left hqx (mul_nonneg hε'.le hx0) + 10*mul_le_mul_of_nonneg_right hδ (sq_nonneg x) +
+      (1/4)*mul_le_mul_of_nonneg_right hεx hx0 + (1/2)*mul_le_mul_of_nonneg_left hq2 hex + 4*hqx + 2*hr + 2*hn
   have h31 : 1 ≤ √3 := by rw [one_le_sqrt]; norm_num
-  nlinarith [le_of_mul_le_mul_right key (by linarith), mul_le_mul_of_nonneg_left h31 (by linarith : 0 ≤ ε * x)]
+  linarith only [hf, le_of_mul_le_mul_right key (by linarith only [hq3]), mul_le_mul_of_nonneg_left h31 hex]
 
 end OMA.Scale133
 
