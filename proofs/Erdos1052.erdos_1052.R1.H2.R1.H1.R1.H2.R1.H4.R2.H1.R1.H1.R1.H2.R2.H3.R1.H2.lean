@@ -1,30 +1,20 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H2_R1_H4_R2_H1_R1_H1_R1_H2_R2_H3_R1
-
 -- Proof Erdos1052.erdos_1052.R1.H2.R1.H1.R1.H2.R1.H4.R2.H1.R1.H1.R1.H2.R2.H3.R1.H2
 -- Credit: @RGerhardt-Pressmind
-
 /-! The 607 companion has at most one record and one pair of exponents for a given support. The modular powering and Lucas verification routines follow the earlier checked Erdős 1052 index certificates. -/
-
 /- The odd companion support determines both exponents and the complete 607 allocation. -/
 namespace OMA.Weight257Companion607
 open Finset
-
 def records : Finset (ℕ×ℕ) :=
   {(0,1),(10,607),(8,223),(5,31),(18,607*223),(15,607*31),(13,223*31),(23,4196191)}
-
 def weight (V : Finset ℕ) (p : ℕ) : ℕ := ∑r∈V,(r+1).factorization p
-
 def removedCost (V : Finset ℕ) : ℕ := 5*weight V 31+8*weight V 223+10*weight V 607
-
 def recordOf (V : Finset ℕ) : ℕ×ℕ :=
   (23-removedCost V,4196191/(31^weight V 31*223^weight V 223*607^weight V 607))
-
 def indexOf (V : Finset ℕ) : ℕ := Nat.log 257 (2^(weight V 2+removedCost V+1))
-
 abbrev Companion (j e : ℕ) (V : Finset ℕ) (w : ℕ×ℕ) : Prop :=
     (257^e+1)*2^(23-w.1)*(∏r∈V,(r+1)) =
       2^((257^j).log2+1)*257^(e-j)*(4196191/w.2)*(∏r∈V,r)
-
 private theorem numeric {w : ℕ×ℕ} (wr : w∈records) :
     let G := 4196191/w.2
     0<G ∧ G.factorization 2=0 ∧ G.factorization 257=0 ∧
@@ -33,14 +23,12 @@ private theorem numeric {w : ℕ×ℕ} (wr : w∈records) :
     w.2=4196191/(31^G.factorization 31*223^G.factorization 223*607^G.factorization 607) := by
   revert w
   decide +kernel
-
 private theorem source_dyadic (e : ℕ) : (257^e+1).factorization 2=1 := by
   have mod4 : 257^e %4=1 := by simpa [Nat.ModEq] using (show 257 ≡ 1 [MOD 4] by decide).pow e
   let z := 257^e/4
   have split : 257^e+1=2*(2*z+1) := by dsimp [z]; omega
   rw [split,Nat.factorization_mul (by decide) (by positivity),Finsupp.add_apply,
     Nat.prime_two.factorization_self,Nat.factorization_eq_zero_of_not_dvd (show ¬2∣2*z+1 by omega)]
-
 private theorem source_odd {e q : ℕ} (ev : Even e) (hq : q∈({31,223,607}:Finset ℕ)) :
     (257^e+1).factorization q=0 := by
   have table : ∀t:Fin q,(t.val*t.val+1)%q≠0 := by
@@ -53,7 +41,6 @@ private theorem source_odd {e q : ℕ} (ev : Even e) (hq : q∈({31,223,607}:Fin
   have p : 0<q := by simp only [mem_insert,mem_singleton] at hq; omega
   exact table ⟨(257^m)%q,Nat.mod_lt _ p⟩
     (Eq.trans (((Nat.mod_modEq (257^m) q).mul (Nat.mod_modEq _ _)).add_right 1) bad)
-
 private theorem valuation {j e q : ℕ} {V : Finset ℕ} {w : ℕ×ℕ}
     (pr : ∀r∈V,r.Prime ∧ 607≤r ∧ r≠607)
     (wr : w∈records) (eq : Companion j e V w) (qp : q.Prime) (small : q≤607) :
@@ -78,10 +65,8 @@ private theorem valuation {j e q : ℕ} {V : Finset ℕ} {w : ℕ×ℕ}
     Nat.factorization_mul (by positivity) (by positivity),Finsupp.add_apply,
     Nat.factorization_prod_apply nz,sum_eq_zero off,add_zero] at v
   exact v
-
 private theorem pow_off {p b : ℕ} (pp : p.Prime) (off : ¬p∣b) (n : ℕ) : (b^n).factorization p=0 :=
   Nat.factorization_eq_zero_of_not_dvd (fun h => off (pp.dvd_of_dvd_pow h))
-
 private theorem index_recover (j : ℕ) : Nat.log 257 (2^((257^j).log2+1))=j := by
   rw [Nat.log2_eq_log_two]
   have hp : 0<257^j := by positivity
@@ -90,7 +75,6 @@ private theorem index_recover (j : ℕ) : Nat.log 257 (2^((257^j).log2+1))=j := 
   apply Nat.log_eq_of_pow_le_of_lt_pow hi.le
   rw [pow_succ 2,pow_succ 257]
   omega
-
 private theorem fixed_charge {j e q : ℕ} {V : Finset ℕ} {w : ℕ×ℕ} (ev : Even e)
     (pr : ∀r∈V,r.Prime ∧ 607≤r ∧ r≠607) (wr : w∈records) (eq : Companion j e V w)
     (qs : q∈({31,223,607}:Finset ℕ)) : weight V q=(4196191/w.2).factorization q := by
@@ -101,16 +85,6 @@ private theorem fixed_charge {j e q : ℕ} {V : Finset ℕ} {w : ℕ×ℕ} (ev :
   have v := valuation pr wr eq qp small
   rw [source_odd ev qs,pow_off qp off2,pow_off qp off2,pow_off qp off257] at v
   omega
-
-/-- Each of the three end primes occurs exactly once among the shifted elements of V
-precisely when its factor is absent from the binary record. -/
-theorem endpoint_weight {j e q : ℕ} {V : Finset ℕ} {w : ℕ×ℕ} (ev : Even e)
-    (pr : ∀r∈V,r.Prime ∧ 607≤r ∧ r≠607) (wr : w∈records) (eq : Companion j e V w)
-    (qs : q∈({31,223,607}:Finset ℕ)) : weight V q = (if q∣w.2 then 0 else 1) := by
-  have tab : ∀w∈records,∀q∈({31,223,607}:Finset ℕ),
-      (4196191/w.2).factorization q = (if q∣w.2 then 0 else 1) := by decide +kernel
-  exact (fixed_charge ev pr wr eq qs).trans (tab w wr q qs)
-
 /-- Reconstruction from V uses only the odd source equation. The first coordinate of w is
 the complement of the three charges 5, 8, 10; the two exponents are explicit functions of V. -/
 theorem reconstruct {j e : ℕ} {V : Finset ℕ} {w : ℕ×ℕ} (ev : Even e) (ep : 0<e) (je : j≤e)
@@ -136,13 +110,9 @@ theorem reconstruct {j e : ℕ} {V : Finset ℕ} {w : ℕ×ℕ} (ev : Even e) (e
   rw [seed,pow_off (by norm_num : Nat.Prime 257) (by decide),pow_off (by norm_num : Nat.Prime 257) (by decide),
       Nat.factorization_pow_self (by norm_num : Nat.Prime 257),g257] at v257
   exact ⟨wval,d,ji,by omega⟩
-
 end OMA.Weight257Companion607
-
 namespace OMA.Weight257Companion607
-
 namespace Pratt
-
 private theorem fold_sound (p g : ℕ) (bits : List Bool) (e v : ℕ)
     (hv : (v : ZMod p)=(g : ZMod p)^e) :
     ((bits.foldl (fun z b => z*z*(if b then g else 1)%p) v : ℕ) : ZMod p) =
@@ -154,7 +124,6 @@ private theorem fold_sound (p g : ℕ) (bits : List Bool) (e v : ℕ)
     apply ih
     rw [ZMod.natCast_mod]
     cases b <;> simp [hv,Nat.mul_comm 2 e,pow_add,pow_mul,pow_two]
-
 theorem checked_pow {p g e r : ℕ} (bits : List Bool)
     (he : bits.foldl (fun n b => 2*n+(if b then 1 else 0)) 0 = e)
     (hr : bits.foldl (fun z b => z*z*(if b then g else 1)%p) 1 = r) :
@@ -162,14 +131,12 @@ theorem checked_pow {p g e r : ℕ} (bits : List Bool)
   have h := fold_sound p g bits 0 1 (by simp)
   rw [he,hr] at h
   exact h.symm
-
 theorem binary_pow {p g e r : ℕ} (width : ℕ)
     (he : ((List.range width).reverse.map (fun i => e.testBit i)).foldl
       (fun n b => 2*n+(if b then 1 else 0)) 0 = e)
     (hr : ((List.range width).reverse.map (fun i => e.testBit i)).foldl
       (fun z b => z*z*(if b then g else 1)%p) 1 = r) : (g : ZMod p)^e = r :=
   checked_pow _ he hr
-
 theorem certify {p g : ℕ} (fs : List ℕ) (hf : fs.prod=p-1)
     (one : (g : ZMod p)^(p-1)=1)
     (steps : ∀ r∈fs, r.Prime ∧ (g : ZMod p)^((p-1)/r)≠1) : p.Prime := by
@@ -178,16 +145,11 @@ theorem certify {p g : ℕ} (fs : List ℕ) (hf : fs.prod=p-1)
   obtain ⟨r,hr,hd⟩ := (Nat.prime_iff.mp hq).dvd_prod_iff.mp (hf ▸ hdiv)
   have eq := (Nat.prime_dvd_prime_iff_eq hq (steps r hr).1).mp hd
   exact eq ▸ (steps r hr).2
-
 end Pratt
-
 namespace SeedPrime
 private theorem p2 : Nat.Prime 2 := by decide +kernel
-
 private theorem p3 : Nat.Prime 3 := by decide +kernel
-
 private theorem p23 : Nat.Prime 23 := by decide +kernel
-
 theorem p1130497 : Nat.Prime 1130497 := by
   let fs : List ℕ := [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 23]
   refine Pratt.certify (p:=1130497) (g:=5) fs (by decide +kernel) ?_ ?_
@@ -204,9 +166,7 @@ theorem p1130497 : Nat.Prime 1130497 := by
     · refine ⟨p23,?_⟩
       rw [Pratt.binary_pow (p:=1130497) (g:=5) (r:=28724) 16 (by decide +kernel) (by decide +kernel)]
       decide +kernel
-
 private theorem p13 : Nat.Prime 13 := by decide +kernel
-
 theorem p79873 : Nat.Prime 79873 := by
   let fs : List ℕ := [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 13]
   refine Pratt.certify (p:=79873) (g:=7) fs (by decide +kernel) ?_ ?_
@@ -223,7 +183,6 @@ theorem p79873 : Nat.Prime 79873 := by
     · refine ⟨p13,?_⟩
       rw [Pratt.binary_pow (p:=79873) (g:=7) (r:=6104) 13 (by decide +kernel) (by decide +kernel)]
       decide +kernel
-
 theorem p39937 : Nat.Prime 39937 := by
   let fs : List ℕ := [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 13]
   refine Pratt.certify (p:=39937) (g:=5) fs (by decide +kernel) ?_ ?_
@@ -240,9 +199,7 @@ theorem p39937 : Nat.Prime 39937 := by
     · refine ⟨p13,?_⟩
       rw [Pratt.binary_pow (p:=39937) (g:=5) (r:=28906) 12 (by decide +kernel) (by decide +kernel)]
       decide +kernel
-
 private theorem p19 : Nat.Prime 19 := by decide +kernel
-
 theorem p2101249 : Nat.Prime 2101249 := by
   let fs : List ℕ := [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 19]
   refine Pratt.certify (p:=2101249) (g:=7) fs (by decide +kernel) ?_ ?_
@@ -259,13 +216,9 @@ theorem p2101249 : Nat.Prime 2101249 := by
     · refine ⟨p19,?_⟩
       rw [Pratt.binary_pow (p:=2101249) (g:=7) (r:=1591741) 17 (by decide +kernel) (by decide +kernel)]
       decide +kernel
-
 private theorem p5 : Nat.Prime 5 := by decide +kernel
-
 private theorem p29 : Nat.Prime 29 := by decide +kernel
-
 private theorem p1907 : Nat.Prime 1907 := by decide +kernel
-
 theorem p3397816321 : Nat.Prime 3397816321 := by
   let fs : List ℕ := [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 5, 29, 1907]
   refine Pratt.certify (p:=3397816321) (g:=31) fs (by decide +kernel) ?_ ?_
@@ -288,11 +241,8 @@ theorem p3397816321 : Nat.Prime 3397816321 := by
     · refine ⟨p1907,?_⟩
       rw [Pratt.binary_pow (p:=3397816321) (g:=31) (r:=2375115783) 21 (by decide +kernel) (by decide +kernel)]
       decide +kernel
-
 private theorem p7 : Nat.Prime 7 := by decide +kernel
-
 private theorem p17 : Nat.Prime 17 := by decide +kernel
-
 theorem p5117953 : Nat.Prime 5117953 := by
   let fs : List ℕ := [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 7, 7, 17]
   refine Pratt.certify (p:=5117953) (g:=5) fs (by decide +kernel) ?_ ?_
@@ -312,7 +262,6 @@ theorem p5117953 : Nat.Prime 5117953 := by
     · refine ⟨p17,?_⟩
       rw [Pratt.binary_pow (p:=5117953) (g:=5) (r:=4109717) 19 (by decide +kernel) (by decide +kernel)]
       decide +kernel
-
 theorem p2717908993 : Nat.Prime 2717908993 := by
   let fs : List ℕ := [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3]
   refine Pratt.certify (p:=2717908993) (g:=5) fs (by decide +kernel) ?_ ?_
@@ -326,17 +275,13 @@ theorem p2717908993 : Nat.Prime 2717908993 := by
     · refine ⟨p3,?_⟩
       rw [Pratt.binary_pow (p:=2717908993) (g:=5) (r:=863931983) 30 (by decide +kernel) (by decide +kernel)]
       decide +kernel
-
 end SeedPrime
 end OMA.Weight257Companion607
-
 /- An exponent sieve for the 607 companion. Only the odd component is used. -/
 namespace OMA.Weight257Companion607
 open Finset
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1 (exists_prime_mod3)
-
 abbrev Admissible (V : Finset ℕ) := ∀r∈V,607≤r ∧ r.Prime ∧ ¬3∣r+1 ∧ ¬5∣r+1 ∧ ¬7∣r+1
-
 private theorem lift_prime {j e p : ℕ} {V : Finset ℕ} {w : ℕ×ℕ}
     (ok : Admissible V) (wr : w∈records) (eq : Companion j e V w)
     (pp : p.Prime) (off : ¬p∣2*257*4196191)
@@ -353,17 +298,14 @@ private theorem lift_prime {j e p : ℕ} {V : Finset ℕ} {w : ℕ×ℕ}
     · exact (off ((dg.trans gr).trans (by decide : 4196191∣2*257*4196191))).elim
   · obtain ⟨r,mem,dr⟩ := (Prime.dvd_finsetProd_iff pp.prime _).mp dp
     exact (Nat.prime_dvd_prime_iff_eq pp (ok r mem).2.1).mp dr ▸ mem
-
 private theorem lift_seed {j e p : ℕ} {V : Finset ℕ} {w : ℕ×ℕ}
     (ok : Admissible V) (wr : w∈records) (eq : Companion j e V w)
     (pp : p.Prime) (off : ¬p∣2*257*4196191) (dv : p∣257^e+1) : p∈V :=
   lift_prime ok wr eq pp off ((dv.mul_right _).mul_right _)
-
 private theorem lift_child {j e p c : ℕ} {V : Finset ℕ} {w : ℕ×ℕ}
     (ok : Admissible V) (wr : w∈records) (eq : Companion j e V w)
     (cp : c.Prime) (off : ¬c∣2*257*4196191) (pm : p∈V) (dv : c∣p+1) : c∈V :=
   lift_prime ok wr eq cp off ((dv.trans (dvd_prod_of_mem (fun x=>x+1) pm)).mul_left _)
-
 private theorem no_bad_divisor {j e q : ℕ} {V : Finset ℕ} {w : ℕ×ℕ}
     (ok : Admissible V) (wr : w∈records) (eq : Companion j e V w)
     (cop : q.Coprime (2*257*4196191)) (rem : q%3=2) : ¬q∣257^e+1 := by
@@ -372,24 +314,20 @@ private theorem no_bad_divisor {j e q : ℕ} {V : Finset ℕ} {w : ℕ×ℕ}
   have off := pp.coprime_iff_not_dvd.mp (cop.coprime_dvd_left pq)
   have m := lift_seed ok wr eq pp off (pq.trans dv)
   exact (ok p m).2.2.1 (by omega)
-
 private def squares (b q : ℕ) : ℕ → ℕ
   | 0 => b%q
   | k+1 => let x := squares b q k; (x*x)%q
-
 private theorem squares_eq (b q k : ℕ) : b^(2^k)%q=squares b q k := by
   induction k with
   | zero => simp [squares]
   | succ k ih =>
     rw [pow_succ 2,pow_mul,pow_two,Nat.mul_mod,ih]
     rfl
-
 private theorem witness {t m q : ℕ} (h : (squares (257^m) q t + 1)%q=0) :
     q∣257^(2^t*m)+1 := by
   apply Nat.dvd_of_mod_eq_zero
   rw [Nat.mul_comm (2^t) m,pow_mul,←Nat.mod_add_mod,squares_eq]
   exact h
-
 private theorem lift_index {b e q : ℕ} (dv : b∣e) (hit : q∣257^b+1)
     (reject : ¬q∣257^e+1) : 2*b∣e := by
   obtain ⟨k,hk⟩ := dv
@@ -399,10 +337,8 @@ private theorem lift_index {b e q : ℕ} (dv : b∣e) (hit : q∣257^b+1)
   · apply (reject _).elim
     rw [hk,pow_mul]
     exact hit.trans (by simpa using od.nat_add_dvd_pow_add_pow (257^b) 1)
-
 set_option maxRecDepth 131072 in
 set_option maxHeartbeats 4000000 in
-
 /-- The first surviving dyadic class has seven forbidden divisors in its odd part.
 Above the previously known gap at valuations 11--18, valuations 20, 21 and 24 are excluded. -/
 theorem excluded_exponents {j e : ℕ} {V : Finset ℕ} {w : ℕ×ℕ}
@@ -450,28 +386,17 @@ theorem excluded_exponents {j e : ℕ} {V : Finset ℕ} {w : ℕ×ℕ}
       (witness (q:=10410262529) (t:=21) (m:=1) (by decide +kernel)) (no_bad_divisor ok wr eq (by decide) (by decide))
   · intro d24
     exact lift_index (b:=2^24*1) d24 (witness (q:=2717908993) (t:=24) (m:=1) (by decide +kernel)) nod24
-
 end OMA.Weight257Companion607
-
-
 /- # Separation of the admissible allocations in the fixed 607 residual equations -/
-
 open scoped BigOperators
-
 namespace OMA.Weight257.Allocations607
-
 def blocks : Finset (ℕ×ℕ) := {(0,1),(10,607),(8,223),(5,31),
   (18,607*223),(15,607*31),(13,223*31),(23,4196191)}
-
 def anchor (w : ℕ×ℕ) : ℚ := (2 : ℚ)^w.1 / w.2
-
 def width : ℚ := 4196191 / 4194304
-
 def phase (j : ℕ) : ℚ := (257 : ℚ)^j / 2^(257^j : ℕ).log2
-
 def Fits (j : ℕ) (w : ℕ×ℕ) : Prop :=
   w∈blocks ∧ anchor w < phase j ∧ phase j < width * anchor w
-
 private theorem numerator_lt {b c t : ℕ} {X : Finset ℕ} (hc : 0<c)
     (pos : ∀p∈X,0<p) (h : (b+1)*c*(∏p∈X,(p+1))=t*(∏p∈X,p)) : b*c<t := by
   have hp : 0<∏p∈X,p := Finset.prod_pos pos
@@ -482,7 +407,6 @@ private theorem numerator_lt {b c t : ℕ} {X : Finset ℕ} (hc : 0<c)
     _ ≤ (b+1)*c*(∏p∈X,(p+1)) := Nat.mul_le_mul_left _ hle
     _ = _ := h
   exact Nat.lt_of_mul_lt_mul_right strict
-
 /-- The two raw equations put the same phase strictly between the endpoints of a narrow
 interval allocated to w. Its common relative width is 4196191/4194304. -/
 theorem of_balances {j e a : ℕ} {U V : Finset ℕ} {w : ℕ×ℕ}
@@ -528,28 +452,13 @@ theorem of_balances {j e a : ℕ} {U V : Finset ℕ} {w : ℕ×ℕ}
     field_simp
     norm_num at hip
     linarith only [hip]
-
-theorem unique_block {j : ℕ} {w v : ℕ×ℕ} (hw : Fits j w) (hv : Fits j v) : w=v := by
-  have separate : ∀w∈blocks, ∀v∈blocks, w=v ∨ width*anchor w≤anchor v ∨ width*anchor v≤anchor w := by
-    decide +kernel
-  rcases separate w hw.1 v hv.1 with eq|le|le
-  · exact eq
-  · exact ((not_lt_of_ge le) (lt_trans hv.2.1 hw.2.2)).elim
-  · exact ((not_lt_of_ge le) (lt_trans hw.2.1 hv.2.2)).elim
-
 end OMA.Weight257.Allocations607
-
 /- # Dyadic normalization of the index increases -/
-
 namespace OMA.Weight257.Allocations607
-
 def growth (j : ℕ) : ℚ := (257/256 : ℚ)^j
-
 def level (j : ℕ) : ℕ := (257^j : ℕ).log2 - 8*j
-
 theorem growth_mono {j k : ℕ} (le : j≤k) : growth j≤growth k :=
   pow_le_pow_right₀ (by norm_num) le
-
 theorem phase_bounds (j : ℕ) : 1≤phase j ∧ phase j<2 := by
   have lo : (2:ℕ)^(257^j : ℕ).log2 ≤ 257^j := (Nat.le_log2 (by positivity)).mp le_rfl
   have up : (257:ℕ)^j < 2^((257^j : ℕ).log2+1) := Nat.lt_log2_self
@@ -562,7 +471,6 @@ theorem phase_bounds (j : ℕ) : 1≤phase j ∧ phase j<2 := by
   · apply (div_lt_iff₀ (by positivity)).mpr
     rw [mul_comm]
     exact_mod_cast up
-
 theorem phase_scale (j : ℕ) : phase j * 2^(level j)=growth j := by
   have bot : 8*j ≤ (257^j : ℕ).log2 := by
     apply (Nat.le_log2 (by positivity)).mpr
@@ -573,22 +481,6 @@ theorem phase_scale (j : ℕ) : phase j * 2^(level j)=growth j := by
   rw [eq,pow_add,pow_mul,div_pow]
   norm_num
   field_simp
-
-theorem level_of_range {j b : ℕ} (lo : (2:ℚ)^b≤growth j) (up : growth j < (2:ℚ)^(b+1)) :
-    level j=b := by
-  have bounds := phase_bounds j
-  rw [←phase_scale] at lo up
-  have lowpart := mul_le_mul_of_nonneg_right bounds.1 (by positivity : (0:ℚ)≤2^(level j))
-  have highpart := mul_lt_mul_of_pos_right bounds.2 (by positivity : (0:ℚ)<2^(level j))
-  rw [one_mul] at lowpart
-  by_contra ne
-  rcases lt_or_gt_of_ne ne with lt|gt
-  · have hp : (2:ℚ)^(level j+1)≤2^b := pow_le_pow_right₀ (by norm_num) (by omega)
-    rw [pow_succ] at hp
-    linarith only [lo,highpart,hp]
-  · have hp : (2:ℚ)^(b+1)≤2^(level j) := pow_le_pow_right₀ (by norm_num) (by omega)
-    linarith only [up,lowpart,hp]
-
 theorem level_small {j : ℕ} (small : j≤1000) : level j≤5 := by
   have limit : growth 1000 < 64 := by decide +kernel
   have hs := (growth_mono small).trans_lt limit
@@ -599,18 +491,12 @@ theorem level_small {j : ℕ} (small : j≤1000) : level j≤5 := by
   have hb : (2:ℚ)^6 ≤ 2^(level j) := pow_le_pow_right₀ (by norm_num) big
   norm_num at hb
   linarith only [lb,hs,hb]
-
 end OMA.Weight257.Allocations607
-
 /- # Exact dyadic windows for the small 607 indices -/
-
 namespace OMA.Weight257.Allocations607
-
 def first_pairs : Finset (ℕ×(ℕ×ℕ)) := {
   (391,8,223), (577,13,223*31), (703,18,607*223), (889,0,1)}
-
 def six_pairs : Finset (ℕ×(ℕ×ℕ)) := insert (186,5,31) (insert (312,10,607) first_pairs)
-
 private def windows : List (ℕ×(ℕ×ℕ)×ℕ) := [
   (0,(0,1),1), (0,(10,607),135), (0,(8,223),36), (0,(5,31),9),
   (0,(18,135361),170), (0,(15,18817),143), (0,(13,6913),44), (0,(23,4196191),178),
@@ -624,26 +510,20 @@ private def windows : List (ℕ×(ℕ×ℕ)×ℕ) := [
   (4,(18,135361),881), (4,(15,18817),854), (4,(13,6913),755), (4,(23,4196191),889),
   (5,(0,1),889), (5,(10,607),1024), (5,(8,223),925), (5,(5,31),898),
   (5,(18,135361),1059), (5,(15,18817),1032), (5,(13,6913),933), (5,(23,4196191),1067)]
-
 private def lowerTest (b : ℕ) (w : ℕ×ℕ) (t : ℕ) : Prop :=
   257^t*w.2≤2^(b+w.1)*256^t
-
 private def upperTest (b : ℕ) (w : ℕ×ℕ) (t : ℕ) : Prop :=
   2^(b+w.1)*4196191*256^t≤257^t*w.2*4194304
-
 private instance (b t : ℕ) (w : ℕ×ℕ) : Decidable (lowerTest b w t) := by unfold lowerTest; infer_instance
 private instance (b t : ℕ) (w : ℕ×ℕ) : Decidable (upperTest b w t) := by unfold upperTest; infer_instance
-
 private theorem cover : ∀ b∈Finset.range 6, ∀w∈blocks,
     ∃ row∈windows, row.1=b ∧ row.2.1=w := by decide +kernel
-
 set_option maxRecDepth 12000 in
 set_option maxHeartbeats 640000 in
 private theorem checked : ∀r∈windows,
     lowerTest r.1 r.2.1 (r.2.2-1) ∧ upperTest r.1 r.2.1 (r.2.2+1) ∧
     (r.2.2<186 ∨ 1000<r.2.2 ∨ (r.2.2,r.2.1)∈six_pairs ∨ upperTest r.1 r.2.1 r.2.2) := by
   decide +kernel
-
 private theorem below {b t : ℕ} {w : ℕ×ℕ} (pos : 0<w.2) (test : lowerTest b w t) :
     growth t≤(2:ℚ)^b * anchor w := by
   have den : (0:ℚ)<w.2 := by exact_mod_cast pos
@@ -654,7 +534,6 @@ private theorem below {b t : ℕ} {w : ℕ×ℕ} (pos : 0<w.2) (test : lowerTest
   unfold growth anchor
   rw [div_pow,mul_div_assoc',div_le_div_iff₀ quad den]
   exact h
-
 private theorem above {b t : ℕ} {w : ℕ×ℕ} (pos : 0<w.2) (test : upperTest b w t) :
     (2:ℚ)^b*(width*anchor w) ≤ growth t := by
   have den : (0:ℚ)<w.2 := by exact_mod_cast pos
@@ -666,7 +545,6 @@ private theorem above {b t : ℕ} {w : ℕ×ℕ} (pos : 0<w.2) (test : upperTest
   rw [div_pow]
   field_simp
   linarith only [h]
-
 theorem six_allocations {j : ℕ} {w : ℕ×ℕ} (lower : 186≤j) (upper : j≤1000)
     (hw : Fits j w) : (j,w)∈six_pairs := by
   let b := level j
@@ -696,16 +574,6 @@ theorem six_allocations {j : ℕ} {w : ℕ×ℕ} (lower : 186≤j) (upper : j≤
   · exact pair
   · have h := above pv outside
     linarith only [high,h]
-
-theorem first_allocations {j : ℕ} {w : ℕ×ℕ} (lower : 391≤j) (upper : j≤1000)
-    (hw : Fits j w) : (j,w)∈first_pairs := by
-  have six := six_allocations (by omega : 186≤j) upper hw
-  simp only [six_pairs,Finset.mem_insert,Prod.mk.injEq] at six
-  rcases six with h|h|h
-  · omega
-  · omega
-  · exact h
-
 end OMA.Weight257.Allocations607
 open Finset OMA.Weight257Companion607 OMA.Weight257.Allocations607 in
 theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H2_R1_H4_R2_H1_R1_H1_R1_H2_R2_H3_R1.H2 := by
