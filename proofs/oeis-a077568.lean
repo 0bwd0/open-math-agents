@@ -26,30 +26,21 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a077568.main := by
   have hN : ∀ n k : ℕ, (ascPochhammer ℚ k).eval (-(n : ℚ)) =
       (-1) ^ k * ((k.factorial : ℚ) * (n.choose k : ℚ)) := by
     intro n k
-    rw [← Nat.cast_mul, ← Nat.descFactorial_eq_factorial_mul_choose]
-    induction k with
-    | zero => simp
-    | succ k ih =>
-      rw [ascPochhammer_succ_eval, ih, Nat.descFactorial_succ]
-      rcases Nat.lt_or_ge n k with h | h
-      · rw [Nat.descFactorial_eq_zero_iff_lt.mpr h]
-        simp
-      · push_cast [Nat.cast_sub h]
-        ring
+    rw [ascPochhammer_eval_neg_eq_descPochhammer, descPochhammer_eval_eq_descFactorial,
+      Nat.descFactorial_eq_factorial_mul_choose, Nat.cast_mul]
   have hT : ∀ n k : ℕ, term n k =
       3 * ((n.choose k : ℚ) * ((-2 : ℚ) ^ k / (2 * (k : ℚ) + 3))) := by
     intro n k
     have hk : (k.factorial : ℚ) ≠ 0 := by positivity
     have hd : (2 * (k : ℚ) + 3) ≠ 0 := by positivity
-    have hinv : (2 * (k : ℚ) + 3) * (2 * (k : ℚ) + 3)⁻¹ = 1 := mul_inv_cancel₀ hd
-    have h2 : (-2 : ℚ) ^ k = (-1) ^ k * 2 ^ k := neg_pow (2 : ℚ) k
+    have hp := (div_eq_div_iff (hP5 k) hd).2 (hP k)
     unfold term
-    rw [hN n k, div_eq_iff hk, div_mul_eq_mul_div, div_eq_iff (hP5 k)]
-    linear_combination
-      ((n.choose k : ℚ) * (-2 : ℚ) ^ k * (2 * (k : ℚ) + 3)⁻¹ * (k.factorial : ℚ)) * hP k -
-        ((n.choose k : ℚ) * (-2 : ℚ) ^ k * (k.factorial : ℚ) *
-          (ascPochhammer ℚ k).eval (3 / 2 : ℚ)) * hinv -
-        ((n.choose k : ℚ) * (k.factorial : ℚ) * (ascPochhammer ℚ k).eval (3 / 2 : ℚ)) * h2
+    rw [hN n k, neg_pow (2 : ℚ) k]
+    calc
+      _ = (n.choose k : ℚ) * ((-1)^k * 2^k) *
+          ((ascPochhammer ℚ k).eval (3 / 2) / (ascPochhammer ℚ k).eval (5 / 2)) := by
+        field_simp [hk, hP5 k] <;> ring
+      _ = _ := by rw [hp]; simp only [div_eq_mul_inv]; ring
   obtain ⟨S, hS⟩ : ∃ S : ℕ → ℚ, ∀ n, S n = ∑ k ∈ Finset.range (n + 1),
       (n.choose k : ℚ) * ((-2 : ℚ) ^ k / (2 * (k : ℚ) + 3)) := ⟨_, fun _ => rfl⟩
   have haS : ∀ n : ℕ, a n = (Nat.doubleFactorial (2 * n + 3) : ℚ) * S n := by
@@ -64,12 +55,9 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a077568.main := by
     intro n
     have hbin : ∑ k ∈ Finset.range (n + 1 + 1), ((n + 1).choose k : ℚ) * (-2 : ℚ) ^ k =
         (-1) ^ (n + 1) := by
-      have h := add_pow (-2 : ℚ) 1 (n + 1)
+      have h := (add_pow (-2 : ℚ) 1 (n + 1)).symm
       rw [show (-2 : ℚ) + 1 = -1 by norm_num] at h
-      rw [h]
-      refine Finset.sum_congr rfl (fun k _ => ?_)
-      rw [one_pow, mul_one]
-      ring
+      simpa only [one_pow, mul_one, mul_comm] using h
     have hext : S n = ∑ k ∈ Finset.range (n + 1 + 1),
         (n.choose k : ℚ) * ((-2 : ℚ) ^ k / (2 * (k : ℚ) + 3)) := by
       rw [hS n, Finset.sum_range_succ _ (n + 1),

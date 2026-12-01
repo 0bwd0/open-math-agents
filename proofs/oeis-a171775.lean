@@ -41,23 +41,18 @@ lemma base_of_bounds {b : ℕ} (hdiv : b + 1 ∣ 2 ^ 272)
     (hlo : b ^ 13 ≤ 2 ^ 272) (hhi : 2 ^ 272 < b ^ 14) :
     b = 1048575 := by
   obtain ⟨r, _, hr⟩ := (Nat.dvd_prime_pow Nat.prime_two).mp hdiv
-  have hrlo : 20 ≤ r := by
-    by_contra hn
-    have hp : (2 : ℕ) ^ r ≤ 2 ^ 19 := pow_le_pow_right' (by decide) (by omega)
-    have hb : b ≤ 524287 := by norm_num at hp; omega
-    have hpow := pow_le_pow_left' hb 14
-    have hc : (524287 : ℕ) ^ 14 < 2 ^ 272 := by decide +kernel
-    exact (lt_irrefl (2 ^ 272)) (lt_trans (lt_of_lt_of_le hhi hpow) hc)
-  have hrhi : r ≤ 20 := by
-    by_contra hn
-    have hp : (2 : ℕ) ^ 21 ≤ 2 ^ r := pow_le_pow_right' (by decide) (by omega)
-    have hb : 2097151 ≤ b := by norm_num at hp; omega
-    have hpow := pow_le_pow_left' hb 13
-    have hc : 2 ^ 272 < (2097151 : ℕ) ^ 13 := by decide +kernel
-    exact (not_lt_of_ge (le_trans hpow hlo)) hc
-  have hr20 : r = 20 := by omega
-  rw [hr20] at hr
-  norm_num at hr
+  have lo : 524287 < b := by
+    by_contra! hb
+    exact hhi.not_ge ((pow_le_pow_left' hb 14).trans (by decide +kernel))
+  have hi : b < 2097151 := by
+    by_contra! hb
+    exact (show 2 ^ 272 < (2097151 : ℕ)^13 by decide +kernel).not_ge
+      ((pow_le_pow_left' hb 13).trans hlo)
+  have l : (2 : ℕ)^19 < 2^r := by norm_num; omega
+  have u : (2 : ℕ)^r < 2^21 := by norm_num; omega
+  rw [pow_lt_pow_iff_right₀ (by decide : 1 < (2 : ℕ))] at l u
+  have er : r = 20 := by omega
+  norm_num [er] at hr
   omega
 
 lemma base_of_length {b : ℕ} (hb : 2 ≤ b)
@@ -83,48 +78,16 @@ theorem not_palindrome :
 end A171775Cert
 end
 
-/- A171775Bridge -/
-section
-namespace A171775Bridge
-open OMA.S_oeis_a171775
-
-theorem refutes_conjecture (hbad : ¬ palInSomeBase (2 ^ 272) 14) :
-    ¬ (∀ n : ℕ, 7 ≤ n → sInf (goodSet n) = 2 ^ ((n - 1) * (n - 2))) := by
+open OMA.S_oeis_a171775 in
+theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a171775.main) := by
   intro h
-  have he : sInf (goodSet 18) = 2 ^ 272 := by
-    exact h 18 (by decide)
-  have hn : (goodSet 18).Nonempty := by
-    by_contra hne
-    have hemp : goodSet 18 = ∅ := Set.not_nonempty_iff_eq_empty.mp hne
-    rw [hemp] at he
-    have he0 : 0 = (2 : ℕ) ^ 272 := by simpa using he
-    exact (pow_ne_zero 272 (by decide : (2 : ℕ) ≠ 0)) he0.symm
+  have he : sInf (goodSet 18) = 2 ^ 272 := h 18 (by decide)
+  rcases (goodSet 18).eq_empty_or_nonempty with hempty | hn
+  · norm_num [hempty] at he
   have hm := Nat.sInf_mem hn
   rw [he] at hm
-  exact hbad (hm 14 (by norm_num))
-
-end A171775Bridge
-end
-
-/- A171775Final -/
-section
-namespace A171775Final
-open OMA.S_oeis_a171775
-
-theorem no_fourteen_digit_palindrome : ¬ palInSomeBase (2 ^ 272) 14 := by
-  rintro ⟨b, hb, hlen, hpal⟩
-  have hdiv : b + 1 ∣ 2 ^ 272 :=
-    A171775Palindrome.base_add_one_dvd hpal (by rw [hlen]; decide)
+  obtain ⟨b, hb, hlen, hpal⟩ := hm 14 (by norm_num)
+  have hdiv := A171775Palindrome.base_add_one_dvd hpal (by rw [hlen]; decide)
   have hbase := A171775Base.base_of_length hb hlen hdiv
   subst b
   exact A171775Cert.not_palindrome hpal
-
-theorem disproof :
-    ¬ (∀ n : ℕ, 7 ≤ n → sInf (goodSet n) = 2 ^ ((n - 1) * (n - 2))) :=
-  A171775Bridge.refutes_conjecture no_fourteen_digit_palindrome
-
-end A171775Final
-end
-
-theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a171775.main) :=
-  A171775Final.disproof

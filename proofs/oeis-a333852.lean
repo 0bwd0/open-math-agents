@@ -24,29 +24,23 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a333852.main := by
     calc
       t = (p.1 + t) - p.1 := by abel
       _ = -p.1 := by rw [haz, zero_sub]
-  have htrans : ∀ t : ZMod (m*m + m + 1),
-      D.image (fun x => x + t) = D → t = 0 := by
-    intro t ht
-    have hpa : p.1 + t ∈ D := by
-      rw [← ht]
-      exact Finset.mem_image.2 ⟨p.1, hp.1, rfl⟩
-    have hpb : p.2 + t ∈ D := by
-      rw [← ht]
-      exact Finset.mem_image.2 ⟨p.2, hp.2.1, rfl⟩
-    have he : (p.1 + t, p.2 + t) = p := hpu _ ⟨hpa, hpb, by
-      calc
-        (p.2 + t) - (p.1 + t) = p.2 - p.1 := by abel
-        _ = 1 := hp.2.2⟩
-    have hpair : p.1 + t = p.1 := congrArg Prod.fst he
-    exact add_left_cancel (hpair.trans (add_zero _).symm)
   have hdev : Function.Injective (fun t : ZMod (m*m + m + 1) =>
       D.image (fun x => x + t)) := by
     intro s t hst
-    have hh := congrArg (fun E : Finset (ZMod (m*m + m + 1)) =>
-      E.image (fun x => x - t)) hst
-    have heq : D.image (fun x => x + (s - t)) = D := by
-      simpa only [Finset.image_image, Function.comp_def, add_sub_assoc, sub_self,
-        add_zero, Finset.image_id', Finset.image_id] using hh
-    exact sub_eq_zero.mp (htrans (s - t) heq)
+    have lift (x : ZMod (m*m + m + 1)) (hx : x ∈ D) :
+        ∃ y ∈ D, y + t = x + s := by
+      have hm : x + s ∈ D.image (fun y => y + t) := by
+        rw [← hst]
+        exact Finset.mem_image.2 ⟨x, hx, rfl⟩
+      exact Finset.mem_image.1 hm
+    obtain ⟨a, ha, ea⟩ := lift _ hp.1
+    obtain ⟨b, hb, eb⟩ := lift _ hp.2.1
+    have ed : b - a = 1 := calc
+      b - a = (b + t) - (a + t) := by abel
+      _ = p.2 - p.1 := by rw [ea, eb]; abel
+      _ = 1 := hp.2.2
+    have e : a = p.1 := congrArg Prod.fst (hpu (a, b) ⟨ha, hb, ed⟩)
+    rw [e] at ea
+    exact (add_left_cancel ea).symm
   refine ⟨hrep, hdev, ?_⟩
   rw [Finset.card_image_of_injective _ hdev, Finset.card_univ, ZMod.card]

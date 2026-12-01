@@ -16,11 +16,6 @@ open Finset OMA.S_arxiv_2407_02179
 
 variable {n : ℕ} {G : SimpleGraph (Fin n)}
 
-theorem square_adj {u v : Fin n} : (square G).Adj u v ↔ u ≠ v ∧
-    ((G.Adj u v ∨ ∃ w, G.Adj u w ∧ G.Adj w v) ∨ (G.Adj v u ∨ ∃ w, G.Adj v w ∧ G.Adj w u)) := by
-  unfold square
-  rw [SimpleGraph.fromRel_adj]
-
 theorem two_pow_key {a b : ℕ} (h : a < b) : 2 * 2 ^ a ≤ 2 ^ b := by
   rw [← pow_succ']
   exact Nat.pow_le_pow_right (by norm_num) h
@@ -32,17 +27,16 @@ theorem pow_two_apfree (i j l : ℕ) (hij : i ≠ j) (hjl : j ≠ l) (hil : i �
   have hy : 1 ≤ 2 ^ j := Nat.one_le_two_pow
   have hz : 1 ≤ 2 ^ l := Nat.one_le_two_pow
   intro h
-  rcases abs_eq_abs.1 h with h | h <;>
-  rcases Nat.lt_or_gt_of_ne hij with h1 | h1 <;>
-  rcases Nat.lt_or_gt_of_ne hjl with h2 | h2 <;>
-  rcases Nat.lt_or_gt_of_ne hil with h3 | h3 <;>
-  · have k1 := two_pow_key h1
-    have k2 := two_pow_key h2
-    have k3 := two_pow_key h3
-    generalize 2 ^ i = x at *
-    generalize 2 ^ j = y at *
-    generalize 2 ^ l = z at *
-    omega
+  rcases abs_eq_abs.1 h with hs | hs
+  · rcases Nat.lt_or_gt_of_ne hij with h1 | h1 <;>
+    rcases Nat.lt_or_gt_of_ne hjl with h2 | h2 <;>
+    · have k1 := two_pow_key h1
+      have k2 := two_pow_key h2
+      generalize 2 ^ i = x at *
+      generalize 2 ^ j = y at *
+      generalize 2 ^ l = z at *
+      omega
+  · exact hil (Nat.pow_right_injective (le_refl 2) (by omega))
 
 theorem a_mem (q : ℕ) : ∃ S : Finset ℕ, S ⊆ Finset.Icc 1 (a q) ∧ S.card = q ∧
     ∀ i ∈ S, ∀ j ∈ S, ∀ l ∈ S, i ≠ j → j ≠ l → i ≠ l → |(i : ℤ) - j| ≠ |(j : ℤ) - l| := by
@@ -73,21 +67,18 @@ theorem graceful_exists :
   obtain ⟨S, hS, hcard, hap⟩ := a_mem q
   let e := S.orderEmbOfFin hcard
   have hmem : ∀ i, e i ∈ S := fun i => S.orderEmbOfFin_mem hcard i
-  have hinj : ∀ {i j}, e i = e j → i = j := fun h => e.injective h
-  have hsq : ∀ {u v}, (square G).Adj u v → c u ≠ c v := fun h => c.valid h
+  have edge {u v : Fin n} (h : G.Adj u v) : e (c u) ≠ e (c v) := by
+    intro heq
+    exact c.valid (show (square G).Adj u v from ⟨G.ne_of_adj h, Or.inl (Or.inl h)⟩)
+      (e.injective heq)
   refine ⟨fun v => e (c v), ?_, ?_, ?_⟩
-  · intro v
-    have := hS (hmem (c v))
-    rw [mem_Icc] at this
-    exact this
-  · intro u v huv h
-    exact hsq (square_adj.2 ⟨G.ne_of_adj huv, Or.inl (Or.inl huv)⟩) (hinj h)
+  · exact fun v => mem_Icc.1 (hS (hmem (c v)))
+  · exact fun _ _ h => edge h
   · intro u w v huw hwv huv
-    have h1 : c u ≠ c w := hsq (square_adj.2 ⟨G.ne_of_adj huw, Or.inl (Or.inl huw)⟩)
-    have h2 : c w ≠ c v := hsq (square_adj.2 ⟨G.ne_of_adj hwv, Or.inl (Or.inl hwv)⟩)
-    have h3 : c u ≠ c v := hsq (square_adj.2 ⟨huv, Or.inl (Or.inr ⟨w, huw, hwv⟩)⟩)
+    have different : c u ≠ c v :=
+      c.valid (show (square G).Adj u v from ⟨huv, Or.inl (Or.inr ⟨w, huw, hwv⟩)⟩)
     have := hap (e (c u)) (hmem _) (e (c w)) (hmem _) (e (c v)) (hmem _)
-      (fun h => h1 (hinj h)) (fun h => h2 (hinj h)) (fun h => h3 (hinj h))
+      (edge huw) (edge hwv) (fun h => different (e.injective h))
     rwa [abs_sub_comm ((e (c w) : ℕ) : ℤ)] at this
 
 theorem graceful_mem : ∃ f : Fin n → ℕ, IsGracefulColoring G (gracefulChromaticNumber G) f :=
@@ -95,8 +86,7 @@ theorem graceful_mem : ∃ f : Fin n → ℕ, IsGracefulColoring G (gracefulChro
     ⟨_, graceful_exists⟩
 
 theorem lower : squareChromaticNumber G ≤ gracefulChromaticNumber G := by
-  obtain ⟨f, hr, hp, he⟩ := (graceful_mem : ∃ f : Fin n → ℕ,
-    IsGracefulColoring G (gracefulChromaticNumber G) f)
+  obtain ⟨f, hr, hp, he⟩ := graceful_mem (G := G)
   apply Nat.sInf_le
   refine ⟨SimpleGraph.Coloring.mk (fun v => ⟨f v - 1, by have := hr v; omega⟩) ?_⟩
   intro u v huv hc
@@ -106,7 +96,8 @@ theorem lower : squareChromaticNumber G ≤ gracefulChromaticNumber G := by
     have := congrArg Fin.val hc
     simp only at this
     omega
-  obtain ⟨hne, h⟩ := square_adj.1 huv
+  rw [square, SimpleGraph.fromRel_adj] at huv
+  obtain ⟨hne, h⟩ := huv
   rcases h with (h | ⟨w, huw, hwv⟩) | (h | ⟨w, hvw, hwu⟩)
   · exact hp u v h hfe
   · exact he u w v huw hwv hne (by rw [hfe])
