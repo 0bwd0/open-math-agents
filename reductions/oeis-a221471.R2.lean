@@ -1897,16 +1897,1066 @@ theorem small_initial {i j m : ℕ} (hi : i<18) (eq : (m:ℤ)^2=L i-L j) :
 
 end LucasDifferences
 
+
+/-! Modular and Pell-norm restrictions on opposite-parity Lucas differences. -/
+
+namespace OMA.A221471
+open S_oeis_a221471
+open scoped goldenRatio
+
+/-- A return to the initial two residues makes the Lucas sequence periodic
+modulo the indicated modulus. -/
+theorem lucas_mod_period (p : ℤ) (period : ℕ)
+    (h0 : L period ≡ L 0 [ZMOD p]) (h1 : L (period+1) ≡ L 1 [ZMOD p]) :
+    ∀ n : ℕ, L (period+n) ≡ L n [ZMOD p] := by
+  intro n
+  induction n using Nat.twoStepInduction with
+  | zero => simpa using h0
+  | one => exact h1
+  | more n h0 h1 =>
+    rw [show period+(n+2)=(period+n)+2 by omega,L,L]
+    exact h1.add h0
+
+theorem lucas_reduce_modulus (p : ℤ) {period : ℕ} (hperiod : 0 < period)
+    (h0 : L period ≡ L 0 [ZMOD p]) (h1 : L (period+1) ≡ L 1 [ZMOD p]) (n : ℕ) :
+    L n ≡ L (n % period) [ZMOD p] := by
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    by_cases hn : n < period
+    · simp [Nat.mod_eq_of_lt hn]
+    · have he : period + (n-period) = n := by omega
+      have hh := lucas_mod_period p period h0 h1 (n-period)
+      rw [he] at hh
+      have hn' : (n-period)%period = n%period := by
+        simpa [Nat.add_mod] using (congrArg (fun a => a%period) he)
+      exact hh.trans (hn' ▸ ih (n-period) (by omega))
+
+/-- Each modular return of the Lucas sequence supplies an exact necessary
+square condition for a candidate difference of Lucas numbers. -/
+theorem lucas_square_modulus {i j : ℕ} {m p : ℤ} {period : ℕ}
+    (hperiod : 0 < period) (h0 : L period ≡ L 0 [ZMOD p])
+    (h1 : L (period+1) ≡ L 1 [ZMOD p]) (hm : m^2=L i-L j) :
+    (m%p)^2 ≡ L (i%period)-L (j%period) [ZMOD p] := by
+  have he : m%p ≡ m [ZMOD p] := by simp [Int.ModEq]
+  have h := (lucas_reduce_modulus p hperiod h0 h1 i).sub
+    (lucas_reduce_modulus p hperiod h0 h1 j)
+  rw [← hm] at h
+  exact (he.pow 2).trans h
+
+private theorem check_mod_five :
+    ∀ i j : Fin 4, ∀ m : Fin 5, i.val%2 ≠ j.val%2 →
+      ((m.val : ℤ)^2 ≡ L i.val-L j.val [ZMOD 5]) → (i.val+j.val)%4=1 := by
+  decide +kernel
+
+/-- An opposite-parity square difference can occur only when the sum of
+the two indices is 1 modulo 4. -/
+theorem opposite_square_index_sum {i j : ℕ} {m : ℤ}
+    (hop : i%2 ≠ j%2) (hm : m^2=L i-L j) : (i+j)%4=1 := by
+  let a : Fin 4 := ⟨i%4,Nat.mod_lt _ (by decide)⟩
+  let b : Fin 4 := ⟨j%4,Nat.mod_lt _ (by decide)⟩
+  let c : Fin 5 := ⟨(m%5).toNat,by
+    have hl := Int.emod_nonneg m (by decide : (5:ℤ)≠0)
+    have hu := Int.emod_lt_of_pos m (by decide : (0:ℤ)<5)
+    omega⟩
+  have hmod := lucas_square_modulus (p:=5) (period:=4)
+    (by decide) (by decide) (by decide) hm
+  have hcast : ((c.val : ℕ) : ℤ)=m%5 := Int.toNat_of_nonneg (Int.emod_nonneg _ (by decide))
+  have h := check_mod_five a b c (by dsimp [a,b]; omega) (by simpa [hcast,a,b] using hmod)
+  simpa [a,b,Nat.add_mod] using h
+
+/-- The gap in Lucas and Fibonacci numbers has a norm depending only on
+the gap and the parity of the initial index. -/
+theorem lucas_fib_difference_norm (j d : ℕ) :
+    (L (j+d)-L j)^2 - 5*((Nat.fib (j+d) : ℤ)-(Nat.fib j : ℤ))^2 =
+      4*(-1:ℤ)^j*((-1:ℤ)^d+1-L d) := by
+  have hn (n : ℕ) : φ^n*ψ^n=(-1:ℝ)^n := by
+    rw [← mul_pow,Real.goldenRatio_mul_goldenConj]
+  have hsqrt : (Real.sqrt 5 : ℝ)^2=5 := Real.sq_sqrt (by norm_num)
+  apply Int.cast_injective (α:=ℝ)
+  push_cast
+  rw [lucas_binet,lucas_binet,lucas_binet,Real.coe_fib_eq,Real.coe_fib_eq,
+    ← hn j,← hn d]
+  simp only [pow_add]
+  field_simp
+  linear_combination
+    ((φ^j*(φ^d-1)-ψ^j*(ψ^d-1))^2)*hsqrt
+
+/-- For an odd gap, every square Lucas difference gives an integral point
+of a quartic Pell curve with the gap's Lucas number on the right. -/
+theorem odd_gap_quartic {j d : ℕ} {m : ℤ} (hd : Odd d) (hm : m^2=L (j+d)-L j) :
+    m^4 - 5*((Nat.fib (j+d) : ℤ)-(Nat.fib j : ℤ))^2 =
+      -4*(-1:ℤ)^j*L d := by
+  have h := lucas_fib_difference_norm j d
+  rw [← hm,← pow_mul,hd.neg_one_pow] at h
+  convert h using 1
+  all_goals ring
+
+
+/-- The gap-five difference continued two steps backwards and doubled.
+The shifted sequence includes Cohn's anchor 1 at index 0. -/
+private def lucasFibLinear (A B : ℤ) (n : ℕ) : ℤ := A * L n + B * (Nat.fib n : ℤ)
+
+private abbrev gapFive := lucasFibLinear 1 15
+
+private theorem lucasFibLinear_recurrence (A B : ℤ) (n : ℕ) :
+    lucasFibLinear A B (n+2) = lucasFibLinear A B (n+1)+lucasFibLinear A B n := by
+  unfold lucasFibLinear
+  rw [L,Nat.fib_add_two,Int.natCast_add]
+  ring
+
+theorem lucasFibLinear_gap (A B : ℤ) (shift gap : ℕ)
+    (base : lucasFibLinear A B shift = 2*(L gap-L 0))
+    (next : lucasFibLinear A B (1+shift) = 2*(L (1+gap)-L 1))
+    (j : ℕ) : lucasFibLinear A B (j+shift) = 2*(L (j+gap)-L j) := by
+  induction j using Nat.twoStepInduction with
+  | zero => simpa using base
+  | one => exact next
+  | more n h0 h1 =>
+    have h : lucasFibLinear A B (n+2+shift) =
+        lucasFibLinear A B (n+1+shift)+lucasFibLinear A B (n+shift) := by
+      rw [show n+2+shift=(n+shift)+2 by omega,show n+1+shift=(n+shift)+1 by omega]
+      exact lucasFibLinear_recurrence A B (n+shift)
+    have hL (k : ℕ) : L (k+2)=L (k+1)+L k := rfl
+    rw [h,h1,h0,show n+2+gap=(n+gap)+2 by omega,hL (n+gap),hL n]
+    rw [show n+1+gap=(n+gap)+1 by omega]
+    ring
+
+private theorem gapFive_eq (j : ℕ) : gapFive (j+2) = 2*(L (j+5)-L j) :=
+  lucasFibLinear_gap 1 15 2 5 (by decide) (by decide) j
+
+private theorem lucasFibLinear_shift (A B : ℤ) (m t u : ℕ) (ht : Even t) (hu : Odd u) :
+    lucasFibLinear A B (m+2*t*u) ≡ -lucasFibLinear A B m [ZMOD L t] := by
+  have trace (n : ℕ) :
+      lucasFibLinear A B (n+2*t) + lucasFibLinear A B n = L t * lucasFibLinear A B (n+t) := by
+    have hl := lucas_trace n t
+    have hf := fib_trace n t
+    rw [ht.neg_one_pow,one_mul] at hl hf
+    unfold lucasFibLinear
+    linear_combination A * hl + B * hf
+  have step (n : ℕ) : lucasFibLinear A B (n+2*t) ≡ -lucasFibLinear A B n [ZMOD L t] := by
+    apply Int.modEq_iff_dvd.mpr
+    exact ⟨-lucasFibLinear A B (n+t),by linear_combination -trace n⟩
+  have all (r : ℕ) : lucasFibLinear A B (m+2*t*r) ≡ (-1:ℤ)^r * lucasFibLinear A B m [ZMOD L t] := by
+    induction r with
+    | zero => simp
+    | succ r ih =>
+      rw [show m+2*t*(r+1)=(m+2*t*r)+2*t by ring,pow_succ']
+      exact (step _).trans (by simpa only [neg_one_mul,mul_assoc,neg_mul,one_mul] using ih.neg)
+  simpa [hu.neg_one_pow] using all u
+
+private theorem positive_four_split (s : ℕ) (hs : 0 < s) :
+    ∃ r u : ℕ, 1 ≤ r ∧ Odd u ∧ 4*s = 2*(2^r)*u := by
+  induction s using Nat.strong_induction_on with
+  | h s ih =>
+    by_cases h : Odd s
+    · exact ⟨1,s,by decide,h,by ring⟩
+    have sh : s=2*(s/2) := by rw [Nat.odd_iff] at h; omega
+    obtain ⟨r,u,hr,hu,h⟩ := ih (s/2) (by omega) (by omega)
+    refine ⟨r+1,u,by omega,hu,?_⟩
+    calc
+      4*s = 2*(4*(s/2)) := by omega
+      _ = 2*(2*2^r*u) := by rw [h]
+      _ = _ := by rw [pow_succ]; ring
+
+private theorem lucas_dyadic_mod_four (r : ℕ) :
+    L (2^(r+1)) % 4 = 3 := by
+  induction r with
+  | zero => decide
+  | succ r ih =>
+    have he : Even (2^(r+1) : ℕ) := even_two.pow_of_ne_zero (by omega)
+    have h : L (2^(r+1)) ≡ 3 [ZMOD 4] := by simpa [Int.ModEq] using ih
+    have h' := (h.pow 2).sub (Int.ModEq.refl (n:=4) 2)
+    rw [show 2^(r+1+1) = 2*2^(r+1) by ring, lucas_double,he.neg_one_pow,mul_one]
+    change L (2^(r+1))^2-2 ≡ (3:ℤ) [ZMOD 4]
+    exact h'.trans (by decide)
+
+private theorem lucas_dyadic_mod_57 (r : ℕ) :
+    L (2^(r+2)) % 57 ∈ ({7,47,41,26} : Finset ℤ) := by
+  induction r with
+  | zero => decide
+  | succ r ih =>
+    have he : Even (2^(r+2) : ℕ) := even_two.pow_of_ne_zero (by omega)
+    rw [show 2^(r+1+2) = 2*2^(r+2) by ring,lucas_double,he.neg_one_pow,mul_one]
+    have submod (z : ℤ) (hz : L (2^(r+2))%57=z) :
+        (L (2^(r+2))^2-2)%57=(z^2-2)%57 := by
+      have hm : L (2^(r+2)) ≡ z [ZMOD 57] := by rw [← hz]; simp [Int.ModEq]
+      exact (hm.pow 2).sub (Int.ModEq.refl (n:=57) 2)
+    simp only [Finset.mem_insert,Finset.mem_singleton] at ih
+    rcases ih with h|h|h|h
+    all_goals
+      rw [submod _ h]
+      decide
+
+theorem lucasFibLinear_dyadic_exclusion (A B : ℤ) {anchor d : ℕ} {a x : ℤ}
+    (hd : 0 < d) (hfour : 4 ∣ d)
+    (base : lucasFibLinear A B anchor = 2*a^2)
+    (later : lucasFibLinear A B (anchor+d) = 2*x^2)
+    (coprime : ∀ r u : ℕ, 1 ≤ r → Odd u → d = 2*2^r*u → a.gcd (L (2^r))=1) : False := by
+  obtain ⟨s,hs⟩ := hfour
+  have hs0 : 0 < s := by omega
+  obtain ⟨r,u,hr,hu,hstep⟩ := positive_four_split s hs0
+  have hr0 : r≠0 := by omega
+  have he : Even (2^r : ℕ) := even_two.pow_of_ne_zero hr0
+  have hnorm : L (2^r) % 4 = 3 := by
+    obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hr0
+    exact lucas_dyadic_mod_four k
+  have ht := lucasFibLinear_shift A B anchor (2^r) u he hu
+  rw [← hstep,← hs,later,base] at ht
+  have ht' : 2*x^2 ≡ 2*(-(a^2)) [ZMOD L (2^r)] := by
+    simpa only [mul_neg] using ht
+  let M := (L (2^r)).toNat
+  have hcast : (M : ℤ) = L (2^r) := Int.toNat_of_nonneg (lucas_pos _).le
+  have hM : M%4=3 := by omega
+  have h2 : (L (2^r)).gcd 2 = 1 := by
+    rw [← hcast,Int.gcd_eq_natAbs_gcd_natAbs,Int.natAbs_natCast]
+    exact (Nat.coprime_two_left.mpr
+      (Nat.odd_iff.mpr (Nat.odd_of_mod_four_eq_three hM))).symm
+  have hcancel := Int.ModEq.cancel_left_div_gcd (lucas_pos _) ht'
+  rw [h2,Int.natCast_one,Int.ediv_one,← hcast] at hcancel
+  exact neg_sq_not_sq hM (by simpa [hcast] using coprime r u hr hu (hs.trans hstep)) hcancel
+
+
+
+private theorem dyadic_coprime_three_57 (a : ℤ) (ha : a=3 ∨ a=57)
+    (r : ℕ) (hr : 2 ≤ r) : a.gcd (L (2^r))=1 := by
+  obtain ⟨k,hk⟩ := Nat.exists_eq_add_of_le hr
+  have hh : L (2^r) % 57 ∈ ({7,47,41,26} : Finset ℤ) := by
+    simpa [hk,add_comm 2 k] using lucas_dyadic_mod_57 k
+  rcases ha with rfl|rfl
+  · have hh' : L (2^r) % 3 = 1 ∨ L (2^r)%3=2 := by
+      simp only [Finset.mem_insert,Finset.mem_singleton] at hh
+      omega
+    rw [Int.gcd_comm,← Int.gcd_emod]
+    rcases hh' with h|h
+    all_goals rw [h]; decide
+  · rw [Int.gcd_comm,← Int.gcd_emod]
+    simp only [Finset.mem_insert,Finset.mem_singleton] at hh
+    rcases hh with h|h|h|h
+    all_goals rw [h]; decide
+
+theorem dyadic_ge_two {d r u : ℕ} (h8 : d%8=0) (hr : 1≤r)
+    (hu : Odd u) (he : d=2*2^r*u) : 2≤r := by
+  by_contra! h
+  have hr' : r=1 := by omega
+  rw [hr'] at he
+  simp at he
+  rw [Nat.odd_iff] at hu
+  omega
+
+private theorem gapFive_mod_eight :
+    ∀ j : Fin 12, ∀ m : Fin 8, j.val % 2 = 0 →
+      ((m.val : ℤ)^2 ≡ L ((j.val+5)%12)-L j.val [ZMOD 8]) →
+      j.val=0 ∨ j.val=10 := by
+  decide +kernel
+
+/-- Cohn's dyadic argument specialized to the literal positive Lucas
+sequence. The only square differences at gap five are 9 and 3249. -/
+theorem lucas_difference_gap_five {j : ℕ} {m : ℤ} :
+    m^2=L (j+5)-L j ↔ (j=0 ∧ m^2=9) ∨ (j=12 ∧ m^2=3249) := by
+  constructor
+  · intro hm
+    have hi := opposite_square_index_sum (i:=j+5) (j:=j) (by omega) hm
+    have h_even : j%2=0 := by omega
+    let j0 : Fin 12 := ⟨j%12,Nat.mod_lt _ (by decide)⟩
+    let m0 : Fin 8 := ⟨(m%8).toNat,by
+      have hl := Int.emod_nonneg m (by decide : (8:ℤ)≠0)
+      have hu := Int.emod_lt_of_pos m (by decide : (0:ℤ)<8)
+      omega⟩
+    have hmod := lucas_square_modulus (p:=8) (period:=12)
+      (by decide) (by decide) (by decide) hm
+    have hcast : ((m0.val : ℕ) : ℤ)=m%8 :=
+      Int.toNat_of_nonneg (Int.emod_nonneg _ (by decide))
+    have hj0 : (j0.val+5)%12 = (j+5)%12 := by dsimp [j0]; omega
+    have hcases : j%12=0 ∨ j%12=10 := gapFive_mod_eight j0 m0
+      (by dsimp [j0]; omega) (by rw [hcast,hj0]; exact hmod)
+    have hQ : gapFive (j+2)=2*m^2 := by rw [gapFive_eq,← hm]
+    by_cases hj_zero : j=0
+    · exact Or.inl ⟨hj_zero,hm.trans (by rw [hj_zero]; decide)⟩
+    by_cases hj_twelve : j=12
+    · exact Or.inr ⟨hj_twelve,hm.trans (by rw [hj_twelve]; decide)⟩
+    exfalso
+    rcases hcases with hzero|hten
+    · by_cases h8 : j%8=0
+      · exact lucasFibLinear_dyadic_exclusion 1 15 (anchor:=2) (d:=j) (a:=3) (x:=m)
+          (by omega) (by omega) (by decide) (by simpa [add_comm 2 j] using hQ)
+          (fun r u hr hu hd => dyadic_coprime_three_57 3 (Or.inl rfl) r
+            (dyadic_ge_two h8 hr hu hd))
+      · have hj12 : 12 < j := by omega
+        have hlen : 14+(j-12)=j+2 := by omega
+        exact lucasFibLinear_dyadic_exclusion 1 15 (anchor:=14) (d:=j-12) (a:=57) (x:=m)
+          (by omega) (by omega) (by decide) (hlen.symm ▸ hQ)
+          (fun r u hr hu hd => dyadic_coprime_three_57 57 (Or.inr rfl) r
+            (dyadic_ge_two (by omega) hr hu hd))
+    · exact lucasFibLinear_dyadic_exclusion 1 15 (anchor:=0) (d:=j+2) (a:=1) (x:=m)
+        (by omega) (by omega) (by decide) (by simpa using hQ)
+        (fun _ _ _ _ _ => by simp)
+  · rintro (⟨rfl,h⟩|⟨rfl,h⟩)
+    · exact h.trans (by decide)
+    · exact h.trans (by decide)
+
+
+
+end OMA.A221471
+
+
+/-! Exact modular and dyadic restrictions on small opposite-parity gaps. -/
+
+namespace OMA.A221471.SmallGaps
+
+open OMA.S_oeis_a221471
+
+private def lucasPair : ℕ → ℤ × ℤ
+  | 0 => (2,1)
+  | n+1 => let (a,b) := lucasPair n; (b,a+b)
+
+private theorem lucasPair_eq (n : ℕ) : lucasPair n = (L n,L (n+1)) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [lucasPair,ih]
+    simp only [Prod.mk.injEq,true_and]
+    rw [show L (n+1+1)=L (n+1)+L n by rfl]
+    ring
+
+private def fastL (n : ℕ) : ℤ := (lucasPair n).1
+
+private theorem fastL_eq (n : ℕ) : fastL n = L n := congrArg Prod.fst (lucasPair_eq n)
+
+private def feasible (p period i j : ℕ) : Bool :=
+  (List.range p).any fun x =>
+    decide ((x:ℤ)^2 ≡ fastL (i%period)-fastL (j%period) [ZMOD (p:ℤ)])
+
+private theorem feasible_of_square {p period i j : ℕ} {m : ℤ}
+    (hp : 0 < p) (hP : 0 < period)
+    (h0 : fastL period ≡ fastL 0 [ZMOD (p:ℤ)])
+    (h1 : fastL (period+1) ≡ fastL 1 [ZMOD (p:ℤ)])
+    (hm : m^2=L i-L j) : feasible p period i j=true := by
+  have hp' : (0:ℤ)<p := by exact_mod_cast hp
+  have hl := Int.emod_nonneg m (ne_of_gt hp')
+  have hu := Int.emod_lt_of_pos m hp'
+  have hh := lucas_square_modulus hP (by simpa only [fastL_eq] using h0)
+    (by simpa only [fastL_eq] using h1) hm
+  let x := (m%(p:ℤ)).toNat
+  have hx : (x:ℤ) = m%(p:ℤ) := Int.toNat_of_nonneg hl
+  have hxp : x<p := by omega
+  apply List.any_eq_true.mpr
+  refine ⟨x,List.mem_range.mpr hxp,?_⟩
+  exact decide_eq_true (by simpa only [hx,fastL_eq] using hh)
+
+private theorem feasible_reduce_left {p period total j d : ℕ} (h : period ∣ total) :
+    feasible p period (j%total+d) (j%total) = feasible p period (j+d) j := by
+  have hj : (j%total)%period=j%period := Nat.mod_mod_of_dvd j h
+  have hi : (j%total+d)%period=(j+d)%period := by
+    calc
+      _ = ((j%total)%period+d%period)%period := Nat.add_mod _ _ _
+      _ = (j+d)%period := by rw [hj,← Nat.add_mod]
+  simp only [feasible,hi,hj]
+
+private theorem filter80 :
+    ∀ i j : Fin 24, (i.val+24-j.val)%2 = 1 →
+      feasible 80 24 i.val j.val=true →
+      (i.val+24-j.val)%24 ∈ ([1,3,5,9,11,13,17,23] : List ℕ) := by
+  decide +kernel
+
+/-- A square difference at any odd gap is excluded in four residue
+classes modulo 24, by the combined square restrictions modulo 80. -/
+theorem square_odd_gap_classes {j d : ℕ} {m : ℤ} (hd : Odd d)
+    (hm : m^2=L (j+d)-L j) :
+    d%24 ∈ ([1,3,5,9,11,13,17,23] : List ℕ) := by
+  let i0 : Fin 24 := ⟨(j+d)%24,Nat.mod_lt _ (by decide)⟩
+  let j0 : Fin 24 := ⟨j%24,Nat.mod_lt _ (by decide)⟩
+  have hf := feasible_of_square (p:=80) (period:=24) (by decide) (by decide)
+    (by decide +kernel) (by decide +kernel) hm
+  have hi : (i0.val+24-j0.val)%24=d%24 := by
+    dsimp [i0,j0]
+    omega
+  have hpar : (i0.val+24-j0.val)%2=1 := by
+    dsimp [i0,j0]
+    rw [Nat.odd_iff] at hd
+    omega
+  have hp : feasible 80 24 i0.val j0.val=true := by
+    simpa [i0,j0,feasible] using hf
+  rw [← hi]
+  exact filter80 i0 j0 hpar hp
+
+private theorem filter9 :
+    ∀ j : Fin 48, feasible 69 48 (j.val+9) j.val=true →
+      feasible 80 24 (j.val+9) j.val=true →
+      j.val%16=2 ∨ j.val%16=12 := by
+  decide +kernel
+
+private theorem filter11 :
+    ∀ j : Fin 48, j.val%2=1 → feasible 32 48 (j.val+11) j.val=true →
+      feasible 72 24 (j.val+11) j.val=true → (j.val+7)%8=0 := by
+  decide +kernel
+
+private theorem filter13 :
+    ∀ j : Fin 48, feasible 69 48 (j.val+13) j.val=true →
+      feasible 80 24 (j.val+13) j.val=true → (j.val+2)%16=0 := by
+  decide +kernel
+
+set_option maxRecDepth 16384 in
+set_option maxHeartbeats 0 in
+private theorem filter17 :
+    ∀ j : Fin 240, j.val%2=0 → feasible 41 40 (j.val+17) j.val=true →
+      feasible 69 48 (j.val+17) j.val=true →
+      feasible 77 80 (j.val+17) j.val=true → False := by
+  decide +kernel
+
+theorem gap_nine_classes {j : ℕ} {m : ℤ} (hm : m^2=L (j+9)-L j) :
+    j%16=2 ∨ j%16=12 := by
+  have h69 := feasible_of_square (p:=69) (period:=48) (by decide) (by decide)
+    (by decide +kernel) (by decide +kernel) hm
+  have h80 := feasible_of_square (p:=80) (period:=24) (by decide) (by decide)
+    (by decide +kernel) (by decide +kernel) hm
+  rw [← feasible_reduce_left (total:=48) (by decide)] at h69 h80
+  have h := filter9 ⟨j%48,Nat.mod_lt _ (by decide)⟩ h69 h80
+  simpa only [Nat.mod_mod_of_dvd j (by decide : 16∣48)] using h
+
+theorem gap_eleven_class {j : ℕ} {m : ℤ} (hm : m^2=L (j+11)-L j) :
+    (j+7)%8=0 := by
+  have h32 := feasible_of_square (p:=32) (period:=48) (by decide) (by decide)
+    (by decide +kernel) (by decide +kernel) hm
+  have h72 := feasible_of_square (p:=72) (period:=24) (by decide) (by decide)
+    (by decide +kernel) (by decide +kernel) hm
+  rw [← feasible_reduce_left (total:=48) (by decide)] at h32 h72
+  have hs := opposite_square_index_sum (i:=j+11) (j:=j) (by omega) hm
+  have h := filter11 ⟨j%48,Nat.mod_lt _ (by decide)⟩ (by dsimp; omega) h32 h72
+  dsimp at h
+  omega
+
+theorem gap_thirteen_class {j : ℕ} {m : ℤ} (hm : m^2=L (j+13)-L j) :
+    (j+2)%16=0 := by
+  have h69 := feasible_of_square (p:=69) (period:=48) (by decide) (by decide)
+    (by decide +kernel) (by decide +kernel) hm
+  have h80 := feasible_of_square (p:=80) (period:=24) (by decide) (by decide)
+    (by decide +kernel) (by decide +kernel) hm
+  rw [← feasible_reduce_left (total:=48) (by decide)] at h69 h80
+  have h := filter13 ⟨j%48,Nat.mod_lt _ (by decide)⟩ h69 h80
+  dsimp at h
+  omega
+
+theorem no_gap_seventeen {j : ℕ} {m : ℤ} (hm : m^2=L (j+17)-L j) : False := by
+  have h41 := feasible_of_square (p:=41) (period:=40) (by decide) (by decide)
+    (by decide +kernel) (by decide +kernel) hm
+  have h69 := feasible_of_square (p:=69) (period:=48) (by decide) (by decide)
+    (by decide +kernel) (by decide +kernel) hm
+  have h77 := feasible_of_square (p:=77) (period:=80) (by decide) (by decide)
+    (by decide +kernel) (by decide +kernel) hm
+  rw [← feasible_reduce_left (total:=240) (by decide)] at h41 h69 h77
+  have hs := opposite_square_index_sum (i:=j+17) (j:=j) (by omega) hm
+  exact filter17 ⟨j%240,Nat.mod_lt _ (by decide)⟩ (by dsimp; omega) h41 h69 h77
+
+
+
+private theorem dyadic_residues (a : ℤ) (start : ℕ) (hstart : 0 < start)
+    (S : Finset ℤ) (base : L (2^start) % a ∈ S)
+    (closed : ∀ x∈S, (x^2-2)%a ∈ S) (r : ℕ) (hr : start≤r) :
+    L (2^r) % a ∈ S := by
+  obtain ⟨k,hk⟩ := Nat.exists_eq_add_of_le hr
+  subst r
+  clear hr
+  induction k with
+  | zero => simpa using base
+  | succ k ih =>
+    have he : Even (2^(start+k) : ℕ) := even_two.pow_of_ne_zero (by omega)
+    rw [show 2^(start+(k+1))=2*2^(start+k) by rw [← Nat.add_assoc,pow_succ]; ring,
+      lucas_double,he.neg_one_pow,mul_one]
+    have hm : L (2^(start+k)) ≡ L (2^(start+k))%a [ZMOD a] := by simp [Int.ModEq]
+    have hs := (hm.pow 2).sub (Int.ModEq.refl (n:=a) 2)
+    change _ % a = _ % a at hs
+    rw [hs]
+    exact closed _ ih
+
+private theorem dyadic_coprime (a : ℤ) (start : ℕ) (hstart : 0 < start)
+    (S : Finset ℤ) (base : L (2^start) % a ∈ S)
+    (closed : ∀ x∈S, (x^2-2)%a ∈ S)
+    (gcd_one : ∀ x∈S, x.gcd a=1) (r : ℕ) (hr : start≤r) :
+    a.gcd (L (2^r))=1 := by
+  rw [Int.gcd_comm,← Int.gcd_emod]
+  exact gcd_one _ (dyadic_residues a start hstart S base closed r hr)
+
+private theorem coprime_2 (r : ℕ) (hr : 1≤r) : (2:ℤ).gcd (L (2^r))=1 :=
+  dyadic_coprime 2 1 (by decide) {1} (by decide) (by decide) (by decide) r hr
+
+private theorem coprime_6 (r : ℕ) (hr : 2≤r) : (6:ℤ).gcd (L (2^r))=1 :=
+  dyadic_coprime 6 2 (by decide) {1,5} (by decide) (by decide) (by decide) r hr
+
+private theorem coprime_14 (r : ℕ) (hr : 3≤r) : (14:ℤ).gcd (L (2^r))=1 :=
+  dyadic_coprime 14 3 (by decide) {5,9} (by decide) (by decide) (by decide) r hr
+
+private theorem dyadic_ge_three {d r u : ℕ} (h16 : d%16=0) (hr : 1≤r)
+    (hu : Odd u) (he : d=2*2^r*u) : 3≤r := by
+  have hr2 := dyadic_ge_two (by omega : d%8=0) hr hu he
+  by_contra! h
+  have hr' : r=2 := by omega
+  rw [hr'] at he
+  norm_num at he
+  rw [Nat.odd_iff] at hu
+  omega
+
+/-- At gap nine there is exactly one square difference. -/
+theorem lucas_difference_gap_nine {j : ℕ} {m : ℤ} :
+    m^2=L (j+9)-L j ↔ j=2 ∧ m^2=196 := by
+  constructor
+  · intro hm
+    have eq := lucasFibLinear_gap 4 40 4 9 (by decide) (by decide) j
+    rw [← hm] at eq
+    by_cases hj : j=2
+    · exact ⟨hj,hm.trans (by rw [hj]; decide)⟩
+    exfalso
+    rcases gap_nine_classes hm with h2|h12
+    · have hJ : 2<j := by omega
+      exact lucasFibLinear_dyadic_exclusion 4 40 (anchor:=6) (d:=j-2) (a:=14) (x:=m)
+        (by omega) (by omega) (by decide)
+        ((show 6+(j-2)=j+4 by omega).symm ▸ eq)
+        (fun r u hr hu hd => coprime_14 r (dyadic_ge_three (by omega) hr hu hd))
+    · exact lucasFibLinear_dyadic_exclusion 4 40 (anchor:=0) (d:=j+4) (a:=2) (x:=m)
+        (by omega) (by omega) (by decide) (by simpa using eq)
+        (fun r _ hr _ _ => coprime_2 r hr)
+  · rintro ⟨rfl,h⟩
+    exact h.trans (by decide)
+
+/-- Gap eleven is impossible, by comparing with the signed-index anchor −7. -/
+theorem no_gap_eleven {j : ℕ} {m : ℤ} (hm : m^2=L (j+11)-L j) : False := by
+  have eq := lucasFibLinear_gap 36 (-50) 7 11 (by decide) (by decide) j
+  rw [← hm] at eq
+  have h8 := gap_eleven_class hm
+  exact lucasFibLinear_dyadic_exclusion 36 (-50) (anchor:=0) (d:=j+7) (a:=6) (x:=m)
+    (by omega) (by omega) (by decide) (by simpa using eq)
+    (fun r u hr hu hd => coprime_6 r (dyadic_ge_two h8 hr hu hd))
+
+/-- Gap thirteen is impossible, by comparing with the signed-index anchor −2. -/
+theorem no_gap_thirteen {j : ℕ} {m : ℤ} (hm : m^2=L (j+13)-L j) : False := by
+  have eq := lucasFibLinear_gap 196 450 2 13 (by decide) (by decide) j
+  rw [← hm] at eq
+  have h16 := gap_thirteen_class hm
+  exact lucasFibLinear_dyadic_exclusion 196 450 (anchor:=0) (d:=j+2) (a:=14) (x:=m)
+    (by omega) (by omega) (by decide) (by simpa using eq)
+    (fun r u hr hu hd => coprime_14 r (dyadic_ge_three h16 hr hu hd))
+
+/-- The only possible odd gaps below 23 are 1, 3, 5 and 9.
+The last two satisfy the corresponding exact equality cases. -/
+theorem square_odd_gap_at_least_twenty_three {j d : ℕ} {m : ℤ} (hd : Odd d)
+    (hm : m^2=L (j+d)-L j) :
+    d=1 ∨ d=3 ∨ (d=5 ∧ (j=0 ∨ j=12)) ∨ (d=9 ∧ j=2) ∨ 23≤d := by
+  by_cases h : 23≤d
+  · exact Or.inr (Or.inr (Or.inr (Or.inr h)))
+  have hh := square_odd_gap_classes hd hm
+  rw [Nat.mod_eq_of_lt (by omega : d<24)] at hh
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hh
+  rcases hh with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+  · exact Or.inl rfl
+  · exact Or.inr (Or.inl rfl)
+  · have hg := lucas_difference_gap_five.mp hm
+    exact Or.inr (Or.inr (Or.inl ⟨rfl,hg.elim (fun h => Or.inl h.1) (fun h => Or.inr h.1)⟩))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl,(lucas_difference_gap_nine.mp hm).1⟩)))
+  · exact (no_gap_eleven hm).elim
+  · exact (no_gap_thirteen hm).elim
+  · exact (no_gap_seventeen hm).elim
+  · omega
+
+
+
+private structure SqProbe where
+  modulus : ℕ
+  period : ℕ
+  squareMask : ℕ
+
+private def SqProbe.valid (T : ℕ) (p : SqProbe) : Bool :=
+  decide (0<p.modulus ∧ 0<p.period ∧ p.period∣T) &&
+  decide (fastL p.period ≡ fastL 0 [ZMOD (p.modulus:ℤ)]) &&
+  decide (fastL (p.period+1) ≡ fastL 1 [ZMOD (p.modulus:ℤ)]) &&
+  (List.range p.modulus).all (fun x => p.squareMask.testBit (x*x % p.modulus))
+
+private def SqProbe.holds (p : SqProbe) (d j : ℕ) : Bool :=
+  p.squareMask.testBit (((fastL ((j+d)%p.period)-fastL (j%p.period)) %
+    (p.modulus:ℤ)).toNat)
+
+private theorem SqProbe.holds_of_square {p : SqProbe} {T j d : ℕ} {m : ℤ}
+    (h : p.valid T=true) (hm : m^2=L (j+d)-L j) :
+    p.holds d (j%T)=true := by
+  simp only [SqProbe.valid,Bool.and_eq_true,decide_eq_true_eq] at h
+  obtain ⟨⟨⟨⟨hp,hP,ht⟩,h0⟩,h1⟩,hmask⟩ := h
+  have hh := lucas_square_modulus hP (by simpa only [fastL_eq] using h0)
+    (by simpa only [fastL_eq] using h1) hm
+  let q := p.modulus
+  let x := (m%(q:ℤ)).toNat
+  have hp' : (0:ℤ)<q := by exact_mod_cast hp
+  have hx : (x:ℤ)=m%(q:ℤ) := Int.toNat_of_nonneg (Int.emod_nonneg _ (ne_of_gt hp'))
+  have hxp : x<q := by
+    have hu := Int.emod_lt_of_pos m hp'
+    omega
+  have hbit := List.all_eq_true.mp hmask x (List.mem_range.mpr hxp)
+  have he : x*x%q = ((L ((j+d)%p.period)-L (j%p.period))%(q:ℤ)).toNat := by
+    change (m%(q:ℤ))^2%(q:ℤ) =
+      (L ((j+d)%p.period)-L (j%p.period))%(q:ℤ) at hh
+    rw [← hx] at hh
+    rw [← hh,pow_two]
+    exact (by rw [← Int.natCast_mul,← Int.natCast_emod,Int.toNat_natCast])
+  have hj : (j%T)%p.period=j%p.period := Nat.mod_mod_of_dvd j ht
+  have hjd : (j%T+d)%p.period=(j+d)%p.period := by
+    calc
+      _ = ((j%T)%p.period+d%p.period)%p.period := Nat.add_mod _ _ _
+      _ = (j+d)%p.period := by rw [hj,← Nat.add_mod]
+  change p.squareMask.testBit (x*x % q)=true at hbit
+  rw [he] at hbit
+  simpa only [SqProbe.holds,fastL_eq,hj,hjd] using hbit
+
+private theorem all_probes_hold {T j d : ℕ} {m : ℤ} {ps : List SqProbe}
+    (h : ps.all (SqProbe.valid T)=true) (hm : m^2=L (j+d)-L j) :
+    ps.all (fun p => p.holds d (j%T))=true := by
+  apply List.all_eq_true.mpr
+  intro p hp
+  exact SqProbe.holds_of_square (List.all_eq_true.mp h p hp) hm
+
+private def verifyGapFilter (d T : ℕ) (ps : List SqProbe) (conclusion : ℕ→Bool) : Bool :=
+  decide (0<T ∧ T%4=0) &&
+  ps.all (SqProbe.valid T) &&
+  (List.range T).all fun j =>
+    if (2*j+d)%4=1 && ps.all (fun p => p.holds d j) then conclusion j else true
+
+private theorem verifiedGapFilter_sound {T j d : ℕ} {m : ℤ} {ps : List SqProbe}
+    {conclusion : ℕ→Bool}
+    (h : verifyGapFilter d T ps conclusion=true)
+    (odd_gap : Odd d) (hm : m^2=L (j+d)-L j) : conclusion (j%T)=true := by
+  simp only [verifyGapFilter,Bool.and_eq_true,decide_eq_true_eq] at h
+  obtain ⟨⟨⟨hpos,hT⟩,hprobes⟩,hcheck⟩ := h
+  have hd : d%2=1 := Nat.odd_iff.mp odd_gap
+  have hs := opposite_square_index_sum (i:=j+d) (j:=j) (by omega) hm
+  have hsT : (2*(j%T)+d)%4=1 := by
+    have hdiv : 4∣T := Nat.dvd_of_mod_eq_zero hT
+    have he := Nat.mod_mod_of_dvd j hdiv
+    have h₁ : (2*(j%T)+d)%4=((2*(j%T))%4+d%4)%4 := Nat.add_mod _ _ _
+    have h₂ : (2*j+d)%4=(2*j%4+d%4)%4 := Nat.add_mod _ _ _
+    rw [h₁,h₂] at *
+    have hm : 2*(j%T)%4=2*j%4 := by omega
+    rw [hm]
+    omega
+  have hh := all_probes_hold hprobes hm
+  have hv := List.all_eq_true.mp hcheck (j%T) (List.mem_range.mpr (Nat.mod_lt _ hpos))
+  simpa [hsT,hh] using hv
+
+
+private def probe_29 : SqProbe := ⟨29,14,0x13d122f3⟩
+
+private def probe_32 : SqProbe := ⟨32,48,0x2030213⟩
+
+private def probe_41 : SqProbe := ⟨41,40,0x1b382b50737⟩
+
+private def probe_44 : SqProbe := ⟨44,30,0x3202111233⟩
+
+private def probe_54 : SqProbe := ⟨54,72,0x1249349a492693⟩
+
+private def probe_55 : SqProbe := ⟨55,20,0x230148611ca33⟩
+
+private def probe_56 : SqProbe := ⟨56,48,0x2101112010313⟩
+
+private def probe_61 : SqProbe := ⟨61,60,0x1713e6940a59f23b⟩
+
+private def probe_62 : SqProbe := ⟨62,30,0x90ea3db921d47b7⟩
+
+private def probe_68 : SqProbe := ⟨68,36,0x11032001302232313⟩
+
+private def probe_69 : SqProbe := ⟨69,48,0x104d340908b05325b⟩
+
+private def probe_70 : SqProbe := ⟨70,48,0x3110e50986221ca13⟩
+
+private def probe_75 : SqProbe := ⟨75,40,0x25204a409483290253⟩
+
+private def probe_76 : SqProbe := ⟨76,18,0x2112202301013130233⟩
+
+private def probe_77 : SqProbe := ⟨77,80,0xc91522143002c1ca13⟩
+
+private def probe_80 : SqProbe := ⟨80,24,0x30002021002110213⟩
+
+private def probe_95 : SqProbe := ⟨95,36,0x23140520c2309847190a73⟩
+
+private def probe_160 : SqProbe := ⟨160,48,0x3000202000211020300030002021002010213⟩
+
+private def probe_232 : SqProbe := ⟨232,84,0x1201131010001003020103111203110011110300030212001213110213⟩
+
+private def probe_305 : SqProbe := ⟨305,60,0x1310e6100a519023388e30804209805184e12102121c86280641080431c47310262940219c233⟩
+
+private def probe_421 : SqProbe := ⟨421,84,0x1756731e5683b44a660dfb81977f38db0e4ead3405d0eba5e252001291e975c2e80b2d5c9c36c73fba6077ec19948b705a9e339abb⟩
+
+private def probe_440 : SqProbe := ⟨440,60,0x100031002000012100300001100001002111003010001100310020210021102000001010012000110020300011102101002110213⟩
+
+private def probe_445 : SqProbe := ⟨445,44,0x131c23100a6318402140731c8619c81114a428023018a6090e6008821044019c241946031005094a2204e6184e3380a10086319402310e33⟩
+
+private def probe_480 : SqProbe := ⟨480,48,0x200000200001002010003000202000201001200010002000002010203000200000210000002010003000202000211000200010002001002010213⟩
+
+private def probe_620 : SqProbe := ⟨620,60,0x220102001002100022102121003310032002200001210002000310000310203002220021100010002131001010220100320003110001002311021100232002030000310210102231002110233⟩
+
+private def probe_645 : SqProbe := ⟨645,88,0x100020980410c001144209000300a6114810106500486004832904000080110830882030c020900301840204200848109844100a60904001824200221044308865200a019041280051042011083218653⟩
+
+private def probe_672 : SqProbe := ⟨672,48,0x3000200010201000202000002000202000011000002010200001200010202000002010203001000000003000200010201001202000012000202000001000002010210000200010202001002010213⟩
+
+private def probe_680 : SqProbe := ⟨680,36,0x10030000100002110010100011020300031102000000000211100010001300030102110000010002100111001200030002031001010001100210001110020002020003110003000110021210011002001002010213⟩
+
+private def probe_760 : SqProbe := ⟨760,36,0x2000201000110021210020000101003000201100001000110000102110002100013100211001200030100111003100002000010021300030102000001010010000211020210001102021001100003000111000310010002101003110213⟩
+
+private def probe_816 : SqProbe := ⟨816,72,0x200010002001000000200000202010211000000000212001000000013000202010003000000000211001002000202000202010200001002000011001200010203001200010001000202010010000002000203001002000010001200010012001202010213⟩
+
+private def probe_844 : SqProbe := ⟨844,42,0x2312023323010012312001300113301332102133130200232102202210033030201302210132102222023303113323201100212101010311221301022001203313111010032133223130122110313131212331132020011030023222231201312230132303003312233⟩
+
+private def probe_856 : SqProbe := ⟨856,72,0x302111300000212130111030301001302000100021211020110011003110010111103131100130103010201021213111302001301101001111002020303101112101212011202001000010312021302130013100103111011131003101210120210010313131202011213⟩
+
+private def probe_903 : SqProbe := ⟨903,176,0x14080830402480030414804020c801045800100140920800a04241021024148860200a0520482800c141000008301265029104049820840000221008000109120a48800264020300141940244204061809204141960804801224801220040140a4c20020580012c0091602081002218213⟩
+
+private def probe_912 : SqProbe := ⟨912,72,0x1200010001001002000002001000010202000002000201001000010211000200000213001200000003000000000212000202000013000202010200000000010003001002000010001202010012000200010010001200000210001202000201000002010011000202010202001002010213⟩
+
+private def probe_967 : SqProbe := ⟨967,176,0x172e19bc46d79ba1303da66e82de8d060a011ab3993d69a99409f6fc90e3147c05cd400613c9de4b96865be23896d887976155d7fb38fab1d750a95b17256af51472a0e320145579161ee496e3b8259e962d846c379ffd4c5fc1d738f6c0906fd66a69436632a77faf9f4e84be899a43f37a26149dc2678b17⟩
+
+private def probe_995 : SqProbe := ⟨995,44,0x21114822148031805380c0194460180438426290a3294673104328c2408c0021022384a0388a40102038c6510066108c72848611840198200006538c61310610804139ce3204e521486188042948139441080e331cc2280e2180a3318e708cc308825390011082230883180c721c85104e438047210e6118a6114633⟩
+
+private def probe_1060 : SqProbe := ⟨1060,108,0x1023010011100031000000233000320022010023000301003200212000110003210231000000020210220000311022110033002211022300001102101000000023102130002200012100130020300031002011001300033100000023000222002031023210203102221002210010102210021000002100211020200211002111023010213⟩
+
+private def probe_1104 : SqProbe := ⟨1104,48,0x202000010001200010010000200000202000200010202001200010001001002010002000000010211000002010202001000000012001200000203000002000003001202000212000000010210001000000201001202010201001202000210001000000013001002010000000200010013000202000001000002000211000202010013001002010213⟩
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_17_check :
+    verifyGapFilter 17 240 [probe_41,probe_69,probe_77] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_17 {j : ℕ} {m : ℤ} (hm : m^2=L (j+17)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_17_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_23_check :
+    verifyGapFilter 23 48 [probe_32,probe_69,probe_70] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_23 {j : ℕ} {m : ℤ} (hm : m^2=L (j+23)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_23_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_25_check :
+    verifyGapFilter 25 240 [probe_32,probe_41,probe_62,probe_75] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_25 {j : ℕ} {m : ℤ} (hm : m^2=L (j+25)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_25_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_27_check :
+    verifyGapFilter 27 48 [probe_32] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_27 {j : ℕ} {m : ℤ} (hm : m^2=L (j+27)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_27_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_33_check :
+    verifyGapFilter 33 48 [probe_32] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_33 {j : ℕ} {m : ℤ} (hm : m^2=L (j+33)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_33_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_35_check :
+    verifyGapFilter 35 80 [probe_77] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_35 {j : ℕ} {m : ℤ} (hm : m^2=L (j+35)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_35_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_37_check :
+    verifyGapFilter 37 80 [probe_41,probe_77] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_37 {j : ℕ} {m : ℤ} (hm : m^2=L (j+37)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_37_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_41_check :
+    verifyGapFilter 41 240 [probe_44,probe_61,probe_62] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_41 {j : ℕ} {m : ℤ} (hm : m^2=L (j+41)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_41_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_47_check :
+    verifyGapFilter 47 240 [probe_41,probe_61,probe_62] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_47 {j : ℕ} {m : ℤ} (hm : m^2=L (j+47)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_47_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_49_check :
+    verifyGapFilter 49 112 [probe_29] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_49 {j : ℕ} {m : ℤ} (hm : m^2=L (j+49)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_49_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_51_check :
+    verifyGapFilter 51 240 [probe_44,probe_61] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_51 {j : ℕ} {m : ℤ} (hm : m^2=L (j+51)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_51_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_53_check :
+    verifyGapFilter 53 240 [probe_41,probe_44,probe_61] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_53 {j : ℕ} {m : ℤ} (hm : m^2=L (j+53)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_53_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_57_check :
+    verifyGapFilter 57 176 [probe_645,probe_903,probe_445,probe_995,probe_967] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_57 {j : ℕ} {m : ℤ} (hm : m^2=L (j+57)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_57_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_59_check :
+    verifyGapFilter 59 144 [probe_32,probe_54,probe_76] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_59 {j : ℕ} {m : ℤ} (hm : m^2=L (j+59)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_59_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_61_check :
+    verifyGapFilter 61 240 [probe_41,probe_77,probe_80] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_61 {j : ℕ} {m : ℤ} (hm : m^2=L (j+61)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_61_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_65_check :
+    verifyGapFilter 65 144 [probe_56,probe_68,probe_69,probe_76] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_65 {j : ℕ} {m : ℤ} (hm : m^2=L (j+65)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_65_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_71_check :
+    verifyGapFilter 71 48 [probe_480,probe_672,probe_1104] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_71 {j : ℕ} {m : ℤ} (hm : m^2=L (j+71)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_71_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_73_check :
+    verifyGapFilter 73 84 [probe_232,probe_844,probe_421] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_73 {j : ℕ} {m : ℤ} (hm : m^2=L (j+73)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_73_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_75_check :
+    verifyGapFilter 75 20 [probe_55] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_75 {j : ℕ} {m : ℤ} (hm : m^2=L (j+75)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_75_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_77_check :
+    verifyGapFilter 77 28 [probe_29] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_77 {j : ℕ} {m : ℤ} (hm : m^2=L (j+77)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_77_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_81_check :
+    verifyGapFilter 81 48 [probe_160] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_81 {j : ℕ} {m : ℤ} (hm : m^2=L (j+81)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_81_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_83_check :
+    verifyGapFilter 83 60 [probe_620,probe_440,probe_305] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_83 {j : ℕ} {m : ℤ} (hm : m^2=L (j+83)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_83_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_85_check :
+    verifyGapFilter 85 44 [probe_995,probe_445] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_85 {j : ℕ} {m : ℤ} (hm : m^2=L (j+85)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_85_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_89_check :
+    verifyGapFilter 89 108 [probe_680,probe_760,probe_1060] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_89 {j : ℕ} {m : ℤ} (hm : m^2=L (j+89)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_89_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_95_check :
+    verifyGapFilter 95 20 [probe_55] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_95 {j : ℕ} {m : ℤ} (hm : m^2=L (j+95)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_95_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_97_check :
+    verifyGapFilter 97 72 [probe_816,probe_912,probe_856] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_97 {j : ℕ} {m : ℤ} (hm : m^2=L (j+97)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_97_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_99_check :
+    verifyGapFilter 99 36 [probe_95] (fun _ => false) = true := by decide +kernel
+
+private theorem no_gap_99 {j : ℕ} {m : ℤ} (hm : m^2=L (j+99)-L j) : False :=
+  Bool.false_ne_true (verifiedGapFilter_sound filter_99_check (by decide) hm)
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 32768 in
+private theorem filter_29_check :
+    verifyGapFilter 29 144 [probe_56,probe_68,probe_69,probe_76] (fun j => decide ((j+12)%8=0)) = true := by decide +kernel
+
+private theorem no_gap_twenty_nine {j : ℕ} {m : ℤ} (hm : m^2=L (j+29)-L j) : False := by
+  have eq := lucasFibLinear_gap 3249 8705 12 29 (by decide +kernel) (by decide +kernel) j
+  rw [← hm] at eq
+  have hcut := verifiedGapFilter_sound filter_29_check (by decide) hm
+  have h8 : (j+12)%8=0 := by
+    have hh := of_decide_eq_true hcut
+    omega
+  exact lucasFibLinear_dyadic_exclusion 3249 8705 (anchor:=0) (d:=j+12) (a:=57) (x:=m)
+    (by omega) (by omega) (by decide) (by simpa using eq)
+    (fun r u hr hu hd => dyadic_coprime 57 2 (by decide) {7,47,41,26}
+      (by decide) (by decide) (by decide) r (dyadic_ge_two h8 hr hu hd))
+
+
+private theorem cover_odd_gaps_under_101 :
+    ∀ d : Fin 101, d.val%2=1 →
+      d.val%24 ∈ ([1,3,5,9,11,13,17,23] : List ℕ) →
+      d.val ∈ ([1,3,5,9,11,13,29] : List ℕ) ∨ d.val ∈ ([17,23,25,27,33,35,37,41,47,49,51,53,57,59,61,65,71,73,75,77,81,83,85,89,95,97,99] : List ℕ) := by
+  decide +kernel
+
+private theorem excluded_gaps_under_101 {j d : ℕ} {m : ℤ}
+    (hd : d ∈ ([17,23,25,27,33,35,37,41,47,49,51,53,57,59,61,65,71,73,75,77,81,83,85,89,95,97,99] : List ℕ)) (hm : m^2=L (j+d)-L j) : False := by
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hd
+  rcases hd with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+
+  · exact no_gap_17 hm
+
+  · exact no_gap_23 hm
+
+  · exact no_gap_25 hm
+
+  · exact no_gap_27 hm
+
+  · exact no_gap_33 hm
+
+  · exact no_gap_35 hm
+
+  · exact no_gap_37 hm
+
+  · exact no_gap_41 hm
+
+  · exact no_gap_47 hm
+
+  · exact no_gap_49 hm
+
+  · exact no_gap_51 hm
+
+  · exact no_gap_53 hm
+
+  · exact no_gap_57 hm
+
+  · exact no_gap_59 hm
+
+  · exact no_gap_61 hm
+
+  · exact no_gap_65 hm
+
+  · exact no_gap_71 hm
+
+  · exact no_gap_73 hm
+
+  · exact no_gap_75 hm
+
+  · exact no_gap_77 hm
+
+  · exact no_gap_81 hm
+
+  · exact no_gap_83 hm
+
+  · exact no_gap_85 hm
+
+  · exact no_gap_89 hm
+
+  · exact no_gap_95 hm
+
+  · exact no_gap_97 hm
+
+  · exact no_gap_99 hm
+
+
+/-- Below 101, only the four displayed odd gaps can give square Lucas differences. -/
+theorem square_odd_gap_at_least_one_hundred_one {j d : ℕ} {m : ℤ} (hd : Odd d)
+    (hm : m^2=L (j+d)-L j) :
+    d=1 ∨ d=3 ∨ (d=5 ∧ (j=0 ∨ j=12)) ∨ (d=9 ∧ j=2) ∨ 101≤d := by
+  by_cases hb : d<101
+  · have hh := cover_odd_gaps_under_101 ⟨d,hb⟩ (Nat.odd_iff.mp hd)
+      (square_odd_gap_classes hd hm)
+    rcases hh with hh|hx
+    · simp only [List.mem_cons,List.not_mem_nil,or_false] at hh
+      rcases hh with rfl|rfl|rfl|rfl|rfl|rfl|rfl
+      · exact Or.inl rfl
+      · exact Or.inr (Or.inl rfl)
+      · have hg := lucas_difference_gap_five.mp hm
+        exact Or.inr (Or.inr (Or.inl ⟨rfl,hg.elim (fun h => Or.inl h.1) (fun h => Or.inr h.1)⟩))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl,(lucas_difference_gap_nine.mp hm).1⟩)))
+      · exact (no_gap_eleven hm).elim
+      · exact (no_gap_thirteen hm).elim
+      · exact (no_gap_twenty_nine hm).elim
+    · exact (excluded_gaps_under_101 hx hm).elim
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (by omega))))
+
+
+
+end OMA.A221471.SmallGaps
+
 namespace OMA.R_oeis_a221471_R2
 open OMA.S_oeis_a221471 LucasDifferences
 
-/-- Odd upper index, even lower index, and a gap of at least five. -/
-def H1 : Prop := ∀ k j m : ℕ, 9≤k → j%2=0 → j+5≤2*k+1 →
+/-
+The dyadic exclusion of small odd gaps follows Cohn's argument in
+Some quartic Diophantine equations, Pacific J. Math. 26 (1968), 233–243, Section 1.
+https://msp.org/pjm/1968/26-2/pjm-v26-n2-p03-p.pdf
+-/
+
+/-- Odd upper index, even lower index, and a gap of at least 101. -/
+def H1 : Prop := ∀ k j m : ℕ, 9≤k → j%2=0 → j+101≤2*k+1 → (2*k+1+j)%4=1 →
+    (2*k+1-j)%24 ∈ ([1,3,5,9,11,13,17,23] : List ℕ) →
     (m:ℤ)^2=L (2*k+1)-L j →
     m ∈ ([0,2,3,5,6,14,57] : List ℕ) ∨ ∃ t : ℕ, (m:ℤ)=L (2*t+1)
 
 /-- Even upper index and odd lower index in the upper portion of the even-index region. -/
-def H2 : Prop := ∀ k j m : ℕ, 9≤k → j%2=1 → j+5≤2*k → 4*k<3*j+6 →
+def H2 : Prop := ∀ k j m : ℕ, 9≤k → j%2=1 → j+101≤2*k → (2*k+j)%4=1 →
+    (2*k-j)%24 ∈ ([1,3,5,9,11,13,17,23] : List ℕ) → 4*k<3*j+6 →
     (m:ℤ)^2=L (2*k)-L j →
     m ∈ ([0,2,3,5,6,14,57] : List ℕ) ∨ ∃ t : ℕ, (m:ℤ)=L (2*t+1)
 
@@ -1939,12 +2989,22 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a221471.main := by
   by_cases hg3 : i=j+3
   · have h := A221471.lucas_difference_gap_three (hg3 ▸ eq)
     exact Or.inl (by simp [h.2])
-  have gap : j + 5 ≤ i := by omega
+  let d := i-j
+  have hd : Odd d := Nat.odd_iff.mpr (by dsimp [d]; omega)
+  have he : j+d=i := by dsimp [d]; omega
+  have hd_square : (m:ℤ)^2=L (j+d)-L j := he.symm ▸ eq
+  have hgap := A221471.SmallGaps.square_odd_gap_at_least_one_hundred_one hd hd_square
+  have gap : j+101 ≤ i := by
+    rcases hgap with hg|hg|⟨hg,hj|hj⟩|⟨hg,hj⟩|hg
+    all_goals omega
+  have hsum : (i+j)%4=1 := A221471.opposite_square_index_sum par eq
+  have hclass : (i-j)%24 ∈ ([1,3,5,9,11,13,17,23] : List ℕ) :=
+    A221471.SmallGaps.square_odd_gap_classes hd hd_square
   rcases Nat.even_or_odd i with ⟨k,hk⟩ | ⟨k,hk⟩
   · have id : i=2*k := by omega
     by_cases far : 4*k<3*j+6
-    · exact even k j m (by omega) (by omega) (by omega) far (id ▸ eq)
+    · exact even k j m (by omega) (by omega) (by omega) (id ▸ hsum) (id ▸ hclass) far (id ▸ eq)
     · exact Or.inr (in_sector id (by omega) (by omega) eq)
-  · exact odd k j m (by omega) (by omega) (by omega) (hk ▸ eq)
+  · exact odd k j m (by omega) (by omega) (by omega) (hk ▸ hsum) (hk ▸ hclass) (hk ▸ eq)
 
 end OMA.R_oeis_a221471_R2
