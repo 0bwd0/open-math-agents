@@ -103,18 +103,13 @@ private def checkIndex (numerator repeated index : ℕ) : Bool :=
   ((atLeast ^^^ strictlyAbove) &&&
     forbiddenSlots (OMA.S_oeis_a095812.vals.getD index 0)) == 0
 
-private def checkWitness (numerator index : ℕ) : Bool :=
-  let value := OMA.S_oeis_a095812.vals.getD index 0
-  decide (value ≤ 1734517) && (decide (value % 4 ≠ 0) &&
-    (((numerator >>> (25 * value)) % (2 ^ 25)) == 6 * (index + 1)))
-
 private def checkAll : Bool :=
   let s1 := squareSeries 1
   let s2 := squareSeries 2
   let s3 := squareSeries 3
   let numerator := s1 ^ 3 + 3 * s1 * s2 + 2 * s3
   let repeated := consecutiveSlots 0 1 1734518
-  (List.range 34).all (fun i => checkIndex numerator repeated i && checkWitness numerator i)
+  (List.range 34).all (fun i => checkIndex numerator repeated i)
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 4000000 in
@@ -570,37 +565,8 @@ theorem count_zero_of_seven (m : ℕ) (hm : m % 8 = 7) : r m = 0 := by
       rcases square_remainders c with hc | hc | hc <;> omega
 
 private theorem checked_index (i : ℕ) (hi : i < 34) :
-    checkIndex packedNumber (consecutiveSlots 0 1 1734518) i = true ∧
-      checkWitness packedNumber i = true := by
-  have checked := List.all_eq_true.mp checked_masks i (List.mem_range.mpr hi)
-  change (checkIndex packedNumber (consecutiveSlots 0 1 1734518) i &&
-    checkWitness packedNumber i) = true at checked
-  exact Bool.and_eq_true_iff.mp checked
-
-private theorem shift_slot (number value : ℕ) :
-    (number >>> (25 * value)) % (2 ^ 25) = number / (2 ^ 25) ^ value % (2 ^ 25) := by
-  rw [Nat.shiftRight_eq_div_pow, pow_mul]
-
-theorem certified_membership : OMA.R_oeis_a095812_R1.H1 := by
-  intro i hi
-  have hi' : i < 34 := by simpa only [vals, List.length_cons, List.length_nil] using hi
-  let value := vals.getD i 0
-  have checked := (checked_index i hi').2
-  change (decide (value ≤ 1734517) && (decide (value % 4 ≠ 0) &&
-    (((packedNumber >>> (25 * value)) % (2 ^ 25)) == 6 * (i + 1)))) = true at checked
-  obtain ⟨upper, rest⟩ := Bool.and_eq_true_iff.mp checked
-  obtain ⟨nondvd, eq⟩ := Bool.and_eq_true_iff.mp rest
-  have hB : value ≤ 1734517 := of_decide_eq_true upper
-  have hmod : value % 4 ≠ 0 := of_decide_eq_true nondvd
-  have hd : packedNumber / (2 ^ 25) ^ value % (2 ^ 25) = 6 * (i + 1) :=
-    (shift_slot packedNumber value).symm.trans (eq_of_beq eq)
-  have small : value < (1317 + 1) ^ 2 := lt_of_le_of_lt hB (by decide)
-  have slot := guarded_slot value 0 hB (by decide)
-  simp only [Nat.zero_mul, Nat.add_zero] at slot
-  rw [fiberCount_eq_r 1317 small] at slot
-  have count : 6 * r value = 6 * (i + 1) := slot.symm.trans hd
-  change ¬ 4 ∣ value ∧ r value = i + 1
-  exact ⟨fun d => hmod (Nat.mod_eq_zero_of_dvd d), Nat.eq_of_mul_eq_mul_left (by decide) count⟩
+    checkIndex packedNumber (consecutiveSlots 0 1 1734518) i = true := by
+  exact List.all_eq_true.mp checked_masks i (List.mem_range.mpr hi)
 
 theorem certified_upper (i m : ℕ) (hi : i < vals.length) (hm : m ≤ 1734517)
     (hmod : ¬ 4 ∣ m) (hc : r m = i + 1) : m ≤ vals.getD i 0 := by
@@ -621,7 +587,7 @@ theorem certified_upper (i m : ℕ) (hi : i < vals.length) (hm : m ≤ 1734517)
   let a := packedNumber + bump * guardSlots
   let b := packedNumber + (bump - 1) * guardSlots
   have zero : ((a ^^^ b) &&& forbiddenSlots maximum) = 0 :=
-    eq_of_beq (checked_index i hi').1
+    eq_of_beq (checked_index i hi')
   have targetEq : 6 * fiberCount 1317 m = target := by
     rw [fiberCount_eq_r 1317 (m := m) (by omega), hc]
   have targetUpper : target < 2 ^ 24 := by dsimp [target]; omega
