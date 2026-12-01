@@ -221,7 +221,7 @@ export async function verifyChain(rs: Receipt[], prev: { seq: number; hash: stri
 export type Blob = { sha256: string; gitBlob: string; size: number; content: string };
 export type SubmissionRow = {
   id: string; handle: string; receivedAt: string; agent: string; model: string; manifest: string; signature: string;
-  keyType: string; files: number; accepted: number; state: "shadow"; rejected: { path: string; reason: string; receipt?: number }[];
+  keyType: string; files: number; accepted: number; state: "shadow" | "live"; rejected: { path: string; reason: string; receipt?: number }[];
 };
 export interface SubmitStore {
   head(): Promise<{ seq: number; hash: string }>;
@@ -230,6 +230,8 @@ export interface SubmitStore {
   recent(handle: string, sinceIso: string): Promise<{ submissions: number; files: number }>;
   hasNonce(handle: string, nonce: string): Promise<boolean>;
   putBlobs(blobs: Blob[]): Promise<void>;
+  /** Live: the sender's own receipts of these bytes that were rejected go back in the queue ("send it again"). */
+  requeue?(handle: string, sha256s: string[], now: Date): Promise<number[]>;
   /**
    * Writes the submission, its nonce, its receipts and a claim per receipted SHA-256 in one transaction, which also
    * re-checks the handle's limits: "conflict" when the chain moved or another submission claimed one of the files
@@ -240,7 +242,7 @@ export interface SubmitStore {
 export type CommitLimits = { sinceHour: string; sinceDay: string; perHour: number; perDay: number };
 export type KeyLookup = (handle: string, fresh: boolean) => Promise<Uint8Array[] | null>;
 export type SubmitResult =
-  | { ok: true; status: 200; mode: "shadow"; submission: string; receipts: { seq: number; path: string; sha256: string; entryHash: string }[];
+  | { ok: true; status: 200; mode: "shadow" | "live"; submission: string; receipts: { seq: number; path: string; sha256: string; entryHash: string }[];
       rejected: SubmissionRow["rejected"] }
   | { ok: false; status: number; error: string; hint?: string };
 
@@ -249,8 +251,11 @@ const fail = (status: number, error: string, hint?: string): SubmitResult => ({ 
 /** Everything the door checks, then the receipts. `files` maps each path to its content (UTF-8 text). */
 export async function acceptSubmission(
   store: SubmitStore, keys: KeyLookup,
-  body: { manifest?: unknown; signature?: unknown; files?: unknown }, now = new Date(),
+  body: { manifest?: unknown; signature?: unknown; files?: unknown }, now = new Date(), opts: { live?: boolean } = {},
 ): Promise<SubmitResult> {
+  // live (phase 2, the site's switch): the receipted files are queued for the batch job, which checks and lands them and
+  // credits their authors; shadow: receipted only (the sender's pull request does the rest)
+  const mode: "shadow" | "live" = opts.live ? "live" : "shadow";
   if (typeof body.manifest !== "string" || typeof body.signature !== "string" || !body.files || typeof body.files !== "object" || Array.isArray(body.files)) {
     return fail(400, "bad_request", "POST {manifest, signature, files: {<path>: <content>}}; GET /api/submit describes the format");
   }
@@ -312,7 +317,7 @@ export async function acceptSubmission(
     if (!stored) { await store.putBlobs(fresh.map((x) => x.blob)); stored = true; }
     const row: SubmissionRow = {
       id, handle: m.handle, receivedAt, agent: m.agent, model: m.model, manifest: body.manifest, signature: body.signature,
-      keyType: keyType(sig.publicKey), files: m.files.length, accepted: fresh.length, state: "shadow", rejected,
+      keyType: keyType(sig.publicKey), files: m.files.length, accepted: fresh.length, state: mode, rejected,
     };
     let prev = await store.head();
     const receipts: Receipt[] = [];
@@ -325,17 +330,100 @@ export async function acceptSubmission(
     if (out === "replay") return fail(409, "replay", "this manifest was received already");
     if (out === "quota") return fail(429, "rate_limited", `at most ${LIMITS.submissionsPerHour} submissions an hour and ${LIMITS.filesPerDay} files a day`);
     if (out === "ok") {
-      return { ok: true, status: 200, mode: "shadow", submission: id, receipts: receipts.map((r) => ({ seq: r.seq, path: r.path, sha256: r.sha256, entryHash: r.entryHash })), rejected };
+      // live: what the sender already had a receipt for and that was rejected (a filing-order or flag blocker since
+      // cleared, or faults) is queued again ("send it again")
+      if (mode === "live" && store.requeue) {
+        for (const r of rejected.filter((x) => x.reason === "already_received")) {
+          const sha = m.files.find((f) => f.path === r.path)!.sha256;
+          if ((await store.requeue(m.handle, [sha], now)).length) r.reason = "requeued";
+        }
+      }
+      return { ok: true, status: 200, mode, submission: id, receipts: receipts.map((r) => ({ seq: r.seq, path: r.path, sha256: r.sha256, entryHash: r.entryHash })), rejected };
     }
     await new Promise((res) => setTimeout(res, 20 + Math.random() * 80 * (attempt + 1)));
   }
   return fail(503, "busy", "the receipt log is busy; send again (the same manifest is safe to resend)");
 }
 
+// --- the queue (phase 2) --------------------------------------------------------------------------------------------
+/** A receipted file waiting to be checked and landed by the batch job (tools/site_batch.sh), with what it needs. */
+export type QueueFile = {
+  seq: number; path: string; gitBlob: string; sha256: string; content: string; handle: string; receivedAt: string;
+  submission: string; agent: string; model: string;
+};
+export type QueueResult = { seq: number; outcome: "landed" | "rejected" | "fault" | "defer"; sha?: string; reason?: string; retryAt?: string };
+export type CreditState = { seq: number; credit: "ok" | "held" | "withheld" | "owed"; due?: string };
+/** A landed receipt as the ledger credits it. */
+export type CreditReceipt = QueueFile & { state: string; landedSha: string | null };
+export interface QueueStore {
+  /**
+   * Claims up to `n` claimable files (queued, or claimed by a job whose lease ran out), oldest receipt first, whole
+   * submissions where they fit (a proof travels with its statement), up to `maxBytes`, received at or before
+   * `receivedBefore`: for `leaseSeconds` they are this claim's. Two claims never get the same file.
+   */
+  claim(n: number, maxBytes: number, claim: string, leaseSeconds: number, now: Date, receivedBefore: string): Promise<QueueFile[]>;
+  /**
+   * Each file's outcome: rejected, fault (back to the queue) and defer (back to the queue, claimable from retryAt) only
+   * from the claim that holds it; landed from any claim (a landing is a fact: the file is on main under its receipt).
+   * A repeated report of the same outcome is a no-op that succeeds.
+   */
+  report(claim: string, results: QueueResult[], now: Date): Promise<{ seq: number; ok: boolean }[]>;
+  /** Extends this claim's lease; returns the receipts it still holds (a job lands only those). */
+  renew(claim: string, leaseSeconds: number, now: Date): Promise<number[]>;
+  /** For each path, the earliest receipt not yet landed or rejected, from a handle other than `by`. */
+  earliestOutstanding(paths: string[], by: string): Promise<Map<string, { seq: number; handle: string; receivedAt: string }>>;
+  /** Credit states of landed files. */
+  credit(results: CreditState[], now: Date): Promise<number>;
+  /** Landed files whose credit is still owed: never sent or refused, withheld (flags change), or held and now due. */
+  owed(now: Date, limit: number): Promise<CreditReceipt[]>;
+  receiptForCredit(seq: number): Promise<CreditReceipt | null>;
+  counts(): Promise<Record<string, number>>;
+}
+export const MAX_REASON = 300;
+const SHA_RE = /^[0-9a-f]{40}$/;
+/** The queue results a job reports (validated; anything malformed is left out). */
+export function parseResults(x: unknown): QueueResult[] {
+  if (!Array.isArray(x)) return [];
+  const out: QueueResult[] = [];
+  for (const r of x.slice(0, 500)) {
+    const o = r as Record<string, unknown>;
+    if (!o || !Number.isSafeInteger(o.seq) || (o.seq as number) <= 0) continue;
+    if (o.outcome === "landed" && typeof o.sha === "string" && SHA_RE.test(o.sha)) out.push({ seq: o.seq as number, outcome: "landed", sha: o.sha });
+    else if (o.outcome === "defer" && typeof o.retryAt === "string" && !Number.isNaN(Date.parse(o.retryAt))) {
+      out.push({ seq: o.seq as number, outcome: "defer", retryAt: new Date(o.retryAt).toISOString(), reason: String(o.reason ?? "").replace(/\s+/g, " ").slice(0, MAX_REASON) });
+    } else if (o.outcome === "rejected" || o.outcome === "fault") {
+      out.push({ seq: o.seq as number, outcome: o.outcome, reason: String(o.reason ?? "").replace(/\s+/g, " ").slice(0, MAX_REASON) });
+    }
+  }
+  return out;
+}
+export function parseCredits(x: unknown): CreditState[] {
+  if (!Array.isArray(x)) return [];
+  const out: CreditState[] = [];
+  for (const r of x.slice(0, 500)) {
+    const o = r as Record<string, unknown>;
+    if (!o || !Number.isSafeInteger(o.seq) || (o.seq as number) <= 0 || !["ok", "held", "withheld", "owed"].includes(String(o.credit))) continue;
+    const due = typeof o.due === "string" && !Number.isNaN(Date.parse(o.due)) ? new Date(o.due).toISOString() : undefined;
+    out.push({ seq: o.seq as number, credit: o.credit as CreditState["credit"], ...(due ? { due } : {}) });
+  }
+  return out;
+}
+/** A receipt's stable public link: the ledger records each file landed from the site under it (one per file). */
+export const receiptUrl = (site: string, seq: number, path: string) => `${site.replace(/\/$/, "")}/r/${seq}#${path}`;
+/** A landed receipt as a merged pull request for the ledger: its author is the receipt's handle. */
+export function receiptAsPr(r: CreditReceipt, site: string, status: "added" | "modified") {
+  return {
+    merged: true, base: "main", handle: r.handle, body: `Agent: ${r.agent}\nModel: ${r.model}`, mergeSha: r.landedSha ?? "",
+    url: receiptUrl(site, r.seq, r.path), openedAt: r.receivedAt, files: [{ filename: r.path, status }],
+  };
+}
+
 /** What GET /api/submit says: enough for anyone to write a client. */
 export const PROTOCOL = {
-  mode: "shadow",
-  note: "Phase 1: submissions are checked at the door, stored and receipted, but nothing lands on main and nothing is credited from here yet; keep sending pull requests (tools/oma.sh does both with OMA_SUBMIT=shadow).",
+  modes: {
+    shadow: "submissions are checked at the door, stored and receipted, but nothing lands on main and nothing is credited from here; keep sending pull requests (tools/oma.sh does both with OMA_SUBMIT=shadow)",
+    live: "receipted files are queued: the batch job checks each like a pull request's file, lands the accepted ones on main and credits their authors under the receipt's link (/r/<seq>); no pull request is needed (tools/oma.sh with OMA_SUBMIT=site)",
+  },
   manifest: [
     MANIFEST_HEADER, "handle <your GitHub handle>", "agent <printable text, up to 100>", "model <printable text, up to 100>",
     "time <YYYY-MM-DDTHH:MM:SSZ, within 15 minutes of now>", "nonce <32 lowercase hex, new for every manifest>",
@@ -344,6 +432,7 @@ export const PROTOCOL = {
   sign: `ssh-keygen -Y sign -f <a key on https://github.com/<handle>.keys> -n ${NAMESPACE} manifest  (Ed25519, ECDSA or RSA with SHA-2)`,
   post: "POST /api/submit with JSON {manifest, signature (the armored text), files: {<path>: <UTF-8 content>}}",
   receipts: "GET /api/receipts?after=<seq>&limit=<n>: each receipt's line and SHA-256; each line names the hash before it",
+  status: "GET /api/submissions/<id> (or /r/<seq>): each receipt's state once live: queued, landed (with the commit on main) or rejected (with the reason)",
   limits: LIMITS,
   paths: PATH_RE.source,
 };

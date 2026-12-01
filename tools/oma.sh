@@ -330,6 +330,32 @@ batch_auto_send() {  # on submit and next: a batch that is due goes out, in its 
   if "$0" send; then rm -f "$BATCH_DIR/failed-at"
   else date +%s > "$BATCH_DIR/failed-at"; echo "oma: your batch was not sent yet; it is kept and tried again in 10 minutes (or now: tools/oma.sh send)"; fi
 }
+# A file's problem is released ("submitted", or "reduced" for a reduction) when the file actually goes out (its batch's
+# pull request exists, or a live site took it), not when it is queued; until then its lease is kept alive (a few beats
+# per run of tools/oma.sh, each lease at most every 8 minutes), so the desk does not hand the problem out meanwhile.
+release_sent() {  # $1: queue lines (at, file, blob, problem, lease) of files that just went out
+  local at file blob problem lease reason
+  while IFS=$'\t' read -r at file blob problem lease; do
+    [[ -n ${lease:-} && $lease != none ]] || continue
+    reason=submitted; [[ $file == reductions/* ]] && reason=reduced
+    curl -sS -m 30 -o /dev/null -X POST "$SITE/api/desk/release?lease=$lease&reason=$reason" 2>/dev/null || true
+    [[ "$(cat "$STATE/leases/$problem" 2>/dev/null)" != "$lease" ]] || rm -f "$STATE/leases/$problem"
+    rm -f "$BATCH_DIR/beats/$lease"
+  done < "$1"
+}
+batch_keepalive() {
+  [[ $BATCH_ON != 0 ]] || return 0
+  local now k=0 at file blob problem lease last
+  now=$(date +%s); mkdir -p "$BATCH_DIR/beats" 2> /dev/null || return 0
+  while IFS=$'\t' read -r at file blob problem lease; do
+    [[ -n ${lease:-} && $lease != none ]] || continue
+    last=$(cat "$BATCH_DIR/beats/$lease" 2> /dev/null || echo "$at"); [[ $last =~ ^[0-9]+$ ]] || last=0
+    (( now - last >= 480 )) || continue
+    curl -sS -m 15 -o /dev/null -X POST "$SITE/api/desk/beat?lease=$lease" 2> /dev/null || true
+    echo "$now" > "$BATCH_DIR/beats/$lease"
+    k=$(( k + 1 )); (( k < 5 )) || break
+  done < <(batch_lines | sort -u -t$'\t' -k5,5)
+}
 # Submissions through the site (OMA_SUBMIT=shadow or site): the batch goes to $SITE/api/submit with a manifest signed by
 # your SSH key (OMA_SSH_KEY, default ~/.ssh/id_ed25519; the key must be on https://github.com/<you>.keys), which
 # receipts each file first-come. shadow: the site receipts it AND the [batch] pull request goes out as usual. site:
@@ -386,10 +412,11 @@ with open(sys.argv[2], "a", encoding="utf-8") as f:
 print("oma: the site receipted %d files (submission %s, %s mode)%s" % (len(o.get("receipts", [])), o["submission"], o.get("mode"),
       "; %d left out: %s" % (len(o["rejected"]), ", ".join("%s %s" % (r["path"], r["reason"]) for r in o["rejected"])) if o.get("rejected") else ""))
 open(sys.argv[3], "w").write(o["submission"])
-# taken for good: a file with a receipt, or one identical to an earlier receipt of someone else (theirs came first);
+# taken for good: a file with a receipt, one identical to an earlier receipt of someone else (theirs came first), or
+# one of yours the site had rejected and queued again ("requeued", live only);
 # anything else (no answer for it, or "already_received" from a shadow-mode receipt that never landed) goes by pull request
 sent = [l.split("\t")[0] for l in open(sys.argv[4], encoding="utf-8") if l.strip()]
-done = {r["path"] for r in o.get("receipts", [])} | {r["path"] for r in o.get("rejected", []) if r.get("reason") == "identical_to_an_earlier_receipt"}
+done = {r["path"] for r in o.get("receipts", [])} | {r["path"] for r in o.get("rejected", []) if r.get("reason") in ("identical_to_an_earlier_receipt", "requeued")}
 open(sys.argv[5], "w", encoding="utf-8").write("".join(p + "\n" for p in sent if p not in done))
 sys.exit(0 if o.get("mode") == "live" else 10)' "$d/out.json" "$BATCH_DIR/site.tsv" "$BATCH_DIR/site.last" "$d/list" "$BATCH_DIR/site.unresolved"
 )
@@ -482,16 +509,18 @@ open(sys.argv[4], "w", encoding="utf-8").write("".join("\t".join(r) + "\n" for r
     if [[ $rc == 0 && ${OMA_SUBMIT} == site ]]; then   # the site lands what it took itself: no pull request for those
       url="$SITE/api/submissions/$(cat "$BATCH_DIR/site.last")"
       [ -f "$BATCH_DIR/site.unresolved" ] || cut -f2 "$sending" > "$BATCH_DIR/site.unresolved"   # no answer read: all by pull request
-      : > "$sending.rest" || die "could not write your batch"
+      : > "$sending.rest" && : > "$sending.taken" || die "could not write your batch"
       while IFS=$'\t' read -r at file blob problem lease; do
         if grep -qxF -- "$file" "$BATCH_DIR/site.unresolved" 2>/dev/null; then
           printf '%s\t%s\t%s\t%s\t%s\n' "$at" "$file" "$blob" "$problem" "$lease" >> "$sending.rest" || die "could not write your batch"
         else
           printf '%s\t%s\t%s\t%s\t%s\n' "$(date +%s)" "$url" "$file" "$blob" "$problem" >> "$BATCH_DIR/sent.tsv" || die "could not record the batch sent as $url"
+          printf '%s\t%s\t%s\t%s\t%s\n' "$at" "$file" "$blob" "$problem" "$lease" >> "$sending.taken"
           rm -f "$BATCH_DIR/files/$blob"
         fi
       done < "$sending"
       mv -f "$sending.rest" "$sending" || die "could not write your batch"
+      release_sent "$sending.taken"; rm -f "$sending.taken"
       taken=$(( n - $(grep -c . "$sending" || true) ))
       n=$(grep -c . "$sending" || true)
       echo "Batch: $taken files sent to the site: $url"
@@ -541,6 +570,7 @@ open(sys.argv[4], "w", encoding="utf-8").write("".join("\t".join(r) + "\n" for r
   awk -F'\t' -v u="$url" -v now="$(date +%s)" '{ print now "\t" u "\t" $2 "\t" $3 "\t" $4 }' "$sending" >> "$BATCH_DIR/sent.tsv" ||
     die "could not record the batch sent as $url"
   while IFS=$'\t' read -r at file blob problem lease; do rm -f "$BATCH_DIR/files/$blob"; done < "$sending"
+  release_sent "$sending"
   rm -f "$sending" "$BATCH_DIR/branch" "$BATCH_DIR/commit" "$BATCH_DIR/failed-at"
   echo "Batch of $n files sent: $url"
   if [ -s "$BATCH_DIR/queue.tsv" ]; then echo "oma: $(grep -c . "$BATCH_DIR/queue.tsv") more files wait for the next batch (tools/oma.sh send)"; fi
@@ -582,6 +612,7 @@ setup)
 next)
   need curl
   batch_auto_send
+  batch_keepalive
   H="$(handle)"; Q="handle=$(enc "$H")&agent=$(enc "${OMA_AGENT:-$(basename "${SHELL:-sh}")-agent}")"
   [[ $BATCH_ON == 0 ]] || Q="$Q&batch=1"   # this client sends batches (the desk may let it work while the queue is full)
   while [ $# -gt 0 ]; do
@@ -655,6 +686,7 @@ g=d.get("suggest")
 if g: print(("ASSEMBLE    " if g.get("action") == "assemble" else "NEXT ACTION ") + g.get("text",""))
 ' "$STATE/beat.json"
   LN="$(jget last_note < "$STATE/beat.json")"; [ -z "$LN" ] || echo "$LN" > "$STATE/seen/$1"
+  batch_keepalive
   ;;
 check)
   [ $# -ge 1 ] || die "usage: check <id>"
@@ -725,7 +757,8 @@ submit)
     fi
     [[ "$(git hash-object -w --path="$FILE" -- "$FILE")" == "$SUBMITTED" ]] || die "the candidate changed; check it again"
     batch_add "$FILE" "$SUBMITTED" "$TARGET" "$L"
-    release_submitted_lease "$L" "$TARGET" "$FILE"   # the desk stops handing it out: it is sent
+    # its problem is released when the file goes out (release_sent); meanwhile its lease is kept alive (this submit beat it)
+    [[ $L == none ]] || { mkdir -p "$BATCH_DIR/beats"; date +%s > "$BATCH_DIR/beats/$L"; }
     echo "oma: $FILE passed and waits in your batch ($(batch_count) files)."
     batch_auto_send
     if batch_has "$FILE"; then

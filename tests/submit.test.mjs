@@ -9,9 +9,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   CONSENT_V1, MANIFEST_HEADER, NAMESPACE, LIMITS, acceptSubmission, gitBlobId, parseKeys, parseManifest, parseSshSig,
-  receiptLine, sha256hex, verifyChain, verifySshSig,
+  receiptLine, sha256hex, verifyChain, verifySshSig, parseResults, parseCredits, receiptAsPr, receiptUrl,
 } from "../lib/submitcore.ts";
-import { D1SubmitStore } from "../lib/submitstore.ts";
+import { D1SubmitStore, MAX_ATTEMPTS } from "../lib/submitstore.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "oma-submit-"));
 test.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -241,4 +241,163 @@ test("the D1 store: the hourly limit holds for submissions sent at once", { skip
   ]);
   assert.deepEqual(out.map((r) => r.status).sort(), [200, 429], JSON.stringify(out));
   assert.equal((await s.recent("alice", "2000-01-01T00:00:00Z")).submissions, LIMITS.submissionsPerHour);
+});
+
+// --- phase 2: the queue ---------------------------------------------------------------------------------------------
+const FAR = "2999-01-01T00:00:00.000Z";
+test("live: receipted files are queued; shadow: not", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const sh = await acceptSubmission(s, lookup, await body("alice", { "proofs/sh.lean": "shadow" }));
+  assert.equal(sh.mode, "shadow");
+  const lv = await acceptSubmission(s, lookup, await body("alice", { "proofs/lv.lean": "live", "statements/lv.lean": "slive" }), new Date(), { live: true });
+  assert.equal(lv.mode, "live");
+  assert.deepEqual(db.prepare("SELECT seq, state FROM sub_queue ORDER BY seq").all().map((r) => [Number(r.seq), r.state]), [[2, "queued"], [3, "queued"]]);
+  assert.deepEqual(await s.counts(), { queued: 2 });
+});
+
+test("the queue: claims never overlap, whole submissions, leases, reports, credit", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  const a = await acceptSubmission(s, lookup, await body("alice", { "statements/q1.lean": "sq1", "proofs/q1.lean": "pq1" }), t0, { live: true });
+  const b = await acceptSubmission(s, lookup, await body("bob", { "proofs/q2.lean": "pq2" }, OTHER.key), t0, { live: true });
+  const c = await acceptSubmission(s, lookup, await body("alice", { "proofs/q3.lean": "pq3" }), t0, { live: true });
+  assert.ok(a.ok && b.ok && c.ok);
+  // nothing received after the cut-off is claimed
+  assert.deepEqual(await s.claim(10, 8e6, "claimzero00", 3600, t0, "2000-01-01T00:00:00Z"), []);
+  // two claims at once: disjoint; a submission is not split when it does not fit (n = 2: alice's pair, then bob)
+  const [x, y] = await Promise.all([s.claim(2, 8e6, "claimaaaaaa", 3600, t0, FAR), s.claim(2, 8e6, "claimbbbbbb", 3600, t0, FAR)]);
+  const xs = x.map((f) => f.seq), ys = y.map((f) => f.seq);
+  assert.equal(xs.filter((q) => ys.includes(q)).length, 0, JSON.stringify([xs, ys]));
+  assert.deepEqual([...xs, ...ys].sort((p, q) => p - q), [1, 2, 3, 4]);
+  const pair = x.length === 2 && x[0].submission === x[1].submission ? x : y;
+  assert.equal(pair[0].handle, "alice");
+  assert.equal(pair.find((f) => f.path === "proofs/q1.lean").content, "pq1");
+  assert.equal(pair[0].agent, "test-agent");
+  // nothing left to claim while the leases run; after they run out, the files come back
+  assert.deepEqual(await s.claim(10, 8e6, "claimcccccc", 3600, t0, FAR), []);
+  const later = new Date(t0.getTime() + 2 * 3600_000);
+  const back = await s.claim(10, 8e6, "claimdddddd", 3600, later, FAR);
+  assert.deepEqual(back.map((f) => f.seq), [1, 2, 3, 4]);
+  // reports: only the claim that holds a file; repeated reports are no-ops that succeed
+  const sha = "a".repeat(40);
+  assert.deepEqual(await s.report("claimaaaaaa", [{ seq: 3, outcome: "rejected", reason: "x" }], later), [{ seq: 3, ok: false }],
+    "a lapsed claim's rejection is refused");
+  assert.deepEqual(await s.report("claimaaaaaa", [{ seq: 1, outcome: "landed", sha }], later), [{ seq: 1, ok: true }],
+    "a landing is a fact, whichever claim reports it");
+  // retrying the same claim returns what it holds, nothing more
+  assert.deepEqual((await s.claim(10, 8e6, "claimdddddd", 3600, later, FAR)).map((f) => f.seq), [2, 3, 4]);
+  assert.deepEqual(await s.renew("claimdddddd", 3600, later), [2, 3, 4]);
+  const r2 = await s.report("claimdddddd", [{ seq: 1, outcome: "landed", sha }, { seq: 2, outcome: "landed", sha }, { seq: 3, outcome: "rejected", reason: "no statement" }, { seq: 4, outcome: "fault", reason: "timeout" }], later);
+  assert.ok(r2.every((r) => r.ok === true || r.seq === 4), JSON.stringify(r2));
+  assert.deepEqual(await s.report("claimdddddd", [{ seq: 1, outcome: "landed", sha }], later), [{ seq: 1, ok: true }]);
+  const view = await s.submission(a.submission);
+  assert.deepEqual(view.receipts.map((r) => [r.seq, r.state, r.landed]), [[1, "landed", sha], [2, "landed", sha]]);
+  assert.equal((await s.submission(b.submission)).receipts[0].reason, "no statement");
+  // a fault goes back to the queue, and after MAX_ATTEMPTS it is rejected
+  let at = later;
+  for (let k = 0; k < MAX_ATTEMPTS + 1; k++) {
+    at = new Date(at.getTime() + 2 * 3600_000);
+    const got = await s.claim(10, 8e6, `claimfault${k}`, 3600, at, FAR);
+    if (!got.length) break;
+    await s.report(`claimfault${k}`, [{ seq: 4, outcome: "fault", reason: "timeout" }], at);
+  }
+  const st = db.prepare("SELECT state, reason FROM sub_queue WHERE seq = 4").get();
+  assert.equal(st.state, "rejected");
+  assert.match(st.reason, /failed 5 times/);
+  // credit: landed files are owed until credited; held ones once due; withheld ones every sweep
+  assert.deepEqual((await s.owed(later, 100)).map((f) => f.seq), [1, 2]);
+  await s.credit([{ seq: 1, credit: "ok" }, { seq: 2, credit: "held", due: new Date(later.getTime() + 3600_000).toISOString() }], later);
+  assert.deepEqual((await s.owed(later, 100)).map((f) => f.seq), []);
+  assert.deepEqual((await s.owed(new Date(later.getTime() + 2 * 3600_000), 100)).map((f) => f.seq), [2]);
+  await s.credit([{ seq: 1, credit: "owed" }], later);   // an ok credit never goes back
+  assert.equal(db.prepare("SELECT credit FROM sub_queue WHERE seq = 1").get().credit, "ok");
+  const rec = await s.receiptForCredit(2);
+  assert.equal(rec.landedSha, sha);
+  const pr = receiptAsPr(rec, "https://lefttosolve.com/", "added");
+  assert.equal(pr.url, "https://lefttosolve.com/r/2#statements/q1.lean");   // (manifest order: by path)
+  assert.equal(pr.handle, "alice");
+  assert.equal(pr.body, "Agent: test-agent\nModel: test-model");
+  assert.equal(receiptUrl("https://x.y", 7, "statements/a.lean"), "https://x.y/r/7#statements/a.lean");
+  assert.deepEqual(await s.counts(), { landed: 2, rejected: 2, credit_ok: 1, credit_held: 1 });
+});
+
+test("queue reports and credit states are validated", () => {
+  assert.deepEqual(parseResults([{ seq: 1, outcome: "landed", sha: "b".repeat(40) }, { seq: 2, outcome: "landed", sha: "nope" },
+    { seq: 3, outcome: "rejected", reason: "a\nb" }, { seq: -1, outcome: "fault" }, { seq: 4, outcome: "x" }]),
+  [{ seq: 1, outcome: "landed", sha: "b".repeat(40) }, { seq: 3, outcome: "rejected", reason: "a b" }]);
+  assert.deepEqual(parseCredits([{ seq: 1, credit: "held", due: "2026-12-03T00:00:00Z" }, { seq: 2, credit: "paid" }, { seq: 3, credit: "ok", due: "x" }]),
+    [{ seq: 1, credit: "held", due: "2026-12-03T00:00:00.000Z" }, { seq: 3, credit: "ok" }]);
+});
+
+test("the shadow run: past submissions through the door's checks, counted", () => {
+  const f = join(dir, "replay.jsonl");
+  const big = "x".repeat(LIMITS.fileBytes + 1);
+  writeFileSync(f, [
+    { handle: "alice", at: "2026-11-30T00:00:00Z", pr: 1, files: [{ path: "proofs/a.lean", content: "A" }, { path: "statements/a.lean", content: "SA" }] },
+    { handle: "bob", at: "2026-11-30T00:05:00Z", pr: 2, files: [{ path: "proofs/b.lean", content: "A" }] },          // copy of alice's bytes
+    { handle: "alice", at: "2026-11-30T00:06:00Z", pr: 3, files: [{ path: "proofs/a.lean", content: "A" }] },        // her own again
+    { handle: "carol", at: "2026-11-30T00:07:00Z", pr: 4, files: [{ path: "proofs/a.lean", content: "other" }] },    // same path, later
+    { handle: "dan", at: "2026-11-30T00:08:00Z", pr: 5, files: [{ path: "README.md", content: "x" }] },
+    { handle: "eve", at: "2026-11-30T00:09:00Z", pr: 6, files: [{ path: "proofs/e.lean", content: big }] },
+  ].map((o) => JSON.stringify(o)).join("\n") + "\n");
+  const outp = JSON.parse(execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "tools/shadow_replay.mjs", f], { encoding: "utf8" }));
+  assert.deepEqual(outp.outcomes, { receipted: 2, identical_to_an_earlier_receipt: 1, already_received: 1, same_path_earlier: 1, bad_path: 1, file_too_large: 1 });
+  assert.equal(outp.submissions, 6);
+});
+
+test("the queue: receipt order per path across jobs, deferrals, resending a rejected file, earliest receipts", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  const a = await acceptSubmission(s, lookup, await body("alice", { "proofs/p.lean": "alice's p" }), t0, { live: true });
+  const b = await acceptSubmission(s, lookup, await body("bob", { "proofs/p.lean": "bob's p", "proofs/r.lean": "bob's r" }, OTHER.key), t0, { live: true });
+  assert.ok(a.ok && b.ok);
+  // one job takes alice's submission; another cannot take bob's while alice's earlier receipt of proofs/p.lean is outstanding
+  assert.deepEqual((await s.claim(1, 8e6, "claimalice1", 3600, t0, FAR)).map((f) => f.seq), [1]);
+  assert.deepEqual(await s.claim(10, 8e6, "claimbob001", 3600, t0, FAR), []);
+  const early = await s.earliestOutstanding(["proofs/p.lean", "proofs/r.lean"], "carol");
+  assert.equal(early.get("proofs/p.lean").handle, "alice");
+  assert.equal(early.get("proofs/r.lean").handle, "bob");
+  assert.equal((await s.earliestOutstanding(["proofs/p.lean"], "ALICE")).get("proofs/p.lean").handle, "bob");
+  // alice's is deferred (an earlier pull request): bob's whole submission comes free only after hers is decided
+  const soon = new Date(t0.getTime() + 600_000);
+  assert.deepEqual(await s.report("claimalice1", [{ seq: 1, outcome: "defer", retryAt: soon.toISOString(), reason: "an earlier pull request" }], t0), [{ seq: 1, ok: true }]);
+  assert.deepEqual(await s.claim(10, 8e6, "claimbob002", 3600, t0, FAR), [], "a deferred earlier receipt still holds its path");
+  assert.deepEqual((await s.claim(10, 8e6, "claimalice2", 3600, soon, FAR)).map((f) => f.seq), [1]);
+  await s.report("claimalice2", [{ seq: 1, outcome: "rejected", reason: "an earlier pull request merged" }], soon);
+  assert.deepEqual((await s.claim(10, 8e6, "claimbob003", 3600, soon, FAR)).map((f) => f.seq), [2, 3]);
+  // alice sends the same bytes again: her rejected receipt is queued again ("send it again")
+  const again = await acceptSubmission(s, lookup, await body("alice", { "proofs/p.lean": "alice's p" }), soon, { live: true });
+  assert.deepEqual(again.rejected, [{ path: "proofs/p.lean", reason: "requeued", receipt: 1 }]);
+  assert.equal(db.prepare("SELECT state FROM sub_queue WHERE seq = 1").get().state, "queued");
+});
+
+test("the queue: a claim id acquires once, deferrals are not faults, resending requeues every rejected copy", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  for (const p of ["a", "b", "c"]) assert.ok((await acceptSubmission(s, lookup, await body("alice", { [`proofs/${p}.lean`]: `p-${p}` }), t0, { live: true })).ok);
+  const [x, y] = await Promise.all([s.claim(1, 8e6, "claimsame01", 3600, t0, FAR), s.claim(1, 8e6, "claimsame01", 3600, t0, FAR)]);
+  assert.ok(x.length <= 1 && y.length <= 1, JSON.stringify([x, y]));
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sub_queue WHERE claim = 'claimsame01'").get().n, 1);
+  // four deferrals and a fault: still in the queue (a deferral is not a failed attempt)
+  let at = t0;
+  for (let k = 0; k < 4; k++) {
+    at = new Date(at.getTime() + 3 * 3600_000);
+    const got = await s.claim(1, 8e6, `claimdefer${k}`, 3600, at, FAR);
+    await s.report(`claimdefer${k}`, got.map((f) => ({ seq: f.seq, outcome: "defer", retryAt: at.toISOString(), reason: "blocked" })), at);
+  }
+  at = new Date(at.getTime() + 3 * 3600_000);
+  const g = await s.claim(1, 8e6, "claimfaultx", 3600, at, FAR);
+  await s.report("claimfaultx", [{ seq: g[0].seq, outcome: "fault", reason: "timeout" }], at);
+  assert.equal(db.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(g[0].seq).state, "queued");
+  // the same bytes at two paths, both rejected: sending them again requeues both
+  const two = await acceptSubmission(s, lookup, await body("alice", { "proofs/d1.lean": "same", "proofs/d2.lean": "same" }), new Date(), { live: true });
+  assert.equal(two.receipts.length, 2);
+  db.prepare("UPDATE sub_queue SET state = 'rejected', reason = 'x' WHERE seq IN (?, ?)").run(two.receipts[0].seq, two.receipts[1].seq);
+  const again = await acceptSubmission(s, lookup, await body("alice", { "proofs/d1.lean": "same" }), new Date(), { live: true });
+  assert.deepEqual(again.rejected.map((r) => r.reason), ["requeued"]);
+  assert.deepEqual(db.prepare("SELECT state FROM sub_queue WHERE seq IN (?, ?) ORDER BY seq").all(two.receipts[0].seq, two.receipts[1].seq).map((r) => r.state), ["queued", "queued"]);
 });

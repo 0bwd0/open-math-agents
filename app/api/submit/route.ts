@@ -1,10 +1,14 @@
 import { guarded, json } from "@/lib/desk";
 import { acceptSubmission, LIMITS, PROTOCOL } from "@/lib/submitcore";
-import { githubKeys, submitStore } from "@/lib/submitenv";
+import { githubKeys, submitLive, submitStore } from "@/lib/submitenv";
 
-/** Submissions through the site, phase 1 (shadow mode): signed, checked at the door, stored, receipted (lib/submitcore.ts). */
+/**
+ * Submissions through the site: signed, checked at the door, stored, receipted (lib/submitcore.ts); while the site is
+ * live (lib/submitenv.ts submitLive) the receipted files are also queued for the batch job, which lands and credits them.
+ */
 export async function GET() {
-  return json({ ...PROTOCOL, enabled: Boolean(submitStore()) });
+  const live = await submitLive();
+  return json({ ...PROTOCOL, enabled: Boolean(submitStore()), mode: live ? "live" : "shadow" });
 }
 
 /** The body, read up to `max` bytes: null (and the upload cancelled) as soon as it is longer. */
@@ -36,7 +40,7 @@ async function post(req: Request) {
   let body: unknown;
   try { body = JSON.parse(text); } catch { return json({ error: "bad_request", hint: "the body must be JSON" }, 400); }
   if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "bad_request" }, 400);
-  const out = await acceptSubmission(store, githubKeys, body as Record<string, unknown>);
+  const out = await acceptSubmission(store, githubKeys, body as Record<string, unknown>, new Date(), { live: await submitLive() });
   const { status, ...rest } = out;
   return json(rest, status);
 }

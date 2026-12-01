@@ -17,6 +17,24 @@ export function submitStore(): D1SubmitStore | null {
 
 type KV = { get(k: string, t: "json"): Promise<unknown>; put(k: string, v: string, o: { expirationTtl: number }): Promise<void> };
 const kv = () => (env as unknown as { DESK_KV?: KV }).DESK_KV ?? null;
+
+/**
+ * The live switch (phase 2), off unless turned on: live submissions are queued for the batch job, which lands and
+ * credits them. SUBMIT_LIVE in the Worker's environment ("1" on, "0" off) wins; else the KV key submit:live:v1 holds
+ * {"live": true} (turned on and off without a deploy: wrangler kv key put --binding DESK_KV submit:live:v1
+ * '{"live":true}'), read at most once a minute per isolate. Without the D1 binding nothing is live.
+ */
+let liveMem: { at: number; live: boolean } | null = null;
+export async function submitLive(): Promise<boolean> {
+  if (!submitStore()) return false;
+  const v = (env as unknown as { SUBMIT_LIVE?: string }).SUBMIT_LIVE;
+  if (v === "1" || v === "0") return v === "1";
+  if (liveMem && Date.now() - liveMem.at < 60_000) return liveMem.live;
+  let live = false;
+  try { live = ((await kv()?.get("submit:live:v1", "json")) as { live?: unknown } | null)?.live === true; } catch { live = liveMem?.live ?? false; }
+  liveMem = { at: Date.now(), live };
+  return live;
+}
 const mem = new Map<string, { at: number; keys: string[] }>();
 // a copy serves for a day; when GitHub cannot be read, at most two days (a key removed from the account stops working)
 const DAY = 86_400_000, MAX_AGE = 2 * DAY, FRESH_AFTER = 10 * 60_000;
