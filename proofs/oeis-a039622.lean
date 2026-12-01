@@ -262,38 +262,13 @@ variable {S : Multiset α} {a b : α}
 lemma mem_remove_of_mem (b : α) (h : a ∈ S) : a ∈ S.remove b ↔ b ≠ a := by
   grind [mem_remove_of_ne, notMem_of_remove]
 
-lemma mem_of_mem_remove (h : b ∈ S.remove a) : b ∈ S := by
-  rw [← count_pos]
-  rw [remove, mem_sub] at h
-  exact lt_of_le_of_lt (Nat.zero_le _) h
 
-lemma insert_remove_toFinset (ha : a ∈ S) : insert a (S.remove a).toFinset = S.toFinset := by
-  grind [mem_of_mem_remove, mem_remove_of_ne, notMem_of_remove]
 
-lemma remove_toFinset (S : Multiset α) (a : α) : (S.remove a).toFinset = S.toFinset.erase a := by
-  by_cases ha : a ∈ S
-  · grind [insert_remove_toFinset, notMem_of_remove]
-  · grind [remove_of_notMem]
 
-lemma remove_toFinset_card (S : Multiset α) (a : α) (ha : a ∈ S) :
-    (S.remove a).toFinset.card = S.toFinset.card - 1 := by grind [remove_toFinset]
 
-lemma remove_zero_sum (μ : Multiset ℕ) : μ.sum = (μ.remove 0).sum := by
-  by_cases! h0 : 0 ∉ μ
-  · rw [remove_of_notMem μ 0 h0]
-  simp only [Finset.sum_multiset_count, smul_eq_mul, remove, count_sub, count_replicate]
-  rw [← insert_remove_toFinset h0, Finset.sum_insert_zero]
-  · exact Finset.sum_congr rfl (by grind)
-  · rw [mul_zero]
 
-lemma cons_remove {μ : Multiset α} (a : α) : (a ::ₘ μ).remove a = μ.remove a := by
-  simp [remove]
 
-lemma sub_card_le_card {s t : Multiset α} : (s - t).card ≤ s.card := by
-  exact card_le_card <| Multiset.sub_le_self s t
 
-lemma remove_card_le_card {μ : Multiset α} {a : α} : (μ.remove a).card ≤ μ.card := by
-  simp [remove, sub_card_le_card]
 
 lemma remove_replicate {n : ℕ} {a b : α} (h : a = b) : (Multiset.replicate n a).remove b = ∅ := by
   simp [remove, h]
@@ -352,51 +327,11 @@ def counts : Multiset ℕ := Multiset.map (fun x : α => Multiset.count x M) M.d
 lemma bot_counts_iff : M.counts = ⊥ ↔ M = ⊥ := by
   simp [counts, dedup_eq_zero]
 
-lemma sum_counts_eq_card : M.counts.sum = M.card := by
-  simp only [counts, Finset.sum_multiset_map_count, toFinset_dedup, count_dedup, smul_eq_mul,
-    ite_mul, one_mul, zero_mul,
-    ← Multiset.sum_count_eq_card (s := M.toFinset) (m := M) (by simp)]
-  exact Finset.sum_congr rfl (by grind)
 
-lemma counts_card : M.counts.card = M.toFinset.card := by
-  simp only [counts, card_map]
-  rfl
 
-lemma counts_replicate {n : ℕ} (a : α) (hn : n ≠ 0) : (replicate n a).counts = {n} := by
-  simp_rw [counts, count_replicate, map_eq_singleton]
-  use a
-  simp [← nsmul_singleton, dedup_nsmul hn]
-
--- upstream
 lemma replicate_dedup {x : α} {k : ℕ} (h : k ≠ 0) : (replicate k x).dedup = {x} := by
   simp [← coe_replicate, List.replicate_dedup h]
 
-lemma replicate_add_counts_of_notMem {a : α} {M : Multiset α} {n : ℕ} (h : a ∉ M) (hn : n ≠ 0) :
-    ((replicate n a) + M).counts = {n} + M.counts := by
-  simp only [counts, count_add, count_replicate]
-  ext m
-  rw [count_add, count_map, count_map, Disjoint.dedup_add, replicate_dedup hn, filter_add,
-    card_add]
-  · by_cases hmn : m = n
-    · simp only [hmn, nodup_singleton, mem_singleton, count_eq_one_of_mem]
-      · congr 2
-        · rw [card_eq_one]
-          use a
-          simp [h]
-        · exact filter_congr (by grind [mem_dedup])
-    · rw [← count_pos, Nat.pos_iff_ne_zero] at h
-      push Not at h
-      simp only [filter_singleton, ↓reduceIte, h, add_zero, hmn, empty_eq_zero, card_zero,
-        mem_singleton, not_false_eq_true, count_eq_zero_of_notMem]
-      congr 2
-      refine filter_congr ?_
-      intro x hx
-      have hax : a ≠ x := by
-        rw [mem_dedup, ← count_pos, Nat.pos_iff_ne_zero] at hx
-        grind
-      simp [hax]
-  · refine disjoint_left.mpr ?_
-    simp_all [mem_replicate]
 
 
 end Counts
@@ -428,29 +363,14 @@ namespace List
 
 variable {α : Type*} {x : α} {R : α → α → Prop} {r : α → α → Bool}
 
-lemma sortedGE_replicate {α : Type*} [Preorder α] {a : α} (n : ℕ) :
-    (replicate n a).SortedGE := pairwise_replicate_of_refl.sortedGE
 
-lemma perm_iff_eq_of_sortedGE {α : Type*} [PartialOrder α] {l₁ l₂ : List α} (h₁ : l₁.SortedGE)
-    (h₂ : l₂.SortedGE) : l₁.Perm l₂ ↔ l₁ = l₂ :=
-  ⟨List.Perm.eq_of_sortedGE h₁ h₂, List.Perm.of_eq⟩
 
-lemma pairwise_append_singleton {L : List α} (hL : Pairwise R L) (h : ∀ y ∈ L, R y x) :
-    Pairwise R (L ++ [x]) := by
-  simpa [pairwise_append, hL]
-
--- include dual version
 lemma max_eq_bot_iff {α : Type*} [Max α] [PartialOrder α] [OrderBot α] [Std.LawfulOrderSup α]
     {l : List α} (hl : l ≠ []) :
     l.max hl = ⊥ ↔ ∀ x ∈ l, x = ⊥ := by
   simp_rw [eq_bot_iff, List.max_le_iff]
 
 -- include dual version
-lemma min_eq_bot_of_bot_mem {α : Type*} [LinearOrder α] [OrderBot α]
-    {l : List α} (hl : l ≠ []) (h : ⊥ ∈ l) :
-    l.min hl = ⊥ := by
-  rw [eq_bot_iff]
-  exact min_le_of_mem h
 
 lemma mem_tail_of_mem_ne_head {α : Type*} {l : List α} {a : α} (hl : l ≠ []) (ha : a ∈ l)
     (hah : a ≠ l.head hl) :
@@ -466,27 +386,9 @@ namespace Multiset
 
 variable {α : Type*}
 
-lemma prod_eq_one_iff_eq_one [CommMonoid α] [PartialOrder α] [IsOrderedMonoid α]
-    [CanonicallyOrderedMul α] {μ : Multiset α} (h0 : 1 ∉ μ) :
-    μ.prod = 1 ↔ μ = 0 := by
-  refine ⟨?_, fun h ↦ h ▸ prod_zero⟩
-  rw [prod_eq_one_iff, eq_zero_iff_forall_notMem]
-  grind
 
-lemma sum_eq_zero_iff_eq_zero [AddCommMonoid α] [PartialOrder α] [IsOrderedAddMonoid α]
-    [CanonicallyOrderedAdd α] {μ : Multiset α} (h0 : 0 ∉ μ) :
-    μ.sum = 0 ↔ μ = 0 := by
-  refine ⟨?_, fun h ↦ h ▸ sum_zero⟩
-  rw [sum_eq_zero_iff, eq_zero_iff_forall_notMem]
-  grind
 
-lemma card_le_sum (μ : Multiset ℕ) (hp : ∀ x ∈ μ, x > 0) : μ.card ≤ μ.sum := by
-  grind [card_nsmul_le_sum hp]
 
-lemma sum_erase' [DecidableEq α] [AddCommMonoid α] [PartialOrder α] [Sub α] [OrderedSub α]
-    [AddLeftReflectLE α] {μ : Multiset α} {a : α} (h : a ∈ μ) : (μ.erase a).sum = μ.sum - a := by
-  rw [← sum_erase h]
-  simp only [add_tsub_cancel_left]
 
 
 lemma dedup_eq_range {M : Multiset ℕ} {m : ℕ} (h : ∀ n < m, n ∈ M) (h' : ∀ n ≥ m, n ∉ M) :
@@ -512,15 +414,9 @@ lemma replicate_toList {α : Type*} (a : α) (n : ℕ) :
   simp [List.eq_replicate_iff, mem_replicate]
 
 @[simp]
-lemma replicate_eq_zero_iff {α : Type*} (n : ℕ) (a : α) :
-    replicate n a = 0 ↔ n = 0 := by
-  simp [replicate]
 
 variable {r : α → α → Prop} [DecidableRel r] [IsTrans α r] [Std.Antisymm r] [Std.Total r]
 
-lemma count_sort [DecidableEq α] {M : Multiset α} {x : α} :
-    List.count x (M.sort r) = count x M := by
-  simp [← coe_count]
 
 lemma sort_perm_toList (s : Multiset α) : (s.sort r).Perm s.toList := by
   nth_rw 1 [← coe_toList s]
@@ -528,44 +424,9 @@ lemma sort_perm_toList (s : Multiset α) : (s.sort r).Perm s.toList := by
   exact List.mergeSort_perm _ _
 
 -- model after corresponding Finset lemmas
-lemma sort_getElem_zero_eq_max {α : Type*} [LinearOrder α] {μ : Multiset α}
-    (hμ : μ.toList ≠ []) :
-    (μ.sort (· ≥ ·))[0]'(by simp [card_pos, ← toList_eq_nil, hμ]) =
-    μ.toList.max hμ := by
-  symm
-  rw [List.max_eq_iff]
-  simp_rw [mem_toList, ← mem_sort (· ≥ ·)]
-  constructor
-  · exact List.getElem_mem _
-  · intro a ha
-    obtain ⟨i, _, hia⟩ := List.getElem_of_mem ha
-    rw [← hia]
-    exact List.Pairwise.rel_get_of_le (pairwise_sort _ (· ≥ ·)) (by simp)
 
-lemma sort_getElem_zero_eq_min {α : Type*} [LinearOrder α] {μ : Multiset α}
-    (hμ : μ.toList ≠ []) :
-    (μ.sort (· ≤ ·))[0]'(by simp [card_pos, ← toList_eq_nil, hμ]) =
-    μ.toList.min hμ := by
-  symm
-  rw [List.min_eq_iff]
-  simp_rw [mem_toList, ← mem_sort (· ≤ ·)]
-  constructor
-  · exact List.getElem_mem _
-  · intro a ha
-    obtain ⟨i, _, hia⟩ := List.getElem_of_mem ha
-    rw [← hia]
-    exact List.Pairwise.rel_get_of_le (pairwise_sort _ (· ≤ ·)) (by simp)
-
--- don't upstream
-lemma sort_eq_replicate_iff {μ : Multiset α} {n : ℕ} {x : α} :
-    (μ.sort r) = List.replicate n x ↔ μ = replicate n x := by
-  simp [List.eq_replicate_iff, eq_replicate, length_sort, mem_sort]
 
 @[simp]
-lemma sort_sum (r : α → α → Prop) [DecidableRel r] [IsTrans α r]
-    [Std.Antisymm r] [Std.Total r] [AddCommMonoid α] (s : Multiset α) :
-    (s.sort r).sum = s.sum := by
-  rw [← sum_toList s, (sort_perm_toList s).sum_eq]
 
 lemma sort_cons' {x : α} {R : α → α → Prop} {M : Multiset α} [DecidableRel R] [Std.Total R]
     [IsTrans α R] [Std.Antisymm R] (h : ∀ y ∈ M, R y x) :
@@ -659,10 +520,6 @@ lemma fromCounts_counts (h0 : 0 ∉ μ) : μ.fromCounts.counts = μ := by
   rw [coe_eq_coe]
   exact Multiset.sort_perm_toList _
 
-lemma fromCounts_sorted (μ : Multiset ℕ) : List.Pairwise (· ≥ ·) <|
-    List.map (fun n => Multiset.count n μ.fromCounts) (List.range μ.card) := by
-  rw [map_count_fromCounts]
-  exact Multiset.pairwise_sort _ _
 
 @[simp]
 lemma fromCounts_card : μ.fromCounts.card = μ.sum := by
@@ -691,25 +548,7 @@ lemma fromCounts_card : μ.fromCounts.card = μ.sum := by
 @[simp] lemma fromCounts_bot : fromCounts ⊥ = ⊥ := by simp
 
 
-lemma ne_zero_of_fromCounts_ne_zero (hμ : μ.fromCounts ≠ 0) : μ ≠ 0 := by
-  contrapose! hμ
-  rw [hμ, fromCounts_zero]
 
-lemma zero_mem_fromCounts_of_nonempty (hμ : μ.fromCounts ≠ 0) : 0 ∈ μ.fromCounts := by
-  have hex : ∃ n, n ∈ μ.fromCounts := by
-    contrapose! hμ
-    exact eq_zero_of_forall_notMem hμ
-  obtain ⟨n, hn⟩ := hex
-  rw [← count_pos, count_fromCounts] at hn
-  · rw [← count_pos, count_fromCounts]
-    · refine lt_of_lt_of_le hn ?_
-      refine List.Pairwise.rel_get_of_le (Multiset.pairwise_sort _ (· ≥ ·)) ?_
-      simp
-    · rw [Nat.pos_iff_ne_zero, ne_eq, card_eq_zero]
-      exact ne_zero_of_fromCounts_ne_zero hμ
-  · rw [count_pos] at hn
-    contrapose! hn
-    exact notMem_fromCounts μ n hn
 
 lemma fromCounts_eq_zero_iff (μ : Multiset ℕ) (h0 : 0 ∉ μ) :
     μ.fromCounts = 0 ↔ μ = 0 := by
@@ -719,15 +558,6 @@ lemma fromCounts_eq_nil_iff (h0 : 0 ∉ μ) :
     μ.fromCounts.toList = [] ↔ μ.toList = [] := by
   rw [Multiset.toList_eq_nil, Multiset.toList_eq_nil, Multiset.fromCounts_eq_zero_iff μ h0]
 
-lemma fromCounts_remove_card (h0 : 0 ∉ μ) :
-    (μ.fromCounts.remove 0).toFinset.card = μ.card - 1 := by
-  by_cases hμ : μ = 0
-  · simp [hμ]
-  · rw [remove_toFinset_card]
-    · nth_rw 2 [← fromCounts_counts h0]
-      rw [counts_card]
-    · refine zero_mem_fromCounts_of_nonempty ?_
-      rwa [ne_eq, fromCounts_eq_zero_iff μ h0]
 
 lemma cons_fromCounts_of_min (n : ℕ) (h : ∀ m ∈ μ, m ≥ n) :
     (n ::ₘ μ).fromCounts = μ.fromCounts + Multiset.replicate n (μ.card) := by
@@ -810,15 +640,7 @@ namespace SemistandardYoungTableau
 
 variable {γ : YoungDiagram}
 
-lemma entry_eq_zero_of_bot (T : SemistandardYoungTableau γ) {i j : ℕ} (h : γ = ⊥) : T i j = 0 :=
-  T.zeros <| h ▸ notMem_bot _
 
-lemma col_le_entry {i j : ℕ} (h : (i, j) ∈ γ) (T : SemistandardYoungTableau γ) : i ≤ T i j := by
-  induction i with
-  | zero => exact Nat.zero_le _
-  | succ i ih =>
-    exact lt_of_le_of_lt (ih <| γ.up_left_mem (lt_add_one i).le (by rfl) h)
-      <| T.col_strict (lt_add_one i) h
 
 end SemistandardYoungTableau
 
@@ -865,13 +687,7 @@ lemma eq_bot_iff_zero_zero_notMem : γ = ⊥ ↔ (0, 0) ∉ γ := by
   contrapose! h
   exact γ.up_left_mem i.zero_le j.zero_le h
 
-lemma eq_iff_rowLens_eq {γ γ' : YoungDiagram} : γ = γ' ↔ γ.rowLens = γ'.rowLens := by
-  simp_rw [← equivListRowLens_apply_coe, Subtype.coe_inj, equivListRowLens.apply_eq_iff_eq]
 
-lemma eq_iff_rowLens_eq' {γ γ' : YoungDiagram} :
-    γ = γ' ↔ Multiset.ofList γ.rowLens = Multiset.ofList γ'.rowLens := by
-  rw [eq_iff_rowLens_eq, Multiset.coe_eq_coe,
-    List.perm_iff_eq_of_sortedGE γ.rowLens_sorted γ'.rowLens_sorted]
 
 lemma colLen_mono {γ γ' : YoungDiagram} (h : γ' ≤ γ) (j : ℕ) : γ'.colLen j ≤ γ.colLen j := by
   by_contra!
@@ -879,46 +695,18 @@ lemma colLen_mono {γ γ' : YoungDiagram} (h : γ' ≤ γ) (j : ℕ) : γ'.colLe
   apply h at this
   simp [mem_iff_lt_colLen] at this
 
-lemma rowLen_mono {γ γ' : YoungDiagram} (h : γ' ≤ γ) (i : ℕ) : γ'.rowLen i ≤ γ.rowLen i := by
-  by_contra!
-  rw [← mem_iff_lt_rowLen] at this
-  apply h at this
-  simp [mem_iff_lt_rowLen] at this
 
 @[simp]
-lemma rowLen_bot : (⊥ : YoungDiagram).rowLen = 0 := by
-  ext i
-  rw [Pi.zero_apply, ← le_zero_iff, ← Std.not_lt, ← mem_iff_lt_rowLen]
-  exact notMem_bot _
 
 @[simp]
-lemma colLen_bot : (⊥ : YoungDiagram).colLen = 0 := by
-  ext i
-  rw [Pi.zero_apply, ← le_zero_iff, ← Std.not_lt, ← mem_iff_lt_colLen]
-  exact notMem_bot _
 
 lemma card_sdiff {γ' : YoungDiagram} (h : γ' ≤ γ) :
     (γ.cells \ γ'.cells).card = γ.card - γ'.card := by
   rw [YoungDiagram.card, Finset.card_sdiff_of_subset h]
 
-lemma row_transpose (γ : YoungDiagram) (i : ℕ) : γ.transpose.row i =
-    Finset.image Prod.swap (γ.col i) := by
-  ext x
-  simp [row, col]
-  grind
 
-lemma col_transpose (γ : YoungDiagram) (i : ℕ) : γ.transpose.col i =
-    Finset.image Prod.swap (γ.row i) := by
-  nth_rw 2 [← transpose_transpose γ]
-  rw [row_transpose γ.transpose, Finset.image_image, Prod.swap_swap_eq, Finset.image_id]
 
-lemma col_eq_image_swap_transpose {γ : YoungDiagram} (i : ℕ) : γ.col i =
-    Finset.image Prod.swap (γ.transpose.row i) := by
-  rw [row_transpose, Finset.image_image, Prod.swap_swap_eq, Finset.image_id]
 
-lemma row_eq_image_swap_transpose {γ : YoungDiagram} (i : ℕ) : γ.row i =
-    Finset.image Prod.swap (γ.transpose.col i) := by
-  rw [col_transpose, Finset.image_image, Prod.swap_swap_eq, Finset.image_id]
 
 end YoungDiagram
 
@@ -959,30 +747,13 @@ namespace YoungDiagram
 def horizontalDiagram (n : ℕ) := ofRowLens [n] <| (List.pairwise_singleton _ n).sortedGE
 
 @[simp]
-lemma mem_horizontalDiagram (n : ℕ) (x : ℕ × ℕ) : x ∈ horizontalDiagram n ↔
-    x.1 = 0 ∧ x.2 < n := by
-  simp [horizontalDiagram, ofRowLens, YoungDiagram.cellsOfRowLens]
-  grind
 
 @[simp]
-lemma horizontalDiagram_zero : horizontalDiagram 0 = ⊥ := by
-  ext x
-  simp [horizontalDiagram, mem_ofRowLens]
 
-lemma horizontalDiagram_succ (n : ℕ) :
-    (horizontalDiagram (n + 1)).cells.val = (0 , n) ::ₘ (horizontalDiagram n).cells.val := by
-  simp [horizontalDiagram, ofRowLens, YoungDiagram.cellsOfRowLens]
 
 @[simp]
-lemma horizontalDiagram_card {n : ℕ} : (horizontalDiagram n).card = n := by
-  simp [horizontalDiagram, ofRowLens, YoungDiagram.cellsOfRowLens, YoungDiagram.card]
 
 @[simp]
-lemma horizontalDiagram_rowLens {n : ℕ} (hn : n ≠ 0) : (horizontalDiagram n).rowLens = [n] := by
-  rw [horizontalDiagram, rowLens_ofRowLens_eq_self]
-  simp [Nat.pos_iff_ne_zero, hn]
-
-/-- The Young Diagram for (n - 1, 1) when n ≥ 2 and junk values for n = 0, 1. -/
 def hookDiagram (n : ℕ) := if h0 : n = 0 then (⊥ : YoungDiagram)
   else if h1 : n = 1 then horizontalDiagram 1
   else ofRowLens [n - 1, 1] (List.Pairwise.sortedGE (by grind))
@@ -992,14 +763,8 @@ def hookDiagram (n : ℕ) := if h0 : n = 0 then (⊥ : YoungDiagram)
 @[simp] lemma hookDiagram_one : hookDiagram 1 = horizontalDiagram 1 := by simp [hookDiagram]
 
 @[simp]
-lemma hookDiagram_rowLens {n : ℕ} (hn : n ≥ 2) : (hookDiagram n).rowLens = [n - 1, 1] := by
-  grind [hookDiagram, rowLens_ofRowLens_eq_self]
 
 @[simp]
-lemma mem_hookDiagram (n : ℕ) {x : ℕ × ℕ} (hn : n ≥ 2) : x ∈ hookDiagram n ↔
-    (x.1 = 1 ∧ x.2 = 0) ∨ (x.1 = 0 ∧ x.2 < n - 1) := by
-  simp [hookDiagram, Nat.ne_zero_of_lt hn, Nat.ne_of_lt' hn, ofRowLens, YoungDiagram.cellsOfRowLens]
-  grind
 
 end YoungDiagram
 
@@ -1076,15 +841,6 @@ theorem kostka_eq_zero {γ : YoungDiagram} {μ : Multiset ℕ}
   left
   exact Subtype.isEmpty_of_false h
 
-theorem kostka_eq_zero_iff_forall_not {γ : YoungDiagram} {μ : Multiset ℕ} :
-    kostkaNumber γ μ = 0 ↔ ∀ T : SemistandardYoungTableau γ, T.content ≠ μ.fromCounts := by
-  constructor
-  · intro h
-    contrapose! h
-    simp only [kostkaNumber, Set.coe_ofPred, nonempty_subtype, h, ne_eq, Nat.card_eq_zero,
-      not_isEmpty_of_nonempty, false_or, not_infinite_iff_finite]
-    exact finite_SSYTWithContent γ μ
-  · exact kostka_eq_zero
 
 theorem kostka_ne_card (γ : YoungDiagram) (μ : Multiset ℕ) (h : γ.card ≠ μ.sum) :
     kostkaNumber γ μ = 0 := by
@@ -1142,7 +898,6 @@ lemma corners_le {γ : YoungDiagram} : γ.corners ≤ γ.cells := by
   simp [corners]
 
 @[simp]
-lemma corners_bot : (⊥ : YoungDiagram).corners = ∅ := by simp [corners]
 
 lemma ne_bot_of_mem_corners {γ : YoungDiagram} {x : ℕ × ℕ} (hx : x ∈ γ.corners) : γ ≠ ⊥ := by
   apply corners_le at hx
@@ -1164,10 +919,6 @@ def hook (γ : YoungDiagram) (x : ℕ × ℕ) : Finset (ℕ × ℕ) :=
     {y ∈ γ.cells | ((y.1 = x.1 ∧ y.2 ≥ x.2) ∨ (y.1 ≥ x.1 ∧ y.2 = x.2))}
 
 @[simp]
-lemma hook_of_notMem (γ : YoungDiagram) {x : ℕ × ℕ} (hx : x ∉ γ) :
-    γ.hook x = ∅ := by
-  simp only [hook, ge_iff_le, Finset.filter_eq_empty_iff, mem_cells, Prod.forall]
-  grind [γ.up_left_mem]
 
 lemma self_mem_hook (γ : YoungDiagram) (x : ℕ × ℕ) (h : x ∈ γ) :
     x ∈ γ.hook x := by simp [hook, h]
@@ -1226,12 +977,6 @@ lemma hookLength_ne_zero (γ : YoungDiagram) (x : ℕ × ℕ) : γ.hookLength x 
   · rw [hookLength_eq_one_of_notMem _ h]
     exact zero_ne_one.symm
 
-lemma exists_hook_of_hookLength_ne_one (γ : YoungDiagram) (x : ℕ × ℕ) (hij : x ∈ γ)
-    (h : γ.hookLength x ≠ 1) : ∃ y ∈ γ.hook x, y ≠ x := by
-  refine Finset.exists_mem_ne ?_ x
-  rw [hook_card_eq_hookLength _ _ hij]
-  have hhl := γ.hookLength_ne_zero x
-  lia
 
 lemma le_of_mem_hook (γ : YoungDiagram) {x y : ℕ × ℕ} (h : x ∈ γ.hook y) : y ≤ x := by
   grind [Prod.le_def, hook]
@@ -1350,11 +1095,6 @@ lemma path_sortedLE {p : γ.hookPath} : p.path.SortedLE := by
   intro i j hi
   exact path_mono
 
-lemma head_le {p : γ.hookPath} {x : ℕ × ℕ} (hx : x ∈ p.path) :
-    p.path.head p.ne_nil ≤ x := by
-  obtain ⟨i, hi⟩ := List.get_of_mem hx
-  rw [← hi, List.head_eq_getElem, List.get_eq_getElem]
-  exact path_mono _ (Nat.zero_le _)
 
 lemma notMem_path_of_mem_hook {p : γ.hookPath} {x : ℕ × ℕ}
     (hx : x ∈ γ.hook (p.path.getLast p.ne_nil)) (hx' : x ≠ p.path.getLast p.ne_nil) :
@@ -1572,16 +1312,6 @@ lemma length_gt_one_of_horz_nonempty {p : γ.hookPath} {s : Finset ℕ} (hs : p.
   use (i, j), (p.path.getLast p.ne_nil)
   simp [hj, Prod.eq_iff_fst_eq_snd_eq, hi]
 
-lemma length_gt_one_of_vert_nonempty {p : γ.hookPath} {t : Finset ℕ} (ht : p.vertical = t)
-    (ht0 : t.Nonempty) : p.path.length > 1 := by
-  obtain ⟨j, hj⟩ := ht0
-  simp only [← SetLike.mem_coe, ← ht, Set.mem_sdiff, Prod.exists, exists_eq_right, Set.mem_ofPred_eq,
-    Set.mem_singleton_iff] at hj
-  obtain ⟨⟨i, hi⟩, hj⟩ := hj
-  simp_rw [← List.toFinset_card_of_nodup p.nodup, gt_iff_lt, Finset.one_lt_card_iff,
-    List.mem_toFinset]
-  use (i, j), (p.path.getLast p.ne_nil)
-  simp [hj, Prod.eq_iff_fst_eq_snd_eq, hi]
 
 lemma eq_min'_iff_ne_min' {p : γ.hookPath} (hp : p.path.length > 1) {s t : Finset ℕ}
     (hs : p.horizontal = s) (ht : p.vertical = t) (hs0 : s.Nonempty) (ht0 : t.Nonempty) :
@@ -1789,8 +1519,6 @@ def hookPath.dropLast (p : γ.hookPath) : γ.hookPath := if hp : p.path.length =
     exact p.mem_cells i (by lia)⟩
 
 @[simp]
-lemma dropLast_of_length_eq_one (p : γ.hookPath) (hp : p.path.length = 1) : p.dropLast = p := by
-  simp [hookPath.dropLast, hp]
 
 lemma path_dropLast (p : γ.hookPath) (hp : p.path.length > 1) :
     p.dropLast.path = p.path.dropLast := by
@@ -1828,16 +1556,6 @@ lemma getLast_dropLast_notMem_corners (p : γ.hookPath) (hp : p.path.length > 1)
   use p.path.getLast p.ne_nil
   simp [getLast_ne_getLast_dropLast p hp, getLast_mem_hook_getLast_dropLast p]
 
-lemma getLast_dropLast_le_getLast (p : γ.hookPath) :
-    (p.dropLast.path.getLast p.dropLast.ne_nil) ≤ (p.path.getLast p.ne_nil) := by
-  by_cases! hp : p.path.length = 1
-  · rw [dropLast_of_length_eq_one _ hp]
-  have hp : p.path.length > 1 := by
-    have hp0 : p.path.length ≠ 0 := by simp [ne_eq, List.length_eq_zero_iff]
-    lia
-  simp only [path_dropLast _ hp, List.getLast_eq_getElem, List.length_dropLast,
-    List.getElem_dropLast, ge_iff_le]
-  exact path_mono _ (by lia)
 
 lemma getElem_dropLast_eq_getElem (p : γ.hookPath) (a : ℕ) (ha : a < p.dropLast.path.length) :
     p.dropLast.path[a] = p.path[a]'(by grind [length_dropLast_le]) := by
@@ -1952,11 +1670,6 @@ lemma length_tail (p : γ.hookPath) (hp : p.path.length > 1) :
     p.tail.path.length = p.path.length - 1 := by
   simp [hp, path_tail]
 
-lemma length_tail_le (p : γ.hookPath) : p.tail.path.length ≤ p.path.length := by
-  by_cases! hp : p.path.length = 1
-  · simp [hp]
-  · have hp1 : p.path.length > 1 := by grind [hookPath_length_ne_zero]
-    simp [hp1, path_tail]
 
 end Tail
 
@@ -2777,13 +2490,6 @@ def ofRowLen' (f : ℕ →₀ ℕ) (hf : Antitone f) : YoungDiagram :=
     simp
   aesop
 
-def equivRowLen' : YoungDiagram ≃ {f : ℕ →₀ ℕ // Antitone f} where
-  toFun γ := ⟨γ.rowLen', γ.rowLen'_anti⟩
-  invFun f := ofRowLen' f.1 f.2
-  left_inv := ofRowLen'_rowLen'_eq_self
-  right_inv := by
-    intro ⟨f, hf⟩
-    simp
 
 
 @[simp] lemma rowLen'_eq_zero {γ : YoungDiagram} {i : ℕ} (hi : ¬ i < γ.colLen 0) :
@@ -2792,15 +2498,8 @@ def equivRowLen' : YoungDiagram ≃ {f : ℕ →₀ ℕ // Antitone f} where
   push Not at hi
   exact hi
 
-lemma rowLen'_eq_zero_of_ge_length {γ : YoungDiagram} (i : ℕ) (hi : i ≥ γ.rowLens.length) :
-    γ.rowLen' i = 0 := by
-  rw [length_rowLens] at hi
-  exact rowLen'_eq_zero (by lia)
 
 @[simp]
-lemma rowLen'_bot : (⊥ : YoungDiagram).rowLen' = 0 := by
-  ext
-  simp [rowLen']
 
 lemma rowLen'_eq_iff {γ γ' : YoungDiagram} : γ.rowLen' = γ'.rowLen' ↔ γ = γ' := by
   constructor
@@ -2886,8 +2585,6 @@ lemma coe_F :
 lemma F_ne_zero : F γ ≠ 0 := by
   simp [F, Nat.factorial_ne_zero, ENNReal.prod_ne_top]
 
-lemma F_ne_top : F γ ≠ ⊤ := by
-  simp [F, ENNReal.div_eq_top, Nat.factorial_ne_zero, Finset.prod_eq_zero_iff, hookLength_ne_zero]
 
 end
 end
@@ -3325,14 +3022,8 @@ lemma card_eq_sum_rowLen : γ.card = ∑ i : Fin (γ.rowLens.length + 1), γ.row
     use ⟨i, by lia⟩
   · simp only [Finset.mem_univ, List.get_eq_getElem, get_rowLens, imp_self, implies_true, e]
 
-lemma card_eq_sum_rowLens : γ.card = γ.rowLens.sum := by
-  simp only [card_eq_sum_rowLens_get, List.get_eq_getElem, Fin.sum_univ_getElem]
 
 @[simp]
-lemma card_ofRowLens {L : List ℕ} {hL : L.SortedGE} (hp : ∀ x ∈ L, 0 < x) :
-    (ofRowLens L hL).card = L.sum := by
-  rw [card_eq_sum_rowLens_get, rowLens_ofRowLens_eq_self hp]
-  simp only [List.get_eq_getElem, Fin.sum_univ_getElem]
 
 @[simp]
 lemma rowLen_eq_zero {γ : YoungDiagram} {i : ℕ} (hi : ¬ i < γ.colLen 0) :
@@ -3341,22 +3032,10 @@ lemma rowLen_eq_zero {γ : YoungDiagram} {i : ℕ} (hi : ¬ i < γ.colLen 0) :
   exact Function.notMem_support.mp hi
 
 @[simp]
-lemma rowLen_ofRowLens' {w : List ℕ} {hw : w.SortedGE} {i : ℕ} (hi : i < w.length) :
-    (ofRowLens w hw).rowLen i = w[i] := by
-  simp [rowLen, Nat.find_eq_iff, mem_ofRowLens, hi]
 
 @[simp]
-lemma colLen_ofRowLens_two {a b : ℕ} {hab : [a, b].SortedGE} {i : ℕ} :
-    (ofRowLens [a, b] hab).colLen i = if i < a then if i < b then 2 else 1 else 0 := by
-  split_ifs
-  all_goals simp [colLen, Nat.find_eq_iff, mem_ofRowLens]; grind
 
 @[simp]
-lemma colLen_ofRowLens_three {a b c : ℕ} {habc : [a, b, c].SortedGE} {i : ℕ} :
-    (ofRowLens [a, b, c] habc).colLen i =
-    if i < a then if i < b then if i < c then 3 else 2 else 1 else 0 := by
-  split_ifs
-  all_goals simp [colLen, Nat.find_eq_iff, mem_ofRowLens]; grind
 
 end YoungDiagram
 
@@ -3408,9 +3087,6 @@ variable {γ : YoungDiagram} {f : ℕ →₀ ℕ}
   simp [sub, h]
 
 @[simp]
-lemma sub_bot {f : ℕ →₀ ℕ} : (⊥ : YoungDiagram).sub f = ⊥ := by
-  ext
-  simp [sub, ofRowLen']
 
 @[simp]
 lemma sub_zero (γ : YoungDiagram) : γ.sub (0 : ℕ →₀ ℕ) = γ := by
@@ -3529,14 +3205,6 @@ instance subRowLensFintype (γ : YoungDiagram) : Fintype (SubRowLensType γ) := 
   have := finite_subRowLensType γ
   exact Fintype.ofFinite (SubRowLensType γ)
 
-lemma zero_subRowLensType {γ : YoungDiagram} :
-    (∀ i, γ.rowLen' i - (0 : ℕ →₀ ℕ) i ≥ γ.rowLen' (i + 1)) ∧
-    (∀ i, (0 : ℕ →₀ ℕ) i ≤ γ.rowLen' i) := by
-  constructor
-  · simp only [Finsupp.coe_zero, Pi.zero_apply, tsub_zero, ge_iff_le]
-    intro i
-    exact γ.rowLen'_anti (Nat.le_add_right i 1)
-  · simp
 
 end SubRowLensType
 
@@ -4613,53 +4281,8 @@ lemma sum_support_subRowLensType_le_card {γ : YoungDiagram} (f : SubRowLensType
   exact f.2.2 i
 
 -- This is used in the final SumInequality file
-lemma sum_subRowLensSumType {γ : YoungDiagram} {μ : Multiset ℕ} (hμ : μ.toList ≠ [])
-    (h0 : 0 ∉ μ) (k : ℕ) (h : γ.card - k = μ.sum) :
-    ∑ f : SubRowLensType γ, kostkaNumber (γ.sub f.1) μ =
-    ∑ f : SubRowLensType γ with (∑ x ∈ f.1.support, f.1 x = k), kostkaNumber (γ.sub f.1) μ := by
-  classical
-  refine (Finset.sum_subset_zero_on_sdiff ?_ ?_ ?_).symm
-  · intro f _
-    exact Finset.mem_univ f
-  · intro f hf
-    simp only [Finset.mem_sdiff, Finset.mem_univ, Finset.mem_filter, true_and] at hf
-    refine kostka_ne_card _ _ ?_
-    rw [card_sub (sub_cond f.2.1) f.2.2]
-    have hcf := sum_support_subRowLensType_le_card f
-    have hμ0 : μ.sum ≠ 0 := by
-      rwa [ne_eq, Multiset.sum_eq_zero_iff_eq_zero h0, ← Multiset.toList_eq_nil]
-    lia
-  · intro _ _
-    rfl
 
-lemma sum_subRowLensType_with_sum_eq {γ : YoungDiagram} {μ : Multiset ℕ} {hμ : μ.toList ≠ []}
-    (h : γ.card = μ.sum) :
-    ∑ f : SubRowLensType γ, kostkaNumber (γ.sub f.1)
-    (μ.erase (μ.toList.min hμ)) = ∑ f : SubRowLensType γ with (∑ x ∈ f.1.support,
-    f.1 x = μ.toList.min hμ), kostkaNumber (γ.sub f.1)
-    (μ.erase (μ.toList.min hμ)) := by
-  classical
-  refine (Finset.sum_subset_zero_on_sdiff ?_ ?_ ?_).symm
-  · intro f _
-    exact Finset.mem_univ f
-  · intro f hf
-    simp only [Finset.mem_sdiff, Finset.mem_univ, Finset.mem_filter, true_and] at hf
-    refine kostka_ne_card _ _ ?_
-    rw [card_sub (sub_cond f.2.1) f.2.2]
-    have hcf := sum_support_subRowLensType_le_card f
-    have hme : μ.toList.min hμ + (μ.erase (μ.toList.min hμ)).sum = μ.sum :=
-      Multiset.sum_erase <| by rw [← Multiset.mem_toList]; exact List.min_mem hμ
-    have hmm : μ.toList.min hμ ≤ μ.sum :=
-      Multiset.le_sum_of_mem <| (by rw [← Multiset.mem_toList]; exact List.min_mem hμ)
-    lia
-  · intro _ _
-    rfl
 
-theorem kostka_recursion' {γ : YoungDiagram} {μ : Multiset ℕ} (hμ : μ.toList ≠ []) (h0 : 0 ∉ μ)
-    (h : γ.card = μ.sum) :
-    kostkaNumber γ μ = ∑ f : SubRowLensType γ with ∑ x ∈ f.1.support, f.1 x = μ.toList.min hμ,
-    kostkaNumber (γ.sub f.1) (μ.erase (μ.toList.min hμ)) := by
-  rw [kostka_recursion hμ h0 h, sum_subRowLensType_with_sum_eq h]
 
 end
 
@@ -4690,18 +4313,8 @@ open SemistandardYoungTableau YoungDiagram
 namespace YoungDiagram
 
 @[simp]
-lemma hookDiagram_card (n : ℕ) : (hookDiagram n).card = n := by
-  by_cases! hn : n ≥ 2
-  · rw! [← ofRowLens_to_rowLens_eq_self (μ := hookDiagram n), hookDiagram_rowLens hn,
-      card_ofRowLens]
-    all_goals grind
-  · interval_cases n <;> simp
 
 @[simp]
-lemma hookDiagram_cells {n : ℕ} (h : n > 0) :
-    (hookDiagram (n + 1)).cells = (horizontalDiagram n).cells ∪ {(1, 0)} := by
-  ext x
-  simp [mem_hookDiagram (n + 1) (by lia), Prod.ext_iff]
 
 end YoungDiagram
 
@@ -4709,37 +4322,7 @@ namespace SemistandardYoungTableau
 
 variable {γ : YoungDiagram} {T : SemistandardYoungTableau γ}
 
-lemma entry_lt_card {μ : Multiset ℕ} (h : T.content = μ.fromCounts) {i j : ℕ}
-    (hij : (i, j) ∈ γ) : T i j < μ.card := by
-  have := h ▸ mem_content_of_mem hij
-  contrapose! this
-  exact Multiset.notMem_fromCounts μ (T i j) this
 
--- lemma entry_eq_zero_of_content_eq_replicate (n : ℕ) (h : T.content = Multiset.replicate n 0)
---     (i j : ℕ) : T i j = 0 := by
---   by_cases hb : γ = ⊥
---   · exact entry_eq_zero_of_bot T hb
---   suffices T i j ∈ T.content by exact Multiset.eq_of_mem_replicate (h ▸ this)
---   by_cases htij : T i j = 0
---   · rw [htij, h, Multiset.mem_replicate]
---     simp only [ne_eq, and_true]
---     contrapose! hb
---     rwa [hb, Multiset.replicate_zero, ← Multiset.bot_eq_zero, content_eq_bot_iff] at h
---   · exact mem_content_of_nonzero htij
-
-theorem top_left_eq_zero_of_content_eq_fromCounts {μ : Multiset ℕ}
-    (h : T.content = μ.fromCounts) : T 0 0 = 0 := by
-  by_cases! hγ : γ = ⊥
-  · exact entry_eq_zero_of_bot T hγ
-  have h0 : 0 ∈ μ.fromCounts := by
-    refine Multiset.zero_mem_fromCounts_of_nonempty ?_
-    rwa [← h, ne_eq, ← bot_eq_zero, content_eq_bot_iff]
-  simp only [← h, content, Multiset.mem_map, Finset.mem_val, mem_cells, Prod.exists] at h0
-  obtain ⟨i, j, hij, hT⟩ := h0
-  refine antisymm ?_ (Nat.zero_le (T 0 0))
-  nth_rw 3 [← hT]
-  refine le_trans (T.col_weak (Nat.zero_le i) <| γ.up_left_mem (by rfl) (Nat.zero_le j) hij) ?_
-  exact T.row_weak_of_le (Nat.zero_le j) hij
 
 end SemistandardYoungTableau
 
@@ -4756,8 +4339,6 @@ section SSYTBot
 instance : Subsingleton (SemistandardYoungTableau ⊥) where
   allEq T T' := by simp [SemistandardYoungTableau.ext_iff]
 
-lemma card_SSYTBot : Nat.card (SemistandardYoungTableau ⊥) = 1 :=
-  Nat.card_eq_one_iff_unique.mpr ⟨inferInstance, inferInstance⟩
 
 lemma kostka_bot_bot : kostkaNumber ⊥ ⊥ = 1 := by
   simp [kostka_eq_card_SSYTWithContent, SemistandardYoungTableauWithContent]
@@ -4893,10 +4474,6 @@ theorem hookLength_formula (γ : YoungDiagram) {n : ℕ} (h : γ.card = n) :
   · simp [Finset.prod_eq_zero_iff, hookLength_ne_zero]
   · simp [ENNReal.prod_ne_top]
 
-theorem hookLength_formula' (γ : YoungDiagram) {n : ℕ} (h : γ.card = n) :
-    kostkaNumber γ (Multiset.replicate n 1) =
-    Nat.factorial n / (∏ x ∈ γ.cells, γ.hookLength x) := by
-  simp [← hookLength_formula γ h, hookLength]
 
 end
 
