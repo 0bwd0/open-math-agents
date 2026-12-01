@@ -1558,7 +1558,6 @@ open Finset OMA.Weight257Large
 primes yields an explicit exponent bound for all sources sharing V. -/
 set_option maxHeartbeats 2100000 in
 set_option maxRecDepth 18000 in
-theorem registered_finite_test :
 ∀ V : Finset ℕ,
     let s := fun p : ℕ => ∑r∈V,(r+1).factorization p
     let L := 5*s 19+10*s 991+11*s 1783
@@ -1835,63 +1834,7 @@ end OMA.Weight257Frontier
 namespace OMA.Weight257Frontier
 open Finset Filter
 
-private theorem limiting_odd {p q t : ℕ} (x : p%3=1) (y : q%3=1) (edge : p+1=2^t*q) :
-    Odd t:=by
-  rcases Nat.even_or_odd t with ⟨j,h⟩|h
-  · have tj : t=2*j:=by omega
-    have two : (2:ℕ)^t ≡ 1 [MOD 3] :=by
-      rw [tj,pow_mul]
-      simpa only [one_pow] using (show (2:ℕ)^2 ≡ 1 [MOD 3] by decide).pow j
-    have y' : q ≡ 1 [MOD 3] :=y
-    have prod : (2^t*q)%3=1:=by simpa only [Nat.ModEq,one_mul] using two.mul y'
-    omega
-  · exact h
 
-theorem coherent_ray {S : ℕ→Finset ℕ} {A : Set ℕ} {B : ℕ→ℕ} {C : ℕ}
-    (occupied : ∀H,∀ᶠ n in atTop,∃r∈S n,H<r ∧ r<B H)
-    (admiss : ∀n r,r∈S n → r∈A) (ordinary : ∀r∈A,0<r ∧ r%3=1)
-    (endcap : ∀n,((S n).filter (fun p=>pureChild p∉S n)).card≤C)
-    (uniq : ∀n,∀p∈S n,∀q∈S n,pureChild p∈S n → pureChild p=pureChild q → p=q) :
-    ∃v : ℕ→ℕ,(∀i,v i∈A) ∧
-      (∀i,v i<v (i+1) ∧ ∃t:ℕ,Odd t ∧ v (i+1)+1=2^t*v i) ∧
-      ∀k N:ℕ,∃n≥N,∀i≤k,v i∈S n:=by
-  classical
-  obtain ⟨L,inf,recur⟩:=limit_support S B occupied
-  have allA {r : ℕ} (hr : r∈L) : r∈A:=by
-    obtain ⟨n,_,agree⟩:=recur (r+1) 0
-    exact admiss n r ((agree r (by omega)).mpr hr)
-  have finiteEnd : {p∈L | pureChild p∉L}.Finite:=by
-    by_contra infinite
-    obtain ⟨W,sub,size⟩:=(show {p∈L | pureChild p∉L}.Infinite from infinite).exists_subset_card_eq (C+1)
-    obtain ⟨n,_,agree⟩:=recur (W.sup id+1) 0
-    have side : W⊆(S n).filter (fun p=>pureChild p∉S n):=by
-      intro p hp
-      have low : p≤W.sup id:=Finset.le_sup (f:=id) hp
-      have pp:=sub hp
-      have ch:=pureChild_le p
-      exact mem_filter.mpr ⟨(agree p (by omega)).mpr pp.1,fun ins=>pp.2 ((agree _ (by omega)).mp ins)⟩
-    have limit:=(card_le_card side).trans (endcap n)
-    omega
-  have inject : ∀p∈L,∀q∈L,pureChild p∈L → pureChild p=pureChild q → p=q:=by
-    intro p hp q hq hc same
-    have ch:=pureChild_le p
-    obtain ⟨n,_,agree⟩:=recur (p+q+1) 0
-    exact uniq n p ((agree p (by omega)).mpr hp) q ((agree q (by omega)).mpr hq)
-      ((agree _ (by omega)).mpr hc) same
-  have down (p : ℕ) (_hp : p∈L) (hc : pureChild p∈L) : pureChild p<p:=
-    (pureChild_active (ordinary _ (allA hc)).1.ne').1
-  obtain ⟨v,inside,rise⟩:=ray_of_finite_ends inf finiteEnd down inject
-  have asc:=strictMono_nat_of_lt_succ (fun i=>(rise i).1)
-  refine ⟨v,fun i=>allA (inside i),?_,?_⟩
-  · intro i
-    obtain ⟨up,child⟩:=rise i
-    have nonzero : pureChild (v (i+1))≠0:=child.symm ▸ (ordinary _ (allA (inside i))).1.ne'
-    have edge:=(pureChild_active nonzero).2
-    rw [child] at edge
-    exact ⟨up,_,limiting_odd (ordinary _ (allA (inside (i+1)))).2 (ordinary _ (allA (inside i))).2 edge,edge⟩
-  · intro k N
-    obtain ⟨n,nN,agree⟩:=recur (v k+1) N
-    exact ⟨n,nN,fun i hi=>(agree _ (Nat.lt_succ_of_le (asc.monotone hi))).mpr (inside i)⟩
 
 end OMA.Weight257Frontier
 
@@ -1989,56 +1932,6 @@ of admissible primes with exact odd-exponent dyadic edges. Every finite segment
 of the ray occurs in witnesses with arbitrarily large exponents. -/
 set_option maxHeartbeats 2100000 in
 set_option maxRecDepth 18000 in
-theorem registered_infinite_ray (V : Finset ℕ)
-    (unbounded : ∀N:ℕ,∃a U,N≤a ∧ Source991 V a U) :
-    {p∈admissible991 V | 2^(Nat.log 2 (p+1))=p+1}.Infinite ∨
-    ∃v : ℕ→ℕ,(∀i,v i∈admissible991 V) ∧
-      (∀i,v i<v (i+1) ∧ ∃t:ℕ,Odd t ∧ v (i+1)+1=2^t*v i) ∧
-      ∀k N:ℕ,∃a U,N≤a ∧ Source991 V a U ∧ ∀i≤k,v i∈U:=by
-  classical
-  choose expo S large actual using unbounded
-  have fields (n : ℕ):=source_fields (actual n)
-  let A:=admissible991 V
-  let G:=ledger991 V
-  let B (H : ℕ):=endOfBand G (ordinarySet V H)
-  have admiss (n r : ℕ) : r∈S n → r∈A:=(fields n).1 r
-  have basic (r : ℕ) (hr : r∈A) : 0<r ∧ r%3=1:=by
-    obtain ⟨_,low,prime,_,_,_,suc,_,_⟩:=hr
-    have nd : ¬3∣r:=by
-      intro dv
-      have eq:=(Nat.prime_dvd_prime_iff_eq Nat.prime_three prime).mp dv
-      omega
-    omega
-  have primes (n r : ℕ) (hr : r∈S n) : r.Prime ∧ r≠2:=by
-    have dat:=admiss n r hr
-    exact ⟨dat.2.2.1,by have:=dat.2.1;omega⟩
-  have occupied (H : ℕ) : ∀ᶠ n in atTop,∃r∈S n,H<r ∧ r<B H:=by
-    filter_upwards [eventually_ge_atTop (4*scale G (ordinarySet V H))] with n high
-    rcases (fields n).2.2.2.2.2 H with tooSmall|inBand
-    · exact False.elim (tooSmall.not_ge (high.trans ((large n).trans (expo n).lt_two_pow_self.le)))
-    · exact inBand
-  by_cases inf : {p∈A | 2^(Nat.log 2 (p+1))=p+1}.Infinite
-  · exact Or.inl inf
-  right
-  have fin : {p∈A | 2^(Nat.log 2 (p+1))=p+1}.Finite:=not_not.mp inf
-  let M:=fin.toFinset
-  have ecap (n : ℕ) :((S n).filter (fun p=>pureChild p∉S n)).card
-      ≤ 2*M.card+3*ArithmeticFunction.cardFactors G:=by
-    have sub : mersennes (S n)⊆M:=by
-      intro p h
-      obtain ⟨mp,shape⟩:=mem_filter.mp h
-      exact fin.mem_toFinset.mpr ⟨admiss n p mp,shape⟩
-    obtain ⟨_,go,gp,cop,⟨D,i,bal⟩,_⟩:=fields n
-    exact (pure_end_bound go gp cop (primes n) bal).trans
-      (Nat.add_le_add_right (Nat.mul_le_mul_left 2 (card_le_card sub)) _)
-  have unique (n : ℕ) : ∀p∈S n,∀q∈S n,pureChild p∈S n → pureChild p=pureChild q → p=q:=by
-    obtain ⟨_,_,gp,cop,⟨D,i,bal⟩,_⟩:=fields n
-    exact pure_unique gp cop (primes n) bal
-  obtain ⟨v,mem,growth,real⟩:=coherent_ray occupied admiss basic ecap unique
-  refine ⟨v,mem,growth,?_⟩
-  intro k N
-  obtain ⟨n,hn,vals⟩:=real k N
-  exact ⟨expo n,S n,hn.trans (large n),actual n,vals⟩
 
 end OMA.Weight257Frontier
 
@@ -2048,98 +1941,6 @@ open Finset OMA.Weight257Large Filter
 
 set_option maxHeartbeats 2300000 in
 set_option maxRecDepth 18000 in
-theorem registered_realized_obstruction (V : Finset ℕ)
-    (unbounded : ∀N:ℕ,∃a U,N≤a ∧ Source991 V a U) :
-    (∃K : Set ℕ,K.Infinite ∧ (∀p∈K,p∈admissible991 V ∧ 2^(Nat.log 2 (p+1))=p+1) ∧
-      ∀W : Finset ℕ,(W:Set ℕ)⊆K → ∀N:ℕ,∃a U,N≤a ∧ Source991 V a U ∧ W⊆U) ∨
-    ∃v : ℕ→ℕ,(∀i,v i∈admissible991 V) ∧
-      (∀i,v i<v (i+1) ∧ ∃t:ℕ,Odd t ∧ v (i+1)+1=2^t*v i) ∧
-      ∀k N:ℕ,∃a U,N≤a ∧ Source991 V a U ∧ ∀i≤k,v i∈U :=by
-  classical
-  choose expo S large actual using unbounded
-  have fields (n : ℕ):=source_fields (actual n)
-  let A:=admissible991 V
-  let G:=ledger991 V
-  let B (H : ℕ):=endOfBand G (ordinarySet V H)
-  have admiss (n r : ℕ) : r∈S n → r∈A:=(fields n).1 r
-  have basic (r : ℕ) (hr : r∈A) : 0<r ∧ r%3=1:=by
-    obtain ⟨_,low,prime,_,_,_,suc,_,_⟩:=hr
-    have nd : ¬3∣r:=by
-      intro dv
-      have eq:=(Nat.prime_dvd_prime_iff_eq Nat.prime_three prime).mp dv
-      omega
-    omega
-  have primes (n r : ℕ) (hr : r∈S n) : r.Prime ∧ r≠2:=by
-    have dat:=admiss n r hr
-    exact ⟨dat.2.2.1,by have:=dat.2.1;omega⟩
-  have occupied (H : ℕ) : ∀ᶠ n in atTop,∃r∈S n,H<r ∧ r<B H:=by
-    filter_upwards [eventually_ge_atTop (4*scale G (ordinarySet V H))] with n high
-    rcases (fields n).2.2.2.2.2 H with tooSmall|inBand
-    · exact False.elim (tooSmall.not_ge (high.trans ((large n).trans (expo n).lt_two_pow_self.le)))
-    · exact inBand
-  obtain ⟨L,inf,recur⟩:=limit_support S B occupied
-  have inside {p : ℕ} (hp : p∈L) : p∈A:=by
-    obtain ⟨n,_,agree⟩:=recur (p+1) 0
-    exact admiss n p ((agree p (by omega)).mpr hp)
-  have witnessed (W : Finset ℕ) (sub : (W:Set ℕ)⊆L) (N : ℕ) :
-      ∃a U,N≤a ∧ Source991 V a U ∧ W⊆U:=by
-    obtain ⟨n,hn,agree⟩:=recur (W.sup id+1) N
-    refine ⟨expo n,S n,hn.trans (large n),actual n,?_⟩
-    intro p hp
-    have low : p≤W.sup id:=Finset.le_sup (f:=id) hp
-    exact (agree p (by omega)).mpr (sub hp)
-  let K : Set ℕ:={p∈L | 2^(Nat.log 2 (p+1))=p+1}
-  by_cases mi:K.Infinite
-  · exact Or.inl ⟨K,mi,fun p hp=>⟨inside hp.1,hp.2⟩,fun W sub=>witnessed W (fun r hr=>(sub hr).1)⟩
-  right
-  have finiteK : K.Finite:=not_not.mp mi
-  let M:=finiteK.toFinset
-  let T (H : ℕ):=(range H).filter (fun p=>p∈L)
-  have trunc (H : ℕ) : (∀p∈T H,p∈L) ∧ (∀p∈T H,p.Prime ∧ p≠2) ∧ (∀p∈T H,G.Coprime p) ∧
-      ∃D i:ℕ,D*OMA.Weight257Large.M (T H)=2^i*G*P (T H):=by
-    obtain ⟨n,_,agree⟩:=recur H 0
-    have eq : (S n).filter (fun p=>p<H)=T H:=by
-      ext p
-      simp only [T,mem_filter,mem_range]
-      by_cases low : p<H
-      · simp only [low,and_true,true_and,agree p low]
-      · simp [low]
-    have sub : T H⊆S n:=eq ▸ filter_subset _ _
-    obtain ⟨_,_,_,cop,⟨D,i,bal⟩,_⟩:=fields n
-    obtain ⟨D',trim⟩:=trim_ordinary_source H (primes n) bal
-    exact ⟨fun p hp=>(mem_filter.mp hp).2,fun p hp=>primes n p (sub hp),
-      fun p hp=>cop p (sub hp),D',i,by simpa only [eq] using trim⟩
-  have nextExists (H : ℕ) : ∃r∈L,H<r:=by
-    by_contra! none
-    exact inf ((Set.finite_le_nat H).subset none)
-  choose nx nxL gt using nextExists
-  have cutBands (H : ℕ) : ∀ᶠ n in atTop,∃r∈T n,H<r ∧ r<nx H+1:=by
-    filter_upwards [eventually_ge_atTop (nx H+1)] with n high
-    exact ⟨nx H,mem_filter.mpr ⟨mem_range.mpr (by omega),nxL H⟩,gt H,Nat.lt_succ_self _⟩
-  have go : G.Coprime 2 := (fields 0).2.1
-  have gp : 0<G := (fields 0).2.2.1
-  have ecap (n : ℕ) : ((T n).filter (fun p=>pureChild p∉T n)).card
-      ≤ 2*M.card+3*ArithmeticFunction.cardFactors G:=by
-    obtain ⟨_,pr,cop,⟨D,i,bal⟩⟩:=trunc n
-    have sub : mersennes (T n)⊆M:=by
-      intro p h
-      obtain ⟨mp,shape⟩:=mem_filter.mp h
-      exact finiteK.mem_toFinset.mpr ⟨(trunc n).1 p mp,shape⟩
-    exact (pure_end_bound go gp cop pr bal).trans
-      (Nat.add_le_add_right (Nat.mul_le_mul_left 2 (card_le_card sub)) _)
-  have unique (n : ℕ) : ∀p∈T n,∀q∈T n,pureChild p∈T n → pureChild p=pureChild q → p=q:=by
-    obtain ⟨_,pr,cop,⟨D,i,bal⟩⟩:=trunc n
-    exact pure_unique gp cop pr bal
-  obtain ⟨v,mem,growth,_⟩:=coherent_ray cutBands (fun n _=> (trunc n).1 _) (fun p hp=>basic p (inside hp)) ecap unique
-  refine ⟨v,fun i=>inside (mem i),growth,?_⟩
-  intro k N
-  let W:=(range (k+1)).image v
-  have sub : (W:Set ℕ)⊆L:=by
-    rintro p hp
-    obtain ⟨i,_,rfl⟩:=mem_image.mp hp
-    exact mem i
-  obtain ⟨a,U,hn,act,su⟩:=witnessed W sub N
-  exact ⟨a,U,hn,act,fun i hi=>su (mem_image.mpr ⟨i,mem_range.mpr (by omega),rfl⟩)⟩
 
 end OMA.Weight257Frontier
 
@@ -2941,18 +2742,6 @@ theorem registered_two_disjoint_rays_for (V : Finset ℕ) (extra : ℕ→Finset 
 
 set_option maxHeartbeats 2300000 in
 set_option maxRecDepth 18000 in
-theorem registered_two_disjoint_rays (V : Finset ℕ)
-    (unbounded : ∀N:ℕ,∃a U,N≤a ∧ Source991 V a U) :
-    (∃K : Set ℕ,K.Infinite ∧ (∀p∈K,p∈admissible991 V ∧ 2^(Nat.log 2 (p+1))=p+1) ∧
-      ∀W : Finset ℕ,(W:Set ℕ)⊆K → ∀N:ℕ,∃a U,N≤a ∧ Source991 V a U ∧ W⊆U) ∨
-    ∃v w : ℕ→ℕ,Disjoint (Set.range v) (Set.range w) ∧
-      risingPure (admissible991 V) v ∧ risingPure (admissible991 V) w ∧
-      ∀k N:ℕ,∃a U,N≤a ∧ Source991 V a U ∧ ∀i≤k,v i∈U ∧ w i∈U :=by
-  have src : ∀N:ℕ,∃a U,N≤a ∧ Source991 V a U ∧ True:=by
-    intro N
-    obtain ⟨a,U,hn,hw⟩:=unbounded N
-    exact ⟨a,U,hn,hw,trivial⟩
-  simpa only [true_and] using registered_two_disjoint_rays_for V (fun _ _=>True) src
 
 end OMA.Weight257Frontier
 
@@ -2963,112 +2752,13 @@ open Finset
 /- The increasing enumeration of the primes of U above H satisfies the pure
 dyadic successor equality on each consecutive pair. The empty tail is allowed. -/
 set_option maxHeartbeats 2000000 in
-def OnePureTail (U : Finset ℕ) (H : ℕ) : Prop :=
-  ∃n:ℕ,∃v:ℕ→ℕ,StrictMono v ∧ U.filter (fun p=>H<p)=(range n).image v ∧
-    ∀i,i+1<n → ∃t:ℕ,v (i+1)+1=2^t*v i
 
 set_option maxHeartbeats 2000000 in
-private theorem no_mersenne_pair {U : Finset ℕ} {H p q : ℕ} (tail : OnePureTail U H)
-    (pr : ∀r∈U,r.Prime ∧ r≠2) (pm : p∈U) (qm : q∈U) (hp : H<p) (hq : H<q)
-    (ps : 2^(Nat.log 2 (p+1))=p+1) (qs : 2^(Nat.log 2 (q+1))=q+1) : p=q:=by
-  obtain ⟨n,v,_,enumer,edges⟩:=tail
-  have unique (x : ℕ) (mem : x∈U) (large : H<x) (shape : 2^(Nat.log 2 (x+1))=x+1) : x=v 0:=by
-    have inImg:=enumer ▸ (mem_filter.mpr ⟨mem,large⟩ : x∈U.filter (fun r=>H<r))
-    obtain ⟨i,ii,rfl⟩:=mem_image.mp inImg
-    cases i with
-    | zero=>rfl
-    | succ i=>
-      obtain ⟨t,line⟩:=edges i (mem_range.mp ii)
-      have old : v i∈U:=by
-        have s : v i∈(range n).image v:=mem_image.mpr ⟨i,mem_range.mpr (by have:=mem_range.mp ii;omega),rfl⟩
-        exact (mem_filter.mp (enumer.symm ▸ s)).1
-      have dv : v i∣2^(Nat.log 2 (v (i+1)+1)):=shape.symm ▸ line ▸ dvd_mul_left _ _
-      have d2:=(pr _ old).1.dvd_of_dvd_pow dv
-      exact False.elim ((pr _ old).2 ((Nat.prime_dvd_prime_iff_eq (pr _ old).1 Nat.prime_two).mp d2))
-  exact (unique p pm hp ps).trans (unique q qm hq qs).symm
 
 set_option maxHeartbeats 2000000 in
-private theorem no_crossing {U : Finset ℕ} {H x y z t : ℕ} (tail : OnePureTail U H)
-    (pr : ∀r∈U,r.Prime ∧ r≠2) (xm : x∈U) (ym : y∈U) (zm : z∈U)
-    (hx : H<x) (xy : x<y) (yz : y<z) (line : z+1=2^t*x) : False:=by
-  obtain ⟨n,v,asc,enumer,edges⟩:=tail
-  have location (p : ℕ) (hp : p∈U) (lp : H<p) : ∃i<n,v i=p:=by
-    obtain ⟨i,hi,eq⟩:=mem_image.mp (enumer ▸ (mem_filter.mpr ⟨hp,lp⟩ : p∈U.filter (fun r=>H<r)))
-    exact ⟨i,mem_range.mp hi,eq⟩
-  obtain ⟨i,ii,ex⟩:=location x xm hx
-  obtain ⟨j,jj,ey⟩:=location y ym (by omega)
-  obtain ⟨k,kk,ez⟩:=location z zm (by omega)
-  have ij : i<j:=asc.lt_iff_lt.mp (by rwa [ex,ey])
-  have jk : j<k:=asc.lt_iff_lt.mp (by rwa [ey,ez])
-  cases k with
-  | zero=>omega
-  | succ k=>
-    have old : v k∈U:=by
-      have s : v k∈(range n).image v:=mem_image.mpr ⟨k,mem_range.mpr (by omega),rfl⟩
-      exact (mem_filter.mp (enumer.symm ▸ s)).1
-    obtain ⟨s,hstep⟩:=edges k kk
-    rw [ez] at hstep
-    have dx : x∣2^s*v k:=hstep ▸ line ▸ dvd_mul_left _ _
-    have px:=(pr _ xm).1
-    have dvd:= (px.dvd_mul.mp dx).resolve_left (fun d=>(pr _ xm).2 ((Nat.prime_dvd_prime_iff_eq px Nat.prime_two).mp (px.dvd_of_dvd_pow d)))
-    have same:=(Nat.prime_dvd_prime_iff_eq px (pr _ old).1).mp dvd
-    have indices:=asc.injective (ex.trans same)
-    omega
 
 set_option maxHeartbeats 2000000 in
-private theorem crossing_indices {A : Set ℕ} {v w : ℕ→ℕ} (vr : risingPure A v) (wr : risingPure A w)
-    (dis : Disjoint (Set.range v) (Set.range w)) (H : ℕ) :
-    ∃i j:ℕ,H<v i ∧ v i<w j ∧ w j<v (i+1):=by
-  have vs:=strictMono_nat_of_lt_succ (fun i=>(vr i).2.1)
-  have ws:=strictMono_nat_of_lt_succ (fun i=>(wr i).2.1)
-  let j:=v (H+1)+1
-  have jj : v (H+1)<w j:=(show v (H+1)<j from Nat.lt_succ_self _).trans_le (ws.id_le j)
-  have hi : ∃i,w j<v i:=⟨w j+1,by have h : w j+1≤v (w j+1):=vs.id_le _;omega⟩
-  let k:=Nat.find hi
-  have high : w j<v k:=Nat.find_spec hi
-  have later : H+1<k:=vs.lt_iff_lt.mp (jj.trans high)
-  obtain ⟨i,ki⟩:=Nat.exists_eq_succ_of_ne_zero (show k≠0 by omega)
-  have ne : v i≠w j:=by
-    intro eq
-    exact Set.disjoint_left.mp dis ⟨i,rfl⟩ ⟨j,eq.symm⟩
-  have pre := Nat.find_min hi (show i<k by omega)
-  have pi : H<v i:=by have b : i≤v i:=vs.id_le _;omega
-  exact ⟨i,j,pi,by omega,by simpa only [ki] using high⟩
-
-/- The fixed companion admits only bounded exponents among witnesses
-whose ordinary primes above H form one pure dyadic chain. -/
 set_option maxHeartbeats 2000000 in
-theorem one_tail_exponent_bound (V : Finset ℕ) (H : ℕ) :
-    ∃X:ℕ,∀a U,Source991 V a U → OnePureTail U H → a≤X:=by
-  classical
-  by_contra! unbound
-  have un : ∀N:ℕ,∃a U,N≤a ∧ Source991 V a U ∧ OnePureTail U H:=by
-    intro N
-    obtain ⟨a,U,w,tail,big⟩:=unbound N
-    exact ⟨a,U,big.le,w,tail⟩
-  have pr {a : ℕ} {U : Finset ℕ} (act : Source991 V a U) (r : ℕ) (hr : r∈U) : r.Prime ∧ r≠2:=by
-    have data:=(source_fields act).1 _ hr
-    exact ⟨data.2.2.1,by have:=data.2.1;omega⟩
-  rcases registered_two_disjoint_rays_for V (fun _ U=>OnePureTail U H) un with
-    ⟨K,many,mer,real⟩|⟨v,w,d,vr,wr,real⟩
-  · have next (h : ℕ) : ∃p∈K,h<p:=by
-      by_contra! none
-      exact many ((Set.finite_le_nat h).subset none)
-    obtain ⟨p,mp,lp⟩:=next H
-    obtain ⟨q,mq,lq⟩:=next p
-    have sub : (({p,q}:Finset ℕ):Set ℕ)⊆K:=by
-      intro r hr
-      simp only [coe_insert,coe_singleton,Set.mem_insert_iff,Set.mem_singleton_iff] at hr
-      rcases hr with rfl|rfl
-      · exact mp
-      · exact mq
-    obtain ⟨a,U,_,act,tail,old⟩:=real {p,q} sub 0
-    exact lq.ne (no_mersenne_pair tail (pr act) (old (by simp)) (old (by simp)) lp (by omega) (mer _ mp).2 (mer _ mq).2)
-  · obtain ⟨i,j,above,xy,yz⟩:=crossing_indices vr wr d H
-    obtain ⟨a,U,_,act,tail,mem⟩:=real (max (i+1) j) 0
-    obtain ⟨t,_,line⟩:=(vr i).2.2
-    exact no_crossing tail (pr act) (mem i (by omega)).1 (mem j (by omega)).2
-      (mem (i+1) (by omega)).1 above xy yz line
 
 end OMA.Weight257Frontier
 
@@ -3189,94 +2879,10 @@ def high32Unary (H : ℕ) (U : Finset ℕ) : Finset ℕ :=
     (dyadicChild p=1 ∨ dyadicChild p∈U))
 
 set_option maxHeartbeats 2100000 in
-private theorem value_child {p q t : ℕ} (qp : 0<q) (odd : ¬2∣q) (edge : p+1=2^t*q) :
-    (p+1).factorization 2=t ∧ dyadicChild p=q:=by
-  have v : (p+1).factorization 2=t:=by
-    rw [edge,Nat.factorization_mul (by positivity) qp.ne',Nat.prime_two.factorization_pow,
-      Finsupp.add_apply,Finsupp.single_eq_same,Nat.factorization_eq_zero_of_not_dvd odd,add_zero]
-  exact ⟨v,by rw [dyadicChild,v,edge,Nat.mul_div_cancel_left _ (by positivity)]⟩
 
 set_option maxHeartbeats 2100000 in
-private theorem mersenne_node {p H : ℕ} {U V : Finset ℕ} (mp : p∈U) (high : H<p)
-    (good : p∈admissible991 V) (mer : 2^(Nat.log 2 (p+1))=p+1) : p∈high32Unary H U:=by
-  let t:=Nat.log 2 (p+1)
-  have card : 5≤t:=by
-    have min:=good.2.1
-    by_contra! small
-    have q : 2^t≤16:=Nat.pow_le_pow_right (by decide) (show t≤4 by omega)
-    change 2^t=p+1 at mer
-    omega
-  have eq : p+1=2^t*1:=by simpa only [mul_one] using mer.symm
-  have val:=value_child (by decide : 0<1) (by decide) eq
-  have modP : p%3=1:=by
-    have low:=good.2.1
-    have np : ¬3∣p:=fun h=>by have e:=(Nat.prime_dvd_prime_iff_eq Nat.prime_three good.2.2.1).mp h;omega
-    have ns:=good.2.2.2.2.2.2.1
-    omega
-  have oddT : Odd t:=by
-    rcases Nat.even_or_odd t with ⟨d,still⟩|yes
-    · have td : t=2*d:=by omega
-      have two : (2:ℕ)^t ≡ 1 [MOD 3]:=by
-        rw [td,pow_mul]
-        simpa only [one_pow] using (show (2:ℕ)^2 ≡ 1 [MOD 3] by decide).pow d
-      have z : (2^t)%3=1:=two
-      change 2^t=p+1 at mer
-      omega
-    · exact yes
-  exact mem_filter.mpr ⟨mp,high,val.1.symm ▸ card,val.1.symm ▸ oddT,Or.inl val.2⟩
 
 set_option maxHeartbeats 2100000 in
-theorem exponent_bound_of_high32_unary (V : Finset ℕ) (H C : ℕ) :
-    ∃A:ℕ,∀a U,Source991 V a U → (high32Unary H U).card ≤ C → a≤A:=by
-  classical
-  by_contra! unbound
-  have un : ∀N:ℕ,∃a U,N≤a ∧ Source991 V a U ∧ (high32Unary H U).card ≤ C:=by
-    intro N
-    obtain ⟨a,U,src,num,big⟩:=unbound N
-    exact ⟨a,U,big.le,src,num⟩
-  rcases registered_two_disjoint_rays_for V (fun _ U=>(high32Unary H U).card≤C) un with
-    ⟨K,inf,shape,recur⟩|⟨v,w,_,vr,_,recur⟩
-  · obtain ⟨W,sub,size⟩:=(inf.sdiff (Set.finite_le_nat H)).exists_subset_card_eq (C+1)
-    obtain ⟨a,U,_,_,cap,mem⟩:=recur W (fun p hp=>(sub hp).1) 0
-    have wanted : W⊆high32Unary H U:=by
-      intro p hp
-      have k:=sub hp
-      exact mersenne_node (mem hp) (by have h:¬p≤H:=k.2;omega) (shape _ k.1).1 (shape _ k.1).2
-    have large:=(card_le_card wanted).trans cap
-    omega
-  · have asc:=strictMono_nat_of_lt_succ (fun i=>(vr i).2.1)
-    choose t odd edges using fun i=>(vr i).2.2
-    obtain ⟨c,candidates,deep⟩:=many_five_steps (fun i=>(vr i).1) asc odd edges
-    have cls : c=1 ∨ c=3:=by simpa only [mem_insert,mem_singleton] using candidates
-    have high : {i | 5≤t i}.Infinite:=deep.mono (by
-      rintro i ⟨_,_,level⟩
-      change 5≤t i
-      rcases cls with rfl|rfl <;> omega)
-    obtain ⟨W,sub,size⟩:=(high.sdiff (Set.finite_le_nat H)).exists_subset_card_eq (C+1)
-    let f (i : ℕ):=v (i+1)
-    have inj : Function.Injective f:=by
-      intro i j h
-      have same:=asc.injective h
-      omega
-    obtain ⟨a,U,_,_,cap,mem⟩:=recur (W.sup id+1) 0
-    have wanted : W.image f⊆high32Unary H U:=by
-      intro p hp
-      obtain ⟨i,hi,rfl⟩:=mem_image.mp hp
-      have bounds : i≤W.sup id:=le_sup (f:=id) hi
-      have height : H < f i:=by
-        have idx : ¬i≤H:=(sub hi).2
-        have z : i+1≤v (i+1):=asc.id_le _
-        dsimp only [f];omega
-      have admiss:=(vr i).1
-      have low:=admiss.2.1
-      have po:=admiss.2.2.1
-      have nd : ¬2∣v i:=fun dvd=>by have eq:=(Nat.prime_dvd_prime_iff_eq Nat.prime_two po).mp dvd;omega
-      have val:=value_child po.pos nd (edges i)
-      exact mem_filter.mpr ⟨(mem (i+1) (by omega)).1,height,
-        val.1.symm ▸ (sub hi).1,val.1.symm ▸ odd i,Or.inr (val.2.symm ▸ (mem i (by omega)).1)⟩
-    have many:=(card_le_card wanted).trans cap
-    rw [card_image_of_injective _ inj,size] at many
-    omega
 
 end OMA.Weight257Frontier
 
@@ -3329,15 +2935,6 @@ theorem high32_budget {V U : Finset ℕ} {a H : ℕ} (src : Source991 V a U) :
 /- For fixed V, bounding the original exponent is equivalent to bounding
 only these explicitly testable primes above any prescribed fixed cutoff. -/
 set_option maxHeartbeats 2100000 in
-theorem high32_iff (V : Finset ℕ) (H : ℕ) :
-    (∃A:ℕ,∀a U,Source991 V a U → a≤A) ↔
-      ∃C:ℕ,∀a U,Source991 V a U → (high32Unary H U).card ≤ C:=by
-  constructor
-  · rintro ⟨A,bound⟩
-    exact ⟨A/5,fun a U h=>by have le:=(high32_budget (H:=H) h).trans (bound a U h);omega⟩
-  · rintro ⟨C,bound⟩
-    obtain ⟨A,applyBound⟩:=exponent_bound_of_high32_unary V H C
-    exact ⟨A,fun a U h=>applyBound a U h (bound a U h)⟩
 
 end OMA.Weight257Frontier
 
@@ -5722,85 +5319,7 @@ namespace OMA.Weight257Frontier
 exponent t has a nontrivial divisor of 2^t-1 in m, the first non-unit step
 occurs within p steps and its exponent exceeds the prescribed bound. -/
 set_option maxHeartbeats 1300000 in
-theorem residue_one_jump {v t : ℕ→ℕ} (big : ∀i,2<v i) (prime : ∀i,(v i).Prime)
-    (asc : StrictMono v) (edge : ∀i,v (i+1)+1=2^(t i)*v i) (N m B : ℕ)
-    (start : v N ≡ 1 [MOD m])
-    (cover : ∀d<v N,t (N+d)≠1 → t (N+d)≤B → ∃l,1<l ∧ l∣m ∧ l∣2^(t (N+d))-1) :
-    ∃d<v N,(∀k<d,t (N+k)=1) ∧ v (N+d) ≡ 1 [MOD m] ∧ B<t (N+d):=by
-  classical
-  obtain ⟨b,bn,i,ik,diff⟩:=ray_varies big prime asc edge N 1 (by decide)
-  have ii : i=0:=by omega
-  subst i
-  simp only [mul_one,Nat.add_zero] at diff
-  have existsD : ∃d, d<v N ∧ t (N+d)≠1 := by
-    by_cases yes:t N=1
-    · exact ⟨b,bn,fun e=>diff (by rw [e,yes])⟩
-    · exact ⟨0,by have h:=big N;omega,by simpa only [Nat.add_zero] using yes⟩
-  let d:=Nat.find existsD
-  obtain ⟨db,notOne⟩:=Nat.find_spec existsD
-  have first (k : ℕ) (kd : k<d) : t (N+k)=1:=by
-    by_contra! bad
-    exact Nat.find_min existsD kd ⟨kd.trans db,bad⟩
-  have congruent (k : ℕ) (kd : k≤d) : v (N+k) ≡ 1 [MOD m]:=by
-    induction k with
-    | zero=>simpa only [Nat.add_zero] using start
-    | succ k ih=>
-      have eqn:=edge (N+k)
-      rw [first k (by omega),pow_one] at eqn
-      apply Nat.ModEq.add_right_cancel' 1
-      change v (N+k+1)+1 ≡ 1+1 [MOD m]
-      rw [eqn]
-      simpa only [mul_one] using (Nat.ModEq.refl 2).mul (ih (by omega))
-  have node:=congruent d le_rfl
-  refine ⟨d,db,first,node,?_⟩
-  by_contra! small
-  obtain ⟨l,lo,dvd,div⟩:=cover d db notOne small
-  have tpos : 0<t (N+d):=by
-    apply Nat.pos_of_ne_zero
-    intro z
-    have nxt : v (N+d+1)+1=v (N+d):=by simpa only [z,pow_zero,one_mul] using edge (N+d)
-    have inc : v (N+d)<v (N+d+1):=asc (by omega)
-    omega
-  have base : 1<2^(t (N+d)):=one_lt_pow₀ (by decide : 1<(2:ℕ)) tpos.ne'
-  have powOne : 2^(t (N+d)) ≡ 1 [MOD l]:=((Nat.modEq_iff_dvd' base.le).mpr div).symm
-  have vOne : v (N+d) ≡ 1 [MOD l]:=node.of_dvd dvd
-  have prod : v (N+d+1)+1 ≡ 0+1 [MOD l]:=by
-    rw [edge]
-    simpa only [one_mul,Nat.zero_add] using powOne.mul vOne
-  have ld : l∣v (N+d+1):=Nat.dvd_iff_mod_eq_zero.mpr (by
-    rw [←Nat.zero_mod l]
-    exact Nat.ModEq.add_right_cancel' 1 prod)
-  have val:=(Nat.dvd_prime (prime (N+d+1))).mp ld
-  have smaller:=Nat.le_of_dvd (by omega : 0<2^t (N+d)-1) div
-  have head:=big (N+d)
-  have next:=edge (N+d)
-  have mulge : 2^t (N+d)*2≤2^t (N+d)*v (N+d):=Nat.mul_le_mul_left _ (by omega)
-  omega
-
-/- A prime ray in the stable first phase needs a jump of at least nine after
-any vertex that is one modulo 31. Divisibility of p-1 by 217 forces at
-least thirteen, using in addition the factor 7 of 2^9-1. -/
 set_option maxHeartbeats 1300000 in
-theorem first_phase_jumps {v t : ℕ→ℕ} (big : ∀i,2<v i) (prime : ∀i,(v i).Prime)
-    (asc : StrictMono v) (edge : ∀i,v (i+1)+1=2^(t i)*v i) (N : ℕ)
-    (digits : ∀d,t (N+d)%4=1) :
-    (v N ≡ 1 [MOD 31] → ∃d<v N,(∀k<d,t (N+k)=1) ∧ v (N+d) ≡ 1 [MOD 31] ∧ 9≤t (N+d)) ∧
-    (v N ≡ 1 [MOD 217] → ∃d<v N,(∀k<d,t (N+k)=1) ∧ v (N+d) ≡ 1 [MOD 217] ∧ 13≤t (N+d)):=by
-  constructor
-  · intro base
-    apply residue_one_jump big prime asc edge N 31 8 base
-    intro d _ nonone small
-    have digit:=digits d
-    have eq : t (N+d)=5:=by omega
-    exact ⟨31,by decide,dvd_refl _,by rw [eq];decide⟩
-  · intro base
-    apply residue_one_jump big prime asc edge N 217 12 base
-    intro d _ nonone small
-    have digit:=digits d
-    have eq : t (N+d)=5 ∨ t (N+d)=9:=by omega
-    rcases eq with eq|eq
-    · exact ⟨31,by decide,by decide,by rw [eq];decide⟩
-    · exact ⟨7,by decide,by decide,by rw [eq];decide⟩
 
 end OMA.Weight257Frontier
 
@@ -5935,16 +5454,6 @@ theorem bound_of_phase_unary (V : Finset ℕ) (H C : ℕ) :
 /- Under the literal 991 hypotheses it suffices to bound the count of the
 specified Mersenne and same-residue pure vertices, above any fixed cutoff H. -/
 set_option maxHeartbeats 2200000 in
-theorem phase_unary_iff (V : Finset ℕ) (H : ℕ) :
-    (∃A:ℕ,∀a U,Source991 V a U → a≤A) ↔
-      ∃C:ℕ,∀a U,Source991 V a U → (phaseUnary H U).card ≤ C:=by
-  constructor
-  · intro yes
-    obtain ⟨C,cap⟩:=(high32_iff V H).mp yes
-    exact ⟨C,fun a U src=>(card_le_card (filter_subset _ _)).trans (cap a U src)⟩
-  · rintro ⟨C,cap⟩
-    obtain ⟨A,bound⟩:=bound_of_phase_unary V H C
-    exact ⟨A,fun a U src=>bound a U src (cap a U src)⟩
 
 end OMA.Weight257Frontier
 

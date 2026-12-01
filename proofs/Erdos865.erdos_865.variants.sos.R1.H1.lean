@@ -373,19 +373,7 @@ theorem collisions_mono {m : ℕ} {B C : Finset ℕ} (h : B ⊆ C) :
     collisions m B ⊆ collisions m C :=
   Finset.inter_subset_inter (lowSums_mono h) (highSums_mono h)
 
-theorem mem_lowSums_lt {m : ℕ} {B : Finset ℕ} {v : ℕ} (hv : v ∈ lowSums m B) : v < m := by
-  unfold lowSums at hv;
-  grind
 
-theorem mem_highSums_lt {m : ℕ} (hm : 2 ≤ m) {B : Finset ℕ} (hB : FoldedOK m B) {v : ℕ}
-    (hv : v ∈ highSums m B) : v < m := by
-  obtain ⟨ p, hp, rfl ⟩ := Finset.mem_image.mp hv;
-  rw [ tsub_lt_iff_left ] <;> linarith [ Finset.mem_filter.mp hp, hB.1 p.1 ( Finset.mem_product.mp ( Finset.mem_filter.mp hp |>.1 ) |>.1 ), hB.1 p.2 ( Finset.mem_product.mp ( Finset.mem_filter.mp hp |>.1 ) |>.2 ) ]
-
-/-
-After deleting the minimum `α`, the value `α + β` is no longer a low pair sum, because
-every remaining pair of distinct elements has both entries `≥ β > α`, so sum `> α + β`.
--/
 theorem sum_not_lowSums_erase {m : ℕ} {S : Finset ℕ} {α β : ℕ} (hαβ : α < β)
     (hmin2 : ∀ x ∈ S, x ≠ α → β ≤ x) : α + β ∉ lowSums m (S.erase α) := by
   simp [lowSums];
@@ -420,49 +408,8 @@ theorem foldedOK_reflB {m : ℕ} (hm : 2 ≤ m) {B : Finset ℕ} (hB : FoldedOK 
         exact Nat.mod_eq_of_lt ( hB.1 z hz |>.2 );
       exact ⟨ by aesop_cat, fun _ => h_eq.symm ▸ hz ⟩
 
-theorem lowSums_reflB {m : ℕ} (hm : 2 ≤ m) {B : Finset ℕ} (hB : FoldedOK m B) :
-    lowSums m (reflB m B) = (highSums m B).image (fun v : ℕ => m - v) := by
-  ext z;
-  constructor;
-  · unfold lowSums highSums;
-    simp +zetaDelta at *;
-    rintro x y hx hy hxy hxy' rfl; rcases Finset.mem_image.mp hx with ⟨ a, ha, rfl ⟩ ; rcases Finset.mem_image.mp hy with ⟨ b, hb, rfl ⟩ ; use a, b; simp_all +decide ;
-    have := hB.1 a ha; have := hB.1 b hb; omega;
-  · simp +zetaDelta at *;
-    rintro x hx rfl;
-    unfold highSums lowSums reflB at *;
-    simp +zetaDelta at *;
-    obtain ⟨ a, b, ⟨ ⟨ ha, hb ⟩, hab, h ⟩, rfl ⟩ := hx; use a, b; simp_all +decide [ Nat.sub_sub, add_comm ] ;
-    have := hB.1 a ha; have := hB.1 b hb; omega;
 
-theorem highSums_reflB {m : ℕ} (hm : 2 ≤ m) {B : Finset ℕ} :
-    highSums m (reflB m B) = (lowSums m B).image (fun v : ℕ => m - v) := by
-  ext z;
-  simp [highSums, lowSums, reflB];
-  constructor <;> intro h; all_goals grind
 
-theorem collisions_reflB_card {m : ℕ} (hm : 2 ≤ m) {B : Finset ℕ} (hB : FoldedOK m B) :
-    (collisions m (reflB m B)).card = (collisions m B).card := by
-  -- By definition of `collisions`, we know that `collisions m (reflB m B) = coll highSums m B ∩ lowSums m B|
-  have h_collisions_refl : collisions m (reflB m B) = ((highSums m B) ∩ (lowSums m B)).image (fun v => m - v) := by
-    -- (proof rewritten for the pinned Mathlib)
-    rw [collisions, lowSums_reflB hm hB, highSums_reflB hm, Finset.image_inter_of_injOn]
-    intro x hx y hy hxy
-    have hxm : x < m := by
-      rcases hx with h | h
-      · exact mem_highSums_lt hm hB (Finset.mem_coe.mp h)
-      · exact mem_lowSums_lt (Finset.mem_coe.mp h)
-    have hym : y < m := by
-      rcases hy with h | h
-      · exact mem_highSums_lt hm hB (Finset.mem_coe.mp h)
-      · exact mem_lowSums_lt (Finset.mem_coe.mp h)
-    simp only at hxy
-    omega
-  rw [ h_collisions_refl, collisions ];
-  rw [ Finset.inter_comm, Finset.card_image_of_injOn ];
-  exact fun x hx y hy hxy => by rw [ tsub_right_inj ] at hxy <;> linarith [ mem_lowSums_lt ( Finset.mem_of_mem_inter_left hx ), mem_highSums_lt hm hB ( Finset.mem_of_mem_inter_right hy ) ] ;
-
-/- ### The core inductive step -/
 
 theorem core_step {m : ℕ} (hm : 2 ≤ m) {S : Finset ℕ} (hS : FoldedOK m S) {α β : ℕ}
     (hα : α ∈ S) (hβ : β ∈ S) (hαβ : α < β) (hmin : ∀ x ∈ S, α ≤ x)
@@ -644,17 +591,6 @@ theorem card_A_bound {A : Finset ℕ} {N : ℕ} (hsub : A ⊆ Finset.Icc 1 N) (h
   refine le_trans ( Finset.card_le_card h_subset ) ?_;
   refine' le_trans ( Finset.card_union_le _ _ ) ( add_le_add ( le_trans ( Finset.card_union_le _ _ ) ( add_le_add ( le_trans ( Finset.card_union_le _ _ ) ( add_le_add ( Finset.card_le_card ( Finset.Subset.refl _ ) ) ( Finset.card_image_le ) ) ) ( Finset.card_insert_le _ _ ) ) ) ( by simp +arith +decide [ Nat.card_Icc ] ) )
 
-/-
-The open interval `(p, q)` contains no element of `A`.
--/
-theorem gap_empty {A : Finset ℕ} {H p q : ℕ} (hqlo : H ≤ q)
-    (hqmin : ∀ a ∈ A, H ≤ a → q ≤ a) (hpmax : ∀ a ∈ A, a ≤ H → a ≤ p) :
-    ∀ a ∈ A, ¬ (p < a ∧ a < q) := by
-  grind +qlia
-
-/-
-Case 1 interval `I = (max(p, N-h), h)` is contained in `E \ C(B_h)` for `h = q`.
--/
 theorem case1_I_sub {A : Finset ℕ} {H p q : ℕ} (hqlo : H ≤ q)
     (hqmin : ∀ a ∈ A, H ≤ a → q ≤ a) (hpmax : ∀ a ∈ A, a ≤ H → a ≤ p) :
     Finset.Ico (max p (2 * H - q) + 1) q ⊆
@@ -679,20 +615,6 @@ theorem even_bound_case1 {H p q : ℕ} {A : Finset ℕ} (hsub : A ⊆ Finset.Icc
   have hcount := card_A_bound hsub q; simp_all +decide [ Nat.card_Ico ] ;
   omega
 
-/-
-In case 2 (`h = p`), the folded coordinate set avoids `[1, q-p-1]`, since for
-`1 ≤ r < q - p` the partner `p + r` lies in the empty gap `(p, q)`.
--/
-theorem case2_Bset_disjoint {A : Finset ℕ} {H p q : ℕ}
-    (hqmin : ∀ a ∈ A, H ≤ a → q ≤ a) (hpmax : ∀ a ∈ A, a ≤ H → a ≤ p) :
-    Bset A (2 * H) p ∩ Finset.Ico 1 (q - p) = ∅ := by
-  simp +decide [ Bset, Yset ];
-  grind +splitIndPred
-
-/-
-Case 2 interval `I = [1, t] \ A` (with `t = q - p - 1`) is contained in `E \ C(B_p)`,
-provided `q - p ≤ p` (so the interval sits below the pivot).
--/
 theorem case2_I_sub {A : Finset ℕ} {H p q : ℕ} (hple : q - p ≤ p)
     (hqmin : ∀ a ∈ A, H ≤ a → q ≤ a) (hpmax : ∀ a ∈ A, a ≤ H → a ≤ p) :
     Finset.Ico 1 (q - p) \ A ⊆ Eset A (2 * H) p \ collisions p (Bset A (2 * H) p) := by
