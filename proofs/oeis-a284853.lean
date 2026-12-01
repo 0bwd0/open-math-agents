@@ -69,7 +69,6 @@ theorem inv_thm (τ : ℕ → List ℕ) (p0 p1 μ : ℝ) (hτ : ∀ x, G p0 p1 (
     rw [e1, h3, G_append, G_flatMap τ p0 p1 μ hτ]
     exact hstep x q h2 _ this
 
-
 -- structural facts about W k = F^[k] s0
 theorem flatMap_len (τ : ℕ → List ℕ) (h2 : ∀ x, 2 ≤ (τ x).length) (w : List ℕ) :
     2 * w.length ≤ (w.flatMap τ).length := by
@@ -136,7 +135,6 @@ theorem G_eq (p0 p1 r : ℝ) (b : ℕ) (hb : b ≤ 1) (hw0 : wt p0 p1 0 = (if b 
     · have h' : ¬ y = b := fun e => h e.symm
       simp [h, h']; ring
 
-
 theorem cnt_take (L : List ℕ) (b : ℕ) (t : ℕ) (ht : t ≤ L.length) :
     Nat.count (fun i => 1 ≤ i ∧ L.getD (i - 1) 0 = b) (t + 1) = (L.take t).count b := by
   induction t with
@@ -181,7 +179,6 @@ theorem count_prefix (τ : ℕ → List ℕ) (s0 : List ℕ) (hpre : s0 <+: s0.f
   rw [e]
   have := cnt_take (W m) b (m - 1) (by omega)
   rwa [show m - 1 + 1 = m by omega] at this
-
 
 theorem final (τ : ℕ → List ℕ) (s0 : List ℕ) (hpre : s0 <+: s0.flatMap τ) (hs0 : 1 ≤ s0.length)
     (h2 : ∀ x, 2 ≤ (τ x).length) (hl : ∀ x, ∀ y ∈ τ x, y ≤ 1) (hx0 : ∀ y ∈ s0, y ≤ 1)
@@ -251,27 +248,6 @@ theorem final (τ : ℕ → List ℕ) (s0 : List ℕ) (hpre : s0 <+: s0.flatMap 
   · rw [pid m hp.1, hc]
     push_cast [Nat.cast_sub hn]
     ring
-
-
-theorem tend_of_near (a : ℕ → ℕ) (r K : ℝ) (h : ∀ n : ℕ, 1 ≤ n → |(n : ℝ) * r - (a n : ℝ)| ≤ K) :
-    Filter.Tendsto (fun n : ℕ => (a n : ℝ) / n) Filter.atTop (nhds r) := by
-  have h1 : Filter.Tendsto (fun n : ℕ => r - K / n) Filter.atTop (nhds r) := by
-    simpa using (tendsto_const_nhds (x := r)).sub (tendsto_const_div_atTop_nhds_zero_nat K)
-  have h2 : Filter.Tendsto (fun n : ℕ => r + K / n) Filter.atTop (nhds r) := by
-    simpa using (tendsto_const_nhds (x := r)).add (tendsto_const_div_atTop_nhds_zero_nat K)
-  apply tendsto_of_tendsto_of_tendsto_of_le_of_le' h1 h2
-  · filter_upwards [Filter.eventually_ge_atTop 1] with n hn
-    have hn' : (0:ℝ) < n := by exact_mod_cast hn
-    have := (abs_le.mp (h n hn)).2
-    rw [le_div_iff₀ hn']
-    have e : (r - K / n) * n = n * r - K := by field_simp
-    linarith
-  · filter_upwards [Filter.eventually_ge_atTop 1] with n hn
-    have hn' : (0:ℝ) < n := by exact_mod_cast hn
-    have := (abs_le.mp (h n hn)).1
-    rw [div_le_iff₀ hn']
-    have e : (r + K / n) * n = n * r + K := by field_simp
-    linarith
 
 end MG
 
