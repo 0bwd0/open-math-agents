@@ -6,28 +6,28 @@ import OMAStatements.S_oeis_a383580
 Zachary Barbanell asks whether four integer weights and n total signed
 uses can cover precisely the interval predicted by a polynomial maximum.
 
-For any r+s=n, the two weights r,r+1 cover all signed integers through
-r(r+1) in absolute value. Balanced division combines two such pairs into
-a four-weight construction. For the central split the construction has
-the full leading coefficient of the predicted range. Its shortfall from
-the prediction is at most (n+1)^3/4. A separate lattice count proves
-3 a(n) ≤ n^4+2n^3+5n^2+4n for any weights.
+Let r=n-m, d=2r+1, B=2r(r+1)+1 and c=(m+1)B-d. The explicit weights
+1,d,c,c+B cover every integer from zero to P(n,m)=m(c+B)+rd. This
+proves the full conjectured lower bound and discharges H1 unconditionally.
+For the central split the same four weights cannot represent P(n,m)+1.
+The open upper bound H2 ranges over every choice of four integer weights.
 
-We evaluate the polynomial maximum exactly at floor(n/2) for every
-positive n. The two residual questions ask for coverage of the interval
-above the certified construction and for a universal obstruction at the
-predicted endpoint plus one. Neither exact inequality is assumed in
-the construction, polynomial optimization or universal volume bound.
+The covering proof encodes low digits (x,y) in the radius-r diamond
+and sweeps the high layers h=z+w. Cost equals |x|+|y|+max(|h|,|2w-h|).
+At the edge, moving to the next layer can require a one-modulus repair.
+The final layer covers the endpoint. The earlier balanced construction,
+optimization of the polynomial, and universal volume bound are retained.
 
 Source: Zachary Barbanell, OEIS A383580. Registered by Sudharsan
 Rajendiran. Prior reduction PR #136552 separates even and odd budgets.
+Credit @CubeJerry for the d,B parameterization of the proposed weights in the desk notes.
 -/
 
 namespace SignedWeights
 
 /-- Balanced division gives each integer in the product interval a low digit
 and a high digit with the two prescribed symmetric bounds. -/
-theorem balanced_digits {R S t : ℤ} (hR : 0 ≤ R) (hS : 0 ≤ S)
+theorem balanced_digits {R S t : ℤ} (hR : 0 ≤ R) (_hS : 0 ≤ S)
     (ht : |t| ≤ R + (2*R+1)*S) :
     ∃ q u : ℤ, |q| ≤ S ∧ |u| ≤ R ∧ t = (2*R+1)*q+u := by
   let d := 2*R+1
@@ -93,75 +93,6 @@ end SignedWeights
 
 namespace SignedWeights
 
-/-- Signed sums for a list of weights and a fixed total budget. In the
-nonzero branches j is the budget remaining after the first coefficient. -/
-private def reached : List ℤ → ℕ → Finset ℤ
-  | [], _ => {0}
-  | i::is,n => reached is n ∪ (Finset.range n).biUnion (fun j =>
-      ((reached is j).image (fun v => (↑(n-j):ℤ)*i+v)) ∪
-      ((reached is j).image (fun v => -(↑(n-j):ℤ)*i+v)))
-private def capacity : ℕ → ℕ → ℕ
-  | 0,_ => 1
-  | k+1,n => capacity k n + 2*∑ j ∈ Finset.range n, capacity k j
-
-theorem coefficient_mem (i : ℤ) (is : List ℤ) (n : ℕ) (c v : ℤ)
-    (h : |c| ≤ n) (H : v ∈ reached is (n-c.natAbs)) : c*i+v ∈ reached (i::is) n := by
-  have A : (c.natAbs:ℤ)=|c| := Int.natCast_natAbs _
-  by_cases zero : c=0
-  · subst c; simpa [reached] using (Or.inl (by simpa using H) : v∈reached is n ∨ _)
-  · apply Finset.mem_union.mpr; right; apply Finset.mem_biUnion.mpr
-    refine ⟨n-c.natAbs,Finset.mem_range.mpr (by omega),?_⟩
-    have eq : (↑(n-(n-c.natAbs)):ℤ)=|c| := by omega
-    apply Finset.mem_union.mpr
-    rcases le_total 0 c with pos|neg
-    · left; apply Finset.mem_image.mpr; exact ⟨v,H,by rw [eq,abs_of_nonneg pos]⟩
-    · right; apply Finset.mem_image.mpr; exact ⟨v,H,by rw [eq,abs_of_nonpos neg,neg_neg]⟩
-
-theorem count_bound (is : List ℤ) (n : ℕ) : (reached is n).card ≤ capacity is.length n := by
-  induction is generalizing n with
-  | nil => simp [reached,capacity]
-  | cons i is ih =>
-    simp only [reached,List.length_cons,capacity]
-    apply (Finset.card_union_le _ _).trans
-    apply Nat.add_le_add (ih n)
-    apply (Finset.card_biUnion_le).trans
-    rw [Finset.mul_sum]
-    apply Finset.sum_le_sum; intro j _
-    apply (Finset.card_union_le _ _).trans
-    rw [two_mul]
-    exact Nat.add_le_add (Finset.card_image_le.trans (ih j)) (Finset.card_image_le.trans (ih j))
-
-private theorem cap_step (k n : ℕ) : capacity (k+1) (n+1) + capacity k n =
-    capacity (k+1) n + capacity k (n+1) + 2*capacity k n := by
-  simp only [capacity,Finset.sum_range_succ]; omega
-
-theorem ball_one (n : ℕ) : capacity 1 n = 2*n+1 := by
-  simp [capacity, Nat.add_comm]
-
-theorem ball_two (n : ℕ) : capacity 2 n = 2*n^2+2*n+1 := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    have H := cap_step 1 n
-    simp only [ball_one,Nat.reduceAdd] at H
-    rw [ih] at H; nlinarith
-
-theorem ball_three (n : ℕ) : 3*capacity 3 n = 4*n^3+6*n^2+8*n+3 := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    have H := cap_step 2 n
-    simp only [ball_two,Nat.reduceAdd] at H; nlinarith
-
-theorem ball_four (n : ℕ) : 3*capacity 4 n = 2*n^4+4*n^3+10*n^2+8*n+3 := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    have H := cap_step 3 n
-    norm_num only at H
-    have L := ball_three n
-    have R := ball_three (n+1)
-    nlinarith
 
 end SignedWeights
 
@@ -238,48 +169,138 @@ end SignedWeights
 namespace SignedWeights
 open OMA.S_oeis_a383580
 
-private theorem quad_mem {n : ℕ} {i j k l x y z w : ℤ} (H : |x|+|y|+|z|+|w| ≤ n) :
-    x*i+y*j+z*k+w*l ∈ reached [i,j,k,l] n := by
-  have X := Int.natCast_natAbs x
-  have Y := Int.natCast_natAbs y
-  have Z := Int.natCast_natAbs z
-  have W := Int.natCast_natAbs w
-  have xx := abs_nonneg x
-  have yy := abs_nonneg y
-  have zz := abs_nonneg z
-  have ww := abs_nonneg w
-  rw [show x*i+y*j+z*k+w*l=x*i+(y*j+(z*k+(w*l+0))) by ring]
-  apply coefficient_mem _ _ _ _ _ (by omega)
-  apply coefficient_mem _ _ _ _ _ (by omega)
-  apply coefficient_mem _ _ _ _ _ (by omega)
-  apply coefficient_mem _ _ _ _ _ (by omega)
-  simp [reached]
+private theorem interval_capacity (reached : List ℤ → ℕ → Finset ℤ) (capacity : ℕ → ℕ → ℕ)
+    (empty : ∀ n, reached [] n = {0})
+    (cons : ∀ i is n, reached (i::is) n = reached is n ∪ (Finset.range n).biUnion (fun j =>
+      ((reached is j).image (fun v => (↑(n-j):ℤ)*i+v)) ∪
+      ((reached is j).image (fun v => -(↑(n-j):ℤ)*i+v))))
+    (zero : ∀ n, capacity 0 n=1)
+    (succ : ∀ k n, capacity (k+1) n=capacity k n + 2*∑ j ∈ Finset.range n, capacity k j) {N T : ℕ} (mem : T ∈ S N) :
+    2*T+1 ≤ capacity 4 N := by
+  have coefficient_mem (i : ℤ) (is : List ℤ) (n : ℕ) (c v : ℤ)
+      (h : |c| ≤ n) (H : v ∈ reached is (n-c.natAbs)) : c*i+v ∈ reached (i::is) n := by
+    have A : (c.natAbs:ℤ)=|c| := Int.natCast_natAbs _
+    by_cases zero : c=0
+    · subst c; simpa [cons,empty] using (Or.inl (by simpa using H) : v∈reached is n ∨ _)
+    · rw [cons]; apply Finset.mem_union.mpr; right; apply Finset.mem_biUnion.mpr
+      refine ⟨n-c.natAbs,Finset.mem_range.mpr (by omega),?_⟩
+      have eq : (↑(n-(n-c.natAbs)):ℤ)=|c| := by omega
+      apply Finset.mem_union.mpr
+      rcases le_total 0 c with pos|neg
+      · left; apply Finset.mem_image.mpr; exact ⟨v,H,by rw [eq,abs_of_nonneg pos]⟩
+      · right; apply Finset.mem_image.mpr; exact ⟨v,H,by rw [eq,abs_of_nonpos neg,neg_neg]⟩
 
-theorem member_capacity {n t : ℕ} (ht : t ∈ S n) : 2*t+1 ≤ capacity 4 n := by
-  obtain ⟨i,j,k,l,H⟩ := ht
-  let J := Finset.Icc (-(t:ℤ)) (t:ℤ)
-  have subset : J ⊆ reached [i,j,k,l] n := by
-    intro u hu
-    obtain ⟨low,high⟩ := Finset.mem_Icc.mp hu
-    have A : (u.natAbs:ℤ)=|u| := Int.natCast_natAbs _
-    have ab : |u| ≤ (t:ℤ) := abs_le.mpr ⟨low,high⟩
-    have B : u.natAbs ≤ t := by omega
-    obtain ⟨x,y,z,w,E,L⟩ := H u.natAbs B
-    rcases le_total 0 u with pos|neg
-    · rw [abs_of_nonneg pos] at A
-      rw [A] at E
-      exact E ▸ quad_mem L
-    · rw [abs_of_nonpos neg] at A
-      have eu : (-x)*i+(-y)*j+(-z)*k+(-w)*l=u := by rw [A] at E;linear_combination -E
-      rw [←eu]
-      apply quad_mem; simpa using L
-  have bound := (Finset.card_le_card subset).trans (count_bound [i,j,k,l] n)
-  have C : J.card=2*t+1 := by dsimp [J];rw [Int.card_Icc]; omega
-  simpa only [C,List.length_cons,List.length_nil] using bound
+  have count_bound (is : List ℤ) (n : ℕ) : (reached is n).card ≤ capacity is.length n := by
+    induction is generalizing n with
+    | nil => simp [empty,zero]
+    | cons i is ih =>
+      simp only [cons,List.length_cons,succ]
+      apply (Finset.card_union_le _ _).trans
+      apply Nat.add_le_add (ih n)
+      apply (Finset.card_biUnion_le).trans
+      rw [Finset.mul_sum]
+      apply Finset.sum_le_sum; intro j _
+      apply (Finset.card_union_le _ _).trans
+      rw [two_mul]
+      exact Nat.add_le_add (Finset.card_image_le.trans (ih j)) (Finset.card_image_le.trans (ih j))
+
+  have quad_mem {n : ℕ} {i j k l x y z w : ℤ} (H : |x|+|y|+|z|+|w| ≤ n) :
+      x*i+y*j+z*k+w*l ∈ reached [i,j,k,l] n := by
+    have X := Int.natCast_natAbs x
+    have Y := Int.natCast_natAbs y
+    have Z := Int.natCast_natAbs z
+    have W := Int.natCast_natAbs w
+    have xx := abs_nonneg x
+    have yy := abs_nonneg y
+    have zz := abs_nonneg z
+    have ww := abs_nonneg w
+    rw [show x*i+y*j+z*k+w*l=x*i+(y*j+(z*k+(w*l+0))) by ring]
+    apply coefficient_mem _ _ _ _ _ (by omega)
+    apply coefficient_mem _ _ _ _ _ (by omega)
+    apply coefficient_mem _ _ _ _ _ (by omega)
+    apply coefficient_mem _ _ _ _ _ (by omega)
+    simp [empty]
+
+  have member_capacity {n t : ℕ} (ht : t ∈ S n) : 2*t+1 ≤ capacity 4 n := by
+    obtain ⟨i,j,k,l,H⟩ := ht
+    let J := Finset.Icc (-(t:ℤ)) (t:ℤ)
+    have subset : J ⊆ reached [i,j,k,l] n := by
+      intro u hu
+      obtain ⟨low,high⟩ := Finset.mem_Icc.mp hu
+      have A : (u.natAbs:ℤ)=|u| := Int.natCast_natAbs _
+      have ab : |u| ≤ (t:ℤ) := abs_le.mpr ⟨low,high⟩
+      have B : u.natAbs ≤ t := by omega
+      obtain ⟨x,y,z,w,E,L⟩ := H u.natAbs B
+      rcases le_total 0 u with pos|neg
+      · rw [abs_of_nonneg pos] at A
+        rw [A] at E
+        exact E ▸ quad_mem L
+      · rw [abs_of_nonpos neg] at A
+        have eu : (-x)*i+(-y)*j+(-z)*k+(-w)*l=u := by rw [A] at E;linear_combination -E
+        rw [←eu]
+        apply quad_mem; simpa using L
+    have bound := (Finset.card_le_card subset).trans (count_bound [i,j,k,l] n)
+    have C : J.card=2*t+1 := by dsimp [J];rw [Int.card_Icc]; omega
+    simpa only [C,List.length_cons,List.length_nil] using bound
+  exact member_capacity mem
+
+private theorem volume_polynomial (capacity : ℕ → ℕ → ℕ)
+    (zero : ∀ n, capacity 0 n=1)
+    (succ : ∀ k n, capacity (k+1) n=capacity k n + 2*∑ j ∈ Finset.range n, capacity k j)
+    (N : ℕ) : 3*capacity 4 N = 2*N^4+4*N^3+10*N^2+8*N+3 := by
+  have cap_step (k n : ℕ) : capacity (k+1) (n+1) + capacity k n =
+      capacity (k+1) n + capacity k (n+1) + 2*capacity k n := by
+    simp only [succ,Finset.sum_range_succ]; omega
+
+  have ball_one (n : ℕ) : capacity 1 n = 2*n+1 := by
+    simp [succ,zero,Nat.add_comm]
+
+  have ball_two (n : ℕ) : capacity 2 n = 2*n^2+2*n+1 := by
+    induction n with
+    | zero => norm_num [succ,zero]
+    | succ n ih =>
+      have H := cap_step 1 n
+      simp only [ball_one,Nat.reduceAdd] at H
+      rw [ih] at H; nlinarith
+
+  have ball_three (n : ℕ) : 3*capacity 3 n = 4*n^3+6*n^2+8*n+3 := by
+    induction n with
+    | zero => norm_num [succ,zero]
+    | succ n ih =>
+      have H := cap_step 2 n
+      simp only [ball_two,Nat.reduceAdd] at H; nlinarith
+
+  have ball_four (n : ℕ) : 3*capacity 4 n = 2*n^4+4*n^3+10*n^2+8*n+3 := by
+    induction n with
+    | zero => norm_num [succ,zero]
+    | succ n ih =>
+      have H := cap_step 3 n
+      norm_num only at H
+      have L := ball_three n
+      have R := ball_three (n+1)
+      nlinarith
+
+  exact ball_four N
+
+/-- Counting the signed coefficient vectors bounds every covered interval. -/
+theorem interval_volume {N T : ℕ} (mem : T ∈ S N) :
+    3*T ≤ N^4+2*N^3+5*N^2+4*N := by
+  let reached : List ℤ → ℕ → Finset ℤ := List.rec
+    (motive := fun _ => ℕ → Finset ℤ) (fun _ => {0}) (fun i _ f n =>
+      f n ∪ (Finset.range n).biUnion (fun j =>
+        ((f j).image (fun v => (↑(n-j):ℤ)*i+v)) ∪
+        ((f j).image (fun v => -(↑(n-j):ℤ)*i+v))))
+  let capacity : ℕ → ℕ → ℕ := Nat.rec (motive := fun _ => ℕ → ℕ) (fun _ => 1)
+    (fun _ f n => f n + 2*∑ j ∈ Finset.range n, f j)
+  have H := interval_capacity reached capacity (fun _ => rfl) (fun _ _ _ => rfl)
+    (fun _ => rfl) (fun _ _ => rfl) mem
+  have K := volume_polynomial capacity (fun _ => rfl) (fun _ _ => rfl) N
+  omega
 
 theorem bounded (n : ℕ) : BddAbove (S n) := by
-  refine ⟨capacity 4 n,fun m h => ?_⟩
-  have L := member_capacity h;omega
+  refine ⟨n^4+2*n^3+5*n^2+4*n,fun m h => ?_⟩
+  have L := interval_volume h
+  omega
 
 theorem attained (n : ℕ) : a n ∈ S n := by
   apply Nat.sSup_mem _ (bounded n)
@@ -289,14 +310,9 @@ theorem attained (n : ℕ) : a n ∈ S n := by
 /-- Counting the radius-n four-dimensional integer ball bounds every choice
 of four weights. Both signs of every represented integer must fit. -/
 theorem universal_upper (n : ℕ) :
-    3*a n ≤ n^4+2*n^3+5*n^2+4*n := by
-  have B := member_capacity (attained n)
-  have C := ball_four n
-  omega
+    3*a n ≤ n^4+2*n^3+5*n^2+4*n := interval_volume (attained n)
 
-private def lower (r s : ℕ) : ℕ := r*(r+1)+(2*(r*(r+1))+1)*(s*(s+1))
-
-theorem member_lower (r s : ℕ) : lower r s ∈ S (r+s) := by
+theorem member_lower (r s : ℕ) : (r*(r+1)+(2*(r*(r+1))+1)*(s*(s+1))) ∈ S (r+s) := by
   let q : ℤ := 2*((r:ℤ)*(r+1))+1
   refine ⟨r,(r:ℤ)+1,q*s,q*((s:ℤ)+1),?_⟩
   intro m hm
@@ -305,10 +321,10 @@ theorem member_lower (r s : ℕ) : lower r s ∈ S (r+s) := by
   obtain ⟨x,y,z,w,E,L⟩ := four_weights (r:=(r:ℤ)) (s:=(s:ℤ)) (by positivity) (by positivity) h
   exact ⟨x,y,z,w,E,by exact_mod_cast L⟩
 
-theorem construction (r s : ℕ) : lower r s ≤ a (r+s) := le_csSup (bounded _) (member_lower r s)
+theorem construction (r s : ℕ) : (r*(r+1)+(2*(r*(r+1))+1)*(s*(s+1))) ≤ a (r+s) := le_csSup (bounded _) (member_lower r s)
 
 theorem exact_deficit (r s : ℕ) : P ((r:ℤ)+s) s =
-    (lower r s : ℤ)+(r:ℤ)^2*(2*s+1) := by unfold P lower;push_cast;ring
+    ((r*(r+1)+(2*(r*(r+1))+1)*(s*(s+1))) : ℤ)+(r:ℤ)^2*(2*s+1) := by unfold P;ring
 
 end SignedWeights
 
@@ -323,9 +339,9 @@ theorem quartic_lower (n : ℕ) : n^4 ≤ 8*a n := by
   have E : n=2*k ∨ n=2*k+1 := by dsimp [k];omega
   rcases E with e|e
   · rw [e,show 2*k/2=k by omega,show 2*k-k=k by omega]
-    unfold lower; nlinarith only [Nat.zero_le (k^3),Nat.zero_le (k^2),Nat.zero_le k]
+    nlinarith only [Nat.zero_le (k^3),Nat.zero_le (k^2),Nat.zero_le k]
   · rw [e,show (2*k+1)/2=k by omega,show 2*k+1-k=k+1 by omega]
-    unfold lower; nlinarith only [Nat.zero_le (k^3),Nat.zero_le (k^2),Nat.zero_le k]
+    nlinarith only [Nat.zero_le (k^3),Nat.zero_le (k^2),Nat.zero_le k]
 
 /-- The explicit construction covers the predicted number up to an additive
 error of at most a quarter of (n+1)^3. -/
@@ -339,7 +355,7 @@ theorem predicted_gap (n : ℕ) (hn : 0 < n) :
   rw [e] at L
   have E : (r:ℤ)+s=n := by exact_mod_cast e
   rw [E] at D
-  have NatD : (P n s).toNat = lower r s+r^2*(2*s+1) := by
+  have NatD : (P n s).toNat = (r*(r+1)+(2*(r*(r+1))+1)*(s*(s+1)))+r^2*(2*s+1) := by
     rw [D];norm_cast
   have b1 : 2*r≤n+1 := by dsimp [r]; omega
   have b2 : 2*s+1≤n+1 := by dsimp [s];omega
@@ -363,6 +379,387 @@ theorem relative_bound (n : ℕ) (hn : 0 < n) :
   have low := quartic_lower n
   change n*p ≤ _
   nlinarith
+
+end SignedWeights
+
+namespace SignedWeights
+/-- Advancing by one keeps the signed low digit in its radius-r diamond.
+A boundary crossing changes the quotient by one in either direction. -/
+private theorem advance_unit {r x y : ℤ} (_R : 0 ≤ r) (cost : |x|+|y| ≤ r) :
+    ∃ X Y q : ℤ, |X|+|Y| ≤ r ∧
+      x+1+(2*r+1)*y = X+(2*r+1)*Y+(2*r*(r+1)+1)*q := by
+  by_cases stay : |x+1|+|y| ≤ r
+  · exact ⟨x+1,y,0,stay,by ring⟩
+  have X : 0 ≤ x := by
+    by_contra! ne
+    rw [abs_of_nonpos (by omega : x+1 ≤ 0)] at stay
+    rw [abs_of_nonpos ne.le] at cost;omega
+  rcases le_or_gt 0 y with Y|Y
+  · rw [abs_of_nonneg X,abs_of_nonneg Y] at cost
+    rw [abs_of_nonneg (by omega : 0 ≤ x+1),abs_of_nonneg Y] at stay
+    refine ⟨x-r,y-r,1,?_,by ring⟩
+    rw [abs_of_nonpos (by omega : x-r ≤ 0),abs_of_nonpos (by omega : y-r ≤ 0)];omega
+  · rw [abs_of_nonneg X,abs_of_nonpos Y.le] at cost
+    rw [abs_of_nonneg (by omega : 0 ≤ x+1),abs_of_nonpos Y.le] at stay
+    refine ⟨x+1-r,y+r+1,-1,?_,by ring⟩
+    rw [abs_of_nonpos (by omega : x+1-r ≤ 0),abs_of_nonneg (by omega : 0 ≤ y+r+1)];omega
+
+private theorem initial_digit (r : ℤ) (R : 0 ≤ r) (t : ℕ) :
+    ∃ x y w : ℤ, |x|+|y| ≤ r ∧ (t:ℤ)=x+(2*r+1)*y+(2*r*(r+1)+1)*w := by
+  induction t with
+  | zero => exact ⟨0,0,0,by simpa using R,by simp⟩
+  | succ t ih =>
+    obtain ⟨x,y,w,L,E⟩ := ih
+    obtain ⟨X,Y,q,small,H⟩ := advance_unit R L
+    refine ⟨X,Y,w+q,small,?_⟩
+    push_cast
+    linarith only [E,H,show (2*r*(r+1)+1)*(w+q)=(2*r*(r+1)+1)*w+(2*r*(r+1)+1)*q by ring]
+
+/-- At the upper boundary a step in the second low coordinate wraps by
+exactly one full modulus. -/
+private theorem wrap_up {r x y : ℤ} (_R : 0 ≤ r) (cost : |x|+|y| ≤ r)
+    (outside : r < |x|+|y+1|) :
+    ∃ X Y : ℤ, |X|+|Y| ≤ r ∧
+      x+(2*r+1)*(y+1)=X+(2*r+1)*Y+(2*r*(r+1)+1) := by
+  have Y : 0 ≤ y := by
+    by_contra! ne
+    rw [abs_of_nonpos (by omega : y+1 ≤ 0)] at outside
+    rw [abs_of_nonpos ne.le] at cost;omega
+  rw [abs_of_nonneg Y] at cost
+  rw [abs_of_nonneg (by omega : 0 ≤ y+1)] at outside
+  rcases le_or_gt x 0 with X|X
+  · rw [abs_of_nonpos X] at cost outside
+    refine ⟨x+r,y-r,?_,by ring⟩
+    rw [abs_of_nonneg (by omega : 0 ≤ x+r),abs_of_nonpos (by omega : y-r ≤ 0)];omega
+  · rw [abs_of_nonneg X.le] at cost outside
+    refine ⟨x-r-1,y+1-r,?_,by ring⟩
+    rw [abs_of_nonpos (by omega : x-r-1 ≤ 0),abs_of_nonpos (by omega : y+1-r ≤ 0)];omega
+
+/-- A boundary digit in the lower half can be lifted by one modulus at
+the cost of a single extra use. -/
+private theorem lift_bottom {r x y : ℤ} (edge : |x|+|y|=r) (Y : y<0) :
+    ∃ X Y : ℤ, |X|+|Y| ≤ r+1 ∧
+      X+(2*r+1)*Y=x+(2*r+1)*y+(2*r*(r+1)+1) := by
+  rw [abs_of_nonpos Y.le] at edge
+  rcases le_or_gt 0 x with X|X
+  · rw [abs_of_nonneg X] at edge
+    refine ⟨x-r,y+r+1,?_,by ring⟩
+    rw [abs_of_nonpos (by omega : x-r ≤ 0),abs_of_nonneg (by omega : 0 ≤ y+r+1)];omega
+  · rw [abs_of_nonpos X.le] at edge
+    refine ⟨x+r+1,y+r,?_,by ring⟩
+    rw [abs_of_nonneg (by omega : 0 ≤ x+r+1),abs_of_nonneg (by omega : 0 ≤ y+r)];omega
+
+private theorem lower_top {r x y : ℤ} (edge : |x|+|y|=r) (Y : 0<y) :
+    ∃ X Y : ℤ, |X|+|Y| ≤ r+1 ∧
+      X+(2*r+1)*Y=x+(2*r+1)*y-(2*r*(r+1)+1) := by
+  obtain ⟨u,v,L,E⟩ := lift_bottom (x:=-x) (y:=-y) (by simpa) (by omega)
+  exact ⟨-u,-v,by simpa using L,by linarith only [E]⟩
+end SignedWeights
+
+namespace SignedWeights
+
+/-- Barbanell's proposed quadruple covers its full proposed interval.
+The low digits move in a diamond of radius r. Consecutive layers of high
+digits overlap after a one-modulus correction at the lower or upper edge. -/
+theorem proposed_weights_cover (r m : ℤ) (hr : 1 ≤ r) (hm : 0 ≤ m) (t : ℕ) :
+    let d := 2*r+1
+    let b := 2*r*(r+1)+1
+    let c := (m+1)*b-d
+    (t:ℤ) ≤ m*(c+b)+r*d →
+    ∃ x y z w : ℤ, x+d*y+c*z+(c+b)*w=t ∧ |x|+|y|+|z|+|w| ≤ r+m := by
+  dsimp only
+  intro limit
+  let d := 2*r+1
+  let b := 2*r*(r+1)+1
+  let c := (m+1)*b-d
+  let n := r+m
+  let Rep := fun (h w x y : ℤ) => (t:ℤ)=x+d*y+c*h+b*w
+  change (t:ℤ) ≤ m*(c+b)+r*d at limit
+  change ∃ x y z w : ℤ, x+d*y+c*z+(c+b)*w=t ∧ |x|+|y|+|z|+|w| ≤ n
+  by_contra none
+  have D : 1 ≤ d := by dsimp [d];omega
+  have B : 0<b := by dsimp [b];positivity
+  have modgap : r*d+r+1=b := by dsimp [b,d];ring
+  have norm (x y : ℤ) (L : |x|+|y| ≤ r) : |x+d*y| ≤ r*d := calc
+    _ ≤ |x|+|d*y| := abs_add_le ..
+    _ = |x|+d*|y| := by rw [abs_mul,abs_of_nonneg (by omega : 0 ≤ d)]
+    _ ≤ (|x|+|y|)*d := by nlinarith only [mul_nonneg (sub_nonneg.mpr D) (abs_nonneg x)]
+    _ ≤ _ := mul_le_mul_of_nonneg_right L (by omega)
+  have fail {h w x y : ℤ} (E : Rep h w x y) (h0 : 0 ≤ h) (hc : |x|+|y|+h ≤ n)
+      (lo : -(n-(|x|+|y|)) ≤ 2*w-h) (hi : 2*w-h ≤ n-(|x|+|y|)) : False := by
+    apply none
+    refine ⟨x,y,h-w,w,?_,?_⟩
+    · dsimp [Rep] at E;linarith only [E,show c*(h-w)+(c+b)*w=c*h+b*w by ring]
+    · rcases le_total 0 (h-w) with A|A <;> rcases le_total 0 w with Z|Z
+      · rw [abs_of_nonneg A,abs_of_nonneg Z];omega
+      · rw [abs_of_nonneg A,abs_of_nonpos Z];omega
+      · rw [abs_of_nonpos A,abs_of_nonneg Z];omega
+      · rw [abs_of_nonpos A,abs_of_nonpos Z];omega
+  have sweep (i : ℕ) (im : (i:ℤ) ≤ m) : ∃ x y w : ℤ,
+      |x|+|y| ≤ r ∧ Rep i w x y ∧ n-(|x|+|y|)<2*w-i := by
+    induction i with
+    | zero =>
+      obtain ⟨x,y,w,L,E⟩ := initial_digit r (by omega) t
+      have e : Rep 0 w x y := by simpa [Rep,d,b] using E
+      have W : 0 ≤ w := by
+        by_contra! neg
+        have H := mul_le_mul_of_nonneg_left (show w ≤ -1 by omega) B.le
+        have U := (abs_le.mp (norm x y L)).2
+        change (t:ℤ)=x+d*y+b*w at E
+        have T : 0 ≤ (t:ℤ) := by positivity
+        linarith only [E,U,H,T,modgap,hr]
+      refine ⟨x,y,w,L,e,?_⟩
+      by_contra! below
+      exact fail e (by norm_num) (by dsimp [n];omega) (by dsimp [n];omega) (by simpa using below)
+    | succ i ih =>
+      let h : ℤ := i
+      have I : (i.succ:ℤ)=h+1 := by simp [h]
+      have hm' : h < m := by omega
+      have h0 : 0 ≤ h := by dsimp [h];positivity
+      obtain ⟨x,y,w,L,E,U⟩ := ih (by omega)
+      change Rep h w x y at E
+      change n-(|x|+|y|)<2*w-h at U
+      rw [I]
+      have step {X Y : ℤ} (q : ℤ) (K : x+d*(y+1)=X+d*Y+b*q) :
+          Rep (h+1) (w-(m+1)+q) X Y := by
+        dsimp [Rep,c] at E ⊢;nlinarith only [E,K]
+      by_cases stay : |x|+|y+1| ≤ r
+      · let W := w-(m+1)
+        have F : Rep (h+1) W x (y+1) := by simpa [W] using (step (X:=x) (Y:=y+1) 0 (by ring))
+        have lo : -(n-(|x|+|y+1|)) ≤ 2*W-(h+1) := by
+          by_contra! below
+          rcases le_or_gt 0 y with yp|ym
+          · have ya := abs_of_nonneg yp
+            have yb := abs_of_nonneg (show 0 ≤ y+1 by omega)
+            have edge : |x|+|y+1|=r := by dsimp [W,n] at *;omega
+            have tip : 2*W-(h+1) = -(m+1) := by dsimp [W,n] at *;omega
+            have room : h+1 ≤ m-1 := by omega
+            obtain ⟨X,Y,Cst,K⟩ := lower_top edge (by omega)
+            have corr : Rep (h+1) (W+1) X Y := by
+              change X+d*Y=x+d*(y+1)-b at K
+              dsimp [Rep] at F ⊢;nlinarith only [F,K]
+            exact fail corr (by omega) (by dsimp [n];omega) (by dsimp [n];omega) (by dsimp [n];omega)
+          · have ya := abs_of_nonpos ym.le
+            have yb := abs_of_nonpos (show y+1 ≤ 0 by omega)
+            have edge : |x|+|y|=r := by dsimp [W,n] at *;omega
+            have tip : 2*w-h = m+1 := by dsimp [W,n] at *;omega
+            obtain ⟨X,Y,Cst,K⟩ := lift_bottom edge ym
+            have corr : Rep h (w-1) X Y := by
+              change X+d*Y=x+d*y+b at K
+              dsimp [Rep] at E ⊢;nlinarith only [E,K]
+            exact fail corr h0 (by dsimp [n];omega) (by dsimp [n];omega) (by dsimp [n];omega)
+        refine ⟨x,y+1,W,stay,F,?_⟩
+        by_contra! hi
+        exact fail F (by omega) (by dsimp [n];omega) lo hi
+      · obtain ⟨X,Y,S,K⟩ := wrap_up (by omega : 0 ≤ r) L (by omega)
+        let W := w-(m+1)+1
+        have F : Rep (h+1) W X Y := step 1 (by simpa [d,b] using K)
+        refine ⟨X,Y,W,S,F,?_⟩
+        by_contra! hi
+        exact fail F (by omega) (by dsimp [n];omega) (by dsimp [n,W] at *;omega) hi
+  have NatM := Int.toNat_of_nonneg hm
+  obtain ⟨x,y,w,L,E,U⟩ := sweep m.toNat (by omega)
+  rw [NatM] at E U
+  have low := abs_le.mp (norm x y L)
+  have W : w=m+1 := by
+    have above : m+1 ≤ w := by dsimp [n] at U;omega
+    by_contra! diff
+    have H := mul_le_mul_of_nonneg_left (show m+2 ≤ w by omega) B.le
+    dsimp [Rep] at E
+    nlinarith only [E,limit,low.1,H,modgap,hr]
+  subst w
+  have bound : x+d*y ≤ -(r+1) := by dsimp [Rep] at E;nlinarith only [E,limit,modgap]
+  have neg : y<0 := by
+    by_contra! yp
+    have Y := mul_nonneg (show 0 ≤ d by omega) yp
+    have A := neg_abs_le x
+    have Z := abs_nonneg y
+    linarith only [L,bound,Y,A,Z]
+  have sa := abs_of_nonpos neg.le
+  have sb := abs_of_nonpos (show y+1 ≤ 0 by omega)
+  have last : Rep (m+1) 0 x (y+1) := by dsimp [Rep,c] at *;nlinarith only [E]
+  exact fail last (by omega) (by dsimp [n];omega) (by dsimp [n];omega) (by dsimp [n];omega)
+
+end SignedWeights
+
+namespace SignedWeights
+
+/-- The residue r+1 modulo 2r(r+1)+1 has distance r from zero when each
+move has size 1 or 2r+1. The point (0,-r) realizes that distance. -/
+private theorem residue_edge {r x y q : ℤ} (hr : 1 ≤ r)
+    (eq : x+(2*r+1)*y = r+1+(2*r*(r+1)+1)*q) : r ≤ |x|+|y| := by
+  by_contra! small
+  let b := 2*r*(r+1)+1
+  let d := 2*r+1
+  change x+d*y = r+1+b*q at eq
+  have D : 1 ≤ d := by dsimp [d];omega
+  have B : 0 < b := by dsimp [b];nlinarith
+  have maxval : |x+d*y| ≤ d*(r-1) := calc
+    _ ≤ |x|+|d*y| := abs_add_le .. 
+    _ = |x|+d*|y| := by rw [abs_mul,abs_of_nonneg (by omega : 0 ≤ d)]
+    _ ≤ d*(|x|+|y|) := by nlinarith only [mul_nonneg (sub_nonneg.mpr D) (abs_nonneg x)]
+    _ ≤ _ := mul_le_mul_of_nonneg_left (by omega) (by omega)
+  obtain ⟨lo,hi⟩ := abs_le.mp maxval
+  have narrow : q=0 := by
+    by_contra! wrong
+    rcases lt_or_gt_of_ne wrong with neg|pos
+    · have H := mul_le_mul_of_nonneg_left (show q ≤ -1 by omega) B.le
+      dsimp [b,d] at *;nlinarith
+    · have H := mul_le_mul_of_nonneg_left (show 1 ≤ q by omega) B.le
+      dsimp [b,d] at *;nlinarith
+  rw [narrow,mul_zero,add_zero] at eq
+  have ab := abs_le.mp (show |x| ≤ r-1 by have := abs_nonneg y;omega)
+  rcases le_or_gt y 0 with neg|pos
+  · have h := mul_nonpos_of_nonneg_of_nonpos (by omega : 0 ≤ d) neg
+    omega
+  · have h := mul_le_mul_of_nonneg_left (show 1 ≤ y by omega) (show 0 ≤ d by omega)
+    dsimp [d] at *;omega
+
+/-- The proposed weights miss the integer immediately above Barbanell's
+polynomial. This is an obstruction for this quadruple at every central split. -/
+theorem proposed_weights_miss {r m x y z w : ℤ} (hr : 2 ≤ r) (hm : 0 ≤ m)
+    (close : r ≤ m+1) (budget : |x|+|y|+|z|+|w| ≤ r+m) :
+    let d := 2*r+1
+    let b := 2*r*(r+1)+1
+    let c := (m+1)*b-d
+    x+d*y+c*z+(c+b)*w ≠ m*(c+b)+r*d+1 := by
+  dsimp only
+  let d := 2*r+1
+  let b := 2*r*(r+1)+1
+  let c := (m+1)*b-d
+  let h := z+w
+  intro eq
+  change x+d*y+c*z+(c+b)*w = m*(c+b)+r*d+1 at eq
+  have rep : x+d*y+c*h+b*w = m*(c+b)+r*d+1 := by dsimp [h];nlinarith only [eq]
+  have D : 1 ≤ d := by dsimp [d];omega
+  have B : 0 < b := by dsimp [b];positivity
+  have DB : 2*d ≤ b := by dsimp [b,d];nlinarith [mul_nonneg (by omega : 0 ≤ r) (by omega : 0 ≤ r-2)]
+  have C : 0 < c := by
+    have l := mul_le_mul_of_nonneg_right (show (1:ℤ) ≤ m + 1 by omega) B.le
+    dsimp [c];linarith
+  have high : h ≤ |z|+|w| := add_le_add (le_abs_self _) (le_abs_self _)
+  have low : x+d*y ≤ d*(|x|+|y|) := by
+    have Y := mul_le_mul_of_nonneg_left (le_abs_self y) (by omega : 0 ≤ d)
+    nlinarith only [Y,le_abs_self x,mul_nonneg (sub_nonneg.mpr D) (abs_nonneg x)]
+  rcases lt_trichotomy h m with below|same|above
+  · have V : 2*w ≤ h+|z|+|w| := by
+      dsimp [h];linarith [neg_abs_le z,le_abs_self w]
+    have L := mul_le_mul_of_nonneg_right DB (by positivity : 0 ≤ |x|+|y|)
+    have W := mul_le_mul_of_nonneg_left V B.le
+    have Tot := mul_le_mul_of_nonneg_left budget B.le
+    have cap := mul_le_mul_of_nonneg_left (show h ≤ m-1 by omega) (show 0 ≤ 2*c+b by omega)
+    have R := mul_le_mul_of_nonneg_right close B.le
+    have M := mul_nonneg (show 0 ≤ m by omega) B.le
+    have RD := mul_nonneg (show 0 ≤ r-1 by omega) (show 0 ≤ d by omega)
+    dsimp [c] at *
+    nlinarith only [rep,low,L,W,Tot,cap,R,M,RD,B,DB]
+  · rw [same] at rep
+    by_cases under : w ≤ m
+    · have save : |x|+|y| ≤ r := by omega
+      have U := mul_le_mul_of_nonneg_left under B.le
+      have V := mul_le_mul_of_nonneg_left save (show 0 ≤ d by omega)
+      nlinarith only [rep,U,V,low]
+    · have cost : m+2 ≤ |z|+|w| := by
+        dsimp [h] at same;linarith [neg_abs_le z,le_abs_self w,show m+1 ≤ w by omega]
+      have E : x+d*(y+1)=r+1+b*(m-w+1) := by
+        dsimp [b,d] at *;nlinarith only [rep]
+      have need := residue_edge (x:=x) (y:=y+1) (q:=m-w+1) (by omega : 1 ≤ r) E
+      have triangle := abs_add_le y (1:ℤ)
+      norm_num at triangle;omega
+  · let t := h-m-1
+    have T : 0 ≤ t := by dsimp [t];omega
+    have E : x+d*(y-t)=r+1+b*(m-w+1-(m+1)*(h-m)) := by
+      dsimp [t,c,b,d] at *;nlinarith only [rep]
+    have need := residue_edge (x:=x) (y:=y-t) (q:=m-w+1-(m+1)*(h-m)) (by omega : 1 ≤ r) E
+    have tr := abs_sub_le y 0 t
+    simp only [sub_zero,zero_sub,abs_neg,abs_of_nonneg T] at tr
+    dsimp [t] at *;omega
+
+end SignedWeights
+
+namespace SignedWeights
+open OMA.S_oeis_a383580
+
+/-- Barbanell's quartic is the endpoint m times the largest weight plus
+r times the second smallest weight. -/
+theorem endpoint_formula (r m : ℤ) :
+    P (r+m) m = m*((m+2)*(2*r*(r+1)+1)-(2*r+1))+r*(2*r+1) := by
+  unfold P
+  ring
+
+/-- A single explicit quadruple realizes the polynomial at every split
+with positive low radius, including the central maximizer. -/
+theorem polynomial_attainable (r m : ℕ) (hr : 0<r) :
+    (P ((r:ℤ)+m) m).toNat ∈ S (r+m) := by
+  let d := 2*(r:ℤ)+1
+  let b := 2*(r:ℤ)*(r+1)+1
+  let c := ((m:ℤ)+1)*b-d
+  have gap : 0 < b-d := by dsimp [b,d];nlinarith [sq_pos_of_pos (show (0:ℤ)<r by exact_mod_cast hr)]
+  have B : 0 < b := by dsimp [b];positivity
+  have D : 0 < d := by dsimp [d];positivity
+  have C : 0 ≤ c := by
+    have K := mul_nonneg (show (0:ℤ) ≤ m by positivity) B.le
+    dsimp [c];nlinarith only [K,gap]
+  have form : P ((r:ℤ)+m) m = (m:ℤ)*(c+b)+(r:ℤ)*d := by
+    rw [endpoint_formula];dsimp [c,b,d];ring
+  have pos : 0 ≤ (m:ℤ)*(c+b)+(r:ℤ)*d := by positivity
+  refine ⟨1,d,c,c+b,?_⟩
+  intro t ht
+  have limit : (t:ℤ) ≤ (m:ℤ)*(c+b)+(r:ℤ)*d := by
+    apply (show (t:ℤ) ≤ ((P ((r:ℤ)+m) m).toNat:ℤ) by exact_mod_cast ht).trans
+    rw [form,Int.toNat_of_nonneg pos]
+  obtain ⟨x,y,z,w,E,L⟩ := proposed_weights_cover (r:ℤ) (m:ℤ) (by exact_mod_cast hr) (by positivity) t limit
+  refine ⟨x,y,z,w,?_,by exact_mod_cast L⟩
+  change x+d*y+c*z+(c+b)*w=t at E
+  linarith only [E,show x*1+y*d+z*c+w*(c+b)=x+d*y+c*z+(c+b)*w by ring]
+
+/-- The full polynomial lower bound, uniformly in the catalogue budget. -/
+theorem predicted_lower (n : ℕ) (hn : 0<n) :
+    (Finset.range n).sup (fun m => (P n m).toNat) ≤ a n := by
+  rw [optimal_polynomial n hn]
+  let m := n/2
+  let r := n-m
+  have eq : r+m=n := by dsimp [r,m];omega
+  have H := polynomial_attainable r m (by dsimp [r,m];omega)
+  have E : (r:ℤ)+m=n := by exact_mod_cast eq
+  rw [E,eq] at H
+  exact le_csSup (bounded _) H
+
+/-- For the central split in each catalogue budget, these same four
+weights attain the predicted endpoint and miss its successor. -/
+theorem exact_central_quadruple (n : ℕ) (hn : 3<n) :
+    let m : ℤ := (n/2:ℕ)
+    let r : ℤ := (n:ℤ)-m
+    let d := 2*r+1
+    let b := 2*r*(r+1)+1
+    let c := (m+1)*b-d
+    (∀ t : ℕ, (t:ℤ) ≤ P n m → ∃ x y z w : ℤ,
+      x+d*y+c*z+(c+b)*w=t ∧ |x|+|y|+|z|+|w| ≤ n) ∧
+    (∀ x y z w : ℤ, |x|+|y|+|z|+|w| ≤ n →
+      x+d*y+c*z+(c+b)*w ≠ P n m+1) := by
+  let m : ℤ := (n/2:ℕ)
+  let r : ℤ := (n:ℤ)-m
+  let d := 2*r+1
+  let b := 2*r*(r+1)+1
+  let c := (m+1)*b-d
+  have E : r+m=n := by dsimp [r];ring
+  have hR : 2 ≤ r := by dsimp [r,m];omega
+  have hM : 0 ≤ m := by dsimp [m];positivity
+  have near : r ≤ m+1 := by dsimp [r,m];omega
+  have form : P n m=m*(c+b)+r*d := by
+    calc
+      _ = P (r+m) m := by rw [E]
+      _ = _ := by rw [endpoint_formula];dsimp [c,d,b];ring
+  constructor
+  · intro t ht
+    change (t:ℤ) ≤ P n m at ht
+    rw [form] at ht
+    obtain ⟨x,y,z,w,V,L⟩ := proposed_weights_cover r m (by omega) hM t ht
+    exact ⟨x,y,z,w,V,E ▸ L⟩
+  · intro x y z w lim
+    change x+d*y+c*z+(c+b)*w ≠ P n m + 1
+    rw [form]
+    exact proposed_weights_miss hR hM near (E.symm ▸ lim)
 
 end SignedWeights
 
@@ -390,6 +787,13 @@ def H1 : Prop := ∀ n t : ℕ, 3 < n →
 /-- Every quadruple has a missing positive integer by the predicted endpoint plus one. -/
 def H2 : Prop := ∀ n : ℕ, 3 < n → (P n (n/2 : ℕ)).toNat+1 ∉ S n
 
+/-- The explicit witnesses discharge the construction hypothesis. -/
+theorem lower_half_proved : H1 := by
+  intro n t hn _ ht
+  have B := SignedWeights.predicted_lower n (by omega)
+  rw [SignedWeights.optimal_polynomial n (by omega)] at B
+  exact downwards (SignedWeights.attained n) (ht.trans B)
+
 theorem necessary (A : type_of% @OMA.S_oeis_a383580.main) : H1 ∧ H2 := by
   constructor
   · intro n t hn _ h
@@ -406,10 +810,14 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a383580.main := by
   let r := n-n/2
   let s := n/2
   have sum : r+s=n := by dsimp [r,s];omega
-  by_cases done : e ≤ lower r s
+  by_cases done : e ≤ (r*(r+1)+(2*(r*(r+1))+1)*(s*(s+1)))
   · have L := construction r s
     rw [sum] at L
     exact done.trans L
-  · exact le_csSup (bounded n) (first n e hn (by change lower r s < e;omega) le_rfl)
+  · exact le_csSup (bounded n) (first n e hn (by change (r*(r+1)+(2*(r*(r+1))+1)*(s*(s+1))) < e;omega) le_rfl)
+
+/-- Exactly the universal upper bound remains. -/
+theorem remaining_upper_iff : H2 ↔ type_of% @OMA.S_oeis_a383580.main :=
+  ⟨main lower_half_proved, fun claim => (necessary claim).2⟩
 
 end OMA.R_oeis_a383580_R2
