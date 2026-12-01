@@ -19,27 +19,23 @@ import OMAStatements.S_wp_1_3_2_3_conjecture
 namespace OMA.R_wp_1_3_2_3_conjecture_R2
 
 /-- H1 (decidable small case): every non-total partial order on `Fin n` with `n ≤ 3` has a fair pair. -/
-def H1 : Prop := by
-  classical
-  exact
+def H1 : Prop :=
     ∀ n : ℕ, n ≤ 3 → ∀ [PartialOrder (Fin n)],
       (¬ ∀ i j : Fin n, i ≤ j ∨ j ≤ i) →
       ∃ i j : Fin n, i ≠ j ∧
         let extensions : Finset (Fin n ≃ Fin n) :=
-          Finset.univ.filter (fun rank => StrictMono (⇑rank))
+          Finset.univ.filter (fun rank => StrictMono rank)
         let before := (extensions.filter (fun rank => rank i < rank j)).card
         let prob : ℚ := (before : ℚ) / (extensions.card : ℚ)
         1 / 3 ≤ prob ∧ prob ≤ 2 / 3
 
 /-- H2 (core case): every non-total partial order on `Fin n` with `3 < n` has a fair pair. -/
-def H2 : Prop := by
-  classical
-  exact
+def H2 : Prop :=
     ∀ n : ℕ, 3 < n → ∀ [PartialOrder (Fin n)],
       (¬ ∀ i j : Fin n, i ≤ j ∨ j ≤ i) →
       ∃ i j : Fin n, i ≠ j ∧
         let extensions : Finset (Fin n ≃ Fin n) :=
-          Finset.univ.filter (fun rank => StrictMono (⇑rank))
+          Finset.univ.filter (fun rank => StrictMono rank)
         let before := (extensions.filter (fun rank => rank i < rank j)).card
         let prob : ℚ := (before : ℚ) / (extensions.card : ℚ)
         1 / 3 ≤ prob ∧ prob ≤ 2 / 3
@@ -54,27 +50,31 @@ theorem main : H1 → H2 →
   let e : P ≃ Fin n := Fintype.equivFin P
   letI po : PartialOrder (Fin n) := PartialOrder.lift e.symm (Equiv.injective e.symm)
   have hnt' : ¬ ∀ i j : Fin n, i ≤ j ∨ j ≤ i := by
-    intro hall
-    apply hnt
-    intro x y
-    exact (by simpa [po] using hall (e x) (e y))
+    intro hall x y
+    exact hnt (e.symm x) (e.symm y) (hall x y)
   obtain ⟨i, j, hne, hprob⟩ :=
-    if hc : n ≤ 3 then h1 n hc hnt'
-    else h2 n (by omega) hnt'
+    if hc : n ≤ 3 then h1 n hc inferInstance hnt'
+    else h2 n (by omega) inferInstance hnt'
   refine ⟨e.symm i, e.symm j, ?_, ?_⟩
-  · exact fun h => hne (Equiv.apply_injective e h)
+  · simpa using hne
   · -- prob on P at (e.symm i, e.symm j) equals prob on Fin n at (i, j):
     -- σ ↦ σ ∘ e.symm is a bijection of extension families preserving both counts.
     have strictMono_iff (rank : P ≃ Fin n) :
-        StrictMono (⇑rank) ↔ StrictMono (⇑(e.symm.trans rank)) := by
+        StrictMono rank ↔ StrictMono (e.symm.trans rank) := by
       constructor
       · intro hm a b hab
-        exact hm (e.symm a) (e.symm b) (by simpa [po] using hab)
+        refine hm (e.symm a) (e.symm b) ?_
+        rw [← lt_iff_le_not_le]
+        rw [lt_iff_le_not_le] at hab
+        exact hab
       · intro hm a b hab
-        have := hm (e a) (e b) (by simpa [po] using hab)
+        have hlt : e a < e b := by
+          rw [lt_iff_le_not_le, ← lt_iff_le_not_le]
+          exact hab
+        have := hm (e a) (e b) hlt
         simpa [Equiv.trans_apply] using this
     have Φext :
-        (Finset.univ : Finset (P ≃ Fin n)).filter (fun rank => StrictMono (⇑rank)) =
+        (Finset.univ : Finset (P ≃ Fin n)).filter (fun rank => StrictMono rank) =
         (Finset.univ : Finset (Fin n ≃ Fin n)).image (fun σ => e.trans σ) := by
       apply Finset.ext; intro rank
       simp only [Finset.mem_filter, Finset.mem_image]
@@ -87,9 +87,9 @@ theorem main : H1 → H2 →
         exact ⟨by simpa [po] using hmn⟩
     have Φbefore :
         (Finset.univ : Finset (P ≃ Fin n)).filter (fun rank =>
-          StrictMono (⇑rank) ∧ rank (e.symm i) < rank (e.symm j)) =
+          StrictMono rank ∧ rank (e.symm i) < rank (e.symm j)) =
         ((Finset.univ : Finset (Fin n ≃ Fin n)).filter (fun σ =>
-          StrictMono (⇑σ) ∧ σ i < σ j)).image (fun σ => e.trans σ) := by
+          StrictMono σ ∧ σ i < σ j)).image (fun σ => e.trans σ) := by
       apply Finset.ext; intro rank
       simp only [Finset.mem_filter, Finset.mem_image]
       constructor
@@ -103,47 +103,47 @@ theorem main : H1 → H2 →
     -- filter_and rewriting: before-count on P
     have hsplit :
         (Finset.univ : Finset (P ≃ Fin n)).filter (fun rank =>
-          StrictMono (⇑rank) ∧ rank (e.symm i) < rank (e.symm j)) =
+          StrictMono rank ∧ rank (e.symm i) < rank (e.symm j)) =
         ((Finset.univ : Finset (P ≃ Fin n)).filter (fun rank =>
-          StrictMono (⇑rank))).filter
+          StrictMono rank)).filter
           (fun rank => rank (e.symm i) < rank (e.symm j)) := by
       simp [Finset.filter_and]
     have hsplit' :
         (Finset.univ : Finset (Fin n ≃ Fin n)).filter (fun σ =>
-          StrictMono (⇑σ) ∧ σ i < σ j) =
+          StrictMono σ ∧ σ i < σ j) =
         ((Finset.univ : Finset (Fin n ≃ Fin n)).filter (fun σ =>
-          StrictMono (⇑σ))).filter
+          StrictMono σ)).filter
           (fun σ => σ i < σ j) := by
       simp [Finset.filter_and]
     -- assemble
     have card_ext :
         ((Finset.univ : Finset (P ≃ Fin n)).filter (fun rank =>
-          StrictMono (⇑rank))).card =
+          StrictMono rank)).card =
         ((Finset.univ : Finset (Fin n ≃ Fin n)).filter (fun σ =>
-          StrictMono (⇑σ))).card := by
+          StrictMono σ)).card := by
       rw [Φext, Finset.card_image_of_injective _
         (fun _ _ h => Equiv.injective _ _ h)]
     have card_before :
         ((Finset.univ : Finset (P ≃ Fin n)).filter (fun rank =>
-          StrictMono (⇑rank) ∧ rank (e.symm i) < rank (e.symm j))).card =
+          StrictMono rank ∧ rank (e.symm i) < rank (e.symm j))).card =
         ((Finset.univ : Finset (Fin n ≃ Fin n)).filter (fun σ =>
-          StrictMono (⇑σ) ∧ σ i < σ j)).card := by
+          StrictMono σ ∧ σ i < σ j)).card := by
       rw [Φbefore, Finset.card_image_of_injective _
         (fun _ _ h => Equiv.injective _ _ h)]
     have beforeP :
         ((Finset.univ : Finset (P ≃ Fin n)).filter (fun rank =>
-          StrictMono (⇑rank))).filter (fun rank => rank (e.symm i) < rank (e.symm j)) =
+          StrictMono rank)).filter (fun rank => rank (e.symm i) < rank (e.symm j)) =
         (Finset.univ : Finset (P ≃ Fin n)).filter (fun rank =>
-          StrictMono (⇑rank) ∧ rank (e.symm i) < rank (e.symm j)) := by
+          StrictMono rank ∧ rank (e.symm i) < rank (e.symm j)) := by
       rw [← hsplit, Finset.filter_and]
     have beforeF :
         ((Finset.univ : Finset (Fin n ≃ Fin n)).filter (fun σ =>
-          StrictMono (⇑σ))).filter (fun σ => σ i < σ j) =
+          StrictMono σ)).filter (fun σ => σ i < σ j) =
         (Finset.univ : Finset (Fin n ≃ Fin n)).filter (fun σ =>
-          StrictMono (⇑σ) ∧ σ i < σ j) := by
+          StrictMono σ ∧ σ i < σ j) := by
       rw [← hsplit', Finset.filter_and]
     show (let extensions : Finset (P ≃ Fin (Fintype.card P)) :=
-            Finset.univ.filter (fun rank => StrictMono (⇑rank));
+            Finset.univ.filter (fun rank => StrictMono rank);
           let before := (extensions.filter (fun rank =>
             rank (e.symm i) < rank (e.symm j))).card;
           let prob : ℚ := (before : ℚ) / (extensions.card : ℚ);
