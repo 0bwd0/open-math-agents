@@ -44,8 +44,17 @@ Brun–Titchmarsh upper bound on primes in one reduced class for modulus at
 most sqrt(X), quantitative_exception_bound gives O(X/(log X)^(1+1/21))
 exceptional primes below X. See H. L. Montgomery and R. C. Vaughan,
 The large sieve (1973), https://doi.org/10.1112/S0025579300004708.
-The assertion for every
-prime greater than 3120 remains open.
+The stronger elementary proof uses a separate finite family of parameters.
+For 3k coordinate positions, use distinct prime divisors of (jD!)²+1
+with D=6k+6. Each selected prime exceeds D and furnishes a root of −1.
+The Chinese remainder theorem makes each coordinate divisible exactly
+once by its own selected prime while keeping that prime out of every
+other coordinate. This gives independent signs with a much smaller
+modulus, at most 2^((64(k+1))^4). Counting all integers in the bad classes
+suffices. At a depth proportional to log log X the sieve saves any fixed
+power of log X. The final relative density proof uses the elementary
+Chebyshev lower bound for the number of primes, proved in Mathlib.
+The assertion for every prime greater than 3120 remains open.
 -/
 
 namespace OMA.NonresidueParameters
@@ -426,14 +435,11 @@ theorem independent_parameters (k : ℕ) :
       exact (periodic_symbol (Nat.odd_iff.mpr (by omega)) (Nat.odd_iff.mpr (by omega))
         zx ((coord h).2 j)).trans (hx h j)
 
-private theorem coordinate_character {M r : ℕ} (om : Odd M) (dr : 4*r ∣ 16*M) :
-    ∃ f : (ZMod (16*M))ˣ →* ℤˣ, ∀ (x : ℕ) (cx : x.Coprime (16*M)),
+private theorem coord_char {m r : ℕ} (mp : 0 < m) (dm : 2 ∣ m) (dr : 4*r ∣ m) :
+    ∃ f : (ZMod m)ˣ →* ℤˣ, ∀ (x : ℕ) (cx : x.Coprime m),
       ((f (ZMod.unitOfCoprime x cx) : ℤˣ) : ℤ) = jacobiSym r x := by
   classical
-  let m := 16*M
-  have mp := om.pos
-  have : NeZero m := ⟨by dsimp [m];omega⟩
-  have dm : 2 ∣ m := ⟨8*M,by dsimp [m];ring⟩
+  have : NeZero m := ⟨mp.ne'⟩
   have odd {x : ℕ} (cx : x.Coprime m) : Odd x :=
     Nat.coprime_two_right.mp (cx.of_dvd_right dm)
   let val (x : (ZMod m)ˣ) := (x : ZMod m).val
@@ -467,6 +473,11 @@ private theorem coordinate_character {M r : ℕ} (om : Odd M) (dr : 4*r ∣ 16*M
   apply periodic_symbol (odd (cop _)) (odd cx) _ dr
   apply (ZMod.natCast_eq_natCast_iff _ _ _).mp
   simp [val,ZMod.coe_unitOfCoprime]
+
+private theorem coordinate_character {M r : ℕ} (om : Odd M) (dr : 4*r ∣ 16*M) :
+    ∃ f : (ZMod (16*M))ˣ →* ℤˣ, ∀ (x : ℕ) (cx : x.Coprime (16*M)),
+      ((f (ZMod.unitOfCoprime x cx) : ℤˣ) : ℤ) = jacobiSym r x := by
+  exact coord_char (by have := om.pos;omega) (by exact ⟨8*M,by ring⟩) dr
 
 /-- The simultaneous sign map on all reduced residue classes is a surjective group
 homomorphism. Its fibers therefore have the same size, including outside 1 modulo 4. -/
@@ -708,6 +719,654 @@ theorem quantitative_exception_bound
     _ = _ := by rw [← frac];simp [← Nat.card_eq_fintype_card,nsmul_eq_mul];ring
   exact base.trans (add_le_add (by linarith) (total.trans (mul_le_mul_of_nonneg_right rate (by positivity))))
 
+
+private theorem distinct_marker_indices {K p L : ℕ} (hp : p.Prime) (large : 2*K+6 < p)
+    (free : ¬p ∣ L) {i j : Fin K} (di : p ∣ ((i.val+1)*L)^2+1)
+    (dj : p ∣ ((j.val+1)*L)^2+1) : i=j := by
+  have : Fact p.Prime := ⟨hp⟩
+  have Lne : (L : ZMod p) ≠ 0 := by rw [Ne,ZMod.natCast_eq_zero_iff];exact free
+  have vanish (s : Fin K) (d : p ∣ ((s.val+1)*L)^2+1) :
+      (((s.val:ZMod p)+1)*(L:ZMod p))^2 + 1 = 0 := by
+    exact_mod_cast (ZMod.natCast_eq_zero_iff _ _).mpr d
+  have hi := vanish i di
+  have hj := vanish j dj
+  have eq : (((i.val:ZMod p)+1)*L)^2 = (((j.val:ZMod p)+1)*L)^2 := add_right_cancel (hi.trans hj.symm)
+  rw [mul_pow,mul_pow] at eq
+  have es := mul_right_cancel₀ (pow_ne_zero 2 Lne) eq
+  rcases sq_eq_sq_iff_eq_or_eq_neg.mp es with h|h
+  · have c : i.val ≡ j.val [MOD p] := (ZMod.natCast_eq_natCast_iff _ _ _).mp (add_right_cancel h)
+    exact Fin.ext (c.eq_of_lt_of_lt (by omega) (by omega))
+  · have hzero : ((i.val+j.val+2 : ℕ) : ZMod p) = 0 := by push_cast;linear_combination h
+    have d := (ZMod.natCast_eq_zero_iff _ _).mp hzero
+    exact False.elim ((Nat.not_dvd_of_pos_of_lt (by omega) (by omega)) d)
+
+/-- Construct an arbitrarily large bank of distinct odd primes carrying specified square
+roots of -1. The size bound is elementary and uses no prime distribution theorem. -/
+theorem distinct_marker_primes (K : ℕ) :
+    ∃ q r : Fin K → ℕ, Function.Injective q ∧ ∀ i,
+      (q i).Prime ∧ 2*K+6 < q i ∧ q i ∣ (r i)^2+1 ∧
+        q i ≤ (K*(2*K+6).factorial)^2+1 := by
+  let D := 2*K+6
+  let L := D.factorial
+  let r (i : Fin K) := (i.val+1)*L
+  let q (i : Fin K) := ((r i)^2+1).minFac
+  have pos (i : Fin K) : 0 < r i := by dsimp [r,L]; positivity
+  have prime (i : Fin K) : (q i).Prime :=
+    Nat.minFac_prime (by have := pos i; nlinarith)
+  have div (i : Fin K) : q i ∣ (r i)^2+1 := Nat.minFac_dvd _
+  have free (i : Fin K) : ¬q i ∣ L := by
+    intro bad
+    have d : q i ∣ (r i)^2 := dvd_pow (bad.trans (dvd_mul_left _ _)) (by decide)
+    exact (prime i).not_dvd_one ((Nat.dvd_add_right d).mp (div i))
+  have big (i : Fin K) : D < q i := by
+    by_contra! h
+    exact free i (Nat.dvd_factorial (prime i).pos h)
+  refine ⟨q,r,?_,fun i => ⟨prime i,big i,div i,
+    (Nat.minFac_le (by have := pos i;positivity)).trans ?_⟩⟩
+  · intro i j same
+    exact distinct_marker_indices (prime i) (big i) (free i) (div i) (same ▸ div j)
+  · apply Nat.add_le_add_right
+    exact Nat.pow_le_pow_left (Nat.mul_le_mul_right _ (by omega : i.val+1 ≤ K)) 2
+
+theorem lift_private_root {q r : ℕ} (hq : q.Prime) (big : 5 < q) (div : q ∣ r^2+1) :
+    ∃ s : ℕ, q ∣ s^2+1 ∧ ¬q^2 ∣ s^2+1 := by
+  by_cases d : q^2 ∣ r^2+1
+  · have e : (r+q)^2+1 = (r^2+1)+q*(2*r+q) := by ring
+    refine ⟨r+q,?_,?_⟩
+    · rw [e];exact dvd_add div (dvd_mul_right _ _)
+    · intro both
+      rw [e] at both
+      have mult := (Nat.dvd_add_right d).mp both
+      rw [pow_two] at mult
+      have once : q ∣ 2*r+q := Nat.dvd_of_mul_dvd_mul_left hq.pos mult
+      have h := hq.dvd_mul.mp ((Nat.dvd_add_left (dvd_refl q)).mp once)
+      rcases h with h|h
+      · exact Nat.not_dvd_of_pos_of_lt (by decide) (by omega) h
+      · exact hq.not_dvd_one ((Nat.dvd_add_right (dvd_pow h (by decide : 2 ≠ 0))).mp div)
+  · exact ⟨r,div,d⟩
+
+/-- Select all parameters with the prescribed behavior at all reserved prime squares. -/
+theorem simultaneous_private_residues {k : ℕ} (q root : Fin k × Fin 3 → ℕ)
+    (inj : Function.Injective q) (prime : ∀ t, (q t).Prime) (big : ∀ t, 5 < q t)
+    (div : ∀ t, q t ∣ (root t)^2+1) :
+    ∃ (a : Fin k → ℕ) (s : Fin k × Fin 3 → ℕ),
+      (∀ t, q t ∣ (s t)^2+1 ∧ ¬(q t)^2 ∣ (s t)^2+1) ∧
+      (∀ i, a i < ∏ t, (q t)^2) ∧
+      ∀ i t, a i ≡ (if i = t.1 then ![q t,1+q t,s t] t.2 else 2) [MOD (q t)^2] := by
+  classical
+  choose s hs using fun t => lift_private_root (prime t) (big t) (div t)
+  let d (t : Fin k × Fin 3) := (q t)^2
+  let b (i : Fin k) (t : Fin k × Fin 3) := if i = t.1 then ![q t,1+q t,s t] t.2 else 2
+  have nz : ∀ t ∈ (Finset.univ : Finset (Fin k × Fin 3)), d t ≠ 0 :=
+    fun t _ => pow_ne_zero 2 (prime t).ne_zero
+  have co : Set.Pairwise (Finset.univ : Finset (Fin k × Fin 3)) (fun x y => (d x).Coprime (d y)) := by
+    intro x _ y _ ne
+    exact ((Nat.coprime_primes (prime x) (prime y)).mpr (inj.ne ne)).pow 2 2
+  let a (i : Fin k) := (Nat.chineseRemainderOfFinset (b i) d Finset.univ nz co).val
+  exact ⟨a,s,hs,fun i => Nat.chineseRemainderOfFinset_lt_prod (b i) d nz co,
+    fun i t => (Nat.chineseRemainderOfFinset (b i) d Finset.univ nz co).property t (Finset.mem_univ _)⟩
+
+private theorem coord_congr {a b m : ℕ} (ha : 0 < a) (hb : 0 < b) (e : a ≡ b [MOD m])
+    (j : Fin 3) : ![2*a,a^2-1,a^2+1] j ≡ ![2*b,b^2-1,b^2+1] j [MOD m] := by
+  fin_cases j
+  · exact e.mul_left 2
+  · exact (e.pow 2).sub_right (Nat.pow_pos ha) (Nat.pow_pos hb)
+  · exact (e.pow 2).add_right 1
+
+private theorem pairwise_coordinate_divisors {a q : ℕ} (hq : q.Prime) (big : 5 < q) (ap : 0 < a)
+    {i j : Fin 3} (ij : i ≠ j) :
+    q ∣ ![2*a,a^2-1,a^2+1] i → ¬q ∣ ![2*a,a^2-1,a^2+1] j := by
+  have two : ¬q ∣ 2 := Nat.not_dvd_of_pos_of_lt (by decide) (by omega)
+  have apos : 1 ≤ a^2 := Nat.pow_pos ap
+  have sq (d : q ∣ 2*a) : q ∣ a^2 := dvd_pow ((hq.dvd_mul.mp d).resolve_left two) (by decide)
+  have h01 (x : q ∣ 2*a) (y : q ∣ a^2-1) : False := by
+    have h : q ∣ a^2-1+1 := by simpa [Nat.sub_add_cancel apos] using sq x
+    exact hq.not_dvd_one ((Nat.dvd_add_right y).mp h)
+  have h02 (x : q ∣ 2*a) (y : q ∣ a^2+1) : False :=
+    hq.not_dvd_one ((Nat.dvd_add_right (sq x)).mp y)
+  have h12 (x : q ∣ a^2-1) (y : q ∣ a^2+1) : False := by
+    have h : q ∣ (a^2-1)+2 := by simpa [show a^2-1+2=a^2+1 by omega] using y
+    exact two ((Nat.dvd_add_right x).mp h)
+  fin_cases i <;> fin_cases j <;> simp_all <;> grind
+
+theorem private_coordinate_certificate {q a s : ℕ} (hq : q.Prime) (big : 5 < q)
+    (ap : 0 < a) (sd : q ∣ s^2+1) (sn : ¬q^2 ∣ s^2+1) (j : Fin 3)
+    (e : a ≡ ![q,1+q,s] j [MOD q^2]) :
+    (q ∣ ![2*a,a^2-1,a^2+1] j ∧ ¬q^2 ∣ ![2*a,a^2-1,a^2+1] j) ∧
+    ∀ h : Fin 3, h ≠ j → ¬q ∣ ![2*a,a^2-1,a^2+1] h := by
+  have sp : 0 < s := by by_contra! h;have := Nat.eq_zero_of_le_zero h;simp_all
+  have q1 : q ∣ q^2 := dvd_pow_self q (by decide)
+  have bpos : 0 < ![q,1+q,s] j := by fin_cases j <;> simp_all;omega
+  have h := coord_congr ap bpos e j
+  have d : q ∣ ![2*a,a^2-1,a^2+1] j ∧ ¬q^2 ∣ ![2*a,a^2-1,a^2+1] j := by
+    rw [h.dvd_iff q1,h.dvd_iff (dvd_refl _)]
+    fin_cases j
+    · change q ∣ 2*q ∧ ¬q^2 ∣ 2*q
+      refine ⟨dvd_mul_left _ _,?_⟩
+      rw [pow_two,mul_comm 2 q]
+      intro H
+      exact Nat.not_dvd_of_pos_of_lt (by decide) (by omega) (Nat.dvd_of_mul_dvd_mul_left hq.pos H)
+    · change q ∣ (1+q)^2-1 ∧ ¬q^2 ∣ (1+q)^2-1
+      have f : (1+q)^2-1=q*(q+2) := by rw [show (1+q)^2=q*(q+2)+1 by ring];omega
+      rw [f,pow_two]
+      refine ⟨dvd_mul_right _ _,?_⟩
+      intro H
+      exact Nat.not_dvd_of_pos_of_lt (by decide) (by omega)
+        ((Nat.dvd_add_right (dvd_refl q)).mp (Nat.dvd_of_mul_dvd_mul_left hq.pos H))
+    · exact ⟨sd,sn⟩
+  exact ⟨d,fun h hj => pairwise_coordinate_divisors hq big ap hj.symm d.1⟩
+
+theorem other_coordinates_clear {q a : ℕ} (big : 5 < q) (ap : 0 < a)
+    (e : a ≡ 2 [MOD q^2]) (j : Fin 3) : ¬q ∣ ![2*a,a^2-1,a^2+1] j := by
+  rw [(coord_congr ap (by decide) e j).dvd_iff (dvd_pow_self q (by decide))]
+  fin_cases j
+  · exact Nat.not_dvd_of_pos_of_lt (by decide : 0 < 4) (by omega : 4 < q)
+  · exact Nat.not_dvd_of_pos_of_lt (by decide : 0 < 3) (by omega : 3 < q)
+  · exact Nat.not_dvd_of_pos_of_lt (by decide : 0 < 5) big
+
+theorem small_independent_triples (k : ℕ) :
+    ∃ (a : Fin k → ℕ) (q : Fin k × Fin 3 → ℕ),
+      (∀ i, 1 < a i ∧ a i <
+        (((k*3)*((2*(k*3)+6).factorial))^2+1)^(2*(k*3))) ∧
+      ∀ t, (q t).Prime ∧ 5 < q t ∧
+        (q t ∣ ![2*a t.1,(a t.1)^2-1,(a t.1)^2+1] t.2 ∧
+          ¬(q t)^2 ∣ ![2*a t.1,(a t.1)^2-1,(a t.1)^2+1] t.2) ∧
+        ∀ u : Fin k × Fin 3, u ≠ t → ¬q t ∣ ![2*a u.1,(a u.1)^2-1,(a u.1)^2+1] u.2 := by
+  classical
+  let n := k*3
+  let H := (n*(2*n+6).factorial)^2+1
+  obtain ⟨Q,R,inj,facts⟩ := distinct_marker_primes n
+  let q (t : Fin k × Fin 3) := Q (finProdFinEquiv t)
+  let root (t : Fin k × Fin 3) := R (finProdFinEquiv t)
+  have pr (t : Fin k × Fin 3) : (q t).Prime := (facts _).1
+  have big (t : Fin k × Fin 3) : 5 < q t := by have := (facts (finProdFinEquiv t)).2.1;change 5 < Q _;omega
+  obtain ⟨a,s,hs,small,cong⟩ := simultaneous_private_residues q root
+    (inj.comp finProdFinEquiv.injective) pr big (fun t => (facts _).2.2.1)
+  have ap (i : Fin k) : 1 < a i := by
+    let p := q (i,0)
+    have g : a i ≡ p [MOD p^2] := by simpa [p] using cong i (i,0)
+    have pp : 5 < p := big _
+    have lt : p < p^2 := by nlinarith
+    have h : a i % p^2 = p := Eq.trans g (Nat.mod_eq_of_lt lt)
+    have := Nat.mod_le (a i) (p^2)
+    omega
+  refine ⟨a,q,?_,?_⟩
+  · intro i
+    refine ⟨ap i,(small i).trans_le ?_⟩
+    calc
+      (∏ t, (q t)^2) ≤ ∏ _t : Fin k × Fin 3, H^2 := Finset.prod_le_prod' fun t _ =>
+        Nat.pow_le_pow_left (facts (finProdFinEquiv t)).2.2.2 2
+      _ = H^(2*n) := by simp [n,pow_mul]
+  · intro t
+    have same : a t.1 ≡ ![q t,1+q t,s t] t.2 [MOD (q t)^2] := by simpa using cong t.1 t
+    have C := private_coordinate_certificate (pr t) (big t) (by have := ap t.1;omega) (hs t).1 (hs t).2 t.2 same
+    refine ⟨pr t,big t,C.1,?_⟩
+    intro u ne
+    by_cases h : u.1 = t.1
+    · have j : u.2 ≠ t.2 := fun e => ne (Prod.ext h e)
+      simpa only [h] using C.2 u.2 j
+    · have c : a u.1 ≡ 2 [MOD (q t)^2] := by simpa [h] using cong u.1 t
+      exact other_coordinates_clear (big t) (by have := ap u.1;omega) c u.2
+
+/-- A unit class that changes one private prime's sign while fixing every
+coordinate whose period divides m and is coprime to that prime. -/
+theorem marker_flip {q m : ℕ} (hq : q.Prime) (big : 5 < q) (mp : 0 < m) (d8 : 8 ∣ m) :
+    ∃ z : ℕ, z.Coprime m ∧ jacobiSym q z = -1 ∧
+      ∀ r : ℕ, 4*r ∣ m → ¬q ∣ r → jacobiSym r z = 1 := by
+  have : Fact q.Prime := ⟨hq⟩
+  let R := m / q^(m.factorization q)
+  have co : q.Coprime R := hq.coprime_iff_not_dvd.mpr (Nat.not_dvd_ordCompl hq mp.ne')
+  obtain ⟨v,nonsq⟩ := FiniteField.exists_nonsquare (F := ZMod q)
+    (by rw [ZMod.ringChar_zmod_n];omega)
+  have qv : v.val.Coprime q := (hq.coprime_iff_not_dvd.mpr (by
+    intro h
+    have e := (ZMod.natCast_eq_zero_iff _ _).mpr h
+    rw [ZMod.natCast_zmod_val] at e
+    exact nonsq (by simp [e]))).symm
+  obtain ⟨z,cz,zq,zR⟩ := join_classes co qv (Nat.coprime_one_left R)
+  have cp := Nat.coprime_mul_iff_right.mp cz
+  have cm : z.Coprime m := by
+    rw [← Nat.ordProj_mul_ordCompl_eq_self m q]
+    exact (cp.1.pow_right _).mul_right cp.2
+  have q4 : ¬q ∣ 4 := Nat.not_dvd_of_pos_of_lt (by decide) (by omega)
+  have d4 : 4 ∣ R := Nat.dvd_ordCompl_of_dvd_not_dvd ((by decide : 4 ∣ 8).trans d8) q4
+  have z4 : z%4=1 := zR.of_dvd d4
+  have zo : Odd z := Nat.odd_iff.mpr (by omega)
+  have qodd := hq.odd_of_ne_two (by omega)
+  have symbol : jacobiSym q z = -1 := by
+    rw [jacobiSym.quadratic_reciprocity_one_mod_four' qodd z4,
+      jacobiSym.mod_left' (by exact_mod_cast zq : (z:ℤ) ≡ (v.val:ℤ) [ZMOD (q:ℤ)]),
+      ← jacobiSym.legendreSym.to_jacobiSym]
+    exact (legendreSym.eq_neg_one_iff' q).mpr (by simpa using nonsq)
+  refine ⟨z,cm,symbol,?_⟩
+  intro r d free
+  have dr : 4*r ∣ R := Nat.dvd_ordCompl_of_dvd_not_dvd d (fun h => (hq.dvd_mul.mp h).elim q4 free)
+  rw [jacobiSym.mod_right' r zo]
+  have eq : z % (4*r) = 1 % (4*r) := zR.of_dvd dr
+  rw [eq,← jacobiSym.mod_right' r (by decide : Odd 1),jacobiSym.one_right]
+
+theorem independent_flips_surjective {I G : Type*} [Fintype I] [DecidableEq I] [CommGroup G]
+    (f : G →* (I → ℤˣ)) (basis : ∀ i, ∃ g, f g i = -1 ∧ ∀ j, j ≠ i → f g j = 1) :
+    Function.Surjective f := by
+  classical
+  choose g neg away using basis
+  intro s
+  let b (i : I) := if s i = 1 then 1 else g i
+  refine ⟨∏ i, b i,?_⟩
+  funext j
+  rw [map_prod,Finset.prod_apply,Finset.prod_eq_single j]
+  · rcases Int.units_eq_one_or (s j) with h|h <;> simp [b,h,neg]
+  · intro i _ ne
+    by_cases e : s i = 1 <;> simp [b,e,away i j (Ne.symm ne)]
+  · simp
+
+/-- Counting all integers already bounds each prime residue class. -/
+theorem count_in_ap_elementary {m : ℕ} [NeZero m] (u : (ZMod m)ˣ) (X : ℕ) :
+    Nat.card {p : Fin X // p.val.Prime ∧ (p.val : ZMod m) = (u : ZMod m)} ≤ X/m+1 := by
+  let T := {p : Fin X // p.val.Prime ∧ (p.val : ZMod m) = (u : ZMod m)}
+  let f (p : T) : Fin (X/m+1) := ⟨p.val.val/m,by
+    have : p.val.val/m ≤ X/m := Nat.div_le_div_right p.val.isLt.le
+    omega⟩
+  have inj : Function.Injective f := by
+    intro p q eq
+    have d : p.val.val/m = q.val.val/m := congrArg Fin.val eq
+    have e : p.val.val ≡ q.val.val [MOD m] :=
+      (ZMod.natCast_eq_natCast_iff _ _ _).mp (p.property.2.trans q.property.2.symm)
+    apply Subtype.ext
+    apply Fin.ext
+    calc
+      p.val.val = p.val.val % m + m*(p.val.val/m) := (Nat.mod_add_div _ _).symm
+      _ = q.val.val % m + m*(q.val.val/m) := by rw [d]; exact congrArg (· + _) e
+      _ = _ := Nat.mod_add_div _ _
+  simpa only [Nat.card_fin] using Nat.card_le_card_of_injective f inj
+
+theorem private_markers_surjective {I : Type*} [Fintype I] [DecidableEq I]
+    {m : ℕ} (mp : 0 < m) (d8 : 8 ∣ m) (c q : I → ℕ) (period : ∀ i, 4*c i ∣ m)
+    (prime : ∀ i, (q i).Prime) (big : ∀ i, 5 < q i)
+    (once : ∀ i, q i ∣ c i ∧ ¬(q i)^2 ∣ c i)
+    (away : ∀ i j, j ≠ i → ¬q i ∣ c j) :
+    ∃ Φ : (ZMod m)ˣ →* (I → ℤˣ), Function.Surjective Φ ∧
+      ∀ (x : ℕ) (cx : x.Coprime m) i, ((Φ (ZMod.unitOfCoprime x cx) i : ℤˣ) : ℤ) =
+        jacobiSym (c i) x := by
+  classical
+  choose f hf using fun i => coord_char mp ((by decide : 2 ∣ 8).trans d8) (period i)
+  let Φ : (ZMod m)ˣ →* (I → ℤˣ) := {
+    toFun := fun g i => f i g
+    map_one' := by funext i;exact map_one _
+    map_mul' := by intro x y;funext i;exact map_mul _ _ _ }
+  refine ⟨Φ,independent_flips_surjective Φ ?_,fun x cx i => hf i x cx⟩
+  intro i
+  obtain ⟨z,cz,flip,fixed⟩ := marker_flip (prime i) (big i) mp d8
+  obtain ⟨b,eq⟩ := (once i).1
+  have free : ¬q i ∣ b := by
+    rintro ⟨v,hv⟩
+    exact (once i).2 ⟨v,by rw [eq,hv];ring⟩
+  have pb : 4*b ∣ m := (show 4*b ∣ 4*c i from ⟨q i,by rw [eq];ring⟩).trans (period i)
+  refine ⟨ZMod.unitOfCoprime z cz,?_,?_⟩
+  · apply Units.ext
+    change ((f i (ZMod.unitOfCoprime z cz) : ℤˣ) : ℤ) = -1
+    rw [hf,eq,Nat.cast_mul,jacobiSym.mul_left,flip,fixed b pb free];norm_num
+  · intro j ne
+    apply Units.ext
+    change ((f j (ZMod.unitOfCoprime z cz) : ℤˣ) : ℤ) = 1
+    exact (hf j z cz).trans (fixed (c j) (period j) (away i j ne))
+
+theorem elementary_class_sieve (k : ℕ) :
+    let n := k*3
+    let U := ((n*(2*n+6).factorial)^2+1)^(2*n)
+    ∃ m : ℕ, ∃ E : Set (ZMod m)ˣ, 0 < m ∧ m ≤ 8*(U^2+1)^n ∧
+      8^k * Nat.card E = 7^k * Nat.card (ZMod m)ˣ ∧
+      ∀ p : ℕ, p.Prime → m < p → ∃ cp : p.Coprime m,
+        ZMod.unitOfCoprime p cp ∈ E ∨ ∃ a : ℕ, 0 < a ∧ IsSmallNonresidue p (2*a) ∧
+          IsSmallNonresidue p (a^2-1) ∧ IsSmallNonresidue p (a^2+1) := by
+  classical
+  let n := k*3
+  let U := ((n*(2*n+6).factorial)^2+1)^(2*n)
+  obtain ⟨a,q,bb,marks⟩ := small_independent_triples k
+  let c (t : Fin k × Fin 3) : ℕ := ![2*a t.1,(a t.1)^2-1,(a t.1)^2+1] t.2
+  have positive (t) : 0 < c t := by
+    obtain ⟨i,j⟩ := t
+    have ap := (bb i).1
+    have sq := Nat.pow_le_pow_left (by omega : 2 ≤ a i) 2
+    fin_cases j
+    · change 0 < 2*a i;omega
+    · change 0 < (a i)^2-1;omega
+    · change 0 < (a i)^2+1;omega
+  let m := 8 * ∏ t, c t
+  have mp : 0 < m := Nat.mul_pos (by decide) (Finset.prod_pos fun t _ => positive t)
+  have per (t) : 4*c t ∣ m := Nat.mul_dvd_mul (by decide : 4 ∣ 8)
+    (Finset.dvd_prod_of_mem c (Finset.mem_univ t))
+  obtain ⟨f,sur,values⟩ := private_markers_surjective mp (dvd_mul_right 8 _) c q per
+    (fun t => (marks t).1) (fun t => (marks t).2.1) (fun t => (marks t).2.2.1) (fun i => (marks i).2.2.2)
+  let F : (ZMod m)ˣ →* (Fin k → Fin 3 → ℤˣ) := {
+    toFun := fun g i j => f g (i,j)
+    map_one' := by funext i j;exact congrFun (map_one f) (i,j)
+    map_mul' := by intro x y;funext i j;exact congrFun (map_mul f x y) (i,j) }
+  have onto : Function.Surjective F := by
+    intro s
+    obtain ⟨x,hx⟩ := sur (fun t => s t.1 t.2)
+    exact ⟨x,funext fun i => funext fun j => congrFun hx (i,j)⟩
+  let E : Set (ZMod m)ˣ := {x | ∀ i, F x i ≠ fun _ => -1}
+  have bounded (t) : c t ≤ U^2+1 := by
+    obtain ⟨i,j⟩ := t
+    have ap : a i < U := (bb i).2
+    have sq := Nat.pow_le_pow_left ap.le 2
+    have lin : 2*a i ≤ (a i)^2+1 := by nlinarith [sq_nonneg ((a i:ℤ)-1)]
+    fin_cases j
+    · change 2*a i ≤ U^2+1;omega
+    · change (a i)^2-1 ≤ U^2+1;omega
+    · change (a i)^2+1 ≤ U^2+1;omega
+  have mm : m ≤ 8*(U^2+1)^n := by
+    apply Nat.mul_le_mul_left
+    calc
+      (∏ t, c t) ≤ ∏ _t : Fin k × Fin 3, (U^2+1) := Finset.prod_le_prod' fun t _ => bounded t
+      _ = _ := by simp [n]
+  refine ⟨m,E,mp,mm,bad_class_count k F onto,?_⟩
+  intro p hp high
+  have cp := hp.coprime_iff_not_dvd.mpr (Nat.not_dvd_of_pos_of_lt mp high)
+  refine ⟨cp,?_⟩
+  by_cases bad : ZMod.unitOfCoprime p cp ∈ E
+  · exact Or.inl bad
+  · right
+    change ¬∀ i, F (ZMod.unitOfCoprime p cp) i ≠ fun _ => -1 at bad
+    push Not at bad
+    obtain ⟨i,hi⟩ := bad
+    have neg (j : Fin 3) : jacobiSym (c (i,j)) p = -1 := by
+      rw [← values p cp (i,j)]
+      change ((F _ i j : ℤˣ) : ℤ) = -1
+      rw [hi];rfl
+    have good (j : Fin 3) : IsSmallNonresidue p (c (i,j)) := by
+      have d : c (i,j) ∣ m := (dvd_mul_left _ 4).trans (per (i,j))
+      exact nonresidue_of_symbol hp (positive _) ((Nat.le_of_dvd mp d).trans_lt high) (neg j)
+    exact ⟨a i,by have := (bb i).1;omega,good 0,good 1,good 2⟩
+
+/-- Counting integers in the bad classes yields an elementary bound for every X and k. -/
+theorem elementary_exception_bound (k X : ℕ) :
+    let n := k*3
+    let U := ((n*(2*n+6).factorial)^2+1)^(2*n)
+    let V : ℕ := 8*(U^2+1)^n
+    (Nat.card {p : Fin X // p.val.Prime ∧ ¬∃ a : ℕ, 0 < a ∧ IsSmallNonresidue p.val (2*a) ∧
+      IsSmallNonresidue p.val (a^2-1) ∧ IsSmallNonresidue p.val (a^2+1)} : ℝ) ≤
+       (V:ℝ)+1 + ((X:ℝ)+V)*(7/8:ℝ)^k := by
+  classical
+  let n := k*3
+  let U := ((n*(2*n+6).factorial)^2+1)^(2*n)
+  let V : ℕ := 8*(U^2+1)^n
+  obtain ⟨m,E,mp,mb,sz,has⟩ := elementary_class_sieve k
+  change m ≤ V at mb
+  have : NeZero m := ⟨mp.ne'⟩
+  let _ : Fintype E := Fintype.ofFinite E
+  let Bad (p : ℕ) := ¬∃ a : ℕ, 0 < a ∧ IsSmallNonresidue p (2*a) ∧
+    IsSmallNonresidue p (a^2-1) ∧ IsSmallNonresidue p (a^2+1)
+  have cover (p : ℕ) (hp : p.Prime) (h : m < p) (ex : Bad p) :
+      ∃ u : E, (p : ZMod m) = (u.val : ZMod m) := by
+    obtain ⟨cp,disj⟩ := has p hp h
+    exact ⟨⟨ZMod.unitOfCoprime p cp,disj.resolve_right ex⟩,(ZMod.coe_unitOfCoprime p cp).symm⟩
+  have count := count_exception_cover m X Bad E cover
+  let mass (u : E) := Nat.card {p : Fin X // p.val.Prime ∧ (p.val : ZMod m) = (u.val : ZMod m)}
+  have bound : (∑ u : E, mass u) ≤ Nat.card E*(X/m+1) := calc
+    _ ≤ ∑ _u : E, (X/m+1) := Finset.sum_le_sum fun u _ => count_in_ap_elementary u.val X
+    _ = _ := by simp [Nat.card_eq_fintype_card]
+  have base : (Nat.card {p : Fin X // p.val.Prime ∧ Bad p.val} : ℝ) ≤
+      (m:ℝ)+1+(Nat.card E : ℝ)*((X/m:ℕ)+1:ℕ) := by exact_mod_cast count.trans (Nat.add_le_add_left bound _)
+  have phi : Nat.card (ZMod m)ˣ ≤ m := by
+    rw [Nat.card_eq_fintype_card,ZMod.card_units_eq_totient];exact Nat.totient_le _
+  have prop : (Nat.card E : ℝ) ≤ (7/8:ℝ)^k*m := by
+    have s : (8:ℝ)^k*(Nat.card E : ℝ) = 7^k*(Nat.card (ZMod m)ˣ : ℝ) := by exact_mod_cast sz
+    rw [div_pow,div_mul_eq_mul_div,le_div_iff₀ (by positivity)]
+    have im : (Nat.card (ZMod m)ˣ : ℝ) ≤ m := by exact_mod_cast phi
+    nlinarith [mul_le_mul_of_nonneg_left im (show 0 ≤ (7:ℝ)^k by positivity)]
+  have mod : (m:ℝ)*((X/m:ℕ)+1:ℕ) ≤ X+m := by
+    exact_mod_cast (show m*(X/m+1) ≤ X+m by rw [Nat.mul_add,mul_one,mul_comm m]; exact Nat.add_le_add_right (Nat.div_mul_le_self X m) m)
+  have mV : (m:ℝ) ≤ V := by exact_mod_cast mb
+  have front : (m:ℝ)+1 ≤ (V:ℝ)+1 := by linarith
+  refine base.trans (add_le_add front ?_)
+  calc
+    (Nat.card E : ℝ)*((X/m:ℕ)+1:ℕ) ≤ ((7/8:ℝ)^k*m)*((X/m:ℕ)+1:ℕ) := by gcongr
+    _ = (m*((X/m:ℕ)+1:ℕ))*(7/8:ℝ)^k := by ring
+    _ ≤ ((X:ℝ)+V)*(7/8:ℝ)^k := by gcongr;linarith
+
+private theorem square_succ_bound {x e : ℕ} (h : x ≤ 2^e) : x^2+1 ≤ 2^(2*e+1) := by
+  have h1 := Nat.pow_le_pow_left h 2
+  have h2 : 1 ≤ (2^e)^2 := Nat.pow_pos (Nat.pow_pos (by decide))
+  calc
+    x^2+1 ≤ (2^e)^2*2 := by omega
+    _ = 2^(2*e+1) := by rw [← pow_mul,pow_succ 2 (2*e),mul_comm 2 e]
+
+theorem elementary_modulus_growth (k : ℕ) :
+    let n := k*3
+    let U := ((n*(2*n+6).factorial)^2+1)^(2*n)
+    8*(U^2+1)^n ≤ 2^((64*(k+1))^4) := by
+  let n := k*3
+  let d := 2*n+6
+  let A := (n*d.factorial)^2+1
+  let e := 2*(d+d*d)+1
+  have dd : d ≤ 2^d := d.lt_two_pow_self.le
+  have df : d.factorial ≤ 2^(d*d) := calc
+    _ ≤ d^d := Nat.factorial_le_pow d
+    _ ≤ (2^d)^d := Nat.pow_le_pow_left dd d
+    _ = _ := (pow_mul 2 d d).symm
+  have nd : n ≤ 2^d := (by dsimp [d];omega : n ≤ d).trans dd
+  have base : A ≤ 2^e := square_succ_bound (by rw [pow_add];exact Nat.mul_le_mul nd df)
+  have size : A^(2*n) ≤ 2^(e*(2*n)) := by
+    exact (Nat.pow_le_pow_left base (2*n)).trans_eq (pow_mul (2:ℕ) e (2*n)).symm
+  have larger := square_succ_bound size
+  change 8*((A^(2*n))^2+1)^n ≤ _
+  calc
+    _ ≤ 2^3 * (2^(2*(e*(2*n))+1))^n := Nat.mul_le_mul_left 8 (Nat.pow_le_pow_left larger n)
+    _ = 2^(3+(2*(e*(2*n))+1)*n) := by rw [← pow_mul (2:ℕ) (2*(e*(2*n))+1) n,← pow_add]
+    _ ≤ _ := by
+      apply Nat.pow_le_pow_right (by decide)
+      dsimp [e,d,n];ring_nf;omega
+
+open Filter Topology
+
+private theorem dyadic_log_tends_to_infinity :
+    Tendsto (Nat.log 2) atTop atTop := by
+  apply tendsto_atTop.mpr
+  intro b
+  filter_upwards [eventually_ge_atTop (2^b)] with X h
+  exact Nat.le_log_of_pow_le (by decide) h
+
+private theorem exponential_dominates_fourth (C : ℕ) :
+    ∀ᶠ t : ℕ in atTop, C*t^4 ≤ 2^t := by
+  have h := (isLittleO_pow_const_const_pow_of_one_lt (R := ℝ) 4 (by norm_num : (1:ℝ)<2)).bound
+    (show 0 < 1/((C:ℝ)+1) by positivity)
+  filter_upwards [h] with t ht
+  have ht' : (t:ℝ)^4 ≤ 1/((C:ℝ)+1)*2^t := by
+    simpa [Real.norm_eq_abs,abs_of_nonneg] using ht
+  have hc : 0 < (C:ℝ)+1 := by positivity
+  have h1 := (le_div_iff₀ hc).mp (show (t:ℝ)^4 ≤ 2^t/((C:ℝ)+1) by linarith [ht',show 1/((C:ℝ)+1)*2^t = 2^t/((C:ℝ)+1) by ring])
+  exact_mod_cast (show (C:ℝ)*(t:ℝ)^4 ≤ 2^t by nlinarith [pow_nonneg (show 0 ≤ (t:ℝ) by positivity) 4])
+
+theorem dyadic_scale_room (A : ℕ) :
+    ∀ᶠ t : ℕ in atTop, (64*(8*(A+1)*t+1))^4+(t+1)*A ≤ 2^t := by
+  let D := 8*(A+1)
+  let C := (64*(D+1))^4 + 2*A
+  filter_upwards [exponential_dominates_fourth C,eventually_ge_atTop 1] with t ht tpos
+  have h : D*t+1 ≤ (D+1)*t := by nlinarith
+  have h4 := Nat.pow_le_pow_left (Nat.mul_le_mul_left 64 h) 4
+  have t4 := Nat.le_self_pow (by decide : 4 ≠ 0) t
+  have late : (t+1)*A ≤ (2*A)*t^4 := calc
+    _ ≤ (2*t)*A := Nat.mul_le_mul_right A (by omega)
+    _ = (2*A)*t := by ring
+    _ ≤ _ := Nat.mul_le_mul_left _ t4
+  apply le_trans _ ht
+  change (64*(D*t+1))^4+(t+1)*A ≤ ((64*(D+1))^4+2*A)*t^4
+  rw [Nat.add_mul ((64*(D+1))^4) (2*A) (t^4)]
+  apply Nat.add_le_add _ late
+  simpa only [← Nat.mul_assoc,mul_pow] using h4
+
+/-- At a fixed desired power of logarithmic saving, this many sign trials absorb the
+entire logarithmic factor in the main term. -/
+theorem dyadic_sieve_saving (A t L : ℕ) (bound : L ≤ 2^(t+1)) :
+    ((L:ℝ)^A)*(7/8:ℝ)^(8*(A+1)*t) ≤ 2^A := by
+  have h : (7/8:ℝ)^8 ≤ 1/2 := by norm_num
+  have h1 := pow_le_pow_left₀ (by positivity : (0:ℝ) ≤ (7/8)^8) h ((A+1)*t)
+  rw [← pow_mul] at h1
+  have l : (L:ℝ)^A ≤ ((2:ℝ)^(t+1))^A := by exact_mod_cast Nat.pow_le_pow_left bound A
+  have e : (7/8:ℝ)^(8*(A+1)*t) ≤ (1/2:ℝ)^(A*t) := by
+    rw [mul_assoc]
+    exact h1.trans (pow_le_pow_of_le_one (by norm_num) (by norm_num) (Nat.mul_le_mul_right t (by omega)))
+  calc
+    _ ≤ ((2:ℝ)^(t+1))^A*(1/2:ℝ)^(A*t) := mul_le_mul l e (by positivity) (by positivity)
+    _ = 2^A := by
+      rw [← pow_mul,show (t+1)*A=A+A*t by ring,pow_add,one_div,inv_pow]
+      field_simp
+
+open OMA.S_oeis_a344621 Filter Topology
+
+/-- Every fixed logarithmic power can be saved by the elementary sieve. -/
+theorem all_logarithmic_powers (A : ℕ) :
+    ∀ᶠ X : ℕ in atTop,
+      (Nat.card {p : Fin X // p.val.Prime ∧ ¬∃ a : ℕ, 0 < a ∧ IsSmallNonresidue p.val (2*a) ∧
+        IsSmallNonresidue p.val (a^2-1) ∧ IsSmallNonresidue p.val (a^2+1)} : ℝ) *
+          (Nat.log 2 X : ℝ)^A ≤ (2+2*(2:ℝ)^A)*X := by
+  let log2 := Nat.log 2
+  have loglim : Tendsto log2 atTop atTop := by
+    apply tendsto_atTop.mpr
+    intro b
+    filter_upwards [eventually_ge_atTop (2^b)] with X h
+    exact Nat.le_log_of_pow_le (by decide) h
+  filter_upwards [(loglim.comp loglim).eventually (dyadic_scale_room A),eventually_ge_atTop 2] with X room big
+  let L := log2 X
+  let t := log2 L
+  let k := 8*(A+1)*t
+  let n := k*3
+  let U := ((n*(2*n+6).factorial)^2+1)^(2*n)
+  let V := 8*(U^2+1)^n
+  have lp : 0 < L := Nat.log_pos (by decide) big
+  have lo : 2^t ≤ L := Nat.pow_log_le_self _ lp.ne'
+  have hi : L ≤ 2^(t+1) := (Nat.lt_pow_succ_log_self (by decide) L).le
+  have xlo : 2^L ≤ X := Nat.pow_log_le_self _ (by omega)
+  have C := elementary_exception_bound k X
+  have ng : V ≤ 2^((64*(k+1))^4) := elementary_modulus_growth k
+  have power : L^A ≤ 2^((t+1)*A) := (Nat.pow_le_pow_left hi A).trans_eq (pow_mul 2 _ A).symm
+  have joint : V*L^A ≤ X := calc
+    _ ≤ 2^((64*(k+1))^4)*2^((t+1)*A) := Nat.mul_le_mul ng power
+    _ = 2^((64*(k+1))^4+(t+1)*A) := (pow_add _ _ _).symm
+    _ ≤ 2^L := Nat.pow_le_pow_right (by decide) (room.trans lo)
+    _ ≤ X := xlo
+  have vp : 0 < V := Nat.mul_pos (by decide : 0 < 8) (Nat.pow_pos (Nat.succ_pos _))
+  have powerX : L^A ≤ X := (Nat.le_mul_of_pos_left _ vp).trans joint
+  have vX : V ≤ X := (Nat.le_mul_of_pos_right _ (Nat.pow_pos lp)).trans joint
+  have a1 : (V:ℝ)*(L:ℝ)^A ≤ X := by exact_mod_cast joint
+  have a2 : (L:ℝ)^A ≤ X := by exact_mod_cast powerX
+  have a3 : (V:ℝ) ≤ X := by exact_mod_cast vX
+  have save : ((L:ℝ)^A)*(7/8:ℝ)^k ≤ 2^A := dyadic_sieve_saving A t L hi
+  calc
+    _ ≤ ((V:ℝ)+1 + ((X:ℝ)+V)*(7/8:ℝ)^k) * (L:ℝ)^A := mul_le_mul_of_nonneg_right C (by positivity)
+    _ = (V:ℝ)*(L:ℝ)^A+(L:ℝ)^A + ((X:ℝ)+V)*((L:ℝ)^A*(7/8:ℝ)^k) := by ring
+    _ ≤ X+X + ((X:ℝ)+X)*(2:ℝ)^A := by gcongr
+    _ = _ := by ring
+
+/-- The same all-orders estimate with the natural logarithm. -/
+theorem all_natural_logarithmic_powers (A : ℕ) :
+    ∀ᶠ X : ℕ in atTop,
+      (Nat.card {p : Fin X // p.val.Prime ∧ ¬∃ a : ℕ, 0 < a ∧ IsSmallNonresidue p.val (2*a) ∧
+        IsSmallNonresidue p.val (a^2-1) ∧ IsSmallNonresidue p.val (a^2+1)} : ℝ) *
+          (Real.log X)^A ≤ ((2*Real.log 2)^A*(2+2*(2:ℝ)^A))*X := by
+  filter_upwards [all_logarithmic_powers A,eventually_ge_atTop 2] with X h large
+  let E : ℝ := Nat.card {p : Fin X // p.val.Prime ∧
+    ¬∃ a : ℕ, 0 < a ∧ IsSmallNonresidue p.val (2*a) ∧ IsSmallNonresidue p.val (a^2-1) ∧
+      IsSmallNonresidue p.val (a^2+1)}
+  have epos : 0 ≤ E := by dsimp [E]; positivity
+  let L := Nat.log 2 X
+  have lpos : 0 < L := Nat.log_pos (by decide) large
+  have xp : 1 ≤ (X:ℝ) := by exact_mod_cast (show 1 ≤ X by omega)
+  have upper : (X:ℝ) ≤ 2^(L+1) := by exact_mod_cast (Nat.lt_pow_succ_log_self (by decide : 1<2) X).le
+  have logb := Real.log_le_log (by linarith : (0:ℝ) < X) upper
+  rw [Real.log_pow,Nat.cast_add,Nat.cast_one] at logb
+  have lp : (0:ℝ) < Real.log 2 := Real.log_pos (by norm_num)
+  have big : (1:ℝ) ≤ L := by exact_mod_cast lpos
+  have d : Real.log X ≤ (2*Real.log 2)*L := by nlinarith [mul_le_mul_of_nonneg_right big lp.le]
+  have pow := pow_le_pow_left₀ (Real.log_nonneg xp) d A
+  calc
+    E*(Real.log X)^A ≤ E*(((2*Real.log 2)*L)^A) := by gcongr
+    _ = (2*Real.log 2)^A*(E*(L:ℝ)^A) := by rw [mul_pow];ring
+    _ ≤ (2*Real.log 2)^A*((2+2*(2:ℝ)^A)*X) := mul_le_mul_of_nonneg_left h (by positivity)
+    _ = _ := by ring
+
+private theorem two_mul_succ_le_pow {L : ℕ} (h : 4 ≤ L) : 2*(L+1) ≤ 2^L := by
+  induction L,h using Nat.le_induction with
+  | base => decide
+  | succ n hn ih => rw [pow_succ];omega
+
+/-- A convenient elementary lower bound for the strict prime counting function. -/
+theorem prime_count_lower_dyadic {X : ℕ} (large : 16 ≤ X) :
+    (X:ℝ) ≤ 8*(Nat.primeCounting' X : ℝ)*Nat.log 2 X := by
+  let L := Nat.log 2 X
+  have lp : 4 ≤ L := Nat.le_log_of_pow_le (by decide) large
+  have lower : 2^L ≤ X := Nat.pow_log_le_self 2 (by omega)
+  have upper : X+1 ≤ 2^(L+1) := Nat.lt_pow_succ_log_self (by decide) X
+  have xx : (1:ℝ) < X := by exact_mod_cast (show 1 < X by omega)
+  have lg := Real.log_pos xx
+  have lg2 := Real.log_pos (by norm_num : (1:ℝ)<2)
+  have cap : (X:ℝ)+1 ≤ 2^(L+1) := by exact_mod_cast upper
+  have hlog := Real.log_le_log (show 0 < (X:ℝ)+1 by positivity) cap
+  rw [Real.log_pow,Nat.cast_add,Nat.cast_one] at hlog
+  have half : 2*((L:ℝ)+1) ≤ X := by exact_mod_cast (two_mul_succ_le_pow lp).trans lower
+  have hplus : Real.log (X+1) ≤ (X:ℝ)*Real.log 2/2 :=
+    hlog.trans (by nlinarith [mul_le_mul_of_nonneg_right half lg2.le])
+  have logx : Real.log X ≤ (2*(L:ℝ))*Real.log 2 := calc
+    _ ≤ Real.log (X+1) := Real.log_le_log (by linarith) (by linarith)
+    _ ≤ ((L:ℝ)+1)*Real.log 2 := hlog
+    _ ≤ _ := by gcongr;exact_mod_cast (show L+1 ≤ 2*L by omega)
+  have clos : Nat.primeCounting X ≤ Nat.primeCounting' X+1 := by
+    simp only [Nat.primeCounting,Nat.primeCounting',Nat.count_succ]
+    split <;> omega
+  have one : 1 ≤ Nat.primeCounting' X := (by decide : 1 ≤ Nat.primeCounting' 3).trans
+    (Nat.monotone_primeCounting' (by omega))
+  have pc : (Nat.primeCounting X : ℝ) ≤ 2*(Nat.primeCounting' X : ℝ) := by
+    exact_mod_cast (show Nat.primeCounting X ≤ 2*Nat.primeCounting' X by omega)
+  have ch := (div_le_iff₀ lg).mp (Chebyshev.pi_ge X)
+  have paired := mul_le_mul pc logx lg.le (by positivity)
+  have target : (X:ℝ)*Real.log 2 ≤ (8*(Nat.primeCounting' X:ℝ)*L)*Real.log 2 := by
+    nlinarith
+  exact le_of_mul_le_mul_right target lg2
+
+open OMA.S_oeis_a344621 Filter Topology
+
+/-- An unconditional relative natural-density result, including the estimates for primes. -/
+theorem elementary_density_zero :
+    Tendsto (fun N => (Nat.card {p : Fin N // p.val.Prime ∧
+      ¬∃ a : ℕ, 0 < a ∧ IsSmallNonresidue p.val (2*a) ∧ IsSmallNonresidue p.val (a^2-1) ∧
+        IsSmallNonresidue p.val (a^2+1)} : ℝ) / Nat.primeCounting' N) atTop (𝓝 0) := by
+  let E (X : ℕ) : ℝ := Nat.card {p : Fin X // p.val.Prime ∧
+    ¬∃ a : ℕ, 0 < a ∧ IsSmallNonresidue p.val (2*a) ∧ IsSmallNonresidue p.val (a^2-1) ∧
+      IsSmallNonresidue p.val (a^2+1)}
+  have loglim : Tendsto (Nat.log 2) atTop atTop := by
+    apply tendsto_atTop.mpr
+    intro b
+    filter_upwards [eventually_ge_atTop (2^b)] with X h
+    exact Nat.le_log_of_pow_le (by decide) h
+  have zero : Tendsto (fun X : ℕ => 80 / (Nat.log 2 X : ℝ)) atTop (𝓝 0) :=
+    tendsto_const_nhds.div_atTop (tendsto_natCast_atTop_atTop.comp loglim)
+  apply tendsto_order.mpr
+  constructor
+  · intro l hl
+    exact Eventually.of_forall fun _ => lt_of_lt_of_le hl (by positivity)
+  · intro ε pos
+    filter_upwards [all_logarithmic_powers 2,eventually_ge_atTop 16,zero.eventually_lt_const pos]
+      with X bound large εb
+    apply lt_of_le_of_lt _ εb
+    let L : ℝ := Nat.log 2 X
+    let P : ℝ := Nat.primeCounting' X
+    have lpos : 0 < L := by dsimp [L];exact_mod_cast (Nat.log_pos (by decide : 1 < 2) (show 2 ≤ X by omega))
+    have ppos : 0 < P := by
+      dsimp [P]
+      exact_mod_cast (show 0 < Nat.primeCounting' X from (by decide : 0 < Nat.primeCounting' 3).trans_le
+        (Nat.monotone_primeCounting' (by omega)))
+    have b : E X*L^2 ≤ 10*X := by
+      change E X*L^2 ≤ (2+2*(2:ℝ)^2)*X at bound
+      norm_num at bound
+      exact bound
+    have c : (X:ℝ) ≤ 8*P*L := prime_count_lower_dyadic large
+    have h : (E X*L)*L ≤ (80*P)*L := by nlinarith
+    have r := le_of_mul_le_mul_right h lpos
+    change E X/P ≤ 80/L
+    apply (div_le_div_iff₀ ppos lpos).mpr
+    linarith
 
 theorem nonresidues_require_large_rational_parameters (B : ℕ) :
     ∃ a : ℕ, B < a ∧ ∀ L : ℕ, ∃ p > max 3120 L, p.Prime ∧ 0 < a ∧
