@@ -109,15 +109,10 @@ theorem mass_le (m : ℕ) : mass m ≤ m*count m := calc
   _ ≤ ∑ _∈m.divisors,m := sum_le_sum (fun _ h => Nat.divisor_le h)
   _ = _ := by simp [count,Nat.mul_comm]
 
-theorem count_one {m : ℕ} (h : 0 < m) : 1 ≤ count m := by
-  exact Finset.card_pos.mpr ⟨1,Nat.one_mem_divisors.mpr h.ne'⟩
 
 theorem mass_self {m : ℕ} (h : 0 < m) : m ≤ mass m :=
   single_le_sum (f:=id) (fun _ _ => Nat.zero_le _) (Nat.mem_divisors_self _ h.ne')
 
-theorem square_count_lower (n : ℕ) : n^2 ≤ square count n := calc
-  _ = ∑ _j∈range n,∑ _k∈range n,1 := by simp [pow_two]
-  _ ≤ _ := sum_le_sum fun j _ => sum_le_sum fun k _ => count_one (by positivity)
 
 theorem square_mass_lower (n : ℕ) : n^4 ≤ 4*square mass n := by
   let s:=∑ i∈range n,(i+1)
@@ -197,15 +192,6 @@ theorem negligible (x y : ℕ → ℕ) (c : ℕ)
       rw [← mul_div_assoc,div_le_div_iff₀ pos nr]
       exact_mod_cast h n
 
-theorem count_negligible (x : ℕ → ℕ) (h : ∀ n,x n ≤ n*cap n) :
-    Tendsto (fun n : ℕ => (x n:ℝ)/square count n) atTop (𝓝 0) := by
-  apply negligible _ _ 1
-  intro n
-  calc
-    _ ≤ (n*cap n)*n := Nat.mul_le_mul_right _ (h n)
-    _ = cap n*n^2 := by ring
-    _ ≤ cap n*square count n := Nat.mul_le_mul_left _ (square_count_lower n)
-    _ = _ := by simp
 
 theorem weighted_negligible (x : ℕ → ℕ) (h : ∀ n,x n ≤ n*(n^2*cap n))
     (y : ℕ → ℕ) (c : ℕ) (lower : ∀ n,n^4 ≤ c*y n) :

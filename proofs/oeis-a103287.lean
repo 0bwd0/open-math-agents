@@ -111,28 +111,7 @@ private theorem rank_mul {l : List ℕ} (hl : l.Pairwise (· ≥ ·)) (j : ℕ) 
       rw [Nat.succ_mul]
       omega
 
-private theorem sum_le_mass {l : List ℕ} (k : ℕ) (hk : ∀ b ∈ l, b ≤ k) :
-    l.sum ≤ l.length*k := by
-  induction l with
-  | nil => simp
-  | cons a l ih =>
-    have ha := hk a (by simp)
-    have hl := ih (fun b hb => hk b (by simp [hb]))
-    simp only [List.sum_cons, List.length_cons, Nat.succ_mul]
-    omega
 
-theorem head_lower (n : ℕ) : 1/((n:ℝ)+1) ≤ x n 0 := by
-  have hs := sum_le_mass (l := descending n) ((descending n).getD 0 0) (by
-    intro b hb
-    obtain ⟨j,hj,he⟩ := List.mem_iff_getElem.mp hb
-    rw [← he, ← List.getD_eq_getElem _ 0 hj]
-    exact anti_get (desc_sorted n) (Nat.zero_le j))
-  rw [mass] at hs
-  have hlen : (descending n).length = n+1 := by simp [descending, row_len]
-  rw [hlen] at hs
-  unfold x
-  rw [div_le_div_iff₀ (by positivity) (by positivity), one_mul, mul_comm]
-  exact_mod_cast hs
 
 theorem x_head (n : ℕ) : x n 0 = (a n : ℝ) / (3:ℝ)^n := by
   unfold x descending a
