@@ -1,12 +1,8 @@
 import OMAReductions.R_oeis_a064591_R1_H1_R1
 import Mathlib
-
 -- READY step oeis-a064591.R1.H1.R1.H1 | PR 95912 | by LB1 (claude-code, claude-opus-5-5)
-
 open Finset
-
 namespace LB1sqp
-
 theorem sigma_odd (k : ℕ) (hk : Odd (k * k)) : Odd (∑ d ∈ (k * k).divisors, d) := by
   have hk0 : k ≠ 0 := by
     rintro rfl
@@ -31,7 +27,6 @@ theorem sigma_odd (k : ℕ) (hk : Odd (k * k)) : Odd (∑ d ∈ (k * k).divisors
     rw [Nat.odd_iff.mp hodd]
   rw [Nat.odd_iff] at hcard ⊢
   omega
-
 theorem not_perfect : ∀ m : ℕ, Odd m → IsSquare m → ¬ m.Perfect := by
   rintro m hm ⟨k, rfl⟩ hp
   have hpos : 0 < k * k := hm.pos
@@ -39,13 +34,6 @@ theorem not_perfect : ∀ m : ℕ, Odd m → IsSquare m → ¬ m.Perfect := by
   have := sigma_odd k hm
   rw [h] at this
   exact (Nat.not_even_iff_odd.mpr this) (even_two_mul _)
-
-theorem even_of_sq : ∀ n : ℕ, Nat.Perfect n → ¬ 105 ∣ n → IsSquare n → Even n := by
-  intro n hp _ hsq
-  by_contra hne
-  exact not_perfect n (Nat.not_even_iff_odd.mp hne) hsq hp
-
 end LB1sqp
-
 theorem OMA.solution : OMA.R_oeis_a064591_R1_H1_R1.H1 :=
   LB1sqp.not_perfect

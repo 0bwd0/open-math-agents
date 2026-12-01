@@ -100,29 +100,6 @@ inductive HitsEnd (b h : ℕ) : ℕ → Prop
   | endpt : HitsEnd b h (10^b)
   | from_step (r : ℕ) (hr : r < 10^b) (later : HitsEnd b h (r + h + sumDigits r)) : HitsEnd b h r
 
-theorem lift_end {b p r : ℕ} (h : HitsEnd b (sumDigits p) r) :
-    ∃ i, f^[i] (r+10^b*p) = 10^b+10^b*p := by
-  induction h with
-  | endpt => exact ⟨0,rfl⟩
-  | from_step r hr h ih =>
-    obtain ⟨i,hi⟩ := ih
-    refine ⟨i+1,?_⟩
-    rw [iterate_succ_apply, f, sum_block _ _ _ hr]
-    convert hi using 2; ring
-
-theorem catching_block {n p b E : ℕ} (hn : 0 < n) (hA : n < 10^b*p)
-    (hd : n ∣ 10^b+10^b*p) (hE : ∀ x < 10^b*p, sumDigits x ≤ E)
-    (catchAll : ∀ r ≤ E, (sumDigits p + r).gcd 9 = n.gcd 9 → HitsEnd b (sumDigits p) r) : a n ≠ 0 := by
-  obtain ⟨j,r,he,hr⟩ := first_slice hn hA hE
-  have h9 : 10^b ≡ 1 [MOD 9] := by simpa using (show 10 ≡ 1 [MOD 9] by decide).pow b
-  have hm : r + 10^b*p ≡ sumDigits p + r [MOD 9] := by
-    simpa [add_comm,sumDigits] using ((h9.mul (Nat.modEq_nine_digits_sum p)).add_left r)
-  have hg := (hm.symm.trans ((he ▸ iter_mod9 n (j+1)) : r+10^b*p ≡ 2^(j+1)*n [MOD 9])).gcd_eq
-  rw [Nat.Coprime.gcd_mul_left_cancel _ ((show Nat.Coprime 2 9 by decide).pow_left _)] at hg
-  obtain ⟨i,hi⟩ := lift_end (catchAll r hr hg)
-  apply (positive_return hn.ne').mpr
-  refine ⟨i+j,?_⟩
-  rwa [Nat.add_assoc, iterate_add_apply, he, hi]
 end OeisA100800
 
 namespace OeisA100800
@@ -162,6 +139,16 @@ theorem Flow.shift {d h j r y : ℕ} (a : Flow (10^d) (h+j) r y) (hj : j < 10) :
     · rw [pow_succ]; nlinarith only [hr, Nat.mul_le_mul_left (10^d) (show j+1 ≤ 10 by omega)]
     · rw [sum_block _ _ _ hr, hsj]; convert ih using 1; omega
 
+theorem Flow.activate {b p r y : ℕ} (H : Flow (10^b) (sumDigits p) r y) :
+    ∃ i, f^[i] (r+10^b*p) = y+10^b*p := by
+  induction H with
+  | stay => exact ⟨0,rfl⟩
+  | step r hr _ ih =>
+    obtain ⟨i,hi⟩ := ih
+    refine ⟨i+1,?_⟩
+    rw [Function.iterate_succ_apply,f,sum_block _ _ _ hr]
+    convert hi using 2; ring
+
 def overshoot : ℕ → ℕ → ℕ → ℕ
   | 0,h,r => if r=0 then h-1 else r-1
   | d+1,h,r =>
@@ -196,60 +183,6 @@ theorem over_correct (d h r : ℕ) (hh : 0 < h) : Flow (10^d) h r (overshoot d h
           change overshoot d (h+j) (z j) + 10^d*(j+1) = (overshoot d (h+j) (z j) + 10^d) + 10^d*j
           ring
       simpa only [z, pow_succ] using H 10 (by decide)
-
-theorem Flow.exact_end {b h r y : ℕ} (a : Flow (10^b) h r y) (hy : HitsEnd b h y) : HitsEnd b h r := by
-  induction a with
-  | stay => exact hy
-  | step r hr _ ih => exact .from_step r hr (ih hy)
-
-theorem of_over_zero {b h r : ℕ} (hh : 0<h) (hz : overshoot b h r = 0) : HitsEnd b h r := by
-  have H := over_correct b h r hh
-  rw [hz,zero_add] at H
-  exact H.exact_end .endpt
-end OeisA100800
-
-namespace OeisA100800
-
-def catchesB (b h g E : ℕ) := (List.range (E+1)).all fun r => ((h+r).gcd 9 != g) || (overshoot b h r == 0)
-
-end OeisA100800
-
-namespace OeisA100800
-open Function
-
-theorem first_guard {n A E : ℕ} (hn : 0<n) (hnA : n<A) (guard : ∀ x < A, f x ≤ A+E) :
-    ∃ j r, f^[j+1] n = r + A ∧ r ≤ E := by
-  have grow (j : ℕ) : n+j ≤ f^[j] n := by
-    induction j with
-    | zero => simp
-    | succ j ih =>
-      rw [iterate_succ_apply', f]
-      have hp := sum_pos (Nat.ne_of_gt (hn.trans_le (iter_ge_seed n j)))
-      omega
-  have hex : ∃ j, A ≤ f^[j] n := ⟨A, by have := grow A; omega⟩
-  have hhit := Nat.find_spec hex
-  cases hi : Nat.find hex with
-  | zero => simp [hi] at hhit; omega
-  | succ j =>
-    have hpre : f^[j] n < A := lt_of_not_ge (Nat.find_min hex (by omega : j < Nat.find hex))
-    rw [hi] at hhit
-    refine ⟨j, f^[j+1] n - A, (Nat.sub_add_cancel hhit).symm, ?_⟩
-    rw [iterate_succ_apply']; have := guard _ hpre; omega
-
-end OeisA100800
-
-namespace OeisA100800
-open Function
-
-theorem Flow.activate {b p r y : ℕ} (H : Flow (10^b) (sumDigits p) r y) :
-    ∃ i, f^[i] (r+10^b*p) = y+10^b*p := by
-  induction H with
-  | stay => exact ⟨0,rfl⟩
-  | step r hr _ ih =>
-    obtain ⟨i,hi⟩ := ih
-    refine ⟨i+1,?_⟩
-    rw [iterate_succ_apply,f,sum_block _ _ _ hr]
-    convert hi using 2; ring
 
 end OeisA100800
 
