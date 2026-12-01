@@ -85,7 +85,9 @@ private theorem tracePower (j k : ℕ) (h : diffAt j (2 ^ (k + 1))) :
   induction j generalizing k with
   | zero =>
     change (3 : ℕ) = 1 + 2 ^ (k + 1) ∨ 1 = 3 + 2 ^ (k + 1) at h
-    have hpow : (2 : ℕ) ^ (k + 1) = 2 := by omega
+    have hpow : (2 : ℕ) ^ (k + 1) = 2 := by
+      generalize (2 : ℕ) ^ (k + 1) = value at h ⊢
+      rcases h with h | h <;> omega
     left
     refine ⟨rfl, ?_⟩
     cases k with
