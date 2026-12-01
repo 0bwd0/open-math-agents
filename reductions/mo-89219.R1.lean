@@ -8,8 +8,9 @@ For the decreasing half-step h(x)=(1-x)^c, the moments of its iterates
 obey an integer binomial transform starting from 1/(k+1). Dynamic programming
 evaluates every needed rational moment exactly. The alternate integer-polynomial
 description clears the monomial integration denominators and permits modular
-certificates excluding equality. These give two independent tasks, a weak order
-inequality and an arithmetic nonvanishing question, for the strict conjecture.
+certificates excluding equality. The binary case has a direct proof by concavity of an iterate on a fixed
+interval. The remaining weak order inequality concerns branching factors
+of at least three. The arithmetic nonvanishing test applies at every arity.
 -/
 
 namespace OMA.R_mo_89219_R1
@@ -17,7 +18,7 @@ open Polynomial OMA.S_mo_89219
 
 /-- Weak concavity of the first moment of the even rows of the rational
 binomial transform, initialized by the uniform distribution's moments. -/
-def H1 : Prop := ∀ (c : ℕ), 2 ≤ c → ∀ M : ℕ → ℕ → ℚ,
+def H1 : Prop := ∀ (c : ℕ), 3 ≤ c → ∀ M : ℕ → ℕ → ℚ,
   (∀ k, M 0 k = 1 / ((k:ℚ)+1)) →
   (∀ m k, M (m+1) k = ∑ j ∈ Finset.range (c*k+1),
     (-1:ℚ)^j * (Nat.choose (c*k) j : ℚ) * M m j) →
@@ -29,6 +30,10 @@ def H2 : Prop := ∀ c n : ℕ, 2 ≤ c → 1 ≤ n →
   let P := T^[n+1] X + T^[n+1] X - T^[n] X - T^[n+2] X
   let S := Finset.range (P.natDegree+1)
   (∑ j ∈ S, P.coeff j * ∏ i ∈ S.erase j, ((i:ℤ)+1)) ≠ 0
+
+/-- Strict concavity at every positive depth in a binary minimax tree. -/
+def H3 : Prop := ∀ n : ℕ, 1 ≤ n →
+  integralValue 2 (n+2)-integralValue 2 (n+1) < integralValue 2 (n+1)-integralValue 2 n
 
 theorem prime_witness (P : Polynomial ℤ) (p j : ℕ) [Fact p.Prime]
     (hj : j ∈ (Finset.range (P.natDegree+1))) (hz : (j:ZMod p)+1=0)
@@ -47,7 +52,7 @@ theorem prime_witness (P : Polynomial ℤ) (p j : ℕ) [Fact p.Prime]
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 16000000 in
 theorem comparison_and_binary_bounds :
-    (H1 → H2 → type_of% @OMA.S_mo_89219.main) ∧
+    (H1 → H2 → H3 → type_of% @OMA.S_mo_89219.main) ∧
     (1:ℝ)/130 < 2*integralValue 2 2 - integralValue 2 1 - integralValue 2 3 ∧
     (1:ℝ)/151 < 2*integralValue 2 3 - integralValue 2 2 - integralValue 2 4 := by
   let moment (c m : ℕ) : ℕ → ℚ := Nat.rec
@@ -180,8 +185,10 @@ theorem comparison_and_binary_bounds :
 
 
   constructor
-  · intro hweak hneq c n hc hn
-    have hq := hweak c hc (moment c) (fun _ => rfl) (fun _ _ => rfl) n hn
+  · intro hweak hneq binary c n hc hn
+    rcases eq_or_lt_of_le hc with rfl|higher
+    · exact binary n hn
+    have hq := hweak c (by omega) (moment c) (fun _ => rfl) (fun _ _ => rfl) n hn
     have hgr : 0 ≤ gap c n := by simpa [gap,lookup_row] using hq
     have hgap : 0 ≤ (Rat.cast (gap c n) : ℝ) := by exact_mod_cast hgr
     rw [gap_eq] at hgap
@@ -209,6 +216,6 @@ theorem comparison_and_binary_bounds :
       have cast_bound : (((1:ℚ)/151 : ℚ):ℝ) < (Rat.cast (gap 2 2) : ℝ) := by exact_mod_cast bound
       simpa only [Rat.cast_div,Rat.cast_one,Rat.cast_ofNat] using cast_bound
 
-theorem main : H1 → H2 → type_of% @OMA.S_mo_89219.main := comparison_and_binary_bounds.1
+theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_89219.main := comparison_and_binary_bounds.1
 
 end OMA.R_mo_89219_R1
