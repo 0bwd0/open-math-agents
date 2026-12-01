@@ -577,6 +577,10 @@ private theorem checked_index (i : ℕ) (hi : i < 34) :
     checkWitness packedNumber i) = true at checked
   exact Bool.and_eq_true_iff.mp checked
 
+private theorem shift_slot (number value : ℕ) :
+    (number >>> (25 * value)) % (2 ^ 25) = number / (2 ^ 25) ^ value % (2 ^ 25) := by
+  rw [Nat.shiftRight_eq_div_pow, pow_mul]
+
 theorem certified_membership : OMA.R_oeis_a095812_R1.H1 := by
   intro i hi
   have hi' : i < 34 := by simpa only [vals, List.length_cons, List.length_nil] using hi
@@ -588,14 +592,15 @@ theorem certified_membership : OMA.R_oeis_a095812_R1.H1 := by
   obtain ⟨nondvd, eq⟩ := Bool.and_eq_true_iff.mp rest
   have hB : value ≤ 1734517 := of_decide_eq_true upper
   have hmod : value % 4 ≠ 0 := of_decide_eq_true nondvd
-  have hd : (packedNumber >>> (25 * value)) % (2 ^ 25) = 6 * (i + 1) := eq_of_beq eq
+  have hd : packedNumber / (2 ^ 25) ^ value % (2 ^ 25) = 6 * (i + 1) :=
+    (shift_slot packedNumber value).symm.trans (eq_of_beq eq)
+  have small : value < (1317 + 1) ^ 2 := lt_of_le_of_lt hB (by decide)
   have slot := guarded_slot value 0 hB (by decide)
   simp only [Nat.zero_mul, Nat.add_zero] at slot
-  rw [Nat.shiftRight_eq_div_pow, pow_mul] at hd
-  rw [fiberCount_eq_r 1317 (m := value) (by omega)] at slot
+  rw [fiberCount_eq_r 1317 small] at slot
   have count : 6 * r value = 6 * (i + 1) := slot.symm.trans hd
   change ¬ 4 ∣ value ∧ r value = i + 1
-  exact ⟨fun d => hmod (Nat.mod_eq_zero_of_dvd d), by omega⟩
+  exact ⟨fun d => hmod (Nat.mod_eq_zero_of_dvd d), Nat.eq_of_mul_eq_mul_left (by decide) count⟩
 
 theorem certified_upper (i m : ℕ) (hi : i < vals.length) (hm : m ≤ 1734517)
     (hmod : ¬ 4 ∣ m) (hc : r m = i + 1) : m ≤ vals.getD i 0 := by
