@@ -3,7 +3,7 @@ import Mathlib
 
 -- FULL THEOREM PROOF: mathematical subproofs reused verbatim from previously merged bank.
 -- Note: the H1 step below is no longer verbatim; it was shortened (see the change list after its
--- header). The H2 step is unchanged but now comes before the H1 step, which reuses `indepEmbedding`.
+-- header). The H2 step is unchanged; its blowup section now comes before the H1 step, which reuses `indepEmbedding`.
 
 -- VERIFIED REDUCTION Erdos22.erdos_22.variants.bollobas_erdos_lower.R1
 
