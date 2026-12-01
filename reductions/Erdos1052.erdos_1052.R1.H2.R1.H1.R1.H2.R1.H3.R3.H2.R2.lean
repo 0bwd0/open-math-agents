@@ -1342,7 +1342,7 @@ theorem exact_balance_of_unitaryPerfect {n : ℕ}
     (∀ p ∈ (n.primeFactors.erase 2).erase 5,
       p.Prime ∧ p ≠ 2 ∧ p ≠ 5) ∧
     (2^(padicValNat 2 n)+1)*(5^(n.factorization 5)+1)*
-        (∏ p ∈ (n.primeFactors.erase 2).erase 5, p+1) =
+        (Finset.prod ((n.primeFactors.erase 2).erase 5) (fun p : ℕ => p + 1)) =
       2^(padicValNat 2 n+1)*5^(n.factorization 5)*
         (∏ p ∈ (n.primeFactors.erase 2).erase 5, p) := by
   classical
