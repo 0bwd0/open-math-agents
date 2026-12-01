@@ -1,925 +1,193 @@
 import OMAReductions.R_OeisA219023_conjecture_4_R1
-
-/-! Coprimality certificates for the quadratic prime pairs in the finite range. -/
-
-namespace OMA.QuadraticPrimePairs
-
-private def coversHeads (P : ℕ) : ℕ → ℕ → Bool
-  | _, 0 => true
-  | a, width+1 => decide (a.gcd P ≠ 1) && coversHeads P (a+1) width
-
-private theorem coversHeads_sound (P a width : ℕ) (h : coversHeads P a width = true) :
-    ∀ d, a ≤ d → d < a+width → d.gcd P ≠ 1 := by
-  induction width generalizing a with
-  | zero => omega
-  | succ width ih =>
-    change (decide (a.gcd P ≠ 1) && coversHeads P (a+1) width) = true at h
-    simp only [Bool.and_eq_true_iff, decide_eq_true_eq] at h
-    intro d lo hi
-    by_cases heq : d = a
-    · exact heq ▸ h.1
-    · exact ih (a+1) h.2 d (by omega) (by omega)
-
-private theorem coversJoin {P a b c : ℕ}
-    (left : ∀ d, a ≤ d → d < b → d.gcd P ≠ 1)
-    (right : ∀ d, b ≤ d → d < c → d.gcd P ≠ 1) :
-    ∀ d, a ≤ d → d < c → d.gcd P ≠ 1 := by
-  intro d lo hi
-  by_cases hm : d < b
-  · exact left d lo hm
-  · exact right d (by omega) hi
-
-private theorem prime_of_covers {P b n : ℕ}
-    (hcover : ∀ d, 2 ≤ d → d < b+1 → d.gcd P ≠ 1)
-    (hn : 2 ≤ n) (hb : n < (b+1)^2) (hcop : n.gcd P = 1) : n.Prime := by
-  by_contra h
-  let d := n.minFac
-  have hd : d.Prime := Nat.minFac_prime (by omega)
-  have hsq : d^2 ≤ n := Nat.minFac_sq_le_self (by omega) h
-  have hbound : d < b+1 := by
-    by_contra! hbad
-    have hh : (b+1)^2 ≤ d^2 := Nat.pow_le_pow_left hbad 2
-    omega
-  have hdiv : d ∣ P := by
-    by_contra hnd
-    exact hcover d hd.two_le hbound (hd.coprime_iff_not_dvd.mpr hnd)
-  have hdg := Nat.dvd_gcd (Nat.minFac_dvd n) hdiv
-  rw [hcop] at hdg
-  exact hd.ne_one (Nat.dvd_one.mp hdg)
-
-private def gcdWitness (small large n delta : ℕ) : Bool :=
-  let p := n+delta
-  let x := n^2-n-p
-  let y := n^2+n+p
-  decide (n<p ∧ p<2*n ∧ 2≤p ∧ p<201^2 ∧ p.gcd small=1 ∧
-    2≤x ∧ x<20002^2 ∧ 2≤y ∧ y<20002^2 ∧ (x*y).gcd large=1)
-
-private theorem gcdWitness_sound {small large n delta : ℕ}
-    (hsmall : ∀ d, 2 ≤ d → d < 201 → d.gcd small ≠ 1)
-    (hlarge : ∀ d, 2 ≤ d → d < 20002 → d.gcd large ≠ 1)
-    (checked : gcdWitness small large n delta = true) :
-    ∃ p : ℕ, p.Prime ∧ n<p ∧ p<2*n ∧ (n^2-n-p).Prime ∧ (n^2+n+p).Prime := by
-  let p := n+delta
-  let x := n^2-n-p
-  let y := n^2+n+p
-  have hg : n<p ∧ p<2*n ∧ 2≤p ∧ p<201^2 ∧ p.gcd small=1 ∧
-      2≤x ∧ x<20002^2 ∧ 2≤y ∧ y<20002^2 ∧ (x*y).Coprime large :=
-    of_decide_eq_true checked
-  obtain ⟨hnp,hpn,hp,hpb,hpc,hx,hxb,hy,hyb,hxy⟩ := hg
-  have hxc : x.Coprime large := hxy.of_dvd_left ⟨y,rfl⟩
-  have hyc : y.Coprime large := hxy.of_dvd_left ⟨x,Nat.mul_comm _ _⟩
-  exact ⟨p,prime_of_covers hsmall hp hpb hpc,hnp,hpn,
-    prime_of_covers hlarge hx hxb hxc,prime_of_covers hlarge hy hyb hyc⟩
-
-private def checkedRows (check : ℕ → ℕ → Bool) (first data : ℕ) : ℕ → Bool
-  | 0 => true
-  | width+1 => check first (data % 16384) && checkedRows check (first+1) (data / 16384) width
-
-private theorem checkedRows_sound {check : ℕ → ℕ → Bool} {good : ℕ → Prop}
-    (sound : ∀ n delta, check n delta = true → good n)
-    {first data width : ℕ} (verified : checkedRows check first data width = true) :
-    ∀ n, first ≤ n → n < first+width → good n := by
-  induction width generalizing first data with
-  | zero => omega
-  | succ width ih =>
-    rw [checkedRows, Bool.and_eq_true_iff] at verified
-    intro n hleft hright
-    by_cases eq : n=first
-    · subst n
-      exact sound _ _ verified.1
-    · exact ih verified.2 n (by omega) (by omega)
-
-private def small : ℕ := 0x10721710415a2da05cbc84fa1b70135b2178303a82df89fd9f39e0effcf072495028a
-
-private def smallRange2Checked : PLift (coversHeads small 2 199 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem smallRange2 : ∀ d, 2 ≤ d → d < 201 → d.gcd small ≠ 1 :=
-  coversHeads_sound small 2 199 smallRange2Checked.down
-
-private theorem smallCovers : ∀ d, 2 ≤ d → d < 201 → d.gcd small ≠ 1 :=
-  smallRange2
-
-private def large : ℕ := 0x207dc0f5ff86fd1be4eab851b9a588e0aad9c7b10b490a4b875a347241366dd05e3b7d719472ad173acdf01346915023a83f5da517634366f698fc302722db142fd7219e4dfd93d0e57cdd31414baf080f440da983fa56b87b72747d565eff54eff89905340d3d23591c5542dd467f5adf863e36ef77f8c40801fc6151bb19176ff69c523dff909df50e55d88767d290255d798b656068589f303b7c5cc39b40baeb2d1f2d208740ea9211d2d19e293abda344a24a146fdadba62f998ae678b9c1839a3402991faa27565521dddf7e6fc2a683933d41e2bb12d18902d3b62215f1fadc1f02f9e3a82ddebd15a0a0987330633a9839f8e05d99c36e08e0034e0af4ea484b961ac1f5379867d24ad7f596ab4cdb5f5a717814cf365db32072c5e99f70741fe42331b03b9869dc9ea6d5d0bec3ed1512bbde6317df6ba8e1f74f36311987bf1ba65d2bdf60679840dded7f1ad403149df616c79faed9f66974568c00884e4a9cf122b648627bfc3a93f6ee09fa356efe3a52dcb802738fe641c3b48698719f6182d091a2d840a0572d8c2b33ecb7d1a0c24ec90127cc38627f50d971375b374bcbfaf411fe988ec78cef5c7ffd398cfd6dc505af43b6507057bcdd39af00768d46f4dfa702899773ecfc819dbac3725f829be4cf09435c2a19bd04f9f4bad2803e7a3886ad9b78ebf8002a666f7588ce366aaea3863b3347548f440435e0173f61396e0aaf14fc895d5e1298df8c5588f6dcd9fbd0e6aa641de4058c2e8f5c10361ff7e2523b5b109cd8500d2657c9de230f013b6ffdf54a8112d0913f2996d13690375a94e8c52fec3b8ad6813aa6e5ca2ac42f69aa602f79fd4fba60e0e4258ca7bf8fedeb244f95c309f20c37b3d58d1850e38e32222c2995a6b42437206eeed9b495acec4e60554f7f3aa9d2a5d9c1dcb510bd5e3ffc098cd741d23115c4aacef20896b34b026133d4102fea14295bc4467c10a63688a29fe3dc8bb8c60ab09fecb0730ffdb5b0c379b34518b7b2fd2d5553ebaab2abeb9e68cdc3280cc41f4b344fe7204cdc8c5787f9ee2d521589673c5cbbcf2d9292f7925069556a54618a11971b8db55aad01d6791e6ba6bef20cb5d7efc338b1d3f2ea2992db65fc84e79f5afe3af01684cc148c944ed5ec1ee57a61668f114260a3128a967ff0cc01613dd3cb654867c5697887cbed2859f3be68edc013c5537ff50a00619a6091a5548463f83413b65a0a09f0d98dfdfc735cecd2b51b6c774c778a0604c7cb59725517f543201055d7928b862f69c122e90ca2fd05b016977a951e26eadf8a681f161915620d779856ffc0d45fe0fdd3963cb4197e2e54307b66edd773f68d15687f3fc51f1f06a10c373b36fc6715429603ffca4efac4e4d05391c0f031df03a4caa4edf06a4c49630c4bcdba39c5ca19be448fbfb3629bcae7e91a162c8c13fb4174613b421914e323e74952060367691acbf4a0c36eb47d8b5ea7b70654d38414a3c11f8705a8b11140875e17da1cb27bff3238de2e31740e8152c32ba7775475793db3ebd2d8799006351f69cb256f92bfaa31a296acbefbc0c98cad109d89ef35d79ed0fad381669fa74cff480d4f953cfc1816fab0746ae91dfc592683ba9bd2a30ca3120892ac0278e2855392fb0575dce3dad3badc1edf2e962c299ea5b8bebebc1b2ac8ec65d25f44f2250b51bc1706e35428fed5e7646cddd7887d3254f311decbb2737cfbbface64fcd8edc161b4071686c954d923c80dd8fae123deae9840074aec9e6dde3e69737eee5eb77ceab237672efb0d79d2b7efbecde40b110c8c67db273f40c8883fe778506c209117c0154f019fea9d73ac46a01f72908b2b72fe0cf7500b66189ed277cd5051f39844760d404b8d574d427540ffb6ec16582a9752587033e2605b5ae4a23d402758c65b6a6912ce85c4f6730023163f9586956f27e77ba86331640d08064e4d3d04b2c158eea7dea032b8bec39644f9a65e707b7a5feafbce756857d19ea19a8b8da68945ca504acaa9d2e8750b255128d92dcf17f75bd6e25fff979ea002a0a5f35f1c5f084af73093f1b841b448c60b308056b175d846c5e1dc5ed4980a571073f12835a426f74ec60480d3b46d7b292867e2196ce0037670070722b276d247873dac6e64c3e3234b3544815228b9bf8a550b8c3a281bd5e23d2995f3115292fe53586e5ed4a227f26011aefd5bb780e2544de2b0e97fa2314324f81e508adfbdf76c897e1b11b40ff362fdb2e90ed1e087f83f5d9019ce5d8e1d1a7c8704f7ead1eb12e3b94321826c41ff066e2eb2e4ecc76c6fce2cdf7f92d134412947fc183364aaafa12a034017dadb5fcf738f5786f4a71e71d20aea17926e7dfbfd450d0ce3c40762e1b4cc082874d6bfa91bbe065e6e4840a63bc0939a6f2900c2d34cd68973c972349579f0de44af35a4e4524d16df6806b79b5132c467a4ed8e1578b1f7eef3894a78b3ceef575701b3099390aa38db8ec369ba98943c3652766fc56186eb0a8faff5125f129cdd4e0055342f7f46113f63373d9c79b671a2528ff69e3e65d2d3998c6bff33905826a7f52a850ebdaddc7935b7d3502a84ad044bdc238c3b5c1541ca3c535957d0e5f7a9902b64845dcdd5e5d03f150b1118b151ecea753a77ea477192cf40d4dc13e91b2c311261c61bb8ef327bdf017ae5bc18e417d0cc4dff58fd76786efab5083946e15671194eea5de395e697b79ff6d871d387db0f1e7b239078480714adf28ecfdd03492a36bdd912a2123a0d6529c5e9905a03ee3392de008e676d0a560dbcad873fa2eca690522d03aeb7f0bc2a310ed9e4157bac7b1faf20eb4a76ab9c386ed4c7bc29f901c4cca3b1ced047581ff8e5ad7c14ba399f5895e75fd82606b8284bd32c2d67d5bd048f70c91b4567b5ce48b0a369e552ee9ee9eca654e7bd8cc7b9ce14f30e3cd2703a2b48a0210e313c7b836d008fdf4d1932313368db895bcc4f5ac57376701c603fb0c2f891f0e6dd17a9ca24fd9d603816a845cf48691ed6a3774f2af0d73c1d89c3565716798fe3e92cf48c3be31038c750b843fb10737b38a96cc935c9f68ba7f8e8a7aa8d20083f6f6e04e37f6354c9b17aeba085ad314018f0fa908020cf3ffe7e4345d4b0cb326fdbe827be02b6ba15d1baac35f8a537814454cd02568c9c0667bd52b889e961e8fb3245c69a0213b975e700c91d335494baf6900f09fb6af650a277ab371aba423cea2a14537368a8c04319ba28df082ae5e8d0a9d4b6f930f42379a4a239ff3c69a2422ff403bcb240766ed1a9d007b58a377cb9d103d17119a03e49d9fcf2febc29bb3149401f478282a57aa0ec94b114d4894c5ddc42d45a9b13602665326ad1e0e4dd29f432b3a76546348b5b6862caaa2fd4b90e68d7cf58d419f9f1e5662673c02ed8e57c01516cf5ac0114c4e488803170e89136c5cd6e4908a680e18858494fc5b438bc93f876bdaaf20e21b8f4d3d83de83ec1579edcf6d8709b160e6655f5a9930cf345f673abe6b09c4acb49e91f889104331b537a6bdf8acf8ab66794bd11bf0de1c5c129dd367ea3b45c812457fcc7ed407011ea6b89eef5117ca212c7fcc2f595515de577db08ae5d6189031c3fe5a6876a49677d7a93e408110fd5c607ef0deb24948211e6b0808c14ce18a75797f28de317a70797f19f47aca8912fca56fa2e84dcb4ef87a61c75f7820531611177654bde0533b86caf007891be3b415073e106f0be55ff69866e787996584717cb57c282a4d3f1fc352821eeebedec70392e7e034d583def8f4b1ddbd56d7de78908be36e77ff23faccc4971cb982746b6aaefbd7988de1fbc1d1fd1800bc37c30b95a64d5953daf8dd21f2b01379aa016c095e752a9c6856c75b6e0f4513ce0e62fccbd61362548bb336108271f33a443bb4877e184e4881010ab5bf2ca936705903e961d79403cea4b685401fb6cfa7a55cb56472478f400d59c53794fd59a87df5e90adf9915a57c14dd209170abf27276deb8d3a4b5deddc1f95f79bfcac9e8a5fc4826a757c5fb3b173baaf7fda40fae344540dfd137a32f24a22e9d93e9478f145f0bde0c90acc962fb1d2a3eee71daa05b546e2e4c7d5bb07d0db48e6cb52faa4836a73a62f74a50e4473e9d684ba83e32ce2fc66cc778579a775999dab76a00bb3d96c9360f67138653bde134e3df4abaf613678afb95da20837030a626f3ad4267ee55fadafd1e04bf4e3ae2183be5583d65697d52d2a066e01f92bd39d68ff50bb72a45e22258fe20de77b979cc060c4d321dcfcb6fe12d590750b4eb0ceb3214fe702be56c2c4d336c25658d845816d3522292526c44ffdd04abd05b773ff707fa69d94f29a2a5525eff1c6865e404db483fad160f8e15b0af7130040df19e93e6fbf06bfb6063d87d469ae732deeba24e1040a7841e5b10405d680e3a52d958c9043d44ad187dc5704ce5f396fef9c0eaaf893a24d71ff8b38693ce62f4386fde6e99cb550ee2b0e25368f0764397a50f35ae37cb73f7d65d2c75c55e62468fe022047e10b1b39dce9283fe4b08199da3880e23fd7dd8fa60ea535b832340e5173b711b22d4ed66b810a9bc877c4cb353622a544e806a42d3b30cefbe9c28cb9d027cd6636273f3a7d16b2746ab6bdac6420b65b53a5b6b6bbb4faf3e33dcc571c528f5cfa96ad3c25ab255fce10f524ea00e74510f77c73f9419c3e37368a823faaffdaa0432cd6a69b0d44b51543a14cd0ac88d443894dc4ddaebb607ade54a312aa24dd9344e1010eec9b858f11322b1eeb75338879453ddd2ed38e6008c3478c8c47ab71421c3152448301d375bcacd4364241cca6450166b2b53abab0fdf87acfbd430e3e0c94e456a4a84241ef01ed2d1f217153c05a1359a4b3c76383edac29a0d52a00010d9cf99b5233bde385aae76d60d384594b8300fecdb8537c202b28bef0049f980811ba8d02a5d1332e28c684675aeeaa805c836d5174eac1993ecc856bb7f63bfa3bb96af53f6f9f8daaea5f04f2e4e41216156f61f8ff2
-
-private def largeRange2Checked : PLift (coversHeads large 2 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange2 : ∀ d, 2 ≤ d → d < 402 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 2 400 largeRange2Checked.down
-
-private def largeRange402Checked : PLift (coversHeads large 402 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange402 : ∀ d, 402 ≤ d → d < 802 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 402 400 largeRange402Checked.down
-
-private def largeRange802Checked : PLift (coversHeads large 802 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange802 : ∀ d, 802 ≤ d → d < 1202 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 802 400 largeRange802Checked.down
-
-private def largeRange1202Checked : PLift (coversHeads large 1202 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange1202 : ∀ d, 1202 ≤ d → d < 1602 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 1202 400 largeRange1202Checked.down
-
-private def largeRange1602Checked : PLift (coversHeads large 1602 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange1602 : ∀ d, 1602 ≤ d → d < 2002 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 1602 400 largeRange1602Checked.down
-
-private def largeRange2002Checked : PLift (coversHeads large 2002 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange2002 : ∀ d, 2002 ≤ d → d < 2402 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 2002 400 largeRange2002Checked.down
-
-private def largeRange2402Checked : PLift (coversHeads large 2402 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange2402 : ∀ d, 2402 ≤ d → d < 2802 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 2402 400 largeRange2402Checked.down
-
-private def largeRange2802Checked : PLift (coversHeads large 2802 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange2802 : ∀ d, 2802 ≤ d → d < 3202 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 2802 400 largeRange2802Checked.down
-
-private def largeRange3202Checked : PLift (coversHeads large 3202 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange3202 : ∀ d, 3202 ≤ d → d < 3602 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 3202 400 largeRange3202Checked.down
-
-private def largeRange3602Checked : PLift (coversHeads large 3602 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange3602 : ∀ d, 3602 ≤ d → d < 4002 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 3602 400 largeRange3602Checked.down
-
-private def largeRange4002Checked : PLift (coversHeads large 4002 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange4002 : ∀ d, 4002 ≤ d → d < 4402 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 4002 400 largeRange4002Checked.down
-
-private def largeRange4402Checked : PLift (coversHeads large 4402 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange4402 : ∀ d, 4402 ≤ d → d < 4802 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 4402 400 largeRange4402Checked.down
-
-private def largeRange4802Checked : PLift (coversHeads large 4802 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange4802 : ∀ d, 4802 ≤ d → d < 5202 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 4802 400 largeRange4802Checked.down
-
-private def largeRange5202Checked : PLift (coversHeads large 5202 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange5202 : ∀ d, 5202 ≤ d → d < 5602 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 5202 400 largeRange5202Checked.down
-
-private def largeRange5602Checked : PLift (coversHeads large 5602 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange5602 : ∀ d, 5602 ≤ d → d < 6002 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 5602 400 largeRange5602Checked.down
-
-private def largeRange6002Checked : PLift (coversHeads large 6002 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange6002 : ∀ d, 6002 ≤ d → d < 6402 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 6002 400 largeRange6002Checked.down
-
-private def largeRange6402Checked : PLift (coversHeads large 6402 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange6402 : ∀ d, 6402 ≤ d → d < 6802 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 6402 400 largeRange6402Checked.down
-
-private def largeRange6802Checked : PLift (coversHeads large 6802 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange6802 : ∀ d, 6802 ≤ d → d < 7202 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 6802 400 largeRange6802Checked.down
-
-private def largeRange7202Checked : PLift (coversHeads large 7202 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange7202 : ∀ d, 7202 ≤ d → d < 7602 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 7202 400 largeRange7202Checked.down
-
-private def largeRange7602Checked : PLift (coversHeads large 7602 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange7602 : ∀ d, 7602 ≤ d → d < 8002 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 7602 400 largeRange7602Checked.down
-
-private def largeRange8002Checked : PLift (coversHeads large 8002 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange8002 : ∀ d, 8002 ≤ d → d < 8402 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 8002 400 largeRange8002Checked.down
-
-private def largeRange8402Checked : PLift (coversHeads large 8402 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange8402 : ∀ d, 8402 ≤ d → d < 8802 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 8402 400 largeRange8402Checked.down
-
-private def largeRange8802Checked : PLift (coversHeads large 8802 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange8802 : ∀ d, 8802 ≤ d → d < 9202 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 8802 400 largeRange8802Checked.down
-
-private def largeRange9202Checked : PLift (coversHeads large 9202 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange9202 : ∀ d, 9202 ≤ d → d < 9602 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 9202 400 largeRange9202Checked.down
-
-private def largeRange9602Checked : PLift (coversHeads large 9602 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange9602 : ∀ d, 9602 ≤ d → d < 10002 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 9602 400 largeRange9602Checked.down
-
-private def largeRange10002Checked : PLift (coversHeads large 10002 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange10002 : ∀ d, 10002 ≤ d → d < 10402 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 10002 400 largeRange10002Checked.down
-
-private def largeRange10402Checked : PLift (coversHeads large 10402 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange10402 : ∀ d, 10402 ≤ d → d < 10802 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 10402 400 largeRange10402Checked.down
-
-private def largeRange10802Checked : PLift (coversHeads large 10802 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange10802 : ∀ d, 10802 ≤ d → d < 11202 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 10802 400 largeRange10802Checked.down
-
-private def largeRange11202Checked : PLift (coversHeads large 11202 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange11202 : ∀ d, 11202 ≤ d → d < 11602 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 11202 400 largeRange11202Checked.down
-
-private def largeRange11602Checked : PLift (coversHeads large 11602 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange11602 : ∀ d, 11602 ≤ d → d < 12002 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 11602 400 largeRange11602Checked.down
-
-private def largeRange12002Checked : PLift (coversHeads large 12002 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange12002 : ∀ d, 12002 ≤ d → d < 12402 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 12002 400 largeRange12002Checked.down
-
-private def largeRange12402Checked : PLift (coversHeads large 12402 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange12402 : ∀ d, 12402 ≤ d → d < 12802 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 12402 400 largeRange12402Checked.down
-
-private def largeRange12802Checked : PLift (coversHeads large 12802 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange12802 : ∀ d, 12802 ≤ d → d < 13202 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 12802 400 largeRange12802Checked.down
-
-private def largeRange13202Checked : PLift (coversHeads large 13202 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange13202 : ∀ d, 13202 ≤ d → d < 13602 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 13202 400 largeRange13202Checked.down
-
-private def largeRange13602Checked : PLift (coversHeads large 13602 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange13602 : ∀ d, 13602 ≤ d → d < 14002 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 13602 400 largeRange13602Checked.down
-
-private def largeRange14002Checked : PLift (coversHeads large 14002 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange14002 : ∀ d, 14002 ≤ d → d < 14402 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 14002 400 largeRange14002Checked.down
-
-private def largeRange14402Checked : PLift (coversHeads large 14402 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange14402 : ∀ d, 14402 ≤ d → d < 14802 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 14402 400 largeRange14402Checked.down
-
-private def largeRange14802Checked : PLift (coversHeads large 14802 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange14802 : ∀ d, 14802 ≤ d → d < 15202 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 14802 400 largeRange14802Checked.down
-
-private def largeRange15202Checked : PLift (coversHeads large 15202 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange15202 : ∀ d, 15202 ≤ d → d < 15602 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 15202 400 largeRange15202Checked.down
-
-private def largeRange15602Checked : PLift (coversHeads large 15602 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange15602 : ∀ d, 15602 ≤ d → d < 16002 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 15602 400 largeRange15602Checked.down
-
-private def largeRange16002Checked : PLift (coversHeads large 16002 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange16002 : ∀ d, 16002 ≤ d → d < 16402 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 16002 400 largeRange16002Checked.down
-
-private def largeRange16402Checked : PLift (coversHeads large 16402 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange16402 : ∀ d, 16402 ≤ d → d < 16802 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 16402 400 largeRange16402Checked.down
-
-private def largeRange16802Checked : PLift (coversHeads large 16802 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange16802 : ∀ d, 16802 ≤ d → d < 17202 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 16802 400 largeRange16802Checked.down
-
-private def largeRange17202Checked : PLift (coversHeads large 17202 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange17202 : ∀ d, 17202 ≤ d → d < 17602 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 17202 400 largeRange17202Checked.down
-
-private def largeRange17602Checked : PLift (coversHeads large 17602 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange17602 : ∀ d, 17602 ≤ d → d < 18002 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 17602 400 largeRange17602Checked.down
-
-private def largeRange18002Checked : PLift (coversHeads large 18002 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange18002 : ∀ d, 18002 ≤ d → d < 18402 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 18002 400 largeRange18002Checked.down
-
-private def largeRange18402Checked : PLift (coversHeads large 18402 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange18402 : ∀ d, 18402 ≤ d → d < 18802 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 18402 400 largeRange18402Checked.down
-
-private def largeRange18802Checked : PLift (coversHeads large 18802 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange18802 : ∀ d, 18802 ≤ d → d < 19202 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 18802 400 largeRange18802Checked.down
-
-private def largeRange19202Checked : PLift (coversHeads large 19202 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange19202 : ∀ d, 19202 ≤ d → d < 19602 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 19202 400 largeRange19202Checked.down
-
-private def largeRange19602Checked : PLift (coversHeads large 19602 400 = true) :=
-  ⟨by decide +kernel⟩
-
-private theorem largeRange19602 : ∀ d, 19602 ≤ d → d < 20002 → d.gcd large ≠ 1 :=
-  coversHeads_sound large 19602 400 largeRange19602Checked.down
-
-private theorem largeCovers : ∀ d, 2 ≤ d → d < 20002 → d.gcd large ≠ 1 :=
-  (coversJoin (coversJoin (coversJoin (coversJoin (coversJoin largeRange2 (coversJoin largeRange402 largeRange802)) (coversJoin largeRange1202 (coversJoin largeRange1602 largeRange2002))) (coversJoin (coversJoin largeRange2402 (coversJoin largeRange2802 largeRange3202)) (coversJoin largeRange3602 (coversJoin largeRange4002 largeRange4402)))) (coversJoin (coversJoin (coversJoin largeRange4802 (coversJoin largeRange5202 largeRange5602)) (coversJoin largeRange6002 (coversJoin largeRange6402 largeRange6802))) (coversJoin (coversJoin largeRange7202 (coversJoin largeRange7602 largeRange8002)) (coversJoin (coversJoin largeRange8402 largeRange8802) (coversJoin largeRange9202 largeRange9602))))) (coversJoin (coversJoin (coversJoin (coversJoin largeRange10002 (coversJoin largeRange10402 largeRange10802)) (coversJoin largeRange11202 (coversJoin largeRange11602 largeRange12002))) (coversJoin (coversJoin largeRange12402 (coversJoin largeRange12802 largeRange13202)) (coversJoin largeRange13602 (coversJoin largeRange14002 largeRange14402)))) (coversJoin (coversJoin (coversJoin largeRange14802 (coversJoin largeRange15202 largeRange15602)) (coversJoin largeRange16002 (coversJoin largeRange16402 largeRange16802))) (coversJoin (coversJoin largeRange17202 (coversJoin largeRange17602 largeRange18002)) (coversJoin (coversJoin largeRange18402 largeRange18802) (coversJoin largeRange19202 largeRange19602))))))
-
-private def HasWitness (n : ℕ) : Prop :=
-  ∃ p : ℕ, p.Prime ∧ n<p ∧ p<2*n ∧ (n^2-n-p).Prime ∧ (n^2+n+p).Prime
-
-private theorem witness_sound (n delta : ℕ) (h : gcdWitness small large n delta = true) : HasWitness n :=
-  gcdWitness_sound smallCovers largeCovers h
-
-private theorem joinWitnesses {a b c : ℕ}
-    (left : ∀ n, a≤n → n<b → HasWitness n) (right : ∀ n, b≤n → n<c → HasWitness n) :
-    ∀ n, a≤n → n<c → HasWitness n := by
-  intro n lo hi
-  by_cases h : n<b
-  · exact left n lo h
-  · exact right n (by omega) hi
-
-private def witnesses4518Data : ℕ := 0x6837102b00610bf02e3006815b00a032b194020b02c83dd03580b30098025073016708080830740109004030b02f801303500b507b80fb0b9804306c8259007003509b804711900a302e090b092804f0d400a9017811910f017f044018102c011908380171eb004f01a805f083805f00682590bb01f104483c101d04db03b0041038814b06080c70b0012b092808300b025304c00fb068827506984b10bf80b901f003b015810f0368119005809502903d9010009504480a9057826501f058d263811305304a500100a100a031305781b700b03f50b08091015805b009801701480791aa811b0250095029805915f806701e81c110f000b045803110a801d068813700504e100884070100073060806d00a00fb0a781c30c9801f05b01a306580bf05c038500580830c7005304d015105b016702800430ce012d00400ad0ac01db06502d10b300b301181af0590265018820f10a82db02f004f05d87070e20127009824d0ef00fb086802507400f1015805301780610d8817b004000b026806d2138181021803b044818706f8007030829309a009b07402d701f058d0568095093854702904f1038818b26a835b090825705c8473
-
-private def witnesses4518Checked : PLift
-    (checkedRows (gcdWitness small large) 4518 witnesses4518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses4518 : ∀ n, 4518 ≤ n → n < 4768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses4518Checked.down
-
-private def witnesses4768Data : ℕ := 0x53800506b009d01a829f038800b0c08d5d04480a1004013f164038508e028d04481a50ab800d07183a10628167131010f04881cd02980410c6812701f00830190007075812d012800b2b782cf015856500981d305b00973e181a500b02b706a003100681ff00382571c3009704400370ce804711c80d907402c5083014f059807313a0739028017f07d801d0b3014501002ed05682d104a004901001fd03880490260421010016700280770cf845703b0209007006d07e801300e00710628173006808507f01790f1038f015818d00b003b05b00cb0bf0031038815501d80df00380d30428053031001331a00a906b0059002805b024823501481c1004003b015820b005023909e804709f80af0a400fb01a80bf0b4840f1000227119804d15c81c301d0149152807700e014501a82a50a902db135829b02083dd088019101e803700e010d00a00b502a806d01a03e306d009506500790110059046009509501cf09400110f882c503e00a300f821b056803700e02cb0290461016000d2e4042d022009b02c81d301d084707e88c90dc00fb1e681c3007027b097005906b051d00d01910c700bf00384ff01d01fd019002b0c804ff
-
-private def witnesses4768Checked : PLift
-    (checkedRows (gcdWitness small large) 4768 witnesses4768Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses4768 : ∀ n, 4768 ≤ n → n < 5018 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses4768Checked.down
-
-private def witnesses5018Data : ℕ := 0x60801f036803b05e029504d01c902183cb19d805b02902d703f83fb0028101012808b00e02f904481d301a003d06380a70c100ef02c002b000820318e803100c8007029056306a0079035046903100d100a008301a0121038836b02c804103b003d02c01b5017812b0dd009102000d708080d303b004f05d870711681c3092028f00b00830e3802f0aa049303880a1017804d00680c705e03d702082b10ec02b301e810103883a107a003d01b81eb029801704701db02482cf0190199012815d029837101480b30b3006d005010d00a012102180f1020016700100a1006824102a82270d3000b00f80af017826300a00170848943026809b007009b01a0169086806b03a00bf04e8163008012b0bc810d0f200970320281097009b017015101783cb02c80f708a8a9f0ce82ab02380730a1010301a80e901901e107b809101580c512880fb05180c1000830b038804701a02d705e041900700bf057823b008851500400f525e839700b82ab03580fb48e00f1036802f05381af00e00bb03f808305681a903b027107708e703700c50b9032b00b001700400ef05d852901300a70118199060827109b82f305b005b060804f04180a1
-
-private def witnesses5018Checked : PLift
-    (checkedRows (gcdWitness small large) 5018 witnesses5018Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses5018 : ∀ n, 5018 ≤ n → n < 5268 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses5018Checked.down
-
-private def witnesses5268Data : ℕ := 0x2202b7086807d0ce07db0278095010003104e8319044809b004008b05f018d023011904c00ad008030705903dd02980a3017016900400d70ac035b03386af00500dd05382631460217000801d1738065176007909b003b06d00291fe800700e003b061000b02d823b05b00bf00401010c6808b01d84bb005807903380df044018b15a021b13100fd0670257119822100b0055062805900b813f0d2805b1be80e909d005f03b004f00e01c103e803b0e78067063816d0a900a1051804307300fb3f5800b009848706f800b1648007048810304e80fb040004d02182e3043003b0cb840f1028bb908000c500100bf02f02c5023801d0ce81ed00b001302683dd043002504700130c2017f0ec82d5068004f04602cf01481c1029007300801a904c035b02a80f101e803b05b00ad0d881d501a83a1022000708482b300e00b900d00a7189830113003f502f805901a00cd01100f502e003b041009706982f90538113008010306d058d029816705783c106c807101c048d06f803102080770148031024800d01701850040191042803d05a8191010001705a84ff10780a1011802b029021104781cd14201fd07e850b009808905f8173
-
-private def witnesses5268Checked : PLift
-    (checkedRows (gcdWitness small large) 5268 witnesses5268Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses5268 : ∀ n, 5268 ≤ n → n < 5518 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses5268Checked.down
-
-private def witnesses5518Data : ℕ := 0x4005f02f00f704481490370077005010f0560401059801901a001f09286fb076014b012821d02782a51d2003b09f804904e8059062802b087824d07480dd002800709e007904f008302682570ce001300e816709102811cd04750068e87092801f0e304a50a780470220049008033105e0e870988119074006d00102f30340031092007902c024b03e80b504282710040197029800b023014b00580a101f000d00681d5010025703400b3066838502e001700b804f01581d503b0239136004f08a809100700a70b080950e780a30028167074806700e0019004000b007020b093801306d004102500d710d04ff04d02e700281cd00e001900681c1121004706801ab06a007702e013700b00eb0a102f906d003100b05dd06d003511b021b00b0b5303e803b01c02cf05902d101604d307c009515f804f00c809508800470110451031021b24400f107402c5033827b0ac0041198801301601d30b9804f2630055054816709e80b504d031f01f0581100010f07882890010095029812d01b805b074081b01f004f0e7801f0a4801d00d00f112380b501d02a51f7801f057807f02b00830ce80d3008003101d059f0c5800702a814b
-
-private def witnesses5518Checked : PLift
-    (checkedRows (gcdWitness small large) 5518 witnesses5518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses5518 : ∀ n, 5518 ≤ n → n < 5768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses5518Checked.down
-
-private def witnesses5768Data : ℕ := 0x30866102781970fb8029086008501005090ad8029015835b013063512880850ed8169059017f053817b099839703b82cf12d024d029039d011005f03581d50de809703a023909700dd00f804f01281c104a804d02600e500380e9010019f14d8367005002f04c010f056026502c8101199001d077013f02081df038804105300c701782ed00b80b5021834902c00b90c402052660547025004d06a01af15f8b5901580c50e2036701d021108f038f08b004103e019f017890501900f1050001f00401310928127051850b0ae80bf0898167030819f03e009514380b502f00d301e86f515580cb03e001300e030b01900c100083d309700a1022000702900b50a901670e382db003809102382f30c7026328b80070370155281800d04289490568209073004905787b1029026f05800a70c6810f073001111b005901581e106d021b083801306f810300281910388017035009d006822705e00670c8004f04000350e681c911180a900280e3032803b1e3805b01001130718079050030110a02570f100d305c01db0478083239803103f8103022004104f01510c6813f01600290580047095005b03f806b01f031701b80f101c010d
-
-private def witnesses5768Checked : PLift
-    (checkedRows (gcdWitness small large) 5768 witnesses5768Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses5768 : ∀ n, 5768 ≤ n → n < 6018 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses5768Checked.down
-
-private def witnesses6018Data : ℕ := 0xd1004700580bb25e82c5064026308f800b030814500f805900401ff01b808b04e812b0d601bd02c01510038137011803d08a82770a882f906a013d04a0397037002f05380130248175023832f017822f01d005b00c867d1e880e9020015d029830b059802f02a81ff03580170bc809d02c0637065810d01900a116401cf00680050bf814922d019900583cb013005300b018d06a00a10160031005052901581af02200a903f8655098012b148008303f819f00b811f031019903b012100a04730ce80cb0c9844b01a00d1029800d02600a901001cd0a1804300e05fb02a803b02800bf0680085010001d1bb808b09080b500088031468055069806102900591d8002b000857706c82210b9849101d02b3045817300880fb03080d300e807d09e801f07e80a303f8149038807d05302350448119077803501282e300e046102e005907b81f3039812501000dd056001900b82cf01f001d02780f101480831af803703501c905b003b02800130500637062817301d80af04e81f3004028d00a014b03f8409008802f0e2014b009811500f8a5b083835f02900370a902f90bb011f02a814b006805f03d004107e809702c813d09100c7
-
-private def witnesses6018Checked : PLift
-    (checkedRows (gcdWitness small large) 6018 witnesses6018Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses6018 : ∀ n, 6018 ≤ n → n < 6268 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses6018Checked.down
-
-private def witnesses6268Data : ℕ := 0xb80af0db809101f0551025003b00f80b502680cb077803101281d5034017f04600d300e003700e803b04780d313d01c904900dd029812517183b505680dd0fb819308c11771738065038807d01a018700c82b101781690d8806702f02991bb801d01b800d028021b01f0049018807f07b81370190079113017b0590053049010103084e1007005901f00dd14180a304301c1004019110581030218263038805f00681630bc849d02500ef069845703b00cb0448073003823b0c7012b014801303f82cb0520041107814b00681f301e8a5b0268097006810304f03a1052002503984930ce02e707780a900b0745011002f09400c702c0451092006b13f004f00e01f302d82f91ac824504a0499035800b06b81391e3824d053804102980890dd03a3009833b00282592540385044801d06d009500e0139005031706a00b9072827101d007718881c300381f303d013703d00e50a881b70c8003507601a303b0277062801d0c701df04a020b037049100b800500980f7003810d0070115083022f03f862f001000712f82ef027819d0058e5f09201db008025710001ff13a010f02a805915d0229060849900e001d00a009d0d7012d
-
-private def witnesses6268Checked : PLift
-    (checkedRows (gcdWitness small large) 6268 witnesses6268Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses6268 : ∀ n, 6268 ≤ n → n < 6518 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses6268Checked.down
-
-private def witnesses6518Data : ℕ := 0x1a015700e813101000e5039830d00b009514b01cf08a855901284d9110829b1a780d301f0323176802f068007901d005300a01b700e039100e01df00101a306f817b01002db17800370f080af1148c59022015d0f5036700402510df004101d07f901d00ad0b9824d17a81bd03f81a921101190b1810f0050083017800d03f831302180bf007042d01a014b07e83b906e811f07b845702f83ad019030d0b7811b0068059038808303b033100101671d5005f029040f05b04f716302150f0804f01a815500100d71c5836701580170358187006814b02183890ec803118380131180167056829f05a80c703b001d038801f00c87b10ef029f06880a900380d302a8359058003d012839d0098059035804f006817500c80470970155074018d03f80bf00e801303c83a3060838f0298043114813f018826911681490bf028303e007d0fb80d30e0008b062049d0fb807103e0007008858d05680530218df3015804703881db0a101a500e80e900100a1051838504301e505b006d015801301182ed00400d7024862b00684bb03b80a902a803d02681a9092802f0e781b700c80ad00d00b51df0247006801d031003b00e03a3002830b
-
-private def witnesses6518Checked : PLift
-    (checkedRows (gcdWitness small large) 6518 witnesses6518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses6518 : ∀ n, 6518 ≤ n → n < 6768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses6518Checked.down
-
-private def witnesses6768Data : ℕ := 0x13e80bf0d9030b01d08fb0e302e700280470ec000d06f813d0ec81c113101c903582cf2db813914480070a4014931601d300086af029013700400e515f82d1051810104c003d05d8067020015b02201cd08d82bf04e81551f0014b01280370290263043031f05a8013003820909b8059167001f09f816711b010306500f1003819717380fb006802b04c03a1010000b030861f004003b0070013005026b0c2034108c804d176004f00a05e7010001d0c9810f01303471e1088f0aa00d301a00590220221021804300e0509065818d03984930c985ff094000512b02ef01108bd01480ef0d5803d006838906a03ad11c023b02902f9100016101e822f07c02b1073005b02a804f0b0807d00b82b702187630cd02bd0c5825901a012702b00d709e8191138827d026053301f007d047028f137819102200170e482d11f0026f01c04e7105816902302753d00167128002b02c002f1078187036812100b025704782590ec035b06a0047022015507d088f06580dd01002ad0650655007004709e81a512f8547011029919d81a508c00fd02a81a3004005503f841502910eb0a9008308f023b01780dd05e001103f803d11c011f035812d
-
-private def witnesses6768Checked : PLift
-    (checkedRows (gcdWitness small large) 6768 witnesses6768Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses6768 : ∀ n, 6768 ≤ n → n < 7018 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses6768Checked.down
-
-private def witnesses7018Data : ℕ := 0x8380df00e0a1b03d0617061002f03201f3056826f09d00c503b018700e01fd07180ef0c9812700d00950b084ff03680f7073041903d02ab015834f07b83dd038810307b863701a80bf00e817b01584ff01b811f107821d02182d104401d317385c946a026505f01cd06d000500980e505682ed0ca0103035058302183e3047803b07e82b30b1817f127001310282d105e0185224801d20301ed02a817304c009b009819f008833504f00170ce001300683f505e00f708a82b306b0089049004f065016900e80b30a6003b00681b700080a10bc804109080310740065070004f044048700e01a9080805507e81ff013016701f019113282bf03880b9053810f00984030290185577042700383e503080830fa004305781d50518233058000505d85a10ea8071053813f0ef030d01d847306a01d50518187008051503106d903e00c706c847300a004708002a7040014f0088103056023b00e008902801870248079009845b218824503b0085044819104481a902d80e500e0119019004f056010301a046d02e038b1a308e901b812506701f302c0127001017907180770428079002802910782270f200bb00b84bb0dc00130920637
-
-private def witnesses7018Checked : PLift
-    (checkedRows (gcdWitness small large) 7018 witnesses7018Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses7018 : ∀ n, 7018 ≤ n → n < 7268 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses7018Checked.down
-
-private def witnesses7268Data : ℕ := 0x19401b108d81f11528173045803103e892f13482150ce00130a601cd007026305f02d10c200290c700370ab87b1006803b0118155102820b009810101001ff02780310308d67206800b008001919d897d12b803b044003d0c70191014838903380b504a81a301900bf07e822900886350e501e106b00f1021803b1d50073024810300b09410a0006d005003106f83d701c01a31940457007026f0a3001f08d80a300801130fb840f020017502306f521100af017002502c068f07f02a500c82c500b041f02e003704283c102501610da806d0a400b503f82b711e003b01d004304d80a1022009b03f8271053856319f007f04b80e5004032f01f080b185012d01a802f053854719b8055015813102682cf018813901280bf013005f08f05c504a003b10d806b0cf81e103d004704180311c595c1029809507d804f17d80b5008810d004053305c007f02601af05680a302d839703f8119091030103f880b150823302200070ba83a305980ef08200c7006811b020016d0448103005030d06a03cb16c00dd072808b0310185028010f00804e100b801702980cd03f850b022001103d00d10b780d302201df0f1000b045810309981c1
-
-private def witnesses7268Checked : PLift
-    (checkedRows (gcdWitness small large) 7268 witnesses7268Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses7268 : ∀ n, 7268 ≤ n → n < 7518 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses7268Checked.down
-
-private def witnesses7518Data : ℕ := 0x29826f07600a903f813f050012b014845503081cf06a015b01f0047041026b04d81af10f00830218127004020900401b7003835b0bf021501d80770a403a301884d904600b307e889b018809b17f80f10a7000701a01731c3004902900eb06c80dd065800700c8937079017f05e03470ce06fd00a02690a6013725b841b01000ef05e00bf11a8067057855117f82ab00e0145030821b00280c707d00e50478005026809b03f8079011800b0460059015849305601f106a003d018819901902db071801901105ef004043702f819305a83fd00682e701c006d0dd001f019011f101811905901390160179044814b05001e100384430a6011308a80a90130185095829b041013f00e014f06a01b7042812107581c1044803d09201db056010d130005906681e10eb0263017819d01e85591fa8173137816902602770158323184000502181f3022011f03e83fd14180fd05d81e50cb80b5129801306281eb0a6016901d04e700681af04301ed0a282e30bc821512b812b09c80791af8227100079d06f801f020022112d014b0548007002837102200371c4007304a005901301fd08c079f05d835f00100413a582c508c04d90118137
-
-private def witnesses7518Checked : PLift
-    (checkedRows (gcdWitness small large) 7518 witnesses7518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses7518 : ∀ n, 7518 ≤ n → n < 7768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses7518Checked.down
-
-private def witnesses7768Data : ℕ := 0xbf809106b022f029809513000650b1824d09e81cd05b00af05d80f102a82f908802b30fe007904300d70130059039817b00102930bf805313a012103b05f90d9007103c83df030815509e825f030855901d0077134843902184ed03f805f1960031020024700105c90928139018828f022010d02981ed08f0379056011306a01bd158015d02300470b9808305904270ad01490e200790b3016902900fb05b00eb0650415099869b04d80070b1805b13000ad1f7800502c0883093817902b000b04e8139005810101a844b1d7828302f82bd6c1017508f05a700e02271090025012821d03584f10040127167038505480d102800d3015802b02384670568079089004f00c874f0c7003d020023503f80590f7004d032003104282330100013272055904280a1019004701a096d0c881a9044813f009818d0c58641196007105302a7088027509580b505780f10a881eb01301b700e021d00b80ad0b5003d06f861903083110cb812b032006d03d0a6d0bf812706b03a90ce04af00400110c8023b06f810705203b3060805b0368173028012b132814b00b0005008847f02a842d04b8365071809707b803700e03290e080b301b815d
-
-private def witnesses7768Checked : PLift
-    (checkedRows (gcdWitness small large) 7768 witnesses7768Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses7768 : ∀ n, 7768 ≤ n → n < 8018 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses7768Checked.down
-
-private def witnesses8018Data : ℕ := 0x9c855301f004115581f302a80a306c81af06d01bb0098235013017302c80fb099812100b004702e03e506f814b05c011f05380bf08303fd00700b905b01af018810f01f017308381cf0b001bd13001fd011803501700d300100ad034001d03382ef01a80173be004f0bf0019015803b0d601df06f80f702a807700b805b00980af00683dd06d00530440b1700e041f016003112380b501d021b01000970608079001005f1b702b30e603eb01280dd07c01db00b07b7105808301300e305f0529015808302200d7092037900703d101f00470c2001907184df242803107a000704c01fd083802b006809d047825707c015100c812d0220155029817904a04b1083804703d003d01a013902503a10dd814b0458955074060539b804901d008b12083e9002804f084810f0178005007001d01581c304583fb10f05090128253027805f0e5004f05780a300580d1001006707a01270568077004018d155119500e018b0bc807f18501c300a0167098805902181bd07601d30bc8137068002b023825721100af0a580f705180dd09280cb00c814b038872b040031d059014b02200bf062816718c82d10340089092804f02783fd00a00a1
-
-private def witnesses8018Checked : PLift
-    (checkedRows (gcdWitness small large) 8018 witnesses8018Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses8018 : ∀ n, 8018 ≤ n → n < 8268 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses8018Checked.down
-
-private def witnesses8268Data : ℕ := 0x100cb0ce80430ce001f01580dd163001d11c014b07401010e981ff006813f06c8185100014508900cd051822708e006d01b930f02680dd0c701152108b1701d81550100293194018104c020f01000bf08480c100b09b9038808325700d9059007707f00670c3817b077016d06701b703f8031025020903d01871c8830706e825d11e0121042806110001550d300f10170109086008315400b3053018701d014f19d841f00b00f103700b301481490d881c300380d1004018703b01b706b812b04480cb01d06f106d03fb181023902d810f00682b7023811f0c68547052013d110826b173002b01d03590388245036824d01e829f04781e50c9855902901670a4810f05a8619017838f04c0089141832b060801d002833d07e813904e81d30448095006800d04900bf18a001f02d809d03f812b028002501700310178053052003708a872702a80bf053815501a0157068000504482a703203eb019003b09a004906f826b047888d0e800e307108e9001024500e81df02900c70388371163019107e8085000805f022003d06b03910850059035801f011023501a85ab05200f707880130b801bb0ad80910308c3101d81eb06a0167
-
-private def witnesses8268Checked : PLift
-    (checkedRows (gcdWitness small large) 8268 witnesses8268Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses8268 : ∀ n, 8268 ≤ n → n < 8518 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses8268Checked.down
-
-private def witnesses8518Data : ℕ := 0xd602d503b011500400831c1815703c83c1010028102c820f20901c304881250a782750f68079017803b0bc80b5039844b01b8137416806502785a7062877f077800707582c50e500d703b80e3003822f0458053097007700b01570b3012b2638239122001f005847f038803700081030ad810d04a803d00f808b0b8018b023810d07b8a630e0046700d00310ce00a303e004d1378047048800d014803b05b004103e028902900bf02200072300097042826301602ff0a884ff019017f07d80a103b02470260167004009708600bb03d011900b803d06f801908b030b00e821d1b08169006800b0b9806b07b828907e815500886530158073000800510786e900e002b00104912fe007d02f04510928a8b0220155008079f01f0311025007f04706fd00b819d17f821106800fd003824b03d00a900c81d500a0257191801704d00f706f8293190006d00f81a50568083047803112382c500682330178329189810902382a506d038501581870718eed0b8004908f007f0388275046001703f804f065008315881131760a45020003b028071b51082a104c00b90b501b70b183a303a01df022006501881bd14383651e4001701e81ff
-
-private def witnesses8518Checked : PLift
-    (checkedRows (gcdWitness small large) 8518 witnesses8518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses8518 : ∀ n, 8518 ≤ n → n < 8768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses8518Checked.down
-
-private def witnesses8768Data : ℕ := 0x1a7814500380e310000a9185019900085ab07180d707e801916b85150c580f10a285fb01a830503400d70c20a5105f01c100a016900e01e105380d70ad810302c0103067023901000e90c681b707e89d7007004f02185ef03380e901780251a0004f02500dd014812b07e810f02b001111981a306381d50190257155812703b004303086ad043001d02a81b70358803038804307e810f03e810103d01030128253006813d080819112981c901e8275143810906c84990ec805906b800d008014b06082030688179024806d00a00cb00d01b707b85050bb08330ad81df036806d00100dd1c3002b089076901d00a102800850f802ef08b00830f580430650c9d03701d306a010302480af018822d12d01cd086026b01a038f17f807104b829b08d80770a7809700380d30478e5109a027b257076302f01f701f02590e000a30a1033b008803d0ed821d02e017302e0005102819f09982810bf80dd08f032b03883f506100d704e81d50fb8245023826316701a50148677053808305f01990970257029842706f8199006815500700d104e80d308b006500580950ef028900680bf011803d01586af02f009b0388191050000d00f867d
-
-private def witnesses8768Checked : PLift
-    (checkedRows (gcdWitness small large) 8768 witnesses8768Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses8768 : ∀ n, 8768 ≤ n → n < 9018 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses8768Checked.down
-
-private def witnesses9018Data : ℕ := 0xb018b01c001d015836701603ef037008b1b200cd01480891a800b5006800701e82f91af80830b00c0d08f8239038817500080c700b011300e80310d1003104880bf02e027713280fd018807d12d01f303201d5005807710f00cd13700c701f0047106004303f827701580d7133004f07b812104280dd0a000dd0e002dd026809b0628149204807908805ab00401450338037029825708680bf0350ac903d001706704ab0ab83c101b82db03e80d124802b3012804d05381f301d03d302d811917f801907403d90310119056808307b8211017800505e008900e018703100290eb01490ef007900b820f11980a1093811b0260137026812504e83250740635022010100f8bad00e0119058020308d83d301880ef0820173021806709e804d05b0121006807f023820905b008304a018d083821b02980e90d283df0158587013005917301b70d4001d05800830128181020020f06280fb00501e100886350790073036823504e8245065804308c02c5047814f0388005012810302201f105f801304a017509e00c50f884eb01102c5023826309280970e4820504f019101a809709985dd03f801710a8101015815d005017300a0487
-
-private def witnesses9018Checked : PLift
-    (checkedRows (gcdWitness small large) 9018 witnesses9018Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses9018 : ∀ n, 9018 ≤ n → n < 9268 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses9018Checked.down
-
-private def witnesses9268Data : ℕ := 0x4020b02180130448077068804d0230955022002909d015b14181a500c808305382a725e862505a81df056808308184b10bc814904f01cf02180071bb82f900a00c702a830100b014f02681f3330814b03381af09e80b502c01cf04481a3097035b02a80a3058013700880cd116010909281df00700b303080e50a400d703a002f12b035b06b80ad02f80ef1d4828f05e015b18e82a713a028900803a114681a906f812706c80bf01900df084810303580f500b81631be008b006800b01c008304e8037053820f3df0047005001301283cb0388073009809d01a01fd0ac008307580c7038803500d01631910169002803505506170038139004003b010005914f005b03f83dd026803707e82d700e038f00e806b05003d3012804105b00b306c801304d82f90f8805b07401ed00102750a6004f081833d01902f90bc823b09981f901a8083025001300500310100041004001301d03d300e06d710c010d015806702481f11c3003b275040901b802907c01e5074040301d00830478031122014b029019102b007d03f831f03701c101480bf05d89d300e01b5022010d01d006102d90df0e2009b09e050501a0083101804700c8097
-
-private def witnesses9268Checked : PLift
-    (checkedRows (gcdWitness small large) 9268 witnesses9268Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses9268 : ∀ n, 9268 ≤ n → n < 9518 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses9268Checked.down
-
-private def witnesses9518Data : ℕ := 0x7e812d00b83b30298059095023b02a81a306d006703080310b000770a900df01e814b00b01af06580b300b025908c00a1019004f0e780c102f007d00404610f5014b026800b09702f90f080d90100545020807708a81a507e8017001017921082d106400c500a000b0c68091010025705e00b50278259028095f0220017029018101784910070185057857700e070d014800510581f3011034103d005b10d016903f8257004006d05485d100c8077182803701a018d056010d06b80ad0a880b5065008307f019f006863702980590eb0169021807900102a504780a907d0067053817324a01b10e001f301584eb06580dd05f04c301782db02c80071a0042d00a000b037040f141800d007004108b01f3032006d01f07bb24580e903f80730bc85bd142001718380f1047807d053807d00e024d018803b028006d17301f9090813d4528167005045700a004713f002b01100370b3009500e8011017006d00880fb09a009b26d840f08680d103d00791e38049030804d178004f0fe02b901000dd013007300080070560155064009501280b50428119043027508d86af00e02e10028191182003d02202ed065823904d01e70358d49
-
-private def witnesses9518Checked : PLift
-    (checkedRows (gcdWitness small large) 9518 witnesses9518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses9518 : ∀ n, 9518 ≤ n → n < 9768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses9518Checked.down
-
-private def witnesses9768Data : ℕ := 0xd1007d00d003703f8565007024b03282271460055008020f0220155011015700a029314b009b00b006d0298437016011911903b50290cfb03100e302c00c7089810719d84ff086010f00f82e117b00bf020017502180bf01f01ed13401f304c008308680d107b80b526b02ab02c81310dd01b705782c30be049308a809102481670d602c50d4016902801a305e0385119009d03386e902802a5096813f029001701c00893c681ff02c802f02800312bd005b00382572ef014b0b3001f06282ed2ab80f5033825329502f922600a9069841b03f8005023809101d001f013021b0a002630ce049301e845502e0353114817b02f801d03580cb08300bb00383dd00e80dd00804e114383e907480f703b030108d828d06e819106080b504702870130013048811b048831705384c90038a4b030801d038800b00f852904482b706101790ef0af901882870e382571f585ad00682a506a00310368169014849105e028103f8073040049d077814b10707bd074810700b82c5149021101a82db05b008301a005b03c812b02200130098061026004706d01e5008020505e1d5704a804d050042d0538569062809b28b804f05c01850b6803d
-
-private def witnesses9768Checked : PLift
-    (checkedRows (gcdWitness small large) 9768 witnesses9768Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses9768 : ∀ n, 9768 ≤ n → n < 10018 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses9768Checked.down
-
-private def witnesses10018Data : ℕ := 0x10041161004f0ad8047029804903f812d00b8071044818d04e803100c82e700580fb150816300080d70d3010f13a013f00106e921d004101100430ec03fb028002500b06af01d03a70b2009100b001f0250269014829f0ec00790a9056303d012134e808500b038f02e01cd030824100e012b095804701a0031012844303b81bd06c8649091008311b02d101d031902b046733d00830ab831f058026319900b50c38031017874f11500610530457074023301a806b0c2023b08900a10d3019905901db01d06e9199000b18382bf02300fb01f039d07b84b7132868f0a00017030813f015801700700050428103038826f02b000b06504f900e01850cb803b0a2801f00f83171c600f10680037056808310a82f503080b501d010709d002f0d101f3013040701f014b0e0016903e01310bc80d108d869700101df001024506f8a0f07902391d801a30a1003d02981c701600e30f6813f08b001702381850a1020b03284a30c7001d033801309e03530a900530800055004074f077803d10b83a300b01e500400b30518187006810700a01690b3040900b03bf083804f00981330ce01550298041003804f06c812b16f011911182d1
-
-private def witnesses10018Checked : PLift
-    (checkedRows (gcdWitness small large) 10018 witnesses10018Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses10018 : ∀ n, 10018 ≤ n → n < 10268 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses10018Checked.down
-
-private def witnesses10268Data : ℕ := 0x56021d018818b06d04550b90013074022701a80e9059003701f03dd06d006b00806cd1a0816d02b00c5132812100282510c4040f03b027701480e3065830b0aa01750050bf304000830068199015803b05200891dc007902903cb005807d0c2021d018820f05080d1030806703b077f15281030980025073130702980f102d82cb09a074303e819709e00310130083068818d0650d99059801708f80b306c808502c004d170816709c80f707580b3004005300f828f02e040700b821b04b801305d80a1070003b16401c301880e30280103095005b01a0449017844302c056b056015509a00b51df018d11e02db0130239116088f053803504f003700e03fd00501eb041805b06500c1016011f19600a903b01b703983a10cb808300b01030608227034001308a862b0f1000b16d82d51fd05d105683dd01780fb029017508503fb155838f24f809d07d8a4f022001f06f83010f40155077802502183c1004039b08f801d03f817b09d005924b895506f80c10c3804131c00e5054802508a816706d02fb04400cd021830b0c7012b0b0134b00e007101a8241015845703e804d08f840f006814b00e861d0fb81b7015815102907d9
-
-private def witnesses10268Checked : PLift
-    (checkedRows (gcdWitness small large) 10268 witnesses10268Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses10268 : ∀ n, 10268 ≤ n → n < 10518 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses10268Checked.down
-
-private def witnesses10518Data : ℕ := 0x9c80470520011083079f02c812b00a0407012814b03a02e106580f106f82110c8022717f80a301704ab143815510a80791a483490a400fb01c029319b81b702201bb10900e5111843901c016701f000b0c200a300d004708b00dd03080af0f1083f110807f06500b5111800508e00b918981870b1880f07300f10c6828f00400890d6004f183802b041030b15283850770127006801d0c5813306204ed10a841f02c80373a581f302980bf0b502771df02dd0ac006b169019903e013f0a786b913781ed06b00eb04a000b05200d9056053b079004100b8059015814b038812b09b812b00380fd029001101a81690a4018d1a78cb3010000d16a030106f8083059811b08785d109e826f0880127092007905c0287019014901d008500682d50d3010302a806d062816700880eb00e00bb158029300a01250b18103155800b0a482d70a8806d06f819d0c102a708a8193035804d1d2045507d00a905500590a181a507b80a9029847306101a308f012106d00d70a4815d01a042d00401bb02380311208481099806b134837102a80c7050801d01780670bf0037092049100703370ce003d051802901480d702905d100980d10358149
-
-private def witnesses10518Checked : PLift
-    (checkedRows (gcdWitness small large) 10518 witnesses10518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses10518 : ∀ n, 10518 ≤ n → n < 10768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses10518Checked.down
-
-private def witnesses10768Data : ℕ := 0xe501d900e03c7086012b05502b3048861903b05a508800371c88199063833b00100a1164025903283c52110169041002509383fb0ce81ff02001ab04483dd00b817308f06850bc813701c010d059051d056815504c01d510d000d0298b3302680d107700c702687070220215089018d0ec0029034001d00b033d00b8065008814901d01c3009819d3b98031191046f0220005026808b042800708785ab0bc80eb0518163030804700e81670e1801306c809b01600410b0015d10d00a10790211065031902f005910304bb0158049056019107c00df0ae804f01000bf03100b5030863708b019d052029909206df01a823307a800b03f83fd09a010128602f9273812d04880bf038802b042864f0b78425068807f07100e5062800b0b5007706f841b0778119026808307e80d300086290b080132660421019065313480dd03b057d00e00a10568011111823b0b50503058004f1af05b31580b330280bf300b012d02f013d0b0821d077002b02303cb00b8305018809100b02b102200c105300e50ab847902c804103081c305202e104c0103141818703c812b02980dd00c809d0008d0106d00a31a480af02c021b07f010113e813f
-
-private def witnesses10768Checked : PLift
-    (checkedRows (gcdWitness small large) 10768 witnesses10768Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses10768 : ∀ n, 10768 ≤ n → n < 11018 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses10768Checked.down
-
-private def witnesses11018Data : ℕ := 0x102814b06a011f02200dd13a00e508a8461022001702d801902480830b3803d107012d10281e500700430b300e5047824b00a001307b8253029004d056807707a02470b1812b0dd864f045810310a82ed06d0133143003d02c005f007002f006803d011028d1b400e51940175014821b26f80bf09c800d01c01df097003d0d40013001016701602e1128024d0068035034025d28b81b70be019d035803d158057106f809b15580b508180970008083134805b0260271143830b05980bf0038817042832f00e80e516406df01b80cb107832b185007300d02cf2608259057810304702bd047801705a810302682630bf811900089190a8808307f0031006872700985bd0a781991aa8163000802f1a802c526c008503701a30358227248012102684af013015b065004f02900a1052013d26a84cf00704a302f8199059001f029826904f04910de840909b007706280490158151088003b21b822714782d105182f906880f700e083503881bb07a80f103f803d01d01c106d044313880df01f0605056801707884b70f88491020802b01b807905d831701480e308a830d00a00e31d2008329f089b00801670a9014924e009d017829f
-
-private def witnesses11018Checked : PLift
-    (checkedRows (gcdWitness small large) 11018 witnesses11018Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses11018 : ∀ n, 11018 ≤ n → n < 11268 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses11018Checked.down
-
-private def witnesses11268Data : ℕ := 0x2900ad01481130290af9045843106400bf1e3818703881c700b84d901d02ef071913906d00cd030830700e096b1b5805905601b703d00e9022000710a0a6f02c017f11081af2b58661054801d09e80a103e00a307583dd1378079006815d11483a10bf8085039814b0ef00e901f02c52a203fd00a03ad16d814b07e81c30128275053835b0f5029b01c020918283af02d822308a8b9900402110fb010f077062f0448163065026b06f826f01903670518085041827b10003dd02c01330460473134819f0080241008888d01d84430bf04930c984c706d000549105ef0cd01b504d83530f680670fb803b121000b04a09430c088c9017839d04b801303384911b5801705a814b05380fb164807f1118031041013d028021b1328391017001d071801f15081ab000845500100cb024852316180950a7800b03501c307c01e509e809510586190e60593011825714183bb096817909a017b1cb825f00085c918e8005080024d04488150a4801306981d502c04b502380bb141929707e80110d78335015806703081a908080130320289035809508380d30bc010900b83a10340139125029508b05b7001031d08a8a51023003b157003d
-
-private def witnesses11268Checked : PLift
-    (checkedRows (gcdWitness small large) 11268 witnesses11268Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses11268 : ∀ n, 11268 ≤ n → n < 11518 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses11268Checked.down
-
-private def witnesses11518Data : ℕ := 0x5680af027830705600470b680171a481690bc843104f003b021813f006805310c003b0f380eb0260479038817305c00a300c829f02981750c9829b00b015500e805304e8103015806504f028f01a00b503e80dd100003b149010901580950b5001f02c014b012863506281eb00380550308257073004d03c810f056819d07f037f042823b0250089118009703b005b01780ef242816905900df00a009501f013101a01bd03f838f020801d092010f07b8017025009d132815d02802ab09b887b24c807902c02d50a900830de82a1044819107c003700b02530518119004002504703a302e0c170310061065015d01100e90010155185019f02903a110a813f01b804f0a584f700401c7015800702c0077016017303f81f30b3004703282870ec00e5019008305c804f0ba814b030832f031001d0c500c105780ef035818b06082b9040058d01900e317302ef03f806505800d700b06cd006802f0fa00130c9830d022018500880b502002b30419085112003d044010313f01190298043026006d05e038f08380ef07b849300b84c71ae01c10608169014801120980a904a017b04b816709e852319b806d01780471ab01a30a1010f
-
-private def witnesses11518Checked : PLift
-    (checkedRows (gcdWitness small large) 11518 witnesses11518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses11518 : ∀ n, 11518 ≤ n → n < 11768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses11518Checked.down
-
-private def witnesses11768Data : ℕ := 0x12080370058095173809705c006701b8473044800503e00eb00b874f064019905f01b707e82271f7802f047003101d020f014812d2810055038810d05b016901101a50008239029805f00f834f01f0047083804f0008a6f04a01c702502a504e8097055025104d810d03384ed004000504783e9054813908a82ed029800d017029b1000239065800d01b8493074029900d01bd01a063700c86a702f81a300b01db030807700b82b100501c90ad065308f823b01e80cd01281df01180c503f826b080814f034001303080a908b01eb00a003d4bb018106b0095001021d12e004f011985f100003700e01bd01300a1016001d0dd048705e019d01000890dd018701880e305c8595060849303b018500881a3081811b082037103580530bd8103056021b02801f101a0c6100e087502380610c200e501d822701901b708a8193035843d062814b02c035b035067110f05e102180070b3008304781cd47482c5062823301600110ec00e501d04130d3015d13a00a30170401088007910100f105780590cb8047017045111200a10cd0071332024d04000dd09d009512801a50050125020805900e001f02c803b05e00b503b027700d0119
-
-private def witnesses11768Checked : PLift
-    (checkedRows (gcdWitness small large) 11768 witnesses11768Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses11768 : ∀ n, 11768 ≤ n → n < 12018 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses11768Checked.down
-
-private def witnesses12018Data : ℕ := 0x2e0605175002501d0b35004008305f813700b000d00b80770040169009807f02e252510a812d0f3829b006854506b80b50c0823b02c04791a8005900e044b08e02510550407033832b034031110300fb00e00b5005071317f807108d82d701d019101180bf017046907e820301d81e5056024d009825700d03a1111802b02600b300b803b0cc83a306402630bf81931f700d900e01af061003d06506a3015817310780cd03381f300a01a30ee023b0c980b501d04c105e014903e014b01a00770c700f510a007304c012b07a80b301a01f30a9022702c804318c830105782ab110815503f800d02382c314b01c3048833705f83cb3da8137026039d0e783ad038810309200e5038802900105ef06c858304602750850a6f065005b04481490220637045801304900b31960139098018d003874f15d014b0bf044b05380cb06282b91e6818703201f7032804f19b850b01102ff15a00d102a823b00c82f906a00d7018841500b074f00b80b507b81b701a818b079014508305590398491037003b08d803702982b70d6026300e035500802270b0843d056084701005630028007057804f060805305e02b905906c108380e90370013
-
-private def witnesses12018Checked : PLift
-    (checkedRows (gcdWitness small large) 12018 witnesses12018Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses12018 : ∀ n, 12018 ≤ n → n < 12268 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses12018Checked.down
-
-private def witnesses12268Data : ℕ := 0x26818b173003707182270a90067048812d06f8317116804f1a780a9046005921707e522e814503080770bf810f081804f029003b11981ed00680130158167034019d01e814b06c811901000b90d5821106f81490aa82c503f803d059013d06d055904101c300502090478091029106f00b00fb00a012102a830d08b000b100004303f817b00280c503585470a4057d029809505e001300e0409014809500b801f13d038b07b805914500dd06981f30f88155062804d0218103056819d020808b0f381ed06d001107c022704a015703f81670d3037f0c502050100899019002f008009715500bf1348011029030d00281bb005804f00e00a300680d101f00770f2002b071005926b007d10d007302e01910d602b108c165701780bf086802503b042d065801d04900bf01286cd01c01673cb803b06800a306a03dd130009702c024107c0713092820b0cf80d304e811302c827503f8eb900e008304903ad01a003d02c004d0c70155101000d0308119029804904709731000bf302200bf0470a6f0a900050a4858904a00b501b805905b00bf167027101f022d09e82d118f816f04881a300b80350008343029033500e80790ed8103
-
-private def witnesses12268Checked : PLift
-    (checkedRows (gcdWitness small large) 12268 witnesses12268Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses12268 : ∀ n, 12268 ≤ n → n < 12518 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses12268Checked.down
-
-private def witnesses12518Data : ℕ := 0xe4885302383650d6003b063815d0da81cd317802b08a81210a108e70ef804f0560b05182824505f81631418bf50110065035837113e82d100b806b08380dd0ed804f046011927a01190b3025f00400830c280f707d0a330fb8ccb0070073060832b031012508202770e7820b022007713c012b0de80fd100010d04781af011007f0220059083803102601b7006803503a001d00e030d004011f02080ef19b81b105d845b06d00dd01b83b502800dd01300af056044b07c01af00280a30800397010076705f812b07e84ed0098071044816703089bb0188cb908800650ae833700502f910780a300f81e704000bf0070011113076305182f3052011f09c81a500401d900d01fd0ce004902980b90f10155039818d037047f0fb809706501b706c800b01180710038199030833509400e301a014b052024508c825707e821d05181a325481a50908349001025714e00532618499015802901180590d28dc9012828d05800132fc046900a001112280830ce01c30088c6b112019106b00c1073095f06581cf011004313c0905007003104108710bc810728a830723d84c3048800b01480e504a020b004003b0ec813f06f818702a8af1
-
-private def witnesses12518Checked : PLift
-    (checkedRows (gcdWitness small large) 12518 witnesses12518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses12518 : ∀ n, 12518 ≤ n → n < 12768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses12518Checked.down
-
-private def witnesses12768Data : ℕ := 0x5b008306d0181239006d00981910190a270650367008014f07c038503e003103700fb00100e90ab848d065058109d00831ca044b0b804bb004007d0c208e902a80b30e680b501d011b059001d0e981c10b1822907b82390bc810706804ff164822707c005915986af00401cd0bf801300380d30fe003b04901c31d48343076009501a805b045840304600ef0ec80a3012807303d00a104a802b03f810300681e503880eb0c980e507783f514c805b03f8157071034d10f00b5018801f0038047004020300f809102180a1059801711a80e506c8113056806d2ed022f0070413055001f065032b01f00050ce833d042832b01a01af1d5011307e840302205ab00b801700c816903881a9008802f077056503e00710e680bf01d009102680ef11e01cd063840903d0c9500b807102f013f0bc8407130003502300c70a9089308c80e528b81e104f03a103700b50d5805500400b91cd84cd018808502f85090b800e901a0ab1029801d0d9007112080f1008827b0010059182044b0bf81d319302111988073027805f1ca812d1a1817500880b3029807902d807f00401370ac003d01b824d01002f903401bd08604ff00c803b0238083
-
-private def witnesses12768Checked : PLift
-    (checkedRows (gcdWitness small large) 12768 witnesses12768Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses12768 : ∀ n, 12768 ≤ n → n < 13018 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses12768Checked.down
-
-private def witnesses13018Data : ℕ := 0x10780bf14481631f78ce3059804f00c81b707b81a903401f1029004f06d002907609610e000cd01e84b517b0209122001302380590970067072833101005270a780f702d80f10a180410aa814902c018702c810108c811904a000d00b012b03d01a508901390050059164818700382c500402f9020801326786a3092018b010001912f8e2f0658335085003d030813900e01fd0a9014b01d011500104bb0e200a301e828f00b02f9004012b074003109200d70e500af06c80970040233011803b0a880af015820f1c600e506800bb01b80bf01780470a1007301f01c112881490b9058306801c709a005f16404a505180890bc81b70ef0145009805f0a900bf006821109e00bf03582331e6861301d023908682fb0e6028904481e50ce813d11181690e0030b19000d31af018704400052368257020001309703ad289009b02900910538dc102200fb093813f0a10191026802f0650031089005907900b513a075d07d809b01001c302f016900a056f0178073078804305680830a7804702a823b16184970e685ef04a02d106b012b1840263065004901c019710002b107e820b097008303581cd02601f304f018505680830230013
-
-private def witnesses13018Checked : PLift
-    (checkedRows (gcdWitness small large) 13018 witnesses13018Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses13018 : ∀ n, 13018 ≤ n → n < 13268 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses13018Checked.down
-
-private def witnesses13268Data : ℕ := 0x6080af051823902e01f307a002b00104eb03d007103f80f70d301fd04a812b02a83df030814f10780d703b039702c82f9044803110d064f06f81c115a002903981e704d8a1f022039101700eb0e506e9034009d0ce00b504700830f580a902189eb00402ab11b008b0218a2d06b01df09e80e50ed810301003e91c6000502f004f00381eb06d020b06c8d151c300e9116804f05901d508603350a300f106f827101880111ac80d3066824d0008e4b298003d126852f029012b070002f074003d04481190a18121365095504d00e90e6825905181390310005040008300c804304881a31f30065089018d00886cb004015705f012d02c0029032836b03f809705481f7019006508d816303e01d309e831705001e100a04f7079010f00f85890b7801d04a803d00c810f056817f01c01450a4024d055017f0280077092045702385450a6015d04a009d05a822706a01f702f00af051803b059800710e814b03103a700d011501a00f102f008304c003b10280a309581a302980dd11f000d023818514e012707b81c900403a10a900170d580c710281370e6803700e02ef02a803b0c1018705900b5065832908b022f042855301c0263
-
-private def witnesses13268Checked : PLift
-    (checkedRows (gcdWitness small large) 13268 witnesses13268Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses13268 : ∀ n, 13268 ≤ n → n < 13518 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses13268Checked.down
-
-private def witnesses13518Data : ℕ := 0x8080e903a03dd185033d00502a512a004728b838500081a326b023909f81ed02d832916486f502f005502903170c280bf16b86df00680b902981b7024840f00500bf1f9014919103f701d05ed0cb899d0098025023018524a00d7047000701782ed05c8421479033d099852d12580e30b3037900284910a7814b164037f04302570bc80f1023006d00f82cf0b500490008007083026300a004708f04390a6020902e00cd0dd00a902f008902b01b700b002b017805f19602f900503c103f80831f0002900800f7065003b02c803b04701990c202e7058007301d06370ba80e91fc0353185019f00e817919d838f009803d01e883304000a300b009d02c000b047811b1ca005b0740305047806114d804f042835303a004f1af05d704581670bf801f0c800b502806530ec809b0e3009d0298473065849105307bd0010263052003113707b1122017f00881a307e806704001f106d009501d01ff01b806501f000b04e81e700e058d06d024705a81b713c035f06e80e30dd0301004044f046001d0fb004901a01e515d0031042833d0538083026801f07709fd04a02cf05c800702606df06580b901f00cd00b161b0b6832305500a1
-
-private def witnesses13518Checked : PLift
-    (checkedRows (gcdWitness small large) 13518 witnesses13518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses13518 : ∀ n, 13518 ≤ n → n < 13768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses13518Checked.down
-
-private def witnesses13768Data : ℕ := 0x29c819f0890199012862313001390d28ef50e5019d088013d0bf056501184310b9805928b80d3016018b035805902780a308c800b0c400ad081830701a01c1055001302a82d108b04bb16f00251a3004f00a01b50e380bf02c0055059054521583fd14c037300a032909e820b02f02a703f81fd07c004f053030114909c502383d903f8d3308203a117f801d08d818100f87850628329072824d0500275236816305183f703b08d505201d304b814b029009b09b8089030834909081df01f02f919882d102c025704481a505f006d08503cb00102990920109022047300a014b00b012102e007d014802507e84e100c80950aa81d501581c300e803b0ce829556a817b0b4888d029816308300bb08800470dc009502600e507404f11e4001d05602e303202450e3821d06f82bf00701314a983cb00981cf010025700b80f50b487b703100650e504a309e004f092028d05380610998793098807101c01af01d001901585e10a90047005001303c80bf23e003507a03c706f878b029818d09382ef04481c7001007703b0277009813d18e8577146017503e04af062832910b829b0f5060504480fd00e006d030829300280c5026003d
-
-private def witnesses13768Checked : PLift
-    (checkedRows (gcdWitness small large) 13768 witnesses13768Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses13768 : ∀ n, 13768 ≤ n → n < 14018 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses13768Checked.down
-
-private def witnesses14018Data : ℕ := 0x1af00b5014857538f80950ef00bb0470c1d14382530998f37042805902803df0ce004f001006506a00d9024804f00a00ef01484570998139026016706d00bf113016906503cb09a006500e01db0518ad302981971a4812d086000506700cd02188dd056816101c029f00381ff01603590a9004f024849f11802570ad80ad000824110a8545020812103201d50e480a107000e302901b702300a708c816702901cf02000d7152804f02c031319a00b30a900f106380f702903650868079227005b07407790628059030843904785b11de001d060812d0638095038846912680130ee06f502e013905c025f01d012b22d801703083490f3807d01481a30a101d50208293089810f04e85470818269010012b04a0313088065f04f015703b008b001019106881510c0828902682f305801f111183c102f80e90d486eb03f823b0008a550d603010a401570010455038818109802a705e038f02c82090a1025907703e321a01e508d830d00280e90ad82c50068337078832f0a1831714482bf05c834700880af01881bd07e80290b0806d1310fa904c04d303402570c684cf00c80710d78209030836700f86531b400c7068018701f0191
-
-private def witnesses14018Checked : PLift
-    (checkedRows (gcdWitness small large) 14018 witnesses14018Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses14018 : ∀ n, 14018 ≤ n → n < 14268 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses14018Checked.down
-
-private def witnesses14268Data : ℕ := 0x882030d9012b105840f00a02ed0a600290ce0aff01e834d03d036704282dd0a003ad00b805f03c808b125816705e00431d6036705b028d00102ed03f803d01b83f501c05c9164007301d859f013016712e027d03f84eb013007d0d2807f00e00dd0ac00d10e185950010065014806d240814b01101b502e00592138067044039509e819906b00bb09984911d200bf0e0015d00b85c90b080a3021810f00103410b080e5128040f04a008901f096b1fd04e700b805903580b50ed8121026830b06d00fb05a819904a029300b802f05301690b5014f023813f03b0aab027815b391016701d02d100f8257289042d0de8445029003b0a901871610091092089905e003d10e804f06f833502c816701d00b502f001d15b820901a07c9008807d0fb80c700e002507b8353065806718502c500680dd1d80053023082901f0041070003700e0943004004d0670457176012d015829309a00e50f981b7039826308080e903c81f304e821b0ce8079050013f0860209023807f0dd01ff025020f03700b50218049065006b03882f902a814b05300bf1ac80fb03e016318a07c70a4825f01b83fd0f88af1017807314d8469045804d07d85b3
-
-private def witnesses14268Checked : PLift
-    (checkedRows (gcdWitness small large) 14268 witnesses14268Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses14268 : ∀ n, 14268 ≤ n → n < 14518 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses14268Checked.down
-
-private def witnesses14518Data : ℕ := 0x7c00050f38013030814902083ef05f02c508b01f709b813f1e681ff02201d30fa07db1d785a100080b32ef00290a280670260c1d128815506082e308b007700a015b09383850e4818b004023525401c30068083001003d128002b01880112a4028914001cf008001d12580e900801c90a400dd17e002f0ec0973130035f077800501584a506f80e90f5804709200b500700b909283dd0a7003d00f83dd01300af04d011504a05bd0fa01f706508ad0dd011908e02530ef03970b905f304600a914901bd0490149010008308903a30c686b9116811b017048701a04eb03b80d311180e5030822701d809103b006d01b80890a7808309985bf04a832f46d80830f98103035010d01f025904e801914381fd13f013901a05fb03b02c902500ef2018013042808911f81fd0b3003d008008905681b70b30373029085d0268169020042100b008304a812110e8bb90880281010001305900c708d822700d012b07e85fb02b02b723680bf09f80430010cd11300041072802502486b9002804f0c3824d02e011903882b113703a316a82a503d00dd04e80df018803b0f100b50cf800d01a016703880d7056039718705bd007001701b84e1
-
-private def witnesses14518Checked : PLift
-    (checkedRows (gcdWitness small large) 14518 witnesses14518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses14518 : ∀ n, 14518 ≤ n → n < 14768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses14518Checked.down
-
-private def witnesses14768Data : ℕ := 0x15c808501584192e7858109f81cf01c06b90a600dd06f804f11185ab02800d90e18673155810702200b30ab8289015829302e021b02181db026020f029817b0e000c101486e902e07fd06081030a4012b020813d0260397062855d12581331df01b70190149002810332d83a3018806b13f00d105480df05002bd173812703e019f0ce05bd0d602bd0b4850b0dd879703b814933501d502a8101080856f05602710448095026813f1310373001092308380d701102d70838a970a484490ad03d3097067d08c804f16e838501d00830b98121074002b00b05ed215822704a003d097012b08b0083062043f04c02bd04001b727b054707e8317038820f08d830108480bf05b04731b2025900682b70010079015825f030831704f025d065001905b061709a00a3012826b03884f104180d100b03c1059801d07a84e12cf07f3017826901a80dd03200f706e81eb0ec80eb02f072d00b03350d48031290004f04001730a4809b1e381a507781af0f880471580253014820306a022f00c826504b86051ca8599042851d111821b0388029065005b10301eb00e802f06504ff08900cb0d7851d2138409119809513484c30500061026800b
-
-private def witnesses14768Checked : PLift
-    (checkedRows (gcdWitness small large) 14768 witnesses14768Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses14768 : ∀ n, 14768 ≤ n → n < 15018 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses14768Checked.down
-
-private def witnesses15018Data : ℕ := 0x44843110781810c99189018831d05c83712b103c10080c6b062818506383cd01482390fb819f04280190158293061005b032035b0c700cb01f004f00683df03b01a300a003102183c1000805f00100a100e022301904cd071814f0ab846f03f801d004031d01a03970ce8bbd0f7009b11c01e102000a10e2010d065022900980411348257129811b02a800b0cb80af000818d001058d11c800706506af0b801a913780bb03f8d5d020019d05f825703084e709e00b904c00a90c2004301c0bf31120005026038b06800a116c001707d01f303f81f707d820f012814b02c81a3002825913e829500984b520200290ab8421056008308b00b5030800706f84d905680610c383010c700e900e809102903b50340059005801d07700c100800890c4001302784c3008005919180910c3804f0c4006500404eb1550709015852d02c80eb35a83fd01a815b0118293491018703d033b06a03a10a40175001033501a818b10583f10bc82f90a7824505f019900100e900d006b04a033d02c010d008849d00b03c104c010d27a0121048800d01700dd0bf80e904a0a0f01a005920500830170031008819d03b8127029049307a80650ee02d1
-
-private def witnesses15018Checked : PLift
-    (checkedRows (gcdWitness small large) 15018 witnesses15018Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses15018 : ∀ n, 15018 ≤ n → n < 15268 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses15018Checked.down
-
-private def witnesses15268Data : ℕ := 0x28d869d04b855f0920419028004904e82c5092009b005808916402d10938065049017b114801f0778581116810d03b018d0a2812b026804100e0499062847f028024702a824d004005304a8149015830d00a024b01486170e0003d05301c705680dd0ef007901f00dd0178091078825f03083a10a900a900f85d10ba817315a004320485b3028073d0a6017308a803d025007d017807702a831f00b0293035829f011001304000a102080e50ad014b0cb800b038807f3c384e102301d3094033508d807900980590658257042804903e81cd47c814b090819911981af02c818d19d004f0f3812506a00eb10a0e6b09c80a1049003d1a302710340abb01f008b04580670b984af1d2021d0458115164009514c801709983c104701cd007012107400c701d012b1d681ff08a81bd04a01010a6023b005054700b0227182800d01a01b703b029308b008900503010c4019d133002501a0103009815507901c1003802b015815b02680830c802b305c8407071817505a80a9042800b07c001f0d281d502900d701d809500681f3057810d01c027701580b5023806b017812b006804f02b0a0108381c3009833d254013710d818d0530103
-
-private def witnesses15268Checked : PLift
-    (checkedRows (gcdWitness small large) 15268 witnesses15268Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses15268 : ∀ n, 15268 ≤ n → n < 15518 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses15268Checked.down
-
-private def witnesses15518Data : ℕ := 0x4a001f0a1807d1af82570a4007f029013704f008310d01db01001af1330011050003d01305b700581f9209008b01102a518b804f1d7803700802a509a0239020016f05386350bf81810f2004f07e8293013004300506df0bf034d0ef8103213856509f82930f8801300684ab0c383a1290805901d003d116049d04483a710580bb00e029f01d82f911d835b015836b05e007728b84ed01b854501481cd0ab82a103582b113c000b25e822f04b899b0f880c103b006d0a40047020801713b805b02982c904f013f02181b700700e30a7821b1ee0073035858103d00b520f01cf0028623074857d0c380a913a011903e803503987ed00e0281056836506f8097057840705500f106f852300101a31f781691aa85e900a012b260834d0a701f314d844303400130d58955022008307f01090c2012103202ed05c80951fd045101482570b8003b25280bb03d00a101a80ad03e0421008821b038816105600e50a4020903880772cc04ed01a829f01f00bf042805505081a30a601a3042808502f80ef0cb80bf01e80e504f01c1034003d0c8030d071808300b80c508300131c481491540211033851701d03a1254809504a010f00a0083
-
-private def witnesses15518Checked : PLift
-    (checkedRows (gcdWitness small large) 15518 witnesses15518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses15518 : ∀ n, 15518 ≤ n → n < 15768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses15518Checked.down
-
-private def witnesses15768Data : ℕ := 0x56822709e80eb0a10dc902c056f1a200b501a02ad07004af19600591aa81ed0008047017803d11602a706a00950190079026034909280650f8804d01580f105c01d308084a500e00730fb83113a3001317605e900581912a4002906f806101a8cb30f401cd0ff884703b01c70448113120809707d00170b982c51b200f104401fd0970083138825f00882f90b500370818121105827507c008900b02d104a00d7062804312f88ad04d003502380d1074045100e01f104482450cf82c500109a7260803510d038b1460227217004702908ad00100f516600d10c989d902a80fb0cb80b53d580d300981e50568a0116282890fc84cd2db802b0d581e706f82f90028167005030d102874f005806d07e8301031003505b038500b02a106384af224812138908050d2825710f0281081804f0b004bb0bf812d12f8865021801700d001907e80f1038851b00d00f10fb003700f804d13f003b018821102b067102e004103c80bb04704cd109014b03f8883053806506a006100e03850d4003b06b878b030810f015840d23686370c2000d01c0509080843d00801330470167059806d08c056500b8233031010306800c700500cb0538673
-
-private def witnesses15768Checked : PLift
-    (checkedRows (gcdWitness small large) 15768 witnesses15768Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses15768 : ∀ n, 15768 ≤ n → n < 16018 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses15768Checked.down
-
-private def witnesses16018Data : ℕ := 0x35836703f82a7060812b028009701a00e50268bb1031006b0ce030d0ef828d00100c70590565001051b05b0185018817b05381a309280670200073185008311080bb074036702e01af00100910770a8102002630aa8103099810f02684d30628095042806d12e80a1035801706b00190ce031709d0035128058309e832f03880910dd00a901b80bf028047302c01a502682030d3036714180310d4815504480370a40a0900e0293059808301a0169031036b14681d50e4814b05c0125233803b03f801f0070101029810322a004f09880bf088017503b00550d102b107f00dd210841b01780cb01481152a9822f08c02090f8831f0770427030845b06a02bd0fe006d03204431f78065053006d040096b1c1828900805650130c1d0d1814913e817b08c011908202591fd007902b01df2bd81690cf8007023067d04480b503f88d1053812b15b84ff0260775024812501c004330f8457043024b08c810f07e819f07f02a50da812b07e81690bc03cb33d000b089018d0e781490f2818d0b1822f03884a9034002f10a0187019001702f82d105d8187052021b3cb82570b180a3001027534481a90fb018d038829f013018712980d3
-
-private def witnesses16018Checked : PLift
-    (checkedRows (gcdWitness small large) 16018 witnesses16018Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses16018 : ∀ n, 16018 ≤ n → n < 16268 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses16018Checked.down
-
-private def witnesses16268Data : ℕ := 0xb018107483e300883350ba80a305081df10a82bf0e0009d05e03dd06402510fc812106a00170538151006819902300530a780d301580af06f80f518e80d107e814b062005919d810f0ce00d90b80335064000b177808b05e08a506d001d3800b1706883cb0b500950ec00cd01d83dd029863705f01e101f02f905e01e504b8103040059f0f4012d021821d03f80d707c005f09981b7089858103a014b38f01db08a842b05b010d039865b03980952ae806706b00070568029064009d026017b03f814f03280d702903a3004044917c824515c80fd0a3025718e80b50f2096d0d2803b04482d110e8a0f137060500a0043030830d038816d02b002f012839700b805308503df102823b02004a3100005b16584c302a830b071827103506e50bf000b0a780df195846907404b503283ef17601d506580dd076009504e862502386fb08b001d02f038500d064109702bf03081450658371029815505d853b08d8035049036b056013f00980fb0e680b303f849309c803b0a9004f0c200b511f859f01000790ab82d70e0038f0a0017f087808b0178317092804105d87390478083062817b02c045701000f52f203971e507ab0410461
-
-private def witnesses16268Checked : PLift
-    (checkedRows (gcdWitness small large) 16268 witnesses16268Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses16268 : ∀ n, 16268 ≤ n → n < 16518 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses16268Checked.down
-
-private def witnesses16518Data : ℕ := 0x35809b0f1014f0c201d5020035f041810d03f81b102f051b0f400d3072808509e808302e02db04b809100102810d180070aa041b01783e901602ed030812100400e9049067312080fd05c010d0748095005013301c05c90bc807300804ab16c04af1a6813d005004f00882511d8001915c80b5055012506280ef09500cd01005e1326828900e03c703a02f9035845103b080b03f8d670e5000d00502c502182330ca01010ba845710d83f5082051d1c583a301e84eb088014b0d4011b003810d100000505d80a901a80b30fe811f17003f1088035305e0073111817b041015504c01b717601810110581056803d01d02bf0c5804726f821504a02d706a154102f8047069835b00881cd23380250950c9d00a03cb01481f3060812704582b1001015506f824d001047315a01130ef0181026800b149804703c84e103b007102c86dd19401b705004eb05b01c31418265014867126803f1282805b001064104000f508002110158059020805909e042d0448005017806b0ba81030ce867108801b70ba8067004006b0ec84e102f007902602390c7018b033807301287c7106007914782a706d052117b00a7021801f00a031d03d029f
-
-private def witnesses16518Checked : PLift
-    (checkedRows (gcdWitness small large) 16518 witnesses16518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses16518 : ∀ n, 16518 ≤ n → n < 16768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses16518Checked.down
-
-private def witnesses16768Data : ℕ := 0x4f013105a8415065081505e00170a28b9b031036b0c281b715503d3005012b0a7801f12803d901881a92a7031f093802b01b851500b814b00b01f3038860500a00350dd02a70388a4901d802f083010300a064d00d0083077020b05902932110209039804300505bd083801706f816f0068275011804700802c50f101bb02b04510e0009708900710b6818510d01e1059816708b021b072828901f05f906581a902004b703080830b801f10da022f0a4007d068806b05600b503881df16301030b300d301e83ef1f782d103b024d053001d00b82ab04e803110a8059020820f38183010f883ad03a006d0a409bb0388071101831701d021d04e82c30b8014b060803d0a7815518282f9020009d09e83fb02980530578b1709c845b074806d0b3001308e00e31e8816703380af00e025d290803b02a818705c85ab08080bf05d810305d8263043003512f803d0308155034004d0b3003d09d00a140600d103080cd01a818b02980b518800d3098856f14b001906383d906581eb011808303f8199015826f11684c306803df01b859911f841b099821d01881a30cb810f12e007901700fb11980370368241092810d020801103504ff
-
-private def witnesses16768Checked : PLift
-    (checkedRows (gcdWitness small large) 16768 witnesses16768Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses16768 : ∀ n, 16768 ≤ n → n < 17018 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses16768Checked.down
-
-private def witnesses17018Data : ℕ := 0x4e8037026805f152803b00e00df09100ef19d80e906b053b00b83a1068815b0ed81991238083023806b02c028903400bf0c880b508a83370e0014f047806d02f02290de8e75100000507287c300404cd02980d308481690c7043d01a80cd1898397016019d0eb0353015820b0490221182824505f00bb0b504cd23681cd09e049903880ef020800d0ff8f1f0b303d707c0005068012d031003b11b028915803af008821b06a02ef09080d902903e91ff009706089c105381cd0ce801d08a81d5030829f0bc818132902e3009841900a015d3ec003d04486e90d301490b182fb046020903100d70e4815d0538f59019006505f063704c027b0c7024d0998295016002f0a6012b37101cf01301fd05e00d101881750178095013032f04401810dd012b0b801790ad005b021823305e032f065008b019016713606a30590c3d086807d16c00650158187046037103d0083068056b00b02630568139084829501f000b02983d10e78bf506b828705384430a4003d03b82b7026804700e042d06980a108382bf065008b00104730c7022d029024d0ba82f302681c702c066702c00170208031065044502183a72e7800b00e00a902e0119
-
-private def witnesses17018Checked : PLift
-    (checkedRows (gcdWitness small large) 17018 witnesses17018Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses17018 : ∀ n, 17018 ≤ n → n < 17268 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses17018Checked.down
-
-private def witnesses17268Data : ℕ := 0x196016d09a006d04e84cf05200590e9801f086007903280d13238079048822302a81af13f002b03c830701d0059182810105780f101781a9031008b1c8859505680650208103047059b0ad818501f004f15b03df15e03bf0dd80170c50007006812b0c7000b06500a901d01f70ac001d05d83f100a00590280259056002b00980050ce84e11c885c50b1812b074822901d027100406d700a00790ad05591a7819d09e82c5015803d05200a1010004f06f81750e0807d05382890ef000705f00bf013011303f82e3004023903400b30a10013001062f0a600610b7818706d01c1287816701a050501881d3035824d108800d00a03dd01a82bd01e825f09702f903b821b01e82b308a84310b50037245006d06b80170da801308d812d01d061701f022709803010d280bf100002b0c5008b0130173188803111303970da80830f880732a2045700e805908c812b23904ab000812b18e80e5131009d03f8527202000504d01630838725028004d00806c11148113014806106f8013029819702b02ed07b801907a0e69053809706f80c702d83a1047873d0dd027105e000b022000d02601c30a1811312401db074004f043004711e03b5
-
-private def witnesses17268Checked : PLift
-    (checkedRows (gcdWitness small large) 17268 witnesses17268Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses17268 : ∀ n, 17268 ≤ n → n < 17518 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses17268Checked.down
-
-private def witnesses17518Data : ℕ := 0xce8161006825f030812b03880c5008003105e078b10601312e5826b015805909b81a504a012d0098005035808b018817b07603ad029818701a00af03f81df064000703980b504f01e50d901bd01d09cd03e80a1175010d01285a101102990ce804f006810f00a008309700cb015805500b8443034010302300f106f81611a3806108302c502200470370031030817502683e305b00c700e011508501c10a900490ad06c10478707077803b08c099d0a8878b0da80af07e81d5037012b0aa8c7717304bd014831d097010d03981b700280650b5019d01d02ad04a0095007001106508fb042809b02b025301a00310488323044801f03f8139059003b20681f307d00a901b817308081a9021824104a01c105e0125057814b1eb00b906d03470b0030103b00e304d808301d00c101d83bf0ad81c105c000706a01cd4c783670290235077018503401d302181030a4005300880d9060830d022000b01900590ab8067029001104480130398af9049074f0bc800d04a016f00b016708381cf03201ff0a6001706d00f704a04690c8030505800d305d83eb025005912880e5011017500582810e501cd065059b02e006506d011f00f805b
-
-private def witnesses17518Checked : PLift
-    (checkedRows (gcdWitness small large) 17518 witnesses17518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses17518 : ∀ n, 17518 ≤ n → n < 17768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses17518Checked.down
-
-private def witnesses17768Data : ℕ := 0x16b801f0bd821b1a501d501b83a906b80d129c810700e036100e02090d1820b01e803106d00d70b5010321b021114c00172650289030837302e03e308b014b10101330620b9915d0047011011500401fd1018013066804f0400c5316f05590338277015812501900bf119007900104cd0a605ef0ab8025005809516900df08f042d00b867d04f001301a07db07e82030aa803700694ef00e002f0c881ff01d03cd0db86170c70509108821d044003b01f004701280d909c80d10fa001304b89070100047047830706501ff16284d917c81d510d000d02d81670ce828905001b70c1005904000e901281d518e8407082000b10282c500102f9043005528b8385016002912e81f30e78733060815b0d6006d018803d2a080470448041044002504f00bf11f80f723d845705e043106a0055092003d016060b01481c303383eb053800506d00d304a004f04e808308081bb04a05b902904cd0af018700f80a901580410ef80f700685470070011046009511481c304e809b02e003d02c048706a012b02e005f07282410400aa9043003102a8031038828d001008b17301c3019002f02807750308493010010d3b200830980013011a453
-
-private def witnesses17768Checked : PLift
-    (checkedRows (gcdWitness small large) 17768 witnesses17768Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses17768 : ∀ n, 17768 ≤ n → n < 18018 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses17768Checked.down
-
-private def witnesses18018Data : ℕ := 0x65036b04480410ce049301b806b0d789c520c028f06f871900880950cf842d01a0a9705682270d2807f04483cb007011512c84c3010004710780cd12084a50188197196001d04e820b04e843d24581030bd818d07d01a30ad80970bd80f700b0761289002b203024d18202271240239132873900703050dc025713700af04180b90ec83dd06f849f09982571300073071016306508c9002807f0080385030815501483c7102810f00a0521161822705d81c301f01490da81fd084804900a166d13000ad0ce01b70040173082008b01a0d51029848b07601212f48727038810118880a90ec0037026030b100021126c0259014960716c013903f819f0d105c907480bf10a00a90218209023825717604ff05683650a60469231849f010001112883a1165835b03502451c600bf0db825f0130155070010706501c3042818b14e014905d824d02a8257049003126d82a103a0197001003b1f4020b0128149056825303c804f10d046104d8215083038503100ad001018d029012d00280770ad81eb425012700080a703d004f0f200e500508031f780af045819907e8191028005900380e505180b9167807d012814b006806b08f8137
-
-private def witnesses18018Checked : PLift
-    (checkedRows (gcdWitness small large) 18018 witnesses18018Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses18018 : ∀ n, 18018 ≤ n → n < 18268 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses18018Checked.down
-
-private def witnesses18268Data : ℕ := 0xad80b900980e500105e71b5823b26488e90b08443004005907e84e10aa051507d85290ab81a502980c505e00d10c2003106b860500884bb044012102184f702f81670b783df13e82150ec80bb0bf074507f02e104481af03080490d585931a0814b02c00d303f8581022019d01103610d8805915b83a9074010f2a2004700e8149102812d0188be1026819105901db01d800509700790ed81b70a2849d13480fd05a845d035845525f024d1b08aab0b502990bb010900b02c504d029f020825911c008500b881b0220079101042702300ef1000247000814516480bf211001708301e119882b708f855f0dd001f00e867101483a30b001ed00e82c32ab844b0fe039701487f7013018702f004f0010b2102c8007012856501580b901a856910a05d102a801d058035b0c681630c6813d0cb806d04a021101c012b01f02dd04b800701004af03401010de8cf70d600710a90073074031f04a016708982cf2d382fb023859f1dc825712b03df0308149010014b01e818d0ef074f09880fd0c3835b03d090b01d8395074037901300a705f81f306506af011009b0fb80dd0d701b70190a7901302ab0f0804f26b07a9011803b035003d
-
-private def witnesses18268Checked : PLift
-    (checkedRows (gcdWitness small large) 18268 witnesses18268Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses18268 : ∀ n, 18268 ≤ n → n < 18518 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses18268Checked.down
-
-private def witnesses18518Data : ℕ := 0x5d8a8d02600d7121075704d004f00b01cd130014b02780910fb84bb05c84130b905dd0bc80ad06d01d32c00103244015508c808315805cb04b82b108381af081845707894090b8007111d818d02202f90af028d11303d3015814f13484f1222812102502f9028038507e80a3009809b130012b04581a500813730358107090809109a00650fb818508301870dd017f03880110b002c501d080f073059f10d004903b85930a183172ff006702a844308080e902007b704f074310303130ce01f306a025106a01ab08d803d14181eb014833d065030d026016d1d2021d1388169083009515a01bd04580eb026822700a017b1c5844b0c7035f02c80770dd006d00c82750a780fb173014b094023908381fd05c00a3041074f137830509800910a600bf0cd003d0668973088002905086e5068008b0190599028038507b805506b004d03580950c8017b04881191a5032f0ad01f301a8527020825101b89eb0ce02ab0d180d10128685082024511381a528b84ab00f84f102980dd14780fd08482f90a6009b03e039711e00fb0dc036d003869103082b70c4013103f80d3002862f04d8353141838501c008904f086f0f200430bc82ed
-
-private def witnesses18518Checked : PLift
-    (checkedRows (gcdWitness small large) 18518 witnesses18518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses18518 : ∀ n, 18518 ≤ n → n < 18768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses18518Checked.down
-
-private def witnesses18768Data : ℕ := 0x7481252b900430a8856501102090b680e502c00af008004d40f008b0e784e1000818506d009103b017b0ba80ef0b3818d03c83850fb842506d018503b001304580ef06a01031280259068023901a826301881e700f8e751ff012d04b809d00b85bd03701390038637056032300100bb03f8349022007706b81f312b03f706b04cd0c7021102301e700a00471c6001702483070bc8581007029b04b89eb088025d0268091150844b0638059014814b02186bb022023924d013f063806700282bd10a800b1d300af06084f7002817501b84cf37600f501a8241056007907a00770a7813f03f81750c2012b08802932390025041802904c017505a87d51148155106002f2ae0dc90950335035800509c810301887eb019024d0590a8d052023906d0149020003d029021b0448215029024101a047f1f603971af04570a1828109b818d00682c50a0017f07301b706f802b06100590e202570d8860d03081c103101090a5824106589a701a8241099863709c81130bc80c50a881f309b028704600ef150820b067011f0298079156816f100038f12d003503084d507e892305980e90440493044800b0a481270a406550980095019010d
-
-private def witnesses18768Checked : PLift
-    (checkedRows (gcdWitness small large) 18768 witnesses18768Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses18768 : ∀ n, 18768 ≤ n → n < 19018 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses18768Checked.down
-
-private def witnesses19018Data : ℕ := 0x31009b24200370010347007011907b840f00400dd02b003703b068500403fb09401372900085022001d0bc81690a280a302e0911010004909e015d07707071bd046304b815d03380f50c101e514180f1124003500a00d33260307078841f1af8ae702c070f010012b05e000d0ab860d0b512a10868013053003d0bf052d169012703f87750a781011018a1304a00eb04587bb0bc829506b016905f00d103d00d300801270bf000b16f010300b023b05b005312d00910ec00e504f02db02384d90b78f3d03b074308b00b506f808b00f830b12881cf011018d08b012b0d6006d06200f1065812502681511b681b7002822d00d00b50b3049302c00b906d00b301880250f581670a901cd011003106f81eb04d806105a840f0a1015500e807f25e82ef15881bb010011902c001900f807d33d02bd13d013905600dd41b02f313e849903b01c1020834706508650ec819112100eb0650637057816705800473ce0283004099b13c0149066839700501a304f0445029004303b01a304300250320349001059902980250ce02c5002802900a019904a00fd0bd841f1288167090832b065016731781e107e84ab03d0293004021b00c81b7
-
-private def witnesses19018Checked : PLift
-    (checkedRows (gcdWitness small large) 19018 witnesses19018Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses19018 : ∀ n, 19018 ≤ n → n < 19268 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses19018Checked.down
-
-private def witnesses19268Data : ℕ := 0x10d002b09283fb09a024d07d027d0a307bb03d00410d5809d01a829f09d00fb05a841b074059902982531a0003108c03b901000fb213816308c84f1263803b03200f700f86351cd81e501e8313015894103880e500804e107e8afd013004f0fe021105f0011019010d00383d901d00950da805932484a501b8095452802b03f84e117381671b2812b092008b03d041302381c909981a500a023308c808301d008505c024b33282b300c851100b08b731480b504280f714603a102980250e481ff06282bd0040061489826b0310a5b023801308d830d00986e90bc809700e01cf0238623071805b04b805508d812b00a005b0008559029004708800590b7803109b0011082008b01d03c102384d308b00bf059003d0848083010004102f00bb1208077155801f06500d300e085d11b04af0bf00f106080bf1ae04932e28d3f029829301f015d00e028908000a119d807905a803703f830b0a780470ce040f0bc807113300e307e82a7022022701f00c7021836706f80051d501c1197027d00880d101301e1062005508f835310300b5264834903f831101d80190860103007001d01780972f184cf07a02ed173806509b018703581a3
-
-private def witnesses19268Checked : PLift
-    (checkedRows (gcdWitness small large) 19268 witnesses19268Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses19268 : ∀ n, 19268 ≤ n → n < 19518 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses19268Checked.down
-
-private def witnesses19518Data : ℕ := 0x1f014f013009b09c812102c020f0fa04a51670631018818b1d983df09801d505502f900101af024840308384f7278803d15e00c701a0173040007700b049305c8251010068502901f916f017907180792d5001f00a00950bf81b109f819f003819109a02db01b8667015819100b80d71d7810f04102db00a03a117a814500e012b14b003b05f0067047070708804071c400cd01301cd05c815502900130158053220015d213824d05e00bf01f02b1149003d12e060b07900b3141820b02e077f02e00290ae82e310a81c100e806502a803d14e017f049010d137001304583cb05802c501d045700b81c7056814b0a401e7056096b0d601251a781f309c81c1013032b1d4814b0448047025007d0d880e502982e105804af383058301782cf3418137141806104902b118e83230bf034f0dd82810280175035006d06580170cb865b1e381b7027806513d81ff09206430a8801d15581c10ed819903d0083116801f07e84a51f2814901901af0800013047079707c01030ef01ff006803506a03a308a80a302603dd14e03fd02300bb0358227121000508f0523038810d002801d0ed85d10b788a503880b91f581d508981bb005803b
-
-private def witnesses19518Checked : PLift
-    (checkedRows (gcdWitness small large) 19518 witnesses19518Data 250 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses19518 : ∀ n, 19518 ≤ n → n < 19768 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses19518Checked.down
-
-private def witnesses19768Data : ℕ := 0x5ed06703fd0068481020006b1168581324820500085db1af8073101084d05d808300a007f01e8595074012510f03891b98103090808301781910bf0463025016705b030d08900a300d009519d8029009802506f81850e080c506507ed01a02f906a002f02901030098083014853b00e01cf00702750c400a90b1801f00500770808079000846f13282630ce80c1137044b00b032f00e804f15503c105000ef01c004724f804902e041f004005909b007903d04d93d000e9020001309a015503882270d281b700101070da829b4868781081833b02e0211210812d038811f07900fb063827d00b067116c0035111821102984af02200cb02a85ef0650515088006d141821d02a801111b01190e784ed00400b30c701a306b023b044837108f832303f82892638ce301a811f0a280790a401130df00410e7857702a84df3e680e5006819f02c830b583001d0c8024d008078b143808305600bb0c700a111200fb07588dd03082f300e85c311c01031718065053804f0ef00af03400ef0e983c1494024100f84d952c00d703f822f01d012b065814b0530367
-
-private def witnesses19768Checked : PLift
-    (checkedRows (gcdWitness small large) 19768 witnesses19768Data 233 = true) := ⟨by decide +kernel⟩
-
-private theorem witnesses19768 : ∀ n, 19768 ≤ n → n < 20001 → HasWitness n :=
-  checkedRows_sound witness_sound witnesses19768Checked.down
-
-theorem complete : ∀ n, 4518 ≤ n → n < 20001 → HasWitness n :=
-  (joinWitnesses (joinWitnesses (joinWitnesses (joinWitnesses (joinWitnesses witnesses4518 (joinWitnesses witnesses4768 witnesses5018)) (joinWitnesses (joinWitnesses witnesses5268 witnesses5518) (joinWitnesses witnesses5768 witnesses6018))) (joinWitnesses (joinWitnesses (joinWitnesses witnesses6268 witnesses6518) (joinWitnesses witnesses6768 witnesses7018)) (joinWitnesses (joinWitnesses witnesses7268 witnesses7518) (joinWitnesses witnesses7768 witnesses8018)))) (joinWitnesses (joinWitnesses (joinWitnesses (joinWitnesses witnesses8268 witnesses8518) (joinWitnesses witnesses8768 witnesses9018)) (joinWitnesses (joinWitnesses witnesses9268 witnesses9518) (joinWitnesses witnesses9768 witnesses10018))) (joinWitnesses (joinWitnesses (joinWitnesses witnesses10268 witnesses10518) (joinWitnesses witnesses10768 witnesses11018)) (joinWitnesses (joinWitnesses witnesses11268 witnesses11518) (joinWitnesses witnesses11768 witnesses12018))))) (joinWitnesses (joinWitnesses (joinWitnesses (joinWitnesses witnesses12268 (joinWitnesses witnesses12518 witnesses12768)) (joinWitnesses (joinWitnesses witnesses13018 witnesses13268) (joinWitnesses witnesses13518 witnesses13768))) (joinWitnesses (joinWitnesses (joinWitnesses witnesses14018 witnesses14268) (joinWitnesses witnesses14518 witnesses14768)) (joinWitnesses (joinWitnesses witnesses15018 witnesses15268) (joinWitnesses witnesses15518 witnesses15768)))) (joinWitnesses (joinWitnesses (joinWitnesses (joinWitnesses witnesses16018 witnesses16268) (joinWitnesses witnesses16518 witnesses16768)) (joinWitnesses (joinWitnesses witnesses17018 witnesses17268) (joinWitnesses witnesses17518 witnesses17768))) (joinWitnesses (joinWitnesses (joinWitnesses witnesses18018 witnesses18268) (joinWitnesses witnesses18518 witnesses18768)) (joinWitnesses (joinWitnesses witnesses19018 witnesses19268) (joinWitnesses witnesses19518 witnesses19768))))))
-
-end OMA.QuadraticPrimePairs
-
+import Mathlib
+
+namespace OMA.Auto
+
+def pl : ℕ → ℕ → ℕ → Bool
+  | 0, x, d => Nat.blt x (d * d)
+  | f + 1, x, d => Nat.blt x (d * d) || (Nat.blt 0 (x % d) && pl f x (d + 2))
+
+theorem pl_sound : ∀ f x d, pl f x d = true → ∀ m, d ≤ m → m * m ≤ x → m % 2 = d % 2 → x % m ≠ 0 := by
+  intro f
+  induction f with
+  | zero =>
+    intro x d h m hm hmx _
+    simp only [pl, Nat.blt_eq] at h
+    nlinarith [Nat.mul_le_mul hm hm]
+  | succ f ih =>
+    intro x d h m hm hmx hpar
+    simp only [pl, Bool.or_eq_true, Nat.blt_eq, Bool.and_eq_true] at h
+    rcases h with h | ⟨h1, h2⟩
+    · nlinarith [Nat.mul_le_mul hm hm]
+    · rcases Nat.eq_or_lt_of_le hm with rfl | hlt
+      · omega
+      · exact ih x (d + 2) h2 m (by omega) hmx (by omega)
+
+theorem pl_complete : ∀ f x d, x < (d + 2 * f) * (d + 2 * f) →
+    (∀ m, d ≤ m → m * m ≤ x → x % m ≠ 0) → pl f x d = true := by
+  intro f
+  induction f with
+  | zero => intro x d h _; simp only [pl, Nat.blt_eq]; simpa using h
+  | succ f ih =>
+    intro x d h hm
+    simp only [pl, Bool.or_eq_true, Nat.blt_eq, Bool.and_eq_true]
+    by_cases hx : x < d * d
+    · exact Or.inl hx
+    · refine Or.inr ⟨Nat.pos_of_ne_zero (hm d le_rfl (by omega)), ih x (d + 2) (by nlinarith) ?_⟩
+      intro m hm' hmx
+      exact hm m (by omega) hmx
+
+def pr (x : ℕ) : Bool := Nat.beq x 2 || (Nat.blt 2 x && Nat.blt 0 (x % 2) && pl x x 3)
+
+theorem pr_iff (x : ℕ) : pr x = true ↔ x.Prime := by
+  simp only [pr, Bool.or_eq_true, Nat.beq_eq, Bool.and_eq_true, Nat.blt_eq]
+  constructor
+  · rintro (rfl | ⟨⟨h1, h2⟩, h3⟩)
+    · exact Nat.prime_two
+    · by_contra hp
+      have h4 := Nat.minFac_prime (show x ≠ 1 by omega)
+      have hs := Nat.minFac_sq_le_self (show 0 < x by omega) hp
+      have hd := Nat.minFac_dvd x
+      have hodd : x.minFac % 2 = 1 := by
+        rcases h4.eq_two_or_odd with h5 | h5
+        · rw [h5] at hd; omega
+        · exact h5
+      rcases Nat.eq_or_lt_of_le h4.two_le with h5 | h5
+      · omega
+      · exact pl_sound _ _ _ h3 _ (by omega) (by nlinarith) (by omega) (Nat.mod_eq_zero_of_dvd hd)
+  · intro hp
+    rcases hp.eq_two_or_odd with h | h
+    · exact Or.inl h
+    · refine Or.inr ⟨⟨by have := hp.two_le; omega, by omega⟩, pl_complete _ _ _ (by nlinarith) ?_⟩
+      intro m hm hmx h0
+      rcases (Nat.dvd_prime hp).1 (Nat.dvd_of_mod_eq_zero h0) with h1 | h1
+      · omega
+      · subst h1; nlinarith [hp.two_le]
+
+def pt : ℕ → ℕ → ℕ
+  | 0, a => a + 1
+  | k + 1, a => pt k a * pt k (a + 2 ^ k)
+
+theorem pt_fact : ∀ k a, pt k a * a.factorial = (a + 2 ^ k).factorial := by
+  intro k
+  induction k with
+  | zero => intro a; simp [pt, Nat.factorial_succ]
+  | succ k ih =>
+    intro a
+    rw [pt, mul_comm (pt k a), mul_assoc, ih, ih, pow_succ, mul_two, add_assoc]
+
+def pf (K x : ℕ) : Bool :=
+  if Nat.blt (2 ^ K) x && Nat.blt x ((2 ^ K + 1) * (2 ^ K + 1)) then Nat.beq (Nat.gcd x (pt K 0)) 1 else pr x
+
+theorem pf_iff (K x : ℕ) : pf K x = true ↔ x.Prime := by
+  unfold pf
+  split
+  · rename_i h
+    simp only [Bool.and_eq_true, Nat.blt_eq] at h
+    have hF : pt K 0 = (2 ^ K).factorial := by simpa using pt_fact K 0
+    rw [hF, Nat.beq_eq]
+    generalize 2 ^ K = B at h ⊢
+    have h1 : 1 < x := by nlinarith
+    constructor
+    · intro hg
+      by_contra hp
+      have h4 := Nat.minFac_prime (show x ≠ 1 by omega)
+      have hs := Nat.minFac_sq_le_self (show 0 < x by omega) hp
+      have hl : x.minFac ≤ B := by
+        by_contra hc
+        have : (B + 1) * (B + 1) ≤ x.minFac ^ 2 := by rw [sq]; exact Nat.mul_le_mul (by omega) (by omega)
+        omega
+      have := Nat.dvd_gcd (Nat.minFac_dvd x) (Nat.dvd_factorial h4.pos hl)
+      rw [hg] at this
+      exact h4.one_lt.ne' (Nat.dvd_one.1 this)
+    · intro hp
+      exact (Nat.Coprime.symm ((Nat.Prime.coprime_iff_not_dvd hp).2 (fun hd => by
+        have := (hp.dvd_factorial).1 hd; omega)).symm)
+  · exact pr_iff x
+
+instance (priority := high) decPrime : DecidablePred Nat.Prime := fun x => decidable_of_iff _ (pf_iff 15 x)
+
+def goW (P : ℕ → ℕ → Bool) (B : ℕ) : ℕ → ℕ → ℕ → Bool
+  | 0, _, _ => true
+  | c + 1, N, n => P n (N % B) && goW P B c (N / B) (n + 1)
+
+theorem goWS (P : ℕ → ℕ → Bool) (B : ℕ) : ∀ c N n, goW P B c N n = true → ∀ i < c, ∃ e, P (n + i) e = true := by
+  intro c
+  induction c with
+  | zero => intro _ _ i hi; omega
+  | succ c ih =>
+    intro N n h i hi
+    simp only [goW, Bool.and_eq_true] at h
+    rcases i with _ | i
+    · exact ⟨_, h.1⟩
+    · rw [show n + (i + 1) = n + 1 + i by omega]; exact ih _ _ h.2 i (by omega)
+
+def P (n e : ℕ) : Bool := decide (¬ ((4517 < n) ∧ (n ≤ 20000))) || decide ((n + (e % 9510 : ℕ)).Prime ∧ n < (n + (e % 9510 : ℕ)) ∧ (n + (e % 9510 : ℕ)) < 2 * n ∧ Nat.Prime (n ^ 2 - n - (n + (e % 9510 : ℕ))) ∧ Nat.Prime (n ^ 2 + n + (n + (e % 9510 : ℕ))))
+
+set_option maxRecDepth 100000 in
+theorem hgo : goW P 9510 900 2243369417260339208029690333096911032971460687722887409136365967482384829831776048868856728227680588827113517821794653239001045899110998927469654609218151949304963029265391907739046054914912456682402231720971779385136151394536175675129604268061520338687581747175723055772829625561234796246680341994008643027729123224369602105923819316284235106312862928408573243031478216590091287336541935881008223079309827364410577116393406769230367019058908835276151373897572502119954217418847091548018748463916532868767306984115694183886999362539364502741022302435109956131521706043396235468592987219690555833819701463930050105637619177431714798229182909993667578802109580274861968219007518631382346812918639154318841797379372769216688510782783965008882482333727235118280722506375617951388687272075489642404688092928361206300127838686128368882915504264498437236691390400302097206494166122016272608186137331699701100106768053954830667519419090987692257324909755224800392859148550675121510375171031273894189516470014854917413435454877963756989238396983971712176379017422481708757840399614738769786157309410635311411606135775026871329572616985368832330072403969926080954585282722544425360521120439372821019671088160779608550096726577267497220796196970478015124181883392949314040405693287092477302864525779395644301985916325754046998410599785159187043952599492887149227557218112591433421148482386204212791910976330167814783515661133868232091182022442824944957029421160327882983539255114116564215735203602447383229444433395237824112465867119708568072642710765060609270691349669796052327581190069988707830152615733980373134161662985523268587890458158386353172637712442630294138520337866705101468870110490930272085864562411085246424791617486598433738280890581519698238027930290121115005707637612119234309953760772823872180919292425251691140662945438052399415097321194439508418670567576549375678829965539476788522526775990086543384119311184466180182979215012140040845990520598813415536472913981635214814042884391046405777743835945919219968408091843603436705738157521575318359488844096178147432453137587534249317833351780686947914576587105821339170207365437282987830600318651303798836184056905652704354413607995399961746762257625475095750927866017797114103635623023743650396578858964162639174764654879837074823174757531072741297724355144852054039096165836577382441685166936004904850176386236635247500579215084137219318447447758439266368645618117513490403289401735885796248506175136012187286682295516819512699532616427866150425557532509747162168340704798059049815006392478849662677233871106052525179381748592654128194807100290212073035265642550916286025432193403013937523302910274934664625650562199138976380094349105917437229838666059667143129888830787127188190571828247122083057035654574565537361377893175750073840183193249002710795295313680078847793719770799660205600942052817363487032452341918949424210631560417444564444069892219062241924253161848127786639014612419692546106836367850670204117819981380184253913472190013943977102723668502111898822359270985707443082086439674044464347175641685979628687709020249414157873640791568567843087961723209020075869227713523921017736586395204742302531519655619411490190764596550429280092930301555510375082274859731899516365949026488842490913226596749879217471767036133467363778215087469281048626374449828625983741152035687678146836093631000266601292061187502642255508657192463328684884320410840318637899252096902139429511716304254405455804500999720122944942390306026687119048944624390666253181457181266828549955766205594800189753667627874503557287169180063007739 4518 = true ∧ goW P 9510 900 571898321751186443743693370064204150080830199177474443058960318632904536305089397982316845007989436169164553820348718152986238850646489473957410776002545975803389806504598506797666291923646673573203093741630457914714758915944220242666103971066752864014629655831838045830992042673613518595890782134511068444150594595941717024355857250067050641363384627404702842356874136324316477998093597492434784141438007273403833244404862762019987438594305858989958158266680780795177616244732213256870153510583042360400887645984285870250527903484555529296859369390266709294796476838376359088920149257002369001623579749852246391933249889986295340900777535704326854111924650615751895523492346217597043888478668321349799415842814656835786244447724448294632904224900003913844263459339518039478186890309038469567917545990477097880716757309733772265816121787743754160482491715992538372857025976839132886697540583885689190778745397415091843427655908262924428454267372153625862245457102041321369515090102412519593795022040800607847059845472004004005406823383873182859131521096979111067378699954179346966034385806997898585678128315140021827906780805692480070424812945102589608996925980652165507029041307239631635786655115375901639073886494806878623779193926620594996307625312532481805101663906733342211869911603633331056340716681065943533357210692077635667336771793723373653066258963085900947316150835386665456471761461245305866980894295257640716251261125766881950911836663211207453592666198861980985166359775751727571901790426227207089743638445628151246676513359894581144786796806131276313845699443862938273754015891710835903731563969113966132044496227832986217736327623364472115228056628255112440308428682814197399134718478706057792114285819348211781627029290649820532414963058703156210248952321114475490857897146816144090118447153933517289462334189442805999485621410789975839910234050073560545256778070602106915967168029987652254294302343132574239482539219979061108730600495553923631993445801403006181312432008634007564986400020580538660461236469252362361104643863139720608559790663709274703394696180614217190968020515383106698789474994647905272737237778948771035557754141748982981875708146496592072875732583530416845843753185189679035352299922770287615136045094657782127501902322086049015701983926653075636043592412738462836855875120225441557447982398703928039278214748186506101014830680726684522977232907859955025217438851507287143587186141590208022459065778646561282081406939971318409321975063520621918037580384561983416887923210419316048245588530553583567248471450813541251934411686073899079484195021591333699679798724463315754319760258319901853252968228586643548534412195936697547228746950376254157598454170686873351216346647284692594871749642940280224651989765256548911465498156619317446971001509295291357068408107354896069490395495292674285248209948463198152627617962535797236048445183065894421770549057806830406967122668975442713875724519382454436533249131301746170350403457046491569216631570473252564891679961272394070500555633106965895272815631680458188464863829693064773941352849063169076817016193125522491594712567797862571519673340729553409715658432974547108951388861042162071499920633981305419997098543961721991903566446605609602934808757842982847833134130470956944797513343577624585149999367788290365540435910585287273057390364397422113081048347353059230799595055857509229235420978298517692919834079840075814353460572909655381406232547978917710088828741762637025370353139684674698517354778119077219610742194897518800436392551501210377820165130212336348023730925420018472235952541028459 5418 = true ∧ goW P 9510 900 324814330629072203777271036719210228515103244498865747768849810032971491106183217822237530691070145846523018750263937394693225467608155470187049294895455521053986616828081946726862479459186090350480431649724521871351422384141334520300913579651074744924916681675706927445303553092081036352826008947419974067507622608938696597188449974824258505113845447937428216224370370479863170623692828844359370806467324105892356140545073867932661541602222234658306380834669558390586811125493954021526705271744792411176666528895536797879202416291475912576685134712239550743818938471013391714333586919443821054551919414586941061607214725268351074663790131213996231551679798161803674966209038289366416700889426115924657209845040738042324169976603356274619271714623924870643754686616504252297469136475127367607681990495931187561650632807815728734675776442256283457098274653643935348868123013918872245332796339298874657552040092612803621625761316769944015243233419721040820748500578486411656096855354096113074373417458242058038494477643830825408242412693009140068284406253304686289372642800308383214092912265900648604544667484321381575844695031079181423517826243674202112737249214008561199482644293267212436792960808085815065884001787140618577002656033993786034338426642968200924943408280333553138476429361374546881316885402227841781860452657461725378510613790576445018011938858133984485013345151093151855628433367369600811616766727432215989539605226791457478892843231652543573911577288470371049880403844220337367630423979664937856665408472815146123488487117871583226170342877352324499077995484692836319941444925342057239858560875768011228791178510099983696379240473803956796642609463457187941285493997582588568160311543910103319488092939987984596470112055438080050001594653421123779019921905683648946091016287473133087542895512001889995972969122827443271078257642345438486579375418252567663718583611109483360775363456872410303445895404932811304708464282700414286597178924235537384772018793303149975222689339317168941158138810000302095187288494228510461229202272582665713763280243644409707708576660905538333247001293310060924167373144192603281183335101275309343711716927687021261753985885646959712170825081443509755502440177172676181001634338529741888969717811221803824602158474089107485726895229374062860216884303849219455572150794836094575222049777440540324032343069373050027126641836396734864226230671125964597803499030544503411413982066738338614699091600234929504094817767841859242140347369133219835420708263398678236792546451593367498819237953708495294883404026404645622054399371975669893313720043530007812824951329979941657601959319492060389769066701069203964132034816095416453849105727438383744431769139583152661611231213585982428382189579248200042743379212311876857171647456167177824346089018278858379658103280731358336593320965322604609429075764582737013102956145455536606123129660741642280356720268344648444505762235277727296997206070207176567469224884116545268589518565214736447364065443662597681744378695664051986912887567909491109008381497255225614402124591785175862515136732599985390256473665692040482162303191808513694371963687222432099938620774097768834214923496689102331756418133394360442766155560469597547249841551203874361541806328743018359142878894644100805763095064065410551745743110027783648478558638821431925403753117092786657525937811964316523856281899463395341962738879844437034102625978478961974455459812433014366291583228326557343651562038085574220990544320201401061364697590914339060212715714001548026552773586073461541591627436735655152470009284575690036853105901404439 6318 = true ∧ goW P 9510 900 252031887336653559653841118169683833580696259550148481516879995115549165530352603424994308244191437834751846070128615521422436960704297635167797078832524077999972421644334314680923959869903956704966301708118362430124711759276942153867317176627189636255699416053093010019722706916096538187062599944434495857656641387400298170725134594845105325520469728387718279921448088546145983635913221837872541628115298978000013453857662166315588059564268452423409237973006216044861996572213712841398294597953897194755578787133170477976410869497645470196995779981616735370830823543869452347398453151562311217062701188788896275056826715793684421205697456206964143657147300701676333173814515074636230858383807336026106332244045022460610545038707275092333789305333902211330935393081123621544427404476381477889505909452249426816622061686292594885280377478058735502111943270078791329801731777858415961608643785255732196822284956291827741326131352404377928685366537773923338257798189730304482980375764951048272816707213439648837617055718416983380041943016099693340202980750640216052566992497370665567063102062439784750225656665902990868855701996793653064490700166649770875812606188448075204386799903765261761049813749766757852715398988654938179361156661608605998939323095940300160278425175117312093059073742366805821741992409035966169483735149633521822957010973979892528552729582748221099706013387983792378162781513508652251158464055013065768215811791050620426318174904424452303196144721093701581233130784117744696180260766530735431838703748109810057154328866581501552290069617606034528426407569966021972296031426131392136223045548457272644445459784312608023797453510572383418400125544305334352917096131585714071875417795112913632331042931538190491918251359438365016646344434275742016706605774225955579059120580966234871070611969985982224759089881559292670597665016444786279274889855265608044346555824075694360603764372231514094627317938113572979389401829131762949920934921430941309117256421235610318635969422632412549419850877727381857918601549627297475325730781501179262498424668488332146349369764394827464079096783313765210401981629955684114079062721597833274357937590697470687969319749314717545330992508783227678054534884386249964061435820416959750987405200585795062594411091217622487198192576168389005310401388290282701020482738594106363097506084126097815277407840839330707210862185004726192229161826263906206431552082144113546372646931854109994147740954908354539497568913332116077074070518120852262264373985987864976324960530190288082895358377517371779869753353031507126592431176206159875812544874442740416373419684091035831331335605134694145691799430988227784017089482067342098463964749082066994220098724938411729654196073749738474310950596389827861857786108729034102501326209799270033511385087346297150009774333306608066601241253799719477290179525234726921403854183730036537709160971498510703819416729120077572856275246543727503185541540613337463273000687593137670699760460185702539325803656258119225581727304847222833582620883481533581916159744990364748186037489618713706259702624512959809106139384000374247094346417819706208229103861284026818601682049149040908291935808795143432697848981048394008238957138209779003161819320516596339667525103262651439221976494176642390995304327756892630099034592431104698227260943981378193346886766928973506721359026284360863031960312407307080573030984530505583983565472448356607713268548749707673612870602004969646927374780886576934703943117127191443632543848661475614335223409214681617503703509440554288301116352298627741689382117636354032888666037332781 7218 = true ∧ goW P 9510 900 4103995671822320252720457203654152215146743705360202013622244257582941897993844097442952709672450497968377792537988856003207447981045472258486397697822407561217254463325668384546703154693075558853516885652965001351745164400711953640401020803298719696657621430165766633510110651798005390303423587049634534688493977173058130673218858321424317443944429986421567776609068949221138539948812406295510805965724601026670233721994882220295057863441681370603350880522968023362939170411109519533333710821988833395542622325739154066705684039655597614911371491549364144151400773939645974383538518640487653627299804433487201925231426489043506730941911125762651573130216915570667959314494122457752443585146072820028464149628374188272688219259617439926233322836894717194066321367200445826962006827684953717772123748831508479562388381610160755519801346885314606651589182024083150552586840271855095226651841246552424850519814285421225654929700193014957839408788559759578194376245302239445111479548010494869401808320504827604651785380992886469369742881333740567064537581687158976688712715245139517338753135533985520242614096861876607790093222784837894817693178268132332800614176426679229272543187723980334756372932443150649799878530244616529290848108201343355162653738792145961202027792821273998954359533758416279644260983579263938613299944796503384869810046464575150188495308807477002231409434059606957419124871050909793624653989546234938983908037120523290547294011358652759072290034744350143386479131580190591844535311111158826879352551823475831098720382961980855274644540361532604592695227551939945667057399756084685313277732072955148754742927912824310103283747981734985248483648923058551429499386472908476968456874706391412751265342107735632618050324761735625044122658072276516830940924913859269276392930683632911019540131343510153011863955246443882147716476510754255119024512392210124768859930385370641546903016020174645095051273993490495979030663247406079045130845606386423847225630652420013681411599206948083241456476222718485509187145976213293313807153671433860308568649627346048545768119767574077557012551249397754635798805401033765599482457696853327825658521755551966424641222006398697077485375260092451524162438777182434293091122828534615980038998322570450746181151742452157786507425545939272790191785978614040422111919607486608580205554132059329011094988881749306678943091708449839834777329941019058230528763857704918893213565543261765481500564837136960630670305943204914888922249950615150408886727153276461938552497401198833399873018677117898639169434694945806177348557220403244406085592225397760364609737257199580186854236099403085017118551507750526092753482750327486589906668225186253984944255115664276231197715441561845923236659136995361826684891575138184923487305779178140375116333358201980339118066048945141481058623206250960835791640566476659709791845436697196082720726400535051178580202605621640858023088770724371037118115781795366746403550858014866117787181857295315354818081374936519914499640299013438985974115511474324993546153086432719756663506244221819608810065809898196912665817521785464263869475650268930986762784940076777114393377116782889846658907526760342684015075058237606551373321304231160088848802693264941727458123124600585895858558010140385542376954901733990853384444125518725980161967127088011431295362110110040854238686075030766117076978661365538908961046886780113038807851937031296223131814986668083370252341819465827074853801855161555229331850471650861950268685106122488225200451548151616635069270367073974254850255493584660202085213357054435818086996784803601 8118 = true ∧ goW P 9510 900 6793040723060638782318445842250906084653931282098246234021413475049362900701917668505845343317672168799355303574265093324465345987668905846635214697734898255049737945950291439801375605292659787065312024704553398871726796824059478262392686229368500341706946579558259662105646115171323204166778044037985911095428536336137386462649141598873571632735723642427904290799445150404559661143661761668872805818255695082620771836423685204997822511343274390458144035654236842194302074863651024135562745847282037275248091307669457077583035497061778265376063524788903981612071913187938073391879298008246726049863049419597180197119674784791285756507402003809451146438937998591106570542587590270865150917921574318270210308401705074392632082016194346832521359443594586855656274406112023674989259295716264257942401302221595989105485896824673360934041934692275736126624738061216754678427291753325683605918458372061381106910637718714318092751224697430297397235987364599979350201685921149232834945172662198400495269848928297089790371630531034923504422993750273164749226633820572430537531539000841790003450153888976442283917619017302405898523293959242726381422780853366022456306091613957126847122317950718325810420505667240591246482255498967688826879539893488127354614256959847110170843097916153957989534877746628093387816783069973397231517932305089373033703456474586929518385777735678749376668844218832795029361145607804246154882206171675866827723626273170957320312888064814725320783755697041952794544912012834255029556575102622063725695120519993443411005865271757036549211432260307179575417907957163331612894397970803040693980675197841677751637758304117591880276213271138464530403048255494432649915363976029005157587783325628453640918966854807936376411205501160361883271194783980678470475355090195879108242179895289746040137341672603896467593926333259847897901644671813364762298621820189807718534428001587209936131105771441757272990427879299293961863311532072307671473139084168152932160516505190911280375971058115154608621121490480502024269059554509780502135498054567794492877968411394242461031272710705112541645753410347299415516886108604848320062876899607117143902089856656278435169295968446759399591217060212362388699933674810144387750671774193678038630593453438935513022137625375550581818903034776569660587175640317226138333022950808369607478533030676580867511937006112115348252802265220895454154034306943576465023025648252908565104820932108865458905673307537209212093732669822283132692503124919372021007051746209226192434696276903734909852487342387063057652607703477085584260890845043854742914998304886414438072235399078649537269040416551062966793475033995117365439544477572042271130918618635951594796336115734749653696610269929194946307474512515095069074068921224789815100470606512763741902673891534519641227761522802591573869788275289312958552184918883627418284572354625966950456389514648451185106011714260557143013811138754896118263503412740104031390674980343349705832110175634513033210640639632930648721867633844484296408500864633834579690850456555443202744553212704586756819952806097263094838404523334412476624352071145242758152617491823373293974520950709462024934230581119671466745030346123075203036501717243965762650843398650016824402437306503021443830103685917046029656435215935575780611834156785889399794559589858767570451254151408815021503996962883474017324667876300340962053475954298989701765904574383401889780050059250706230312244260968419686429374806874773499095824585300876339898452365060368373233654015636616703421876024582288108169932272473584596816667490020191280406818851768659 9018 = true ∧ goW P 9510 900 106671822754135271843346158497601381980963172928829696259278497755210509656229211709646666741039201473723620721595835787749200321692848612811509802772110112306630208706127779043762192647563299472980484457060837695791556402333888784834445670973773459757527966664353959047966474459625641084809756099468615462727003044369284913732978750669849016212010257217120539247859086442009288853455744696378509451075425335082471667301709483630174179100666333406632834240582500213548528258219039946909777649040188665677228277366067469824168351021610546096100035490655617969913547725023962940747989743371927278601277323789016177286604517035726445825986235905772683179851976418581379076229304344751120496346297003550226306723839309358675135285383530815746126123361390426936159444543067951006970106951836503943408606157629588167967363106449875945649694248846098730762026599345563489244564202418547230605365645275438336915817120720198337371242073350610258280302864853421950261617012500548273535564105779070763044545829344577394407786398026196403988454363193283825806946822067130369531421789434732635132749828750437335060256251817218229169334249179266003937181933732014024098213154929768453686114085823413634641951351171766982380064024201486273449590158233848615568900312813016973626525910381748565768294212704882045808780847079555272160853496414659146266986565694821162869145682463767209798225699402972842974761262560137627787205949931145490778023892517828679839228672512610995329968121611475045352947111897939036816387882822304783562195564048478488809663576803099821977684340248024980345881036336359710026228456248800330844934741086330598926795071803435144998092598992447779143430435580145614412362855801970289074690060282445683373388974371923405718862396617456193931074511870293295389034438620827397147487198365874985773406823283769901911390893786350938412481618764621379425864378526281677298931005569991890107695071955473436217794902699776348871205210555621220031886070387170745137053101469331994514127659491322611464033926895864051934815825416195317819051591153127985996053160386058639483374351305022067020611798307777449611840012151736266147297823922229230843825866364539398517388789688005633087976295246445165704490846188447930185632891855113314433943000513353056242346816916998632476265172756407059173124419229544234766283619540774396461170876704481649911147634732756253325287514518674574105542298956521788809310560496158499736655356824656151861684344055052406929759763289994371514048082351395411325654363980427737767570001752051648662530000402452870706189634027410310432382261266238591003523995896436292521090961287879408816022384709167352016506400787765733643618045444459624866613206933575599211238134648996322623770867144075711139477663311969414044286537734565026622245572640742735278142764936986278811620626875140520645288095460730561812960768247919535563455584332596336490302063469646364380194187247694157989976151780979300247084479103649316622648697206918599822018071538351561702588426307525880595785433232975808031183252669504538280977330208466049035763515228300573529729136672755085438328176739546653763092103935615882041483957078572446577083157995374604304736160095563889490018017068985059672561315410588365547467493487542067149577732946491963228035833405567240710209177235012703868156484538049206103625932025803310625224373450283499169861655289620013003094163866272143654814869392151585743528386633311635290066490518028831092773079313964507578576224727932726390884007371776447237600845849522056054828017960942684223568576489476315751822500927451184228961564443128502806027711394349 9918 = true ∧ goW P 9510 900 3188231234150090656964729204688249847743967003506055748756627476011566735810321612715842348484533490292054998217401809625349430340479806877573836511629257239117404205816561339323382791787840252881361180052865267245473850642281944521413668785677141572816527712288870841123001036872453456249018720656007847348875341998617038704812562406025004216667036326653631474637680894201961682077454483550523488062442222652129162173913924245026693155023096564800452812278111009935885436075355858186011668684916013399943364297103042086569290357617471636305416902914695157947939585657224221003214352290369705594218520345223837028287827981876823206816185203655558902531667012983212120255304257087806768147256020557421576083881097468256577822195382206889054057929682445196394114661865087936034876192991163606697773314441313844259118198624272290389122768149503965083195583388499199120950014871996936026914685178440530602007132736621479035026434853712575322623096886346156625136345699323512813055099111727466175649086143108356134592931879035074104296639750387311217792016941784149102361548206085639434648285005989610799306482482913408487575342539596756421729361463162318666267145456778338606961250984893628922039850838657715060283643349878497357992495926633537219371247703491140552768375777419116289532748815522845905941821827705527242406432771447090423312160662752312496768072745712265775151724535338088432853195786369580619492874059883880895539794787644891771766407280130475749846302540352032945905250541789619531366709471424524804177612187954191826277897404372906127187862821534205545585902310668147507341629407045935469167841354582173638215388100578118325644915348639014202018303857051600041164546037771268253382224935889371791728348739882419177925689951238656001741581239007783091670672047129770304253393302779652178365565057719558680549757278763576630111363192042040236909328828018521206569087341871417675282363821857938202603550794642451895964941409283534384685254210654077381412746404884656504266394878401767314486901939901562610736131283793630051292296976341716348319191199101820933883683137355831568136149239470049393695353316628991763334053395767980016682864499193199558537412490747454945798055179037297697940508078900922924276502145822013824142936290547750244110626986069659247851172511509227505115644031772618276935885480538991020221647846801789494957920016782418831235269271618870654944477492014322952875130527958489918445347067794092037176443827163993996579381289956428462891184929462718147203432000567469472709577697120709438708975281725783989758388006720349657140767430311866824239659720543783062205331175958857819059338149478020071529806995153486415983781252530537645468026200671998193784853997974216416639080513124008501886858437569872987947502224233457196758970512022116021029156418113768110778739950487412546017505015415398752204177543939387970179992545233799379247981197251518926969808078527892866391279132505767272819784852426253156250264002908353626674509885306129338437839128702419460443274324090909765683532283511127744236482092868923066091812875015090046476903617525539287187535859334099940819611819798808992856847963231816263549086607107844264535452301655526701545706237752881835602367789113243101319611957183408326878690189596935177436403283653471575332395240751602514569320625611542981531128643784153545023749841046418109893551236524845365606724978890660318938451782956260777876918656521808074223162869779073164255574626822889563155093538031851352008914290216115372593734097908775250231875716735773011811863604238172370890800870757200789186451734968550049403235314257359 10818 = true ∧ goW P 9510 900 1996254853892603891476785056930191500840964163254440425313690699006613753199136495696550878594655822553210271715238236510710810293007651854604012940089220783790132503787688742875230270504022301950464578241882221459794596991534383568444456917167726933875937270172881149242434594859223867940657100788565957298853789122290672913247447628400060381781690949290955879697092152406428268871099771637881680450283484428347959133978406677824058615282253212128025644628231559086670563850352102191148433326473779856222806440864754117531110426167412293274399665320024492576808374775734112578022481136692432641257540912487449477846050371273224877580350948725499790676859576534456734552391783148307479722479017546761042925854742564644626726969266544527932025090538037169386901425463362566273794266147510150819622068480061495648545591667874221524090892121530892819374082216209913809121702548633941149583839323902462526101661501166556146687512651865260811546036108498168579096085912253909016259669879450520773257819538669371539057839944502152871788523674369666343546409118649243864263729913349512775829847449363475340167686406741966157849613435757514585832414671652376193947666744274076742271749145813177805641318465821494977132141628918711452981445417523610288073628882208711267484006229240909156985270000455324340196395931831615012448847461188010277836903347849086932587751929217165847951847263256460490266710201180860183026378962624915616361335068816750870576356093163178883112269021222889311241255854336118471120112019515122651293029688298579180161461273718885849844918987583858332398457842683459653775075491738786700312112196791741611809354963293916571693754366788995907844987959642400980249402680925797807279548272442093824681105816475764709323203180517925920634831759803507002957524294255508109667680585894684610913348931459165603612113923425910655535793112055182332516817128610376990716372627087876274229604694516021799227247011809970250080947917272567452744696445407152919993539267295167246828196723840529474467537804952222900187841436587223467642203756276602745242428457481532809656512240361892577710331230190815041821188238754225850250390470169877808514945232958748888789103665893294017803879951804650997141955477193498436778973261167386062860291831528520753855701313652290504060758755016993547037575589067657754920919954549495325946901552579339873826849517786135744351486232952798427474888116985155483871248435013105954737617478489683729923539516795356536533442325897773889164362269448758399823017522626368643431486028212191570638103456216944676437858500217857276919974783953107013543574416879961917492848370668314059617823867541690712284527674447643671215439403707564156972058777643346155643838189584169525432090696228718828023840597825185115213331637224334018252554216222108635597880905939767405083766539857882749056784513306683512386850627972224386590766526572547980707280943520451218181608716287426855787851140841450458243209446381423274634978142852585439232832703817261784875591720674276523560789861258169844460529648742246766943247617797955794367802490565795220198232686018529330870597602782224383068715199956408708917756842879193325466427281496154626454902941164360284347150746996777305765486725308650199071367305888681797663120986245113849342893587937408743934970038016083539041388629729045715447521631486344950947929488810353879799533708133590324032535826824885905132422904128106457908274644088341841234722330228300181736594884604865450559719773338853646773608213483579438252852090777700951814143694565691826384675966373638048597139074634695251790701572572351460336076189960399 11718 = true ∧ goW P 9510 900 935174678407759547863067753374820920588733256946656602335072361311577904343766029781339879573552546141539615288437995719265640560872418502945621000474672016753227871771810813250685430849084177508543393504115626137883476094196825915785348618121931558564023854986107074823560263335285949737642996813051879860016895267560137046924981936945671682424897976332845649317081204458853265349603313625715330414945515001729505624817844648393646587569384243606544638326256502772577846233502930307343129929768740791291258203464959431128310412548217106034714646727621202277522566467313543443137922562786959200392779777020344728132073337610759508173981288480254498379997139123003903214619859512378118255843414612133658333297325710519833380208059784804155021989698472890875875147617942434322282735694758261655820327410353987294205211129312483352030722045325959440027887588712010489065939300970132400492254152665180604248596453712703431093326600843894421533541299944078248903200094638604454584315588696548906706164491662156267006978883333309958505858417161633375977149666508781401286551647548705953283741500422174902062029058423021064465045415224643632015573096592011422250030135874538032744024651659821705048498312962073557903014739779577259429633879704646135174438472681383865647943334005777926452532335075023610137482277172724646992184826357855606367346291158247139549790321764247205527684450790250965203656788230404912592276371658500071414461866631313094385978960762708681270578046285280445058402656918130797664869837894859934891502109790603658543996623761691253034046819349759413294819054383791495097034062519463290413339748981221380872387031355584547661282549714910671942575072784819710090340337172341352326641235969962599547222033520159136188812969072086309838736933946690925959828978080724054260530769975148086987982916800536910945976327594776085633393009323750410128904869104821301436042052500232750195019294019766961150314565806029595917742243017267784790185779066812567128238123082209041418244479016706282138667697437833114549284222954373414251927989985807271474337913869069818867611344505162214523335137710725897259515578773760358167711119697455630454533849580682829801095822631451564584790750559519058419020371109605457453274885484527420973765272277767092796469118957743538086275163518376822137028317042997504595299481659358328828635223136343567378063842755810682077300763617256953480267962361957195648201990107811409354215383943578767496645111929296058240608504305510608871579054209057179613601955557230849701859466574626150613705982412963362697915583801589658274978952624754031483799538588003233983232581442759920310873370700434962598352695277983110595115672569313106679376012791005650179704814594818092310199872494500184289568135271992032175903784436378955207658994613521393793598534112516829584945412491380378810329615592578042888155738967532163248963433025936497402421889746984148091202122449371453031989805904198484756500659606702852105413772903700297059374739737501432951336470191767418987606342763910756654538514369818913543607799535236434425837699795069476752183451612150267199822115414855123863391200371224437897992395435578035425984791944887920382704057262117033687114954453073968580176848212030114415671564535285432168140853478576032492822703470926795506378887111976497214256798699670707210166226030702050334161151619302556221529505115542082151092216546131832844966660121451509637525772544252452091122561495878189086277978981531447006507693519302604463213639707213099674799225029208971671612777932927637927215275270773455839945632573252265373871708586080139265962676088329 12618 = true ∧ goW P 9510 900 4932767534451779409629348963191249108775812543642672232212161232095564988398901437573817944175351616486956159886575351292469455157232589222702219106465644395887664670268191052442371343909247766250210427068492979384346211446146244383072268529180601537668490169501512505207577617402213568221907031848826258727500973314532933703593935560990410379752101114151636026127903790517609741828832240021809385063440628572419218889542899536410193027155017025955639361331777664570754706164929143324387471881978652653949826858562517797244467527392284670992529006323635664464604729160069412995632206744536500809358838119215029522992393440051324169560900920175008689772223396025501993007704804264103722085522866568250653271307453794985649355010305770735346801709864199803947019065018217870395823546582967324458295518038757580907184591376030036004059803424880400461606115832322792213039799447247890933193783590431759313331925434184875194413528094831385578634059849903358789224637607861277693626042425549442273515766455742330245980189431917720624182530989511879782095140997206415857529131887494278625677989577096188975497236507391866538149373083288897827057318979109180494112905752198055781635421253876570526845342094409679505483297988853412841085504135093255376777586793387651522596508377650322704185101649386420888665601445844914341759252604607695581192128295319387518222759789164979373144838758391738589564596935013170235923161481391222797751136771480609886174912886572820422353681828585098103076655124245934090012549812065903453755837898416487725429226516391798066379901581441986672227456693086747960353600057211766647387162332962046193507734872080365350765024119386140466491449325831721403535995092129065601913792670548278993289651035132989170775452976712773495806001278867925670163745049658982212406365449286821249418103173908561718120230748294106198879393005554383361393251912986310536976770773058630609618697068589388982196192316424328821690082153693765071666403386115977450253362106767798302425784540923980437237353874701079331830715745499937135435899932815120211289227056362122499111487684821356353525005571267871501322316699988050840998796057495690692532099526594183327246414480409500786809271033679084634140930765703158160890465239504919371045391740220234814774408343681156166049919417512716984122442441360446554677870664045641104327096295220185139730638758803896615515311481699817689686256583159229974246659676615385915202021380932869983716244100825528443603204975380733745566890855177850189426407157602223452390997330500267911840293703529940815149847227633674359844090449481808172382570952030052634506693404368836468810555834206744900798688990072042643764734073578948652163674424007926107335204361756218231438891298688829929872778266083410653079718339195073077543774958163109330817885442198377399692007141203023455640479065552710789498527070956402766224268373366709772520417458269181159729592950986463089944837638243218120148384998034527903785612138292937655743701916810188868159685706455417995692607482793759826612903255197984488341385936491395576564244618983490285330615358777371178787726919618915634816705187037474164939472980113793976158908800287930725865780306127335227393260939013148315083166255844779104902715378553532456836279180378733216996867106585736898568208348156684606058543362877207683922679690414433677454249390364367043909035130471112424073161309888068366469827541229481717538954592953019047761079339718423534748945320985079888273721824055249819298245959749462790134013955772577030123942284382374467187503741856302553225209185976865227545422192459501323819476230853861 13518 = true ∧ goW P 9510 900 33927591671454344977796539613717903543227003555941474251082625635121914223099996453044760579501488991662160271141822277603595168107550606351460501974995661621396755119286729307707688204241343504256403855673815124178985086983271833690579563884075560088799186682707881769729788736132519418398306030496912362932924222518858562992213866006604200164713313497870020055110230189559225481186999762339635132416842991563624530783582170905887218011360854993362136225930496920391519614661223945804794612881271049497865098311030594525161673382209062975883892975830708988065997455835559733808831792145941641887666417081030461267861968022481077070825900137970009284085521281074099364185966201197979235621012732348788260627502161782509368467561685492695778423969494457896594590514340351818106303005090862206052596855695614753492902237066975005871523658549994302888604025485810096569180625210412959602343508685382441150782020919758282468731278977621846117173286364066556261907070751479706524796171390651520384514198674888464924310919746945059213239848959864711039518387245000394686470287242248838635100204666461351474643506447833208925053224831077356980682840017915855504868756516593017151150588829939039725545276579562055231737046614380687700994971092427337536011125316929135457667228282739133806261129580396969836796981236772759368442918224612675707498096410296805942092871698572738442506905279371968739422194683792567993572829114750124420813147877965299314085986834990918933901073448454573120376285163935852641638335625462221855712031827585359293655691339812556745648405242888344722247667418803907157092575616845767911230167188502828825303975580185956297816071775329656347652250178772588665375624474891635417338939415325394516463756312289706678033987965611349436519784327878317945344933385273871640878570633181486238476820394041427932891091228481157983756171491133786622977269982253619346355012401595880713501060893330653481661305290904623548985758267592785302701519160738394806288428800685161619407959814570372712367206096818257449938447583426612919014703588275217342132576175241143625337884963858099205396280685417125722093904020960887503821200362752936507266528535431489987478782172308712487831153782532740418211355358605527399938985704901436441182819232075308992128766483888054114544809524589481525113487974865291864241716523576120596475609263310154654985021587937721000745126740679271318821617931998067722564016289006013650011314766487114305167768170246545824649437972480383971004609681283714796109466323076954932522471432099471786500150492723046115774975671411519655813682806356170826278815757839528012042432886119552149022758391085938535520208047422694594318508173954461690227104399850383140801110569931967708748683035425427128877742583609675276100434654859308883169117012947663666655721504195042902873666852771870349762638419251454873811573209450322308457390060849853379787649531397988399379328944267200645026160647352508781282721651545321715451032961655351593706025462433823711780674934652504999020278500176316956969705389776420694700024673380370786669336152444831892889941622344008514740106214988069216407667380038189127976444077800573126594436696333218681012412329392056967196778457707499258950678777338984499953885985371420873461522001482047372068437542469951773015775656936600661945236309305872681933358372045564487876615306999408868874620918138077308698869365023238731518530525736851389455384943141367382624474421714572994408870869004507406012737096444386674641874239186457584412443941251818373700723914902788508799926887779488223206531742290705287143897244598651458690405161351 14418 = true ∧ goW P 9510 900 1487555762385786144503113682809098496459729072503997548537644766438698776919930690354933916552595613417880471823923250116641871507910355770138962431784057162363026267555603006121764905424915082076517116682534475437713928306495454812798867185048996642978087998910190665722621543057699146345412098165804571973953741817313981237661960351573125166307245908040583731896938885188877779433949550565420784020702714502381739010148927538838532082305966889343337526111098451798626461833176282880998443069199976635094127804594742687547381446910337070700646289897262505044622697746737815775504594398275233649414565949045070595952549963101399412313944147371253335589854032192746449215835086560666644293511579466819951248836197393649817282526656916616550874803171354687004636070764948785730359119683981514913284773423459735407285953659578866877571859966715378413222257925964812356663008513212316324511154658895304787391903842549115419792812299615728656811005300318637727375931965987535412671994353996506592998884982562268116098798520810897341570285804069326670417200193802798207154027529571107198836784426356261711607826768543897470175290074307688078464313527340442706500395490035756682220039761062606779228724848058773033338919297932317020467464728360703751249003618531768176930872852869413753837262812636411287156754701947648479448826674702504394740342978536001820859410457702256090046072936037146887568672051509757404577992328684654843400255787132515584146669714569810659412387152085429275124098274021734915340888752272880866951286237089245694563744853987833269184054567903099480592713878133122612107690288818218129009339547335272757508051473809736503509959900215298504386778906564829150731519404635008154269799516777181569894982292833865192989164168685977845874474362786017962004151720625948718381121028074662154153810818934208284662754062842834853518958852991394585867506138852289952790420579525554780515816173464900324702942995339080209592004482652005685664454973731753986648340145917187988060715657003672365197953314117080566935953132553406679681270717313688526643555820386215193739518820798002976937188961042132957497879720853398207247231223508202792970476670241692293311519536334190696657055670903129334556377685620434561925460313022288686389589536139321847882947378433219369191727514750493330916006017114307813809248204836314717897034374880308011917010388865037234889854943240496656462804183056624503778315067547896439574530461281243747731768017705094655930009733815339886444743160230349200511490698939799520757252097078175329350096167995565816245340733963162319690684500570878860518024384676334660186380389723007665739752727317573728274363618945404120957194813020328131068300194887400946487014010904433709954412242769460265577890672091582661687608001839841249989554911828973337008405959104498277778011532465383068814406271074937298314562792056193273801244504182400176366924207018174197554082104997673927891524098070607519757490212727011101733549397339185002562327275793876423517687793212526203411112042356138200175985539709329142475878118403972643582932778444787299385799998827090475203090013093631142527200920316586583456137645098705288339735354798068455242840127604227416228436805194662653950059422890672393696942065005972063927959909095368817129333930513464028396260026969883268558059305253435253513691775454437913002038311988013776521015503645188113234883860898741687272467403779700916975008330100629863316987398074161250299585977033350592400498040961808756989455055668559236651663096456062927824505206019382188809625393352874685160827380842461580817241892753773018322568710005389 15318 = true ∧ goW P 9510 900 8537419594213352872141765710807362993446179735616000339381013347421170748767379052229803334401065709082736924088966359444831196683771215672101077149469979938267983353579444815819140961273310100202893864828809649434762115170020557894549508237662321052524210424128165820206237082045936482939289180108439379882237180131787318947618386002557670590109411268204036940595722056544610177342796610841540201745153400274214662715180455321061218859394288662575444241328112345536021679275362021164803104841639172437086418361483589454878543844230740464029817164300352086688559734380347224796779399146473144183924457346408911923268327348823643535287006752848117216639852544730389040357490135322789223807780107527173944137250932221385609851730115043487730324960960705294742496879649994247696612289760984039309865978751835686267459169695288777759460993411806693667661989610025830410049709098939800315909712609288954973840812105905534954674719733194902060425104665497700312818346678415133114056035828378501490118207235560221645817176392180160865903273198122189753555743330642462152152422756435938601737312184335258350835008922548463587710235436164186419214625787315059610592450461548870092179904993192021246241242858315726082784850171241019094859615146902214277044211929298720581583889250296947215297964965476430413693769991631205813851562077495992823872501793099301837356455504144250589543330100436987807981498342407243561371010129997652319736586973296571799025151278224897586183807501935031980881330364343619635893658343059558756803623566611959234343109214390217705746163882480434018077755415199576097446297095679843638613781516381921032878580904424963489459536279775059044263451911184379458395273165675378204573754174755653840112386448712392631734476004160208455644769724259210078992643487785327409346578451564085156588585865415636052423375663928643577799966998306477768708275295362340249617842636069940985950853517497043782057243916365678103076006957092505202987050239546229703935671513669713378934899144124022527529938758355946434100735899170655257027901088575935080963833059054713623218334348111909549081700130892457081707287938469441820921562766126254282951075913334595497665370792262201132156575914575220880950925107080822844449935753724265780640023352074055692807943876324467364367157288593734347084543523512191668275816379755176290515862782906089835372124695235939642293973126161787392756384183960050454788419985238555970102688968258062073603241629086636433426018755252537384305088048173657207171209594692142967622561510729370209266120930287582503308668032604024794330538765147431967601935464884747037474454824273431016918269854729693378360324457011911893451467781862998296149117759649704036989499722179198558227262331478171614418500232370471345427430913531029545258441454286071884146946487121430156650118911307546523026240768913375487201372262564912027756329141782763686999381215290664086780096144292884961291630009255146858597722130520373486379320367051438782199430025525836419742457313434027711329333313770152223025979961149551219415172827538693511694740280022005038184882703536262660248024206275441586299514609059499266914819932152486250316050393890359033313056036316823554322498754535160174445649933447000217794067618292203392156562849990393779175553342104580524609249007257548297470215516575701343612972285605827261917074208642058732567867753307409386934445529513598011182551133056669138420210258298185760619670708091638636562603635304907184700026107598616438177184024174023478266228912446773372505127537798680151701558856416765962725640967464179987159133413829154839519468681805179 16218 = true ∧ goW P 9510 900 3522492762084124469965106846895046638763080237178160483937942365897481845021687945410394734596947848686393396616997887708013850253168914067018360151989551572809825565084646015207615082177362241094562713585236083121240550960638536469513171178704588024127892228424646365790292917752808129061588468176939147049002523198476884077641696313347482020240014883635362650260807514667607799347359711734828714730491198229769000655361742883350897523066959333229003463751343632697937242145417016156698318307052989446490859919198893654176303936386251068737010571147358974056945013416485282570560234235370528354900044921351649946628162525816721439569810463571167440660798572359623391011144632953643897656469432958999353793555042950690272581410123882053878617075879655728845393323539368581381295605174261376945122012913481388715158162389759942519877687990372149562485062121618635894318805839464641554590522933867855777570924019800501562839082765975400246107456557007780305455406686025423644788121883461905355925801287743463266815121831081437378709317367387911634156446190390133713776898726588117485262497877102408152472028648529637510415778493842833948049213846316461350708406643286689975315125255375043326086483108557026017780510291419148458480606208198443266865526797017726306281651662962721769173885261498848182119776922798603579567438337756850608474119621049460676197143703594047641694501827342816648967151574874645075349166144544945747313824317640711503855235863423692175511447722292445549022447365762690873386512073275212456684825499580558780476185723558819380751457717479722410562049965806165200726251691860573718281135160039655369056109108693147628307828194991750494147240854617691785754416567676314804596166659561719662212763644730128275954395093692418233795013397117975879653754307837852932211350289052627447591088615472980879102651243283704705563916839171822475065835453038807440378188121111663739435394933498943354054461872329550855176587124331351160356423358331042289942888749113988984439460503235030514680345898764519966173014832687388551608887187890913177146456991889183251630820759641001295229574981664337836956562311639191769232224819641049411461980794899695693248739572893161173591072119277064007250759893858825603692784436590925098981313666639828703495144084891893380582636572075315689697971582644006537013482834727638917179640237564334920979622187897794591746615151019960201758892485975124757308477331311052530150819609556036798027647712229221916666584080681073069284916728062209340612782633295774664993045782296260282930349721070907505700834257921681674377927592747167673013761529728137806504657888940470313076521527192841883771479726075289452721227467403338236846999347054315915997957821784583452833403635566677107974366047128220412731279610804289117633534687538020644084596390337253652381879419325532918581453793355270694151719186657150905976614564931656678547276347406470398221492728831441186327987956345982520555842377895110676199551924081839231674413620135398289154864032932077398973344653450644052188226910386617265264220446090524707155939300931305780095318349514117583943404960786027591998620968717200841685493270659724627824645396567263735618418412969084565103627299397143090682077540515398746806483346237471060294510781082217617157297053838237037737139944600689307350183902860986749293729213436340996681050802224412185948063153369607659620467897607703964034206262102984971861422674455992398203481217218104733554199009722109719473120952436982712005266237299031086607264929696554342846883955316211688076857703291762886319815772334746089634260543649827979805859102897639 17118 = true ∧ goW P 9510 900 325069580618893187458952984610499284786686241933373238800282952966177194550510166719924859498448691913943605757007507634890086641641007191047779314119564374367742260869641645208378204455567233735974467015984120466791698019136960973855678611467160748555796556815398320922221278406015640847980899326458454209203636118868565027802246246402248204878475064805213222996997904054217179613367334698872304046254351358467713716006586418145404621673885380887289306139646322408621596440152079265367663498491044938974436106267187192283482959763744361169333353339471469146951673851141815116161068712597905782568715061964546558173233335033735025916883176891043480990673798481163216595237982714039852235384395597545935093062982567607671230412172704035483236180445692849550711164259116488487983781977465012348183889861153824050388490334174488885317857756010057495103489153629794306333007474218955070961551912055601629809680054312116673488633656975062470292615550518112238009211831287749712284113042578554834602840710848008788371422651680390931740026688267464259279752967326800761953725204132582964187747000050489245232835200219952069506663236286637860056572344553637477478289959208396626514165494365133306259355010552989602796289740773745005952748563886487825085391316509668285240118304747490458120804172648398789200991301067672564720383663049415563297143792452527405389577614087021642322356245785980779392275270148152009991262738519941214214746481422717761638695953147307828550175857704868366940403638110184266518408601253790326503251080615506525912087043840720168355730786524035542226409713109539454557848477185582382500288456957791241090527760413914146421219095165708934494220902297370761714665205223215818098409087231547913399472437353507056479656085942105067023780937932154038763380634409674246672588148276107402626595729267759832904048110673084561354655177007104070408305199444028144221788816943300907266436608243815885938440873333500808911244742215695871153657460166250148774464595825622323518659612278562127506943294562269630580465910281001837918436194769692598943685017981931869836297595956503006062572845976438589798772071791330536621477906839424914293129706235520426856803116779613154231684838544683806996543557569287321318601743187182636704543909655733277099624231688081838720187209110640721462296435515373816179278618737936061015755234638385378287813176158590657454725690896847547530461293598383433603560392631105141412882713230238877149975820685092076303118760554920738743092284435819516528104182078130531248720060738194074732823728024930865029532495856567654073498640595609568764296246359417477770135998999639446052081805789834175014598403972385396127106506514535585093191357051057188765149015261334804568304683859779023836222343348858253004287117805023911424162887112368473416143102362320451161071313565040699792098484829190320105489891305340049868365111193005364677970272945079226688894877185326314270946076470621207464434763370724355802079120547278677196060160801318331193655002383558732034218227688667497142066485261365453854206852454896513538162785650817254930980589941709960235835967502102620346407112268702596548851018726729184057785953790352909278549820834158342371938850664447473478652041702317508912287308071052681693894545159198258669045030019804339334431745661844639172178217464239944656400194116037687794544205358614668896629484775420380851838917144200734543425327812933793111996555528207337635794815985705687654375736265325976361913434523806992902893764874715307404172350599659842504254426141782321149690519815181644236228398416572050543456282228959228349136795385751 18018 = true ∧ goW P 9510 900 63093760703252839274148884445750282029641896964957747231866086486612396765837830406596416032214230111515561055221116915475000876011595013217990046614300445316669213523597558884128426017006206886196589414991950414622765065437691306465739344414049275388040003961064345254498512972148498665577743347181401023007464306133019439287985197914983144827098694549045858398372155263919786497245869480477186794398973334309731311625017436279078309874648420489993931878284097705336305915490622612092214871606762322773957040845115088521939137552886629653873254398099103564461593847231538272280521890763543612702819659167577071326898833091503975383401957364042961050969913449379214619957674461206614480961625055173317655912305798465676670269018963048831578822902480123733226361463442982317243782472116267177452465062719822595567760519841794284565948316892895762290772332069277802814718051443379753006063906033356088493112552021808304767555976285517350816389756127388220539020140099070664911974353115623618760752515167056782864859530764294275784053622767300404355199299935862551385956031857440437753791931413006332653239352451930879078137871503532485663948102703349214429049453273644252008932617848733714416292824730406241026177036968140726799402699750857374301150731643755673341388401005756895677546806069740756458488004896335798446298455796310093174553815712870574517236248588466630095029078004194535203602470727831094067835828241093336339740309158836823686280278747869136253840605576867206707923503147269919491929547237681159158934389674767057983482317541428352751228126791489305949748822169259450957955598173203513587945272368100133746528654425450317606409290548542646017857177754358021879511833816096023790137526438931857704224034544068302580046052087800641096338419331118595907046875227519398185102747597615135552543946154416395582462310724301060570730295900577117602394718320036633577134747932956408581623960642753869893276206500835077443162295890188589373627914017373747552569612616441181335062668260511877483143170477889964634602682759859141844097910587029312207512046159703340107836241767122451289922945946753697554627338134096565306274354496111603384883927628507292682548369526777454916471521373938215481869951914570077147978387996480263650754122777916419720079380971242063196330454855280049760993760357795788228815186487530925804148840273407603980731756032903171701084478688927328365795417111015784402267550211026555926409990993723824639743909383526083794107217218689787483261563352905910306943328032735171383145804781954326404192168797855766567924709226159295866467368383486185126784210248212204663748425744175946990300840107426537194212434648796602644886717142106570496600985009358015630460424802137821158409846897946658401809748262823812459360518154421033939394826308925327093276812182850725049991176314645890791901282090123436490370785459538647768333239597752347423923673380273163270982647697218979985338782709269105571388126126648859565280788204579050373495401641829646800452245894126551151848446802725988270998294673056579680446412732620190558071283260143152614987189832617507236299970268626188473320255456281387782292874923548954797419242700562003210374210357453427294490571331041092235513267282218025911857046489129217408244981964215669482500884784946951788904465804208474786356060850778405446090569602374645197138880337990128261570316780276513589800673609914276934951225597505795219793416891647777374594985988238859790131669534997964385359378770255741612669984092715581729292298208498466855377150381917903392099639182884979603294318439792511729852983025337142310472812237051 18918 = true ∧ goW P 9510 183 16212577649288560541854895210366510191828442367361958731591148564370128580320887476893497000799013195070590582362977453289144357233016850096833628183232862983623289498787841527532057839850003057741351658544031599061099409878982529983269383489284451718472802864058002094152371029617069693017164037174359037720611876623549162033331349008921223764045296126000478183787537990583213580637806103446137272593025323261334928404649558031458421971166661301534405556032195700562468026438045925669727368604104021296748749606816444666242116203732740920401185794893793866332121198100490990313484069020622465461895932156967335033113814263066643251668620984981403063802210556698641871397491293320265000747854239644769784469776684183812280047869 19818 = true := by
+  decide +kernel
+
+end OMA.Auto
+
+open OMA.Auto in
 theorem OMA.solution : OMA.R_OeisA219023_conjecture_4_R1.H1 := by
-  intro n hlo hhi
-  exact OMA.QuadraticPrimePairs.complete n (by omega) (by omega)
+  intro n h0_ h1_
+  obtain ⟨e, he⟩ : ∃ e, P n e = true := by
+    by_cases h0 : n < 5418
+    · have := goWS _ _ _ _ _ hgo.1 (n - 4518) (by omega)
+      rwa [show 4518 + (n - 4518) = n by omega] at this
+    by_cases h1 : n < 6318
+    · have := goWS _ _ _ _ _ hgo.2.1 (n - 5418) (by omega)
+      rwa [show 5418 + (n - 5418) = n by omega] at this
+    by_cases h2 : n < 7218
+    · have := goWS _ _ _ _ _ hgo.2.2.1 (n - 6318) (by omega)
+      rwa [show 6318 + (n - 6318) = n by omega] at this
+    by_cases h3 : n < 8118
+    · have := goWS _ _ _ _ _ hgo.2.2.2.1 (n - 7218) (by omega)
+      rwa [show 7218 + (n - 7218) = n by omega] at this
+    by_cases h4 : n < 9018
+    · have := goWS _ _ _ _ _ hgo.2.2.2.2.1 (n - 8118) (by omega)
+      rwa [show 8118 + (n - 8118) = n by omega] at this
+    by_cases h5 : n < 9918
+    · have := goWS _ _ _ _ _ hgo.2.2.2.2.2.1 (n - 9018) (by omega)
+      rwa [show 9018 + (n - 9018) = n by omega] at this
+    by_cases h6 : n < 10818
+    · have := goWS _ _ _ _ _ hgo.2.2.2.2.2.2.1 (n - 9918) (by omega)
+      rwa [show 9918 + (n - 9918) = n by omega] at this
+    by_cases h7 : n < 11718
+    · have := goWS _ _ _ _ _ hgo.2.2.2.2.2.2.2.1 (n - 10818) (by omega)
+      rwa [show 10818 + (n - 10818) = n by omega] at this
+    by_cases h8 : n < 12618
+    · have := goWS _ _ _ _ _ hgo.2.2.2.2.2.2.2.2.1 (n - 11718) (by omega)
+      rwa [show 11718 + (n - 11718) = n by omega] at this
+    by_cases h9 : n < 13518
+    · have := goWS _ _ _ _ _ hgo.2.2.2.2.2.2.2.2.2.1 (n - 12618) (by omega)
+      rwa [show 12618 + (n - 12618) = n by omega] at this
+    by_cases h10 : n < 14418
+    · have := goWS _ _ _ _ _ hgo.2.2.2.2.2.2.2.2.2.2.1 (n - 13518) (by omega)
+      rwa [show 13518 + (n - 13518) = n by omega] at this
+    by_cases h11 : n < 15318
+    · have := goWS _ _ _ _ _ hgo.2.2.2.2.2.2.2.2.2.2.2.1 (n - 14418) (by omega)
+      rwa [show 14418 + (n - 14418) = n by omega] at this
+    by_cases h12 : n < 16218
+    · have := goWS _ _ _ _ _ hgo.2.2.2.2.2.2.2.2.2.2.2.2.1 (n - 15318) (by omega)
+      rwa [show 15318 + (n - 15318) = n by omega] at this
+    by_cases h13 : n < 17118
+    · have := goWS _ _ _ _ _ hgo.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (n - 16218) (by omega)
+      rwa [show 16218 + (n - 16218) = n by omega] at this
+    by_cases h14 : n < 18018
+    · have := goWS _ _ _ _ _ hgo.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (n - 17118) (by omega)
+      rwa [show 17118 + (n - 17118) = n by omega] at this
+    by_cases h15 : n < 18918
+    · have := goWS _ _ _ _ _ hgo.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (n - 18018) (by omega)
+      rwa [show 18018 + (n - 18018) = n by omega] at this
+    by_cases h16 : n < 19818
+    · have := goWS _ _ _ _ _ hgo.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (n - 18918) (by omega)
+      rwa [show 18918 + (n - 18918) = n by omega] at this
+    · have := goWS _ _ _ _ _ hgo.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 (n - 19818) (by omega)
+      rwa [show 19818 + (n - 19818) = n by omega] at this
+  simp only [P, Bool.or_eq_true, decide_eq_true_eq] at he
+  rcases he with he | he
+  · exact absurd ⟨h0_, h1_⟩ he
+  · exact ⟨_, he⟩
