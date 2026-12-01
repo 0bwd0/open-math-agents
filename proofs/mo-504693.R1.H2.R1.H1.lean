@@ -85,7 +85,7 @@ private theorem lastPrime_accepts_prime {d t phi lo p : ℕ} (hp : p.Prime) (hlo
     lastPrime d t phi lo p = true := by
   simp [lastPrime, hlo, h, possible_of_prime hp]
 
-private theorem possibleCore_of_value {d t r lo : ℕ} (hr : 0<r) (hl : 3≤lo)
+private theorem possibleCore_of_value {d t r lo : ℕ} (hr : 0 < r) (hl : 3 ≤ lo)
     (htodd : Odd t) (hpmin : ∀ p : ℕ, p.Prime → p ∣ r → lo ≤ p)
     (hd : 2*(t*r) - (t*r).totient = d) : possibleCore d t t.totient = true := by
   have hrOdd : Odd r := by
@@ -107,7 +107,7 @@ private theorem possibleCore_of_value {d t r lo : ℕ} (hr : 0<r) (hl : 3≤lo)
     obtain ⟨w,hw⟩ := (Nat.dvd_of_mod_eq_zero hh).trans hφ
     obtain ⟨v,hv⟩ := hto
     omega
-  have heven : 1<t → d%2=0 := by
+  have heven : 1 < t → d%2=0 := by
     intro ht
     have htr := Nat.le_mul_of_pos_right t hr
     obtain ⟨w,hw⟩ := Nat.totient_even (n:=t*r) (by omega)
@@ -115,7 +115,7 @@ private theorem possibleCore_of_value {d t r lo : ℕ} (hr : 0<r) (hl : 3≤lo)
   by_cases h4 : t.totient % 4 = 0 <;> by_cases h1 : 1 < t <;>
     simp_all [possibleCore]
 
-theorem checkCore_complete (d f t r lo : ℕ) (ht : 0<t) (hr : 0<r) (hl : 3≤lo) (htodd : Odd t)
+theorem checkCore_complete (d f t r lo : ℕ) (ht : 0 < t) (hr : 0 < r) (hl : 3 ≤ lo) (htodd : Odd t)
     (hpmin : ∀ p : ℕ, p.Prime → p ∣ r → lo ≤ p)
     (hf : r < 3^f) (hd : 2*(t*r) - (t*r).totient = d) :
     checkCore d f t t.totient lo = true := by
@@ -162,7 +162,7 @@ theorem checkCore_complete (d f t r lo : ℕ) (ht : 0<t) (hr : 0<r) (hl : 3≤lo
       · apply List.mem_range'_1.mpr
         omega
       obtain ⟨s, hrs⟩ := hdiv
-      have hsp : 0<s := by
+      have hsp : 0 < s := by
         by_contra! hz
         have hs0 : s = 0 := by omega
         simp [hs0] at hrs
@@ -187,14 +187,14 @@ def checkScales (depth : ℕ) : ℕ → ℕ → Bool
   | 0, _ => false
   | f+1, m => checkCore m depth 1 1 3 || ((m%2 == 0) && checkScales depth f (m/2))
 
-theorem checkScales_complete (depth f a u m : ℕ) (hu : Odd u) (hu0 : 0<u)
+theorem checkScales_complete (depth f a u m : ℕ) (hu : Odd u) (hu0 : 0 < u)
     (hw : m < 3^depth) (hb : m < 2^f) (hd : m = 2^a*(2*u-u.totient)) :
     checkScales depth f m = true := by
   have ht := Nat.totient_le u
-  have hc : 0<2*u-u.totient := by omega
+  have hc : 0 < 2*u-u.totient := by omega
   induction f generalizing m a with
   | zero =>
-    have hpos : 0<m := hd ▸ Nat.mul_pos (by positivity) hc
+    have hpos : 0 < m := hd ▸ Nat.mul_pos (by positivity) hc
     simp only [pow_zero] at hb
     omega
   | succ f ih =>
@@ -218,15 +218,15 @@ theorem checkScales_complete (depth f a u m : ℕ) (hu : Odd u) (hu0 : 0<u)
       constructor
       · omega
       · apply ih a (m/2) (by omega) (by rw [pow_succ] at hb; omega)
-        rw [hdouble, Nat.mul_div_cancel_left _ (by decide : 0<2)]
+        rw [hdouble, Nat.mul_div_cancel_left _ (by decide : 0 < 2)]
 
 /-- A rejected even value has no preimage under n ↦ n - φ(n). -/
-theorem noncototient_of_rejection (depth f m : ℕ) (hm : 2<m) (he : Even m)
+theorem noncototient_of_rejection (depth f m : ℕ) (hm : 2 < m) (he : Even m)
     (hw : m < 3^depth) (hb : m < 2^f) (hr : checkScales depth f m = false) :
     ∀ n : ℕ, n-n.totient ≠ m := by
   intro n h
   have hφ := Nat.totient_le n
-  have hn : 2<n := by omega
+  have hn : 2 < n := by omega
   have hen : Even n := by
     obtain ⟨s, hs⟩ := he
     obtain ⟨j, hj⟩ := Nat.totient_even hn
@@ -237,7 +237,7 @@ theorem noncototient_of_rejection (depth f m : ℕ) (hm : 2<m) (he : Even m)
     simp only [pow_zero, one_mul] at hu'
     exact hu.not_two_dvd_nat (hu' ▸ hen.two_dvd)
   | succ a =>
-    have hu0 : 0<u := by
+    have hu0 : 0 < u := by
       by_contra! hz
       obtain rfl : u = 0 := by omega
       simp at hu
@@ -493,8 +493,10 @@ theorem ten (i : Fin 10) : ∀ n : ℕ, n-n.totient ≠ 3340304+2*i.val := by
   apply noncototient_of_rejection 16 24
   · omega
   · exact ⟨1670152+i.val, by omega⟩
-  · norm_num <;> omega
-  · norm_num <;> omega
+  · norm_num
+    omega
+  · norm_num
+    omega
   · fin_cases i
     · exact case0
     · exact case1
