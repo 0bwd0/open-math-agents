@@ -3125,6 +3125,30 @@ theorem canonical_H1 : OMA.R_arxiv_2403_03782_R1.H1 := by
 
 end StiefelFinish
 
-theorem OMA.solution : type_of% @OMA.S_arxiv_2403_03782.main :=
+theorem StiefelFinish.exact_radius : type_of% @OMA.S_arxiv_2403_03782.main :=
   OMA.R_arxiv_2403_03782_R1.main StiefelFinish.canonical_H1 StiefelAssembly.canonical_H2
     StiefelWitness.endpoint_H3 StiefelFinish.canonical_H4
+
+namespace StiefelRadius
+open Real Set
+
+/-- The curvature lower bound is strictly too small in every nondegenerate dimension. -/
+theorem rentmeesters_nonsharp (p k : ℕ) (hp : 2 ≤ p) (hk : 2 ≤ k) :
+    Real.sqrt (4 / 5) * Real.pi < OMA.S_arxiv_2403_03782.injectivityRadius p k := by
+  obtain ⟨x, hx, hπ, heq, hval⟩ := StiefelFinish.exact_radius
+  have hx2 := two_lt_first_root hx.le hπ.le heq
+  have h5 : 0 < Real.sqrt (4/5:ℝ) := by positivity
+  have h2 : 0 < Real.sqrt 2 := by positivity
+  have hπ0 := Real.pi_pos
+  have hπbound : Real.pi ^ 2 < 10 := by
+    have hu := Real.pi_lt_d2
+    nlinarith [mul_pos (show 0 < 3.15 - Real.pi by linarith) (show 0 < 3.15 + Real.pi by linarith)]
+  have hcmp : Real.sqrt (4/5:ℝ) * Real.pi < Real.sqrt 2 * 2 := by
+    apply (sq_lt_sq₀ (mul_pos h5 hπ0).le (by positivity)).mp
+    rw [mul_pow, mul_pow, Real.sq_sqrt (by norm_num), Real.sq_sqrt (by norm_num)]
+    nlinarith
+  exact (hcmp.trans (mul_lt_mul_of_pos_left hx2 h2)).trans_eq (hval p k hp hk).symm
+
+end StiefelRadius
+
+theorem OMA.solution : type_of% @OMA.S_arxiv_2403_03782.main := StiefelFinish.exact_radius
