@@ -7,8 +7,8 @@ Every fixed finite pattern of zeros and twos modulo four has limiting expected
 frequency 2 to the minus the number of offsets. The second step may choose
 a pattern depending on the bias and the target lower bound. Its potential
 inequality pays in proportion to the number of occurrences. A linear bound
-in the row width makes the telescoping boundary vanish. At p=1 the ordinary
-binomial row sums suffice.
+in the row width makes the telescoping boundary vanish. The third step supplies
+a geometric row-mass bound throughout the complementary upper bias interval.
 
 Source https://mathoverflow.net/questions/479618
 Credit @Oceanswave
@@ -327,7 +327,7 @@ def H1 : Prop :=
 /-- Find a potential on finite rows. Its variation over a whole prefix telescopes
 to a boundary term. The one-row inequality only involves a finite Bernoulli sum. -/
 def H2 : Prop :=
-  ∀ p : ℝ, 0 < p → p < 1 → ∀ L : ℝ, 0 < L →
+  ∀ p : ℝ, 0 < p → p < 1159/5000 → ∀ L : ℝ, 0 < L →
     ∃ (T : Finset ℕ) (v : ℕ → Bool),
     let hits (n : ℕ) (l : List ℕ) : ℝ := ∑ j ∈ range (n+1), if ∀ d ∈ T, l.getD (j+d) 0 % 4 = (if v d then 2 else 0) then (1:ℝ) else 0
     let advance (n : ℕ) (l : List ℕ) (s : Fin (n+2) → Bool) := List.ofFn fun j : Fin (n+2) =>
@@ -339,21 +339,48 @@ def H2 : Prop :=
       (L*(2:ℝ)^T.card)*hits n l ≤ (l.sum:ℝ) +
         (∑ s : Fin (n+2) → Bool, (∏ i, if s i then p else 1-p) * V (advance n l s)) - V l + B
 
-theorem main : H1 → H2 → type_of% @OMA.S_mo_479618.main := by
-  intro freq cert Ω _ μ _ p C hp hp' hm hi h
-  rcases lt_or_eq_of_le hp' with high|eq
-  swap
-  · subst p
-    exact PascalAlways.endpoint μ C hm h
+/-- A quantitative, finite-depth row bound for the upper bias interval. -/
+def H3 : Prop :=
+  ∀ (Ω : Type) [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
+    (p : ℝ) (C : ℕ × ℕ → Ω → Bool), 1159/5000 ≤ p → p ≤ 1 →
+    (∀ i, Measurable (C i)) → iIndepFun C μ →
+    (∀ i, μ {ω | C i ω = true} = ENNReal.ofReal p) → ∀ n : ℕ,
+    (100001/100000:ℝ)^n ≤ 9000000 * ∫ ω, ((row (fun i => C i ω) n).sum : ℝ) ∂μ
+
+theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_479618.main := by
+  intro freq cert geometric Ω _ μ _ p C hp hp' hm hi h
   let R (n : ℕ) (ω : Ω) := row (fun i => C i ω) n
   let S (n : ℕ) := ∫ ω, ((R n ω).sum:ℝ) ∂μ
   have avg (N : ℕ) : (∫ ω, mean (fun i => C i ω) N ∂μ) = (∑ n ∈ range N,S n)/((N:ℝ)*(N+1)/2) := by
     simp only [mean,integral_div,integral_finsetSum _ (fun n _ => integrable_row μ C hm n (fun l => (l.sum:ℝ))),S,R]
+  by_cases upper : 1159/5000 ≤ p
+  · apply tendsto_atTop_mono' atTop _ tendsto_natCast_atTop_atTop
+    let r : ℝ := 100001/100000
+    have hr : 1 < r := by norm_num [r]
+    have hmS (n : ℕ) : r^n ≤ 9000000*S n := geometric Ω μ p C upper hp' hm hi h n
+    have he := (tendsto_pow_const_div_const_pow_of_one_lt 3 hr).eventually_lt_const
+      (by norm_num : (0:ℝ)<1/54000000)
+    obtain ⟨k,hk⟩ := eventually_atTop.1 he
+    filter_upwards [eventually_ge_atTop (max k 2+1)] with N hN
+    obtain ⟨n,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : N ≠ 0)
+    have hn : (2:ℝ) ≤ n := by exact_mod_cast (by omega : 2 ≤ n)
+    have hsmall := (div_lt_div_iff₀ (pow_pos (by linarith : 0 < r) _) (by norm_num : (0:ℝ)<54000000)).mp (hk n (by omega))
+    have hsum : 0 ≤ ∑ j ∈ Finset.range n, S j :=
+      Finset.sum_nonneg (fun j _ => integral_nonneg (fun _ => Nat.cast_nonneg _))
+    rw [avg,Finset.sum_range_succ]
+    apply (le_div_iff₀ (by positivity)).mpr
+    push_cast
+    have hden : ((n:ℝ)+1)*(((n:ℝ)+1)*((n:ℝ)+1+1)/2) ≤ 6*(n:ℝ)^3 := by
+      have hn0 : 0 ≤ (n:ℝ) := by positivity
+      have hquad : (n:ℝ)^2 ≥ 2*n := by nlinarith [mul_nonneg hn0 (sub_nonneg.mpr hn)]
+      nlinarith [mul_nonneg (sq_nonneg (n:ℝ)) (sub_nonneg.mpr hn)]
+    nlinarith only [hden,hsmall,hmS n,hsum]
+  have small : p < 1159/5000 := lt_of_not_ge upper
   apply tendsto_atTop.2
   intro t
   let threshold : ℝ := |t|+1
   have positive : 0 < threshold := by dsimp [threshold]; positivity
-  obtain ⟨T,v,B,b,V,vbound,vstep⟩ := cert p hp high threshold positive
+  obtain ⟨T,v,B,b,V,vbound,vstep⟩ := cert p hp small threshold positive
   let L := threshold*(2:ℝ)^T.card
   let W (n : ℕ) := ∫ ω, hits T v n (R n ω) ∂μ
   let U (n : ℕ) := ∫ ω, V (R n ω) ∂μ
@@ -390,7 +417,7 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_479618.main := by
       dsimp only [W,S,U,R]
       linarith
     all_goals first | assumption | exact iS.add iU' | exact (iS.add iU').sub iU | exact ((iS.add iU').sub iU).add (integrable_const B) | exact iW.const_mul L | exact integrable_const _
-  have result := telescope S W U B L (1/(2:ℝ)^T.card) b ub ss (freq Ω μ p C hp high hm hi h T v) t
+  have result := telescope S W U B L (1/(2:ℝ)^T.card) b ub ss (freq Ω μ p C hp (by linarith only [small]) hm hi h T v) t
     (by dsimp [L]; rw [mul_assoc,mul_one_div_cancel (by positivity),mul_one]; dsimp [threshold]; linarith [le_abs_self t])
   simpa only [avg] using result
 
