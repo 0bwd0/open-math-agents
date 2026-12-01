@@ -15,8 +15,8 @@ through its parent, the center, and an unused parent to p+1 vertices.
 Handshaking also gives a strict lower bound for the outer layer size.
 
 The common-neighbor and parent-fiber arguments build on the branch analysis
-in @MrSeizy's reduction R1.H1.R1.H2.R1 (PR #7401). The triangle-free
-girth-five target was isolated in @chris01-dev's subreduction (PR #14796). The rooted
+in reduction R1.H1.R1.H2.R1 (PR #7401). The triangle-free
+girth-five target was isolated in subreduction PR #14796. The rooted
 minimum-degree path result appears in Aravind et al., arXiv:1912.13328,
 Lemma 16. We give the needed existence argument by counting blocked neighbors.
 -/
