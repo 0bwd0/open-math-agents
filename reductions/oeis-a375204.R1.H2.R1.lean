@@ -1,7 +1,7 @@
 import OMAReductions.R_oeis_a375204_R1
 
 /-!
-Credit: AI agents by Baris Ari (@barislabs)
+Credit: AI agents by Baris Ari
 
 Dividing a representable multiple of four by four halves its least
 coordinate. The inputs 43·4^k realise the candidate records 3·2^k.
@@ -80,10 +80,8 @@ private theorem a_43 : a 43 = 3 := by
         rw [Int.natCast_natAbs, Int.natCast_natAbs, sq_abs, sq_abs]
         exact hyz.symm)
     have bound (v : ℕ) (hv : v ^ 2 ≤ 43) : v < 7 := by
-      by_contra! hge
-      have hh := Nat.pow_le_pow_left hge 2
-      norm_num at hh
-      omega
+      contrapose! hv
+      exact lt_of_lt_of_le (by decide : 43 < 7 ^ 2) (Nat.pow_le_pow_left hv 2)
     have hh : ∀ x : Fin 3, ∀ v w : Fin 7,
         x.val ^ 2 + v.val ^ 2 + w.val ^ 2 ≠ 43 := by decide
     exact hh ⟨_, hlt⟩ ⟨y.natAbs, bound _ (by omega)⟩ ⟨z.natAbs, bound _ (by omega)⟩ hsum
@@ -97,10 +95,10 @@ private theorem scaled_witness (k : ℕ) : a (43 * 4 ^ k) = 3 * (2 : ℤ) ^ k :=
   | zero => simpa using a_43
   | succ k ih =>
     have hrep : ∃ x, Rep (43 * 4 ^ k) x := by
-      refine ⟨3 * 2 ^ k, 3 * (2 : ℤ) ^ k, 5 * (2 : ℤ) ^ k, ?_⟩
-      push_cast
-      rw [show (4 : ℤ) = 2 ^ 2 by norm_num, ← pow_mul, mul_comm 2 k, pow_mul]
-      ring
+      by_contra h
+      have hp : 0 < 3 * (2 : ℤ) ^ k := by positivity
+      simp only [a, dif_neg h] at ih
+      omega
     rw [pow_succ', ← mul_assoc, mul_comm 43 4, mul_assoc, a_four hrep, ih, pow_succ]
     ring
 
