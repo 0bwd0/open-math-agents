@@ -20,13 +20,12 @@ theorem OMA.solution : OMA.R_Erdos86_erdos_86_R1_H2_R1.H1 := by
   change (if b then u i else v i) = (if c then u j else v j) at h
   have hindex : i = j := by
     by_contra hij
-    have hne : (e i).val ≠ (e j).val := fun he => hij (e.injective (Subtype.ext he))
-    have he := hdisjoint _ (e i).property _ (e j).property hne
+    have he := hdisjoint _ (e i).property _ (e j).property
+      (fun eq => hij (e.injective (Subtype.ext eq)))
     have hmem (side : Bool) (k : Fin M.card) :
         (if side then u k else v k) ∈ ({u k, v k} : Set V) := by
       cases side <;> simp
     exact Set.disjoint_left.mp he (hmem b i) (h.symm ▸ hmem c j)
   subst j
-  have hend := hloop _ (e i).property
-  change u i ≠ v i at hend
+  have hend : u i ≠ v i := hloop _ (e i).property
   cases b <;> cases c <;> simp_all
