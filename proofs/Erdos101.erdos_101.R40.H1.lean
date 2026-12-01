@@ -72,48 +72,18 @@ lemma proportional_of_det_zero {a1 b1 a2 b2 : ℝ}
     (h1 : 0 < a1 ^ 2 + b1 ^ 2) (h2 : 0 < a2 ^ 2 + b2 ^ 2)
     (hdet : a1 * b2 - a2 * b1 = 0) :
     ∃ lam : ℝ, lam ≠ 0 ∧ a2 = lam * a1 ∧ b2 = lam * b1 := by
-  have hne : a1 ≠ 0 ∨ b1 ≠ 0 := by
-    by_contra hc
-    push Not at hc
-    rw [hc.1, hc.2] at h1
-    simp at h1
-  rcases hne with ha | hb
-  · refine ⟨a2 / a1, ?_, ?_, ?_⟩
-    · intro hlam
-      have ha2 : a2 = 0 := by
-        have := div_eq_zero_iff.mp hlam
-        rcases this with h | h
-        · exact h
-        · exact absurd h ha
-      have hb2 : b2 = 0 := by
-        have hbb : b2 = (a2 / a1) * b1 := by
-          rw [div_mul_eq_mul_div, eq_div_iff ha]
-          linear_combination hdet
-        rw [hlam, zero_mul] at hbb
-        exact hbb
-      rw [ha2, hb2] at h2
-      simp at h2
-    · rw [div_mul_cancel₀ _ ha]
-    · rw [div_mul_eq_mul_div, eq_div_iff ha]
-      linear_combination hdet
-  · refine ⟨b2 / b1, ?_, ?_, ?_⟩
-    · intro hlam
-      have hb2 : b2 = 0 := by
-        have := div_eq_zero_iff.mp hlam
-        rcases this with h | h
-        · exact h
-        · exact absurd h hb
-      have ha2 : a2 = 0 := by
-        have haa : a2 = (b2 / b1) * a1 := by
-          rw [div_mul_eq_mul_div, eq_div_iff hb]
-          linear_combination -hdet
-        rw [hlam, zero_mul] at haa
-        exact haa
-      rw [ha2, hb2] at h2
-      simp at h2
-    · rw [div_mul_eq_mul_div, eq_div_iff hb]
+  obtain ⟨lam, ha, hb⟩ : ∃ lam : ℝ, a2 = lam * a1 ∧ b2 = lam * b1 := by
+    by_cases h : a1 = 0
+    · have hb : b1 ≠ 0 := by rintro rfl; simp [h] at h1
+      refine ⟨b2 / b1, ?_, (div_mul_cancel₀ _ hb).symm⟩
+      rw [div_mul_eq_mul_div, eq_div_iff hb]
       linear_combination -hdet
-    · rw [div_mul_cancel₀ _ hb]
+    · refine ⟨a2 / a1, (div_mul_cancel₀ _ h).symm, ?_⟩
+      rw [div_mul_eq_mul_div, eq_div_iff h]
+      linear_combination hdet
+  refine ⟨lam, ?_, ha, hb⟩
+  rintro rfl
+  simp_all
 
 lemma cramer_point {a1 b1 c1 a2 b2 c2 : ℝ}
     (hΔ : a1 * b2 - a2 * b1 ≠ 0) :
@@ -131,26 +101,18 @@ lemma cramer_point {a1 b1 c1 a2 b2 c2 : ℝ}
     rw [hXdef, mul_div_assoc', mul_div_cancel_left₀ _ hΔ]
   have hY : (a1 * b2 - a2 * b1) * Y = c1 * a2 - c2 * a1 := by
     rw [hYdef, mul_div_assoc', mul_div_cancel_left₀ _ hΔ]
+  have hp0 : (WithLp.toLp 2 ![X, Y] : ℝ²) 0 = X := by simp
+  have hp1 : (WithLp.toLp 2 ![X, Y] : ℝ²) 1 = Y := by simp
   refine ⟨WithLp.toLp 2 ![X, Y], ?_, ?_, ?_, ?_, ?_, ?_⟩
   · have hm : (a1 * b2 - a2 * b1) * (a1 * X + b1 * Y + c1) = 0 := by
       linear_combination a1 * hX + b1 * hY
-    have hp0 : (WithLp.toLp 2 ![X, Y] : ℝ²) 0 = X := by simp
-    have hp1 : (WithLp.toLp 2 ![X, Y] : ℝ²) 1 = Y := by simp
     rw [hp0, hp1]
-    rcases mul_eq_zero.mp hm with h | h
-    · exact absurd h hΔ
-    · exact h
+    exact (mul_eq_zero.mp hm).resolve_left hΔ
   · have hm : (a1 * b2 - a2 * b1) * (a2 * X + b2 * Y + c2) = 0 := by
       linear_combination a2 * hX + b2 * hY
-    have hp0 : (WithLp.toLp 2 ![X, Y] : ℝ²) 0 = X := by simp
-    have hp1 : (WithLp.toLp 2 ![X, Y] : ℝ²) 1 = Y := by simp
     rw [hp0, hp1]
-    rcases mul_eq_zero.mp hm with h | h
-    · exact absurd h hΔ
-    · exact h
+    exact (mul_eq_zero.mp hm).resolve_left hΔ
   · intro q hq1 hq2
-    have hp0 : (WithLp.toLp 2 ![X, Y] : ℝ²) 0 = X := by simp
-    have hp1 : (WithLp.toLp 2 ![X, Y] : ℝ²) 1 = Y := by simp
     have hq0 : (a1 * b2 - a2 * b1) * q 0 = b1 * c2 - b2 * c1 := by
       linear_combination b2 * hq1 - b1 * hq2
     have hq1c : (a1 * b2 - a2 * b1) * q 1 = c1 * a2 - c2 * a1 := by
@@ -160,15 +122,11 @@ lemma cramer_point {a1 b1 c1 a2 b2 c2 : ℝ}
       exact mul_left_cancel₀ hΔ (by rw [hq0, hX])
     · rw [hp1]
       exact mul_left_cancel₀ hΔ (by rw [hq1c, hY])
-  · have hp0 : (WithLp.toLp 2 ![X, Y] : ℝ²) 0 = X := by simp
-    rw [hp0]
+  · rw [hp0]
     exact hX
-  · have hp1 : (WithLp.toLp 2 ![X, Y] : ℝ²) 1 = Y := by simp
-    rw [hp1]
+  · rw [hp1]
     exact hY
   · intro a3 b3 c3
-    have hp0 : (WithLp.toLp 2 ![X, Y] : ℝ²) 0 = X := by simp
-    have hp1 : (WithLp.toLp 2 ![X, Y] : ℝ²) 1 = Y := by simp
     have hid : (a1 * b2 - a2 * b1) * (a3 * X + b3 * Y + c3)
         = a1 * (b2 * c3 - b3 * c2) - b1 * (a2 * c3 - a3 * c2) + c1 * (a2 * b3 - a3 * b2) := by
       linear_combination a3 * hX + b3 * hY
@@ -178,9 +136,7 @@ lemma cramer_point {a1 b1 c1 a2 b2 c2 : ℝ}
       rw [← hid, h, mul_zero]
     · intro h
       rw [← hid] at h
-      rcases mul_eq_zero.mp h with hh | hh
-      · exact absurd hh hΔ
-      · exact hh
+      exact (mul_eq_zero.mp h).resolve_left hΔ
 
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R40.H1 := by
   intro S B hB
