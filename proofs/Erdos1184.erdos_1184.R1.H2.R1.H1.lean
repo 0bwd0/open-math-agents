@@ -4,7 +4,6 @@ import OMAReductions.R_Erdos1184_erdos_1184_R1_H2_R1
 
 theorem OMA.solution : OMA.R_Erdos1184_erdos_1184_R1_H2_R1.H1 := by
   intro F G hG hF α hα m hm
-  have hmpos : 0 < m := by omega
   have hb : 0 < 2 * m := by omega
   obtain ⟨M, hM⟩ := exists_nat_gt α
   obtain ⟨δ, hδ, hnear⟩ := (Metric.continuousAt_iff.mp (hG α hα))
@@ -17,9 +16,7 @@ theorem OMA.solution : OMA.R_Erdos1184_erdos_1184_R1_H2_R1.H1 := by
   let x := Real.log (n : ℝ) / Real.log (k : ℝ)
   change |x - α| < 1 / ((j + 1 : ℕ) : ℝ) at hn
   rw [Nat.cast_add_one] at hn
-  have hsmall := hn.trans hj
-  rcases lt_min_iff.mp hsmall with ⟨hclose, hbounds⟩
-  rcases lt_min_iff.mp hbounds with ⟨hl, hu⟩
+  obtain ⟨hclose, hl, hu⟩ := (lt_min_iff.mp (hn.trans hj)).imp_right lt_min_iff.mp
   have hxlo : 1 < x := by linarith [(abs_lt.mp hl).1]
   have hxhi : x < (M : ℝ) := by linarith [(abs_lt.mp hu).2]
   have hk2 : 2 ≤ k := (le_max_right K 2).trans hk
@@ -42,12 +39,7 @@ theorem OMA.solution : OMA.R_Erdos1184_erdos_1184_R1_H2_R1.H1 := by
   have hfirst := hK k ((le_max_left K 2).trans hk) n hkn hpow
   have hsecond := hnear (show dist x α < δ by rwa [Real.dist_eq])
   rw [← Real.dist_eq] at hfirst ⊢
-  calc
-    dist (F n k) (G α) ≤ dist (F n k) (G x) + dist (G x) (G α) := dist_triangle _ _ _
-    _ ≤ 1 / ((2 * m : ℕ) : ℝ) + 1 / ((2 * m : ℕ) : ℝ) :=
-      add_le_add hfirst hsecond.le
-    _ = 1 / (m : ℝ) := by
-      push_cast
-      have hmreal : (m : ℝ) ≠ 0 := by positivity
-      field_simp
-      ring
+  refine (dist_triangle _ (G x) _).trans ((add_le_add hfirst hsecond.le).trans_eq ?_)
+  push_cast
+  field_simp
+  <;> ring
