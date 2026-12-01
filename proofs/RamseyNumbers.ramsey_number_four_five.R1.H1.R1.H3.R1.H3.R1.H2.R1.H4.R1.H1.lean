@@ -620,6 +620,14 @@ private def addOcc (occ : Array (Array Nat)) (i : Nat) (c : Cl) : Array (Array N
   return o
 private def isUnit (c : Cl) : Bool := let m := c.1 ||| c.2; m != 0 && (m &&& (m - 1)) == 0
 -- Untrusted: rebuild the resolution chains by conflict analysis, as tokens for the checker above.
+private def ana (db : Array Cl) (ci : Nat) (tr : Array (Nat × Nat)) : Cl × Array Nat := Id.run do
+  let mut acc := db[ci]!
+  let mut ts := #[ci + 1]
+  for (w, r) in tr.reverse do
+    if (acc.1 ||| acc.2).testBit w then
+      acc := (OMA.R45.resStep acc db[r]!).getD (0, 0)
+      ts := ts.push (r + 1)
+  return (acc, ts)
 private def trace : Array Cl × Array Nat := Id.run do
   let mut db := (OMA.R45.filterMask 0x16dffe0001fff015dbfe035dfff0001ade00019fb006bdf600009770007ffe0001fff035dffe0001fff0001bfe000dbff0005fff00000000000002801080207c2003f0ffffffffffffffffffffffffffffff000000000100001fffffffffffff02fffffffffff170300000000000000000000000000000001001000044110038390400000fffffffffffffffffffcffffffffffffffffffffffffffffffffffffffffffffffffff00000000000000fffffffffffefffffffffffffffffffffffff65e3f0000000000000000000000000200001000004020a005e000020000000000010800022c0405ffffffffffffffff00400000040085cffffffdfbffdf7f00000000000000000008800000c8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbfffffffbff baseF).toArray
   let mut occ : Array (Array Nat) := Array.replicate 490 #[]
@@ -632,37 +640,132 @@ private def trace : Array Cl × Array Nat := Id.run do
     toks := toks.push (db.size + 1)
     match up db occ units lp ln with
     | none => toks := toks.push 0
-    | some (ci, tr) =>
-      let mut acc := db[ci]!
-      toks := toks.push (ci + 1)
-      for (w, r) in tr.reverse do
-        if (acc.1 ||| acc.2).testBit w then
-          acc := (OMA.R45.resStep acc db[r]!).getD (0, 0)
-          toks := toks.push (r + 1)
-      toks := toks.push 0
+    | some (c1, t1) =>
+      let (acc, ts) := ana db c1 t1
+      toks := (toks ++ ts).push 0
       occ := addOcc occ db.size acc
       if isUnit acc then units := units.push db.size
       db := db.push acc
   return (db, toks)
+private def remap (nBase : Nat) (outIdx : Array Nat) (toks : Array Nat) : Array Nat × Array Nat × Nat := Id.run do
+  let N := nBase + 20000
+  let mut last : Array Nat := Array.replicate N 0
+  let mut ph := 0
+  let mut k := 0
+  for t in toks do
+    if ph == 0 then
+      ph := 1
+      k := k + 1
+    else if t == 0 then ph := 0
+    else last := last.set! (t - 1) k
+  for i in outIdx do last := last.set! i (k + 1)
+  let mut slot : Array Nat := Array.replicate N 0
+  let mut free : Array Nat := #[]
+  for i in [0:nBase] do
+    slot := slot.set! i i
+    if last[i]! == 0 then free := free.push i
+  let mut nxt := nBase
+  let mut out : Array Nat := #[]
+  let mut refs : Array Nat := #[]
+  let mut dst := 0
+  ph := 0
+  k := 0
+  for t in toks do
+    if ph == 0 then
+      ph := 1
+      k := k + 1
+      dst := t - 1
+      refs := #[]
+    else if t != 0 then refs := refs.push (t - 1)
+    else
+      ph := 0
+      for r in refs do
+        if last[r]! == k then
+          free := free.push slot[r]!
+          last := last.set! r 0
+      let s := match free.back? with
+        | some s => s
+        | none => nxt
+      if free.size > 0 then free := free.pop else nxt := nxt + 1
+      slot := slot.set! dst s
+      if last[dst]! == 0 then free := free.push s
+      out := out.push (s + 1)
+      for r in refs do out := out.push (slot[r]! + 1)
+      out := out.push 0
+  return (out, slot, nxt)
+-- Untrusted: cut the steps into segments, each checked by its own kernel call, with the slot contents between.
+private def pack (ts : Array Nat) : List Nat :=
+  (List.range ((ts.size + 255) / 256)).map fun i => (List.range 256).foldr (fun j z => (z <<< 12) ||| ts.getD (256 * i + j) 0) 0
+private def build (db : Array Cl) (toks : Array Nat) (nS nseg : Nat) : Array (Nat × List Nat × List Cl) := Id.run do
+  let total := (toks.toList.filter (· == 0)).length
+  let mut arr : Array Cl := Array.replicate nS db[0]!
+  for i in [0:1328] do arr := arr.set! i db[i]!
+  let mut out := #[]
+  let mut cur : Array Nat := #[]
+  let mut k := 0
+  let mut cnt := 0
+  let mut ph := 0
+  for t in toks do
+    cur := cur.push t
+    if ph == 0 then
+      ph := 1
+      arr := arr.set! (t - 1) db[1328 + k]!
+    else if t == 0 then
+      ph := 0
+      k := k + 1
+      cnt := cnt + 1
+      if k == (out.size + 1) * total / nseg then
+        out := out.push (cnt, pack cur, arr.toList)
+        cur := #[]
+        cnt := 0
+  return out
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 0 in
 private def res := eval% (fun t : Array Cl × Array Nat =>
   let m : Std.HashMap Cl Nat := lemmas.zipIdx.foldl (fun m x => m.insert x.1 (x.2 + 1328)) {}
-  ((List.range ((t.2.size + 255) / 256)).map (fun i => (List.range 256).foldr (fun j z => (z <<< 14) ||| t.2.getD (256 * i + j) 0) 0),
-   seg1.map fun c => let s := m.getD c 0; (s, t.1.getD s (0, 0)))) trace
+  let r := remap 1328 (seg1.map fun c => m.getD c 0).toArray t.2
+  (build t.1 r.1 r.2.2 4, r.2.2, seg1.map fun c => let s := m.getD c 0; (r.2.1.getD s 0, t.1.getD s (0, 0)))) trace
+private def nS : Nat := eval% res.2.1
 set_option maxRecDepth 100000 in
-private def chunks : List Nat := eval% res.1
+private def outSl : List Nat := eval% res.2.2.map (·.1)
 set_option maxRecDepth 100000 in
-private def outSl : List Nat := eval% res.2.map (·.1)
+private def outs : List Cl := eval% res.2.2.map (·.2)
+private def S0 : Nat := eval% res.1[0]!.1
 set_option maxRecDepth 100000 in
-private def outs : List Cl := eval% res.2.map (·.2)
+private def C0 : List Nat := eval% res.1[0]!.2.1
+set_option maxRecDepth 100000 in
+private def B0 : List Cl := eval% res.1[0]!.2.2
+private def S1 : Nat := eval% res.1[1]!.1
+set_option maxRecDepth 100000 in
+private def C1 : List Nat := eval% res.1[1]!.2.1
+set_option maxRecDepth 100000 in
+private def B1 : List Cl := eval% res.1[1]!.2.2
+private def S2 : Nat := eval% res.1[2]!.1
+set_option maxRecDepth 100000 in
+private def C2 : List Nat := eval% res.1[2]!.2.1
+set_option maxRecDepth 100000 in
+private def B2 : List Cl := eval% res.1[2]!.2.2
+private def S3 : Nat := eval% res.1[3]!.1
+set_option maxRecDepth 100000 in
+private def C3 : List Nat := eval% res.1[3]!.2.1
 set_option maxRecDepth 2000000 in
-private theorem done : H1 := by
-  intro a hF
-  refine OMA.R45.subs_ok _ _ ?_ (OMA.R45.seg_sound 14 14 16383 255 10917 200 0x16dffe0001fff015dbfe035dfff0001ade00019fb006bdf600009770007ffe0001fff035dffe0001fff0001bfe000dbff0005fff00000000000002801080207c2003f0ffffffffffffffffffffffffffffff000000000100001fffffffffffff02fffffffffff170300000000000000000000000000000001001000044110038390400000fffffffffffffffffffcffffffffffffffffffffffffffffffffffffffffffffffffff00000000000000fffffffffffefffffffffffffffffffffffff65e3f0000000000000000000000000200001000004020a005e000020000000000010800022c0405ffffffffffffffff00400000040085cffffffdfbffdf7f00000000000000000008800000c8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbfffffffbff _ [] outs
-    outSl chunks ?_ a hF (fun _ h => absurd h List.not_mem_nil))
-  · decide +kernel
-  · decide +kernel
+private theorem g0 : OMA.R45.checkSeg 12 12 4095 255 S0 200 0x16dffe0001fff015dbfe035dfff0001ade00019fb006bdf600009770007ffe0001fff035dffe0001fff0001bfe000dbff0005fff00000000000002801080207c2003f0ffffffffffffffffffffffffffffff000000000100001fffffffffffff02fffffffffff170300000000000000000000000000000001001000044110038390400000fffffffffffffffffffcffffffffffffffffffffffffffffffffffffffffffffffffff00000000000000fffffffffffefffffffffffffffffffffffff65e3f0000000000000000000000000200001000004020a005e000020000000000010800022c0405ffffffffffffffff00400000040085cffffffdfbffdf7f00000000000000000008800000c8fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffbfffffffbff baseF [] B0 (List.range nS) C0 = true := by
+  decide +kernel
+set_option maxRecDepth 2000000 in
+private theorem g1 : OMA.R45.checkSeg 12 12 4095 255 S1 200 0 baseF B0 B1 (List.range nS) C1 = true := by
+  decide +kernel
+set_option maxRecDepth 2000000 in
+private theorem g2 : OMA.R45.checkSeg 12 12 4095 255 S2 200 0 baseF B1 B2 (List.range nS) C2 = true := by
+  decide +kernel
+set_option maxRecDepth 2000000 in
+private theorem g3 : OMA.R45.checkSeg 12 12 4095 255 S3 200 0 baseF B2 outs outSl C3 = true := by
+  decide +kernel
+set_option maxRecDepth 100000 in
+private theorem gs : OMA.R45.subs seg1 outs = true := by decide +kernel
+private theorem done : H1 := fun a hF =>
+  OMA.R45.subs_ok _ _ gs (OMA.R45.seg_sound _ _ _ _ _ _ _ _ _ _ _ _ g3 a hF (OMA.R45.seg_sound _ _ _ _ _ _ _ _ _ _ _ _ g2 a hF
+    (OMA.R45.seg_sound _ _ _ _ _ _ _ _ _ _ _ _ g1 a hF (OMA.R45.seg_sound _ _ _ _ _ _ _ _ _ _ _ _ g0 a hF
+    (fun _ h => absurd h List.not_mem_nil)))))
 end OMA.R_RamseyNumbers_ramsey_number_four_five_R1_H1_R1_H3_R1_H3_R1_H2_R1_H4_R1
 
 theorem OMA.solution : OMA.R_RamseyNumbers_ramsey_number_four_five_R1_H1_R1_H3_R1_H3_R1_H2_R1_H4_R1.H1 := OMA.R_RamseyNumbers_ramsey_number_four_five_R1_H1_R1_H3_R1_H3_R1_H2_R1_H4_R1.done
