@@ -1,7 +1,5 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R2_H2_R2_H2_R2_H2_R3
 import Mathlib
--- Erdos1052.erdos_1052.R2.H2.R2.H2.R2.H2.R3.H1: shorter proof (unused auxiliary lemmas removed)
--- Credit: @yongukpark
 
 namespace Scratch1052R2H2
 
@@ -149,6 +147,34 @@ theorem r3_h1 :
     have : h ≠ 4 := fun h4 => by rw [h4] at hh_prime; exact absurd hh_prime (by decide)
     omega
   exact ⟨hh5, hqh, by omega, le_trans hft ht_le, by omega⟩
+
+theorem r3_h2 :
+    ∀ c : ℕ, Odd c → (∀ p ∈ c.primeFactors, 2 ≤ c.factorization p) →
+      ∀ a : ℕ, ∀ S : Finset ℕ,
+        let b := 2 ^ a * c
+        let u := ∏ p ∈ b.primeFactors, (1 + p ^ b.factorization p)
+        5 ≤ a → 4 ≤ S.card → S ⊆ Finset.Icc 3 u →
+        (∀ p ∈ S, p.Prime ∧ ¬ p ∣ b) →
+        u * (∏ p ∈ S, (1 + p)) = (2 * b) * (∏ p ∈ S, p) →
+        let edge := fun (x y : ℕ) => y ∈ S ∧ y ∣ 1 + x
+        ∀ q ∈ S, ∀ p r : ℕ, p.Prime → r.Prime → p * r ∣ 1 + q → max 2 c < min p r →
+          (p ≠ r ∧ edge q p ∧ edge q r) ∨ (p = r ∧ edge q p ∧ 2 * p ^ 2 ∣ 1 + q) := by
+  intro c hc _ a S b u _ _ hsub hS hbal edge q hq p r hp hr hdiv hgt
+  have hp_gt : max 2 c < p := lt_of_lt_of_le hgt (min_le_left p r)
+  have hr_gt : max 2 c < r := lt_of_lt_of_le hgt (min_le_right p r)
+  have hpS : p ∈ S := prime_dvd_support_of_gt hc hq hp hp_gt hS hbal (dvd_trans (dvd_mul_right p r) hdiv)
+  have hrS : r ∈ S := prime_dvd_support_of_gt hc hq hr hr_gt hS hbal (dvd_trans (dvd_mul_left r p) hdiv)
+  have hq3 : 3 ≤ q := (Finset.mem_Icc.mp (hsub hq)).1
+  have h2pr : 2 * (p * r) ∣ 1 + q :=
+    two_mul_dvd_of_odd_prime_pair (hS q hq).1 hq3 hp hr (by omega) (by omega) hdiv
+  have hep : edge q p := ⟨hpS, dvd_trans (dvd_mul_right p r) hdiv⟩
+  have her : edge q r := ⟨hrS, dvd_trans (dvd_mul_left r p) hdiv⟩
+  by_cases hpr : p = r
+  · right
+    refine ⟨hpr, hep, ?_⟩
+    subst hpr
+    simpa [sq] using h2pr
+  · exact Or.inl ⟨hpr, hep, her⟩
 
 end Scratch1052R2H2
 
