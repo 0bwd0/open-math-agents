@@ -120,10 +120,10 @@ theorem prefix_loss (g x : G) {r : ℕ} (hr : 0<r) (bound : r<orderOf g) :
       (show 0 < orderOf g by omega) (mul_right_cancel same)
     omega
 
-/-- A translated subset that loses exactly one point is partial in exactly one
-orbit of left multiplication. Its size cannot be a multiple of the orbit length. -/
-theorem order_not_dvd_of_one_loss [Finite G] (g : G) (A : Finset G)
-    (loss : (A \ shift g A).card=1) : ¬ orderOf g ∣ A.card := by
+private theorem partial_orbit [Finite G] (g : G) (A : Finset G)
+    (loss : (A \ shift g A).card=1) :
+    ∃ C : Finset G, shift g C=C ∧ shift g (A\C)=A\C ∧
+      (A∩C).card<C.card ∧ 0<(A∩C).card ∧ C.card=orderOf g := by
   classical
   obtain ⟨x,hx⟩ := Finset.card_eq_one.mp loss
   have only : x ∈ A \ shift g A := hx ▸ Finset.mem_singleton_self _
@@ -146,7 +146,6 @@ theorem order_not_dvd_of_one_loss [Finite G] (g : G) (A : Finset G)
     have hy' : y ∈ A \ shift g A := Finset.mem_sdiff.mpr ⟨yA,missing⟩
     rw [hx,Finset.mem_singleton] at hy'
     exact out (hy' ▸ xC)
-  have dvd := stable_card g _ stable
   have strict : (A ∩ C).card < C.card := by
     apply Finset.card_lt_card
     refine Finset.ssubset_iff_subset_ne.mpr ⟨Finset.inter_subset_right,?_⟩
@@ -156,6 +155,14 @@ theorem order_not_dvd_of_one_loss [Finite G] (g : G) (A : Finset G)
     exact absent (shifted (full.symm ▸ xC))
   have pos : 0 < (A ∩ C).card := Finset.card_pos.mpr ⟨x,Finset.mem_inter.mpr ⟨xA,xC⟩⟩
   have cardC : C.card = orderOf g := prefix_size _ _ le_rfl
+  exact ⟨C,full,stable,strict,pos,cardC⟩
+
+/-- A translated subset that loses exactly one point is partial in exactly one
+orbit of left multiplication. Its size cannot be a multiple of the orbit length. -/
+theorem order_not_dvd_of_one_loss [Finite G] (g : G) (A : Finset G)
+    (loss : (A \ shift g A).card=1) : ¬ orderOf g ∣ A.card := by
+  obtain ⟨C,_,stable,strict,pos,cardC⟩ := partial_orbit g A loss
+  have dvd := stable_card g _ stable
   intro hm
   have total := Finset.card_sdiff_add_card_inter A C
   have part : orderOf g ∣ (A ∩ C).card := (Nat.dvd_add_right dvd).mp (total.symm ▸ hm)
@@ -2396,6 +2403,272 @@ theorem reflection_recognition {X Y : Type} [Group X] [Group Y] [Fintype X] [Fin
 
 end GroupRecognitionProof
 
+namespace GroupRecognitionProof
+namespace PrimeCut
+open Finset
+variable {G : Type} [Group G] [DecidableEq G] [Fintype G]
+private def cut (B C : Finset G) := (B \ C).card+(C \ B).card
+private theorem cut_zero {B C : Finset G} : cut B C=0 ↔ B=C := by
+  constructor
+  · intro h
+    unfold cut at h
+    exact le_antisymm (sdiff_eq_empty_iff_subset.mp (card_eq_zero.mp (by omega)))
+      (sdiff_eq_empty_iff_subset.mp (card_eq_zero.mp (by omega)))
+  · rintro rfl;simp [cut]
+private theorem cut_strip (B C L : Finset G) (a : L⊆B) (b : L⊆C) : cut (B\L) (C\L)=cut B C := by
+  have h {X Y : Finset G} (hy : L⊆Y) : (X\L)\(Y\L)=X\Y := by
+    ext x;simp only [mem_sdiff];by_cases z : x∈L <;> grind
+  simp only [cut,h b,h a]
+private theorem posimod (B C D E : Finset G) :
+    cut (B\D) (C\E)+cut (D\B) (E\C) ≤ cut B C+cut D E := by
+  let bit (X Y : Finset G) (x : G) := (if x∈X\Y then 1 else 0 : ℕ)+(if x∈Y\X then 1 else 0)
+  have count (X Y : Finset G) : cut X Y=∑ x,bit X Y x := by
+    have cards (F : Finset G) : (∑ x : G, if x∈F then 1 else 0 : ℕ)=F.card := by
+      rw [sum_ite_mem];simp
+    simp only [bit,cut,sum_add_distrib,cards]
+  simp only [count,←sum_add_distrib]
+  apply sum_le_sum;intro x _
+  dsimp only [bit]
+  simp only [mem_sdiff]
+  by_cases a : x∈B <;> by_cases b : x∈C <;> by_cases d : x∈D <;> by_cases e : x∈E <;> simp [a,b,d,e]
+
+private theorem sdiff_stable {g : G} {B D : Finset G} (b : shift g B=B) (d : shift g D=D) :
+    shift g (B\D)=B\D := by
+  change (B\D).image (g*·)=_
+  rw [Finset.image_sdiff _ _ (fun _ _ h => mul_left_cancel h)]
+  exact congrArg₂ (· \ ·) b d
+private def right (B : Finset G) (t : G) := B.map (Equiv.mulRight t).toEmbedding
+private theorem right_stable {g : G} {B : Finset G} (b : shift g B=B) (t : G) : shift g (right B t)=right B t := by
+  have h : shift g (right B t)=right (shift g B) t := by
+    simp only [shift,right,map_eq_image,image_image,Function.comp_def,Equiv.toEmbedding_apply]
+    change B.image (fun x => g*(x*t))=B.image (fun x => (g*x)*t)
+    simp only [mul_assoc]
+  rw [h,b]
+private theorem cut_right (B C : Finset G) (t : G) : cut (right B t) (right C t)=cut B C := by
+  simp only [right,cut,←Finset.map_sdiff,card_map]
+
+/-- The symmetric difference between two unequal unions of translation orbits
+contains at least the smaller of the two orbit lengths. -/
+theorem gap (g h : G) (B C : Finset G) (b : shift g B=B) (c : shift h C=C) (ne : B≠C) :
+    min (orderOf g) (orderOf h) ≤ cut B C := by
+  classical
+  let feasible := fun (X Y : Finset G) => shift g X=X ∧ shift h Y=Y
+  let S := fun d : ℕ => ∃ X Y : Finset G, feasible X Y ∧ 0<d ∧ cut X Y=d
+  have exS : ∃ d,S d := ⟨cut B C,B,C,⟨b,c⟩,Nat.pos_of_ne_zero (fun z => ne (cut_zero.mp z)),rfl⟩
+  let q := Nat.find exS
+  obtain ⟨X,Y,fxy,qp,qxy⟩ := Nat.find_spec exS
+  change 0<q at qp
+  let T := fun m : ℕ => ∃ X Y : Finset G, feasible X Y ∧ cut X Y=q ∧ X.card+Y.card=m
+  have exT : ∃ m,T m := ⟨_,X,Y,fxy,qxy,rfl⟩
+  let m := Nat.find exT
+  obtain ⟨U,V,ok,cost,sz⟩ := Nat.find_spec exT
+  change U.card+V.card=m at sz
+  have qmin {X Y : Finset G} (f : feasible X Y) (hp : 0<cut X Y) : q ≤ cut X Y :=
+    Nat.find_min' exS ⟨X,Y,f,hp,rfl⟩
+  have mmin {X Y : Finset G} (f : feasible X Y) (v : cut X Y=q) : m ≤ X.card+Y.card :=
+    Nat.find_min' exT ⟨X,Y,f,v,rfl⟩
+  have proper {A B X Y : Finset G} (fab : feasible A B) (dc : cut A B=q) (ds : A.card+B.card=m)
+      (fx : feasible X Y) (sub : X⊆A) (sub' : Y⊆B) (pos : 0<X.card+Y.card) (lt : X.card+Y.card < m) : q<cut X Y := by
+    by_cases zero : cut X Y=0
+    · have eq := cut_zero.mp zero
+      subst Y
+      have nz : 0<X.card := by omega
+      have f : feasible (A\X) (B\X) := ⟨sdiff_stable fab.1 fx.1,sdiff_stable fab.2 fx.2⟩
+      have bound := mmin f ((cut_strip A B X sub sub').trans dc)
+      rw [card_sdiff_of_subset sub,card_sdiff_of_subset sub'] at bound
+      omega
+    · have ql := qmin fx (Nat.pos_of_ne_zero zero)
+      exact lt_of_le_of_ne ql (fun e => (not_le_of_gt lt) (mmin fx e.symm))
+  have atom (t : G) (overlap : (U∩right U t).Nonempty ∨ (V∩right V t).Nonempty) : U=right U t ∧ V=right V t := by
+    let A := right U t;let B := right V t
+    have ca : A.card=U.card := card_map _
+    have cb : B.card=V.card := card_map _
+    have ok' : feasible A B := ⟨right_stable ok.1 t,right_stable ok.2 t⟩
+    have cd : cut A B=q := (cut_right U V t).trans cost
+    have ds : A.card+B.card=m := by omega
+    have i₁ := card_sdiff_add_card_inter U A
+    have i₂ := card_sdiff_add_card_inter V B
+    have j₁ := card_sdiff_add_card_inter A U
+    have j₂ := card_sdiff_add_card_inter B V
+    rw [inter_comm A U] at j₁;rw [inter_comm B V] at j₂
+    change (U∩A).Nonempty ∨ (V∩B).Nonempty at overlap
+    have ip : 0<(U∩A).card+(V∩B).card := by rcases overlap with x|x <;> first | have := card_pos.mpr x;omega
+    by_contra! bad
+    have p : 0<(U\A).card+(V\B).card := by
+      by_contra! z
+      have a := sdiff_eq_empty_iff_subset.mp (card_eq_zero.mp (show (U\A).card=0 by omega))
+      have b := sdiff_eq_empty_iff_subset.mp (card_eq_zero.mp (show (V\B).card=0 by omega))
+      exact bad (eq_of_subset_of_card_le a ca.le) (eq_of_subset_of_card_le b cb.le)
+    have d₁ := proper ok cost sz ⟨sdiff_stable ok.1 ok'.1,sdiff_stable ok.2 ok'.2⟩
+      (show U\A ⊆ U from Finset.sdiff_subset) (show V\B ⊆ V from Finset.sdiff_subset) p (by omega)
+    have d₂ := proper ok' cd ds ⟨sdiff_stable ok'.1 ok.1,sdiff_stable ok'.2 ok.2⟩
+      (show A\U ⊆ A from Finset.sdiff_subset) (show B\V ⊆ B from Finset.sdiff_subset) (by omega) (by omega)
+    have mod := posimod U V A B
+    omega
+  have dis : Disjoint U V := by
+    rw [Finset.disjoint_left]
+    intro u hu hv
+    have cover (x : G) : x∈right U (u⁻¹*x) ∧ x∈right V (u⁻¹*x) := by
+      have aux (W : Finset G) (hw : u∈W) : x∈right W (u⁻¹*x) := by
+        exact mem_map.mpr ⟨u,hw,by simp⟩
+      exact ⟨aux _ hu,aux _ hv⟩
+    have same : U=V := by
+      ext x;obtain ⟨a,b⟩ := cover x
+      constructor
+      · intro hx
+        exact (atom _ (.inl ⟨x,mem_inter.mpr ⟨hx,a⟩⟩)).2.symm ▸ b
+      · intro hx
+        exact (atom _ (.inr ⟨x,mem_inter.mpr ⟨hx,b⟩⟩)).1.symm ▸ a
+    exact (Nat.ne_of_gt qp) (cost.symm.trans (cut_zero.mpr same))
+  have szCut : cut U V=U.card+V.card := by simp [cut,Finset.sdiff_eq_self_iff_disjoint.mpr dis,Finset.sdiff_eq_self_iff_disjoint.mpr dis.symm]
+  have low : min (orderOf g) (orderOf h) ≤ q := by
+    by_cases u : 0<U.card
+    · have := Nat.le_of_dvd u (stable_card g U ok.1)
+      have := min_le_left (orderOf g) (orderOf h)
+      omega
+    · have v : 0<V.card := by omega
+      have := Nat.le_of_dvd v (stable_card h V ok.2)
+      have := min_le_right (orderOf g) (orderOf h)
+      omega
+  exact low.trans (qmin ⟨b,c⟩ (Nat.pos_of_ne_zero (fun z => ne (cut_zero.mp z))))
+
+end PrimeCut
+end GroupRecognitionProof
+
+namespace GroupRecognitionProof
+namespace PrimeCut
+open Finset OMA.S_mo_314068
+variable {G : Type} [Group G] [DecidableEq G] [Fintype G]
+
+/-- A one-loss subset one short of a multiple of the orbit length has a completion by one point. -/
+theorem complete_point (g : G) (A : Finset G) (loss : (A \ shift g A).card=1)
+    (multiple : orderOf g ∣ A.card+1) : ∃ y ∉ A, shift g (insert y A)=insert y A := by
+  classical
+  obtain ⟨C,full,stable,strict,_,cardC⟩ := partial_orbit g A loss
+  have dvd := stable_card g _ stable
+  have total := Finset.card_sdiff_add_card_inter A C
+  have tot : orderOf g ∣ (A \ C).card+((A∩C).card+1) := by rwa [←Nat.add_assoc,total]
+  have lb := Nat.le_of_dvd (Nat.succ_pos _) ((Nat.dvd_add_right dvd).mp tot)
+  have div := Finset.card_sdiff_add_card_inter C A
+  rw [inter_comm C A] at div
+  obtain ⟨y,hy⟩ := card_eq_one.mp (show (C\A).card=1 by omega)
+  have my := mem_sdiff.mp (hy ▸ mem_singleton_self y)
+  have eq : insert y A=(A\C)∪C := by
+    ext z
+    have hz : z∈C ∧ z∉A ↔ z=y := by simpa only [←mem_sdiff,hy,mem_singleton]
+    simp only [mem_insert,mem_union,mem_sdiff]
+    grind
+  refine ⟨y,my.2,?_⟩
+  rw [eq,shift, image_union]
+  exact congrArg₂ (· ∪ ·) stable full
+
+private theorem erase_loss {g : G} {B : Finset G} (ng : g≠1) (stable : shift g B=B) {x : G} (hx : x∈B) :
+    ((B.erase x) \ shift g (B.erase x)).card=1 := by
+  have gx : g*x∈B := stable ▸ Finset.mem_image_of_mem (g*·) hx
+  have diff : g*x≠x := fun h => ng (mul_right_cancel (h.trans (one_mul x).symm))
+  have translated : shift g (B.erase x)=B.erase (g*x) := by
+    rw [erase_eq,shift,image_sdiff _ _ (fun _ _ h => mul_left_cancel h),image_singleton,erase_eq]
+    exact congrArg (· \ {g*x}) stable
+  rw [translated]
+  have eq : B.erase x \ B.erase (g*x)={g*x} := by
+    ext z
+    simp only [mem_sdiff,mem_erase,mem_singleton]
+    grind
+  simp [eq]
+
+private theorem erase_distance {B C : Finset G} {x y : G} (eq : B.erase x=C.erase y) :
+    cut B C≤2 := by
+  have bound {P Q : Finset G} {a b : G} (e : P.erase a=Q.erase b) : (P\Q).card≤1 := by
+    have sub : P\Q ⊆ {a} := by
+      intro z hz
+      obtain ⟨hp,hq⟩ := mem_sdiff.mp hz
+      by_contra ne
+      have m : z∈P.erase a := mem_erase.mpr ⟨fun t => ne (mem_singleton.mpr t),hp⟩
+      exact hq (mem_of_mem_erase (e ▸ m))
+    simpa using card_le_card sub
+  exact Nat.add_le_add (bound eq) (bound eq.symm)
+
+/-- Subsets fixed by at least one nonidentity left translation. -/
+private noncomputable def periodicSets (G : Type) [Group G] [DecidableEq G] [Fintype G] (k : ℕ) : Finset (Finset G) := by
+  classical
+  exact univ.filter (fun B => B.card=k ∧ ∃ g : G, g≠1 ∧ shift g B=B)
+
+/-- At a multiple of every element order in an odd-order group, each good subset
+one point below that size comes from deleting a unique point from a unique periodic subset. -/
+theorem deletion_count (k : ℕ) (hk : 0<k) (orders : ∀ g : G, g≠1 → 3≤orderOf g)
+    (multiple : ∀ g : G, orderOf g ∣ k) :
+    goodCount G (k-1) 1 = k*(periodicSets G k).card := by
+  classical
+  let S := periodicSets G k
+  let F := (univ : Finset (Finset G)).filter (fun A => IsGood A (k-1) 1)
+  let P := S.sigma (fun B => B)
+  have inS {B : Finset G} : B∈S ↔ B.card=k ∧ ∃ g : G, g≠1 ∧ shift g B=B := by simp [S,periodicSets]
+  have bij : P.card=F.card := by
+    apply Finset.card_bij (fun (t : Σ _ : Finset G, G) _ => t.1.erase t.2)
+    · rintro ⟨B,x⟩ ht
+      obtain ⟨bs,hx⟩ := mem_sigma.mp ht
+      obtain ⟨sz,g,ng,stable⟩ := inS.mp bs
+      have card := card_erase_of_mem hx
+      have h := (loss_iff g _).mpr (erase_loss ng stable hx)
+      exact mem_filter.mpr ⟨mem_univ _,card.trans (by rw [sz]),by exact ⟨g,h.trans (card.trans (by rw [sz]))⟩⟩
+    · rintro ⟨B,x⟩ hbx ⟨C,y⟩ hcy eq
+      obtain ⟨bs,hx⟩ := mem_sigma.mp hbx
+      obtain ⟨cs,hy⟩ := mem_sigma.mp hcy
+      obtain ⟨_,g,ng,gs⟩ := inS.mp bs
+      obtain ⟨_,h,nh,hs⟩ := inS.mp cs
+      change B.erase x=C.erase y at eq
+      have same : B=C := by
+        by_contra ne
+        have lb := gap g h B C gs hs ne
+        have ub := erase_distance eq
+        have a := orders g ng
+        have b := orders h nh
+        omega
+      subst C
+      have xy : x=y := by
+        by_contra ne
+        have m : x∈B.erase y := mem_erase.mpr ⟨ne,hx⟩
+        rw [←eq] at m
+        exact notMem_erase _ _ m
+      subst y
+      rfl
+    · intro A ha
+      obtain ⟨sz,g,hit⟩ := (mem_filter.mp ha).2
+      have loss := (loss_iff g A).mp (hit.trans sz.symm)
+      have ng : g≠1 := by
+        rintro rfl
+        simp [shift] at loss
+      have div : orderOf g ∣ A.card+1 := by rw [sz,show k-1+1=k by omega];exact multiple g
+      obtain ⟨x,hx,stable⟩ := complete_point g A loss div
+      have b : insert x A∈S := inS.mpr ⟨by rw [card_insert_of_notMem hx,sz];omega,g,ng,stable⟩
+      exact ⟨⟨insert x A,x⟩,mem_sigma.mpr ⟨b,mem_insert_self _ _⟩,Finset.erase_insert hx⟩
+  have sum : P.card=S.card*k := by
+    rw [show P.card=∑ B∈S,B.card from card_sigma _ _]
+    calc
+      _ = ∑ _B∈S,k := Finset.sum_congr rfl (fun _ h => (inS.mp h).1)
+      _ = _ := by simp
+  exact bij.symm.trans (sum.trans (Nat.mul_comm _ _))
+end PrimeCut
+end GroupRecognitionProof
+
+namespace GroupRecognitionProof.PrimeCut
+open OMA.S_mo_314068
+
+private def SamePeriodicCounts (G H : Type) [Group G] [Group H] [Fintype G] [Fintype H] [DecidableEq G] [DecidableEq H] :=
+  ∀ k : ℕ, 2≤k → (∀ g : G, g≠1 → 3≤orderOf g) → (∀ h : H, h≠1 → 3≤orderOf h) →
+    (∀ g : G, orderOf g ∣ k) → (∀ h : H, orderOf h ∣ k) →
+    (periodicSets G k).card=(periodicSets H k).card
+
+theorem periodic_counts_of_profile {G H : Type} [Group G] [Group H] [Fintype G] [Fintype H]
+    [DecidableEq G] [DecidableEq H]
+    (profile : ∀ m i : ℕ, 1 ≤ m → i ≤ m → goodCount G m i=goodCount H m i) : SamePeriodicCounts G H := by
+  intro k hk g h dg dh
+  have row := profile (k-1) 1 (by omega) (by omega)
+  rw [deletion_count k (by omega) g dg,deletion_count k (by omega) h dh] at row
+  exact Nat.eq_of_mul_eq_mul_left (by omega) row
+
+end GroupRecognitionProof.PrimeCut
+
 namespace GoodPairs
 variable {G : Type} [Group G] [DecidableEq G]
 
@@ -2534,6 +2807,10 @@ def H1 : Prop := ∀ (G H : Type) [Group G] [Group H] [Fintype G] [Fintype H] [D
   (((Finset.univ.filter (fun a : H => orderOf a=2)).offDiag).filter (fun v => v.1*v.2=v.2*v.1)).card + (Finset.univ.filter (fun a : H => orderOf a=3)).card + 3*(Finset.univ.filter (fun a : H => orderOf a=4)).card →
   (Finset.univ.filter (fun x : G => orderOf x=(Fintype.card G).minFac)).card =
   (Finset.univ.filter (fun x : H => orderOf x=(Fintype.card G).minFac)).card →
+  (∀ k : ℕ, 2≤k → (∀ g : G, g≠1 → 3≤orderOf g) → (∀ h : H, h≠1 → 3≤orderOf h) →
+    (∀ g : G, orderOf g ∣ k) → (∀ h : H, orderOf h ∣ k) →
+    (Finset.univ.filter (fun B : Finset G => B.card=k ∧ ∃ g : G, g≠1 ∧ B.image (g*·)=B)).card =
+    (Finset.univ.filter (fun B : Finset H => B.card=k ∧ ∃ h : H, h≠1 ∧ B.image (h*·)=B)).card) →
   (¬∃ n : ℕ, Odd n ∧ Fintype.card G=2*n ∧ (Finset.univ.filter (fun g : G => orderOf g=2)).card=n) →
   ¬IsCyclic G → (∀ x y : G, x*y=y*x) → (∃ x y : H, x*y≠y*x) →
   (∀ m i : ℕ, 1 ≤ m → i ≤ m → goodCount G m i=goodCount H m i) → False
@@ -2547,6 +2824,10 @@ def H2 : Prop := ∀ (G H : Type) [Group G] [Group H] [Fintype G] [Fintype H] [D
   (((Finset.univ.filter (fun a : H => orderOf a=2)).offDiag).filter (fun v => v.1*v.2=v.2*v.1)).card + (Finset.univ.filter (fun a : H => orderOf a=3)).card + 3*(Finset.univ.filter (fun a : H => orderOf a=4)).card →
   (Finset.univ.filter (fun x : G => orderOf x=(Fintype.card G).minFac)).card =
   (Finset.univ.filter (fun x : H => orderOf x=(Fintype.card G).minFac)).card →
+  (∀ k : ℕ, 2≤k → (∀ g : G, g≠1 → 3≤orderOf g) → (∀ h : H, h≠1 → 3≤orderOf h) →
+    (∀ g : G, orderOf g ∣ k) → (∀ h : H, orderOf h ∣ k) →
+    (Finset.univ.filter (fun B : Finset G => B.card=k ∧ ∃ g : G, g≠1 ∧ B.image (g*·)=B)).card =
+    (Finset.univ.filter (fun B : Finset H => B.card=k ∧ ∃ h : H, h≠1 ∧ B.image (h*·)=B)).card) →
   (¬∃ n : ℕ, Odd n ∧ Fintype.card G=2*n ∧ (Finset.univ.filter (fun g : G => orderOf g=2)).card=n) →
   (∃ x y : G, x*y≠y*x) → (∃ x y : H, x*y≠y*x) →
   (∀ m i : ℕ, 1 ≤ m → i ≤ m → goodCount G m i=goodCount H m i) → Nonempty (G ≃* H)
@@ -2565,6 +2846,9 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_314068.main := by
   rw [GroupRecognitionProof.signature_explicit,GroupRecognitionProof.signature_explicit] at triples
   have least := GroupRecognitionProof.least_prime_count sz squareCounts (profile 3 2 (by decide) (by decide))
     (fun m hm => profile m 1 (by omega) (by omega))
+  have periodic := GroupRecognitionProof.PrimeCut.periodic_counts_of_profile profile
+  have periodicRev := GroupRecognitionProof.PrimeCut.periodic_counts_of_profile
+    (fun m i hm hi => (profile m i hm hi).symm)
   have rev := least.symm
   rw [sz] at rev
   have split (X : Type) [Group X] [Fintype X] [DecidableEq X] :
@@ -2610,11 +2894,11 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_314068.main := by
         (fun m l => profile m 1 (by omega) (by omega))
       exact roots
     · push_neg at h
-      exact (mixed G H sz squareCounts triples least di cx g h profile).elim
+      exact (mixed G H sz squareCounts triples least periodic di cx g h profile).elim
   · push_neg at g
     by_cases h : ∀ x y : H, x*y=y*x
-    · exact (mixed H G sz.symm squareCounts.symm triples.symm rev dj cy h g (fun m i hm hi => (profile m i hm hi).symm)).elim
+    · exact (mixed H G sz.symm squareCounts.symm triples.symm rev periodicRev dj cy h g (fun m i hm hi => (profile m i hm hi).symm)).elim
     · push_neg at h
-      exact nonabelian G H sz squareCounts triples least di g h profile
+      exact nonabelian G H sz squareCounts triples least periodic di g h profile
 
 end OMA.R_mo_314068_R2
