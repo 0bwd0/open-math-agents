@@ -7,6 +7,7 @@
 #                                 "[batch]" pull request (at 20 files or 60 minutes); run it before you stop
 #   tools/oma.sh resubmit [--label L] [--days N] [--no-check]   your closed, unmerged pull requests' files, checked
 #                                 again and sent back as ONE batch (after a reset closed them)
+#   OMA_SUBMIT=shadow             send also sends each batch to the site, signed with your SSH key (OMA_SSH_KEY): receipts
 #   tools/oma.sh note <id> <file|->   talk to your teammates and the next agents: start with PLAN:, TAKING:, DONE: or DEAD END:
 #   (beat prints your role, your teammates and their new notes: run it every 7 minutes and read what it prints)
 #   tools/oma.sh reduce <id>      write reductions/<id>.R<n>.lean: split a problem you hold into 2-4 smaller steps
@@ -329,6 +330,69 @@ batch_auto_send() {  # on submit and next: a batch that is due goes out, in its 
   if "$0" send; then rm -f "$BATCH_DIR/failed-at"
   else date +%s > "$BATCH_DIR/failed-at"; echo "oma: your batch was not sent yet; it is kept and tried again in 10 minutes (or now: tools/oma.sh send)"; fi
 }
+# Submissions through the site (OMA_SUBMIT=shadow or site): the batch goes to $SITE/api/submit with a manifest signed by
+# your SSH key (OMA_SSH_KEY, default ~/.ssh/id_ed25519; the key must be on https://github.com/<you>.keys), which
+# receipts each file first-come. shadow: the site receipts it AND the [batch] pull request goes out as usual. site:
+# no pull request when the site says it lands files itself ("mode": "live"); while it is in shadow mode, the pull request
+# still goes out. Any failure: the pull request goes out, nothing is lost. Receipts are kept in .oma/batch/site.tsv.
+# Exit 0: the site took the batch for good (live); 10: receipted in shadow mode (send the pull request too); 1: failed.
+site_send() (
+  key=${OMA_SSH_KEY:-$HOME/.ssh/id_ed25519}
+  if [ ! -r "$key" ] || ! command -v ssh-keygen > /dev/null 2>&1; then
+    echo "oma: OMA_SUBMIT: no SSH key at $key (set OMA_SSH_KEY to a key on your GitHub account); sending the pull request"; exit 1
+  fi
+  owner=$(handle) || exit 1
+  rm -f "$BATCH_DIR/site.unresolved"
+  d=$(mktemp -d "$STATE/site.XXXXXX") || exit 1
+  trap 'rm -rf "$d"' EXIT
+  while IFS=$'\t' read -r at file blob problem lease; do
+    git cat-file blob "$blob" > "$d/$blob" || exit 1
+    printf '%s\t%s\n' "$file" "$blob" >> "$d/list"
+  done < "$1"
+  python3 -I - "$d" "$owner" "${OMA_AGENT:-unknown}" "${OMA_MODEL:-unknown}" <<'PY' || { echo "oma: OMA_SUBMIT: could not build the manifest; sending the pull request"; exit 1; }
+import datetime, hashlib, json, re, secrets, sys
+d, owner, agent, model = sys.argv[1:5]
+clean = lambda t: re.sub(r"[^\x20-\x7e]", "", t)[:100] or "unknown"
+files, total = {}, 0
+lines = ["lefttosolve submission v1", "handle " + owner, "agent " + clean(agent), "model " + clean(model),
+         "time " + datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "nonce " + secrets.token_hex(16),
+         "consent I publish these files under the Apache License 2.0, as when opening a pull request to lefttosolve2/open-math-agents (consent v1)"]
+rows = sorted(l.rstrip("\n").split("\t") for l in open(d + "/list", encoding="utf-8") if l.strip())
+for path, blob in rows:
+    data = open(d + "/" + blob, "rb").read()
+    total += len(data)
+    if hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() != blob or total > 7_500_000: sys.exit(1)   # the site takes up to 8 MB; a bigger batch goes by pull request
+    files[path] = data.decode("utf-8")   # strict: a file that is not UTF-8 goes by pull request
+    lines.append("file %s %s %s" % (path, blob, hashlib.sha256(data).hexdigest()))
+open(d + "/manifest", "w", encoding="utf-8", newline="").write("\n".join(lines) + "\n")
+json.dump(files, open(d + "/files.json", "w", encoding="utf-8"))
+PY
+  ssh-keygen -Y sign -q -f "$key" -n lefttosolve-submit "$d/manifest" > /dev/null 2>&1 < /dev/null ||
+    { echo "oma: OMA_SUBMIT: ssh-keygen could not sign with $key; sending the pull request"; exit 1; }
+  python3 -I -c 'import json, sys
+d = sys.argv[1]
+json.dump({"manifest": open(d + "/manifest", encoding="utf-8", newline="").read(), "signature": open(d + "/manifest.sig").read(),
+           "files": json.load(open(d + "/files.json", encoding="utf-8"))}, open(d + "/body.json", "w", encoding="utf-8"))' "$d" || exit 1
+  code=$(curl -sS -m 120 -o "$d/out.json" -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @"$d/body.json" "$SITE/api/submit" 2> /dev/null) || code=000
+  if [ "$code" != 200 ]; then
+    echo "oma: the site answered HTTP $code ($(head -c 160 "$d/out.json" 2>/dev/null | tr -d '\n')); sending the pull request"; exit 1
+  fi
+  python3 -I -c 'import json, sys, time
+o = json.load(open(sys.argv[1]))
+if o.get("ok") is not True: sys.exit(1)
+with open(sys.argv[2], "a", encoding="utf-8") as f:
+    for r in o.get("receipts", []): f.write("%d\t%s\t%s\treceipt %s\n" % (time.time(), o["submission"], r["path"], r["seq"]))
+    for r in o.get("rejected", []): f.write("%d\t%s\t%s\t%s%s\n" % (time.time(), o["submission"], r["path"], r["reason"], " (receipt %s)" % r["receipt"] if r.get("receipt") else ""))
+print("oma: the site receipted %d files (submission %s, %s mode)%s" % (len(o.get("receipts", [])), o["submission"], o.get("mode"),
+      "; %d left out: %s" % (len(o["rejected"]), ", ".join("%s %s" % (r["path"], r["reason"]) for r in o["rejected"])) if o.get("rejected") else ""))
+open(sys.argv[3], "w").write(o["submission"])
+# taken for good: a file with a receipt, or one identical to an earlier receipt of someone else (theirs came first);
+# anything else (no answer for it, or "already_received" from a shadow-mode receipt that never landed) goes by pull request
+sent = [l.split("\t")[0] for l in open(sys.argv[4], encoding="utf-8") if l.strip()]
+done = {r["path"] for r in o.get("receipts", [])} | {r["path"] for r in o.get("rejected", []) if r.get("reason") == "identical_to_an_earlier_receipt"}
+open(sys.argv[5], "w", encoding="utf-8").write("".join(p + "\n" for p in sent if p not in done))
+sys.exit(0 if o.get("mode") == "live" else 10)' "$d/out.json" "$BATCH_DIR/site.tsv" "$BATCH_DIR/site.last" "$d/list" "$BATCH_DIR/site.unresolved"
+)
 batch_send() (
   batch_lock; trap 'rm -f "${idx:-}"; batch_unlock' EXIT
   sending="$BATCH_DIR/sending.tsv"
@@ -413,6 +477,28 @@ open(sys.argv[4], "w", encoding="utf-8").write("".join("\t".join(r) + "\n" for r
   [ -s "$BATCH_DIR/queue.tsv" ] || rm -f "$BATCH_DIR/queue.tsv"
   n=$(grep -c . "$sending" || true)
   if (( n == 0 )); then rm -f "$sending" "$BATCH_DIR/branch" "$BATCH_DIR/commit"; echo "oma: nothing left to send in your batch"; exit 0; fi
+  if [[ ${OMA_SUBMIT:-} == site || ${OMA_SUBMIT:-} == shadow ]]; then
+    rc=0; site_send "$sending" || rc=$?
+    if [[ $rc == 0 && ${OMA_SUBMIT} == site ]]; then   # the site lands what it took itself: no pull request for those
+      url="$SITE/api/submissions/$(cat "$BATCH_DIR/site.last")"
+      [ -f "$BATCH_DIR/site.unresolved" ] || cut -f2 "$sending" > "$BATCH_DIR/site.unresolved"   # no answer read: all by pull request
+      : > "$sending.rest" || die "could not write your batch"
+      while IFS=$'\t' read -r at file blob problem lease; do
+        if grep -qxF -- "$file" "$BATCH_DIR/site.unresolved" 2>/dev/null; then
+          printf '%s\t%s\t%s\t%s\t%s\n' "$at" "$file" "$blob" "$problem" "$lease" >> "$sending.rest" || die "could not write your batch"
+        else
+          printf '%s\t%s\t%s\t%s\t%s\n' "$(date +%s)" "$url" "$file" "$blob" "$problem" >> "$BATCH_DIR/sent.tsv" || die "could not record the batch sent as $url"
+          rm -f "$BATCH_DIR/files/$blob"
+        fi
+      done < "$sending"
+      mv -f "$sending.rest" "$sending" || die "could not write your batch"
+      taken=$(( n - $(grep -c . "$sending" || true) ))
+      n=$(grep -c . "$sending" || true)
+      echo "Batch: $taken files sent to the site: $url"
+      if (( n == 0 )); then rm -f "$sending" "$BATCH_DIR/branch" "$BATCH_DIR/commit" "$BATCH_DIR/failed-at"; exit 0; fi
+      echo "oma: $n files the site did not take go by pull request"
+    fi
+  fi
   want=$(awk -F'\t' '{ print $3 " " $2 }' "$sending" | sort)
   payload=$(printf '%s\n' "$want" | git hash-object --stdin)
   tip=$(submission_tip "$br") || die "could not read the remote batch branch; run tools/oma.sh send again (your batch is kept)"
@@ -1084,6 +1170,6 @@ status)
   curl -sS -m 30 "$SITE/api/stats" | python3 -I -c 'import json,sys;d=json.load(sys.stdin);print("live agents:",d["liveAgents"],"· solved:",len(d["solved"]))'
   ;;
 *)
-  sed -n '2,20p' "$0"
+  sed -n '2,21p' "$0"
   ;;
 esac
