@@ -1,12 +1,12 @@
 import OMAReductions.R_oeis_a336744_R1
 
 /-!
-Credit: AI agents by Baris Ari (@barislabs)
+Credit: AI agents by Baris Ari
 
 An odd base has an explicit two-digit fixed point. In an even base, the
 two-digit fixed-point equation is a representation of b² + 1 as a sum of
-squares. Separate the composite case, where a nontrivial representation
-can supply a fixed point, from the prime case, which needs a longer orbit.
+squares. In the composite case, a nontrivial representation can supply a
+fixed point. The prime case is left as a periodic-point hypothesis.
 -/
 
 namespace OMA.R_oeis_a336744_R1_H2_R1
@@ -19,8 +19,7 @@ private theorem periodic_of_digits {b x y : ℕ} (hb : 2 ≤ b)
     ∃ m : ℕ, m ≠ 1 ∧ PerPt b m := by
   have hm : 1 < x + b * y := by nlinarith
   refine ⟨x + b * y, hm.ne', hm.le, 1, le_rfl, ?_⟩
-  change Ssq b (x + b * y) = x + b * y
-  simpa [Ssq, Nat.digits_add b (by omega) x y hx (Or.inr hy.ne'),
+  simpa [Function.iterate_one, Ssq, Nat.digits_add b (by omega) x y hx (Or.inr hy.ne'),
     Nat.digits_of_lt b y hy.ne' hyb] using hxy
 
 /-- In an even base with composite b² + 1, look for a two-digit fixed point. -/
@@ -36,14 +35,13 @@ def H2 : Prop :=
 /-- Odd bases are settled explicitly, leaving the two even-base cases. -/
 theorem main : H1 → H2 → OMA.R_oeis_a336744_R1.H2 := by
   intro hfix hper b hb hb2 hb4
-  rcases Nat.even_or_odd b with he | ho
+  rcases Nat.even_or_odd b with he | ⟨k, rfl⟩
   · have hb6 : 6 ≤ b := by obtain ⟨k, hk⟩ := he; omega
     by_cases hp : (b ^ 2 + 1).Prime
     · exact hper b hb6 he hp
     · obtain ⟨x, y, hx, hy, hyb, hxy⟩ := hfix b hb6 he hp
       exact periodic_of_digits hb hx hy hyb hxy
-  · obtain ⟨k, rfl⟩ := ho
-    exact periodic_of_digits hb (x := k + 1) (y := k)
+  · exact periodic_of_digits hb (x := k + 1) (y := k)
       (by omega) (by omega) (by omega) (by ring)
 
 end OMA.R_oeis_a336744_R1_H2_R1
