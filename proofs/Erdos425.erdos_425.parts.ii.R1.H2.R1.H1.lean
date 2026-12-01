@@ -409,6 +409,7 @@ private lemma card_A0_le (n : ℕ) (A : Finset ℕ) (hA : A ⊆ Finset.Icc 1 n)
   change (A₀.card : ℝ) ≤ q ^ 3
   linarith
 
+open Classical in
 private lemma card_A1_le (n : ℕ) (A : Finset ℕ)
     (hA : A ⊆ Finset.Icc 1 n) (hdist : Erdos425.RProductsDistinct 2 A)
     (s q : ℝ) (hs_pos : 0 < s) (hs2 : s ^ 2 = (n : ℝ))
@@ -692,7 +693,10 @@ private lemma card_A2d_le (n : ℕ) (hn_pos : (0 : ℝ) < (n : ℝ))
     have h2 : ∑ j ∈ J, ((n : ℝ) / (2 : ℝ) ^ j + s * (Real.sqrt 2) ^ j) ≤
         ∑ j ∈ Finset.Icc a_j b_j, ((n : ℝ) / (2 : ℝ) ^ j + s * (Real.sqrt 2) ^ j) :=
       Finset.sum_le_sum_of_subset_of_nonneg hJ_sub (fun j _ _ => by positivity)
-    rw [Finset.sum_add_distrib] at h2
+    have h2' : ∑ j ∈ Finset.Icc a_j b_j, ((n : ℝ) / (2 : ℝ) ^ j + s * (Real.sqrt 2) ^ j) =
+        (∑ j ∈ Finset.Icc a_j b_j, (n : ℝ) / (2 : ℝ) ^ j) +
+          ∑ j ∈ Finset.Icc a_j b_j, s * (Real.sqrt 2) ^ j :=
+      Finset.sum_add_distrib
     have hb_eq : b_j = a_j + (b_j - a_j) := by omega
     have hsum1 : ∑ j ∈ Finset.Icc a_j b_j, (n : ℝ) / (2 : ℝ) ^ j ≤ 4 * q ^ 3 := by
       have hfac : ∑ j ∈ Finset.Icc a_j b_j, (n : ℝ) / (2 : ℝ) ^ j =
@@ -714,7 +718,7 @@ private lemma card_A2d_le (n : ℕ) (hn_pos : (0 : ℝ) < (n : ℝ))
         linarith
       linarith
     have hsum2 : ∑ j ∈ Finset.Icc a_j b_j, s * (Real.sqrt 2) ^ j ≤ 4 * q ^ 3 := by
-      rw [← Finset.mul_sum, hb_eq]
+      rw [← Finset.mul_sum]
       have hle1 := sum_sqrt_two_pow_le a_j (b_j - a_j)
       have hle2 : s * ∑ j ∈ Finset.Icc a_j (a_j + (b_j - a_j)), (Real.sqrt 2) ^ j ≤
           s * (4 * (Real.sqrt 2) ^ (a_j + (b_j - a_j))) :=
