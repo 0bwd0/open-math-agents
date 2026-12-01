@@ -3,9 +3,9 @@ import OMAReductions.R_mse_3531282_R1
 /-!
 The translated polar map shrinks radius by s and multiplies angle by t/s.
 Its radial and tangential singular values are s and t. The proof below
-constructs the map outright up to s = 53/100. From there to 14/25 it
-reduces disk containment to a one-variable inequality on a closed interval.
-The last step covers the range above 14/25 with an unrestricted smooth map.
+constructs the map outright up to s = 53/100. For larger s, H1 provides
+a translated polar map whenever the maximum transverse half-width is below
+one or s ≤ 0.56067994782. H2 asks for a smooth map in the remaining regime.
 -/
 
 namespace OMA.R_mse_3531282_R1_H2_R1
@@ -272,15 +272,16 @@ private theorem realize {s t c d : ℝ} (hs : 0 < s) (hst : s*t=1) (hc : 1 < c)
     simpa [show s*(t/s) = t by field_simp, hst] using derivative_invariants (s := s) (k := t/s) (hpatch hx)
 
 /-- A scalar containment test for an image of a tangent disk. -/
-def H1 : Prop :=
-  ∀ (s t : ℝ), 53/100 < s → s ≤ 14/25 → s*t = 1 →
+def H1 : Prop := ∀ (s t : ℝ), 53/100 < s → 2*s^2 ≤ 1 → s*t = 1 →
+    (s ≤ 28033997391/50000000000 ∨ ∀ y ∈ Set.Icc 0 (π/2), 2*s*cos (s^2*y)*sin y < 1) →
     ∃ (c d : ℝ), 1 < c ∧ d^2 ≤ 1 ∧ ∀ θ ∈ Set.Icc (-(π/2)) (π/2),
       let R := 2*s*c*cos θ
       R^2 - 2*d*R*cos ((t/s)*θ) + d^2 ≤ 1
 
-/-- The remaining part of the middle range, where the map can be arbitrary. -/
+/-- The remaining middle range, in which some transverse half-width reaches one. -/
 def H2 : Prop :=
-  ∀ (s t : ℝ), 14/25 < s → 2*s^2 ≤ 1 → s < t → s*t = 1 →
+  ∀ (s t : ℝ), 28033997391/50000000000 < s → 2*s^2 ≤ 1 → s < t → s*t = 1 →
+    (∃ y ∈ Set.Icc 0 (π/2), 1 ≤ 2*s*cos (s^2*y)*sin y) →
     ∃ (U : Set R2) (f : R2 → R2), IsOpen U ∧ closedDisk ⊆ U ∧
       ContDiffOn ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) f U ∧ Set.MapsTo f closedDisk closedDisk ∧
       ∀ x ∈ closedDisk, let M := matrixOfCLM (fderiv ℝ f x)
@@ -309,9 +310,10 @@ theorem main : H1 → H2 → OMA.R_mse_3531282_R1.H2 := by
       have hprod := mul_nonneg (show 0 ≤ (s*c)^2*cos θ by positivity) (sub_nonneg.mpr hcos)
       dsimp [d]
       nlinarith [sq_nonneg (2*s*c*cos θ - 15/8*(s*c))]
-  · by_cases h56 : s ≤ 14/25
-    · obtain ⟨c,d,hc,hd,hb⟩ := hscalar s t (lt_of_not_ge h53) h56 hst
+  · by_cases fit : (s ≤ 28033997391/50000000000 ∨ ∀ y ∈ Set.Icc 0 (π/2), 2*s*cos (s^2*y)*sin y < 1)
+    · obtain ⟨c,d,hc,hd,hb⟩ := hscalar s t (lt_of_not_ge h53) hmax hst fit
       exact realize hs hst hc hd hb
-    · exact hlarge s t (lt_of_not_ge h56) hmax hstlt hst
+    · push_neg at fit
+      exact hlarge s t fit.1 hmax hstlt hst fit.2
 
 end OMA.R_mse_3531282_R1_H2_R1
