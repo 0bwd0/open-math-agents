@@ -3,7 +3,7 @@ import OMAReductions.R_Erdos357_erdos_357_parts_i_R1
 /-!
 # Erdős 357, dyadic unit jumps and ends of consecutive runs
 
-The accepted reduction by @sntntHb separates the unit jumps from the other fixed jump sizes.
+The accepted reduction in PR #29602 separates the unit jumps from the other fixed jump sizes.
 The desk's earlier note 546776 points out that one long run cannot account for numerous
 separated pairs. Here the total contribution of long-run interiors is small uniformly over
 all finite sequences with distinct contiguous interval sums. An odd-length block centered at
