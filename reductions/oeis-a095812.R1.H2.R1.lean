@@ -591,9 +591,10 @@ theorem certified_membership : OMA.R_oeis_a095812_R1.H1 := by
   have hd : (packedNumber >>> (25 * value)) % (2 ^ 25) = 6 * (i + 1) := eq_of_beq eq
   have slot := guarded_slot value 0 hB (by decide)
   simp only [Nat.zero_mul, Nat.add_zero] at slot
-  rw [Nat.shiftRight_eq_div_pow, ← pow_mul] at hd
+  rw [Nat.shiftRight_eq_div_pow, pow_mul] at hd
   rw [fiberCount_eq_r 1317 (m := value) (by omega)] at slot
   have count : 6 * r value = 6 * (i + 1) := slot.symm.trans hd
+  change ¬ 4 ∣ value ∧ r value = i + 1
   exact ⟨fun d => hmod (Nat.mod_eq_zero_of_dvd d), by omega⟩
 
 theorem certified_upper (i m : ℕ) (hi : i < vals.length) (hm : m ≤ 1734517)
