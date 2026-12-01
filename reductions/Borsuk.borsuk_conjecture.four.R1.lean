@@ -37,7 +37,9 @@ theorem simplex_shift_bounds (η : ℝ) (x : Fin 5 → ℝ) (j : Fin 5)
       apply Finset.sum_le_sum
       intro i _
       rw [pow_two]
-      exact mul_le_mul_of_nonneg_right (add_le_add_right (hm i) _) (ha i)
+      apply mul_le_mul_of_nonneg_right _ (ha i)
+      dsimp [a]
+      linarith [hm i]
     rw [← Finset.mul_sum, hasq, hasum] at hh
     by_contra hsmall'
     have hsmall : x j + k / 2 < 4 / 7 := lt_of_not_ge hsmall'
@@ -84,7 +86,7 @@ theorem simplex_same_max_sqdist_bound (η : ℝ) (t u : Fin 5 → ℝ) (j : Fin 
           Finset.sum_congr rfl fun i _ => by ring
         _ = _ := by
           simp [Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum, ht, hu,
-            nsmul_eq_mul] <;> ring
+            nsmul_eq_mul]
     linarith
   · have hbound : (∑ i, (t i - u i) ^ 2) ≤
         2 * (∑ i, (t i) ^ 2) + 2 * (∑ i, (u i) ^ 2) -
@@ -97,7 +99,7 @@ theorem simplex_same_max_sqdist_bound (η : ℝ) (t u : Fin 5 → ℝ) (j : Fin 
           nlinarith [sq_nonneg (t i + u i - 2 / 5)]
         _ = _ := by
           simp [Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum, ht, hu,
-            nsmul_eq_mul] <;> ring
+            nsmul_eq_mul]
     linarith
 
 theorem simplex_same_max_sqdist_le (η : ℝ) (t u : Fin 5 → ℝ) (j : Fin 5)
