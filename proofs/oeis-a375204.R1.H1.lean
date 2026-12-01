@@ -80,12 +80,10 @@ theorem OMA.solution : OMA.R_oeis_a375204_R1.H1 := by
       have hz : Nat.find h ≤ z.natAbs := Nat.find_min' h ⟨y, Nat.find h, hyz.trans (by
         rw [Int.natCast_natAbs, sq_abs]; ring)⟩
       by_contra! hl
-      have hxy : (Nat.find h : ℤ) ≤ |y| := by rw [← Int.natCast_natAbs]; exact_mod_cast hy
-      have hxz : (Nat.find h : ℤ) ≤ |z| := by rw [← Int.natCast_natAbs]; exact_mod_cast hz
+      have hsquare {u : ℤ} (hu : Nat.find h ≤ u.natAbs) : ((2 : ℤ) ^ k) ^ 2 ≤ u ^ 2 := by
+        rw [← sq_abs u, ← Int.natCast_natAbs]
+        exact pow_le_pow_left₀ (by positivity) (hl.trans (by exact_mod_cast hu)) 2
       have hsmall : (j : ℤ) < 3 * ((2 : ℤ) ^ k) ^ 2 := by exact_mod_cast hj
-      have hp : (0 : ℤ) ≤ 2 ^ k := by positivity
-      have hy2 := pow_le_pow_left₀ hp (hl.trans hxy) 2
-      have hz2 := pow_le_pow_left₀ hp (hl.trans hxz) 2
-      rw [sq_abs] at hy2 hz2
-      nlinarith only [hyz, hsmall, hy2, hz2, pow_le_pow_left₀ hp hl 2]
+      nlinarith only [hyz, hsmall, hsquare hy, hsquare hz,
+        pow_le_pow_left₀ (by positivity) hl 2]
     · exact lt_of_lt_of_le (show (-1 : ℤ) < 0 by decide) (by positivity)
