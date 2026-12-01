@@ -1,7 +1,7 @@
 import OMAReductions.R_oeis_a374645_R1
 
 /-!
-Credit: AI agents by Baris Ari (@barislabs)
+Credit: AI agents by Baris Ari
 
 Keep an earlier term that shares a prime factor with the current term and has another prime
 factor outside it. A sufficiently large multiple of the latter factor is an unused candidate.
@@ -16,15 +16,6 @@ open OMA.S_oeis_a374645
 private def HasWitness (l : List ℕ) : Prop :=
   ∃ t ∈ l.dropLast, 1 < Nat.gcd t (l.getLastD 0) ∧
     ∃ p, p.Prime ∧ p ∣ t ∧ ¬ p ∣ l.getLastD 0
-
-/-- The sum of a list of natural numbers bounds each entry. -/
-private lemma le_sum_of_mem {n : ℕ} {l : List ℕ} (h : n ∈ l) : n ≤ l.sum := by
-  induction l with
-  | nil => simp at h
-  | cons b l ih =>
-    rcases List.mem_cons.mp h with rfl | h
-    · simp
-    · exact (ih h).trans (by simp)
 
 /-- A prime from a witness gives a novel admissible number. -/
 private lemma candidate_exists {l : List ℕ} (h : HasWitness l) :
@@ -42,7 +33,7 @@ private lemma candidate_exists {l : List ℕ} (h : HasWitness l) :
   have hcp : x.Coprime p := (hp.coprime_iff_not_dvd.mpr hpx).symm
   have hpos : 0 < p * u := Nat.mul_pos hp.pos (by dsimp [u]; omega)
   refine ⟨p * u, hpos, fun hm => ?_, hcp.mul_right hc, t, ht, hg, ?_⟩
-  · exact (not_lt_of_ge (le_sum_of_mem hm)) hlarge
+  · exact (not_lt_of_ge (List.le_sum_of_mem hm)) hlarge
   · exact hp.one_lt.trans_le <| Nat.le_of_dvd (Nat.gcd_pos_of_pos_left _ hpos)
       (Nat.dvd_gcd (dvd_mul_right p u) hpt)
 
@@ -61,15 +52,13 @@ private lemma tab_spec (k : ℕ) : HasWitness (tab k) ∧ (tab k).Nodup := by
     obtain ⟨p, hp, hd⟩ := Nat.exists_prime_and_dvd (ne_of_gt htx)
     have hpt := hd.trans (Nat.gcd_dvd_left _ _)
     have hpx := hd.trans (Nat.gcd_dvd_right _ _)
-    refine ⟨⟨t, ?_, ?_, p, hp, hpt, ?_⟩, List.nodup_append.mpr ⟨ih.2, by simp, ?_⟩⟩
+    refine ⟨⟨t, ?_, ?_, p, hp, hpt, ?_⟩, ?_⟩
     · simpa [List.dropLast_append_cons] using htl
     · simpa [List.getLastD_concat, Nat.gcd_comm] using hyt
     · rw [List.getLastD_concat]
       exact hp.coprime_iff_not_dvd.mp (hc.of_dvd_left hpx)
-    · intro a ha b hb
-      have hb' : b = y := by simpa using hb
-      subst b
-      exact fun e => hnovel (by simpa only [e] using ha)
+    · rw [← List.concat_eq_append]
+      exact List.Nodup.concat hnovel ih.2
 
 /-- The table gains one entry at each step. -/
 private lemma tab_length (k : ℕ) : (tab k).length = k + 3 := by
