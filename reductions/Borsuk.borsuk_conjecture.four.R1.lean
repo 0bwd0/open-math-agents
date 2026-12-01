@@ -27,12 +27,12 @@ theorem simplex_shift_bounds (η : ℝ) (x : Fin 5 → ℝ) (j : Fin 5)
     linarith
   · let a (i : Fin 5) := x i + k / 2
     have hasum : ∑ i, a i = 1 + 5 * (k / 2) := by
-      simp [a, Finset.sum_add_distrib, hx, nsmul_eq_mul] <;> ring
+      simp [a, Finset.sum_add_distrib, hx, nsmul_eq_mul]
     have hasq : ∑ i, (a i) ^ 2 = (∑ i, (x i) ^ 2) + k + 5 * (k ^ 2 / 4) := by
       calc
         _ = ∑ i, ((x i) ^ 2 + k * x i + k ^ 2 / 4) :=
           Finset.sum_congr rfl fun i _ => by dsimp [a]; ring
-        _ = _ := by simp [Finset.sum_add_distrib, ← Finset.mul_sum, hx, nsmul_eq_mul] <;> ring
+        _ = _ := by simp [Finset.sum_add_distrib, ← Finset.mul_sum, hx, nsmul_eq_mul]
     have hh : ∑ i, (a i) ^ 2 ≤ ∑ i, (a j * a i) := by
       apply Finset.sum_le_sum
       intro i _
