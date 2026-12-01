@@ -13,7 +13,9 @@ m · floor(log₂(k)/2)² ≤ k². For any fixed C, collisions controlled by a p
 p ≤ C on either side have count O(X^b) for every b > 0. The new count applies to all possible coincidences. For each natural A and all sufficiently
 large X, the count times (⌊log₂ X⌋+1)^A is at most √(2X). The proof also gives
 an explicit larger saving using a variable exponent in the finite prime Euler product.
-The optimized exponent gives a further factor of order log log log X in the saving exponent.
+With L = log X and l = log L, removing a compulsory prime power gives a bound of
+√(2X) exp(−L log(l)/l + 50000 L/l) for all large X. This doubles the leading saving
+in the exponent obtained from smoothness alone.
 The full conjecture remains open.
 
 Source: https://oeis.org/A099118 ; T. D. Noe’s arithmetic description, September 2004,
@@ -1015,6 +1017,33 @@ theorem arbitrary_log_power_saving (A : ℕ) :
     _ ≤ _ := Real.rpow_le_rpow_of_exponent_le (by norm_num) afford
   apply le_trans _ S
   exact mul_le_mul_of_nonneg_left power (by positivity)
+private theorem cutoff_transfer (N : ℕ) (e : ℝ)
+    (B : let k := Nat.log 2 N+1
+         (((Finset.Ico 1 (2^k)).filter (fun n => kempner n=kempner (n+1))).card:ℝ) ≤ (2:ℝ)^((k:ℝ)/2-e)) :
+    (((Finset.Ico 1 N).filter (fun n => kempner n=kempner (n+1))).card:ℝ)*(2:ℝ)^e ≤ Real.sqrt (2*(N:ℝ)) := by
+  by_cases zero : N=0
+  · subst N;simp
+  let j := Nat.log 2 N
+  let k := j+1
+  have hi : N < 2^k := Nat.lt_pow_succ_log_self (by decide) _
+  have lo : 2^j ≤ N := Nat.pow_log_le_self _ (by omega)
+  have sub : ((Finset.Ico 1 N).filter (fun n => kempner n = kempner (n+1))) ⊆
+      ((Finset.Ico 1 (2^k)).filter (fun n => kempner n = kempner (n+1))) := by
+    intro x hx
+    obtain ⟨bd,eq⟩ := Finset.mem_filter.mp hx
+    obtain ⟨pos,lt⟩ := Finset.mem_Ico.mp bd
+    exact Finset.mem_filter.mpr ⟨Finset.mem_Ico.mpr ⟨pos,lt.trans hi⟩,eq⟩
+  have power : (2:ℝ)^k ≤ 2*(N:ℝ) := by
+    dsimp [k];rw [pow_succ];have C : (2:ℝ)^j ≤ N := by exact_mod_cast lo
+    linarith
+  have card := (show (((Finset.Ico 1 N).filter (fun n => kempner n = kempner (n+1))).card:ℝ) ≤ _
+    from Nat.cast_le.mpr (Finset.card_le_card sub)).trans B
+  apply (mul_le_mul_of_nonneg_right card (by positivity : 0 ≤ (2:ℝ)^e)).trans
+  change (2:ℝ)^((k:ℝ)/2-e) * (2:ℝ)^e ≤ _
+  rw [←Real.rpow_add (by norm_num : (0:ℝ)<2),sub_add_cancel,show (k:ℝ)/2=(k:ℝ)*(1/2) by ring,
+      Real.rpow_natCast_mul (by norm_num),←Real.sqrt_eq_rpow]
+  exact Real.sqrt_le_sqrt power
+
 /-- The finite saving applies to arbitrary cutoffs between consecutive powers of two. -/
 theorem logarithmic_tilt_count (N : ℕ) (large : 256 ≤ Nat.log 2 N+1) :
     let k := Nat.log 2 N+1
@@ -1022,32 +1051,12 @@ theorem logarithmic_tilt_count (N : ℕ) (large : 256 ≤ Nat.log 2 N+1) :
     let h := Nat.log 2 u
     (((Finset.Ico 1 N).filter (fun n => kempner n = kempner (n+1))).card : ℝ) *
       (2:ℝ)^((k:ℝ)*h/(4*((u:ℝ)+1))-3072*(k:ℝ)/u) ≤ Real.sqrt (2*(N:ℝ)) := by
-  let j := Nat.log 2 N
-  let k := j+1
+  apply cutoff_transfer
+  let k := Nat.log 2 N+1
   let u := Nat.log 2 k/2
   let h := Nat.log 2 u
-  let e := (k:ℝ)*h/(4*((u:ℝ)+1))-3072*(k:ℝ)/u
-  have pos : 0 < N := by by_contra! h;rcases Nat.eq_zero_of_le_zero h with eq;subst N;norm_num at large
-  have hi : N < 2^k := Nat.lt_pow_succ_log_self (by decide) _
-  have lo : 2^j ≤ N := Nat.pow_log_le_self _ pos.ne'
-  have sub : ((Finset.Ico 1 N).filter (fun n => kempner n = kempner (n+1))) ⊆
-      ((Finset.Ico 1 (2^k)).filter (fun n => kempner n = kempner (n+1))) := by
-    intro x hx
-    obtain ⟨bd,eq⟩ := Finset.mem_filter.mp hx
-    obtain ⟨pos,lt⟩ := Finset.mem_Ico.mp bd
-    exact Finset.mem_filter.mpr ⟨Finset.mem_Ico.mpr ⟨pos,lt.trans hi⟩,eq⟩
-  have B := logarithmic_tilt_dyadic (k := k) large
-  have power : (2:ℝ)^k ≤ 2*(N:ℝ) := by
-    dsimp [k];rw [pow_succ];have C : (2:ℝ)^j ≤ N := by exact_mod_cast lo
-    linarith
-  have card := (show (((Finset.Ico 1 N).filter (fun n => kempner n = kempner (n+1))).card:ℝ) ≤ _
-    from Nat.cast_le.mpr (Finset.card_le_card sub)).trans B
-  apply (mul_le_mul_of_nonneg_right card (by positivity : 0 ≤ (2:ℝ)^e)).trans
-  change (2:ℝ)^((k:ℝ)/2-(k:ℝ)*h/(4*((u:ℝ)+1))+3072*(k:ℝ)/u) * (2:ℝ)^e ≤ _
-  rw [←Real.rpow_add (by norm_num : (0:ℝ)<2),
-      show (k:ℝ)/2-(k:ℝ)*h/(4*((u:ℝ)+1))+3072*(k:ℝ)/u+e=(k:ℝ)*(1/2) by dsimp [e];ring,
-      Real.rpow_natCast_mul (by norm_num),←Real.sqrt_eq_rpow]
-  exact Real.sqrt_le_sqrt power
+  apply (logarithmic_tilt_dyadic large).trans_eq
+  congr 1;ring
 
 private theorem binary_log_bounds {n : ℕ} (hn : 0 < n) :
     Real.log 2*(Nat.log 2 n : ℝ) ≤ Real.log n ∧ Real.log n ≤ Real.log 2*((Nat.log 2 n : ℝ)+1) := by
@@ -1069,14 +1078,13 @@ private theorem log_fraction_loss {L l H : ℝ} (pos : 0 ≤ L) (lp : 0 < l) (ht
     _ ≤ L*((H-3)/(2*(l+4))) := mul_le_mul_of_nonneg_left frac pos
     _ = _ := by ring
 
-/-- With L=log N and l=log L, the saving in the natural-log exponent is at
-least L log(l)/(2l) − 25000 L/l for all sufficiently large cutoffs. -/
-theorem iterated_log_count :
-    ∀ᶠ N : ℕ in atTop,
-      let L := Real.log N
-      let l := Real.log L
-      (((Finset.Ico 1 N).filter (fun n => kempner n = kempner (n+1))).card : ℝ) *
-        Real.exp (L*Real.log l/(2*l)-25000*L/l) ≤ Real.sqrt (2*(N:ℝ)) := by
+private theorem natural_saving_comparison : ∀ᶠ N : ℕ in atTop,
+    let L := Real.log N
+    let l := Real.log L
+    let k := Nat.log 2 N+1
+    let u := Nat.log 2 k/2
+    let h := Nat.log 2 u
+    L*Real.log l/(2*l)-25000*L/l ≤ Real.log 2*((k:ℝ)*h/(4*((u:ℝ)+1))-3072*(k:ℝ)/u) := by
   have inf : Tendsto (fun N : ℕ => Real.log (Real.log N)) atTop atTop :=
     Real.tendsto_log_atTop.comp (Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop)
   filter_upwards [eventually_ge_atTop (2^256),inf.eventually_ge_atTop 16] with N big high
@@ -1155,6 +1163,18 @@ theorem iterated_log_count :
     rw [mul_sub]
     nlinarith only [loss.trans save,cost,show 0 ≤ L/l by positivity,
       show 25000*L/l=25000*(L/l) by ring,show 24576*L/l=24576*(L/l) by ring,show 4*L/l=4*(L/l) by ring]
+  exact cmp
+
+/-- With L=log N and l=log L, the saving in the natural-log exponent is at
+least L log(l)/(2l) − 25000 L/l for all sufficiently large cutoffs. -/
+theorem iterated_log_count :
+    ∀ᶠ N : ℕ in atTop,
+      let L := Real.log N
+      let l := Real.log L
+      (((Finset.Ico 1 N).filter (fun n => kempner n = kempner (n+1))).card : ℝ) *
+        Real.exp (L*Real.log l/(2*l)-25000*L/l) ≤ Real.sqrt (2*(N:ℝ)) := by
+  filter_upwards [natural_saving_comparison,eventually_ge_atTop (2^256)] with N cmp big
+  have kn : 256 ≤ Nat.log 2 N+1 := by have := Nat.le_log_of_pow_le (by decide : 1<2) big;omega
   apply le_trans _ (logarithmic_tilt_count N kn)
   apply mul_le_mul_of_nonneg_left _ (by positivity)
   rw [Real.rpow_def_of_pos (by norm_num : (0:ℝ)<2)]
@@ -1238,6 +1258,388 @@ theorem common_index_log_bound {x y m : ℕ} (hx : 0 < x) (hy : 0 < y) (cop : x.
   rw [Real.log_pow] at r
   rw [Nat.cast_max] at r
   exact bound.trans r
+
+end OMA.KempnerNeighbors
+
+namespace OMA.KempnerNeighbors
+open OMA.S_oeis_a099118
+
+/-- Remove a compulsory critical prime power before applying the Euler product.
+The estimate also applies when the critical power is on the larger neighbor. -/
+theorem fixed_index_count {m X : ℕ} (large : 16 ≤ m) {s : ℝ} (hs : 0 < s) :
+    let W := Real.sqrt m*Real.log (Real.sqrt m)
+    let E := (∑ p ∈ Nat.primesLE m, (p:ℝ)^(-s))/(1-(2:ℝ)^(-s))
+    (((Finset.Ico 1 X).filter (fun n => kempner n=m ∧ kempner (n+1)=m)).card : ℝ) ≤
+      2*(m+1)*(X:ℝ)^s*Real.exp (E-s*W) := by
+  classical
+  let W := Real.sqrt m*Real.log (Real.sqrt m)
+  let E := (∑ p ∈ Nat.primesLE m, (p:ℝ)^(-s))/(1-(2:ℝ)^(-s))
+  let A := (Finset.Ico 1 X).filter (fun n => kempner n=m ∧ kempner (n+1)=m)
+  let Y := (X:ℝ)/Real.exp W
+  let D := m.factorial.divisors.filter (fun d : ℕ => (d:ℝ) ≤ Y)
+  let e (p : ℕ) := (m-1).factorial.factorization p+1
+  have pack (n : A) : ∃ p : Fin (m+1), ∃ t : Bool, ∃ r : D,
+      (if t then n.val+1 else n.val) = p.val^(e p.val)*r.val := by
+    obtain ⟨rn,c⟩ := Finset.mem_filter.mp n.property
+    obtain ⟨pos,top⟩ := Finset.mem_Ico.mp rn
+    obtain ⟨p,P,pm,_,side,power⟩ := large_critical_power (by omega : 0<n.val) (Nat.succ_pos _)
+      (by simp [Nat.coprime_self_add_right]) c.1 c.2 large
+    have hp : p ≤ m := Nat.le_of_dvd (by omega) pm
+    have pp : 0 < (p:ℝ) := by exact_mod_cast P.pos
+    have big : Real.exp W ≤ (p:ℝ)^(e p) := by
+      apply (Real.le_log_iff_exp_le (pow_pos pp _)).mp
+      rw [Real.log_pow];exact power
+    refine ⟨⟨p,by omega⟩,?_⟩
+    have make {z : ℕ} (zp : 0 < z) (zx : z ≤ X) (hit : kempner z=m) (dv : p^(e p) ∣ z) :
+        ∃ r : D, z = p^(e p)*r.val := by
+      obtain ⟨r,eq⟩ := dv
+      have divides : r ∣ z := ⟨p^(e p),by rw [eq,Nat.mul_comm]⟩
+      have zfac : z ∣ m.factorial := hit ▸ (least_fact zp).1
+      have size : (r:ℝ) ≤ Y := by
+        apply (le_div_iff₀ (Real.exp_pos W)).mpr
+        calc
+          _ ≤ (r:ℝ)*(p:ℝ)^(e p) := mul_le_mul_of_nonneg_left big (by positivity)
+          _ = (z:ℝ) := by exact_mod_cast ((Nat.mul_comm ..).trans eq.symm : r*p^(e p)=z)
+          _ ≤ _ := by exact_mod_cast zx
+      refine ⟨⟨r,Finset.mem_filter.mpr ⟨Nat.mem_divisors.mpr ⟨divides.trans zfac,Nat.factorial_ne_zero _⟩,size⟩⟩,eq⟩
+    rcases side with lo|hi
+    · exact ⟨false,make (z := n.val) (by omega) (by omega) c.1 lo⟩
+    · exact ⟨true,make (z := n.val+1) (by omega) (by omega) c.2 hi⟩
+  choose p t r encoding using pack
+  let f (n : A) := (p n,t n,r n)
+  have inj : Function.Injective f := by
+    intro i j eq
+    have ep : p i=p j := congrArg Prod.fst eq
+    have et : t i=t j := congrArg (fun v : Fin (m+1) × Bool × D => v.2.1) eq
+    have er : r i=r j := congrArg (fun v : Fin (m+1) × Bool × D => v.2.2) eq
+    have same := encoding i
+    rw [ep,er,et,←encoding j] at same
+    apply Subtype.ext
+    cases h : t j <;> simp [h] at same <;> exact congrArg Subtype.val same
+  have before : A.card ≤ (m+1)*2*D.card := by
+    simpa [Fintype.card_prod,Nat.mul_assoc] using Fintype.card_le_of_injective f inj
+  have weights : (D.card:ℝ) ≤ Y^s * Real.exp E := by
+    have bound (z : ℕ) (h : z ∈ D) : 1 ≤ Y^s*(z:ℝ)^(-s) := by
+      obtain ⟨mem,le⟩ := Finset.mem_filter.mp h
+      have zp : 0 < (z:ℝ) := by exact_mod_cast Nat.pos_of_mem_divisors mem
+      rw [Real.rpow_neg zp.le,←div_eq_mul_inv,le_div_iff₀ (Real.rpow_pos_of_pos zp _),one_mul]
+      exact Real.rpow_le_rpow zp.le le hs.le
+    calc
+      _ = ∑ _z ∈ D,(1:ℝ) := by simp
+      _ ≤ ∑ z ∈ D,Y^s*(z:ℝ)^(-s) := Finset.sum_le_sum bound
+      _ = Y^s * ∑ z ∈ D,(z:ℝ)^(-s) := (Finset.mul_sum ..).symm
+      _ ≤ _ := by
+        apply mul_le_mul_of_nonneg_left _ (Real.rpow_nonneg (by dsimp [Y];positivity) _)
+        apply (Finset.sum_le_sum_of_subset_of_nonneg (Finset.filter_subset ..) (fun _ _ _ => by positivity)).trans
+        exact prime_factorial_envelope m s hs
+  have count : (A.card:ℝ) ≤ ((m:ℝ)+1)*2*D.card := by exact_mod_cast before
+  apply count.trans
+  apply (mul_le_mul_of_nonneg_left weights (by positivity : 0≤((m:ℝ)+1)*2)).trans_eq
+  dsimp only [Y]
+  rw [Real.div_rpow (by positivity) (Real.exp_pos W).le,← Real.exp_mul,Real.exp_sub]
+  rw [mul_comm s W]
+  ring
+
+end OMA.KempnerNeighbors
+
+
+namespace OMA.KempnerNeighbors
+open OMA.S_oeis_a099118
+
+private theorem prime_band_cost {j m t : ℕ} {δ : ℝ} (dp : 0 ≤ δ)
+    (quarter : δ ≤ 1/4) (cap : m ≤ 4^j) (tilt : (2*(j:ℝ))*δ ≤ t) :
+    (∑ p ∈ Nat.primesLE m,(p:ℝ)^(-(1/2-δ)))/(1-(2:ℝ)^(-(1/2-δ))) ≤
+      768*(2:ℝ)^t*2^j/(j+1) := by
+  have d : (1/16:ℝ) ≤ 1-(2:ℝ)^(-(1/2-δ)) := by
+    have pw : ((2:ℝ)^(-(1/4:ℝ)))^4=1/2 := by rw [←Real.rpow_natCast,←Real.rpow_mul (by norm_num)];norm_num
+    have small : (2:ℝ)^(-(1/4:ℝ)) ≤ 15/16 := by
+      by_contra! bad
+      have hi := pow_lt_pow_left₀ bad (by norm_num : (0:ℝ)≤15/16) (by decide : (4:ℕ)≠0)
+      rw [pw] at hi;norm_num at hi
+    have := Real.rpow_le_rpow_of_exponent_le (by norm_num : (1:ℝ)≤2) (by linarith : -(1/2-δ) ≤ -(1/4))
+    linarith
+  have bound (p : ℕ) (mem : p ∈ Nat.primesLE m) : (p:ℝ)^(-(1/2-δ)) ≤ (2:ℝ)^t*(Real.sqrt p)⁻¹ := by
+    have P : 0 < (p:ℝ) := by exact_mod_cast (Nat.prime_of_mem_primesLE mem).pos
+    have top := (Nat.le_of_mem_primesLE mem).trans cap
+    have pw : (p:ℝ)^δ ≤ (2:ℝ)^t := calc
+      _ ≤ ((2:ℝ)^(2*j))^δ := Real.rpow_le_rpow P.le (by
+        exact_mod_cast (show p ≤ 2^(2*j) by rw [pow_mul];exact top)) dp
+      _ = (2:ℝ)^((2*(j:ℝ))*δ) := by rw [←Real.rpow_natCast_mul (by norm_num)];push_cast;rfl
+      _ ≤ (2:ℝ)^(t:ℝ) := Real.rpow_le_rpow_of_exponent_le (by norm_num) tilt
+      _ = _ := Real.rpow_natCast _ _
+    rw [show -(1/2-δ)=δ+ -(1/2:ℝ) by ring,Real.rpow_add P,Real.rpow_neg P.le,←Real.sqrt_eq_rpow]
+    exact mul_le_mul_of_nonneg_right pw (by positivity)
+  have sum : (∑ p ∈ Nat.primesLE m,(p:ℝ)^(-(1/2-δ))) ≤ (2:ℝ)^t*(48*2^j/(j+1)) := calc
+    _ ≤ ∑ p ∈ Nat.primesLE m,(2:ℝ)^t*(Real.sqrt p)⁻¹ := Finset.sum_le_sum bound
+    _ = (2:ℝ)^t*∑ p ∈ Nat.primesLE m,(Real.sqrt p)⁻¹ := (Finset.mul_sum ..).symm
+    _ ≤ _ := by
+      apply mul_le_mul_of_nonneg_left _ (by positivity)
+      apply le_trans _ (PrimeBands.half_weight j)
+      exact Finset.sum_le_sum_of_subset_of_nonneg (fun p hp => Nat.mem_primesLE.mpr
+        ⟨(Nat.le_of_mem_primesLE hp).trans cap,Nat.prime_of_mem_primesLE hp⟩) (fun _ _ _ => by positivity)
+  apply (div_le_div_of_nonneg_right sum (by linarith)).trans
+  apply (div_le_div_of_nonneg_left (by positivity) (by norm_num : (0:ℝ)<1/16) d).trans_eq
+  ring
+
+/-- In the large-index bands, just one of the two compulsory prime powers
+already pays for the entire tilted Euler product. -/
+private theorem large_band_absorbs {J m u h : ℕ} (lo : 4^J ≤ m) (hi : m ≤ 4^(J+1))
+    (ju : u ≤ J) (jhi : J+1 ≤ 2*(u+1)) (jpos : 2 ≤ J) (hh : 1024*2^h ≤ u) :
+    let δ := (h:ℝ)/(2*((u:ℝ)+1))
+    let s := 1/2-δ
+    (∑ p ∈ Nat.primesLE m,(p:ℝ)^(-s))/(1-(2:ℝ)^(-s)) ≤ s*(Real.sqrt m*Real.log (Real.sqrt m)) := by
+  let δ := (h:ℝ)/(2*((u:ℝ)+1))
+  let s := 1/2-δ
+  have dp : 0≤δ := by dsimp [δ];positivity
+  have hp := (Nat.lt_two_pow_self (n:=h)).le
+  have qtr : δ ≤ 1/4 := by
+    dsimp [δ];rw [div_le_iff₀ (by positivity)]
+    have le : (2:ℝ)*h ≤ (u:ℝ)+1 := by exact_mod_cast (show 2*h ≤ u+1 by omega)
+    linarith
+  have ex : 2*((J+1:ℕ):ℝ)*δ ≤ ((2*h:ℕ):ℝ) := by
+    dsimp [δ];rw [←mul_div_assoc,div_le_iff₀ (by positivity)]
+    have a : ((J+1:ℕ):ℝ) ≤ 2*((u:ℝ)+1) := by exact_mod_cast jhi
+    push_cast at *;nlinarith only [mul_le_mul_of_nonneg_right a (Nat.cast_nonneg (α:=ℝ) h)]
+  have cost := prime_band_cost dp qtr hi ex
+  have hr : 1024*(2:ℝ)^h ≤ J := by exact_mod_cast hh.trans ju
+  have pw : (2:ℝ)^(2*h) ≤ ((J:ℝ)/1024)^2 := by
+    rw [Nat.mul_comm 2 h,pow_mul]
+    exact pow_le_pow_left₀ (by positivity) (by linarith) _
+  have C : 768*(2:ℝ)^(2*h)*2^(J+1)/((J+1:ℕ)+1) ≤ (2:ℝ)^J*(J:ℝ)/8 := by
+    rw [pow_succ]
+    apply (div_le_iff₀ (by positivity)).mpr
+    have eq : 768*(2:ℝ)^(2*h)*(2^J*2) = (1536*(2:ℝ)^(2*h))*2^J := by ring
+    rw [eq]
+    have hc : 1536*(2:ℝ)^(2*h) ≤ (J:ℝ)/8*((J+1:ℕ)+1) := by
+      push_cast
+      nlinarith only [pw,sq_nonneg (J:ℝ),Nat.cast_nonneg (α:=ℝ) J]
+    convert mul_le_mul_of_nonneg_right hc (show 0≤(2:ℝ)^J by positivity) using 1;push_cast;ring
+  have root : (2:ℝ)^J ≤ Real.sqrt m := by
+    apply (Real.le_sqrt (by positivity) (by positivity)).mpr
+    rw [←pow_mul,Nat.mul_comm, pow_mul]
+    exact_mod_cast lo
+  have logroot := Real.log_le_log (show 0<(2:ℝ)^J by positivity) root
+  rw [Real.log_pow] at logroot
+  have half : (1/2:ℝ) ≤ Real.log 2 := by linarith [Real.log_two_gt_d9]
+  have lb : (J:ℝ)/2 ≤ Real.log (Real.sqrt m) := by
+    linarith only [mul_le_mul_of_nonneg_left half (Nat.cast_nonneg (α:=ℝ) J),logroot]
+  have W := mul_le_mul root lb (by positivity) (Real.sqrt_nonneg _)
+  change _ ≤ s*_
+  apply (cost.trans C).trans
+  calc
+    _ = (1/4:ℝ)*((2:ℝ)^J*((J:ℝ)/2)) := by ring
+    _ ≤ (1/4:ℝ)*(Real.sqrt m*Real.log (Real.sqrt m)) := by linarith only [W]
+    _ ≤ _ := mul_le_mul_of_nonneg_right (by dsimp [s];linarith) (le_trans (by positivity) W)
+
+end OMA.KempnerNeighbors
+
+
+namespace OMA.KempnerNeighbors
+open OMA.S_oeis_a099118
+
+private theorem collision_partition {k u h : ℕ} (large : 256 ≤ k)
+    (du : u=Nat.log 2 k/2) (hu : 1024*2^h ≤ u) :
+    let δ := (h:ℝ)/(2*((u:ℝ)+1))
+    let s := 1/2-δ
+    (((Finset.Ico 1 (2^k)).filter (fun n => kempner n=kempner (n+1))).card:ℝ) ≤
+      (1+2*((k:ℝ)^2+1)^2)*(2:ℝ)^((k:ℝ)*s+1536*(k:ℝ)/u) := by
+  classical
+  let δ := (h:ℝ)/(2*((u:ℝ)+1))
+  let s := 1/2-δ
+  let A := (Finset.Ico 1 (2^k)).filter (fun n => kempner n=kempner (n+1))
+  let low := A.filter (fun n => kempner n ≤ 4^u)
+  let I := (Finset.range (k^2+1)).filter (fun m => 4^u < m)
+  let U (m : ℕ) := (Finset.Ico 1 (2^k)).filter (fun n => kempner n=m ∧ kempner (n+1)=m)
+  have four : 4 ≤ u := by have := Nat.one_le_pow h 2 (by decide);omega
+  have up : 0 < (u:ℝ) := by exact_mod_cast (show 0<u by omega)
+  have dp : 0 ≤ δ := by dsimp [δ];positivity
+  have qtr : δ ≤ 1/4 := by
+    dsimp [δ];rw [div_le_iff₀ (by positivity)]
+    have hh := (Nat.lt_two_pow_self (n:=h)).le
+    have le : (2:ℝ)*h ≤ (u:ℝ)+1 := by exact_mod_cast (show 2*h ≤ u+1 by omega)
+    linarith
+  have sp : 0<s := by dsimp [s];linarith
+  have kk : 4^u ≤ k := by
+    rw [show 4=2^2 by decide,←pow_mul]
+    exact (Nat.pow_le_pow_right (by decide) (show 2*u ≤ Nat.log 2 k by omega)).trans
+      (Nat.pow_log_le_self _ (by omega))
+  have uk : u*2^u ≤ k := by
+    apply le_trans _ kk
+    rw [show 4=2*2 by decide,mul_pow]
+    exact Nat.mul_le_mul_right _ (Nat.lt_two_pow_self (n:=u)).le
+  have km : k ≤ 2^(2*(u+1)) := (Nat.lt_pow_succ_log_self (by decide : 1<2) k).le.trans
+    (Nat.pow_le_pow_right (by decide) (by omega))
+  have maxindex : k^2 ≤ 4^(2*(u+1)) := by
+    have a := Nat.pow_le_pow_left km 2
+    rwa [←pow_mul,Nat.mul_comm (2*(u+1)) 2,pow_mul] at a
+  have bounds (n : ℕ) (hn : n ∈ A) : 0<n ∧ n < 2^k := by
+    obtain ⟨p,q⟩ := Finset.mem_Ico.mp (Finset.mem_filter.mp hn).1;omega
+  have cap (n : ℕ) (hn : n∈A) : kempner n ≤ k^2 := by
+    have low := bounds n hn
+    have q := double_log_bound low.1 low.2 large rfl (Finset.mem_filter.mp hn).2.symm
+    rw [←du] at q
+    exact (Nat.le_mul_of_pos_left _ (by positivity : 0<u^2)).trans q
+  have expcost : 768*(2:ℝ)^u ≤ Real.log 2*(1536*(k:ℝ)/u) := by
+    have cmp : (2:ℝ)^u ≤ (k:ℝ)/u := (le_div_iff₀ up).mpr (by
+      rw [mul_comm];exact_mod_cast uk)
+    have l : (1/2:ℝ) ≤ Real.log 2 := by linarith [Real.log_two_gt_d9]
+    calc
+      _ ≤ 768*((k:ℝ)/u) := by linarith only [cmp]
+      _ = (1/2:ℝ)*(1536*(k:ℝ)/u) := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_right l (by positivity)
+  have small : (low.card:ℝ) ≤ (2:ℝ)^((k:ℝ)*s+1536*(k:ℝ)/u) := by
+    have valid (n : ℕ) (hn : n∈low) := bounds n (Finset.mem_filter.mp hn).1
+    have dvd : low ⊆ (4^u).factorial.divisors := by
+      intro n hn
+      exact Nat.mem_divisors.mpr ⟨(least_fact (valid n hn).1).1.trans
+        (Nat.factorial_dvd_factorial (Finset.mem_filter.mp hn).2),Nat.factorial_ne_zero _⟩
+    have turn : 2*(u:ℝ)*δ ≤ (h:ℝ) := by dsimp [δ];rw [←mul_div_assoc,div_le_iff₀ (by positivity)];nlinarith only [Nat.cast_nonneg (α:=ℝ) h]
+    have ec := prime_band_cost dp qtr (le_refl (4^u)) turn
+    have pw : (2:ℝ)^h ≤ u := by exact_mod_cast (show 2^h ≤ u by omega)
+    have le : 768*(2:ℝ)^h*2^u/((u:ℝ)+1) ≤ 768*2^u := by
+      apply (div_le_iff₀ (by positivity)).mpr
+      nlinarith only [mul_le_mul_of_nonneg_right pw (show 0≤(2:ℝ)^u by positivity),show 0≤(2:ℝ)^u by positivity]
+    apply (rankin_primes k (4^u) low (fun n hn => ⟨(valid n hn).1,(valid n hn).2.le⟩) dvd sp).trans
+    rw [Real.rpow_add (by norm_num : (0:ℝ)<2),Real.rpow_def_of_pos (by norm_num : (0:ℝ)<2) (1536*(k:ℝ)/u)]
+    exact mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr (ec.trans (le.trans expcost))) (by positivity)
+  have high (m : ℕ) (mem : m∈I) : ((U m).card:ℝ) ≤ 2*((k:ℝ)^2+1)*(2:ℝ)^((k:ℝ)*s+1536*(k:ℝ)/u) := by
+    obtain ⟨range,gt⟩ := Finset.mem_filter.mp mem
+    have mx := Finset.mem_range.mp range
+    have sixteen : 16 ≤ m := by
+      have := Nat.pow_le_pow_right (by decide : 0<4) (show 2≤u by omega)
+      norm_num only [Nat.reducePow] at this;omega
+    let J := Nat.log 4 (m-1)
+    have jl : 4^J ≤ m-1 := Nat.pow_log_le_self _ (by omega)
+    have ja := Nat.lt_pow_succ_log_self (by decide : 1<4) (m-1)
+    have ju : u ≤ J := Nat.le_log_of_pow_le (by decide) (by omega)
+    have jj : J+1 ≤ 2*(u+1) := Nat.log_lt_of_lt_pow (by omega : m-1≠0)
+      (show m-1 < 4^(2*(u+1)) by omega)
+    have ec := large_band_absorbs (jpos := (by omega : 2≤J)) (jl.trans (Nat.sub_le ..))
+      (show m≤4^(J+1) by dsimp [J];omega) ju jj hu
+    have fix := fixed_index_count (X:=2^k) sixteen sp
+    change ((U m).card:ℝ) ≤ 2*(m+1)*((2^k:ℕ):ℝ)^s*Real.exp _ at fix
+    have ew := Real.exp_le_one_iff.mpr (sub_nonpos.mpr ec)
+    apply fix.trans
+    apply (mul_le_of_le_one_right (by positivity) ew).trans
+    apply mul_le_mul
+    · have bound : (m:ℝ) ≤ (k:ℝ)^2 := by exact_mod_cast (show m ≤ k^2 by omega)
+      linarith only [bound]
+    · push_cast
+      rw [←Real.rpow_natCast_mul (by norm_num : (0:ℝ)≤2)]
+      apply Real.rpow_le_rpow_of_exponent_le (by norm_num)
+      linarith only [show 0 ≤ 1536*(k:ℝ)/u by positivity]
+    · positivity
+    · positivity
+  have cover : A ⊆ low ∪ I.biUnion U := by
+    intro n hn
+    by_cases a : kempner n ≤ 4^u
+    · exact Finset.mem_union_left _ (Finset.mem_filter.mpr ⟨hn,a⟩)
+    · apply Finset.mem_union_right
+      apply Finset.mem_biUnion.mpr
+      exact ⟨kempner n,Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by have := cap n hn;omega),by omega⟩,
+        Finset.mem_filter.mpr ⟨(Finset.mem_filter.mp hn).1,rfl,(Finset.mem_filter.mp hn).2.symm⟩⟩
+  have sum : (A.card:ℝ) ≤ low.card + ∑ m ∈ I, ((U m).card:ℝ) := by
+    exact_mod_cast ((Finset.card_le_card cover).trans ((Finset.card_union_le ..).trans
+      (Nat.add_le_add_left (Finset.card_biUnion_le ..) _)))
+  have cnt : (I.card:ℝ) ≤ (k:ℝ)^2+1 := by
+    exact_mod_cast (Finset.card_filter_le .. |>.trans_eq (Finset.card_range _) : I.card ≤ k^2+1)
+  apply sum.trans
+  apply (add_le_add small (Finset.sum_le_sum high)).trans
+  simp only [Finset.sum_const,nsmul_eq_mul]
+  nlinarith only [mul_le_mul_of_nonneg_right cnt (show 0≤2*((k:ℝ)^2+1)*(2:ℝ)^((k:ℝ)*s+1536*(k:ℝ)/u) by positivity)]
+
+end OMA.KempnerNeighbors
+
+
+namespace OMA.KempnerNeighbors
+open Filter OMA.S_oeis_a099118
+
+private theorem exponent_compensation {k u h : ℝ} (kp : 0 ≤ k) (up : 1 ≤ u) :
+    20*k/u+k*(1/2-h/(2*(u+1)))+1536*k/u ≤
+    k/2-2*(k*(h+10)/(4*(u+1))-3072*k/u) := by
+  have pos : 0 < u := by linarith
+  field_simp
+  nlinarith [mul_nonneg kp pos.le]
+
+/-- The compulsory prime power doubles the saving in the binary exponent. -/
+theorem critical_dyadic {k : ℕ} (large : 256 ≤ k) (big : 1024 ≤ Nat.log 2 k/2) :
+    let u := Nat.log 2 k/2
+    let H := Nat.log 2 u
+    (((Finset.Ico 1 (2^k)).filter (fun n => kempner n=kempner (n+1))).card:ℝ) ≤
+      (2:ℝ)^((k:ℝ)/2-2*((k:ℝ)*H/(4*((u:ℝ)+1))-3072*(k:ℝ)/u)) := by
+  let u := Nat.log 2 k/2
+  let H := Nat.log 2 u
+  let h := H-10
+  have ten : 10 ≤ H := Nat.le_log_of_pow_le (by decide : 1<2) big
+  have eq : h+10=H := by dsimp [h];omega
+  have eu : 1024*2^h ≤ u := by
+    rw [Nat.mul_comm,show 1024=2^10 by decide,←pow_add,eq]
+    exact Nat.pow_log_le_self _ (by change 1024≤u at big;omega)
+  have up : 0 < (u:ℝ) := by exact_mod_cast (show 0<u by change 1024≤u at big;omega)
+  let q := 2*(u+1)
+  have kb : k ≤ 2^q := (Nat.lt_pow_succ_log_self (by decide : 1<2) k).le.trans
+    (Nat.pow_le_pow_right (by decide) (by dsimp [q,u];omega))
+  have uk : u^2 ≤ k := by
+    have a := Nat.pow_le_pow_left (Nat.lt_two_pow_self (n:=u)).le 2
+    rw [←pow_mul,Nat.mul_comm u 2] at a
+    exact a.trans ((Nat.pow_le_pow_right (by decide : 0<2) (show 2*u≤Nat.log 2 k by dsimp [u];omega)).trans
+      (Nat.pow_log_le_self _ (by omega)))
+  have poly : 1+2*((k:ℝ)^2+1)^2 ≤ (2:ℝ)^(20*(k:ℝ)/u) := by
+    have sq : (1:ℝ) ≤ (k:ℝ)^2 := by exact_mod_cast (Nat.one_le_pow 2 k (by omega))
+    have squ := pow_le_pow_left₀ (by positivity : 0≤(k:ℝ)^2+1) (by linarith : (k:ℝ)^2+1 ≤ 2*(k:ℝ)^2) 2
+    have kr : (k:ℝ)≤(2:ℝ)^q := by exact_mod_cast kb
+    have small : q*4+4 ≤ 20*u := by dsimp [q];change 1024≤u at big;omega
+    have ex : ((q*4+4:ℕ):ℝ) ≤ 20*(k:ℝ)/u := by
+      apply (le_div_iff₀ up).mpr
+      exact_mod_cast (show (q*4+4)*u ≤ 20*k from
+        (Nat.mul_le_mul_right u small).trans (by rw [Nat.mul_assoc,←pow_two];exact Nat.mul_le_mul_left 20 uk))
+    calc
+      _ ≤ 16*(k:ℝ)^4 := by nlinarith only [squ,sq,pow_le_pow_left₀ (by norm_num : (0:ℝ)≤1) sq 2]
+      _ ≤ 16*((2:ℝ)^q)^4 := by linarith only [pow_le_pow_left₀ (by positivity : (0:ℝ)≤k) kr 4]
+      _ = (2:ℝ)^((q*4+4 : ℕ):ℝ) := by rw [Real.rpow_natCast,pow_add,pow_mul (2:ℝ) q 4];norm_num;ring
+      _ ≤ _ := Real.rpow_le_rpow_of_exponent_le (by norm_num) ex
+  have B := collision_partition (k:=k) (u:=u) (h:=h) large rfl eu
+  apply B.trans
+  apply (mul_le_mul_of_nonneg_right poly (by positivity)).trans
+  rw [←Real.rpow_add (by norm_num : (0:ℝ)<2)]
+  apply Real.rpow_le_rpow_of_exponent_le (by norm_num)
+  change _ ≤ (k:ℝ)/2-2*((k:ℝ)*H/(4*((u:ℝ)+1))-3072*(k:ℝ)/u)
+  rw [←eq,Nat.cast_add]
+  convert exponent_compensation (k:= (k:ℝ)) (u:= (u:ℝ)) (h:= (h:ℝ)) (by positivity)
+    (by exact_mod_cast (show 1≤u by change 1024≤u at big;omega)) using 1 <;> push_cast <;> ring
+
+/-- The improved uniform bound at all cutoffs, in natural logarithms. -/
+theorem compulsory_prime_sparsity :
+    ∀ᶠ N : ℕ in atTop,
+      let L := Real.log N
+      let l := Real.log L
+      (((Finset.Ico 1 N).filter (fun n => kempner n=kempner (n+1))).card:ℝ) *
+        Real.exp (L*Real.log l/l-50000*L/l) ≤ Real.sqrt (2*(N:ℝ)) := by
+  have levels (T : ℕ) : ∀ᶠ N : ℕ in atTop, T ≤ Nat.log 2 (Nat.log 2 N+1)/2 := by
+    filter_upwards [eventually_ge_atTop (2^(2^(2*T)))] with N big
+    have lb := Nat.le_log_of_pow_le (by decide : 1<2) big
+    have kb : 2^(2*T) ≤ Nat.log 2 N+1 := by omega
+    have ub := Nat.le_log_of_pow_le (by decide : 1<2) kb
+    omega
+  filter_upwards [natural_saving_comparison,levels 1024,eventually_ge_atTop (2^256)] with N cmp level big
+  let k := Nat.log 2 N+1
+  let u := Nat.log 2 k/2
+  let H := Nat.log 2 u
+  let E := (k:ℝ)*H/(4*((u:ℝ)+1))-3072*(k:ℝ)/u
+  let L := Real.log N
+  let l := Real.log L
+  have lb := Nat.le_log_of_pow_le (by decide : 1<2) big
+  have large : 256 ≤ k := by dsimp [k];omega
+  have B := critical_dyadic large level
+  have pass := cutoff_transfer N (2*E) B
+  apply le_trans _ pass
+  apply mul_le_mul_of_nonneg_left _ (by positivity)
+  rw [Real.rpow_def_of_pos (by norm_num : (0:ℝ)<2)]
+  apply Real.exp_le_exp.mpr
+  change L*Real.log l/(2*l)-25000*L/l ≤ Real.log 2*E at cmp
+  change L*Real.log l/l-50000*L/l ≤ Real.log 2*(2*E)
+  linarith only [cmp,show L*Real.log l/l-50000*L/l=2*(L*Real.log l/(2*l)-25000*L/l) by ring,
+    show Real.log 2*(2*E)=2*(Real.log 2*E) by ring]
 
 end OMA.KempnerNeighbors
 
