@@ -144,14 +144,10 @@ private lemma c4_free_card_le_linear (X Y : Finset ℕ) (E : Finset (ℕ × ℕ)
   let N : ℕ → Finset ℕ := fun y => X.filter (fun x => (x, y) ∈ E)
   have haux : ∀ d : ℕ, d ≤ 1 + (d * d - d) := by
     intro d
-    cases d with
-    | zero => simp
-    | succ k =>
-      cases k with
-      | zero => simp
-      | succ m =>
-        have h : 2 * (m + 2) ≤ (m + 2) * (m + 2) := by nlinarith
-        omega
+    by_cases hd : d ≤ 1
+    · omega
+    · have h : 2 * d ≤ d * d := Nat.mul_le_mul_right d (by omega)
+      omega
   rw [hsum]
   calc
     ∑ y ∈ Y, (N y).card
