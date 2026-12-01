@@ -33,7 +33,8 @@ positive integer d there is a constant C(p,d) with E^d ≤ C(p,d)(N+2).
 A triple missing p has no prime factor as large as p. Varying the exponents
 of fresh primes in an admissible competitor bounds its greedy third term.
 Counting the possible exponent vectors for that third term gives the
-estimate. Pairwise coprimality then converts the estimate into the limit.
+estimate. More sharply, E is bounded by a constant times (log N · log log N)
+raised to the number of primes strictly less than p. Pairwise coprimality then converts the estimate into the limit.
 
 -/
 
@@ -625,10 +626,108 @@ private theorem smooth_digits {p T N b : ℕ}
       rw [zz i,zz j]
   simpa using Fintype.card_le_of_injective g gi
 
+/-- A quadratic upper bound for the prime with zero-based index k. -/
+private theorem prime_index_quadratic (k : ℕ) : Nat.nth Nat.Prime k ≤ (16*(k+1))^2 := by
+  let m := (16*(k+1))^2
+  have cm : (m:ℝ) = (16*((k:ℝ)+1))^2 := by dsimp [m];push_cast;rfl
+  have mp : (1:ℝ) < m := by rw [cm];nlinarith [sq_nonneg (k:ℝ),Nat.cast_nonneg (α := ℝ) k]
+  have base : (0:ℝ)<16*((k:ℝ)+1) := by positivity
+  have lg : Real.log (m:ℝ) ≤ 32*((k:ℝ)+1) := by
+    rw [cm,Real.log_pow]
+    norm_num
+    linarith [Real.log_le_sub_one_of_pos base]
+  have lg' : Real.log ((m:ℝ)+1) ≤ 1+32*((k:ℝ)+1) := by
+    have le := Real.log_le_log (by positivity : 0 < (m:ℝ)+1) (by linarith : (m:ℝ)+1 ≤ 2*m)
+    rw [Real.log_mul (by norm_num) (by linarith : (m:ℝ)≠0)] at le
+    linarith [Real.log_two_lt_d9]
+  have cnt : (k:ℝ) < Nat.primeCounting m := by
+    refine lt_of_lt_of_le ?_ (Chebyshev.pi_ge m)
+    apply (lt_div_iff₀ (Real.log_pos mp)).mpr
+    have lo : (1/2:ℝ) < Real.log 2 := by linarith [Real.log_two_gt_d9]
+    have big := mul_lt_mul_of_pos_left lo (lt_trans zero_lt_one mp)
+    have small := mul_le_mul_of_nonneg_left lg (show 0 ≤ (k:ℝ) by positivity)
+    have half : (k:ℝ)*(32*(k+1)) + (1+32*(k+1)) ≤ (m:ℝ)/2 := by
+      rw [cm];nlinarith [sq_nonneg (k:ℝ),Nat.cast_nonneg (α := ℝ) k]
+    linarith
+  have bound : k < Nat.count Nat.Prime (m+1) := by exact_mod_cast cnt
+  exact Nat.le_of_lt_succ (Nat.nth_lt_of_lt_count bound)
+
+private theorem bounded_smooth_card {N p T : ℕ}
+    (x : Fin N → ℕ) (inj : Function.Injective x) (S : Finset (Fin N))
+    (pos : ∀ i ∈ S, 0 < x i) (small : ∀ i ∈ S, x i ≤ 2^T)
+    (smooth : ∀ i ∈ S, ∀ q ∈ (x i).primeFactors, q<p) :
+    S.card ≤ (T+1)^Nat.primeCounting' p := by
+  classical
+  let P := Nat.primesLE (p-1)
+  have card : P.card = Nat.primeCounting' p := by
+    dsimp [P]
+    rw [Nat.primesLE_card_eq_primeCounting,Nat.primeCounting_sub_one]
+  have digits (i : S) (q : ℕ) (prime : q.Prime) : (x i.val).factorization q < T+1 := by
+    have bound : 2^((x i.val).factorization q) ≤ 2^T :=
+      (Nat.pow_le_pow_left prime.two_le _).trans ((Nat.le_of_dvd (pos _ i.property)
+        (Nat.ordProj_dvd (x i.val) q)).trans (small _ i.property))
+    exact Nat.lt_succ_of_le ((Nat.pow_le_pow_iff_right (by decide : 1<2)).mp bound)
+  let f (i : S) (q : P) : Fin (T+1) := ⟨(x i.val).factorization q.val,
+    digits i q.val (Nat.prime_of_mem_primesLE q.property)⟩
+  have fi : Function.Injective f := by
+    intro i j eq
+    apply Subtype.ext
+    apply inj
+    apply Nat.factorization_inj (pos _ i.property).ne' (pos _ j.property).ne'
+    ext q
+    by_cases h : q ∈ P
+    · exact congrArg Fin.val (congrFun eq ⟨q,h⟩)
+    · have zz (u : S) : (x u.val).factorization q = 0 := by
+        apply Finsupp.notMem_support_iff.mp
+        rw [Nat.support_factorization]
+        intro hq
+        have lt := smooth u.val u.property q hq
+        exact h (Nat.mem_primesLE.mpr ⟨by omega,Nat.prime_of_mem_primeFactors hq⟩)
+      rw [zz i,zz j]
+  simpa [card] using Fintype.card_le_of_injective f fi
+
+private theorem marker_budget (p D : ℕ) :
+    let k := p+D
+    let Q := Nat.nth Nat.Prime k
+    let r := fun i : Fin D => Nat.nth Nat.Prime (p+i.val)
+    let L := 2*(k+1)*(Nat.log 2 (16*(k+1))+1)
+    primorial Q + (∏ i, r i) + 1 ≤ 2^(L+2) := by
+  classical
+  dsimp only
+  let k := p+D
+  let Q := Nat.nth Nat.Prime k
+  let n := 16*(k+1)
+  let l := Nat.log 2 n + 1
+  let L := 2*(k+1)*l
+  let r (i : Fin D) := Nat.nth Nat.Prime (p+i.val)
+  change primorial Q + (∏ i,r i) + 1 ≤ 2^(L+2)
+  have qlo : 1 ≤ Q := (Nat.prime_nth_prime k).one_le
+  have qhi : Q ≤ (2^l)^2 := (prime_index_quadratic k).trans
+    (Nat.pow_le_pow_left (Nat.lt_pow_succ_log_self (by decide : 1<2) n).le 2)
+  have card : (Nat.primesLE Q).card = k+1 := by
+    rw [Nat.primesLE_card_eq_primeCounting]
+    exact Nat.count_nth_succ_of_infinite Nat.infinite_setOfPred_prime k
+  have pp : primorial Q ≤ Q^(k+1) := by
+    rw [primorial_eq_prod_primesLE,← card,← Finset.prod_const]
+    exact Finset.prod_le_prod' fun i hi => (Nat.mem_primesLE.mp hi).1
+  have rr : (∏ i,r i) ≤ Q^(k+1) := calc
+    _ ≤ ∏ _ : Fin D,Q := Finset.prod_le_prod' fun i _ =>
+      (Nat.nth_strictMono Nat.infinite_setOfPred_prime).monotone (by dsimp [k];omega : p+i.val ≤ k)
+    _ = Q^D := by simp
+    _ ≤ _ := Nat.pow_le_pow_right (by omega) (by dsimp [k];omega)
+  have top : Q^(k+1) ≤ 2^L := calc
+    _ ≤ ((2^l)^2)^(k+1) := Nat.pow_le_pow_left qhi _
+    _ = _ := by rw [← pow_mul,← pow_mul];dsimp [L];congr 1;ring
+  have one : 1 ≤ 2^L := Nat.one_le_pow _ _ (by decide)
+  rw [pow_add]
+  norm_num
+  omega
+
 /-- Before a triple can omit p, the greedy rule has passed over a family of admissible
 competitors having arbitrarily many independent prime exponents. -/
 private theorem missed_triple_bound (p D : ℕ) (hp : p.Prime) :
-    ∃ B : ℕ, 1 ≤ B ∧ ∀ n t : ℕ, n+2 < t^D →
+    ∃ B : ℕ, 1 ≤ B ∧ B ≤ 2^(2*(p+D+1)*(Nat.log 2 (16*(p+D+1))+1)+2) ∧
+    ∀ n t : ℕ, n+2 < t^D →
       ¬p ∣ OMA.S_oeis_a374916.a (n+1)*OMA.S_oeis_a374916.a ((n+1)+1)*OMA.S_oeis_a374916.a ((n+2)+1) →
       OMA.S_oeis_a374916.a ((n+2)+1) ≤ B^(t+1) ∧ ∀ q ∈ (OMA.S_oeis_a374916.a ((n+2)+1)).primeFactors, q<p := by
   let eligible : List ℕ → ℕ → Prop := fun (l : List ℕ) (k : ℕ) => 0<k ∧ k∉l ∧ k.Coprime (l.getD 0 0) ∧ k.Coprime (l.getD 1 0) ∧ IsPrimorial (rad (l.getD 1 0*l.getD 0 0*k))
@@ -645,7 +744,7 @@ private theorem missed_triple_bound (p D : ℕ) (hp : p.Prime) :
   have lr (i) : p < r i := by dsimp [r];have := Nat.add_two_le_nth_prime (p+i.val);omega
   have rq (i) : r i ≤ Q := (Nat.nth_strictMono Nat.infinite_setOfPred_prime).monotone (by omega : p+i.val ≤ p+D)
   have pq : p ≤ Q := by dsimp [Q];have := Nat.add_two_le_nth_prime (p+D);omega
-  refine ⟨B,by dsimp [B];omega,?_⟩
+  refine ⟨B,by dsimp [B];omega,marker_budget p D,?_⟩
   intro n t nt miss
   let x := OMA.S_oeis_a374916.a ((n+1)+1)
   let y := OMA.S_oeis_a374916.a (n+1)
@@ -702,7 +801,7 @@ theorem exceptional_triples_all_powers (p d : ℕ) (hp : p.Prime) (hd : 0 < d) :
   classical
   let D := p*d
   have dp : 0 < D := Nat.mul_pos hp.pos hd
-  obtain ⟨B,_,control⟩ := missed_triple_bound p D hp
+  obtain ⟨B,_,_,control⟩ := missed_triple_bound p D hp
   refine ⟨(3*B+1)^D,?_⟩
   intro N
   have ex : ∃ t : ℕ, N+2 < t^D :=
@@ -731,6 +830,36 @@ theorem exceptional_triples_all_powers (p d : ℕ) (hp : p.Prime) (hd : 0 < d) :
     _ ≤ ((3*B+1)*(t-1))^D := Nat.pow_le_pow_left base D
     _ = (3*B+1)^D*(t-1)^D := mul_pow _ _ _
     _ ≤ _ := Nat.mul_le_mul_left _ low
+  simpa only [S,Finset.card_filter,Nat.card_eq_fintype_card,Fintype.card_subtype] using bnd
+
+/-- A bound in terms of two binary logarithms. For fixed p its order is at
+most (log N · log log N) raised to the number of primes strictly below p. -/
+theorem exceptional_triples_logarithmic (p N : ℕ) (hp : p.Prime) :
+    let D := Nat.log 2 (N+2)+1
+    let k := p+D
+    let L := 2*(k+1)*(Nat.log 2 (16*(k+1))+1)
+    Nat.card {i : Fin N // ¬p ∣ a (i.val+1)*a (i.val+2)*a (i.val+3)} ≤
+      (3*(L+2)+1)^Nat.primeCounting' p := by
+  classical
+  dsimp only
+  let D := Nat.log 2 (N+2)+1
+  let k := p+D
+  let L := 2*(k+1)*(Nat.log 2 (16*(k+1))+1)
+  let S := Finset.univ.filter (fun i : Fin N => ¬p ∣ a (i.val+1)*a (i.val+2)*a (i.val+3))
+  obtain ⟨B,_,budget,control⟩ := missed_triple_bound p D hp
+  have hB : B ≤ 2^(L+2) := budget
+  have high : N+2 < 2^D := Nat.lt_pow_succ_log_self (by decide) _
+  have result (i : Fin N) (hi : i ∈ S) := control i.val 2
+    (by have := i.isLt;omega) (Finset.mem_filter.mp hi).2
+  have inj (i j : Fin N) (h : a (i.val+3)=a (j.val+3)) : i=j := Fin.ext (by
+    have e : i.val+2=j.val+2 := @stream_injective (i.val+2) (j.val+2) h
+    omega)
+  have top (i : Fin N) (h : i ∈ S) : a (i.val+3) ≤ 2^(3*(L+2)) := calc
+    _ ≤ B^3 := (result i h).1
+    _ ≤ (2^(L+2))^3 := Nat.pow_le_pow_left hB 3
+    _ = _ := by rw [←pow_mul,Nat.mul_comm]
+  have bnd := bounded_smooth_card (p := p) (fun i : Fin N => a (i.val+3)) (fun _ _ e => inj _ _ e) S
+    (fun i _ => (consecutive_positive (i.val+1)).2) top (fun i h => (result i h).2)
   simpa only [S,Finset.card_filter,Nat.card_eq_fintype_card,Fintype.card_subtype] using bnd
 
 private theorem block_tally (p : ℕ) (hp : p.Prime) (h : ℕ) :
@@ -786,6 +915,60 @@ theorem prime_count_discrepancy (p N : ℕ) (hp : p.Prime) :
   change |3*(Nat.count P N : ℤ)-N| ≤ 3*(Nat.card T : ℤ)+6
   apply abs_le.mpr
   constructor <;> omega
+
+/-- If any prime up to p changes its divisibility pattern after three positions,
+at least one of the two overlapping triples misses p. Thus the same exceptional
+triples control all the primes up to the cutoff simultaneously. -/
+private theorem phase_change_requires_gap (n p q : ℕ) (hp : p.Prime) (hq : q.Prime) (qp : q ≤ p)
+    (changePhase : ¬(q ∣ a (n+1) ↔ q ∣ a (n+4))) :
+    ¬p ∣ a (n+1)*a (n+2)*a (n+3) ∨ ¬p ∣ a (n+2)*a (n+3)*a (n+4) := by
+  by_contra! both
+  have lower (j : ℕ) (h : p ∣ a (j+1)*a (j+2)*a (j+3)) :
+      q ∣ a (j+1)*a (j+2)*a (j+3) := by
+    by_contra miss
+    have pos := Nat.mul_pos (Nat.mul_pos (consecutive_positive j).1 (consecutive_positive j).2)
+      (consecutive_positive (j+1)).2
+    have small := support_of_absence pos hq (triple j).2.2 miss p (hp.mem_primeFactors h pos.ne')
+    omega
+  have left := lower n both.1
+  have right := lower (n+1) both.2
+  have c₀₁ (u : q ∣ a (n+1)) (v : q ∣ a (n+2)) : False :=
+    Nat.not_coprime_of_dvd_of_dvd hq.one_lt u v (apart n)
+  have c₀₂ (u : q ∣ a (n+1)) (v : q ∣ a (n+3)) : False :=
+    Nat.not_coprime_of_dvd_of_dvd hq.one_lt v u (triple n).1
+  have c₁₃ (u : q ∣ a (n+4)) (v : q ∣ a (n+2)) : False :=
+    Nat.not_coprime_of_dvd_of_dvd hq.one_lt u v (triple (n+1)).1
+  have c₂₃ (u : q ∣ a (n+4)) (v : q ∣ a (n+3)) : False :=
+    Nat.not_coprime_of_dvd_of_dvd hq.one_lt u v (triple (n+1)).2.1
+  change q ∣ a (n+2)*a (n+3)*a (n+4) at right
+  simp only [hq.dvd_mul] at left right
+  tauto
+
+/-- Counts every index at which *any* of the primes up to p breaks its
+three-step repetition. There are at most two such indices per missed triple. -/
+theorem simultaneous_three_step_defects (p N : ℕ) (hp : p.Prime) :
+    Nat.card {i : Fin N // ∃ q : ℕ, q.Prime ∧ q ≤ p ∧ ¬(q ∣ a (i.val+1) ↔ q ∣ a (i.val+4))} ≤
+      2*Nat.card {j : Fin (N+1) // ¬p ∣ a (j.val+1)*a (j.val+2)*a (j.val+3)} := by
+  classical
+  let S := {i : Fin N // ∃ q : ℕ, q.Prime ∧ q ≤ p ∧ ¬(q ∣ a (i.val+1) ↔ q ∣ a (i.val+4))}
+  let miss (i : ℕ) := ¬p ∣ a (i+1)*a (i+2)*a (i+3)
+  let T := {j : Fin (N+1) // miss j.val}
+  have gap (i : S) : miss i.val.val ∨ miss (i.val.val+1) := by
+    obtain ⟨q,hq,le,h⟩ := i.property
+    exact phase_change_requires_gap _ _ _ hp hq le h
+  let f (i : S) : Bool × T := if h : miss i.val.val
+    then (true,⟨⟨i.val.val,by have := i.val.isLt;omega⟩,h⟩)
+    else (false,⟨⟨i.val.val+1,by have := i.val.isLt;omega⟩,(gap i).resolve_left h⟩)
+  have inj : Function.Injective f := by
+    intro i j eq
+    apply Subtype.ext
+    apply Fin.ext
+    have tag := congrArg Prod.fst eq
+    have ix := congrArg (fun z : Bool × T => z.2.val.val) eq
+    by_cases u : miss i.val.val <;> by_cases v : miss j.val.val <;>
+      simp [f,u,v] at tag ix <;> omega
+  change Nat.card S ≤ 2*Nat.card T
+  simpa only [Nat.card_prod,Nat.card_eq_fintype_card (α := Bool),Fintype.card_bool] using Nat.card_le_card_of_injective f inj
 
 open Filter Topology in
 /-- Every fixed prime divides a set of terms of natural density one third. -/
