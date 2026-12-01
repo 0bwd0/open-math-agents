@@ -4,7 +4,7 @@ import OMAReductions.R_WrittenOnTheWallII_GraphConjecture133_conjecture133_R1_H1
 # Short cycles and induced paths in the radius-at-least-three case of Conjecture 133
 
 Write p for the maximum number of vertices in an induced path, r for the
-radius, and g for the girth. In the step isolated by @vjdad4m in PR #77555,
+radius, and g for the girth. In the step isolated in PR #77555,
 a counterexample would require average degree greater than p−r.
 
 For g≥6 and p≥7 we prove that average degree is at most p−3. A longest induced
