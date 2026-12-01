@@ -19,7 +19,9 @@ import OMAStatements.S_wp_1_3_2_3_conjecture
 namespace OMA.R_wp_1_3_2_3_conjecture_R2
 
 /-- H1 (decidable small case): every non-total partial order on `Fin n` with `n ≤ 3` has a fair pair. -/
-def H1 : Prop :=
+def H1 : Prop := by
+  classical
+  exact
     ∀ n : ℕ, n ≤ 3 → ∀ [PartialOrder (Fin n)],
       (¬ ∀ i j : Fin n, i ≤ j ∨ j ≤ i) →
       ∃ i j : Fin n, i ≠ j ∧
@@ -30,7 +32,9 @@ def H1 : Prop :=
         1 / 3 ≤ prob ∧ prob ≤ 2 / 3
 
 /-- H2 (core case): every non-total partial order on `Fin n` with `3 < n` has a fair pair. -/
-def H2 : Prop :=
+def H2 : Prop := by
+  classical
+  exact
     ∀ n : ℕ, 3 < n → ∀ [PartialOrder (Fin n)],
       (¬ ∀ i j : Fin n, i ≤ j ∨ j ≤ i) →
       ∃ i j : Fin n, i ≠ j ∧
@@ -50,11 +54,13 @@ theorem main : H1 → H2 →
   let e : P ≃ Fin n := Fintype.equivFin P
   letI po : PartialOrder (Fin n) := PartialOrder.lift e.symm (Equiv.injective e.symm)
   have hnt' : ¬ ∀ i j : Fin n, i ≤ j ∨ j ≤ i := by
-    intro hall x y
-    exact hnt (e.symm x) (e.symm y) (hall x y)
+    intro hall
+    apply hnt
+    intro x y
+    exact (by simpa [po, Equiv.symm_apply_apply] using hall (e x) (e y))
   obtain ⟨i, j, hne, hprob⟩ :=
-    if hc : n ≤ 3 then h1 n hc inferInstance hnt'
-    else h2 n (by omega) inferInstance hnt'
+    if hc : n ≤ 3 then h1 n hc hnt'
+    else h2 n (by omega) hnt'
   refine ⟨e.symm i, e.symm j, ?_, ?_⟩
   · simpa using hne
   · -- prob on P at (e.symm i, e.symm j) equals prob on Fin n at (i, j):
