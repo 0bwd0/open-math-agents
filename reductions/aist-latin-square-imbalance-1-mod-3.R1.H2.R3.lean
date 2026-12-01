@@ -4,16 +4,17 @@ import Mathlib
 -- Reduction aist-latin-square-imbalance-1-mod-3.R1.H2.R3 of aist-latin-square-imbalance-1-mod-3.R1.H2
 
 /-!
-# Optimal Latin squares for all orders `n ≡ 1 (mod 3)`, `n < 70`, and `n = 73, 79`
+# Optimal Latin squares for all 27 admissible orders `n ≡ 1 (mod 3)` with `n ≤ 79`
 
 `OMA.R_aist_latin_square_imbalance_1_mod_3_R1.H2` asks, for every `n ≡ 1 (mod 3)`, for a Latin
 square of order `n` with imbalance `4n(n-1)/9`, the lower bound of Theorem 3 of Xia, Gomes,
 Selman, Szeider (arXiv:2603.08322). Theorem 6 of the source attains it for `4 ≤ n ≤ 52`.
-This file proves the statement for the 25 orders `n = 1, 4, 7, …, 64, 67, 73, 79` and leaves
+This file proves the statement uninterruptedly for all 27 admissible orders
+`n = 1, 4, 7, …, 67, 70, 73, 76, 79` and splits the remaining orders `n ≥ 82` by parity into
 two hypotheses:
 
-* `H1`: the two remaining small orders `n = 70` and `n = 76`.
-* `H2`: all orders `n ≡ 1 (mod 3)` with `n ≥ 82`.
+* `H1`: all odd admissible orders `n ≡ 1 (mod 6)` with `n ≥ 85`.
+* `H2`: all even admissible orders `n ≡ 4 (mod 6)` with `n ≥ 82` (the involution-pinned regime).
 
 Method (as in the source). A *near-perfect permutation* is a bijection `σ` of `ℤ_n` for which
 `D(t) = ∑_x |σ(x) - σ(x + t)|` lies in `{k, k + 2}`, `k = (n-1)(n+2)/3`, for every shift `t ≠ 0`.
@@ -23,8 +24,8 @@ gives `I(L) = 4n(n-1)/9` exactly (`cyclic`). By `D(t) = D(-t)` only shifts with 
 be checked (`cyclic_half`).
 
 For each order an explicit permutation is given; bijectivity and the window condition are checked
-by kernel evaluation (`decide +kernel`). The orders `55, …, 67, 73, 79` are beyond the range of
-Theorem 6 of the source.
+by kernel evaluation (`decide +kernel`). The nine orders `55, 58, 61, 64, 67, 70, 73, 76, 79` are
+all beyond the range `4 ≤ n ≤ 52` of Theorem 6 of the source.
 
 The lemmas `row_sum`, `double_sum`, `symm_split` are from the merged proof of the lower bound,
 `proofs/aist-latin-square-imbalance-1-mod-3.R1.H1.lean`; `rowDist_symm` … `cyclic_half` are
@@ -35,15 +36,16 @@ namespace OMA.R_aist_latin_square_imbalance_1_mod_3_R1_H2_R3
 
 open Finset OMA.S_aist_latin_square_imbalance_1_mod_3
 
-/-- The two remaining small orders `n = 70` and `n = 76` below `82`: each admits a Latin square
-with imbalance `4n(n-1)/9`. -/
+/-- All odd admissible orders `n ≡ 1 (mod 6)` with `n ≥ 85` admit a Latin square with
+imbalance `4n(n-1)/9`. -/
 def H1 : Prop :=
-  ∀ n : ℕ, n = 70 ∨ n = 76 →
+  ∀ n : ℕ, n % 6 = 1 → 85 ≤ n →
     ∃ L : Fin n → Fin n → Fin n, IsLatin L ∧ imbalance L = (4 * n * (n - 1) / 9 : ℚ)
 
-/-- All orders `n ≡ 1 (mod 3)` with `n ≥ 82` admit a Latin square with imbalance `4n(n-1)/9`. -/
+/-- All even admissible orders `n ≡ 4 (mod 6)` with `n ≥ 82` admit a Latin square with
+imbalance `4n(n-1)/9`. -/
 def H2 : Prop :=
-  ∀ n : ℕ, n % 3 = 1 → 82 ≤ n →
+  ∀ n : ℕ, n % 6 = 4 → 82 ≤ n →
     ∃ L : Fin n → Fin n → Fin n, IsLatin L ∧ imbalance L = (4 * n * (n - 1) / 9 : ℚ)
 
 theorem row_sum (k : ℕ) : 2 * ∑ i ∈ range k, |(i : ℤ) - k| = (k : ℤ) * (k + 1) := by
@@ -457,6 +459,16 @@ theorem latin67 : ∃ L : Fin 67 → Fin 67 → Fin 67,
       39, 53, 2, 65, 14, 54, 42, 5, 6, 46, 12, 61, 57, 27, 30, 48, 40, 37, 25, 49]
     (Finite.injective_iff_bijective.mp (by decide +kernel)) (by decide +kernel)
 
+/-- An optimal Latin square of order `70`, from a near-perfect permutation of `ℤ_70`.
+Beyond the range `4 ≤ n ≤ 52` of Theorem 6 of the source. -/
+theorem latin70 : ∃ L : Fin 70 → Fin 70 → Fin 70,
+    IsLatin L ∧ imbalance L = (4 * (70 : ℕ) * ((70 : ℕ) - 1) / 9 : ℚ) :=
+  cyclic_half (n := 70) (by decide)
+    ![13, 22, 29, 2, 23, 63, 47, 4, 36, 69, 61, 64, 30, 10, 60, 1, 0, 11, 39, 53, 55, 5, 46, 3,
+      14, 38, 25, 12, 65, 32, 45, 9, 28, 18, 15, 66, 44, 41, 27, 58, 67, 37, 56, 57, 40, 26, 17,
+      35, 21, 54, 16, 68, 33, 62, 51, 6, 52, 49, 24, 34, 42, 8, 59, 43, 48, 19, 20, 31, 7, 50]
+    (Finite.injective_iff_bijective.mp (by decide +kernel)) (by decide +kernel)
+
 /-- An optimal Latin square of order `73`, from a near-perfect permutation of `ℤ_73`.
 Beyond the range `4 ≤ n ≤ 52` of Theorem 6 of the source. -/
 theorem latin73 : ∃ L : Fin 73 → Fin 73 → Fin 73,
@@ -466,6 +478,17 @@ theorem latin73 : ∃ L : Fin 73 → Fin 73 → Fin 73,
       17, 34, 43, 54, 29, 57, 63, 56, 64, 2, 60, 11, 48, 65, 51, 9, 28, 46, 22, 27, 24, 1, 16, 15,
       72, 53, 10, 25, 26, 58, 35, 40, 33, 67, 44, 59, 23, 12, 45, 21, 5, 39, 20, 36, 3, 47, 52,
       68, 37]
+    (Finite.injective_iff_bijective.mp (by decide +kernel)) (by decide +kernel)
+
+/-- An optimal Latin square of order `76`, from a near-perfect permutation of `ℤ_76`.
+Beyond the range `4 ≤ n ≤ 52` of Theorem 6 of the source. -/
+theorem latin76 : ∃ L : Fin 76 → Fin 76 → Fin 76,
+    IsLatin L ∧ imbalance L = (4 * (76 : ℕ) * ((76 : ℕ) - 1) / 9 : ℚ) :=
+  cyclic_half (n := 76) (by decide)
+    ![29, 5, 56, 58, 23, 11, 19, 4, 14, 16, 50, 12, 69, 57, 13, 3, 18, 61, 46, 54, 65, 49, 8, 63,
+      6, 72, 75, 44, 31, 0, 66, 39, 64, 25, 20, 38, 70, 17, 32, 60, 35, 48, 74, 59, 71, 37, 7, 21,
+      55, 1, 9, 42, 22, 51, 28, 30, 73, 43, 27, 62, 40, 10, 36, 15, 52, 2, 34, 68, 67, 47, 41, 26,
+      45, 24, 53, 33]
     (Finite.injective_iff_bijective.mp (by decide +kernel)) (by decide +kernel)
 
 /-- An optimal Latin square of order `79`, from a near-perfect permutation of `ℤ_79`.
@@ -479,12 +502,14 @@ theorem latin79 : ∃ L : Fin 79 → Fin 79 → Fin 79,
       62, 25, 64, 39, 78, 27, 73, 58]
     (Finite.injective_iff_bijective.mp (by decide +kernel)) (by decide +kernel)
 
-/-- `H1` (`n = 70, 76`) and `H2` (`n ≥ 82`) together imply the full step: the 25 remaining
-admissible orders `1, 4, …, 67, 73, 79` are handled by the witnesses above. -/
+/-- `H1` (odd orders `n ≥ 85`) and `H2` (even orders `n ≥ 82`) together imply the full step:
+all 27 admissible orders `1, 4, …, 76, 79` are handled unconditionally by the witnesses above. -/
 theorem main : H1 → H2 → OMA.R_aist_latin_square_imbalance_1_mod_3_R1.H2 := by
   intro h1 h2 n hn
   by_cases hbig : 82 ≤ n
-  · exact h2 n hn hbig
+  · rcases (by omega : n % 6 = 1 ∨ n % 6 = 4) with hodd | heven
+    · exact h1 n hodd (by omega)
+    · exact h2 n heven hbig
   rcases (by omega : n < 70 ∨ n = 70 ∨ n = 73 ∨ n = 76 ∨ n = 79) with hlt | rfl | rfl | rfl | rfl
   · interval_cases n <;> first
       | omega
@@ -511,9 +536,9 @@ theorem main : H1 → H2 → OMA.R_aist_latin_square_imbalance_1_mod_3_R1.H2 := 
       | exact latin61
       | exact latin64
       | exact latin67
-  · exact h1 70 (Or.inl rfl)
+  · exact latin70
   · exact latin73
-  · exact h1 76 (Or.inr rfl)
+  · exact latin76
   · exact latin79
 
 end OMA.R_aist_latin_square_imbalance_1_mod_3_R1_H2_R3
