@@ -10,19 +10,30 @@ evaluates every needed rational moment exactly. The alternate integer-polynomial
 description clears the monomial integration denominators and permits modular
 certificates excluding equality. The binary case has a direct proof by concavity of an iterate on a fixed
 interval. The remaining weak order inequality concerns branching factors
-of at least three. The arithmetic nonvanishing test applies at every arity.
+of at least four. For each such arity, a fixed system of real polynomial
+inequalities suffices for every depth. Exact interval arithmetic certifies
+the ternary case. The arithmetic nonvanishing test applies at every arity.
 -/
 
 namespace OMA.R_mo_89219_R1
 open Polynomial OMA.S_mo_89219
 
-/-- Weak concavity of the first moment of the even rows of the rational
-binomial transform, initialized by the uniform distribution's moments. -/
-def H1 : Prop := ∀ (c : ℕ), 3 ≤ c → ∀ M : ℕ → ℕ → ℚ,
+/-- For branching factor k+1 at least four, either exhibit the three interval
+bounds below or prove weak concavity of the rational binomial moments. -/
+def H1 : Prop := ∀ (k : ℕ), 3 ≤ k → (let c := k+1
+    let U := fun z : ℝ => 1-(1-z^c)^c
+    let S := fun w z : ℝ => (c:ℝ)*w^k*((U (U z))^c-2*(U z)^c+z^c) - (U (U z)-2*U z+z)
+    ∃ r a b t γ β : ℝ, 0<r ∧ r^c=1-r ∧ r≤a ∧ a≤b ∧ b≤t ∧ t<1 ∧ 0<γ ∧ 0<β ∧
+      (∀ w ∈ Set.Icc r 1, ∀ z ∈ Set.Icc r t, 0 ≤ S w z) ∧
+      (∀ w ∈ Set.Icc r 1, ∀ z ∈ Set.Icc a b, γ ≤ S w z) ∧
+      (∀ w ∈ Set.Icc r 1, ∀ z ∈ Set.Icc t 1, -β ≤ S w z) ∧
+      β*(1-U^[3] t) < γ*(U^[3] b-U^[3] a)) ∨
+  (let c := k+1
+  ∀ M : ℕ → ℕ → ℚ,
   (∀ k, M 0 k = 1 / ((k:ℚ)+1)) →
   (∀ m k, M (m+1) k = ∑ j ∈ Finset.range (c*k+1),
     (-1:ℚ)^j * (Nat.choose (c*k) j : ℚ) * M m j) →
-  ∀ n : ℕ, 1 ≤ n → 0 ≤ 2*M (2*(n+1)) 1-M (2*n) 1-M (2*(n+2)) 1
+  ∀ n : ℕ, 1 ≤ n → 0 ≤ 2*M (2*(n+1)) 1-M (2*n) 1-M (2*(n+2)) 1)
 
 /-- The cleared integer numerator of the central difference never vanishes. -/
 def H2 : Prop := ∀ c n : ℕ, 2 ≤ c → 1 ≤ n →
@@ -31,9 +42,19 @@ def H2 : Prop := ∀ c n : ℕ, 2 ≤ c → 1 ≤ n →
   let S := Finset.range (P.natDegree+1)
   (∑ j ∈ S, P.coeff j * ∏ i ∈ S.erase j, ((i:ℤ)+1)) ≠ 0
 
-/-- Strict concavity at every positive depth in a binary minimax tree. -/
-def H3 : Prop := ∀ n : ℕ, 1 ≤ n →
-  integralValue 2 (n+2)-integralValue 2 (n+1) < integralValue 2 (n+1)-integralValue 2 n
+/-- Binary and ternary branching satisfy strict concavity at every positive
+depth. The same conclusion holds at any arity admitting three interval
+bounds for the polynomial score and a length comparison at depth three. -/
+def H3 : Prop := ∀ k n : ℕ, 1 ≤ k → 1 ≤ n → (k≤2 ∨ (let c := k+1
+    let U := fun z : ℝ => 1-(1-z^c)^c
+    let S := fun w z : ℝ => (c:ℝ)*w^k*((U (U z))^c-2*(U z)^c+z^c) - (U (U z)-2*U z+z)
+    ∃ r a b t γ β : ℝ, 0<r ∧ r^c=1-r ∧ r≤a ∧ a≤b ∧ b≤t ∧ t<1 ∧ 0<γ ∧ 0<β ∧
+      (∀ w ∈ Set.Icc r 1, ∀ z ∈ Set.Icc r t, 0 ≤ S w z) ∧
+      (∀ w ∈ Set.Icc r 1, ∀ z ∈ Set.Icc a b, γ ≤ S w z) ∧
+      (∀ w ∈ Set.Icc r 1, ∀ z ∈ Set.Icc t 1, -β ≤ S w z) ∧
+      β*(1-U^[3] t) < γ*(U^[3] b-U^[3] a))) →
+  integralValue (k+1) (n+2)-integralValue (k+1) (n+1) <
+    integralValue (k+1) (n+1)-integralValue (k+1) n
 
 theorem prime_witness (P : Polynomial ℤ) (p j : ℕ) [Fact p.Prime]
     (hj : j ∈ (Finset.range (P.natDegree+1))) (hz : (j:ZMod p)+1=0)
@@ -186,19 +207,22 @@ theorem comparison_and_binary_bounds :
 
   constructor
   · intro hweak hneq binary c n hc hn
-    rcases eq_or_lt_of_le hc with rfl|higher
-    · exact binary n hn
-    have hq := hweak c (by omega) (moment c) (fun _ => rfl) (fun _ _ => rfl) n hn
-    have hgr : 0 ≤ gap c n := by simpa [gap,lookup_row] using hq
-    have hgap : 0 ≤ (Rat.cast (gap c n) : ℝ) := by exact_mod_cast hgr
+    obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : c≠0)
+    by_cases small : k≤2
+    · exact binary k n (by omega) hn (Or.inl small)
+    rcases hweak k (by omega) with cert|weak
+    · exact binary k n (by omega) hn (Or.inr cert)
+    have hq := weak (moment (k+1)) (fun _ => rfl) (fun _ _ => rfl) n hn
+    have hgr : 0 ≤ gap (k+1) n := by simpa [gap,lookup_row] using hq
+    have hgap : 0 ≤ (Rat.cast (gap (k+1) n) : ℝ) := by exact_mod_cast hgr
     rw [gap_eq] at hgap
-    have hnu := integral_numerator (diffPoly c n)
+    have hnu := integral_numerator (diffPoly (k+1) n)
     rw [integrated_diff] at hnu
-    have hstrict : 2*integralValue c (n+1)-integralValue c n-integralValue c (n+2) ≠ 0 := by
+    have hstrict : 2*integralValue (k+1) (n+1)-integralValue (k+1) n-integralValue (k+1) (n+2) ≠ 0 := by
       intro he
       rw [he,zero_mul] at hnu
-      have h0 : numerator (diffPoly c n) = 0 := by exact_mod_cast hnu.symm
-      apply hneq c n hc hn
+      have h0 : numerator (diffPoly (k+1) n) = 0 := by exact_mod_cast hnu.symm
+      apply hneq (k+1) n hc hn
       simpa only [numerator,indices,diffPoly,iterPoly] using h0
     have hp := lt_of_le_of_ne hgap (Ne.symm hstrict)
     linarith

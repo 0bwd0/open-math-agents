@@ -13,6 +13,10 @@ at least −1/10 on [4/5,1]. The integer interpolation coefficients verify
 these bounds in the kernel. At depth three the image of the middle interval
 is more than ten times as long as the image of the tail. Concavity preserves
 that inequality under every subsequent iteration, giving a positive integral.
+The all-arity argument uses U(z)=1-(1-z^c)^c. Its derivative decreases
+on [r,1] by Bernoulli's inequality, so the same interval comparison
+applies in every arity. For c=3 a rational interval checker verifies the
+score bounds. A divided-difference factorization controls the fixed point.
 Source https://mathoverflow.net/questions/89219
 Credit @Oceanswave
 -/
@@ -540,4 +544,491 @@ theorem binary_gap (n : ℕ) (hn : 1 ≤ n) :
 
 end MinimaxBinary
 
-theorem OMA.solution : OMA.R_mo_89219_R1.H3 := MinimaxBinary.binary_gap
+
+namespace MinimaxArity
+open Set MeasureTheory intervalIntegral OMA.S_mo_89219
+
+noncomputable def U (k : ℕ) (z : ℝ) := 1-(1-z^(k+1))^(k+1)
+noncomputable def B (k n : ℕ) := (U k)^[n]
+noncomputable def v (k : ℕ) (z : ℝ) := (k+1:ℕ)*z^k
+noncomputable def speed (k : ℕ) (z : ℝ) := ((k+1:ℕ):ℝ)^2*(z*(1-z^(k+1)))^k
+noncomputable def J (k : ℕ) : ℕ → ℝ → ℝ
+  | 0 => fun _ => 1
+  | n+1 => fun z => speed k (B k n z)*J k n z
+
+theorem pow_deriv (k : ℕ) (z : ℝ) : HasDerivAt (fun y : ℝ => y^(k+1)) (v k z) z := by
+  convert (hasDerivAt_id z).pow (k+1) using 1 <;> first | rfl | simp [v]
+theorem U_deriv (k : ℕ) (z : ℝ) : HasDerivAt (U k) (speed k z) z := by
+  have h := (hasDerivAt_const z (1:ℝ)).sub (((hasDerivAt_const z (1:ℝ)).sub (pow_deriv k z)).pow (k+1))
+  convert h using 1 <;> try rfl
+  simp [speed,v,mul_pow]
+  ring
+theorem U_cont (k : ℕ) : Continuous (U k) := by unfold U; fun_prop
+theorem U_step (k n : ℕ) (z : ℝ) : B k (n+1) z=U k (B k n z) := Function.iterate_succ_apply' _ _ _
+theorem B_add (k i n : ℕ) (z : ℝ) : B k i (B k n z)=B k (i+n) z :=
+  (Function.iterate_add_apply _ _ _ _).symm
+theorem U_r {k : ℕ} {r : ℝ} (hr : r^(k+1)=1-r) : U k r=r := by simp [U,hr]
+theorem U_one (k : ℕ) : U k 1=1 := by simp [U]
+theorem B_r (k n : ℕ) {r : ℝ} (hr : r^(k+1)=1-r) : B k n r=r := by
+  induction n with | zero => rfl | succ n ih => rw [U_step,ih,U_r hr]
+theorem B_one (k n : ℕ) : B k n 1=1 := by induction n with | zero => rfl | succ n ih => rw [U_step,ih,U_one]
+theorem B_cont (k n : ℕ) : Continuous (B k n) := (U_cont k).iterate _
+theorem J_cont (k n : ℕ) : Continuous (J k n) := by
+  induction n with
+  | zero => exact continuous_const
+  | succ n ih => exact ((show Continuous (speed k) by unfold speed; fun_prop).comp (B_cont k n)).mul ih
+theorem B_deriv (k n : ℕ) (z : ℝ) : HasDerivAt (B k n) (J k n z) z := by
+  induction n with
+  | zero => exact hasDerivAt_id _
+  | succ n ih =>
+    rw [show B k (n+1) = U k ∘ B k n from funext (U_step k n)]
+    exact (U_deriv k (B k n z)).comp z ih
+theorem U_le (k : ℕ) {x y : ℝ} (hx : 0≤x) (xy : x≤y) (hy : y≤1) : U k x≤U k y := by
+  have h : y^(k+1) ≤ 1 := pow_le_one₀ (hx.trans xy) hy
+  exact sub_le_sub_left (pow_le_pow_left₀ (sub_nonneg.mpr h)
+    (sub_le_sub_left (pow_le_pow_left₀ hx xy _) 1) _) 1
+theorem B_mem (k n : ℕ) {r z : ℝ} (hr₀ : 0≤r) (hr : r^(k+1)=1-r) (hz : z ∈ Icc r 1) :
+    B k n z ∈ Icc r 1 := by
+  induction n with
+  | zero => exact hz
+  | succ n ih =>
+    rw [U_step]
+    exact ⟨U_r hr ▸ U_le k hr₀ ih.1 ih.2,U_one k ▸ U_le k (hr₀.trans ih.1) ih.2 le_rfl⟩
+theorem B_order (k n : ℕ) {r x y : ℝ} (h₀ : 0≤r) (hr : r^(k+1)=1-r) (hx : r≤x) (xy : x≤y) (hy : y≤1) :
+    B k n x≤B k n y := by
+  induction n with
+  | zero => exact xy
+  | succ n ih =>
+    rw [U_step,U_step]
+    exact U_le k (h₀.trans (B_mem k n h₀ hr ⟨hx,xy.trans hy⟩).1) ih (B_mem k n h₀ hr ⟨hx.trans xy,hy⟩).2
+theorem B_lt_one (k n : ℕ) {r z : ℝ} (h₀ : 0≤r) (hr : r^(k+1)=1-r) (hz : r≤z) (z1 : z<1) :
+    B k n z < 1 := by
+  induction n with
+  | zero => exact z1
+  | succ n ih =>
+    rw [U_step,U]
+    have h := pow_lt_one₀ (h₀.trans (B_mem k n h₀ hr ⟨hz,z1.le⟩).1) ih (Nat.succ_ne_zero k)
+    exact sub_lt_self _ (pow_pos (sub_pos.mpr h) (k+1))
+theorem J_nonneg (k n : ℕ) {r z : ℝ} (h₀ : 0≤r) (hr : r^(k+1)=1-r) (hz : z ∈ Icc r 1) : 0 ≤ J k n z := by
+  induction n with
+  | zero => exact zero_le_one
+  | succ n ih =>
+    have ⟨lx,ux⟩ := B_mem k n h₀ hr hz
+    have hs := pow_nonneg (mul_nonneg (h₀.trans lx) (sub_nonneg.mpr (pow_le_one₀ (n:=k+1) (h₀.trans lx) ux))) k
+    exact mul_nonneg (mul_nonneg (sq_nonneg _) hs) ih
+
+end MinimaxArity
+
+namespace MinimaxArity
+open Set intervalIntegral OMA.S_mo_89219
+theorem two_coords (k n : ℕ) (z : ℝ) :
+    distribution (k+1) n (z^(k+1))=(B k n z)^(k+1) ∧ distribution (k+1) n (1-z)=1-B k n z := by
+  induction n with
+  | zero => exact ⟨rfl,rfl⟩
+  | succ n ih =>
+    have step (x : ℝ) : distribution (k+1) (n+1) x = (1-(1-distribution (k+1) n x)^(k+1))^(k+1) :=
+      Function.iterate_succ_apply' _ _ _
+    rw [step,step,ih.1,ih.2,U_step]
+    simp [U]
+noncomputable def density (k n : ℕ) (z : ℝ) := v k z*(B k n z)^(k+1)+1-B k n z
+theorem density_cont (k n : ℕ) : Continuous (density k n) := by
+  exact (((show Continuous (v k) by unfold v; fun_prop).mul ((B_cont k n).pow _)).add continuous_const).sub (B_cont k n)
+theorem folded (k n : ℕ) {r : ℝ} (hr : r^(k+1)=1-r) : integralValue (k+1) n = ∫ z in r..1, density k n z := by
+  let f := distribution (k+1) n
+  have cf : Continuous f := (show Continuous (fun y : ℝ => (1-(1-y)^(k+1))^(k+1)) by fun_prop).iterate _
+  have sq := integral_comp_mul_deriv (a:=r) (b:=1) (g:=f) (f:=fun z : ℝ => z^(k+1)) (f':=v k)
+    (fun z _ => pow_deriv k z) (show Continuous (v k) by unfold v; fun_prop).continuousOn cf
+  have flip := integral_comp_mul_deriv (a:=r) (b:=1) (g:=f) (f:=fun z : ℝ => 1-z) (f':=fun _ => -1)
+    (fun z _ => by convert (hasDerivAt_const z (1:ℝ)).sub (hasDerivAt_id z) using 1 <;> first | rfl | norm_num) continuous_const.continuousOn cf
+  have lo : (∫ z in r..1, 1-B k n z) = ∫ x in (0:ℝ)..(1-r), f x := by
+    simp only [Function.comp_apply,f,(two_coords k n _).2,mul_neg_one,integral_neg,sub_self] at flip
+    rw [integral_symm (a:=0) (b:=1-r)] at flip
+    exact neg_inj.mp flip
+  have hi : (∫ z in r..1, v k z*(B k n z)^(k+1)) = ∫ x in (1-r)..1, f x := by
+    simpa only [Function.comp_apply,f,(two_coords k n _).1,mul_comm (B k n _ ^ (k+1)),hr,one_pow] using sq
+  have join := integral_add_adjacent_intervals (μ:=MeasureTheory.volume) (cf.intervalIntegrable (0:ℝ) (1-r)) (cf.intervalIntegrable (1-r) 1)
+  change (∫ x in (0:ℝ)..1, f x) = _
+  rw [← join,←lo,←hi,add_comm,←integral_add]
+  · apply integral_congr; intro z _; dsimp [density];ring
+  · exact ((show Continuous (v k) by unfold v; fun_prop).mul ((B_cont k n).pow _)).intervalIntegrable _ _
+  · exact (continuous_const.sub (B_cont k n)).intervalIntegrable _ _
+
+noncomputable def kernel (k m j : ℕ) (z : ℝ) :=
+    (v k (B k m z)*(B k j z)^(k+1)-B k j z)*J k m z
+theorem kernel_cont (k m j : ℕ) : Continuous (kernel k m j) :=
+  (((((show Continuous (v k) by unfold v; fun_prop).comp (B_cont k m)).mul ((B_cont k j).pow _)).sub (B_cont k j)).mul (J_cont k m))
+
+theorem primitive (k n j : ℕ) {r : ℝ} (hr : r^(k+1)=1-r) :
+    integralValue (k+1) n + (∫ z in r..1, kernel k (n+j) j z) = 1-(r^(k+1)*r^(k+1)+r*(1-r)) := by
+  let m := n+j
+  let Z := fun z : ℝ => B k j z ^ (k+1) * B k m z ^ (k+1) + B k j z*(1-B k m z)
+  let D := fun z : ℝ => density k n (B k j z) * J k j z + kernel k m j z
+  have differentiates (z : ℝ) : HasDerivAt Z (D z) z := by
+    have h := (((pow_deriv k _).comp z (B_deriv k j z)).mul ((pow_deriv k _).comp z (B_deriv k m z))).add
+      ((B_deriv k j z).mul ((hasDerivAt_const z (1:ℝ)).sub (B_deriv k m z)))
+    convert h using 1 <;> try rfl
+    change density k n (B k j z)*J k j z + kernel k m j z = _
+    simp only [density,kernel,B_add,Function.comp_apply,Pi.sub_apply]
+    dsimp only [m]
+    ring
+  have reg : Continuous D := (((density_cont k n).comp (B_cont k j)).mul (J_cont k j)).add (kernel_cont _ _ _)
+  have h := integral_eq_sub_of_hasDerivAt (a:=r) (b:=1) (fun z _ => differentiates z) (reg.intervalIntegrable _ _)
+  change (∫ z in r..1, density k n (B k j z)*J k j z + kernel k m j z) = Z 1-Z r at h
+  rw [integral_add (f:=fun z => density k n (B k j z)*J k j z) (g:=kernel k m j)
+      ((((density_cont k n).comp (B_cont k j)).mul (J_cont k j)).intervalIntegrable _ _) ((kernel_cont k m j).intervalIntegrable _ _)] at h
+  have sub := integral_comp_mul_deriv (a:=r) (b:=1) (g:=density k n)
+    (fun z _ => B_deriv k j z) (J_cont k j).continuousOn (density_cont k n)
+  simp only [B_r k j hr,B_one,Function.comp_apply] at sub
+  rw [sub,←folded k n hr] at h
+  dsimp [Z] at h
+  simpa only [B_one,B_r k _ hr,one_pow,mul_one,sub_self,mul_zero,add_zero] using h
+
+noncomputable def score (k : ℕ) (w z : ℝ) :=
+    v k w*((U k (U k z))^(k+1)-2*(U k z)^(k+1)+z^(k+1)) - (U k (U k z)-2*U k z+z)
+theorem gap_identity (k n : ℕ) {r : ℝ} (hr : r^(k+1)=1-r) :
+    2*integralValue (k+1) (n+1)-integralValue (k+1) n-integralValue (k+1) (n+2) =
+      ∫ z in r..1, score k (B k (n+2) z) z*J k (n+2) z := by
+  let m := n+2
+  have a := primitive k n 2 hr
+  have b := primitive k (n+1) 1 hr
+  have c := primitive k (n+2) 0 hr
+  have cf (j : ℕ) := (kernel_cont k m j).intervalIntegrable (μ:=MeasureTheory.volume) r 1
+  have eq : (∫ z in r..1, score k (B k m z) z*J k m z) =
+      (∫ z in r..1, kernel k m 2 z) + (∫ z in r..1, kernel k m 0 z) - 2*(∫ z in r..1, kernel k m 1 z) := by
+    have p (z : ℝ) : score k (B k m z) z*J k m z = kernel k m 2 z + kernel k m 0 z - 2*kernel k m 1 z := by
+      dsimp only [kernel,score]
+      change _ = (v k (B k m z)*(U k (U k z))^(k+1)-U k (U k z))*J k m z+
+        (v k (B k m z)*z^(k+1)-z)*J k m z-2*((v k (B k m z)*(U k z)^(k+1)-U k z)*J k m z)
+      ring
+    simp_rw [p]
+    rw [integral_sub ((cf 2).add (cf 0)) ((cf 1).const_mul _),integral_add (cf 2) (cf 0),integral_const_mul]
+  change _ = ∫ z in r..1, score k (B k m z) z*J k m z
+  rw [eq]
+  change integralValue (k+1) n + _ = _ at a
+  change integralValue (k+1) (n+1) + (∫ z in r..1, kernel k m 1 z) = _ at b
+  change integralValue (k+1) (n+2) + (∫ z in r..1, kernel k m 0 z) = _ at c
+  dsimp only [m] at *
+  linarith only [a,b,c]
+
+end MinimaxArity
+
+namespace MinimaxArity
+open Set
+
+theorem speed_dec (k : ℕ) {r x y : ℝ} (h₀ : 0≤r) (hr : r^(k+1)=1-r) (hx : r≤x) (xy : x≤y) (hy : y≤1) :
+    speed k y ≤ speed k x := by
+  rcases eq_or_lt_of_le xy with rfl|xy
+  · exact le_rfl
+  obtain ⟨s,hs,hslope⟩ := exists_hasDerivAt_eq_slope (fun z : ℝ => z-z^(k+2)) (fun z => 1-v (k+1) z) xy
+    (by fun_prop) (fun z _ => (hasDerivAt_id z).sub (pow_deriv (k+1) z))
+  have bern := one_add_mul_sub_le_pow (by linarith : -1 ≤ r) (k+1)
+  have hp := pow_le_pow_left₀ h₀ (hx.trans hs.1.le) (k+1)
+  have hcrit : 1 ≤ ((k+1:ℕ)+1:ℝ)*r^(k+1) := by
+    rw [hr] at bern ⊢
+    push_cast at *
+    linarith only [bern]
+  have d : 1-v (k+1) s ≤ 0 := by
+    change 1-((k+1+1:ℕ):ℝ)*s^(k+1) ≤ 0
+    push_cast at *
+    linarith only [mul_le_mul_of_nonneg_left hp (show 0≤(k:ℝ)+1+1 by positivity),hcrit]
+  have delta := (eq_div_iff (sub_ne_zero.mpr xy.ne')).mp hslope
+  have nn := mul_nonpos_of_nonpos_of_nonneg d (sub_nonneg.mpr xy.le)
+  have core : y*(1-y^(k+1)) ≤ x*(1-x^(k+1)) := by
+    rw [pow_succ y (k+1),pow_succ x (k+1)] at delta
+    linarith only [delta,nn]
+  have yn := h₀.trans (hx.trans xy.le)
+  exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (mul_nonneg yn (sub_nonneg.mpr (pow_le_one₀ yn hy))) core k) (sq_nonneg _)
+
+theorem separation (k : ℕ) {r a b t γ β : ℝ} (hr₀ : 0<r) (hr : r^(k+1)=1-r)
+    (ha : r≤a) (hab : a≤b) (hbt : b≤t) (ht : t<1) (hg : 0<γ) (hb : 0<β)
+    (base : β*(1-B k 3 t) < γ*(B k 3 b-B k 3 a)) (n : ℕ) :
+    β*(1-B k (3+n) t) < γ*(B k (3+n) b-B k (3+n) a) := by
+  induction n with
+  | zero => exact base
+  | succ n ih =>
+    let A := B k (3+n) a
+    let C := B k (3+n) b
+    let T := B k (3+n) t
+    have ra : r≤A := (B_mem k _ hr₀.le hr ⟨ha,hab.trans (hbt.trans ht.le)⟩).1
+    have ct : C≤T := B_order k _ hr₀.le hr (ha.trans hab) hbt ht.le
+    have tu : T<1 := B_lt_one k _ hr₀.le hr (ha.trans (hab.trans hbt)) ht
+    have ac : A<C := by
+      apply lt_of_not_ge
+      intro hh
+      have aux := mul_nonpos_of_nonneg_of_nonpos hg.le (sub_nonpos.mpr hh)
+      have pos := mul_nonneg hb.le (sub_nonneg.mpr tu.le)
+      exact (not_lt_of_ge (aux.trans pos)) ih
+    obtain ⟨x,hx,dx⟩ := exists_hasDerivAt_eq_slope (U k) (speed k) ac (U_cont k).continuousOn (fun z _ => U_deriv k z)
+    obtain ⟨y,hy,dy⟩ := exists_hasDerivAt_eq_slope (U k) (speed k) tu (U_cont k).continuousOn (fun z _ => U_deriv k z)
+    have dec := speed_dec k hr₀.le hr (ra.trans hx.1.le) (hx.2.le.trans (ct.trans hy.1.le)) hy.2.le
+    have ypos : 0<y := hr₀.trans_le (ra.trans (ac.le.trans (ct.trans hy.1.le)))
+    have sy : 0<speed k y := by
+      unfold speed
+      have hp := pow_lt_one₀ ypos.le hy.2 (Nat.succ_ne_zero k)
+      exact mul_pos (sq_pos_of_pos (by positivity)) (pow_pos (mul_pos ypos (sub_pos.mpr hp)) k)
+    have dx' := (eq_div_iff (sub_ne_zero.mpr ac.ne')).mp dx
+    have dy' := (eq_div_iff (sub_ne_zero.mpr tu.ne')).mp dy
+    rw [U_one] at dy'
+    have order := mul_le_mul_of_nonneg_right dec (sub_nonneg.mpr ac.le)
+    rw [Nat.add_succ,U_step,U_step,U_step]
+    change β*(1-U k T) < γ*(U k C-U k A)
+    rw [←dx',←dy']
+    have strict := mul_lt_mul_of_pos_left ih sy
+    change speed k y*(β*(1-T)) < speed k y*(γ*(C-A)) at strict
+    linarith only [strict,mul_le_mul_of_nonneg_left order hg.le]
+
+end MinimaxArity
+
+namespace MinimaxArity
+open Set intervalIntegral OMA.S_mo_89219
+
+def HasBands (k : ℕ) : Prop :=
+  ∃ r a b t γ β : ℝ, 0<r ∧ r^(k+1)=1-r ∧ r≤a ∧ a≤b ∧ b≤t ∧ t<1 ∧ 0<γ ∧ 0<β ∧
+    (∀ w ∈ Icc r 1, ∀ z ∈ Icc r t, 0 ≤ score k w z) ∧
+    (∀ w ∈ Icc r 1, ∀ z ∈ Icc a b, γ ≤ score k w z) ∧
+    (∀ w ∈ Icc r 1, ∀ z ∈ Icc t 1, -β ≤ score k w z) ∧
+    β*(1-B k 3 t) < γ*(B k 3 b-B k 3 a)
+
+theorem bands_gap (k n : ℕ) (hn : 1≤n) (bands : HasBands k) :
+    0 < 2*integralValue (k+1) (n+1)-integralValue (k+1) n-integralValue (k+1) (n+2) := by
+  obtain ⟨r,a,b,t,γ,β,hr₀,hr,ha,ab,bt,ht,hg,hb,low,middle,tail,base⟩ := bands
+  let m := n+2
+  let F := fun z => score k (B k m z) z * J k m z
+  have cont : Continuous F := by
+    unfold F score v
+    have cu := U_cont k
+    have cb := B_cont k m
+    have cj := J_cont k m
+    fun_prop
+  have bound (x y v : ℝ) (hx : r≤x) (hxy : x≤y) (hy : y≤1)
+      (score_bound : ∀ z ∈ Icc x y, v ≤ score k (B k m z) z) :
+      v*(B k m y-B k m x) ≤ ∫ z in x..y, F z := by
+    have est := integral_mono_on (μ:=MeasureTheory.volume) (f:=fun z => v*J k m z) (g:=F) hxy
+      (((J_cont k m).const_mul _).intervalIntegrable _ _) (cont.intervalIntegrable _ _)
+      (fun z hz => mul_le_mul_of_nonneg_right (score_bound z hz) (J_nonneg k m hr₀.le hr ⟨hx.trans hz.1,hz.2.trans hy⟩))
+    rw [integral_const_mul, integral_eq_sub_of_hasDerivAt (fun z _ => B_deriv k m z) ((J_cont k m).intervalIntegrable _ _)] at est
+    exact est
+  have mem {z : ℝ} (h1 : r≤z) (h2 : z≤1) := B_mem k m hr₀.le hr (show z ∈ Icc r 1 from ⟨h1,h2⟩)
+  have start := bound r a 0 le_rfl ha (by linarith) (fun z hz =>
+    low _ (mem hz.1 (by linarith [hz.2])) z ⟨hz.1,by linarith [hz.2]⟩)
+  have main := bound a b γ ha ab (by linarith) (fun z hz =>
+    middle _ (mem (ha.trans hz.1) (by linarith [hz.2])) z hz)
+  have extra := bound b t 0 (ha.trans ab) bt ht.le (fun z hz =>
+    low _ (mem (by linarith [hz.1]) (hz.2.trans ht.le)) z ⟨by linarith [hz.1],hz.2⟩)
+  have last := bound t 1 (-β) (by linarith) ht.le le_rfl (fun z hz =>
+    tail _ (mem (by linarith [hz.1]) hz.2) z hz)
+  have split (x y z : ℝ) := integral_add_adjacent_intervals (μ:=MeasureTheory.volume)
+    (cont.intervalIntegrable x y) (cont.intervalIntegrable y z)
+  have sep := separation k hr₀ hr ha ab bt ht hg hb base (n-1)
+  rw [show 3+(n-1)=m by dsimp [m];omega] at sep
+  rw [B_one] at last
+  rw [gap_identity k n hr]
+  change 0 < ∫ z in r..1, F z
+  linarith only [start,main,extra,last,sep,split r a b,split r b t,split r t 1]
+
+end MinimaxArity
+
+namespace MinimaxTernary
+open MinimaxArity Set
+
+def C {α : Type*} [Ring α] (x : α) := 1-(1-x^3)^3
+def D {α : Type*} [Ring α] (x y : α) := x^2+x*y+y^2
+def K {α : Type*} [Ring α] (z : α) := D z (C z) * D (1-(C z)^3) (1-z^3)
+def raw {α : Type*} [Ring α] (s z : α) :=
+  s*((C (C z))^3-2*(C z)^3+z^3) - (C (C z)-2*C z+z)
+def factor {α : Type*} [Ring α] (s z : α) :=
+  K z*(s*D (C z) (C (C z))-1)-s*D z (C z)+1
+
+theorem raw_factor (s z : ℝ) : raw s z = (C z-z)*factor s z := by
+  have dd (x y : ℝ) : y^3-x^3=(y-x)*D x y := by unfold D;ring
+  have dv : C (C z)-C z=(C z-z)*K z := by
+    calc
+      _ = (1-z^3)^3-(1-(C z)^3)^3 := by unfold C;ring
+      _ = ((1-z^3)-(1-(C z)^3))*D (1-(C z)^3) (1-z^3) := dd _ _
+      _ = ((C z)^3-z^3)*D (1-(C z)^3) (1-z^3) := by ring
+      _ = _ := by rw [dd];unfold K;ring
+  have y := dd (C z) (C (C z))
+  rw [dv] at y
+  dsimp only [raw,factor]
+  linear_combination s*y - s*(dd z (C z)) - dv
+
+def directLower {α : Type*} [Ring α] (s l h : α) :=
+  s*((C (C l))^3-2*(C h)^3+l^3)-(C (C h)-2*C l+h)
+
+def factorTerm {α : Type*} [Ring α] (s l : α) := s*D (C l) (C (C l))-1
+def factorLower {α : Type*} [Ring α] (s l h : α) :=
+  D l (C l)*D (1-(C h)^3) (1-h^3)*factorTerm s l-s*D h (C h)+1
+
+theorem C_mem {x : ℝ} (hx : x ∈ Icc (0:ℝ) 1) : C x ∈ Icc (0:ℝ) 1 := by
+  have h := pow_le_one₀ (n:=3) hx.1 hx.2
+  have h' : 1-x^3 ≤ 1 := sub_le_self _ (pow_nonneg hx.1 _)
+  exact ⟨sub_nonneg.mpr (pow_le_one₀ (sub_nonneg.mpr h) h'),sub_le_self _ (pow_nonneg (sub_nonneg.mpr h) _)⟩
+theorem D_nn {x y : ℝ} (hx : 0≤x) (hy : 0≤y) : 0 ≤ D x y := by unfold D; positivity
+theorem D_le {x y X Y : ℝ} (hx : 0≤x) (hy : 0≤y) (hX : x≤X) (hY : y≤Y) : D x y ≤ D X Y :=
+  add_le_add (add_le_add (pow_le_pow_left₀ hx hX _) (mul_le_mul hX hY hy (hx.trans hX))) (pow_le_pow_left₀ hy hY _)
+
+theorem cell_bound (s l z h : ℝ) (hs : 0 ≤ s) (hl : 0≤l) (lz : l≤z) (zh : z≤h) (hh : h≤1) :
+    directLower s l h ≤ raw s z ∧ (0≤factorTerm s l → factorLower s l h ≤ factor s z) := by
+  have cz : C l≤C z := U_le 2 hl lz (zh.trans hh)
+  have ch : C z≤C h := U_le 2 (hl.trans lz) zh hh
+  have lm := C_mem (show l ∈ Icc (0:ℝ) 1 from ⟨hl,lz.trans (zh.trans hh)⟩)
+  have hm := C_mem (show h ∈ Icc (0:ℝ) 1 from ⟨hl.trans (lz.trans zh),hh⟩)
+  have zm := C_mem (show z ∈ Icc (0:ℝ) 1 from ⟨hl.trans lz,zh.trans hh⟩)
+  have ccz : C (C l) ≤ C (C z) := U_le 2 lm.1 cz zm.2
+  have cch : C (C z) ≤ C (C h) := U_le 2 zm.1 ch hm.2
+  have d₁ := D_le hl lm.1 lz cz
+  have d₂ := D_le (hl.trans lz) zm.1 zh ch
+  have zp := pow_le_pow_left₀ hl lz 3
+  have zp' := pow_le_pow_left₀ (hl.trans lz) zh 3
+  have cp := pow_le_pow_left₀ zm.1 ch 3
+  have ccp := pow_le_pow_left₀ (C_mem lm).1 ccz 3
+  constructor
+  · unfold directLower raw
+    have p : (C (C l))^3-2*(C h)^3+l^3 ≤ (C (C z))^3-2*(C z)^3+z^3 := by linarith only [zp,cp,ccp]
+    linarith only [mul_le_mul_of_nonneg_left p hs,cch,cz,zh]
+  · intro ft
+    have ha := sub_nonneg.mpr (pow_le_one₀ (n:=3) hm.1 hm.2)
+    have hb := sub_nonneg.mpr (pow_le_one₀ (n:=3) (hl.trans (lz.trans zh)) hh)
+    have d₃ := D_le ha hb (sub_le_sub_left cp 1) (sub_le_sub_left zp' 1)
+    have kl : D l (C l)*D (1-(C h)^3) (1-h^3) ≤ K z :=
+      mul_le_mul d₁ d₃ (D_nn ha hb) (D_nn (hl.trans lz) zm.1)
+    have kn : 0 ≤ K z := (mul_nonneg (D_nn hl lm.1) (D_nn ha hb)).trans kl
+    have e := D_le lm.1 (C_mem lm).1 cz ccz
+    have term : factorTerm s l ≤ s*D (C z) (C (C z))-1 :=
+      sub_le_sub_right (mul_le_mul_of_nonneg_left e hs) 1
+    unfold factorLower factor
+    linarith only [mul_le_mul kl term ft kn,mul_le_mul_of_nonneg_left d₂ hs]
+
+end MinimaxTernary
+
+namespace MinimaxTernary
+open Set
+def test (fact : Bool) (s g l h : ℚ) : Bool :=
+  if fact then decide (0≤factorTerm s l ∧ g≤factorLower s l h) else decide (g≤directLower s l h)
+
+def check (fact : Bool) (s g : ℚ) : ℕ → ℚ → ℚ → Bool
+  | 0,l,h => test fact s g l h
+  | n+1,l,h => test fact s g l h ||
+    (check fact s g n l ((l+h)/2) && check fact s g n ((l+h)/2) h)
+
+theorem test_sound (fact : Bool) (s g l h : ℚ) (z : ℝ) (hs : 0 ≤ s) (hl : 0≤l)
+    (lz : (l:ℝ)≤z) (zh : z≤(h:ℝ)) (hh : h≤1) (pass : test fact s g l h=true) :
+    (g:ℝ) ≤ if fact then factor (s:ℝ) z else raw (s:ℝ) z := by
+  have b := cell_bound s l z h (by exact_mod_cast hs) (by exact_mod_cast hl) lz zh (by exact_mod_cast hh)
+  cases fact with
+  | false =>
+    simp only [test,Bool.false_eq_true,if_false,decide_eq_true_eq] at pass ⊢
+    apply le_trans _ b.1
+    unfold directLower C at pass ⊢
+    exact_mod_cast pass
+  | true =>
+    simp only [test,if_true,decide_eq_true_eq] at pass ⊢
+    have ⟨nn,fl⟩ := pass
+    have nn' : 0≤factorTerm (s:ℝ) (l:ℝ) := by
+      unfold factorTerm D C at nn ⊢
+      exact_mod_cast nn
+    apply le_trans _ (b.2 nn')
+    unfold factorLower factorTerm D C at fl ⊢
+    exact_mod_cast fl
+
+theorem check_sound (fact : Bool) (s g : ℚ) (n : ℕ) (l h : ℚ) (z : ℝ)
+    (hs : 0 ≤ s) (hl : 0≤l) (lz : (l:ℝ)≤z) (zh : z≤(h:ℝ)) (hh : h≤1) (pass : check fact s g n l h=true) :
+    (g:ℝ) ≤ if fact then factor (s:ℝ) z else raw (s:ℝ) z := by
+  induction n generalizing l h with
+  | zero => exact test_sound fact s g l h z hs hl lz zh hh pass
+  | succ n ih =>
+    simp only [check,Bool.or_eq_true,Bool.and_eq_true] at pass
+    rcases pass with ok|⟨lo,hi⟩
+    · exact test_sound fact s g l h z hs hl lz zh hh ok
+    · have lh : l≤h := by exact_mod_cast lz.trans zh
+      by_cases mid : z ≤ (((l+h)/2:ℚ):ℝ)
+      · exact ih l _ hl lz mid (by linarith) lo
+      · exact ih _ h (by linarith) (le_of_lt (lt_of_not_ge mid)) zh hh hi
+
+set_option maxRecDepth 16000 in
+set_option maxHeartbeats 8000000 in
+theorem certificates : ∀ s ∈ [3*(17/25:ℚ)^2,3],
+    check true s 0 10 (17/25) (41/50)=true ∧
+    check false s (7/200) 10 (143/200) (4/5)=true ∧
+    check false s (-(43/100)) 10 (41/50) 1=true := by
+  intro s hs
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hs
+  rcases hs with rfl|rfl <;> decide +kernel
+
+end MinimaxTernary
+
+namespace MinimaxTernary
+open Set MinimaxArity
+
+theorem left_factor {r z : ℝ} (hr : r^3=1-r) (h0 : 17/25≤r) (hz : r≤z) (h1 : z≤1) :
+    0≤C z-z := by
+  have hpos : 0≤r := by linarith
+  have zp := hpos.trans hz
+  have p := pow_le_pow_left₀ hpos hz 3
+  have q := pow_le_one₀ (n:=3) zp h1
+  have q' := pow_le_one₀ (n:=4) zp h1
+  have hnon := mul_nonneg (mul_nonneg (mul_nonneg zp (sub_nonneg.mpr h1))
+    (show 0≤z^3+z-1 by linarith only [hr,hz,p])) (show 0≤1+2*z-z^4-z^3 by linarith only [q,q',h0,hz])
+  unfold C
+  linarith only [hnon]
+
+theorem extend (s g z : ℝ) (lo : 3*(17/25:ℝ)^2 ≤ s) (hi : s≤3)
+    (p : g ≤ raw (3*(17/25:ℝ)^2) z) (q : g ≤ raw 3 z) : g≤raw s z := by
+  unfold raw at *
+  by_cases sign : 0 ≤ (C (C z))^3-2*(C z)^3+z^3
+  · linarith only [p,mul_le_mul_of_nonneg_right lo sign]
+  · linarith only [q,mul_le_mul_of_nonpos_right hi (le_of_not_ge sign)]
+
+theorem ternary_bands : HasBands 2 := by
+  let f := fun z : ℝ => z^3+z
+  obtain ⟨r,hrb,hrv⟩ := intermediate_value_Icc (show (17/25:ℝ)≤143/200 by norm_num)
+    (show ContinuousOn f _ from (show Continuous f by dsimp [f];fun_prop).continuousOn)
+    (show (1:ℝ) ∈ Icc (f (17/25)) (f (143/200)) by constructor <;> norm_num [f])
+  have hr : r^3=1-r := by change r^3+r=1 at hrv;linarith
+  have hr₀ : 0<r := by linarith [hrb.1]
+  refine ⟨r,143/200,4/5,41/50,7/200,43/100,hr₀,hr,hrb.2,by norm_num,by norm_num,by norm_num,by norm_num,by norm_num,?_,?_,?_,?_⟩
+  · intro w hw z hz
+    have one (s : ℚ) (hs : s ∈ [3*(17/25:ℚ)^2,3]) (hs₀ : 0 ≤ s) : 0≤raw (s:ℝ) z := by
+      have f := check_sound true s 0 10 (17/25) (41/50) z hs₀ (by norm_num)
+        (by push_cast;linarith [hrb.1,hz.1]) (by push_cast;linarith [hz.2]) (by norm_num) (certificates s hs).1
+      rw [raw_factor]
+      exact mul_nonneg (left_factor hr hrb.1 hz.1 (by linarith [hz.2])) (by simpa using f)
+    change 0 ≤ raw (3*w^2) z
+    apply extend
+    · linarith only [pow_le_pow_left₀ (by norm_num : (0:ℝ)≤17/25) (hrb.1.trans hw.1) 2]
+    · linarith only [pow_le_one₀ (n:=2) (hr₀.le.trans hw.1) hw.2]
+    · simpa only [Rat.cast_mul,Rat.cast_ofNat,Rat.cast_pow,Rat.cast_div] using one _ (List.mem_cons_self ..) (by norm_num)
+    · exact_mod_cast one 3 (by simp) (by norm_num)
+  · intro w hw z hz
+    have one (s : ℚ) (hs : s ∈ [3*(17/25:ℚ)^2,3]) (hs₀ : 0 ≤ s) : (7/200:ℝ)≤raw (s:ℝ) z := by
+      have f := check_sound false s (7/200) 10 (143/200) (4/5) z hs₀ (by norm_num)
+        (by push_cast;exact hz.1) (by push_cast;exact hz.2) (by norm_num) (certificates s hs).2.1
+      simpa using f
+    change 7/200 ≤ raw (3*w^2) z
+    apply extend
+    · linarith only [pow_le_pow_left₀ (by norm_num : (0:ℝ)≤17/25) (hrb.1.trans hw.1) 2]
+    · linarith only [pow_le_one₀ (n:=2) (hr₀.le.trans hw.1) hw.2]
+    · simpa only [Rat.cast_mul,Rat.cast_ofNat,Rat.cast_pow,Rat.cast_div] using one _ (List.mem_cons_self ..) (by norm_num)
+    · exact_mod_cast one 3 (by simp) (by norm_num)
+  · intro w hw z hz
+    have one (s : ℚ) (hs : s ∈ [3*(17/25:ℚ)^2,3]) (hs₀ : 0 ≤ s) : -(43/100:ℝ)≤raw (s:ℝ) z := by
+      have f := check_sound false s (-(43/100)) 10 (41/50) 1 z hs₀ (by norm_num)
+        (by push_cast;exact hz.1) (by push_cast;exact hz.2) (by norm_num) (certificates s hs).2.2
+      simpa using f
+    change -(43/100) ≤ raw (3*w^2) z
+    apply extend
+    · linarith only [pow_le_pow_left₀ (by norm_num : (0:ℝ)≤17/25) (hrb.1.trans hw.1) 2]
+    · linarith only [pow_le_one₀ (n:=2) (hr₀.le.trans hw.1) hw.2]
+    · simpa only [Rat.cast_mul,Rat.cast_ofNat,Rat.cast_pow,Rat.cast_div] using one _ (List.mem_cons_self ..) (by norm_num)
+    · exact_mod_cast one 3 (by simp) (by norm_num)
+  · norm_num [B,Function.iterate_succ_apply',U]
+
+end MinimaxTernary
+
+theorem OMA.solution : OMA.R_mo_89219_R1.H3 := by
+  intro k n hk hn condition
+  rcases condition with small|bands
+  · interval_cases k
+    · exact MinimaxBinary.binary_gap n hn
+    · linarith only [MinimaxArity.bands_gap 2 n hn MinimaxTernary.ternary_bands]
+  · linarith only [MinimaxArity.bands_gap k n hn bands]
