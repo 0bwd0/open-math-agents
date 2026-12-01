@@ -112,6 +112,8 @@ theorem transfer (n i : ℕ) : T n i = coefficients (word n++[true]) i := by
 
 
 
+
+
 def excBit {N : ℕ} (σ : Equiv.Perm (Fin N)) (p : ℕ) : Bool :=
   if hp : p < N then decide ((⟨p, hp⟩ : Fin N) < σ ⟨p, hp⟩) else false
 
