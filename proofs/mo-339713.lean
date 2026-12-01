@@ -2163,14 +2163,6 @@ theorem kernel_coordinates_proportional_iff_omit_pair_rank_lt (A : Matrix m n F)
     field_simp [hx']
 
 omit [DecidableEq n] in
-/-- The proportional-coordinate relation giving series classes is transitive. -/
-theorem kernel_coordinates_proportional_trans (A : Matrix m n F) {i j k : n}
-    (hij : ∃ c : F, kernelCoordinate A j = c • kernelCoordinate A i)
-    (hjk : ∃ c : F, kernelCoordinate A k = c • kernelCoordinate A j) :
-    ∃ c : F, kernelCoordinate A k = c • kernelCoordinate A i := by
-  obtain ⟨a, ha⟩ := hij
-  obtain ⟨b, hb⟩ := hjk
-  exact ⟨b*a, by rw [hb, ha, mul_smul]⟩
 
 end MatchingRank
 
@@ -3129,15 +3121,7 @@ private noncomputable def sectionIndex (X : Finset n) : (↥X ⊕ ↥Xᶜ) ≃ n
     (Equiv.subtypeEquivRight (fun _ => Finset.mem_compl : ∀ a : n, a ∈ Xᶜ ↔ a ∉ X))).trans
     (Equiv.sumCompl (fun a : n => a ∈ X))
 
-private theorem sectionIndex_inl (X : Finset n) (a : ↥X) :
-    sectionIndex X (Sum.inl a) = a.val := rfl
 
-private theorem sectionIndex_inr (X : Finset n) (a : ↥Xᶜ) :
-    sectionIndex X (Sum.inr a) = a.val := rfl
-
-/-- An odd full series class with exterior rank equality has an alternating
-base-field correction. Substituting that top block gives the exterior rank,
-and subtracting it from the original top block gives size minus one. -/
 theorem exists_base_field_correction_of_odd_series_class
     (A : Matrix n n F) (hd : ∀ a, A a a = 0) (hs : ∀ a b, A a b = -A b a)
     (es : List (n × n)) (x : n) (X : Finset n)
@@ -3290,41 +3274,6 @@ namespace MatchingRank
 
 variable {n F : Type*} [Fintype n] [DecidableEq n] [Field F]
 
-/-- A singular mixed alternating graph without coordinate coloops admits
-a rank-preserving marked extension and a base-field correction on an odd
-series class. The corrected and residual rank values add to the input rank. -/
-theorem exists_base_field_split_of_singular_mixed_graph
-    (A : Matrix n n F) (hd : ∀ a, A a a = 0) (hs : ∀ a b, A a b = -A b a)
-    (E : Finset (n × n))
-    (havoid : ∀ a, kernelCoordinate (mixedFractionMatrix A E.toList) a ≠ 0)
-    (hsing : (mixedFractionMatrix A E.toList).rank < Fintype.card n) :
-    ∃ (S : Finset (n × n)) (X : Finset n) (D : Matrix ↥X ↥X F),
-      E ⊆ S ∧ Odd X.card ∧
-      let G := mixedFractionMatrix A S.toList
-      let θ : F →+* FractionRing (MvPolynomial (EdgeVariables S.toList) F) :=
-        (algebraMap (MvPolynomial (EdgeVariables S.toList) F)
-          (FractionRing (MvPolynomial (EdgeVariables S.toList) F))).comp MvPolynomial.C
-      G.rank = (mixedFractionMatrix A E.toList).rank ∧
-      G.rank = (principal G Xᶜ).rank + (X.card - 1) ∧
-      (∀ i, D i i = 0) ∧ (∀ i j, D i j = -D j i) ∧
-      (Matrix.fromBlocks (D.map θ)
-        (G.submatrix (Subtype.val : ↥X → n) (Subtype.val : ↥Xᶜ → n))
-        (G.submatrix (Subtype.val : ↥Xᶜ → n) (Subtype.val : ↥X → n))
-        (principal G Xᶜ)).rank = (principal G Xᶜ).rank ∧
-      (principal G X - D.map θ).rank = X.card - 1 := by
-  have hprincipal (a : n) :
-      ∃ s : Finset n, a ∉ s ∧
-        s.card = (mixedFractionMatrix A E.toList).rank ∧
-        (principal (mixedFractionMatrix A E.toList) s).det ≠ 0 :=
-    exists_avoiding_principal_of_kernelCoordinate_ne_zero (mixedFractionMatrix A E.toList)
-      (mixed_fraction_matrix_skew A hs E.toList) a (havoid a)
-  obtain ⟨S,x,hsub,hr,hn,_,X,hX,hodd,hborder⟩ :=
-    exists_odd_complete_series_mark_extension A hd hs E hprincipal hsing
-  obtain ⟨D,hd0,hds,hrD,hrsub⟩ :=
-    exists_base_field_correction_of_odd_series_class A hd hs S.toList x X hn hX hodd hborder
-  exact ⟨S,X,D,hsub,hodd,hr,
-    rank_eq_exterior_add_series_card_sub_one (mixedFractionMatrix A S.toList) x
-      (hn x) X hX hborder,hd0,hds,hrD,hrsub⟩
 
 end MatchingRank
 
@@ -3790,17 +3739,6 @@ theorem rank_bipartite_alternating (A : Matrix a b F) :
   change B.rank = 2*A.rank
   omega
 
-/-- A nonsingular alternating bipartite block forces both sides to have the
-same number of vertices and the off-diagonal block to have full column rank. -/
-theorem bipartite_alternating_full_rank_of_det_ne_zero
-    [DecidableEq a] [DecidableEq b] (A : Matrix a b F)
-    (h : (Matrix.fromBlocks (0 : Matrix a a F) A (-Aᵀ) (0 : Matrix b b F)).det ≠ 0) :
-    Fintype.card a = Fintype.card b ∧ A.rank = Fintype.card b := by
-  have hr := Matrix.rank_of_det_ne_zero h
-  rw [rank_bipartite_alternating, Fintype.card_sum] at hr
-  have h₁ := Matrix.rank_le_card_width A
-  have h₂ := Matrix.rank_le_card_height A
-  omega
 
 end MatchingRank
 
@@ -4023,75 +3961,6 @@ def replacePrincipalBlock (A : Matrix n n F) (X : Finset n) (D : Matrix ↥X ↥
   Matrix.of fun i j => if hi : i ∈ X then if hj : j ∈ X
     then D ⟨i,hi⟩ ⟨j,hj⟩ else A i j else A i j
 
-/-- An arbitrary-field bipartite alternating constant matrix in a singular,
-no-coloop mixed graph has a rank-additive odd-block split preserving the
-bipartition. Every edge of the saturated marking is confined to one side of
-the split. -/
-theorem exists_bipartite_split_of_singular_mixed_graph
-    (A : Matrix n n F) (hd : ∀ a, A a a = 0) (hs : ∀ a b, A a b = -A b a)
-    (E : Finset (n × n))
-    (havoid : ∀ a, kernelCoordinate (mixedFractionMatrix A E.toList) a ≠ 0)
-    (hsing : (mixedFractionMatrix A E.toList).rank < Fintype.card n)
-    (c : n → Bool) (hc : ∀ a b, c a = c b → A a b = 0) :
-    ∃ (S : Finset (n × n)) (X : Finset n) (K : Matrix n n F),
-      E ⊆ S ∧ Odd X.card ∧
-      (∀ a b : n, (a,b) ∈ S → (a ∈ X ↔ b ∈ X)) ∧
-      (∀ i j, ¬(i ∈ X ∧ j ∈ X) → K i j = A i j) ∧
-      (∀ i, K i i = 0) ∧ (∀ i j, K i j = -K j i) ∧
-      (∀ a b, c a = c b → K a b = 0) ∧
-      let G := mixedFractionMatrix A S.toList
-      let θ : F →+* FractionRing (MvPolynomial (EdgeVariables S.toList) F) :=
-        (algebraMap (MvPolynomial (EdgeVariables S.toList) F)
-          (FractionRing (MvPolynomial (EdgeVariables S.toList) F))).comp C
-      G.rank = (mixedFractionMatrix A E.toList).rank ∧
-      G.rank = (principal G Xᶜ).rank + (X.card - 1) ∧
-      (Matrix.fromBlocks ((principal K X).map θ)
-        (G.submatrix (Subtype.val : ↥X → n) (Subtype.val : ↥Xᶜ → n))
-        (G.submatrix (Subtype.val : ↥Xᶜ → n) (Subtype.val : ↥X → n))
-        (principal G Xᶜ)).rank = (principal G Xᶜ).rank ∧
-      (principal G X - (principal K X).map θ).rank = X.card - 1 := by
-  classical
-  have hprincipal (a : n) :
-      ∃ s : Finset n, a ∉ s ∧
-        s.card = (mixedFractionMatrix A E.toList).rank ∧
-        (principal (mixedFractionMatrix A E.toList) s).det ≠ 0 :=
-    exists_avoiding_principal_of_kernelCoordinate_ne_zero (mixedFractionMatrix A E.toList)
-      (mixed_fraction_matrix_skew A hs E.toList) a (havoid a)
-  obtain ⟨S,x,hsub,hr,hn,hmark,X,hX,hodd,hborder⟩ :=
-    exists_odd_complete_series_mark_extension A hd hs E hprincipal hsing
-  obtain ⟨D,hD0,hDs,hDr,hDsub⟩ :=
-    exists_base_field_correction_of_odd_series_class A hd hs S.toList x X hn hX hodd hborder
-  let K := replacePrincipalBlock A X D
-  have hK0 (i : n) : K i i = 0 := by
-    by_cases hi : i ∈ X
-    · simp [K,replacePrincipalBlock,hi,hD0]
-    · simp [K,replacePrincipalBlock,hi,hd]
-  have hKs (i j : n) : K i j = -K j i := by
-    by_cases hi : i ∈ X <;> by_cases hj : j ∈ X
-    · simpa [K,replacePrincipalBlock,hi,hj] using hDs ⟨i,hi⟩ ⟨j,hj⟩
-    all_goals simp [K,replacePrincipalBlock,hi,hj,hs i j]
-  have hOff (i j : n) (h : ¬(i ∈ X ∧ j ∈ X)) : K i j = A i j := by
-    by_cases hi : i ∈ X
-    · have hj : j ∉ X := fun hj => h ⟨hi,hj⟩
-      simp [K,replacePrincipalBlock,hi,hj]
-    · simp [K,replacePrincipalBlock,hi]
-  have hQ : principal K X = D := by
-    apply Matrix.ext
-    intro i j
-    change K i.val j.val = D i j
-    simp [K,replacePrincipalBlock,i.property,j.property]
-  have hsplit (a b : n) (hab : (a,b) ∈ S) : a ∈ X ↔ b ∈ X := by
-    by_cases he : a = b
-    · subst b
-      rfl
-    · rw [hX a,hX b,(hmark a b he).mp hab]
-  refine ⟨S,X,K,hsub,hodd,hsplit,hOff,hK0,hKs,?_,hr,?_,?_,?_⟩
-  · exact corrected_rank_preserves_bipartition A K hd hs hK0 hKs S.toList X hOff
-      (by rw [hQ]; exact hDr) c hc
-  · exact rank_eq_exterior_add_series_card_sub_one (mixedFractionMatrix A S.toList) x
-      (hn x) X hX hborder
-  · rwa [hQ]
-  · rwa [hQ]
 
 end MatchingRank
 
@@ -5591,137 +5460,9 @@ namespace MatchingRank
 
 variable {F r l : Type*} [Field F] [Fintype r] [Fintype l] [DecidableEq r] [DecidableEq l]
 
-private theorem mixed_entry_congr_const {n : Type*} [DecidableEq n]
-    (A B : Matrix n n F) (es : List (n × n)) (i j : n) (h : A i j = B i j) :
-    mixedEdgeMatrix A es i j = mixedEdgeMatrix B es i j := by
-  induction es with
-  | nil => simp [mixedEdgeMatrix,h]
-  | cons e es ih =>
-    obtain ⟨a,b⟩ := e
-    simp [mixedEdgeMatrix,ih]
 
-private theorem rank_ignore_zero_row_col {L n : Type*} [Field L] [Fintype n] [DecidableEq n]
-    (G : Matrix n n L) (x : n) (hrow : ∀ j, G x j = 0) (hcol : ∀ i, G i x = 0) :
-    G.rank = (principal G ({x} : Finset n)ᶜ).rank := by
-  let P : n → Prop := fun i => i ∈ ({x} : Finset n)
-  let e := Equiv.sumCompl P
-  let X : Finset n := ({x} : Finset n)ᶜ
-  let g : {i // ¬ P i} ≃ ↥X :=
-    Equiv.subtypeEquivRight (fun _ => Finset.mem_compl.symm)
-  let e' : ({i // P i} ⊕ ↥X) ≃ n := (Equiv.sumCongr (Equiv.refl _) g.symm).trans e
-  have hblock : G.submatrix e' e' =
-      Matrix.fromBlocks (0 : Matrix {i // P i} {i // P i} L) 0 0 (principal G X) := by
-    ext a b
-    rcases a with a | a <;> rcases b with b | b
-    · change G a.val b.val = 0
-      rw [Finset.mem_singleton.mp a.property,hrow]
-    · change G a.val b.val = 0
-      rw [Finset.mem_singleton.mp a.property,hrow]
-    · change G a.val b.val = 0
-      rw [Finset.mem_singleton.mp b.property,hcol]
-    · rfl
-  have h := Matrix.rank_submatrix G e' e'
-  rw [hblock,rank_fromBlocks_rect_diagonal,Matrix.rank_zero,zero_add] at h
-  exact h.symm
 
-private theorem rank_delete_paired_row (A : Matrix r (l ⊕ l) F) (a : r) :
-    (pairedMixedMatrix (A.updateRow a 0)).rank =
-      (principal (pairedMixedMatrix A) ({Sum.inl a} : Finset (PairVertex r l))ᶜ).rank := by
-  let D := A.updateRow a 0
-  let x : PairVertex r l := Sum.inl a
-  let es := pairEdgeList r l
-  let U := pairedMixedMatrix D
-  let G := pairedMixedMatrix A
-  have hmark (i j : PairVertex r l) (hi : i = x ∨ j = x) :
-      ∀ p ∈ es, p.1 ≠ p.2 → (i,j) ≠ p ∧ (j,i) ≠ p := by
-    intro p hp _
-    obtain ⟨k,rfl⟩ := (mem_pairEdgeList_iff p).mp hp
-    rcases hi with rfl | rfl
-    · exact ⟨fun h => Sum.inl_ne_inr (congrArg Prod.fst h),
-        fun h => Sum.inl_ne_inr (congrArg Prod.snd h)⟩
-    · exact ⟨fun h => Sum.inl_ne_inr (congrArg Prod.snd h),
-        fun h => Sum.inl_ne_inr (congrArg Prod.fst h)⟩
-  have hr (j : PairVertex r l) : U x j = 0 := by
-    change algebraMap _ _ (mixedEdgeMatrix (pairedConstant D) es x j) = 0
-    rw [mixedEdgeMatrix_entry_eq_C_of_no_live_mark _ _ _ _ (hmark _ _ (Or.inl rfl))]
-    have h0 : pairedConstant D x j = 0 := by
-      rcases j with j | j <;> simp [pairedConstant,x,D,Matrix.updateRow_apply]
-    rw [h0,map_zero,map_zero]
-  have hc (i : PairVertex r l) : U i x = 0 := by
-    change mixedFractionMatrix (pairedConstant D) es i x = 0
-    rw [mixed_fraction_matrix_skew _ (pairedConstant_skew D) _ i x,
-      show mixedFractionMatrix (pairedConstant D) es x i = 0 from hr i,neg_zero]
-  have hentry (i j : PairVertex r l) (hi : i ≠ x) (hj : j ≠ x) :
-      pairedConstant D i j = pairedConstant A i j := by
-    rcases i with i | i <;> rcases j with j | j
-    · rfl
-    · have hh : i ≠ a := fun h => hi (congrArg Sum.inl h)
-      simp [pairedConstant,D,Matrix.updateRow_apply,hh]
-    · have hh : j ≠ a := fun h => hj (congrArg Sum.inl h)
-      simp [pairedConstant,D,Matrix.updateRow_apply,hh]
-    · rfl
-  have heq : principal U ({x} : Finset (PairVertex r l))ᶜ =
-      principal G ({x} : Finset (PairVertex r l))ᶜ := by
-    ext i j
-    change algebraMap _ _ (mixedEdgeMatrix (pairedConstant D) es i.val j.val) =
-      algebraMap _ _ (mixedEdgeMatrix (pairedConstant A) es i.val j.val)
-    rw [mixed_entry_congr_const _ _ _
-      i.val j.val (hentry i.val j.val
-        (fun h => Finset.mem_compl.mp i.property (Finset.mem_singleton.mpr h))
-        (fun h => Finset.mem_compl.mp j.property (Finset.mem_singleton.mpr h)))]
-  change U.rank = (principal G ({x} : Finset (PairVertex r l))ᶜ).rank
-  rw [rank_ignore_zero_row_col U x hr hc,heq]
 
-/-- An irreducible paired matrix cannot have a zero row coordinate on its
-generic right kernel. A coloop would provide a rank-one constant summand. -/
-theorem row_kernel_coordinate_ne_zero_of_irreducible (A : Matrix r (l ⊕ l) F)
-    (hI : ∀ D E : Matrix r (l ⊕ l) F, A = D+E →
-      pairedMatchingCount A = D.rank + pairedMatchingCount E → D.rank = 0)
-    (a : r) : kernelCoordinate (pairedMixedMatrix A) (Sum.inl a) ≠ 0 := by
-  let B := A.updateRow a 0
-  let C := A-B
-  have hA : A = C+B := by simp [C]
-  have hrc : C.rank ≤ 1 := by
-    let u : r → F := Pi.single a 1
-    have hs : Submodule.span F (Set.range C.col) ≤ Submodule.span F {u} := by
-      apply Submodule.span_le.mpr
-      rintro _ ⟨j,rfl⟩
-      apply Submodule.mem_span_singleton.mpr
-      refine ⟨A a j,?_⟩
-      funext i
-      by_cases hi : i = a
-      · subst i
-        simp [C,B,u,Matrix.col,Matrix.updateRow_apply]
-      · simp [C,B,u,Matrix.col,Matrix.updateRow_apply,hi]
-    rw [Matrix.rank_eq_finrank_span_cols]
-    refine (Submodule.finrank_mono hs).trans ?_
-    simpa using (finrank_span_le_card ({u} : Set (r → F)))
-  intro hz
-  let G := pairedMixedMatrix A
-  let x : PairVertex r l := Sum.inl a
-  let X := ({x} : Finset (PairVertex r l))ᶜ
-  have hs : ∀ i j, G i j = -G j i :=
-    mixed_fraction_matrix_skew _ (pairedConstant_skew A) _
-  have hltcol := (kernelCoordinate_eq_zero_iff_column_deletion_rank_lt G x).mp hz
-  let e : {i // i ∉ ({x} : Finset (PairVertex r l))} ≃ ↥X :=
-    Equiv.subtypeEquivRight (fun _ => Finset.mem_compl.symm)
-  have hcols : (G.submatrix id (Subtype.val : {i // i ∉ ({x} : Finset (PairVertex r l))} → _)).rank =
-      (G.submatrix id (Subtype.val : ↥X → _)).rank :=
-    Matrix.rank_submatrix (G.submatrix id Subtype.val) (Equiv.refl _) e
-  rw [hcols] at hltcol
-  have hlt : (principal G X).rank < G.rank := lt_of_le_of_ne
-    (Matrix.rank_submatrix_le G _ _) (fun he =>
-      (ne_of_lt hltcol) ((principal_rank_eq_full_iff_column_rank_eq_full G hs X).mp he))
-  have hB : (pairedMixedMatrix B).rank = (principal G X).rank := rank_delete_paired_row A a
-  have hlt' : (pairedMixedMatrix B).rank < (pairedMixedMatrix A).rank := by
-    rw [hB]
-    exact hlt
-  have hsub := paired_rank_subadditive_of_constant_summand C B
-  rw [← hA] at hsub
-  rw [paired_mixed_rank_eq_matchingCount A,paired_mixed_rank_eq_matchingCount B] at hlt' hsub
-  have heq : pairedMatchingCount A = C.rank + pairedMatchingCount B := by omega
-  have hc0 := hI C B hA heq
-  omega
 
 end MatchingRank
 
@@ -7215,70 +6956,8 @@ namespace MatchingRank
 
 variable {n F : Type*} [DecidableEq n] [Field F]
 
-private theorem mixed_edge_cons_entry (A : Matrix n n F) (a b i j : n) (fs : List (n × n)) :
-    mixedEdgeMatrix A ((a,b)::fs) i j =
-      rename Option.some (mixedEdgeMatrix A fs i j) + X none * markedEdge _ a b i j := rfl
 
-private theorem mapped_edge_entry (A : Matrix n n F) (a b i j : n) (fs : List (n × n))
-    {τ : Type*} (ψ : MvPolynomial (Option (EdgeVariables fs)) F →ₐ[F] MvPolynomial τ F) :
-    ψ (mixedEdgeMatrix A ((a,b)::fs) i j) =
-      ψ (rename Option.some (mixedEdgeMatrix A fs i j)) +
-        ψ (X none) * markedEdge _ a b i j := by
-  rw [mixed_edge_cons_entry, map_add, map_mul]
-  have hm : ψ (markedEdge _ a b i j) = markedEdge _ a b i j := by
-    simp only [markedEdge, of_apply, map_sub]
-    split <;> split <;> simp
-  rw [hm]
 
-/-- Set the omitted variables to zero and retain a fresh variable for each mark
-in the chosen sublist. The same map works for every constant matrix. -/
-theorem exists_mixedMarkSpecialization {es fs : List (n × n)} (h : es.Sublist fs) :
-    ∃ φ : MvPolynomial (EdgeVariables fs) F →ₐ[F] MvPolynomial (EdgeVariables es) F,
-      ∀ A : Matrix n n F, (mixedEdgeMatrix A fs).map φ = mixedEdgeMatrix A es := by
-  induction h with
-  | slnil =>
-    exact ⟨AlgHom.id F _, fun A => rfl⟩
-  | @cons es fs p h ih =>
-    obtain ⟨φ,hφ⟩ := ih
-    rcases p with ⟨a,b⟩
-    let g : Option (EdgeVariables fs) → MvPolynomial (EdgeVariables es) F :=
-      fun i => i.elim 0 (fun v => φ (X v))
-    let ψ := bind₁ g
-    have hcomp : ψ.comp (rename (Option.some : EdgeVariables fs → _)) = φ := by
-      ext v
-      simp [ψ,g]
-    refine ⟨ψ,?_⟩
-    intro A
-    apply Matrix.ext
-    intro i j
-    have hval : φ (mixedEdgeMatrix A fs i j) = mixedEdgeMatrix A es i j :=
-      congrArg (fun N : Matrix n n (MvPolynomial (EdgeVariables es) F) => N i j) (hφ A)
-    have hc : ψ (rename Option.some (mixedEdgeMatrix A fs i j)) = φ (mixedEdgeMatrix A fs i j) :=
-      AlgHom.congr_fun hcomp _
-    have hz : ψ (X none) = 0 := by simp [ψ,g]
-    change ψ (mixedEdgeMatrix A ((a,b)::fs) i j) = _
-    simpa only [mapped_edge_entry, hc, hz, zero_mul, add_zero] using hval
-  | @cons_cons es fs p h ih =>
-    obtain ⟨φ,hφ⟩ := ih
-    rcases p with ⟨a,b⟩
-    let ρ := rename (Option.some : EdgeVariables es → Option (EdgeVariables es)) (R := F)
-    let g : Option (EdgeVariables fs) → MvPolynomial (Option (EdgeVariables es)) F :=
-      fun i => i.elim (X none) (fun v => ρ (φ (X v)))
-    let ψ := bind₁ g
-    have hcomp : ψ.comp (rename (Option.some : EdgeVariables fs → _)) = ρ.comp φ := by
-      ext v
-      simp [ψ,g]
-    refine ⟨ψ,?_⟩
-    intro A
-    apply Matrix.ext
-    intro i j
-    have hval : φ (mixedEdgeMatrix A fs i j) = mixedEdgeMatrix A es i j :=
-      congrArg (fun N : Matrix n n (MvPolynomial (EdgeVariables es) F) => N i j) (hφ A)
-    have hc : ψ (rename Option.some (mixedEdgeMatrix A fs i j)) = ρ (φ (mixedEdgeMatrix A fs i j)) :=
-      AlgHom.congr_fun hcomp _
-    have hz : ψ (X none) = X none := by simp [ψ,g]
-    change ψ (mixedEdgeMatrix A ((a,b)::fs) i j) = mixedEdgeMatrix A ((a,b)::es) i j
-    rw [mapped_edge_entry, hc, hz, hval, mixed_edge_cons_entry]
 
 end MatchingRank
 
@@ -7815,19 +7494,6 @@ theorem mixed_fraction_rank_filter_nonloops
     change (principal G s).rank ≤ G.rank at hr
     rwa [Matrix.rank_of_det_ne_zero ((hdet s).mpr hD),Fintype.card_coe,hc] at hr
 
-/-- Generic rank depends only on which nonloop marks occur. -/
-theorem mixed_fraction_rank_eq_of_nonloop_mark_mem_iff
-    (A : Matrix n n F) (hd : ∀ i, A i i = 0) (hs : ∀ i j, A i j = -A j i)
-    {es ts : List (n × n)}
-    (h : ∀ p : n × n, p.1 ≠ p.2 → (p ∈ es ↔ p ∈ ts)) :
-    (mixedFractionMatrix A es).rank = (mixedFractionMatrix A ts).rank := by
-  rw [← mixed_fraction_rank_filter_nonloops A hd hs es,
-    ← mixed_fraction_rank_filter_nonloops A hd hs ts]
-  apply mixed_fraction_rank_eq_of_edge_mem_iff A hd hs
-  intro p
-  simp only [List.mem_filter,decide_eq_true_eq]
-  exact ⟨fun ⟨hp,hne⟩ => ⟨(h p hne).mp hp,hne⟩,
-    fun ⟨hp,hne⟩ => ⟨(h p hne).mpr hp,hne⟩⟩
 
 variable {r l : Type*} [Fintype r] [DecidableEq r] [Fintype l] [DecidableEq l]
 
@@ -8268,186 +7934,14 @@ namespace DiagonalRank
 
 variable {F : Type*} [Field F] {N : ℕ}
 
-/-- The adjacency matrix of the increasing path with edges
-from i to i+1 for i<m, padded by zeros in dimension N. -/
-def pathMatrix (F : Type*) [Field F] (N m : ℕ) : Matrix (Fin N) (Fin N) F :=
-  Matrix.of fun i j => if (j : ℕ) = (i : ℕ) + 1 ∧ (j : ℕ) ≤ m then 1 else 0
-
-/-- A submatrix on two selected sets of coordinate indices. -/
 abbrev cut (A : Matrix (Fin N) (Fin N) F) (I J : Finset (Fin N)) :
     Matrix {i // i ∈ I} {j // j ∈ J} F :=
   A.submatrix Subtype.val Subtype.val
 
-theorem path_rank_le (m : ℕ) : (pathMatrix F N m).rank ≤ m := by
-  let S : Finset (Fin N) := univ.filter (fun i => (i : ℕ) < m)
-  have hcard : S.card ≤ m := by
-    let f : {i // i ∈ S} → Fin m := fun i =>
-      ⟨i.val.val, (Finset.mem_filter.mp i.property).2⟩
-    have hf : Injective f := by
-      intro a b h
-      apply Subtype.ext
-      apply Fin.ext
-      exact congrArg (fun x : Fin m => x.val) h
-    simpa using Fintype.card_le_of_injective f hf
-  apply le_trans ((pathMatrix F N m).rank_le_card_of_support_subset S ?_) hcard
-  intro i hi
-  by_contra hnot
-  apply hi
-  funext j
-  have hm : m ≤ (i : ℕ) := by
-    exact Nat.le_of_not_gt fun h => hnot (Finset.mem_filter.mpr ⟨mem_univ i, h⟩)
-  change (if (j : ℕ) = (i : ℕ) + 1 ∧ (j : ℕ) ≤ m then (1 : F) else 0) = 0
-  split <;> rename_i h
-  · omega
-  · rfl
 
-theorem path_completed_rank_ge (m : ℕ) (hm : m < N) (d : Fin N → F) :
-    m ≤ (pathMatrix F N m + Matrix.diagonal d).rank := by
-  let f : Fin m → Fin N := fun i => ⟨i.val, i.isLt.trans hm⟩
-  let g : Fin m → Fin N := fun j => ⟨j.val + 1, by omega⟩
-  let B := pathMatrix F N m + Matrix.diagonal d
-  have htri : (B.submatrix f g).IsLowerTriangular := by
-    intro i j hij
-    have hv : (i : ℕ) < (j : ℕ) := hij
-    have hf : f i ≠ g j := by
-      intro h
-      have he := congrArg Fin.val h
-      change (i : ℕ) = (j : ℕ) + 1 at he
-      omega
-    rw [Matrix.submatrix_apply, show B = pathMatrix F N m + Matrix.diagonal d from rfl,
-      Matrix.add_apply, Matrix.diagonal_apply_ne _ hf, add_zero]
-    change (if (j : ℕ) + 1 = (i : ℕ) + 1 ∧ (j : ℕ) + 1 ≤ m then (1 : F) else 0) = 0
-    simp [ne_of_gt hv]
-  have hdiag (i : Fin m) : (B.submatrix f g) i i = 1 := by
-    have hf : f i ≠ g i := by
-      intro h
-      have he := congrArg Fin.val h
-      change (i : ℕ) = (i : ℕ) + 1 at he
-      omega
-    rw [Matrix.submatrix_apply, show B = pathMatrix F N m + Matrix.diagonal d from rfl,
-      Matrix.add_apply, Matrix.diagonal_apply_ne _ hf, add_zero]
-    change (if (i : ℕ) + 1 = (i : ℕ) + 1 ∧ (i : ℕ) + 1 ≤ m then (1 : F) else 0) = 1
-    simp [Nat.succ_le_of_lt i.isLt]
-  have hdet : (B.submatrix f g).det ≠ 0 := by
-    rw [Matrix.det_of_isLowerTriangular _ htri]
-    simp only [hdiag, Finset.prod_const_one]
-    exact one_ne_zero
-  have hrank := Matrix.rank_submatrix_le B f g
-  rw [Matrix.rank_of_det_ne_zero hdet, Fintype.card_fin] at hrank
-  exact hrank
 
-theorem path_cut_rank_le {m r : ℕ} (hm : m ≤ 2*r)
-    (I J : Finset (Fin N)) (hIJ : Disjoint I J) :
-    (cut (pathMatrix F N m) I J).rank ≤ r := by
-  let X := cut (pathMatrix F N m) I J
-  let IS : Finset {i : Fin N // i ∈ I} := univ.filter (fun i => i.val.val ≤ m)
-  let JS : Finset {j : Fin N // j ∈ J} := univ.filter (fun j => j.val.val ≤ m)
-  have hI : X.rank ≤ IS.card := by
-    apply X.rank_le_card_of_support_subset IS
-    intro i hi
-    by_contra hnot
-    apply hi
-    funext j
-    have hlt : m < i.val.val := by
-      exact lt_of_not_ge fun h => hnot (Finset.mem_filter.mpr ⟨mem_univ i, h⟩)
-    change (if j.val.val = i.val.val + 1 ∧ j.val.val ≤ m then (1 : F) else 0) = 0
-    split <;> rename_i h
-    · omega
-    · rfl
-  have hJ : X.rank ≤ JS.card := by
-    rw [← Matrix.rank_transpose X]
-    apply Xᵀ.rank_le_card_of_support_subset JS
-    intro j hj
-    by_contra hnot
-    apply hj
-    funext i
-    have hlt : m < j.val.val := by
-      exact lt_of_not_ge fun h => hnot (Finset.mem_filter.mpr ⟨mem_univ j, h⟩)
-    change (if j.val.val = i.val.val + 1 ∧ j.val.val ≤ m then (1 : F) else 0) = 0
-    simp [not_le_of_gt hlt]
-  let f : {i // i ∈ IS} ⊕ {j // j ∈ JS} → Fin (m+1) :=
-    Sum.elim
-      (fun i => ⟨i.val.val.val, Nat.lt_succ_of_le (Finset.mem_filter.mp i.property).2⟩)
-      (fun j => ⟨j.val.val.val, Nat.lt_succ_of_le (Finset.mem_filter.mp j.property).2⟩)
-  have hf : Injective f := by
-    intro x y h
-    cases x with
-    | inl i =>
-      cases y with
-      | inl j =>
-        congr 1
-        exact Subtype.ext (Subtype.ext (Fin.ext (congrArg (fun x : Fin (m+1) => x.val) h)))
-      | inr j =>
-        have he : i.val.val = j.val.val := Fin.ext (congrArg (fun x : Fin (m+1) => x.val) h)
-        exact (Finset.disjoint_left.mp hIJ i.val.property (he ▸ j.val.property)).elim
-    | inr i =>
-      cases y with
-      | inl j =>
-        have he : i.val.val = j.val.val := Fin.ext (congrArg (fun x : Fin (m+1) => x.val) h)
-        exact (Finset.disjoint_left.mp hIJ (he ▸ j.val.property) i.val.property).elim
-      | inr j =>
-        congr 1
-        exact Subtype.ext (Subtype.ext (Fin.ext (congrArg (fun x : Fin (m+1) => x.val) h)))
-  have hsum : IS.card + JS.card ≤ m + 1 := by
-    simpa using Fintype.card_le_of_injective f hf
-  change X.rank ≤ r
-  omega
 
-theorem path_cut_rank_attained {m r : ℕ} (hN : 2*r ≤ N) (hm : 2*r-1 ≤ m)
-    (hm' : m ≤ 2*r) :
-    ∃ I J : Finset (Fin N), Disjoint I J ∧ (cut (pathMatrix F N m) I J).rank = r := by
-  let f : Fin r → Fin N := fun i => ⟨2*i.val, by omega⟩
-  let g : Fin r → Fin N := fun i => ⟨2*i.val+1, by omega⟩
-  let I := univ.image f
-  let J := univ.image g
-  have hIJ : Disjoint I J := by
-    rw [Finset.disjoint_left]
-    intro x hxI hxJ
-    obtain ⟨i, _, hi⟩ := mem_image.mp hxI
-    obtain ⟨j, _, hj⟩ := mem_image.mp hxJ
-    have he := congrArg Fin.val (hi.trans hj.symm)
-    change 2*i.val = 2*j.val+1 at he
-    omega
-  refine ⟨I, J, hIJ, le_antisymm (path_cut_rank_le hm' I J hIJ) ?_⟩
-  let fi : Fin r → {x // x ∈ I} := fun i => ⟨f i, mem_image.mpr ⟨i, mem_univ _, rfl⟩⟩
-  let gj : Fin r → {x // x ∈ J} := fun i => ⟨g i, mem_image.mpr ⟨i, mem_univ _, rfl⟩⟩
-  have hid : (cut (pathMatrix F N m) I J).submatrix fi gj = 1 := by
-    ext i j
-    by_cases h : i = j
-    · subst j
-      rw [Matrix.one_apply_eq]
-      change (if 2*i.val+1 = 2*i.val+1 ∧ 2*i.val+1 ≤ m then (1 : F) else 0) = 1
-      have hl := i.isLt
-      simp [show 2*i.val+1 ≤ m by omega]
-    · rw [Matrix.one_apply_ne h]
-      change (if 2*j.val+1 = 2*i.val+1 ∧ 2*j.val+1 ≤ m then (1 : F) else 0) = 0
-      have hne : ¬ 2*j.val+1 = 2*i.val+1 := by
-        intro he
-        apply h
-        exact Fin.ext (by omega)
-      exact if_neg (fun h' => hne h'.1)
-  have hle := Matrix.rank_submatrix_le (cut (pathMatrix F N m) I J) fi gj
-  rw [hid, Matrix.rank_one, Fintype.card_fin] at hle
-  exact hle
 
-/-- For every possible disjoint rank r, there is an N-dimensional matrix with exactly that
-disjoint rank whose least diagonal-completion rank is min (N-1) (2*r). -/
-theorem sharp_diagonal_completion (F : Type*) [Field F] (N r : ℕ)
-    (hN : 0 < N) (hr : 2*r ≤ N) :
-    ∃ A : Matrix (Fin N) (Fin N) F,
-      (∀ I J : Finset (Fin N), Disjoint I J → (cut A I J).rank ≤ r) ∧
-      (∃ I J : Finset (Fin N), Disjoint I J ∧ (cut A I J).rank = r) ∧
-      (∀ d : Fin N → F, min (N-1) (2*r) ≤ (A + Matrix.diagonal d).rank) ∧
-      (∃ d : Fin N → F, (A + Matrix.diagonal d).rank = min (N-1) (2*r)) := by
-  let m := min (N-1) (2*r)
-  have hmN : m < N := lt_of_le_of_lt (min_le_left ..) (by omega)
-  have hmr : m ≤ 2*r := min_le_right ..
-  have hlow : 2*r-1 ≤ m := le_min (by omega) (by omega)
-  refine ⟨pathMatrix F N m, path_cut_rank_le hmr, path_cut_rank_attained hr hlow hmr,
-    path_completed_rank_ge m hmN, 0, le_antisymm ?_ (path_completed_rank_ge m hmN 0)⟩
-  change (pathMatrix F N m + diagonal (fun _ => 0)).rank ≤ m
-  rw [Matrix.diagonal_zero, add_zero]
-  exact path_rank_le m
 
 end DiagonalRank
 
@@ -8469,36 +7963,7 @@ namespace DiagonalRank
 
 variable {F : Type*} [Field F] {N : ℕ}
 
-theorem cut_rank_le_completion (A : Matrix (Fin N) (Fin N) F) (I J : Finset (Fin N))
-    (hIJ : Disjoint I J) (d : Fin N → F) :
-    (cut A I J).rank ≤ (A + Matrix.diagonal d).rank := by
-  have heq : cut (A + Matrix.diagonal d) I J = cut A I J := by
-    ext i j
-    have hne : i.val ≠ j.val := by
-      intro he
-      exact Finset.disjoint_left.mp hIJ i.property (he ▸ j.property)
-    change A i.val j.val + Matrix.diagonal d i.val j.val = A i.val j.val
-    rw [Matrix.diagonal_apply_ne _ hne, add_zero]
-  rw [← heq]
-  exact Matrix.rank_submatrix_le _ _ _
 
-theorem exists_completion_rank_le_pred (A : Matrix (Fin N) (Fin N) F) (hN : 0 < N) :
-    ∃ d : Fin N → F, (A + Matrix.diagonal d).rank ≤ N - 1 := by
-  let d : Fin N → F := fun i => -(∑ j, A i j)
-  let B : Matrix (Fin N) (Fin 1) F := Matrix.of fun _ _ => 1
-  have hAB : (A + Matrix.diagonal d) * B = 0 := by
-    ext i j
-    simp [Matrix.mul_apply, B, d, Matrix.diagonal_apply, Finset.sum_add_distrib]
-  let f : Fin 1 → Fin N := fun _ => ⟨0, hN⟩
-  have hB : B.submatrix f id = 1 := by
-    ext i j
-    rw [Subsingleton.elim j i, Matrix.one_apply_eq]
-    rfl
-  have h₁ := Matrix.rank_submatrix_le B f id
-  rw [hB, Matrix.rank_one, Fintype.card_fin] at h₁
-  have h₂ := Matrix.rank_add_rank_le_card_of_mul_eq_zero hAB
-  rw [Fintype.card_fin] at h₂
-  exact ⟨d, by omega⟩
 
 private theorem select_rows {M C : Type*} [Fintype M] [Fintype C]
     (A : Matrix M C F) (k : ℕ) (hk : k = A.rank) :
@@ -8808,20 +8273,6 @@ theorem exists_completion_rank_le_twice_certificate [Fintype K]
   change finrank F X ≤ 2 * (finrank F U + ∑ j, d j / 2)
   omega
 
-/-- Combine the certificate bound with the universal singular completion. -/
-theorem exists_completion_rank_le_min_certificate [Fintype K]
-    (A : Matrix (Fin N) (Fin N) F) (hN : 0 < N)
-    (U : Submodule F (Fin N → F)) (p : Fin N → K) :
-    ∃ x : Fin N → F, (A + Matrix.diagonal x).rank ≤
-      min (N-1) (2 * (finrank F U + ∑ j, finrank F (quotientBlockSpan A U p j) / 2)) := by
-  by_cases h : N-1 ≤ 2 * (finrank F U + ∑ j, finrank F (quotientBlockSpan A U p j) / 2)
-  · rw [min_eq_left h]
-    exact exists_completion_rank_le_pred A hN
-  · rw [min_eq_right (le_of_not_ge h)]
-    exact exists_completion_rank_le_twice_certificate A U p
-
-/-- A certificate whose cost is at most the rank of a disjoint submatrix gives Helfgott's
-balanced cut with the sharper half-defect lower bound. -/
 theorem exists_balanced_cut_of_certificate [Fintype K] (n k : ℕ)
     (A : Matrix (Fin (2*n)) (Fin (2*n)) F)
     (h : ∀ d : Fin (2*n) → F, 2*n-k ≤ (A + Matrix.diagonal d).rank)
@@ -8941,21 +8392,6 @@ theorem cut_rank_eq_card_of_independent_pairs (A : Matrix (Fin N) (Fin N) F)
   rw [Matrix.rank_transpose] at hr
   simpa only [Fintype.card_coe] using hr
 
-/-- A matching selection and a certificate with no larger cost give the sharp upper bound for a
-concrete disjoint cut. Existence of matching-size certificates belongs to the min–max theorem. -/
-theorem exists_completion_rank_le_of_matching_certificate
-    {K : Type*} [Fintype K] (A : Matrix (Fin N) (Fin N) F) (hN : 0 < N)
-    (J : Finset (Fin N)) (hJ : LinearIndependent F (pairedColumns A J))
-    (U : Submodule F (Fin N → F)) (p : Fin N → K)
-    (hcost : finrank F U + (∑ j, finrank F (quotientBlockSpan A U p j) / 2) ≤ J.card) :
-    ∃ d : Fin N → F, (A + Matrix.diagonal d).rank ≤
-      min (N-1) (2 * (cut A Jᶜ J).rank) := by
-  obtain ⟨d, hd⟩ := exists_completion_rank_le_min_certificate A hN U p
-  rw [cut_rank_eq_card_of_independent_pairs A J hJ]
-  exact ⟨d, hd.trans (min_le_min le_rfl (Nat.mul_le_mul_left 2 hcost))⟩
-
-/-- The precise existence input to the diagonal-rank proof. The bound on certificate cost
-follows informally from the Geelen–Iwata form of the Lovász linear matroid matching theorem. -/
 def HasMatchingCertificate (A : Matrix (Fin N) (Fin N) F) : Prop :=
   ∃ (J : Finset (Fin N)) (m : ℕ) (U : Submodule F (Fin N → F)) (p : Fin N → Fin m),
     LinearIndependent F (pairedColumns A J) ∧
@@ -9104,24 +8540,6 @@ theorem hasMatchingCertificate_of_pairedCostWitness
   simpa only [rank_pairClassMatrix_eq_selectedPairColumns,pairedPartitionCost,
     pairedMatchingCount,Fintype.card_fin] using hc
 
-/-- A paired cost witness gives the sharp universal upper bound for any
-valid upper bound on all disjoint cut ranks. -/
-theorem diagonal_completion_upper_of_pairedCostWitness
-    (A : Matrix (Fin N) (Fin N) F) (r : ℕ)
-    (hcuts : ∀ I J : Finset (Fin N), Disjoint I J → (cut A I J).rank ≤ r)
-    (h : PairedCostWitness (coordinatePairMatrix A)) :
-    ∃ d : Fin N → F, (A + Matrix.diagonal d).rank ≤ min (N-1) (2*r) := by
-  by_cases hN : 0 < N
-  · obtain ⟨J,m,U,p,hJ,hcost⟩ := hasMatchingCertificate_of_pairedCostWitness A h
-    obtain ⟨d,hd⟩ := exists_completion_rank_le_of_matching_certificate A hN J hJ U p hcost
-    have hdij : Disjoint Jᶜ J :=
-      Finset.disjoint_left.mpr fun _ hi hj => (Finset.mem_compl.mp hi) hj
-    exact ⟨d,hd.trans (min_le_min le_rfl (Nat.mul_le_mul_left 2 (hcuts Jᶜ J hdij)))⟩
-  · refine ⟨0,?_⟩
-    have hz : N = 0 := Nat.eq_zero_of_not_pos hN
-    have hrank := Matrix.rank_le_card_width (A + Matrix.diagonal (0 : Fin N → F))
-    rw [Fintype.card_fin] at hrank
-    simpa [hz] using hrank
 
 end DiagonalRank
 
@@ -9195,27 +8613,7 @@ theorem exists_hasMatchingCertificate (A : Matrix (Fin N) (Fin N) F) :
     HasMatchingCertificate A :=
   hasMatchingCertificate_of_pairedCostWitness A (exists_pairedCostWitness _ _ _)
 
-/-- For any valid disjoint-cut rank bound, diagonal completion achieves
-the sharp universal bound. -/
-theorem exists_sharp_diagonal_completion (A : Matrix (Fin N) (Fin N) F) (r : ℕ)
-    (hcuts : ∀ I J : Finset (Fin N), Disjoint I J → (cut A I J).rank ≤ r) :
-    ∃ d : Fin N → F, (A + Matrix.diagonal d).rank ≤ min (N-1) (2*r) :=
-  diagonal_completion_upper_of_pairedCostWitness A r hcuts (exists_pairedCostWitness _ _ _)
 
-/-- The universal diagonal-completion bound is attained in every feasible
-dimension and disjoint-cut rank, over the same field. -/
-theorem diagonal_completion_optimal_worst_case (F : Type*) [Field F] (N r : ℕ)
-    (hN : 0 < N) (hr : 2*r ≤ N) :
-    (∀ A : Matrix (Fin N) (Fin N) F,
-      (∀ I J : Finset (Fin N), Disjoint I J → (cut A I J).rank ≤ r) →
-        ∃ d : Fin N → F, (A + Matrix.diagonal d).rank ≤ min (N-1) (2*r)) ∧
-    ∃ A : Matrix (Fin N) (Fin N) F,
-      (∀ I J : Finset (Fin N), Disjoint I J → (cut A I J).rank ≤ r) ∧
-      (∃ I J : Finset (Fin N), Disjoint I J ∧ (cut A I J).rank = r) ∧
-      (∀ d : Fin N → F, min (N-1) (2*r) ≤ (A + Matrix.diagonal d).rank) ∧
-      (∃ d : Fin N → F, (A + Matrix.diagonal d).rank = min (N-1) (2*r)) :=
-  ⟨fun A hcuts => exists_sharp_diagonal_completion A r hcuts,
-    sharp_diagonal_completion F N r hN hr⟩
 
 end DiagonalRank
 
