@@ -25,7 +25,7 @@ n ≥ (1/2 - ε) k^2 log k for large k. -/
 -- maximum chromatic number written inline as in this step. Only the final statement changed.
 -- Shortened: removed good_empty, good_insert, good_antitone and one_sub_mul_le_pow_aux;
 -- rewrote good_card_split, lll_step_chain, lll_symmetric, list_colorable_of_small_deg,
--- validPart_card, chernoff_upper_indep, molloy_params_exists and di_params_exists; added
+-- validPart_card, chernoff_upper_indep, molloy_params_exists, di_params_exists and hitCount_mono_erase; added
 -- validPart_eq, ev_log_le and ev_le_diFun.
 
 /-!
@@ -2205,6 +2205,7 @@ vertices, and `k` belongs to the set whose supremum is taken, which is bounded b
 
 
 -- MERGED VERIFIED STEP Erdos1013.erdos_1013.variants.lower.R1.H4
+-- Shortened: `OMA.msl_closed_H4` now states the inversion inline, because the definition H4 was removed.
 
 /-! Take δ = ε / 2. If ε ≥ 1/2 the left side is nonpositive. Otherwise n ≥ 2 (for n ≤ 1
 the bound on k is 0), and squaring gives k^2 log n ≤ (2 + δ)^2 n. Then
