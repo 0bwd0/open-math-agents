@@ -8,7 +8,7 @@ exactly d roots if there are at most n roots in the whole group. Induction
 turns these roots into a normal subgroup, or the kernel is coprime to n.
 
 See Zemlin, On a Conjecture Arising from a Theorem of Frobenius (1954),
-sections 2.2, 3.7 and 4.2. The simple case is the classification-dependent
+sections 2.2, 3.8 (V) and 4.2. The simple case is the classification-dependent
 part of the published proof.
 
 AI agents by Baris Ari
@@ -60,8 +60,7 @@ private theorem lift_root {G : Type} [Group G] [Finite G] (K : Subgroup G) [K.No
     exact orderOf_dvd_iff_pow_eq_one.mp (K.orderOf_dvd_natCard hxK)
   obtain ⟨a, ha⟩ := exists_pow_eq_self_of_coprime
     (hc.coprime_dvd_right (orderOf_dvd_iff_pow_eq_one.mpr hy))
-  exact ⟨(x ^ s) ^ a, orderOf_dvd_iff_pow_eq_one.mp
-    ((orderOf_pow_dvd a).trans (orderOf_dvd_iff_pow_eq_one.mpr hroot)),
+  exact ⟨(x ^ s) ^ a, by rw [pow_right_comm, hroot, one_pow],
     by simpa only [map_pow, hx] using ha⟩
 
 /-- The smaller quotient has at most n/d roots and the identity fibre has at most d. -/
@@ -90,20 +89,10 @@ private theorem bounds (fibres : H1) {G : Type} [Group G] [Fintype G]
   let : Fintype T := Fintype.ofFinite T
   have floor (y : T) : d ≤ (F y).ncard := fibres G K n y.val hn (lift_root K hn y.prop)
   have sum_le : ∑ y : T, (F y).ncard ≤ n := by
-    let f : (Σ y : T, F y) → {x : G | x ^ n = 1} :=
-      fun z => ⟨z.2.val, z.2.prop.1⟩
-    have hf : Function.Injective f := by
-      intro a b hab
-      have hx : a.2.val = b.2.val := congrArg Subtype.val hab
-      have hy : a.1 = b.1 := Subtype.ext
-        (a.2.prop.2.symm.trans ((congrArg (mk' K) hx).trans b.2.prop.2))
-      cases a
-      cases b
-      cases hy
-      exact congrArg (Sigma.mk _) (Subtype.ext hx)
-    have hsum : (∑ y : T, (F y).ncard) ≤ {x : G | x ^ n = 1}.ncard := by
-      simpa only [Nat.card_sigma, Nat.card_coe_set_eq] using Nat.card_le_card_of_injective f hf
-    exact hsum.trans hr
+    have disj : Pairwise fun y z => Disjoint (F y) (F z) := fun _ _ h =>
+      Set.disjoint_left.mpr fun _ hy hz => h (Subtype.ext (hy.2.symm.trans hz.2))
+    rw [← finsum_eq_sum_of_fintype, ← Set.ncard_iUnion_of_finite (fun _ => Set.toFinite _) disj]
+    exact (Set.ncard_le_ncard (Set.iUnion_subset fun _ _ hx => hx.1)).trans hr
   have const_sum : (∑ _y : T, d) = T.ncard * d := by simp [Set.ncard]
   have hT : T.ncard ≤ m := by
     apply Nat.le_of_mul_le_mul_right (c := d) _ hdpos
@@ -131,46 +120,27 @@ private theorem coprime_complement {G : Type} [Group G] [Finite G] (K : Subgroup
   let P := J.comap (mk' K)
   let N := K.subgroupOf P
   let : N.Normal := inferInstanceAs (K.comap P.subtype).Normal
-  have hKP : K ≤ P := fun x hx => by
-    change mk' K x ∈ J
-    rw [show mk' K x = 1 from (eq_one_iff x).mpr hx]
-    exact J.one_mem
+  have hKP : K ≤ P := by simpa only [ker_mk'] using J.ker_le_comap (mk' K)
   have hN : Nat.card N = Nat.card K :=
     Nat.card_congr (subgroupOfEquivOfLe hKP).toEquiv
   have hP : Nat.card P = Nat.card K * n :=
     (card_preimage K (J : Set (G ⧸ K))).trans (congrArg (Nat.card K * ·) hJ)
   have hindex : N.index = n := by
-    have h := N.card_mul_index
-    rw [hN, hP] at h
-    exact Nat.eq_of_mul_eq_mul_left Nat.card_pos h
+    apply Nat.eq_of_mul_eq_mul_left (Nat.card_pos (α := K))
+    simpa only [hN, hP] using N.card_mul_index
   obtain ⟨C, hC⟩ := exists_left_complement'_of_coprime (N := N) (by rwa [hN, hindex])
   exact ⟨C.map P.subtype, (P.card_subtype C).trans (hC.index_eq_card.symm.trans hindex)⟩
 
-/-- The n-roots of a normal subgroup are its d-roots for d = gcd(n, |K|). -/
+/-- A subgroup consisting of all d-roots is characteristic in the normal kernel. -/
 private theorem normal_roots {G : Type} [Group G] [Finite G] (K : Subgroup G) [K.Normal]
-    {n : ℕ} (L : Subgroup K) (hL : Nat.card L = n.gcd (Nat.card K))
-    (bound : {x : K | x ^ n.gcd (Nat.card K) = 1}.ncard ≤ n.gcd (Nat.card K)) :
+    {d : ℕ} (L : Subgroup K) (hL : Nat.card L = d) (bound : {x : K | x ^ d = 1}.ncard ≤ d) :
     (L.map K.subtype).Normal := by
-  have eqK : (L : Set K) = {x : K | x ^ n = 1} := by
-    have hsub : (L : Set K) ⊆ {x : K | x ^ n.gcd (Nat.card K) = 1} :=
-      fun x hx => orderOf_dvd_iff_pow_eq_one.mp (hL ▸ L.orderOf_dvd_natCard hx)
-    rw [Set.eq_of_subset_of_ncard_le hsub (by
-      change _ ≤ Nat.card L
-      rwa [hL])]
-    ext x
-    change x ^ n.gcd (Nat.card K) = 1 ↔ x ^ n = 1
-    simp only [← orderOf_dvd_iff_pow_eq_one]
-    exact ⟨fun h => h.trans (Nat.gcd_dvd_left _ _), fun h =>
-      Nat.dvd_gcd h (orderOf_dvd_natCard x)⟩
-  have mem_image (x : G) : x ∈ L.map K.subtype ↔ x ∈ K ∧ x ^ n = 1 := by
-    constructor
-    · rintro ⟨y, hy, rfl⟩
-      exact ⟨y.prop, congrArg Subtype.val (Set.ext_iff.mp eqK y |>.mp hy)⟩
-    · rintro ⟨hx, hr⟩
-      exact ⟨⟨x, hx⟩, (Set.ext_iff.mp eqK _).mpr (Subtype.ext hr), rfl⟩
-  exact ⟨fun x hx g => (mem_image _).mpr
-    ⟨(inferInstance : K.Normal).conj_mem x ((mem_image x).mp hx).1 g,
-      by rw [conj_pow, ((mem_image x).mp hx).2, mul_one, mul_inv_cancel]⟩⟩
+  have hsub : (L : Set K) ⊆ {x : K | x ^ d = 1} :=
+    fun x hx => orderOf_dvd_iff_pow_eq_one.mp (hL ▸ L.orderOf_dvd_natCard hx)
+  have eqL := Set.eq_of_subset_of_ncard_le hsub (show _ ≤ Nat.card L by rwa [hL])
+  have : L.Characteristic := characteristic_iff_le_comap.mpr fun φ x hx =>
+    (Set.ext_iff.mp eqL _).mpr (by change (φ x) ^ d = 1; rw [← map_pow, hsub hx, map_one])
+  infer_instance
 
 /-- Prime-power divisors give subgroups of exactly the requested order. -/
 theorem prime_power_subgroup {G : Type} [Group G] [Finite G] {n : ℕ}
@@ -197,26 +167,22 @@ theorem group_order_dvd_root_factorial {G : Type} [Group G] [Finite G] {n : ℕ}
       (orderOf_dvd_iff_pow_eq_one.mp ((P.orderOf_dvd_natCard hx).trans (hP ▸ hpa))))
   have hpres (g : G) (x : G) : x ∈ T → (MulAut.conj g) x ∈ T := by
     rintro ⟨hx, hne⟩
-    exact ⟨by change (g * x * g⁻¹) ^ n = 1
-              rw [conj_pow, show x ^ n = 1 from hx, mul_one, mul_inv_cancel],
-      fun h => hne (Set.mem_singleton_iff.mpr
-        ((MulAut.conj g).injective ((Set.mem_singleton_iff.mp h).trans (map_one _).symm)))⟩
+    change x ^ n = 1 at hx
+    exact ⟨by change (MulAut.conj g x) ^ n = 1; rw [← map_pow, hx, map_one],
+      fun h => hne ((MulAut.conj g).map_eq_one_iff.mp h)⟩
   let f : G →* Equiv.Perm T :=
     { toFun := fun g => Equiv.Perm.subtypePermOfFintype (MulAut.conj g).toEquiv (hpres g)
       map_one' := by ext x; simp
       map_mul' := fun g h => by
         ext x
-        change (g * h) * x.val * (g * h)⁻¹ = g * (h * x.val * h⁻¹) * g⁻¹
-        simp [mul_assoc] }
+        exact congrArg (fun φ : MulAut G => φ x.val) (map_mul MulAut.conj g h) }
   have hf : Function.Injective f := (injective_iff_map_eq_one f).mpr fun g hg => by
     have hcentral : centralizer T = ⊥ := by
       rw [← centralizer_closure, show closure T = closure S from closure_sdiff_one S,
         hgen, coe_top, centralizer_univ, hc]
     have hm : g ∈ centralizer T := mem_centralizer_iff.mpr fun x hx => by
-      let z : T := ⟨x, hx⟩
-      have hh := congrArg (fun σ : Equiv.Perm T => (σ z).val) hg
-      change g * x * g⁻¹ = x at hh
-      exact (mul_inv_eq_iff_eq_mul.mp hh).symm
+      exact (mul_inv_eq_iff_eq_mul.mp
+        (congrArg (fun σ : Equiv.Perm T => (σ ⟨x, hx⟩).val) hg)).symm
     rwa [hcentral, mem_bot] at hm
   simpa only [Nat.card_perm, Nat.card_coe_set_eq, T,
     Set.ncard_sdiff_singleton_of_mem (show (1 : G) ∈ S from one_pow _)] using
@@ -243,9 +209,7 @@ theorem subgroup_of_root_bound (fibres : H1) (simple : H2) (G : Type) [Group G]
     by_cases hproper : ∃ M : Subgroup A, M ≠ ⊤ ∧ k ∣ Nat.card M
     · obtain ⟨M, hM, hdiv⟩ := hproper
       let : Fintype M := Fintype.ofFinite M
-      have hlt : Nat.card M < size := hs ▸ lt_of_le_of_ne
-        (Nat.le_of_dvd Nat.card_pos M.card_subgroup_dvd_card)
-        (fun h => hM (M.card_eq_iff_eq_top.mp h))
+      have hlt : Nat.card M < size := hs ▸ lt_of_not_ge fun h => hM (M.eq_top_of_le_card h)
       have hbound : {x : M | x ^ k = 1}.ncard ≤ k := by
         apply le_trans _ hkr
         exact Set.ncard_le_ncard_of_injOn M.subtype
@@ -259,7 +223,6 @@ theorem subgroup_of_root_bound (fibres : H1) (simple : H2) (G : Type) [Group G]
     · let : IsSimpleGroup A := hsimple
       have hcomm : ¬ IsMulCommutative A := by
         intro hc
-        let : IsMulCommutative A := hc
         exact ((Group.is_simple_iff_prime_card.mp hsimple).eq_one_or_self_of_dvd k hkd).elim h1 ht
       have hexp : ¬ (Monoid.exponent A ∣ k) := by
         intro he
@@ -273,8 +236,7 @@ theorem subgroup_of_root_bound (fibres : H1) (simple : H2) (G : Type) [Group G]
       have hfactor := (group_order_dvd_root_factorial hkd hc hproper).trans
         (Nat.factorial_dvd_factorial (Nat.sub_le_sub_right hkr 1))
       exact (hkr.not_gt (simple A k hcomm hlo hhi hkd hp hproper hexp hfactor)).elim
-    have : Nontrivial A := Fintype.one_lt_card_iff_nontrivial.mp
-      (by simpa only [← Nat.card_eq_fintype_card] using hlo.trans hhi)
+    have : Nontrivial A := Finite.one_lt_card_iff_nontrivial.mp (hlo.trans hhi)
     obtain ⟨K, hKN, hKb, hKt⟩ : ∃ K : Subgroup A, K.Normal ∧ K ≠ ⊥ ∧ K ≠ ⊤ := by
       by_contra! h
       exact hsimple ⟨fun K hK => or_iff_not_imp_left.mpr (h K hK)⟩
@@ -288,15 +250,11 @@ theorem subgroup_of_root_bound (fibres : H1) (simple : H2) (G : Type) [Group G]
       exact lt_mul_of_one_lt_right Nat.card_pos (D.one_lt_card_iff_ne_bot.mpr hD)
     by_cases hd1 : d = 1
     · let : Fintype (A ⧸ K) := Fintype.ofFinite (A ⧸ K)
-      change k / d ∣ Nat.card (A ⧸ K) at hdiv
-      change {y : A ⧸ K | y ^ (k / d) = 1}.ncard ≤ k / d at hq
-      rw [hd1, Nat.div_one] at hdiv hq
+      rw [show k.gcd (Nat.card K) = 1 from hd1, Nat.div_one] at hdiv hq
       obtain ⟨J, hJ⟩ := ih _ (smaller K hKb) (A ⧸ K) rfl k hk hdiv hq
       exact coprime_complement K (Nat.coprime_iff_gcd_eq_one.mpr hd1).symm J hJ
     have hdpos : 0 < d := Nat.gcd_pos_of_pos_left _ hk
-    have hKlt : Nat.card K < size := hs ▸ lt_of_le_of_ne
-      (Nat.le_of_dvd Nat.card_pos K.card_subgroup_dvd_card)
-      (fun h => hKt (K.card_eq_iff_eq_top.mp h))
+    have hKlt : Nat.card K < size := hs ▸ lt_of_not_ge fun h => hKt (K.eq_top_of_le_card h)
     obtain ⟨L, hL⟩ := ih _ hKlt K rfl d hdpos (Nat.gcd_dvd_right _ _) hK
     let D := L.map K.subtype
     let : D.Normal := normal_roots K L hL hK
