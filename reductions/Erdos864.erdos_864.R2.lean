@@ -5,7 +5,7 @@ import FormalConjectures.ErdosProblems.«864»
 
 Erdős and Freud gave the lower construction, and Erdős asked for the sharp uniform
 upper bound in Some of my Forgotten Problems in Number Theory (1992), pp. 39–40.
-The accepted alternative R1 by @Oceanswave (#82670) passes to an integer asymptotic
+The accepted alternative R1 (PR #82670) passes to an integer asymptotic
 estimate. Here the distinction is which parity can have a repeated sum.
 
 Let X and Y be arbitrary finite reference sets of natural numbers, with Y in [0,v).
@@ -25,7 +25,7 @@ The two remaining asymptotic estimates are restricted to sets obeying this
 explicit deletion bound. In H1 the references are arbitrary. In H2 both are Sidon.
 
 The ordinary-integer parity construction and deletion counts for Ruzsa sets are
-credited to 1337isnot1337/solved-conjectures issue 1120. The earlier calculations
+credited to the discussion at https://github.com/1337isnot1337/solved-conjectures/issues/1120. The earlier calculations
 there and desk note 124656 also discuss reflected cores and cyclic constructions.
 This finite obstruction accepts independently chosen references and a possibly
 exceptional row in each. It makes no assumption about finite-field estimates.
