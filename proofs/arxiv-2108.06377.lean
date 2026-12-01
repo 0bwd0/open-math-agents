@@ -4281,14 +4281,16 @@ def row (t : Fin 4) (a : Fin (rows t)) : Fin 4 → Fin 32 :=
 
 theorem rows_pos (t : Fin 4) : 0<rows t := by fin_cases t <;> decide
 
-theorem row_injective : ∀ t : Fin 4,Function.Injective (row t) := by decide +kernel
+theorem row_injective : ∀ t : Fin 4,Function.Injective (row t) := by intro t; fin_cases t <;> decide +kernel
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 theorem counts : ∀ (t : Fin 4) (S : Finset (Fin 4)),
     (univ.image (fun a : Fin (rows t) => fun i : S => row t a i.val)).card = 2^(rank t (code S)) ∧
     ∀ a, (univ.filter fun b => (fun i : S => row t b i.val)=(fun i : S => row t a i.val)).card *
-      2^(rank t (code S)) = rows t := by decide +kernel
+      2^(rank t (code S)) = rows t := by
+  intro t S
+  fin_cases t <;> fin_cases S <;> decide +kernel
 
 variable {Ω K : Type} [Fintype Ω] [Fintype K] [DecidableEq K]
 
@@ -4335,6 +4337,7 @@ theorem fixture_mem (t : Fin 4) :
   simpa only [one_div_mul_cancel (Real.log_ne_zero_of_pos_of_ne_one (by norm_num : (0:ℝ)<2) (by norm_num : (2:ℝ)≠1)),one_smul] using hh
 
 end TropicalFixtures
+
 
 /-! Strengthening of the licensed finite-geometry table ingredient.
 Uses: #34235, @YOHSUKE-TAKAHASHI, Apache-2.0. The largeTable proof below
@@ -4507,7 +4510,7 @@ noncomputable def symmetricMap (s : Nat) : (Index → ℝ) →ₗ[ℝ] ℝ :=
   (symmetricRaw s).comp inflateMap
 
 theorem symmetric_valid (s : Nat) (hs : 0<s) (h : Index → ℝ) (hh : h∈entropicVectors 4) :
-    0≤symmetricMap s h := by
+    0 ≤ symmetricMap s h := by
   have hd := EntropyFiniteDFZ.verified s hs h hh
   have hb := EntropyStability.symmetrize s (EntropyStability.inflate h) hd.1 hd.2
   exact sub_nonneg.mpr hb
@@ -4723,6 +4726,14 @@ theorem no_description (k : Nat) (A : Fin k → Fin 47 → ℝ) :
   simpa only [mul_zero,zero_add] using hm j
 
 end TropicalNonpolyhedral
+
+theorem TropicalRoot.whole_disproof : ¬ (∀ (s : Nat) (v : Fin s → Nat)
+    (H : (i : Fin s) → SimpleGraph (Fin (v i))),
+    (∀ i,(H i).Connected) → ∃ (k : Nat) (A : Matrix (Fin k) (Fin s) ℚ),
+      TropicalRoot.tropicalization v H={x | ∀ j : Fin k,0≤∑ i : Fin s,(A j i : ℝ)*x i}) := by
+  intro h
+  obtain ⟨k,A,hA⟩ := h 47 TropicalProfile.sizes TropicalProfile.graphs TropicalProfile.graphs_connected
+  exact TropicalNonpolyhedral.no_description k (fun j i => (A j i : ℝ)) hA
 /-! Final target wrapper: append only when every ingredient compiles cleanly. -/
 theorem OMA.disproof : ¬ (type_of% @OMA.S_arxiv_2108_06377.main) := by
   intro h
