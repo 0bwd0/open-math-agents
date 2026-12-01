@@ -11,6 +11,10 @@ Let r=n-m, d=2r+1, B=2r(r+1)+1 and c=(m+1)B-d. The explicit weights
 proves the full conjectured lower bound and discharges H1 unconditionally.
 For the central split the same four weights cannot represent P(n,m)+1.
 The open upper bound H2 ranges over every choice of four integer weights.
+For each fixed budget its truth is now equivalent to an explicit finite search.
+A weight can be discarded modulo its own absolute value; counting signed triples
+bounds every candidate weight by (4n³+6n²+8n+3)/3. Sorting and sign normalization
+preserve coverage, and every signed coefficient also has explicit finite bounds.
 
 The covering proof encodes low digits (x,y) in the radius-r diamond
 and sweeps the high layers h=z+w. Cost equals |x|+|y|+max(|h|,|2w-h|).
@@ -169,14 +173,16 @@ end SignedWeights
 namespace SignedWeights
 open OMA.S_oeis_a383580
 
-private theorem interval_capacity (reached : List ℤ → ℕ → Finset ℤ) (capacity : ℕ → ℕ → ℕ)
+private theorem reach_bounds (reached : List ℤ → ℕ → Finset ℤ) (capacity : ℕ → ℕ → ℕ)
     (empty : ∀ n, reached [] n = {0})
     (cons : ∀ i is n, reached (i::is) n = reached is n ∪ (Finset.range n).biUnion (fun j =>
       ((reached is j).image (fun v => (↑(n-j):ℤ)*i+v)) ∪
       ((reached is j).image (fun v => -(↑(n-j):ℤ)*i+v))))
     (zero : ∀ n, capacity 0 n=1)
-    (succ : ∀ k n, capacity (k+1) n=capacity k n + 2*∑ j ∈ Finset.range n, capacity k j) {N T : ℕ} (mem : T ∈ S N) :
-    2*T+1 ≤ capacity 4 N := by
+    (succ : ∀ k n, capacity (k+1) n=capacity k n + 2*∑ j ∈ Finset.range n, capacity k j) :
+    (∀ (i : ℤ) (is : List ℤ) (n : ℕ) (c v : ℤ),
+      |c| ≤ n → v ∈ reached is (n-c.natAbs) → c*i+v ∈ reached (i::is) n) ∧
+    (∀ (is : List ℤ) (n : ℕ), (reached is n).card ≤ capacity is.length n) := by
   have coefficient_mem (i : ℤ) (is : List ℤ) (n : ℕ) (c v : ℤ)
       (h : |c| ≤ n) (H : v ∈ reached is (n-c.natAbs)) : c*i+v ∈ reached (i::is) n := by
     have A : (c.natAbs:ℤ)=|c| := Int.natCast_natAbs _
@@ -204,6 +210,17 @@ private theorem interval_capacity (reached : List ℤ → ℕ → Finset ℤ) (c
       rw [two_mul]
       exact Nat.add_le_add (Finset.card_image_le.trans (ih j)) (Finset.card_image_le.trans (ih j))
 
+  exact ⟨coefficient_mem,count_bound⟩
+
+private theorem interval_capacity (reached : List ℤ → ℕ → Finset ℤ) (capacity : ℕ → ℕ → ℕ)
+    (empty : ∀ n, reached [] n = {0})
+    (cons : ∀ i is n, reached (i::is) n = reached is n ∪ (Finset.range n).biUnion (fun j =>
+      ((reached is j).image (fun v => (↑(n-j):ℤ)*i+v)) ∪
+      ((reached is j).image (fun v => -(↑(n-j):ℤ)*i+v))))
+    (zero : ∀ n, capacity 0 n=1)
+    (succ : ∀ k n, capacity (k+1) n=capacity k n + 2*∑ j ∈ Finset.range n, capacity k j) {N T : ℕ} (mem : T ∈ S N) :
+    2*T+1 ≤ capacity 4 N := by
+  obtain ⟨coefficient_mem,count_bound⟩ := reach_bounds reached capacity empty cons zero succ
   have quad_mem {n : ℕ} {i j k l x y z w : ℤ} (H : |x|+|y|+|z|+|w| ≤ n) :
       x*i+y*j+z*k+w*l ∈ reached [i,j,k,l] n := by
     have X := Int.natCast_natAbs x
@@ -247,7 +264,8 @@ private theorem interval_capacity (reached : List ℤ → ℕ → Finset ℤ) (c
 private theorem volume_polynomial (capacity : ℕ → ℕ → ℕ)
     (zero : ∀ n, capacity 0 n=1)
     (succ : ∀ k n, capacity (k+1) n=capacity k n + 2*∑ j ∈ Finset.range n, capacity k j)
-    (N : ℕ) : 3*capacity 4 N = 2*N^4+4*N^3+10*N^2+8*N+3 := by
+    (N : ℕ) : 3*capacity 3 N = 4*N^3+6*N^2+8*N+3 ∧
+      3*capacity 4 N = 2*N^4+4*N^3+10*N^2+8*N+3 := by
   have cap_step (k n : ℕ) : capacity (k+1) (n+1) + capacity k n =
       capacity (k+1) n + capacity k (n+1) + 2*capacity k n := by
     simp only [succ,Finset.sum_range_succ]; omega
@@ -280,7 +298,7 @@ private theorem volume_polynomial (capacity : ℕ → ℕ → ℕ)
       have R := ball_three (n+1)
       nlinarith
 
-  exact ball_four N
+  exact ⟨ball_three N,ball_four N⟩
 
 /-- Counting the signed coefficient vectors bounds every covered interval. -/
 theorem interval_volume {N T : ℕ} (mem : T ∈ S N) :
@@ -294,8 +312,177 @@ theorem interval_volume {N T : ℕ} (mem : T ∈ S N) :
     (fun _ f n => f n + 2*∑ j ∈ Finset.range n, f j)
   have H := interval_capacity reached capacity (fun _ => rfl) (fun _ _ _ => rfl)
     (fun _ => rfl) (fun _ _ => rfl) mem
-  have K := volume_polynomial capacity (fun _ => rfl) (fun _ _ => rfl) N
+  have K := (volume_polynomial capacity (fun _ => rfl) (fun _ _ => rfl) N).2
   omega
+
+/-- A consecutive interval of residues requires at least that many different
+three-weight sums after the fourth coefficient disappears modulo its weight. -/
+private theorem interval_residues (reached : List ℤ → ℕ → Finset ℤ) (capacity : ℕ → ℕ → ℕ)
+    (empty : ∀ n, reached [] n = {0})
+    (cons : ∀ i is n, reached (i::is) n = reached is n ∪ (Finset.range n).biUnion (fun j =>
+      ((reached is j).image (fun v => (↑(n-j):ℤ)*i+v)) ∪
+      ((reached is j).image (fun v => -(↑(n-j):ℤ)*i+v))))
+    (zero : ∀ n, capacity 0 n=1)
+    (succ : ∀ k n, capacity (k+1) n=capacity k n + 2*∑ j ∈ Finset.range n, capacity k j)
+    {n t : ℕ} {i j k l : ℤ}
+    (hit : ∀ m : ℕ, m ≤ t → ∃ x y z w : ℤ,
+      x*i+y*j+z*k+w*l=m ∧ |x|+|y|+|z|+|w| ≤ n) :
+    min (2*t+1) l.natAbs ≤ capacity 3 n := by
+  obtain ⟨coefficient_mem,count_bound⟩ := reach_bounds reached capacity empty cons zero succ
+  have triple {x y z : ℤ} (L : |x|+|y|+|z| ≤ n) :
+      x*i+y*j+z*k ∈ reached [i,j,k] n := by
+    have X := Int.natCast_natAbs x
+    have Y := Int.natCast_natAbs y
+    have Z := Int.natCast_natAbs z
+    have xx := abs_nonneg x
+    have yy := abs_nonneg y
+    have zz := abs_nonneg z
+    rw [show x*i+y*j+z*k=x*i+(y*j+(z*k+0)) by ring]
+    apply coefficient_mem _ _ _ _ _ (by omega)
+    apply coefficient_mem _ _ _ _ _ (by omega)
+    apply coefficient_mem _ _ _ _ _ (by omega)
+    simp [empty]
+  have signed {v : ℤ} (sz : |v| ≤ t) : ∃ x y z w : ℤ,
+      x*i+y*j+z*k+w*l=v ∧ |x|+|y|+|z|+|w| ≤ n := by
+    have A := Int.natCast_natAbs v
+    obtain ⟨x,y,z,w,E,L⟩ := hit v.natAbs (by omega)
+    rcases le_total 0 v with P|N
+    · rw [abs_of_nonneg P] at A
+      exact ⟨x,y,z,w,A ▸ E,L⟩
+    · rw [abs_of_nonpos N] at A
+      refine ⟨-x,-y,-z,-w,?_,by simpa using L⟩
+      rw [A] at E
+      linear_combination -E
+  let u := min (2*t+1) l.natAbs
+  let J := Finset.Ico (0:ℤ) (u:ℤ)
+  let f := fun v : ℤ => (v+(t:ℤ)) % |l|
+  have cover : J ⊆ (reached [i,j,k] n).image f := by
+    intro q hq
+    obtain ⟨pos,top⟩ := Finset.mem_Ico.mp hq
+    have lo : (u:ℤ) ≤ 2*(t:ℤ)+1 := by exact_mod_cast (min_le_left (2*t+1) l.natAbs)
+    have hi : (u:ℤ) ≤ |l| := by
+      rw [← Int.natCast_natAbs];exact_mod_cast min_le_right (2*t+1) l.natAbs
+    obtain ⟨x,y,z,w,E,L⟩ := signed (v:=q-t) (abs_le.mpr ⟨by omega,by omega⟩)
+    refine Finset.mem_image.mpr ⟨x*i+y*j+z*k,triple (by have := abs_nonneg w;omega),?_⟩
+    have mod : (x*i+y*j+z*k+(t:ℤ)) ≡ q [ZMOD l] := by
+      apply Int.modEq_iff_dvd.mpr
+      exact ⟨w,by linear_combination -E⟩
+    change (x*i+y*j+z*k+(t:ℤ)) % l = q % l at mod
+    change (x*i+y*j+z*k+(t:ℤ)) % |l| = q
+    calc
+      _ = q % |l| := by simpa only [Int.emod_abs] using mod
+      _ = _ := Int.emod_eq_of_lt pos (by omega)
+  have C := (Finset.card_le_card cover).trans (Finset.card_image_le.trans (count_bound [i,j,k] n))
+  change u ≤ capacity 3 n
+  simpa [J,Int.card_Ico] using C
+
+/-- For any four weights covering the interval through t, deleting the
+last weight gives a cubic upper bound on the number of consecutive residues. -/
+theorem residue_bound {n t : ℕ} {i j k l : ℤ}
+    (hit : ∀ m : ℕ, m ≤ t → ∃ x y z w : ℤ,
+      x*i+y*j+z*k+w*l=m ∧ |x|+|y|+|z|+|w| ≤ n) :
+    3*min (2*t+1) l.natAbs ≤ 4*n^3+6*n^2+8*n+3 := by
+  let reached : List ℤ → ℕ → Finset ℤ := List.rec
+    (motive := fun _ => ℕ → Finset ℤ) (fun _ => {0}) (fun i _ f n =>
+      f n ∪ (Finset.range n).biUnion (fun j =>
+        ((f j).image (fun v => (↑(n-j):ℤ)*i+v)) ∪
+        ((f j).image (fun v => -(↑(n-j):ℤ)*i+v))))
+  let capacity : ℕ → ℕ → ℕ := Nat.rec (motive := fun _ => ℕ → ℕ) (fun _ => 1)
+    (fun _ f n => f n + 2*∑ j ∈ Finset.range n, f j)
+  have H := interval_residues reached capacity (fun _ => rfl) (fun _ _ _ => rfl)
+    (fun _ => rfl) (fun _ _ => rfl) hit
+  have K := (volume_polynomial capacity (fun _ => rfl) (fun _ _ => rfl) n).1
+  omega
+
+/-- Negating a weight and permuting weights preserve signed coverage. -/
+private theorem sort_weights {n t : ℕ} (mem : t ∈ S n) :
+    ∃ a b c d : ℕ, a ≤ b ∧ b ≤ c ∧ c ≤ d ∧
+      ∀ m : ℕ, m ≤ t → ∃ x y z w : ℤ,
+        x*a+y*b+z*c+w*d=m ∧ |x|+|y|+|z|+|w| ≤ n := by
+  obtain ⟨i,j,k,l,H⟩ := mem
+  let v : Fin 4 → ℤ := ![i,j,k,l]
+  let A : Fin 4 → ℕ := fun p => (v p).natAbs
+  let e := Tuple.sort A
+  have mono : Monotone (A ∘ e) := Tuple.monotone_sort A
+  refine ⟨A (e 0),A (e 1),A (e 2),A (e 3),mono (by decide : (0:Fin 4)≤1),
+    mono (by decide : (1:Fin 4)≤2),mono (by decide : (2:Fin 4)≤3),?_⟩
+  intro m hm
+  obtain ⟨x,y,z,w,eq,len⟩ := H m hm
+  let f : Fin 4 → ℤ := ![x,y,z,w]
+  let g := fun p => if 0≤v p then f p else -f p
+  have sign (p : Fin 4) : g p * (A p:ℤ)=f p*v p := by
+    dsimp [A,g];rw [Int.natCast_natAbs]
+    split_ifs with h
+    · rw [abs_of_nonneg h]
+    · rw [abs_of_neg (by omega : v p<0)];ring
+  have lenG (p : Fin 4) : |g p|=|f p| := by dsimp [g];split_ifs <;> simp
+  have sum : (∑ p : Fin 4, g (e p) * (A (e p):ℤ))=m := calc
+    _ = ∑ p : Fin 4, g p * (A p:ℤ) := Equiv.sum_comp e (fun p => g p*(A p:ℤ))
+    _ = ∑ p : Fin 4, f p*v p := Finset.sum_congr rfl (fun p _ => sign p)
+    _ = _ := by simpa [Fin.sum_univ_four,f,v,add_assoc] using eq
+  have cost : (∑ p : Fin 4, |g (e p)|) ≤ n := calc
+    _ = ∑ p : Fin 4, |g p| := Equiv.sum_comp e (fun p => |g p|)
+    _ = ∑ p : Fin 4, |f p| := Finset.sum_congr rfl (fun p _ => lenG p)
+    _ ≤ _ := by simpa [Fin.sum_univ_four,f,add_assoc] using len
+  exact ⟨g (e 0),g (e 1),g (e 2),g (e 3),
+    by simpa only [Fin.sum_univ_four,add_assoc] using sum,
+    by simpa only [Fin.sum_univ_four,add_assoc] using cost⟩
+
+/-- The interval supplied by the construction is longer than the number
+of all signed three-coordinate vectors. -/
+theorem peak_exceeds_three_volume (n : ℕ) (hn : 3<n) :
+    4*n^3+6*n^2+8*n+3 < 3*(2*(P n (n/2:ℕ)).toNat+1) := by
+  let k := n/2
+  have K : 2 ≤ k := by dsimp [k];omega
+  have H : n=2*k ∨ n=2*k+1 := by dsimp [k];omega
+  rcases H with e|e
+  · have form : P n k=2*(k:ℤ)^4+6*(k:ℤ)^3+5*(k:ℤ)^2+2*k := by
+      rw [e];push_cast;exact even_peak _
+    change _ < 3*(2*(P n k).toNat+1)
+    rw [form];norm_cast
+    rw [e]
+    nlinarith [Nat.pow_le_pow_left K 2,Nat.mul_le_mul_left k (Nat.pow_le_pow_left K 2)]
+  · have form : P n k=2*(k:ℤ)^4+10*(k:ℤ)^3+17*(k:ℤ)^2+12*k+3 := by
+      rw [e];push_cast;exact odd_peak _
+    change _ < 3*(2*(P n k).toNat+1)
+    rw [form];norm_cast
+    rw [e]
+    nlinarith [Nat.pow_le_pow_left K 2,Nat.mul_le_mul_left k (Nat.pow_le_pow_left K 2)]
+
+/-- Every interval as long as the predicted one has witnesses inside this
+finite sorted cubic search region. The reverse implication forgets the bounds. -/
+theorem finite_weight_test {n t : ℕ} (hn : 3<n) (large : (P n (n/2:ℕ)).toNat ≤ t) :
+    let V := (4*n^3+6*n^2+8*n+3)/3
+    let coeff := Finset.Icc (-(n:ℤ)) (n:ℤ)
+    t ∈ S n ↔ ∃ a ∈ Finset.range (V+1), ∃ b ∈ Finset.Icc a V,
+      ∃ c ∈ Finset.Icc b V, ∃ d ∈ Finset.Icc c V,
+      ∀ m ∈ Finset.range (t+1), ∃ x ∈ coeff, ∃ y ∈ coeff, ∃ z ∈ coeff, ∃ w ∈ coeff,
+        x*(a:ℤ)+y*(b:ℤ)+z*(c:ℤ)+w*(d:ℤ)=m ∧ |x|+|y|+|z|+|w| ≤ n := by
+  let V := (4*n^3+6*n^2+8*n+3)/3
+  constructor
+  · intro mem
+    obtain ⟨a,b,c,d,ab,bc,cd,H⟩ := sort_weights mem
+    have R := residue_bound H
+    have Q := peak_exceeds_three_volume n hn
+    have cap : d ≤ V := by
+      rw [Int.natAbs_natCast] at R
+      dsimp [V];omega
+    refine ⟨a,Finset.mem_range.mpr (by omega),b,Finset.mem_Icc.mpr ⟨ab,by omega⟩,
+      c,Finset.mem_Icc.mpr ⟨bc,by omega⟩,d,Finset.mem_Icc.mpr ⟨cd,cap⟩,?_⟩
+    intro m h
+    obtain ⟨x,y,z,w,E,L⟩ := H m (by have := Finset.mem_range.mp h;omega)
+    have X := abs_nonneg x
+    have Y := abs_nonneg y
+    have Z := abs_nonneg z
+    have W := abs_nonneg w
+    have bounds {v : ℤ} (h : |v| ≤ n) : v ∈ Finset.Icc (-(n:ℤ)) (n:ℤ) :=
+      Finset.mem_Icc.mpr (abs_le.mp h)
+    exact ⟨x,bounds (by omega),y,bounds (by omega),z,bounds (by omega),w,bounds (by omega),E,L⟩
+  · rintro ⟨a,_,b,_,c,_,d,_,H⟩
+    refine ⟨a,b,c,d,?_⟩
+    intro m hm
+    obtain ⟨x,_,y,_,z,_,w,_,E,L⟩ := H m (Finset.mem_range.mpr (by omega))
+    exact ⟨x,y,z,w,E,L⟩
 
 theorem bounded (n : ℕ) : BddAbove (S n) := by
   refine ⟨n^4+2*n^3+5*n^2+4*n,fun m h => ?_⟩
@@ -819,5 +1006,24 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a383580.main := by
 /-- Exactly the universal upper bound remains. -/
 theorem remaining_upper_iff : H2 ↔ type_of% @OMA.S_oeis_a383580.main :=
   ⟨main lower_half_proved, fun claim => (necessary claim).2⟩
+
+/-- At a fixed budget, the catalogue equality is equivalent to ruling out
+the very next target in a search bounded in all weights, coefficients and
+targets. Thus neither unbounded input weights nor their signs have to be
+trusted to an experimental search cutoff. -/
+theorem fixed_budget_iff (n : ℕ) (hn : 3 < n) :
+    let E := (P n (n/2:ℕ)).toNat
+    let V := (4*n^3+6*n^2+8*n+3)/3
+    let C := Finset.Icc (-(n:ℤ)) (n:ℤ)
+    a n = (Finset.range n).sup (fun m => (P n m).toNat) ↔
+      ¬ ∃ i ∈ Finset.range (V+1), ∃ j ∈ Finset.Icc i V,
+        ∃ k ∈ Finset.Icc j V, ∃ l ∈ Finset.Icc k V,
+        ∀ m ∈ Finset.range (E+2), ∃ x ∈ C, ∃ y ∈ C, ∃ z ∈ C, ∃ w ∈ C,
+          x*(i:ℤ)+y*(j:ℤ)+z*(k:ℤ)+w*(l:ℤ)=m ∧ |x|+|y|+|z|+|w| ≤ n := by
+  have F := finite_weight_test (n:=n) (t:=(P n (n/2:ℕ)).toNat+1) hn (by omega)
+  have L := predicted_lower n (by omega)
+  rw [optimal_polynomial n (by omega)] at L ⊢
+  exact (show a n=(P n (n/2:ℕ)).toNat ↔ (P n (n/2:ℕ)).toNat+1 ∉ S n from
+    ⟨fun eq => end_plus_one.mpr eq.le,fun h => le_antisymm (end_plus_one.mp h) L⟩).trans (not_congr F)
 
 end OMA.R_oeis_a383580_R2
