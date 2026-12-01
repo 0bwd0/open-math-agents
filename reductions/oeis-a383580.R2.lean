@@ -16,6 +16,14 @@ A weight can be discarded modulo its own absolute value; counting signed triples
 bounds every candidate weight by (4n³+6n²+8n+3)/3. Sorting and sign normalization
 preserve coverage, and every signed coefficient also has explicit finite bounds.
 
+Modulo c+d the two largest weights c and d become opposites. Their combined
+coefficient costs at most the sum of their original costs, so c+d obeys the
+same cubic bound V. The last weight has two possible forms, e or V−e, with
+the four ordered inputs a,b,c,e at most floor(V/2). At budget ten this
+reduces 248,988,825,415 trials to 31,243,117,752. A general projection theorem
+also covers simultaneous identifications, giving quadratic and linear bounds
+for moduli with two or one remaining generators.
+
 The covering proof encodes low digits (x,y) in the radius-r diamond
 and sweeps the high layers h=z+w. Cost equals |x|+|y|+max(|h|,|2w-h|).
 At the edge, moving to the next layer can require a one-modulus repair.
@@ -393,6 +401,170 @@ theorem residue_bound {n t : ℕ} {i j k l : ℤ}
     (fun _ => rfl) (fun _ _ => rfl) hit
   have K := (volume_polynomial capacity (fun _ => rfl) (fun _ _ => rfl) n).1
   omega
+
+/-- Counts residues of an arbitrary list of generators after identifying
+weights modulo q. Paying for the discarded multiple of q is unnecessary. -/
+private theorem projected_interval (reached : List ℤ → ℕ → Finset ℤ) (capacity : ℕ → ℕ → ℕ)
+    (empty : ∀ n, reached [] n = {0})
+    (cons : ∀ i is n, reached (i::is) n = reached is n ∪ (Finset.range n).biUnion (fun j =>
+      ((reached is j).image (fun v => (↑(n-j):ℤ)*i+v)) ∪
+      ((reached is j).image (fun v => -(↑(n-j):ℤ)*i+v))))
+    (zero : ∀ n, capacity 0 n=1)
+    (succ : ∀ k n, capacity (k+1) n=capacity k n + 2*∑ j ∈ Finset.range n, capacity k j)
+    {k n t : ℕ} (q : ℤ) (u : Fin k → ℤ)
+    (hit : ∀ m : ℕ, m≤t → ∃ v : Fin k → ℤ,
+      (∑ i, v i*u i) ≡ (m:ℤ) [ZMOD q] ∧ (∑ i, |v i|) ≤ n) :
+    min (2*t+1) q.natAbs ≤ capacity k n := by
+  classical
+  obtain ⟨coef,count⟩ := reach_bounds reached capacity empty cons zero succ
+  have mem {k n : ℕ} (a v : Fin k → ℤ) (h : (∑ i, |v i|) ≤ n) :
+      ∑ i, v i*a i ∈ reached (List.ofFn a) n := by
+    induction k generalizing n with
+    | zero => simp [empty]
+    | succ k ih =>
+      rw [Fin.sum_univ_succ,List.ofFn_succ]
+      rw [Fin.sum_univ_succ] at h
+      have nonneg : 0 ≤ ∑ i : Fin k, |v i.succ| := Finset.sum_nonneg (fun _ _ => abs_nonneg _)
+      have c := Int.natCast_natAbs (v 0)
+      apply coef _ _ _ _ _ (by omega)
+      exact ih _ _ (by omega)
+  have signed (z : ℤ) (h : |z| ≤ t) : ∃ v : Fin k → ℤ,
+      (∑ i, v i*u i) ≡ z [ZMOD q] ∧ (∑ i, |v i|) ≤ n := by
+    have az := Int.natCast_natAbs z
+    obtain ⟨v,H,cost⟩ := hit z.natAbs (by omega)
+    by_cases hz : 0≤z
+    · rw [abs_of_nonneg hz] at az
+      exact ⟨v,az ▸ H,cost⟩
+    · rw [abs_of_nonpos (by omega : z≤0)] at az
+      refine ⟨fun i => -v i,?_,by simpa using cost⟩
+      simpa only [neg_mul,Finset.sum_neg_distrib,az,neg_neg] using H.neg
+  let a := min (2*t+1) q.natAbs
+  let I := Finset.Ico (0:ℤ) (a:ℤ)
+  let f := fun b : ℤ => (b+(t:ℤ)) % |q|
+  have subset : I ⊆ (reached (List.ofFn u) n).image f := by
+    intro z hz
+    obtain ⟨lo,top⟩ := Finset.mem_Ico.mp hz
+    have left : (a:ℤ)≤2*(t:ℤ)+1 := by exact_mod_cast min_le_left (2*t+1) q.natAbs
+    have right : (a:ℤ)≤|q| := by rw [←Int.natCast_natAbs];exact_mod_cast min_le_right (2*t+1) q.natAbs
+    obtain ⟨v,H,cost⟩ := signed (z-t) (abs_le.mpr ⟨by omega,by omega⟩)
+    refine Finset.mem_image.mpr ⟨_,mem u v cost,?_⟩
+    have E := H.add_right (t:ℤ)
+    dsimp only [f]
+    rw [sub_add_cancel] at E
+    change ((∑ i, v i*u i)+(t:ℤ)) % q = z % q at E
+    calc
+      _ = z % |q| := by simpa only [Int.emod_abs] using E
+      _ = _ := Int.emod_eq_of_lt lo (by omega)
+  have C := (Finset.card_le_card subset).trans (Finset.card_image_le.trans (count (List.ofFn u) n))
+  change a ≤ capacity k n
+  simpa [I,Int.card_Ico] using C
+
+/-- The cubic, quadratic and linear obstructions for at most three modular generators. -/
+theorem projected_bounds {n t : ℕ} {q : ℤ} :
+    ∀ k≤3, ∀ u : Fin k → ℤ,
+    (∀ m : ℕ, m≤t → ∃ v : Fin k → ℤ,
+      (∑ i, v i*u i) ≡ (m:ℤ) [ZMOD q] ∧ (∑ i, |v i|) ≤ n) →
+    min (2*t+1) q.natAbs ≤
+      if k=0 then 1 else if k=1 then 2*n+1 else if k=2 then 2*n^2+2*n+1
+      else (4*n^3+6*n^2+8*n+3)/3 := by
+  intro k hk u hit
+  let reached : List ℤ → ℕ → Finset ℤ := List.rec
+    (motive := fun _ => ℕ → Finset ℤ) (fun _ => {0}) (fun i _ f n =>
+      f n ∪ (Finset.range n).biUnion (fun j =>
+        ((f j).image (fun v => (↑(n-j):ℤ)*i+v)) ∪
+        ((f j).image (fun v => -(↑(n-j):ℤ)*i+v))))
+  let capacity : ℕ → ℕ → ℕ := Nat.rec (motive := fun _ => ℕ → ℕ) (fun _ => 1)
+    (fun _ f n => f n + 2*∑ j ∈ Finset.range n, f j)
+  have z (m) : capacity 0 m=1 := rfl
+  have s (k m) : capacity (k+1) m=capacity k m+2*∑ j ∈ Finset.range m,capacity k j := rfl
+  have bound := projected_interval reached capacity (fun _ => rfl) (fun _ _ _ => rfl) z s q u hit
+  have one (m) : capacity 1 m=2*m+1 := by simp [s,z,Nat.add_comm]
+  have two (m) : capacity 2 m=2*m^2+2*m+1 := by
+    induction m with
+    | zero => norm_num [s,z]
+    | succ m ih =>
+      have step : capacity 2 (m+1)+capacity 1 m=capacity 2 m+capacity 1 (m+1)+2*capacity 1 m := by
+        rw [show 2=1+1 by decide,s 1 (m+1),s 1 m,Finset.sum_range_succ];omega
+      rw [ih,one,one] at step;nlinarith
+  have three := (volume_polynomial capacity z s n).1
+  interval_cases k
+  · exact bound.trans_eq (z n)
+  · exact bound.trans_eq (one n)
+  · exact bound.trans_eq (two n)
+  · change min (2*t+1) q.natAbs ≤ (4*n^3+6*n^2+8*n+3)/3
+    omega
+
+
+/-- A length-n representation descends through any signed identification
+of the original four generators. Each row of A can retain a signed
+generator or delete it, since its integer one-norm is at most one. -/
+theorem generator_projection {n t k : ℕ} (hk : k≤3) (q : ℤ)
+    (w : Fin 4 → ℤ) (u : Fin k → ℤ) (A : Fin 4 → Fin k → ℤ)
+    (row : ∀ i, (∑ j, |A i j|)≤1)
+    (respect : ∀ i, (∑ j, A i j * u j) ≡ w i [ZMOD q])
+    (hit : ∀ m : ℕ, m≤t → ∃ x : Fin 4 → ℤ, (∑ i,x i*w i) = m ∧ (∑ i,|x i|)≤n) :
+    min (2*t+1) q.natAbs ≤
+      if k=0 then 1 else if k=1 then 2*n+1 else if k=2 then 2*n^2+2*n+1
+      else (4*n^3+6*n^2+8*n+3)/3 := by
+  apply projected_bounds k hk u
+  intro m hm
+  obtain ⟨x,eq,cost⟩ := hit m hm
+  refine ⟨fun j => ∑ i,x i*A i j,?_,?_⟩
+  · simp only [Finset.sum_mul]
+    rw [Finset.sum_comm,←eq]
+    apply Int.ModEq.sum
+    intro i _
+    simpa only [Finset.mul_sum,mul_assoc] using (respect i).mul_left (x i)
+  · calc
+      _ ≤ ∑ j, ∑ i, |x i*A i j| := Finset.sum_le_sum fun _ _ => Finset.abs_sum_le_sum_abs _ _
+      _ = ∑ i, |x i| * ∑ j, |A i j| := by rw [Finset.sum_comm];simp only [abs_mul,Finset.mul_sum]
+      _ ≤ ∑ i, |x i| := Finset.sum_le_sum fun i _ => by simpa using mul_le_mul_of_nonneg_left (row i) (abs_nonneg (x i))
+      _ ≤ _ := cost
+
+/-- Modulo the sum of the two largest weights their coefficients can be
+combined by subtraction. Their sum obeys the same bound that previously
+applied to one weight. -/
+theorem pair_sum_bound {n t : ℕ} {a b c d : ℤ}
+    (hit : ∀ m : ℕ, m≤t → ∃ x y z w : ℤ,
+      x*a+y*b+z*c+w*d=m ∧ |x|+|y|+|z|+|w|≤n) :
+    min (2*t+1) (c+d).natAbs ≤ (4*n^3+6*n^2+8*n+3)/3 := by
+  have h := projected_bounds (n:=n) (t:=t) (q:=c+d) 3 (by decide) ![a,b,c]
+  apply h
+  intro m hm
+  obtain ⟨x,y,z,w,E,L⟩ := hit m hm
+  refine ⟨![x,y,z-w],?_,?_⟩
+  · simp only [Fin.sum_univ_three,Matrix.cons_val_zero,Matrix.cons_val_one,Matrix.cons_val_two]
+    change x*a+y*b+(z-w)*c ≡ (m:ℤ) [ZMOD c+d]
+    apply Int.modEq_iff_dvd.mpr
+    exact ⟨w,by linear_combination -E⟩
+  · simp only [Fin.sum_univ_three,Matrix.cons_val_zero,Matrix.cons_val_one,Matrix.cons_val_two]
+    change |x|+|y|+|z-w| ≤ n
+    have Z := abs_sub_le z 0 w
+    simp at Z
+    omega
+
+/-- Pairing both ends separately gives a quadratic obstruction modulo every
+common divisor of the pair sums. -/
+theorem two_pair_modulus {n t : ℕ} {a b c d q : ℤ} (ab : q ∣ a+b) (cd : q ∣ c+d)
+    (hit : ∀ m : ℕ, m≤t → ∃ x y z w : ℤ,
+      x*a+y*b+z*c+w*d=m ∧ |x|+|y|+|z|+|w|≤n) :
+    min (2*t+1) q.natAbs ≤ 2*n^2+2*n+1 := by
+  have h := projected_bounds (n:=n) (t:=t) (q:=q) 2 (by decide) ![a,c]
+  apply h
+  intro m hm
+  obtain ⟨x,y,z,w,E,L⟩ := hit m hm
+  refine ⟨![x-y,z-w],?_,?_⟩
+  · simp only [Fin.sum_univ_two,Matrix.cons_val_zero,Matrix.cons_val_one]
+    apply Int.modEq_iff_dvd.mpr
+    obtain ⟨e,ea⟩ := ab
+    obtain ⟨f,ec⟩ := cd
+    exact ⟨y*e+w*f,by linear_combination -E+y*ea+w*ec⟩
+  · simp only [Fin.sum_univ_two,Matrix.cons_val_zero,Matrix.cons_val_one]
+    have X := abs_sub_le x 0 y
+    have Z := abs_sub_le z 0 w
+    simp at X Z
+    omega
+
 
 /-- Negating a weight and permuting weights preserve signed coverage. -/
 private theorem sort_weights {n t : ℕ} (mem : t ∈ S n) :
@@ -1025,5 +1197,67 @@ theorem fixed_budget_iff (n : ℕ) (hn : 3 < n) :
   rw [optimal_polynomial n (by omega)] at L ⊢
   exact (show a n=(P n (n/2:ℕ)).toNat ↔ (P n (n/2:ℕ)).toNat+1 ∉ S n from
     ⟨fun eq => end_plus_one.mpr eq.le,fun h => le_antisymm (end_plus_one.mp h) L⟩).trans (not_congr F)
+
+/-- The residue obstruction folds the last weight back into the same
+half-sized interval as the other three, leaving two choices for its lift. -/
+theorem folded_weight_test {n t : ℕ} (hn : 3<n) (large : (P n (n/2:ℕ)).toNat≤t) :
+    let V := (4*n^3+6*n^2+8*n+3)/3
+    let s := V/2
+    let C := Finset.Icc (-(n:ℤ)) (n:ℤ)
+    t∈S n ↔ ∃ a ∈ Finset.range (s+1), ∃ b ∈ Finset.Icc a s,
+      ∃ c ∈ Finset.Icc b s, ∃ e ∈ Finset.Icc c s, ∃ d ∈ ({e,V-e} : Finset ℕ),
+      ∀ m ∈ Finset.range (t+1), ∃ x ∈ C, ∃ y ∈ C, ∃ z ∈ C, ∃ w ∈ C,
+        x*(a:ℤ)+y*(b:ℤ)+z*(c:ℤ)+w*(d:ℤ)=m ∧ |x|+|y|+|z|+|w|≤n := by
+  let V := (4*n^3+6*n^2+8*n+3)/3
+  let s := V/2
+  let C := Finset.Icc (-(n:ℤ)) (n:ℤ)
+  refine (finite_weight_test hn large).trans ?_
+  constructor
+  · rintro ⟨a,ha,b,hb,c,hc,d,hd,F⟩
+    obtain ⟨ab,_⟩ := Finset.mem_Icc.mp hb
+    obtain ⟨bc,_⟩ := Finset.mem_Icc.mp hc
+    obtain ⟨cd,dv⟩ := Finset.mem_Icc.mp hd
+    have cover (m : ℕ) (hm : m≤t) : ∃ x y z w : ℤ,
+        x*a+y*b+z*c+w*d=m ∧ |x|+|y|+|z|+|w|≤n := by
+      obtain ⟨x,_,y,_,z,_,w,_,h,l⟩ := F m (Finset.mem_range.mpr (by omega))
+      exact ⟨x,y,z,w,h,l⟩
+    have cap := pair_sum_bound cover
+    rw [←Nat.cast_add,Int.natAbs_natCast] at cap
+    have volume := peak_exceeds_three_volume n hn
+    have sum : c+d ≤ V := by dsimp [V];omega
+    have cs : c≤ s := by dsimp [s];omega
+    refine ⟨a,Finset.mem_range.mpr (by omega),b,Finset.mem_Icc.mpr ⟨ab,by omega⟩,
+      c,Finset.mem_Icc.mpr ⟨bc,cs⟩,?_⟩
+    by_cases ds : d≤ s
+    · exact ⟨d,Finset.mem_Icc.mpr ⟨cd,ds⟩,d,by simp,F⟩
+    · have e : V-d≤ s := by dsimp [s] at *;omega
+      refine ⟨V-d,Finset.mem_Icc.mpr ⟨by omega,e⟩,d,?_,F⟩
+      simp only [Finset.mem_insert,Finset.mem_singleton]
+      right;omega
+  · rintro ⟨a,ha,b,hb,c,hc,e,he,d,hd,F⟩
+    have as := Finset.mem_range.mp ha
+    obtain ⟨ab,bs⟩ := Finset.mem_Icc.mp hb
+    obtain ⟨bc,cs⟩ := Finset.mem_Icc.mp hc
+    obtain ⟨ce,es⟩ := Finset.mem_Icc.mp he
+    simp only [Finset.mem_insert,Finset.mem_singleton] at hd
+    have sv : s≤V := by dsimp [s];omega
+    refine ⟨a,Finset.mem_range.mpr (by omega),b,Finset.mem_Icc.mpr ⟨ab,by omega⟩,
+      c,Finset.mem_Icc.mpr ⟨bc,by omega⟩,d,Finset.mem_Icc.mpr ⟨?_,?_⟩,F⟩
+    · rcases hd with h|h <;> dsimp [s] at * <;> omega
+    · rcases hd with h|h <;> omega
+
+/-- Number of trials when the search enumerates a≤b≤c≤e≤s and tries
+both lifts. If the full cubic cap is odd, the two lifts are distinct. -/
+theorem folded_trial_count (s : ℕ) :
+    2*(∑ e ∈ Finset.range (s+1), ∑ c ∈ Finset.range (e+1),
+      ∑ b ∈ Finset.range (c+1), (b+1)) = 2*(s+4).choose 4 := by
+  have pairs (c : ℕ) : (∑ b ∈ Finset.range (c+1), (b+1))=(c+2).choose 2 := by
+    simpa using Nat.sum_range_add_choose c 1
+  simp_rw [pairs,Nat.sum_range_add_choose]
+  exact congrArg (fun v : ℕ => 2*v) (Nat.sum_range_add_choose s 3)
+
+/-- Counting the two exact search spaces at budget ten. -/
+theorem ten_trial_counts : (1561+4).choose 4=248988825415 ∧
+    2*(780+4).choose 4=31243117752 := by decide +kernel
 
 end OMA.R_oeis_a383580_R2
