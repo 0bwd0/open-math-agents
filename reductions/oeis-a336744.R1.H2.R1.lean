@@ -19,7 +19,7 @@ private theorem periodic_of_digits {b x y : ℕ} (hb : 2 ≤ b)
     ∃ m : ℕ, m ≠ 1 ∧ PerPt b m := by
   have hm : 1 < x + b * y := by nlinarith
   refine ⟨x + b * y, hm.ne', hm.le, 1, le_rfl, ?_⟩
-  simpa [Function.iterate_one, Ssq, Nat.digits_add b (by omega) x y hx (Or.inr hy.ne'),
+  simpa [Function.iterate_one, Ssq, Nat.digits_add b hb x y hx (Or.inr hy.ne'),
     Nat.digits_of_lt b y hy.ne' hyb] using hxy
 
 /-- In an even base with composite b² + 1, look for a two-digit fixed point. -/
@@ -41,7 +41,6 @@ theorem main : H1 → H2 → OMA.R_oeis_a336744_R1.H2 := by
     · exact hper b hb6 he hp
     · obtain ⟨x, y, hx, hy, hyb, hxy⟩ := hfix b hb6 he hp
       exact periodic_of_digits hb hx hy hyb hxy
-  · exact periodic_of_digits hb (x := k + 1) (y := k)
-      (by omega) (by omega) (by omega) (by ring)
+  · apply periodic_of_digits hb (x := k + 1) (y := k) <;> first | omega | ring
 
 end OMA.R_oeis_a336744_R1_H2_R1
