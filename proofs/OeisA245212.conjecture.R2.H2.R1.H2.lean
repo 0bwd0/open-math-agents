@@ -337,9 +337,7 @@ theorem x_factor {p : ℕ} (hp : Nat.Prime p) (e : ℕ) :
   field_simp [sub_ne_zero.mpr pp.ne']
   linear_combination -h - y
 
-theorem prime_prime (i : I) : Nat.Prime (prime i) := by fin_cases i <;> decide
 theorem different : Function.Injective prime := by decide
-def number (e : I → ℕ) := ∏ i, prime i^(e i)
 
 section General
 variable {ι : Type*} [Fintype ι] (p : ι → ℕ)
@@ -398,9 +396,6 @@ theorem normalized_of_eq (hp : ∀ i, Nat.Prime (p i)) (hinj : Function.Injectiv
 
 end General
 
-theorem score_of_eq (e : I → ℕ)
-    (heq : OeisA245212.a (number e)=(σ 1 (number e) : ℤ)) : score e=2 :=
-  normalized_of_eq prime prime_prime different e heq
 
 end OMA.Smooth245212
 
@@ -1777,13 +1772,8 @@ namespace OMA.LastDigit245212
 open Finset ArithmeticFunction OMA.Smooth245212 OMA.Abundance245212
 open scoped ArithmeticFunction.sigma
 
-def digitSum (p A S e : ℕ) := ∑ j∈range e,p^j*(A*(j+1)+S)
 def denom (A S T d : ℕ) := 2*T*(d+1)-(A*(d+1)+S)
 
-private theorem digit_pos {p A S d : ℕ} (hs : 0<S) (hd : 0<d) :
-    0<digitSum p A S d := by
-  apply sum_pos' (fun _ _ => Nat.zero_le _)
-  exact ⟨0,mem_range.mpr hd,by simpa using (show 0<A+S by omega)⟩
 
 theorem geom (p e : ℕ) (hp : 1≤p) :
     (∑ j∈range e,p^j)*(p-1)+1=p^e := by
@@ -1795,44 +1785,6 @@ theorem geom (p e : ℕ) (hp : 1≤p) :
     simp only [Nat.mul_add,Nat.mul_one] at v
     nlinarith only [ih,v]
 
-theorem digits {p A S T d : ℕ} (hp : 1<p) (hs : 0<S) (hd : 0<d)
-    (eq : digitSum p A S (d+1)=p^d*(2*T*(d+1))) :
-    0<denom A S T d ∧ denom A S T d*(p-1)<A*d+S ∧ A*d+S≤denom A S T d*p ∧
-      (1<d → A*d+S<denom A S T d*p) := by
-  have dp := digit_pos (p:=p) (A:=A) hs hd
-  have h := eq
-  rw [digitSum,sum_range_succ,←digitSum] at h
-  have co : A*(d+1)+S<2*T*(d+1) := by
-    by_contra! v
-    have := Nat.mul_le_mul_left (p^d) v
-    omega
-  have cut := Nat.sub_add_cancel co.le
-  change denom A S T d+_= _ at cut
-  have rest : digitSum p A S d=p^d*denom A S T d := by
-    rw [←cut] at h
-    rw [Nat.mul_add (p^d) (denom A S T d)] at h
-    exact Nat.add_right_cancel h
-  have ppos : 0<p^d := by positivity
-  have up : digitSum p A S d ≤ (∑ j∈range d,p^j)*(A*d+S) := by
-    rw [sum_mul]
-    exact sum_le_sum (fun j hj => Nat.mul_le_mul_left _ (Nat.add_le_add_right
-      (Nat.mul_le_mul_left A (mem_range.mp hj)) S))
-  have sm := Nat.mul_le_mul_right (p-1) up
-  have strict : denom A S T d*(p-1)<A*d+S := by
-    apply Nat.lt_of_mul_lt_mul_left (a:=p^d)
-    calc
-      p^d*(denom A S T d*(p-1)) = digitSum p A S d*(p-1) := by rw [rest,mul_assoc]
-      _ ≤ ((∑ j∈range d,p^j)*(p-1))*(A*d+S) := by simpa only [mul_right_comm] using sm
-      _ < p^d*(A*d+S) := Nat.mul_lt_mul_of_pos_right (by have := geom p d hp.le; omega) (by omega)
-  refine ⟨Nat.sub_pos_of_lt co,strict,?_⟩
-  obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hd.ne'
-  rw [digitSum,sum_range_succ,←digitSum,pow_succ,mul_assoc] at rest
-  have v : (A*(k+1)+S)*p^k ≤ (denom A S T (k+1)*p)*p^k := by
-    nlinarith only [rest, Nat.zero_le (digitSum p A S k)]
-  have pk : 0<p^k := by positivity
-  exact ⟨(le_of_mul_le_mul_right v pk), fun hk =>
-    (lt_of_mul_lt_mul_right (by nlinarith only [rest, digit_pos (p:=p) (A:=A) hs (by omega : 0<k)] :
-      (A*(k+1)+S)*p^k < (denom A S T (k+1)*p)*p^k) (Nat.zero_le _))⟩
 
 end OMA.LastDigit245212
 
@@ -4444,80 +4396,52 @@ section
 namespace OMA.Smooth245212
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-def box23 : Box := ![⟨1,none⟩,⟨1,none⟩,⟨0,some 0⟩,⟨0,some 0⟩]
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-private def tree23 : Tree := (.split 0 3 (.split 0 1 (.split 1 3 (.split 1 1 .leaf (.split 1 2 .leaf .leaf)) (.split 1 9 (.split 1 5 .leaf .leaf) .leaf)) (.split 1 3 (.split 0 2 (.split 1 1 .leaf (.split 1 2 .leaf .leaf)) (.split 1 1 .leaf .leaf)) (.split 0 2 (.split 1 9 .leaf .leaf) .leaf))) (.split 1 3 (.split 0 9 (.split 1 1 .leaf .leaf) .leaf) .leaf))
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-theorem reject23 {e : I → ℕ} (h : ∀ i,(box23 i).Contains (e i)) : score e ≠ 2 :=
-  tree23.sound (by decide +kernel) h
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-def box25 : Box := ![⟨1,none⟩,⟨0,some 0⟩,⟨1,none⟩,⟨0,some 0⟩]
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-private def tree25 : Tree := (.split 0 3 (.split 0 1 (.split 2 3 .leaf .leaf) (.split 0 2 (.split 2 3 (.split 2 1 .leaf .leaf) .leaf) (.split 2 3 (.split 2 1 .leaf .leaf) (.split 2 9 .leaf .leaf)))) (.split 0 9 (.split 0 5 (.split 0 4 (.split 2 3 (.split 2 1 .leaf (.split 2 2 .leaf .leaf)) (.split 2 9 (.split 2 5 (.split 2 4 .leaf .leaf) (.split 2 7 .leaf .leaf)) (.split 2 21 (.split 2 13 .leaf .leaf) (.split 2 45 .leaf .leaf)))) (.split 2 3 (.split 2 1 .leaf .leaf) (.split 2 9 .leaf .leaf))) (.split 2 3 (.split 2 1 .leaf .leaf) .leaf)) .leaf))
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-theorem reject25 {e : I → ℕ} (h : ∀ i,(box25 i).Contains (e i)) : score e ≠ 2 :=
-  tree25.sound (by decide +kernel) h
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-def box27 : Box := ![⟨1,none⟩,⟨0,some 0⟩,⟨0,some 0⟩,⟨1,none⟩]
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-private def tree27 : Tree := (.split 0 3 (.split 0 1 .leaf (.split 3 3 (.split 3 1 .leaf .leaf) .leaf)) (.split 0 9 (.split 0 5 (.split 0 4 (.split 3 3 (.split 3 1 .leaf .leaf) .leaf) (.split 3 3 (.split 3 1 .leaf .leaf) (.split 3 9 .leaf .leaf))) (.split 0 7 (.split 0 6 (.split 3 3 (.split 3 1 .leaf (.split 3 2 .leaf .leaf)) (.split 3 9 (.split 3 5 (.split 3 4 .leaf .leaf) (.split 3 7 (.split 3 6 .leaf .leaf) (.split 3 8 .leaf .leaf))) (.split 3 21 (.split 3 13 (.split 3 11 (.split 3 10 .leaf .leaf) .leaf) (.split 3 16 (.split 3 14 .leaf .leaf) (.split 3 18 .leaf .leaf))) (.split 3 45 (.split 3 29 (.split 3 25 .leaf .leaf) (.split 3 36 .leaf .leaf)) (.split 3 93 (.split 3 61 .leaf .leaf) (.split 3 189 .leaf .leaf)))))) (.split 3 3 (.split 3 1 .leaf .leaf) (.split 3 9 .leaf .leaf))) (.split 3 3 (.split 3 1 .leaf .leaf) .leaf))) (.split 0 21 (.split 3 3 (.split 0 13 (.split 3 1 .leaf .leaf) .leaf) .leaf) .leaf)))
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-theorem reject27 {e : I → ℕ} (h : ∀ i,(box27 i).Contains (e i)) : score e ≠ 2 :=
-  tree27.sound (by decide +kernel) h
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-def box235 : Box := ![⟨1,none⟩,⟨1,none⟩,⟨1,none⟩,⟨0,some 0⟩]
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-private def tree235 : Tree := (.split 0 3 (.split 1 3 (.split 0 1 (.split 1 1 (.split 2 3 (.split 2 1 .leaf .leaf) .leaf) (.split 1 2 (.split 2 3 (.split 2 1 .leaf .leaf) (.split 2 9 (.split 2 5 .leaf .leaf) (.split 2 21 .leaf .leaf))) (.split 2 3 (.split 2 1 .leaf (.split 2 2 .leaf .leaf)) (.split 2 9 (.split 2 5 .leaf .leaf) .leaf)))) (.split 1 1 (.split 0 2 (.split 2 3 (.split 2 1 .leaf .leaf) (.split 2 9 .leaf .leaf)) (.split 2 3 .leaf .leaf)) (.split 2 3 .leaf .leaf))) (.split 0 1 (.split 2 3 (.split 1 9 (.split 2 1 (.split 1 5 (.split 1 4 .leaf .leaf) (.split 1 7 (.split 1 6 .leaf .leaf) .leaf)) (.split 1 5 (.split 2 2 .leaf .leaf) .leaf)) (.split 2 1 (.split 1 21 (.split 1 13 .leaf .leaf) .leaf) .leaf)) .leaf) .leaf)) .leaf)
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-theorem reject235 {e : I → ℕ} (h : ∀ i,(box235 i).Contains (e i)) : score e ≠ 2 :=
-  tree235.sound (by decide +kernel) h
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-def box237 : Box := ![⟨1,none⟩,⟨1,none⟩,⟨0,some 0⟩,⟨1,none⟩]
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-private def tree237 : Tree := (.split 0 3 (.split 1 3 (.split 0 1 (.split 1 1 .leaf (.split 1 2 (.split 3 3 .leaf .leaf) (.split 3 3 .leaf .leaf))) (.split 1 1 (.split 0 2 (.split 3 3 (.split 3 1 .leaf .leaf) (.split 3 9 .leaf .leaf)) (.split 3 3 .leaf .leaf)) (.split 0 2 (.split 1 2 (.split 3 3 (.split 3 1 .leaf .leaf) .leaf) (.split 3 3 .leaf .leaf)) .leaf))) (.split 0 1 (.split 1 9 (.split 1 5 (.split 3 3 (.split 3 1 .leaf (.split 1 4 .leaf .leaf)) (.split 1 4 (.split 3 9 .leaf .leaf) (.split 3 9 (.split 3 5 .leaf (.split 3 7 .leaf .leaf)) (.split 3 21 (.split 3 13 (.split 3 11 .leaf .leaf) (.split 3 16 (.split 3 14 .leaf .leaf) (.split 3 18 (.split 3 17 .leaf .leaf) (.split 3 19 .leaf (.split 3 20 .leaf .leaf))))) (.split 3 45 (.split 3 29 (.split 3 25 (.split 3 23 .leaf .leaf) .leaf) (.split 3 36 .leaf .leaf)) (.split 3 93 .leaf .leaf)))))) (.split 3 3 (.split 3 1 (.split 1 7 .leaf .leaf) (.split 1 7 (.split 3 2 .leaf (.split 1 6 .leaf .leaf)) (.split 3 2 (.split 1 8 .leaf .leaf) .leaf))) (.split 1 7 (.split 3 9 (.split 3 5 (.split 1 6 (.split 3 4 .leaf .leaf) .leaf) (.split 1 6 .leaf .leaf)) .leaf) (.split 3 9 .leaf .leaf)))) (.split 3 3 (.split 3 1 (.split 1 21 (.split 1 13 .leaf (.split 1 16 .leaf .leaf)) (.split 1 45 (.split 1 29 (.split 1 25 .leaf .leaf) (.split 1 36 (.split 1 32 .leaf (.split 1 34 .leaf .leaf)) (.split 1 40 (.split 1 38 (.split 1 37 .leaf .leaf) (.split 1 39 .leaf .leaf)) (.split 1 42 (.split 1 41 .leaf .leaf) .leaf)))) (.split 1 93 (.split 1 61 (.split 1 52 (.split 1 48 .leaf .leaf) .leaf) (.split 1 74 .leaf .leaf)) (.split 1 189 .leaf .leaf)))) (.split 1 21 (.split 1 13 (.split 3 2 .leaf .leaf) .leaf) .leaf)) .leaf)) .leaf)) .leaf)
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-theorem reject237 {e : I → ℕ} (h : ∀ i,(box237 i).Contains (e i)) : score e ≠ 2 :=
-  tree237.sound (by decide +kernel) h
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-def box257 : Box := ![⟨1,none⟩,⟨0,some 0⟩,⟨1,none⟩,⟨1,none⟩]
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-private def tree257 : Tree := (.split 0 3 (.split 0 1 (.split 2 3 .leaf .leaf) (.split 2 3 (.split 0 2 (.split 2 1 (.split 3 3 .leaf .leaf) (.split 3 3 .leaf .leaf)) (.split 2 1 (.split 3 3 (.split 3 1 .leaf .leaf) (.split 3 9 .leaf .leaf)) (.split 3 3 (.split 3 1 (.split 2 2 .leaf .leaf) (.split 2 2 (.split 3 2 .leaf .leaf) .leaf)) (.split 2 2 (.split 3 9 .leaf .leaf) .leaf)))) (.split 3 3 (.split 0 2 (.split 3 1 .leaf (.split 2 9 .leaf (.split 3 2 .leaf .leaf))) (.split 3 1 (.split 2 9 (.split 2 5 .leaf .leaf) .leaf) .leaf)) (.split 0 2 (.split 2 9 (.split 2 5 (.split 3 9 .leaf .leaf) (.split 3 9 (.split 3 5 .leaf .leaf) (.split 3 21 (.split 2 7 .leaf (.split 3 13 .leaf (.split 3 16 (.split 2 8 .leaf (.split 3 14 .leaf .leaf)) (.split 2 8 .leaf (.split 3 18 .leaf .leaf))))) (.split 2 7 (.split 3 45 .leaf (.split 2 6 .leaf (.split 3 93 (.split 3 61 .leaf .leaf) (.split 3 189 (.split 3 125 .leaf (.split 3 151 (.split 3 137 .leaf .leaf) (.split 3 168 (.split 3 159 (.split 3 155 .leaf (.split 3 157 .leaf .leaf)) (.split 3 163 (.split 3 161 (.split 3 160 .leaf .leaf) .leaf) .leaf)) .leaf))) (.split 3 381 (.split 3 253 .leaf .leaf) .leaf))))) (.split 3 45 (.split 2 8 (.split 3 29 (.split 3 25 .leaf (.split 3 27 (.split 3 26 .leaf .leaf) .leaf)) (.split 3 36 .leaf .leaf)) .leaf) .leaf))))) (.split 3 9 (.split 2 21 (.split 3 5 (.split 2 13 .leaf .leaf) (.split 2 13 (.split 3 7 .leaf (.split 2 11 .leaf (.split 3 8 .leaf (.split 2 12 .leaf .leaf)))) (.split 3 7 (.split 2 16 (.split 3 6 .leaf (.split 2 14 .leaf .leaf)) (.split 3 6 (.split 2 18 .leaf .leaf) (.split 2 18 .leaf .leaf))) (.split 2 16 (.split 2 14 (.split 3 8 .leaf .leaf) .leaf) .leaf)))) (.split 3 5 (.split 2 45 (.split 3 4 .leaf (.split 2 29 .leaf (.split 2 36 .leaf (.split 2 40 (.split 2 38 .leaf .leaf) (.split 2 42 (.split 2 41 .leaf .leaf) .leaf))))) (.split 3 4 (.split 2 93 .leaf .leaf) (.split 2 93 (.split 2 61 .leaf .leaf) .leaf))) (.split 2 45 (.split 3 7 (.split 2 29 (.split 3 6 (.split 2 25 (.split 2 23 (.split 2 22 .leaf .leaf) .leaf) .leaf) .leaf) .leaf) .leaf) .leaf))) (.split 2 21 (.split 3 21 (.split 2 13 (.split 3 13 (.split 2 11 (.split 3 11 (.split 2 10 .leaf (.split 3 10 .leaf .leaf)) (.split 2 10 (.split 3 12 .leaf .leaf) .leaf)) (.split 3 11 .leaf .leaf)) (.split 2 11 (.split 3 16 .leaf .leaf) .leaf)) .leaf) .leaf) .leaf))) .leaf)))) (.split 0 9 (.split 2 3 (.split 0 5 (.split 2 1 (.split 0 4 (.split 3 3 (.split 3 1 .leaf .leaf) .leaf) (.split 3 3 .leaf .leaf)) (.split 3 3 .leaf .leaf)) .leaf) .leaf) .leaf))
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-theorem reject257 {e : I → ℕ} (h : ∀ i,(box257 i).Contains (e i)) : score e ≠ 2 :=
-  tree257.sound (by decide +kernel) h
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-def box2357 : Box := ![⟨1,none⟩,⟨1,none⟩,⟨1,none⟩,⟨1,none⟩]
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-private def tree2357 : Tree := (.split 0 3 (.split 1 3 (.split 0 1 (.split 2 3 (.split 1 1 (.split 2 1 (.split 3 3 .leaf .leaf) (.split 3 3 (.split 3 1 .leaf .leaf) (.split 2 2 .leaf (.split 3 9 .leaf (.split 3 21 .leaf (.split 3 45 .leaf .leaf)))))) (.split 2 1 (.split 1 2 (.split 3 3 (.split 3 1 .leaf (.split 3 2 .leaf .leaf)) (.split 3 9 (.split 3 5 (.split 3 4 .leaf .leaf) (.split 3 7 .leaf .leaf)) (.split 3 21 .leaf .leaf))) (.split 3 3 (.split 3 1 .leaf .leaf) .leaf)) (.split 3 3 (.split 1 2 (.split 3 1 (.split 2 2 .leaf .leaf) .leaf) .leaf) .leaf))) (.split 1 1 (.split 3 3 (.split 3 1 (.split 2 9 .leaf .leaf) (.split 2 9 (.split 2 5 (.split 3 2 .leaf .leaf) (.split 3 2 .leaf (.split 2 7 (.split 2 6 .leaf .leaf) (.split 2 8 .leaf .leaf)))) (.split 2 21 (.split 3 2 (.split 2 13 .leaf (.split 2 16 .leaf .leaf)) .leaf) (.split 3 2 (.split 2 45 (.split 2 29 (.split 2 25 (.split 2 23 .leaf .leaf) (.split 2 27 .leaf (.split 2 28 .leaf .leaf))) (.split 2 36 (.split 2 32 .leaf .leaf) .leaf)) (.split 2 93 .leaf .leaf)) .leaf)))) (.split 2 9 (.split 3 9 (.split 2 5 (.split 3 5 (.split 2 4 .leaf (.split 3 4 .leaf .leaf)) (.split 2 4 (.split 3 7 .leaf (.split 3 8 .leaf .leaf)) .leaf)) (.split 3 5 (.split 2 7 (.split 3 4 .leaf .leaf) .leaf) .leaf)) (.split 2 5 (.split 3 21 (.split 2 4 (.split 3 13 .leaf .leaf) .leaf) .leaf) .leaf)) .leaf)) .leaf)) (.split 2 3 (.split 1 1 (.split 0 2 (.split 2 1 (.split 3 3 .leaf .leaf) .leaf) .leaf) .leaf) .leaf)) (.split 0 1 (.split 2 3 (.split 1 9 (.split 3 3 (.split 2 1 .leaf .leaf) .leaf) .leaf) .leaf) .leaf)) .leaf)
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-theorem reject2357 {e : I → ℕ} (h : ∀ i,(box2357 i).Contains (e i)) : score e ≠ 2 :=
-  tree2357.sound (by decide +kernel) h
 
 end OMA.Smooth245212
 
@@ -4530,23 +4454,6 @@ extra equality in A245212. All four exponents are unrestricted above. -/
 namespace OMA.Smooth245212
 open scoped ArithmeticFunction.sigma
 
-theorem mixed {a b c d : ℕ} (ha : 0<a) (oddpart : 0<b+c+d) :
-    OeisA245212.a (2^a*3^b*5^c*7^d) ≠ (σ 1 (2^a*3^b*5^c*7^d) : ℤ) := by
-  let e : I → ℕ := ![a,b,c,d]
-  have value : number e = 2^a*3^b*5^c*7^d := by
-    simp [number,Fin.prod_univ_four,prime,e]
-  intro eq
-  have h := score_of_eq e (value ▸ eq)
-  rcases Nat.eq_zero_or_pos b with hb|hb <;> rcases Nat.eq_zero_or_pos c with hc|hc <;>
-      rcases Nat.eq_zero_or_pos d with hd|hd
-  · omega
-  · apply reject27 (e:=e) _ h; intro i; fin_cases i <;> simp [box27,Band.Contains,e] <;> omega
-  · apply reject25 (e:=e) _ h; intro i; fin_cases i <;> simp [box25,Band.Contains,e] <;> omega
-  · apply reject257 (e:=e) _ h; intro i; fin_cases i <;> simp [box257,Band.Contains,e] <;> omega
-  · apply reject23 (e:=e) _ h; intro i; fin_cases i <;> simp [box23,Band.Contains,e] <;> omega
-  · apply reject237 (e:=e) _ h; intro i; fin_cases i <;> simp [box237,Band.Contains,e] <;> omega
-  · apply reject235 (e:=e) _ h; intro i; fin_cases i <;> simp [box235,Band.Contains,e] <;> omega
-  · apply reject2357 (e:=e) _ h; intro i; fin_cases i <;> simp [box2357,Band.Contains,e] <;> omega
 
 end OMA.Smooth245212
 
@@ -4924,44 +4831,9 @@ def lows (f : Band → Band → ℚ) (q : ℕ) (b : B) : ℚ :=
 def lowerD (L G : ℚ) := max 2 ⌈G/(2-L)⌉₊
 def upperD (scale U V : ℚ) := ⌊V*scale/(2-U*scale)⌋₊
 def scale (R : ℕ) : ℚ := (R:ℚ)/((R:ℚ)-1)
-def prefProd (f : ℕ → Option ℕ → ℚ) (q : ℕ) (e : Fin 3 → ℕ) :=
-  ∏ i,f (bases q i) (some (e i))
 
-private theorem y_both {r d : ℕ} (hr : 1<r) :
-    1/((d:ℚ)+1)≤Y r (some d) ∧ Y r (some d)≤ scale r/((d:ℚ)+1) := by
-  have rr : (1:ℚ)<r := by exact_mod_cast hr
-  rw [y_avg hr]
-  have low : (1:ℚ) ≤ ∑ i∈range (d+1),(r:ℚ)⁻¹^i := by
-    simpa using single_le_sum (s:=range (d+1)) (f:=fun i => (r:ℚ)⁻¹^i)
-      (fun i _ => by positivity) (mem_range.mpr (by omega : 0<d+1))
-  have up : (∑ i∈range (d+1),(r:ℚ)⁻¹^i) ≤ (r:ℚ)/((r:ℚ)-1) := by
-    have u := geom_sum_Ico_le_of_lt_one (m:=0) (n:=d+1) (by positivity : (0:ℚ)≤(r:ℚ)⁻¹)
-      (inv_lt_one_of_one_lt₀ rr)
-    rw [Nat.Ico_zero_eq_range,pow_zero] at u
-    rwa [show (1:ℚ)-(r:ℚ)⁻¹=(r-1)/r by field_simp,div_div_eq_mul_div,one_mul] at u
-  exact ⟨by gcongr, by dsimp [scale]; gcongr⟩
 
-private theorem scale_anti {R r : ℕ} (hR : 1<R) (rr : R≤r) : scale r≤ scale R := by
-  have a : (1:ℚ)<R := by exact_mod_cast hR
-  have b : (R:ℚ)≤r := by exact_mod_cast rr
-  apply (div_le_div_iff₀ (by linarith : 0<(r:ℚ)-1) (by linarith : 0<(R:ℚ)-1)).2
-  linarith
 
-private theorem finale {r d R : ℕ} (hR : 1<R) (hrr : R≤r) :
-    1≤X r (some d) ∧ X r (some d)≤ scale R ∧
-    1/((d:ℚ)+1)≤Y r (some d) ∧ Y r (some d)≤ scale R/((d:ℚ)+1) := by
-  have hr := hR.trans_le hrr
-  have rr : (1:ℚ)<r := by exact_mod_cast hr
-  have y0 := y_nonneg hr (some d)
-  have y1 := y_one hr (some d)
-  have lim := y_both (d:=d) hr
-  have scaleR := scale_anti hR hrr
-  refine ⟨le_add_of_nonneg_right (div_nonneg (by linarith only [y1]) (by linarith)),?_,lim.1,
-    lim.2.trans (div_le_div_of_nonneg_right scaleR (by positivity))⟩
-  apply le_trans _ scaleR
-  unfold X scale
-  rw [show (r:ℚ)/(r-1)=1+1/(r-1) by field_simp [(by linarith : (r:ℚ)-1≠0)]; ring]
-  exact add_le_add_right (div_le_div_of_nonneg_right (by linarith only [y0]) (by linarith)) _
 
 structure Window (R q : ℕ) (b : B) (d : ℕ) : Prop where
   xl : lows xl q b<2
@@ -4969,48 +4841,6 @@ structure Window (R q : ℕ) (b : B) (d : ℕ) : Prop where
   low : lowerD (lows OMA.Moving245212.xl q b) (lows yl q b)≤d+1
   high : 0<2-lows xu q b*scale R → d+1≤upperD (scale R) (lows xu q b) (lows yu q b)
 
-theorem window {R q r d : ℕ} (hR : 1<R) (hrr : R≤r) (hq : 1<q) (hd : 0<d)
-    (b : B) (e : Fin 3 → ℕ) (inb : ∀ i,(b i).Contains (e i))
-    (eq : prefProd X q e*X r (some d)+prefProd Y q e*Y r (some d)=2) : Window R q b d := by
-  have p1 (i : Fin 3) : 1<bases q i := by fin_cases i <;> simp [bases,hq]
-  have f (i : Fin 3) := factor_bounds (p:=bases q i) (pb:=singleton (bases q i)) (e:=e i)
-    (p1 i) (by simp [singleton,Band.Contains]) (inb i)
-  have x0 : 0≤prefProd X q e := prod_nonneg (fun i _ => x_nonneg (p1 i) _)
-  have y0 : 0<prefProd Y q e := prod_pos (fun i _ => lt_of_lt_of_le
-    (by positivity : 0 < 1/((e i:ℚ)+1)) (y_both (p1 i)).1)
-  have xlow : lows xl q b≤prefProd X q e := prod_le_prod (fun i _ => (f i).1) (fun i _ => (f i).2.1)
-  have xup : prefProd X q e≤lows xu q b := prod_le_prod (fun i _ => (f i).1.trans (f i).2.1)
-    (fun i _ => (f i).2.2.1)
-  have ylow : lows yl q b≤prefProd Y q e := prod_le_prod (fun i _ => (f i).2.2.2.1)
-    (fun i _ => (f i).2.2.2.2.1)
-  have yup : prefProd Y q e≤lows yu q b := prod_le_prod (fun i _ => (f i).2.2.2.1.trans
-    (f i).2.2.2.2.1) (fun i _ => (f i).2.2.2.2.2)
-  obtain ⟨x1,xcap,y1,ycap⟩ := finale (d:=d) hR hrr
-  have z : (0:ℚ)<(d:ℚ)+1 := by positivity
-  have Rreal : (1:ℚ)<R := by exact_mod_cast hR
-  have posR : 0<scale R := div_pos (by linarith) (by linarith)
-  have low : prefProd X q e+prefProd Y q e/((d:ℚ)+1)≤2 := by
-    rw [←eq,div_eq_mul_one_div]
-    exact add_le_add (le_mul_of_one_le_right x0 x1) (mul_le_mul_of_nonneg_left y1 y0.le)
-  have up : 2≤(lows xu q b+lows yu q b/((d:ℚ)+1))*scale R := by
-    rw [←eq,add_mul,div_mul_eq_mul_div,mul_div_assoc]
-    exact add_le_add (mul_le_mul xup xcap (x1.trans' zero_le_one) (x0.trans xup))
-      (mul_le_mul yup ycap (y_nonneg (hR.trans_le hrr) _) (y0.le.trans yup))
-  have L2 : lows xl q b<2 := by linarith only [xlow,low,div_pos y0 z]
-  have two : (2:ℚ)≤(d:ℚ)+1 := by exact_mod_cast (by omega : 2≤d+1)
-  have divbd := div_le_div_of_nonneg_left (y0.le.trans yup) (by norm_num : (0:ℚ)<2) two
-  refine ⟨L2,up.trans (mul_le_mul_of_nonneg_right (add_le_add_right divbd _) posR.le),?_,?_⟩
-  · apply max_le (by omega)
-    rw [Nat.ceil_le,Nat.cast_add_one,div_le_iff₀ (by linarith)]
-    have a := (div_le_iff₀ z).mp (show prefProd Y q e/((d:ℚ)+1)≤2-prefProd X q e by linarith)
-    nlinarith only [a,ylow,mul_nonneg (sub_nonneg.mpr xlow) z.le]
-  · intro h
-    apply Nat.le_floor
-    rw [Nat.cast_add_one,le_div_iff₀ h]
-    have a : 2-lows xu q b*scale R≤lows yu q b*scale R/((d:ℚ)+1) := by
-      rw [add_mul,div_mul_eq_mul_div] at up; linarith
-    have := (le_div_iff₀ z).mp a
-    linarith
 end OMA.Large245212
 
 end
@@ -5043,13 +4873,7 @@ theorem moments {p : ℕ} (hp : Nat.Prime p) (e : ℕ) :
       nlinarith only [ih,congrArg (fun z:ℕ => z*(p^k*p)*(k+2)) add]
   rw [wt,s,←w,Nat.add_sub_cancel,Nat.mul_div_cancel_left _ pp]
 
-def full (f : ℕ → ℕ → ℕ) (q : ℕ) (e : Fin 3 → ℕ) := ∏ i,f (bases q i) (e i)
 def candidate (A S T d : ℕ) := (A*d+S-1)/denom A S T d+1
-def test (R A S T t : ℕ) : Bool :=
-  let d:=t-1
-  let D:=denom A S T d
-  let p:=candidate A S T d
-  decide (D=0 ∨ p<R ∨ ¬p∣A+S ∨ (1<d ∧ A*d+S=D*p) ∨ (d=1 ∧ A*d+S≠D*p))
 
 theorem force {A S T d p : ℕ} (hs : 0<S) (hp : 1<p) (hD : 0<denom A S T d)
     (lo : denom A S T d*(p-1)<A*d+S) (hi : A*d+S≤denom A S T d*p) :
@@ -5170,24 +4994,9 @@ theorem last_log {a q f : ℕ} (ha : 0<a) (hq : q.Prime) (oq : q≠2) (cop : a.C
   rw [Nat.log2_eq_log_two]
   exact last_log_base ha hq oq cop (by decide) hq.two_le pos eq
 
-/-- The leading digit forces a large last prime when the cofactor's
-weighted moment is close to twice its weighted divisor count. -/
-def lowerBase (R A T : ℕ) := max 2 (max R (A/(2*(2*T-A))))
 
-def permitted (A S T q f : ℕ) : Bool :=
-  decide (q∣A+S) && decide (A*wt q f+S*sig q f=2*T*OMA.Large245212.tax q f)
 
-def free (R A S T : ℕ) : Bool := (List.range (Nat.log (lowerBase R A T) (A+S)+1)).all fun i =>
-  let f := i+1
-  let q := candidate A S T f
-  decide (denom A S T f=0 ∨ q<R) || !permitted A S T q f
 
-def known (A S T q : ℕ) : Bool :=
-  let C := OMA.ReverseDigit245212.numerator q A S
-  let D := OMA.ReverseDigit245212.denominator q A T
-  if ¬q∣A+S ∨ D=0 then true else
-    let f := (⌊C/D⌋-1).toNat
-    Bool.not (permitted A S T q f)
 
 end OMA.PairExtension245212
 
@@ -5546,10 +5355,7 @@ theorem short {h p q a d : ℕ} (hp : p.Prime) (hq : q.Prime) (hh : 0<h)
     hp hq excess (OMA.PairHeight245212.scaledX p hp.one_lt _) (OMA.PairHeight245212.scaledX q hq.one_lt _)
     (by linarith only [strict,bal])
 
-def row (A S T p q e : ℕ) := OMA.PairExtension245212.known
-  (A*OMA.Large245212.wt p e) (S*OMA.Large245212.sig p e) (T*OMA.Large245212.tax p e) q
 
-def table (A S T p q E : ℕ) := (List.range E).all fun i => row A S T p q (i+1)
 
 end OMA.CofactorEulerPair245212
 
@@ -5633,7 +5439,6 @@ open Nat ArithmeticFunction OMA.Smooth245212
 open scoped ArithmeticFunction.sigma
 open OMA.Large245212 (moments)
 
-def every (l r : ℕ) (f : ℕ→Bool) := (List.range' l (r+1-l)).all f
 
 end OMA.CofactorEulerPair245212
 
@@ -5759,38 +5564,6 @@ theorem absorb {b d : ℕ} (big : 16*(d+1)^2≤b) : b^(2*d)≤2^b := by
     _ ≤ 2^b := Nat.pow_le_pow_right (by decide)
       (by nlinarith only [slo,Nat.mul_le_mul_left s sl])
 
-/-- Common last step, using the integer-only growth estimate above. -/
-theorem exponents {a d K : ℕ} (hK : 1≤K)
-    (power : 2^(a-1)≤2^(16*(d+1)^2)*(2^K)^(d+1)*(a+1)^d*K^(3*d+1)) :
-    a+1≤64*(d+1)^2*K := by
-  by_cases big : 16*(d+1)^2≤a+1
-  · let X := 16*(d+1)^2 + K*(d+1) + K*(3*d+1)
-    have scale : K≤(2:ℕ)^K := (Nat.lt_pow_self (by decide : 1<2)).le
-    have idpow : 2^X = (2^(16*(d+1)^2)*(2^K)^(d+1))*(2^K)^(3*d+1) := by
-      dsimp [X]
-      rw [pow_add (2:ℕ) (16*(d+1)^2+K*(d+1)) (K*(3*d+1)),
-        pow_add (2:ℕ) (16*(d+1)^2) (K*(d+1)),pow_mul (2:ℕ) K (d+1),
-        pow_mul (2:ℕ) K (3*d+1)]
-    have input : 2^(a-1)≤2^X*(a+1)^d := calc
-      _ ≤ _ := power
-      _ ≤ 2^(16*(d+1)^2)*(2^K)^(d+1)*(a+1)^d*(2^K)^(3*d+1) :=
-        Nat.mul_le_mul_left _ (Nat.pow_le_pow_left scale _)
-      _ = _ := by
-        rw [idpow]
-        exact mul_right_comm _ _ _
-    have hh := Nat.pow_le_pow_left input 2
-    rw [←pow_mul,mul_pow,←pow_mul,←pow_mul] at hh
-    have v := Nat.mul_le_mul_left (2^(X*2)) (absorb big)
-    rw [Nat.mul_comm 2 d] at v
-    rw [←pow_add] at v
-    have hb := (pow_le_pow_iff_right₀ (a:=(2:ℕ)) (by decide)).mp (hh.trans v)
-    dsimp [X] at hb
-    have al : 1≤a := by nlinarith only [big, Nat.zero_le d, Nat.zero_le (d^2)]
-    have cut := Nat.sub_add_cancel al
-    nlinarith only [hb,cut,
-      Nat.mul_le_mul_right ((d+1)^2) hK,
-      Nat.zero_le (K*d),Nat.zero_le (K*d^2),hK]
-  · nlinarith only [Nat.lt_of_not_ge big, Nat.mul_le_mul_right ((d+1)^2) hK]
 
 end OMA.ComplementarySize245212
 
@@ -6276,23 +6049,6 @@ theorem dominates {h B : ℕ} (hh : 0<h) (hb : h≤B) : height h ≤ envelope B 
     (max_le_max le_rfl (max_le_max one two))) 7)
 
 
-theorem monotone : Monotone envelope := by
-  intro B D bd
-  let C:=2*B^3+1
-  let K:=2*D^3+1
-  let P:=2*C*(C+4)
-  let Q:=2*K*(K+4)
-  let Z:=lastCut C C C P
-  let Y:=lastCut K K K Q
-  have c : C≤K := by dsimp [C,K];gcongr
-  have p : P≤Q := by dsimp only [P,Q];gcongr
-  have z : Z≤Y := last_mono c c c p
-  have qp : 0<Q := by dsimp [Q,K];positivity
-  have yp : 0<Y := by dsimp [Y,lastCut];omega
-  have one:= (Nat.pow_le_pow_left z (finiteExponent C C Z)).trans (Nat.pow_le_pow_right yp (finite_mono c c z))
-  have two:= (Nat.pow_le_pow_left p (looseExponent C C P)).trans (Nat.pow_le_pow_right qp (loose_mono c c p))
-  exact Nat.mul_le_mul_left 4 (Nat.pow_le_pow_left (Nat.mul_le_mul bd
-    (max_le_max le_rfl (max_le_max one two))) 7)
 
 theorem original {B h p q a d : ℕ} (hh : 0<h) (hb : h≤B) (hp : p.Prime) (hq : q.Prime)
     (op : 3≤p) (oq : 3≤q) (cp : h.Coprime p) (cq : h.Coprime q) (ne : p≠q)
