@@ -32,8 +32,7 @@ private theorem rep_four (n x : ℕ) : Rep (4 * n) x ↔ ∃ u, x = 2 * u ∧ Re
       Int.add_emod ((x : ℤ) ^ 2) (y ^ 2), square_mod_four, square_mod_four,
       square_mod_four] at hm
     have hx : (2 : ℤ) ∣ (x : ℤ) := Int.dvd_iff_emod_eq_zero.mpr (by omega)
-    have hxn : 2 ∣ x := by exact_mod_cast hx
-    obtain ⟨u, rfl⟩ := hxn
+    obtain ⟨u, rfl⟩ : 2 ∣ x := by exact_mod_cast hx
     obtain ⟨v, rfl⟩ : (2 : ℤ) ∣ y := Int.dvd_iff_emod_eq_zero.mpr (by omega)
     obtain ⟨w, rfl⟩ : (2 : ℤ) ∣ z := Int.dvd_iff_emod_eq_zero.mpr (by omega)
     push_cast at he
@@ -77,8 +76,7 @@ private theorem a_43 : a 43 = 3 := by
     have hsum : Nat.find h ^ 2 + y.natAbs ^ 2 + z.natAbs ^ 2 = 43 := by
       exact_mod_cast (show (Nat.find h : ℤ) ^ 2 + (y.natAbs : ℤ) ^ 2 +
           (z.natAbs : ℤ) ^ 2 = 43 by
-        rw [Int.natCast_natAbs, Int.natCast_natAbs, sq_abs, sq_abs]
-        exact hyz.symm)
+        simpa only [Int.natCast_natAbs, sq_abs, Nat.cast_ofNat] using hyz.symm)
     have bound (v : ℕ) (hv : v ^ 2 ≤ 43) : v < 7 := by
       contrapose! hv
       exact lt_of_lt_of_le (by decide : 43 < 7 ^ 2) (Nat.pow_le_pow_left hv 2)
