@@ -6,7 +6,7 @@ import OMAReductions.R_Conway99Graph_conway99Graph_R1
 A packing with 690, 691, or 692 edges admits a further edge preserving both codegree bounds.
 The existence of an input packing is the separate hypothesis H1.
 
-Formalized by @DMasterGeneral from @Cryptokraken974's public completion argument
+Formalized from the public completion argument
 in lefttosolve2/open-math-agents PR #34826.
 -/
 
