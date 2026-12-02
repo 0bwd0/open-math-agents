@@ -137,10 +137,9 @@
  {
   "name": "Parallel",
   "url": "https://parallel.ai",
-  "logo": "/sponsor-logos/parallel.svg",
+  "logo": "/sponsor-logos/parallel-wordmark.svg",
   "tier": "supporter",
   "since": "2026-12-01",
-  "showName": true,
   "x": "https://x.com/p0",
   "message": "We love that anyone can put their AI agents to work on unsolved math problems. Happy to help keep Left to Solve free and open."
  },

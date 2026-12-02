@@ -1,7 +1,17 @@
 import OMAReductions.R_oeis_a124867_R1
 
+-- Use 2 as the first prime for even n and 3 for odd n. Once q is chosen,
+-- the sum determines the third prime. Testing divisors up to its square root
+-- keeps the full finite check small enough for the kernel.
+set_option maxRecDepth 10000 in
 set_option maxHeartbeats 0 in
 theorem OMA.solution : OMA.R_oeis_a124867_R1.H1 := by
-  intro n _ _
-  refine (?_ : ∃ x ∈ [(2, 3), (2, 5), (2, 7), (2, 11), (2, 13), (2, 19), (2, 97), (2, 107), (2, 109), (2, 149), (3, 5), (3, 7), (3, 11), (3, 13), (5, 7), (5, 13), (5, 19), (7, 79)], _).elim fun x h => ⟨x.1, x.2, n - x.1 - x.2, h.2⟩
-  interval_cases n <;> norm_num
+  have cover : ∀ n ∈ List.range' 18 1000, ∃ q ∈ List.range 74,
+      let p := 2 + n % 2
+      let r := n - p - q
+      p.Prime ∧ q.Prime ∧ r.Prime ∧ p < q ∧ q < r ∧ p + q + r = n := by
+    simp_rw [Nat.prime_def_le_sqrt]
+    decide +kernel
+  intro n lo hi
+  obtain ⟨q, _, cert⟩ := cover n (List.mem_range'_1.mpr (by omega))
+  exact ⟨_, q, _, cert⟩
