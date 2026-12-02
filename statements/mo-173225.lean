@@ -55,9 +55,20 @@ noncomputable def peak (x : ℝ → ℝ) : WithTop ℝ :=
   | isTrue _ => ↑(sSup (x '' Ici 0))
   | isFalse _ => ⊤
 
-/-- Given `g > 0` and `k ∈ C¹([0,∞))`, there exists an admissible thrust profile `f` admitting a
-trajectory whose peak altitude is at least the peak altitude of every trajectory of every
-admissible thrust profile. This is the maximization conjectured at MathOverflow 173225. -/
+/-! Warning: taken literally this statement is **false**; the expected outcome is a
+disproof (`¬ main`), not a proof. The source asks "find an `f` maximizing `sup x_f`"
+with denominator `1 - ∫₀^∞ f` (a constant). For `k ≡ 0` (a legal `C¹` function) the
+ODE integrates to `x_f(t) = (∫₀ᵗ (t-s) f(s) ds)/(1-∫f) - g·t²/2`, so each admissible
+`f` has a finite peak, yet concentrating `∫f → 1` near `t = 0` drives
+`peak x_f ≈ (∫f)²/(2 g (1-∫f)²) → +∞`. Thus `sup {peak x_f | AdmissibleThrust f} = ⊯`
+is unattained, and no single `f` dominates the rest: the `∃` in `main` fails already
+for `k ≡ 0` (and `main` quantifies `∀ g k`). This is faithful to the source, which read
+literally has no maximizer; the parameter `c` from `∫f ≤ c < 1` is read here as `∫f < 1`
+(see `AdmissibleThrust`), but fixing `c` does not help: the supremum `c²/(2 g (1-c)²)` is
+still unattained (it would require a Dirac mass at `t = 0`, not in `L¹`). The physically
+meaningful open problem (Tsiolkovsky variable-mass rocket, denominator `1 - ∫₀ᵗ f`,
+Goddard bang-singular-bang) is a different, corrected statement. A `k ≡ 0` disproof of
+`main` via `peak x_f < (∫f)²/(2 g (1-∫f)²)` is elementary once this lands on `main`. -/
 theorem main :
     ∀ (g : ℝ) (k : ℝ → ℝ),
       0 < g → ContDiffOn ℝ 1 k (Ici 0) →
