@@ -99,6 +99,8 @@ This is the test-separation portion of OpenAI's absolute CRT counting contradict
 Thomas Fredrickson with Codex adapted it to the registry. -/
 -- Note (shortening): Erdos142Fourier.Gap was removed; Erdos142Fourier.detect was rewritten with a new proof
 -- (a Fourier-expansion bound over a box of non-wrapping progressions); Erdos142Fourier.key was added.
+-- The header above describes the removed proof: detect no longer uses OpenAI's CRT counting contradiction;
+-- it is a direct Parseval/sumset argument on ZMod N × ZMod N.
 namespace Erdos142Fourier
 open Finset
 open scoped BigOperators
