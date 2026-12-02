@@ -3,6 +3,60 @@ import OMAReductions.R_oeis_a373867_R1
 -- Reduction oeis-a373867.R1.H2.R1 of step oeis-a373867.R1.H2
 -- Credit: @Oceanswave
 
+namespace PowerGap
+
+private theorem val_add {r x y : ℕ} (hr : r.Prime) (hx : 0<x) (hy : 0<y)
+    (h : padicValNat r x<padicValNat r y) : padicValNat r (x+y)=padicValNat r x := by
+  have powX := (Nat.pow_dvd_iff_le_padicValNat (k:=padicValNat r x) hr.ne_one hx.ne').2 le_rfl
+  have powY := (Nat.pow_dvd_iff_le_padicValNat (k:=padicValNat r x) hr.ne_one hy.ne').2 h.le
+  have powY' := (Nat.pow_dvd_iff_le_padicValNat hr.ne_one hy.ne').2 (Nat.succ_le_of_lt h)
+  have lower := (Nat.pow_dvd_iff_le_padicValNat hr.ne_one (by omega : x+y≠0)).1 (dvd_add powX powY)
+  apply le_antisymm _ lower
+  by_contra! gt
+  have high := (Nat.pow_dvd_iff_le_padicValNat hr.ne_one (by omega : x+y≠0)).2 (Nat.succ_le_of_lt gt)
+  have bad := (Nat.pow_dvd_iff_le_padicValNat hr.ne_one hx.ne').1 ((Nat.dvd_add_iff_left powY').2 high)
+  omega
+
+/-- At unequal valuation orders the smaller one must be a multiple of the
+proposed perfect-power exponent. -/
+theorem valuation {e o p z r : ℕ} (ep : 0<e) (op : 0<o) (hr : r.Prime)
+    (eq : e^o+o^e=z^p) (diff : o*padicValNat r e≠e*padicValNat r o) :
+    p ∣ min (o*padicValNat r e) (e*padicValNat r o) := by
+  haveI : Fact r.Prime := ⟨hr⟩
+  have h : padicValNat r (e^o+o^e)=min (o*padicValNat r e) (e*padicValNat r o) := by
+    rcases lt_or_gt_of_ne diff with left|right
+    · rw [min_eq_left left.le,val_add hr (pow_pos ep _) (pow_pos op _) (by simpa [padicValNat.pow] using left),padicValNat.pow]
+    · rw [min_eq_right right.le,add_comm,val_add hr (pow_pos op _) (pow_pos ep _) (by simpa [padicValNat.pow] using right),padicValNat.pow]
+  rw [←h,eq,padicValNat.pow]
+  exact dvd_mul_right .. 
+
+private theorem root_unit {G : Type} [CommGroup G] {a z : G} {o p : ℕ} (cop : o.Coprime p)
+    (eq : z^p=a^o) : ∃ u : G,u^p=a := by
+  let A := o.gcdA p
+  let B := o.gcdB p
+  have bez : (o:ℤ)*A+(p:ℤ)*B=1 := (Nat.gcd_eq_gcd_ab o p).symm.trans (by rw [cop.gcd_eq_one];rfl)
+  refine ⟨z^A*a^B,?_⟩
+  rw [mul_pow,←zpow_natCast (z^A),←zpow_natCast (a^B),←zpow_mul,←zpow_mul,
+    mul_comm A,mul_comm B,zpow_mul,zpow_natCast,eq,←zpow_natCast a,←zpow_mul,←zpow_add,bez,zpow_one]
+
+/-- Whenever the other summand vanishes modulo m, its coprime partner must
+itself be a p-th power modulo m if its exponent is coprime to p. -/
+theorem unit_residue {e o p z m : ℕ} (pp : 0<p) (eq : e^o+o^e=z^p)
+    (vanish : m ∣ o^e) (unit : e.Coprime m) (cop : o.Coprime p) :
+    ∃ u : ZMod m,u^p=(e:ZMod m) := by
+  let a := ZMod.unitOfCoprime e unit
+  have ea : (a : ZMod m)=(e:ZMod m) := ZMod.coe_unitOfCoprime _ _
+  have E := congrArg (fun n : ℕ => (n:ZMod m)) eq
+  have zero : ((o^e : ℕ):ZMod m)=0 := (ZMod.natCast_eq_zero_iff ..).2 vanish
+  simp only [Nat.cast_add,zero,add_zero,Nat.cast_pow] at E
+  have iz : IsUnit ((z : ZMod m)^p) := by rw [←E,←ea]; exact a.isUnit.pow _
+  obtain ⟨v,hv⟩ := (isUnit_pow_iff pp.ne').1 iz
+  have ev : v^p=a^o := by apply Units.ext;simpa only [Units.val_pow_eq_pow_val,hv,ea] using E.symm
+  obtain ⟨u,hu⟩ := root_unit cop ev
+  exact ⟨u,by rw [←ea,←hu,Units.val_pow_eq_pow_val]⟩
+
+end PowerGap
+
 namespace OMA.R_oeis_a373867_R1_H2_R1
 
 
@@ -89,13 +143,28 @@ theorem noSquare {t y z : ℕ} (ht : 0 < t) (hy : 1 < y) (odd : Odd y) :
 
 /-- The square case remaining after removing all powers of two as even arguments. -/
 def H1 : Prop := ∀ e o q z : ℕ, 1 < e → 1 < o → Even e → Odd o →
-    q.Prime → Odd q → q ∣ e → e^o + o^e ≠ z^2
+    q.Prime → Odd q → q ∣ e →
+    (e<4*o ∧ ∀ h : ℕ, 0<h → 4^h≤o → h*e < (h+1)*2*o) →
+    (∀ r : ℕ, r.Prime → o*padicValNat r e ≠ e*padicValNat r o →
+      2 ∣ min (o*padicValNat r e) (e*padicValNat r o)) →
+    (∀ m : ℕ, m∣o^e → e.Coprime m → ∃ u : ZMod m,u^2=(e:ZMod m)) → e^o + o^e ≠ z^2
 
 /-- For other perfect powers it suffices to exclude odd prime exponents. -/
 def H2 : Prop := ∀ e o p z : ℕ, 1 < e → 1 < o → Even e → Odd o →
-    p.Prime → Odd p → e^o + o^e ≠ z^p
+    p.Prime → Odd p →
+    ((∃ a : ℕ,o^e=a^p) → e<4*o ∧ ∀ h : ℕ, 0<h → 4^h≤o → h*(p-1)*e < (h+1)*p*o) →
+    ((∃ a : ℕ,e^o=a^p) → o<4*e ∧ ∀ h : ℕ, 0<h → 4^h≤e → h*(p-1)*o < (h+1)*p*e) →
+    (∀ r : ℕ, r.Prime → o*padicValNat r e ≠ e*padicValNat r o →
+      p ∣ min (o*padicValNat r e) (e*padicValNat r o)) →
+    (∀ m : ℕ, m∣o^e → e.Coprime m → o.Coprime p → ∃ u : ZMod m,u^p=(e:ZMod m)) →
+    (∀ m : ℕ, m∣e^o → o.Coprime m → e.Coprime p → ∃ u : ZMod m,u^p=(o:ZMod m)) → e^o + o^e ≠ z^p
 
-theorem oriented (hs : H1) (hp : H2) {e o : ℕ} (he : 1 < e)
+/-- A power and the next candidate with the same exponent cannot lie in the
+indicated range, including when the exponent does not divide either input. -/
+def H3 : Prop := ∀ e o p a z : ℕ, 1<e → 1<o → 2≤p → o^e=a^p → e^o+o^e=z^p →
+    e<4*o ∧ ∀ h : ℕ, 0<h → 4^h≤o → h*(p-1)*e < (h+1)*p*o
+
+theorem oriented (hs : H1) (hp : H2) (gap : H3) {e o : ℕ} (he : 1 < e)
     (ho : 1 < o) (ev : Even e) (od : Odd o) :
     ¬ OMA.S_oeis_a373867.IsPerfectPower (e^o + o^e) := by
   rintro ⟨_,a,b,hb,hab⟩
@@ -115,17 +184,30 @@ theorem oriented (hs : H1) (hp : H2) {e o : ℕ} (he : 1 < e)
       have nq : q ≠ 2 := by
         rintro rfl
         exact (Nat.not_even_iff_odd.mpr odd) (even_iff_two_dvd.mpr div)
-      exact hs e o q _ he ho ev od pr (pr.odd_of_ne_two nq)
-        (div.trans (hm ▸ dvd_mul_left m (2^t))) eq
-  · exact hp e o p _ he ho ev od prime (prime.odd_of_ne_two ne) eq
+      have base : o^e=(o^(e/2))^2 := by
+        rw [←pow_mul,Nat.div_mul_cancel (even_iff_two_dvd.mp ev)]
+      obtain ⟨bound,narrow⟩ := gap e o 2 _ _ he ho (by decide) base eq
+      apply hs e o q _ he ho ev od pr (pr.odd_of_ne_two nq)
+        (div.trans (hm ▸ dvd_mul_left m (2^t))) ⟨bound,by simpa using narrow⟩ _ _ eq
+      · exact fun r hr diff => PowerGap.valuation (by omega) (by omega) hr eq diff
+      · exact fun m dvd cop => PowerGap.unit_residue (by decide) eq dvd cop
+          (Nat.coprime_two_right.mpr od)
+  · apply hp e o p _ he ho ev od prime (prime.odd_of_ne_two ne) _ _ _ _ _ eq
+    · rintro ⟨v,hv⟩
+      exact gap e o p v _ he ho prime.two_le hv eq
+    · rintro ⟨v,hv⟩
+      exact gap o e p v _ ho he prime.two_le hv (by rwa [add_comm])
+    · exact fun r hr diff => PowerGap.valuation (by omega) (by omega) hr eq diff
+    · exact fun m dv cop co => PowerGap.unit_residue prime.pos eq dv cop co
+    · exact fun m dv cop co => PowerGap.unit_residue prime.pos (show o^e+e^o=(a^k)^p by rwa [add_comm]) dv cop co
 
-theorem main : H1 → H2 → OMA.R_oeis_a373867_R1.H2 := by
-  intro hs hp x y hx hxy parity
+theorem main : H1 → H2 → H3 → OMA.R_oeis_a373867_R1.H2 := by
+  intro hs hp gap x y hx hxy parity
   have hy : 1 < y := by omega
   rcases Nat.even_or_odd x with ev | od
   · have oddY : Odd y := Nat.odd_iff.mpr (by have := Nat.even_iff.mp ev; omega)
-    exact oriented hs hp hx hy ev oddY
+    exact oriented hs hp gap hx hy ev oddY
   · have evenY : Even y := Nat.even_iff.mpr (by have := Nat.odd_iff.mp od; omega)
-    simpa only [add_comm] using oriented hs hp hy hx evenY od
+    simpa only [add_comm] using oriented hs hp gap hy hx evenY od
 
 end OMA.R_oeis_a373867_R1_H2_R1
