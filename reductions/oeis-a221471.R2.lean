@@ -3,6 +3,11 @@ import OMAStatements.S_oeis_a221471
 /-!
 # Square differences of Lucas numbers
 
+The periodic sieve and the effective even-index gap estimate strengthen the remaining hypotheses.
+The gap estimate uses binomial expansion, dyadic denominators, and the quadratic norm of
+nonintegral powers of the golden ratio. The residue sieve covers 31 periodic classes.
+
+
 This reduction classifies every same-parity pair of distinct indices and all gaps one
 and three. The two remaining hypotheses concern opposite-parity pairs at gap at least
 five, one hypothesis for each parity of the upper index. For an even upper index it also
@@ -2935,9 +2940,1636 @@ theorem square_odd_gap_at_least_one_hundred_one {j d : ℕ} {m : ℤ} (hd : Odd 
     · exact (excluded_gaps_under_101 hx hm).elim
   · exact Or.inr (Or.inr (Or.inr (Or.inr (by omega))))
 
+private theorem SqProbe.holds_congr {p : SqProbe} {d e j T : ℕ}
+    (h : p.valid T=true) (hde : d%T=e%T) :
+    p.holds d j = p.holds e j := by
+  simp only [SqProbe.valid,Bool.and_eq_true,decide_eq_true_eq] at h
+  have hp : p.period ∣ T := h.1.1.1.2.2
+  have hcongr : d%p.period=e%p.period := by
+    calc
+      _ = (d%T)%p.period := (Nat.mod_mod_of_dvd d hp).symm
+      _ = (e%T)%p.period := by rw [hde]
+      _ = _ := Nat.mod_mod_of_dvd e hp
+  have hh : (j+d)%p.period=(j+e)%p.period := by
+    calc
+      _ = (j%p.period+d%p.period)%p.period := Nat.add_mod _ _ _
+      _ = _ := by rw [hcongr,← Nat.add_mod]
+  simp only [SqProbe.holds,hh]
 
+private theorem verifiedGapFilter_congr {T j d e : ℕ} {m : ℤ} {ps : List SqProbe}
+    {conclusion : ℕ→Bool}
+    (h : verifyGapFilter e T ps conclusion=true)
+    (hde : d%T=e%T) (odd_gap : Odd d) (hm : m^2=L (j+d)-L j) :
+    conclusion (j%T)=true := by
+  simp only [verifyGapFilter,Bool.and_eq_true,decide_eq_true_eq] at h
+  obtain ⟨⟨⟨hpos,hT⟩,hprobes⟩,hcheck⟩ := h
+  have hd : d%2=1 := Nat.odd_iff.mp odd_gap
+  have hs := opposite_square_index_sum (i:=j+d) (j:=j) (by omega) hm
+  have hdiv : 4∣T := Nat.dvd_of_mod_eq_zero hT
+  have hj4 := Nat.mod_mod_of_dvd j hdiv
+  have hde4 : d%4=e%4 := by
+    rw [← Nat.mod_mod_of_dvd d hdiv,← Nat.mod_mod_of_dvd e hdiv,hde]
+  have hsT : (2*(j%T)+e)%4=1 := by omega
+  have hh := all_probes_hold hprobes hm
+  have he : ps.all (fun p => p.holds e (j%T))=true := by
+    apply List.all_eq_true.mpr
+    intro p hp
+    rw [← SqProbe.holds_congr (List.all_eq_true.mp hprobes p hp) hde]
+    exact List.all_eq_true.mp hh p hp
+  have hv := List.all_eq_true.mp hcheck (j%T) (List.mem_range.mpr (Nat.mod_lt _ hpos))
+  simpa [hsT,he] using hv
+
+
+/-- Each pair records a gap representative and its forbidden period. -/
+private def forbiddenPeriods : List (ℕ × ℕ) :=
+  [(7,24),
+   (15,24),
+   (19,24),
+   (21,24),
+   (17,240),
+   (23,48),
+   (25,240),
+   (27,48),
+   (33,48),
+   (35,80),
+   (37,80),
+   (41,240),
+   (47,240),
+   (49,112),
+   (51,240),
+   (53,240),
+   (57,176),
+   (59,144),
+   (61,240),
+   (65,144),
+   (71,48),
+   (73,84),
+   (75,20),
+   (77,28),
+   (81,48),
+   (83,60),
+   (85,44),
+   (89,108),
+   (95,20),
+   (97,72),
+   (99,36)]
+
+/-- A square difference at an odd gap avoids every certified residue
+class, for arbitrarily large indices and gaps. -/
+theorem square_gap_avoids_periods {j d : ℕ} {m : ℤ} (hd : Odd d) (hm : m^2=L (j+d)-L j)
+    {q : ℕ × ℕ} (hq : q∈forbiddenPeriods) : d%q.2≠q.1%q.2 := by
+  intro h
+  simp only [forbiddenPeriods,List.mem_cons,List.not_mem_nil,or_false] at hq
+  rcases hq with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+  · have hh := square_odd_gap_classes hd hm
+    change d%24=7 at h
+    rw [h] at hh
+    exact (by decide : 7 ∉ ([1,3,5,9,11,13,17,23] : List ℕ)) hh
+  · have hh := square_odd_gap_classes hd hm
+    change d%24=15 at h
+    rw [h] at hh
+    exact (by decide : 15 ∉ ([1,3,5,9,11,13,17,23] : List ℕ)) hh
+  · have hh := square_odd_gap_classes hd hm
+    change d%24=19 at h
+    rw [h] at hh
+    exact (by decide : 19 ∉ ([1,3,5,9,11,13,17,23] : List ℕ)) hh
+  · have hh := square_odd_gap_classes hd hm
+    change d%24=21 at h
+    rw [h] at hh
+    exact (by decide : 21 ∉ ([1,3,5,9,11,13,17,23] : List ℕ)) hh
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_17_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_23_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_25_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_27_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_33_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_35_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_37_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_41_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_47_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_49_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_51_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_53_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_57_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_59_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_61_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_65_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_71_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_73_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_75_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_77_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_81_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_83_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_85_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_89_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_95_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_97_check h hd hm)
+  · exact Bool.false_ne_true (verifiedGapFilter_congr filter_99_check h hd hm)
+
+theorem square_gap_twenty_nine_class {j d : ℕ} {m : ℤ} (hd : Odd d)
+    (hclass : d%144=29) (hm : m^2=L (j+d)-L j) : (j+12)%8=0 := by
+  have hc := verifiedGapFilter_congr filter_29_check hclass hd hm
+  have h := of_decide_eq_true hc
+  omega
+
+
+
+private def passesPeriods (ps : List (ℕ×ℕ)) (n : ℕ) : Bool :=
+  ps.all (fun q => n%q.2 != q.1%q.2)
+
+private def periodBlock (p : ℕ) : List (ℕ×ℕ) :=
+  forbiddenPeriods.filter (fun q => decide (q.2∣432*p ∧ (p=1 ∨ ¬q.2∣432)))
+
+private theorem period_block_cover :
+    ∀ q∈forbiddenPeriods,
+      q ∈ periodBlock 1 ∨ q ∈ periodBlock 5 ∨ q ∈ periodBlock 7 ∨ q ∈ periodBlock 11 := by
+  decide +kernel
+
+private theorem periods_split (n : ℕ) :
+    passesPeriods forbiddenPeriods n =
+      (passesPeriods (periodBlock 1) n && passesPeriods (periodBlock 5) n &&
+        passesPeriods (periodBlock 7) n && passesPeriods (periodBlock 11) n) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [Bool.and_eq_true]
+  constructor
+  · intro h
+    have H (p : ℕ) : passesPeriods (periodBlock p) n = true := by
+      apply List.all_eq_true.mpr
+      intro q hq
+      exact List.all_eq_true.mp h q (List.mem_filter.mp hq).1
+    exact ⟨⟨⟨H 1,H 5⟩,H 7⟩,H 11⟩
+  · rintro ⟨⟨⟨h1,h5⟩,h7⟩,h11⟩
+    apply List.all_eq_true.mpr
+    intro q hq
+    rcases period_block_cover q hq with h|h|h|h
+    · exact List.all_eq_true.mp h1 q h
+    · exact List.all_eq_true.mp h5 q h
+    · exact List.all_eq_true.mp h7 q h
+    · exact List.all_eq_true.mp h11 q h
+
+private theorem block_period (p r t : ℕ) :
+    passesPeriods (periodBlock p) (r+432*t) =
+      passesPeriods (periodBlock p) (r+432*(t%p)) := by
+  have H (q : ℕ×ℕ) (hq : q∈periodBlock p) :
+      (r+432*t)%q.2 = (r+432*(t%p))%q.2 := by
+    have hd : q.2 ∣ 432*p := (of_decide_eq_true (List.mem_filter.mp hq).2).1
+    have ht : r+432*t = r+432*(t%p)+(432*p)*(t/p) := by
+      conv_lhs => rw [← Nat.mod_add_div t p]
+      ring
+    rw [ht,Nat.add_mod,Nat.mod_eq_zero_of_dvd (dvd_mul_of_dvd_left hd _),add_zero,Nat.mod_mod]
+  apply Bool.eq_iff_iff.mpr
+  unfold passesPeriods
+  simp only [List.all_eq_true]
+  constructor
+  · intro h q hq
+    simpa only [H q hq] using h q hq
+  · intro h q hq
+    simpa only [H q hq] using h q hq
+
+/-- The parity and 31 periodic exclusions tested on a candidate gap. -/
+private def residueOdd (d : ℕ) : Bool :=
+  decide (d%2=1) && passesPeriods forbiddenPeriods d
+
+private theorem residue_row (r t : ℕ) :
+    residueOdd (r+432*t) =
+      (decide (r%2=1) && passesPeriods (periodBlock 1) r &&
+       passesPeriods (periodBlock 5) (r+432*(t%5)) &&
+       passesPeriods (periodBlock 7) (r+432*(t%7)) &&
+       passesPeriods (periodBlock 11) (r+432*(t%11))) := by
+  unfold residueOdd
+  rw [periods_split, block_period 1,block_period 5,block_period 7,block_period 11]
+  have h : (r+432*t)%2=r%2 := by omega
+  rw [h]
+  simp [Nat.mod_one,Bool.and_assoc]
+
+private def coordinates : Fin 432 × Fin 385 ≃ Fin 166320 where
+  toFun := fun x => ⟨x.1.val+432*x.2.val,by omega⟩
+  invFun := fun x => (⟨x.val%432,by omega⟩,⟨x.val/432,by omega⟩)
+  left_inv := by
+    intro x
+    apply Prod.ext <;> apply Fin.ext <;> dsimp <;> omega
+  right_inv := by
+    intro x
+    apply Fin.ext
+    dsimp
+    omega
+
+private def coprimeCoordinates : Fin 385 ≃ Fin 5 × Fin 7 × Fin 11 where
+  toFun := fun x => (⟨x.val%5,by omega⟩,⟨x.val%7,by omega⟩,⟨x.val%11,by omega⟩)
+  invFun := fun x => ⟨(231*x.1.val+330*x.2.1.val+210*x.2.2.val)%385,by omega⟩
+  left_inv := by
+    intro x
+    apply Fin.ext
+    dsimp
+    omega
+  right_inv := by
+    intro x
+    apply Prod.ext
+    · apply Fin.ext
+      dsimp
+      omega
+    · apply Prod.ext <;> apply Fin.ext <;> dsimp <;> omega
+
+private def indicator (b : Bool) : ℕ := if b then 1 else 0
+
+private theorem indicator_and (a b : Bool) : indicator (a&&b)=indicator a*indicator b := by
+  cases a <;> cases b <;> rfl
+
+private def rowCount (r : Fin 432) : ℕ :=
+  indicator (decide (r.val%2=1) && passesPeriods (periodBlock 1) r.val) *
+  (∑ a : Fin 5, indicator (passesPeriods (periodBlock 5) (r.val+432*a.val))) *
+  (∑ a : Fin 7, indicator (passesPeriods (periodBlock 7) (r.val+432*a.val))) *
+  (∑ a : Fin 11, indicator (passesPeriods (periodBlock 11) (r.val+432*a.val)))
+
+private theorem count_row (r : Fin 432) :
+    (∑ t : Fin 385, indicator (residueOdd (r.val+432*t.val))) = rowCount r := by
+  let f (v : Fin 5 × Fin 7 × Fin 11) :=
+    indicator (decide (r.val%2=1) && passesPeriods (periodBlock 1) r.val) *
+    indicator (passesPeriods (periodBlock 5) (r.val+432*v.1.val)) *
+    indicator (passesPeriods (periodBlock 7) (r.val+432*v.2.1.val)) *
+    indicator (passesPeriods (periodBlock 11) (r.val+432*v.2.2.val))
+  have h : (∑ t : Fin 385, indicator (residueOdd (r.val+432*t.val))) =
+      ∑ v : Fin 5 × Fin 7 × Fin 11, f v := Fintype.sum_equiv coprimeCoordinates _ _ (by
+        intro t
+        rw [residue_row,indicator_and,indicator_and,indicator_and]
+        rfl)
+  rw [h,Fintype.sum_prod_type]
+  simp only [f,rowCount,Fintype.sum_prod_type,← Finset.mul_sum,← Finset.sum_mul]
+
+/-- Exactly 21,615 odd residues survive the periodic gap exclusions. -/
+theorem period_residue_count :
+    (∑ d : Fin 166320, indicator (residueOdd d.val)) = 21615 := by
+  have h : (∑ d : Fin 166320, indicator (residueOdd d.val)) =
+      ∑ x : Fin 432 × Fin 385, indicator (residueOdd (x.1.val+432*x.2.val)) :=
+    (Fintype.sum_equiv coordinates _ _ (fun _ => rfl)).symm
+  rw [h,Fintype.sum_prod_type]
+  simp only [count_row]
+  set_option maxRecDepth 32768 in
+  set_option maxHeartbeats 0 in
+  decide +kernel
+
+
+
+/-- Every odd gap producing a square has an admissible residue modulo 166320. -/
+theorem square_gap_residue_necessary {j d : ℕ} {m : ℤ} (hd : Odd d)
+    (hm : m^2=L (j+d)-L j) : residueOdd (d%166320) = true := by
+  unfold residueOdd passesPeriods
+  simp only [Bool.and_eq_true]
+  refine ⟨?_,List.all_eq_true.mpr ?_⟩
+  · have hh := Nat.odd_iff.mp hd
+    exact decide_eq_true (by rw [Nat.mod_mod_of_dvd d (by decide : 2∣166320),hh])
+  · intro q hq
+    have hh : ∀ q ∈ forbiddenPeriods, q.2∣166320 := by decide +kernel
+    rw [bne_iff_ne, Nat.mod_mod_of_dvd d (hh q hq)]
+    exact square_gap_avoids_periods hd hm hq
+
+private theorem bool_card_eq_sum {ι : Type*} [Fintype ι] (f : ι → Bool) :
+    (Finset.univ.filter (fun x => f x = true)).card = ∑ x, indicator (f x) :=
+  (Finset.sum_boole (R := ℕ) (fun x => f x = true) Finset.univ).symm
+
+/-- The finite set of admissible residues has cardinality 21615. -/
+theorem gap_residue_card :
+    (Finset.univ.filter (fun d : Fin 166320 => residueOdd d.val = true)).card = 21615 :=
+  (bool_card_eq_sum fun d : Fin 166320 => residueOdd d.val).trans period_residue_count
 
 end OMA.A221471.SmallGaps
+
+/-! Elementary binomial and quadratic-norm estimates for even-index Lucas square gaps. -/
+
+namespace OMA.LucasEffectiveGap
+
+open scoped BigOperators goldenRatio
+open Real OMA.S_oeis_a221471
+
+private noncomputable def magnitude (n : ℕ) : ℝ := |Ring.choose (1/2 : ℝ) n|
+
+@[simp] theorem magnitude_zero : magnitude 0 = 1 := by
+  simp [magnitude]
+
+@[simp] theorem magnitude_one : magnitude 1 = 1/2 := by
+  norm_num [magnitude]
+
+theorem magnitude_step (n : ℕ) (hn : 1 ≤ n) :
+    magnitude (n+1) = ((2*(n:ℝ)-1)/(2*(n:ℝ)+2)) * magnitude n := by
+  have hh := Ring.choose_smul_choose (1/2 : ℝ)
+    (n := n+1) (k := n) (Nat.le_succ n)
+  simp only [Nat.choose_succ_self_right, nsmul_eq_mul, Nat.cast_add, Nat.cast_one,
+    Nat.add_sub_cancel_left, Ring.choose_one_right] at hh
+  have hi : (1:ℝ) ≤ n := by exact_mod_cast hn
+  have hz : (0:ℝ) < (n:ℝ)+1 := by positivity
+  have hr : (1/2:ℝ)-(n:ℝ) ≤ 0 := by linarith
+  have ha : |(1/2:ℝ)-(n:ℝ)| = (n:ℝ)-1/2 := by rw [abs_of_nonpos hr]; ring
+  have habs : ((n:ℝ)+1)*magnitude (n+1) = magnitude n * ((n:ℝ)-1/2) := by
+    simpa only [magnitude,abs_mul,abs_of_pos hz,ha] using congrArg abs hh
+  have H : magnitude (n+1) = ((2*(n:ℝ)-1)*magnitude n)/(2*(n:ℝ)+2) := by
+    apply (eq_div_iff (show (2*(n:ℝ)+2) ≠ 0 by positivity)).mpr
+    linarith only [habs]
+  rw [H]
+  ring
+
+theorem magnitude_pos (n : ℕ) : 0 < magnitude n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    cases n with
+    | zero => norm_num
+    | succ k =>
+      rw [magnitude_step (k+1) (by omega)]
+      have hk : (0:ℝ) ≤ k := by positivity
+      exact mul_pos (div_pos (by push_cast; linarith) (by positivity)) ih
+
+theorem magnitude_le_one (n : ℕ) : magnitude n ≤ 1 := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    by_cases hn : n=0
+    · subst n
+      norm_num
+    have HN : 1 ≤ n := by omega
+    rw [magnitude_step n HN]
+    have hn' : (1:ℝ) ≤ n := by exact_mod_cast HN
+    calc
+      _ ≤ 1 * magnitude n :=
+        mul_le_mul_of_nonneg_right ((div_le_iff₀ (by positivity)).mpr (by linarith))
+          (le_of_lt (magnitude_pos n))
+      _ ≤ 1 := by simpa using ih
+
+private theorem catalan_step (n : ℕ) :
+    ((n:ℝ)+2)*(catalan (n+1):ℝ) = (4*(n:ℝ)+2)*(catalan n:ℝ) := by
+  have h := Nat.succ_mul_centralBinom_succ n
+  rw [← succ_mul_catalan_eq_centralBinom, ← succ_mul_catalan_eq_centralBinom] at h
+  have hp : (n+1)*((n+2)*catalan (n+1)) = (n+1)*(2*(2*n+1)*catalan n) := by
+    rw [h]
+    ring
+  have hq := Nat.eq_of_mul_eq_mul_left (by omega : 0<n+1) hp
+  have hr : ((n:ℝ)+2)*(catalan (n+1):ℝ) = 2*(2*(n:ℝ)+1)*(catalan n:ℝ) := by exact_mod_cast hq
+  rw [hr]
+  ring
+
+theorem magnitude_catalan (n : ℕ) :
+    magnitude (n+1) = (catalan n : ℝ)/(2*4^n) := by
+  induction n with
+  | zero => norm_num
+  | succ n ih =>
+    rw [magnitude_step (n+1) (by omega),ih]
+    push_cast
+    rw [pow_succ]
+    have hp := catalan_step n
+    have ht : (0:ℝ) < (n:ℝ)+2 := by positivity
+    have he := (eq_div_iff (ne_of_gt ht)).mpr (by simpa [mul_comm] using hp)
+    rw [he]
+    field_simp
+    ring
+
+theorem sqrt_hasSum {x : ℝ} (hx : |x| < 1) :
+    HasSum (fun n : ℕ => Ring.choose (1/2:ℝ) n * x^n) (√(1+x)) := by
+  have hx' : x ∈ Metric.eball (0:ℝ) 1 := by
+    rw [← ENNReal.ofReal_one, Metric.eball_ofReal]
+    simpa [Metric.mem_ball, Real.dist_eq] using hx
+  have H := (Real.one_add_rpow_hasFPowerSeriesOnBall_zero (a := (1/2:ℝ))).hasSum_sub hx'
+  simp only [sub_zero,binomialSeries_apply,List.ofFn_const,List.prod_replicate,smul_eq_mul] at H
+  simpa only [Real.sqrt_eq_rpow] using H
+
+private theorem conj_abs_zpow (e : ℤ) : |ψ ^ e| = φ ^ (-e) := by
+  rw [abs_zpow,abs_of_neg goldenConj_neg,← inv_goldenRatio,inv_zpow,zpow_neg]
+
+private theorem ratio_abs_zpow (e : ℤ) : |φ ^ e| = φ ^ e :=
+  abs_of_pos (zpow_pos goldenRatio_pos e)
+
+theorem power_abs_bound (e : ℤ) :
+    |φ ^ e| ≤ φ ^ |e| ∧ |ψ ^ e| ≤ φ ^ |e| := by
+  rw [ratio_abs_zpow,conj_abs_zpow]
+  exact ⟨zpow_le_zpow_right₀ (le_of_lt one_lt_goldenRatio) (le_abs_self e),
+    zpow_le_zpow_right₀ (le_of_lt one_lt_goldenRatio) (neg_le_abs e)⟩
+
+private theorem inv_ratio (x : ℝ) (hx : x ≠ 0) (hs : x^2=x+1) : x⁻¹=x-1 := by
+  symm
+  rw [← one_div]
+  apply (eq_div_iff hx).mpr
+  nlinarith only [hs]
+
+private theorem power_pair (e : ℤ) :
+    ∃ a b : ℤ, φ^e=(a:ℝ)+(b:ℝ)*φ ∧ ψ^e=(a:ℝ)+(b:ℝ)*ψ := by
+  induction e using Int.induction_on with
+  | zero => exact ⟨1,0,by simp,by simp⟩
+  | succ n ih =>
+    obtain ⟨a,b,ha,hb⟩ := ih
+    refine ⟨b,a+b,?_,?_⟩
+    · rw [zpow_add₀ goldenRatio_ne_zero,zpow_one,ha]
+      push_cast
+      linear_combination (b:ℝ) * goldenRatio_sq
+    · rw [zpow_add₀ goldenConj_ne_zero,zpow_one,hb]
+      push_cast
+      linear_combination (b:ℝ) * goldenConj_sq
+  | pred n ih =>
+    obtain ⟨a,b,ha,hb⟩ := ih
+    refine ⟨b-a,a,?_,?_⟩
+    · rw [zpow_sub₀ goldenRatio_ne_zero,zpow_one,div_eq_mul_inv,ha,
+        inv_ratio _ goldenRatio_ne_zero goldenRatio_sq]
+      push_cast
+      linear_combination (b:ℝ) * goldenRatio_sq
+    · rw [zpow_sub₀ goldenConj_ne_zero,zpow_one,div_eq_mul_inv,hb,
+        inv_ratio _ goldenConj_ne_zero goldenConj_sq]
+      push_cast
+      linear_combination (b:ℝ) * goldenConj_sq
+
+private theorem affine_irrational_ne_zero (x : ℝ) (hx : Irrational x) (a b : ℤ) (hb : b≠0) :
+    (a:ℝ)+(b:ℝ)*x ≠ 0 := by
+  intro h
+  apply (irrational_iff_ne_rational x).mp hx (-a) b hb
+  push_cast
+  apply (eq_div_iff (by exact_mod_cast hb)).mpr
+  linarith
+
+theorem norm_separation (a b e : ℤ) (he : e≠0) (hb : b≠0) :
+    1 ≤ |((a:ℝ)-(b:ℝ)*φ^e)*((a:ℝ)-(b:ℝ)*ψ^e)| := by
+  obtain ⟨x,y,hx,hy⟩ := power_pair e
+  have H : φ^e ≠ ψ^e := by
+    intro eq
+    have hv := congrArg abs eq
+    rw [ratio_abs_zpow,conj_abs_zpow] at hv
+    have zz := zpow_right_injective₀ goldenRatio_pos (ne_of_gt one_lt_goldenRatio) hv
+    omega
+  have hy0 : y≠0 := by
+    intro h
+    subst y
+    simp at hx hy
+    exact H (hx.trans hy.symm)
+  let A := a-b*x
+  let B := -b*y
+  have hb' : B≠0 := mul_ne_zero (neg_ne_zero.mpr hb) hy0
+  have e1 : (a:ℝ)-(b:ℝ)*φ^e = (A:ℝ)+(B:ℝ)*φ := by
+    rw [hx]
+    simp only [A,B,Int.cast_sub,Int.cast_mul,Int.cast_neg]
+    ring
+  have e2 : (a:ℝ)-(b:ℝ)*ψ^e = (A:ℝ)+(B:ℝ)*ψ := by
+    rw [hy]
+    simp only [A,B,Int.cast_sub,Int.cast_mul,Int.cast_neg]
+    ring
+  let z : ℤ := A^2+A*B-B^2
+  have hz : ((A:ℝ)+(B:ℝ)*φ)*((A:ℝ)+(B:ℝ)*ψ) = (z:ℝ) := by
+    simp only [z,Int.cast_sub,Int.cast_add,Int.cast_mul,Int.cast_pow]
+    linear_combination (A:ℝ)*(B:ℝ)*goldenRatio_add_goldenConj +
+      (B:ℝ)^2*goldenRatio_mul_goldenConj
+  have hn : z≠0 := by
+    intro eq
+    rw [eq,Int.cast_zero] at hz
+    exact (mul_ne_zero
+      (affine_irrational_ne_zero _ goldenRatio_irrational _ _ hb')
+      (affine_irrational_ne_zero _ goldenConj_irrational _ _ hb')) hz
+  have hi : (1:ℤ) ≤ |z| := Int.add_one_le_iff.mpr (abs_pos.mpr hn)
+  rw [e1,e2,hz]
+  exact_mod_cast hi
+
+theorem eq_of_close_lattice {x : ℝ} {a b : ℤ} {D : ℕ} (hD : 0<D)
+    (hx : (D:ℝ)*x=(b:ℝ)) (h : |(a:ℝ)-x| < 1/(D:ℝ)) : (a:ℝ)=x := by
+  have hD' : (0:ℝ)<D := by exact_mod_cast hD
+  have hh := (lt_div_iff₀ hD').mp h
+  have hz : |((D:ℤ)*a-b : ℤ)|<1 := by
+    have hr : |((D:ℝ)*(a:ℝ)-(b:ℝ))|<1 := by
+      rw [← hx,← mul_sub,abs_mul,abs_of_pos hD']
+      simpa only [mul_comm] using hh
+    exact_mod_cast hr
+  have he : (D:ℤ)*a-b=0 := by
+    rw [abs_lt] at hz
+    omega
+  have hk : (D:ℝ)*(a:ℝ)-(b:ℝ)=0 := by exact_mod_cast he
+  rw [← hx,← mul_sub,mul_eq_zero] at hk
+  exact sub_eq_zero.mp (hk.resolve_left hD'.ne')
+
+theorem ratio_bounds : 1617/1000 < φ ∧ φ < 13/8 := by
+  have hlo : (1117:ℝ)/500 < √(5:ℝ) := (Real.lt_sqrt (by norm_num)).mpr (by norm_num)
+  have hhi : √(5:ℝ) < (9:ℝ)/4 :=
+    (Real.sqrt_lt (by norm_num) (by norm_num)).mpr (by norm_num)
+  unfold Real.goldenRatio
+  constructor <;> linarith
+
+theorem two_mul_succ_le_four_pow (n : ℕ) : 2*((n:ℝ)+1) ≤ (4:ℝ)^(n+1) := by
+  induction n with
+  | zero => norm_num
+  | succ n ih =>
+    push_cast
+    rw [pow_succ]
+    have hn : (0:ℝ) ≤ n := by positivity
+    linarith
+
+private theorem abs_one_sub_of_far {x D : ℝ} (hD : 1 ≤ D)
+    (hx : x ≤ 99/100 ∨ 101/100 ≤ x) : max 1 x/(200*D) ≤ |1-x| := by
+  have hp : (0:ℝ)<200*D := by linarith
+  rcases hx with hx|hx
+  · rw [max_eq_left (by linarith),abs_of_nonneg (by linarith)]
+    calc
+      _ ≤ (1/100:ℝ) := (div_le_iff₀ hp).mpr (by linarith)
+      _ ≤ _ := by linarith
+  · rw [max_eq_right (by linarith),abs_of_nonpos (by linarith),neg_sub]
+    calc
+      _ ≤ x/200 := div_le_div_of_nonneg_left (by linarith) (by norm_num) (by linarith)
+      _ ≤ _ := by linarith
+
+/-- The two dominant conjugate and analytic tail magnitudes cannot almost cancel. -/
+theorem midpoint_separation (n : ℕ) (hn : 1 ≤ n) (h : ℤ) :
+    let ρ := φ^h * ((2*(n:ℝ)-1)/(2*(n:ℝ)+2))
+    max 1 ρ / (200*(4:ℝ)^(n+1)) ≤ |1-ρ| := by
+  let δ := (2*(n:ℝ)-1)/(2*(n:ℝ)+2)
+  let ρ := φ^h*δ
+  let D := (4:ℝ)^(n+1)
+  change max 1 ρ / (200*D) ≤ |1-ρ|
+  have hnR : (1:ℝ) ≤ n := by exact_mod_cast hn
+  have hp : (0:ℝ)<2*(n:ℝ)+2 := by linarith
+  have hd0 : (1:ℝ)/4 ≤ δ := (le_div_iff₀ hp).mpr (by linarith)
+  have hd1 : δ < 1 := (div_lt_iff₀ hp).mpr (by linarith)
+  have hD' : 2*((n:ℝ)+1) ≤ D := two_mul_succ_le_four_pow n
+  have hD : 1 ≤ D := by linarith
+  have ha : (8:ℝ)/5<φ := by linarith [ratio_bounds.1]
+  by_cases hz : h=0
+  · have hh : ρ=δ := by simp [ρ,hz]
+    have hδeq : 1-δ=3/(2*(n:ℝ)+2) := by
+      unfold δ
+      field_simp
+      ring
+    rw [hh,max_eq_left (le_of_lt hd1),abs_of_nonneg (by linarith),hδeq]
+    apply (div_le_div_iff₀ (by linarith) hp).mpr
+    linarith
+  apply abs_one_sub_of_far hD
+  rcases (show h ≤ -1 ∨ h=1 ∨ h=2 ∨ 3 ≤ h by omega) with hh|rfl|rfl|hh
+  · left
+    have H := zpow_le_zpow_right₀ (le_of_lt one_lt_goldenRatio) hh
+    rw [zpow_neg,zpow_one] at H
+    have HI : φ⁻¹ ≤ (5:ℝ)/8 := by
+      rw [← one_div]
+      exact (div_le_iff₀ goldenRatio_pos).mpr (by linarith)
+    calc
+      ρ ≤ φ^h := mul_le_of_le_one_right (le_of_lt (zpow_pos goldenRatio_pos _)) hd1.le
+      _ ≤ (5:ℝ)/8 := H.trans HI
+      _ ≤ _ := by norm_num
+  · dsimp [ρ]
+    rw [zpow_one]
+    by_cases hN : n ≤ 2
+    · left
+      have hh : (n:ℝ) ≤ 2 := by exact_mod_cast hN
+      have hδ : δ ≤ 1/2 := (div_le_iff₀ hp).mpr (by linarith)
+      calc
+        φ*δ ≤ φ*(1/2) := mul_le_mul_of_nonneg_left hδ goldenRatio_pos.le
+        _ ≤ _ := by linarith [ratio_bounds.2]
+    · right
+      have hh : (3:ℝ) ≤ n := by exact_mod_cast (show 3 ≤ n by omega)
+      have hδ : 5/8 ≤ δ := (le_div_iff₀ hp).mpr (by linarith)
+      calc
+        _ ≤ φ*(5/8) := by linarith [ratio_bounds.1]
+        _ ≤ φ*δ := mul_le_mul_of_nonneg_left hδ goldenRatio_pos.le
+  · dsimp [ρ]
+    rw [zpow_ofNat]
+    by_cases hN : n=1
+    · left
+      have H : δ=1/4 := by norm_num [δ,hN]
+      have hφ : φ^2<(13/8:ℝ)^2 :=
+        pow_lt_pow_left₀ ratio_bounds.2 goldenRatio_pos.le (by decide)
+      rw [H]
+      linarith
+    · right
+      have hh : (2:ℝ) ≤ n := by exact_mod_cast (show 2 ≤ n by omega)
+      have hδ : 1/2 ≤ δ := (le_div_iff₀ hp).mpr (by linarith)
+      have hφ : (8/5:ℝ)^2<φ^2 := pow_lt_pow_left₀ ha (by norm_num) (by decide)
+      calc
+        _ ≤ φ^2*(1/2) := by linarith
+        _ ≤ φ^2*δ := mul_le_mul_of_nonneg_left hδ (sq_nonneg _)
+  · right
+    have hφ : (8/5:ℝ)^3<φ^3 := pow_lt_pow_left₀ ha (by norm_num) (by decide)
+    have H := zpow_le_zpow_right₀ (le_of_lt one_lt_goldenRatio) hh
+    rw [zpow_ofNat] at H
+    calc
+      _ ≤ φ^3*(1/4) := by linarith
+      _ ≤ φ^h*(1/4) := mul_le_mul_of_nonneg_right H (by norm_num)
+      _ ≤ ρ := mul_le_mul_of_nonneg_left hd0 (le_of_lt (zpow_pos goldenRatio_pos _))
+
+private noncomputable def coefficient (s : ℝ) (n : ℕ) : ℝ :=
+  Ring.choose (1/2:ℝ) n*s^n
+
+theorem abs_coefficient {s : ℝ} (hs : |s|=1) (n : ℕ) :
+    |coefficient s n| = magnitude n := by
+  simp [coefficient,magnitude,abs_mul,abs_pow,hs]
+
+theorem magnitude_scaled_int {n m : ℕ} (hm : m ≤ n) :
+    ∃ b : ℤ, (4:ℝ)^n*magnitude m = (b:ℝ) := by
+  cases m with
+  | zero =>
+    exact ⟨(4:ℤ)^n,by simp⟩
+  | succ m =>
+    obtain ⟨k,rfl⟩ := Nat.exists_eq_add_of_le hm
+    refine ⟨2*(catalan m:ℤ)*4^k,?_⟩
+    rw [magnitude_catalan m,pow_add,pow_succ]
+    push_cast
+    field_simp
+    ring
+
+theorem coefficient_scaled_int {s : ℝ} (hs : |s|=1) {n m : ℕ} (hm : m ≤ n) :
+    ∃ b : ℤ, (4:ℝ)^n*coefficient s m = (b:ℝ) := by
+  obtain ⟨b,hb⟩ := magnitude_scaled_int hm
+  rcases le_total 0 (coefficient s m) with h|h
+  · exact ⟨b,by rwa [← abs_coefficient hs m,abs_of_nonneg h] at hb⟩
+  · refine ⟨-b,?_⟩
+    rw [← abs_coefficient hs m,abs_of_nonpos h,mul_neg] at hb
+    push_cast
+    linarith
+
+theorem inv_scale_le_magnitude {m n : ℕ} (hm : m ≤ n) :
+    1/(4:ℝ)^n ≤ magnitude m := by
+  obtain ⟨b,hb⟩ := magnitude_scaled_int hm
+  have hp : (0:ℝ)<(4:ℝ)^n := by positivity
+  have hB : 0<(b:ℝ) := hb ▸ mul_pos hp (magnitude_pos m)
+  have he : (0:ℤ)<b := by exact_mod_cast hB
+  have hi : (1:ℝ) ≤ b := by exact_mod_cast (show (1:ℤ) ≤ b by omega)
+  apply (div_le_iff₀ hp).mpr
+  rwa [mul_comm, hb]
+
+private noncomputable def ratio (d : ℕ) : ℝ := φ ^ (-(d:ℤ))
+private def exponent (u d n : ℕ) : ℤ := (u:ℤ)-(n:ℤ)*(d:ℤ)
+
+private noncomputable def mainTerm (s : ℝ) (u d n : ℕ) : ℝ :=
+  coefficient s n * φ ^ (exponent u d n)
+private noncomputable def conjTerm (s : ℝ) (u d n : ℕ) : ℝ :=
+  coefficient s n * ψ ^ (exponent u d n)
+
+theorem ratio_pos (d : ℕ) : 0 < ratio d := zpow_pos goldenRatio_pos _
+
+theorem ratio_lt_one {d : ℕ} (hd : 0<d) : ratio d < 1 := by
+  rw [ratio,← zpow_zero φ]
+  exact zpow_lt_zpow_right₀ one_lt_goldenRatio (by exact_mod_cast (show -(d:ℤ)<0 by omega))
+
+theorem split_power (u d n : ℕ) :
+    φ ^ (exponent u d n) = φ^(u:ℤ)*(ratio d)^n := by
+  unfold exponent
+  rw [sub_eq_add_neg,zpow_add₀ goldenRatio_ne_zero,ratio,Int.mul_comm (n:ℤ),← Int.neg_mul,zpow_mul]
+  simp only [zpow_natCast]
+
+theorem hasSum_mainTerm {s : ℝ} (hs : |s|=1) {u d : ℕ} (hd : 0<d) :
+    HasSum (mainTerm s u d) (φ^(u:ℤ)*√(1+s*ratio d)) := by
+  have hx : |s*ratio d|<1 := by
+    rw [abs_mul,hs,abs_of_pos (ratio_pos d),one_mul]
+    exact ratio_lt_one hd
+  have H := (sqrt_hasSum hx).mul_left (φ^(u:ℤ))
+  refine H.congr_fun ?_
+  intro n
+  simp only [mainTerm,coefficient,split_power,mul_pow]
+  ring
+
+/-- An absolutely summable geometric majorant also bounds the absolute total. -/
+theorem abs_tsum_le_geometric {t A : ℝ} (ht0 : 0 ≤ t) (ht1 : t<1) {g : ℕ→ℝ}
+    (h : ∀ i, |g i| ≤ A*t^i) : |∑' i, g i| ≤ A/(1-t) := by
+  have hg := (hasSum_geometric_of_lt_one ht0 ht1).mul_left A
+  have hsum : Summable (fun i => |g i|) := Summable.of_nonneg_of_le
+    (fun _ => abs_nonneg _) h hg.summable
+  have h0 := hsum.tsum_le_tsum h hg.summable
+  rw [hg.tsum_eq] at h0
+  have hn := norm_tsum_le_tsum_norm (by simpa only [Real.norm_eq_abs] using hsum :
+    Summable (fun i => ‖g i‖))
+  rw [Real.norm_eq_abs] at hn
+  simp only [Real.norm_eq_abs] at hn
+  exact hn.trans (by simpa only [div_eq_mul_inv] using h0)
+
+theorem abs_sum_le_geometric {t A : ℝ} (ht0 : 0 ≤ t) (ht1 : t<1) (n : ℕ) {g : ℕ→ℝ}
+    (hA : 0 ≤ A) (h : ∀ i<n, |g i| ≤ A*t^i) : |∑ i ∈ Finset.range n,g i| ≤ A/(1-t) := by
+  have hg := (hasSum_geometric_of_lt_one ht0 ht1).mul_left A
+  have hfin := hg.summable.sum_le_tsum (Finset.range n)
+    (fun i _ => mul_nonneg hA (pow_nonneg ht0 _))
+  rw [hg.tsum_eq] at hfin
+  calc
+    _ ≤ ∑ i ∈ Finset.range n, |g i| := Finset.abs_sum_le_sum_abs _ _
+    _ ≤ ∑ i ∈ Finset.range n,A*t^i := Finset.sum_le_sum (fun i hi => h i (Finset.mem_range.mp hi))
+    _ ≤ _ := by simpa only [div_eq_mul_inv] using hfin
+
+theorem magnitude_antitone : Antitone magnitude := by
+  apply antitone_nat_of_succ_le
+  intro n
+  by_cases hn : n=0
+  · subst n
+    norm_num
+  have hn' : 1 ≤ n := by omega
+  have hx : (1:ℝ) ≤ n := by exact_mod_cast hn'
+  rw [magnitude_step n hn']
+  exact mul_le_of_le_one_left (magnitude_pos n).le ((div_le_iff₀ (by linarith)).mpr (by linarith))
+
+theorem main_partial_identity {s : ℝ} (hs : |s|=1) {u d : ℕ} (hd : 0<d) (l : ℕ) :
+    (∑ i ∈ Finset.range l, mainTerm s u d i) + (∑' i,mainTerm s u d (i+l)) =
+      φ^(u:ℤ)*√(1+s*ratio d) := by
+  have H := hasSum_mainTerm (u:=u) hs hd
+  rw [← H.tsum_eq]
+  exact H.summable.sum_add_tsum_nat_add l
+
+theorem main_tail_abs_le {s : ℝ} (hs : |s|=1) {u d : ℕ} (hd : 0<d) (l : ℕ) :
+    |∑' i, mainTerm s u d (i+l)| ≤ 
+      magnitude l * φ ^ (exponent u d l) / (1-ratio d) := by
+  apply abs_tsum_le_geometric (ratio_pos d).le (ratio_lt_one hd)
+  intro i
+  have e : exponent u d (i+l) = exponent u d l + (-(d:ℤ))*(i:ℤ) := by
+    unfold exponent
+    push_cast
+    ring
+  rw [mainTerm,abs_mul,abs_coefficient hs,ratio_abs_zpow,e,zpow_add₀ goldenRatio_ne_zero,
+    zpow_mul,zpow_natCast,← ratio,mul_assoc]
+  exact mul_le_mul_of_nonneg_right (magnitude_antitone (Nat.le_add_left _ _))
+    (mul_nonneg (zpow_pos goldenRatio_pos _).le (pow_nonneg (ratio_pos d).le _))
+
+theorem conj_prefix_abs_le {s : ℝ} (hs : |s|=1) {u d : ℕ} (hd : 0<d) (l : ℕ) :
+    |∑ i ∈ Finset.range l, conjTerm s u d i| ≤ 
+      φ ^ (-exponent u d l-(d:ℤ)) / (1-ratio d) := by
+  rw [← Finset.sum_range_reflect]
+  apply abs_sum_le_geometric (ratio_pos d).le (ratio_lt_one hd) _
+    (zpow_pos goldenRatio_pos _).le
+  intro i hi
+  have e : -exponent u d (l-1-i) = -exponent u d l-(d:ℤ)+ (-(d:ℤ))*(i:ℤ) := by
+    unfold exponent
+    push_cast [Nat.cast_sub (show i ≤ l-1 by omega), Nat.cast_sub (show 1 ≤ l by omega)]
+    ring
+  rw [conjTerm,abs_mul,abs_coefficient hs,conj_abs_zpow,e,zpow_add₀ goldenRatio_ne_zero,
+    zpow_mul,zpow_natCast,← ratio]
+  exact mul_le_of_le_one_left
+    (mul_nonneg (zpow_pos goldenRatio_pos _).le (pow_nonneg (ratio_pos d).le _))
+    (magnitude_le_one _)
+
+private noncomputable def roundSum (s : ℝ) (u d l : ℕ) : ℝ :=
+  ∑ i ∈ Finset.range l, coefficient s i *
+    (φ^(exponent u d i)+ψ^(exponent u d i))
+
+private theorem trace_is_integer (e : ℤ) :
+    ∃ b : ℤ, φ^e+ψ^e=(b:ℝ) := by
+  obtain ⟨a,b,ha,hb⟩ := power_pair e
+  refine ⟨2*a+b,?_⟩
+  rw [ha,hb]
+  push_cast
+  linear_combination (b:ℝ) * goldenRatio_add_goldenConj
+
+theorem roundSum_scaled_int {s : ℝ} (hs : |s|=1) {u d l n : ℕ} (hl : l ≤ n+1) :
+    ∃ a : ℤ, (4:ℝ)^n*roundSum s u d l=(a:ℝ) := by
+  induction l with
+  | zero => exact ⟨0,by simp [roundSum]⟩
+  | succ l ih =>
+    obtain ⟨a,ha⟩ := ih (by omega)
+    obtain ⟨b,hb⟩ := coefficient_scaled_int hs (show l ≤ n by omega)
+    obtain ⟨c,hc⟩ := trace_is_integer (exponent u d l)
+    refine ⟨a+b*c,?_⟩
+    rw [roundSum,Finset.sum_range_succ,mul_add,← roundSum,ha,← mul_assoc,hb,hc]
+    push_cast
+    ring
+
+private noncomputable def analyticTail (s : ℝ) (u d l : ℕ) : ℝ :=
+  ∑' i, mainTerm s u d (i+l)
+
+private noncomputable def conjugatePrefix (s : ℝ) (u d l : ℕ) : ℝ :=
+  ∑ i ∈ Finset.range l, conjTerm s u d i
+
+private noncomputable def model (s : ℝ) (u d : ℕ) : ℝ :=
+  φ^(u:ℤ)*√(1+s*ratio d)
+
+theorem tail_split {s : ℝ} (hs : |s|=1) {u d : ℕ} (hd : 0<d) (l : ℕ) :
+    analyticTail s u d l = mainTerm s u d l + analyticTail s u d (l+1) := by
+  have H := main_partial_identity (u:=u) hs hd l
+  have H' := main_partial_identity (u:=u) hs hd (l+1)
+  rw [Finset.sum_range_succ] at H'
+  unfold analyticTail
+  linarith only [H,H']
+
+theorem prefix_split (s : ℝ) (u d l : ℕ) :
+    conjugatePrefix s u d (l+1) = conjugatePrefix s u d l + conjTerm s u d l :=
+  Finset.sum_range_succ _ _
+
+theorem model_rounding {s : ℝ} (hs : |s|=1) {u d : ℕ} (hd : 0<d) (l : ℕ) :
+    model s u d - roundSum s u d l =
+      analyticTail s u d l - conjugatePrefix s u d l := by
+  unfold model roundSum analyticTail conjugatePrefix
+  simp only [mul_add,Finset.sum_add_distrib]
+  have H := main_partial_identity (u:=u) hs hd l
+  unfold mainTerm at H ⊢
+  unfold conjTerm
+  linarith only [H]
+
+theorem model_rounding_at_term {s : ℝ} (hs : |s|=1) {u d : ℕ} (hd : 0<d) (l : ℕ) :
+    model s u d - roundSum s u d l - mainTerm s u d l =
+      analyticTail s u d (l+1) - conjugatePrefix s u d l := by
+  rw [model_rounding hs hd l, tail_split hs hd l]
+  ring
+
+theorem one_div_le_abs_of_scaled_int {x : ℝ} {b : ℤ} {D : ℕ} (hD : 0<D)
+    (hx : (D:ℝ)*x=(b:ℝ)) (h : x≠0) : 1/(D:ℝ) ≤ |x| := by
+  by_contra! hclose
+  have H : |(0:ℤ)-(x:ℝ)| < 1/(D:ℝ) := by simpa using hclose
+  have eq := eq_of_close_lattice (a:=0) hD hx H
+  exact h (by simpa using eq.symm)
+
+theorem abs_sub_le_of_difference {m x y ε : ℝ} (h : |m-x| ≤ ε) : |m-y| ≤ ε+|x-y| := by
+  rw [show m-y=(m-x)+(x-y) by ring]
+  exact (abs_add_le ..).trans (add_le_add h (le_refl _))
+
+theorem triangle_three (a b c : ℝ) : |a-b+c| ≤ |a|+|b|+|c| := by
+  calc
+    _ ≤ |a-b|+|c| := abs_add_le _ _
+    _ ≤ _ := by
+      exact add_le_add (by simpa only [sub_eq_add_neg,abs_neg] using abs_add_le a (-b)) (le_refl _)
+
+theorem exponent_succ (u d l : ℕ) :
+    exponent u d (l+1) = exponent u d l-(d:ℤ) := by
+  unfold exponent
+  push_cast
+  ring
+
+theorem phi_ge_one (e : ℤ) (he : 0 ≤ e) : 1 ≤ φ^e := by
+  rw [← zpow_zero φ]
+  exact zpow_le_zpow_right₀ one_lt_goldenRatio.le he
+
+theorem phi_pos_pow (e : ℤ) : 0<φ^e := zpow_pos goldenRatio_pos _
+
+theorem geometric_majorant_two {d : ℕ} (hd : ratio d ≤ 1/2) {e z : ℤ} (he : e ≤ z) :
+    φ^e/(1-ratio d) ≤ 2*φ^z := by
+  have H := zpow_le_zpow_right₀ one_lt_goldenRatio.le he
+  apply (div_le_iff₀ (by linarith)).mpr
+  have hp := mul_le_mul_of_nonneg_right (show (1:ℝ) ≤ 2*(1-ratio d) by linarith) (phi_pos_pow z).le
+  linarith only [H,hp]
+
+theorem tail_majorant_two {s : ℝ} (hs : |s|=1) {u d : ℕ} (hd : 0<d)
+    (ht : ratio d ≤ 1/2) (l : ℕ) {z : ℤ} (he : exponent u d l ≤ z) :
+    |analyticTail s u d l| ≤ 2*φ^z := by
+  apply (main_tail_abs_le (u:=u) hs hd l).trans
+  apply le_trans _ (geometric_majorant_two ht he)
+  exact div_le_div_of_nonneg_right
+    (mul_le_of_le_one_left (phi_pos_pow _).le (magnitude_le_one _))
+    (sub_nonneg.mpr (ratio_lt_one hd).le)
+
+theorem prefix_majorant_two {s : ℝ} (hs : |s|=1) {u d : ℕ} (hd : 0<d)
+    (ht : ratio d ≤ 1/2) (l : ℕ) {z : ℤ} (he : -exponent u d l-(d:ℤ) ≤ z) :
+    |conjugatePrefix s u d l| ≤ 2*φ^z :=
+  (conj_prefix_abs_le (u:=u) hs hd l).trans (geometric_majorant_two ht he)
+
+theorem perturbed_majorant {d : ℕ} {E : ℝ} (hE : |E| ≤ 4*(ratio d)^2)
+    {z : ℤ} (hz : -2*(d:ℤ) ≤ z) : |E| ≤ 4*φ^z := by
+  apply hE.trans
+  rw [ratio,pow_two, ← zpow_add₀ goldenRatio_ne_zero]
+  have He : (-(d:ℤ))+(-(d:ℤ)) = -2*(d:ℤ) := by ring
+  rw [He]
+  exact mul_le_mul_of_nonneg_left (zpow_le_zpow_right₀ one_lt_goldenRatio.le hz) (by norm_num)
+
+theorem isolated_term_error {s M : ℝ} (hs : |s|=1) {u d : ℕ} (hd : 0<d)
+    (ht : ratio d ≤ 1/2) (l : ℕ)
+    (hE : |M-model s u d| ≤ 4*(ratio d)^2) :
+    |M-roundSum s u d l-mainTerm s u d l| ≤ 8*φ^(|exponent u d l|-(d:ℤ)) := by
+  have H := model_rounding_at_term (u:=u) hs hd l
+  let e := exponent u d l
+  let z := |e|-(d:ℤ)
+  change |M-roundSum s u d l-mainTerm s u d l| ≤ 8*φ^z
+  have hEq : M-roundSum s u d l-mainTerm s u d l =
+      analyticTail s u d (l+1)-conjugatePrefix s u d l+(M-model s u d) := by
+    linarith only [H]
+  have h1 : |analyticTail s u d (l+1)| ≤ 2*φ^z := by
+    apply tail_majorant_two hs hd ht
+    rw [exponent_succ]
+    exact sub_le_sub_right (le_abs_self e) _
+  have h2 : |conjugatePrefix s u d l| ≤ 2*φ^z :=
+    prefix_majorant_two hs hd ht l (sub_le_sub_right (neg_le_abs e) _)
+  have h3 : |M-model s u d| ≤ 4*φ^z := perturbed_majorant hE (by
+    have H := abs_nonneg e
+    dsimp [z]
+    omega)
+  rw [hEq]
+  exact (triangle_three _ _ _).trans (by linarith only [h1,h2,h3])
+
+theorem approximation_lower_bound {q c : ℝ} {a b m e : ℤ} {D : ℕ}
+    (hD : 0<D) (hq : (D:ℝ)*q=(a:ℝ)) (hc : (D:ℝ)*c=(b:ℝ))
+    (hC : c≠0) (hca : |c| ≤ 1) (he : e≠0)
+    (hclose : |(m:ℝ)-q-c*φ^e|<1) :
+    1/(3*(D:ℝ)^2*φ^|e|) ≤ |(m:ℝ)-q-c*φ^e| := by
+  have hD' : (0:ℝ)<D := by exact_mod_cast hD
+  have hb : b≠0 := by
+    intro h
+    rw [h,Int.cast_zero,mul_eq_zero] at hc
+    exact hC (hc.resolve_left hD'.ne')
+  let A : ℤ := (D:ℤ)*m-a
+  have ha : (A:ℝ)=(D:ℝ)*((m:ℝ)-q) := by
+    dsimp [A]
+    push_cast
+    rw [← hq]
+    ring
+  have h1 : (A:ℝ)-(b:ℝ)*φ^e = (D:ℝ)*((m:ℝ)-q-c*φ^e) := by
+    rw [ha,← hc]
+    ring
+  have h2 : (A:ℝ)-(b:ℝ)*ψ^e = (D:ℝ)*((m:ℝ)-q-c*ψ^e) := by
+    rw [ha,← hc]
+    ring
+  have hnorm := norm_separation A b e he hb
+  rw [h1,h2] at hnorm
+  simp only [abs_mul,abs_of_pos hD'] at hnorm
+  have hp : 1 ≤ φ^|e| := phi_ge_one _ (abs_nonneg _)
+  have hphi : |c*φ^e| ≤ φ^|e| := by
+    rw [abs_mul]
+    exact (mul_le_of_le_one_left (abs_nonneg _) hca).trans (power_abs_bound e).1
+  have hpsi : |c*ψ^e| ≤ φ^|e| := by
+    rw [abs_mul]
+    exact (mul_le_of_le_one_left (abs_nonneg _) hca).trans (power_abs_bound e).2
+  have hm : |(m:ℝ)-q| ≤ 1+φ^|e| := by
+    rw [show (m:ℝ)-q=((m:ℝ)-q-c*φ^e)+c*φ^e by ring]
+    exact (abs_add_le ..).trans (add_le_add hclose.le hphi)
+  have hψ : |(m:ℝ)-q-c*ψ^e| ≤ 3*φ^|e| := by
+    calc
+      _ ≤ |(m:ℝ)-q| + |c*ψ^e| := by
+        simpa only [sub_eq_add_neg,abs_neg] using abs_add_le ((m:ℝ)-q) (-(c*ψ^e))
+      _ ≤ _ := by linarith only [hm,hpsi,hp]
+  refine (div_le_iff₀ (by positivity)).mpr ?_
+  calc
+    _ ≤ _ := hnorm
+    _ ≤ ((D:ℝ)*|(m:ℝ)-q-c*φ^e|)*((D:ℝ)*(3*φ^|e|)) :=
+      mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hψ hD'.le) (by positivity)
+    _ = _ := by ring
+
+/-- The three estimates needed for the near, central, and zero remainder cases. -/
+theorem scale_estimates {k d : ℕ} (hk : 1 ≤ k) (hd : 24*(k+1) ≤ d) :
+    let D := (4:ℝ)^(k+1)
+    let R := 6*(k+1)
+    8*φ^(-(R:ℤ)) < 1/D ∧
+    1600*D^2*ratio d < 1 ∧
+    24*D^2 < φ^((d:ℤ)-2*(R:ℤ)) ∧ ratio d ≤ 1/2 := by
+  let D := (4:ℝ)^(k+1)
+  let R := 6*(k+1)
+  let P := φ^(R:ℤ)
+  change 8*φ^(-(R:ℤ)) < 1/D ∧ 1600*D^2*ratio d<1 ∧
+    24*D^2<φ^((d:ℤ)-2*(R:ℤ)) ∧ ratio d ≤ 1/2
+  have hDP : 0<D := by dsimp [D]; positivity
+  have hD : 16 ≤ D := by
+    simpa only [D, show (4:ℝ)^2=16 by norm_num] using
+      (pow_le_pow_right₀ (a:=(4:ℝ)) (by norm_num) (show 2 ≤ k+1 by omega))
+  have hD2 : 256 ≤ D^2 := by nlinarith only [hD,sq_nonneg (D-16)]
+  have hP0 : 0<P := phi_pos_pow _
+  have hf : (16:ℝ)<φ^6 := by
+    have H : (8/5:ℝ)<φ := by linarith [ratio_bounds.1]
+    have Hp := pow_lt_pow_left₀ H (by norm_num) (show (6:ℕ)≠0 by decide)
+    norm_num at Hp ⊢
+    linarith
+  have hP : D^2<P := by
+    calc
+      D^2 = (16:ℝ)^(k+1) := by dsimp [D]; rw [pow_two,← mul_pow]; norm_num
+      _ < (φ^6)^(k+1) := pow_lt_pow_left₀ hf (by norm_num) (by omega)
+      _ = P := by
+        change (φ^6)^(k+1) = φ^((6*(k+1):ℕ):ℤ)
+        rw [zpow_natCast,pow_mul]
+  have hP40 : 40<P := by linarith only [hP,hD2]
+  have he2 : P^2 ≤ φ^((d:ℤ)-2*(R:ℤ)) := by
+    have he : (2:ℤ)*(R:ℤ) ≤ (d:ℤ)-2*(R:ℤ) := by dsimp [R]; omega
+    have h_eq : P^2=φ^((2:ℤ)*(R:ℤ)) := by
+      change (φ^(R:ℤ))^2=φ^((2:ℤ)*(R:ℤ))
+      rw [mul_comm (2:ℤ),zpow_mul]
+      simp only [zpow_ofNat]
+    rw [h_eq]
+    exact zpow_le_zpow_right₀ one_lt_goldenRatio.le he
+  have he4 : P^4 ≤ φ^(d:ℤ) := by
+    have he : (4:ℤ)*(R:ℤ) ≤ d := by dsimp [R]; omega
+    have h_eq : P^4=φ^((4:ℤ)*(R:ℤ)) := by
+      change (φ^(R:ℤ))^4=φ^((4:ℤ)*(R:ℤ))
+      rw [mul_comm (4:ℤ),zpow_mul]
+      simp only [zpow_ofNat]
+    rw [h_eq]
+    exact zpow_le_zpow_right₀ one_lt_goldenRatio.le he
+  have hT : 1600*D^2*ratio d<1 := by
+    have H : (1600:ℝ)<P^2 := by nlinarith only [hP40,sq_nonneg (P-40)]
+    have hpp : P<P^2 := by
+      nth_rw 1 [← mul_one P]
+      rw [pow_two]
+      exact mul_lt_mul_of_pos_left (by linarith only [hP40]) hP0
+    rw [ratio,zpow_neg,← div_eq_mul_inv]
+    apply (div_lt_one (phi_pos_pow _)).mpr
+    calc
+      _ < P^2*D^2 := mul_lt_mul_of_pos_right H (by positivity)
+      _ < P^2*P^2 := mul_lt_mul_of_pos_left (hP.trans hpp) (by positivity)
+      _ = P^4 := by ring
+      _ ≤ _ := he4
+  refine ⟨?_,hT,?_,?_⟩
+  · rw [zpow_neg,← div_eq_mul_inv]
+    apply (div_lt_div_iff₀ hP0 hDP).mpr
+    rw [one_mul]
+    exact (by
+      calc
+        8*D < D^2 := by rw [pow_two]; exact mul_lt_mul_of_pos_right (by linarith only [hD]) hDP
+        _ < P := hP)
+  · calc
+      _ < P*D^2 := mul_lt_mul_of_pos_right (by linarith only [hP40]) (by positivity)
+      _ < P*P := mul_lt_mul_of_pos_left hP hP0
+      _ = P^2 := by ring
+      _ ≤ _ := he2
+  · have H := mul_le_mul_of_nonneg_right (show (2:ℝ) ≤ 1600*D^2 by linarith only [hD2])
+      (ratio_pos d).le
+    linarith only [H,hT]
+
+theorem close_exponent_impossible {s : ℝ} (hs : |s|=1) {u d k l : ℕ}
+    (hk : 1 ≤ k) (hd : 24*(k+1) ≤ d) (hl : l ≤ k+1)
+    (he : exponent u d l ≠ 0) (hnear : |exponent u d l| ≤ (6*(k+1):ℕ))
+    (m : ℤ) (hE : |(m:ℝ)-model s u d| ≤ 4*(ratio d)^2) : False := by
+  let e := exponent u d l
+  let q := roundSum s u d l
+  let c := coefficient s l
+  let Dn := (4:ℕ)^(k+1)
+  let D := (4:ℝ)^(k+1)
+  let R := 6*(k+1)
+  have hD : 0<Dn := by dsimp [Dn]; positivity
+  have hcast : (Dn:ℝ)=D := by simp [Dn,D]
+  have hD' : 0<D := hcast ▸ (by exact_mod_cast hD : 0<(Dn:ℝ))
+  have hD1 : 1 ≤ D := by
+    simpa [D] using (pow_le_pow_right₀ (a:=(4:ℝ)) (by norm_num) (show 0 ≤ k+1 by omega))
+  obtain ⟨Hsmall,_,Hnorm,ht⟩ := scale_estimates hk hd
+  change 8*φ^(-(R:ℤ)) < 1/D at Hsmall
+  change 24*D^2 < φ^((d:ℤ)-2*(R:ℤ)) at Hnorm
+  change |e| ≤ (R:ℤ) at hnear
+  have hdp : 0<d := by omega
+  have hf := isolated_term_error hs hdp ht l hE
+  change |(m:ℝ)-q-c*φ^e| ≤ 8*φ^(|e|-(d:ℤ)) at hf
+  have hg : φ^(|e|-(d:ℤ)) ≤ φ^(-(R:ℤ)) :=
+    zpow_le_zpow_right₀ one_lt_goldenRatio.le (by dsimp [R] at *; omega)
+  have hi : |(m:ℝ)-q-c*φ^e|<1 := by
+    calc
+      _ ≤ _ := hf
+      _ ≤ 8*φ^(-(R:ℤ)) := mul_le_mul_of_nonneg_left hg (by norm_num)
+      _ < 1/D := Hsmall
+      _ ≤ 1 := (div_le_iff₀ hD').mpr (by simpa using hD1)
+  obtain ⟨a,ha⟩ := roundSum_scaled_int (u:=u) (d:=d) hs (show l ≤ k+1+1 by omega)
+  obtain ⟨b,hb⟩ := coefficient_scaled_int hs hl
+  have ha' : (Dn:ℝ)*q = (a:ℝ) := hcast.symm ▸ ha
+  have hb' : (Dn:ℝ)*c = (b:ℝ) := hcast.symm ▸ hb
+  have hc : |c|=magnitude l := abs_coefficient hs l
+  have hc' : c≠0 := by
+    intro hz
+    rw [hz,abs_zero] at hc
+    exact (magnitude_pos l).ne' hc.symm
+  have hbound := approximation_lower_bound hD ha' hb' hc' (hc ▸ magnitude_le_one l) he hi
+  rw [hcast] at hbound
+  have hnorm' : 24*D^2 < φ^((d:ℤ)-2*|e|) :=
+    Hnorm.trans_le (zpow_le_zpow_right₀ one_lt_goldenRatio.le (by omega))
+  have hp_add : φ^(|e|-(d:ℤ))*φ^|e| = (φ^((d:ℤ)-2*|e|))⁻¹ := by
+    rw [← zpow_add₀ goldenRatio_ne_zero,← zpow_neg]
+    congr 1
+    ring
+  have hcontr : 8*φ^(|e|-(d:ℤ)) < 1/(3*D^2*φ^|e|) := by
+    apply (lt_div_iff₀ (by positivity)).mpr
+    calc
+      _ = 24*D^2*(φ^(|e|-(d:ℤ))*φ^|e|) := by ring
+      _ = (24*D^2)/φ^((d:ℤ)-2*|e|) := by rw [hp_add,div_eq_mul_inv]
+      _ < 1 := (div_lt_one (phi_pos_pow _)).mpr hnorm'
+  exact (not_lt_of_ge (hbound.trans hf)) hcontr
+
+theorem magnitude_strictAnti : StrictAnti magnitude := by
+  apply strictAnti_nat_of_succ_lt
+  intro n
+  by_cases hn : n=0
+  · subst n
+    norm_num
+  have hn' : 1 ≤ n := by omega
+  have hx : (1:ℝ) ≤ n := by exact_mod_cast hn'
+  rw [magnitude_step n hn']
+  exact mul_lt_of_lt_one_left (magnitude_pos n) ((div_lt_iff₀ (by linarith)).mpr (by linarith))
+
+theorem ratio_sq (d : ℕ) : (ratio d)^2=φ^(-2*(d:ℤ)) := by
+  rw [ratio,pow_two,← zpow_add₀ goldenRatio_ne_zero]
+  congr 1
+  ring
+
+theorem conjugate_positive_power (d : ℕ) : ψ^(d:ℤ)=(-1:ℝ)^d*ratio d := by
+  rw [ratio,zpow_neg,zpow_natCast,zpow_natCast]
+  rw [show ψ= -φ⁻¹ by rw [inv_goldenRatio,neg_neg],neg_eq_neg_one_mul,mul_pow,inv_pow]
+
+theorem zero_remainder_impossible {s : ℝ} (hs : |s|=1) {u d k : ℕ}
+    (hk : 1 ≤ k) (hd : 24*(k+1) ≤ d) (he : exponent u d k=0)
+    (m : ℤ) (hE : |(m:ℝ)-model s u d| ≤ 4*(ratio d)^2) : False := by
+  let t := ratio d
+  let Dn := (4:ℕ)^(k+1)
+  let D := (4:ℝ)^(k+1)
+  let q := roundSum s u d k + coefficient s k
+  let z := coefficient s (k+1) - (-1:ℝ)^d*coefficient s (k-1)
+  have ht0 : 0<t := ratio_pos d
+  have hd0 : 0<d := by omega
+  have hD : 0<Dn := by dsimp [Dn]; positivity
+  have hD' : 0<D := by dsimp [D]; positivity
+  have hD1 : 1 ≤ D := by
+    simpa [D] using (pow_le_pow_right₀ (a:=(4:ℝ)) (by norm_num) (show 0 ≤ k+1 by omega))
+  have hD2 : D ≤ D^2 := by nlinarith only [hD1,sq_nonneg (D-1)]
+  have hcast : (Dn:ℝ)=D := by simp [Dn,D]
+  obtain ⟨_,hsmall,_,ht⟩ := scale_estimates hk hd
+  change 1600*D^2*t<1 at hsmall
+  have hts : 8*t<1/D := by
+    apply (lt_div_iff₀ hD').mpr
+    have H := mul_le_mul_of_nonneg_right (show 8*D ≤ 1600*D^2 by linarith only [hD1,hD2]) ht0.le
+    linarith only [H,hsmall]
+  have hM : mainTerm s u d k = coefficient s k := by simp [mainTerm,he]
+  have hClose := isolated_term_error hs hd0 ht k hE
+  rw [he,hM] at hClose
+  simp only [abs_zero,zero_sub] at hClose
+  change |(m:ℝ)-roundSum s u d k-coefficient s k| ≤ 8*t at hClose
+  have hQclose : |(m:ℝ)-q|<1/D := by
+    dsimp [q]
+    rw [← sub_sub]
+    exact hClose.trans_lt hts
+  obtain ⟨a,ha⟩ := roundSum_scaled_int (u:=u) (d:=d) hs (show k ≤ k+1+1 by omega)
+  obtain ⟨b,hb⟩ := coefficient_scaled_int hs (show k ≤ k+1 by omega)
+  have hQ : D*q = ((a+b:ℤ):ℝ) := by
+    dsimp [q]
+    rw [mul_add,ha,hb,Int.cast_add]
+  have hMQ : (m:ℝ)=q :=
+    eq_of_close_lattice hD (hcast.symm ▸ hQ) (hcast.symm ▸ hQclose)
+  have hprev : k-1+1=k := by omega
+  have hprevExp : exponent u d (k-1)=(d:ℤ) := by
+    have H := exponent_succ u d (k-1)
+    rw [hprev,he] at H
+    omega
+  have hnextExp : exponent u d (k+1)= -(d:ℤ) := by rw [exponent_succ,he,zero_sub]
+  have hlastExp : exponent u d (k+2)= -2*(d:ℤ) := by
+    rw [show k+2=k+1+1 by omega,exponent_succ,hnextExp]
+    ring
+  have haBound : |analyticTail s u d (k+2)| ≤ 2*t^2 := by
+    rw [ratio_sq]
+    exact tail_majorant_two hs hd0 ht (k+2) hlastExp.le
+  have hcBound : |conjugatePrefix s u d (k-1)| ≤ 2*t^2 := by
+    rw [ratio_sq]
+    exact prefix_majorant_two hs hd0 ht (k-1) (by rw [hprevExp]; omega)
+  have hT := tail_split (u:=u) hs hd0 (k+1)
+  have hC := prefix_split s u d (k-1)
+  rw [hprev] at hC
+  have h1 : mainTerm s u d (k+1) = coefficient s (k+1)*t := by
+    rw [mainTerm,hnextExp,← ratio]
+  have h2 : conjTerm s u d (k-1) = coefficient s (k-1)*((-1:ℝ)^d*t) := by
+    rw [conjTerm,hprevExp,conjugate_positive_power]
+  have hModel := model_rounding_at_term (u:=u) hs hd0 k
+  rw [hM,hT,hC,h1,h2] at hModel
+  have heq : (((m:ℝ)-q)-z*t) =
+      analyticTail s u d (k+2)-conjugatePrefix s u d (k-1)+((m:ℝ)-model s u d) := by
+    dsimp only [q,z]
+    linear_combination hModel
+  have hRem : |((m:ℝ)-q)-z*t| ≤ 8*t^2 := by
+    rw [heq]
+    exact (triangle_three _ _ _).trans (by linarith only [haBound,hcBound,hE])
+  have hz : z≠0 := by
+    intro hz
+    have H := congrArg abs (sub_eq_zero.mp hz)
+    simp only [abs_coefficient hs,abs_mul,abs_pow,abs_neg,abs_one,one_pow,one_mul] at H
+    exact (magnitude_strictAnti (show k-1<k+1 by omega)).ne H
+  obtain ⟨c,hc⟩ := coefficient_scaled_int hs (show k+1 ≤ k+1 by omega)
+  obtain ⟨e,he'⟩ := coefficient_scaled_int hs (show k-1 ≤ k+1 by omega)
+  have hZ : D*z = ((c-(-1:ℤ)^d*e : ℤ):ℝ) := by
+    calc
+      _ = D*coefficient s (k+1)-(-1:ℝ)^d*(D*coefficient s (k-1)) := by dsimp [z]; ring
+      _ = _ := by rw [hc,he']; push_cast; ring
+  have hZlarge := one_div_le_abs_of_scaled_int hD (hcast.symm ▸ hZ) hz
+  rw [hcast] at hZlarge
+  rw [hMQ,sub_self,zero_sub,abs_neg,abs_mul,abs_of_pos ht0] at hRem
+  have hL := mul_le_mul_of_nonneg_right hZlarge ht0.le
+  have hU := mul_lt_mul_of_pos_right hts ht0
+  nlinarith only [hRem,hL,hU]
+
+theorem perturbed_rounding {s M : ℝ} (hs : |s|=1) {u d : ℕ} (hd : 0<d) (l : ℕ) :
+    M-roundSum s u d l =
+      analyticTail s u d l-conjugatePrefix s u d l+(M-model s u d) := by
+  linarith only [model_rounding (u:=u) hs hd l]
+
+theorem rounding_error_bound {s M : ℝ} (hs : |s|=1) {u d : ℕ} (hd : 0<d)
+    (ht : ratio d ≤ 1/2) (l : ℕ) {z : ℤ}
+    (tail : exponent u d l ≤ z) (conj : -exponent u d l-(d:ℤ) ≤ z)
+    (e : -2*(d:ℤ) ≤ z) (hE : |M-model s u d| ≤ 4*(ratio d)^2) :
+    |M-roundSum s u d l| ≤ 8*φ^z := by
+  rw [perturbed_rounding hs hd l]
+  exact (triangle_three _ _ _).trans (by
+    linarith only [tail_majorant_two hs hd ht l tail,
+      prefix_majorant_two hs hd ht l conj, perturbed_majorant hE e])
+
+private theorem abs_difference_le (x y : ℝ) : abs (abs x - abs y) ≤ |x-y| := by
+  have H := abs_add_le (x-y) y
+  rw [sub_add_cancel] at H
+  have H' := abs_add_le (y-x) x
+  rw [sub_add_cancel,abs_sub_comm y x] at H'
+  rw [abs_le]
+  exact ⟨by linarith only [H'],by linarith only [H]⟩
+
+private theorem div_one_sub_le_two {x t : ℝ} (hx : 0 ≤ x) (ht : t ≤ 1/2) :
+    x/(1-t) ≤ 2*x := by
+  apply (div_le_iff₀ (by linarith)).mpr
+  nlinarith only [mul_nonneg hx (show 0 ≤ 1-2*t by linarith)]
+
+theorem central_remainder_impossible {s : ℝ} (hs : |s|=1) {u d k r : ℕ}
+    (hk : 1 ≤ k) (hd : 24*(k+1) ≤ d) (he : exponent u d k=(r:ℤ))
+    (hr : 6*(k+1) ≤ r) (hrd : r+6*(k+1) ≤ d)
+    (m : ℤ) (hE : |(m:ℝ)-model s u d| ≤ 4*(ratio d)^2) : False := by
+  let t := ratio d
+  let Dn := (4:ℕ)^(k+1)
+  let D := (4:ℝ)^(k+1)
+  let R := 6*(k+1)
+  let A := magnitude k*φ^(-(r:ℤ))
+  let B := magnitude (k+1)*φ^((r:ℤ)-(d:ℤ))
+  let W := max A B
+  let q := roundSum s u d (k+1)
+  let Z := mainTerm s u d (k+1)-conjTerm s u d k
+  have ht0 : 0<t := ratio_pos d
+  have hd0 : 0<d := by omega
+  have hD : 0<Dn := by dsimp [Dn]; positivity
+  have hD' : 0<D := by dsimp [D]; positivity
+  have hD1 : 1 ≤ D := by
+    simpa [D] using (pow_le_pow_right₀ (a:=(4:ℝ)) (by norm_num) (show 0 ≤ k+1 by omega))
+  have hcast : (Dn:ℝ)=D := by simp [Dn,D]
+  obtain ⟨hclose,hscale,_,ht⟩ := scale_estimates hk hd
+  change 8*φ^(-(R:ℤ))<1/D at hclose
+  change 1600*D^2*t<1 at hscale
+  have hA : 0<A := mul_pos (magnitude_pos k) (phi_pos_pow _)
+  have hB : 0<B := mul_pos (magnitude_pos (k+1)) (phi_pos_pow _)
+  have hW : 0<W := hA.trans_le (le_max_left A B)
+  have e1 : exponent u d (k+1)=(r:ℤ)-(d:ℤ) := by rw [exponent_succ,he]
+  have e2 : exponent u d (k+2)=(r:ℤ)-2*(d:ℤ) := by
+    rw [show k+2=k+1+1 by omega,exponent_succ,e1]
+    ring
+  have H : |(m:ℝ)-q| ≤ 8*φ^(-(R:ℤ)) := by
+    apply rounding_error_bound hs hd0 ht (k+1) _ _ _ hE
+    · rw [e1]
+      dsimp [R]
+      omega
+    · rw [e1]
+      dsimp [R]
+      omega
+    · dsimp [R]
+      omega
+  obtain ⟨a,ha⟩ := roundSum_scaled_int (u:=u) (d:=d) hs (show k+1 ≤ k+1+1 by omega)
+  have Hq : D*q = (a:ℝ) := ha
+  have hMQ : (m:ℝ)=q :=
+    eq_of_close_lattice hD (hcast.symm ▸ Hq) (hcast.symm ▸ H.trans_lt hclose)
+  have hlead : W/(200*D) ≤ |Z| := by
+    let δ := (2*(k:ℝ)-1)/(2*(k:ℝ)+2)
+    let ρ := φ^(2*(r:ℤ)-(d:ℤ))*δ
+    have hexp : φ^(-(r:ℤ))*φ^(2*(r:ℤ)-(d:ℤ))=φ^((r:ℤ)-(d:ℤ)) := by
+      rw [← zpow_add₀ goldenRatio_ne_zero]
+      congr 1
+      ring
+    have hB_eq : B=A*ρ := by
+      calc
+        B = magnitude k*δ*φ^((r:ℤ)-(d:ℤ)) := by
+          dsimp [B,δ]
+          rw [magnitude_step k hk]
+          ring
+        _ = A*ρ := by dsimp [A,ρ]; rw [← hexp]; ring
+    have hm := midpoint_separation k hk (2*(r:ℤ)-(d:ℤ))
+    change max 1 ρ/(200*D) ≤ |1-ρ| at hm
+    have hprod := mul_le_mul_of_nonneg_left hm hA.le
+    rw [← mul_div_assoc,mul_max_of_nonneg _ _ hA.le,mul_one,← hB_eq] at hprod
+    have hright : A*|1-ρ|=|A-B| := by
+      calc
+        _ = |A*(1-ρ)| := by rw [abs_mul,abs_of_pos hA]
+        _ = _ := by rw [mul_sub,mul_one,← hB_eq]
+    rw [hright] at hprod
+    apply hprod.trans
+    have hMain : |mainTerm s u d (k+1)|=B := by
+      rw [mainTerm,abs_mul,abs_coefficient hs,ratio_abs_zpow,e1]
+    have hConj : |conjTerm s u d k|=A := by
+      rw [conjTerm,abs_mul,abs_coefficient hs,conj_abs_zpow,he]
+    rw [abs_sub_comm A B,← hMain,← hConj]
+    exact abs_difference_le _ _
+  have hDA : φ^(-(r:ℤ)) ≤ D*A := by
+    have hM : 1/D ≤ magnitude k := inv_scale_le_magnitude (by omega : k ≤ k+1)
+    have hM' := (div_le_iff₀ hD').mp hM
+    have hprod := mul_le_mul_of_nonneg_right hM' (phi_pos_pow (-(r:ℤ))).le
+    dsimp [A]
+    linarith only [hprod]
+  have hTB : |analyticTail s u d (k+2)| ≤ 2*B*t := by
+    have H := main_tail_abs_le (u:=u) hs hd0 (k+2)
+    have hmul : φ^(exponent u d (k+2)) = φ^((r:ℤ)-(d:ℤ))*t := by
+      rw [e2, show (r:ℤ)-2*(d:ℤ)=((r:ℤ)-(d:ℤ))+(-(d:ℤ)) by ring,
+        zpow_add₀ goldenRatio_ne_zero,← ratio]
+    rw [hmul] at H
+    apply H.trans
+    have hn := mul_le_mul_of_nonneg_right
+      (magnitude_antitone (show k+1 ≤ k+2 by omega))
+      (mul_nonneg (phi_pos_pow ((r:ℤ)-(d:ℤ))).le ht0.le)
+    have hn' : magnitude (k+2)*(φ^((r:ℤ)-(d:ℤ))*t) ≤ B*t := by
+      dsimp [B]
+      linarith only [hn]
+    have hpart := div_le_div_of_nonneg_right hn' (sub_nonneg.mpr (ratio_lt_one hd0).le)
+    exact hpart.trans (by
+      have hh := div_one_sub_le_two (mul_nonneg hB.le ht0.le) ht
+      linarith only [hh])
+  have hCA : |conjugatePrefix s u d k| ≤ 2*D*A*t := by
+    have H := prefix_majorant_two (u:=u) hs hd0 ht k (z:=-(r:ℤ)-(d:ℤ)) (by rw [he])
+    rw [sub_eq_add_neg,zpow_add₀ goldenRatio_ne_zero] at H
+    change |conjugatePrefix s u d k| ≤ 2*(φ^(-(r:ℤ))*t) at H
+    have hAT := mul_le_mul_of_nonneg_right hDA ht0.le
+    exact H.trans (by linarith only [hAT])
+  have hEA : |(m:ℝ)-model s u d| ≤ 4*D*A*t := by
+    have htA : t ≤ D*A := (zpow_le_zpow_right₀ one_lt_goldenRatio.le
+      (show -(d:ℤ) ≤ -(r:ℤ) by omega)).trans hDA
+    have hprod := mul_le_mul_of_nonneg_right htA ht0.le
+    exact hE.trans (by linarith only [hprod])
+  have Hbase := perturbed_rounding (M:=(m:ℝ)) (u:=u) hs hd0 (k+1)
+  rw [tail_split hs hd0 (k+1),prefix_split] at Hbase
+  have hEq : (((m:ℝ)-q)-Z) =
+      analyticTail s u d (k+2)-conjugatePrefix s u d k+((m:ℝ)-model s u d) := by
+    dsimp only [q,Z]
+    linarith only [Hbase]
+  have hW1 := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left (le_max_left A B) hD'.le) ht0.le
+  have hWB : B ≤ D*W := (le_max_right A B).trans (by
+    simpa only [one_mul] using mul_le_mul_of_nonneg_right hD1 hW.le)
+  have hW2 := mul_le_mul_of_nonneg_right hWB ht0.le
+  have hRem : |((m:ℝ)-q)-Z| ≤ 8*D*W*t := by
+    rw [hEq]
+    exact (triangle_three _ _ _).trans (by linarith only [hTB,hCA,hEA,hW1,hW2])
+  have hscale' : 8*D*t < 1/(200*D) := by
+    apply (lt_div_iff₀ (by positivity)).mpr
+    nlinarith only [hscale]
+  have hlast : 8*D*W*t<W/(200*D) := by
+    have H := mul_lt_mul_of_pos_right hscale' hW
+    rw [div_mul_eq_mul_div,one_mul] at H
+    linarith only [H]
+  rw [hMQ,sub_self,zero_sub,abs_neg] at hRem
+  exact (not_lt_of_ge hlead) (hRem.trans_lt hlast)
+
+theorem perturbed_integer_gap_lt {s : ℝ} (hs : |s|=1) {u d : ℕ}
+    (hd : 0<d) (hdu : d ≤ u) (m : ℤ)
+    (hE : |(m:ℝ)-model s u d| ≤ 4*(ratio d)^2) :
+    d<24*(u/d+1) := by
+  by_contra! hlarge
+  let k := u/d
+  let r := u%d
+  change 24*(k+1) ≤ d at hlarge
+  have hk : 1 ≤ k := (Nat.le_div_iff_mul_le hd).mpr (by simpa using hdu)
+  have hr : r<d := Nat.mod_lt _ hd
+  have hU : (r:ℤ)+(d:ℤ)*(k:ℤ)=u := by exact_mod_cast Nat.mod_add_div u d
+  have he : exponent u d k=(r:ℤ) := by
+    unfold exponent
+    linarith only [hU]
+  by_cases hr0 : r=0
+  · have hzero : exponent u d k=0 := by simp [he,hr0]
+    exact zero_remainder_impossible hs hk hlarge hzero m hE
+  by_cases hnear : r ≤ 6*(k+1)
+  · apply close_exponent_impossible hs hk hlarge (by omega : k ≤ k+1) _ _ m hE
+    · rw [he]
+      exact_mod_cast hr0
+    · rw [he,abs_of_nonneg (by positivity)]
+      exact_mod_cast hnear
+  by_cases hnear' : d-r ≤ 6*(k+1)
+  · have hstep : exponent u d (k+1)=(r:ℤ)-(d:ℤ) := by rw [exponent_succ,he]
+    apply close_exponent_impossible hs hk hlarge (le_refl (k+1)) _ _ m hE
+    · rw [hstep]
+      omega
+    · rw [hstep,abs_of_neg (by omega)]
+      omega
+  exact central_remainder_impossible hs hk hlarge he (by omega) (by omega) m hE
+
+private theorem lucas_pos (n : ℕ) : 0<L n := by
+  induction n using Nat.twoStepInduction with
+  | zero => decide
+  | one => decide
+  | more n h0 h1 => rw [L]; omega
+
+private theorem lucas_binet (n : ℕ) : (L n : ℝ)=φ^n+ψ^n := by
+  induction n using Nat.twoStepInduction with
+  | zero => norm_num [L]
+  | one => simp [L,Real.goldenRatio_add_goldenConj]
+  | more n h0 h1 =>
+    rw [L,Int.cast_add,h1,h0]
+    simp only [pow_add,pow_one,Real.goldenRatio_sq,Real.goldenConj_sq]
+    ring
+
+private theorem lucas_double (u : ℕ) : L (2*u)=L u^2-2*(-1:ℤ)^u := by
+  have hprod : φ^u*ψ^u=(-1:ℝ)^u := by rw [← mul_pow,goldenRatio_mul_goldenConj]
+  apply Int.cast_injective (α:=ℝ)
+  push_cast
+  rw [lucas_binet,lucas_binet,← hprod]
+  rw [show 2*u=u+u by omega,pow_add,pow_add]
+  ring
+
+private theorem lucas_mono_from_one {i j : ℕ} (hi : 1 ≤ i) (hij : i ≤ j) : L i ≤ L j := by
+  have H : Monotone (fun n : ℕ => L (n+1)) := by
+    apply monotone_nat_of_le_succ
+    intro n
+    change L (n+1) ≤ L (n+2)
+    rw [L]
+    linarith only [lucas_pos n]
+  have h := H (show i-1 ≤ j-1 by omega)
+  simpa only [Nat.sub_add_cancel hi, Nat.sub_add_cancel (show 1 ≤ j by omega)] using h
+
+private theorem lucas_ge_three {i : ℕ} (hi : 2 ≤ i) : 3 ≤ L i := by
+  have h := lucas_mono_from_one (by decide : 1 ≤ 2) hi
+  exact (show 3 ≤ L 2 by decide).trans h
+
+private theorem no_square_near_square {v m e : ℤ} (hv : 1<v)
+    (he : e≠0) (hnear : |e|<2*v-1) (hm : m^2=v^2+e) : False := by
+  have hroot : |m|≠v := by
+    intro h
+    have H := sq_abs m
+    rw [h] at H
+    exact he (by linarith only [hm,H])
+  rcases lt_or_gt_of_ne hroot with hlo|hhi
+  · have H := pow_le_pow_left₀ (abs_nonneg m) (show |m| ≤ v-1 by omega) 2
+    rw [sq_abs] at H
+    nlinarith only [H, hm, (abs_lt.mp hnear).1]
+  · have H := pow_le_pow_left₀ (show 0 ≤ v+1 by omega) (show v+1 ≤ |m| by omega) 2
+    rw [sq_abs] at H
+    nlinarith only [H, hm, (abs_lt.mp hnear).2]
+
+private theorem index_le_half_impossible {j u m : ℕ} {s : ℤ}
+    (hJ : 0<j) (hj : j<u) (hs : |s|=1) (hm : (m:ℤ)^2=L (2*u)+s*L j) : False := by
+  by_cases hu : u<4
+  · have hsign : s=1 ∨ s=-1 := by
+      rcases le_total 0 s with h|h
+      · exact Or.inl (by simpa only [abs_of_nonneg h] using hs)
+      · exact Or.inr (by rw [abs_of_nonpos h] at hs; omega)
+    rcases hsign with rfl|rfl <;> interval_cases u <;> interval_cases j <;> norm_num [L] at hm
+    all_goals
+      have hM : m ≤ 4 := by
+        by_contra! h
+        have hR : (5:ℤ) ≤ m := by exact_mod_cast h
+        nlinarith only [hm,hR,sq_nonneg ((m:ℤ)-5)]
+      interval_cases m <;> norm_num at hm
+  let v := L u
+  let e := s*L j-2*(-1:ℤ)^u
+  have hV : 3 ≤ v := lucas_ge_three (by omega)
+  have hEn : e≠0 := by
+    intro H
+    have he := congrArg abs (sub_eq_zero.mp H)
+    simp only [abs_mul,abs_pow,hs,abs_neg,abs_one, one_pow,abs_of_nonneg (lucas_pos j).le,
+      abs_of_nonneg (by norm_num : (0:ℤ) ≤ 2),one_mul,mul_one] at he
+    by_cases h : j=1
+    · subst j
+      norm_num [L] at he
+    · have hp := lucas_ge_three (show 2 ≤ j by omega)
+      omega
+  have hE : |e| ≤ L j+2 := by
+    dsimp [e]
+    have H := abs_add_le (s*L j) (-(2*(-1:ℤ)^u))
+    simpa only [← sub_eq_add_neg,abs_neg,abs_mul,abs_pow,hs,abs_one,one_pow,
+      abs_of_nonneg (lucas_pos j).le, abs_of_nonneg (by norm_num : (0:ℤ) ≤ 2),one_mul,mul_one]
+      using H
+  have hRec : L u=L (u-1)+L (u-2) := by
+    have h := show L ((u-2)+2)=L ((u-2)+1)+L (u-2) by rfl
+    rwa [show (u-2)+2=u by omega,show (u-2)+1=u-1 by omega] at h
+  have hmono := lucas_mono_from_one (show 1 ≤ j by omega) (show j ≤ u-1 by omega)
+  have hprev := lucas_ge_three (show 2 ≤ u-2 by omega)
+  have hnear : |e|<2*v-1 := by
+    dsimp [v]
+    omega
+  have hm' : (m:ℤ)^2=v^2+e := by rw [hm,lucas_double]; dsimp [v,e]; ring
+  exact no_square_near_square (by omega) hEn hnear hm'
+
+private theorem model_error_for_square {u j d m : ℕ} {s : ℤ}
+    (hd : 0<d) (hdu : d ≤ u) (hj : j+d=2*u) (hs : |s|=1)
+    (hm : (m:ℤ)^2=L (2*u)+s*L j) :
+    |(m:ℝ)-model (s:ℝ) u d| ≤ 4*(ratio d)^2 := by
+  let t := ratio d
+  let Q := φ^(u:ℤ)
+  let Y := model (s:ℝ) u d
+  have ht0 : 0<t := ratio_pos d
+  have hQ : 0<Q := phi_pos_pow _
+  have hs' : |(s:ℝ)|=1 := by exact_mod_cast hs
+  have hInv : φ⁻¹ ≤ (5:ℝ)/8 := by
+    rw [← one_div]
+    exact (div_le_iff₀ goldenRatio_pos).mpr (by linarith [ratio_bounds.1])
+  have ht5 : t ≤ (5:ℝ)/8 := by
+    have H := zpow_le_zpow_right₀ one_lt_goldenRatio.le (show -(d:ℤ) ≤ (-1:ℤ) by omega)
+    rw [show φ ^ (-1:ℤ) = φ⁻¹ by simp] at H
+    exact H.trans hInv
+  have hS0 : (1:ℝ)/4 ≤ 1+(s:ℝ)*t := by
+    have h := mul_le_mul_of_nonneg_right ((abs_le.mp hs'.le).1) ht0.le
+    linarith only [h,ht5]
+  have hY0 : Q/2 ≤ Y := by
+    have hSQ : (1:ℝ)/2 ≤ √(1+(s:ℝ)*t) := by
+      exact (Real.le_sqrt (by norm_num) (by linarith only [hS0])).mpr (by linarith only [hS0])
+    have h := mul_le_mul_of_nonneg_left hSQ hQ.le
+    change Q*(1/2) ≤ Y at h
+    linarith only [h]
+  have hY2 : Y^2=φ^((2*u:ℕ):ℤ)+(s:ℝ)*φ^(j:ℤ) := by
+    change (Q*√(1+(s:ℝ)*t))^2=_
+    rw [mul_pow,Real.sq_sqrt (by linarith only [hS0])]
+    have HQ : Q^2=φ^((2*u:ℕ):ℤ) := by
+      change (φ^(u:ℤ))^2=φ^((2*u:ℕ):ℤ)
+      rw [zpow_natCast,zpow_natCast,mul_comm 2 u,pow_mul]
+    have Ht : φ^((2*u:ℕ):ℤ)*t=φ^(j:ℤ) := by
+      change φ^((2*u:ℕ):ℤ)*φ^(-(d:ℤ))=φ^(j:ℤ)
+      rw [← zpow_add₀ goldenRatio_ne_zero]
+      congr 1
+      omega
+    rw [HQ,mul_add,mul_one,mul_left_comm,Ht]
+  have hm' : (m:ℝ)^2=(L (2*u):ℝ)+(s:ℝ)*(L j:ℝ) := by exact_mod_cast hm
+  have hsquares : (m:ℝ)^2-Y^2=ψ^((2*u:ℕ):ℤ)+(s:ℝ)*ψ^(j:ℤ) := by
+    rw [hm',hY2,lucas_binet,lucas_binet]
+    simp only [zpow_natCast]
+    ring
+  have hb (v : ℕ) (hv : u ≤ v) : |ψ^(v:ℤ)| ≤ φ^(-(u:ℤ)) := by
+    rw [conj_abs_zpow]
+    exact zpow_le_zpow_right₀ one_lt_goldenRatio.le (by omega)
+  have hDif : |(m:ℝ)^2-Y^2| ≤ 2*φ^(-(u:ℤ)) := by
+    rw [hsquares]
+    have H := abs_add_le (ψ^((2*u:ℕ):ℤ)) ((s:ℝ)*ψ^(j:ℤ))
+    rw [abs_mul,hs',one_mul] at H
+    exact H.trans (by linarith only [hb (2*u) (by omega),hb j (by omega)])
+  have hM : (0:ℝ) ≤ m := by positivity
+  have hMplus : Q/2 ≤ (m:ℝ)+Y := by linarith only [hY0,hM]
+  have hP : |(m:ℝ)-Y| *(Q/2) ≤ 2*φ^(-(u:ℤ)) := by
+    calc
+      _ ≤ |(m:ℝ)-Y| *((m:ℝ)+Y) := mul_le_mul_of_nonneg_left hMplus (abs_nonneg _)
+      _ = |(m:ℝ)^2-Y^2| := by
+        have hn : 0 ≤ (m:ℝ)+Y := by linarith only [hMplus,hQ]
+        rw [sq_sub_sq,abs_mul,abs_of_nonneg hn]
+        ring
+      _ ≤ _ := hDif
+  have hU : (Q/2)*(2*φ^(-(u:ℤ)))=1 := by
+    have h : Q*φ^(-(u:ℤ))=1 := by
+      dsimp [Q]
+      rw [← zpow_add₀ goldenRatio_ne_zero,add_neg_cancel,zpow_zero]
+    linarith only [h]
+  have htU : φ^(-(u:ℤ)) ≤ t := zpow_le_zpow_right₀ one_lt_goldenRatio.le (by omega)
+  change |(m:ℝ)-Y| ≤ 4*t^2
+  calc
+    _ = (|(m:ℝ)-Y| *(Q/2))*(2*φ^(-(u:ℤ))) := by rw [mul_assoc,hU,mul_one]
+    _ ≤ (2*φ^(-(u:ℤ)))*(2*φ^(-(u:ℤ))) :=
+      mul_le_mul_of_nonneg_right hP (by positivity)
+    _ = 4*(φ^(-(u:ℤ)))^2 := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (phi_pos_pow _).le htU _) (by norm_num)
+
+/-- A positive lower index in an even-upper-index square sum or difference
+forces the explicit binomial gap bound. -/
+theorem even_upper_square_gap_arithmetic {u j m : ℕ} {s : ℤ}
+    (hj : 0<j) (hji : j<2*u) (hs : |s|=1)
+    (hm : (m:ℤ)^2=L (2*u)+s*L j) :
+    j≥u ∧ (2*u-j)<24*(u/(2*u-j)+1) := by
+  have hjU : u ≤ j := by
+    by_contra! h
+    exact index_le_half_impossible hj h hs hm
+  let d := 2*u-j
+  have hd : 0<d := by dsimp [d]; omega
+  have hdu : d ≤ u := by dsimp [d]; omega
+  have hjd : j+d=2*u := by dsimp [d]; omega
+  refine ⟨hjU,?_⟩
+  have hs' : |(s:ℝ)|=1 := by exact_mod_cast hs
+  have hE := model_error_for_square hd hdu hjd hs hm
+  exact perturbed_integer_gap_lt hs' hd hdu (m:ℤ) (by simpa only [Int.cast_natCast] using hE)
+
+/-- The gap of a square sum or difference with even upper Lucas index 2*u
+and positive lower index j is less than 12 + √(144 + 12*(2*u)). -/
+theorem even_upper_square_gap_bound {u j m : ℕ} {s : ℤ}
+    (hj : 0<j) (hji : j<2*u) (hs : |s|=1)
+    (hm : (m:ℤ)^2=L (2*u)+s*L j) :
+    ((2*u-j:ℕ):ℝ)<12+√(144+12*(2*(u:ℝ))) := by
+  let d := 2*u-j
+  have hd : 0<d := by dsimp [d]; omega
+  have hh : d<24*(u/d+1) := (even_upper_square_gap_arithmetic hj hji hs hm).2
+  have he : d*d < 24*(u+d) := by
+    calc
+      _ < (24*(u/d+1))*d := Nat.mul_lt_mul_of_pos_right hh hd
+      _ = 24*(u/d*d+d) := by ring
+      _ ≤ _ := Nat.mul_le_mul_left 24 (by
+        have h := Nat.div_mul_le_self u d
+        omega)
+  have he' : (d:ℝ)^2 < 24*((u:ℝ)+(d:ℝ)) := by exact_mod_cast (by simpa [pow_two] using he)
+  have hquad : ((d:ℝ)-12)^2 < 144+24*(u:ℝ) := by linarith only [he']
+  have hb : (d:ℝ)-12 < √(144+24*(u:ℝ)) := by
+    by_cases h : 0 ≤ (d:ℝ)-12
+    · exact (Real.lt_sqrt h).mpr hquad
+    · linarith only [h,Real.sqrt_nonneg (144+24*(u:ℝ))]
+  change (d:ℝ)<12+√(144+12*(2*(u:ℝ)))
+  rw [show 144+12*(2*(u:ℝ))=144+24*(u:ℝ) by ring]
+  linarith only [hb]
+
+
+/-- The lower index zero contributes precisely the elementary doubling identity. -/
+theorem even_upper_zero_class {u m : ℕ} {s : ℤ} (hu : 0<u) (hs : |s|=1) :
+    (m:ℤ)^2=L (2*u)+s*L 0 ↔ s=(-1:ℤ)^u ∧ (m:ℤ)^2=L u^2 := by
+  have H : (m:ℤ)^2=L (2*u)+s*L 0 ↔
+      (m:ℤ)^2=L u^2+2*(s-(-1:ℤ)^u) := by
+    rw [lucas_double]
+    norm_num [L]
+    ring_nf
+  rw [H]
+  constructor
+  · intro hm
+    by_cases h : s=(-1:ℤ)^u
+    · exact ⟨h,by simpa only [h,sub_self,mul_zero,add_zero] using hm⟩
+    exfalso
+    by_cases hu1 : u=1
+    · subst u
+      have hh : s=1 := by
+        rcases le_total 0 s with hp|hn
+        · rwa [abs_of_nonneg hp] at hs
+        · rw [abs_of_nonpos hn] at hs
+          norm_num at h
+          omega
+      rw [hh] at hm
+      norm_num [L] at hm
+      have hM : m ≤ 2 := by
+        by_contra! h
+        have hR : (3:ℤ) ≤ m := by exact_mod_cast h
+        nlinarith only [hm,hR,sq_nonneg ((m:ℤ)-3)]
+      interval_cases m <;> norm_num at hm
+    · have hL := lucas_ge_three (show 2 ≤ u by omega)
+      have hAbs : |2*(s-(-1:ℤ)^u)| ≤ 4 := by
+        rw [abs_mul,abs_of_nonneg (by norm_num : (0:ℤ) ≤ 2)]
+        have hh := abs_add_le s (-((-1:ℤ)^u))
+        simp only [← sub_eq_add_neg,hs,abs_neg,abs_pow,abs_one,one_pow] at hh
+        omega
+      apply no_square_near_square (v:=L u) (m:=(m:ℤ)) (e:=2*(s-(-1:ℤ)^u))
+      · omega
+      · intro hh
+        apply h
+        omega
+      · omega
+      · exact hm
+  · rintro ⟨h,hm⟩
+    simpa only [h,sub_self,mul_zero,add_zero] using hm
+
+
+end OMA.LucasEffectiveGap
 
 namespace OMA.R_oeis_a221471_R2
 open OMA.S_oeis_a221471 LucasDifferences
@@ -2950,13 +4582,74 @@ https://msp.org/pjm/1968/26-2/pjm-v26-n2-p03-p.pdf
 
 /-- Odd upper index, even lower index, and a gap of at least 101. -/
 def H1 : Prop := ∀ k j m : ℕ, 9≤k → j%2=0 → j+101≤2*k+1 → (2*k+1+j)%4=1 →
-    (2*k+1-j)%24 ∈ ([1,3,5,9,11,13,17,23] : List ℕ) →
+    (∀ q ∈ ([(7,24),
+        (15,24),
+        (19,24),
+        (21,24),
+        (17,240),
+        (23,48),
+        (25,240),
+        (27,48),
+        (33,48),
+        (35,80),
+        (37,80),
+        (41,240),
+        (47,240),
+        (49,112),
+        (51,240),
+        (53,240),
+        (57,176),
+        (59,144),
+        (61,240),
+        (65,144),
+        (71,48),
+        (73,84),
+        (75,20),
+        (77,28),
+        (81,48),
+        (83,60),
+        (85,44),
+        (89,108),
+        (95,20),
+        (97,72),
+        (99,36)] : List (ℕ × ℕ)), (2*k+1-j)%q.2≠q.1%q.2) →
     (m:ℤ)^2=L (2*k+1)-L j →
     m ∈ ([0,2,3,5,6,14,57] : List ℕ) ∨ ∃ t : ℕ, (m:ℤ)=L (2*t+1)
 
-/-- Even upper index and odd lower index in the upper portion of the even-index region. -/
+/-- Even upper and odd lower indices in the residual region with an effective gap bound. -/
 def H2 : Prop := ∀ k j m : ℕ, 9≤k → j%2=1 → j+101≤2*k → (2*k+j)%4=1 →
-    (2*k-j)%24 ∈ ([1,3,5,9,11,13,17,23] : List ℕ) → 4*k<3*j+6 →
+    (∀ q ∈ ([(7,24),
+        (15,24),
+        (19,24),
+        (21,24),
+        (17,240),
+        (23,48),
+        (25,240),
+        (27,48),
+        (33,48),
+        (35,80),
+        (37,80),
+        (41,240),
+        (47,240),
+        (49,112),
+        (51,240),
+        (53,240),
+        (57,176),
+        (59,144),
+        (61,240),
+        (65,144),
+        (71,48),
+        (73,84),
+        (75,20),
+        (77,28),
+        (81,48),
+        (83,60),
+        (85,44),
+        (89,108),
+        (95,20),
+        (97,72),
+        (99,36)] : List (ℕ × ℕ)), (2*k-j)%q.2≠q.1%q.2) → 4*k<3*j+6 →
+    2*k-j < 24*(k/(2*k-j)+1) →
     (m:ℤ)^2=L (2*k)-L j →
     m ∈ ([0,2,3,5,6,14,57] : List ℕ) ∨ ∃ t : ℕ, (m:ℤ)=L (2*t+1)
 
@@ -2998,13 +4691,20 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a221471.main := by
     rcases hgap with hg|hg|⟨hg,hj|hj⟩|⟨hg,hj⟩|hg
     all_goals omega
   have hsum : (i+j)%4=1 := A221471.opposite_square_index_sum par eq
-  have hclass : (i-j)%24 ∈ ([1,3,5,9,11,13,17,23] : List ℕ) :=
-    A221471.SmallGaps.square_odd_gap_classes hd hd_square
+  have hres : ∀ q ∈ A221471.SmallGaps.forbiddenPeriods, (i-j)%q.2≠q.1%q.2 := by
+    intro q hq
+    exact A221471.SmallGaps.square_gap_avoids_periods hd hd_square hq
   rcases Nat.even_or_odd i with ⟨k,hk⟩ | ⟨k,hk⟩
   · have id : i=2*k := by omega
     by_cases far : 4*k<3*j+6
-    · exact even k j m (by omega) (by omega) (by omega) (id ▸ hsum) (id ▸ hclass) far (id ▸ eq)
+    · have hJ : 0 < j := by omega
+      have hI : j < 2*k := by omega
+      have heven : (m:ℤ)^2 = L (2*k) + (-1:ℤ)*L j := by
+        simpa only [neg_one_mul, ← sub_eq_add_neg] using id ▸ eq
+      have hsize := (LucasEffectiveGap.even_upper_square_gap_arithmetic hJ hI
+        (by norm_num) heven).2
+      exact even k j m (by omega) (by omega) (by omega) (id ▸ hsum) (id ▸ hres) far hsize (id ▸ eq)
     · exact Or.inr (in_sector id (by omega) (by omega) eq)
-  · exact odd k j m (by omega) (by omega) (by omega) (hk ▸ hsum) (hk ▸ hclass) (hk ▸ eq)
+  · exact odd k j m (by omega) (by omega) (by omega) (hk ▸ hsum) (hk ▸ hres) (hk ▸ eq)
 
 end OMA.R_oeis_a221471_R2
