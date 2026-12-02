@@ -5,11 +5,12 @@ import Mathlib.NumberTheory.Padics.Complex
 /-!
 # Finite exceptional partners for each fixed Faulhaber polynomial
 
-Starting from the normalized Bernoulli numbers, the Taylor convolution with the
-exponential series yields the classical fixed-argument asymptotics of Bernoulli
-polynomials (K. Dilcher, J. Approx. Theory 49 (1987), 321–330). We use it to
-exclude every fixed non-half-integer point from sufficiently high power sums.
-The integer and half-integer cases are handled by the exact unit-step recurrence.
+Starting from the normalized Bernoulli numbers, Taylor convolution with the exponential
+series gives an explicit error bound for the leading Fourier harmonics. Such bounds
+are classical (K. Dilcher, J. Approx. Theory 49 (1987), 321–330). Applied to the
+nonstandard algebraic roots of a fixed power sum, this bound gives a cutoff computed
+from rational coefficients. The distance to the half-integer grid is bounded by
+a nonzero integer polynomial evaluation after clearing powers of two.
 
 For exponent six a 3-adic comparison of Bernoulli differences proves the quartic
 cofactor coprime to every other power sum of exponent greater than one.
@@ -17,6 +18,8 @@ For exponent seven the nonstandard factor is a quartic irreducible modulo five.
 Its complex roots have nonzero imaginary part of absolute value at least 1/8.
 The explicit Fourier remainder excludes every partner of degree at least 90.
 Kernel-checked finite differences at integers handle the smaller degrees.
+For exponent eight the coefficient cutoff of its residual sextic is 256.
+The cases below 256 use the same finite-difference argument.
 
 A fixed first polynomial has finitely many roots. Root multiplicities at zero,
 minus one and minus one half then recover the stated gcd bound over the rationals.
@@ -34,29 +37,6 @@ private def scaledNumber (k : ℕ) : ℂ := tau^k / k.factorial * (bernoulliFun 
 private def remainderTerm (k : ℕ) : ℂ := scaledNumber k + (1 + (-1)^k)
 
 /-- Only the n=1 term survives in the limit of the positive zeta sum. -/
-private theorem zeta_limit : Tendsto zetaNat atTop (𝓝 1) := by
-  let g : ℕ → ℝ := fun j => if j = 1 then 1 else 0
-  have hg : (∑' j, g j) = 1 := (hasSum_ite_eq (1:ℕ) (1:ℝ)).tsum_eq
-  rw [← hg]
-  apply tendsto_tsum_of_dominated_convergence hasSum_zeta_two.summable
-  · intro j
-    obtain rfl | hj := eq_or_ne j 0
-    · have hzero : Tendsto (fun _ : ℕ => (0:ℝ)) atTop (𝓝 (g 0)) := by simp [g]
-      apply hzero.congr'
-      filter_upwards [eventually_ge_atTop 1] with k hk
-      simp [show k≠0 by omega]
-    obtain rfl | hj1 := eq_or_ne j 1
-    · simp [g]
-    have hlt : 1 < (j:ℝ) := by exact_mod_cast (show 1<j by omega)
-    simpa [g, hj1, one_div, inv_pow] using
-      tendsto_pow_atTop_nhds_zero_of_lt_one (by positivity : 0 ≤ (j:ℝ)⁻¹) (inv_lt_one_of_one_lt₀ hlt)
-  · filter_upwards [eventually_ge_atTop 2] with k hk j
-    rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
-    by_cases hj : j=0
-    · simp [hj,show k≠0 by omega]
-    have hj1 : (1:ℝ) ≤ j := by exact_mod_cast (show 1 ≤ j by omega)
-    exact one_div_le_one_div_of_le (by positivity) (pow_le_pow_right₀ hj1 hk)
-
 private theorem scaled_eq (k : ℕ) (hk : 2 ≤ k) :
     scaledNumber k = -(zetaNat k : ℂ) * (1 + (-1)^k) := by
   have hs := hasSum_one_div_nat_pow_mul_fourier hk (x := 0) (by simp)
@@ -73,21 +53,6 @@ private theorem scaled_eq (k : ℕ) (hk : 2 ≤ k) :
   dsimp [scaledNumber, tau, zetaNat]
   simp only [one_div]
   linear_combination -eq
-
-private theorem remainder_limit : Tendsto remainderTerm atTop (𝓝 0) := by
-  have h := Complex.continuous_ofReal.continuousAt.tendsto.comp zeta_limit
-  have hx : Tendsto (fun k => 1 - (zetaNat k : ℂ)) atTop (𝓝 0) := by
-    simpa using (tendsto_const_nhds (x:= (1:ℂ))).sub h
-  have hB : ∀ k : ℕ, ‖(1 : ℂ)+(-1)^k‖ ≤ 2 := fun k => by
-    calc
-      _ ≤ ‖(1 : ℂ)‖ + ‖(-1 : ℂ)^k‖ := norm_add_le _ _
-      _ = _ := by simp; norm_num
-  rw [tendsto_zero_iff_norm_tendsto_zero]
-  apply squeeze_zero' (Eventually.of_forall (fun _ => norm_nonneg _)) _ (by simpa using hx.norm.mul_const 2)
-  filter_upwards [eventually_ge_atTop 2] with k hk
-  have eq : remainderTerm k = (1-(zetaNat k:ℂ)) * (1+(-1)^k) := by rw [remainderTerm,scaled_eq k hk]; ring
-  rw [eq,norm_mul]; exact mul_le_mul_of_nonneg_left (hB _) (norm_nonneg _)
-
 
 private def expTerm (z : ℂ) (j : ℕ) : ℂ := z^j / j.factorial
 
@@ -115,39 +80,10 @@ private theorem convolution_formula (n : ℕ) (z : ℂ) :
   field_simp [hn0, hj0, hr0]
   linear_combination he * (tau^(n-j)*tau^j*z^j*(_root_.bernoulli (n-j):ℂ))
 
-private theorem vanishing_convolution (u b : ℕ → ℂ) (hu : Tendsto u atTop (𝓝 0))
-    (hb : Summable (fun j => ‖b j‖)) :
-    Tendsto (fun n => ∑ j ∈ range (n+1), u (n-j)*b j) atTop (𝓝 0) := by
-  obtain ⟨M, hM⟩ := hu.norm.bddAbove_range
-  have hd : ∀ n, ‖u n‖ ≤ M := fun n => hM (Set.mem_range_self n)
-  let row (n j : ℕ) : ℂ := if j ≤ n then u (n-j)*b j else 0
-  have lim : Tendsto (fun n => ∑' j, row n j) atTop (𝓝 (∑' _j : ℕ, (0:ℂ))) := by
-    apply tendsto_tsum_of_dominated_convergence (hb.mul_left M)
-    · intro j
-      have h := (hu.comp (tendsto_sub_atTop_nat j)).mul_const (b j)
-      apply (show Tendsto (fun n => u (n-j)*b j) atTop (𝓝 0) by simpa using h).congr'
-      filter_upwards [eventually_ge_atTop j] with n hn
-      simp [row,hn]
-    · apply Eventually.of_forall
-      intro n j
-      by_cases hj : j ≤ n
-      · simp [row,hj]; exact mul_le_mul_of_nonneg_right (hd _) (norm_nonneg _)
-      · simp [row,hj]
-        exact mul_nonneg ((norm_nonneg (u 0)).trans (hd 0)) (norm_nonneg _)
-  simp only [tsum_zero] at lim
-  apply lim.congr'
-  filter_upwards with n
-  rw [tsum_eq_sum (s := range (n+1)) (by intro j hj; simp only [mem_range_succ_iff] at hj; simp [row,hj])]
-  exact sum_congr rfl (fun j hj => by simp [row, mem_range_succ_iff.mp hj])
-
 private theorem exp_terms (z : ℂ) : HasSum (expTerm z) (Complex.exp z) := by
   change HasSum (fun j : ℕ => z^j/(j.factorial : ℂ)) (Complex.exp z)
   rw [Complex.exp_eq_exp_ℂ]
   exact NormedSpace.expSeries_div_hasSum_exp z
-
-private theorem truncate_exp (z : ℂ) :
-    Tendsto (fun n : ℕ => ∑ j ∈ range (n+1), expTerm z j) atTop (𝓝 (Complex.exp z)) :=
-  (exp_terms z).tendsto_sum_nat.comp (tendsto_add_atTop_nat 1)
 
 private theorem exp_convolution (z : ℂ) (n : ℕ) :
     (∑ j ∈ range (n+1), remainderTerm (n-j) * expTerm (tau*z) j) =
@@ -321,89 +257,6 @@ theorem bernoulli_root_error (k : ℕ) (z : ℂ)
   change _ ≤ 18*(Real.exp (2*‖tau*z‖)+1)
   linarith
 
-private theorem parity_seq (s : ℕ) : Tendsto (fun n : ℕ => 2*n+s) atTop atTop := by
-  apply tendsto_atTop.2
-  intro B
-  filter_upwards [eventually_ge_atTop B] with n hn
-  omega
-
-/-- Pointwise fixed-argument Bernoulli asymptotics, normalized by (2πi)^k/k!. -/
-theorem bernoulli_parity_limit (z : ℂ) (s : ℕ) :
-    Tendsto (fun k : ℕ => scaledPoly (2*k+s) z) atTop
-      (𝓝 (-Complex.exp (tau*z) - (-1:ℂ)^s * Complex.exp (-(tau*z)))) := by
-  have hnorm : Summable (fun j => ‖expTerm (tau*z) j‖) := by
-    simpa [expTerm, norm_div, norm_pow] using Real.summable_pow_div_factorial ‖tau*z‖
-  have hzero := (vanishing_convolution _ _ remainder_limit hnorm).comp (parity_seq s)
-  have h1 := (truncate_exp (tau*z)).comp (parity_seq s)
-  have h2 := (truncate_exp (-(tau*z))).comp (parity_seq s)
-  have hh := (hzero.sub h1).sub (h2.const_mul ((-1:ℂ)^s))
-  simp only [zero_sub] at hh
-  apply hh.congr'
-  filter_upwards with k
-  dsimp [Function.comp_def]
-  rw [exp_convolution, pow_add (-1:ℂ), pow_mul, neg_one_sq, one_pow, one_mul]
-  ring
-
-private theorem parity_nonzero (z : ℂ) (s : ℕ) (hs : s ≤ 1)
-    (hz : Complex.exp (tau*z) ≠ 1) (hneg : s=1 → Complex.exp (tau*z)^2 ≠ 1) :
-    ∀ᶠ k : ℕ in atTop, ((Polynomial.bernoulli (2*k+s)).map (algebraMap ℚ ℂ)).eval z ≠
-      ((Polynomial.bernoulli (2*k+s)).map (algebraMap ℚ ℂ)).eval 0 := by
-  have h := (bernoulli_parity_limit z s).sub (bernoulli_parity_limit 0 s)
-  have e0 := Complex.exp_ne_zero (tau*z)
-  have hnon : -Complex.exp (tau*z) - (-1:ℂ)^s * Complex.exp (-(tau*z)) -
-      (-Complex.exp (tau*0) - (-1:ℂ)^s * Complex.exp (-(tau*0))) ≠ 0 := by
-    rw [Complex.exp_neg, mul_zero, neg_zero, Complex.exp_zero]
-    intro eq
-    field_simp [e0] at eq
-    interval_cases s
-    · norm_num at eq
-      have he : (Complex.exp (tau*z)-1)^2=0 := by linear_combination -eq
-      have := (pow_eq_zero_iff (by decide : 2 ≠ 0)).mp he
-      exact hz (sub_eq_zero.mp this)
-    · norm_num at eq
-      apply hneg rfl
-      linear_combination -eq
-  filter_upwards [h.eventually_ne hnon] with k hk
-  intro he
-  apply hk
-  simp [scaledPoly, he]
-
-theorem eventual_nonzero (z : ℂ) (hz : Complex.exp (tau*z)^2 ≠ 1) :
-    ∀ᶠ n : ℕ in atTop, ((Polynomial.bernoulli n).map (algebraMap ℚ ℂ)).eval z ≠
-      ((Polynomial.bernoulli n).map (algebraMap ℚ ℂ)).eval 0 := by
-  have h1 : Complex.exp (tau*z) ≠ 1 := fun h => hz (by rw [h]; norm_num)
-  obtain ⟨a,ha⟩ := eventually_atTop.mp (parity_nonzero z 0 (by decide) h1 (fun _ => hz))
-  obtain ⟨b,hb⟩ := eventually_atTop.mp (parity_nonzero z 1 (by decide) h1 (fun _ => hz))
-  filter_upwards [eventually_ge_atTop (2 * max a b)] with n hn
-  rcases Nat.even_or_odd n with ⟨k,hk⟩ | ⟨k,hk⟩
-  · rw [show n=2*k+0 by omega]; exact ha k (by omega)
-  · rw [show n=2*k+1 by omega]; exact hb k (by omega)
-
-private theorem exp_sq_one_iff (z : ℂ) : Complex.exp (tau*z)^2 = 1 ↔ ∃ a : ℤ, 2*z = a := by
-  rw [sq, ← Complex.exp_add, Complex.exp_eq_one_iff]
-  have ht : tau ≠ 0 := by
-    unfold tau
-    exact mul_ne_zero (mul_ne_zero (by norm_num) (by exact_mod_cast Real.pi_ne_zero)) Complex.I_ne_zero
-  constructor <;> rintro ⟨a,ha⟩ <;> refine ⟨a,?_⟩
-  · change tau*z + tau*z = a*tau at ha
-    apply mul_left_cancel₀ ht
-    linear_combination ha
-  · change tau*z + tau*z = a*tau
-    linear_combination tau*ha
-
-private theorem bernoulli_to_powerSum (m : ℕ) (z : ℂ)
-    (h : ((Polynomial.bernoulli (m+1)).map (algebraMap ℚ ℂ)).eval (z+1) ≠
-      ((Polynomial.bernoulli (m+1)).map (algebraMap ℚ ℂ)).eval 0) :
-    ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
-  simp only [f, Polynomial.smul_eq_C_mul, Polynomial.map_mul,
-    Polynomial.map_C, Polynomial.map_sub, Polynomial.map_comp, Polynomial.map_add,
-    Polynomial.map_X, Polynomial.map_one, Polynomial.eval_mul, Polynomial.eval_C,
-    Polynomial.eval_sub, Polynomial.eval_comp, Polynomial.eval_add, Polynomial.eval_X,
-    Polynomial.eval_one, map_div₀, map_one, map_add, map_natCast]
-  apply mul_ne_zero (one_div_ne_zero (by exact_mod_cast (show m+1 ≠ 0 by omega)))
-  apply sub_ne_zero.mpr
-  simpa only [Polynomial.eval_zero_map] using h
-
 private theorem eval_sum (n : ℕ) (x : ℚ) :
     (f n).eval x = (Polynomial.bernoulli (n+1)).eval (1+x) / (n+1) -
       (Polynomial.bernoulli (n+1)).eval 0 / (n+1) := by
@@ -491,83 +344,205 @@ private theorem rat_root_transfer {q : ℚ} {P : ℚ[X]} (h : P.eval q ≠ 0) :
   rw [← eq_ratCast (algebraMap ℚ ℂ) q, Polynomial.eval_map, Polynomial.eval₂_at_apply, eq_ratCast]
   exact_mod_cast h
 
-theorem eventually_not_root (z : ℂ) (h0 : z ≠ 0) (h1 : z ≠ -1) (hhalf : z ≠ -1/2) :
-    ∀ᶠ m : ℕ in atTop, ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
-  by_cases hint : ∃ a : ℤ, z = a
-  · obtain ⟨a,rfl⟩ := hint
-    filter_upwards [eventually_ge_atTop 1] with m hm
-    have ha : a ≠ 0 := by rintro rfl; simp at h0
-    have hb : a ≠ -1 := by rintro rfl; simp at h1
-    simpa using rat_root_transfer (integer_eval_ne_zero m (by omega) a ha hb)
-  by_cases hhalfInt : ∃ a : ℤ, 2*z=a
-  · obtain ⟨a, ha⟩ := hhalfInt
-    have hodd : Odd a := by
-      rcases Int.even_or_odd a with ⟨b,hb⟩ | hd
-      · exfalso; apply hint; refine ⟨b,?_⟩
-        rw [hb] at ha
-        push_cast at ha
-        linear_combination ha/2
-      · exact hd
-    obtain ⟨j,hj⟩ := hodd
-    have hz : z = (((j+1:ℤ):ℚ)-1/2:ℚ) := by
-      rw [hj] at ha
+/-!
+## Rational half-lattice roots of power sums
+
+The stronger rational-root classification was given by Karl Fabian and
+Taichi Sakai at https://mathoverflow.net/questions/444681 . The following
+half-lattice specialization uses von Staudt–Clausen and the exact shift
+identity for power sums.
+-/
+
+namespace HalfPadic
+open Polynomial Finset IsUltrametricDist OMA.S_mse_5049175
+local instance : Fact (Nat.Prime 2) := ⟨by decide⟩
+private abbrev K := ℚ_[2]
+
+private theorem norm_two : ‖(2:K)‖ = 1/2 := by
+  simpa [one_div] using (Padic.norm_p (p:=2))
+
+private theorem sub_le_max (a b : K) : ‖a-b‖ ≤ max ‖a‖ ‖b‖ := by
+  simpa [sub_eq_add_neg] using norm_add_le_max a (-b)
+
+private theorem norm_nat_le (n : ℕ) : ‖(n:K)‖ ≤ 1 := by
+  exact_mod_cast (Padic.norm_int_le_one (p:=2) (n:ℤ))
+
+private theorem norm_bernoulli_even (k : ℕ) : ‖(bernoulli (2*k):K)‖ ≤ 2 := by
+  obtain ⟨z,hz⟩ := Bernoulli.vonStaudt_clausen k
+  have eq := congrArg (fun t : ℚ => (t:K)) hz
+  push_cast at eq
+  rw [eq_comm, ← eq_sub_iff_add_eq] at eq
+  rw [eq]
+  apply (sub_le_max _ _).trans
+  apply max_le
+  · exact (by exact Padic.norm_int_le_one z : ‖(z:K)‖≤1).trans (by norm_num)
+  · apply norm_sum_le_of_forall_le_of_nonneg (by norm_num)
+    intro p hp
+    have prime := (mem_filter.mp hp).2.1
+    rw [one_div, norm_inv]
+    by_cases same : p=2
+    · subst p; norm_num [norm_two]
+    · have unit : ‖(p:K)‖ = 1 := (Padic.norm_natCast_eq_one_iff (p:=2)).mpr ((Nat.coprime_primes (by decide) prime).mpr (Ne.symm same))
+      norm_num [unit]
+
+private theorem bernoulli_prime_norm (j : ℕ) : ‖(bernoulli' j : K)‖ ≤ 2 := by
+  rcases Nat.even_or_odd j with ⟨a,rfl⟩ | odd
+  · rw [← two_mul, ← bernoulli_eq_bernoulli'_of_ne_one (by omega : 2*a ≠ 1)]
+    exact norm_bernoulli_even a
+  · by_cases eq : j=1
+    · subst j; rw [bernoulli'_one]; push_cast; norm_num [norm_two]
+    · rw [← bernoulli_eq_bernoulli'_of_ne_one eq, bernoulli_eq_zero_of_odd odd
+          (by obtain ⟨a,ha⟩ := odd; omega)]
+      norm_num
+
+private theorem strict_sum {ι : Type} [DecidableEq ι] (S : Finset ι) (f : ι → K)
+    (v : ℝ) (vp : 0 < v) (hb : ∀ i ∈ S, ‖f i‖ < v) :
+    ‖∑ i ∈ S, f i‖ < v := by
+  induction S using Finset.induction_on with
+  | empty => simpa using vp
+  | insert i S hi ih =>
+    rw [sum_insert hi]
+    exact (norm_add_le_max _ _).trans_lt (max_lt (hb i (mem_insert_self ..))
+      (ih (fun j hj => hb j (mem_insert_of_mem hj))))
+
+private theorem nonzero_of_unique {S : Finset ℕ} (f : ℕ → K) {r : ℕ} (hr : r ∈ S)
+    (positive : 0 < ‖f r‖) (better : ∀ j ∈ S, j ≠ r → ‖f j‖ < ‖f r‖) :
+    ∑ i ∈ S, f i ≠ 0 := by
+  intro zero
+  have bound := strict_sum (S.erase r) f ‖f r‖ positive (by
+    intro j hj; exact better j (mem_erase.mp hj).2 (mem_erase.mp hj).1)
+  have eq := Finset.sum_erase_add S f hr
+  rw [zero] at eq
+  have hz : ∑ j ∈ S.erase r, f j = -f r := eq_neg_of_add_eq_zero_left eq
+  rw [hz,norm_neg] at bound
+  exact lt_irrefl _ bound
+
+/-- Reversed normalized coefficients of the kth Bernoulli difference. -/
+private noncomputable def row (k : ℕ) (y : K) : K :=
+  ∑ j ∈ range k, (k.choose j:K)*(bernoulli' j:K)*y^j
+
+private theorem bernoulli_unshift_reflect (k : ℕ) (w : K) :
+    aeval (1+w) (Polynomial.bernoulli k) = (-1:K)^k * aeval (-w) (Polynomial.bernoulli k) := by
+  have e := congrArg (aeval (-w) : ℚ[X] → K) (Polynomial.bernoulli_comp_one_sub_X k)
+  simpa [aeval_comp] using e
+
+/-- Reversal of the Bernoulli-power sum formula at a nonzero reciprocal. -/
+private theorem row_bernoulli {k : ℕ} (y : K) (hy : y≠0) (hk : 2≤k) :
+    y^k * (aeval (1+y⁻¹) (Polynomial.bernoulli k) - (bernoulli k:K)) = row k y := by
+  rw [bernoulli_unshift_reflect]
+  have full : y^k*((-1:K)^k*aeval (-y⁻¹) (Polynomial.bernoulli k)) =
+      ∑ j ∈ range (k+1), (k.choose j:K)*(bernoulli' j:K)*y^j := by
+    rw [Polynomial.bernoulli_def]
+    simp only [map_sum, aeval_monomial, map_mul, map_natCast]
+    rw [← mul_assoc, Finset.mul_sum, ← sum_range_reflect _ (k+1)]
+    apply sum_congr rfl
+    intro j hj
+    have inside := mem_range_succ_iff.mp hj
+    simp only [Nat.add_sub_cancel, Nat.sub_sub_self inside, Nat.choose_symm inside]
+    have e : y^k*(y⁻¹)^(k-j)=y^j := by
+      rw [show k = j+(k-j) by omega]; simp [hy,pow_add]
+    have signs : (-1:K)^k * (-1)^(k-j) = (-1:K)^j := by
+      nth_rw 1 [show k=(k-j)+j by omega]
+      rw [pow_add]; calc _ = ((-1:K)^(k-j)*(-1)^(k-j))*(-1)^j := by ring
+                       _ = _ := by rw [← mul_pow]; simp
+    rw [neg_pow, bernoulli'_eq_bernoulli]
+    push_cast
+    simp only [eq_ratCast]
+    linear_combination ((bernoulli j:K)*(k.choose j:K)) *
+      (e * ((-1:K)^k*(-1)^(k-j)) + y^j * signs)
+  rw [mul_sub,full,Finset.sum_range_succ, row]
+  simp [bernoulli_eq_bernoulli'_of_ne_one (by omega : k≠1),mul_comm]
+
+private theorem faulhaber_root_row {k : ℕ} (y : K) (hy : y≠0) (hk : 2≤k)
+    (zero : aeval y⁻¹ (f (k-1)) = 0) : row k y = 0 := by
+  have e := zero
+  simp only [f, Polynomial.smul_eq_C_mul, map_mul, map_sub, aeval_comp, aeval_C, aeval_X, map_add, map_one, eq_ratCast] at e
+  rw [Nat.sub_add_cancel (by omega : 1≤k), Polynomial.bernoulli_eval_zero] at e
+  have nz : (1 / (((k-1:ℕ):ℚ)+1) : ℚ) ≠ 0 := by positivity
+  have Z : aeval (1+y⁻¹) (Polynomial.bernoulli k) - (bernoulli k:K) = 0 := by
+    have nzK : (((1 / (((k-1:ℕ):ℚ)+1) : ℚ):K)) ≠ 0 := by exact_mod_cast nz
+    simpa only [mul_eq_zero, nzK, false_or, add_comm] using e
+  rw [← row_bernoulli y hy hk, Z, mul_zero]
+
+/-- For even Bernoulli degree, the constant coefficient strictly dominates
+the other terms of the reversed Bernoulli row at 2-adic norm one half. -/
+private theorem even_row_nonzero {k : ℕ} (hp : 0 < k) (he : Even k) (y : ℚ_[2])
+    (hy : ‖y‖ = 1/2) : row k y ≠ 0 := by
+  unfold row
+  apply nonzero_of_unique _ (r:=0) (mem_range.mpr hp) (by simp)
+  intro j hj jne
+  simp only [Nat.choose_zero_right, Nat.cast_one, bernoulli'_zero, Rat.cast_one,
+    pow_zero, mul_one]
+  by_cases one : j=1
+  · subst j
+    rw [Nat.choose_one_right, bernoulli'_one]
+    obtain ⟨a,ea⟩ := he
+    rw [show k=2*a by omega]
+    push_cast
+    rw [pow_one, show (2:K)*a*(1/2)=(a:K) by ring, norm_mul,hy,norm_one]
+    nlinarith [norm_nat_le a]
+  · have hpow : ‖y‖ ^ j ≤ (1/2:ℝ)^2 := by
+      rw [hy]
+      exact pow_le_pow_of_le_one (by norm_num) (by norm_num) (by omega)
+    rw [norm_mul,norm_mul,norm_pow,norm_one]
+    calc _ ≤ 1*2*(1/2:ℝ)^2 := by
+            gcongr
+            · exact norm_nat_le _
+            · exact bernoulli_prime_norm _
+         _ < 1 := by norm_num
+
+theorem odd_half_nonzero (m : ℕ) (hm : 0 < m) (ho : Odd m) (a : ℤ) :
+    (f m).eval ((a:ℚ)-1/2) ≠ 0 := by
+  let q : ℚ := (a:ℚ)-1/2
+  let x : K := algebraMap ℚ K q
+  have hx : ‖x‖=2 := by
+    have v : ‖(-(1/2):K)‖ = 2 := by rw [norm_neg,norm_div,norm_one,norm_two]; norm_num
+    have hlt : ‖(a:K)‖ < ‖(-(1/2):K)‖ := by rw [v]; exact (Padic.norm_int_le_one _).trans_lt (by norm_num)
+    change ‖(algebraMap ℚ K) ((a:ℚ)-1/2)‖ = 2
+    rw [map_sub,map_intCast,map_div₀,map_one,map_ofNat]
+    rw [sub_eq_add_neg, norm_add_eq_max_of_norm_ne_norm hlt.ne, max_eq_right hlt.le, v]
+  have hx0 : x ≠ 0 := by intro z; rw [z,norm_zero] at hx; norm_num at hx
+  intro zero
+  have root : aeval x (f m) = 0 := by
+    rw [show x = algebraMap ℚ K q by rfl, aeval_algebraMap_apply_eq_algebraMap_eval, show (f m).eval q = 0 from zero, map_zero]
+  have vanish := faulhaber_root_row (k:=m+1) x⁻¹ (inv_ne_zero hx0) (by omega) (by simpa using root)
+  apply even_row_nonzero (k:=m+1) (by omega) (by obtain ⟨j,hj⟩:=ho; exact ⟨j+1,by omega⟩) x⁻¹ _ vanish
+  rw [norm_inv,hx]; norm_num
+
+end HalfPadic
+
+/-- Every half-lattice complex root of a positive-index power sum is one
+of the three possible rational roots. -/
+theorem standard_of_half_lattice_root (m : ℕ) (hm : 0 < m) (z : ℂ)
+    (root : ((f m).map (algebraMap ℚ ℂ)).IsRoot z) (a : ℤ) (ha : 2*z = a) :
+    z = 0 ∨ z = -1 ∨ z = -1/2 := by
+  by_cases h0 : z = 0
+  · exact Or.inl h0
+  by_cases h1 : z = -1
+  · exact Or.inr (Or.inl h1)
+  by_cases hhalf : z = -1/2
+  · exact Or.inr (Or.inr hhalf)
+  exfalso
+  rcases Int.even_or_odd a with ⟨b,hb⟩ | ⟨b,hb⟩
+  · have ez : z = (b:ℂ) := by rw [hb] at ha; push_cast at ha; linear_combination ha/2
+    have b0 : b ≠ 0 := by rintro rfl; exact h0 (by simpa using ez)
+    have b1 : b ≠ -1 := by rintro rfl; exact h1 (by simpa using ez)
+    apply rat_root_transfer (integer_eval_ne_zero m hm b b0 b1)
+    simpa [Polynomial.IsRoot,ez] using root
+  · have ez : z = (((b+1:ℤ):ℚ)-1/2:ℚ) := by
+      rw [hb] at ha
       push_cast at ha ⊢
       linear_combination ha/2
-    have hnj : j+1 ≠ 0 := by intro e; rw [e] at hz; apply hhalf; simpa [div_eq_mul_inv] using hz
-    have hz1 : Complex.exp (tau*(z+1)) ≠ 1 := by
+    have b0 : b+1 ≠ 0 := by
       intro e
-      obtain ⟨b,hb⟩ := Complex.exp_eq_one_iff.mp e
-      apply hint
-      refine ⟨b-1,?_⟩
-      push_cast
-      have ht : tau ≠ 0 := mul_ne_zero (mul_ne_zero (by norm_num) (by exact_mod_cast Real.pi_ne_zero)) Complex.I_ne_zero
-      apply mul_left_cancel₀ ht
-      change tau*(z+1) = b*tau at hb
-      linear_combination hb
-    obtain ⟨B,hB⟩ := eventually_atTop.mp (parity_nonzero (z+1) 0 (by decide) hz1 (fun h => (by omega : False).elim))
-    filter_upwards [eventually_ge_atTop (2*B+1)] with m hm
-    rcases Nat.even_or_odd m with he | ⟨u,hu⟩
-    · rw [hz]
-      exact rat_root_transfer (half_even m (by omega) he _ hnj)
-    · apply bernoulli_to_powerSum
-      rw [show m+1=2*(u+1)+0 by omega]
-      exact hB _ (by omega)
-  · have he : Complex.exp (tau*(z+1))^2 ≠ 1 := by
-      intro h
-      obtain ⟨b,hb⟩ := (exp_sq_one_iff (z+1)).mp h
-      apply hhalfInt
-      refine ⟨b-2,?_⟩
-      push_cast
-      linear_combination hb
-    have hlim := eventual_nonzero (z+1) he
-    filter_upwards [(tendsto_add_atTop_nat 1).eventually hlim] with m hm
-    exact bernoulli_to_powerSum _ _ hm
-
-/-- A fixed power sum has finitely many complex roots, so the individual eventual
-nonvanishing results can be made simultaneous. -/
-theorem eventual_common_roots (n : ℕ) (hn : 0<n) :
-    ∀ᶠ m : ℕ in atTop, ∀ z : ℂ,
-      ((f n).map (algebraMap ℚ ℂ)).eval z = 0 → ((f m).map (algebraMap ℚ ℂ)).eval z = 0 →
-      z = 0 ∨ z = -1 ∨ z = -1/2 := by
-  classical
-  let P := (f n).map (algebraMap ℚ ℂ)
-  have hp : P ≠ 0 := by
-    intro e
-    have hnz := rat_root_transfer (integer_eval_ne_zero n hn 1 (by decide) (by decide))
-    apply hnz
-    change P.eval _ = 0
-    rw [e]; simp
-  have hlim : ∀ᶠ m : ℕ in atTop, ∀ z ∈ P.roots.toFinset,
-      ((f m).map (algebraMap ℚ ℂ)).eval z = 0 → z = 0 ∨ z = -1 ∨ z = -1/2 := by
-    apply (eventually_all_finset _).mpr
-    intro z _
-    by_cases h : z = 0 ∨ z = -1 ∨ z = -1/2
-    · exact Eventually.of_forall (fun _ _ => h)
-    push Not at h
-    filter_upwards [eventually_not_root z h.1 h.2.1 h.2.2] with m hm
-    exact fun e => (hm e).elim
-  filter_upwards [hlim] with m hm z hz
-  exact hm z (Multiset.mem_toFinset.mpr ((Polynomial.mem_roots hp).mpr hz))
+      rw [e] at ez
+      exact hhalf (by simpa [div_eq_mul_inv] using ez)
+    have h : (f m).eval (((b+1:ℤ):ℚ)-1/2) ≠ 0 := by
+      rcases Nat.even_or_odd m with e | o
+      · exact half_even m hm e _ b0
+      · exact HalfPadic.odd_half_nonzero m hm o _
+    apply rat_root_transfer h
+    simpa only [Polynomial.IsRoot,ez] using root
 
 end
 end FaulhaberAsymptotics
@@ -1145,22 +1120,16 @@ theorem f_large_no_common_root (err : BernoulliRootError) (m : ℕ) (hm : 90 ≤
 
 end FaulhaberSeven
 
+/-!
+On nonnegative integers, the values of a polynomial quotient `f m / Q` would
+be the ordinary power sums divided by the corresponding values of `Q`.
+Its degree is at most `m + 1`, so its forward difference of order `m + 2`
+would vanish. The exact rational witnesses below exclude these quotients.
+-/
+
 open OMA.S_mse_5049175 Polynomial Finset
 
-namespace FaulhaberSevenFinite
-
-noncomputable abbrev quartic : ℚ[X] := FaulhaberSeven.Q7
-
-private def blockValue (k : ℕ) : ℚ :=
-  let x : ℚ := k
-  3 * x^4 + 6 * x^3 - x^2 - 4*x + 2
-
-private theorem eval_quartic (k : ℕ) : quartic.eval (k : ℚ) = blockValue k := by
-  simp [quartic, FaulhaberSeven.Q7, blockValue]
-
-private theorem block_ne_zero (k : ℕ) : blockValue k ≠ 0 := by
-  change 3 * (k:ℚ)^4 + 6 * (k:ℚ)^3 - (k:ℚ)^2 - 4*(k:ℚ) + 2 ≠ 0
-  nlinarith [sq_nonneg (3*(k:ℚ)^2 + 3*(k:ℚ) - 2)]
+namespace FaulhaberFiniteCertificate
 
 private def sumTo {A : Type} [AddMonoid A] (g : ℕ → A) : ℕ → A
   | 0 => 0
@@ -1198,19 +1167,23 @@ private theorem degree_f (m : ℕ) : (f m).natDegree ≤ m+1 := by
 private def binWeight (n k : ℕ) : ℤ :=
   (-1 : ℤ)^(n-k) * (n.factorial / (k.factorial * (n-k).factorial) : ℕ)
 
-private def witness (m : ℕ) : ℚ :=
+/-- The forward difference at zero of the putative quotient values. -/
+def witness (value : ℕ → ℚ) (m : ℕ) : ℚ :=
   let n := m+2
-  sumTo (fun k => (binWeight n k : ℚ) * ((powerSum m k : ℚ) / blockValue k)) (n+1)
+  sumTo (fun k => (binWeight n k : ℚ) * ((powerSum m k : ℚ) / value k)) (n+1)
 
-theorem not_dvd_of_witness {m : ℕ} (h : witness m ≠ 0) : ¬ quartic ∣ f m := by
+/-- A nonzero forward difference certifies that `Q` cannot divide `f m`. -/
+theorem not_dvd_of_witness (Q : ℚ[X]) (value : ℕ → ℚ)
+    (eval_eq : ∀ k : ℕ, Q.eval (k:ℚ) = value k) (nonzero : ∀ k, value k ≠ 0)
+    {m : ℕ} (h : witness value m ≠ 0) : ¬ Q ∣ f m := by
   rintro ⟨q, hq⟩
-  have eqv (i : ℕ) : q.eval (i:ℚ) = (powerSum m i : ℚ) / blockValue i := by
-    apply (eq_div_iff (block_ne_zero i)).mpr
-    rw [← powerSum_eval, hq, eval_mul, eval_quartic, mul_comm]
+  have eqv (i : ℕ) : q.eval (i:ℚ) = (powerSum m i : ℚ) / value i := by
+    apply (eq_div_iff (nonzero i)).mpr
+    rw [← powerSum_eval, hq, eval_mul, eval_eq, mul_comm]
   have deg : q.natDegree < m+2 := by
     by_cases hz : q = 0
     · simp [hz]
-    have hnq : quartic ≠ 0 := fun e => block_ne_zero 0 (by rw [← eval_quartic, e, eval_zero])
+    have hnq : Q ≠ 0 := fun e => nonzero 0 (by rw [← eval_eq, e, eval_zero])
     have hd := degree_f m
     rw [hq, natDegree_mul hnq hz] at hd
     omega
@@ -1225,36 +1198,56 @@ theorem not_dvd_of_witness {m : ℕ} (h : witness m ≠ 0) : ¬ quartic ∣ f m 
   have hi' : i ≤ m+2 := by simpa using hi
   simp [binWeight, Nat.choose_eq_factorial_div_factorial hi', eqv]
 
-theorem six_no_quartic : ¬ quartic ∣ f 6 := not_dvd_of_witness (by decide +kernel)
+end FaulhaberFiniteCertificate
+
+namespace FaulhaberSevenFinite
+
+open FaulhaberFiniteCertificate
+
+noncomputable def quartic : ℚ[X] :=
+  3 * X^4 + 6 * X^3 - X^2 - 4 * X + 2
+
+private def blockValue (k : ℕ) : ℚ :=
+  let x : ℚ := k
+  3 * x^4 + 6 * x^3 - x^2 - 4*x + 2
+
+private theorem eval_quartic (k : ℕ) : quartic.eval (k : ℚ) = blockValue k := by
+  simp [quartic, blockValue]
+
+private theorem block_ne_zero (k : ℕ) : blockValue k ≠ 0 := by
+  change 3 * (k:ℚ)^4 + 6 * (k:ℚ)^3 - (k:ℚ)^2 - 4*(k:ℚ) + 2 ≠ 0
+  nlinarith [sq_nonneg (3*(k:ℚ)^2 + 3*(k:ℚ) - 2)]
+
+theorem six_no_quartic : ¬ quartic ∣ f 6 := not_dvd_of_witness quartic blockValue eval_quartic block_ne_zero (by decide +kernel)
 
 set_option maxHeartbeats 1200000 in
-private theorem check_8_23 (m : ℕ) (lo : 8 ≤ m) (hi : m ≤ 23) : witness m ≠ 0 := by
+private theorem check_8_23 (m : ℕ) (lo : 8 ≤ m) (hi : m ≤ 23) : witness blockValue m ≠ 0 := by
   interval_cases m <;> decide +kernel
 
 set_option maxHeartbeats 1200000 in
-private theorem check_24_39 (m : ℕ) (lo : 24 ≤ m) (hi : m ≤ 39) : witness m ≠ 0 := by
+private theorem check_24_39 (m : ℕ) (lo : 24 ≤ m) (hi : m ≤ 39) : witness blockValue m ≠ 0 := by
   interval_cases m <;> decide +kernel
 
 set_option maxHeartbeats 1200000 in
-private theorem check_40_55 (m : ℕ) (lo : 40 ≤ m) (hi : m ≤ 55) : witness m ≠ 0 := by
+private theorem check_40_55 (m : ℕ) (lo : 40 ≤ m) (hi : m ≤ 55) : witness blockValue m ≠ 0 := by
   interval_cases m <;> decide +kernel
 
 set_option maxHeartbeats 1200000 in
-private theorem check_56_71 (m : ℕ) (lo : 56 ≤ m) (hi : m ≤ 71) : witness m ≠ 0 := by
+private theorem check_56_71 (m : ℕ) (lo : 56 ≤ m) (hi : m ≤ 71) : witness blockValue m ≠ 0 := by
   interval_cases m <;> decide +kernel
 
 set_option maxHeartbeats 1200000 in
-private theorem check_72_87 (m : ℕ) (lo : 72 ≤ m) (hi : m ≤ 87) : witness m ≠ 0 := by
+private theorem check_72_87 (m : ℕ) (lo : 72 ≤ m) (hi : m ≤ 87) : witness blockValue m ≠ 0 := by
   interval_cases m <;> decide +kernel
 
 set_option maxHeartbeats 1200000 in
-private theorem check_88_90 (m : ℕ) (lo : 88 ≤ m) (hi : m ≤ 90) : witness m ≠ 0 := by
+private theorem check_88_90 (m : ℕ) (lo : 88 ≤ m) (hi : m ≤ 90) : witness blockValue m ≠ 0 := by
   interval_cases m <;> decide +kernel
 
 /-- The quartic factor of the seventh Faulhaber polynomial divides none of the
 power sums with exponents eight through ninety. -/
 theorem finite_no_quartic (m : ℕ) (lo : 8 ≤ m) (hi : m ≤ 90) : ¬ quartic ∣ f m := by
-  apply not_dvd_of_witness
+  apply not_dvd_of_witness quartic blockValue eval_quartic block_ne_zero
   by_cases h : m ≤ 23
   · exact check_8_23 m lo h
   by_cases h : m ≤ 39
@@ -1268,6 +1261,133 @@ theorem finite_no_quartic (m : ℕ) (lo : 8 ≤ m) (hi : m ≤ 90) : ¬ quartic 
   exact check_88_90 m (by omega) hi
 
 end FaulhaberSevenFinite
+
+namespace FaulhaberEightFinite
+
+open FaulhaberFiniteCertificate
+
+noncomputable def sextic : ℚ[X] :=
+  5*X^6 + 15*X^5 + 5*X^4 - 15*X^3 - X^2 + 9*X - 3
+
+private def blockValue (k : ℕ) : ℚ :=
+  let t : ℚ := (k:ℚ)^2 + k
+  5*t^2*(t-2) + 9*t-3
+
+private theorem eval_sextic (k : ℕ) : sextic.eval (k : ℚ) = blockValue k := by
+  simp [sextic, blockValue]
+  ring
+
+private theorem block_ne_zero (k : ℕ) : blockValue k ≠ 0 := by
+  cases k with
+  | zero => norm_num [blockValue]
+  | succ j =>
+    have h0 : (0:ℚ) ≤ j := by positivity
+    have ht : (2:ℚ) ≤ ((j:ℚ)+1)^2 + (j+1) := by nlinarith [sq_nonneg (j:ℚ)]
+    dsimp [blockValue]
+    push_cast
+    nlinarith [mul_nonneg (sq_nonneg (((j:ℚ)+1)^2+(j+1))) (sub_nonneg.mpr ht)]
+
+set_option maxHeartbeats 1800000 in
+private theorem check_9_24 (m : ℕ) (lo : 9 ≤ m) (hi : m ≤ 24) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_25_40 (m : ℕ) (lo : 25 ≤ m) (hi : m ≤ 40) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_41_56 (m : ℕ) (lo : 41 ≤ m) (hi : m ≤ 56) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_57_72 (m : ℕ) (lo : 57 ≤ m) (hi : m ≤ 72) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_73_88 (m : ℕ) (lo : 73 ≤ m) (hi : m ≤ 88) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_89_104 (m : ℕ) (lo : 89 ≤ m) (hi : m ≤ 104) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_105_120 (m : ℕ) (lo : 105 ≤ m) (hi : m ≤ 120) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_121_136 (m : ℕ) (lo : 121 ≤ m) (hi : m ≤ 136) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_137_152 (m : ℕ) (lo : 137 ≤ m) (hi : m ≤ 152) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_153_168 (m : ℕ) (lo : 153 ≤ m) (hi : m ≤ 168) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_169_184 (m : ℕ) (lo : 169 ≤ m) (hi : m ≤ 184) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_185_200 (m : ℕ) (lo : 185 ≤ m) (hi : m ≤ 200) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_201_216 (m : ℕ) (lo : 201 ≤ m) (hi : m ≤ 216) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_217_232 (m : ℕ) (lo : 217 ≤ m) (hi : m ≤ 232) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_233_248 (m : ℕ) (lo : 233 ≤ m) (hi : m ≤ 248) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_249_255 (m : ℕ) (lo : 249 ≤ m) (hi : m ≤ 255) : witness blockValue m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+/-- The nonstandard sextic factor of the eighth power sum divides none of the
+power sums indexed from nine through 255. -/
+theorem finite_no_sextic (m : ℕ) (lo : 9 ≤ m) (hi : m ≤ 255) : ¬ sextic ∣ f m := by
+  apply not_dvd_of_witness sextic blockValue eval_sextic block_ne_zero
+  by_cases h : m ≤ 24
+  · exact check_9_24 m (by omega) h
+  by_cases h : m ≤ 40
+  · exact check_25_40 m (by omega) h
+  by_cases h : m ≤ 56
+  · exact check_41_56 m (by omega) h
+  by_cases h : m ≤ 72
+  · exact check_57_72 m (by omega) h
+  by_cases h : m ≤ 88
+  · exact check_73_88 m (by omega) h
+  by_cases h : m ≤ 104
+  · exact check_89_104 m (by omega) h
+  by_cases h : m ≤ 120
+  · exact check_105_120 m (by omega) h
+  by_cases h : m ≤ 136
+  · exact check_121_136 m (by omega) h
+  by_cases h : m ≤ 152
+  · exact check_137_152 m (by omega) h
+  by_cases h : m ≤ 168
+  · exact check_153_168 m (by omega) h
+  by_cases h : m ≤ 184
+  · exact check_169_184 m (by omega) h
+  by_cases h : m ≤ 200
+  · exact check_185_200 m (by omega) h
+  by_cases h : m ≤ 216
+  · exact check_201_216 m (by omega) h
+  by_cases h : m ≤ 232
+  · exact check_217_232 m (by omega) h
+  by_cases h : m ≤ 248
+  · exact check_233_248 m (by omega) h
+  exact check_249_255 m (by omega) hi
+
+end FaulhaberEightFinite
 
 namespace FaulhaberSeven
 
@@ -1914,36 +2034,948 @@ theorem sixth_root_separation (m : ℕ) (hm : 1 < m) (hne : m ≠ 6) (z : ℂ)
 
 end FaulhaberSix
 
+open Polynomial Finset
+
+namespace FaulhaberClearDenominators
+
+/-- The least common multiple of all nonzero coefficient denominators. -/
+def commonDenominator (q : ℚ[X]) : ℕ :=
+  q.support.lcm (fun i => (q.coeff i).den)
+
+@[simp] theorem commonDenominator_zero : commonDenominator 0 = 1 := by
+  simp [commonDenominator]
+
+theorem commonDenominator_pos (q : ℚ[X]) : 0 < commonDenominator q :=
+  Nat.pos_of_ne_zero (Finset.lcm_ne_zero_iff.mpr fun i _ => (q.coeff i).den_ne_zero)
+
+theorem coefficient_den_dvd (q : ℚ[X]) (i : ℕ) : (q.coeff i).den ∣ commonDenominator q := by
+  by_cases hz : q.coeff i = 0
+  · simp [hz]
+  · exact Finset.dvd_lcm (mem_support_iff.mpr hz)
+
+theorem commonDenominator_dvd_iff (q : ℚ[X]) (d : ℕ) :
+    commonDenominator q ∣ d ↔ ∀ i : ℕ, (q.coeff i).den ∣ d := by
+  constructor
+  · exact fun h i => (coefficient_den_dvd q i).trans h
+  · exact fun h => Finset.lcm_dvd fun i _ => h i
+
+def clearedCoeff (q : ℚ[X]) (i : ℕ) : ℤ :=
+  (q.coeff i).num * (commonDenominator q / (q.coeff i).den : ℕ)
+
+theorem cast_clearedCoeff (q : ℚ[X]) (i : ℕ) :
+    (clearedCoeff q i : ℚ) = (commonDenominator q : ℚ) * q.coeff i := by
+  have h := Nat.div_mul_cancel (coefficient_den_dvd q i)
+  have hr : (↑(commonDenominator q / (q.coeff i).den) : ℚ) * (q.coeff i).den =
+      (commonDenominator q : ℚ) := by exact_mod_cast h
+  simp only [clearedCoeff, Int.cast_mul, Int.cast_natCast]
+  rw [← Rat.mul_den_eq_num, ← hr]
+  ring
+
+/-- Compute the new integral coefficients on the original support. -/
+def integralPolynomial (q : ℚ[X]) : ℤ[X] :=
+  ⟨⟨⟨q.support, clearedCoeff q, fun i => by
+    rw [mem_support_iff]
+    have hs : (commonDenominator q : ℚ) ≠ 0 := by exact_mod_cast (commonDenominator_pos q).ne'
+    have h : (clearedCoeff q i : ℚ) ≠ 0 ↔ q.coeff i ≠ 0 := by
+      rw [cast_clearedCoeff]
+      simp [hs]
+    exact (by exact_mod_cast h.symm)⟩⟩⟩
+
+@[simp] theorem integralPolynomial_coeff (q : ℚ[X]) (i : ℕ) :
+    (integralPolynomial q).coeff i = clearedCoeff q i := rfl
+
+@[simp] theorem integralPolynomial_support (q : ℚ[X]) :
+    (integralPolynomial q).support = q.support := rfl
+
+@[simp] theorem integralPolynomial_natDegree (q : ℚ[X]) :
+    (integralPolynomial q).natDegree = q.natDegree := rfl
+
+theorem map_integralPolynomial (q : ℚ[X]) :
+    (integralPolynomial q).map (algebraMap ℤ ℚ) = C (commonDenominator q : ℚ) * q := by
+  ext i
+  rw [coeff_map, coeff_C_mul, integralPolynomial_coeff]
+  exact cast_clearedCoeff q i
+
+theorem integralPolynomial_ne_zero {q : ℚ[X]} (hq : q ≠ 0) : integralPolynomial q ≠ 0 := by
+  intro h
+  have e := map_integralPolynomial q
+  rw [h, Polynomial.map_zero] at e
+  have hm : (commonDenominator q : ℚ) ≠ 0 := by exact_mod_cast (commonDenominator_pos q).ne'
+  exact (mul_ne_zero (C_ne_zero.mpr hm) hq) e.symm
+
+theorem complex_map_integralPolynomial (q : ℚ[X]) :
+    (integralPolynomial q).map (algebraMap ℤ ℂ) =
+      C (commonDenominator q : ℂ) * q.map (algebraMap ℚ ℂ) := by
+  have e := congrArg (Polynomial.map (algebraMap ℚ ℂ)) (map_integralPolynomial q)
+  rw [Polynomial.map_map, ← IsScalarTower.algebraMap_eq ℤ ℚ ℂ, Polynomial.map_mul,
+    Polynomial.map_C] at e
+  simpa only [map_natCast] using e
+
+theorem complex_eval_integralPolynomial (q : ℚ[X]) (z : ℂ) :
+    ((integralPolynomial q).map (algebraMap ℤ ℂ)).eval z =
+      (commonDenominator q : ℂ) * (q.map (algebraMap ℚ ℂ)).eval z := by
+  rw [complex_map_integralPolynomial, eval_mul, eval_C]
+
+theorem complex_root_iff (q : ℚ[X]) (z : ℂ) :
+    ((integralPolynomial q).map (algebraMap ℤ ℂ)).eval z = 0 ↔
+      (q.map (algebraMap ℚ ℂ)).eval z = 0 := by
+  have hm : (commonDenominator q : ℂ) ≠ 0 := by exact_mod_cast (commonDenominator_pos q).ne'
+  rw [complex_eval_integralPolynomial]
+  simp [hm]
+
+end FaulhaberClearDenominators
+
+open Polynomial OMA.S_mse_5049175
+
+namespace FaulhaberReducedPolynomial
+noncomputable section
+
+/-- Find the order of a rational root by testing each possible multiplicity.
+All divisions use monic polynomials. -/
+def vanishingOrder (a : ℚ) (p : ℚ[X]) : ℕ :=
+  ((Finset.range (p.natDegree+1)).filter
+    (fun k => p %ₘ ((X-C a)^k) = 0)).sup id
+
+private theorem order_eq (a : ℚ) (p : ℚ[X]) (hp : p ≠ 0) :
+    vanishingOrder a p = p.rootMultiplicity a := by
+  apply le_antisymm
+  · apply Finset.sup_le
+    intro k hk
+    have h := (Finset.mem_filter.mp hk).2
+    exact (le_rootMultiplicity_iff hp).mpr ((modByMonic_eq_zero_iff_dvd ((monic_X_sub_C a).pow k)).mp h)
+  · apply Finset.le_sup (f:=id)
+    apply Finset.mem_filter.mpr
+    refine ⟨Finset.mem_range.mpr ?_, ?_⟩
+    · have hd := Polynomial.natDegree_le_of_dvd (pow_rootMultiplicity_dvd p a) hp
+      change p.rootMultiplicity a < p.natDegree+1
+      apply Nat.lt_succ_of_le
+      simpa only [natDegree_pow, natDegree_X_sub_C, Nat.mul_one, Nat.one_mul] using hd
+    · exact (modByMonic_eq_zero_iff_dvd ((monic_X_sub_C a).pow _)).mpr (pow_rootMultiplicity_dvd p a)
+
+def strip (a : ℚ) (p : ℚ[X]) : ℚ[X] := p /ₘ (X - C a)^vanishingOrder a p
+
+theorem strip_ne_zero {p : ℚ[X]} (hp : p ≠ 0) (a : ℚ) : strip a p ≠ 0 := by
+  intro he
+  rw [strip, order_eq _ _ hp] at he
+  have hf := pow_mul_divByMonic_rootMultiplicity_eq p a
+  rw [he,mul_zero] at hf
+  exact hp hf.symm
+
+private theorem zero_strip_iff (p : ℚ[X]) (hp : p ≠ 0) (a : ℚ) (z : ℂ) :
+    (strip a p).eval₂ (algebraMap ℚ ℂ) z = 0 ↔
+      p.eval₂ (algebraMap ℚ ℂ) z = 0 ∧ z ≠ (algebraMap ℚ ℂ) a := by
+  rw [strip,order_eq _ _ hp]
+  by_cases e : z = (algebraMap ℚ ℂ) a
+  · subst z
+    constructor
+    · intro hx
+      rw [eval₂_at_apply] at hx
+      have hq := (algebraMap ℚ ℂ).injective (hx.trans (map_zero _).symm)
+      exact ((eval_divByMonic_pow_rootMultiplicity_ne_zero a hp) hq).elim
+    · rintro ⟨_,bad⟩
+      exact (bad rfl).elim
+  · have hf := congrArg (fun g : ℚ[X] => g.eval₂ (algebraMap ℚ ℂ) z) (pow_mul_divByMonic_rootMultiplicity_eq p a)
+    simp only [eval₂_mul, eval₂_pow, eval₂_sub, eval₂_X, eval₂_C] at hf
+    constructor
+    · intro h
+      exact ⟨by rw [←hf,h,mul_zero], e⟩
+    · rintro ⟨h,_⟩
+      exact (mul_eq_zero.mp (hf.trans h)).resolve_left (pow_ne_zero _ (sub_ne_zero.mpr e))
+
+/-- Remove all occurrences of each of the three standard roots. -/
+def residual (n : ℕ) : ℚ[X] := strip (-1/2) (strip (-1) (strip 0 (f n)))
+
+theorem residual_ne_zero (n : ℕ) (hn : f n ≠ 0) : residual n ≠ 0 :=
+  strip_ne_zero (strip_ne_zero (strip_ne_zero hn _) _) _
+
+theorem residual_root_iff (n : ℕ) (hn : f n ≠ 0) (z : ℂ) :
+    ((residual n).map (algebraMap ℚ ℂ)).IsRoot z ↔
+    ((f n).map (algebraMap ℚ ℂ)).IsRoot z ∧ z ≠ 0 ∧ z ≠ -1 ∧ z ≠ -1/2 := by
+  simp only [IsRoot,eval_map,residual]
+  rw [zero_strip_iff _ (strip_ne_zero (strip_ne_zero hn _) _) _ _,
+    zero_strip_iff _ (strip_ne_zero hn _) _ _, zero_strip_iff _ hn _ _]
+  push_cast
+  tauto
+
+end
+end FaulhaberReducedPolynomial
+
+open Polynomial
+
+namespace FaulhaberGridSeparation
+
+private theorem integer_norm_one_le {z : ℤ} (hz : z ≠ 0) : 1 ≤ ‖(z : ℂ)‖ := by
+  rw [Complex.norm_intCast]
+  have hp : (0 : ℤ) < |z| := abs_pos.mpr hz
+  exact_mod_cast (show (1 : ℤ) ≤ |z| by omega)
+
+/-- A nonzero half-integer evaluation of an integral polynomial has
+absolute value at least the reciprocal of two raised to its degree. -/
+theorem half_integer_value (P : ℤ[X]) (a : ℤ)
+    (hne : (P.map (algebraMap ℤ ℂ)).eval ((a : ℂ) / 2) ≠ 0) :
+    1 ≤ (2 : ℝ) ^ P.natDegree * ‖(P.map (algebraMap ℤ ℂ)).eval ((a : ℂ) / 2)‖ := by
+  obtain ⟨z, b, hb, e⟩ := denomsClearable_natDegree (algebraMap ℤ ℂ) P a
+    (b := (2:ℤ)) (bi := (1/2 : ℂ)) (by norm_num)
+  change b * 2 = 1 at hb
+  have hbi : b = (2 : ℂ)⁻¹ := by linear_combination hb / 2
+  rw [hbi] at e
+  change (z:ℂ) = (2:ℂ)^P.natDegree * (P.map (algebraMap ℤ ℂ)).eval ((a:ℂ) * 2⁻¹) at e
+  rw [← div_eq_mul_inv] at e
+  have hz : z ≠ 0 := by
+    intro h
+    rw [h, Int.cast_zero] at e
+    exact (mul_ne_zero (pow_ne_zero _ (by norm_num)) hne) e.symm
+  have one := integer_norm_one_le hz
+  rw [e, norm_mul, norm_pow] at one
+  simpa using one
+
+private theorem prod_dist_le (s : Multiset ℂ) (x : ℂ) (B : ℝ) (hB : 0 ≤ B)
+    (h : ∀ y ∈ s, ‖x - y‖ ≤ B) :
+    ‖(s.map (x - ·)).prod‖ ≤ B ^ s.card := by
+  induction s using Multiset.induction_on with
+  | empty => simp
+  | cons y s ih =>
+    rw [Multiset.map_cons, Multiset.prod_cons, norm_mul, Multiset.card_cons, pow_succ']
+    exact mul_le_mul (h y (by simp)) (ih (fun z hz => h z (by simp [hz])))
+      (norm_nonneg _) hB
+
+/-- If `α` is a root, all other roots have norm at most `R`, and `x` is
+within one unit of `α`, separate its linear factor in the product at `x`. -/
+theorem near_root_value {P : ℂ[X]} (hP : P ≠ 0) {α x : ℂ} {R : ℝ} (hR : 0 ≤ R)
+    (hr : ∀ z : ℂ, P.eval z = 0 → ‖z‖ ≤ R) (hα : P.eval α = 0)
+    (hnear : ‖α-x‖ ≤ 1) :
+    ‖P.eval x‖ ≤ ‖P.leadingCoeff‖ * ‖α-x‖ * (2*R+1)^P.natDegree := by
+  classical
+  have mem : α ∈ P.roots := (mem_roots hP).mpr hα
+  obtain ⟨s, hs⟩ := Multiset.exists_cons_of_mem mem
+  have rc : s.card ≤ P.natDegree := by
+    have e := IsAlgClosed.card_roots_eq_natDegree (p := P)
+    rw [hs, Multiset.card_cons] at e
+    omega
+  have hx : ‖x‖ ≤ 1 + R := by
+    calc ‖x‖ = ‖(x-α) + α‖ := by simp
+         _ ≤ ‖x-α‖ + ‖α‖ := norm_add_le _ _
+         _ ≤ 1+R := add_le_add (by simpa [norm_sub_rev] using hnear) (hr α hα)
+  have bd : ∀ y ∈ s, ‖x-y‖ ≤ 2*R+1 := by
+    intro y hy
+    have hmem : y ∈ P.roots := by rw [hs]; simp [hy]
+    have hyR := hr y ((mem_roots hP).mp hmem)
+    linarith [norm_sub_le x y]
+  have prod := (prod_dist_le s x _ (by linarith) bd).trans
+    (pow_le_pow_right₀ (by linarith : (1:ℝ) ≤ 2*R+1) rc)
+  rw [(IsAlgClosed.splits P).eval_eq_prod_roots x, hs, Multiset.map_cons,
+    Multiset.prod_cons, norm_mul, norm_mul, ← mul_assoc, norm_sub_rev x α]
+  exact mul_le_mul_of_nonneg_left prod (by positivity)
+
+/-- A uniform separation from every half-integer, expressed solely in terms
+of the degree, absolute leading coefficient and a common root bound. -/
+theorem half_grid_separation {P : ℤ[X]} (hP : P ≠ 0) {R : ℝ} (hR : 1 ≤ R)
+    (hr : ∀ z : ℂ, (P.map (algebraMap ℤ ℂ)).eval z = 0 → ‖z‖ ≤ R)
+    (hhalf : ∀ a : ℤ, (P.map (algebraMap ℤ ℂ)).eval ((a:ℂ)/2) ≠ 0)
+    {α : ℂ} (hα : (P.map (algebraMap ℤ ℂ)).eval α = 0) (a : ℤ) :
+    1 / ((2:ℝ)^P.natDegree * ‖(P.leadingCoeff:ℂ)‖ * (2*R+1)^P.natDegree) ≤
+      ‖α-(a:ℂ)/2‖ := by
+  let q := P.map (algebraMap ℤ ℂ)
+  have inj : Function.Injective (algebraMap ℤ ℂ) := Int.cast_injective
+  have hq : q ≠ 0 := fun he => hP ((Polynomial.map_eq_zero_iff inj).mp he)
+  have hdeg : q.natDegree = P.natDegree := natDegree_map_eq_of_injective inj P
+  have hlead : q.leadingCoeff = (P.leadingCoeff : ℂ) := leadingCoeff_map_of_injective inj P
+  have hA := integer_norm_one_le (leadingCoeff_ne_zero.mpr hP)
+  have base : 1 ≤ 2*R+1 := by linarith
+  have den : 1 ≤ (2:ℝ)^P.natDegree * ‖(P.leadingCoeff:ℂ)‖ * (2*R+1)^P.natDegree := by
+    exact one_le_mul_of_one_le_of_one_le
+      (one_le_mul_of_one_le_of_one_le (one_le_pow₀ (by norm_num)) hA) (one_le_pow₀ base)
+  by_cases hnear : ‖α-(a:ℂ)/2‖ ≤ 1
+  · have top := near_root_value (P:=q) hq (by linarith : 0 ≤ R) hr hα hnear
+    rw [hdeg, hlead] at top
+    apply (div_le_iff₀ (by linarith : 0 < (2:ℝ)^P.natDegree * ‖(P.leadingCoeff:ℂ)‖ * (2*R+1)^P.natDegree)).mpr
+    calc 1 ≤ (2:ℝ)^P.natDegree * ‖q.eval ((a:ℂ)/2)‖ := half_integer_value P a (hhalf a)
+         _ ≤ _ := mul_le_mul_of_nonneg_left top (by positivity)
+         _ = _ := by ring
+  · exact ((div_le_one (by linarith)).mpr den).trans (le_of_not_ge hnear)
+
+end FaulhaberGridSeparation
+
+open Complex
+
+namespace FaulhaberHarmonicDistance
+
+private theorem norm_sin_sq (z : ℂ) :
+    ‖sin z‖ ^ 2 = (Real.sin z.re) ^ 2 + (Real.sinh z.im) ^ 2 := by
+  rw [Complex.sq_norm, Complex.normSq_apply, Complex.sin_eq]
+  simp [← Complex.ofReal_sin, ← Complex.ofReal_cos, ← Complex.ofReal_sinh,
+    ← Complex.ofReal_cosh, Complex.add_re, Complex.add_im, Complex.mul_re, Complex.mul_im]
+  linear_combination
+    (Real.cosh_sq z.im) * (Real.sin z.re) ^ 2 +
+      (Real.sin_sq_add_cos_sq z.re) * (Real.sinh z.im) ^ 2
+
+private theorem sin_distance (t : ℂ) :
+    2 * ‖t - (round t.re : ℂ)‖ ≤ ‖sin ((Real.pi : ℂ) * t)‖ := by
+  let a : ℤ := round t.re
+  have hr : |t.re - (a : ℝ)| ≤ 1 / 2 := abs_sub_round t.re
+  have hz : |Real.pi * (t.re - (a : ℝ))| ≤ Real.pi / 2 := by
+    rw [abs_mul, abs_of_nonneg Real.pi_pos.le]
+    nlinarith [mul_le_mul_of_nonneg_left hr Real.pi_pos.le]
+  have hs := Real.mul_abs_le_abs_sin hz
+  rw [abs_mul, abs_of_nonneg Real.pi_pos.le] at hs
+  have hp : 2 / Real.pi * Real.pi = 2 := by field_simp [Real.pi_ne_zero]
+  rw [← mul_assoc, hp] at hs
+  have htr : Real.pi * t.re = Real.pi * (t.re - (a : ℝ)) + (a : ℝ) * Real.pi := by ring
+  have hrs : 2 * |t.re - (a : ℝ)| ≤ |Real.sin (Real.pi * t.re)| := by
+    rwa [htr, Real.sin_add_int_mul_pi, abs_mul, abs_zpow, abs_neg, abs_one, one_zpow, one_mul]
+  have hys : 2 * |t.im| ≤ |Real.sinh (Real.pi * t.im)| := by
+    have hy := (Real.self_le_sinh_iff).mpr (abs_nonneg (Real.pi * t.im))
+    have habs : Real.sinh |Real.pi * t.im| = |Real.sinh (Real.pi * t.im)| := by
+      rcases le_or_gt 0 (Real.pi * t.im) with h | h
+      · rw [abs_of_nonneg h, abs_of_nonneg (Real.sinh_nonneg_iff.mpr h)]
+      · rw [abs_of_neg h, Real.sinh_neg, abs_of_nonpos (Real.sinh_nonpos_iff.mpr h.le)]
+    rw [habs, abs_mul, abs_of_nonneg Real.pi_pos.le] at hy
+    nlinarith [mul_le_mul_of_nonneg_right Real.two_le_pi (abs_nonneg t.im)]
+  apply (sq_le_sq₀ (by positivity) (norm_nonneg _)).mp
+  have hns := norm_sin_sq ((Real.pi : ℂ) * t)
+  have hnt : ‖t - (a : ℂ)‖ ^ 2 = (t.re - (a : ℝ)) ^ 2 + t.im ^ 2 := by
+    rw [Complex.sq_norm, Complex.normSq_apply]
+    simp [pow_two]
+  change (2 * ‖t - (a : ℂ)‖) ^ 2 ≤ _
+  rw [mul_pow, hnt, hns]
+  simp only [Complex.mul_re, Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im,
+    zero_mul, sub_zero, add_zero]
+  have h1 := (sq_le_sq₀ (by positivity) (abs_nonneg _)).mpr hrs
+  have h2 := (sq_le_sq₀ (by positivity) (abs_nonneg _)).mpr hys
+  rw [mul_pow, sq_abs, sq_abs] at h1 h2
+  nlinarith
+
+private theorem even_identity (s : ℂ) :
+    exp (2 * s * I) + exp (-(2 * s * I)) - 2 = -4 * (sin s)^2 := by
+  have h := congrArg (fun x : ℂ => x ^ 2) (Complex.two_sin s)
+  have hneg : -s * I = -(s * I) := by ring
+  have hmul : exp (s * I) * exp (-(s * I)) = 1 := by
+    rw [← Complex.exp_add, add_neg_cancel, Complex.exp_zero]
+  have hp : exp (2 * s * I) = exp (s * I) ^ 2 := by
+    rw [← Complex.exp_nat_mul]; push_cast; ring_nf
+  have hn : exp (-(2 * s * I)) = exp (-(s * I)) ^ 2 := by
+    rw [← Complex.exp_nat_mul]; push_cast; ring_nf
+  rw [hp, hn]
+  rw [hneg] at h
+  linear_combination h + (exp (-(s * I)) - exp (s * I)) ^ 2 * Complex.I_sq + 2 * hmul
+
+private theorem odd_identity (s : ℂ) :
+    exp (s * I) - exp (-(s * I)) = 2 * sin s * I := by
+  have h := Complex.two_sin s
+  rw [neg_mul] at h
+  linear_combination -I * h - (exp (-(s * I)) - exp (s * I)) * Complex.I_sq
+
+theorem harmonic_distance (t : ℂ) (d : ℝ) (hd : 0 ≤ d)
+    (h : ∀ a : ℤ, d ≤ ‖t - (a : ℂ) / 2‖) (k : ℕ) :
+    min (16 * d ^ 2) (8 * d) ≤
+      ‖(exp (2 * (Real.pi : ℂ) * I * t) +
+        (-1 : ℂ) ^ k * exp (-(2 * (Real.pi : ℂ) * I * t))) -
+        (1 + (-1 : ℂ) ^ k)‖ := by
+  rcases Nat.even_or_odd k with hk | hk
+  · have hbase := h (2 * round t.re)
+    push_cast at hbase
+    rw [show (2 : ℂ) * ((round t.re : ℤ) : ℂ) / 2 = (round t.re : ℂ) by ring] at hbase
+    have hs := sin_distance t
+    have hl : 2 * d ≤ ‖sin ((Real.pi : ℂ) * t)‖ := by linarith
+    rw [hk.neg_one_pow, one_mul, one_add_one_eq_two,
+      show 2 * (Real.pi : ℂ) * I * t = 2 * ((Real.pi : ℂ) * t) * I by ring,
+      even_identity, norm_mul, norm_pow]
+    have hc : ‖(-4 : ℂ)‖ = 4 := by norm_num
+    rw [hc]
+    have hh := (sq_le_sq₀ (by positivity) (norm_nonneg _)).mpr hl
+    exact (min_le_left _ _).trans (by nlinarith)
+  · have hs := sin_distance (2 * t)
+    have hbase := h (round (2 * t).re)
+    have ht : 2 * t - (round (2 * t).re : ℂ) =
+        2 * (t - (round (2 * t).re : ℂ) / 2) := by ring
+    rw [ht, norm_mul] at hs
+    have hc : ‖(2 : ℂ)‖ = 2 := by norm_num
+    rw [hc, show (Real.pi : ℂ) * (2 * t) = 2 * (Real.pi : ℂ) * t by ring] at hs
+    rw [hk.neg_one_pow, neg_one_mul, add_neg_cancel, sub_zero, ← sub_eq_add_neg,
+      show 2 * (Real.pi : ℂ) * I * t = (2 * (Real.pi : ℂ) * t) * I by ring,
+      odd_identity, norm_mul, norm_mul, hc, Complex.norm_I, mul_one]
+    exact (min_le_right _ _).trans (by linarith)
+
+end FaulhaberHarmonicDistance
+
+open Polynomial
+open scoped NNReal
+
+namespace FaulhaberExplicitRadius
+
+/-- A rounded Cauchy bound based on the largest lower coefficient. -/
+noncomputable def radius (p : ℤ[X]) : ℕ :=
+  2 + (Finset.range p.natDegree).sup (fun i => (p.coeff i).natAbs) /
+    max 1 p.leadingCoeff.natAbs
+
+private theorem norm_intCast (n : ℤ) : ‖(n : ℂ)‖ = (n.natAbs : ℝ) := by
+  rw [Complex.norm_intCast, ← Int.cast_natCast, Int.natCast_natAbs, Int.cast_abs]
+
+theorem norm_root_le (p : ℤ[X]) (hp : p ≠ 0) {z : ℂ}
+    (hz : (p.map (Int.castRingHom ℂ)).IsRoot z) :
+    ‖z‖ ≤ (radius p : ℝ) := by
+  let f : ℤ →+* ℂ := Int.castRingHom ℂ
+  let q := p.map f
+  let M := (Finset.range p.natDegree).sup (fun i => (p.coeff i).natAbs)
+  let A := p.leadingCoeff.natAbs
+  have hA : 0 < A := Nat.pos_of_ne_zero
+    (Int.natAbs_ne_zero.mpr (leadingCoeff_ne_zero.mpr hp))
+  have hi : Function.Injective f := Int.cast_injective
+  have hq : q ≠ 0 := by
+    intro hq
+    apply hp
+    exact map_injective f hi (hq.trans (Polynomial.map_zero f).symm)
+  have hdeg : q.natDegree = p.natDegree := natDegree_map_eq_of_injective hi p
+  have hlead : ‖q.leadingCoeff‖₊ = (A : ℝ≥0) := by
+    apply NNReal.coe_injective
+    change ‖q.leadingCoeff‖ = _
+    rw [show q.leadingCoeff = f p.leadingCoeff from leadingCoeff_map_of_injective hi p]
+    exact norm_intCast _
+  have hsup : (Finset.range q.natDegree).sup (fun i => ‖q.coeff i‖₊) ≤ (M : ℝ≥0) := by
+    rw [hdeg]
+    apply Finset.sup_le
+    intro i hi'
+    have hcoeff : ‖q.coeff i‖₊ = ((p.coeff i).natAbs : ℝ≥0) := by
+      apply NNReal.coe_injective
+      change ‖q.coeff i‖ = _
+      rw [show q.coeff i = f (p.coeff i) from coeff_map f i]
+      exact norm_intCast _
+    rw [hcoeff]
+    exact_mod_cast (Finset.le_sup (f := fun j => (p.coeff j).natAbs) hi' :
+      (p.coeff i).natAbs ≤ M)
+  have hdiv : (M : ℝ≥0) / (A : ℝ≥0) ≤ ((M / A : ℕ) : ℝ≥0) + 1 := by
+    have ha : 0 < (A : ℝ≥0) := by exact_mod_cast hA
+    apply (div_le_iff₀ ha).mpr
+    have hnat : M < (M / A + 1) * A := (Nat.div_lt_iff_lt_mul hA).mp (by omega)
+    exact_mod_cast hnat.le
+  have hbound : q.cauchyBound ≤ (radius p : ℝ≥0) := by
+    unfold cauchyBound
+    rw [hlead]
+    calc
+      _ ≤ (M : ℝ≥0) / (A : ℝ≥0) + 1 :=
+        add_le_add (div_le_div_of_nonneg_right hsup (by positivity)) (le_refl 1)
+      _ ≤ (((M / A : ℕ) : ℝ≥0) + 1) + 1 := add_le_add hdiv (le_refl 1)
+      _ = _ := by
+        unfold radius
+        change _ = ((2 + M / max 1 A : ℕ) : ℝ≥0)
+        rw [max_eq_right (by omega), Nat.cast_add, Nat.cast_ofNat]
+        ring
+  have hh := (hz.norm_lt_cauchyBound hq).le.trans hbound
+  exact_mod_cast hh
+
+/-- The exponent is linear in the integer radius and logarithmic in the separation denominator. -/
+def cutoff (R U : ℕ) : ℕ :=
+  32 * R + 2 * (Nat.log 2 U + 1) + 2
+
+theorem cutoff_strict (R U : ℕ) (hU : 0 < U) :
+    18 * ((3 : ℝ) ^ (16 * R) + 1) <
+      (2 : ℝ) ^ cutoff R U * (16 * (1 / (U : ℝ)) ^ 2) := by
+  have hu : (0 : ℝ) < (U : ℝ) := by exact_mod_cast hU
+  have hu2 : (0 : ℝ) < (U : ℝ) ^ 2 := by positivity
+  let B : ℝ := (2 : ℝ) ^ (32 * R)
+  let T : ℝ := (2 : ℝ) ^ (Nat.log 2 U + 1)
+  have hB : 1 ≤ B := one_le_pow₀ (by norm_num)
+  have hT : 0 < T := by positivity
+  have huT : (U : ℝ) ≤ T := by
+    change (U : ℝ) ≤ (2 : ℝ) ^ (Nat.log 2 U + 1)
+    exact_mod_cast (Nat.lt_pow_succ_log_self (b := 2) (by decide) U).le
+  have h3 : (3 : ℝ) ^ (16 * R) ≤ B := by
+    calc
+      (3 : ℝ) ^ (16 * R) ≤ (4 : ℝ) ^ (16 * R) :=
+        pow_le_pow_left₀ (by norm_num) (by norm_num) _
+      _ = B := by
+        rw [show (4 : ℝ) = 2 ^ 2 by norm_num, ← pow_mul]
+        congr 1
+        omega
+  have hpow : (2 : ℝ) ^ cutoff R U = B * T ^ 2 * 4 := by
+    unfold cutoff
+    rw [pow_add, pow_add, mul_comm 2 (Nat.log 2 U + 1),
+      pow_mul (2 : ℝ) (Nat.log 2 U + 1) 2]
+    change B * T ^ 2 * (2 : ℝ)^2 = B * T^2 * 4
+    norm_num
+  rw [hpow]
+  rw [show (B * T ^ 2 * 4) * (16 * (1 / (U : ℝ)) ^ 2) =
+      (64 * B * T ^ 2) / (U : ℝ)^2 by rw [div_pow, one_pow]; ring]
+  apply (lt_div_iff₀ hu2).mpr
+  calc
+    _ ≤ (36 * B) * T ^ 2 :=
+      mul_le_mul (by linarith) ((sq_le_sq₀ hu.le hT.le).mpr huT) hu2.le (by positivity)
+    _ < _ := mul_lt_mul_of_pos_right (by linarith) (by positivity)
+
+end FaulhaberExplicitRadius
+
+open Complex Polynomial
+open FaulhaberExplicitRadius OMA.S_mse_5049175
+
+namespace FaulhaberExplicitCriterion
+
+/-- The uniform error estimate used by the cutoff theorem. -/
+def BernoulliRootError : Prop :=
+  ∀ (k : ℕ) (z : ℂ),
+    ((Polynomial.bernoulli k).map (algebraMap ℚ ℂ)).eval z =
+      ((Polynomial.bernoulli k).map (algebraMap ℚ ℂ)).eval 0 →
+    let w := 2 * (Real.pi : ℂ) * I * z
+    (2 : ℝ) ^ k * ‖(exp w + (-1 : ℂ) ^ k * exp (-w)) - (1 + (-1 : ℂ) ^ k)‖ ≤
+      18 * (Real.exp (2 * ‖w‖) + 1)
+
+/-- The reciprocal denominator for a lower bound on the distance to the half-integer grid. -/
+noncomputable def separationDenominator (P : ℤ[X]) : ℕ :=
+  2 ^ (P.natDegree + 1) * max 1 P.leadingCoeff.natAbs * (2 * radius P + 1) ^ P.natDegree
+
+/-- No Bernoulli polynomial of index at least this bound has its value at zero
+at the translated roots of the supplied polynomial. -/
+noncomputable def indexCutoff (P : ℤ[X]) : ℕ :=
+  cutoff (radius P + 1) (separationDenominator P)
+
+private theorem denominator_two_le (P : ℤ[X]) : 2 ≤ separationDenominator P := by
+  unfold separationDenominator
+  have hp : 1 ≤ (2 : ℕ) ^ P.natDegree := one_le_pow₀ (by decide)
+  have hr : 1 ≤ (2 * radius P + 1) ^ P.natDegree := one_le_pow₀ (by omega)
+  have hm : 1 ≤ max 1 P.leadingCoeff.natAbs := le_max_left _ _
+  rw [pow_succ]
+  nlinarith [mul_le_mul' (mul_le_mul' hp hm) hr]
+
+theorem bernoulli_ne (err : BernoulliRootError) {P : ℤ[X]} (hP : P ≠ 0)
+    (hh : ∀ a : ℤ, (P.map (algebraMap ℤ ℂ)).eval ((a : ℂ) / 2) ≠ 0)
+    {z : ℂ} (hz : (P.map (algebraMap ℤ ℂ)).eval z = 0) {k : ℕ} (hk : indexCutoff P ≤ k) :
+    ((Polynomial.bernoulli k).map (algebraMap ℚ ℂ)).eval (z + 1) ≠
+      ((Polynomial.bernoulli k).map (algebraMap ℚ ℂ)).eval 0 := by
+  let R := radius P
+  let U := separationDenominator P
+  let d : ℝ := 1 / (U : ℝ)
+  let t := z + 1
+  let w := 2 * (Real.pi : ℂ) * I * t
+  have hr : ∀ x : ℂ, (P.map (algebraMap ℤ ℂ)).eval x = 0 → ‖x‖ ≤ (R : ℝ) := by
+    intro x hx
+    exact norm_root_le P hP hx
+  have hR : (1 : ℝ) ≤ (R : ℝ) := by
+    have hRn : 1 ≤ R := by unfold R radius; exact (by decide : 1 ≤ (2 : ℕ)).trans (Nat.le_add_right _ _)
+    exact_mod_cast hRn
+  have hUn : 2 ≤ U := denominator_two_le P
+  have hU : (2 : ℝ) ≤ (U : ℝ) := by exact_mod_cast hUn
+  have hd : 0 ≤ d := by unfold d; positivity
+  have hdhalf : d ≤ 1 / 2 := by
+    unfold d
+    exact one_div_le_one_div_of_le (by norm_num) hU
+  have hcast : ‖(P.leadingCoeff : ℂ)‖ = (P.leadingCoeff.natAbs : ℝ) := by
+    rw [Complex.norm_intCast, ← Int.cast_natCast, Int.natCast_natAbs, Int.cast_abs]
+  have hDpos : 0 < (2 : ℝ)^P.natDegree * ‖(P.leadingCoeff : ℂ)‖ *
+      (2 * (R : ℝ) + 1)^P.natDegree := by
+    have hne : (P.leadingCoeff : ℂ) ≠ 0 := by
+      exact_mod_cast leadingCoeff_ne_zero.mpr hP
+    positivity
+  have hDle : (2 : ℝ)^P.natDegree * ‖(P.leadingCoeff : ℂ)‖ *
+      (2 * (R : ℝ) + 1)^P.natDegree ≤ (U : ℝ) := by
+    rw [hcast]
+    unfold U separationDenominator
+    simp only [Nat.cast_mul, Nat.cast_pow, Nat.cast_add, Nat.cast_one, Nat.cast_ofNat, Nat.cast_max]
+    rw [pow_succ]
+    gcongr
+    · linarith [show 0 ≤ (2 : ℝ) ^ P.natDegree by positivity]
+    · exact le_max_right _ _
+  have hgrid : ∀ a : ℤ, d ≤ ‖t - (a : ℂ) / 2‖ := by
+    intro a
+    have hs := FaulhaberGridSeparation.half_grid_separation hP hR hr hh hz (a - 2)
+    have ht : z - ((a - 2 : ℤ) : ℂ) / 2 = t - (a : ℂ) / 2 := by
+      push_cast
+      unfold t
+      ring
+    rw [ht] at hs
+    exact (one_div_le_one_div_of_le hDpos hDle).trans hs
+  have hlead := FaulhaberHarmonicDistance.harmonic_distance t d hd hgrid k
+  have hmin : min (16 * d^2) (8 * d) = 16 * d^2 := by
+    apply min_eq_left
+    nlinarith [mul_nonneg hd (sub_nonneg.mpr hdhalf)]
+  rw [hmin] at hlead
+  have ht : ‖t‖ ≤ (R : ℝ) + 1 := by
+    have hb := norm_add_le z (1 : ℂ)
+    rw [norm_one] at hb
+    exact hb.trans (add_le_add (hr z hz) (le_refl 1))
+  have hw : 2 * ‖w‖ ≤ 16 * ((R : ℝ) + 1) := by
+    have he : ‖w‖ = 2 * Real.pi * ‖t‖ := by
+      simp [w, abs_of_nonneg Real.pi_pos.le]
+    rw [he]
+    have h := mul_le_mul (show 2 * Real.pi ≤ 8 by linarith [Real.pi_lt_four])
+      ht (norm_nonneg _) (by norm_num)
+    linarith
+  have hexp : Real.exp (2 * ‖w‖) ≤ (3 : ℝ) ^ (16 * (R + 1)) := calc
+    _ ≤ Real.exp (16 * ((R : ℝ) + 1)) := Real.exp_le_exp.mpr hw
+    _ = Real.exp 1 ^ (16 * (R + 1)) := by rw [← Real.exp_nat_mul]; push_cast; ring_nf
+    _ ≤ _ := pow_le_pow_left₀ (Real.exp_nonneg _) Real.exp_one_lt_three.le _
+  intro heq
+  have he := err k t heq
+  change (2 : ℝ)^k * ‖(exp w + (-1 : ℂ)^k * exp (-w)) - (1 + (-1 : ℂ)^k)‖ ≤
+    18 * (Real.exp (2 * ‖w‖) + 1) at he
+  refine (not_lt_of_ge ?_) (cutoff_strict (R + 1) U (by omega : 0 < U))
+  calc
+    _ ≤ (2 : ℝ)^k * (16 * d^2) := by
+      exact mul_le_mul_of_nonneg_right
+        (pow_le_pow_right₀ (show (1 : ℝ) ≤ 2 by norm_num) hk) (by positivity)
+    _ ≤ _ := mul_le_mul_of_nonneg_left hlead (by positivity)
+    _ ≤ _ := he
+    _ ≤ _ := by linarith
+
+theorem power_sum_ne (err : BernoulliRootError) {P : ℤ[X]} (hP : P ≠ 0)
+    (hh : ∀ a : ℤ, (P.map (algebraMap ℤ ℂ)).eval ((a : ℂ) / 2) ≠ 0)
+    {z : ℂ} (hz : (P.map (algebraMap ℤ ℂ)).eval z = 0) {m : ℕ} (hm : indexCutoff P ≤ m + 1) :
+    ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  have hnz := bernoulli_ne err hP hh hz hm
+  simp only [f, Polynomial.smul_eq_C_mul, Polynomial.map_mul,
+    Polynomial.map_C, Polynomial.map_sub, Polynomial.map_comp, Polynomial.map_add,
+    Polynomial.map_X, Polynomial.map_one, Polynomial.eval_mul, Polynomial.eval_C,
+    Polynomial.eval_sub, Polynomial.eval_comp, Polynomial.eval_add, Polynomial.eval_X,
+    Polynomial.eval_one, map_div₀, map_one, map_add, map_natCast]
+  apply mul_ne_zero (one_div_ne_zero (by exact_mod_cast (show m + 1 ≠ 0 by omega)))
+  apply sub_ne_zero.mpr
+  simpa only [Polynomial.eval_zero_map] using hnz
+
+end FaulhaberExplicitCriterion
+
+open Polynomial OMA.S_mse_5049175
+
+namespace FaulhaberEight
+
+noncomputable def Q8 {R : Type*} [Ring R] : R[X] :=
+  5 * X ^ 6 + 15 * X ^ 5 + 5 * X ^ 4 - 15 * X ^ 3 - X ^ 2 + 9 * X - 3
+
+theorem f_eight_factor :
+    f 8 = C (1 / 90) * (X * (X + 1) * (2 * X + 1) * Q8) := by
+  have h3 : _root_.bernoulli 3 = 0 := by decide +kernel
+  have h4 : _root_.bernoulli 4 = -1 / 30 := by decide +kernel
+  have h5 : _root_.bernoulli 5 = 0 := by decide +kernel
+  have h6 : _root_.bernoulli 6 = 1 / 42 := by decide +kernel
+  have h7 : _root_.bernoulli 7 = 0 := by decide +kernel
+  have h8 : _root_.bernoulli 8 = -1 / 30 := by decide +kernel
+  have h9 : _root_.bernoulli 9 = 0 := by decide +kernel
+  apply Polynomial.funext
+  intro x
+  norm_num [f, Polynomial.eval_smul, Polynomial.eval_comp, Polynomial.eval_finsetSum,
+    Polynomial.eval_monomial, Polynomial.bernoulli_eval_zero, Polynomial.bernoulli,
+    Finset.sum_range_succ, h3, h4, h5, h6, h7, h8, h9, Nat.choose, Q8]
+  ring
+
+theorem root_sextic_iff {z : ℂ} (h0 : z ≠ 0) (h1 : z ≠ -1)
+    (h2 : z ≠ -(1 / 2)) :
+    (f 8).eval₂ (algebraMap ℚ ℂ) z = 0 ↔ (Q8 : ℚ[X]).aeval z = 0 := by
+  rw [f_eight_factor]
+  have hz1 : z + 1 ≠ 0 := by simpa [add_eq_zero_iff_eq_neg] using h1
+  have hz2 : 2 * z + 1 ≠ 0 := by
+    intro hz2
+    exact h2 (by linear_combination hz2 / 2)
+  simp [Polynomial.aeval_def, Polynomial.eval₂_mul, Polynomial.eval₂_add, h0, hz1, hz2]
+
+/-- The sextic cuts out precisely the nonstandard complex roots of the eighth sum. -/
+theorem sextic_root_iff_nonstandard {z : ℂ} :
+    (Q8 : ℚ[X]).aeval z = 0 ↔
+      (f 8).eval₂ (algebraMap ℚ ℂ) z = 0 ∧ z ≠ 0 ∧ z ≠ -1 ∧ z ≠ -(1/2) := by
+  constructor
+  · intro h
+    have h0 : z ≠ 0 := by rintro rfl; norm_num [Q8, map_ofNat] at h
+    have h1 : z ≠ -1 := by rintro rfl; norm_num [Q8, map_ofNat] at h
+    have h2 : z ≠ -(1/2) := by rintro rfl; norm_num [Q8, map_ofNat] at h
+    exact ⟨(root_sextic_iff h0 h1 h2).mpr h, h0, h1, h2⟩
+  · rintro ⟨h, h0, h1, h2⟩
+    exact (root_sextic_iff h0 h1 h2).mp h
+
+private theorem q8_int_primitive : (Q8 : ℤ[X]).IsPrimitive := by
+  rw [isPrimitive_iff_isUnit_of_C_dvd]
+  intro r hr
+  have hc := (C_dvd_iff_dvd_coeff r (Q8 : ℤ[X])).mp hr 2
+  have hcoeff : (Q8 : ℤ[X]).coeff 2 = -1 := by
+    norm_num [Q8, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+  rw [hcoeff] at hc
+  exact isUnit_of_dvd_unit hc isUnit_neg_one
+
+private theorem q8_leading : (Q8 : ℤ[X]).leadingCoeff = 5 := by
+  have hn : (Q8 : ℤ[X]).natDegree = 6 := by unfold Q8; compute_degree!
+  rw [← coeff_natDegree, hn]
+  norm_num [Q8, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+
+private theorem map_degree_of_dvd {F : Type*} [Field F] (φ : ℤ →+* F)
+    (hn : φ 5 ≠ 0) {q : ℤ[X]} (hq : q ∣ (Q8 : ℤ[X])) :
+    (q.map φ).natDegree = q.natDegree := by
+  obtain ⟨r, hr⟩ := hq
+  have he : φ q.leadingCoeff * φ r.leadingCoeff = φ 5 := by
+    rw [← map_mul, ← leadingCoeff_mul, ← hr, q8_leading]
+  exact natDegree_map_eq_iff.mpr (Or.inl (left_ne_zero_of_mul (he ▸ hn)))
+
+private theorem degree_of_dvd_irreducible {F : Type*} [Field F]
+    {d p : F[X]} (hp : Irreducible p) (hd : d ∣ p) :
+    d.natDegree = 0 ∨ d.natDegree = p.natDegree := by
+  obtain ⟨r, hr⟩ := hd
+  obtain hu | hu := hp.isUnit_or_isUnit hr
+  · exact Or.inl (natDegree_eq_zero_of_isUnit hu)
+  · right
+    rw [hr, natDegree_mul (by rintro rfl; simp_all) hu.ne_zero,
+      natDegree_eq_zero_of_isUnit hu, add_zero]
+
+private local instance : Fact (Nat.Prime 2) := ⟨by decide⟩
+private local instance : Fact (Nat.Prime 13) := ⟨by decide⟩
+
+private theorem degree_divides_three (q : ℤ[X]) (hq : q ∣ (Q8 : ℤ[X])) :
+    3 ∣ q.natDegree := by
+  let φ : ℤ →+* ZMod 2 := Int.castRingHom _
+  let g : (ZMod 2)[X] := X^3 + X^2 + 1
+  let h : (ZMod 2)[X] := X^3 + X + 1
+  have hg : g.natDegree = 3 := by unfold g; compute_degree!
+  have hh : h.natDegree = 3 := by unfold h; compute_degree!
+  have hgi : Irreducible g := by
+    apply irreducible_of_degree_le_three_of_not_isRoot (by rw [hg]; decide)
+    have hc : ∀ x : ZMod 2, x^3 + x^2 + 1 ≠ 0 := by decide +kernel
+    simpa [g, IsRoot.def] using hc
+  have hhi : Irreducible h := by
+    apply irreducible_of_degree_le_three_of_not_isRoot (by rw [hh]; decide)
+    have hc : ∀ x : ZMod 2, x^3 + x + 1 ≠ 0 := by decide +kernel
+    simpa [h, IsRoot.def] using hc
+  have hf : (Q8 : ℤ[X]).map φ = g * h := by
+    have ho : (2 : (ZMod 2)[X]) = 0 := by
+      rw [← C_ofNat 2, show (2 : ZMod 2) = 0 by decide, map_zero]
+    simp [Q8, g, h, φ]
+    linear_combination ho * (2 * X^6 + 7 * X^5 + 2 * X^4 - 9 * X^3 - X^2 + 4 * X - 2)
+  have hq2 : q.map φ ∣ g * h := hf ▸ _root_.map_dvd (mapRingHom φ) hq
+  obtain ⟨a, b, ha, hb, he⟩ := exists_dvd_and_dvd_of_dvd_mul hq2
+  have ha0 : a ≠ 0 := by rintro rfl; exact hgi.ne_zero (zero_dvd_iff.mp ha)
+  have hb0 : b ≠ 0 := by rintro rfl; exact hhi.ne_zero (zero_dvd_iff.mp hb)
+  rw [← map_degree_of_dvd φ (by decide) hq, he, natDegree_mul ha0 hb0]
+  have ha' := degree_of_dvd_irreducible hgi ha
+  have hb' := degree_of_dvd_irreducible hhi hb
+  omega
+
+private theorem degree_divides_two (q : ℤ[X]) (hq : q ∣ (Q8 : ℤ[X])) :
+    2 ∣ q.natDegree := by
+  let φ : ℤ →+* ZMod 13 := Int.castRingHom _
+  let g : (ZMod 13)[X] := X^2 + X + 5
+  let h : (ZMod 13)[X] := X^2 + 8 * X + 5
+  let j : (ZMod 13)[X] := X^2 + 7 * X + 11
+  have hg : g.natDegree = 2 := by unfold g; compute_degree!
+  have hh : h.natDegree = 2 := by unfold h; compute_degree!
+  have hj : j.natDegree = 2 := by unfold j; compute_degree!
+  have hgi : Irreducible g := by
+    apply irreducible_of_degree_le_three_of_not_isRoot (by rw [hg]; decide)
+    have hc : ∀ x : ZMod 13, x^2 + x + 5 ≠ 0 := by decide +kernel
+    simpa [g, IsRoot.def] using hc
+  have hhi : Irreducible h := by
+    apply irreducible_of_degree_le_three_of_not_isRoot (by rw [hh]; decide)
+    have hc : ∀ x : ZMod 13, x^2 + 8*x + 5 ≠ 0 := by decide +kernel
+    simpa [h, IsRoot.def] using hc
+  have hji : Irreducible j := by
+    apply irreducible_of_degree_le_three_of_not_isRoot (by rw [hj]; decide)
+    have hc : ∀ x : ZMod 13, x^2 + 7*x + 11 ≠ 0 := by decide +kernel
+    simpa [j, IsRoot.def] using hc
+  have hf : (Q8 : ℤ[X]).map φ = ((g * h) * j) * C 5 := by
+    have ho : (13 : (ZMod 13)[X]) = 0 := by
+      rw [← C_ofNat 13, show (13 : ZMod 13) = 0 by decide, map_zero]
+    simp [Q8, g, h, j, φ]
+    simp only [C_ofNat]
+    linear_combination ho * (-5 * X^5 - 35 * X^4 - 105 * X^3 - 207 * X^2 - 257 * X - 106)
+  have hq13 : q.map φ ∣ ((g * h) * j) * C 5 := hf ▸ _root_.map_dvd (mapRingHom φ) hq
+  obtain ⟨a, u, ha, hu, he⟩ := exists_dvd_and_dvd_of_dvd_mul hq13
+  obtain ⟨b, c, hb, hc, hh'⟩ := exists_dvd_and_dvd_of_dvd_mul ha
+  obtain ⟨d, e, hd, he', hb'⟩ := exists_dvd_and_dvd_of_dvd_mul hb
+  have huN : (C (5 : ZMod 13) : (ZMod 13)[X]) ≠ 0 := by simp; decide
+  have hu0 : u ≠ 0 := by rintro rfl; exact huN (zero_dvd_iff.mp hu)
+  have hc0 : c ≠ 0 := by rintro rfl; exact hji.ne_zero (zero_dvd_iff.mp hc)
+  have hd0 : d ≠ 0 := by rintro rfl; exact hgi.ne_zero (zero_dvd_iff.mp hd)
+  have he0 : e ≠ 0 := by rintro rfl; exact hhi.ne_zero (zero_dvd_iff.mp he')
+  rw [← map_degree_of_dvd φ (by decide) hq, he, hh', hb',
+    natDegree_mul (mul_ne_zero (mul_ne_zero hd0 he0) hc0) hu0,
+    natDegree_mul (mul_ne_zero hd0 he0) hc0, natDegree_mul hd0 he0]
+  have du := natDegree_le_of_dvd hu huN
+  rw [natDegree_C] at du
+  have dc := degree_of_dvd_irreducible hji hc
+  have dd := degree_of_dvd_irreducible hgi hd
+  have de := degree_of_dvd_irreducible hhi he'
+  omega
+
+private theorem q8_int_irreducible : Irreducible (Q8 : ℤ[X]) := by
+  have hn : (Q8 : ℤ[X]).natDegree = 6 := by unfold Q8; compute_degree!
+  have hnz : (Q8 : ℤ[X]) ≠ 0 := by intro h; rw [h, natDegree_zero] at hn; omega
+  refine ⟨fun hu => by have := natDegree_eq_zero_of_isUnit hu; omega, fun a b hab => ?_⟩
+  have ha : a ∣ (Q8 : ℤ[X]) := ⟨b, hab⟩
+  have hb : b ∣ (Q8 : ℤ[X]) := ⟨a, hab.trans (mul_comm _ _)⟩
+  have hna : a ≠ 0 := by rintro rfl; exact hnz (by simpa using hab)
+  have hnb : b ≠ 0 := by rintro rfl; exact hnz (by simpa using hab)
+  have hs : 6 = a.natDegree + b.natDegree := by rw [← hn, hab, natDegree_mul hna hnb]
+  have h3 := degree_divides_three a ha
+  have h2 := degree_divides_two a ha
+  have hd : a.natDegree = 0 ∨ b.natDegree = 0 := by omega
+  have unit_of_degree_zero {p : ℤ[X]} (hp : p ∣ (Q8 : ℤ[X]))
+      (hd : p.natDegree = 0) : IsUnit p := by
+    rw [eq_C_of_natDegree_eq_zero hd] at hp ⊢
+    exact isUnit_C.mpr (isPrimitive_iff_isUnit_of_C_dvd.mp q8_int_primitive _ hp)
+  exact hd.imp (unit_of_degree_zero ha) (unit_of_degree_zero hb)
+
+theorem q8_irreducible : Irreducible (Q8 : ℚ[X]) := by
+  have h := (IsPrimitive.Int.irreducible_iff_irreducible_map_cast q8_int_primitive).mp q8_int_irreducible
+  simpa [Q8] using h
+
+theorem q8_half_nonzero (a : ℤ) :
+    ((Q8 : ℤ[X]).map (algebraMap ℤ ℂ)).eval ((a : ℂ) / 2) ≠ 0 := by
+  intro h
+  let z : ℂ := (a : ℂ) / 2
+  have hQ : (Q8 : ℚ[X]).aeval z = 0 := by
+    simp only [Q8, Polynomial.eval_map, Polynomial.eval₂_add, Polynomial.eval₂_mul,
+      Polynomial.eval₂_sub, Polynomial.eval₂_pow, Polynomial.eval₂_X, Polynomial.eval₂_ofNat,
+      map_add, map_sub, map_mul, map_pow, map_ofNat, Polynomial.aeval_X] at h ⊢
+    exact h
+  have hlin : (X - C ((a : ℚ) / 2)).aeval z = 0 := by
+    simp [z]
+  have hd := (q8_irreducible.dvd_iff_aeval_eq_zero hQ).mp hlin
+  have hdeg := natDegree_le_of_dvd hd (X_sub_C_ne_zero ((a:ℚ)/2))
+  have h6 : (Q8 : ℚ[X]).natDegree = 6 := by unfold Q8; compute_degree!
+  rw [h6, natDegree_X_sub_C] at hdeg
+  omega
+
+theorem finite_no_common_root (m : ℕ) (hm : ¬ (Q8 : ℚ[X]) ∣ f m)
+    {z : ℂ} (h : (f 8).eval₂ (algebraMap ℚ ℂ) z = 0)
+    (h0 : z ≠ 0) (h1 : z ≠ -1) (h2 : z ≠ -(1 / 2)) :
+    ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  have he := (root_sextic_iff h0 h1 h2).mp h
+  intro hf
+  apply hm ((q8_irreducible.dvd_iff_aeval_eq_zero he).mp _)
+  rwa [Polynomial.aeval_def, ← Polynomial.eval_map]
+
+end FaulhaberEight
+
+
+
+open Polynomial OMA.S_mse_5049175
+open FaulhaberExplicitRadius FaulhaberExplicitCriterion
+
+namespace FaulhaberEight
+
+private theorem q8_degree : (Q8 : ℤ[X]).natDegree = 6 := by
+  unfold Q8
+  compute_degree!
+
+private theorem q8_leading_abs : (Q8 : ℤ[X]).leadingCoeff.natAbs = 5 := by
+  rw [← coeff_natDegree, q8_degree]
+  norm_num [Q8, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+
+private theorem q8_sup :
+    (Finset.range (Q8 : ℤ[X]).natDegree).sup (fun i => ((Q8 : ℤ[X]).coeff i).natAbs) = 15 := by
+  have hc : ((Q8 : ℤ[X]).coeff 5).natAbs = 15 := by
+    norm_num [Q8, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+  apply le_antisymm
+  · apply Finset.sup_le
+    intro i hi
+    rw [q8_degree, Finset.mem_range] at hi
+    interval_cases i <;>
+      norm_num [Q8, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+  · rw [← hc]
+    exact Finset.le_sup (f := fun i => ((Q8 : ℤ[X]).coeff i).natAbs)
+      (by rw [q8_degree, Finset.mem_range]; decide)
+
+theorem q8_radius : radius (Q8 : ℤ[X]) = 5 := by
+  rw [radius, q8_sup, q8_leading_abs]
+  decide +kernel
+
+theorem q8_indexCutoff : indexCutoff (Q8 : ℤ[X]) = 256 := by
+  rw [indexCutoff, separationDenominator, q8_radius, q8_degree, q8_leading_abs]
+  decide +kernel
+
+private theorem q8_int_ne_zero : (Q8 : ℤ[X]) ≠ 0 := by
+  intro h
+  have hd := q8_degree
+  rw [h, natDegree_zero] at hd
+  omega
+
+private theorem q8_int_root {z : ℂ}
+    (h : (Q8 : ℚ[X]).aeval z = 0) : ((Q8 : ℤ[X]).map (algebraMap ℤ ℂ)).eval z = 0 := by
+  simp only [Q8, Polynomial.eval_map, Polynomial.eval₂_add, Polynomial.eval₂_mul,
+    Polynomial.eval₂_sub, Polynomial.eval₂_pow, Polynomial.eval₂_X, Polynomial.eval₂_ofNat,
+    map_add, map_sub, map_mul, map_pow, map_ofNat, Polynomial.aeval_X] at h ⊢
+  exact h
+
+/-- For any larger exponent, the eighth sum has no common root outside the
+three standard locations. -/
+theorem standard_roots_only (err : BernoulliRootError) (m : ℕ) (hm : 8 < m) {z : ℂ}
+    (h8 : ((f 8).map (algebraMap ℚ ℂ)).eval z = 0)
+    (hz : ((f m).map (algebraMap ℚ ℂ)).eval z = 0) :
+    z = 0 ∨ z = -1 ∨ z = -(1 / 2) := by
+  by_contra hstandard
+  obtain ⟨h0, hrest⟩ := not_or.mp hstandard
+  obtain ⟨h1, h2⟩ := not_or.mp hrest
+  rw [Polynomial.eval_map] at h8
+  by_cases hfinite : m ≤ 255
+  · have hnd : ¬ (Q8 : ℚ[X]) ∣ f m := by
+      simpa only [Q8, FaulhaberEightFinite.sextic] using
+        FaulhaberEightFinite.finite_no_sextic m (by omega) hfinite
+    exact finite_no_common_root m hnd h8 h0 h1 h2 hz
+  · have hQ := q8_int_root ((root_sextic_iff h0 h1 h2).mp h8)
+    have hk : indexCutoff (Q8 : ℤ[X]) ≤ m + 1 := by rw [q8_indexCutoff]; omega
+    exact power_sum_ne err q8_int_ne_zero q8_half_nonzero hQ hk hz
+
+end FaulhaberEight
+
+namespace FaulhaberEffective
+
+open OMA.S_mse_5049175
+
+noncomputable def partnerCutoff (n : ℕ) : ℕ :=
+  FaulhaberExplicitCriterion.indexCutoff
+    (FaulhaberClearDenominators.integralPolynomial (FaulhaberReducedPolynomial.residual n))
+
+/-- A bound from the coefficients alone excludes all nonstandard common roots beyond it. -/
+theorem no_common_root_after (n m : ℕ) (hn : 0 < n) (hm : partnerCutoff n ≤ m + 1)
+    (z : ℂ) (hnz : ((f n).map (algebraMap ℚ ℂ)).IsRoot z)
+    (h0 : z ≠ 0) (h1 : z ≠ -1) (hhalf : z ≠ -1/2) :
+    ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  let q := FaulhaberReducedPolynomial.residual n
+  let P := FaulhaberClearDenominators.integralPolynomial q
+  have fn0 : f n ≠ 0 := FaulhaberComplexRootBridge.power_sum_ne_zero hn
+  have hp : P ≠ 0 := FaulhaberClearDenominators.integralPolynomial_ne_zero
+    (FaulhaberReducedPolynomial.residual_ne_zero n fn0)
+  have hh (a : ℤ) : (P.map (algebraMap ℤ ℂ)).eval ((a:ℂ)/2) ≠ 0 := by
+    intro root
+    have qr := (FaulhaberClearDenominators.complex_root_iff q _).mp root
+    obtain ⟨fr, hz0, hz1, hzh⟩ := (FaulhaberReducedPolynomial.residual_root_iff n fn0 _).mp qr
+    rcases FaulhaberAsymptotics.standard_of_half_lattice_root n hn _ fr a (by ring) with h | h | h
+    · exact hz0 h
+    · exact hz1 h
+    · exact hzh h
+  have qr := (FaulhaberReducedPolynomial.residual_root_iff n fn0 z).mpr ⟨hnz,h0,h1,hhalf⟩
+  have hz := (FaulhaberClearDenominators.complex_root_iff q z).mpr qr
+  exact FaulhaberExplicitCriterion.power_sum_ne FaulhaberAsymptotics.bernoulli_root_error hp hh hz hm
+
+end FaulhaberEffective
+
 theorem OMA.solution : OMA.R_mse_5049175_R1_H2_R1_H2_R1.H2 := by
   classical
   intro n hn
   let exceptional (k : ℕ) : Prop := ∃ z : ℂ, z ∉ ({0, -1, -1/2} : Set ℂ) ∧
     ((f n).map (algebraMap ℚ ℂ)).IsRoot z ∧ ((f k).map (algebraMap ℚ ℂ)).IsRoot z
-  obtain ⟨B, tail⟩ := Filter.eventually_atTop.mp
-    (FaulhaberAsymptotics.eventual_common_roots n (by omega))
+  let B := FaulhaberEffective.partnerCutoff n
+  have limit (m : ℕ) (hex : exceptional m) : m + 1 < B := by
+    by_contra! far
+    obtain ⟨z,hz,hnz,hmz⟩ := hex
+    have h0 : z ≠ 0 := fun e => hz (by simp [e])
+    have h1 : z ≠ -1 := fun e => hz (by simp [e])
+    have hhalf : z ≠ -(1:ℂ)/2 := fun e => hz (by simp [e])
+    exact FaulhaberEffective.no_common_root_after n m (by omega) far z hnz h0 h1 hhalf hmz
   let S := (Finset.range B).filter exceptional
-  have members (k : ℕ) : k ∈ S ↔ exceptional k := by
+  have members (m : ℕ) : m ∈ S ↔ exceptional m := by
     constructor
-    · exact fun hk => (Finset.mem_filter.mp hk).2
+    · exact fun hm => (Finset.mem_filter.mp hm).2
     · intro hex
-      apply Finset.mem_filter.mpr
-      refine ⟨Finset.mem_range.mpr ?_, hex⟩
-      by_contra! h
-      obtain ⟨z,hz,hnz,hkz⟩ := hex
-      exact hz (by simpa using tail k h z hnz hkz)
+      exact Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by have := limit m hex; omega), hex⟩
   have small (m : ℕ) (hnBig : 5 < n) (hmBig : 5 < m) (hne : n ≠ m)
-      (he : n = 6 ∨ n = 7 ∨ m = 6 ∨ m = 7) : m ∉ S := by
+      (he : n = 6 ∨ n = 7 ∨ m = 6 ∨ m = 7 ∨ (n = 8 ∧ 8 < m) ∨ (m = 8 ∧ 8 < n)) : m ∉ S := by
     intro hmS
     obtain ⟨z, hz, hnz, hmz⟩ := (members m).mp hmS
     have h0 : z ≠ 0 := fun e => hz (by simp [e])
     have h1 : z ≠ -1 := fun e => hz (by simp [e])
     have hhalf : z ≠ -(1:ℂ)/2 := fun e => hz (by simp [e])
-    rcases he with rfl | rfl | rfl | rfl
+    rcases he with rfl | rfl | rfl | rfl | ⟨rfl, hm8⟩ | ⟨rfl, hn8⟩
     · exact FaulhaberSix.sixth_root_separation m (by omega) hne.symm z hnz h0 h1 hhalf hmz
     · exact FaulhaberSeven.seven_nonstandard_excluded m hmBig hne.symm hnz h0 h1 hmz
     · exact FaulhaberSix.sixth_root_separation n (by omega) hne z hmz h0 h1 hhalf hnz
     · exact FaulhaberSeven.seven_nonstandard_excluded n hnBig hne hmz h0 h1 hnz
-  refine ⟨S, members, small, ?_⟩
+    · have loc := FaulhaberEight.standard_roots_only FaulhaberAsymptotics.bernoulli_root_error m hm8 hnz hmz
+      exact hz (by simpa [neg_div] using loc)
+    · have loc := FaulhaberEight.standard_roots_only FaulhaberAsymptotics.bernoulli_root_error n hn8 hmz hnz
+      exact hz (by simpa [neg_div] using loc)
+  refine ⟨S, members, fun m hm => limit m ((members m).mp hm), small, ?_⟩
   intro m hm outside
   apply FaulhaberComplexRootBridge.gcd_bound_of_complex_roots n m hn hm
   intro z hnz hmz
