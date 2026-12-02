@@ -179,14 +179,469 @@ echo "61 statements/l1.lean alice l1" | claim
 run || fail "lapsed: $(tail -5 "$fx/err")"
 [[ $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" ]] || fail "a lapsed claim landed"
 
-# 6. GitHub refuses the push: the accepted files go back to the queue.
-setup
-printf '#!/bin/sh\necho "remote: internal error" >&2; exit 1\n' > "$fx/origin.git/hooks/pre-receive"; chmod +x "$fx/origin.git/hooks/pre-receive"
-echo "31 statements/p1.lean alice p1" | claim
+# 6. GitHub fails the push with a server error (an outage): the accepted files go back to the queue, keeping their
+# receipt (a deferral, not a fault: the author did nothing wrong), with no count and no clock. The push is tried three
+# times; then a probe (a push with no file) fails too, so it is GitHub: the run stops and no file is blamed.
+hook() { printf '#!/bin/sh\n%s\n' "$1" > "$fx/origin.git/hooks/pre-receive"; chmod +x "$fx/origin.git/hooks/pre-receive"; }
 sleep() { :; }; export -f sleep
+setup
+hook 'echo "remote: internal error" >&2; exit 1'
+echo "31 statements/p1.lean alice p1" | claim
 run || fail "refused push: $(tail -5 "$fx/err")"
+[[ $(reported 31) == "defer the push to main failed ("*"a push with no file too: GitHub, not a file"* && $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" ]] || fail "refused push: $(reported 31)"
+jq -e 'select(.seq == 31 and (.retryAt | length > 0) and (has("keep") | not))' "$MOCK_SITE/reports.log" > /dev/null || fail "refused push: no retry time, or a keep: $(cat "$MOCK_SITE/reports.log")"
+(( $(grep -cE 'push [0-9]+ refused \(1 files, transient\)' "$fx/err") == 3 )) && grep -q 'push probe: failed' "$fx/err" && grep -q 'an outage; no file is blamed' "$fx/err" || fail "refused push: $(tail -6 "$fx/err")"
+
+# every push failing (GitHub down) with several files: the same, nothing split, no file blamed
+setup
+hook 'echo "remote: Internal Server Error" >&2; exit 1'
+claim <<'EOF'
+38 statements/u1.lean alice u1
+39 statements/u2.lean bob u2
+40 statements/u3.lean carol u3
+41 proofs/s2.lean dave proof-of-s2
+EOF
+run || fail "all refused: $(tail -5 "$fx/err")"
+for s in 38 39 40 41; do jq -e --argjson s $s 'select(.seq == $s and .outcome == "defer" and (has("keep") | not))' "$MOCK_SITE/reports.log" > /dev/null || fail "all refused: receipt $s: $(reported $s) $(cat "$MOCK_SITE/reports.log")"; done
+(( $(grep -cE 'push [0-9]+ refused' "$fx/err") == 3 )) && grep -q 'push probe: failed' "$fx/err" || fail "all refused: $(grep -cE 'push [0-9]+ refused' "$fx/err") pushes refused: $(tail -5 "$fx/err")"
+# without a probe (SITE_PROBE_REF=none): no answer, so the run goes on splitting, down to single files (a group without a
+# failing file would land); nothing lands on main, so each file that failed alone is kept "lone" (not counted; the site
+# rejects it once the first of these is KEEP_LONE_HOURS old)
+setup
+hook 'echo "error: RPC failed; HTTP 502 curl 22 The requested URL returned error: 502" >&2; exit 1'
+claim <<'EOF'
+38 statements/u1.lean alice u1
+39 statements/u2.lean bob u2
+EOF
+SITE_PROBE_REF=none run || fail "all refused (no probe): $(tail -5 "$fx/err")"
+(( $(grep -cE 'push [0-9]+ refused' "$fx/err") == 9 )) && grep -q 'push probe: no answer' "$fx/err" && [[ $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" ]] || fail "all refused (no probe): $(grep -cE 'push [0-9]+ refused' "$fx/err") pushes refused"
+for s in 38 39; do jq -e --argjson s $s 'select(.seq == $s and .outcome == "defer" and .keep == "lone")' "$MOCK_SITE/reports.log" > /dev/null || fail "all refused (no probe): receipt $s: $(reported $s)"; done
+# main closed to the job for a reason no file controls (a protected branch, a rule that changes come through a pull
+# request; review of series2b: P3, X4), whatever the probe could do: the run stops at the first refusal, no keep
+for msg in 'remote: error: GH006: Protected branch update failed for refs/heads/main.' \
+           'remote: error: GH013: Repository rule violations found for refs/heads/main.\nremote: - Changes must be made through a pull request.'; do
+  setup
+  hook "while read -r old new ref; do [ \"\$ref\" = refs/heads/main ] && { printf '$msg\n' >&2; exit 1; }; done; exit 0"
+  claim <<'EOF'
+2 statements/a1.lean alice a1
+3 statements/a2.lean alice a2
+4 proofs/s2.lean bob proof-of-s2
+EOF
+  run || fail "main closed: $(tail -5 "$fx/err")"
+  (( $(grep -cE 'push [0-9]+ refused \(3 files, closed\)' "$fx/err") == 1 && $(grep -cE 'push [0-9]+ refused' "$fx/err") == 1 )) || fail "main closed ($msg): $(tail -5 "$fx/err")"
+  for s in 2 3 4; do jq -e --argjson s $s 'select(.seq == $s and .outcome == "defer" and (has("keep") | not) and (.reason | test("main refuses every push")))' "$MOCK_SITE/reports.log" > /dev/null || fail "main closed: receipt $s: $(reported $s)"; done
+done
+
+# 6a. One file GitHub refuses (a content rule): the claim is split until that file is alone; every other file lands
+# (a statement with its proof, in order), the refused one keeps its place as a counted deferral (the site rejects it
+# after KEEP_MAX of them); nothing else waits for it.
+setup
+cat > "$fx/origin.git/hooks/pre-receive" <<'EOF'
+#!/bin/sh
+while read -r old new ref; do
+  for f in $(git diff --name-only "$old" "$new"); do
+    if git show "$new:$f" | grep -q POISON; then echo "remote: error: GH013: Repository rule violations found for $f" >&2; exit 1; fi
+  done
+done
+EOF
+chmod +x "$fx/origin.git/hooks/pre-receive"
+claim <<'EOF'
+32 statements/q2.lean alice q2
+33 proofs/q2.lean alice proof-of-q2
+34 statements/q3.lean mallory POISON
+35 statements/q4.lean carol q4
+36 proofs/s2.lean dave proof-of-s2
+37 proofs/q3.lean mallory proof-of-q3
+EOF
+sleep() { :; }; export -f sleep
+run || fail "one refused file: $(tail -5 "$fx/err")"
 unset -f sleep; rm -f "$fx/origin.git/hooks/pre-receive"
-[[ $(reported 31) == "fault the push to main failed"* && $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" ]] || fail "refused push: $(reported 31)"
+for s in 32 33 35 36; do [[ $(reported $s) == landed* ]] || fail "one refused file held back receipt $s: $(reported $s)"; done
+[[ $(reported 34) == "defer the push to main was refused with this file alone"*"GH013"* ]] || fail "the refused file: $(reported 34)"
+jq -e 'select(.seq == 34 and .keep == "count")' "$MOCK_SITE/reports.log" > /dev/null || fail "the refused file is not a counted deferral"
+[[ $(reported 37) == "defer its statements/q3.lean waits" ]] || fail "the refused statement's proof: $(reported 37)"
+! jq -e 'select(.seq != 34 and .keep)' "$MOCK_SITE/reports.log" > /dev/null || fail "an innocent file was counted"
+! git --git-dir="$fx/origin.git" cat-file -e main:statements/q3.lean 2>/dev/null || fail "the refused file landed"
+git --git-dir="$fx/origin.git" log --format=%s "$main0..main" | grep -qvE '^\[site\] [0-9]+ files \(claim c[0-9]+\)$' && fail "a landing commit not of the job's form"
+for s in 32 33 35 36; do grep -q "^Receipt: $s " <(git --git-dir="$fx/origin.git" log --format=%B "$main0..main") || fail "no Receipt line for $s"; done
+
+# 6c. Another author's refused files never cost a place or time (review of series2: E1, E2, E3). A content rule refuses
+# every file with POISON in it; mallory's refused files come first in the claim (statements are pushed first). The
+# probe shows GitHub takes pushes, the claim is split by author first, breadth first: every innocent file lands, each
+# refused file is pushed alone and counted, and no file gets a clock ("time") or a count it did not earn.
+poison_hook() {
+cat > "$fx/origin.git/hooks/pre-receive" <<'H'
+#!/bin/sh
+while read -r old new ref; do
+  for f in $(git diff --name-only "$old" "$new" 2>/dev/null); do
+    if git show "$new:$f" | grep -q POISON; then echo "remote: error: GH013: Repository rule violations found for $f" >&2; exit 1; fi
+  done
+done
+H
+chmod +x "$fx/origin.git/hooks/pre-receive"
+}
+anon=0   # 1: the content rule's message names no file
+probe_blocked_hook() {
+cat > "$fx/origin.git/hooks/pre-receive" <<H
+#!/bin/sh
+z=0000000000000000000000000000000000000000
+while read -r old new ref; do
+  [ "\$ref" = refs/heads/main ] || { echo "remote: error: GH013: Repository rule violations found for \$ref: Cannot create, delete or force-push this ref" >&2; exit 1; }
+  for f in \$(git diff --name-only "\$old" "\$new" 2>/dev/null); do
+    if git show "\$new:\$f" | grep -q POISON; then
+      if [ $anon = 1 ]; then echo "remote: error: GH013: Repository rule violations found for refs/heads/main: push contains a forbidden pattern" >&2
+      else echo "remote: error: GH013: Repository rule violations found for \$f" >&2; fi
+      exit 1
+    fi
+  done
+done
+H
+chmod +x "$fx/origin.git/hooks/pre-receive"
+}
+innocents_ok() {  # $1 label, $2 the poison receipts (space separated): every other receipt landed, every poison one counted
+  local s
+  for s in $(jq -r '.seq' "$MOCK_SITE/reports.log" | sort -nu); do
+    if [[ " $2 " == *" $s "* ]]; then
+      jq -e --argjson s "$s" 'select(.seq == $s and .outcome == "defer" and .keep == "count")' "$MOCK_SITE/reports.log" > /dev/null || fail "$1: refused receipt $s: $(reported "$s")"
+      ! git --git-dir="$fx/origin.git" cat-file -e "main:$(jq -r --argjson s "$s" '.[] | select(.seq == $s) | .path' "$MOCK_SITE/claim.served")" 2>/dev/null || fail "$1: refused receipt $s landed"
+    else
+      [[ $(reported "$s") == landed* ]] || fail "$1: innocent receipt $s did not land: $(reported "$s")"
+    fi
+  done
+  ! jq -e 'select(.keep == "time")' "$MOCK_SITE/reports.log" > /dev/null || fail "$1: a file was kept by time: $(jq -c 'select(.keep == "time") | .seq' "$MOCK_SITE/reports.log" | tr '\n' ' ')"
+  ! grep -q 'push probe' "$fx/err" || fail "$1: a probe for a decline (declines are never taken for an outage)"
+}
+sleep() { :; }; export -f sleep
+# E1: four refused statements from mallory first, six files from four other authors after them
+setup; poison_hook
+claim <<'EOF'
+1 statements/m1.lean mallory POISON-1
+2 statements/m2.lean mallory POISON-2
+3 statements/m3.lean mallory POISON-3
+4 statements/m4.lean mallory POISON-4
+5 statements/a1.lean alice a1
+6 statements/a2.lean alice a2
+7 proofs/s2.lean bob proof-of-s2
+8 statements/c1.lean carol c1
+9 statements/c2.lean carol c2
+10 statements/d1.lean dave d1
+EOF
+run || fail "E1: $(tail -5 "$fx/err")"
+(( $(jq -s 'length' "$MOCK_SITE/reports.log") == 10 )) || fail "E1: not every receipt reported"
+innocents_ok E1 "1 2 3 4"
+# E2: a claim of 60, two refused statements first
+setup; poison_hook
+{ echo "1 statements/m1.lean mallory POISON-1"; echo "2 statements/m2.lean mallory POISON-2"
+  for i in $(seq 3 60); do echo "$i statements/x$i.lean u$i x$i"; done; } | claim
+run || fail "E2: $(tail -5 "$fx/err")"
+(( $(jq -s 'length' "$MOCK_SITE/reports.log") == 60 )) || fail "E2: not every receipt reported"
+innocents_ok E2 "1 2"
+# E3: seven refused files spread over 60 (every 8th): the push budget is not used up before every innocent file is tried
+setup; poison_hook
+{ for i in $(seq 1 60); do if (( i % 8 == 0 )); then echo "$i statements/m$i.lean mallory POISON-$i"; else echo "$i statements/x$i.lean u$i x$i"; fi; done; } | claim
+run || fail "E3: $(tail -5 "$fx/err")"
+innocents_ok E3 "8 16 24 32 40 48 56"
+# E3 with seven refusing authors (one file each): whatever the budget leaves untried keeps its place with no count and
+# no clock ("mark" at most: its submission is claimed after clean ones)
+# (a rule naming no file: the split is by author, which takes more pushes)
+setup; anon=1; probe_blocked_hook; anon=0
+{ for i in $(seq 1 60); do if (( i % 8 == 0 )); then echo "$i statements/m$i.lean mallory$i POISON-$i"; else echo "$i statements/x$i.lean u$i x$i"; fi; done; } | claim
+SITE_PUSH_MAX=20 run || fail "E3 (budget): $(tail -5 "$fx/err")"
+! jq -e 'select(.keep and .keep != "mark" and (.seq % 8 != 0))' "$MOCK_SITE/reports.log" > /dev/null || fail "E3 (budget): an innocent file was kept with a count or clock"
+jq -e 'select(.outcome == "landed")' "$MOCK_SITE/reports.log" > /dev/null || fail "E3 (budget): nothing landed"
+jq -e 'select(.outcome == "defer" and (.keep // "mark") == "mark" and (.reason | test("not pushed alone")))' "$MOCK_SITE/reports.log" > /dev/null || fail "E3 (budget): no file left untried (raise the case): $(tail -3 "$fx/err")"
+# A file the site reports refused before is pushed last and alone: everyone else lands in the first push; a proof of it
+# (same author) waits for it; mallory's refused statement, pushed alone, is counted again
+setup; poison_hook
+claim <<'EOF'
+1 statements/m1.lean mallory POISON-1
+2 proofs/m1.lean mallory proof-of-m1
+3 statements/a1.lean alice a1
+4 proofs/a1.lean alice proof-of-a1
+5 statements/c1.lean carol c1
+EOF
+jq '(.[] | select(.seq == 1)) |= . + {refused: 2}' "$MOCK_SITE/claim.json" > "$fx/c.json" && mv "$fx/c.json" "$MOCK_SITE/claim.json"
+run || fail "refused before: $(tail -5 "$fx/err")"
+for s in 3 4 5; do [[ $(reported $s) == landed* ]] || fail "refused before: receipt $s: $(reported $s)"; done
+(( $(grep -cE 'push [0-9]+ refused' "$fx/err") == 1 )) || fail "refused before: $(grep -cE 'push [0-9]+ refused' "$fx/err") refusals (want 1: the file alone)"
+(( $(git --git-dir="$fx/origin.git" rev-list --count "$main0..main") == 1 )) || fail "refused before: the others did not land in one push"
+jq -e 'select(.seq == 1 and .keep == "count")' "$MOCK_SITE/reports.log" > /dev/null || fail "refused before: the refused file: $(reported 1)"
+[[ $(reported 2) == "defer its statements/m1.lean waits" ]] || fail "refused before: its proof: $(reported 2)"
+# R1 (review of series2b: P1, P2, X1, X1b). The probe's refs cannot be pushed for a lasting reason (a ruleset that only
+# allows main, restricts deletions, blocks force pushes) and a refused file is at the front of the claim: a decline is
+# never taken for an outage (no probe is needed for it), so the claim is split, the innocent files land and the refused
+# file is counted, run after run, until the site rejects it (KEEP_MAX; tests/submit.test.mjs).
+for anon in 0 1; do
+  setup; probe_blocked_hook
+  claim <<'EOF'
+1 statements/m1.lean mallory POISON-1
+2 statements/a1.lean alice a1
+3 statements/a2.lean alice a2
+4 proofs/s2.lean bob proof-of-s2
+5 statements/c1.lean carol c1
+6 statements/d1.lean dave d1
+EOF
+  run || fail "R1 ($anon): $(tail -5 "$fx/err")"
+  for s in 2 3 4 5 6; do [[ $(reported $s) == landed* ]] || fail "R1 ($anon): innocent receipt $s: $(reported $s)"; done
+  jq -e 'select(.seq == 1 and .keep == "count")' "$MOCK_SITE/reports.log" > /dev/null || fail "R1 ($anon): the refused file is not counted: $(reported 1)"
+  ! jq -e 'select(.seq != 1 and .keep)' "$MOCK_SITE/reports.log" > /dev/null || fail "R1 ($anon): an innocent file was kept"
+  ! grep -q 'push probe' "$fx/err" || fail "R1 ($anon): a probe for a decline"
+  # the next run: the refused file comes back (refused: 1) with a fresh innocent file: that lands at once, the refused
+  # file is pushed last, alone, and counted again
+  claim <<'EOF'
+1 statements/m1.lean mallory POISON-1
+7 statements/e1.lean erin e1
+EOF
+  jq '(.[] | select(.seq == 1)) |= . + {refused: 1}' "$MOCK_SITE/claim.json" > "$fx/c.json" && mv "$fx/c.json" "$MOCK_SITE/claim.json"
+  : > "$MOCK_SITE/reports.log"; run || fail "R1 ($anon) run 2: $(tail -5 "$fx/err")"
+  [[ $(reported 7) == landed* ]] && jq -e 'select(.seq == 1 and .keep == "count")' "$MOCK_SITE/reports.log" > /dev/null || fail "R1 ($anon) run 2: $(cat "$MOCK_SITE/reports.log")"
+  # alone in its claim: the refusal naming it counts it; one naming no file, with no push to main landing in the run,
+  # could be a rule refusing every push: "lone" (not counted; ended by the site after KEEP_LONE_HOURS; counted again in a
+  # run where other files land, as in run 2)
+  echo "1 statements/m1.lean mallory POISON-1" | claim
+  : > "$MOCK_SITE/reports.log"; run || fail "R1 ($anon) run 3: $(tail -5 "$fx/err")"
+  want=count; (( anon )) && want=lone
+  jq -e --arg k $want 'select(.seq == 1 and .outcome == "defer" and (.keep // "none") == $k)' "$MOCK_SITE/reports.log" > /dev/null || fail "R1 ($anon) run 3: want $want: $(cat "$MOCK_SITE/reports.log")"
+done
+anon=0
+
+# R2 (review of series2b: X2, X2b). A server error once on an innocent author's push alone, while a refused file forces
+# a split: tried again, it lands; never counted. With sock puppets interleaved (a rule naming no file, so the split is
+# by author) the same.
+flake_hook() {   # $1 the file whose push ALONE fails once with a server error; POISON refused (naming no file if $anon)
+cat > "$fx/origin.git/hooks/pre-receive" <<H
+#!/bin/sh
+d=\$(dirname "\$0")
+while read -r old new ref; do
+  files=\$(git diff --name-only "\$old" "\$new" 2>/dev/null)
+  if [ "\$files" = "$1" ] && [ ! -f "\$d/flaked" ]; then touch "\$d/flaked"; echo "remote: Internal Server Error" >&2; exit 1; fi
+  for f in \$files; do
+    if git show "\$new:\$f" | grep -q POISON; then
+      if [ $anon = 1 ]; then echo "remote: error: GH013: Repository rule violations found for refs/heads/main" >&2; else echo "remote: error: GH013: Repository rule violations found for \$f" >&2; fi
+      exit 1
+    fi
+  done
+done
+H
+chmod +x "$fx/origin.git/hooks/pre-receive"
+}
+setup; flake_hook statements/a1.lean
+claim <<'EOF'
+1 statements/m1.lean mallory POISON-1
+2 statements/a1.lean alice a1
+EOF
+run || fail "R2: $(tail -5 "$fx/err")"
+[[ $(reported 2) == landed* ]] && jq -e 'select(.seq == 1 and .keep == "count")' "$MOCK_SITE/reports.log" > /dev/null || fail "R2: $(cat "$MOCK_SITE/reports.log")"
+grep -qE 'push [0-9]+ refused \(1 files, transient\)' "$fx/err" || fail "R2: alice's push alone did not fail once (raise the case): $(grep refused "$fx/err")"
+anon=1; setup; flake_hook statements/c1.lean
+claim <<'EOF'
+1 statements/m1.lean mallory POISON-1
+2 statements/a1.lean alice a1
+3 statements/m2.lean puppet2 POISON-2
+4 statements/b1.lean bob b1
+5 statements/m3.lean puppet3 POISON-3
+6 statements/c1.lean cat c1
+EOF
+run || fail "R2b: $(tail -5 "$fx/err")"
+for s in 2 4 6; do [[ $(reported $s) == landed* ]] || fail "R2b: innocent receipt $s: $(reported $s)"; done
+! jq -e 'select((.seq % 2 == 0) and .keep)' "$MOCK_SITE/reports.log" > /dev/null || fail "R2b: an innocent file was kept: $(cat "$MOCK_SITE/reports.log")"
+grep -qE 'push [0-9]+ refused \(1 files, transient\)' "$fx/err" || fail "R2b: cat's push alone did not fail once (raise the case)"
+anon=0
+
+# R3. A file whose push always fails with a server error while GitHub takes everything else (the probe goes through):
+# the claim is split on it, the other files land, and it is kept by time (bounded by the site), never counted.
+setup
+cat > "$fx/origin.git/hooks/pre-receive" <<'H'
+#!/bin/sh
+while read -r old new ref; do
+  for f in $(git diff --name-only "$old" "$new" 2>/dev/null); do
+    git show "$new:$f" | grep -q SLOW && { echo "remote: Internal Server Error" >&2; exit 1; }
+  done
+done
+exit 0
+H
+chmod +x "$fx/origin.git/hooks/pre-receive"
+claim <<'EOF'
+1 statements/m1.lean mallory SLOW-1
+2 statements/a1.lean alice a1
+3 statements/b1.lean bob b1
+EOF
+run || fail "R3: $(tail -5 "$fx/err")"
+[[ $(reported 2) == landed* && $(reported 3) == landed* ]] || fail "R3: $(cat "$MOCK_SITE/reports.log")"
+jq -e 'select(.seq == 1 and .keep == "time")' "$MOCK_SITE/reports.log" > /dev/null || fail "R3: the failing file: $(reported 1)"
+grep -q 'push probe: ok' "$fx/err" && [[ -z $(git --git-dir="$fx/origin.git" for-each-ref refs/heads/site-batch-probe*) ]] || fail "R3: probe: $(grep probe "$fx/err")"
+
+# R4 (review of series2b: P4). GitHub goes down after the run's first landing: the refused file's push alone fails with
+# server errors, the probe too: an outage; it is not counted, and nothing else is either.
+setup; poison_hook
+cat > "$fx/origin.git/hooks/pre-receive" <<'H'
+#!/bin/sh
+d=$(dirname "$0")
+while read -r old new ref; do
+  [ -f "$d/down" ] && { echo "remote: Internal Server Error" >&2; exit 1; }
+  for f in $(git diff --name-only "$old" "$new" 2>/dev/null); do
+    if git show "$new:$f" | grep -q POISON; then echo "remote: error: GH013: Repository rule violations found for $f" >&2; exit 1; fi
+  done
+done
+H
+printf '#!/bin/sh\nwhile read -r old new ref; do [ "$ref" = refs/heads/main ] && touch "$(dirname "$0")/down"; done; exit 0\n' > "$fx/origin.git/hooks/post-receive"
+chmod +x "$fx/origin.git/hooks/pre-receive" "$fx/origin.git/hooks/post-receive"
+claim <<'EOF'
+1 statements/m1.lean mallory POISON-1
+2 statements/a1.lean alice a1
+3 statements/b1.lean bob b1
+EOF
+run || fail "R4: $(tail -5 "$fx/err")"
+[[ $(reported 2) == landed* && $(reported 3) == landed* ]] || fail "R4: $(cat "$MOCK_SITE/reports.log")"
+! jq -e 'select(.keep)' "$MOCK_SITE/reports.log" > /dev/null || fail "R4: a file was kept in an outage: $(cat "$MOCK_SITE/reports.log")"
+grep -q 'push probe: failed' "$fx/err" && grep -q 'an outage' "$fx/err" || fail "R4: $(tail -4 "$fx/err")"
+rm -f "$fx/origin.git/hooks/post-receive"
+
+# B1 (review of series2c: X2b, X1b). Files whose push fails with a server error while main takes the others, more of
+# them than the probe cap (SITE_PROBES), or with no probe at all: a probe cap reached, or no probe, is not an outage;
+# a landing on main shows GitHub takes pushes. Every innocent file lands; the failing files are kept by time (bounded),
+# never counted.
+slow_hook() {
+cat > "$fx/origin.git/hooks/pre-receive" <<'H'
+#!/bin/sh
+while read -r old new ref; do
+  [ "$ref" = refs/heads/main ] || continue
+  for f in $(git diff --name-only "$old" "$new" 2>/dev/null); do git show "$new:$f" | grep -q SLOW && { echo "remote: Internal Server Error" >&2; exit 1; }; done
+done
+exit 0
+H
+chmod +x "$fx/origin.git/hooks/pre-receive"
+}
+setup; slow_hook
+{ for k in $(seq 1 12); do if (( k % 3 == 1 )); then echo "$k statements/p$k.lean m$k SLOW-$k"; else echo "$k statements/i$k.lean u$k i$k"; fi; done; } | claim
+SITE_PROBES=1 run || fail "B1 (cap): $(tail -5 "$fx/err")"
+for k in $(seq 1 12); do
+  if (( k % 3 == 1 )); then jq -e --argjson s $k 'select(.seq == $s and .outcome == "defer" and (.keep // "time") == "time")' "$MOCK_SITE/reports.log" > /dev/null || fail "B1 (cap): failing receipt $k: $(reported $k)"
+  else [[ $(reported $k) == landed* ]] || fail "B1 (cap): innocent receipt $k: $(reported $k)"; fi
+done
+jq -e 'select(.keep == "time")' "$MOCK_SITE/reports.log" > /dev/null || fail "B1 (cap): no failing file kept by time"
+grep -q 'push probe: cap reached' "$fx/err" && ! grep -q 'an outage' "$fx/err" || fail "B1 (cap): $(grep probe "$fx/err" | tail -3)"
+setup; slow_hook
+claim <<'EOF'
+1 statements/m1.lean mallory SLOW-1
+2 statements/a1.lean alice a1
+3 statements/b1.lean bob b1
+4 statements/c1.lean carol c1
+EOF
+SITE_PROBE_REF=none run || fail "B1 (no probe): $(tail -5 "$fx/err")"
+for s in 2 3 4; do [[ $(reported $s) == landed* ]] || fail "B1 (no probe): innocent receipt $s: $(reported $s)"; done
+jq -e 'select(.seq == 1 and .keep == "time")' "$MOCK_SITE/reports.log" > /dev/null || fail "B1 (no probe): $(reported 1)"
+
+# B2 (review of series2c: X4). Main fails every push with a server error while other refs take pushes (the probe goes
+# through): no push to main landed, so no file is counted or put on the day's clock; each kept "lone" (ended by the site
+# only if this lasts KEEP_LONE_HOURS).
+setup
+hook 'while read -r old new ref; do [ "$ref" = refs/heads/main ] && { echo "remote: Internal Server Error" >&2; exit 1; }; done; exit 0'
+claim <<'EOF'
+1 statements/a1.lean alice a1
+2 statements/b1.lean bob b1
+3 statements/c1.lean carol c1
+EOF
+run || fail "B2: $(tail -5 "$fx/err")"
+grep -q 'push probe: ok' "$fx/err" || fail "B2: the probe did not go through (raise the case)"
+for s in 1 2 3; do jq -e --argjson s $s 'select(.seq == $s and .outcome == "defer" and .keep == "lone")' "$MOCK_SITE/reports.log" > /dev/null || fail "B2: receipt $s: $(reported $s)"; done
+
+# B3 (review of series2c: X3). Rules on main that refuse every push for a reason no file controls (the merge queue,
+# signed commits, code scanning) are "closed": no keep; one not recognised, refusing every push without naming a file,
+# with no push to main landing in the run, is not counted either: "lone".
+for why in "Changes must be made through the merge queue" "Commits must have verified signatures." "Code scanning is waiting for results from CodeQL for the commits" "Some rule no one listed"; do
+  setup
+  hook "while read -r old new ref; do [ \"\$ref\" = refs/heads/main ] || continue; printf 'error: GH013: Repository rule violations found for refs/heads/main.\n\n- $why\n' >&2; exit 1; done"
+  claim <<'EOF'
+1 statements/a1.lean alice a1
+2 statements/b1.lean bob b1
+3 statements/c1.lean carol c1
+EOF
+  run || fail "B3 ($why): $(tail -5 "$fx/err")"
+  want=none; [[ $why == Some* ]] && want=lone
+  for s in 1 2 3; do jq -e --argjson s $s --arg k $want 'select(.seq == $s and .outcome == "defer" and (.keep // "none") == $k)' "$MOCK_SITE/reports.log" > /dev/null || fail "B3 ($why): receipt $s: $(reported $s)"; done
+  [[ $why == Some* ]] || (( $(grep -cE 'push [0-9]+ refused \(3 files, closed\)' "$fx/err") == 1 )) || fail "B3 ($why): not closed: $(grep refused "$fx/err" | head -2)"
+done
+
+# B4 (review of series2c: X5). A pushed path that is a prefix of another refused one, the refused one ending in a word
+# that would read as "closed" or as a race: the paths are taken out longest first, so it stays a decline of that file.
+for tail in GH006 non-fast-forward; do
+  setup
+  hook 'while read -r old new ref; do [ "$ref" = refs/heads/main ] || continue; for f in $(git diff --name-only "$old" "$new" 2>/dev/null); do git show "$new:$f" | grep -q POISON && { printf "error: GH013: Repository rule violations found for refs/heads/main.\n- GITHUB PUSH PROTECTION\n  - path: %s:1\n" "$f" >&2; exit 1; }; done; done; exit 0'
+  claim <<EOF
+1 statements/x.lean mallory x
+2 statements/x.lean-$tail.lean mallory2 POISON
+3 statements/a1.lean alice a1
+EOF
+  run || fail "B4 ($tail): $(tail -5 "$fx/err")"
+  [[ $(reported 1) == landed* && $(reported 3) == landed* ]] && jq -e 'select(.seq == 2 and .keep == "count")' "$MOCK_SITE/reports.log" > /dev/null || fail "B4 ($tail): $(cat "$MOCK_SITE/reports.log")"
+done
+
+# B5. A push that keeps racing (another writer always ahead, or a message that reads as a race): after five races in a
+# row it is a transient failure, so the run ends, bounded, and the file is not counted ("lone").
+setup
+hook 'echo "remote: error: failed to push some refs: non-fast-forward" >&2; exit 1'
+echo "1 statements/a1.lean alice a1" | claim
+run || fail "B5: $(tail -5 "$fx/err")"
+n=$(grep -cE 'push [0-9]+ refused' "$fx/err")
+(( n >= 5 && n <= 15 )) && grep -qE 'push 5 refused \(1 files, transient\)' "$fx/err" || fail "B5: $(grep -c refused "$fx/err") refusals: $(grep refused "$fx/err" | tail -3)"
+jq -e 'select(.seq == 1 and .outcome == "defer" and .keep == "lone")' "$MOCK_SITE/reports.log" > /dev/null || fail "B5: $(reported 1)"
+
+# B6 (review of series2c, round 5: x6). One submission whose files all fail alone, a refusal naming no file, nothing else
+# in the claim: no file is counted, every one is kept "lone", so the site ends them (KEEP_LONE_HOURS) and claims them
+# after fresher submissions (tests/submit.test.mjs).
+setup
+hook 'while read -r old new ref; do [ "$ref" = refs/heads/main ] || continue; for f in $(git diff --name-only "$old" "$new" 2>/dev/null); do git show "$new:$f" | grep -q POISON && { echo "error: GH013: Repository rule violations found for refs/heads/main. - Push rejected by a content rule" >&2; exit 1; }; done; done; exit 0'
+for k in 1 2 3 4 5 6; do echo "$k statements/m$k.lean bob POISON-$k"; done | claim
+run || fail "B6: $(tail -5 "$fx/err")"
+(( $(jq -s '[.[] | select(.outcome == "defer" and .keep == "lone")] | length' "$MOCK_SITE/reports.log") == 6 )) || fail "B6: $(jq -c '{seq, keep}' "$MOCK_SITE/reports.log" | tr '\n' ' ')"
+
+# B7 (review of series2c, round 6: x8, x8b). A refusal naming EVERY pushed file (push protection on each): each is
+# pushed alone at once and counted; those the push budget does not reach are kept "lone" when the refused push held
+# only their author's files, else "mark" (the site claims them after clean submissions); never no keep.
+named_hook() {
+cat > "$fx/origin.git/hooks/pre-receive" <<'H'
+#!/bin/sh
+while read -r old new ref; do
+  [ "$ref" = refs/heads/main ] || continue
+  bad=""; for f in $(git diff --name-only "$old" "$new" 2>/dev/null); do git show "$new:$f" | grep -q POISON && bad="$bad $f"; done
+  [ -n "$bad" ] && { echo "error: GH013: Repository rule violations found for refs/heads/main." >&2; for f in $bad; do echo "    - path: $f:1" >&2; done; exit 1; }
+done
+exit 0
+H
+chmod +x "$fx/origin.git/hooks/pre-receive"
+}
+setup; named_hook
+for k in $(seq 1 10); do echo "$k statements/m$k.lean bob POISON-$k"; done | claim
+SITE_PUSH_MAX=6 run || fail "B7: $(tail -5 "$fx/err")"
+(( $(jq -s '[.[] | select(.keep == "count")] | length' "$MOCK_SITE/reports.log") == 5 && $(jq -s '[.[] | select(.keep == "lone")] | length' "$MOCK_SITE/reports.log") == 5 )) || fail "B7 (one author): $(jq -c '{seq, keep}' "$MOCK_SITE/reports.log" | tr '\n' ' ')"
+setup; named_hook
+for k in $(seq 1 10); do echo "$k statements/m$k.lean bob$(( k % 2 )) POISON-$k"; done | claim
+SITE_PUSH_MAX=6 run || fail "B7 (two authors): $(tail -5 "$fx/err")"
+(( $(jq -s '[.[] | select(.keep == "count")] | length' "$MOCK_SITE/reports.log") == 5 && $(jq -s '[.[] | select(.keep == "mark")] | length' "$MOCK_SITE/reports.log") == 5 )) || fail "B7 (two authors): $(jq -c '{seq, keep}' "$MOCK_SITE/reports.log" | tr '\n' ' ')"
+unset -f sleep; rm -f "$fx/origin.git/hooks/pre-receive"
+
+# 6b. Main moves under the check (a proof's statement changes; another file's path is taken by a pull request): not the
+# author's doing, so both keep their receipts (deferred and checked again), nothing lands.
+setup
+cat > "$fx/check-moving.sh" <<EOF
+#!/usr/bin/env bash
+if [[ ! -f "$fx/moved" ]]; then
+  touch "$fx/moved"; d=\$(mktemp -d); git clone -q "file://$fx/origin.git" "\$d/c"
+  echo "s2 changed" > "\$d/c/statements/s2.lean"; echo "theirs" > "\$d/c/statements/m2.lean"
+  git -C "\$d/c" add -A && git -C "\$d/c" commit -qm "a pull request" && git -C "\$d/c" push -q origin main; rm -rf "\$d"
+fi
+exec bash "$fx/check.sh" "\$@"
+EOF
+rm -f "$fx/moved"
+claim <<'EOF'
+81 proofs/s2.lean bob proof-of-s2
+82 statements/m2.lean gina mine
+EOF
+CHECK="$fx/check-moving.sh" run || fail "main moved: $(tail -5 "$fx/err")"
+[[ $(reported 81) == "defer statements/s2.lean changed on main while this file was checked"* ]] || fail "main moved (statement): $(reported 81)"
+[[ $(reported 82) == "defer statements/m2.lean changed on main while this file was checked"* ]] || fail "main moved (path): $(reported 82)"
+[[ $(git --git-dir="$fx/origin.git" log -1 --format=%s main) == "a pull request" ]] || fail "main moved: something landed"
 
 # 7. The credit sweep: a landed file whose statement is old is credited; a proof of a fresh statement stays held.
 setup

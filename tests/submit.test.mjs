@@ -11,7 +11,7 @@ import {
   CONSENT_V1, MANIFEST_HEADER, NAMESPACE, LIMITS, acceptSubmission, gitBlobId, parseKeys, parseManifest, parseSshSig,
   receiptLine, sha256hex, verifyChain, verifySshSig, parseResults, parseCredits, receiptAsPr, receiptUrl, githubKeyLookup,
 } from "../lib/submitcore.ts";
-import { D1SubmitStore, MAX_ATTEMPTS } from "../lib/submitstore.ts";
+import { D1SubmitStore, KEEP_HOURS, KEEP_LONE_HOURS, KEEP_MAX, KEEP_MAX_HOURS, MAX_ATTEMPTS } from "../lib/submitstore.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "oma-submit-"));
 test.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -474,4 +474,289 @@ test("the queue: a claim id acquires once, deferrals are not faults, a rejected 
   // the same file again while that new receipt is queued: already received (no third receipt)
   const thrice = await acceptSubmission(s, lookup, await body("alice", { "proofs/d1.lean": "same" }), new Date(), { live: true });
   assert.deepEqual(thrice.rejected.map((r) => [r.reason, r.receipt]), [["already_received", again.receipts[0].seq]]);
+});
+
+test("the queue: a refused push keeps a file's place at most KEEP_MAX times or KEEP_HOURS, then it is rejected", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  assert.deepEqual(parseResults([{ seq: 1, outcome: "defer", retryAt: t0.toISOString(), keep: "count" }, { seq: 2, outcome: "defer", retryAt: t0.toISOString(), keep: "forever" }])
+    .map((r) => r.keep), ["count", undefined]);
+  const a = await acceptSubmission(s, lookup, await body("alice", { "proofs/k1.lean": "poison" }), t0, { live: true });
+  const ka = a.receipts[0].seq;
+  // alice's file refused alone, every 15 minutes (counted): kept KEEP_MAX - 1 times, then rejected with its reason
+  let at = t0, last;
+  for (let k = 1; k <= KEEP_MAX; k++) {
+    at = new Date(at.getTime() + 15 * 60_000);
+    const got = await s.claim(10, 8e6, `claimkeepa${k}`, 3600, at, FAR);
+    assert.ok(got.some((f) => f.seq === ka), `claimed again (${k})`);
+    last = await s.report(`claimkeepa${k}`, [{ seq: ka, outcome: "defer", retryAt: at.toISOString(), reason: "the push to main was refused with this file alone", keep: "count" }], at);
+    const st = db.prepare("SELECT state, reason FROM sub_queue WHERE seq = ?").get(ka);
+    if (k < KEEP_MAX) { assert.equal(st.state, "queued", `kept (${k})`); assert.ok(!last[0].rejected); }
+    else { assert.equal(st.state, "rejected"); assert.match(st.reason, /refused with this file alone 5 times: rejected/); assert.match(last[0].rejected, /5 times/); }
+    // another claim's report (not holding it) counts nothing
+    await s.report("claimnothold", [{ seq: ka, outcome: "defer", retryAt: at.toISOString(), reason: "x", keep: "count" }], at);
+  }
+  assert.equal(db.prepare("SELECT n FROM sub_keeps WHERE seq = ?").get(ka).n, KEEP_MAX);
+  // rejected, its claim is given up: sent again, it is a new receipt
+  const again = await acceptSubmission(s, lookup, await body("alice", { "proofs/k1.lean": "poison" }), new Date(), { live: true });
+  assert.ok(again.ok && again.receipts.length === 1 && again.receipts[0].seq > ka, JSON.stringify(again));
+  // bob's file: pushes failing for everything (not shown to be the file, "time"): kept for KEEP_HOURS, then rejected
+  const db2 = new sqlite.DatabaseSync(":memory:"), s2 = new D1SubmitStore(d1(db2));
+  const b = await acceptSubmission(s2, lookup, await body("bob", { "proofs/k2.lean": "slow" }, OTHER.key), t0, { live: true });
+  const kb = b.receipts[0].seq;
+  at = t0;
+  for (let k = 0; ; k++) {
+    at = new Date(t0.getTime() + k * 2 * 3600_000);
+    const got = await s2.claim(10, 8e6, `claimkeepb${k}`, 3600, at, FAR);
+    if (!got.some((f) => f.seq === kb)) { assert.equal(db2.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(kb).state, "rejected"); break; }
+    // every keep, by time too, is in the claim ("refused"): the job pushes such a file after the others, alone
+    assert.equal(got.find((f) => f.seq === kb).refused, k > 0 ? k : undefined, `refused in the claim (${k})`);
+    await s2.report(`claimkeepb${k}`, got.filter((f) => f.seq === kb).map((f) => ({ seq: f.seq, outcome: "defer", retryAt: at.toISOString(), reason: "the push to main failed", keep: "time" })), at);
+    // (other files in that claim, left as they were)
+    await s2.report(`claimkeepb${k}`, got.filter((f) => f.seq !== kb).map((f) => ({ seq: f.seq, outcome: "defer", retryAt: at.toISOString(), reason: "later" })), at);
+    assert.ok(k <= KEEP_HOURS / 2 + 1, "kept for longer than KEEP_HOURS");
+  }
+  assert.ok(at.getTime() - t0.getTime() >= KEEP_HOURS * 3600_000);
+  assert.match(db2.prepare("SELECT reason FROM sub_queue WHERE seq = ?").get(kb).reason, /over 24 hours: rejected/);
+  assert.equal(db2.prepare("SELECT n FROM sub_keeps WHERE seq = ?").get(kb).n, 0);
+  // a pause of KEEP_GAP_HOURS between such deferrals starts a new count (they are a run, not a lifetime's total)
+  const c = await acceptSubmission(s, lookup, await body("bob", { "proofs/k3.lean": "gap" }, OTHER.key), t0, { live: true });
+  const kc = c.receipts[0].seq;
+  for (const [k, h] of [[0, 1], [1, 2], [2, 10], [3, 11]]) {
+    at = new Date(t0.getTime() + h * 3600_000);
+    const got = await s.claim(10, 8e6, `claimkeepc${k}`, 3600, at, FAR);
+    await s.report(`claimkeepc${k}`, got.map((f) => ({ seq: f.seq, outcome: "defer", retryAt: at.toISOString(), reason: "refused", ...(f.seq === kc ? { keep: "count" } : {}) })), at);
+  }
+  const kk = db.prepare("SELECT n, since FROM sub_keeps WHERE seq = ?").get(kc);
+  assert.deepEqual([kk.n, kk.since], [2, new Date(t0.getTime() + 10 * 3600_000).toISOString()]);
+  assert.equal(db.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(kc).state, "queued");
+});
+test("the queue: another author's refused files cost no place or time (review of series2, S1)", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  // bob (the refusing author, "mallory" in the review) sends two refused statements; alice an innocent file, and then an
+  // honest file at bob's refused path. The batch job (tools/site_batch.sh) reports a keep only for a file it pushed
+  // alone and saw refused: bob's, counted; alice's files, in the worst case never reached (the push budget), are
+  // deferred with no keep, every 15 minutes for 30 hours.
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  const m = await acceptSubmission(s, lookup, await body("bob", { "statements/m1.lean": "POISON 1", "statements/m2.lean": "POISON 2" }, OTHER.key), t0, { live: true });
+  const a = await acceptSubmission(s, lookup, await body("alice", { "statements/q1.lean": "innocent" }), t0, { live: true });
+  const c = await acceptSubmission(s, lookup, await body("alice", { "statements/m1.lean": "an honest m1" }), t0, { live: true });
+  const poison = m.receipts.map((r) => r.seq), qa = a.receipts[0].seq, qc = c.receipts[0].seq;
+  let t = t0, carolAt = null, refusedSeen = 0;
+  for (let k = 0; k < 120; k++) {   // 30 hours
+    t = new Date(t0.getTime() + k * 15 * 60_000);
+    const got = await s.claim(100, 8e6, `claimS1r${k}`, 3600, t, FAR);
+    for (const f of got) if (poison.includes(f.seq) && f.refused) refusedSeen = Math.max(refusedSeen, f.refused);
+    if (got.some((f) => f.seq === qc) && !carolAt) carolAt = t;
+    await s.report(`claimS1r${k}`, got.map((f) => poison.includes(f.seq)
+      ? { seq: f.seq, outcome: "defer", retryAt: t.toISOString(), reason: "the push to main was refused with this file alone (GH013)", keep: "count" }
+      : { seq: f.seq, outcome: "defer", retryAt: t.toISOString(), reason: "not pushed alone in this run (other files' pushes were refused): tried again" }), t);
+  }
+  for (const q of poison) assert.equal(db.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(q).state, "rejected", "the refused files end");
+  assert.equal(refusedSeen, KEEP_MAX - 1, "the claim tells the job how often a file was refused (it pushes it last, alone)");
+  const st = db.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(qa);
+  assert.equal(st.state, "queued", "alice's innocent file keeps its receipt and place after 30 hours");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sub_keeps WHERE seq = ?").get(qa).n, 0, "no count, no clock for alice");
+  assert.ok(carolAt && carolAt.getTime() - t0.getTime() <= KEEP_MAX * 15 * 60_000, `the honest file at the refused path is claimed once those end (${carolAt})`);
+});
+
+test("the queue: files that fail alone with nothing landing are bounded (lone keeps) and claimed after fresher ones (review of series2c, x7)", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  assert.deepEqual(parseResults([{ seq: 1, outcome: "defer", retryAt: t0.toISOString(), keep: "lone" }]).map((r) => r.keep), ["lone"]);
+  // bob: one submission of 100 files whose push always fails alone with nothing else landing, sent first; alice: an
+  // innocent file, and an honest file at one of bob's paths
+  const files = {}; for (let k = 0; k < 100; k++) files[`statements/m${k}.lean`] = `POISON ${k}`;
+  const m = await acceptSubmission(s, lookup, await body("bob", files, OTHER.key), t0, { live: true });
+  const a = await acceptSubmission(s, lookup, await body("alice", { "statements/q1.lean": "innocent q1" }), t0, { live: true });
+  const c = await acceptSubmission(s, lookup, await body("alice", { "statements/m7.lean": "an honest m7" }), t0, { live: true });
+  assert.ok(m.ok && a.ok && c.ok);
+  const bad = new Set(m.receipts.map((r) => r.seq)), qa = a.receipts[0].seq, qc = c.receipts[0].seq;
+  let aliceAt = -1, honestAt = -1, maxBad = 0, endedAt = -1;
+  for (let k = 0; k < 4 * 96; k++) {   // four days, a run every 15 minutes
+    const t = new Date(t0.getTime() + k * 15 * 60_000);
+    const got = await s.claim(100, 8e6, `claimlone${k}`, 3600, t, FAR);
+    maxBad = Math.max(maxBad, got.filter((f) => bad.has(f.seq)).length);
+    if (aliceAt < 0 && got.some((f) => f.seq === qa)) aliceAt = k;
+    if (honestAt < 0 && got.some((f) => f.seq === qc)) honestAt = k;
+    // the job (tools/site_batch.sh): bob's files alone, nothing landing in that run, are "lone"; others land
+    const landing = got.some((f) => !bad.has(f.seq));
+    await s.report(`claimlone${k}`, got.map((f) => bad.has(f.seq)
+      ? { seq: f.seq, outcome: "defer", retryAt: new Date(t.getTime() + 900_000).toISOString(), reason: "failed alone, nothing landed", ...(landing ? { keep: "time" } : { keep: "lone" }) }
+      : { seq: f.seq, outcome: "landed", sha: "e".repeat(40) }), t);
+    if (endedAt < 0 && db.prepare(`SELECT COUNT(*) AS n FROM sub_queue WHERE state = 'rejected' AND seq IN (${[...bad].join(",")})`).get().n === 100) endedAt = k;
+  }
+  assert.equal(aliceAt, 0, "alice's file is claimed in the first run (bob may take at most a quarter while she waits)");
+  assert.equal(db.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(qa).state, "landed");
+  assert.ok(endedAt >= 0 && endedAt * 15 * 60_000 >= KEEP_LONE_HOURS * 3600_000 && endedAt * 15 * 60_000 <= (KEEP_LONE_HOURS + 1) * 3600_000,
+    `bob's files end ${KEEP_LONE_HOURS} hours after they first failed alone (run ${endedAt})`);
+  assert.equal(db.prepare("SELECT MAX(n) AS n FROM sub_keeps").get().n, 0, "never counted");
+  assert.ok(honestAt > endedAt - 1 && honestAt <= endedAt + 1, `the honest file at bob's path is claimed once his ends (${honestAt})`);
+  assert.equal(db.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(qc).state, "landed");
+  assert.equal((await s.earliestOutstanding(["statements/m8.lean"], "carol")).get("statements/m8.lean"), undefined, "no pull request held behind them");
+
+  // not claimed again (claimed after fresher submissions, or the job stopped): still ended at the next claim, its claim
+  // on the path given up
+  const db2 = new sqlite.DatabaseSync(":memory:"), s2 = new D1SubmitStore(d1(db2), { keepLoneHours: 4 });
+  const b = await acceptSubmission(s2, lookup, await body("bob", { "proofs/hot.lean": "POISON" }, OTHER.key), t0, { live: true });
+  const kb = b.receipts[0].seq;
+  await s2.claim(10, 8e6, "claimhot1", 3600, t0, FAR);
+  await s2.report("claimhot1", [{ seq: kb, outcome: "defer", retryAt: t0.toISOString(), reason: "alone", keep: "lone" }], t0);
+  assert.equal(db2.prepare("SELECT kept, n FROM sub_keeps WHERE seq = ?").get(kb).kept, 1);
+  await s2.claim(10, 8e6, "claimhot2", 3600, new Date(t0.getTime() + 3 * 3600_000), "2000-01-01T00:00:00Z");
+  assert.equal(db2.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(kb).state, "queued");
+  await s2.claim(10, 8e6, "claimhot3", 3600, new Date(t0.getTime() + 4 * 3600_000), "2000-01-01T00:00:00Z");
+  assert.match(db2.prepare("SELECT state || ' ' || reason AS x FROM sub_queue WHERE seq = ?").get(kb).x, /^rejected .*over 4 hours/);
+  const again = await acceptSubmission(s2, lookup, await body("alice", { "proofs/hot.lean": "POISON" }), t0, { live: true });
+  assert.ok(again.ok && again.receipts.length === 1, "the path is free again");
+});
+test("the queue: sub_keeps from before its later columns gets them (migration)", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  db.exec("CREATE TABLE sub_keeps (seq INTEGER PRIMARY KEY, n INTEGER NOT NULL, since TEXT NOT NULL, last_at TEXT NOT NULL)");
+  db.exec("INSERT INTO sub_keeps VALUES (7, 2, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')");
+  await Promise.all([new D1SubmitStore(d1(db)).init(), new D1SubmitStore(d1(db)).init()]);
+  const cols = db.prepare("PRAGMA table_info(sub_keeps)").all().map((c) => c.name);
+  assert.deepEqual(cols, ["seq", "n", "since", "last_at", "kept", "lone_since", "lone_at", "first_at"]);
+  assert.deepEqual({ ...db.prepare("SELECT n, kept, lone_since FROM sub_keeps WHERE seq = 7").get() }, { n: 2, kept: 0, lone_since: null });
+});
+test("the queue: only an unbroken run of lone keeps ends a file; refused submissions share a quarter of a claim (review of series2c, round 6)", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  const H = (h) => new Date(t0.getTime() + h * 3600_000);
+  // x9: alice's file fails alone once (a short incident on main), then is only deferred (a review flag) for four days
+  const a = await acceptSubmission(s, lookup, await body("alice", { "proofs/p1.lean": "an honest proof" }), t0, { live: true });
+  const qa = a.receipts[0].seq;
+  for (let k = 0; k < 4 * 24 * 4; k++) {
+    const t = new Date(t0.getTime() + k * 15 * 60_000), got = await s.claim(10, 8e6, `claimx9${k}`, 3600, t, FAR);
+    if (!got.length) continue;
+    await s.report(`claimx9${k}`, [{ seq: qa, outcome: "defer", retryAt: t.toISOString(), reason: k ? "its statement is flagged in review" : "failed alone, nothing landed", ...(k ? {} : { keep: "lone" }) }], t);
+  }
+  assert.equal(db.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(qa).state, "queued", "one lone keep, long ago, ends nothing");
+  // a run of lone keeps broken by a gap of KEEP_GAP_HOURS starts again
+  const b = await acceptSubmission(s, lookup, await body("bob", { "proofs/p2.lean": "bad" }, OTHER.key), t0, { live: true });
+  const qb = b.receipts[0].seq;
+  const hours = [100, 101]; for (let h = 108; h <= 184; h += 4) hours.push(h);   // a gap after 101: the run starts again at 108
+  for (const h of hours) {
+    const got = await s.claim(10, 8e6, `claimgap${h}`, 3600, H(h), FAR);
+    if (got.some((f) => f.seq === qb)) await s.report(`claimgap${h}`, [{ seq: qb, outcome: "defer", retryAt: H(h).toISOString(), reason: "alone", keep: "lone" }], H(h));
+    const st = db.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(qb).state;
+    assert.equal(st, h < 180 ? "queued" : "rejected", `at +${h - 100} h`);
+    if (st === "rejected") break;
+  }
+  // "mark": no count, no clock, no lone run; only the claim's order
+  const c = await acceptSubmission(s, lookup, await body("alice", { "proofs/p3.lean": "p3" }), t0, { live: true });
+  const qc = c.receipts[0].seq;
+  await s.claim(10, 8e6, "claimmark1", 3600, H(200), FAR);
+  await s.report("claimmark1", [{ seq: qc, outcome: "defer", retryAt: H(200).toISOString(), reason: "in a refused push", keep: "mark" }], H(200));
+  assert.deepEqual({ ...db.prepare("SELECT n, kept, lone_since FROM sub_keeps WHERE seq = ?").get(qc) }, { n: 0, kept: 1, lone_since: null });
+  assert.equal(db.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(qc).state, "queued");
+
+  // x8b: four sock puppets with 25 files each, all refused in the last claim (marked), and two clean authors waiting: the
+  // next claim holds the clean ones (tools/site_batch.sh tests show the claims of a whole run)
+  const db2 = new sqlite.DatabaseSync(":memory:"), s2 = new D1SubmitStore(d1(db2));
+  const pup = [];
+  for (const h of ["bob1", "bob2", "bob3", "bob4", "carol", "dave"]) keysOf[h] = OTHER.pub;
+  for (const i of [1, 2, 3, 4]) {
+    const f = {}; for (let j = 0; j < 25; j++) f[`statements/b${i}m${j}.lean`] = `POISON ${i} ${j}`;
+    const r = await acceptSubmission(s2, lookup, await body(`bob${i}`, f, OTHER.key), t0, { live: true });
+    pup.push(...r.receipts.map((x) => x.seq));
+  }
+  const first = await s2.claim(100, 8e6, "claimpup1", 3600, t0, FAR);
+  assert.equal(first.length, 100);
+  await s2.report("claimpup1", first.map((f) => ({ seq: f.seq, outcome: "defer", retryAt: t0.toISOString(), reason: "in a refused push", keep: "mark" })), t0);
+  const al = await acceptSubmission(s2, lookup, await body("alice", { "statements/a1.lean": "a1", "statements/a2.lean": "a2" }), t0, { live: true });
+  const ca = await acceptSubmission(s2, lookup, await body("carol", { "statements/c1.lean": "c1" }, OTHER.key), t0, { live: true });
+  const next = await s2.claim(100, 8e6, "claimpup2", 3600, H(0.25), FAR);
+  const clean = new Set([...al.receipts, ...ca.receipts].map((r) => r.seq));
+  assert.deepEqual(next.filter((f) => clean.has(f.seq)).length, 3, "the clean files are claimed");
+  // a refused submission over the share, its latest keep CLAIM_STARVE_HOURS old, is claimed first however busy the queue
+  await s2.report("claimpup2", next.map((f) => clean.has(f.seq) ? { seq: f.seq, outcome: "landed", sha: "d".repeat(40) } : { seq: f.seq, outcome: "defer", retryAt: H(0.25).toISOString(), reason: "x", keep: "mark" }), H(0.25));
+  await acceptSubmission(s2, lookup, await body("dave", { "statements/d1.lean": "d1" }, OTHER.key), t0, { live: true });
+  const late = await s2.claim(100, 8e6, "claimpup3", 3600, H(3.5), FAR);
+  assert.ok(late.filter((f) => pup.includes(f.seq)).length >= 25, "a starved refused submission is claimed");
+});
+test("the queue: the backstop ends any kept receipt KEEP_MAX_HOURS after its first keep; the starvation guard is limited (review of series2c, round 7)", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date(), H = (h) => new Date(t0.getTime() + h * 3600_000);
+  for (const h of ["bob1", "bob2", "carol", "dave"]) keysOf[h] = OTHER.pub;
+  const st = (q) => db.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(q).state;
+  // a file "mark"ed once, then deferred with no keep (another reason) every run: rejected at the claim after 96 hours
+  const a = await acceptSubmission(s, lookup, await body("bob1", { "proofs/b1.lean": "x" }, OTHER.key), t0, { live: true });
+  const qa = a.receipts[0].seq;
+  await s.claim(10, 8e6, "claimbs0", 3600, t0, FAR);
+  await s.report("claimbs0", [{ seq: qa, outcome: "defer", retryAt: t0.toISOString(), reason: "in a refused push", keep: "mark" }], t0);
+  for (const h of [1, 30, 60, 95]) {
+    const got = await s.claim(10, 8e6, `claimbs${h}`, 3600, H(h), FAR);
+    await s.report(`claimbs${h}`, got.map((f) => ({ seq: f.seq, outcome: "defer", retryAt: H(h).toISOString(), reason: "flagged" })), H(h));
+    assert.equal(st(qa), "queued", `+${h} h`);
+  }
+  await s.claim(10, 8e6, "claimbs96", 3600, H(KEEP_MAX_HOURS), "2000-01-01T00:00:00Z");
+  assert.equal(st(qa), "rejected");
+  assert.match(db.prepare("SELECT reason FROM sub_queue WHERE seq = ?").get(qa).reason, /not landed within 96 hours/);
+  // ... and at a report: claimed just before, deferred just after
+  const b = await acceptSubmission(s, lookup, await body("bob2", { "proofs/b2.lean": "x" }, OTHER.key), t0, { live: true });
+  const qb = b.receipts[0].seq;
+  await s.claim(10, 8e6, "claimbr0", 3600, H(1), FAR);
+  await s.report("claimbr0", [{ seq: qb, outcome: "defer", retryAt: H(1).toISOString(), reason: "x", keep: "lone" }], H(1));
+  const got = await s.claim(10, 8e6, "claimbr1", 3600, H(96.9), FAR);
+  assert.ok(got.some((f) => f.seq === qb));
+  const r = await s.report("claimbr1", [{ seq: qb, outcome: "defer", retryAt: H(97).toISOString(), reason: "not pushed" }], H(97));
+  assert.match(r[0].rejected, /not landed within 96 hours/);
+  assert.equal(st(qb), "rejected");
+
+  // the starvation guard: two small refused submissions starved, clean ones waiting (received after their last keeps)
+  const db2 = new sqlite.DatabaseSync(":memory:"), s2 = new D1SubmitStore(d1(db2));
+  const p1 = await acceptSubmission(s2, lookup, await body("bob1", { "statements/p1.lean": "x1" }, OTHER.key), t0, { live: true });
+  const p2 = await acceptSubmission(s2, lookup, await body("bob2", { "statements/p2.lean": "x2" }, OTHER.key), t0, { live: true });
+  const sp = [p1.receipts[0].seq, p2.receipts[0].seq];
+  const c0 = await s2.claim(100, 8e6, "claimsv0", 3600, t0, FAR);
+  await s2.report("claimsv0", c0.map((f) => ({ seq: f.seq, outcome: "defer", retryAt: t0.toISOString(), reason: "x", keep: "lone" })), t0);
+  // clean single-file submissions, more than a claim of 10 takes, keep every claim full
+  const cl = [];
+  for (let j = 0; j < 40; j++) cl.push((await acceptSubmission(s2, lookup, await body("carol", { [`statements/c${j}.lean`]: `c${j}` }, OTHER.key), t0, { live: true })).receipts[0].seq);
+  const recv = (qs, h) => db2.exec(`UPDATE sub_receipts SET received_at = '${H(h).toISOString()}' WHERE seq IN (${qs.join(",")})`);
+  recv(cl.slice(0, 10), -0.1); recv(cl.slice(10), 2.2);   // ten waiting since before the keeps, the others since after
+  const claimAt = async (id, h) => { const g = await s2.claim(10, 8e6, id, 3600, H(h), FAR); await s2.report(id, g.map((f) => sp.includes(f.seq)
+    ? { seq: f.seq, outcome: "defer", retryAt: H(h).toISOString(), reason: "x", keep: "lone" } : { seq: f.seq, outcome: "landed", sha: "c".repeat(40) }), H(h)); return g; };
+  const w = await claimAt("claimsv1", 2.1);
+  assert.ok(!w.some((f) => sp.includes(f.seq)), "not ahead of clean submissions that have waited longer");
+  const c1 = await claimAt("claimsv2", 2.3);
+  assert.equal(c1.filter((f) => sp.includes(f.seq)).length, 1, "one starved submission a claim");
+  const c2 = await claimAt("claimsv3", 2.55);
+  assert.equal(c2.filter((f) => sp.includes(f.seq)).length, 0, "at most once an hour across claims");
+  const c3 = await claimAt("claimsv4", 3.35);
+  assert.equal(c3.filter((f) => sp.includes(f.seq)).length, 1, "the next hour, the other");
+  assert.notDeepEqual(c1.filter((f) => sp.includes(f.seq)).map((f) => f.seq), c3.filter((f) => sp.includes(f.seq)).map((f) => f.seq));
+});
+test("the queue: an honest submission over the share, kept once by an incident, is claimed again within hours (review of series2c, round 8: x13)", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date(), H = (h) => new Date(t0.getTime() + h * 3600_000);
+  for (const h of ["carol", "dave"]) keysOf[h] = OTHER.pub;
+  const files = {}; for (let j = 0; j < 40; j++) files[`statements/al${j}.lean`] = `honest ${j}`;
+  const a = await acceptSubmission(s, lookup, await body("alice", files), t0, { live: true });
+  const al = new Set(a.receipts.map((r) => r.seq));
+  let incident = true, again = -1;
+  for (let k = 0; k < 4 * 12 && again < 0; k++) {
+    const t = new Date(t0.getTime() + k * 15 * 60_000);
+    // steady clean traffic: one ordinary file, and 30 junk files over one author's share (they wait), every 15 minutes
+    const o = await acceptSubmission(s, lookup, await body("dave", { [`statements/d${k}.lean`]: `d${k}` }, OTHER.key), t0, { live: true });
+    const jf = {}; for (let j = 0; j < 30; j++) jf[`statements/j${k}x${j}.lean`] = `junk ${k} ${j}`;
+    const jn = await acceptSubmission(s, lookup, await body("carol", jf, OTHER.key), t0, { live: true });
+    db.exec(`UPDATE sub_receipts SET received_at = '${t.toISOString()}' WHERE seq IN (${[...o.receipts, ...jn.receipts].map((r) => r.seq).join(",")})`);
+    const got = await s.claim(100, 8e6, `claimx13${k}`, 3600, t, FAR);
+    const mine = got.filter((f) => al.has(f.seq));
+    if (mine.length && !incident) again = k;
+    await s.report(`claimx13${k}`, got.map((f) => al.has(f.seq) && incident
+      ? { seq: f.seq, outcome: "defer", retryAt: t.toISOString(), reason: "server error on main, alone, nothing landed", keep: "lone" }
+      : f.handle === "carol" ? { seq: f.seq, outcome: "rejected", reason: "lint" } : { seq: f.seq, outcome: "landed", sha: "e".repeat(40) }), t);
+    if (mine.length) incident = false;   // a 15-minute incident at alice's first claim
+  }
+  assert.ok(again >= 0 && again <= 4 * 8, `alice's submission is claimed again within hours (run ${again})`);
+  assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM sub_queue WHERE state = 'landed' AND seq IN (${[...al].join(",")})`).get().n, 40);
 });

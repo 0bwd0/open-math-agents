@@ -11,7 +11,9 @@ let store: D1SubmitStore | null | undefined;
 export function submitStore(): D1SubmitStore | null {
   if (store !== undefined) return store;
   const db = (env as unknown as { SUBMISSIONS?: D1Like }).SUBMISSIONS;
-  store = db ? new D1SubmitStore(db) : null;
+  const e = env as unknown as { SUBMIT_KEEP_LONE_HOURS?: string; SUBMIT_KEEP_MAX_HOURS?: string };
+  const hours = (v?: string) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : undefined; };
+  store = db ? new D1SubmitStore(db, { keepLoneHours: hours(e.SUBMIT_KEEP_LONE_HOURS), keepMaxHours: hours(e.SUBMIT_KEEP_MAX_HOURS) }) : null;   // 72, 96
   return store;
 }
 

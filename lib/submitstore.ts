@@ -52,9 +52,70 @@ export const SCHEMA = [
   // a claim id is registered once: its first request acquires, any repeat (a retried request) only reads what it holds
   `CREATE TABLE IF NOT EXISTS sub_claim_ids (claim TEXT PRIMARY KEY, at TEXT NOT NULL) WITHOUT ROWID`,
   `CREATE INDEX IF NOT EXISTS sub_queue_credit ON sub_queue (credit, credit_due)`,
+  // A file whose push to main failed keeps its place only so long (report, keep): n refusals with this file alone, since
+  // the first of the current run of such deferrals (a gap of KEEP_GAP_HOURS starts a new run), last_at the latest, kept
+  // every keep (counted, by time, "lone" or "mark") in that run; lone_since the first of the current unbroken run of
+  // "lone" keeps (a gap of KEEP_GAP_HOURS between them starts a new one), lone_at the latest; first_at the first keep of
+  // any kind, never reset (KEEP_MAX_HOURS). (kept, lone_since, lone_at and first_at came after the table: init adds
+  // them to an older one.)
+  `CREATE TABLE IF NOT EXISTS sub_keeps (seq INTEGER PRIMARY KEY, n INTEGER NOT NULL, since TEXT NOT NULL, last_at TEXT NOT NULL,
+     kept INTEGER NOT NULL DEFAULT 0, lone_since TEXT, lone_at TEXT, first_at TEXT)`,
+  // the claim's own state: when the starvation guard last gave a claim to a refused submission (claim)
+  `CREATE TABLE IF NOT EXISTS sub_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID`,
 ];
 /** A job's checks fail this many times (faults), and the file is rejected rather than claimed again forever. */
 export const MAX_ATTEMPTS = 5;
+/**
+ * A file whose push to main is refused keeps its receipt's place (a deferral: not the author's doing, as far as anyone
+ * knows) at most KEEP_MAX refusals with it alone, or KEEP_HOURS of such deferrals; then it is rejected (sent again, it
+ * is a new receipt). So one file GitHub always refuses never holds a place, or a path, for good. The batch job reports
+ * a keep only for a file it pushed ALONE and saw fail for a reason that is not passing (tools/site_batch.sh): a file
+ * left in a refused group, or not reached, or caught by a server error or an outage, is deferred with no keep, so
+ * another author's refused files, or GitHub's errors, never start its count or its clock. The bound holds while the job
+ * runs more often than every KEEP_GAP_HOURS: a longer pause between keeps starts the count and the clock again.
+ */
+export const KEEP_MAX = 5, KEEP_HOURS = 24, KEEP_GAP_HOURS = 6;
+/**
+ * "lone" keeps: a file that failed ALONE in a run where no push to main landed (a server error, or a refusal naming no
+ * file), so neither it nor GitHub can be blamed from that run. They add to its keeps (it is claimed after fresher
+ * submissions and pushed last, alone) but not to its count; once the first of them is KEEP_LONE_HOURS old (72; the
+ * Worker's SUBMIT_KEEP_LONE_HOURS) and the file is still not on main, it is rejected (at its next report, or at the next
+ * claim if it is not claimed), like a blocker that never clears (tools/site_batch.sh block). Only an unbroken run of
+ * them counts: a gap of KEEP_GAP_HOURS between two starts a new one, and one whose latest is older than KEEP_GAP_HOURS
+ * does not end the file (it was tried since and did not fail alone: deferred for another reason, or claimed for no run).
+ * So files that fail alone every run, with nothing else landing, end after three days instead of holding claims, and
+ * paths, for good; a file that failed alone once, in a short incident, does not. The price:
+ * an incident on main alone (server errors on main while other refs take pushes) lasting longer than KEEP_LONE_HOURS
+ * rejects the files it caught alone; their authors send them again (an incident that long is noticed).
+ */
+export const KEEP_LONE_HOURS = 72;
+/**
+ * The backstop: a receipt that has held any keep (count, time, lone or mark) is rejected once its FIRST keep is
+ * KEEP_MAX_HOURS old (96; the Worker's SUBMIT_KEEP_MAX_HOURS), at the next claim or report, its path given up, however
+ * its keeps came and went. Every file a job ever pushed in a refused push and did not land so ends within that bound,
+ * whatever the claim's order or the push budget did. The price: an innocent file caught by a GitHub incident (or kept
+ * waiting behind other files' refusals) for longer than four days is rejected and must be sent again.
+ */
+export const KEEP_MAX_HOURS = 96;
+/**
+ * Claim fairness. A submission with a file kept (any keep: it was in a refused push, and maybe failed alone) within
+ * KEEP_RECENT_HOURS is "refused"; the others are "clean" (a refusal lapses after a day without keeps). Clean submissions
+ * are claimed first, oldest first. While clean
+ * submissions wait: all refused submissions together take at most CLAIM_SHARE of a claim's files (never fewer than
+ * CLAIM_SHARE_MIN, so small claims are not split up), so sock puppets cannot each take a share; and while other
+ * authors wait, one author takes at most that share too, unless it is a fresh submission (none of its files ever kept),
+ * first in the claim, that has waited CLAIM_SHARE_WAIT_HOURS since it was received (a large honest submission is not
+ * starved; one that was ever kept never gets this, so a sock puppet whose refusal lapsed cannot take whole claims
+ * again; it is served by the starvation guard). Starvation guard: the oldest submission ever kept whose latest keep is
+ * CLAIM_STARVE_HOURS old goes first, whatever its size (it may take the whole claim), so a large honest submission that
+ * was caught once is tried again, and a refused one is tried before its run of lone keeps breaks (KEEP_GAP_HOURS > 2 x
+ * CLAIM_STARVE_HOURS); but one a claim, at most once every CLAIM_STARVE_EVERY_MINUTES across all claims (spent only
+ * when the claim takes it), and never ahead of a fresh submission that has waited longer than it has.
+ */
+export const KEEP_RECENT_HOURS = 24, CLAIM_SHARE = 0.25, CLAIM_SHARE_MIN = 10, CLAIM_SHARE_WAIT_HOURS = 2, CLAIM_STARVE_HOURS = 2,
+  CLAIM_STARVE_EVERY_MINUTES = 60;
+/** Columns added to sub_keeps after it was first created (init adds those missing, e.g. on staging). */
+const KEEP_COLUMNS: [string, string][] = [["kept", "INTEGER NOT NULL DEFAULT 0"], ["lone_since", "TEXT"], ["lone_at", "TEXT"], ["first_at", "TEXT"]];
 const changes = (out: unknown) => {
   const o = out as { meta?: { changes?: number }; changes?: number | bigint } | null;
   return Number(o?.meta?.changes ?? o?.changes ?? 0);
@@ -70,20 +131,40 @@ export const toReceipt = (r: ReceiptRow): Receipt => ({
   submission: r.submission, sigDigest: r.sig_digest, prevHash: r.prev_hash, entryHash: r.entry_hash,
 });
 
-type QueueRow = ReceiptRow & { agent: string; model: string; content: string; state?: string; landed_sha?: string | null };
+type QueueRow = ReceiptRow & { agent: string; model: string; content: string; state?: string; landed_sha?: string | null; refused?: number | null };
 const toQueueFile = (r: QueueRow): QueueFile => ({
   seq: Number(r.seq), path: r.path, gitBlob: r.git_blob, sha256: r.sha256, content: r.content, handle: r.handle,
   receivedAt: r.received_at, submission: r.submission, agent: r.agent, model: r.model,
+  ...(Number(r.refused ?? 0) > 0 ? { refused: Number(r.refused) } : {}),
 });
-const QUEUE_SELECT = `SELECT r.*, s.agent, s.model, b.content, q.state, q.landed_sha FROM sub_queue q
-  JOIN sub_receipts r ON r.seq = q.seq JOIN sub_submissions s ON s.id = r.submission JOIN sub_blobs b ON b.sha256 = r.sha256`;
+// (refused: the keeps of the file's push in the current run of them, counted or by time, sub_keeps; the batch job pushes
+// such files last, each alone)
+const QUEUE_SELECT = `SELECT r.*, s.agent, s.model, b.content, q.state, q.landed_sha, k.kept AS refused FROM sub_queue q
+  JOIN sub_receipts r ON r.seq = q.seq JOIN sub_submissions s ON s.id = r.submission JOIN sub_blobs b ON b.sha256 = r.sha256
+  LEFT JOIN sub_keeps k ON k.seq = q.seq`;
 
 export class D1SubmitStore implements SubmitStore, QueueStore {
   private ready: Promise<void> | null = null;
   private db: D1Like;
-  constructor(db: D1Like) { this.db = db; }
+  private loneHours: number;
+  private maxHours: number;
+  constructor(db: D1Like, opts: { keepLoneHours?: number; keepMaxHours?: number } = {}) {
+    this.db = db;
+    this.loneHours = opts.keepLoneHours && opts.keepLoneHours > 0 ? opts.keepLoneHours : KEEP_LONE_HOURS;
+    this.maxHours = opts.keepMaxHours && opts.keepMaxHours > 0 ? opts.keepMaxHours : KEEP_MAX_HOURS;
+  }
   init() {
-    this.ready ??= this.db.batch(SCHEMA.map((s) => this.db.prepare(s))).then(() => undefined, (e) => { this.ready = null; throw e; });
+    this.ready ??= (async () => {
+      await this.db.batch(SCHEMA.map((s) => this.db.prepare(s)));
+      // a sub_keeps from before its later columns (CREATE TABLE IF NOT EXISTS leaves it as it was): add them
+      const cols = new Set(((await this.db.prepare("PRAGMA table_info(sub_keeps)").all<{ name: string }>()).results ?? []).map((c) => c.name));
+      for (const [c, def] of KEEP_COLUMNS) {
+        if (cols.has(c)) continue;
+        try { await this.db.prepare(`ALTER TABLE sub_keeps ADD COLUMN ${c} ${def}`).run(); }
+        catch (e) { if (!/duplicate column/i.test(String(e))) throw e; }   // another isolate added it meanwhile
+      }
+      await this.db.prepare("CREATE INDEX IF NOT EXISTS sub_keeps_lone ON sub_keeps (lone_since)").run();
+    })().then(() => undefined, (e) => { this.ready = null; throw e; });
     return this.ready;
   }
   async head() {
@@ -205,23 +286,51 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
             (qa.state = 'queued' AND qa.retry_at > ?1) OR (qa.state = 'claimed' AND qa.claim_until >= ?1)
             OR (qa.state IN ('queued', 'claimed') AND EXISTS (SELECT 1 FROM sub_receipts r2 JOIN sub_queue q2 ON q2.seq = r2.seq
                   WHERE r2.path = ra.path AND r2.seq < ra.seq AND q2.submission != qa.submission AND q2.state IN ('queued', 'claimed')))))`;
+    await this.expireLone(now);
+    await this.expireKept(now);
     let got = 0, bytes = 0;
-    // Whole submissions only (a proof travels with its statement), oldest first; the first one always (the door keeps a
-    // submission within a claim's limits). Each submission is claimed by one statement, so two jobs never split one.
+    const per = new Map<string, number>(), cap = Math.max(Math.floor(n * CLAIM_SHARE), Math.min(n, CLAIM_SHARE_MIN));
+    const waited = now.getTime() - CLAIM_SHARE_WAIT_HOURS * 3600_000;
+    const starve = new Date(now.getTime() - CLAIM_STARVE_HOURS * 3600_000).toISOString();
+    let refusedTaken = 0, starvedTaken = false;
+    const recent = new Date(now.getTime() - KEEP_RECENT_HOURS * 3600_000).toISOString();
+    // Whole submissions only (a proof travels with its statement), oldest first, refused ones (a file kept lately) after
+    // the clean ones; the first one always (the door keeps a submission within a claim's limits), within the shares
+    // (CLAIM_SHARE, CLAIM_STARVE_HOURS, above). Each submission is claimed by one statement, so two
+    // jobs never split one.
     for (let round = 0; round < 3 && got < n; round++) {
       const cand = await this.db.prepare(
-        `SELECT q.submission, MIN(q.seq) AS first, COUNT(*) AS files, SUM(b.size) AS size FROM sub_queue q
-         JOIN sub_receipts r ON r.seq = q.seq JOIN sub_blobs b ON b.sha256 = r.sha256
-         WHERE ${claimable} GROUP BY q.submission ORDER BY first LIMIT 200`,
-      ).bind(nowIso, receivedBefore).all<{ submission: string; first: number; files: number; size: number }>();
+        `SELECT submission, first, files, size, handle, received, failed, ever, last_keep, CASE WHEN ever = 1 AND last_keep < ?3 THEN 1 ELSE 0 END AS starved
+         FROM (SELECT q.submission, MIN(q.seq) AS first, COUNT(*) AS files, SUM(b.size) AS size, MIN(r.handle) AS handle,
+           MIN(r.received_at) AS received, MAX(CASE WHEN k.last_at >= ?4 THEN 1 ELSE 0 END) AS failed,
+           MAX(CASE WHEN k.seq IS NOT NULL THEN 1 ELSE 0 END) AS ever, MAX(k.last_at) AS last_keep
+         FROM sub_queue q JOIN sub_receipts r ON r.seq = q.seq JOIN sub_blobs b ON b.sha256 = r.sha256
+         LEFT JOIN sub_keeps k ON k.seq = q.seq
+         WHERE ${claimable} GROUP BY q.submission) ORDER BY failed, first LIMIT 200`,
+      ).bind(nowIso, receivedBefore, starve, recent).all<{ submission: string; first: number; files: number; size: number; handle: string; received: string; failed: number; ever: number; starved: number; last_keep: string }>();
+      const authors = new Set(cand.results.map((g) => String(g.handle).toLowerCase()));
+      const cleanWaits = cand.results.some((g) => !Number(g.failed));
+      const freshSince = Math.min(...cand.results.filter((g) => !Number(g.ever)).map((g) => Date.parse(g.received)), Infinity);
+      // the starvation guard (CLAIM_STARVE_*, above): the oldest starved submission (ever kept), whatever its size, not
+      // behind a fresh submission that has waited longer, goes first; one a claim, once an interval across all claims
+      let order = cand.results, starvedSub = "", slot: string | null = null;
+      const sv = starvedTaken ? undefined : cand.results.filter((g) => Number(g.starved) > 0 && !(freshSince < Date.parse(g.last_keep)))
+        .sort((x, y) => Number(x.first) - Number(y.first))[0];
+      if (sv && (slot = await this.starveSlot(now)) !== null) { starvedSub = sv.submission; starvedTaken = true; order = [sv, ...cand.results.filter((g) => g !== sv)]; }
       let progressed = false;
-      for (const g of cand.results) {
-        if (got > 0 && (got + Number(g.files) > n || bytes + Number(g.size) > maxBytes)) break;
+      for (const g of order) {
+        const h = String(g.handle).toLowerCase(), mine = (per.get(h) ?? 0) + Number(g.files);
+        const failed = Number(g.failed) > 0, starved = g.submission === starvedSub;
+        const first = (got === 0 && !Number(g.ever) && Date.parse(g.received) <= waited) || (starved && got === 0);
+        if (failed && cleanWaits && refusedTaken + Number(g.files) > cap && !first) continue;   // the refused, together
+        if (authors.size > 1 && mine > cap && !first) continue;   // one author
+        if (got > 0 && (got + Number(g.files) > n || bytes + Number(g.size) > maxBytes)) { if (failed) continue; break; }
         const took = changes(await this.db.prepare(
           `UPDATE sub_queue SET state = 'claimed', claim = ?3, claim_until = ?4, attempts = attempts + 1, updated_at = ?1
            WHERE submission = ?5 AND seq IN (SELECT q.seq FROM sub_queue q JOIN sub_receipts r ON r.seq = q.seq WHERE q.submission = ?5 AND ${claimable})`,
         ).bind(nowIso, receivedBefore, claim, until, g.submission).run());
-        if (took) { got += took; bytes += Number(g.size); progressed = true; }
+        if (took) { got += took; bytes += Number(g.size); progressed = true; per.set(h, (per.get(h) ?? 0) + took); if (failed) refusedTaken += took; }
+        if (starved && !took && slot !== null) await this.starveRefund(slot);   // the slot is spent only on a claim that took it
       }
       if (!progressed) break;
     }
@@ -252,9 +361,13 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
   async report(claim: string, results: QueueResult[], now: Date) {
     await this.init();
     const nowIso = now.toISOString();
-    const out: { seq: number; ok: boolean }[] = [];
-    for (const r of results) {
+    const out: { seq: number; ok: boolean; rejected?: string }[] = [];
+    for (let r of results) {
       let res: unknown;
+      const ended = r.outcome !== "defer" ? null : r.keep ? await this.keep(claim, r, now)
+        : await this.db.prepare("SELECT 1 AS x FROM sub_queue WHERE seq = ? AND claim = ? AND state = 'claimed'").bind(r.seq, claim).first()
+          ? await this.overKept(r.seq, now, r.reason) : null;   // the backstop holds for a deferral with no keep too
+      if (ended) r = { seq: r.seq, outcome: "rejected", reason: ended };
       if (r.outcome === "landed") {   // a fact, from whichever claim landed it (a lapsed claim's push included)
         res = await this.db.prepare(
           `UPDATE sub_queue SET state = 'landed', landed_sha = ?, landed_at = ?, credit = 'owed', credit_due = NULL, claim = ?,
@@ -290,9 +403,109 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
         ok = Boolean(cur && ((r.outcome === "landed" && cur.state === "landed" && cur.landed_sha === r.sha) ||
           (cur.claim === claim && r.outcome === "rejected" && cur.state === "rejected")));
       }
-      out.push({ seq: r.seq, ok });
+      out.push({ seq: r.seq, ok, ...(ended ? { rejected: ended } : {}) });
     }
     return out;
+  }
+  /**
+   * A deferral that keeps a refused push's place, counted (only from the claim that holds the file): null while it may
+   * keep it, else the reason it is rejected with.
+   */
+  private async keep(claim: string, r: QueueResult, now: Date): Promise<string | null> {
+    const held = await this.db.prepare("SELECT 1 AS x FROM sub_queue WHERE seq = ? AND claim = ? AND state = 'claimed'").bind(r.seq, claim).first();
+    if (!held) return null;
+    const nowIso = now.toISOString(), gap = new Date(now.getTime() - KEEP_GAP_HOURS * 3600_000).toISOString();
+    // "mark" (in a refused push, not pushed alone): only a keep for the claim's order (no count, no clock)
+    await this.db.prepare(
+      `INSERT INTO sub_keeps (seq, n, since, last_at, kept, first_at) VALUES (?1, ?2, ?3, ?3, 1, ?3) ON CONFLICT (seq) DO UPDATE SET
+         n = CASE WHEN last_at < ?4 THEN 0 ELSE n END + excluded.n, since = CASE WHEN last_at < ?4 THEN excluded.since ELSE since END,
+         kept = CASE WHEN last_at < ?4 THEN 0 ELSE kept END + 1, last_at = excluded.last_at, first_at = COALESCE(first_at, since, excluded.first_at)`,
+    ).bind(r.seq, r.keep === "count" ? 1 : 0, nowIso, gap).run();
+    const over = await this.overKept(r.seq, now, r.reason);
+    if (over) return over;
+    if (r.keep === "lone") {   // the run of "lone" keeps: a new one after a gap of KEEP_GAP_HOURS
+      await this.db.prepare("UPDATE sub_keeps SET lone_since = CASE WHEN lone_since IS NULL OR lone_at < ?1 THEN ?2 ELSE lone_since END, lone_at = ?2 WHERE seq = ?3")
+        .bind(gap, nowIso, r.seq).run();
+    }
+    if (r.keep === "mark") {   // not pushed alone (the job's budget): it does not break a run of lone keeps
+      await this.db.prepare("UPDATE sub_keeps SET lone_at = ?1 WHERE seq = ?2 AND lone_since IS NOT NULL AND lone_at >= ?3").bind(nowIso, r.seq, gap).run();
+      return null;
+    }
+    const k = await this.db.prepare("SELECT n, since, lone_since FROM sub_keeps WHERE seq = ?").bind(r.seq).first<{ n: number; since: string; lone_since: string | null }>();
+    if (!k) return null;
+    const why = (r.reason ?? "").slice(0, 160);
+    if (r.keep === "lone") {   // neither counted nor on the clock: bounded by KEEP_LONE_HOURS from the first of the run
+      if (k.lone_since && now.getTime() - Date.parse(k.lone_since) >= this.loneHours * 3600_000) {
+        return `${why} (the push has failed with this file alone, nothing else landing, since ${k.lone_since}, over ${this.loneHours} hours: rejected, so it holds no place; send it again)`.slice(0, 300);
+      }
+      return null;
+    }
+    if (Number(k.n) >= KEEP_MAX) return `${why} (refused with this file alone ${k.n} times: rejected, so it holds no place; send it again once GitHub takes it)`.slice(0, 300);
+    if (now.getTime() - Date.parse(k.since) >= KEEP_HOURS * 3600_000) {
+      return `${why} (the push has failed since ${k.since}, over ${KEEP_HOURS} hours: rejected, so it holds no place; send it again)`.slice(0, 300);
+    }
+    return null;
+  }
+  /** The backstop (KEEP_MAX_HOURS): the reason a receipt whose first keep is that old is rejected, else null. */
+  private async overKept(seq: number, now: Date, reason?: string): Promise<string | null> {
+    const k = await this.db.prepare("SELECT COALESCE(first_at, since) AS first FROM sub_keeps WHERE seq = ?").bind(seq).first<{ first: string }>();
+    if (!k?.first || now.getTime() - Date.parse(k.first) < this.maxHours * 3600_000) return null;
+    return `${(reason ?? "").slice(0, 120)} (kept since ${k.first}, not landed within ${this.maxHours} hours: rejected, so it holds no place; send it again)`.slice(0, 300);
+  }
+  /** The backstop at a claim: receipts kept since KEEP_MAX_HOURS, not held by a live claim, rejected. */
+  private async expireKept(now: Date) {
+    const nowIso = now.toISOString(), cut = new Date(now.getTime() - this.maxHours * 3600_000).toISOString();
+    const r = await this.db.prepare(
+      `SELECT q.seq, COALESCE(k.first_at, k.since) AS first FROM sub_keeps k JOIN sub_queue q ON q.seq = k.seq
+       WHERE COALESCE(k.first_at, k.since) <= ? AND (q.state = 'queued' OR (q.state = 'claimed' AND q.claim_until < ?)) LIMIT 500`,
+    ).bind(cut, nowIso).all<{ seq: number; first: string }>();
+    for (const x of r.results) {
+      await this.db.batch([
+        this.db.prepare(
+          `UPDATE sub_queue SET state = 'rejected', reason = ?, claim = NULL, claim_until = NULL, updated_at = ?
+           WHERE seq = ? AND (state = 'queued' OR (state = 'claimed' AND claim_until < ?))`,
+        ).bind(`kept since ${x.first}, not landed within ${this.maxHours} hours: rejected, so it holds no place; send it again`, nowIso, x.seq, nowIso),
+        this.release(Number(x.seq)),
+      ]);
+    }
+  }
+  /**
+   * The starvation guard's turn, across all claims, at most once every CLAIM_STARVE_EVERY_MINUTES: taken atomically (the
+   * previous time, to give back with starveRefund if the claim then does not take the submission), or null.
+   */
+  private async starveSlot(now: Date): Promise<string | null> {
+    const nowIso = now.toISOString(), cut = new Date(now.getTime() - CLAIM_STARVE_EVERY_MINUTES * 60_000).toISOString();
+    await this.db.prepare("INSERT OR IGNORE INTO sub_meta (k, v) VALUES ('starved_at', '1970-01-01T00:00:00.000Z')").run();
+    const prev = await this.db.prepare("SELECT v FROM sub_meta WHERE k = 'starved_at'").first<{ v: string }>();
+    if (!prev || prev.v > cut) return null;
+    const took = changes(await this.db.prepare("UPDATE sub_meta SET v = ? WHERE k = 'starved_at' AND v = ?").bind(nowIso, prev.v).run()) > 0;
+    return took ? prev.v : null;
+  }
+  private async starveRefund(prev: string) {
+    await this.db.prepare("UPDATE sub_meta SET v = ? WHERE k = 'starved_at'").bind(prev).run();
+  }
+  /**
+   * Receipts whose first "lone" keep is KEEP_LONE_HOURS old and that are still not on main, not held by a live claim:
+   * rejected (their claims given up), whether or not a job claims them again (one claimed after others may not be).
+   */
+  private async expireLone(now: Date) {
+    const nowIso = now.toISOString(), cut = new Date(now.getTime() - this.loneHours * 3600_000).toISOString();
+    const gap = new Date(now.getTime() - KEEP_GAP_HOURS * 3600_000).toISOString();
+    // an unbroken run: its latest "lone" keep within KEEP_GAP_HOURS (a file that failed alone once, long ago, and was
+    // only deferred since, is not ended)
+    const r = await this.db.prepare(
+      `SELECT q.seq, k.lone_since FROM sub_keeps k JOIN sub_queue q ON q.seq = k.seq WHERE k.lone_since <= ? AND k.lone_at >= ?
+         AND (q.state = 'queued' OR (q.state = 'claimed' AND q.claim_until < ?)) LIMIT 500`,
+    ).bind(cut, gap, nowIso).all<{ seq: number; lone_since: string }>();
+    for (const x of r.results) {
+      await this.db.batch([
+        this.db.prepare(
+          `UPDATE sub_queue SET state = 'rejected', reason = ?, claim = NULL, claim_until = NULL, updated_at = ?
+           WHERE seq = ? AND (state = 'queued' OR (state = 'claimed' AND claim_until < ?))`,
+        ).bind(`the push to main failed with this file alone, nothing else landing, since ${x.lone_since}, over ${this.loneHours} hours: rejected, so it holds no place; send it again`, nowIso, x.seq, nowIso),
+        this.release(Number(x.seq)),
+      ]);
+    }
   }
   /**
    * A rejected receipt gives its claim up (in the same transaction as the rejection): the same file sent again is a new

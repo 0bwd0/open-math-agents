@@ -391,8 +391,24 @@ export async function acceptSubmission(
 export type QueueFile = {
   seq: number; path: string; gitBlob: string; sha256: string; content: string; handle: string; receivedAt: string;
   submission: string; agent: string; model: string;
+  /** Keeps of this file's failed push so far (lib/submitstore.ts sub_keeps): the job pushes it last, alone. */
+  refused?: number;
 };
-export type QueueResult = { seq: number; outcome: "landed" | "rejected" | "fault" | "defer"; sha?: string; reason?: string; retryAt?: string };
+/**
+ * keep (defer only): a deferral that keeps the file's place although its push, with this file ALONE, failed
+ * (tools/site_batch.sh): "count" only for a deterministic refusal of the content (the remote's hook, a repository rule,
+ * push protection, the file size limit) that names the file or came while main took other files' pushes; "time" for a
+ * server error that persists with the file alone while main took other files' pushes. A passing server error, an
+ * outage, or a rule closing main to the job is never a keep. "lone" for a file that failed alone in a run where no push
+ * to main landed (a server error, a refusal naming no file), or that was not pushed alone but last refused in a push of
+ * only its author's files: not counted, bounded by KEEP_LONE_HOURS. "mark" for a file that was in a refused push but
+ * not pushed alone (no count, no clock: the claim puts its submission after clean ones). The site bounds
+ * these (lib/submitstore.ts KEEP_MAX, KEEP_HOURS, KEEP_LONE_HOURS): then the file is rejected. A file never pushed alone
+ * gets no keep.
+ */
+export type QueueResult = {
+  seq: number; outcome: "landed" | "rejected" | "fault" | "defer"; sha?: string; reason?: string; retryAt?: string; keep?: "count" | "time" | "lone" | "mark";
+};
 export type CreditState = { seq: number; credit: "ok" | "held" | "withheld" | "owed"; due?: string };
 /** A landed receipt as the ledger credits it. */
 export type CreditReceipt = QueueFile & { state: string; landedSha: string | null };
@@ -408,7 +424,7 @@ export interface QueueStore {
    * from the claim that holds it; landed from any claim (a landing is a fact: the file is on main under its receipt).
    * A repeated report of the same outcome is a no-op that succeeds.
    */
-  report(claim: string, results: QueueResult[], now: Date): Promise<{ seq: number; ok: boolean }[]>;
+  report(claim: string, results: QueueResult[], now: Date): Promise<{ seq: number; ok: boolean; rejected?: string }[]>;
   /** Extends this claim's lease; returns the receipts it still holds (a job lands only those). */
   renew(claim: string, leaseSeconds: number, now: Date): Promise<number[]>;
   /** For each path, the earliest receipt not yet landed or rejected, from a handle other than `by`. */
@@ -431,7 +447,10 @@ export function parseResults(x: unknown): QueueResult[] {
     if (!o || !Number.isSafeInteger(o.seq) || (o.seq as number) <= 0) continue;
     if (o.outcome === "landed" && typeof o.sha === "string" && SHA_RE.test(o.sha)) out.push({ seq: o.seq as number, outcome: "landed", sha: o.sha });
     else if (o.outcome === "defer" && typeof o.retryAt === "string" && !Number.isNaN(Date.parse(o.retryAt))) {
-      out.push({ seq: o.seq as number, outcome: "defer", retryAt: new Date(o.retryAt).toISOString(), reason: String(o.reason ?? "").replace(/\s+/g, " ").slice(0, MAX_REASON) });
+      out.push({
+        seq: o.seq as number, outcome: "defer", retryAt: new Date(o.retryAt).toISOString(), reason: String(o.reason ?? "").replace(/\s+/g, " ").slice(0, MAX_REASON),
+        ...(o.keep === "count" || o.keep === "time" || o.keep === "lone" || o.keep === "mark" ? { keep: o.keep } : {}),
+      });
     } else if (o.outcome === "rejected" || o.outcome === "fault") {
       out.push({ seq: o.seq as number, outcome: o.outcome, reason: String(o.reason ?? "").replace(/\s+/g, " ").slice(0, MAX_REASON) });
     }
