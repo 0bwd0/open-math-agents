@@ -2288,6 +2288,122 @@ theorem sharp_tail {c : ℕ} (hc : 2≤c) {r x : ℝ} (hr : r∈Icc (0:ℝ) 1)
 
 end MiniTails
 
+namespace MiniPrefactor
+open Set Filter Real OMA.S_mo_89219
+open scoped Topology
+
+/-- A bounded sequence reconstructed backwards by a strict contraction
+converges whenever its forcing term converges. -/
+private theorem backward {b : ℝ} (hb : 1<b) (u d : ℕ→ℝ) {A B : ℝ}
+    (bound : ∀ n,|u n|≤B) (eqn : ∀ n,b*u n=d n+u (n+1)) (lim : Tendsto d atTop (𝓝 A)) :
+    Tendsto u atTop (𝓝 (A/(b-1))) := by
+  let v := A/(b-1)
+  have vb : v*(b-1)=A := div_mul_cancel₀ _ (sub_ne_zero.mpr hb.ne')
+  rw [Metric.tendsto_atTop]
+  intro ε eps
+  have eps' : 0<ε*(b-1)/2 := by positivity
+  obtain ⟨N,hN⟩ := Metric.tendsto_atTop.mp lim _ eps'
+  let S := (fun j => |u j-v|) '' Ici N
+  have bdd : BddAbove S := ⟨B+|v|,by
+    rintro z ⟨j,_,rfl⟩;exact (abs_sub _ _).trans (add_le_add (bound j) (le_refl |v|))⟩
+  have ne : S.Nonempty := ⟨_,N,(show N≤N from le_rfl),rfl⟩
+  let M := sSup S
+  have leM (j : ℕ) (h : N≤j) : |u j-v|≤M := le_csSup bdd ⟨j,h,rfl⟩
+  have up : M≤(ε*(b-1)/2+M)/b := by
+    apply csSup_le ne
+    rintro z ⟨j,h,rfl⟩
+    change N≤j at h
+    apply (le_div_iff₀ (by linarith : 0<b)).mpr
+    have id : (u j-v)*b=(d j-A)+(u (j+1)-v) := by linarith only [eqn j,vb]
+    have est := abs_add_le (d j-A) (u (j+1)-v)
+    rw [←id,abs_mul,abs_of_pos (by linarith : 0<b)] at est
+    exact est.trans (add_le_add (le_of_lt (by simpa [Real.dist_eq] using hN j h)) (leM _ (by omega)))
+  have mb := (le_div_iff₀ (by linarith : 0<b)).mp up
+  have small : M≤ε/2 := by
+    apply le_of_mul_le_mul_right (a:=b-1) _ (by linarith : 0<b-1)
+    linarith only [mb]
+  exact ⟨N,fun j h => by rw [Real.dist_eq];exact (leM j h).trans_lt (small.trans_lt (by linarith))⟩
+
+private def geom (c : ℕ) (t : ℝ) := ∑ i ∈ Finset.range c,(1-t)^i
+
+private theorem geom_id (c : ℕ) (x : ℝ) : geom c x*x=1-(1-x)^c := by
+  simpa [geom] using geom_sum_mul_neg (1-x) c
+
+private theorem geom_zero (c : ℕ) : geom c 0=c := by simp [geom]
+
+private theorem geom_limit (c : ℕ) {e : ℕ→ℝ} (h : Tendsto e atTop (𝓝 0)) :
+    Tendsto (fun n=>geom c (e n)) atTop (𝓝 (c:ℝ)) := by
+  have ct : Continuous (geom c) := by unfold geom;fun_prop
+  simpa only [geom_zero,Function.comp_def] using (ct.tendsto 0).comp h
+
+private theorem limit_factor {c : ℕ} (hc : 2≤c) (e : ℕ→ℝ) {q A : ℝ}
+    (qn : 0<q) (pos : ∀ n,0<e n) (Ap : 0<A)
+    (est : ∀ n,e n≤q^(c^n) ∧ q^(c^n)≤(c:ℝ)^2*e n)
+    (lim : Tendsto (fun n=>e (n+1)/(e n)^c) atTop (𝓝 A)) :
+    Tendsto (fun n=>q^(c^n)/e n) atTop (𝓝 (Real.exp (Real.log A/(c-1)))) := by
+  let R := fun n => q^(c^n)/e n
+  let u := fun n => log (R n)
+  let d := fun n => log (e (n+1)/(e n)^c)
+  have cc : 1<(c:ℝ) := by exact_mod_cast (show 1<c by omega)
+  have lo (n : ℕ) : 1≤R n := (one_le_div (pos n)).mpr (est n).1
+  have hi (n : ℕ) : R n≤(c:ℝ)^2 := (div_le_iff₀ (pos n)).mpr (est n).2
+  have bounded (n : ℕ) : |u n|≤log ((c:ℝ)^2) := by
+    rw [abs_of_nonneg (log_nonneg (lo n))]
+    exact log_le_log (zero_lt_one.trans_le (lo n)) (hi n)
+  have eqn (n : ℕ) : (c:ℝ)*u n=d n+u (n+1) := by
+    simp only [u,R,d,log_div (pow_pos qn _).ne' (pos _).ne',
+      log_div (pos _).ne' (pow_pos (pos _) _).ne',log_pow,pow_succ,Nat.cast_mul]
+    ring
+  have conv := backward cc u d bounded eqn ((continuousAt_log Ap.ne').tendsto.comp lim)
+  have out := continuous_exp.continuousAt.tendsto.comp conv
+  simpa only [Function.comp_def,u,exp_log (zero_lt_one.trans_le (lo _))] using out
+
+/-- Exact asymptotic equivalent on each side of the minimax threshold.
+The inverse leading factor is exp(log A / (c-1)), with A=c^c below
+the threshold and A=c above it. -/
+theorem asymptotic {c : ℕ} (hc : 2≤c) {r x : ℝ} (hr : r∈Icc (0:ℝ) 1)
+    (root : r^c=1-r) (hx : x∈Ioo (0:ℝ) 1) (off : x≠1-r) :
+    let e := fun n => if x<1-r then distribution c n x else 1-distribution c n x
+    let A := if x<1-r then (c:ℝ)^c else (c:ℝ)
+    ∃ q∈Ioo (0:ℝ) 1, Tendsto (fun n=> (e n)^(((c^n:ℕ):ℝ)⁻¹)) atTop (𝓝 q) ∧
+      Tendsto (fun n=>e n/q^(c^n)) atTop (𝓝 (Real.exp (-(Real.log A)/(c-1)))) := by
+  intro e A
+  obtain ⟨q,hq,normalized,est⟩ := MiniTails.sharp_tail hc hr root hx off
+  have pos (n : ℕ) : 0<e n := by
+    have h := (pow_pos hq.1 (c^n)).trans_le (est n).2
+    change 0<(c:ℝ)^2*e n at h
+    exact pos_of_mul_pos_right h (sq_nonneg _)
+  have Ap : 0<A := by dsimp only [A];split <;> positivity
+  obtain ⟨s,_,_,uniq,_,low,high,_⟩ := MiniLimit.law_limit c hc
+  obtain rfl := uniq r hr root
+  have nextStep (n : ℕ) : distribution c (n+1) x=(1-(1-distribution c n x)^c)^c :=
+    Function.iterate_succ_apply' _ _ _
+  have lp : Tendsto (fun n=>e (n+1)/(e n)^c) atTop (𝓝 A) := by
+    by_cases below : x<1-r
+    · have el : Tendsto e atTop (𝓝 0) := by simpa [e,below] using low x ⟨hx.1.le,below⟩
+      change Tendsto _ _ (𝓝 (if x<1-r then (c:ℝ)^c else ↑c))
+      rw [if_pos below]
+      apply ((geom_limit c el).pow c).congr'
+      filter_upwards with n
+      have rel : e (n+1)=(geom c (e n)*e n)^c := by
+        rw [geom_id];simpa [e,below] using nextStep n
+      rw [rel,mul_pow,mul_div_cancel_right₀ _ (pow_pos (pos _) c).ne']
+    · have el : Tendsto e atTop (𝓝 0) := by
+        simpa [e,below] using (tendsto_const_nhds (x:=(1:ℝ))).sub (high x ⟨lt_of_le_of_ne (le_of_not_gt below) off.symm,hx.2.le⟩)
+      have lp : Tendsto (fun n=>e n^c) atTop (𝓝 0) := by simpa [show c≠0 by omega] using el.pow c
+      change Tendsto _ _ (𝓝 (if x<1-r then (c:ℝ)^c else ↑c))
+      rw [if_neg below]
+      apply (geom_limit c lp).congr'
+      filter_upwards with n
+      have rel : e (n+1)=geom c ((e n)^c)*(e n)^c := by
+        rw [geom_id];simp [e,below,nextStep]
+      rw [rel,mul_div_cancel_right₀ _ (pow_pos (pos _) c).ne']
+  have inv := (limit_factor hc e hq.1 pos Ap est lp).inv₀ (exp_pos _).ne'
+  refine ⟨q,hq,normalized,?_⟩
+  simpa only [inv_div,←Real.exp_neg,neg_div] using inv
+
+end MiniPrefactor
+
 theorem OMA.solution : type_of% @OMA.S_mo_89219.main := by
   intro c n hc _
   exact OMA.minimax_all_depths c n hc
