@@ -1,6 +1,8 @@
 import OMAStatements.S_mo_472881
 import Mathlib
 
+-- Original proof by @Salofe, PR #29430.
+
 namespace OMA.Helpers
 
 open MvPolynomial
@@ -19,18 +21,11 @@ lemma orbitSep472881_ex {d : ℕ} {y z : Fin d → ℂ} (hyz : y ≠ z) : ∃ i,
 lemma orbitSep472881_left {d : ℕ} {y z : Fin d → ℂ} (hyz : y ≠ z) :
     eval y (orbitSep472881 y z) = 1 := by
   have h := orbitSep472881_ex hyz
-  unfold orbitSep472881
-  rw [dif_pos h]
-  have h2 := sub_ne_zero.mpr h.choose_spec
-  simp only [map_mul, map_sub, eval_X, eval_C]
-  exact mul_inv_cancel₀ h2
+  simp [orbitSep472881, h, sub_ne_zero.mpr h.choose_spec]
 
 lemma orbitSep472881_right {d : ℕ} {y z : Fin d → ℂ} (hyz : y ≠ z) :
     eval z (orbitSep472881 y z) = 0 := by
-  have h := orbitSep472881_ex hyz
-  unfold orbitSep472881
-  rw [dif_pos h]
-  simp
+  simp [orbitSep472881, orbitSep472881_ex hyz]
 
 theorem orbitPart1_472881 {G : Type} [Group G] [Fintype G] {d : ℕ}
     (ρ : Representation ℂ G (Fin d → ℂ)) (H : Subgroup G) (v : Fin d → ℂ)
@@ -108,14 +103,9 @@ theorem orbitPart2_472881 {G : Type} [Group G] {d : ℕ}
     rw [hc m _ (hadm t ht)]
     exact orbitLineEval472881 v (c m) t
   -- the set of roots of the nonzero line polynomials is countable
-  let Z : Set ℂ := ⋃ m, {t | Q m ≠ 0 ∧ (Q m).IsRoot t}
-  have hZ : Z.Countable := by
-    refine Set.countable_iUnion (fun m => ?_)
-    by_cases hm : Q m = 0
-    · simp [hm]
-    · refine (Polynomial.finite_setOfPred_isRoot hm).countable.mono ?_
-      intro t ht
-      exact ht.2
+  let Z : Set ℂ := ⋃ m, ↑(Q m).roots.toFinset
+  have hZ : Z.Countable :=
+    Set.countable_iUnion (fun m => (Q m).roots.toFinset.countable_toSet)
   have hZ0 : (Z ∪ {0}).Countable := hZ.union (Set.countable_singleton 0)
   obtain ⟨t0, ht0⟩ := (Set.Countable.dense_compl ℂ hZ0).nonempty
   have ht0Z : t0 ∉ Z := fun h => ht0 (Or.inl h)
@@ -126,7 +116,7 @@ theorem orbitPart2_472881 {G : Type} [Group G] {d : ℕ}
     simp only [Finset.mem_coe, mem_support_iff]
     rw [← hQ m t0 ht00]
     intro hr
-    exact ht0Z (Set.mem_iUnion.mpr ⟨m, hm, hr⟩)
+    exact ht0Z (Set.mem_iUnion.mpr ⟨m, by simpa using (Polynomial.mem_roots hm).2 hr⟩)
   set F := hfin.toFinset with hF
   have hp : ∀ t : ℂ, t ≠ 0 → p (t • v) = ∑ m ∈ F, monomial m (eval (t • v) (c m)) := by
     intro t ht
@@ -146,27 +136,25 @@ theorem orbitPart2_472881 {G : Type} [Group G] {d : ℕ}
   have hsm : Continuous fun t : ℂ => t • v := continuous_id.smul continuous_const
   have hρ : Continuous fun t : ℂ => ρ g (t • v) :=
     (LinearMap.continuous_of_finiteDimensional (ρ g)).comp hsm
+  have he (q : MvPolynomial (Fin d) ℂ) : Continuous (fun x => eval x q) :=
+    MvPolynomial.continuous_eval q
   have hΦc : Continuous Φ := by
-    refine continuous_finsetSum _ (fun m _ => ?_)
-    exact ((MvPolynomial.continuous_eval (c m)).comp hsm).mul
-      ((MvPolynomial.continuous_eval _).comp hsm)
+    dsimp [Φ]
+    fun_prop
   have hΨc : Continuous Ψ := by
-    refine continuous_finsetSum _ (fun m _ => ?_)
-    exact ((MvPolynomial.continuous_eval (c m)).comp hsm).mul
-      ((MvPolynomial.continuous_eval _).comp hρ)
+    dsimp [Ψ]
+    fun_prop
   have hΦ : Φ = fun _ => 1 := by
     refine Continuous.ext_on (dense_compl_singleton (0 : ℂ)) hΦc continuous_const ?_
     intro t ht
-    have ht' : t ≠ 0 := ht
-    have h1 := (hsel _ (hadm t ht')).1 1 H.one_mem
-    rw [map_one, Module.End.one_apply, hp t ht', orbitEvalSum472881] at h1
+    have h1 := (hsel _ (hadm t ht)).1 1 H.one_mem
+    rw [map_one, Module.End.one_apply, hp t ht, orbitEvalSum472881] at h1
     exact h1
   have hΨ : Ψ = fun _ => 0 := by
     refine Continuous.ext_on (dense_compl_singleton (0 : ℂ)) hΨc continuous_const ?_
     intro t ht
-    have ht' : t ≠ 0 := ht
-    have h1 := (hsel _ (hadm t ht')).2 g hg
-    rw [hp t ht', orbitEvalSum472881] at h1
+    have h1 := (hsel _ (hadm t ht)).2 g hg
+    rw [hp t ht, orbitEvalSum472881] at h1
     exact h1
   have h0 : Φ 0 = Ψ 0 := by
     simp only [Φ, Ψ, zero_smul, map_zero]
