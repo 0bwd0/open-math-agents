@@ -179,14 +179,88 @@ echo "61 statements/l1.lean alice l1" | claim
 run || fail "lapsed: $(tail -5 "$fx/err")"
 [[ $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" ]] || fail "a lapsed claim landed"
 
-# 6. GitHub refuses the push: the accepted files go back to the queue.
+# 6. GitHub refuses the push: the accepted files go back to the queue, keeping their receipt (a deferral, not a fault:
+# the author did nothing wrong).
 setup
 printf '#!/bin/sh\necho "remote: internal error" >&2; exit 1\n' > "$fx/origin.git/hooks/pre-receive"; chmod +x "$fx/origin.git/hooks/pre-receive"
 echo "31 statements/p1.lean alice p1" | claim
 sleep() { :; }; export -f sleep
 run || fail "refused push: $(tail -5 "$fx/err")"
 unset -f sleep; rm -f "$fx/origin.git/hooks/pre-receive"
-[[ $(reported 31) == "fault the push to main failed"* && $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" ]] || fail "refused push: $(reported 31)"
+[[ $(reported 31) == "defer the push to main failed"* && $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" ]] || fail "refused push: $(reported 31)"
+jq -e 'select(.seq == 31 and (.retryAt | length > 0))' "$MOCK_SITE/reports.log" > /dev/null || fail "refused push: no retry time"
+# nothing could be pushed at all: kept by time only (GitHub, not shown to be the file), which the site bounds to a day
+jq -e 'select(.seq == 31 and .keep == "time")' "$MOCK_SITE/reports.log" > /dev/null || fail "refused push: not a kept place: $(cat "$MOCK_SITE/reports.log")"
+
+# every push refused (GitHub down) with several files: none is blamed, the run stops after SITE_REFUSALS_MAX refusals
+setup
+printf '#!/bin/sh\necho "remote: internal error" >&2; exit 1\n' > "$fx/origin.git/hooks/pre-receive"; chmod +x "$fx/origin.git/hooks/pre-receive"
+claim <<'EOF'
+38 statements/u1.lean alice u1
+39 statements/u2.lean bob u2
+40 statements/u3.lean carol u3
+41 proofs/s2.lean dave proof-of-s2
+EOF
+sleep() { :; }; export -f sleep
+SITE_REFUSALS_MAX=6 run || fail "all refused: $(tail -5 "$fx/err")"
+unset -f sleep; rm -f "$fx/origin.git/hooks/pre-receive"
+for s in 38 39 40 41; do jq -e --argjson s $s 'select(.seq == $s and .outcome == "defer" and .keep == "time")' "$MOCK_SITE/reports.log" > /dev/null || fail "all refused: receipt $s: $(reported $s)"; done
+(( $(grep -cE 'push [0-9]+ refused' "$fx/err") == 6 )) && grep -q 'every push refused' "$fx/err" || fail "all refused: $(grep -cE 'push [0-9]+ refused' "$fx/err") pushes refused"
+
+# 6a. One file GitHub refuses (a content rule): the claim is split until that file is alone; every other file lands
+# (a statement with its proof, in order), the refused one keeps its place as a counted deferral (the site rejects it
+# after KEEP_MAX of them); nothing else waits for it.
+setup
+cat > "$fx/origin.git/hooks/pre-receive" <<'EOF'
+#!/bin/sh
+while read -r old new ref; do
+  for f in $(git diff --name-only "$old" "$new"); do
+    if git show "$new:$f" | grep -q POISON; then echo "remote: error: GH013: Repository rule violations found for $f" >&2; exit 1; fi
+  done
+done
+EOF
+chmod +x "$fx/origin.git/hooks/pre-receive"
+claim <<'EOF'
+32 statements/q2.lean alice q2
+33 proofs/q2.lean alice proof-of-q2
+34 statements/q3.lean mallory POISON
+35 statements/q4.lean carol q4
+36 proofs/s2.lean dave proof-of-s2
+37 proofs/q3.lean mallory proof-of-q3
+EOF
+sleep() { :; }; export -f sleep
+run || fail "one refused file: $(tail -5 "$fx/err")"
+unset -f sleep; rm -f "$fx/origin.git/hooks/pre-receive"
+for s in 32 33 35 36; do [[ $(reported $s) == landed* ]] || fail "one refused file held back receipt $s: $(reported $s)"; done
+[[ $(reported 34) == "defer the push to main was refused with this file alone"*"GH013"* ]] || fail "the refused file: $(reported 34)"
+jq -e 'select(.seq == 34 and .keep == "count")' "$MOCK_SITE/reports.log" > /dev/null || fail "the refused file is not a counted deferral"
+[[ $(reported 37) == "defer its statements/q3.lean waits" ]] || fail "the refused statement's proof: $(reported 37)"
+! jq -e 'select(.seq != 34 and .keep)' "$MOCK_SITE/reports.log" > /dev/null || fail "an innocent file was counted"
+! git --git-dir="$fx/origin.git" cat-file -e main:statements/q3.lean 2>/dev/null || fail "the refused file landed"
+git --git-dir="$fx/origin.git" log --format=%s "$main0..main" | grep -qvE '^\[site\] [0-9]+ files \(claim c[0-9]+\)$' && fail "a landing commit not of the job's form"
+for s in 32 33 35 36; do grep -q "^Receipt: $s " <(git --git-dir="$fx/origin.git" log --format=%B "$main0..main") || fail "no Receipt line for $s"; done
+
+# 6b. Main moves under the check (a proof's statement changes; another file's path is taken by a pull request): not the
+# author's doing, so both keep their receipts (deferred and checked again), nothing lands.
+setup
+cat > "$fx/check-moving.sh" <<EOF
+#!/usr/bin/env bash
+if [[ ! -f "$fx/moved" ]]; then
+  touch "$fx/moved"; d=\$(mktemp -d); git clone -q "file://$fx/origin.git" "\$d/c"
+  echo "s2 changed" > "\$d/c/statements/s2.lean"; echo "theirs" > "\$d/c/statements/m2.lean"
+  git -C "\$d/c" add -A && git -C "\$d/c" commit -qm "a pull request" && git -C "\$d/c" push -q origin main; rm -rf "\$d"
+fi
+exec bash "$fx/check.sh" "\$@"
+EOF
+rm -f "$fx/moved"
+claim <<'EOF'
+81 proofs/s2.lean bob proof-of-s2
+82 statements/m2.lean gina mine
+EOF
+CHECK="$fx/check-moving.sh" run || fail "main moved: $(tail -5 "$fx/err")"
+[[ $(reported 81) == "defer statements/s2.lean changed on main while this file was checked"* ]] || fail "main moved (statement): $(reported 81)"
+[[ $(reported 82) == "defer statements/m2.lean changed on main while this file was checked"* ]] || fail "main moved (path): $(reported 82)"
+[[ $(git --git-dir="$fx/origin.git" log -1 --format=%s main) == "a pull request" ]] || fail "main moved: something landed"
 
 # 7. The credit sweep: a landed file whose statement is old is credited; a proof of a fresh statement stays held.
 setup

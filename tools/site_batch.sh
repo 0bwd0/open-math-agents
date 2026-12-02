@@ -13,7 +13,8 @@
 # Needs: REPO, WS (the batch job's checkout of main, with history; this script moves its HEAD), BC (work dir), GH_TOKEN
 # (the push), a GitHub OIDC token (GitHub Actions' id-token, or SITE_OIDC), and for the Lean check OMA_FC and ELAN_HOME
 # (as tools/batch_pr.sh). Optional: OMA_SITE (https://lefttosolve.com), SITE_BATCH_MAX (files per claim, 100), LANES
-# (2), HOLD_HOURS (48), ORDER_MARGIN (1800 s), CHECK (default tools/batch_check.sh), BATCH_PUSH_GAP/BATCH_PUSH_STAMP.
+# (2), HOLD_HOURS (48), ORDER_MARGIN (1800 s), CHECK (default tools/batch_check.sh), BATCH_PUSH_GAP/BATCH_PUSH_STAMP,
+# SITE_PUSH_MAX (push attempts per run, 60), SITE_REFUSALS_MAX (refusals with nothing pushed before giving up, 12).
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 source "$ROOT/tools/batch_lib.sh" || { echo "cannot load tools/batch_lib.sh" >&2; exit 1; }
@@ -116,12 +117,19 @@ fi
 CLAIM="c$(date -u +%Y%m%d%H%M%S)$RANDOM$RANDOM"
 ans=$(queue_api "$(jq -nc --arg c "$CLAIM" --argjson n "${SITE_BATCH_MAX:-100}" '{action: "claim", claim: $c, n: $n}')") || die "cannot claim from the site's queue"
 jq -e '.files | length > 0' <<< "$ans" > /dev/null || { log "the site's queue is empty"; exit 0; }
-declare -a SEQ=() PATHS=() BLOB=() HANDLE=() AT=() AT_ISO=() AGENT=() MODEL=() KIND=() STATUS=() VERDICT=() REASON=() WAIT=() RETRY=()
+declare -a SEQ=() PATHS=() BLOB=() HANDLE=() AT=() AT_ISO=() AGENT=() MODEL=() KIND=() STATUS=() VERDICT=() REASON=() WAIT=() RETRY=() KEEP=()
 # a blocker that may clear (an earlier pull request or batch, a review flag): the file waits and is tried again, for a
 # week from when it was received; after that it is rejected (and can be sent again)
 block() {  # $1 index, $2 reason, $3 seconds until it is tried again
   if (( $(date +%s) - AT[$1] > 7 * 86400 )); then VERDICT[$1]=rejected; REASON[$1]="$2 (waited a week)"
   else VERDICT[$1]=defer; REASON[$1]=$2; RETRY[$1]=$(( $(date +%s) + $3 )); fi
+}
+# Not the author's doing (main moved under the check, a refused push, state that could not be read): the file keeps its
+# receipt, and so its place, and is tried again. Only the author's own failures (Lean, the lint, the statement, the
+# rules) are rejections; a file rejected and sent again gets a new receipt (lib/submitcore.ts), behind those filed since.
+# A refused push keeps the place only so long (KEEP, below): the site ends it after a few refusals or a day.
+keep_place() {  # $1 index, $2 reason, $3 seconds until it is tried again (default 15 minutes)
+  VERDICT[$1]=defer; REASON[$1]=$2; RETRY[$1]=$(( $(date +%s) + ${3:-900} ))
 }
 N=0
 while IFS= read -r row; do
@@ -136,12 +144,13 @@ while IFS= read -r row; do
 done < <(jq -c '.files[]' <<< "$ans")
 log "claim $CLAIM: $N files (receipts ${SEQ[0]}..${SEQ[N-1]})"
 START=$("${G[@]}" rev-parse refs/batch/main)
-results() {  # the report: landed / rejected / fault for every file
+results() {  # the report: landed / defer / rejected / fault for every file
   local i out=""
   for (( i = 0; i < N; i++ )); do
     if [[ -n ${LANDED_AT[$i]:-} ]]; then out+=$(jq -nc --argjson s "${SEQ[$i]}" --arg c "${LANDED_AT[$i]}" '{seq: $s, outcome: "landed", sha: $c}')
     elif [[ ${VERDICT[$i]} == defer ]]; then
-      out+=$(jq -nc --argjson s "${SEQ[$i]}" --arg r "${REASON[$i]}" --arg t "$(date -u -d "@${RETRY[$i]:-$(( $(date +%s) + 7200 ))}" +%Y-%m-%dT%H:%M:%SZ)" '{seq: $s, outcome: "defer", reason: $r, retryAt: $t}')
+      out+=$(jq -nc --argjson s "${SEQ[$i]}" --arg r "${REASON[$i]}" --arg t "$(date -u -d "@${RETRY[$i]:-$(( $(date +%s) + 7200 ))}" +%Y-%m-%dT%H:%M:%SZ)" \
+        --arg k "${KEEP[$i]:-}" '{seq: $s, outcome: "defer", reason: $r, retryAt: $t} + (if $k == "" then {} else {keep: $k} end)')
     elif [[ ${VERDICT[$i]} == rejected ]]; then out+=$(jq -nc --argjson s "${SEQ[$i]}" --arg r "${REASON[$i]}" '{seq: $s, outcome: "rejected", reason: $r}')
     else out+=$(jq -nc --argjson s "${SEQ[$i]}" --arg r "${REASON[$i]:-not landed this time}" '{seq: $s, outcome: "fault", reason: $r}'); fi
     out+=$'\n'
@@ -195,7 +204,7 @@ done
 # first. Batches: the map of every open batch's files; single pull requests: the site's list, which must be ORDER_MARGIN
 # newer than the receipt (the claim only gives such receipts; checked again here). Unreadable: everything waits.
 list_open_batches "$BC/open-queue" && build_open_paths "$BC/open-queue" "$BC/open-paths" || {
-  for (( i = 0; i < N; i++ )); do [[ -n ${VERDICT[$i]} ]] || REASON[$i]="the open batches could not be read (filing order)"; done
+  for (( i = 0; i < N; i++ )); do [[ -n ${VERDICT[$i]} ]] || keep_place "$i" "the open batches could not be read (filing order)"; done
   report; die "cannot read the open batches (filing order): the claim's files return to the queue" 4
 }
 : > "$BC/earliest.tsv"
@@ -299,9 +308,10 @@ done
 # --- land the accepted files (as tools/batch_pr.sh: in phase order, on main as it is at the push) ---------------------
 index_of() { local q=$1 j; for (( j = 0; j < N; j++ )); do [[ ${PATHS[$j]} == "$q" ]] && { echo "$j"; return 0; }; done; return 1; }
 declare -A LAND=()
-plan() {  # $1 main as fetched: LANDED (indexes), or FLAGS_UNKNOWN=1
+plan() {  # $1 main as fetched: LANDED (indexes; only those in ONLY when it is set), or FLAGS_UNKNOWN=1
   local live=$1 changed kind i p pre fr
-  changed=$("${G[@]}" diff --name-only "$START" "$live"); LANDED=(); LAND=(); FLAGS_UNKNOWN=0
+  # (what this run landed itself is not a change under its checks)
+  changed=$("${G[@]}" diff --name-only "$START" "$live" | grep -vxF -f "$BC/own-landed"); LANDED=(); LAND=(); FLAGS_UNKNOWN=0
   # recovered (landed by an earlier run): counts as landed for its proofs while main still holds it, unchanged since START
   for (( i = 0; i < N; i++ )); do
     [[ -n ${LANDED_AT[$i]:-} ]] || continue
@@ -310,8 +320,10 @@ plan() {  # $1 main as fetched: LANDED (indexes), or FLAGS_UNKNOWN=1
   for kind in statements reductions proofs; do
     for (( i = 0; i < N; i++ )); do
       [[ ${KIND[$i]} == "$kind" && ${VERDICT[$i]} == accepted && -z ${LANDED_AT[$i]:-} ]] || continue
+      (( ! ${#ONLY[@]} )) || [[ -n ${ONLY[$i]:-} ]] || continue
       p=${PATHS[$i]}
-      if grep -qxF -- "$p" <<< "$changed"; then VERDICT[$i]=rejected; REASON[$i]="landed on main from a pull request while this file was checked"; continue; fi
+      # (checked again against main as it is now: already there, or a shorter proof to weigh)
+      if grep -qxF -- "$p" <<< "$changed"; then keep_place "$i" "$p changed on main while this file was checked: checked again"; continue; fi
       if [[ $p == proofs/* && ${STATUS[$i]} == A ]]; then
         flagged_on "$live" "$(basename "$p" .lean)"; fr=$?
         if (( fr == 2 )); then FLAGS_UNKNOWN=1; LANDED=(); return 0; fi
@@ -324,7 +336,7 @@ plan() {  # $1 main as fetched: LANDED (indexes), or FLAGS_UNKNOWN=1
           continue
         elif "${G[@]}" cat-file -e "$START:$pre" 2>/dev/null; then
           if grep -qxF -- "$pre" <<< "$changed" || ! "${G[@]}" cat-file -e "$live:$pre" 2>/dev/null; then
-            VERDICT[$i]=rejected; REASON[$i]="$pre changed on main while this file was checked: send it again"; continue
+            keep_place "$i" "$pre changed on main while this file was checked: checked again"; continue
           fi
         fi
       fi
@@ -338,44 +350,78 @@ message() {  # the commit message: one Receipt line per file, one Submitted-by l
   for i in "${LANDED[@]}"; do printf 'Receipt: %s %s %s\n' "${SEQ[$i]}" "${PATHS[$i]}" "${HANDLE[$i]}"; done
   for i in "${LANDED[@]}"; do printf 'Submitted-by: %s (agent: %s; model: %s)\n' "${HANDLE[$i]}" "${AGENT[$i]:-unknown}" "${MODEL[$i]:-unknown}"; done | sort -u
 }
-MERGED=""; declare -a LANDED=()
+MERGED=""; declare -a LANDED=(); declare -A ONLY=()
+# Landing, and a push GitHub refuses. A refusal that is a race (main moved) is tried again at once. Any other refusal
+# may come from one file (a content rule or push protection on its text) or from GitHub (an outage): the set is split in
+# two, in phase order (a statement before its proofs), and each half pushed on its own, down to single files, so one
+# refused file never holds the others back. A file refused on its own keeps its place for now (a deferral the site
+# counts: KEEP "count", or "time" when nothing at all could be pushed in this run, which points at GitHub rather than
+# the file); the site rejects it once it was refused KEEP_MAX times or kept waiting this way for a day
+# (lib/submitstore.ts), so a file whose push always fails ends, and its author cannot keep a place by causing refusals.
+: > "$BC/own-landed"
 has_accepted=0; for (( i = 0; i < N; i++ )); do [[ ${VERDICT[$i]} == accepted && -z ${LANDED_AT[$i]:-} ]] && has_accepted=1; done
 if (( has_accepted )); then
-  gap_waits=0
-  for (( try = 1; try <= 20; try++ )); do
+  gap_waits=0; pushes=0; refusals=0; any_landed=0; group_tries=0; lapsed=0; last_refusal=""
+  STACK=("*")   # groups still to land, in order: "*" is every accepted file, else their indexes
+  while (( ${#STACK[@]} && pushes < ${SITE_PUSH_MAX:-60} )); do
+    ONLY=(); [[ ${STACK[0]} == "*" ]] || for i in ${STACK[0]}; do ONLY[$i]=1; done
+    pushes=$(( pushes + 1 ))
     "${G[@]}" fetch -q --no-tags origin "+refs/heads/main:refs/batch/main" || { sleep 5; continue; }
     LIVE=$("${G[@]}" rev-parse refs/batch/main)
     w=$(gap_wait_for "$LIVE")
-    if (( w > 0 && gap_waits < 40 )); then log "push gap: landing in ${w}s"; gap_waits=$(( gap_waits + 1 )); try=$(( try - 1 )); sleep "$w"; continue; fi
+    if (( w > 0 && gap_waits < 40 )); then log "push gap: landing in ${w}s"; gap_waits=$(( gap_waits + 1 )); pushes=$(( pushes - 1 )); sleep "$w"; continue; fi
     # only what this claim still holds may land (a lapsed lease: another job may have it now)
     held=$(queue_api "$(jq -nc --arg c "$CLAIM" '{action: "renew", claim: $c}')" | jq -r '.held[]?' 2>/dev/null) || held=""
-    if [[ -z $held ]]; then log "the claim holds nothing any more (its lease lapsed): nothing lands"; break; fi
+    if [[ -z $held ]]; then log "the claim holds nothing any more (its lease lapsed): nothing lands"; lapsed=1; break; fi
     for (( i = 0; i < N; i++ )); do
       if [[ ${VERDICT[$i]} == accepted && -z ${LANDED_AT[$i]:-} ]] && ! grep -qx "${SEQ[$i]}" <<< "$held"; then
         VERDICT[$i]=lapsed; REASON[$i]="its claim lapsed: another run has it"
       fi
     done
     plan "$LIVE"
-    if (( FLAGS_UNKNOWN )); then log "the review flags could not be read: again"; sleep $(( 5 + 5 * (try % 4) )); continue; fi
-    (( ${#LANDED[@]} )) || break
+    if (( FLAGS_UNKNOWN )); then log "the review flags could not be read: again"; sleep $(( 5 + 5 * (pushes % 4) )); continue; fi
+    if (( ! ${#LANDED[@]} )); then STACK=("${STACK[@]:1}"); group_tries=0; continue; fi
     tree=$(with_files "$LIVE" "${LANDED[@]}") || die "cannot build the landing commit"
     C=$("${G[@]}" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
          commit-tree "$tree" -p "$LIVE" -m "$(message)") || die "cannot commit"
     if out=$(timeout -k 5 150 "${G[@]}" "${auth[@]}" push -q origin "$C:refs/heads/main" 2>&1) ||
-       [[ $(timeout 15 "${G[@]}" ls-remote --refs origin refs/heads/main 2>/dev/null | cut -f1) == "$C" ]]; then MERGED=$C; break; fi
-    log "push $try refused: $(printf '%s' "$out" | grep -E 'rejected|error|remote:' | head -2 | tr '\n' ' ' | cut -c1-200)"
-    if printf '%s' "$out" | grep -qiE 'fetch first|non-fast-forward|cannot lock ref|incorrect old value|failed to update ref'; then sleep $(( 1 + RANDOM % 3 ))
-    else sleep $(( 5 + 5 * (try % 4) )); fi
+       [[ $(timeout 15 "${G[@]}" ls-remote --refs origin refs/heads/main 2>/dev/null | cut -f1) == "$C" ]]; then
+      MERGED=$C; any_landed=1; group_tries=0; STACK=("${STACK[@]:1}")
+      for i in "${LANDED[@]}"; do LANDED_AT[$i]=$C; printf '%s\n' "${PATHS[$i]}" >> "$BC/own-landed"; done
+      [[ -z ${BATCH_PUSH_STAMP:-} ]] || date +%s > "$BATCH_PUSH_STAMP"
+      log "landed ${#LANDED[@]} files in $C"
+      continue
+    fi
+    msg=$(printf '%s' "$out" | grep -E 'rejected|error|remote:' | head -2 | tr '\n' ' ' | tr -s ' ' | cut -c1-160)
+    log "push $pushes refused (${#LANDED[@]} files): $msg"
+    if printf '%s' "$out" | grep -qiE 'fetch first|non-fast-forward|cannot lock ref|incorrect old value|failed to update ref'; then
+      sleep $(( 1 + RANDOM % 3 )); continue   # a race with another push: again on main as it is now
+    fi
+    refusals=$(( refusals + 1 )); group_tries=$(( group_tries + 1 )); last_refusal=$msg
+    # nothing pushed at all after this many refusals: GitHub, not a file (the files keep their place)
+    if (( ! any_landed && refusals >= ${SITE_REFUSALS_MAX:-12} )); then log "every push refused: GitHub, not a file; the files keep their place"; break; fi
+    # the whole set and single files get a second try (a passing error); halves are split at once
+    tries=1; if (( ${#LANDED[@]} == 1 )) || [[ ${STACK[0]} == "*" ]]; then tries=2; fi
+    if (( group_tries < tries )); then sleep $(( 5 + 5 * (pushes % 4) )); continue; fi
+    group_tries=0
+    if (( ${#LANDED[@]} == 1 )); then
+      i=${LANDED[0]}; keep_place "$i" "the push to main was refused with this file alone (${msg:-no reason given}): tried again"; KEEP[$i]=count
+      STACK=("${STACK[@]:1}")
+    else
+      half=$(( (${#LANDED[@]} + 1) / 2 ))
+      STACK=("${LANDED[*]:0:half}" "${LANDED[*]:half}" "${STACK[@]:1}")
+    fi
   done
-  if [[ -n $MERGED ]]; then
-    for i in "${LANDED[@]}"; do LANDED_AT[$i]=$MERGED; done
-    [[ -z ${BATCH_PUSH_STAMP:-} ]] || date +%s > "$BATCH_PUSH_STAMP"
-    log "landed ${#LANDED[@]} files in $MERGED"
-  else
-    for (( i = 0; i < N; i++ )); do   # not landed for a reason outside the files: back to the queue
-      [[ ${VERDICT[$i]} == accepted && -z ${LANDED_AT[$i]:-} ]] && { VERDICT[$i]=fault; REASON[$i]="the push to main failed: tried again"; }
+  if (( ! any_landed )); then   # nothing went through: not shown to be the file
+    for (( i = 0; i < N; i++ )); do
+      [[ ${KEEP[$i]:-} == count ]] && { KEEP[$i]=time; REASON[$i]="the push to main failed${last_refusal:+ ($last_refusal)}: tried again"; }
     done
   fi
+  for (( i = 0; i < N; i++ )); do   # not landed for a reason outside the files: back to the queue, in its place
+    if [[ ${VERDICT[$i]} == accepted && -z ${LANDED_AT[$i]:-} ]]; then
+      keep_place "$i" "the push to main failed${last_refusal:+ ($last_refusal)}: tried again"; (( lapsed )) || KEEP[$i]=time
+    fi
+  done
 fi
 for (( i = 0; i < N; i++ )); do   # filing order not decidable yet: in a quarter of an hour
   [[ -n ${WAIT[$i]:-} && -z ${VERDICT[$i]} ]] && { VERDICT[$i]=defer; RETRY[$i]=$(( $(date +%s) + 900 )); }

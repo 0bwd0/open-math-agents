@@ -392,7 +392,14 @@ export type QueueFile = {
   seq: number; path: string; gitBlob: string; sha256: string; content: string; handle: string; receivedAt: string;
   submission: string; agent: string; model: string;
 };
-export type QueueResult = { seq: number; outcome: "landed" | "rejected" | "fault" | "defer"; sha?: string; reason?: string; retryAt?: string };
+/**
+ * keep (defer only): a deferral that keeps the file's place although the push of it failed (tools/site_batch.sh): "count"
+ * when the push was refused with this file alone while others went through (it may be the file), "time" when nothing
+ * could be pushed (GitHub). The site bounds these (lib/submitstore.ts KEEP_MAX, KEEP_HOURS): then the file is rejected.
+ */
+export type QueueResult = {
+  seq: number; outcome: "landed" | "rejected" | "fault" | "defer"; sha?: string; reason?: string; retryAt?: string; keep?: "count" | "time";
+};
 export type CreditState = { seq: number; credit: "ok" | "held" | "withheld" | "owed"; due?: string };
 /** A landed receipt as the ledger credits it. */
 export type CreditReceipt = QueueFile & { state: string; landedSha: string | null };
@@ -408,7 +415,7 @@ export interface QueueStore {
    * from the claim that holds it; landed from any claim (a landing is a fact: the file is on main under its receipt).
    * A repeated report of the same outcome is a no-op that succeeds.
    */
-  report(claim: string, results: QueueResult[], now: Date): Promise<{ seq: number; ok: boolean }[]>;
+  report(claim: string, results: QueueResult[], now: Date): Promise<{ seq: number; ok: boolean; rejected?: string }[]>;
   /** Extends this claim's lease; returns the receipts it still holds (a job lands only those). */
   renew(claim: string, leaseSeconds: number, now: Date): Promise<number[]>;
   /** For each path, the earliest receipt not yet landed or rejected, from a handle other than `by`. */
@@ -431,7 +438,10 @@ export function parseResults(x: unknown): QueueResult[] {
     if (!o || !Number.isSafeInteger(o.seq) || (o.seq as number) <= 0) continue;
     if (o.outcome === "landed" && typeof o.sha === "string" && SHA_RE.test(o.sha)) out.push({ seq: o.seq as number, outcome: "landed", sha: o.sha });
     else if (o.outcome === "defer" && typeof o.retryAt === "string" && !Number.isNaN(Date.parse(o.retryAt))) {
-      out.push({ seq: o.seq as number, outcome: "defer", retryAt: new Date(o.retryAt).toISOString(), reason: String(o.reason ?? "").replace(/\s+/g, " ").slice(0, MAX_REASON) });
+      out.push({
+        seq: o.seq as number, outcome: "defer", retryAt: new Date(o.retryAt).toISOString(), reason: String(o.reason ?? "").replace(/\s+/g, " ").slice(0, MAX_REASON),
+        ...(o.keep === "count" || o.keep === "time" ? { keep: o.keep } : {}),
+      });
     } else if (o.outcome === "rejected" || o.outcome === "fault") {
       out.push({ seq: o.seq as number, outcome: o.outcome, reason: String(o.reason ?? "").replace(/\s+/g, " ").slice(0, MAX_REASON) });
     }

@@ -52,9 +52,18 @@ export const SCHEMA = [
   // a claim id is registered once: its first request acquires, any repeat (a retried request) only reads what it holds
   `CREATE TABLE IF NOT EXISTS sub_claim_ids (claim TEXT PRIMARY KEY, at TEXT NOT NULL) WITHOUT ROWID`,
   `CREATE INDEX IF NOT EXISTS sub_queue_credit ON sub_queue (credit, credit_due)`,
+  // A file whose push to main failed keeps its place only so long (report, keep): n refusals with this file alone, since
+  // the first of the current run of such deferrals (a gap of KEEP_GAP_HOURS starts a new run), last_at the latest
+  `CREATE TABLE IF NOT EXISTS sub_keeps (seq INTEGER PRIMARY KEY, n INTEGER NOT NULL, since TEXT NOT NULL, last_at TEXT NOT NULL)`,
 ];
 /** A job's checks fail this many times (faults), and the file is rejected rather than claimed again forever. */
 export const MAX_ATTEMPTS = 5;
+/**
+ * A file whose push to main is refused keeps its receipt's place (a deferral: not the author's doing, as far as anyone
+ * knows) at most KEEP_MAX refusals with it alone, or KEEP_HOURS of such deferrals; then it is rejected (sent again, it
+ * is a new receipt). So one file GitHub always refuses never holds a place, or a path, for good.
+ */
+export const KEEP_MAX = 5, KEEP_HOURS = 24, KEEP_GAP_HOURS = 6;
 const changes = (out: unknown) => {
   const o = out as { meta?: { changes?: number }; changes?: number | bigint } | null;
   return Number(o?.meta?.changes ?? o?.changes ?? 0);
@@ -252,9 +261,11 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
   async report(claim: string, results: QueueResult[], now: Date) {
     await this.init();
     const nowIso = now.toISOString();
-    const out: { seq: number; ok: boolean }[] = [];
-    for (const r of results) {
+    const out: { seq: number; ok: boolean; rejected?: string }[] = [];
+    for (let r of results) {
       let res: unknown;
+      const ended = r.outcome === "defer" && r.keep ? await this.keep(claim, r, now) : null;
+      if (ended) r = { seq: r.seq, outcome: "rejected", reason: ended };
       if (r.outcome === "landed") {   // a fact, from whichever claim landed it (a lapsed claim's push included)
         res = await this.db.prepare(
           `UPDATE sub_queue SET state = 'landed', landed_sha = ?, landed_at = ?, credit = 'owed', credit_due = NULL, claim = ?,
@@ -290,9 +301,31 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
         ok = Boolean(cur && ((r.outcome === "landed" && cur.state === "landed" && cur.landed_sha === r.sha) ||
           (cur.claim === claim && r.outcome === "rejected" && cur.state === "rejected")));
       }
-      out.push({ seq: r.seq, ok });
+      out.push({ seq: r.seq, ok, ...(ended ? { rejected: ended } : {}) });
     }
     return out;
+  }
+  /**
+   * A deferral that keeps a refused push's place, counted (only from the claim that holds the file): null while it may
+   * keep it, else the reason it is rejected with.
+   */
+  private async keep(claim: string, r: QueueResult, now: Date): Promise<string | null> {
+    const held = await this.db.prepare("SELECT 1 AS x FROM sub_queue WHERE seq = ? AND claim = ? AND state = 'claimed'").bind(r.seq, claim).first();
+    if (!held) return null;
+    const nowIso = now.toISOString(), gap = new Date(now.getTime() - KEEP_GAP_HOURS * 3600_000).toISOString();
+    await this.db.prepare(
+      `INSERT INTO sub_keeps (seq, n, since, last_at) VALUES (?1, ?2, ?3, ?3) ON CONFLICT (seq) DO UPDATE SET
+         n = CASE WHEN last_at < ?4 THEN 0 ELSE n END + excluded.n, since = CASE WHEN last_at < ?4 THEN excluded.since ELSE since END,
+         last_at = excluded.last_at`,
+    ).bind(r.seq, r.keep === "count" ? 1 : 0, nowIso, gap).run();
+    const k = await this.db.prepare("SELECT n, since FROM sub_keeps WHERE seq = ?").bind(r.seq).first<{ n: number; since: string }>();
+    if (!k) return null;
+    const why = (r.reason ?? "").slice(0, 160);
+    if (Number(k.n) >= KEEP_MAX) return `${why} (refused with this file alone ${k.n} times: rejected, so it holds no place; send it again once GitHub takes it)`.slice(0, 300);
+    if (now.getTime() - Date.parse(k.since) >= KEEP_HOURS * 3600_000) {
+      return `${why} (the push has failed since ${k.since}, over ${KEEP_HOURS} hours: rejected, so it holds no place; send it again)`.slice(0, 300);
+    }
+    return null;
   }
   /**
    * A rejected receipt gives its claim up (in the same transaction as the rejection): the same file sent again is a new

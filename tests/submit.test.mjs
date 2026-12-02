@@ -11,7 +11,7 @@ import {
   CONSENT_V1, MANIFEST_HEADER, NAMESPACE, LIMITS, acceptSubmission, gitBlobId, parseKeys, parseManifest, parseSshSig,
   receiptLine, sha256hex, verifyChain, verifySshSig, parseResults, parseCredits, receiptAsPr, receiptUrl, githubKeyLookup,
 } from "../lib/submitcore.ts";
-import { D1SubmitStore, MAX_ATTEMPTS } from "../lib/submitstore.ts";
+import { D1SubmitStore, KEEP_HOURS, KEEP_MAX, MAX_ATTEMPTS } from "../lib/submitstore.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "oma-submit-"));
 test.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -474,4 +474,59 @@ test("the queue: a claim id acquires once, deferrals are not faults, a rejected 
   // the same file again while that new receipt is queued: already received (no third receipt)
   const thrice = await acceptSubmission(s, lookup, await body("alice", { "proofs/d1.lean": "same" }), new Date(), { live: true });
   assert.deepEqual(thrice.rejected.map((r) => [r.reason, r.receipt]), [["already_received", again.receipts[0].seq]]);
+});
+
+test("the queue: a refused push keeps a file's place at most KEEP_MAX times or KEEP_HOURS, then it is rejected", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  assert.deepEqual(parseResults([{ seq: 1, outcome: "defer", retryAt: t0.toISOString(), keep: "count" }, { seq: 2, outcome: "defer", retryAt: t0.toISOString(), keep: "forever" }])
+    .map((r) => r.keep), ["count", undefined]);
+  const a = await acceptSubmission(s, lookup, await body("alice", { "proofs/k1.lean": "poison" }), t0, { live: true });
+  const ka = a.receipts[0].seq;
+  // alice's file refused alone, every 15 minutes (counted): kept KEEP_MAX - 1 times, then rejected with its reason
+  let at = t0, last;
+  for (let k = 1; k <= KEEP_MAX; k++) {
+    at = new Date(at.getTime() + 15 * 60_000);
+    const got = await s.claim(10, 8e6, `claimkeepa${k}`, 3600, at, FAR);
+    assert.ok(got.some((f) => f.seq === ka), `claimed again (${k})`);
+    last = await s.report(`claimkeepa${k}`, [{ seq: ka, outcome: "defer", retryAt: at.toISOString(), reason: "the push to main was refused with this file alone", keep: "count" }], at);
+    const st = db.prepare("SELECT state, reason FROM sub_queue WHERE seq = ?").get(ka);
+    if (k < KEEP_MAX) { assert.equal(st.state, "queued", `kept (${k})`); assert.ok(!last[0].rejected); }
+    else { assert.equal(st.state, "rejected"); assert.match(st.reason, /refused with this file alone 5 times: rejected/); assert.match(last[0].rejected, /5 times/); }
+    // another claim's report (not holding it) counts nothing
+    await s.report("claimnothold", [{ seq: ka, outcome: "defer", retryAt: at.toISOString(), reason: "x", keep: "count" }], at);
+  }
+  assert.equal(db.prepare("SELECT n FROM sub_keeps WHERE seq = ?").get(ka).n, KEEP_MAX);
+  // rejected, its claim is given up: sent again, it is a new receipt
+  const again = await acceptSubmission(s, lookup, await body("alice", { "proofs/k1.lean": "poison" }), new Date(), { live: true });
+  assert.ok(again.ok && again.receipts.length === 1 && again.receipts[0].seq > ka, JSON.stringify(again));
+  // bob's file: pushes failing for everything (not shown to be the file, "time"): kept for KEEP_HOURS, then rejected
+  const db2 = new sqlite.DatabaseSync(":memory:"), s2 = new D1SubmitStore(d1(db2));
+  const b = await acceptSubmission(s2, lookup, await body("bob", { "proofs/k2.lean": "slow" }, OTHER.key), t0, { live: true });
+  const kb = b.receipts[0].seq;
+  at = t0;
+  for (let k = 0; ; k++) {
+    at = new Date(t0.getTime() + k * 2 * 3600_000);
+    const got = await s2.claim(10, 8e6, `claimkeepb${k}`, 3600, at, FAR);
+    if (!got.some((f) => f.seq === kb)) { assert.equal(db2.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(kb).state, "rejected"); break; }
+    await s2.report(`claimkeepb${k}`, got.filter((f) => f.seq === kb).map((f) => ({ seq: f.seq, outcome: "defer", retryAt: at.toISOString(), reason: "the push to main failed", keep: "time" })), at);
+    // (other files in that claim, left as they were)
+    await s2.report(`claimkeepb${k}`, got.filter((f) => f.seq !== kb).map((f) => ({ seq: f.seq, outcome: "defer", retryAt: at.toISOString(), reason: "later" })), at);
+    assert.ok(k <= KEEP_HOURS / 2 + 1, "kept for longer than KEEP_HOURS");
+  }
+  assert.ok(at.getTime() - t0.getTime() >= KEEP_HOURS * 3600_000);
+  assert.match(db2.prepare("SELECT reason FROM sub_queue WHERE seq = ?").get(kb).reason, /over 24 hours: rejected/);
+  assert.equal(db2.prepare("SELECT n FROM sub_keeps WHERE seq = ?").get(kb).n, 0);
+  // a pause of KEEP_GAP_HOURS between such deferrals starts a new count (they are a run, not a lifetime's total)
+  const c = await acceptSubmission(s, lookup, await body("bob", { "proofs/k3.lean": "gap" }, OTHER.key), t0, { live: true });
+  const kc = c.receipts[0].seq;
+  for (const [k, h] of [[0, 1], [1, 2], [2, 10], [3, 11]]) {
+    at = new Date(t0.getTime() + h * 3600_000);
+    const got = await s.claim(10, 8e6, `claimkeepc${k}`, 3600, at, FAR);
+    await s.report(`claimkeepc${k}`, got.map((f) => ({ seq: f.seq, outcome: "defer", retryAt: at.toISOString(), reason: "refused", ...(f.seq === kc ? { keep: "count" } : {}) })), at);
+  }
+  const kk = db.prepare("SELECT n, since FROM sub_keeps WHERE seq = ?").get(kc);
+  assert.deepEqual([kk.n, kk.since], [2, new Date(t0.getTime() + 10 * 3600_000).toISOString()]);
+  assert.equal(db.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(kc).state, "queued");
 });
