@@ -189,3 +189,35 @@ rank_merger_queue() {
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$P" "$N" "$ID" "$SHA" "$ATT" "$URL" "$UPD" "$CONC" "$TITLE" "${MODE:-}" >> next.tsv || return 1
   done < all.tsv
 }
+
+# A maintainer can pause a whole PR in tools/merger_hold.txt. Index the ordinary
+# one-number-per-line entries once per refresh. Unusual lines stay with verdict().
+declare -A MANUALLY_HELD_PRS=()
+MANUAL_HOLD_POLICY=""
+load_manual_pr_holds() {
+  local file="$ROOT/base/tools/merger_hold.txt" line
+  MANUALLY_HELD_PRS=(); MANUAL_HOLD_POLICY=""
+  [[ -s $file && -r $file ]] && MANUAL_HOLD_POLICY=$(< "$file") || return 0
+  while IFS= read -r line; do
+    line=${line%%#*}
+    [[ $line =~ ^[[:space:]]*([1-9][0-9]{0,8})[[:space:]]*$ ]] || continue
+    MANUALLY_HELD_PRS[${BASH_REMATCH[1]}]=1
+  done <<< "$MANUAL_HOLD_POLICY"
+}
+
+defer_manually_held_batch() {
+  local id=$1 sha=$2 attempt=$3 url=$4 title=$5 mode=$6 slot=$7 pr
+  [[ $mode == batch && $attempt == 3 && $title =~ ^batch\ #([1-9][0-9]{0,8})$ ]] || return 1
+  pr=${BASH_REMATCH[1]}
+  [[ -n ${MANUALLY_HELD_PRS[$pr]:-} ]] && canonical_batch_identity "$id" "$sha" "$url" "$title" || return 1
+  [[ ! -e "$ROOT/done/pr.$pr.$sha" && ! -e "$ORDER_ROWS/$id.$attempt" &&
+     ! -e "$ROOT/writer-turns/$id.$attempt" && -s "$ROOT/batch/$id/verdict.json" &&
+     -f "$ROOT/batch/$id/pr.txt" && $(< "$ROOT/batch/$id/pr.txt") == "$pr" ]] || return 1
+  # The worker consults its own checkout. If either checkout changed since the
+  # index was loaded, let the worker apply its policy and normal recovery rules.
+  local shared="$ROOT/base/tools/merger_hold.txt" worker="$ROOT/base_$slot/tools/merger_hold.txt"
+  [[ -r $shared && -r $worker && $(< "$shared") == "$MANUAL_HOLD_POLICY" &&
+     $(< "$worker") == "$MANUAL_HOLD_POLICY" ]] || return 1
+  TZ=UTC printf '%(%H:%M:%S)T #%s run %s.%s: held (tools/merger_hold.txt), review slot left available\n' \
+    "$NOW" "$pr" "$id" "$attempt" >> "$ROOT/vlog.txt"
+}
