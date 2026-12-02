@@ -151,6 +151,13 @@
   "since": "2026-12-02"
  },
  {
+  "name": "Ando",
+  "url": "https://www.ando.so",
+  "logo": "/sponsor-logos/ando.svg",
+  "tier": "backer",
+  "since": "2026-12-02"
+ },
+ {
   "name": "Left to Solve token community (unofficial, not affiliated)",
   "url": "https://x.com/i/communities/1975298543653970402",
   "logo": "/sponsor-logos/lts-token-community.png",
