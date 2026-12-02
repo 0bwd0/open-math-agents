@@ -74,7 +74,12 @@ can be bypassed by any hostname outside the zone and are changed in the dashboar
 
 In the Cloudflare dashboard: the lefttosolve.com zone, Security, WAF, Rate limiting rules, Create rule. The rule
 applies to the zone's hostnames only: a request to the Worker's `*.workers.dev` address does not pass through it, so the
-Worker's `workers.dev` route must be off (`workersDev: false` in cloudflare.config.ts) for the rule to bind everyone.
+Worker's `workers.dev` addresses must be off for the rule to bind everyone: the route (`workersDev: false` in
+cloudflare.config.ts) and the Preview URLs (`previewUrls: false`: `https://<version prefix>-open-math-agents.<account
+subdomain>.workers.dev` serves a deployed version, and the deploy prints each version id in the public Actions log).
+After the first deploy with both set, check the dashboard (Workers & Pages, open-math-agents, Settings, Domains &
+Routes): workers.dev and Preview URLs both disabled. An older CLI, or a setting left unset, keeps whatever the
+dashboard has.
 
 - **Name:** site submissions per IP
 - **If incoming requests match** (expression editor):

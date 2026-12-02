@@ -8,8 +8,14 @@ export default defineConfig({
     // Custom domains (zones on this account). Kept here so a forced deploy never drops them. shipfastwith.me is the old
     // address: a redirect rule on its zone sends every request to lefttosolve.com before it reaches the Worker.
     domains: ["lefttosolve.com", "www.lefttosolve.com", "shipfastwith.me", "www.shipfastwith.me"],
-    // Keep open-math-agents.openmathagents.workers.dev too (turned off by default once domains are set).
-    workersDev: true,
+    // No open-math-agents.openmathagents.workers.dev address: requests there skip the lefttosolve.com zone's rules (WAF,
+    // the per-IP rate limit on /api/submit and /api/queue: docs/site-submissions.md). Set here because a forced deploy
+    // re-applies this file. (The deploy workflow's smoke test uses lefttosolve.com.)
+    workersDev: false,
+    // Nor Preview URLs (https://<version prefix>-open-math-agents.openmathagents.workers.dev): they serve the deployed
+    // version under workers.dev too, and `cf deploy` prints each version id in the public Actions log. Unset, the CLI
+    // sends nothing and Cloudflare keeps the setting it has (on): so it is set here.
+    previewUrls: false,
     // Workers Logs for 1% of requests (enough to rank the CPU-heavy routes; console.error lines are sampled too). Kept
     // here because a deploy resets what is set in the dashboard.
     observability: { enabled: true, headSamplingRate: 0.01 },
