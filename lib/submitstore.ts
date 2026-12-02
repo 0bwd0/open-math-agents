@@ -70,6 +70,7 @@ export const MAX_ATTEMPTS = 5;
  * is a new receipt). So one file GitHub always refuses never holds a place, or a path, for good.
  */
 export const KEEP_MAX = 5, KEEP_HOURS = 24, KEEP_GAP_HOURS = 6;
+const COUNTS_TTL_MS = 60_000;
 const changes = (out: unknown) => {
   const o = out as { meta?: { changes?: number }; changes?: number | bigint } | null;
   return Number(o?.meta?.changes ?? o?.changes ?? 0);
@@ -96,6 +97,8 @@ const QUEUE_SELECT = `SELECT r.*, s.agent, s.model, b.content, q.state, q.landed
 
 export class D1SubmitStore implements SubmitStore, QueueStore {
   private ready: Promise<void> | null = null;
+  private countsMem: { at: number; counts: Record<string, number> } | null = null;
+  private countsLoading: Promise<Record<string, number>> | null = null;
   private db: D1Like;
   constructor(db: D1Like) { this.db = db; }
   init() {
@@ -398,7 +401,16 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     const x = await this.db.prepare(`${QUEUE_SELECT} WHERE q.seq = ?`).bind(seq).first<QueueRow>();
     return x ? { ...toQueueFile(x), state: String(x.state), landedSha: x.landed_sha ?? null } : null;
   }
-  async counts() {
+  /** How many receipts stand where: a scan of the queue, so computed at most once a minute per isolate (the public,
+   * unauthenticated GET /api/queue serves it). One scan at a time: requests that find the counts missing or stale while
+   * a scan runs wait for that scan instead of starting their own (a burst on a cold isolate costs one scan, not one
+   * each); a failed scan is shared by its waiters and the next request starts a new one. */
+  async counts(now = Date.now()) {
+    if (this.countsMem && now - this.countsMem.at < COUNTS_TTL_MS) return { ...this.countsMem.counts };
+    this.countsLoading ??= this.scanCounts(now).finally(() => { this.countsLoading = null; });
+    return { ...(await this.countsLoading) };
+  }
+  private async scanCounts(now: number) {
     await this.init();
     const r = await this.db.prepare("SELECT state, COALESCE(credit, '') AS credit, COUNT(*) AS n FROM sub_queue GROUP BY state, credit")
       .all<{ state: string; credit: string; n: number }>();
@@ -408,6 +420,7 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
       out[st] = (out[st] ?? 0) + Number(x.n);
       if (x.credit) out[`credit_${x.credit}`] = (out[`credit_${x.credit}`] ?? 0) + Number(x.n);
     }
+    this.countsMem = { at: now, counts: out };
     return out;
   }
 }

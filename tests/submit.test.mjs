@@ -10,6 +10,7 @@ import { join } from "node:path";
 import {
   CONSENT_V1, MANIFEST_HEADER, NAMESPACE, LIMITS, acceptSubmission, gitBlobId, parseKeys, parseManifest, parseSshSig,
   receiptLine, sha256hex, verifyChain, verifySshSig, parseResults, parseCredits, receiptAsPr, receiptUrl, githubKeyLookup, earliestView,
+  readLimited, QUEUE_BODY_MAX,
 } from "../lib/submitcore.ts";
 import { D1SubmitStore, KEEP_HOURS, KEEP_MAX, MAX_ATTEMPTS } from "../lib/submitstore.ts";
 
@@ -352,6 +353,61 @@ test("live: receipted files are queued; shadow: not", { skip: !sqlite && "node:s
   assert.equal(lv.mode, "live");
   assert.deepEqual(db.prepare("SELECT seq, state FROM sub_queue ORDER BY seq").all().map((r) => [Number(r.seq), r.state]), [[2, "queued"], [3, "queued"]]);
   assert.deepEqual(await s.counts(), { queued: 2 });
+  // the counts are a scan: computed at most once a minute (per store, i.e. per isolate)
+  await acceptSubmission(s, lookup, await body("alice", { "proofs/lv2.lean": "live 2" }), new Date(), { live: true });
+  assert.deepEqual(await s.counts(), { queued: 2 }, "counted again within the minute");
+  assert.deepEqual(await s.counts(Date.now() + 61_000), { queued: 3 });
+});
+
+test("the public counts: concurrent requests on a cold or stale cache share one scan", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const base = d1(db);
+  let scans = 0, failNext = false;
+  // the counts' scan, slowed down so that requests overlap it (and made to fail once, on demand)
+  const slow = {
+    ...base,
+    prepare(sql) {
+      const st = base.prepare(sql);
+      if (!/GROUP BY state, credit/.test(sql)) return st;
+      return { ...st, all: async () => {
+        scans++;
+        await new Promise((r) => setTimeout(r, 30));
+        if (failNext) { failNext = false; throw new Error("D1 unavailable"); }
+        return st.all();
+      } };
+    },
+  };
+  const s = new D1SubmitStore(slow);
+  await acceptSubmission(s, lookup, await body("alice", { "proofs/c1.lean": "c1" }), new Date(), { live: true });
+  const t0 = Date.now();
+  const cold = await Promise.all(Array.from({ length: 30 }, () => s.counts(t0)));
+  assert.equal(scans, 1, `30 concurrent requests on a cold cache made ${scans} scans`);
+  assert.ok(cold.every((c) => c.queued === 1));
+  cold[0].queued = 99;   // each caller gets its own copy
+  assert.equal((await s.counts(t0)).queued, 1);
+  assert.equal(scans, 1);
+  // stale: again one scan for a burst
+  await Promise.all(Array.from({ length: 30 }, () => s.counts(t0 + 61_000)));
+  assert.equal(scans, 2);
+  // a failed scan fails the requests that waited for it, and the next request scans again
+  failNext = true;
+  const failed = await Promise.allSettled(Array.from({ length: 5 }, () => s.counts(t0 + 122_000)));
+  assert.equal(scans, 3);
+  assert.ok(failed.every((r) => r.status === "rejected"));
+  assert.equal((await s.counts(t0 + 122_000)).queued, 1);
+  assert.equal(scans, 4);
+});
+
+test("request bodies are read up to a cap, whatever their Content-Length says", async () => {
+  const req = (body, headers = {}) => new Request("https://x.y/api/queue", { method: "POST", body, headers, duplex: "half" });
+  assert.equal(await readLimited(req('{"a":1}'), 100), '{"a":1}');
+  assert.equal(await readLimited(req("x".repeat(101)), 100), null);
+  assert.equal(await readLimited(req("{}", { "content-length": String(QUEUE_BODY_MAX + 1) }), QUEUE_BODY_MAX), null);
+  // a stream that never says its length is cut off at the cap
+  let pulled = 0;
+  const stream = new ReadableStream({ pull(c) { pulled++; c.enqueue(new Uint8Array(64 * 1024)); } });
+  assert.equal(await readLimited(req(stream), QUEUE_BODY_MAX), null);
+  assert.ok(pulled * 64 * 1024 <= QUEUE_BODY_MAX + 2 * 64 * 1024, `read ${pulled} chunks`);
 });
 
 test("the queue: claims never overlap, whole submissions, leases, reports, credit", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
