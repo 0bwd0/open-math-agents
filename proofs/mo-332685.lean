@@ -13,9 +13,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_332685.main := by
   have hse : degreeX e = 1 := by
     rw [degreeX, show swap e = e by simp [swap, e, map_sub]; ring]; exact he
   have hsp : degreeX p = 1 := by
-    rw [degreeX, show swap p = p by
-      simp only [swap, p, coe_eval₂RingHom, eval₂_mul, eval₂_C, eval₂_X, coe_mapRingHom, map_X]
-      exact mul_comm _ _]; exact hp
+    simp [degreeX, swap, p, natDegree_mul]
   refine ⟨ℚ, inferInstance, 2, 2, g, g, e, p, by decide, by decide, hg, hg,
     fun h => by simp [h] at he, fun h => by simp [h] at hp, by omega, by omega, by omega,
     fun i => by fin_cases i <;> simp [atX, g, e, p],

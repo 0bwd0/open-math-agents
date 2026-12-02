@@ -9,12 +9,7 @@ namespace OMA.Mo364129
 
 lemma zeta_pow_mod {N : ℕ} {ζ : ℂ} (hζ : IsPrimitiveRoot ζ N) (a : ℕ) :
     ζ ^ (a % N) = ζ ^ a := by
-  have hdiv : N * (a / N) + a % N = a := Nat.div_add_mod a N
-  calc
-    ζ ^ (a % N) = 1 ^ (a / N) * ζ ^ (a % N) := by simp
-    _ = (ζ ^ N) ^ (a / N) * ζ ^ (a % N) := by rw [hζ.pow_eq_one]
-    _ = ζ ^ (N * (a / N) + a % N) := by rw [pow_add, pow_mul]
-    _ = ζ ^ a := by rw [hdiv]
+  rw [hζ.eq_orderOf, pow_mod_orderOf]
 
 lemma zeta_pow_add {N : ℕ} [NeZero N] {ζ : ℂ} (hζ : IsPrimitiveRoot ζ N) (a b : ZMod N) :
     ζ ^ (a + b).val = ζ ^ a.val * ζ ^ b.val := by
@@ -26,20 +21,8 @@ lemma sum_zeta_mul {N : ℕ} [NeZero N] {ζ : ℂ} (hζ : IsPrimitiveRoot ζ N) 
   · subst hm
     simp [ZMod.card]
   · simp only [hm, ite_false]
-    have hm_pos : 0 < m.val := by
-      rcases Nat.eq_zero_or_pos m.val with h0 | hpos
-      · exfalso
-        apply hm
-        have hcast : ((m.val : ℕ) : ZMod N) = m := ZMod.natCast_zmod_val m
-        rw [h0, Nat.cast_zero] at hcast
-        exact hcast.symm
-      · exact hpos
-    have hm_lt : m.val < N := ZMod.val_lt m
-    have hne1 : ζ ^ m.val ≠ 1 := by
-      intro h1
-      have hdvd : N ∣ m.val := (hζ.pow_eq_one_iff_dvd m.val).mp h1
-      have hle : N ≤ m.val := Nat.le_of_dvd hm_pos hdvd
-      omega
+    have hne1 : ζ ^ m.val ≠ 1 :=
+      hζ.pow_ne_one_of_pos_of_lt (by simpa using hm) (ZMod.val_lt m)
     have hshift :
         ζ ^ m.val * ∑ n : ZMod N, ζ ^ (m * n).val = ∑ n : ZMod N, ζ ^ (m * n).val := by
       rw [Finset.mul_sum]

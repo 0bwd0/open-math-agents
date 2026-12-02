@@ -1,5 +1,9 @@
 import OMAStatements.S_mo_352184
 
+/- Original proof: @tatashbar, PR #11341.
+Simplify the adjacency characterization in the three index-order cases.
+The counterexample tournament and its exhaustive kernel checks are unchanged. -/
+
 namespace Fairt
 
 open OMA.S_mo_352184
@@ -65,25 +69,10 @@ theorem adj_iff {T : Digraph (Fin 16)} (hT : IsTournament T) (jf : Fin 16 → Fi
     (hjf : ∀ i, i ≤ jf i ∧ ∀ k, i < k → (T.Adj i k ↔ jf i < k)) (i k : Fin 16) :
     T.Adj i k ↔ (i < k ∧ jf i < k) ∨ (k < i ∧ i ≤ jf k) := by
   rcases lt_trichotomy i k with h | h | h
-  · rw [(hjf i).2 k h]
-    constructor
-    · intro h'
-      exact Or.inl ⟨h, h'⟩
-    · rintro (⟨_, h'⟩ | ⟨h', _⟩)
-      · exact h'
-      · exact absurd h (lt_asymm h')
+  · simp [h, not_lt_of_ge h.le, (hjf i).2 k h]
   · subst h
-    constructor
-    · intro h'
-      exact absurd h' (hT.1 i)
-    · rintro (⟨h', _⟩ | ⟨h', _⟩) <;> exact absurd h' (lt_irrefl _)
-  · rw [hT.2 i k (ne_of_gt h), (hjf k).2 i h, not_lt]
-    constructor
-    · intro h'
-      exact Or.inr ⟨h, h'⟩
-    · rintro (⟨h', _⟩ | ⟨_, h'⟩)
-      · exact absurd h (lt_asymm h')
-      · exact h'
+    simp [hT.1]
+  · simp [h, not_lt_of_ge h.le, hT.2 i k (ne_of_gt h), (hjf k).2 i h, not_lt]
 
 /-- The thresholds as a function on `ℕ`. -/
 def toNat (jf : Fin 16 → Fin 16) : ℕ → ℕ := fun k => if h : k < 16 then (jf ⟨k, h⟩ : ℕ) else 0

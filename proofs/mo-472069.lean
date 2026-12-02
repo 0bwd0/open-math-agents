@@ -43,13 +43,11 @@ lemma greatest (K : Subgroup G) (hK : UnionLeftCosets ((A * A : Finset G) : Set 
   have test : ∀ h : G, (∀ x : G, x ∈ A * A → x * h ∈ A * A) → (h = 1 ∨ h = sr 0) := by
     decide +kernel
   intro h hh
-  exact test h (fun x hx => hK x hx h hh)
+  exact test h (hK · · h hh)
 
 theorem counter : ¬ H.Normal := by
   intro hn
-  have h := hn.conj_mem (sr 0) (Or.inr rfl) (r 1)
-  have bad : ¬ ((r 1 : G) * sr 0 * (r 1)⁻¹ = 1 ∨ (r 1 : G) * sr 0 * (r 1)⁻¹ = sr 0) := by decide
-  exact bad h
+  simpa +decide [H] using hn.conj_mem (sr 0) (Or.inr rfl) (r 1)
 
 end MO472069
 

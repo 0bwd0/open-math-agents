@@ -8,6 +8,7 @@ import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
 
 -- Counterexample by @Genbox.
+-- Previous shorter proof by @MMexicann (3ddd84543e0f5554ed789749fd384996053ea627).
 
 open OMA.S_mo_510148 MeasureTheory ProbabilityTheory
 open scoped BigOperators
@@ -22,9 +23,8 @@ private theorem sign_sq (b : Bool) : sign b ^ 2 = 1 := by
 private theorem finite_memLp {Ω : Type*} [Fintype Ω] [MeasurableSpace Ω]
     [MeasurableSingletonClass Ω] (μ : Measure Ω) [IsFiniteMeasure μ] (f : Ω → ℝ) :
     MemLp f 2 μ :=
-  (memLp_top_of_bound (measurable_of_countable f).aestronglyMeasurable
-    (∑ x, ‖f x‖) (Filter.Eventually.of_forall fun x =>
-      Finset.single_le_sum (fun _ _ => norm_nonneg _) (Finset.mem_univ x))).mono_exponent le_top
+  (memLp_two_iff_integrable_sq (measurable_of_countable f).aestronglyMeasurable).mpr
+    Integrable.of_finite
 
 private theorem counterexample : ¬ (type_of% @OMA.S_mo_510148.main.{u}) := by
   classical
@@ -48,10 +48,7 @@ private theorem counterexample : ¬ (type_of% @OMA.S_mo_510148.main.{u}) := by
   let Ω := Fin n → ULift.{u} Bool
   let ν : Measure (ULift.{u} Bool) :=
     (2 : ENNReal)⁻¹ • (Measure.dirac ⟨true⟩ + Measure.dirac ⟨false⟩)
-  have : IsProbabilityMeasure ν := ⟨by
-    simp only [ν, Measure.smul_apply, Measure.add_apply, measure_univ,
-      one_add_one_eq_two, smul_eq_mul]
-    exact ENNReal.inv_mul_cancel (by norm_num) (by simp)⟩
+  have : IsProbabilityMeasure ν := ⟨by norm_num [ν, ENNReal.inv_two_add_inv_two]⟩
   let μ : Measure Ω := Measure.pi (fun _ : Fin n => ν)
   let : IsProbabilityMeasure μ := by dsimp [μ]; infer_instance
   let X : Fin n → Ω → ℝ := fun i ω => sign (ω i).down
@@ -164,10 +161,7 @@ private theorem counterexample : ¬ (type_of% @OMA.S_mo_510148.main.{u}) := by
   rw [hF, hZR, hZvar, abs_neg, abs_of_nonneg (by positivity),
     Real.sqrt_sq (by positivity), hnr, Real.sqrt_sq hr.le] at hb
   simp [hRsq, integral_const] at hb
-  have hpos : 0 < 2 * r ^ 2 := by positivity
-  have hle : r ≤ C := (mul_le_mul_iff_right₀ hpos).mp (by
-    have hh := (le_div_iff₀ hr).mp hb
-    simpa only [mul_comm, mul_assoc, mul_left_comm] using hh)
-  exact hrC.not_ge hle
+  have hh := (le_div_iff₀ hr).mp hb
+  nlinarith [sq_pos_of_pos hr]
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_510148.main) := counterexample

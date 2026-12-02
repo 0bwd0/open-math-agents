@@ -26,23 +26,10 @@ theorem F_cont : Continuous F := by
   fun_prop
 
 theorem ivt (u v : ℝ) (huv : u < v) (h : F u * F v < 0) : ∃ x, u < x ∧ x < v ∧ F x = 0 := by
-  have hu0 : F u ≠ 0 := fun h0 => by
-    rw [h0, zero_mul] at h
-    exact lt_irrefl _ h
-  rcases lt_or_gt_of_ne hu0 with hu | hu
-  · have hv : 0 < F v := by
-      by_contra hneg
-      have h1 : F v ≤ 0 := not_lt.mp hneg
-      have h2 := mul_nonneg_of_nonpos_of_nonpos hu.le h1
-      linarith
-    obtain ⟨x, hx, hfx⟩ := intermediate_value_Ioo huv.le F_cont.continuousOn ⟨hu, hv⟩
+  rcases mul_neg_iff.mp h with ⟨hu, hv⟩ | ⟨hu, hv⟩
+  · obtain ⟨x, hx, hfx⟩ := intermediate_value_Ioo' huv.le F_cont.continuousOn ⟨hv, hu⟩
     exact ⟨x, hx.1, hx.2, hfx⟩
-  · have hv : F v < 0 := by
-      by_contra hneg
-      have h1 : 0 ≤ F v := not_lt.mp hneg
-      have h2 := mul_nonneg hu.le h1
-      linarith
-    obtain ⟨x, hx, hfx⟩ := intermediate_value_Ioo' huv.le F_cont.continuousOn ⟨hv, hu⟩
+  · obtain ⟨x, hx, hfx⟩ := intermediate_value_Ioo huv.le F_cont.continuousOn ⟨hu, hv⟩
     exact ⟨x, hx.1, hx.2, hfx⟩
 
 noncomputable def p : ℝ[X] :=

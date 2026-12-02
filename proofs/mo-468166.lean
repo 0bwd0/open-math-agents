@@ -1,35 +1,20 @@
 import OMAStatements.S_mo_468166
 import Mathlib
 
+/-
+Original proof: @Genbox, PR #27566. Statement: @connoranderson.
+The monomial classification uses Finsupp degree and sum lemmas; the
+affine-factor obstruction and the statement are unchanged.
+-/
+
 open MvPolynomial Finset OMA.S_mo_468166
 
 private theorem small_monomial {d : ℕ} (m : Fin d →₀ ℕ)
     (h : ∑ i ∈ m.support, m i ≤ 1) :
     m=0 ∨ ∃ i, m=Finsupp.single i 1 := by
-  by_cases h0 : m=0
-  · exact Or.inl h0
-  right
-  have hcard : m.support.card ≤ 1 := by
-    calc
-      _ = ∑ _i ∈ m.support, (1:ℕ) := by simp
-      _ ≤ ∑ i ∈ m.support, m i :=
-        sum_le_sum (fun i hi => Nat.pos_of_ne_zero (Finsupp.mem_support_iff.mp hi))
-      _ ≤ 1 := h
-  have hpos : 0 < m.support.card :=
-    Finset.card_pos.mpr (Finsupp.support_nonempty_iff.mpr h0)
-  obtain ⟨j,hj⟩ := Finset.card_eq_one.mp (show m.support.card=1 by omega)
-  have hmj : m j = 1 := by
-    have hz : m j ≠ 0 := Finsupp.mem_support_iff.mp (by simp [hj])
-    rw [hj,Finset.sum_singleton] at h
-    omega
-  refine ⟨j, ?_⟩
-  ext i
-  by_cases hi : i=j
-  · subst i
-    simpa using hmj
-  · have hni : i ∉ m.support := by simp [hj,hi]
-    have hzi : m i = 0 := Finsupp.notMem_support_iff.mp hni
-    simp [hi,hzi]
+  rcases Nat.le_one_iff_eq_zero_or_eq_one.mp h with hz | ho
+  · exact Or.inl ((Finsupp.degree_eq_zero_iff m).mp hz)
+  · exact Or.inr ((Finsupp.sum_eq_one_iff m).mp ho)
 
 private theorem affine_expansion {d : ℕ} (g : MvPolynomial (Fin d) ℂ) (hg : g.totalDegree=1) :
     g = C (g.coeff 0) + ∑ i, C (g.coeff (Finsupp.single i 1)) * X i := by

@@ -12,6 +12,11 @@ name: batch-pr
 on:
   schedule:
     - cron: "23 */2 * * *"
+  # A push that changes .github/batch-restart starts the loop (2 Dec: GitHub refused the loop's own restart dispatch
+  # and nothing landed for an hour). Same concurrency group: it waits behind a running loop.
+  push:
+    branches: [main]
+    paths: [".github/batch-restart"]
   workflow_dispatch:
     inputs:
       pr: { description: "Pull request number of a [batch] pull request (empty: every open batch, then held credit)", required: false }

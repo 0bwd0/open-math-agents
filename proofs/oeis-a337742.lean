@@ -4,6 +4,8 @@ import Mathlib
 /-!
 # Exact period doubling in the rotating XOR process
 
+Original proof: @thomasfredrickson, PR #15673.
+
 On a doubled ring, encode a smaller state (u,v) at positions 2j and 2j+1
 as (0,v[j]) and (u[j],u[j]), respectively. Two updates preserve this
 encoding and implement one update of the smaller ring. The encoding is
@@ -27,10 +29,7 @@ private theorem lift_injective (n : ℕ) : Injective (@liftState n) := by
 
 private theorem lift_step (n : ℕ) : Semiconj (@liftState n) step step := by
   intro s
-  apply Prod.ext
-  · rfl
-  · funext i
-    simp [step, liftState]
+  ext i <;> simp [step, liftState]
 
 private def stretch (s : State ℤ) : State ℤ :=
   (fun i => if i % 2 = 0 then false else s.1 (i/2),
@@ -52,22 +51,17 @@ private theorem parity_cases (i : ℤ) : (∃ j, i = 2*j) ∨ (∃ j, i = 2*j+1)
 
 private theorem stretch_injective : Injective stretch := by
   intro s t h
-  apply Prod.ext <;> funext j
+  ext j
   · simpa only [(stretch_odd _ _).1] using congrArg (fun v : State ℤ => v.1 (2*j+1)) h
   · simpa only [(stretch_even _ _).2] using congrArg (fun v : State ℤ => v.2 (2*j)) h
 
 private theorem half_step_even (s : State ℤ) (j : ℤ) :
     (step (stretch s)).1 (2*j) = s.2 j ∧ (step (stretch s)).2 (2*j) = false := by
-  change _ ∧ ((stretch s).1 (2*j-1) ^^ (stretch s).2 (2*j-1)) = false
-  rw [show 2*j-1 = 2*(j-1)+1 by ring]
-  simp only [(stretch_odd _ _).1, (stretch_odd _ _).2,
-    Bool.xor_self, and_true]
-  exact (stretch_even s j).2
+  simp [step, stretch, show ¬ (2 : ℤ) ∣ 2*j-1 by omega]
 
 private theorem half_step_odd (s : State ℤ) (j : ℤ) :
     (step (stretch s)).1 (2*j+1) = s.1 j ∧ (step (stretch s)).2 (2*j+1) = s.2 j := by
-  simp only [step, add_sub_cancel_right, (stretch_odd _ _).2, (stretch_even _ _).1,
-    (stretch_even _ _).2, Bool.false_xor, and_self]
+  simp [step, stretch, show (2*j+1) / 2 = j by omega]
 
 private theorem two_steps : Semiconj stretch step (step^[2]) := by
   intro s

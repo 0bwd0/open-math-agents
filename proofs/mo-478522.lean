@@ -18,16 +18,10 @@ theorem positive : C.PosDef := by
   simp [Matrix.mulVec, dotProduct, Fin.sum_univ_three, C]
   by_contra! h
   have h₀ : v 2 = 0 := by
-    by_contra hh
-    nlinarith [sq_nonneg (v 0 + 5/8*v 2), sq_nonneg (v 1 + 3/4*v 2),
-               sq_pos_of_ne_zero hh]
+    nlinarith [sq_nonneg (v 0 + 5/8*v 2), sq_nonneg (v 1 + 3/4*v 2)]
   rw [h₀] at h
-  have ha : v 0 = 0 := by
-    by_contra hh
-    nlinarith [sq_pos_of_ne_zero hh, sq_nonneg (v 1)]
-  have hb : v 1 = 0 := by
-    by_contra hh
-    nlinarith [sq_pos_of_ne_zero hh, sq_nonneg (v 0)]
+  have ha : v 0 = 0 := by nlinarith [sq_nonneg (v 1)]
+  have hb : v 1 = 0 := by nlinarith [sq_nonneg (v 0)]
   exact hv (by ext i; fin_cases i <;> assumption)
 
 noncomputable def x : Fin 3 → ℝ := ![1/5,1/5,3/5]

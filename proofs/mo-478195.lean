@@ -1,5 +1,9 @@
 import OMAStatements.S_mo_478195
 
+/- Original proof: @connoranderson, PR #30251.
+Apply the same closed-half-space criterion uniformly to each strip inequality;
+the Hausdorff bound and the counterexamples are unchanged. -/
+
 namespace OMA.S_mo_478195
 open Set Metric
 open scoped InnerProductSpace
@@ -43,12 +47,9 @@ private def strip (a t : ℝ) : Set ℂ :=
 private def point (a t : ℝ) : ℂ := ⟨a,t⟩
 
 private lemma strip_closed (a t : ℝ) : IsClosed (strip a t) :=
-  (isClosed_le continuous_const Complex.continuous_re).inter
-    ((isClosed_le Complex.continuous_re continuous_const).inter
-    ((isClosed_le continuous_const Complex.continuous_im).inter
-    ((isClosed_le Complex.continuous_im continuous_const).inter
-    (isClosed_le continuous_const ((continuous_const.mul Complex.continuous_re).add
-      (continuous_const.mul Complex.continuous_im))))))
+  by
+    repeat' apply IsClosed.inter
+    all_goals apply isClosed_le (α := ℝ) <;> fun_prop
 
 private lemma strip_convex (a t : ℝ) : Convex ℝ (strip a t) := by
   let f := a • Complex.reCLM + t • Complex.imCLM

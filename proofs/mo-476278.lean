@@ -1,5 +1,9 @@
 import OMAStatements.S_mo_476278
 
+/- Original proof: @iakovnv, commit 0d9218e79ea3a1d0ca06f0ca4624344fbcb7d6ba.
+Statement: @koolkao. The secant inequality follows directly from
+ConcaveOn.slope_anti_adjacent; the covariance argument is unchanged. -/
+
 lemma OMA.mo476278_cross {ι : Type*} [Fintype ι] (p d g : ι → ℝ) (hp : ∀ i, 0 ≤ p i)
     (hd : ∑ i, p i * d i = 0)
     (hc : ∀ i j, 0 < d i → d j < 0 → g j ≤ g i) :
@@ -39,24 +43,9 @@ lemma OMA.mo476278_cross {ι : Type*} [Fintype ι] (p d g : ι → ℝ) (hp : �
 lemma OMA.mo476278_conc (f : ℝ → ℝ) (hf : ConcaveOn ℝ (Set.Ici 0) f) {a b c : ℝ}
     (ha : 0 ≤ a) (hab : a < b) (hbc : b < c) :
     (f c - f b) * (c - a) ≤ (f c - f a) * (c - b) := by
-  have hca : 0 < c - a := by linarith
-  have ha' : a ∈ Set.Ici (0:ℝ) := ha
-  have hc' : c ∈ Set.Ici (0:ℝ) := by simp only [Set.mem_Ici]; linarith
-  have h1 : 0 ≤ (c - b) / (c - a) := div_nonneg (by linarith) hca.le
-  have h2 : 0 ≤ (b - a) / (c - a) := div_nonneg (by linarith) hca.le
-  have h3 : (c - b) / (c - a) + (b - a) / (c - a) = 1 := by
-    field_simp; ring
-  have h : ((c - b) / (c - a)) • f a + ((b - a) / (c - a)) • f c
-      ≤ f (((c - b) / (c - a)) • a + ((b - a) / (c - a)) • c) := hf.2 ha' hc' h1 h2 h3
-  have hb : ((c - b) / (c - a)) • a + ((b - a) / (c - a)) • c = b := by
-    simp only [smul_eq_mul]; field_simp; ring
-  rw [hb] at h
-  simp only [smul_eq_mul] at h
-  have h4 := mul_le_mul_of_nonneg_right h hca.le
-  have e : ((c - b) / (c - a) * f a + (b - a) / (c - a) * f c) * (c - a)
-      = (c - b) * f a + (b - a) * f c := by
-    field_simp
-  nlinarith [h4, e]
+  have h := hf.slope_anti_adjacent ha (ha.trans (hab.trans hbc).le) hab hbc
+  have h' := (div_le_div_iff₀ (sub_pos.mpr hbc) (sub_pos.mpr hab)).mp h
+  nlinarith only [h']
 
 theorem OMA.solution : type_of% @OMA.S_mo_476278.main := by
   intro n x hx0 hxm p hp hp1 f hfc hfm hfpos hVx hVf

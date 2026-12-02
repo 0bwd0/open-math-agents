@@ -24,14 +24,10 @@ lemma coin_total : mass coinLaw total 0 = 2⁻¹ := by
   simp [mass, coinLaw, PMF.map_comp, PMF.map_apply, total, Function.comp_def, tsum_fintype]
 
 lemma coin_snd : mass coinLaw (fun v => v.2.1) 0 = 1 := by
-  have : (fun v : Claims => v.2.1) ∘ (fun x : Bool => ((if x then 1 else 0 : ℕ), ((0 : ℕ), (0 : ℕ)))) =
-      Function.const Bool 0 := rfl
-  simp [mass, coinLaw, PMF.map_comp, this]
+  simp [mass, coinLaw, PMF.map_comp, Function.comp_def]
 
 lemma coin_thd : mass coinLaw (fun v => v.2.2) 0 = 1 := by
-  have : (fun v : Claims => v.2.2) ∘ (fun x : Bool => ((if x then 1 else 0 : ℕ), ((0 : ℕ), (0 : ℕ)))) =
-      Function.const Bool 0 := rfl
-  simp [mass, coinLaw, PMF.map_comp, this]
+  simp [mass, coinLaw, PMF.map_comp, Function.comp_def]
 
 lemma coin_det_zero : detAt coinLaw 1 0 = 1 := by
   simp [detAt, S_mo_217457.alpha, S_mo_217457.beta, seq]

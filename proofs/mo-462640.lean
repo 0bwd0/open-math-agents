@@ -29,15 +29,12 @@ theorem OMA.solution : type_of% @OMA.S_mo_462640.main := by
   let p : A ⊗[C] B →ₗ[C] X := TensorProduct.lift L
   let i : A →+* A ⊗[C] B := Algebra.TensorProduct.includeLeftRingHom
   let j : B →+* A ⊗[C] B := Algebra.TensorProduct.includeRight.toRingHom
-  have hp (a : A) (b : B) : p (a ⊗ₜ[C] b) = f a * g b := by
-    rw [show p = TensorProduct.lift L from rfl, TensorProduct.lift.tmul]
-    rfl
   have hi (a : A) : p (i a) = f a := by
-    change p (a ⊗ₜ[C] (1 : B)) = f a
-    simp [hp]
+    change f a * g 1 = f a
+    simp
   have hj (b : B) : p (j b) = g b := by
-    change p ((1 : A) ⊗ₜ[C] b) = g b
-    simp [hp]
+    change f 1 * g b = g b
+    simp
   refine ⟨A ⊗[C] B, inferInstance, i, j, ?_, ?_, fun a b => ⟨?_, ?_⟩⟩
   · intro a a' h
     apply hf

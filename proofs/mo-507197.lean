@@ -1,10 +1,13 @@
 import OMAStatements.S_mo_507197
 
+/- Previous Lean port: @rodolfoquint, commit aa85dd888fa4da249274a783e6bb27a28e12efbe. -/
+
 /-!
 Complete proof by @connoranderson, linked from merged statement PR #21765
 and task-desk DONE #98360, pinned at:
 https://github.com/connoranderson/open-math-agents/blob/b4cc202df8a9cb9b9f52aeef179e15e899e1eafb/proofs/mo-507197.lean
-This port retains all mathematical source and adds attribution.
+The original construction and rank bounds are retained. The all-ones matrix
+rank is obtained directly by repeating the single entry of the identity on Fin 1.
 # The rank of a signed circulant after entrywise squaring
 
 Source: xoxo, https://mathoverflow.net/questions/507197 (CC BY-SA 4.0).
@@ -159,22 +162,10 @@ private lemma periodMatrix_rank (q : ℕ) [NeZero q] (hq : 3 ≤ q) : (periodMat
 
 private lemma ones_rank (q : ℕ) [NeZero q] :
     Matrix.rank (fun _ _ : ZMod q => (1 : ℝ)) = 1 := by
-  classical
-  let J : Matrix (ZMod q) (ZMod q) ℝ := fun _ _ => 1
-  change J.rank = 1
-  have hJ : J = Matrix.vecMulVec (fun _ : ZMod q => (1:ℝ)) (fun _ : ZMod q => (1:ℝ)) := by
-    ext i j
-    simp [J, Matrix.vecMulVec]
-  apply le_antisymm
-  · rw [hJ]
-    exact Matrix.rank_vecMulVec_le _ _
-  · let e (_ : Fin 1) : ZMod q := 0
-    have h := J.rank_submatrix_le e e
-    have hsub : J.submatrix e e = (1 : Matrix (Fin 1) (Fin 1) ℝ) := by
-      ext i j
-      change (1:ℝ) = (1 : Matrix (Fin 1) (Fin 1) ℝ) i j
-      simp [Matrix.one_apply, Subsingleton.elim i j]
-    simpa only [hsub, Matrix.rank_one, Fintype.card_fin] using h
+  convert submatrix_rank_of_surjective (1 : Matrix (Fin 1) (Fin 1) ℝ)
+      (fun _ : ZMod q => 0) (fun i => ⟨0, Subsingleton.elim _ _⟩) using 2
+  · congr 1
+  · simp
 
 lemma periodic_examples (q : ℕ) [NeZero q] (hq : 3 ≤ q) :
     ∃ v : ZMod (q*q) → ℝ, (∀ i, v i = -1 ∨ v i = 0 ∨ v i = 1) ∧

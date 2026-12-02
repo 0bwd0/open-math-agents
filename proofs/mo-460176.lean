@@ -33,24 +33,12 @@ private theorem count_append {n b : ℕ} (u : Fin n → Fin (b + 1)) (t : Fin (b
 
 private theorem good_append {n b : ℕ} (u : Fin n → Fin (b + 1)) (t : Fin (b + 1)) :
     Good (appendRun u t) ↔ Good u ∧ n + 1 ≤ upCount u (n + 1) + t.val := by
-  constructor
-  · intro h
-    refine ⟨fun i => ?_, ?_⟩
-    · have hi := h i.castSucc
-      simpa [count_append, show ¬ n < i.val + 1 by omega] using hi
-    · simpa [count_append] using h (Fin.last n)
-  · rintro ⟨h, hlast⟩ i
-    refine Fin.lastCases ?_ (fun j => ?_) i
-    · simpa [count_append] using hlast
-    · simpa [count_append, show ¬ n < j.val + 1 by omega] using h j
+  have hi (i : Fin n) : ¬ n < i.val + 1 := by omega
+  simp [Good, Fin.forall_iff_castSucc, count_append, hi, and_comm]
 
 private theorem count_full {n b : ℕ} (u : Fin n → Fin (b + 1)) :
     upCount u (n + 1) = upCount u n := by
-  unfold upCount
-  apply Finset.sum_congr rfl
-  intro i _
-  have hi : i.val < n + 1 := by omega
-  simp [hi, i.isLt]
+  simp [upCount, Nat.lt_succ_of_lt]
 
 private theorem prod_append {n b : ℕ} (u : Fin n → Fin (b + 1)) (t : Fin (b + 1)) :
     peakProd (appendRun u t) =
@@ -96,10 +84,7 @@ private theorem last_run_sum {n b q : ℕ} (hb : n + 1 + q ≤ b) (u : Fin n →
           rw [count_full]
           omega
       simp only [weightAt, hgood, prod_append]
-      by_cases ht : t.val + j = q + 1
-      · have hp : upCount u n + t.val - n = q + 1 := by omega
-        simp [ht, hp]
-      · simp [ht]
+      split_ifs <;> congr 1 <;> omega
     have hsum : (∑ k ∈ Finset.range (q + 1), weightAt u k) =
         if j ≤ q then peakProd u else 0 := by
       simp only [hprev, Finset.sum_ite_eq', Finset.mem_range, Nat.lt_succ_iff]
@@ -107,15 +92,9 @@ private theorem last_run_sum {n b q : ℕ} (hb : n + 1 + q ≤ b) (u : Fin n →
     by_cases ht : j ≤ q + 1
     · let t₀ : Fin (b + 1) := ⟨q + 1 - j, by omega⟩
       have huniq (t : Fin (b + 1)) : t.val + j = q + 1 ↔ t = t₀ := by
-        constructor
-        · intro he
-          apply Fin.ext
-          change t.val = q + 1 - j
-          omega
-        · intro he
-          subst t
-          change q + 1 - j + j = q + 1
-          omega
+        rw [Fin.ext_iff]
+        dsimp [t₀]
+        omega
       simp only [hnext, huniq, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
       by_cases hej : j = q + 1
       · have hzero : t₀.val = 0 := by dsimp [t₀]; omega

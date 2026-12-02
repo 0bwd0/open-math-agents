@@ -1,6 +1,10 @@
 import OMAStatements.S_mo_338405
 import Mathlib
 
+/- Original proof: @Genbox, PR #33036. Statement: @connoranderson.
+Use the determinant-kernel criterion and the absolute value of a permutation
+sign directly; both interval-box constructions are unchanged. -/
+
 open Matrix Finset
 
 namespace OMA.MatrixOffsets
@@ -41,16 +45,9 @@ private theorem singular_translate (p d L : ℕ) [Fact p.Prime] (hd : 0 < d)
     rw [ZMod.natCast_zmod_val] at eq
     simpa only [Matrix.mulVec, dotProduct, e, v, offset, Matrix.of_apply] using eq
   have hmv : (M + offset e).mulVec v = 0 := by
-    rw [Matrix.add_mulVec]
     funext i
-    change M.mulVec v i + (offset e).mulVec v i = 0
-    rw [hrow]
-    exact add_neg_cancel _
-  by_contra h
-  have hi : Function.Injective (M + offset e).mulVec :=
-    Matrix.mulVec_injective_iff_isUnit.mpr
-      ((Matrix.isUnit_iff_isUnit_det _).mpr (isUnit_iff_ne_zero.mpr h))
-  exact hv (hi (hmv.trans (Matrix.mulVec_zero _).symm))
+    simp [Matrix.add_mulVec, hrow, r]
+  exact Matrix.exists_mulVec_eq_zero_iff.mp ⟨v, hv, hmv⟩
 
 private theorem det_bound {d L : ℕ} (Q : Mat d ℤ) (h : ∀ i j, |Q i j| ≤ (L : ℤ)) :
     |Q.det| ≤ (d.factorial * L ^ d : ℕ) := by
@@ -62,9 +59,7 @@ private theorem det_bound {d L : ℕ} (Q : Mat d ℤ) (h : ∀ i j, |Q i j| ≤ 
     _ ≤ ∑ _σ : Equiv.Perm (Fin d), (L : ℤ) ^ d := by
       apply Finset.sum_le_sum
       intro σ hσ
-      have hs : |(Equiv.Perm.sign σ : ℤ)| = 1 := by
-        rcases Int.units_eq_one_or (Equiv.Perm.sign σ) with hsgn | hsgn <;> simp [hsgn]
-      rw [abs_mul, hs, one_mul, Finset.abs_prod]
+      rw [abs_mul, Equiv.Perm.sign_abs, one_mul, Finset.abs_prod]
       have hprod : ∏ i : Fin d, |Q (σ i) i| ≤ ∏ _i : Fin d, (L : ℤ) :=
         Finset.prod_le_prod (fun _ _ => abs_nonneg _) (fun i _ => h (σ i) i)
       simpa only [Finset.prod_const, Finset.card_univ, Fintype.card_fin] using hprod

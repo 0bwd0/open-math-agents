@@ -1,6 +1,10 @@
 import OMAStatements.S_mo_363167
 import Mathlib
 
+/- Original proof: @Genbox, PR #33040. Statement: @connoranderson.
+The Gram-square expansion and polynomial degree estimate use existing automation;
+the Gram criterion and weighted-SOS counterexample are unchanged. -/
+
 namespace OMA.S_mo_363167
 
 open Matrix Polynomial
@@ -48,14 +52,7 @@ private theorem gram_squares {A : Finset ℕ} {ι : Type*} [Fintype ι] (V : Mat
       exact Finset.sum_congr rfl fun i _ => Finset.sum_comm
     _ = ∑ r : ι, ∑ i : A, ∑ j : A, g i j r := Finset.sum_comm
     _ = _ := by
-      apply Finset.sum_congr rfl
-      intro r _
-      simp only [rowPoly, pow_two, Finset.sum_mul, Finset.mul_sum, monomial_mul_monomial, g]
-      apply Finset.sum_congr rfl
-      intro i _
-      apply Finset.sum_congr rfl
-      intro j _
-      rw [add_comm j.val i.val, mul_comm (V r j) (V r i)]
+      simp [rowPoly, pow_two, Finset.mul_sum, monomial_mul_monomial, g, mul_comm]
 
 /-- A sum of squares gives a Gram matrix, and a positive semidefinite matrix factors into rows. -/
 private theorem gram_iff (A : Finset ℕ) (f : ℝ[X]) :
@@ -89,12 +86,8 @@ private theorem example_supported : supported (sumSupport exponents) examplePoly
   rw [hset]
   intro k hk
   have hdeg : examplePoly.natDegree ≤ 8 := by
-    have h1 : ((X : ℝ[X])^2 - 1).natDegree ≤ 2 := by compute_degree
-    have h4 : ((X : ℝ[X])^2 - 4).natDegree ≤ 2 := by compute_degree
-    have hm := natDegree_mul_le (p := (X : ℝ[X])^2 - 1) (q := X^2 - 4)
-    have hp := natDegree_pow_le (p := ((X : ℝ[X])^2 - 1) * (X^2 - 4)) (n := 2)
     unfold examplePoly
-    omega
+    compute_degree
   exact Finset.mem_range.mpr ((le_natDegree_of_mem_supp k hk).trans hdeg |>.trans_lt (by decide))
 
 private theorem sparse_eval (q : ℝ[X]) (hq : supported exponents q) (x : ℝ) :
