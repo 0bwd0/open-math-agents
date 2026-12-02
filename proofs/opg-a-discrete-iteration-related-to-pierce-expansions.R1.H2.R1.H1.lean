@@ -1,7 +1,7 @@
 import OMAReductions.R_opg_a_discrete_iteration_related_to_pierce_expansions_R1_H2_R1
 
 /-!
-# Logarithmic length of polynomial Pierce quotient blocks
+# Logarithmic bounds for Pierce quotients following polynomials or square roots of quadratics
 
 Let x[j+1] be the remainder of a divided by x[j], and let q[j] be the
 quotient. For each fixed positive degree d, a contiguous block of N quotients
@@ -14,7 +14,22 @@ at d+1 earlier indices bounds the higher differences of the increasing
 quotients in terms of the current quotient. The differentiated recurrence then
 contracts the higher differences of the remainders until integrality makes
 them vanish. The leading term in the discrete product rule rules out such a
-long polynomial segment in the remainders. The case d = 1 gives H1.
+long polynomial segment in the remainders. The degree-one case gives the affine bound.
+For H1, suppose the squares of the quotients follow a quadratic. Four
+times the quadratic has integral coefficients determined by the first three
+quotients. At every prime from five to the length of the block it assumes
+only square values, forcing its discriminant to vanish modulo that prime.
+For nonzero discriminant, its size in terms of the quotient height and
+Chebyshev's primorial bound give the logarithmic length. If the
+discriminant vanishes, the increasing positive quotients are affine from
+the second term onward.
+
+The modular obstruction for quadratic square values is classical. See
+P. Sáez, X. Vidaux and M. Vsemirnov, “Büchi’s Problem in Modular Arithmetic
+for Arbitrary Quadratic Polynomials”, https://doi.org/10.4153/S0008439519000225 .
+Here a finite-field argument and Chebyshev's lower bound connect it to the
+length of a Pierce orbit. The general dyadic-band bound remains open.
+
 A separate Fibonacci estimate gives an explicit constant for the affine case.
 -/
 
@@ -731,7 +746,12 @@ end OMA.PiercePolynomialOrbit
 open OMA.R_opg_a_discrete_iteration_related_to_pierce_expansions_R1_H2_R1
 open OMA.S_opg_a_discrete_iteration_related_to_pierce_expansions
 
-theorem OMA.solution : OMA.R_opg_a_discrete_iteration_related_to_pierce_expansions_R1_H2_R1.H1 := by
+theorem OMA.PiercePolynomialOrbit.affine_quotient_band_length :
+  ∃ C : ℕ, ∀ a b length k : ℕ, 0 < b → b < a → length ≤ pierceLength a b →
+    let q (i : ℕ) := a / (((a % ·)^[i]) b)
+    (∀ i < length, Nat.log 2 (q i) = k) →
+    (∃ d : ℕ, 0 < d ∧ ∀ i < length, q i = q 0 + i * d) →
+    length ≤ C * Nat.log 2 a := by
   obtain ⟨C, bound⟩ := OMA.PiercePolynomialOrbit.polynomial_quotient_block_length 1 (by decide)
   refine ⟨2*C, ?_⟩
   intro a b length k hb hba fits q band affine
@@ -751,3 +771,391 @@ theorem OMA.solution : OMA.R_opg_a_discrete_iteration_related_to_pierce_expansio
   simp only [Function.iterate_zero_apply] at hlen
   have : Nat.log 2 b + 1 ≤ 2*Nat.log 2 a := by omega
   exact hlen.trans <| (Nat.mul_le_mul_left C this).trans_eq (by ring)
+
+namespace PierceSquareBlocks
+open Finset
+
+/-- The sum of a finite set is invariant under an injective affine self-map. -/
+private theorem affine_sum {F : Type} [Field F] [DecidableEq F] (s : Finset F)
+    (u v : F) (hu : u ≠ 0) (into : ∀ x ∈ s, u*x+v ∈ s) :
+    (∑ x ∈ s, x) = u*(∑ x ∈ s,x)+(s.card:F)*v := by
+  have inj : Function.Injective (fun x : F => u*x+v) := by
+    intro x y e
+    exact mul_left_cancel₀ hu (add_right_cancel e)
+  have eq : s.image (fun x => u*x+v) = s :=
+    eq_of_subset_of_card_le (by simpa only [image_subset_iff] using into)
+      (by rw [card_image_of_injective _ inj])
+  calc ∑ x ∈ s, x = ∑ x ∈ s.image (fun x => u*x+v), x := by rw [eq]
+       _ = ∑ x ∈ s, (u*x+v) := sum_image (fun x _ y _ e => inj e)
+       _ = _ := by simp [sum_add_distrib,mul_sum]
+
+/-- A quadratic taking only square values across an entire prime field of
+characteristic at least five has zero discriminant. -/
+theorem quadratic_square_discriminant {p : ℕ} [Fact p.Prime] (hp : 5 ≤ p)
+    (A B C : ZMod p) (squares : ∀ x : ZMod p, ∃ y : ZMod p, y^2=A*x^2+B*x+C) :
+    B^2-4*A*C=0 := by
+  let S : Finset (ZMod p) := univ.image (fun x : ZMod p => x^2)
+  have inS (z : ZMod p) : z ∈ S ↔ ∃ x : ZMod p, x^2 = z := by simp [S]
+  have nonempty : S.Nonempty := ⟨0,(inS 0).mpr ⟨0,by ring⟩⟩
+  have unit (k : ℕ) (lo : 0 < k) (hi : k < p) : (k:ZMod p) ≠ 0 := by
+    intro e
+    exact hi.not_ge (Nat.le_of_dvd lo ((ZMod.natCast_eq_zero_iff _ _).mp e))
+  have two : (2:ZMod p) ≠ 0 := by exact_mod_cast unit 2 (by decide) (by omega)
+  have three : (3:ZMod p) ≠ 0 := by exact_mod_cast unit 3 (by decide) (by omega)
+  have four : (4:ZMod p) ≠ 0 := by exact_mod_cast unit 4 (by decide) (by omega)
+  have small : S.card < p := by
+    have bound : S.card ≤ (univ : Finset (ZMod p)).card := card_image_le
+    rw [card_univ, ZMod.card] at bound
+    apply lt_of_le_of_ne bound
+    intro eq
+    have inj : Set.InjOn (fun x : ZMod p => x^2) (univ:Finset (ZMod p)) :=
+      card_image_iff.mp (by simpa [S] using eq)
+    have impossible : (1:ZMod p) = -1 := inj (by simp) (by simp) (by ring)
+    exact two (by linear_combination impossible)
+  have HC := unit S.card (card_pos.mpr nonempty) small
+  have scaled : ∀ x ∈ S, (4:ZMod p)*x+0 ∈ S := by
+    intro x hx
+    obtain ⟨y,rfl⟩ := (inS x).mp hx
+    exact (inS _).mpr ⟨2*y,by ring⟩
+  have SV := affine_sum S 4 0 four scaled
+  have sum0 : (∑ x ∈ S,x) = 0 := by
+    have h : (3:ZMod p)*(∑ x ∈ S,x)=0 := by linear_combination -SV
+    exact (mul_eq_zero.mp h).resolve_left three
+  by_cases za : A=0
+  · subst A
+    by_cases zb : B=0
+    · simp [zb]
+    · have all : S=univ := eq_univ_of_forall (fun z => by
+        apply (inS z).mpr
+        obtain ⟨y,hy⟩ := squares ((z-C)/B)
+        refine ⟨y, ?_⟩
+        rw [hy]
+        field_simp
+        ring)
+      rw [all, card_univ, ZMod.card] at small
+      omega
+  · let D := C - B^2/(4*A)
+    have stable : ∀ x ∈ S, A*x+D ∈ S := by
+      intro x hx
+      obtain ⟨t,rfl⟩ := (inS x).mp hx
+      obtain ⟨y,hy⟩ := squares (t-B/(2*A))
+      apply (inS _).mpr
+      refine ⟨y, ?_⟩
+      rw [hy]
+      dsimp [D]
+      field_simp [za,two,four]
+      ring
+    have h := affine_sum S A D za stable
+    rw [sum0,mul_zero,zero_add] at h
+    have dz := (mul_eq_zero.mp h.symm).resolve_left HC
+    dsimp [D] at dz
+    field_simp [za,two,four] at dz
+    linear_combination -dz
+
+end PierceSquareBlocks
+
+namespace PierceSquareBlocks
+open Finset Filter Real
+
+/-- A full interval of integer square values forces every prime from 5 up to
+the interval length into the discriminant. -/
+theorem prime_dvd_discriminant (q : ℕ → ℤ) (N : ℕ) (A B C : ℤ)
+    (values : ∀ i < N, q i ^ 2 = A*(i:ℤ)^2+B*i+C) (p : ℕ) (prime : p.Prime)
+    (small : 5 ≤ p) (fit : p ≤ N) : (p:ℤ) ∣ B^2-4*A*C := by
+  let : Fact p.Prime := ⟨prime⟩
+  apply (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp
+  push_cast
+  apply quadratic_square_discriminant small
+  intro x
+  refine ⟨(q x.val : ZMod p), ?_⟩
+  have e := congrArg (fun z : ℤ => (z:ZMod p)) (values x.val (x.val_lt.trans_le fit))
+  simpa using e
+
+theorem primorial_dvd_discriminant (q : ℕ → ℤ) (N : ℕ) (A B C : ℤ)
+    (values : ∀ i < N, q i ^ 2 = A*(i:ℤ)^2+B*i+C) (nz : B^2-4*A*C ≠ 0) :
+    primorial N ∣ 6 * (B^2-4*A*C).natAbs := by
+  let D := (B^2-4*A*C).natAbs
+  have dpos : D ≠ 0 := by simpa [D] using nz
+  change primorial N ∣ 6*D
+  rw [primorial_eq_prod_primesLE]
+  apply dvd_trans _ (Nat.prod_primeFactors_dvd (6*D))
+  apply Finset.prod_dvd_prod_of_subset
+  intro p hp
+  obtain ⟨fit,pr⟩ := Nat.mem_primesLE.mp hp
+  apply Nat.mem_primeFactors.mpr
+  refine ⟨pr, ?_,mul_ne_zero (by decide) dpos⟩
+  by_cases small : 5 ≤ p
+  · apply dvd_mul_of_dvd_right
+    have e := prime_dvd_discriminant q N A B C values p pr small fit
+    exact Int.natCast_dvd.mp e
+  · have ne4 : p ≠ 4 := by rintro rfl; norm_num at pr
+    have : p=2 ∨ p=3 := by have := pr.two_le; omega
+    rcases this with rfl|rfl <;> exact dvd_mul_of_dvd_left (by decide) _
+
+end PierceSquareBlocks
+
+namespace PierceSquareBlocks
+open Filter Real
+
+private theorem eventual_primorial_lower :
+    ∀ᶠ n : ℕ in atTop, (n:ℝ)*log 2/2 ≤ log (primorial n) := by
+  have lc : 0 < log 2 := log_pos (by norm_num)
+  have little := (isLittleO_log_rpow_atTop (r:=1/2) (by norm_num)).bound
+    (show 0 < Real.log 2/8 by positivity)
+  have along := tendsto_natCast_atTop_atTop.eventually little
+  filter_upwards [along,eventually_ge_atTop 8] with n hn height
+  have realN : (8:ℝ) ≤ n := by exact_mod_cast height
+  have positive : 0 < (n:ℝ) := by linarith
+  have logs : 0 ≤ log (n:ℝ) := log_nonneg (by linarith)
+  have bound : log (n:ℝ) ≤ log 2/8 * √(n:ℝ) := by
+    simpa only [Function.comp_apply,Real.norm_eq_abs,abs_of_nonneg logs,←Real.sqrt_eq_rpow,
+      abs_of_nonneg (Real.sqrt_nonneg _)] using hn
+  have sq := Real.sq_sqrt positive.le
+  have sqN : √(n:ℝ) ≤ n := by nlinarith [Real.sqrt_nonneg (n:ℝ),sq]
+  have h1 : log ((n:ℝ)+1) ≤ log 2 + log (n:ℝ) := by
+    rw [← Real.log_mul (by norm_num) positive.ne']
+    exact Real.log_le_log (by positivity) (by linarith)
+  have h2 := Chebyshev.theta_ge n
+  rw [Chebyshev.theta_eq_log_primorial, Nat.floor_natCast] at h2
+  nlinarith [mul_le_mul_of_nonneg_left bound (Real.sqrt_nonneg (n:ℝ)),
+      mul_le_mul_of_nonneg_left sqN lc.le, mul_le_mul_of_nonneg_right realN lc.le,
+
+      congrArg (fun t:ℝ => t*log 2) sq]
+
+/-- A polynomial-size upper bound on the primorial forces a logarithmic
+interval length, uniformly in the height. -/
+theorem length_from_primorial : ∃ C : ℕ, ∀ N H : ℕ,
+    primorial N ≤ 4096 * H^4 → N ≤ C*(Nat.log 2 H+1) := by
+  obtain ⟨T,hT⟩ := eventually_atTop.mp eventual_primorial_lower
+  refine ⟨max T 32,?_⟩
+  intro N H bound
+  by_cases small : N < T
+  · calc N ≤ max T 32 := small.le.trans (le_max_left ..)
+         _ ≤ _ := Nat.le_mul_of_pos_right _ (by omega)
+  have low := hT N (by omega)
+  have hi := Nat.lt_pow_succ_log_self (b:=2) (by decide) H
+  let L := Nat.log 2 H+1
+  have upper : primorial N ≤ 2^(12+4*L) := by
+    calc _ ≤ _ := bound
+         _ ≤ 4096*(2^L)^4 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hi.le _)
+         _ = _ := by rw [pow_add (2:ℕ) 12 (4*L), Nat.mul_comm 4 L, pow_mul (2:ℕ) L 4]; rfl
+  have upperR : (primorial N : ℝ) ≤ 2^(12+4*L) := by exact_mod_cast upper
+  have logbound := Real.log_le_log (show 0 < (primorial N : ℝ) by exact_mod_cast primorial_pos _) upperR
+  rw [Real.log_pow] at logbound
+  have lc : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have h : (N:ℝ) ≤ 2*(12+4*L) := by
+    apply le_of_mul_le_mul_right (a:=Real.log 2) _ lc
+    push_cast at logbound
+    linarith
+  have nat : N ≤ 2*(12+4*L) := by exact_mod_cast h
+  calc N ≤ 32*L := by dsimp [L] at *; omega
+       _ ≤ _ := Nat.mul_le_mul_right L (le_max_right ..)
+
+end PierceSquareBlocks
+
+namespace PierceSquareBlocks
+
+/-- The first three integer square values fix an integral presentation for
+four times the quadratic. All coefficients are bounded in terms of the
+maximum of the square roots on the interval. -/
+theorem integral_model (q : ℕ → ℤ) (N H : ℕ) (three : 2 < N)
+    (height : ∀ i < N, 0 ≤ q i ∧ q i ≤ H) (a b c : ℝ)
+    (fits : ∀ i < N, (q i:ℝ)^2=a*(i:ℝ)^2+b*i+c) :
+    ∃ A B C : ℤ, C = 4*(q 0)^2 ∧
+      (∀ i < N, (2*q i)^2=A*(i:ℤ)^2+B*i+C) ∧
+      (B^2-4*A*C).natAbs ≤ 128*H^4 := by
+  let s (i : ℕ) := (q i)^2
+  let A := 2*(s 2-2*s 1+s 0)
+  let B := 4*(s 1-s 0)-A
+  let C := 4*s 0
+  have z := fits 0 (by omega)
+  have o := fits 1 (by omega)
+  have t := fits 2 (by omega)
+  norm_num at z o t
+  have eA : (A:ℝ) = 4*a := by dsimp [A,s]; push_cast; linear_combination 2*(t-2*o+z)
+  have eB : (B:ℝ) = 4*b := by dsimp [B,s]; push_cast; rw [eA]; linear_combination 4*(o-z)
+  have eC : (C:ℝ) = 4*c := by dsimp [C,s]; push_cast; linear_combination 4*z
+  refine ⟨A,B,C,rfl,?_,?_⟩
+  · intro i hi
+    apply Int.cast_injective (α:=ℝ)
+    push_cast
+    rw [eA,eB,eC]
+    linear_combination 4*fits i hi
+  · let h := (H:ℤ)^2
+    have ss (i : ℕ) (hi : i<N) : 0 ≤ s i ∧ s i ≤ h := by
+      refine ⟨sq_nonneg _,?_⟩
+      exact pow_le_pow_left₀ (height i hi).1 (height i hi).2 _
+    obtain ⟨s0,S0⟩ := ss 0 (by omega)
+    obtain ⟨s1,S1⟩ := ss 1 (by omega)
+    obtain ⟨s2,S2⟩ := ss 2 (by omega)
+    have aB : |A| ≤ 4*h := abs_le.mpr (by dsimp [A]; omega)
+    have bB : |B| ≤ 8*h := abs_le.mpr (by dsimp [B,A]; omega)
+    have cB : |C| ≤ 4*h := abs_le.mpr (by dsimp [C]; omega)
+    have hh : 0≤h := sq_nonneg _
+    have bound : |B^2-4*A*C| ≤ 128*h^2 := calc
+      _ ≤ |B^2|+|4*A*C| := abs_sub _ _
+      _ = |B|^2+4 * |A| * |C| := by rw [abs_pow,abs_mul,abs_mul]; norm_num
+      _ ≤ (8*h)^2+4*(4*h)*(4*h) := by gcongr
+      _ = _ := by ring
+    dsimp [h] at bound
+    rw [← Nat.cast_le (α:=ℤ),Int.natCast_natAbs]
+    push_cast
+    exact bound.trans (le_of_eq (by ring))
+
+end PierceSquareBlocks
+
+namespace PierceSquareBlocks
+
+/-- If a quadratic describing four times the squares has zero discriminant,
+an increasing positive square-root sequence is affine after its first term.
+This includes the possible sign change at the initial step. -/
+theorem affine_of_discriminant_zero (q : ℕ → ℤ) (N : ℕ) (A B : ℤ)
+    (three : 2 < N) (pos : ∀ i < N, 0 < q i)
+    (inc : q 0 < q 1)
+    (values : ∀ i < N, (2*q i)^2=A*(i:ℤ)^2+B*i+4*(q 0)^2)
+    (disc : B^2-4*A*(4*(q 0)^2)=0) :
+    ∀ j : ℕ, 1+j < N → q (1+j) = q 1 + (j:ℤ)*(q 2-q 1) := by
+  let L (i : ℕ) : ℤ := 8*(q 0)^2+B*i
+  have hp := pos 0 (by omega)
+  have sq (i : ℕ) (hi : i<N) : L i ^ 2 = (8*q 0*q i)^2 := by
+    dsimp [L]
+    linear_combination -16*(q 0)^2*values i hi + (i:ℤ)^2*disc
+  have eqabs (i : ℕ) (hi : i<N) : |L i|=8*q 0*q i := by
+    simpa only [abs_of_nonneg (show 0≤8*q 0*q i by have := pos i hi; positivity)] using
+      ((sq_eq_sq_iff_abs_eq_abs _ _).mp (sq i hi))
+  have same : ∃ t : ℤ, ∀ i : ℕ, 1 ≤ i → i < N → 8*q 0*q i=t*(L i) := by
+    by_cases hB : 0≤B
+    · refine ⟨1,?_⟩
+      intro i _ hi
+      have nonneg : 0≤L i := by dsimp [L]; positivity
+      simpa [abs_of_nonneg nonneg] using (eqabs i hi).symm
+    · have l1 : L 1 < 0 := by
+        by_contra! contrary
+        have hh := eqabs 1 (by omega)
+        rw [abs_of_nonneg contrary] at hh
+        dsimp [L] at hh
+        norm_num at hh
+        nlinarith [mul_pos hp (sub_pos.mpr inc)]
+      refine ⟨-1,?_⟩
+      intro i one hi
+      have castI : (1:ℤ) ≤ (i:ℤ) := by exact_mod_cast one
+      have le : L i ≤ L 1 := by
+        dsimp [L]
+        nlinarith [mul_nonpos_of_nonpos_of_nonneg (by omega : B ≤ 0) (sub_nonneg.mpr castI)]
+      simpa [abs_of_neg (le.trans_lt l1)] using (eqabs i hi).symm
+  obtain ⟨t, ht⟩ := same
+  intro j hj
+  have base := ht 1 (by decide) (by omega)
+  have next := ht 2 (by decide) three
+  have curr := ht (1+j) (by omega) hj
+  apply mul_left_cancel₀ (a:=8*q 0) (by positivity)
+  dsimp [L] at base next curr
+  linear_combination curr-(1-(j:ℤ))*base-(j:ℤ)*next
+
+end PierceSquareBlocks
+
+namespace PierceSquareBlocks
+
+/-- For an increasing interval of integer square roots of a quadratic, either
+the interval length is logarithmic in the height, or its tail is affine. -/
+theorem quadratic_square_rigidity : ∃ K : ℕ, ∀ (q : ℕ → ℤ) (N H : ℕ) (a b c : ℝ),
+    2 < N → (∀ i < N, 0 < q i ∧ q i ≤ H) → q 0 < q 1 →
+    (∀ i < N, (q i:ℝ)^2=a*(i:ℝ)^2+b*i+c) →
+    N ≤ K*(Nat.log 2 H+1) ∨
+      ∀ j : ℕ, 1+j < N → q (1+j)=q 1+(j:ℤ)*(q 2-q 1) := by
+  obtain ⟨K,growth⟩ := length_from_primorial
+  refine ⟨K,?_⟩
+  intro q N H a b c three height inc fit
+  obtain ⟨A,B,C,hC,vals,discBound⟩ := integral_model q N H three
+    (fun i hi => ⟨(height i hi).1.le,(height i hi).2⟩) a b c fit
+  by_cases disc : B^2-4*A*C=0
+  · right
+    subst C
+    exact affine_of_discriminant_zero q N A B three (fun i hi => (height i hi).1) inc vals disc
+  · left
+    have dvd := primorial_dvd_discriminant (fun i => 2*q i) N A B C vals disc
+    have upper := Nat.le_of_dvd (mul_pos (by decide : 0<6) (Int.natAbs_pos.mpr disc)) dvd
+    apply growth N H
+    calc _ ≤ _ := upper
+         _ ≤ 6*(128*H^4) := Nat.mul_le_mul_left 6 discBound
+         _ ≤ _ := by omega
+
+open Polynomial OMA.S_opg_a_discrete_iteration_related_to_pierce_expansions
+open OMA.R_opg_a_discrete_iteration_related_to_pierce_expansions_R1_H2_R1
+
+/-- A uniform logarithmic upper bound for actual contiguous Pierce quotient
+blocks whose squares are values of a quadratic polynomial at consecutive
+indices. Its three real coefficients may vary freely with the segment. -/
+theorem quadratic_square_quotient_block_length :
+    ∃ C : ℕ, ∀ (a b u N : ℕ) (A B D : ℝ),
+    0 < b → b < a → u+N ≤ pierceLength a b →
+    (∀ i < N, ((a / (((a % ·)^[u+i]) b) : ℕ) : ℝ)^2=A*(i:ℝ)^2+B*i+D) →
+    N ≤ C*(Nat.log 2 a+1) := by
+  obtain ⟨K,rigid⟩ := quadratic_square_rigidity
+  obtain ⟨J,affine⟩ := OMA.PiercePolynomialOrbit.polynomial_quotient_block_length 1 (by decide)
+  refine ⟨K+J+3,?_⟩
+  intro a b u N A B D hb hba fit digits
+  let x (i : ℕ) := ((a % ·)^[u+i]) b
+  let q (i : ℕ) : ℤ := (a/x i : ℕ)
+  let L := Nat.log 2 a+1
+  have positive : 0 < L := by dsimp [L]; omega
+  change N ≤ (K+J+3)*L
+  by_cases short : N ≤ 2
+  · exact short.trans ((show 2≤K+J+3 by omega).trans (Nat.le_mul_of_pos_right _ positive))
+  have xpos (i : ℕ) (hi : i < N) : 0 < x i := remainder_pos a b (u+i) (by omega)
+  have xle (k : ℕ) (hk : k < pierceLength a b) : ((a % ·)^[k]) b ≤ b := by
+    induction k with
+    | zero => rfl
+    | succ k ih =>
+        rw [remainder_succ]
+        exact (Nat.mod_lt _ (remainder_pos a b k (by omega))).le.trans (ih (by omega))
+  have height (i : ℕ) (hi : i<N) : 0 < q i ∧ q i ≤ a := by
+    have bound : x i ≤ a := (xle (u+i) (by omega)).trans hba.le
+    dsimp only [q]
+    exact ⟨Int.ofNat_lt.mpr (Nat.div_pos bound (xpos i hi)),Int.ofNat_le.mpr (Nat.div_le_self a (x i))⟩
+  have strict (i : ℕ) (hi : i+1<N) : q i < q (i+1) := by
+    have xp := xpos (i+1) hi
+    have st : x (i+1)=a%x i := by
+      change ((a % ·)^[u+(i+1)]) b = _
+      rw [← Nat.add_assoc]; exact remainder_succ a b (u+i)
+    change (((a/x i:ℕ):ℤ)) < (a/x (i+1):ℕ)
+    apply Int.ofNat_lt.mpr
+    apply (Nat.le_div_iff_mul_le xp).mpr
+    have dec : x (i+1) ≤ x i := by rw [st]; exact (Nat.mod_lt _ (xpos i (by omega))).le
+    calc (a/x i+1)*x (i+1) = (a/x i)*x (i+1)+x (i+1) := by ring
+         _ ≤ (a/x i)*x i+x (i+1) := Nat.add_le_add_right (Nat.mul_le_mul_left _ dec) _
+         _ = a := by rw [st,Nat.mul_comm]; exact Nat.div_add_mod _ _
+  have di (i : ℕ) (hi : i<N) : (q i:ℝ)^2=A*(i:ℝ)^2+B*i+D := by
+    simpa only [q,x,Int.cast_natCast] using digits i hi
+  rcases rigid q N a A B D (by omega) height (strict 0 (by omega)) di with small|linear
+  · exact small.trans (Nat.mul_le_mul_right L (by omega))
+  · let P : ℝ[X] := C ((q 2-q 1:ℤ):ℝ)*X+C (q 1:ℝ)
+    have deg : P.natDegree=1 := Polynomial.natDegree_linear
+      (by exact_mod_cast (sub_ne_zero.mpr (strict 1 (by omega)).ne'))
+    have eq (j : ℕ) (hj : j<N-1) :
+        ((a / (((a % ·)^[(u+1)+j]) b) : ℕ) : ℝ) = P.eval (j:ℝ) := by
+      rw [Nat.add_assoc]
+      change ((a/x (1+j):ℕ):ℝ) = _
+      have e := congrArg (fun z:ℤ => (z:ℝ)) (linear j (by omega))
+      simp only [P,Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_X]
+      calc _ = (q 1:ℝ)+(j:ℝ)*((q 2-q 1:ℤ):ℝ) := by
+                simpa only [q,Int.cast_add,Int.cast_mul,Int.cast_natCast] using e
+           _ = _ := by ring
+    have res := affine a b (u+1) (N-1) P (by omega) deg eq
+    have rel := Nat.log_mono_right (b:=2) ((xle (u+1) (by omega)).trans hba.le)
+    have bound : N-1 ≤ J*L := res.trans (Nat.mul_le_mul_left J (Nat.add_le_add_right rel 1))
+    have : (K+J+3)*L = K*L+J*L+3*L := by ring
+    omega
+
+end PierceSquareBlocks
+
+theorem OMA.solution : OMA.R_opg_a_discrete_iteration_related_to_pierce_expansions_R1_H2_R1.H1 := by
+  obtain ⟨C, bound⟩ := PierceSquareBlocks.quadratic_square_quotient_block_length
+  refine ⟨2*C, ?_⟩
+  intro a b length k hb hba fits q band squareValues
+  obtain ⟨A, B, D, digits⟩ := squareValues
+  have hlen := bound a b 0 length A B D hb hba (by simpa using fits)
+    (by simpa only [Nat.zero_add] using digits)
+  have logPos : 0 < Nat.log 2 a := Nat.log_pos (by decide) (by omega)
+  have small : Nat.log 2 a + 1 ≤ 2 * Nat.log 2 a := by omega
+  exact hlen.trans <| (Nat.mul_le_mul_left C small).trans_eq (by ring)

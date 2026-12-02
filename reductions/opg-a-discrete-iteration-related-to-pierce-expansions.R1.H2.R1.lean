@@ -5,7 +5,8 @@ import OMAReductions.R_opg_a_discrete_iteration_related_to_pierce_expansions_R1
 
 The quotient bands are contiguous because positive remainders decrease. There are
 at most one plus the binary logarithm of the dividend many bands. The reduction
-separates the affine quotient case from the remaining bands.
+groups together all bands for which the squared quotients follow a quadratic.
+The coefficients may vary among bands. Affine quotients are included.
 -/
 
 namespace OMA.R_opg_a_discrete_iteration_related_to_pierce_expansions_R1_H2_R1
@@ -16,14 +17,14 @@ def H1 : Prop :=
   ∃ C : ℕ, ∀ a b length k : ℕ, 0 < b → b < a → length ≤ pierceLength a b →
     let q (i : ℕ) := a / (((a % ·)^[i]) b)
     (∀ i < length, Nat.log 2 (q i) = k) →
-    (∃ d : ℕ, 0 < d ∧ ∀ i < length, q i = q 0 + i * d) →
+    (∃ A B D : ℝ, ∀ i < length, (q i : ℝ)^2 = A*(i:ℝ)^2+B*i+D) →
     length ≤ C * Nat.log 2 a
 
 def H2 : Prop :=
   ∃ C : ℕ, ∀ a b length k : ℕ, 0 < b → b < a → length ≤ pierceLength a b →
     let q (i : ℕ) := a / (((a % ·)^[i]) b)
     (∀ i < length, Nat.log 2 (q i) = k) →
-    (¬ ∃ d : ℕ, 0 < d ∧ ∀ i < length, q i = q 0 + i * d) →
+    (¬ ∃ A B D : ℝ, ∀ i < length, (q i : ℝ)^2 = A*(i:ℝ)^2+B*i+D) →
     length ≤ C * Nat.log 2 a
 
 theorem remainder_succ (a b i : ℕ) :
@@ -94,8 +95,8 @@ theorem main : H1 → H2 → OMA.R_opg_a_discrete_iteration_related_to_pierce_ex
     ∀ i < length, band a b i = k
 
 
-  let IsAffine (a b length : ℕ) : Prop :=
-    ∃ d : ℕ, 0 < d ∧ ∀ i < length, quotient a b i = quotient a b 0 + i * d
+  let quadraticSquares (a b length : ℕ) : Prop :=
+    ∃ A B D : ℝ, ∀ i < length, (quotient a b i : ℝ)^2 = A*(i:ℝ)^2+B*i+D
 
   have band_add (a b i j : ℕ) :
       band a (remainder a b i) j = band a b (i + j) := by
@@ -165,10 +166,10 @@ theorem main : H1 → H2 → OMA.R_opg_a_discrete_iteration_related_to_pierce_ex
       intro k _
       apply band_fibre_bound a b k _ hba
       intro start length t hs hs' hl ht
-      by_cases affine : IsAffine a start length
-      · exact (h1 a start length t hs hs' hl ht affine).trans
+      by_cases squares : quadraticSquares a start length
+      · exact (h1 a start length t hs hs' hl ht squares).trans
           (Nat.mul_le_mul_right _ (Nat.le_add_right _ _))
-      · exact (h2 a start length t hs hs' hl ht affine).trans
+      · exact (h2 a start length t hs hs' hl ht squares).trans
           (Nat.mul_le_mul_right _ (Nat.le_add_left _ _))
     _ = (Nat.log 2 a + 1) * ((C1 + C2) * Nat.log 2 a) := by simp
     _ ≤ (2 * Nat.log 2 a) * ((C1 + C2) * Nat.log 2 a) :=
