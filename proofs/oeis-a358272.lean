@@ -158,20 +158,6 @@ private theorem F_pp (p e : ℕ) (hp : p.Prime) :
   simp only [Function.Embedding.coeFn_mk]
   rw [gA_pp p i hp, Nat.pow_div hi' hp.pos]
 
-theorem main_aux : ∀ a : ℕ → ℤ, a 1 = 1 →
-    (∀ m n : ℕ, Nat.Coprime m n → a (m * n) = a m * a n) →
-    (∀ p e : ℕ, p.Prime → a (p ^ e) = (-1) ^ e * (p : ℤ) ^ (2 * (e / 2))) →
-    ∀ n : ℕ, 0 < n → a n = F n := by
-  intro a h1 hm hp n hn
-  rw [F_eq n hn]
-  have hmul : (gA * tA).IsMultiplicative := gA_mult.mul tA_mult
-  induction n using Nat.recOnPosPrimePosCoprime with
-  | zero => omega
-  | one => simp [h1, hmul.map_one]
-  | prime_pow p e hp' he => rw [hp p e hp', F_pp p e hp']
-  | coprime a' b ha hb hab iha ihb =>
-    rw [hm _ _ hab, hmul.map_mul_of_coprime hab, iha (by omega), ihb (by omega)]
-
 end OMA.S_oeis_a358272
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a358272.main := by

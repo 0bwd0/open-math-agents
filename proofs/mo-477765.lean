@@ -63,11 +63,6 @@ theorem solve : ∀ (G : Type) [Group G] [Finite G] (A : Subgroup (MulAut G)) (H
     intro h0
     rw [h0, zero_mul] at h3
     omega
-  have h4 : Nat.card G - 1 ≤ Nat.card G - H.index := by
-    calc Nat.card G - 1 ≤ T.card * (Nat.card H - 1) := key
-      _ ≤ H.index * (Nat.card H - 1) := h1
-      _ = H.index * Nat.card H - H.index := h2
-      _ = Nat.card G - H.index := by rw [h3]
   exact Subgroup.index_eq_one.1 (by omega)
 
 end MO477765Aux

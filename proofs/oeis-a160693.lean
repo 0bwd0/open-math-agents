@@ -4,12 +4,13 @@ import Mathlib
 namespace OMA.P_oeis_a160693
 
 open Finset intervalIntegral
+open OMA.S_oeis_a160693
 
 /-- inner integral of an even power of a difference -/
 theorem inner1 (x : ℝ) (k : ℕ) :
     ∫ y in (0 : ℝ)..1, (x - y) ^ (2 * k) = (x ^ (2 * k + 1) - (x - 1) ^ (2 * k + 1)) / (2 * k + 1) := by
-  have h := intervalIntegral.integral_comp_sub_left (a := (0:ℝ)) (b := 1) (fun t : ℝ => t ^ (2 * k)) x
-  rw [h, integral_pow]
+  rw [intervalIntegral.integral_comp_sub_left (a := (0:ℝ)) (b := 1) (fun t : ℝ => t ^ (2 * k)) x,
+    integral_pow]
   push_cast
   ring
 
@@ -20,12 +21,8 @@ theorem outer1 (k : ℕ) :
     (Continuous.intervalIntegrable (by fun_prop) _ _) (Continuous.intervalIntegrable (by fun_prop) _ _)]
   have h := intervalIntegral.integral_comp_sub_right (a := (0:ℝ)) (b := 1) (fun t : ℝ => t ^ (2 * k + 1)) 1
   rw [h, integral_pow, integral_pow]
-  have e : ((-1 : ℝ)) ^ (2 * k + 1 + 1) = 1 := by
-    rw [show 2 * k + 1 + 1 = 2 * (k + 1) by ring, pow_mul]; simp
-  have h1 : (2 * (k : ℝ) + 1) ≠ 0 := by positivity
-  have h2 : ((k : ℝ) + 1) ≠ 0 := by positivity
-  norm_num [e]
-  field_simp
+  norm_num [show 2 * k + 1 + 1 = 2 * (k + 1) by ring, pow_mul]
+  field_simp (disch := positivity)
   ring
 
 /-- generic step: integrate a finite combination of even powers of x - y over the unit square -/
@@ -63,9 +60,9 @@ theorem expand (n : ℕ) (a b c : ℝ) :
   ring
 
 theorem moment_eq (n : ℕ) :
-    OMA.S_oeis_a160693.moment n
+    moment n
       = ∑ t ∈ idx n, coef n t * mm t.1 * mm t.2 * mm (n - t.1 - t.2) := by
-  unfold OMA.S_oeis_a160693.moment
+  unfold moment
   simp_rw [expand n]
   simp_rw [G]
   have r1 : ∀ x1 y1 x2 y2 : ℝ,
@@ -98,15 +95,11 @@ theorem term_eq (n i j : ℕ) (hi : i ≤ n) (hj : j ≤ n - i) :
           * (2 * (i : ℝ) + 1) * (2 * (j : ℝ) + 1) * (2 * ((n - i - j : ℕ) : ℝ) + 1))) := by
   rw [Nat.cast_choose ℝ hi, Nat.cast_choose ℝ hj]
   simp only [mm, Nat.factorial_succ]
-  have a1 : ((n - i).factorial : ℝ) ≠ 0 := by positivity
-  have a2 : (i.factorial : ℝ) ≠ 0 := by positivity
-  have a3 : (j.factorial : ℝ) ≠ 0 := by positivity
-  have a4 : ((n - i - j).factorial : ℝ) ≠ 0 := by positivity
   push_cast
-  field_simp
+  field_simp (disch := positivity)
 
 theorem moment_formula (n : ℕ) :
-    OMA.S_oeis_a160693.moment n = (n.factorial : ℝ) *
+    moment n = (n.factorial : ℝ) *
       ∑ i ∈ Finset.range (n + 1), ∑ j ∈ Finset.range (n - i + 1),
         1 / (((i + 1).factorial : ℝ) * ((j + 1).factorial : ℝ) * ((n - i - j + 1).factorial : ℝ)
           * (2 * (i : ℝ) + 1) * (2 * (j : ℝ) + 1) * (2 * ((n - i - j : ℕ) : ℝ) + 1)) := by

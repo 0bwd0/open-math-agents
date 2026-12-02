@@ -54,46 +54,37 @@ private lemma certify (p a : ℕ) (fs : List ℕ) (hfs : ∀ q ∈ fs, q.Prime)
     rw [cast_residue _ _ _ _ ((Nat.div_le_self _ q).trans_lt hbound), one, Nat.cast_one]
 
 private theorem prime1002077 : Nat.Prime 1002077 := by
-  apply certify 1002077 2 [2, 2, 379, 661] ?_ (by decide +kernel)
-  intro r hr
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl <;> norm_num
+  apply certify 1002077 2 [2, 2, 379, 661] (by decide +kernel) (by decide +kernel)
 
 private theorem prime2379865321 : Nat.Prime 2379865321 := by
   apply certify 2379865321 13 [2, 2, 2, 3, 3, 3, 5, 7, 7, 44971] ?_ (by decide +kernel)
   intro r hr
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+  simp at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> norm_num
 
 private theorem prime28806181361 : Nat.Prime 28806181361 := by
   apply certify 28806181361 3 [2, 2, 2, 2, 5, 11, 4561, 7177] ?_ (by decide +kernel)
   intro r hr
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+  simp at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> norm_num
 
 private theorem prime184647622524011 : Nat.Prime 184647622524011 := by
   apply certify 184647622524011 2 [2, 5, 641, 28806181361] ?_ (by decide +kernel)
   intro r hr
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+  simp at hr
   rcases hr with rfl | rfl | rfl | rfl <;> first | exact prime28806181361 | norm_num
 
-theorem primeN : Nat.Prime 95115423529155146975568222527593 := by
-  apply certify 95115423529155146975568222527593 5
-    [2, 2, 2, 3, 3, 3, 1002077, 2379865321, 184647622524011] ?_ (by decide +kernel)
+private lemma bigPrimes : ∀ q ∈ [2, 3, 1002077, 2379865321, 184647622524011], q.Prime := by
   intro r hr
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    first | exact prime1002077 | exact prime2379865321 | exact prime184647622524011 | norm_num
+  simp at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl <;> first | exact prime1002077 | exact prime2379865321 | exact prime184647622524011 | norm_num
+
+theorem primeN : Nat.Prime 95115423529155146975568222527593 := by
+  apply certify 95115423529155146975568222527593 5 [2, 2, 2, 3, 3, 3, 1002077, 2379865321, 184647622524011] (fun q hq => bigPrimes q (by simpa using hq)) (by decide +kernel)
 
 theorem primeQ : Nat.Prime 47557711764577573487784111263797 := by
-  apply certify 47557711764577573487784111263797 5
-    [2, 2, 3, 3, 3, 1002077, 2379865321, 184647622524011] ?_ (by decide +kernel)
-  intro r hr
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    first | exact prime1002077 | exact prime2379865321 | exact prime184647622524011 | norm_num
+  apply certify 47557711764577573487784111263797 5 [2, 2, 3, 3, 3, 1002077, 2379865321, 184647622524011] (fun q hq => bigPrimes q (by simpa using hq)) (by decide +kernel)
 
-/-- Compute the totient of the squarefree part whose primes are given. -/
 private theorem totient_prime_product (ps : List ℕ) (hp : ∀ p ∈ ps, Nat.Prime p)
     (hc : ps.Pairwise Nat.Coprime) :
     Nat.totient ps.prod = (ps.map (· - 1)).prod := by
