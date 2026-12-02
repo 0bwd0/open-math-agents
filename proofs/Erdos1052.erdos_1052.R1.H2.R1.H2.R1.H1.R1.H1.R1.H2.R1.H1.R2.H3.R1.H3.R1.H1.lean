@@ -379,17 +379,6 @@ theorem product_from_sum {ι : Type*} [DecidableEq ι] (U : Finset ι) (x : ι �
   rw [le_div_iff₀ (by linarith)]
   nlinarith [mul_le_mul_of_nonneg_right (by linarith : 1-D≤1-∑u∈U,x u) pos]
 
-/-- An additive bound on the excess of the actual leaf weights gives a direct product bound. -/
-theorem nleaf_additive {N P : Finset ℕ} {β : ℕ → ℚ} {D : ℚ} (lt1 : D<1)
-    (one : ∀q∈P,1≤β q) (mass : ∀L : Finset ℕ, L⊆P → (∀q∈L, KernelLeaf N q) →
-      ∑q∈L,(β q-1) ≤ D) : KernelBound N P β (1/(1-D)) := by
-  intro L sub leaf
-  have h := product_from_sum L (fun q => β q-1)
-    (fun q hq => by linarith [one q (sub hq)]) lt1 (mass L sub leaf)
-  simpa only [add_sub_cancel] using h
-
-/-- Group the original weights by odd part. A caller may provide a different product
-estimate on every fiber or restrict it to the actual simple primes in P. -/
 theorem nleaf3 {N P : Finset ℕ} {β x : ℕ → ℚ} {D : ℚ}
     (no3 : 3∉N) (positive : ∀q∈P, 0≤β q) (nn : ∀u, FiberData N u → 0≤x u)
     (lt1 : D<1) (mass : ∀U : Finset ℕ, (∀u∈U, FiberData N u) → ∑u∈U, x u ≤ D)
@@ -588,83 +577,8 @@ theorem ratio_25000 {N Z : Finset ℕ} (hZ : Z⊆N) (hNb : ∀z∈N, 25000≤z)
   have h3 := h1.trans h2
   nlinarith
 
-theorem smooth_25000 {N : Finset ℕ} (hN : ∀z∈N,z.Prime ∧ 25000≤z)
-    (hY5 : ∏z∈N,(1+5/(z:ℚ)) ≤ 5001/5000) (U : Finset ℕ) (hU : ∀u∈U,FiberData N u) :
-    ∑u∈U,1/(u:ℚ) ≤ 1/5*(25000/24999)*(1/5000) := by
-  have h1U : 1 ∉ U := fun h => (hU 1 h).2.1 rfl
-  have hs := smooth_recip N (fun z hz => (hN z hz).1) (insert 1 U) (fun u hu' => by
-      rcases Finset.mem_insert.mp hu' with rfl | hu'
-      · exact ⟨one_ne_zero, fun r hr hd => absurd (Nat.le_of_dvd one_pos hd) (by
-          have := hr.two_le
-          omega)⟩
-      · obtain ⟨h0, _, hr⟩ := hU u hu'
-        exact ⟨h0, hr⟩)
-  rw [Finset.sum_insert h1U] at hs
-  have hprod : ∏ z ∈ N, ((z : ℚ) / ((z : ℚ) - 1)) ≤
-      ∏ z ∈ N, (1 + 1 / 5 * (25000 / 24999) * (5 / (z : ℚ))) := by
-    refine Finset.prod_le_prod (fun z hz => ?_) (fun z hz => ?_)
-    · have : (25000 : ℚ) ≤ z := by exact_mod_cast (hN z hz).2
-      exact div_nonneg (by linarith) (by linarith)
-    · have h : (25000 : ℚ) ≤ z := by exact_mod_cast (hN z hz).2
-      have e : (1 : ℚ) / 5 * (25000 / 24999) * (5 / (z : ℚ)) = 25000 / (24999 * (z : ℚ)) := by
-        field_simp
-      rw [e, div_le_iff₀ (by linarith)]
-      have : (1 + 25000 / (24999 * (z : ℚ))) * ((z : ℚ) - 1) = (z : ℚ) - 1 + 25000 / 24999 -
-          25000 / (24999 * (z : ℚ)) := by
-        field_simp
-        ring
-      rw [this]
-      have : 25000 / (24999 * (z : ℚ)) ≤ 1 / 24999 := by
-        rw [div_le_div_iff₀ (by positivity) (by norm_num)]
-        linarith
-      linarith
-  have hL2 := prod_one_add_mul_le N (fun z => 5 / (z : ℚ)) (1 / 5 * (25000 / 24999))
-    (by norm_num) (by norm_num)
-    (fun z hz => by
-      have : (25000 : ℚ) ≤ z := by exact_mod_cast (hN z hz).2
-      positivity)
-  simp only [Nat.cast_one, div_one] at hs
-  have hfin := hs.trans (hprod.trans hL2)
-  have h0 : (0 : ℚ) ≤ 1 / 5 * (25000 / 24999) := by norm_num
-  nlinarith [mul_le_mul_of_nonneg_left (show ∏ z ∈ N, (1 + 5 / (z : ℚ)) - 1 ≤ 5001 / 5000 - 1 by
-    linarith) h0]
-
-/-- The constant C is free, so a new modular fiber table can be substituted directly. -/
-theorem weighted_mass {N : Finset ℕ} (hN : ∀z∈N,z.Prime ∧ 25000≤z)
-    (hY : ∏z∈N,(1+5/(z:ℚ)) ≤ 5001/5000) {C : ℚ} (C0 : 0≤C)
-    (U : Finset ℕ) (hU : ∀u∈U,FiberData N u) :
-    ∑u∈U,C/((u:ℚ)-1) ≤ C*(25000/24999)^2/25000 := by
-  calc
-    ∑u∈U,C/((u:ℚ)-1) ≤ ∑u∈U,(C*(25000/24999))*(1/(u:ℚ)) := by
-      apply Finset.sum_le_sum
-      intro u hu
-      have floor := (fiber_inputs (fun z hz => (hN z hz).2) (hU u hu)).1
-      have uq : (25001:ℚ)≤u := by exact_mod_cast floor
-      have frac : 1/((u:ℚ)-1) ≤ 25000/(24999*(u:ℚ)) := by
-        rw [div_le_div_iff₀ (by linarith) (by linarith)]
-        linarith
-      calc C/((u:ℚ)-1) = C*(1/((u:ℚ)-1)) := by ring
-           _ ≤ C*(25000/(24999*(u:ℚ))) := mul_le_mul_of_nonneg_left frac C0
-           _ = (C*(25000/24999))*(1/(u:ℚ)) := by ring
-    _ = (C*(25000/24999))*(∑u∈U,1/(u:ℚ)) := (Finset.mul_sum ..).symm
-    _ ≤ (C*(25000/24999))*(1/5*(25000/24999)*(1/5000)) :=
-      mul_le_mul_of_nonneg_left (smooth_25000 hN hY U hU) (by positivity)
-    _ = C*(25000/24999)^2/25000 := by ring
-
-/-- Assemble the table and the thin-kernel hypothesis into one leaf certificate. -/
-theorem nleaf_25000 {N P : Finset ℕ} {β : ℕ → ℚ} (hN : ∀z∈N,z.Prime ∧ 25000≤z)
-    (hY : ∏z∈N,(1+5/(z:ℚ)) ≤ 5001/5000) (positive : ∀q∈P, 0≤β q)
-    {C : ℚ} (C0 : 0≤C) (lt1 : C*(25000/24999)^2/25000<1)
-    (fiber : FiberBound N P β (fun u => C/((u:ℚ)-1))) :
-    KernelBound N P β (1/(1-C*(25000/24999)^2/25000)) := by
-  apply nleaf3 (fun h => by have := (hN 3 h).2; omega) positive _ lt1 (weighted_mass hN hY C0) fiber
-  intro u hu
-  have u0 : (25001:ℚ)≤u := by exact_mod_cast (fiber_inputs (fun z hz => (hN z hz).2) hu).1
-  exact div_nonneg C0 (by linarith)
 
 
-/-- Adapt a modular table, stated solely for prime rows, to the actual weighted forest.
-The comparison between beta and the table is used only at q at least 50000. -/
 theorem fiber_table {N P : Finset ℕ} {β γ : ℕ → ℚ} {C : ℚ}
     (floor : ∀z∈N,25000≤z) (pr : ∀p∈P,p.Prime)
     (nn : ∀p∈P,0≤β p) (compare : ∀p∈P,50000≤p → β p≤γ p)
@@ -746,13 +660,6 @@ theorem mersenne_front31 {P : Finset ℕ} {β : ℕ → ℚ} (pr : ∀q∈P,q.Pr
   exact mul_le_mul front tail (Finset.prod_nonneg fun q hq => (bounds q (sub (mem q hq).1)).1)
     (Finset.prod_nonneg fun q hq => (ones q hq).trans' zero_le_one)
 
-/-- The explicit evaluation shortens numerical applications. -/
-theorem mersenne_front_value (β : ℕ → ℚ) :
-    (∏q∈mersenneFront, β q) = β 3*β 7*β 31*β 127*β 8191*β 131071*β 524287 := by
-  rw [mersenneFront]
-  rw [Finset.prod_insert (by decide),Finset.prod_insert (by decide),Finset.prod_insert (by decide),
-    Finset.prod_insert (by decide),Finset.prod_insert (by decide),Finset.prod_insert (by decide),Finset.prod_singleton]
-  ring
 
 end OMA.WeightedLeaf128
 
@@ -1576,32 +1483,6 @@ end OMA.Large128.With16381
 /- The literal H3 antecedent of the registered split forces a small repeated prime. -/
 namespace OMA.Large128.With16381
 
-theorem h3_witness : ∀ (n : ℕ) (S : Finset ℕ),
-    let F : Finset ℕ := {3,5,7,19,31,223,607,3967,8191}
-    let I : Finset ℕ := [7,9,15,19,561,1173,1479,1633,3009,3621,4539,5151,6319,7171,7599,8989,10579,120773,292721,305003,332189,346127,1507627,1896323,1958979,8606389,11923959,52115349,68068713,126968413,187224609,849711687,2515483113].toFinset
-    let a := padicValNat 2 n
-    let P := 59649589127497217
-    let Q := 5704689200685129054721
-    let e := n.factorization
-    let s := padicValNat 2 (e Q)
-    let W : ℚ := ∏ p ∈ (n.primeFactors.erase 2 \ S) \ F, (1 + (p : ℚ)) / p
-    Erdos1052.IsUnitaryPerfect n → (∀p, p∈S ↔ p.Prime ∧ p≠2 ∧ p^2∣n) →
-    (∀z∈S, 25000≤z ∧ S.card+3≤z) → (∀p∈F, p∣n) → a%256=128 →
-    (∏z∈S, ((z:ℚ)+1)/((z:ℚ)-2-S.card)) ≤ 2101/2097 →
-    (∀N : Finset ℕ, S⊆N → (∀z∈N, z.Prime ∧ 128≤z ∧ N.card+3≤z) →
-      (∏z∈N, ((z:ℚ)+1)/((z:ℚ)-2-N.card)) ≤ 2101/2097 →
-      (∃z∈N, z∣2^a+1 ∧ z%3=2) ∧ ∀z∈N, z%3=2 → Even (e z)) →
-    (∏z∈S, (1+5/(z:ℚ))) ≤ 5001/5000 →
-    P∈S → 16∣e P → e P%128≠64 → e P%256≠128 →
-    Q∈S → 8∣e Q → (s = 3 ∨ s = 4 ∨ s = 8 ∨ 10 ≤ s) → (∀k∈I, ¬k∣a/128) →
-    1000075670/1000000000 ≤ W → W ≤ 4398379319617/4398046511104 →
-    (∀r : ℕ, r.Prime → r≠2 → r∣n → e r=1 → r<50000 → r∈insert 16381 F) → 16381∣n → ¬19423∣n →
-    ((100001:ℚ)/100000 < ∏z∈S,(1+5/(z:ℚ))) ∧ S.card≤950 ∧
-      ∃z∈S,z.Prime ∧ z^2∣n ∧ 25000≤z ∧ z<480000000 := by
-  intro n S
-  dsimp only
-  intro h hs size fd phase adm _ _ _ _ _ _ _ _ _ _ _ _ small hit _
-  exact actual h hs size fd phase adm small hit
 
 end OMA.Large128.With16381
 
@@ -1691,7 +1572,6 @@ theorem c3 : Nat.Prime 3 := by norm_num
 
 theorem c5 : Nat.Prime 5 := by norm_num
 
-theorem c7 : Nat.Prime 7 := by norm_num
 
 theorem c11 : Nat.Prime 11 := by norm_num
 
@@ -1699,43 +1579,23 @@ theorem c13 : Nat.Prime 13 := by norm_num
 
 theorem c17 : Nat.Prime 17 := by norm_num
 
-theorem c31 : Nat.Prime 31 := by norm_num
 
 theorem c37 : Nat.Prime 37 := by norm_num
 
-theorem c47 : Nat.Prime 47 := by norm_num
 
-theorem c59 : Nat.Prime 59 := by norm_num
 
-theorem c139 : Nat.Prime 139 := by norm_num
 
 theorem c167 : Nat.Prime 167 := by norm_num
 
-theorem c283 : Nat.Prime 283 := by norm_num
 
-theorem c389 : Nat.Prime 389 := by norm_num
 
-theorem c1783 : Nat.Prime 1783 := by norm_num
 
-theorem c2203 : Nat.Prime 2203 := by norm_num
 
-theorem c2711 : Nat.Prime 2711 := by norm_num
 
-theorem c12497 : Nat.Prime 12497 := by norm_num
 
 theorem c92849 : Nat.Prime 92849 := by norm_num
 
 set_option maxRecDepth 32768 in
-theorem c225601 : Nat.Prime 225601 := by
-  apply certify 225601 7 18 [2,2,2,2,2,2,3,5,5,47] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q hq
-    have h : ∀q∈([2,2,2,2,2,2,3,5,5,47]:List ℕ), q=2 ∨ q=3 ∨ q=5 ∨ q=47 := by decide +kernel
-    rcases h q hq with rfl|rfl|rfl|rfl
-    · exact c2
-    · exact c3
-    · exact c5
-    · exact c47
-  · decide +kernel
 
 set_option maxRecDepth 32768 in
 theorem c994501 : Nat.Prime 994501 := by
@@ -1751,27 +1611,8 @@ theorem c994501 : Nat.Prime 994501 := by
   · decide +kernel
 
 set_option maxRecDepth 32768 in
-theorem c2429057 : Nat.Prime 2429057 := by
-  apply certify 2429057 3 22 [2,2,2,2,2,2,2,7,2711] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q hq
-    have h : ∀q∈([2,2,2,2,2,2,2,7,2711]:List ℕ), q=2 ∨ q=7 ∨ q=2711 := by decide +kernel
-    rcases h q hq with rfl|rfl|rfl
-    · exact c2
-    · exact c7
-    · exact c2711
-  · decide +kernel
 
 set_option maxRecDepth 32768 in
-theorem c6939437 : Nat.Prime 6939437 := by
-  apply certify 6939437 2 23 [2,2,7,139,1783] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q hq
-    have h : ∀q∈([2,2,7,139,1783]:List ℕ), q=2 ∨ q=7 ∨ q=139 ∨ q=1783 := by decide +kernel
-    rcases h q hq with rfl|rfl|rfl|rfl
-    · exact c2
-    · exact c7
-    · exact c139
-    · exact c1783
-  · decide +kernel
 
 set_option maxRecDepth 32768 in
 theorem c31382963 : Nat.Prime 31382963 := by
@@ -1785,60 +1626,14 @@ theorem c31382963 : Nat.Prime 31382963 := by
   · decide +kernel
 
 set_option maxRecDepth 32768 in
-theorem c55515497 : Nat.Prime 55515497 := by
-  apply certify 55515497 3 26 [2,2,2,6939437] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q hq
-    have h : ∀q∈([2,2,2,6939437]:List ℕ), q=2 ∨ q=6939437 := by decide +kernel
-    rcases h q hq with rfl|rfl
-    · exact c2
-    · exact c6939437
-  · decide +kernel
 
 set_option maxRecDepth 32768 in
-theorem c59932673 : Nat.Prime 59932673 := by
-  apply certify 59932673 3 26 [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,31,59] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q hq
-    have h : ∀q∈([2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,31,59]:List ℕ), q=2 ∨ q=31 ∨ q=59 := by decide +kernel
-    rcases h q hq with rfl|rfl|rfl
-    · exact c2
-    · exact c31
-    · exact c59
-  · decide +kernel
 
 set_option maxRecDepth 32768 in
-theorem c84546817 : Nat.Prime 84546817 := by
-  apply certify 84546817 7 27 [2,2,2,2,2,2,2,2,3,283,389] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q hq
-    have h : ∀q∈([2,2,2,2,2,2,2,2,3,283,389]:List ℕ), q=2 ∨ q=3 ∨ q=283 ∨ q=389 := by decide +kernel
-    rcases h q hq with rfl|rfl|rfl|rfl
-    · exact c2
-    · exact c3
-    · exact c283
-    · exact c389
-  · decide +kernel
 
 set_option maxRecDepth 32768 in
-theorem c169093633 : Nat.Prime 169093633 := by
-  apply certify 169093633 5 28 [2,2,2,2,2,2,2,2,2,3,283,389] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q hq
-    have h : ∀q∈([2,2,2,2,2,2,2,2,2,3,283,389]:List ℕ), q=2 ∨ q=3 ∨ q=283 ∨ q=389 := by decide +kernel
-    rcases h q hq with rfl|rfl|rfl|rfl
-    · exact c2
-    · exact c3
-    · exact c283
-    · exact c389
-  · decide +kernel
 
 set_option maxRecDepth 32768 in
-theorem c902404001 : Nat.Prime 902404001 := by
-  apply certify 902404001 3 30 [2,2,2,2,2,5,5,5,225601] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q hq
-    have h : ∀q∈([2,2,2,2,2,5,5,5,225601]:List ℕ), q=2 ∨ q=5 ∨ q=225601 := by decide +kernel
-    rcases h q hq with rfl|rfl|rfl
-    · exact c2
-    · exact c5
-    · exact c225601
-  · decide +kernel
 
 set_option maxRecDepth 32768 in
 theorem c1471861481 : Nat.Prime 1471861481 := by
@@ -1853,16 +1648,6 @@ theorem c1471861481 : Nat.Prime 1471861481 := by
   · decide +kernel
 
 set_option maxRecDepth 32768 in
-theorem c733803839347 : Nat.Prime 733803839347 := by
-  apply certify 733803839347 2 40 [2,3,2203,55515497] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q hq
-    have h : ∀q∈([2,3,2203,55515497]:List ℕ), q=2 ∨ q=3 ∨ q=2203 ∨ q=55515497 := by decide +kernel
-    rcases h q hq with rfl|rfl|rfl|rfl
-    · exact c2
-    · exact c3
-    · exact c2203
-    · exact c55515497
-  · decide +kernel
 
 set_option maxRecDepth 32768 in
 theorem c4072970629036927147729 : Nat.Prime 4072970629036927147729 := by
@@ -1879,17 +1664,6 @@ theorem c4072970629036927147729 : Nat.Prime 4072970629036927147729 := by
   · decide +kernel
 
 set_option maxRecDepth 32768 in
-theorem c5704689200685129054721 : Nat.Prime 5704689200685129054721 := by
-  apply certify 5704689200685129054721 21 73 [2,2,2,2,2,2,2,2,2,3,3,3,3,3,5,12497,733803839347] (by decide) (by decide +kernel) (by decide +kernel)
-  · intro q hq
-    have h : ∀q∈([2,2,2,2,2,2,2,2,2,3,3,3,3,3,5,12497,733803839347]:List ℕ), q=2 ∨ q=3 ∨ q=5 ∨ q=12497 ∨ q=733803839347 := by decide +kernel
-    rcases h q hq with rfl|rfl|rfl|rfl|rfl
-    · exact c2
-    · exact c3
-    · exact c5
-    · exact c12497
-    · exact c733803839347
-  · decide +kernel
 
 end OMA.Large128Certs
 
@@ -1951,18 +1725,7 @@ theorem phase_divisor {n b c s : ℕ} (h : Erdos1052.IsUnitaryPerfect n) (bp : b
   rw [phase] at d
   exact divides_component h bp bn cp c2 (fd.trans d)
 
-theorem low_obstruction {n b c s : ℕ} (h : Erdos1052.IsUnitaryPerfect n) (small : Small n)
-    (bp : b.Prime) (bn : b∣n) (cp : c.Prime) (c2 : c≠2) (low : c<5057) (off : ¬Listed c)
-    (fd : c∣b^(2^s)+1) : valuation n b≠s :=
-  fun phase => off (small c cp (phase_divisor h bp bn cp c2 phase fd) low)
 
-theorem shifted_simple_impossible {n b c : ℕ} {S : Finset ℕ} (h : Erdos1052.IsUnitaryPerfect n)
-    (hs : Kernel n S) (floor : Floor S) (small : Small n) (bp : b.Prime) (b2 : b≠2)
-    (below : b<25000) (cp : c.Prime) (c2 : c≠2) (low : c<5057) (off : ¬Listed c)
-    (step : c∣b+1) : ¬b∣n := by
-  intro bn
-  have e := small_exponent h hs floor bp b2 bn below
-  exact off (small c cp (divides_component h bp bn cp c2 (by simpa only [e,pow_one] using step)) low)
 
 private theorem odd_shift {b e c : ℕ} (odd : Odd e) (d : c∣b+1) : c∣b^e+1 :=
   d.trans (by simpa only [one_pow] using odd.nat_add_dvd_pow_add_pow b 1)
@@ -3826,13 +3589,6 @@ theorem eleven_of_index55 {n : ℕ} {S : Finset ℕ}
   have cap := cert _ p _ q
   omega
 
-theorem phase_nine_binary {n z : ℕ} {S : Finset ℕ} (D : Data n S) (loc : LocalSimple n)
-    (pS : P∈S) (zh : z≤500000) (sh : S=insert z core) (nine : valuation n P=9) :
-    ∀w∈sources,¬w.index∣ padicValNat 2 n/128 := by
-  have zpin := phase_nine_third D loc pS zh sh nine
-  have off : ∀w∈sources,w.prime≠166303 := by decide +kernel
-  intro w hw dv
-  exact off w hw (((three_indices D zh sh).1 w hw dv).trans zpin)
 
 end OMA.Large128.With16381.Uniform
 
@@ -3929,32 +3685,6 @@ theorem isolated_off {n b s : ℕ} {S : Finset ℕ} (h : Erdos1052.IsUnitaryPerf
       (by simpa only [Nat.add_comm] using rc)
     exact pair.2.1 ((hs r).mpr ⟨rp,pair.1,sq⟩)
 
-/-- The order test makes the cofactor disjoint from the repeated support. -/
-theorem isolated_component {n b s : ℕ} {S : Finset ℕ} (h : Erdos1052.IsUnitaryPerfect n)
-    (hs : Kernel n S) (bp : b.Prime) (b2 : b≠2) (bn : b∣ n) (pos : 1≤ s)
-    (de : 2^s∣ n.factorization b) (avoid : ∀r∈S,¬2^(s+1)∣ r-1) :
-    let C := oddComponent n b
-    C∣ n ∧ Squarefree C ∧
-    (∀r : ℕ,r.Prime → r∣ C → r∉S ∧ n.factorization r=1 ∧ 2^(s+1)∣ r-1) ∧
-    (∀c : ℕ,c.Prime → c∣ n → b≠c → C.Coprime (c^n.factorization c+1)) :=
-  isolated_off h hs bp b2 bn pos de fun r hr rd =>
-    avoid r hr (component_order ((hs r).mp hr).1 ((hs r).mp hr).2.1 de rd)
-
-/-- Order above 2^18 is disjoint from each member of a three-prime kernel:
-the Fermat factors have v₂(r−1)=9 and the third prime is at most 500000. -/
-theorem three_order_avoid {n z s : ℕ} {S : Finset ℕ} (hs : Kernel n S)
-    (sh : S=insert z core) (zh : z≤500000) (hi : 18≤ s) : ∀r∈S,¬2^(s+1)∣ r-1 := by
-  intro r hr dv
-  have order : 2^19∣ r-1 := (pow_dvd_pow 2 (by omega : 19≤ s+1)).trans dv
-  obtain ⟨rp,_,_⟩ := (hs r).mp hr
-  have lb := rp.two_le
-  rw [sh,mem_insert] at hr
-  rcases hr with rfl|other
-  · have cmp := Nat.le_of_dvd (by omega : 0< r-1) order
-    norm_num at cmp
-    omega
-  · simp only [core,mem_insert,mem_singleton] at other
-    rcases other with rfl|rfl <;> exact (by decide : ¬2^19∣ _-1) order
 
 end OMA.Large128.With16381.Uniform
 
@@ -4219,18 +3949,6 @@ theorem isolated_slots_off {n b : ℕ} {S : Finset ℕ} (h : Erdos1052.IsUnitary
       exact Nat.div_dvd_of_dvd dd
     exact (Nat.Coprime.of_dvd_right coDiv (cop c cp cd diff)).disjoint_primeFactors
 
-/-- A sufficient index test for isolation of every root. -/
-theorem isolated_slots {n b : ℕ} {S : Finset ℕ} (h : Erdos1052.IsUnitaryPerfect n) (hs : Kernel n S)
-    (floor : Floor S) (bS : b∈S) (hi : 2≤ valuation n b)
-    (avoid : ∀r∈S,¬2^(valuation n b+1)∣ r-1) :
-    let C:=oddComponent n b
-    (oddIndex n b).divisors.card≤ C.primeFactors.card ∧ C.primeFactors⊆slots n S ∧
-    ∀c : ℕ,c.Prime → c≠2 → c∣ n → b≠c → Disjoint C.primeFactors (oddComponent n c).primeFactors := by
-  obtain ⟨bp,b2,sq⟩ := (hs b).mp bS
-  have bn := (dvd_pow_self b (by decide : 2≠0)).trans sq
-  have de : 2^valuation n b∣n.factorization b := ⟨_,(index_parts h bp bn).2⟩
-  exact isolated_slots_off h hs floor bS hi fun r hr rd =>
-    avoid r hr (component_order ((hs r).mp hr).1 ((hs r).mp hr).2.1 de rd)
 
 end OMA.Large128.With16381.Uniform
 
@@ -4398,10 +4116,6 @@ theorem q_residual {n z r : ℕ} {S : Finset ℕ} (hs : Kernel n S) (floor : Flo
   · simp only [core,mem_insert,mem_singleton] at other
     rcases other with rfl|rfl <;> exact False.elim ((by decide : ¬8192∣ _-1) ord)
 
-theorem q_disjoint {n z : ℕ} {S : Finset ℕ} (hs : Kernel n S) (floor : Floor S)
-    (sh : S=insert z core) (zh : z≤500000) (mul : 4096∣ n.factorization Q)
-    (miss : z∉qExceptions (n.factorization Q/4096)) : ∀r∈S,¬r∣ Q^n.factorization Q+1 :=
-  fun _ hr rd => miss (q_residual hs floor sh zh mul hr rd).2
 
 end OMA.Large128.With16381.Uniform
 
@@ -4504,17 +4218,6 @@ theorem q_only_seven {n z r : ℕ} {S : Finset ℕ} (h : Erdos1052.IsUnitaryPerf
   · exact ⟨eq,wz ▸ yes,inc⟩
   · exact False.elim (q_no_eighth_residue h hs sh zh qS no53 mul (by simpa only [pp,yy] using test))
 
-theorem q_seven_slots {n z : ℕ} {S : Finset ℕ} (h : Erdos1052.IsUnitaryPerfect n)
-    (hs : Kernel n S) (floor : Floor S) (sh : S=insert z core) (zh : z≤500000)
-    (qS : Q∈S) (no53 : ¬53∣ n) (mul : 4096∣ n.factorization Q)
-    (qval : 12≤ valuation n Q) (outside : z∉qSeven ∨ z∉qExceptions (n.factorization Q/4096)) :
-    (oddIndex n Q).divisors.card ≤ (oddComponent n Q).primeFactors.card ∧
-    (oddComponent n Q).primeFactors⊆slots n S := by
-  have off (r : ℕ) (hr : r∈S) (rd : r∣ Q^n.factorization Q+1) : False := by
-    have v := q_only_seven h hs floor sh zh qS no53 mul hr rd
-    exact outside.elim (fun ne => ne v.2.1) (fun ne => ne v.2.2)
-  obtain ⟨rank,sub,_⟩ := isolated_slots_off h hs floor qS (by omega) off
-  exact ⟨rank,sub⟩
 
 end OMA.Large128.With16381.Uniform
 
@@ -5038,9 +4741,6 @@ def support (r : Run) : Finset ℕ := (Finset.range (r.n+1)).image r.p
 theorem mem_support (r : Run) {q : ℕ} : q∈r.support ↔ ∃i≤ r.n,r.p i=q := by
   simp [support]
 
-theorem support_valid (r : Run) {p : ℕ} (hp : p∈r.support) : Odd p ∧ 2< p := by
-  obtain ⟨i,hi,rfl⟩ := r.mem_support.mp hp
-  exact r.valid _ hi
 
 def entryInv (p : ℕ) : ℚ := (p:ℚ)/(p+1)
 
@@ -5468,18 +5168,6 @@ theorem exponent_by_ordinary_breaks {n m g : ℕ} {S : Finset ℕ} (h : Erdos105
     (chainCap : pureBreaks (ordinaryList n)≤ g) : padicValNat 2 n≤ runHorizon 3 2 (g+2*m) :=
   physical_full_breaks h two three simple ((break_bound h.2 hs).trans (by omega))
 
-theorem finite_by_ordinary_breaks (m g : ℕ) :
-    {n : ℕ | Erdos1052.IsUnitaryPerfect n ∧ 2∣ n ∧ 3∣ n ∧ n.factorization 3=1 ∧
-      (∃S : Finset ℕ,(∀p : ℕ,p∈S ↔ p.Prime ∧ p≠2 ∧ p^2∣ n) ∧ S.card≤ m) ∧
-      pureBreaks (ordinaryList n)≤ g}.Finite := by
-  let W := ⋃c∈Set.Iic (runHorizon 3 2 (g+2*m)+2),{n : ℕ | Erdos1052.IsUnitaryPerfect n ∧ n.primeFactors.card=c}
-  have fin : W.Finite := (Set.finite_Iic _).biUnion fun c _ =>
-    OMA.R_Erdos1052_erdos_1052_R1.finite_card_primeFactors c
-  apply fin.subset
-  rintro n ⟨h,two,three,simple,⟨S,hs,cap⟩,chain⟩
-  have exp := exponent_by_ordinary_breaks h two three simple hs cap chain
-  have card := OMA.R_Erdos1052_erdos_1052_R1.card_primeFactors_le h
-  exact Set.mem_biUnion (x:=n.primeFactors.card) (Set.mem_Iic.mpr (by omega)) ⟨h,rfl⟩
 
 end OMA.Large128.WholeRuns
 
@@ -5541,30 +5229,7 @@ private theorem breaks_le_length (l : List ℕ) : pureBreaks l≤ l.length := by
     simp only [pureBreaks,List.length_cons] at h ⊢
     split <;> omega
 
-theorem defects_le {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n) : defects n≤ padicValNat 2 n+1 := by
-  rw [defects_eq h.2]
-  have l := breaks_le_length (ordinaryList n)
-  have nodup : (ordinaryList n).Nodup := (Finset.sort_nodup _ _).filter _
-  have sub : (ordinaryList n).toFinset⊆n.primeFactors.filter (fun p => p≠2) := by
-    intro p hp
-    obtain ⟨pp,p2,_,pn,_⟩ := (ordinary_mem h.2).mp (List.mem_toFinset.mp hp)
-    exact mem_filter.mpr ⟨Nat.mem_primeFactors.mpr ⟨pp,pn,h.2.ne'⟩,p2⟩
-  have bound := (card_le_card sub).trans (OMA.R_Erdos1052_erdos_1052_R1.card_odd_primeFactors_le h)
-  rw [List.toFinset_card_of_nodup nodup] at bound
-  exact l.trans bound
 
-theorem exponent_iff_defects {m : ℕ} (R : ℕ→Prop) (data : ∀n,R n →
-    Erdos1052.IsUnitaryPerfect n ∧ 2∣ n ∧ 3∣ n ∧ n.factorization 3=1 ∧
-    ∃S : Finset ℕ,(∀p : ℕ,p∈S ↔ p.Prime ∧ p≠2 ∧ p^2∣ n) ∧ S.card≤ m) :
-    (∃A : ℕ,∀n,R n → padicValNat 2 n≤ A) ↔ (∃g : ℕ,∀n,R n → defects n≤ g) := by
-  constructor
-  · rintro ⟨A,bound⟩
-    exact ⟨A+1,fun n hn => (defects_le (data n hn).1).trans (Nat.add_le_add_right (bound n hn) _)⟩
-  · rintro ⟨g,cap⟩
-    refine ⟨runHorizon 3 2 (g+2*m),?_⟩
-    intro n hn
-    obtain ⟨h,two,three,simple,S,hs,lim⟩ := data n hn
-    exact exponent_by_ordinary_breaks h two three simple hs lim ((defects_eq h.2) ▸ cap n hn)
 
 end OMA.Large128.WholeRuns
 
