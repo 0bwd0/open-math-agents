@@ -6,22 +6,30 @@ Credit: @craigcode
 
 If a quintuple exists, take one whose largest entry e is as small as possible.
 For each of its three smaller entries a,b,c, move the corresponding Pell
-solution for the pair with d backwards by two steps. Its second coordinate
-lands in (-d,d), preserving the original residue modulo 2d. The three
-representatives agree. Unless it is ±1 it yields a smaller common extension,
-contradicting the choice of e. The three other centered coordinates are +1.
+solution for the pair with d backwards, two steps at a time, until its second
+coordinate lands in (-d,d). Each double step preserves the residue modulo 2d.
+The three representatives agree. Unless it is ±1 it yields a smaller common
+extension, contradicting the choice of e. The three other centered
+coordinates are +1.
 
 Thus e = 4N, and N admits representations i(ai+1), j(bj+1), k(ck+1),
-and l(dl+ε) with l < k < j < i. For each N the two remaining steps test
-finite sets of positive divisors. Each entry of the proposed quadruple is
-recovered by integer division. A kernel-checked enumeration excludes N ≤ 10000.
-The two steps concern the remaining values of N.
+and l(dl+ε) with ε = ±1 and l < k < j < i. Each entry of the quadruple is
+recovered from N and its index by integer division. A kernel-checked
+enumeration excludes N ≤ 10000. H1 (ε = +1) and H2 (ε = −1) cover every
+N > 10000.
+
+Status: H1 and H2 are not weaker than the original theorem. Any counterexample
+to either gives the Diophantine quintuple {a,b,c,d,4N}, so together with the
+enumeration they are equivalent to it. Both follow from He, Togbé and
+Ziegler, "There is no Diophantine quintuple", Trans. Amer. Math. Soc. 371
+(2019), 6665–6709. They are not open, only not yet formalized.
 -/
 
 namespace OMA.R_oeis_a030063_R3
 
-/-- All four roots of the pair products with the fifth entry have residue +1
-modulo twice their respective entries. -/
+/-- Case ε = +1: no quadruple a < b < c < d recovered from N > 10000 and indices
+l < k < j < i via N = i(ai+1) = j(bj+1) = k(ck+1) = l(dl+1) is Diophantine,
+i.e. c*d+1 is not a square when the other five pair products plus one are. -/
 def H1 : Prop :=
   ∀ N i j k l : ℤ, 10000 < N → 0 < l → l < k → k < j → j < i → i*(i+1) ≤ N →
     i^2 ∣ N-i → j^2 ∣ N-j → k^2 ∣ N-k → l^2 ∣ N-l →
@@ -34,8 +42,7 @@ def H1 : Prop :=
     IsSquare (a*d+1) → IsSquare (b*d+1) → ¬ IsSquare (c*d+1)
 
 
-/-- The first three roots have residue +1. The root for the pair (d,e)
-has residue −1 modulo 2d. -/
+/-- Case ε = −1: as `H1`, but with N = l(dl−1), so d = (N+l)/l^2. -/
 def H2 : Prop :=
   ∀ N i j k l : ℤ, 10000 < N → 0 < l → l < k → k < j → j < i → i*(i+1) ≤ N →
     i^2 ∣ N-i → j^2 ∣ N-j → k^2 ∣ N-k → l^2 ∣ N+l →
@@ -373,7 +380,7 @@ lemma ordered_parameters {a b c d s x N i j k l ε : ℤ}
     (hel : N=l*(d*l+ε)) : l < k ∧ k < j ∧ j < i ∧ i*(i+1) ≤ N := by
   have hb := ha.trans hab
   have hc := hb.trans hbc
-  have hd := coefficient_gap ha (hab.trans hbc) hcd hs hx hs₂ hx₂
+  have hgap := coefficient_gap ha (hab.trans hbc) hcd hs hx hs₂ hx₂
   have hε₁ : ε ≤ 1 := by rcases hε with rfl|rfl <;> omega
   have hcg : 1-ε < d-c := by rcases hε with rfl|rfl <;> omega
   refine ⟨index_lt_of_gap hc hk hl hek hel hε₁ hcg,
