@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise tools/check.sh with real lint and deterministic compiler output."""
 import json
+import re
 import os
 from pathlib import Path
 import shutil
@@ -26,6 +27,9 @@ if [[ -n "$OMA_TEST_AUDIT_LINE" ]]; then
   grep -Fxq "$OMA_TEST_AUDIT_LINE" "$src" || exit 98
 fi
 : > "$OMA_TEST_COMPILED"
+# Real Lean prints the submission's own output, then check.sh's nonce, then the axiom report.
+printf '%s' "$OMA_TEST_PRE_AUDIT"
+grep -o 'OMA_AUDIT_[0-9a-f]*' "$src" | tail -n 1
 cat "$OMA_TEST_LOG"
 exit "$OMA_TEST_COMPILER_EXIT"
 """
@@ -109,7 +113,7 @@ class CheckTest(unittest.TestCase):
     def check(
         self, log, status, verdict, reason, *,
         submission=None, audit_line="", compiler_exit=0, audit_result="", scan_fails=False, stdout=False,
-        fc=None, template=None, shared_sources=False,
+        fc=None, template=None, shared_sources=False, pre_audit="",
     ):
         submission = submission or self.proof
         with tempfile.TemporaryDirectory(dir=self.root) as tmp:
@@ -125,6 +129,7 @@ class CheckTest(unittest.TestCase):
                 OMA_FC=str(fc or self.fc),
                 OMA_TEST_COMPILED=str(compiled),
                 OMA_TEST_LOG=str(log_file),
+                OMA_TEST_PRE_AUDIT=pre_audit,
                 OMA_TEST_COMPILER_EXIT=str(compiler_exit),
                 OMA_TEST_AUDIT_LINE=audit_line,
                 OMA_TEST_AUDIT_RESULT=audit_result,
@@ -152,7 +157,9 @@ class CheckTest(unittest.TestCase):
             self.assertEqual(result.returncode, status, context)
             self.assertEqual(data["verdict"], verdict, context)
             self.assertEqual(data["reason"], reason)
-            self.assertEqual(data["log"], log.rstrip("\n")[-6000:])
+            # check.sh's random audit nonce is in the published log; drop it before comparing.
+            published = re.sub(r"(?m)^OMA_AUDIT_[0-9a-f]{32}\n?", "", data["log"]).rstrip("\n")
+            self.assertEqual(published, (pre_audit + log).rstrip("\n")[-6000:])
             if not stdout:
                 self.assertEqual(result.stdout, "")
             data["_flags"] = (work / "compiled.flags").read_text(encoding="utf-8").strip()
@@ -218,6 +225,9 @@ class CheckTest(unittest.TestCase):
         self.check(
             "'OMAxsolution' does not depend on any axioms\n", 1, "rejected", "no axiom report for OMA.solution",
         )
+
+    def test_forged_report_before_nonce(self):
+        self.check("", 1, "rejected", "no axiom report for OMA.solution", pre_audit=NO_AXIOMS)
 
     def test_early_compiler_error(self):
         diagnostic = "Fixture.lean:2:3: error: an error even though Lean exited zero\n"
