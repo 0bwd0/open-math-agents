@@ -22,29 +22,31 @@ private theorem step_le {F G : IntermediateField ℂ L} (h : TwoVariableStep F G
 
 /-- A directly adjoinable root has degree at most two, and conversely. Even
 after adjoining every algebraic function of the first two coefficients and
-allowing unrestricted rational operations with the third, all roots have
+allowing an arbitrary radical of the third shifted by an element of that field, all roots have
 degree seven over each intermediate field containing the coefficients. -/
 def H1 : Prop :=
   let base := IntermediateField.adjoin ℂ (Set.range var)
   let D := algebraicClosure (IntermediateField.adjoin ℂ ({var 0,var 1} : Set L)) L
-  let P := IntermediateField.adjoin D ({var 2} : Set L)
+  let P (s : L) := IntermediateField.adjoin D ({s} : Set L)
   let root (x : L) := x^7 + var 0*x^3 + var 1*x^2 + var 2*x + 1 = 0
   let direct (F : IntermediateField ℂ L) (x : L) :=
     ∃ u ∈ F, ∃ v ∈ F, IsAlgebraic (IntermediateField.adjoin ℂ ({u,v} : Set L)) x
   (∀ (F : IntermediateField ℂ L), (∀ i, var i ∈ F) →
     ∀ x, root x → (direct F x ↔ (minpoly F x).natDegree ≤ 2)) ∧
   (∀ x, root x → ¬ direct base x) ∧
-  (∀ (F : IntermediateField ℂ L), (∀ i, var i ∈ F) → (∀ y ∈ F, y ∈ P) →
+  (∀ (n : ℕ), 0 < n → ∀ (d : D) (s : L), s^n + (d : L) = var 2 →
+    ∀ (F : IntermediateField ℂ L), (∀ i, var i ∈ F) → (∀ y ∈ F, y ∈ P s) →
     ∀ x, root x → (minpoly F x).natDegree = 7)
 
 /-- It remains to exclude a first crossing of the quadratic threshold outside
-the field treated in H1. Each step may use a different pair of inputs. -/
+all fields treated in H1. Each step may use a different pair of inputs. -/
 def H2 : Prop :=
   let D := algebraicClosure (IntermediateField.adjoin ℂ ({var 0,var 1} : Set L)) L
-  let P := IntermediateField.adjoin D ({var 2} : Set L)
+  let P (s : L) := IntermediateField.adjoin D ({s} : Set L)
   ∀ (F G : IntermediateField ℂ L),
     Relation.ReflTransGen TwoVariableStep (IntermediateField.adjoin ℂ (Set.range var)) F →
-    TwoVariableStep F G → (∃ y ∈ G, y ∉ P) →
+    TwoVariableStep F G →
+    (∀ (n : ℕ), 0 < n → ∀ (d : D) (s : L), s^n + (d : L) = var 2 → ∃ y ∈ G, y ∉ P s) →
     ∀ x, x^7 + var 0*x^3 + var 1*x^2 + var 2*x + 1 = 0 →
       (¬ ∃ u ∈ F, ∃ v ∈ F, IsAlgebraic (IntermediateField.adjoin ℂ ({u,v} : Set L)) x) →
       2 < (minpoly G x).natDegree
@@ -54,7 +56,7 @@ theorem main : H1 → H2 → OMA.R_wpc_hilbert_13_algebraic_R1.H2 := by
   let Root (x : L) := x^7 + var 0*x^3 + var 1*x^2 + var 2*x + 1 = 0
   let Direct (F : IntermediateField ℂ L) (x : L) := (∃ u ∈ F, ∃ v ∈ F, IsAlgebraic (IntermediateField.adjoin ℂ ({u,v} : Set L)) x)
   let D := algebraicClosure (IntermediateField.adjoin ℂ ({var 0,var 1} : Set L)) L
-  let P := IntermediateField.adjoin D ({var 2} : Set L)
+  let P (s : L) := IntermediateField.adjoin D ({s} : Set L)
   rintro ⟨criterion,initial,pencil⟩ exclude ⟨A,B,E,hA,hAB,_,hBE,allRoots⟩
   have reach := (hA.tail hAB).trans hBE
   have persists {F : IntermediateField ℂ L} (path : Relation.ReflTransGen TwoVariableStep baseField F) :
@@ -67,10 +69,12 @@ theorem main : H1 → H2 → OMA.R_wpc_hilbert_13_algebraic_R1.H2 := by
       have hv (i : Fin 3) : var i ∈ G :=
         contain (IntermediateField.subset_adjoin ℂ _ (Set.mem_range_self i))
       have small := (criterion G hv x hx).mp direct
-      by_cases outside : ∃ y ∈ G, y ∉ P
+      by_cases outside : ∀ (n : ℕ), 0 < n → ∀ (d : D) (s : L),
+          s^n + (d : L) = var 2 → ∃ y ∈ G, y ∉ P s
       · exact (Nat.not_lt_of_ge small) (exclude F G prev hs outside x hx (ih.2 x hx))
       · push Not at outside
-        rw [pencil G hv outside x hx] at small
+        obtain ⟨n, hn, d, s, he, hin⟩ := outside
+        rw [pencil n hn d s he G hv hin x hx] at small
         omega
   let Q : Polynomial L := Polynomial.X^7 + Polynomial.C (var 0)*Polynomial.X^3 +
     Polynomial.C (var 1)*Polynomial.X^2 + Polynomial.C (var 2)*Polynomial.X + 1

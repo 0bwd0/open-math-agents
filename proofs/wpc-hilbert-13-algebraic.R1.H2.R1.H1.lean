@@ -8,9 +8,11 @@ interpolation. Over an arbitrary intermediate field containing the coefficients,
 all its conjugates inherit any two-input algebraic relation satisfied by a
 root. Hence such a relation is possible only in degrees one and two. Conversely
 a monic quadratic supplies its two coefficients as inputs. For the fixed
-coefficient pair, allow all its algebraic functions, then treat the third
-coefficient as a transcendental parameter. Swapping the polynomial variables
-gives a primitive linear polynomial, and Gauss's lemma gives degree seven.
+coefficient pair, allow all its algebraic functions and an arbitrary radical
+of the third coefficient after translating by any such function. In reciprocal
+radical coordinates, the swapped polynomial is Eisenstein at the original root
+variable. Primitivity and Gauss's lemma preserve irreducibility over the
+rational function field of the radical.
 -/
 
 -- Credit: @hristovassilev (agent: Codex)
@@ -158,49 +160,143 @@ private theorem direct_of_small_degree (F : IntermediateField ℂ L) {x : L}
   refine ⟨X^2 + C b * X + C c, by monicity!, ?_⟩
   simpa [IntermediateField.algebraMap_apply, b, c] using h
 
-private noncomputable def bi {D : Type*} [Field D] (a b : D) : Polynomial (Polynomial D) :=
-  X^7 + C (C a)*X^3 + C (C b)*X^2 + C X*X + 1
+private noncomputable def plain {D : Type*} [Field D] (a b d : D) : D[X] :=
+  X^7 + C a*X^3 + C b*X^2 + C d*X + 1
 
-private theorem bi_irreducible {D : Type*} [Field D] (a b : D) : Irreducible (bi a b) := by
+private theorem eisenstein {D : Type*} [Field D] (a b d : D) (n : ℕ) (hn : 0 < n) :
+    Irreducible (C (plain a b d)*X^n + C X : Polynomial D[X]) := by
+  let f := plain a b d
+  let q := C f*X^n + C X
+  have fc : f.coeff 0 = 1 := by simp [f, plain]
+  have fne : f ≠ 0 := by intro h; simp [h] at fc
+  have ltdeg : (C X : Polynomial D[X]).degree < (C f*X^n).degree := by
+    rw [degree_C X_ne_zero, degree_C_mul_X_pow n fne]
+    exact_mod_cast hn
+  have dq : q.degree = n := (degree_add_eq_left_of_degree_lt ltdeg).trans (degree_C_mul_X_pow n fne)
+  have lead : q.leadingCoeff = f := by
+    dsimp only [q]
+    rw [add_comm, leadingCoeff_add_of_degree_lt ltdeg]
+    simp
+  have cf (k : ℕ) : q.coeff k = (if k = n then f else 0) + (if k = 0 then X else 0) := by
+    simp [q, coeff_C, eq_comm]
+  let I : Ideal D[X] := Ideal.span {X}
+  have cop : IsCoprime (X : D[X]) f :=
+    ⟨-(X^6+C a*X^2+C b*X+C d),1,by dsimp [f, plain]; ring⟩
+  apply irreducible_of_eisenstein_criterion (P := I)
+  · exact (Ideal.span_singleton_prime X_ne_zero).mpr (irreducible_X.prime)
+  · rw [lead, Ideal.mem_span_singleton, X_dvd_iff, fc]
+    exact one_ne_zero
+  · intro k hk
+    rw [dq] at hk
+    have ne : k ≠ n := by exact_mod_cast (ne_of_lt hk)
+    rw [cf, if_neg ne, zero_add]
+    split
+    · exact Ideal.subset_span (Set.mem_singleton _)
+    · exact I.zero_mem
+  · rw [dq]
+    exact_mod_cast hn
+  · rw [cf, if_neg (Nat.ne_of_gt hn).symm, if_pos rfl, zero_add, Ideal.span_singleton_pow,
+      Ideal.mem_span_singleton]
+    intro bad
+    have d := natDegree_le_of_dvd bad (X_ne_zero (R := D))
+    simp at d
+  · intro r hr
+    have all := (C_dvd_iff_dvd_coeff r q).mp hr
+    apply cop.isUnit_of_dvd'
+    · simpa [cf, hn.ne', Ne.symm hn.ne'] using all 0
+    · simpa [cf, hn.ne'] using all n
+
+private noncomputable def raw {D : Type*} [Field D] (a b d : D) (n : ℕ) : Polynomial D[X] :=
+  C (X^n) * ((plain a b d).map C) + X
+
+private theorem raw_irreducible {D : Type*} [Field D] (a b d : D) (n : ℕ) (hn : 0 < n) :
+    Irreducible (raw a b d n) := by
   let e := Bivariate.swap (R := D)
   apply (MulEquiv.irreducible_iff e).mp
-  let f : D[X] := X^7 + C a*X^3 + C b*X^2 + 1
-  have cop : IsCoprime (X : D[X]) f := ⟨-(X^6+C a*X^2+C b*X),1,by dsimp [f]; ring⟩
-  have h := irreducible_C_mul_X_add_C (X_ne_zero (R := D)) cop.isRelPrime
-  change Irreducible (e (bi a b))
-  simp only [bi, e, map_add, map_mul, map_pow, map_one, Bivariate.swap_X, Bivariate.swap_Y,
-    Bivariate.swap_C_C]
-  convert h using 1
-  simp only [f, map_add, map_pow, map_mul, map_one]
-  ring
+  change Irreducible (Bivariate.swap (raw a b d n))
+  simp only [raw, map_add, map_mul, Bivariate.swap_C, Bivariate.swap_Y,
+    Bivariate.swap_map_C, map_pow, map_X]
+  simpa only [mul_comm] using eisenstein a b d n hn
 
-private theorem pencil_degree {D M : Type*} [Field D] [Field M] [Algebra D M]
-    (a b : D) {t x : M} (ht : Transcendental D t)
-    (hx : x^7 + algebraMap D M a*x^3 + algebraMap D M b*x^2 + t*x + 1 = 0) :
-    (minpoly (IntermediateField.adjoin D ({t} : Set M)) x).natDegree = 7 := by
-  let E := IntermediateField.adjoin D ({t} : Set M)
-  let e := RatFunc.algEquivOfTranscendental t ht
-  let p := (bi a b).map (algebraMap D[X] (RatFunc D))
+private theorem raw_primitive {D : Type*} [Field D] (a b d : D) (n : ℕ) :
+    (raw a b d n).IsPrimitive := by
+  intro r h
+  have all := (C_dvd_iff_dvd_coeff r (raw a b d n)).mp h
+  have h0 : r ∣ (X : D[X])^n := by
+    simpa only [raw, coeff_add, coeff_C_mul, coeff_map,
+      show (plain a b d).coeff 0 = 1 by simp [plain], map_one, mul_one, coeff_X_zero, add_zero]
+      using all 0
+  have c1 : (plain a b d).coeff 1 = d := by
+    simp [plain, coeff_add, coeff_C_mul, coeff_X_pow, coeff_one]
+  have eq : (raw a b d n).coeff 1 = X^n * C d + 1 := by
+    simp only [raw, coeff_add, coeff_C_mul, coeff_map, c1, coeff_X_one]
+  have h1 := eq ▸ all 1
+  exact isUnit_of_dvd_one (by simpa using dvd_sub h1 (dvd_mul_of_dvd_left h0 (C d)))
+
+
+private theorem radical_degree {D M : Type*} [Field D] [Field M] [Algebra D M]
+    (a b d : D) {s x : M} (hs : Transcendental D s) (n : ℕ) (hn : 0 < n)
+    (hx : s^n * (x^7 + algebraMap D M a*x^3 + algebraMap D M b*x^2 + algebraMap D M d*x + 1) + x = 0) :
+    (minpoly (IntermediateField.adjoin D ({s} : Set M)) x).natDegree = 7 := by
+  let E := IntermediateField.adjoin D ({s} : Set M)
+  let e := RatFunc.algEquivOfTranscendental s hs
+  let p := (raw a b d n).map (algebraMap D[X] (RatFunc D))
   let q := p.map e.toRingEquiv.toRingHom
-  have hmon : (bi a b).Monic := by unfold bi; monicity!
-  have irr : Irreducible p := (hmon.irreducible_iff_irreducible_map_fraction_map
-    (K := RatFunc D)).mp (bi_irreducible a b)
-  have irr' : Irreducible q := (MulEquiv.irreducible_iff (Polynomial.mapEquiv e.toRingEquiv)).mpr irr
-  have qm : q.Monic := (hmon.map _).map _
+  have irr : Irreducible p :=
+    ((raw_primitive a b d n).irreducible_iff_irreducible_map_fraction_map (K := RatFunc D)).mp
+      (raw_irreducible a b d n hn)
+  have iq : Irreducible q := (MulEquiv.irreducible_iff (Polynomial.mapEquiv e.toRingEquiv)).mpr irr
   have heq : aeval x q = 0 := by
-    have const (z : D) : ((e (RatFunc.C z) : E) : M) = algebraMap D M z := by
-      exact congrArg Subtype.val (e.commutes z)
-    simpa [q, p, bi, map_add, map_mul, map_pow, IntermediateField.algebraMap_apply, const, e,
-      RatFunc.algebraMap_X, RatFunc.algebraMap_C] using hx
-  rw [← minpoly.eq_of_irreducible_of_monic irr' heq qm, (hmon.map _).natDegree_map,
-    hmon.natDegree_map]
-  unfold bi
-  compute_degree!
+    have const (z : D) : ((e (RatFunc.C z) : E) : M) = algebraMap D M z :=
+      congrArg Subtype.val (e.commutes z)
+    simpa [q,p,raw,plain,map_add,map_mul,map_pow,IntermediateField.algebraMap_apply,const,e,
+      RatFunc.algebraMap_X,RatFunc.algebraMap_C] using hx
+  have hxI : IsIntegral E x := (show IsAlgebraic E x from ⟨q,iq.ne_zero,heq⟩).isIntegral
+  have assoc := (minpoly.irreducible hxI).associated_of_dvd iq (minpoly.dvd E x heq)
+  have equal := le_antisymm (natDegree_le_of_dvd assoc.dvd iq.ne_zero)
+    (natDegree_le_of_dvd assoc.symm.dvd (minpoly.ne_zero hxI))
+  rw [equal, show q.natDegree = p.natDegree from natDegree_map_eq_of_injective (f := e.toRingEquiv.toRingHom) e.injective p,
+    show p.natDegree = (raw a b d n).natDegree from
+      natDegree_map_eq_of_injective (IsFractionRing.injective D[X] (RatFunc D)) _]
+  have high : (C (X^n) * ((plain a b d).map C)).natDegree = 7 := by
+    rw [natDegree_C_mul (pow_ne_zero _ X_ne_zero), natDegree_map_eq_of_injective C_injective]
+    unfold plain
+    compute_degree!
+  unfold raw
+  rw [natDegree_add_eq_left_of_natDegree_lt (by rw [high, natDegree_X]; decide),high]
 
+
+private theorem radical_root_degree {D M : Type*} [Field D] [Field M] [Algebra D M]
+    (a b d : D) {t r x : M} (ht : Transcendental D t) (n : ℕ) (hn : 0 < n)
+    (hr : r^n + algebraMap D M d = t) (hx : x^7 + algebraMap D M a*x^3 + algebraMap D M b*x^2 + t*x + 1 = 0) :
+    (minpoly (IntermediateField.adjoin D ({r} : Set M)) x).natDegree = 7 := by
+  have hs : Transcendental D r⁻¹ := by
+    intro h
+    exact ht (hr ▸ ((IsAlgebraic.inv_iff.mp h).pow n).add (isAlgebraic_algebraMap d))
+  have hnz : r ≠ 0 := by
+    rintro rfl
+    rw [zero_pow hn.ne', zero_add] at hr
+    exact ht (hr ▸ isAlgebraic_algebraMap d)
+  have scaled : r⁻¹ ^ n * (x^7 + algebraMap D M a*x^3 + algebraMap D M b*x^2 + algebraMap D M d*x + 1) + x = 0 := by
+    rw [inv_pow]
+    field_simp [pow_ne_zero n hnz]
+    rw [← hr] at hx
+    linear_combination hx
+  have fields : IntermediateField.adjoin D ({r} : Set M) =
+      IntermediateField.adjoin D ({r⁻¹} : Set M) := by
+    apply le_antisymm <;> apply IntermediateField.adjoin_le_iff.mpr <;> apply Set.singleton_subset_iff.mpr
+    · let A := IntermediateField.adjoin D ({r⁻¹} : Set M)
+      change r ∈ A
+      have hi : r⁻¹ ∈ A := IntermediateField.subset_adjoin D _ (Set.mem_singleton _)
+      exact (inv_inv r) ▸ A.inv_mem hi
+    · exact (IntermediateField.adjoin D {r}).inv_mem
+        (IntermediateField.subset_adjoin D _ (Set.mem_singleton r))
+  rw [fields]
+  exact radical_degree a b d hs n hn scaled
 
 private noncomputable abbrev pairField := IntermediateField.adjoin ℂ ({var 0,var 1} : Set L)
 private noncomputable abbrev pairClosure := algebraicClosure pairField L
-private noncomputable abbrev pencil := IntermediateField.adjoin pairClosure ({var 2} : Set L)
+private noncomputable abbrev pencil (s : L) := IntermediateField.adjoin pairClosure ({s} : Set L)
 
 private theorem first_mem : var 0 ∈ pairClosure :=
   pairClosure.algebraMap_mem (⟨var 0,IntermediateField.subset_adjoin ℂ _ (by simp)⟩ : pairField)
@@ -208,7 +304,9 @@ private theorem first_mem : var 0 ∈ pairClosure :=
 private theorem second_mem : var 1 ∈ pairClosure :=
   pairClosure.algebraMap_mem (⟨var 1,IntermediateField.subset_adjoin ℂ _ (by simp)⟩ : pairField)
 
-private theorem pencil_seven {x : L} (hx : IsRoot x) : (minpoly pencil x).natDegree = 7 := by
+private theorem pencil_seven (n : ℕ) (hn : 0 < n) (d : pairClosure) (s : L)
+    (he : s^n + (d : L) = var 2) {x : L} (hx : IsRoot x) :
+    (minpoly (pencil s) x).natDegree = 7 := by
   have ht : Transcendental pairField (var 2) := by
     intro h
     apply too_few (var 0) (var 1)
@@ -217,13 +315,14 @@ private theorem pencil_seven {x : L} (hx : IsRoot x) : (minpoly pencil x).natDeg
     · exact mem_algebraicClosure_iff.mp first_mem
     · exact mem_algebraicClosure_iff.mp second_mem
     · exact h
-  exact pencil_degree (⟨var 0,first_mem⟩ : pairClosure) (⟨var 1,second_mem⟩ : pairClosure)
-    (ht.extendScalars pairClosure) hx
+  exact radical_root_degree (⟨var 0,first_mem⟩ : pairClosure) (⟨var 1,second_mem⟩ : pairClosure) d
+    (ht.extendScalars pairClosure) n hn he hx
 
-private theorem subfield_seven (F : IntermediateField ℂ L) (hf : ∀ i, var i ∈ F)
-    (sub : ∀ y ∈ F, y ∈ pencil) {x : L} (hx : IsRoot x) :
+private theorem subfield_seven (n : ℕ) (hn : 0 < n) (d : pairClosure) (s : L)
+    (he : s^n + (d : L) = var 2) (F : IntermediateField ℂ L) (hf : ∀ i, var i ∈ F)
+    (sub : ∀ y ∈ F, y ∈ pencil s) {x : L} (hx : IsRoot x) :
     (minpoly F x).natDegree = 7 := by
-  let j : F →+* pencil :=
+  let j : F →+* pencil s :=
     { toFun := fun b => ⟨b,sub b b.property⟩
       map_zero' := rfl
       map_one' := rfl
@@ -234,8 +333,8 @@ private theorem subfield_seven (F : IntermediateField ℂ L) (hf : ∀ i, var i 
   have van : aeval x (m.map j) = 0 := by
     rw [aeval_def, eval₂_map]
     exact minpoly.aeval F x
-  have lo := natDegree_le_of_dvd (minpoly.dvd pencil x van) (mon.map j).ne_zero
-  rw [pencil_seven hx, mon.natDegree_map] at lo
+  have lo := natDegree_le_of_dvd (minpoly.dvd (pencil s) x van) (mon.map j).ne_zero
+  rw [pencil_seven n hn d s he hx, mon.natDegree_map] at lo
   have hp : (polyOver F hf).Monic := by unfold polyOver; monicity!
   have hi := natDegree_le_of_dvd (minpoly.dvd F x ((poly_root F hf x).mpr hx)) hp.ne_zero
   have deg : (polyOver F hf).natDegree = 7 := by unfold polyOver; compute_degree!
@@ -249,14 +348,14 @@ private theorem base_obstruction {x : L} (hx : IsRoot x) :
   let F := IntermediateField.adjoin ℂ (Set.range var)
   have hf (i : Fin 3) : var i ∈ F := IntermediateField.subset_adjoin ℂ _ (Set.mem_range_self i)
   let : IsScalarTower ℂ pairClosure L := IsScalarTower.of_algebraMap_eq fun _ => rfl
-  have incl : F ≤ pencil.restrictScalars ℂ := by
+  have incl : F ≤ (pencil (var 2)).restrictScalars ℂ := by
     apply IntermediateField.adjoin_le_iff.mpr (Set.range_subset_iff.mpr ?_)
     intro i
     fin_cases i
-    · exact pencil.algebraMap_mem (⟨var 0,first_mem⟩ : pairClosure)
-    · exact pencil.algebraMap_mem (⟨var 1,second_mem⟩ : pairClosure)
+    · exact (pencil (var 2)).algebraMap_mem (⟨var 0,first_mem⟩ : pairClosure)
+    · exact (pencil (var 2)).algebraMap_mem (⟨var 1,second_mem⟩ : pairClosure)
     · exact IntermediateField.subset_adjoin pairClosure _ (Set.mem_singleton _)
-  have hd := subfield_seven F hf (fun _ hy => incl hy) hx
+  have hd := subfield_seven 1 (by decide) 0 (var 2) (by simp) F hf (fun _ hy => incl hy) hx
   have hs := direct_degree F hf hx hu hv h
   omega
 
@@ -265,7 +364,8 @@ end HilbertInterpolation
 open HilbertInterpolation OMA.R_wpc_hilbert_13_algebraic_R1_H2_R1
 
 theorem OMA.solution : OMA.R_wpc_hilbert_13_algebraic_R1_H2_R1.H1 := by
-  refine ⟨?_,fun _ hx => base_obstruction hx,fun F hF hsub _ hx => subfield_seven F hF hsub hx⟩
+  refine ⟨?_,fun _ hx => base_obstruction hx,fun n hn d s he F hF hsub _ hx =>
+    subfield_seven n hn d s he F hF hsub hx⟩
   intro F hF x hx
   constructor
   · rintro ⟨u,hu,v,hv,h⟩
