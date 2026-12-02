@@ -822,6 +822,193 @@ decreasing_by simpa only [Nat.card_eq_fintype_card] using small
 
 end FrobeniusCount
 
+namespace FrobeniusIndex
+variable {G : Type} [Group G] [Finite G]
+
+/-- A Hall kernel of order dividing n reduces the root set exactly to the
+preimage of a root set of exponent n/|K| in the quotient. -/
+theorem lift_hall (K : Subgroup G) [K.Normal] (t : ℕ)
+    (cop : (Nat.card K).Coprime (Nat.card (G ⧸ K))) (x : G) :
+    x^(t*Nat.card K)=1 ↔ ((QuotientGroup.mk' K) x)^t=1 := by
+  let f := QuotientGroup.mk' K
+  constructor
+  · intro h
+    let z := (f x)^t
+    have kill : z^(Nat.card K)=1 := by
+      change (f x^t)^(Nat.card K)=1
+      rw [←pow_mul,←map_pow,h,map_one]
+    apply orderOf_eq_one_iff.mp
+    have d := Nat.dvd_gcd (orderOf_dvd_of_pow_eq_one kill) (orderOf_dvd_natCard z)
+    rw [cop.gcd_eq_one] at d
+    exact Nat.dvd_one.mp d
+  · intro h
+    have mem : x^t∈K := (QuotientGroup.eq_one_iff _).1 (by
+      change f (x^t)=1;rw [map_pow];exact h)
+    rw [pow_mul]
+    exact congrArg Subtype.val (pow_card_eq_one' (x:=(⟨x^t,mem⟩:K)))
+
+/-- An element not killed by the prime-index exponent forces the full
+p-part of the group order to occur in one cyclic Sylow subgroup. -/
+theorem cyclic_sylow {n p : ℕ} (prime : p.Prime) (size : Nat.card G=p*n)
+    (x : G) (bad : x^n≠1) : ∃ P : Sylow p G,IsCyclic P ∧ x∈Subgroup.centralizer (P:Set G) := by
+  classical
+  letI : Fact p.Prime := ⟨prime⟩
+  obtain ⟨k,eq⟩ := orderOf_dvd_natCard x
+  have kp : k≠0 := by intro z;rw [z,mul_zero] at eq;exact Nat.card_pos.ne' eq
+  have pk : ¬p∣k := by
+    rintro ⟨j,h⟩
+    apply bad
+    apply orderOf_dvd_iff_pow_eq_one.mp
+    refine ⟨j,Nat.eq_of_mul_eq_mul_left prime.pos ?_⟩
+    rw [←size,eq,h];ac_rfl
+  let u := ordProj[p] (Nat.card G)
+  have factor : u=ordProj[p] (orderOf x) := by
+    dsimp only [u]
+    rw [eq,Nat.ordProj_mul _ (orderOf_pos _).ne' kp]
+    simp [Nat.factorization_eq_zero_of_not_dvd pk]
+  have du : u ∣ orderOf x := factor ▸ Nat.ordProj_dvd .. 
+  let y := x^(orderOf x/u)
+  have yo : orderOf y=u := orderOf_pow_orderOf_div (orderOf_pos _).ne' du
+  let D := Subgroup.zpowers y
+  have dc : Nat.card D=u := (Nat.card_zpowers y).trans yo
+  have pg : IsPGroup p D := IsPGroup.of_card (n:=(Nat.card G).factorization p) dc
+  obtain ⟨P,le⟩ := pg.exists_le_sylow
+  have same : D=(P:Subgroup G) := Subgroup.eq_of_le_of_card_ge le (P.card_eq_multiplicity.trans dc.symm).le
+  refine ⟨P,same ▸ (inferInstance : IsCyclic (Subgroup.zpowers y)),?_⟩
+  change x∈Subgroup.centralizer ((P:Subgroup G):Set G)
+  rw [←same]
+  intro z hz
+  obtain ⟨j,rfl⟩ := Subgroup.mem_zpowers_iff.mp hz
+  exact (((Commute.refl x).pow_right _).zpow_right j).symm.eq
+
+/-- A cyclic Sylow subgroup admitting Burnside transfer gives the entire
+root set as a normal subgroup for every multiple of its index. -/
+theorem cyclic_transfer {p n : ℕ} [Fact p.Prime] (P : Sylow p G) [cy : IsCyclic P]
+    (norm : Subgroup.normalizer (P:Set G) ≤ Subgroup.centralizer (P:Set G)) (index_dvd : P.index∣n) :
+    ∃ H : Subgroup G,H.Normal ∧ ∀ x : G,x∈H ↔ x^n=1 := by
+  classical
+  let f := MonoidHom.transferSylow P norm
+  let K := f.ker
+  have comp : K.IsComplement' (P:Subgroup G) := MonoidHom.ker_transferSylow_isComplement' P norm
+  have kc : Nat.card K=P.index := comp.index_eq_card.symm
+  have qeq : G ⧸ K ≃* P := comp.symm.QuotientMulEquiv
+  letI : IsCyclic (G ⧸ K) := isCyclic_of_surjective qeq.symm.toMonoidHom qeq.symm.surjective
+  letI : CommGroup (G ⧸ K) := { (inferInstance : Group (G ⧸ K)) with mul_comm := mul_comm' }
+  have cop : (Nat.card K).Coprime (Nat.card (G ⧸ K)) := by
+    rw [kc,Nat.card_congr qeq.toEquiv]
+    exact P.card_coprime_index.symm
+  have dk : Nat.card K ∣ n := kc.symm ▸ index_dvd
+  obtain ⟨t,ht⟩ := dk
+  let g := (powMonoidHom (α:=G ⧸ K) t).comp (QuotientGroup.mk' K)
+  refine ⟨g.ker,inferInstance,fun a => ?_⟩
+  change (QuotientGroup.mk' K a)^t=1 ↔ a^n=1
+  rw [ht,mul_comm (Nat.card K) t]
+  exact (lift_hall K t cop a).symm
+
+/-- For the smallest prime divisor p of |G|, the elements killed by
+|G|/p always form a normal subgroup, regardless of the number of roots. -/
+theorem min_prime_index (n p : ℕ) (prime : p.Prime) (size : Nat.card G=p*n)
+    (least : (Nat.card G).minFac=p) : ∃ H : Subgroup G,H.Normal ∧ ∀ x : G,x∈H ↔ x^n=1 := by
+  classical
+  by_cases trivial : ∀ x : G,x^n=1
+  · exact ⟨⊤,inferInstance,fun x => iff_of_true (Subgroup.mem_top _) (trivial _)⟩
+  push_neg at trivial
+  obtain ⟨x,hx⟩ := trivial
+  obtain ⟨P,cy,_⟩ := cyclic_sylow prime size x hx
+  letI : Fact p.Prime := ⟨prime⟩
+  apply cyclic_transfer P (cy.normalizer_le_centralizer least)
+  exact (prime.coprime_iff_not_dvd.mpr P.not_dvd_index).symm.dvd_of_dvd_mul_left
+    (size ▸ (P : Subgroup G).index_dvd_card)
+private abbrev Bad (T : Type) [Group T] (n : ℕ) := {x : T // x^n≠1}
+
+private theorem balance (T : Type) [Group T] [Finite T] (n : ℕ) :
+    Nat.card (Bad T n) + {x : T | x^n=1}.ncard = Nat.card T := by
+  classical
+  letI := Fintype.ofFinite T
+  change Nat.card {x:T // ¬x^n=1} + Nat.card {x:T // x^n=1} = Nat.card T
+  simp only [Nat.card_eq_fintype_card]
+  have h := Fintype.card_subtype_compl (fun x:T => x^n=1)
+  have le := Fintype.card_subtype_le (fun x:T => x^n=1)
+  omega
+
+private theorem local_bound {n p : ℕ} (prime : p.Prime) (size : Nat.card G=p*n)
+    (T : Subgroup G) : p*Nat.card (Bad T n) ≤ (p-1)*Nat.card T := by
+  have d : Nat.card T ∣ p*n := size ▸ T.card_subgroup_dvd_card
+  have div := Nat.dvd_gcd d (dvd_mul_left (Nat.card T) p)
+  rw [Nat.gcd_mul_left] at div
+  have pos := Nat.gcd_pos_of_pos_right n (Nat.card_pos (α:=T))
+  have large := Nat.le_of_dvd (Nat.mul_pos prime.pos pos) div
+  letI : Nonempty {x:T // x^n=1} := ⟨⟨1,one_pow _⟩⟩
+  have rootpos : 0 < {x:T | x^n=1}.ncard := Nat.card_pos (α:={x:T // x^n=1})
+  have roots := Nat.le_of_dvd rootpos (FrobeniusCount.frobenius_gcd T n)
+  have bal := balance T n
+  have pred : p-1+1=p := Nat.sub_add_cancel prime.pos
+  nlinarith only [large,Nat.mul_le_mul_left p roots,congrArg (fun a:ℕ => p*a) bal,
+    congrArg (fun a:ℕ => a*Nat.card T) pred]
+
+/-- At a prime-index exponent, equality in Frobenius's bound forces
+a cyclic Sylow subgroup centralized by its normalizer. -/
+theorem prime_index_structure {n p : ℕ} (prime : p.Prime) (size : Nat.card G=p*n)
+    (count : {x:G | x^n=1}.ncard=n) :
+    ∃ P : Sylow p G, IsCyclic P ∧ Subgroup.normalizer (P:Set G) ≤ Subgroup.centralizer (P:Set G) := by
+  classical
+  letI : Fact p.Prime := ⟨prime⟩
+  letI := Fintype.ofFinite (Sylow p G)
+  have bal := balance G n
+  rw [count] at bal
+  have pn : 0<n := by
+    refine Nat.pos_of_dvd_of_pos ?_ (Nat.card_pos (α:=G))
+    rw [size];exact dvd_mul_left _ _
+  have pr := prime.two_le
+  have pred : p-1+1=p := Nat.sub_add_cancel prime.pos
+  have positive : 0<Nat.card (Bad G n) := by nlinarith [Nat.mul_le_mul_right n pr]
+  obtain ⟨x⟩ := (Nat.card_pos_iff.mp positive).1
+  obtain ⟨P,cy,_⟩ := cyclic_sylow prime size x.val x.2
+  let C (Q : Sylow p G) := Subgroup.centralizer (Q:Set G)
+  let N (Q : Sylow p G) := Subgroup.normalizer (Q:Set G)
+  have mass (Q : Sylow p G) : Nat.card (Sylow p G)*Nat.card (N Q)=Nat.card G := by
+    rw [Q.card_eq_index_normalizer]
+    exact (N Q).index_mul_card
+  have same (Q : Sylow p G) : Nat.card (N Q)=Nat.card (N P) :=
+    Nat.eq_of_mul_eq_mul_left Nat.card_pos ((mass Q).trans (mass P).symm)
+  by_contra none
+  have strict (Q : Sylow p G) : Nat.card (C Q)<Nat.card (N Q) := by
+    by_contra! h
+    have eq := Subgroup.eq_of_le_of_card_ge (Subgroup.centralizer_le_normalizer (Q:Set G)) h
+    have cyc := isCyclic_of_surjective (P.equiv Q).toMonoidHom (P.equiv Q).surjective
+    exact none ⟨Q,cyc,eq.ge⟩
+  let f (z : Σ Q:Sylow p G,Bad (C Q) n) : Bad G n :=
+    ⟨z.2.val.val,fun h => z.2.2 (Subtype.ext h)⟩
+  have onto : Function.Surjective f := by
+    intro a
+    obtain ⟨Q,_,mem⟩ := cyclic_sylow prime size a.val a.2
+    exact ⟨⟨Q,⟨⟨a.val,mem⟩,fun h => a.2 (congrArg Subtype.val h)⟩⟩,rfl⟩
+  have cover := Nat.card_le_card_of_surjective f onto
+  rw [Nat.card_sigma] at cover
+  have point (Q : Sylow p G) : p*Nat.card (Bad (C Q) n) < (p-1)*Nat.card (N P) := by
+    rw [←same Q]
+    exact (local_bound prime size (C Q)).trans_lt (Nat.mul_lt_mul_of_pos_left (strict Q) (by omega))
+  have sum := Finset.sum_lt_sum_of_nonempty (s:=Finset.univ) Finset.univ_nonempty (fun Q _ => point Q)
+  rw [←Finset.mul_sum,Finset.sum_const,Nat.nsmul_eq_mul,Finset.card_univ,←Nat.card_eq_fintype_card] at sum
+  have full : Nat.card (Sylow p G)*((p-1)*Nat.card (N P))=(p-1)*Nat.card G := by
+    rw [←mass P];ac_rfl
+  rw [full] at sum
+  have impossible := (Nat.mul_le_mul_left p cover).trans_lt sum
+  nlinarith only [impossible,congrArg (fun a:ℕ=>p*a) bal,congrArg (fun a:ℕ=>a*Nat.card G) pred,size]
+
+/-- For every prime p, if exactly |G|/p elements are killed by |G|/p,
+they form a normal subgroup of index p. -/
+theorem prime_index {n p : ℕ} (prime : p.Prime) (size : Nat.card G=p*n)
+    (count : {x:G | x^n=1}.ncard=n) :
+    ∃ H : Subgroup G,H.Normal ∧ ∀ x : G,x∈H ↔ x^n=1 := by
+  letI : Fact p.Prime := ⟨prime⟩
+  obtain ⟨P,cy,norm⟩ := prime_index_structure prime size count
+  apply cyclic_transfer P norm
+  exact (prime.coprime_iff_not_dvd.mpr P.not_dvd_index).symm.dvd_of_dvd_mul_left
+    (size ▸ (P : Subgroup G).index_dvd_card)
+
+end FrobeniusIndex
+
 namespace OMA.R_opg_subgroup_formed_by_elements_of_order_dividing_n_R1_H2_R3
 
 /-- A squarefree exponent with at least three prime factors. Each cyclic subgroup
@@ -829,6 +1016,7 @@ contributes its number of generators. -/
 def H1 : Prop :=
   ∀ (G : Type) [Group G] [Fintype G] (n : ℕ), Squarefree n →
     3 ≤ n.primeFactors.card → n ∣ Nat.card G →
+    ¬(Nat.card G/n).Prime →
     (∀ M : Subgroup G, n ∣ Nat.card M → M=⊤) →
     (∀ L : Subgroup G, n ∣ Nat.card L → ¬Group.IsSolvable L) →
     (¬ ∃ H : Subgroup G, Nat.card H = n) →
@@ -838,6 +1026,7 @@ def H1 : Prop :=
 def H2 : Prop :=
   ∀ (G : Type) [Group G] [Fintype G] (n : ℕ), 1 < n → ¬ Squarefree n →
     ¬ IsPrimePow n → n ∣ Nat.card G →
+    ¬(Nat.card G/n).Prime →
     (∀ M : Subgroup G, n ∣ Nat.card M → M=⊤) →
     (∀ L : Subgroup G, n ∣ Nat.card L → ¬Group.IsSolvable L) →
     (¬ ∃ H : Subgroup G, Nat.card H = n) →
@@ -860,6 +1049,13 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
     exact ⟨H,fun g => Set.ext_iff.mp eqn g⟩
   have residual (L : Subgroup G) (h : n ∣ Nat.card L) (sol : Group.IsSolvable L) : False :=
     existsH (FrobeniusHall.solvable_subgroup L h count)
+  have cofactor : ¬(Nat.card G/n).Prime := by
+    intro prime
+    have size : Nat.card G=(Nat.card G/n)*n := (Nat.div_mul_cancel dv).symm
+    obtain ⟨H,_,eq⟩ := FrobeniusIndex.prime_index prime size count
+    have hs : (H:Set G)={x:G|x^n=1} := Set.ext eq
+    apply existsH
+    exact ⟨H,by change Nat.card (H:Set G)=n;rw [Nat.card_coe_set_eq,hs,count]⟩
   by_cases one : n = 1
   · subst n
     exact ⟨⊥,by simp⟩
@@ -881,10 +1077,10 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
       have pq : p*q = n := by simpa [hpq] using hnprod
       rw [← pq] at dv count ⊢
       exact SemiprimeRoots.frobenius_semiprime (G := G) hp hq hpq dv count
-    · have lt := squareCase G n square (by omega) dv minimal residual existsH
+    · have lt := squareCase G n square (by omega) dv cofactor minimal residual existsH
       rw [total] at lt
       exact (Nat.lt_irrefl _ lt).elim
-  · have lt := mixedCase G n two square pp dv minimal residual existsH
+  · have lt := mixedCase G n two square pp dv cofactor minimal residual existsH
     rw [total] at lt
     exact (Nat.lt_irrefl _ lt).elim
 
