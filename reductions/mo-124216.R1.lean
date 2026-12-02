@@ -539,6 +539,314 @@ theorem line_through_tip {a u : ℂ} {b : ℝ} (nu : u≠0) (ur : u.re≤0)
   nlinarith [mul_nonneg (sub_nonneg.mpr nb) (show 0≤2+‖-2+v‖ by positivity)]
 end MandelEscape
 
+namespace MandelHeight
+open Polynomial Function ComplexConjugate
+open scoped Polynomial
+private abbrev O := integralClosure ℤ ℂ
+private noncomputable abbrev K := algebraicClosure ℚ ℂ
+private noncomputable def orbit (c : ℂ) (n : ℕ) := (fun z : ℂ => z^2+c)^[n] 0
+private theorem step (c : ℂ) (n : ℕ) : orbit c (n+1)=(orbit c n)^2+c :=
+  iterate_succ_apply' _ _ _
+
+/-- Clear the denominator of a monic critical-orbit polynomial at every level. -/
+private noncomputable def scaled (a d : O) : ℕ → O[X]
+  | 0 => X + C a
+  | n+1 => (scaled a d n)^2 + (X+C a)*C (d^(2^(n+1)-1))
+
+private theorem scaled_monic (a d : O) (n : ℕ) : (scaled a d n).IsMonicOfDegree (2^n) := by
+  induction n with
+  | zero => exact isMonicOfDegree_X_add_one a
+  | succ n ih =>
+    rw [scaled, pow_succ]
+    apply (ih.pow 2).add_right
+    have h := natDegree_mul_le (p := X+C a) (q := C (d^(2^(n+1)-1)))
+    rw [natDegree_C, Nat.add_zero, natDegree_X_add_C] at h
+    have hpos : 0 < 2^n := by positivity
+    omega
+
+private theorem scaled_eval (a d : O) (t c : ℂ) (rel : t+a.val=d.val*c) (n : ℕ) :
+    aeval t (scaled a d n) = d.val^(2^n)*orbit c (n+1) := by
+  induction n with
+  | zero =>
+    simp only [scaled,map_add,aeval_X,aeval_C,pow_zero,pow_one]
+    change t+a.val=d.val*orbit c 1
+    simpa [orbit] using rel
+  | succ n ih =>
+    rw [scaled,map_add,map_pow,ih,map_mul,map_add,aeval_X,aeval_C,aeval_C]
+    change _ + (t+a.val)*(d.val^(2^(n+1)-1)) = _
+    rw [rel,step c (n+1), mul_pow]
+    have exp : 0<2^(n+1) := by positivity
+    have hd : d.val*d.val^(2^(n+1)-1)=d.val^(2^(n+1)) := by
+      rw [←pow_succ',Nat.sub_add_cancel (by omega)]
+    rw [show d.val*c*d.val^(2^(n+1)-1)=c*(d.val*d.val^(2^(n+1)-1)) by ring,hd,
+      ←pow_mul,←pow_succ]
+    ring
+
+private theorem orbit_conj (c : ℂ) (n : ℕ) : orbit (conj c) n=conj (orbit c n) := by
+  induction n with
+  | zero => simp [orbit]
+  | succ n ih => rw [step,step,ih,map_add,map_pow]
+
+private theorem integral_product {t c c' : ℂ} (a d b e : O)
+    (h : t+a.val=d.val*c) (h' : t+b.val=e.val*c') (n : ℕ)
+    (root : orbit c (n+1)*orbit c' (n+1)=4) : IsIntegral ℤ t := by
+  let f : O[X] := scaled a d n * scaled b e n + C (-4*(d*e)^(2^n))
+  have fm : f.Monic := by
+    apply IsMonicOfDegree.monic (n:=2^n+2^n)
+    apply ((scaled_monic a d n).mul (scaled_monic b e n)).add_right
+    rw [natDegree_C]
+    positivity
+  apply isIntegral_trans (A:=O) t
+  refine ⟨f,fm,?_⟩
+  change aeval t f=0
+  simp only [f,map_add,map_mul,aeval_C,scaled_eval a d t c h,scaled_eval b e t c' h']
+  change _ + (-4*(d.val*e.val)^(2^n)) = _
+  rw [mul_pow]
+  linear_combination d.val^(2^n)*e.val^(2^n)*root
+
+/-- All real escape-circle parameters on one algebraic line have a common
+algebraic-integer denominator, independent of the number of iterations. -/
+theorem uniform_denominator {a u : ℂ} (ha : IsAlgebraic ℚ a) (hu : IsAlgebraic ℚ u) (nu : u≠0) :
+    ∃ m : ℤ, m≠0 ∧ ∀ (n : ℕ) (t : ℝ), ‖orbit (a+(t:ℂ)*u) (n+1)‖=2 →
+      IsIntegral ℤ ((m:ℂ)*(t:ℂ)) := by
+  classical
+  let α : K := ⟨a,mem_algebraicClosure_iff.mpr ha⟩
+  let β : K := ⟨u,mem_algebraicClosure_iff.mpr hu⟩
+  letI : Algebra.IsAlgebraic ℚ K := algebraicClosure.isAlgebraic ℚ ℂ
+  letI : Algebra.IsAlgebraic ℤ K := ⟨fun x => (IsFractionRing.isAlgebraic_iff ℤ ℚ K).mpr (Algebra.IsAlgebraic.isAlgebraic x)⟩
+  obtain ⟨m,nm,hm⟩ := Algebra.IsAlgebraic.exists_integral_multiples ℤ ({α/β,β⁻¹} : Finset K)
+  have hA := (hm (α/β) (by simp)).map (IsScalarTower.toAlgHom ℤ K ℂ)
+  have hD := (hm β⁻¹ (by simp)).map (IsScalarTower.toAlgHom ℤ K ℂ)
+  simp only [map_zsmul, map_div₀, map_inv₀, zsmul_eq_mul] at hA hD
+  change IsIntegral ℤ ((m:ℂ)*(a/u)) at hA
+  change IsIntegral ℤ ((m:ℂ)*u⁻¹) at hD
+  let A : O := ⟨_,hA⟩
+  let D : O := ⟨_,hD⟩
+  let star (x : O) : O := ⟨conj x.val, x.2.map (Complex.conjAe.restrictScalars ℤ).toAlgHom⟩
+  refine ⟨m,nm,?_⟩
+  intro n t hit
+  let c := a+(t:ℂ)*u
+  have rel : (m:ℂ)*(t:ℂ)+A.val=D.val*c := by
+    change (m:ℂ)*(t:ℂ)+(m:ℂ)*(a/u)=(m:ℂ)*u⁻¹*(a+(t:ℂ)*u)
+    field_simp; ring
+  apply integral_product (c:=c) (c':=conj c) A D (star A) (star D) rel _ n
+  · rw [orbit_conj,Complex.mul_conj,←Complex.sq_norm]
+    norm_cast
+    change ‖orbit (a+(t:ℂ)*u) (n+1)‖^2=4
+    rw [hit];norm_num
+  · simpa [star] using congrArg conj rel
+
+end MandelHeight
+
+namespace MandelHouse
+open Polynomial ComplexConjugate Function
+open scoped Polynomial
+private noncomputable abbrev K := algebraicClosure ℚ ℂ
+private def point {R : Type*} [CommRing R] (c : R) : ℕ → R
+  | 0 => 0
+  | n+1 => (point c n)^2+c
+private theorem point_map {R S : Type*} [CommRing R] [CommRing S] (φ : R →+* S) (c : R) (n : ℕ) :
+    φ (point c n)=point (φ c) n := by
+  induction n with
+  | zero => exact map_zero _
+  | succ n ih => simp only [point,map_add,map_pow,ih]
+private theorem point_iter (c : ℂ) (n : ℕ) : point c n=(fun z : ℂ => z^2+c)^[n] 0 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [iterate_succ_apply',point,ih]
+private theorem big {c : ℂ} (hc : 2<‖c‖) (n : ℕ) : ‖c‖≤‖point c (n+1)‖ := by
+  induction n with
+  | zero => simp [point]
+  | succ n ih =>
+    have v := norm_sub_le (point c (n+2)) c
+    rw [point,add_sub_cancel_right,norm_pow] at v
+    rw [←show point c (n+2)=(point c (n+1))^2+c from rfl] at v
+    nlinarith [mul_nonneg (sub_nonneg.mpr ih) (show 0≤‖point c (n+1)‖+‖c‖ by positivity),
+      mul_pos (norm_pos_iff.mpr (show c≠0 by rintro rfl;norm_num at hc)) (sub_pos.mpr hc)]
+
+private noncomputable def starK (x : K) : K :=
+  ⟨conj x.val,mem_algebraicClosure_iff.mpr ((mem_algebraicClosure_iff.mp x.2).algHom
+    ((Complex.conjAe.restrictScalars ℚ).toAlgHom))⟩
+
+private theorem bounded (x : K) : ∃ R : ℝ, ∀ σ : K →ₐ[ℚ] ℂ, ‖σ x‖≤R := by
+  letI : Algebra.IsAlgebraic ℚ K := algebraicClosure.isAlgebraic ℚ ℂ
+  obtain ⟨R,hR⟩ := (((minpoly ℚ x).rootSet_finite ℂ).image (fun z : ℂ => ‖z‖)).bddAbove
+  refine ⟨R,fun σ => hR ⟨σ x,?_,rfl⟩⟩
+  rw [mem_rootSet]
+  refine ⟨minpoly.ne_zero ((Algebra.IsAlgebraic.isAlgebraic x).isIntegral),?_⟩
+  rw [aeval_algHom_apply,minpoly.aeval,map_zero]
+
+/-- A common disk contains every image, under every rational embedding, of
+any real root of a finite escape-circle equation on a fixed algebraic line. -/
+theorem uniform_house (a u : K) (nu : u≠0) :
+    ∃ R : ℝ, ∀ (t : K) (n : ℕ), conj t.val=t.val →
+    ‖(fun z : ℂ => z^2+(a.val+t.val*u.val))^[n+1] 0‖=2 →
+    ∀ σ : K →ₐ[ℚ] ℂ, ‖σ t‖≤R := by
+  obtain ⟨B,hB⟩ := bounded u⁻¹
+  obtain ⟨A,hA⟩ := bounded (a/u)
+  obtain ⟨D,hD⟩ := bounded (starK u)⁻¹
+  obtain ⟨C,hC⟩ := bounded ((starK a)/(starK u))
+  refine ⟨max (2*B+A) (2*D+C),?_⟩
+  intro t n ht hit σ
+  let c := a+t*u
+  let d := starK a+t*starK u
+  have dc : d.val=conj c.val := by simp [d,c,starK,ht]
+  have eq : point c (n+1) * point d (n+1)=4 := by
+    apply Subtype.ext
+    change (algebraMap K ℂ) (point c (n+1)) * (algebraMap K ℂ) (point d (n+1))=4
+    rw [point_map,point_map]
+    change point c.val (n+1)*point d.val (n+1)=4
+    rw [dc,←point_map (starRingEnd ℂ),Complex.mul_conj,←Complex.sq_norm,point_iter]
+    change ((‖(fun z : ℂ => z^2+(a.val+t.val*u.val))^[n+1] 0‖^2:ℝ):ℂ)=4
+    rw [hit];norm_num
+  have q := congrArg (fun x : K => σ x) eq
+  simp only [map_mul,map_ofNat] at q
+  change σ.toRingHom (point c (n+1))*σ.toRingHom (point d (n+1))=4 at q
+  rw [point_map σ.toRingHom,point_map σ.toRingHom] at q
+  have bound (x y : K) (ny : y≠0) (h : ‖σ (x+t*y)‖≤2) :
+      ‖σ t‖≤2*‖σ y⁻¹‖+‖σ (x/y)‖ := by
+    have e : t=(x+t*y)*y⁻¹-x/y := by field_simp;ring
+    conv_lhs => rw [e,map_sub,map_mul]
+    exact (norm_sub_le ..).trans (by rw [norm_mul]; gcongr)
+  have ny : starK u≠0 := by
+    intro h
+    have eq := congrArg Subtype.val h
+    change conj u.val=0 at eq
+    exact nu (Subtype.ext ((map_eq_zero _).mp eq))
+  by_cases h : ‖σ c‖≤2
+  · exact le_max_of_le_left ((bound a u nu h).trans (by linarith [hA σ,hB σ]))
+  apply le_max_of_le_right
+  have h' : ‖σ d‖≤2 := by
+    by_contra! hd
+    have v := congrArg norm q
+    rw [norm_mul] at v
+    norm_num only [Complex.norm_ofNat] at v
+    have x := big (lt_of_not_ge h) n
+    have y := big hd n
+    have hc : 2<‖σ c‖ := lt_of_not_ge h
+    change ‖point (σ c) (n+1)‖ * ‖point (σ d) (n+1)‖ = 4 at v
+    nlinarith [mul_pos (show 0<‖point (σ c) (n+1)‖-2 by linarith)
+      (show 0<‖point (σ d) (n+1)‖+2 by positivity)]
+  exact (bound _ _ ny h').trans (by linarith [hC σ,hD σ])
+
+end MandelHouse
+
+namespace MandelDegree
+open Polynomial Filter Set
+open scoped Polynomial IntermediateField NNReal
+private noncomputable abbrev K := algebraicClosure ℚ ℂ
+
+private theorem finite_degree (D : ℕ) (R : ℝ) :
+    Set.Finite {x : K | IsIntegral ℤ x ∧ (minpoly ℤ x).natDegree ≤ D ∧
+      ∀ σ : K →ₐ[ℚ] ℂ, ‖σ x‖ ≤ R} := by
+  classical
+  let B : ℝ≥0 := ⟨max 1 R,le_trans zero_le_one (le_max_left ..)⟩
+  let S := {p : ℤ[X] | p.natDegree ≤ D ∧ (p.map (Int.castRingHom ℂ)).mahlerMeasure ≤ B^D}
+  have fs : S.Finite := finite_mahlerMeasure_le D (B^D)
+  apply (fs.biUnion (fun p _ => p.rootSet_finite K)).subset
+  rintro x ⟨hx,deg,h⟩
+  let p := minpoly ℤ x
+  refine Set.mem_iUnion₂.mpr ⟨p,⟨deg,?_⟩,mem_rootSet.mpr ⟨minpoly.ne_zero hx,minpoly.aeval ..⟩⟩
+  let q := p.map (Int.castRingHom ℂ)
+  have mono : q.Monic := (minpoly.monic hx).map _
+  have roots (z : ℂ) (hz : z∈q.roots) : ‖z‖ ≤ R := by
+    have h0 := (Polynomial.mem_roots mono.ne_zero).mp hz
+    have hv : aeval z (minpoly ℚ x) = 0 := by
+      rw [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ hx,aeval_map_algebraMap]
+      simpa [q,p,Polynomial.IsRoot,eval_map,aeval_def] using h0
+    obtain ⟨σ,eq⟩ := IntermediateField.exists_algHom_of_splits_of_aeval
+      (fun v : K => ⟨((algebraicClosure.isAlgebraic ℚ ℂ).isAlgebraic v).isIntegral,IsAlgClosed.splits _⟩) hv
+    exact eq ▸ h σ
+  change q.mahlerMeasure ≤ ((B^D:ℝ≥0):ℝ)
+  rw [mahlerMeasure_eq_leadingCoeff_mul_prod_roots,mono.leadingCoeff,norm_one,one_mul,NNReal.coe_pow]
+  have prodBound (s : Multiset ℂ) (h : ∀ z ∈ s, ‖z‖≤R) :
+      (s.map (fun z => max 1 ‖z‖)).prod ≤ (B:ℝ)^s.card := by
+    induction s using Multiset.induction_on with
+    | empty => simp
+    | cons a s ih =>
+      simp only [Multiset.map_cons,Multiset.prod_cons,Multiset.card_cons,pow_succ']
+      apply mul_le_mul (max_le_max_left 1 (h a (by simp))) (ih (fun z hz => h z (by simp [hz])))
+      · exact Multiset.prod_nonneg (fun v hv => by obtain ⟨x,_,rfl⟩ := Multiset.mem_map.mp hv; positivity)
+      · exact B.2
+  apply (prodBound q.roots roots).trans
+  apply pow_le_pow_right₀ (le_max_left ..)
+  exact q.card_roots'.trans ((p.natDegree_map_le).trans deg)
+
+theorem tendsto_degrees (f : ℕ → K) (inj : Function.Injective f)
+    (hi : ∀ n, IsIntegral ℤ (f n)) {R : ℝ} (hR : ∀ n (σ : K →ₐ[ℚ] ℂ), ‖σ (f n)‖ ≤ R) :
+    Tendsto (fun n => (minpoly ℤ (f n)).natDegree) atTop atTop := by
+  apply tendsto_atTop.2
+  intro D
+  obtain ⟨m,hm⟩ := ((finite_degree D R).preimage inj.injOn).bddAbove
+  filter_upwards [eventually_gt_atTop m] with n hn
+  by_contra! small
+  exact hn.not_ge (hm (show n∈f ⁻¹' {x : K | IsIntegral ℤ x ∧ (minpoly ℤ x).natDegree≤D ∧
+    ∀ σ : K →ₐ[ℚ] ℂ, ‖σ x‖≤R} from ⟨hi n,small.le,hR n⟩))
+
+end MandelDegree
+
+namespace MandelArithmetic
+open Polynomial Filter IntermediateField
+open scoped Polynomial IntermediateField
+private noncomputable abbrev K := algebraicClosure ℚ ℂ
+
+private theorem scale_degree {m : ℤ} (hm : m≠0) (t : K) (hi : IsIntegral ℤ ((m:K)*t)) :
+    (minpoly ℤ ((m:K)*t)).natDegree=(minpoly ℚ t).natDegree := by
+  let y := (m:K)*t
+  have ha (x : K) := ((algebraicClosure.isAlgebraic ℚ ℂ).isAlgebraic x).isIntegral
+  have ys : ℚ⟮y⟯=ℚ⟮t⟯ := by
+    apply le_antisymm <;> apply adjoin_simple_le_iff.mpr
+    · exact (ℚ⟮t⟯).mul_mem ((ℚ⟮t⟯).intCast_mem m) (mem_adjoin_simple_self ℚ t)
+    · have mn : (m:K)≠0 := by exact_mod_cast hm
+      have eq : t=y/(m:K) := by dsimp [y];field_simp
+      rw [eq]
+      exact (ℚ⟮y⟯).div_mem (mem_adjoin_simple_self ℚ y) ((ℚ⟮y⟯).intCast_mem m)
+  have p := minpoly.isIntegrallyClosed_eq_field_fractions' ℚ hi
+  rw [←(minpoly.monic hi).natDegree_map (algebraMap ℤ ℚ),←p]
+  change (minpoly ℚ y).natDegree=_
+  calc
+    _ = Module.finrank ℚ ℚ⟮y⟯ := (IntermediateField.adjoin.finrank (ha y)).symm
+    _ = Module.finrank ℚ ℚ⟮t⟯ := congrArg (fun T : IntermediateField ℚ K => Module.finrank ℚ T) ys
+    _ = _ := IntermediateField.adjoin.finrank (ha t)
+
+/-- A fixed integer makes all finite escape-circle parameters integral.
+For an injective sequence of such parameters their degrees tend to infinity. -/
+theorem radii_arithmetic {a u : ℂ} (ha : IsAlgebraic ℚ a) (hu : IsAlgebraic ℚ u) (nu : u≠0)
+    (b : ℕ → ℝ) (hb : ∀ n : ℕ, IsAlgebraic ℚ (b n))
+    (hit : ∀ n : ℕ, ‖(fun z : ℂ => z^2+(a+(b n:ℂ)*u))^[n+1] 0‖=2)
+    (inj : Function.Injective b) :
+    (∃ m : ℤ, m ≠ 0 ∧ ∀ n : ℕ, IsIntegral ℤ ((m:ℂ)*(b n:ℂ))) ∧
+    Tendsto (fun n => (minpoly ℚ (b n)).natDegree) atTop atTop := by
+  classical
+  obtain ⟨m,nm,int⟩ := MandelHeight.uniform_denominator ha hu nu
+  have hi (n : ℕ) := int n (b n) (hit n)
+  refine ⟨⟨m,nm,hi⟩,?_⟩
+  let A : K := ⟨a,mem_algebraicClosure_iff.mpr ha⟩
+  let U : K := ⟨u,mem_algebraicClosure_iff.mpr hu⟩
+  let T (n : ℕ) : K := ⟨(b n:ℂ),mem_algebraicClosure_iff.mpr
+    ((isAlgebraic_algebraMap_iff (algebraMap ℝ ℂ).injective).mpr (hb n))⟩
+  let F (n : ℕ) := (m:K)*T n
+  have hf (n : ℕ) : IsIntegral ℤ (F n) :=
+    (isIntegral_algHom_iff (IsScalarTower.toAlgHom ℤ K ℂ) Subtype.val_injective).mp (hi n)
+  obtain ⟨R,hr⟩ := MandelHouse.uniform_house A U (fun h => nu (congrArg Subtype.val h))
+  have bound (n : ℕ) (σ : K →ₐ[ℚ] ℂ) : ‖σ (F n)‖≤‖(m:ℂ)‖*R := by
+    have h := hr (T n) n (by simp [T]) (hit n) σ
+    simp only [F,map_mul,map_intCast,norm_mul]
+    exact mul_le_mul_of_nonneg_left h (norm_nonneg _)
+  have one : Function.Injective F := by
+    intro i j he
+    have eq := mul_left_cancel₀ (by exact_mod_cast nm : (m:K)≠0) he
+    apply inj
+    exact Complex.ofReal_injective (congrArg Subtype.val eq)
+  have d (n : ℕ) : (minpoly ℤ (F n)).natDegree=(minpoly ℚ (b n)).natDegree := by
+    rw [scale_degree nm (T n) (hf n)]
+    have h₁ := minpoly.algHom_eq (A:=ℚ) (algebraicClosure ℚ ℂ).val Subtype.val_injective (T n)
+    have h₂ := minpoly.algebraMap_eq (A:=ℚ) (algebraMap ℝ ℂ).injective (b n)
+    exact congrArg Polynomial.natDegree (h₁.symm.trans h₂)
+  simpa only [←d] using MandelDegree.tendsto_degrees F one hf bound
+
+end MandelArithmetic
+
 namespace OMA.R_mo_124216_R1
 open OMA.S_mo_124216
 private def orbit (c : ℝ) : ℕ → ℝ
@@ -691,12 +999,49 @@ private lemma scale_endpoint (a u : ℂ) {r : ℝ} (hr : 0 < r) :
       convert hq using 1 <;> push_cast <;> ring
   exact (congrArg sSup eqn).trans (Real.sSup_smul_of_nonneg (inv_nonneg.mpr hr.le) S)
 
+
+/-- If the degrees of the successive outer roots do not tend to infinity,
+the finite tests stabilize at the actual left-tip parameter. -/
+theorem bounded_degree_tip {a u : ℂ} (aa : IsAlgebraic ℚ a) (au : IsAlgebraic ℚ u)
+    (nu : u≠0) (hm : a∈mandelbrot) :
+    let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+(a+(t:ℂ)*u))^[n+1] 0‖=2}
+    ¬Filter.Tendsto (fun n => (minpoly ℚ (B n)).natDegree) Filter.atTop Filter.atTop →
+    ∃ k : ℕ, a+(B k:ℂ)*u=-2 ∧ (∀ n ≥ k, B n=B k) ∧
+      sSup {t : ℝ | a+(t:ℂ)*u∈mandelbrot}=B k := by
+  intro B small
+  have eqB (n : ℕ) : B n=sSup (MandelEscape.slice a u n) :=
+    (MandelEscape.greatest_root hm nu n).csSup_eq
+  have hit (n : ℕ) : ‖(fun z : ℂ => z^2+(a+(B n:ℂ)*u))^[n+1] 0‖=2 := by
+    rw [eqB]
+    exact (MandelEscape.greatest_root hm nu n).1
+  have allAlg (n : ℕ) := MandelRadius.algebraic_of_radius aa au nu (by exact_mod_cast alg_rat_real 2) (hit n)
+  obtain ⟨dec,_⟩ := MandelEscape.outer_limit hm nu
+  have monotone : Antitone B := fun _ _ h => by simpa only [eqB] using dec h
+  have fails : ¬StrictAnti B := fun h => small (MandelArithmetic.radii_arithmetic aa au nu B allAlg hit h.injective).2
+  have same : ∃ n, B (n+1)=B n := by
+    by_contra! never
+    exact fails (strictAnti_nat_of_succ_lt (fun n => lt_of_le_of_ne (monotone (Nat.le_succ n)) (never n)))
+  obtain ⟨k,k0⟩ := same
+  rw [eqB,eqB] at k0
+  obtain ⟨tip,atEnd⟩ := MandelEscape.stalled hm nu k k0
+  rw [←eqB] at tip atEnd
+  refine ⟨k,tip,?_,atEnd⟩
+  intro n hn
+  apply le_antisymm (monotone hn)
+  rw [eqB n]
+  apply (MandelEscape.slice_max hm nu n).2
+  apply MandelEscape.in_slice
+  rw [tip]
+  exact MandelEscape.tip_mem
+
 private theorem reduce_ray {a u : ℂ} (aa : IsAlgebraic ℚ a) (au : IsAlgebraic ℚ u)
     (nu : u≠0) (hm : a∈mandelbrot) (solve : let param (t : ℝ) := a+(t:ℂ)*u
   let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+param t)^[n+1] 0‖=2}
   let t := ⨅ n,B n
   let c := param t
   StrictAnti B → (∀ n : ℕ, IsAlgebraic ℚ (B n) ∧ t<B n) →
+  (∃ m : ℤ, m≠0 ∧ ∀ n : ℕ, IsIntegral ℤ ((m:ℂ)*(B n:ℂ))) →
+  Filter.Tendsto (fun n => (minpoly ℚ (B n)).natDegree) Filter.atTop Filter.atTop →
   LinearIndependent ↥(algebraicClosure ℚ ℂ) (fun n : ℕ =>
     if n=0 then (1:ℂ) else ((‖(fun z : ℂ => z^2+c)^[n] 0‖^2 : ℝ):ℂ)) →
   (∀ n : ℕ, 0<n → ∀ z : ℂ, (fun x : ℂ => x^2+c)^[n] z=z →
@@ -733,9 +1078,15 @@ private theorem reduce_ray {a u : ℂ} (aa : IsAlgebraic ℚ a) (au : IsAlgebrai
     change endpoint a u=sSup (MandelEscape.slice a u n) at h
     rw [←eqB,←value] at h
     exact ht (h.symm ▸ allAlg n)
+  have hit (n : ℕ) : ‖(fun z : ℂ => z^2+(a+(B n:ℂ)*u))^[n+1] 0‖=2 := by
+    rw [eqB]
+    exact (MandelEscape.greatest_root hm nu n).1
+  obtain ⟨den,deg⟩ := MandelArithmetic.radii_arithmetic aa au nu B allAlg hit strict.injective
   apply solve strict
   · intro n
     refine ⟨allAlg n,lt_of_le_of_ne (ciInf_le low n) (fun eq => ht (eq.symm ▸ allAlg n))⟩
+  · exact den
+  · exact deg
   · convert indep using 2
     rename_i n
     cases n <;> simp only [Nat.succ_ne_zero,if_false,if_true,MandelRadius.radiusValue,MandelRadius.point] <;> rfl
@@ -756,6 +1107,8 @@ def H1 : Prop := ∀ a : ℂ, IsAlgebraic ℚ a → a ∈ mandelbrot → 0 < a.i
   let t := ⨅ n,B n
   let c := param t
   StrictAnti B → (∀ n : ℕ, IsAlgebraic ℚ (B n) ∧ t<B n) →
+  (∃ m : ℤ, m≠0 ∧ ∀ n : ℕ, IsIntegral ℤ ((m:ℂ)*(B n:ℂ))) →
+  Filter.Tendsto (fun n => (minpoly ℚ (B n)).natDegree) Filter.atTop Filter.atTop →
   LinearIndependent ↥(algebraicClosure ℚ ℂ) (fun n : ℕ =>
     if n=0 then (1:ℂ) else ((‖(fun z : ℂ => z^2+c)^[n] 0‖^2 : ℝ):ℂ)) →
   (∀ n : ℕ, 0<n → ∀ z : ℂ, (fun x : ℂ => x^2+c)^[n] z=z →
@@ -769,6 +1122,8 @@ def H2 : Prop := ∀ a u : ℂ, IsAlgebraic ℚ a → IsAlgebraic ℚ u → a �
   let t := ⨅ n,B n
   let c := param t
   StrictAnti B → (∀ n : ℕ, IsAlgebraic ℚ (B n) ∧ t<B n) →
+  (∃ m : ℤ, m≠0 ∧ ∀ n : ℕ, IsIntegral ℤ ((m:ℂ)*(B n:ℂ))) →
+  Filter.Tendsto (fun n => (minpoly ℚ (B n)).natDegree) Filter.atTop Filter.atTop →
   LinearIndependent ↥(algebraicClosure ℚ ℂ) (fun n : ℕ =>
     if n=0 then (1:ℂ) else ((‖(fun z : ℂ => z^2+c)^[n] 0‖^2 : ℝ):ℂ)) →
   (∀ n : ℕ, 0<n → ∀ z : ℂ, (fun x : ℂ => x^2+c)^[n] z=z →
