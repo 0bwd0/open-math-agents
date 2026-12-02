@@ -1400,6 +1400,216 @@ theorem word_dyadic_bound {Ω : Type} [MeasurableSpace Ω] (μ : Measure Ω) [Is
   rw [count] at main
   exact main.trans (add_le_add_left (sum.trans (mul_le_mul_of_nonneg_right cap pos)) _)
 end PascalBlock
+namespace PascalDiagonal
+open PascalBlock PascalParityWindow
+/-- The inverse of the binary Pascal transform reads successive
+forward differences at position zero. -/
+private def differences (v:ℕ→Bool) (i:ℕ) := xor (v i) (v (i+1))
+private def seed (v:ℕ→Bool) : ℕ → Bool
+  | 0 => v 0
+  | k+1 => seed (differences v) k
+
+private theorem read_right (coin:Bool) (a b:ℕ) (u v:Bool) (left:a%4=residue u) :
+    combine coin a b%4=residue v ↔ b%4=residue (xor u v) := by
+  cases coin <;> cases u <;> cases v <;> simp [combine,Nat.dist,residue] at * <;> omega
+
+private theorem past (c:ℕ×ℕ→Bool) {n j:ℕ} (h:n<j) : entry c n j=0 :=
+  List.getD_eq_default _ _ (by rw [row_length];omega)
+
+private theorem step_everywhere (c:ℕ×ℕ→Bool) (n j:ℕ) :
+    entry c (n+1) (j+1)=combine (c (n+1,j+1)) (entry c n j) (entry c n (j+1)) := by
+  rcases lt_trichotomy j n with small|same|large
+  · exact entry_inner c small
+  · subst j
+    rw [past c (by omega : n<n+1)]
+    simp only [entry,right_edge]
+    cases c (n+1,n+1) <;> decide
+  · rw [past c (by omega : n+1<j+1),past c large,past c (by omega : n<j+1)]
+    cases c (n+1,j+1) <;> decide
+
+private theorem read_diagonal (Z:ℕ→ℕ→ℕ)
+    (step:∀ r i,∃ h:Bool,Z (r+1) i=combine h (Z r i) (Z r (i+1)))
+    (w j:ℕ) (v:ℕ→Bool) :
+    (∀ r<w,Z r j%4=residue (v r)) ↔ ∀ k<w,Z 0 (j+k)%4=residue (seed v k) := by
+  induction w generalizing j v with
+  | zero => simp
+  | succ w ih =>
+    have next (r:ℕ) (left:Z r j%4=residue (v r)) :
+        Z (r+1) j%4=residue (v (r+1)) ↔ Z r (j+1)%4=residue (differences v r) := by
+      obtain ⟨h,eq⟩ := step r j
+      rw [eq]
+      exact read_right h _ _ _ _ left
+    constructor
+    · intro h
+      have right := (ih (j+1) (differences v)).mp
+        (fun r hr=>(next r (h r (by omega))).mp (h (r+1) (by omega)))
+      intro k hk
+      cases k with
+      | zero => simpa [seed] using h 0 (by omega)
+      | succ k => simpa only [seed,show j+(k+1)=j+1+k by omega] using right k (by omega)
+    · intro h
+      have right := (ih (j+1) (differences v)).mpr (fun k hk=>by
+        simpa only [seed,show j+(k+1)=j+1+k by omega] using h (k+1) (by omega))
+      intro r hr
+      induction r with
+      | zero => simpa [seed] using h 0 (by omega)
+      | succ r hprev => exact (next r (hprev (by omega))).mpr (right r (by omega))
+
+/-- At every anchor and for every coin realization, prescribing a
+complete diagonal word of even residues is equivalent to prescribing
+one horizontal word. This also holds where a word crosses the edge. -/
+theorem diagonal_word (c:ℕ×ℕ→Bool) (n j w:ℕ) (v:ℕ→Bool) :
+    (∀ r<w,entry c (n+r) (j+r)%4=residue (v r)) ↔
+    ∀ k<w,entry c n (j+k)%4=residue (seed v k) := by
+  let Z (r i:ℕ) := entry c (n+r) (i+r)
+  have step (r i:ℕ) : ∃ h:Bool,Z (r+1) i=combine h (Z r i) (Z r (i+1)) := by
+    refine ⟨c (n+r+1,i+r+1),?_⟩
+    simpa only [Z,Nat.add_assoc,Nat.add_comm 1 r] using step_everywhere c (n+r) (i+r)
+  simpa only [Z,Nat.add_zero] using read_diagonal Z step w j v
+
+/-- For every bias strictly between zero and one, the expected
+frequency of each w-letter diagonal word of zeros and twos modulo
+four tends to 2^(-w). -/
+theorem diagonal_frequency {Ω:Type} [MeasurableSpace Ω] (μ:Measure Ω) [IsProbabilityMeasure μ]
+    (p:ℝ) (hp:0<p) (hp':p<1) (C:ℕ×ℕ→Ω→Bool) (hm:∀ i,Measurable (C i))
+    (ind:iIndepFun C μ) (law:∀ i,μ {ω | C i ω=true}=ENNReal.ofReal p) (w:ℕ) (v:ℕ→Bool) :
+    Tendsto (fun N=>PascalCover.block (fun n j=>∫ ω,
+      if ∀ r<w,entry (fun i=>C i ω) (n+r) (j+r)%4=residue (v r) then (1:ℝ) else 0 ∂μ)
+      0 0 N/PascalDensity.area N) atTop (𝓝 (1/(2:ℝ)^w)) := by
+  classical
+  have eq (n j:ℕ) : (∫ ω, if ∀ r<w,entry (fun i=>C i ω) (n+r) (j+r)%4=residue (v r) then (1:ℝ) else 0 ∂μ)=
+      wordProb μ C (Finset.range w) (seed v) n j := by
+    apply integral_congr_ae
+    filter_upwards with ω
+    simp only [wordIndicator,Finset.mem_range,diagonal_word]
+  simpa only [eq,Finset.card_range] using word_frequency μ p hp hp' C hm ind law (Finset.range w) (seed v)
+
+private def backwards (c:ℕ×ℕ→Bool) (n origin i:ℕ) :=
+  if i≤origin then entry c n (origin-i) else 0
+
+private theorem combine_comm (h:Bool) (a b:ℕ) : combine h a b=combine h b a := by
+  cases h <;> simp [combine,Nat.dist,Nat.add_comm]
+
+private theorem backwards_step (c:ℕ×ℕ→Bool) (n origin i:ℕ) :
+    ∃ h:Bool,backwards c (n+1) origin i=
+      combine h (backwards c n origin i) (backwards c n origin (i+1)) := by
+  rcases lt_trichotomy i origin with left|same|right
+  · let k := origin-(i+1)
+    have eq : origin-i=k+1 := by dsimp [k];omega
+    refine ⟨c (n+1,k+1),?_⟩
+    simp only [backwards,if_pos left.le,if_pos (show i+1≤origin by omega),eq]
+    exact (step_everywhere c n k).trans (combine_comm _ _ _)
+  · subst i
+    refine ⟨true,?_⟩
+    simp only [backwards,if_pos (le_refl origin),if_neg (show ¬origin+1≤origin by omega),Nat.sub_self,entry,left_edge]
+    decide
+  · refine ⟨true,?_⟩
+    simp only [backwards,if_neg (show ¬i≤origin by omega),if_neg (show ¬i+1≤origin by omega)]
+    decide
+
+/-- A column through the rightmost cell of a horizontal window has
+the same inverse transform, with the order of the window reversed. -/
+theorem column_word (c:ℕ×ℕ→Bool) (n j w:ℕ) (v:ℕ→Bool) :
+    (∀ r<w,entry c (n+r) (j+(w-1))%4=residue (v r)) ↔
+    ∀ k<w,entry c n (j+k)%4=residue (seed v (w-1-k)) := by
+  let origin := j+(w-1)
+  let Z (r i:ℕ) := backwards c (n+r) origin i
+  have steps (r i:ℕ) : ∃ h:Bool,Z (r+1) i=combine h (Z r i) (Z r (i+1)) := by
+    simpa only [Z,←Nat.add_assoc] using backwards_step c (n+r) origin i
+  have diag := read_diagonal Z steps w 0 v
+  have top (k:ℕ) (hk:k<w) : Z 0 k=entry c n (j+(w-1-k)) := by
+    simp only [Z,backwards,Nat.add_zero,if_pos (show k≤origin by dsimp [origin];omega)]
+    congr 1
+    dsimp [origin];omega
+  have first (r:ℕ) : Z r 0=entry c (n+r) (j+(w-1)) := by simp [Z,backwards,origin]
+  simp only [first,Nat.zero_add] at diag
+  rw [diag]
+  constructor
+  · intro h k hk
+    have ix : w-1-k<w := by omega
+    have v' := h _ ix
+    rwa [top _ ix,show w-1-(w-1-k)=k by omega] at v'
+  · intro h k hk
+    rw [top _ hk]
+    simpa only [show w-1-(w-1-k)=k by omega] using h (w-1-k) (by omega)
+
+/-- The same fair-word law holds in the other lattice direction. Here
+j is the left endpoint of the w-wide horizontal seed window. -/
+private theorem shifted_column_frequency {Ω:Type} [MeasurableSpace Ω] (μ:Measure Ω) [IsProbabilityMeasure μ]
+    (p:ℝ) (hp:0<p) (hp':p<1) (C:ℕ×ℕ→Ω→Bool) (hm:∀ i,Measurable (C i))
+    (ind:iIndepFun C μ) (law:∀ i,μ {ω | C i ω=true}=ENNReal.ofReal p) (w:ℕ) (v:ℕ→Bool) :
+    Tendsto (fun N=>PascalCover.block (fun n j=>∫ ω,
+      if ∀ r<w,entry (fun i=>C i ω) (n+r) (j+(w-1))%4=residue (v r) then (1:ℝ) else 0 ∂μ)
+      0 0 N/PascalDensity.area N) atTop (𝓝 (1/(2:ℝ)^w)) := by
+  classical
+  have eq (n j:ℕ) : (∫ ω, if ∀ r<w,entry (fun i=>C i ω) (n+r) (j+(w-1))%4=residue (v r) then (1:ℝ) else 0 ∂μ)=
+      wordProb μ C (Finset.range w) (fun k=>seed v (w-1-k)) n j := by
+    apply integral_congr_ae
+    filter_upwards with ω
+    simp only [wordIndicator,Finset.mem_range,column_word]
+  simpa only [eq,Finset.card_range] using
+    word_frequency μ p hp hp' C hm ind law (Finset.range w) (fun k=>seed v (w-1-k))
+
+private theorem shift_cost (F:ℕ→ℕ→ℝ) (unit:∀ n j,F n j∈Set.Icc 0 1) (k N:ℕ) :
+    |PascalCover.block F 0 0 N-PascalCover.block (fun n j=>F n (j+k)) 0 0 N|≤(N:ℝ)*k := by
+  have rowCost (n:ℕ) : |(∑ j∈range (n+1),F n j)-(∑ j∈range (n+1),F n (j+k))|≤k := by
+    have eq := congrArg (fun t:ℕ=>∑ j∈range t,F n j) (Nat.add_comm (n+1) k)
+    rw [sum_range_add (F n) (n+1) k,sum_range_add (F n) k (n+1)] at eq
+    simp only [Nat.add_comm k] at eq
+    have bounded (a:ℕ) : (∑ j∈range k,F n (a+j))∈Set.Icc 0 (k:ℝ) := by
+      refine ⟨sum_nonneg (fun i _=>(unit _ _).1),?_⟩
+      simpa using (sum_le_sum (s:=range k) (fun i _=>(unit n (a+i)).2))
+    have first := bounded 0
+    simp only [Nat.zero_add] at first
+    have last := bounded (n+1)
+    rw [abs_le]
+    exact ⟨by linarith [first.1,last.2],by linarith [first.2,last.1]⟩
+  simp only [PascalCover.block,Nat.zero_add]
+  rw [←sum_sub_distrib]
+  calc
+    _ ≤ ∑ n∈range N,|(∑ j∈range (n+1),F n j)-(∑ j∈range (n+1),F n (j+k))| := Finset.abs_sum_le_sum_abs ..
+    _ ≤ ∑ _n∈range N,(k:ℝ) := sum_le_sum (fun n _=>rowCost n)
+    _ = _ := by simp
+
+/-- At unshifted starting columns the boundary contributes at most w-1
+positions per row, hence it does not affect the limiting word law. -/
+theorem column_frequency {Ω:Type} [MeasurableSpace Ω] (μ:Measure Ω) [IsProbabilityMeasure μ]
+    (p:ℝ) (hp:0<p) (hp':p<1) (C:ℕ×ℕ→Ω→Bool) (hm:∀ i,Measurable (C i))
+    (ind:iIndepFun C μ) (law:∀ i,μ {ω | C i ω=true}=ENNReal.ofReal p) (w:ℕ) (v:ℕ→Bool) :
+    Tendsto (fun N=>PascalCover.block (fun n j=>∫ ω,
+      if ∀ r<w,entry (fun i=>C i ω) (n+r) j%4=residue (v r) then (1:ℝ) else 0 ∂μ)
+      0 0 N/PascalDensity.area N) atTop (𝓝 (1/(2:ℝ)^w)) := by
+  classical
+  let F (n j:ℕ) := ∫ ω, if ∀ r<w,entry (fun i=>C i ω) (n+r) j%4=residue (v r) then (1:ℝ) else 0 ∂μ
+  let k := w-1
+  let G (n j:ℕ) := F n (j+k)
+  have unit (n j:ℕ) : F n j∈Set.Icc 0 1 := by
+    dsimp only [F]
+    refine ⟨integral_nonneg (fun _=>by split <;> norm_num),?_⟩
+    calc
+      _ ≤ ∫ _ω:Ω,(1:ℝ) ∂μ := integral_mono_of_nonneg (Eventually.of_forall (fun _=>by split <;> norm_num))
+        (integrable_const 1) (Eventually.of_forall (fun _=>by split <;> norm_num))
+      _ = _ := by simp
+  have linear := PascalDensity.vanish (fun N=>(N:ℝ)) (fun _=>by positivity)
+    (fun _ _ h=>Nat.cast_le.mpr h) 2 (by norm_num) (by norm_num)
+    (fun t=>by push_cast;nlinarith [show 0≤(t:ℝ)*2^t by positivity])
+  have rate := linear.mul_const (k:ℝ)
+  simp only [zero_mul] at rate
+  have error : Tendsto (fun N=>(PascalCover.block F 0 0 N-PascalCover.block G 0 0 N)/PascalDensity.area N)
+      atTop (𝓝 0) := by
+    apply squeeze_zero_norm _ rate
+    intro N
+    simp only [Real.norm_eq_abs,abs_div,abs_of_nonneg (PascalDensity.area_nonneg N)]
+    have bound := div_le_div_of_nonneg_right (shift_cost F unit k N) (PascalDensity.area_nonneg N)
+    calc
+      _ ≤ (N:ℝ)*k/PascalDensity.area N := bound
+      _ = _ := by ring
+  have good := shifted_column_frequency μ p hp hp' C hm ind law w v
+  change Tendsto (fun N=>PascalCover.block G 0 0 N/PascalDensity.area N) _ _ at good
+  have both := error.add good
+  simpa only [sub_div,sub_add_cancel,zero_add,F] using both
+end PascalDiagonal
+
 theorem OMA.solution : OMA.R_mo_479618_R2.H1 := by
   intro Ω _ μ _ p C hp hp' hm hi h T v
   have hd := PascalBlock.word_frequency μ p hp hp' C hm hi h T v
