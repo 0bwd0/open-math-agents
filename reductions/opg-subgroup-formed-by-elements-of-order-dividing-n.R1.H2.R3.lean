@@ -2393,6 +2393,198 @@ theorem extremal_classes [Fintype G] {m p k : ℕ} [hp : Fact p.Prime]
 
 end FrobeniusSquare
 
+namespace FrobeniusFour
+open Subgroup
+variable {G : Type} [Group G] [Finite G]
+
+private theorem sylow_card (P : Sylow 2 G) {m : ℕ} (odd : Odd m) (size : Nat.card G=4*m) :
+    Nat.card P=4 := by
+  have mp : m≠0 := by intro e;rw [e,mul_zero] at size;exact Nat.card_pos.ne' size
+  have nd := Nat.prime_two.coprime_iff_not_dvd.mp (Nat.coprime_two_left.mpr odd)
+  rw [P.card_eq_multiplicity,size,Nat.factorization_mul (by decide) mp,Finsupp.add_apply,
+    Nat.factorization_eq_zero_of_not_dvd nd,add_zero]
+  change 2^((2^2:ℕ).factorization 2)=4
+  rw [Nat.factorization_pow_self Nat.prime_two]
+  norm_num
+
+
+private theorem conjugate_into {p : ℕ} [hp : Fact p.Prime] (P : Sylow p G)
+    {x : G} (ox : orderOf x=p) : ∃ y : P,y≠1 ∧ IsConj (y:G) x := by
+  have pg : IsPGroup p (zpowers x) := IsPGroup.of_card (n:=1) (by rw [Nat.card_zpowers,ox,pow_one])
+  obtain ⟨Q,hQ⟩ := pg.exists_le_sylow
+  obtain ⟨u,rfl⟩ := MulAction.exists_smul_eq G P Q
+  let e := P.equivSMul u
+  let z : (u • P : Sylow p G) := ⟨x,hQ (mem_zpowers _)⟩
+  let y := e.symm z
+  have yes : e y=z := e.apply_symm_apply _
+  have eq : u*(y:G)*u⁻¹=x := congrArg Subtype.val yes
+  refine ⟨y,?_,isConj_iff.mpr ⟨u,eq⟩⟩
+  intro hy
+  change e y=z at yes
+  rw [hy,map_one] at yes
+  have one : (1:G)=x := congrArg Subtype.val yes
+  rw [←one,orderOf_one] at ox
+  exact hp.out.ne_one ox.symm
+
+/-- An odd-period automorphism of a four-element group which moves x
+cycles all three nonidentity elements. -/
+private theorem orbit_four {A : Type} [Group A] [Finite A] (card : Nat.card A=4)
+    (φ : MulAut A) {m : ℕ} (odd : Odd m) (period : φ^m=1) {x : A} (move : φ x≠x) :
+    ∀ y : A,y≠1 → y=x ∨ y=φ x ∨ y=φ (φ x) := by
+  classical
+  letI := Fintype.ofFinite A
+  have nx : x≠1 := by intro h;exact move (by simp [h])
+  have ny : φ x≠1 := fun h=>nx (φ.map_eq_one_iff.mp h)
+  have nz : φ (φ x)≠1 := fun h=>ny (φ.map_eq_one_iff.mp h)
+  have sep : φ (φ x)≠φ x := fun h=>move (φ.injective h)
+  have neq : φ (φ x)≠x := by
+    intro twice
+    have fix (j : ℕ) : (φ^(2*j)) x=x := by
+      induction j with
+      | zero => simp
+      | succ j ih =>
+        rw [Nat.mul_succ,pow_add,pow_two];change (φ^(2*j)) (φ (φ x))=x;rw [twice,ih]
+    obtain ⟨j,ej⟩ := odd
+    rw [ej,pow_succ'] at period
+    have e := congrArg (fun f:MulAut A=>f x) period
+    change φ ((φ^(2*j)) x)=x at e
+    exact move (by simpa [fix j] using e)
+  let S : Finset A := {1,x,φ x,φ (φ x)}
+  have full : S=Finset.univ := by
+    apply Finset.eq_univ_of_card
+    rw [←Nat.card_eq_fintype_card,card]
+    simp [S,nx.symm,ny.symm,nz.symm,move.symm,neq.symm,sep.symm]
+  intro y yn
+  have mem : y∈S := full ▸ Finset.mem_univ y
+  simpa [S,yn] using mem
+
+/-- When a Sylow 2-subgroup has four elements, either its normalizer
+centralizes it or all involutions of the group are conjugate. -/
+private theorem fusion_alternative (P : Sylow 2 G) (card : Nat.card P=4) :
+    normalizer (P:Set G)≤centralizer (P:Set G) ∨ (FrobeniusExact.classes G 2).ncard≤1 := by
+  classical
+  letI : IsMulCommutative P := IsPGroup.isMulCommutative_of_card_eq_prime_sq (p:=2) (by simpa using card)
+  by_cases fixed : normalizer (P:Set G)≤centralizer (P:Set G)
+  · exact Or.inl fixed
+  right
+  obtain ⟨g,hg,nc⟩ := Set.not_subset.mp fixed
+  let S : Subgroup G := P
+  let f := S.normalizerMonoidHom
+  let φ := f ⟨g,hg⟩
+  let m := f.ker.index
+  have sub : S≤centralizer (S:Set G) := le_centralizer_iff_isMulCommutative.mpr inferInstance
+  have md : m∣P.index := by
+    change S.normalizerMonoidHom.ker.index∣S.index
+    rw [Subgroup.normalizerMonoidHom_ker]
+    exact (Subgroup.relIndex_dvd_of_le_left _ sub).trans (Subgroup.relIndex_dvd_index_of_le S.le_normalizer)
+  have odd : Odd m := Nat.coprime_two_left.mp (Nat.prime_two.coprime_iff_not_dvd.mpr
+    fun d=>P.not_dvd_index (d.trans md))
+  have period : φ^m=1 := by change (f _) ^m=1;rw [←map_pow];exact f.ker.pow_index_mem _
+  obtain ⟨x,move⟩ : ∃ x:P,φ x≠x := by
+    by_contra! all
+    apply nc
+    have eq : φ=1 := MulEquiv.ext all
+    have ker : (⟨g,hg⟩:normalizer (S:Set G))∈f.ker := eq
+    rwa [show f.ker=S.normalizerMonoidHom.ker from rfl,normalizerMonoidHom_ker] at ker
+  have step (y:P) : IsConj (y:G) ((φ y:P):G) := isConj_iff.mpr ⟨g,rfl⟩
+  have same (y:P) (hy:y≠1) : IsConj (x:G) (y:G) := by
+    rcases orbit_four card φ odd period move y hy with rfl|rfl|rfl
+    · exact IsConj.refl _
+    · exact step _
+    · exact (step x).trans (step (φ x))
+  apply Set.ncard_le_one_iff_subsingleton.mpr
+  rintro _ ⟨a,ha,rfl⟩ _ ⟨b,hb,rfl⟩
+  obtain ⟨u,nu,hu⟩ := conjugate_into P ha
+  obtain ⟨v,nv,hv⟩ := conjugate_into P hb
+  exact ConjClasses.mk_eq_mk_iff_isConj.mpr (((same u nu).trans hu).symm.trans ((same v nv).trans hv))
+
+/-- Frobenius' subgroup conclusion for every odd exponent of index four. -/
+theorem odd_index_four {m : ℕ} (odd : Odd m) (size : Nat.card G=4*m)
+    (count : {x:G | x^m=1}.ncard=m) :
+    ∃ H : Subgroup G,H.Normal ∧ ∀ x:G,x∈H ↔ x^m=1 := by
+  classical
+  letI := Fintype.ofFinite G
+  let P : Sylow 2 G := default
+  have card := sylow_card P odd size
+  by_cases cy : IsCyclic P
+  · letI := cy
+    exact FrobeniusFusion.prime_power_index (p:=2) (k:=2) (by simpa using size) count P
+  obtain norm|one := fusion_alternative P card
+  · let H := (MonoidHom.transferSylow P norm).ker
+    have cc := MonoidHom.ker_transferSylow_isComplement' P norm
+    have hcard : Nat.card H=m := by
+      have v := (P:Subgroup G).index_mul_card
+      rw [card,size] at v
+      change Nat.card H=m
+      rw [show Nat.card H=P.index from cc.index_eq_card.symm]
+      omega
+    have sub : (H:Set G)⊆{x:G | x^m=1} := fun x hx=>orderOf_dvd_iff_pow_eq_one.mp
+      (hcard ▸ H.orderOf_dvd_natCard hx)
+    have eq := Set.eq_of_subset_of_ncard_le sub (by rw [count,←Nat.card_coe_set_eq];exact hcard.symm.le)
+    exact ⟨H,inferInstance,Set.ext_iff.mp eq⟩
+  · have v := FrobeniusSquare.extremal_classes (k:=0) (m:=m) (p:=2) (by simpa using size)
+      (Nat.coprime_two_left.mpr odd) P cy (by simpa using count)
+    norm_num at v
+    omega
+/-- Odd exponents always have an odd number of roots in a finite group. -/
+theorem odd_root_count {m : ℕ} (odd : Odd m) : Odd {x:G | x^m=1}.ncard := by
+  classical
+  letI := Fintype.ofFinite G
+  let T := {H:Subgroup G // IsCyclic H ∧ Nat.card H∣m}
+  letI := Fintype.ofFinite T
+  let bot : T := ⟨⊥,inferInstance,by simp⟩
+  have single : (Finset.univ.filter fun H:T=>Odd (Nat.card H.val).totient)={bot} := by
+    ext H
+    simp only [Finset.mem_filter,Finset.mem_univ,true_and,Finset.mem_singleton,Nat.odd_totient_iff]
+    constructor
+    · rintro (one|two)
+      · apply Subtype.ext
+        change H.val=⊥
+        by_contra diff
+        have := (Subgroup.one_lt_card_iff_ne_bot H.val).mpr diff
+        omega
+      · exact False.elim (Nat.prime_two.coprime_iff_not_dvd.mp (Nat.coprime_two_left.mpr odd)
+          (two ▸ H.2.2))
+    · rintro rfl
+      left;simp [bot]
+  rw [SemiprimeRoots.totient_count,finsum_eq_sum_of_fintype]
+  change Odd (∑ H:T,(Nat.card H.val).totient)
+  rw [Finset.odd_sum_iff_odd_card_odd,single,Finset.card_singleton]
+  decide
+
+/-- If the order is four times an odd m, the m-roots either form a normal
+subgroup of order m, or there are exactly 3m of them and they are not a subgroup. -/
+theorem odd_index_four_dichotomy {m : ℕ} (odd : Odd m) (size : Nat.card G=4*m) :
+    ({x:G | x^m=1}.ncard=m ∧ ∃ H : Subgroup G,H.Normal ∧ ∀ x:G,x∈H ↔ x^m=1) ∨
+    ({x:G | x^m=1}.ncard=3*m ∧ ¬∃ H : Subgroup G,∀ x:G,x∈H ↔ x^m=1) := by
+  classical
+  have pos : 0 < m := by by_contra! e;rw [show m=0 by omega,mul_zero] at size;exact Nat.card_pos.ne' size
+  have div : m∣Nat.card G := size ▸ dvd_mul_left m 4
+  obtain ⟨j,eq⟩ := FrobeniusCount.frobenius G m div
+  have smaller : j≤4 := by
+    apply (Nat.mul_le_mul_left_iff pos).mp
+    rw [←eq,mul_comm m 4,←size]
+    exact Set.ncard_le_card _
+  have parity := odd_root_count (G:=G) odd
+  rw [eq,Nat.odd_mul] at parity
+  have which : j=1 ∨ j=3 := by obtain ⟨s,hs⟩ := parity.2;omega
+  rcases which with rfl|rfl
+  · rw [mul_one] at eq
+    exact Or.inl ⟨eq,odd_index_four odd size eq⟩
+  · right
+    rw [mul_comm] at eq
+    refine ⟨eq,?_⟩
+    rintro ⟨H,mem⟩
+    have hc : Nat.card H=3*m := by
+      have hs : (H:Set G)={x:G | x^m=1} := Set.ext mem
+      change Nat.card (H:Set G)=3*m
+      rw [Nat.card_coe_set_eq,hs,eq]
+    have dvd : 3*m∣4*m := hc ▸ size ▸ H.card_subgroup_dvd_card
+    have := (Nat.mul_dvd_mul_iff_right pos).mp dvd
+    omega
+
+end FrobeniusFour
+
 namespace OMA.R_opg_subgroup_formed_by_elements_of_order_dividing_n_R1_H2_R3
 
 /-- A squarefree exponent with at least three prime factors. Each cyclic subgroup
@@ -2401,6 +2593,7 @@ def H1 : Prop :=
   ∀ (G : Type) [Group G] [Fintype G] (n : ℕ), Squarefree n →
     3 ≤ n.primeFactors.card → n ∣ Nat.card G →
     ¬(Nat.card G/n).Prime →
+    (Nat.card G=4*n → Even n) →
     (∀ (p k : ℕ), p.Prime → Nat.card G=p^k*n → ∀ P : Sylow p G, ¬IsCyclic P) →
     (∀ (p k m : ℕ), p.Prime → p.Coprime m → n=p^k*m → Nat.card G=p^(k+2)*m →
       p^k*(p^2-1)≤{q:ConjClasses G | ∃ x:G,orderOf x=p^(k+1) ∧ ConjClasses.mk x=q}.ncard*p) →
@@ -2425,6 +2618,7 @@ def H2 : Prop :=
   ∀ (G : Type) [Group G] [Fintype G] (n : ℕ), 1 < n → ¬ Squarefree n →
     ¬ IsPrimePow n → n ∣ Nat.card G →
     ¬(Nat.card G/n).Prime →
+    (Nat.card G=4*n → Even n) →
     (∀ (p k : ℕ), p.Prime → Nat.card G=p^k*n → ∀ P : Sylow p G, ¬IsCyclic P) →
     (∀ (p k m : ℕ), p.Prime → p.Coprime m → n=p^k*m → Nat.card G=p^(k+2)*m →
       p^k*(p^2-1)≤{q:ConjClasses G | ∃ x:G,orderOf x=p^(k+1) ∧ ConjClasses.mk x=q}.ncard*p) →
@@ -2509,6 +2703,11 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
     intro P comm
     letI := comm
     exact powers p k prime size P (FrobeniusLines.abelian_rigidity pos size count cl P)
+  have fourIndex (size : Nat.card G=4*n) : Even n := by
+    by_contra absent
+    have odd := Nat.not_even_iff_odd.mp absent
+    obtain ⟨H,_,mem⟩ := FrobeniusFour.odd_index_four odd size count
+    exact existsH ⟨H,FrobeniusRadical.card_of_roots count mem⟩
   have cofactor : ¬(Nat.card G/n).Prime := by
     intro prime
     have size : Nat.card G=(Nat.card G/n)*n := (Nat.div_mul_cancel dv).symm
@@ -2537,10 +2736,10 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
       have pq : p*q = n := by simpa [hpq] using hnprod
       rw [← pq] at dv count ⊢
       exact SemiprimeRoots.frobenius_semiprime (G := G) hp hq hpq dv count
-    · have lt := squareCase G n square (by omega) dv cofactor powers squareIndex lines minimal residual radical actions existsH
+    · have lt := squareCase G n square (by omega) dv cofactor fourIndex powers squareIndex lines minimal residual radical actions existsH
       rw [total] at lt
       exact (Nat.lt_irrefl _ lt).elim
-  · have lt := mixedCase G n two square pp dv cofactor powers squareIndex lines minimal residual radical actions existsH
+  · have lt := mixedCase G n two square pp dv cofactor fourIndex powers squareIndex lines minimal residual radical actions existsH
     rw [total] at lt
     exact (Nat.lt_irrefl _ lt).elim
 
