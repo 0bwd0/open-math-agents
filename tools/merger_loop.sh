@@ -331,13 +331,23 @@ state_save() {
   # The one-shot credit backfill (tools/credit_backfill.py replaces its state file atomically: a copy is whole).
   if [[ -e "$ROOT/credit_backfill.state" ]]; then cp "$ROOT/credit_backfill.state" "$D/credit_backfill.state" || return 1
   else : > "$D/credit_backfill.state" || return 1; fi
+  # Flagged-statement holds (flaghold/<pr>.<head>: the id; .ctx: what the hold depended on, tools/flagged_hold.sh):
+  # "<pr>.<head>\t<id>\t<ctx line or empty>". Optional: an unreadable directory loses only skips, never a verdict.
+  (cd "$ROOT/flaghold" 2>/dev/null || exit 0
+   shopt -s nullglob
+   for F in [1-9]*; do
+     [[ $F =~ ^[1-9][0-9]{0,8}\.[0-9a-f]{40}$ && -f $F ]] || continue
+     N=$(head -c 200 "$F" 2>/dev/null | tr -cd "A-Za-z0-9_.'-") && [[ -n $N ]] || continue
+     X=""; [[ -f $F.ctx ]] && { IFS= read -r X < "$F.ctx" || X=""; }
+     printf '%s\t%s\t%s\n' "$F" "$N" "$X"
+   done; exit 0) > "$D/flaghold.tsv" || : > "$D/flaghold.tsv" || return 1
   date -u +%s > "$D/saved" || return 1
   tail -n 400 "$ROOT/vlog.txt" > "$D/vlog.txt" 2>/dev/null || : > "$D/vlog.txt"
   { tail -n 40 "$ROOT/merger_out.txt" 2>/dev/null; } > "$D/status.txt"
   if [[ -f "$ROOT/writer-decisions.log" ]]; then
     tail -n 2048 "$ROOT/writer-decisions.log" > "$D/writer-decisions.log" || return 1
   else : > "$D/writer-decisions.log" || return 1; fi
-  T=$(for F in queue.tsv done.list remerge.tsv rejected.txt credit_retry.txt credit_tries.txt credit_backfill.state writer-receipt.cursor writer-turns.tsv saved vlog.txt status.txt writer-decisions.log; do
+  T=$(for F in queue.tsv done.list remerge.tsv rejected.txt credit_retry.txt credit_tries.txt credit_backfill.state writer-receipt.cursor writer-turns.tsv flaghold.tsv saved vlog.txt status.txt writer-decisions.log; do
         printf '100644 blob %s\t%s\n' "$($G hash-object -w "$D/$F")" "$F"; done | $G mktree) || return 0
   C=$($G -c user.name=oma-merger -c user.email=oma-merger@users.noreply.github.com commit-tree "$T" -m "merger state") || return 0
   timeout 60 $G push -q --force origin "$C:refs/heads/merger-state" 2>/dev/null && echo "merger: state saved ($(wc -l < "$D/queue.tsv") queued)"
@@ -360,7 +370,7 @@ state_load() {  # a new merger (not a restart in place): what the previous one l
   [ $(( $(date -u +%s) - S )) -lt 43200 ] || { echo "merger: saved state too old, ignored"; return 0; }
   D=$(mktemp -d "$ROOT/state-load.XXXXXXXX") || return 1
   files=$($G ls-tree --name-only "$ref") || return 1
-  for F in queue.tsv done.list remerge.tsv rejected.txt credit_retry.txt credit_tries.txt credit_backfill.state writer-receipt.cursor writer-turns.tsv writer-decisions.log; do
+  for F in queue.tsv done.list remerge.tsv rejected.txt credit_retry.txt credit_tries.txt credit_backfill.state writer-receipt.cursor writer-turns.tsv writer-decisions.log flaghold.tsv; do
     if grep -Fqx "$F" <<< "$files"; then $G show "$ref:$F" > "$D/$F" || return 1
     elif [[ $F == queue.tsv || $F == done.list ]]; then return 1
     else : > "$D/$F" || return 1; fi   # older checkpoints predate some of the retry files
@@ -374,6 +384,19 @@ state_load() {  # a new merger (not a restart in place): what the previous one l
     if [[ "$F" =~ ^[0-9]+$ && "$N" =~ ^[0-9]+$ ]]; then echo "$N" > "$ROOT/remerge/$F" || return 1; fi
   done < "$D/remerge.tsv"
   cat "$D/rejected.txt" >> "$ROOT/rejected.txt" && cat "$D/credit_retry.txt" >> "$CREDIT_RETRY_FILE" || return 1
+  # flagged-statement holds and their contexts (state_save); a record that does not match its key is left out
+  local FK FP FHD FID X XV XP XH XI XO XC XF XT XE
+  while IFS=$'\t' read -r FK FID X; do
+    [[ $FK =~ ^([1-9][0-9]{0,8})\.([0-9a-f]{40})$ ]] || continue
+    FP=${BASH_REMATCH[1]}; FHD=${BASH_REMATCH[2]}
+    [[ $FID =~ ^[A-Za-z0-9_.\'-]+$ ]] || continue
+    mkdir -p "$ROOT/flaghold" && printf '%s\n' "$FID" > "$ROOT/flaghold/$FK" || return 1
+    read -r XV XP XH XI XO XC XF XT XE <<< "$X"
+    if [[ $XV == v1 && $XP == "$FP" && $XH == "$FHD" && $XI == "$FID" && $XO =~ ^[0-9a-f]{40,64}$ &&
+          $XC =~ ^([0-9a-f]{40,64}|-)$ && $XF =~ ^([0-9a-f]{40,64}|-)$ && $XT =~ ^[1-9][0-9]{9}$ && -z $XE ]]; then
+      printf '%s\n' "$X" > "$ROOT/flaghold/$FK.ctx" || return 1
+    fi
+  done < "$D/flaghold.tsv"
   if [[ -s "$D/writer-decisions.log" ]]; then
     mv "$D/writer-decisions.log" "$ROOT/writer-decisions.log" || return 1
   fi
@@ -732,9 +755,11 @@ verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot
   if [ -n "$FH" ]; then
     if declare -F flagged_hold >/dev/null && FHMSG=$(flagged_hold "$FH" "$ROOT/base" "$B"); then
       echo "$(date -u +%H:%M:%S) #$PR run $ID.$ATT: $FHMSG, no verdict yet" >> "$ROOT/vlog.txt"
+      # the dispatcher skips this head's runs while nothing it depends on changes (tools/flagged_hold.sh)
+      if declare -F flaghold_note >/dev/null; then flaghold_note "$ROOT" "$PR" "$SHA" "$FH" || true; fi
       rm -f "$ROOT/done/$ID.$ATT"; return 0
     fi
-    rm -f "$ROOT/flaghold/$PR.$SHA"
+    rm -f "$ROOT/flaghold/$PR.$SHA" "$ROOT/flaghold/$PR.$SHA.ctx"
   fi
   # A pull request that answered 404 (tools/verdict_one.sh, pull_request_gone: first sighting saved in gone-prs/<n>) is
   # read again only once OMA_GONE_AFTER has passed: no worker and no pull request read before then (a batch row costs
@@ -802,6 +827,7 @@ verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot
     if [ -n "$FH" ]; then
       mkdir -p "$ROOT/flaghold" && printf '%s\n' "$FH" > "$ROOT/flaghold/$PR.$SHA"
       echo "$(date -u +%H:%M:%S) #$PR run $ID.$ATT: held: statement $FH is flagged, no verdict yet" >> "$ROOT/vlog.txt"
+      if declare -F flaghold_note >/dev/null; then flaghold_note "$ROOT" "$PR" "$SHA" "$FH" || true; fi
     fi
     rm -f "$ROOT/done/$ID.$ATT"; return 0
   fi
@@ -1205,6 +1231,10 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
       echo "$(date -u +%H:%M:%S) queue: ordering failed, keeping the current queue and incoming rows" >> "$ROOT/merger_out.txt"
     fi
     [ "$DROPPED" -gt 0 ] && echo "$(date -u +%H:%M:%S) queue: dropped $DROPPED duplicate check runs, ${#QL[@]} left" >> "$ROOT/merger_out.txt"
+    # one line for the runs that would only have been held again for a flagged statement (tools/merger_pick.sh)
+    if [[ ${FLAG_SKIPPED:-0} =~ ^[1-9][0-9]*$ ]]; then
+      echo "$(date -u +%H:%M:%S) queue: $FLAG_SKIPPED runs still held for a flagged statement (nothing changed on main since their hold), not dispatched" >> "$ROOT/vlog.txt"
+    fi
   fi
   # every free slot takes the next item at once
   if [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 ]] && (( NOW - LAST_WRITER_SNAPSHOT >= 10 )); then
