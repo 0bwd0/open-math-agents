@@ -831,24 +831,155 @@ lemma pairCount_eq_zero_of_ell_le_BS {n : ℕ} {c : ℕ → ℕ} (h : ValidCount
   have := (sortedAsc_lt_sortedDesc_iff h hi).mp hlt
   omega
 
-lemma maxDiff_bounds {c : ℕ → ℕ} (h : 0 < ell c) :
-    1 ≤ minDiff c ∧ minDiff c ≤ maxDiff c ∧ maxDiff c ≤ 9 ∧
-    0 < diffMult c (minDiff c) ∧ 0 < diffMult c (maxDiff c) := by
-  have he := ell_expand c
-  unfold maxDiff minDiff
-  split_ifs <;> omega
-
 lemma diffMult_eq_zero_of_gt_maxDiff {c : ℕ → ℕ} {d : ℕ} (hd : maxDiff c < d) :
     diffMult c d = 0 := by
   by_cases h10 : 10 ≤ d
   · exact diffMult_of_ge_ten c h10
   · unfold maxDiff at hd
-    split_ifs at hd <;> (interval_cases d <;> omega)
+    by_cases c9 : 0 < diffMult c 9
+    · rw [if_pos c9] at hd; omega
+    rw [if_neg c9] at hd
+    by_cases hc9 : d = 9
+    · subst hc9; omega
+    by_cases c8 : 0 < diffMult c 8
+    · rw [if_pos c8] at hd; omega
+    rw [if_neg c8] at hd
+    by_cases hc8 : d = 8
+    · subst hc8; omega
+    by_cases c7 : 0 < diffMult c 7
+    · rw [if_pos c7] at hd; omega
+    rw [if_neg c7] at hd
+    by_cases hc7 : d = 7
+    · subst hc7; omega
+    by_cases c6 : 0 < diffMult c 6
+    · rw [if_pos c6] at hd; omega
+    rw [if_neg c6] at hd
+    by_cases hc6 : d = 6
+    · subst hc6; omega
+    by_cases c5 : 0 < diffMult c 5
+    · rw [if_pos c5] at hd; omega
+    rw [if_neg c5] at hd
+    by_cases hc5 : d = 5
+    · subst hc5; omega
+    by_cases c4 : 0 < diffMult c 4
+    · rw [if_pos c4] at hd; omega
+    rw [if_neg c4] at hd
+    by_cases hc4 : d = 4
+    · subst hc4; omega
+    by_cases c3 : 0 < diffMult c 3
+    · rw [if_pos c3] at hd; omega
+    rw [if_neg c3] at hd
+    by_cases hc3 : d = 3
+    · subst hc3; omega
+    by_cases c2 : 0 < diffMult c 2
+    · rw [if_pos c2] at hd; omega
+    rw [if_neg c2] at hd
+    by_cases hc2 : d = 2
+    · subst hc2; omega
+    by_cases c1 : 0 < diffMult c 1
+    · rw [if_pos c1] at hd; omega
+    rw [if_neg c1] at hd
+    by_cases hc1 : d = 1
+    · subst hc1; omega
+    omega
+
+lemma maxDiff_bounds {c : ℕ → ℕ} (h : 0 < ell c) :
+    1 ≤ minDiff c ∧ minDiff c ≤ maxDiff c ∧ maxDiff c ≤ 9 ∧
+    0 < diffMult c (minDiff c) ∧ 0 < diffMult c (maxDiff c) := by
+  have he := ell_expand c
+  have hmin : 1 ≤ minDiff c ∧ minDiff c ≤ 9 ∧ 0 < diffMult c (minDiff c) := by
+    by_cases h1 : 0 < diffMult c 1
+    · rw [show minDiff c = 1 by unfold minDiff; rw [if_pos h1]]; exact ⟨by decide, by decide, h1⟩
+    by_cases h2 : 0 < diffMult c 2
+    · rw [show minDiff c = 2 by unfold minDiff; rw [if_neg h1, if_pos h2]]; exact ⟨by decide, by decide, h2⟩
+    by_cases h3 : 0 < diffMult c 3
+    · rw [show minDiff c = 3 by unfold minDiff; rw [if_neg h1, if_neg h2, if_pos h3]]; exact ⟨by decide, by decide, h3⟩
+    by_cases h4 : 0 < diffMult c 4
+    · rw [show minDiff c = 4 by unfold minDiff; rw [if_neg h1, if_neg h2, if_neg h3, if_pos h4]]; exact ⟨by decide, by decide, h4⟩
+    by_cases h5 : 0 < diffMult c 5
+    · rw [show minDiff c = 5 by unfold minDiff; rw [if_neg h1, if_neg h2, if_neg h3, if_neg h4, if_pos h5]]; exact ⟨by decide, by decide, h5⟩
+    by_cases h6 : 0 < diffMult c 6
+    · rw [show minDiff c = 6 by unfold minDiff; rw [if_neg h1, if_neg h2, if_neg h3, if_neg h4, if_neg h5, if_pos h6]]; exact ⟨by decide, by decide, h6⟩
+    by_cases h7 : 0 < diffMult c 7
+    · rw [show minDiff c = 7 by unfold minDiff; rw [if_neg h1, if_neg h2, if_neg h3, if_neg h4, if_neg h5, if_neg h6, if_pos h7]]; exact ⟨by decide, by decide, h7⟩
+    by_cases h8 : 0 < diffMult c 8
+    · rw [show minDiff c = 8 by unfold minDiff; rw [if_neg h1, if_neg h2, if_neg h3, if_neg h4, if_neg h5, if_neg h6, if_neg h7, if_pos h8]]; exact ⟨by decide, by decide, h8⟩
+    by_cases h9 : 0 < diffMult c 9
+    · rw [show minDiff c = 9 by unfold minDiff; rw [if_neg h1, if_neg h2, if_neg h3, if_neg h4, if_neg h5, if_neg h6, if_neg h7, if_neg h8, if_pos h9]]; exact ⟨by decide, by decide, h9⟩
+    omega
+  have hmax : 1 ≤ maxDiff c ∧ maxDiff c ≤ 9 ∧ 0 < diffMult c (maxDiff c) := by
+    by_cases h9 : 0 < diffMult c 9
+    · rw [show maxDiff c = 9 by unfold maxDiff; rw [if_pos h9]]; exact ⟨by decide, by decide, h9⟩
+    by_cases h8 : 0 < diffMult c 8
+    · rw [show maxDiff c = 8 by unfold maxDiff; rw [if_neg h9, if_pos h8]]; exact ⟨by decide, by decide, h8⟩
+    by_cases h7 : 0 < diffMult c 7
+    · rw [show maxDiff c = 7 by unfold maxDiff; rw [if_neg h9, if_neg h8, if_pos h7]]; exact ⟨by decide, by decide, h7⟩
+    by_cases h6 : 0 < diffMult c 6
+    · rw [show maxDiff c = 6 by unfold maxDiff; rw [if_neg h9, if_neg h8, if_neg h7, if_pos h6]]; exact ⟨by decide, by decide, h6⟩
+    by_cases h5 : 0 < diffMult c 5
+    · rw [show maxDiff c = 5 by unfold maxDiff; rw [if_neg h9, if_neg h8, if_neg h7, if_neg h6, if_pos h5]]; exact ⟨by decide, by decide, h5⟩
+    by_cases h4 : 0 < diffMult c 4
+    · rw [show maxDiff c = 4 by unfold maxDiff; rw [if_neg h9, if_neg h8, if_neg h7, if_neg h6, if_neg h5, if_pos h4]]; exact ⟨by decide, by decide, h4⟩
+    by_cases h3 : 0 < diffMult c 3
+    · rw [show maxDiff c = 3 by unfold maxDiff; rw [if_neg h9, if_neg h8, if_neg h7, if_neg h6, if_neg h5, if_neg h4, if_pos h3]]; exact ⟨by decide, by decide, h3⟩
+    by_cases h2 : 0 < diffMult c 2
+    · rw [show maxDiff c = 2 by unfold maxDiff; rw [if_neg h9, if_neg h8, if_neg h7, if_neg h6, if_neg h5, if_neg h4, if_neg h3, if_pos h2]]; exact ⟨by decide, by decide, h2⟩
+    by_cases h1 : 0 < diffMult c 1
+    · rw [show maxDiff c = 1 by unfold maxDiff; rw [if_neg h9, if_neg h8, if_neg h7, if_neg h6, if_neg h5, if_neg h4, if_neg h3, if_neg h2, if_pos h1]]; exact ⟨by decide, by decide, h1⟩
+    omega
+  have hle : minDiff c ≤ maxDiff c := by
+    by_contra hgt
+    have := diffMult_eq_zero_of_gt_maxDiff (by omega : maxDiff c < minDiff c)
+    omega
+  exact ⟨hmin.1, hle, hmax.2.1, hmin.2.2, hmax.2.2⟩
 
 lemma diffMult_eq_zero_of_lt_minDiff {c : ℕ → ℕ} {d : ℕ} (hd1 : 1 ≤ d) (hd2 : d < minDiff c) :
     diffMult c d = 0 := by
   unfold minDiff at hd2
-  split_ifs at hd2 <;> (interval_cases d <;> omega)
+  by_cases c1 : 0 < diffMult c 1
+  · rw [if_pos c1] at hd2; omega
+  rw [if_neg c1] at hd2
+  by_cases hc1 : d = 1
+  · subst hc1; omega
+  by_cases c2 : 0 < diffMult c 2
+  · rw [if_pos c2] at hd2; omega
+  rw [if_neg c2] at hd2
+  by_cases hc2 : d = 2
+  · subst hc2; omega
+  by_cases c3 : 0 < diffMult c 3
+  · rw [if_pos c3] at hd2; omega
+  rw [if_neg c3] at hd2
+  by_cases hc3 : d = 3
+  · subst hc3; omega
+  by_cases c4 : 0 < diffMult c 4
+  · rw [if_pos c4] at hd2; omega
+  rw [if_neg c4] at hd2
+  by_cases hc4 : d = 4
+  · subst hc4; omega
+  by_cases c5 : 0 < diffMult c 5
+  · rw [if_pos c5] at hd2; omega
+  rw [if_neg c5] at hd2
+  by_cases hc5 : d = 5
+  · subst hc5; omega
+  by_cases c6 : 0 < diffMult c 6
+  · rw [if_pos c6] at hd2; omega
+  rw [if_neg c6] at hd2
+  by_cases hc6 : d = 6
+  · subst hc6; omega
+  by_cases c7 : 0 < diffMult c 7
+  · rw [if_pos c7] at hd2; omega
+  rw [if_neg c7] at hd2
+  by_cases hc7 : d = 7
+  · subst hc7; omega
+  by_cases c8 : 0 < diffMult c 8
+  · rw [if_pos c8] at hd2; omega
+  rw [if_neg c8] at hd2
+  by_cases hc8 : d = 8
+  · subst hc8; omega
+  by_cases c9 : 0 < diffMult c 9
+  · rw [if_pos c9] at hd2; omega
+  rw [if_neg c9] at hd2
+  omega
 
 lemma minDiff_eq_of_pos_of_lt_zero {c : ℕ → ℕ} {d : ℕ} (hd1 : 1 ≤ d) (hd9 : d ≤ 9)
     (hpos : 0 < diffMult c d) (hzero : ∀ r, 1 ≤ r → r < d → diffMult c r = 0) :
@@ -1351,7 +1482,7 @@ private lemma diffListOfCount_props {n : ℕ} {c : ℕ → ℕ} (hvalIn : ValidC
               fun hm => heq (List.mem_singleton.mp hm).symm
             rw [List.count_eq_zero.mpr hnotmem, add_zero]
       rw [show (diffListOfCount c).count r = _ from hgo (ell c)]
-      congr 1
+      apply congrArg Finset.card
       ext i
       simp only [Finset.mem_filter, Finset.mem_range]
       constructor
@@ -1466,7 +1597,55 @@ private lemma ofDigits_sortedAsc_sub_sortedDesc {n : ℕ} {c : ℕ → ℕ}
   rw [hlow, hhigh, ofDigits_kapDigitsLE (diffListOfCount c) q (by omega) hdBounds, hdLen]
   ring
 
-set_option maxHeartbeats 1600000 in
+private lemma digits_ofDigits_kapDigitsLE (dList : List ℕ) (q : ℕ)
+    (hlen : 0 < dList.length)
+    (hdBounds : ∀ r ∈ dList, 1 ≤ r ∧ r ≤ 9)
+    (h1 : dList.length = 1 → 2 ≤ dList.getD 0 0) :
+    Nat.digits 10 (Nat.ofDigits 10 (kapDigitsLE dList q)) = kapDigitsLE dList q := by
+  apply Nat.digits_ofDigits 10 (by decide)
+  · intro d hd
+    simp only [kapDigitsLE, List.mem_append, List.mem_singleton, List.mem_map,
+      List.mem_replicate, List.mem_reverse] at hd
+    rcases hd with (((hd | hd) | hd) | hd) | hd
+    · rw [hd]
+      have h0 := hdBounds (dList.getD 0 0) (by
+        rw [List.getD_eq_getElem _ _ hlen]; exact List.getElem_mem hlen)
+      omega
+    · rcases hd with ⟨a, ha, rfl⟩
+      have := hdBounds a (List.mem_of_mem_tail ha); omega
+    · rw [hd.2]; decide
+    · rw [hd]
+      have hlt : dList.length - 1 < dList.length := Nat.sub_lt hlen Nat.one_pos
+      have hlast := hdBounds (dList.getD (dList.length - 1) 0) (by
+        rw [List.getD_eq_getElem _ _ hlt]; exact List.getElem_mem hlt)
+      omega
+    · have := hdBounds d (List.mem_of_mem_dropLast hd); omega
+  · intro hne
+    by_cases hL1 : dList.length = 1
+    · have hdl : dList.dropLast = [] := by
+        rw [List.eq_nil_iff_length_eq_zero, List.length_dropLast, hL1]
+      have hlast_eq : (kapDigitsLE dList q).getLast hne = dList.getD (dList.length - 1) 0 - 1 := by
+        simp [kapDigitsLE, hdl]
+      rw [hlast_eq, hL1, Nat.sub_self]
+      have := h1 hL1
+      omega
+    · have hdl_ne : dList.dropLast ≠ [] := by
+        intro he
+        have := congrArg List.length he
+        rw [List.length_dropLast, List.length_nil] at this
+        omega
+      have hrev_ne : dList.dropLast.reverse ≠ [] := by simp [hdl_ne]
+      have hlast_eq : (kapDigitsLE dList q).getLast hne = dList.dropLast.reverse.getLast hrev_ne := by
+        unfold kapDigitsLE
+        exact List.getLast_append_of_ne_nil _ hrev_ne
+      rw [hlast_eq, List.getLast_reverse]
+      have hhead : dList.dropLast.head hdl_ne = dList.getD 0 0 := by
+        rw [List.head_eq_getElem_zero, List.getElem_dropLast, ← List.getD_eq_getElem]
+      rw [hhead]
+      have h0 := hdBounds (dList.getD 0 0) (by
+        rw [List.getD_eq_getElem _ _ hlen]; exact List.getElem_mem hlen)
+      omega
+
 theorem kapStep_of_kap {n x : ℕ}
     (hx : x ∈ Finset.Ico (10 ^ (n - 1)) (10 ^ n))
     (hy : kap x ∈ Finset.Ico (10 ^ (n - 1)) (10 ^ n)) :
@@ -1518,7 +1697,9 @@ theorem kapStep_of_kap {n x : ℕ}
       ((Nat.ofDigits 10 (kapDigitsLE dList q) : ℕ) : ℤ) :=
     ofDigits_sortedAsc_sub_sortedDesc hvalIn hell_pos
   have hkap_eq : kap x = Nat.ofDigits 10 (kapDigitsLE dList q) := by
-    rw [hkap]; omega
+    rw [hkap]
+    clear hpermX hsortLE hsortGE hvalIn hvalOut hlenX hlenY hx hy hdLen hdBounds hdCount hd0 hdLast h2l hell_pos hn
+    omega
   -- Prove ell_one_ge_two
   have hell1 : L = 1 → 2 ≤ maxDiff c := by
     intro hL1
@@ -1539,50 +1720,14 @@ theorem kapStep_of_kap {n x : ℕ}
       apply Nat.ofDigits_lt_base_pow_length (by decide)
       intro d hd
       simp only [List.mem_append, List.mem_singleton, List.mem_replicate] at hd
-      rcases hd with rfl | ⟨_, rfl⟩ <;> omega
+      rcases hd with rfl | ⟨_, rfl⟩ <;> decide
     rw [Finset.mem_Ico] at hy
     omega
   -- Prove Nat.digits 10 (kap x) = kapDigitsLE dList q
   have hdigs : Nat.digits 10 (kap x) = kapDigitsLE dList q := by
     rw [hkap_eq]
-    apply Nat.digits_ofDigits 10 (by decide)
-    · intro d hd
-      simp only [kapDigitsLE, List.mem_append, List.mem_singleton, List.mem_map,
-        List.mem_replicate, List.mem_reverse] at hd
-      rcases hd with ((((rfl | ⟨a, ha, rfl⟩) | ⟨_, rfl⟩) | rfl) | ha)
-      · have h0 := hdBounds (dList.getD 0 0) (by
-          rw [List.getD_eq_getElem _ _ (by omega)]; exact List.getElem_mem _)
-        omega
-      · have := hdBounds a (List.mem_of_mem_tail ha); omega
-      · omega
-      · have hlast := hdBounds (dList.getD (dList.length - 1) 0) (by
-          rw [List.getD_eq_getElem _ _ (by omega)]; exact List.getElem_mem _)
-        omega
-      · have := hdBounds d (List.mem_of_mem_dropLast ha); omega
-    · intro hne
-      by_cases hL1 : L = 1
-      · have hdl : dList.dropLast = [] := by
-          rw [List.eq_nil_iff_length_eq_zero, List.length_dropLast, hdLen, hL1]
-        have hlast_eq : (kapDigitsLE dList q).getLast hne = dList.getD (dList.length - 1) 0 - 1 := by
-          simp [kapDigitsLE, hdl]
-        rw [hlast_eq, hdLen, hL1, Nat.sub_self, hd0]
-        have := hell1 hL1
-        omega
-      · have hdl_ne : dList.dropLast ≠ [] := by
-          intro he
-          have := congrArg List.length he
-          rw [List.length_dropLast, hdLen, List.length_nil] at this
-          omega
-        have hrev_ne : dList.dropLast.reverse ≠ [] := by simp [hdl_ne]
-        have hlast_eq : (kapDigitsLE dList q).getLast hne = dList.dropLast.reverse.getLast hrev_ne := by
-          unfold kapDigitsLE
-          exact List.getLast_append_of_ne_nil _ hrev_ne
-        rw [hlast_eq, List.getLast_reverse]
-        have hhead : dList.dropLast.head hdl_ne = dList.getD 0 0 := by
-          rw [List.head_eq_getElem_zero, List.getElem_dropLast, ← List.getD_eq_getElem]
-        rw [hhead, hd0]
-        have := maxDiff_bounds hell_pos
-        omega
+    exact digits_ofDigits_kapDigitsLE dList q (by rw [hdLen]; exact hell_pos) hdBounds
+      (fun h1 => by rw [hd0]; exact hell1 (hdLen.symm.trans h1))
   -- Derive KapStep.count_eq by counting each digit in kapDigitsLE dList q
   refine ⟨hvalIn, hvalOut, hell_pos, hell1, ?_⟩
   intro k hk
@@ -1711,7 +1856,6 @@ private lemma ell_of_two_diffs {c : ℕ → ℕ} {a b : ℕ} (ha5 : 5 ≤ a) (ha
   simp only [Finset.mem_Ico]
   split_ifs <;> omega
 
-set_option maxHeartbeats 800000 in
 private lemma cycle_ell_one_left {n : ℕ} {cC cD : ℕ → ℕ}
     (hCD : KapStep n cC cD) (hDC : KapStep n cD cC) (hne : cC ≠ cD)
     (h1 : ell cC = 1) : InClassifiedFamily n cC cD := by
@@ -1724,13 +1868,27 @@ private lemma cycle_ell_one_left {n : ℕ} {cC cD : ℕ → ℕ}
     intro k hk
     have hck := hCD.count_eq k hk
     rw [hminC, h1, hdmC k, hdmC (9 - k)] at hck
-    split_ifs at hck ⊢ <;> omega
+    have h9r : (if k = 9 - r then 1 else 0) = (if 9 - k = r then 1 else 0) := by
+      by_cases hkr : k = 9 - r
+      · rw [if_pos hkr, if_pos (by omega)]
+      · rw [if_neg hkr, if_neg (by omega)]
+    dsimp only [r] at h9r ⊢
+    rw [h9r, mul_one] at hck
+    omega
   set a := max (r - 1) (10 - r)
   set b := min (r - 1) (10 - r)
   have hab : 5 ≤ a ∧ a ≤ 8 ∧ b = 9 - a ∧ 1 ≤ b ∧ b ≤ 4 := by omega
   have hcD' : ∀ k < 10, cD k = (if k = 9 then n - 2 else 0) +
       (if k = a then 1 else 0) + (if k = b then 1 else 0) := by
-    intro k hk; rw [hcD k hk]; split_ifs <;> omega
+    intro k hk
+    rw [hcD k hk]
+    by_cases hle : r - 1 ≤ 10 - r
+    · have ha : a = 10 - r := by omega
+      have hb : b = r - 1 := by omega
+      rw [ha, hb]
+    · have ha : a = r - 1 := by omega
+      have hb : b = 10 - r := by omega
+      rw [ha, hb]; omega
   have hn2 : 2 ≤ n := by have := two_mul_ell_le hCD.validIn; omega
   by_cases hn4 : n ≥ 4
   · -- n ≥ 4: D = {9^(n-2), a^1, b^1}, so ell cD = 2, maxDiff cD = a, minDiff cD = b
@@ -1741,28 +1899,62 @@ private lemma cycle_ell_one_left {n : ℕ} {cC cD : ℕ → ℕ}
       intro v hv
       have hTE := hD_TE v hv
       have hadd := TE_add_BS_eq hCD.validOut (by omega : v ≤ 10)
-      split_ifs at hTE ⊢ <;> omega
+      by_cases hvb : v ≤ b
+      · rw [if_pos (by omega : v ≤ a), if_pos hvb] at hTE
+        rw [if_neg (by omega : ¬ b < v), if_neg (by omega : ¬ a < v)]; omega
+      · rw [if_neg hvb] at hTE; rw [if_pos (by omega : b < v)]
+        by_cases hva : v ≤ a
+        · rw [if_pos hva] at hTE; rw [if_neg (by omega : ¬ a < v)]; omega
+        · rw [if_neg hva] at hTE; rw [if_pos (by omega : a < v)]; omega
     have hpairD : ∀ u v, v < u → u < 10 →
         pairCount cD u v = if u = 9 ∧ (v = a ∨ v = b) then 1 else 0 := by
       intro u v hvu hu
-      unfold pairCount
       by_cases hu9 : u = 9
       · subst hu9
+        unfold pairCount
         have hTS9 : TS cD 9 = 0 := TS_nine cD
-        have hTE9 : TE cD 9 = n - 2 := by have := hD_TE 9 (by omega); split_ifs at this <;> omega
+        have hTE9 : TE cD 9 = n - 2 := by
+          have := hD_TE 9 (by omega)
+          rw [if_neg (by omega : ¬ 9 ≤ a), if_neg (by omega : ¬ 9 ≤ b)] at this; omega
         have hBSv := hD_BS v (by omega)
         have hBEv : BE cD v = BS cD v + cD v := BE_eq_BS_add
         have hcv := hcD' v (by omega)
+        rw [if_neg (by omega : v ≠ 9), zero_add] at hcv
         rw [hTS9, hTE9, hBEv, hBSv, hcv]
-        split_ifs <;> omega
-      · have hcv := hcD' v (by omega)
+        rcases lt_trichotomy v b with hltb | rfl | hgtb
+        · rw [if_neg (by omega : ¬ b < v), if_neg (by omega : ¬ a < v),
+              if_neg (by omega : v ≠ a), if_neg (by omega : v ≠ b),
+              if_neg (by omega : ¬ (9 = 9 ∧ (v = a ∨ v = b)))]; omega
+        · rw [if_neg (by omega : ¬ b < b), if_neg (by omega : ¬ a < b),
+              if_neg (by omega : b ≠ a), if_pos rfl,
+              if_pos ⟨rfl, Or.inr rfl⟩]; omega
+        · rcases lt_trichotomy v a with hlta | rfl | hgta
+          · rw [if_pos hgtb, if_neg (by omega : ¬ a < v),
+                if_neg (by omega : v ≠ a), if_neg (by omega : v ≠ b),
+                if_neg (by omega : ¬ (9 = 9 ∧ (v = a ∨ v = b)))]; omega
+          · rw [if_pos hgtb, if_neg (by omega : ¬ a < a),
+                if_pos rfl, if_neg (by omega : a ≠ b),
+                if_pos ⟨rfl, Or.inl rfl⟩]; omega
+          · rw [if_pos hgtb, if_pos hgta,
+                if_neg (by omega : v ≠ a), if_neg (by omega : v ≠ b),
+                if_neg (by omega : ¬ (9 = 9 ∧ (v = a ∨ v = b)))]; omega
+      · rw [if_neg (show ¬ (u = 9 ∧ (v = a ∨ v = b)) by omega)]
+        apply pairCount_eq_zero_of_le_bot
         have hTSu : TS cD u = TE cD (u + 1) := rfl
         have hTSu' := hD_TE (u + 1) (by omega)
         have hBEv : BE cD v = BS cD v + cD v := BE_eq_BS_add
         have hBSv := hD_BS v (by omega)
-        rw [if_neg (show ¬ (u = 9 ∧ (v = a ∨ v = b)) by omega)]
-        rw [hTSu, hTSu', hBEv, hBSv, hcv]
-        split_ifs <;> omega
+        have hcv := hcD' v (by omega)
+        rw [if_neg (by omega : v ≠ 9), zero_add] at hcv
+        have hb1 : (if b < v then 1 else 0) + (if v = b then 1 else 0) ≤ 1 := by
+          by_cases h : b < v
+          · rw [if_pos h, if_neg (by omega)]
+          · rw [if_neg h]; by_cases he : v = b <;> simp [he]
+        have ha1 : (if a < v then 1 else 0) + (if v = a then 1 else 0) ≤ 1 := by
+          by_cases h : a < v
+          · rw [if_pos h, if_neg (by omega)]
+          · rw [if_neg h]; by_cases he : v = a <;> simp [he]
+        omega
     have hdmD : ∀ d, 1 ≤ d → d ≤ 9 → diffMult cD d = (if d = a then 1 else 0) + (if d = b then 1 else 0) := by
       intro d hd1 hd9
       unfold diffMult
@@ -1775,12 +1967,12 @@ private lemma cycle_ell_one_left {n : ℕ} {cC cD : ℕ → ℕ}
     have hellD : ell cD = 2 := ell_of_two_diffs hab.1 hab.2.1 hab.2.2.1 hdmD
     have hmaxD : maxDiff cD = a := by
       apply maxDiff_eq_of_pos_of_gt_zero (by omega) (by omega)
-      · rw [hdmD a (by omega) (by omega)]; split_ifs <;> omega
-      · intro d hd1 hd9; rw [hdmD d (by omega) hd9]; split_ifs <;> omega
+      · rw [hdmD a (by omega) (by omega), if_pos rfl]; omega
+      · intro d hd1 hd9; rw [hdmD d (by omega) hd9, if_neg (by omega), if_neg (by omega)]
     have hminD : minDiff cD = b := by
       apply minDiff_eq_of_pos_of_lt_zero (by omega) (by omega)
-      · rw [hdmD b (by omega) (by omega)]; split_ifs <;> omega
-      · intro d hd1 hdb; rw [hdmD d hd1 (by omega)]; split_ifs <;> omega
+      · rw [hdmD b (by omega) (by omega), if_pos rfl]; omega
+      · intro d hd1 hdb; rw [hdmD d hd1 (by omega), if_neg (by omega), if_neg (by omega)]
     have hcC : ∀ k < 10, cC k = (if k = a then 2 else 0) + (if k = 9 then n - 4 else 0) +
         (if k = b + 1 then 1 else 0) + (if k = b - 1 then 1 else 0) := by
       intro k hk
@@ -1788,26 +1980,41 @@ private lemma cycle_ell_one_left {n : ℕ} {cC cD : ℕ → ℕ}
       rw [hmaxD, hminD, hellD] at hck
       have hdk : diffMult cD k = (if k = a then 1 else 0) + (if k = b then 1 else 0) := by
         by_cases hk0 : k = 0
-        · subst hk0; rw [diffMult_zero]; split_ifs <;> omega
+        · subst hk0; rw [diffMult_zero, if_neg (by omega), if_neg (by omega)]
         · exact hdmD k (by omega) (by omega)
       have hd9k : diffMult cD (9 - k) = (if 9 - k = a then 1 else 0) + (if 9 - k = b then 1 else 0) := by
         by_cases hk9 : k = 9
-        · subst hk9; rw [diffMult_zero]; split_ifs <;> omega
+        · subst hk9; rw [diffMult_zero, if_neg (by omega), if_neg (by omega)]
         · exact hdmD (9 - k) (by omega) (by omega)
       rw [hdk, hd9k] at hck
-      split_ifs at hck ⊢ <;> omega
+      have h1a : (if k = 9 - a then 1 else 0) = (if 9 - k = a then 1 else 0) := by
+        by_cases h : k = 9 - a
+        · rw [if_pos h, if_pos (by omega)]
+        · rw [if_neg h, if_neg (by omega)]
+      have h2a : (if 9 - k = b then 1 else 0) = (if k = a then 1 else 0) := by
+        by_cases h : k = a
+        · rw [if_pos h, if_pos (by omega)]
+        · rw [if_neg h, if_neg (by omega)]
+      have h3a : (if k = 10 - a then 1 else 0) = (if k = b + 1 then 1 else 0) := by
+        rw [show 10 - a = b + 1 by omega]
+      have h4a : (if k = a then 1 else 0) + (if k = a then 1 else 0) = (if k = a then 2 else 0) := by
+        by_cases h : k = a <;> simp [h]
+      rw [h1a, h2a, h3a, show 2 * 2 = 4 from rfl] at hck
+      rw [← h4a]
+      omega
     by_cases hn6 : n ≥ 6
     · have hle := min_TE_BS_le_ell hCD.validIn (k := 9) (by omega)
       have hTE9 : TE cC 9 = cC 9 := by rw [TE_eq_TS_add (by omega), TS_nine, zero_add]
       have hBS9 : BS cC 9 = n - cC 9 := by have := TE_add_BS_eq hCD.validIn (by omega : 9 ≤ 10); omega
       have hcC9 := hcC 9 (by omega)
-      split_ifs at hcC9 <;> omega
+      rw [if_neg (by omega), if_pos rfl, if_neg (by omega), if_neg (by omega)] at hcC9
+      omega
     · by_cases ha6 : a ≥ 6
       · have hle := min_TE_BS_le_ell hCD.validIn (k := a) (by omega)
         have hTEa : TE cC a ≥ 2 := by
           have := TE_eq_TS_add (c := cC) (u := a) (by omega)
           have hca := hcC a (by omega)
-          split_ifs at hca <;> omega
+          rw [if_pos rfl] at hca; omega
         have hBSa : BS cC a ≥ 2 := by
           have hsub : ({b - 1, b + 1} : Finset ℕ) ⊆ Finset.range a := by
             intro j hj
@@ -1817,7 +2024,8 @@ private lemma cycle_ell_one_left {n : ℕ} {cC cD : ℕ → ℕ}
           rw [Finset.sum_pair (by omega : b - 1 ≠ b + 1)] at hsum
           have hc1 := hcC (b - 1) (by omega)
           have hc2 := hcC (b + 1) (by omega)
-          split_ifs at hc1 hc2 <;> (unfold BS; omega)
+          rw [if_pos rfl] at hc1; rw [if_pos rfl] at hc2
+          unfold BS; omega
         omega
       · have ha5 : a = 5 := by omega
         have hb4 : b = 4 := by omega
@@ -1841,11 +2049,15 @@ private lemma cycle_ell_one_left {n : ℕ} {cC cD : ℕ → ℕ}
           have hM5 : maxDigit cC = 5 := by
             apply maxDigit_eq_of hCD.validIn
             · have := hcC 5 (by omega); rw [ha5, hb4, hn4'] at this; simp at this; omega
-            · intro k hk1 hk2; have := hcC k hk2; rw [ha5, hb4, hn4'] at this; split_ifs at this <;> omega
+            · intro k hk1 hk2; have := hcC k hk2; rw [ha5, hb4, hn4'] at this
+              simp only [Nat.sub_self, ite_self, zero_add, add_zero] at this
+              rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)] at this; omega
           have hs3 : minDigit cC = 3 := by
             apply minDigit_eq_of hCD.validIn
             · have := hcC 3 (by omega); rw [ha5, hb4, hn4'] at this; simp at this; omega
-            · intro k hk; have := hcC k (by omega); rw [ha5, hb4, hn4'] at this; split_ifs at this <;> omega
+            · intro k hk; have := hcC k (by omega); rw [ha5, hb4, hn4'] at this
+              simp only [Nat.sub_self, ite_self, zero_add, add_zero] at this
+              rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)] at this; omega
           have hmax := (maxDiff_eq_maxDigit_sub_minDigit hCD.validIn hCD.ell_pos).1
           rw [hM5, hs3] at hmax
           omega
@@ -1855,12 +2067,16 @@ private lemma cycle_ell_one_left {n : ℕ} {cC cD : ℕ → ℕ}
     · -- n = 2: cD = {a:1, b:1}, ell cD = 1, maxDiff cD = a - b
       have hMD : maxDigit cD = a := by
         apply maxDigit_eq_of hCD.validOut
-        · have := hcD' a (by omega); split_ifs at this <;> omega
-        · intro k hk1 hk2; have := hcD' k hk2; split_ifs at this <;> omega
+        · have := hcD' a (by omega); rw [if_pos rfl] at this; omega
+        · intro k hk1 hk2; have := hcD' k hk2
+          simp only [Nat.sub_self, ite_self, zero_add] at this
+          rw [if_neg (by omega), if_neg (by omega)] at this; omega
       have hsD : minDigit cD = b := by
         apply minDigit_eq_of hCD.validOut
-        · have := hcD' b (by omega); split_ifs at this <;> omega
-        · intro k hk; have := hcD' k (by omega); split_ifs at this <;> omega
+        · have := hcD' b (by omega); rw [if_pos rfl] at this; omega
+        · intro k hk; have := hcD' k (by omega)
+          simp only [Nat.sub_self, ite_self, zero_add] at this
+          rw [if_neg (by omega), if_neg (by omega)] at this; omega
       have hellD : ell cD = 1 := by
         have := two_mul_ell_le hDC.validIn; have := hDC.ell_pos; omega
       have hmaxD := (maxDiff_eq_maxDigit_sub_minDigit hDC.validIn hDC.ell_pos).1
@@ -1871,15 +2087,22 @@ private lemma cycle_ell_one_left {n : ℕ} {cC cD : ℕ → ℕ}
         intro k hk
         have hck := hDC.count_eq k hk
         rw [hminD, hellD, hdmD k, hdmD (9 - k), hmaxD] at hck
-        split_ifs at hck ⊢ <;> omega
+        have h9d : (if k = 9 - (a - b) then 1 else 0) = (if 9 - k = a - b then 1 else 0) := by
+          by_cases h : k = 9 - (a - b)
+          · rw [if_pos h, if_pos (by omega)]
+          · rw [if_neg h, if_neg (by omega)]
+        rw [h9d, mul_one, Nat.sub_self, ite_self] at hck
+        omega
       have hMC : maxDigit cC = max (10 - (a - b)) (a - b - 1) := by
         apply maxDigit_eq_of hCD.validIn
         · have := hcC (max (10 - (a - b)) (a - b - 1)) (by omega); split_ifs at this <;> omega
-        · intro k hk1 hk2; have := hcC k hk2; split_ifs at this <;> omega
+        · intro k hk1 hk2; have := hcC k hk2
+          rw [if_neg (by omega), if_neg (by omega)] at this; omega
       have hsC : minDigit cC = min (10 - (a - b)) (a - b - 1) := by
         apply minDigit_eq_of hCD.validIn
         · have := hcC (min (10 - (a - b)) (a - b - 1)) (by omega); split_ifs at this <;> omega
-        · intro k hk; have := hcC k (by omega); split_ifs at this <;> omega
+        · intro k hk; have := hcC k (by omega)
+          rw [if_neg (by omega), if_neg (by omega)] at this; omega
       have hmaxC := (maxDiff_eq_maxDigit_sub_minDigit hCD.validIn hCD.ell_pos).1
       rw [hMC, hsC] at hmaxC
       omega
@@ -1888,12 +2111,13 @@ private lemma cycle_ell_one_left {n : ℕ} {cC cD : ℕ → ℕ}
         have := two_mul_ell_le hDC.validIn; have := hDC.ell_pos; omega
       have hMD : maxDigit cD = 9 := by
         apply maxDigit_eq_of hCD.validOut
-        · have := hcD' 9 (by omega); split_ifs at this <;> omega
+        · have := hcD' 9 (by omega); rw [if_pos rfl] at this; omega
         · intro k hk1 hk2; omega
       have hsD : minDigit cD = b := by
         apply minDigit_eq_of hCD.validOut
-        · have := hcD' b (by omega); split_ifs at this <;> omega
-        · intro k hk; have := hcD' k (by omega); split_ifs at this <;> omega
+        · have := hcD' b (by omega); rw [if_pos rfl] at this; omega
+        · intro k hk; have := hcD' k (by omega)
+          rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)] at this; omega
       have hmaxD := (maxDiff_eq_maxDigit_sub_minDigit hDC.validIn hDC.ell_pos).1
       rw [hMD, hsD] at hmaxD
       obtain ⟨hminD, hdmD⟩ := ell_one_diffMult_eq hellD
@@ -1902,21 +2126,27 @@ private lemma cycle_ell_one_left {n : ℕ} {cC cD : ℕ → ℕ}
         intro k hk
         have hck := hDC.count_eq k hk
         rw [hminD, hellD, hdmD k, hdmD (9 - k), show maxDiff cD = a by omega] at hck
-        split_ifs at hck ⊢ <;> omega
+        have h9a : (if k = 9 - a then 1 else 0) = (if 9 - k = a then 1 else 0) := by
+          by_cases h : k = 9 - a
+          · rw [if_pos h, if_pos (by omega)]
+          · rw [if_neg h, if_neg (by omega)]
+        rw [h9a, show 3 - 2 * 1 = 1 from rfl] at hck
+        omega
       have hMC : maxDigit cC = 9 := by
         apply maxDigit_eq_of hCD.validIn
-        · have := hcC 9 (by omega); split_ifs at this <;> omega
+        · have := hcC 9 (by omega); rw [if_pos rfl] at this; omega
         · intro k hk1 hk2; omega
       have hsC : minDigit cC = min (10 - a) (a - 1) := by
         apply minDigit_eq_of hCD.validIn
         · have := hcC (min (10 - a) (a - 1)) (by omega); split_ifs at this <;> omega
-        · intro k hk; have := hcC k (by omega); split_ifs at this <;> omega
+        · intro k hk; have := hcC k (by omega)
+          rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)] at this; omega
       have hmaxC := (maxDiff_eq_maxDigit_sub_minDigit hCD.validIn hCD.ell_pos).1
       rw [hMC, hsC] at hmaxC
       by_cases ha5 : a = 5
       · exfalso; apply hne
         rw [ValidCount.eq_iff hCD.validIn hCD.validOut]
-        intro k hk; rw [hcC k hk, hcD' k hk]; split_ifs <;> omega
+        intro k hk; rw [hcC k hk, hcD' k hk, ha5, show b = 4 by omega]
       · omega
 
 theorem cycle_ell_one_is_fam1 {n : ℕ} {cC cD : ℕ → ℕ}
@@ -1972,54 +2202,59 @@ private lemma cycle_ell_not_lt_A1 {n : ℕ} {cC cD : ℕ → ℕ}
     unfold pairCount; rw [TE_five, TS_five, BS_four, BE_four]
     clear hCD hDC hd_lt5 hd_gt5 hp0; omega
   have hdD1 : diffMult cD 1 = pairCount cD 5 4 := by
-    rw [diffMult_one, hp0 1 0 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 2 1 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 3 2 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 4 3 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 6 5 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 7 6 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 8 7 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 9 8 (by omega) (by omega) (by omega) (by omega) (by omega)]
+    rw [diffMult_one, hp0 1 0 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 2 1 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 3 2 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 4 3 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 6 5 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 7 6 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 8 7 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 9 8 (by decide) (by decide) (by decide) (by decide) (by decide)]
     simp
   have hdD4 : diffMult cD 4 = pairCount cD 9 5 := by
-    rw [diffMult_four, hp0 4 0 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 5 1 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 6 2 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 7 3 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 8 4 (by omega) (by omega) (by omega) (by omega) (by omega)]
+    rw [diffMult_four, hp0 4 0 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 5 1 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 6 2 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 7 3 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 8 4 (by decide) (by decide) (by decide) (by decide) (by decide)]
     simp
   have hdD5 : diffMult cD 5 = pairCount cD 9 4 := by
-    rw [diffMult_five, hp0 5 0 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 6 1 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 7 2 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 8 3 (by omega) (by omega) (by omega) (by omega) (by omega)]
+    rw [diffMult_five, hp0 5 0 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 6 1 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 7 2 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 8 3 (by decide) (by decide) (by decide) (by decide) (by decide)]
     simp
   have hdD2 : diffMult cD 2 = 0 := by
-    rw [diffMult_two, hp0 2 0 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 3 1 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 4 2 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 5 3 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 6 4 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 7 5 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 8 6 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 9 7 (by omega) (by omega) (by omega) (by omega) (by omega)]
+    rw [diffMult_two, hp0 2 0 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 3 1 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 4 2 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 5 3 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 6 4 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 7 5 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 8 6 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 9 7 (by decide) (by decide) (by decide) (by decide) (by decide)]
   have hdD3 : diffMult cD 3 = 0 := by
-    rw [diffMult_three, hp0 3 0 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 4 1 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 5 2 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 6 3 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 7 4 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 8 5 (by omega) (by omega) (by omega) (by omega) (by omega),
-      hp0 9 6 (by omega) (by omega) (by omega) (by omega) (by omega)]
+    rw [diffMult_three, hp0 3 0 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 4 1 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 5 2 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 6 3 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 7 4 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 8 5 (by decide) (by decide) (by decide) (by decide) (by decide),
+      hp0 9 6 (by decide) (by decide) (by decide) (by decide) (by decide)]
   have hdD6 : diffMult cD 6 = 0 := diffMult_eq_zero_of_gt_maxDiff (by omega)
   have hdD7 : diffMult cD 7 = 0 := diffMult_eq_zero_of_gt_maxDiff (by omega)
   have hdD8 : diffMult cD 8 = 0 := diffMult_eq_zero_of_gt_maxDiff (by omega)
   have hdD9 : diffMult cD 9 = 0 := diffMult_eq_zero_of_gt_maxDiff (by omega)
   have heD := ell_expand cD
+  rw [hdD1, hdD2, hdD3, hdD4, hdD5, hdD6, hdD7, hdD8, hdD9, hp94, hp95, hp54] at heD
   have hqC_eq : n - 2 * ell cC = ell cC + 1 := by
-    clear hCD hDC hd_lt5 hd_gt5 hp0; omega
+    clear hCD hDC hd_lt5 hd_gt5 hp0 hp94 hp95 hp54 hdD1 hdD4 hdD5; omega
+  have hdD1_0 : diffMult cD 1 = 0 := by rw [hdD1, hp54, hqC_eq]; omega
+  have hdD4_1 : diffMult cD 4 = 1 := by rw [hdD4, hp95, hqC_eq]; omega
+  have hdD5_l : diffMult cD 5 = ell cC := by rw [hdD5, hp94, hqC_eq]; omega
+  clear hp94 hp95 hp54 hdD1 hdD4 hdD5 heD
   have hminD4 : minDiff cD = 4 := by
-    apply minDiff_eq_of_pos_of_lt_zero (by omega) (by omega) (by clear hCD hDC hd_lt5 hd_gt5 hp0; omega)
+    apply minDiff_eq_of_pos_of_lt_zero (by decide) (by decide) (by omega)
     intro r hr1 hr4; clear hCD hDC hd_lt5 hd_gt5 hp0; interval_cases r <;> omega
   have hcC9 : 0 < cC 9 := by
     have h9 := hDC.count_eq 9 (by omega)
@@ -2549,7 +2784,8 @@ private lemma count_nine_sD1 {n : ℕ} {cC cD : ℕ → ℕ}
     have hdmC8 : diffMult cC 8 = 0 := diffMult_eq_zero_of_gt_maxDiff (by omega)
     have hdmC1 : diffMult cC 1 = 0 := diffMult_eq_zero_of_lt_minDiff (by omega) (by omega)
     have hcD8_pos : 0 < cD 8 := by rw [← hMD8]; exact hMD_b.2.1
-    split_ifs at hcD8 <;> omega
+    rw [if_neg (by omega : 8 ≠ 9 - maxDiff cC), if_neg (by omega : 8 ≠ 10 - maxDiff cC)] at hcD8
+    omega
   have hd1D6 : maxDiff cD = 6 := by omega
   have hcC8 : cC 8 = 0 := by
     have h8 := hDC.count_eq 8 (by omega)
@@ -2557,7 +2793,8 @@ private lemma count_nine_sD1 {n : ℕ} {cC cD : ℕ → ℕ}
     simp only [Nat.reduceSub, Nat.reduceEqDiff, ite_false, add_zero] at h8
     have := diffMult_eq_zero_of_gt_maxDiff (c := cD) (d := 8) (by omega)
     have := diffMult_eq_zero_of_lt_minDiff (c := cD) (d := 1) (by omega) (by omega)
-    split_ifs at h8 <;> omega
+    rw [if_neg (by omega : 8 ≠ minDiff cD), if_neg (by omega : 8 ≠ minDiff cD - 1)] at h8
+    omega
   have hMC_le7 : maxDigit cC ≤ 7 := by
     by_contra hgt; have h8 : maxDigit cC = 8 := by omega
     have hpos := hMC_b.2.1; rw [h8] at hpos; omega
@@ -2568,7 +2805,10 @@ private lemma count_nine_sD1 {n : ℕ} {cC cD : ℕ → ℕ}
     simp only [Nat.reduceSub, Nat.reduceEqDiff, ite_false, add_zero] at h8
     have := diffMult_eq_zero_of_gt_maxDiff (c := cC) (d := 8) (by omega)
     have := diffMult_eq_zero_of_lt_minDiff (c := cC) (d := 1) (by omega) (by omega)
-    split_ifs at h8 <;> omega
+    rw [if_neg (by omega : 8 ≠ 9 - maxDiff cC)] at h8
+    by_cases h10 : 8 = 10 - maxDiff cC
+    · rw [if_pos h10] at h8; omega
+    · omega
   have hcD0 : cD 0 = 0 := hsD_b.2.2 0 (by omega)
   have hcD1 : cD 1 = 1 := by
     have h1' := hCD.count_eq 1 (by omega)
@@ -2576,7 +2816,8 @@ private lemma count_nine_sD1 {n : ℕ} {cC cD : ℕ → ℕ}
     simp only [Nat.reduceSub, Nat.reduceEqDiff, ite_true, ite_false, add_zero] at h1'
     have := diffMult_eq_zero_of_lt_minDiff (c := cC) (d := 1) (by omega) (by omega)
     have := diffMult_eq_zero_of_gt_maxDiff (c := cC) (d := 8) (by omega)
-    split_ifs at h1' <;> omega
+    rw [if_neg (by omega : 1 ≠ 9 - maxDiff cC), if_neg (by omega : 1 ≠ 10 - maxDiff cC)] at h1'
+    omega
   have hMC7_imp : maxDigit cC = 7 → minDigit cC = 1 ∧ minDiff cD = 2 := by
     intro hMC7
     have hcC7_pos : 0 < cC 7 := by rw [← hMC7]; exact hMC_b.2.1
@@ -2584,7 +2825,8 @@ private lemma count_nine_sD1 {n : ℕ} {cC cD : ℕ → ℕ}
     rw [hd1D6] at hcC7
     simp only [Nat.reduceSub, Nat.reduceEqDiff, ite_false, add_zero] at hcC7
     have := diffMult_eq_zero_of_gt_maxDiff (c := cD) (d := 7) (by omega)
-    have hdmD2_pos : 0 < diffMult cD 2 := by split_ifs at hcC7 <;> omega
+    rw [if_neg (by omega : 7 ≠ minDiff cD), if_neg (by omega : 7 ≠ minDiff cD - 1)] at hcC7
+    have hdmD2_pos : 0 < diffMult cD 2 := by omega
     have hLD_le2 : minDiff cD ≤ 2 := by
       by_contra hgt; have := diffMult_eq_zero_of_lt_minDiff (c := cD) (d := 2) (by omega) (by omega); omega
     omega
@@ -2602,7 +2844,9 @@ private lemma count_nine_sD1 {n : ℕ} {cC cD : ℕ → ℕ}
     have hcC7_0 : cC 7 = 0 := hMC_b.2.2 7 (by omega) (by omega)
     omega
   have hB4D : BE cD 4 = ell cD := by
-    have := hCD.B4_eq; rw [hLC2] at this; split_ifs at this <;> omega
+    have := hCD.B4_eq; rw [hLC2] at this
+    clear hCD hDC hne hMC_b hMD_b hsD_b hdich hMC7_imp
+    split_ifs at this <;> omega
   by_cases hM3 : maxDiff cC = 3
   · -- Case (iii): MC = 6, sC = 3, d1C = 3, dLC = 2, d1D = 6, dLD ∈ {4, 5, 6}
     have hsC3 : minDigit cC = 3 := by omega
@@ -3081,20 +3325,22 @@ private lemma symm_diffMult_formulas {n q : ℕ} {c : ℕ → ℕ}
     have hBS5 : BS c 5 = ell c := by rw [BS_five]; omega
     exact hBS5 ▸ BS_mono hv5
   refine ⟨hell_eq, diffMult_nine c, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [diffMult_eight, hup 8 0 (by omega), zero_add]
-  · rw [diffMult_seven, hup 7 0 (by omega), zero_add]
-  · rw [diffMult_six, hup 6 0 (by omega), hup 7 1 (by omega)]; omega
-  · rw [diffMult_five, hup 5 0 (by omega), hup 6 1 (by omega)]; omega
-  · rw [diffMult_four, hup 4 0 (by omega), hup 5 1 (by omega), hup 6 2 (by omega),
-        hge5 9 5 (by omega) (by omega) (by omega)]; omega
-  · rw [diffMult_three, hup 3 0 (by omega), hup 4 1 (by omega), hup 5 2 (by omega),
-        hge5 8 5 (by omega) (by omega) (by omega), hge5 9 6 (by omega) (by omega) (by omega)]; omega
-  · rw [diffMult_two, hup 2 0 (by omega), hup 3 1 (by omega), hup 4 2 (by omega), hup 5 3 (by omega),
-        hge5 7 5 (by omega) (by omega) (by omega), hge5 8 6 (by omega) (by omega) (by omega),
-        hge5 9 7 (by omega) (by omega) (by omega)]; omega
-  · rw [diffMult_one, hup 1 0 (by omega), hup 2 1 (by omega), hup 3 2 (by omega), hup 4 3 (by omega),
-        hge5 6 5 (by omega) (by omega) (by omega), hge5 7 6 (by omega) (by omega) (by omega),
-        hge5 8 7 (by omega) (by omega) (by omega), hge5 9 8 (by omega) (by omega) (by omega)]; omega
+  · rw [diffMult_eight, hup 8 0 (by decide), zero_add]
+  · rw [diffMult_seven, hup 7 0 (by decide), zero_add]
+  · rw [diffMult_six, hup 6 0 (by decide), hup 7 1 (by decide)]; simp only [zero_add, add_zero]
+  · rw [diffMult_five, hup 5 0 (by decide), hup 6 1 (by decide)]; simp only [zero_add, add_zero]
+  · rw [diffMult_four, hup 4 0 (by decide), hup 5 1 (by decide), hup 6 2 (by decide),
+        hge5 9 5 (by decide) (by decide) (by decide)]; simp only [zero_add, add_zero]
+  · rw [diffMult_three, hup 3 0 (by decide), hup 4 1 (by decide), hup 5 2 (by decide),
+        hge5 8 5 (by decide) (by decide) (by decide), hge5 9 6 (by decide) (by decide) (by decide)]
+    simp only [zero_add, add_zero]
+  · rw [diffMult_two, hup 2 0 (by decide), hup 3 1 (by decide), hup 4 2 (by decide), hup 5 3 (by decide),
+        hge5 7 5 (by decide) (by decide) (by decide), hge5 8 6 (by decide) (by decide) (by decide),
+        hge5 9 7 (by decide) (by decide) (by decide)]; simp only [zero_add, add_zero]
+  · rw [diffMult_one, hup 1 0 (by decide), hup 2 1 (by decide), hup 3 2 (by decide), hup 4 3 (by decide),
+        hge5 6 5 (by decide) (by decide) (by decide), hge5 7 6 (by decide) (by decide) (by decide),
+        hge5 8 7 (by decide) (by decide) (by decide), hge5 9 8 (by decide) (by decide) (by decide)]
+    simp only [zero_add, add_zero]
 
 private lemma symm_b1_arith (a0 a1 a2 a3 a4 q : ℕ) :
     (min (a0 + q + a1 + a2 + a3 + a4) (a0 + a1 + a2 + a3 + a4) -
@@ -3107,14 +3353,26 @@ private lemma symm_b2_arith (a0 a1 a2 a3 a4 q : ℕ) :
     ((min (a0 + q + a1) (a0 + a1) - max (a0 + q) a0) +
       (min (a0 + q) (a0 + a1 + a2) - max 0 (a0 + a1))) =
     (min (a1 + a2 + a3 + q) (a1 + a2 + a3 + a4) - max (a1 + a2 + q) (a1 + a2 + a3)) +
-      (min (q + a1) a1 - q) + (min q (a1 + a2) - a1) := by omega
+      (min (q + a1) a1 - q) + (min q (a1 + a2) - a1) := by
+  have h1 : min (a0 + q + a1 + a2 + a3) (a0 + a1 + a2 + a3 + a4) -
+      max (a0 + q + a1 + a2) (a0 + a1 + a2 + a3) =
+      min (a1 + a2 + a3 + q) (a1 + a2 + a3 + a4) - max (a1 + a2 + q) (a1 + a2 + a3) := by omega
+  have h2 : min (a0 + q + a1) (a0 + a1) - max (a0 + q) a0 = min (q + a1) a1 - q := by omega
+  have h3 : min (a0 + q) (a0 + a1 + a2) - max 0 (a0 + a1) = min q (a1 + a2) - a1 := by omega
+  rw [h1, h2, h3, ← add_assoc]
 
 private lemma symm_b4_arith (a0 a1 a2 a3 a4 q : ℕ) :
     (min (a0 + q + a1) (a0 + a1 + a2 + a3 + a4) - max 0 (a0 + a1 + a2 + a3)) +
     (min (a0 + q + a1 + a2) (a0 + a1 + a2 + a3) - max (a0 + q) (a0 + a1 + a2)) +
     (min (a0 + q + a1 + a2) (a0 + a1 + a2) - max (a0 + q + a1) (a0 + a1)) =
     (min (q + a1) (a1 + a2 + a3 + a4) - (a1 + a2 + a3)) +
-      (min (q + a1 + a2) (a1 + a2 + a3) - max q (a1 + a2)) + (a2 - q) := by omega
+      (min (q + a1 + a2) (a1 + a2 + a3) - max q (a1 + a2)) + (a2 - q) := by
+  have h1 : min (a0 + q + a1) (a0 + a1 + a2 + a3 + a4) - max 0 (a0 + a1 + a2 + a3) =
+      min (q + a1) (a1 + a2 + a3 + a4) - (a1 + a2 + a3) := by omega
+  have h2 : min (a0 + q + a1 + a2) (a0 + a1 + a2 + a3) - max (a0 + q) (a0 + a1 + a2) =
+      min (q + a1 + a2) (a1 + a2 + a3) - max q (a1 + a2) := by omega
+  have h3 : min (a0 + q + a1 + a2) (a0 + a1 + a2) - max (a0 + q + a1) (a0 + a1) = a2 - q := by omega
+  rw [h1, h2, h3]
 
 /-- Compressed formulas for `b1, b2, b4` in a symmetric step (`c 0 = a0`, `c 9 = a0 + q`, etc.). -/
 private lemma symm_step_b1_b4 {n q : ℕ} {cIn cOut : ℕ → ℕ}
@@ -3256,16 +3514,19 @@ theorem cycle_same_minDigit_is_fam3 {n : ℕ} {cC cD : ℕ → ℕ}
   have hbC := maxDiff_bounds hCD.ell_pos
   have hs_le4 : s ≤ 4 := by omega
   -- Exact cancellation of boundary terms (α = 0)
+  have h1s : 9 - (9 - s) = s := by omega
+  have h2s : 10 - (9 - s) = s + 1 := by omega
+  have h3s : s + 1 - 1 = s := by omega
   have hcD_eq : ∀ k < 10, cD k = diffMult cC k + diffMult cC (9 - k) + (if k = 9 then q else 0) := by
     intro k hk
     have hck := hCD.count_eq k hk
-    rw [hmaxC, hsame.2.1] at hck
-    split_ifs at hck ⊢ <;> omega
+    rw [hmaxC, hsame.2.1, h1s, h2s, h3s, show n - 2 * ell cC = q from rfl] at hck
+    omega
   have hcC_eq : ∀ k < 10, cC k = diffMult cD k + diffMult cD (9 - k) + (if k = 9 then q else 0) := by
     intro k hk
     have hck := hDC.count_eq k hk
-    rw [hmaxD, hsame.2.2, ← hell] at hck
-    split_ifs at hck ⊢ <;> omega
+    rw [hmaxD, hsame.2.2, ← hell, h1s, h2s, h3s, show n - 2 * ell cC = q from rfl] at hck
+    omega
   -- 9-complement symmetry for both cC and cD
   have hsymC : cC 9 = cC 0 + q ∧ cC 8 = cC 1 ∧ cC 7 = cC 2 ∧ cC 6 = cC 3 ∧ cC 5 = cC 4 := by
     have h0 := hcC_eq 0 (by omega); have h9 := hcC_eq 9 (by omega)
@@ -3347,6 +3608,7 @@ theorem cycle_same_minDigit_is_fam3 {n : ℕ} {cC cD : ℕ → ℕ}
         c 0 = 0 → c 9 = q → c 8 = c 1 → c 7 = c 2 → c 6 = c 3 → c 5 = c 4 →
         c 4 = q ∧ 1 ≤ c 3 := by
       intro c hvc hel hL2 hc0 hc9 hc8 hc7 hc6 hc5
+      clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hsymC hsymD hsumC hsumD hne_lower hsame hMC9 hMD9 hmaxC hmaxD hbC hcC0 hcD0 ha1_pos ha1_eq
       have hdm1 : diffMult c 1 = 0 := diffMult_eq_zero_of_lt_minDiff (by omega) (by omega)
       have hdm2 : 0 < diffMult c 2 := by rw [← hL2]; exact (maxDiff_bounds (by omega)).2.2.2.1
       obtain ⟨hsum, _, _, _, _, _, _, _, hd2, hd1⟩ :=
@@ -3354,7 +3616,7 @@ theorem cycle_same_minDigit_is_fam3 {n : ℕ} {cC cD : ℕ → ℕ}
       have hc4_le : c 4 ≤ q := by
         rw [hd1] at hdm1; unfold pairCount at hdm1
         rw [TE_five, TS_five, BE_four, BS_four] at hdm1
-        clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hvc; omega
+        clear hvc; omega
       have hc4_pos : 1 ≤ c 4 := by
         by_contra h0
         have := pairCount_eq_zero_of_right_zero (c := c) (u := 6) (by omega : c 4 = 0)
@@ -3365,18 +3627,18 @@ theorem cycle_same_minDigit_is_fam3 {n : ℕ} {cC cD : ℕ → ℕ}
           by_contra hne5
           rcases lt_or_gt_of_ne hne5 with hlt5 | hgt5
           · have h1 : TE c 5 ≤ TS c m := TE_anti (c := c) (by omega : m + 1 ≤ 5)
-            have h2' : TE c 5 = ell c + q := by rw [TE_five]; clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hvc; omega
+            have h2' : TE c 5 = ell c + q := by rw [TE_five]; clear hvc; omega
             omega
           · have h1 := BS_mono (c := c) (by omega : 6 ≤ m)
-            have h2' : BE c 5 = ell c + c 4 := by rw [BE_five]; clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hvc; omega
+            have h2' : BE c 5 = ell c + c 4 := by rw [BE_five]; clear hvc; omega
             change BE c 5 ≤ BS c m at h1; omega
         subst hm5
-        rw [TS_five] at hTSm; clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hvc; omega
+        rw [TS_five] at hTSm; clear hvc; omega
       have hc4_eq : c 4 = q := by omega
       have hc3_pos : 1 ≤ c 3 := by
         rw [hd2] at hdm2; unfold pairCount at hdm2
         rw [TE_six, TS_six, BE_four, BS_four] at hdm2
-        clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hvc; omega
+        clear hvc; omega
       exact ⟨hc4_eq, hc3_pos⟩
     obtain ⟨ha4_eq, ha3_pos⟩ := hforce hCD.validIn rfl hsame.2.1 hcC0 (by omega)
       hsymC.2.1 hsymC.2.2.1 hsymC.2.2.2.1 hsymC.2.2.2.2
@@ -3402,6 +3664,7 @@ theorem cycle_same_minDigit_is_fam3 {n : ℕ} {cC cD : ℕ → ℕ}
         (cIn 2 ≤ q ∧ q ≤ cIn 3 ∧ cOut 2 = 2 * q - cIn 1) ∨
         (q < cIn 2 ∧ cIn 2 + cIn 3 = 2 * q ∧ cOut 2 = q - cIn 1 + cIn 3) := by
       intro cIn cOut hvcIn helIn h0 h9 h8 h7 h6 h5 h4 h1pos h1le h3pos h3out hb4_q hb2_f hb4_f hb3_f
+      clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hforce hC_step hD_step hsymC hsymD hsumC hsumD hne_lower hsame hMC9 hMD9 hmaxC hmaxD hbC hcC0 hcD0 ha1_pos ha1_eq ha4_eq ha3_pos hb4_eq hb3_pos ha1_le_q
       rw [hb4_q] at hb4_f
       by_cases h2le : cIn 2 ≤ q
       · left
@@ -3413,12 +3676,12 @@ theorem cycle_same_minDigit_is_fam3 {n : ℕ} {cC cD : ℕ → ℕ}
             symm_diffMult_formulas (q := q) hvcIn (by omega) (by omega) h8 h7 h6 (by omega)
           rw [hb3_f, hd3, hd6] at h3out
           have h1' : pairCount cIn 6 3 = 0 := pairCount_eq_zero_of_le_bot
-            (by rw [BE_three, TS_six]; clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hforce hC_step hD_step hvcIn; omega)
+            (by rw [BE_three, TS_six]; clear hvcIn hb2_f hb4_f; omega)
           have h2' : pairCount cIn 7 4 = 0 := pairCount_eq_zero_of_left_zero (by omega) (by omega)
           have h3' : pairCount cIn 8 2 = 0 := pairCount_eq_zero_of_right_zero (by omega)
           have h4' : pairCount cIn 9 3 = 0 := pairCount_eq_zero_of_le_top
-            (by rw [TE_nine, BS_three]; clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hforce hC_step hD_step hvcIn; omega)
-          omega
+            (by rw [TE_nine, BS_three]; clear hvcIn hb2_f hb4_f; omega)
+          clear hvcIn hb2_f hb4_f; omega
         exact ⟨h2le, h3ge, har.2.2 h3ge⟩
       · right
         have h2gt : q < cIn 2 := by omega
@@ -3426,12 +3689,31 @@ theorem cycle_same_minDigit_is_fam3 {n : ℕ} {cC cD : ℕ → ℕ}
         exact ⟨h2gt, har.1, har.2⟩
     have hbrC := hbranch hCD.validIn rfl hcC0 (by omega) hsymC.2.1 hsymC.2.2.1 hsymC.2.2.2.1
       (by omega) ha4_eq ha1_pos ha1_le_q ha3_pos hb3_pos hb4_eq
-      (by simpa [ha4_eq] using hC_step.2.1) (by simpa [ha4_eq] using hC_step.2.2)
+      (by rw [ha4_eq] at hC_step; exact hC_step.2.1) (by rw [ha4_eq] at hC_step; exact hC_step.2.2)
       (by simpa using hcD_eq 3 (by omega))
     have hbrD := hbranch hDC.validIn hell.symm hcD0 (by omega) hsymD.2.1 hsymD.2.2.1 hsymD.2.2.2.1
       (by omega) hb4_eq (by omega) (by omega) hb3_pos ha3_pos ha4_eq
-      (by simpa [hb4_eq] using hD_step.2.1) (by simpa [hb4_eq] using hD_step.2.2)
+      (by rw [hb4_eq] at hD_step; exact hD_step.2.1) (by rw [hb4_eq] at hD_step; exact hD_step.2.2)
       (by simpa using hcC_eq 3 (by omega))
+    clear hC_step hD_step hforce hbranch hcD_eq hcC_eq hdich hsC_b hsD_b
+    have eq_fam3 : ∀ {c : ℕ → ℕ} {a b : ℕ}, ValidCount n c →
+        c 0 = 0 → c 1 = q - a - b → c 2 = q + b → c 3 = q - b → c 4 = q →
+        c 5 = q → c 6 = q - b → c 7 = q + b → c 8 = q - a - b → c 9 = q →
+        c = fam3CountVec q a b := by
+      intro c a b hvc h0 h1 h2 h3 h4 h5 h6 h7 h8 h9
+      funext k
+      match k with
+      | 0 => exact h0
+      | 1 => exact h1
+      | 2 => exact h2
+      | 3 => exact h3
+      | 4 => exact h4
+      | 5 => exact h5
+      | 6 => exact h6
+      | 7 => exact h7
+      | 8 => exact h8
+      | 9 => exact h9
+      | k + 10 => rw [hvc.zero_above (k + 10) (by omega), fam3CountVec_zero_above q a b (by omega)]
     have mk_fam3 : ∀ (u v : ℕ), u < v → u + v < q →
         ((cC 1 = q - u - v ∧ cC 2 = q + v ∧ cC 3 = q - v ∧
           cD 1 = q - u - v ∧ cD 2 = q + u ∧ cD 3 = q - u) ∨
@@ -3441,33 +3723,19 @@ theorem cycle_same_minDigit_is_fam3 {n : ℕ} {cC cD : ℕ → ℕ}
       intro u v huv huvq hspec
       right; right
       refine ⟨u, v, q, huv, huvq, ?_, ?_⟩
-      · clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hforce hC_step hD_step hbranch hbrC hbrD; omega
-      · rcases hspec with ⟨h1, h2', h3, h4, h5, h6⟩ | ⟨h1, h2', h3, h4, h5, h6⟩
+      · clear hCD hDC hbrC hbrD eq_fam3; omega
+      · have hcomm : q - u - v = q - v - u := by omega
+        have hvcC := hCD.validIn
+        have hvcD := hCD.validOut
+        clear hCD hDC hbrC hbrD hne_lower hsame hMC9 hMD9 hmaxC hmaxD hbC hsumC hsumD hq_eq hqD_eq
+        rcases hspec with ⟨h1, h2', h3, h4, h5, h6⟩ | ⟨h1, h2', h3, h4, h5, h6⟩
         · left
-          refine ⟨?_, ?_⟩
-          · funext k
-            by_cases hk : k < 10
-            · clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hforce hC_step hD_step hbranch hbrC hbrD
-              interval_cases k <;> simp [fam3CountVec] <;> omega
-            · rw [hCD.validIn.zero_above k (by omega), fam3CountVec_zero_above q u v (by omega)]
-          · funext k
-            by_cases hk : k < 10
-            · clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hforce hC_step hD_step hbranch hbrC hbrD
-              interval_cases k <;> simp [fam3CountVec] <;> omega
-            · rw [hCD.validOut.zero_above k (by omega), fam3CountVec_zero_above q v u (by omega)]
+          refine ⟨eq_fam3 hvcC hcC0 h1 h2' h3 ha4_eq (by omega) (by omega) (by omega) (by omega) (by omega),
+                  eq_fam3 hvcD hcD0 (h4.trans hcomm) h5 h6 hb4_eq (by omega) (by omega) (by omega) (by omega) (by omega)⟩
         · right
-          refine ⟨?_, ?_⟩
-          · funext k
-            by_cases hk : k < 10
-            · clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hforce hC_step hD_step hbranch hbrC hbrD
-              interval_cases k <;> simp [fam3CountVec] <;> omega
-            · rw [hCD.validIn.zero_above k (by omega), fam3CountVec_zero_above q v u (by omega)]
-          · funext k
-            by_cases hk : k < 10
-            · clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hforce hC_step hD_step hbranch hbrC hbrD
-              interval_cases k <;> simp [fam3CountVec] <;> omega
-            · rw [hCD.validOut.zero_above k (by omega), fam3CountVec_zero_above q u v (by omega)]
-    clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hforce hC_step hD_step hbranch
+          refine ⟨eq_fam3 hvcC hcC0 (h1.trans hcomm) h2' h3 ha4_eq (by omega) (by omega) (by omega) (by omega) (by omega),
+                  eq_fam3 hvcD hcD0 h4 h5 h6 hb4_eq (by omega) (by omega) (by omega) (by omega) (by omega)⟩
+    clear hCD hDC eq_fam3 hsymC hsymD hsame hMC9 hMD9 hmaxC hmaxD hbC
     rcases hbrC with ⟨hC2le, hC3ge, hD2eq⟩ | ⟨hC2gt, hC23, hD2eq⟩
     · rcases hbrD with ⟨hD2le, hD3ge, hC2eq⟩ | ⟨hD2gt, hD23, hC2eq⟩
       · exfalso; apply hne_lower; omega
@@ -3490,32 +3758,35 @@ theorem cycle_same_minDigit_is_fam3 {n : ℕ} {cC cD : ℕ → ℕ}
         c 0 = 0 → c 1 = 0 → c 9 = q → c 8 = 0 → c 7 = c 2 → c 6 = c 3 → c 5 = c 4 →
         1 ≤ c 4 → c 3 = 0 ∧ c 4 = q := by
       intro c hvc hel hL3 h0 h1 h9 h8 h7 h6 h5 h4pos
+      clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hsymC hsymD hsumC hsumD hne_lower hsame hMC9 hMD9 hmaxC hmaxD hbC hcC0 hcC1 hcD0 hcD1
       have hdm1 : diffMult c 1 = 0 := diffMult_eq_zero_of_lt_minDiff (by omega) (by omega)
-      have hdm2 : diffMult c 2 = 0 := diffMult_eq_zero_of_lt_minDiff (by omega) (by omega)
+      have hdm2 : 0 < diffMult c 2 → False := fun hp => by
+        have := diffMult_eq_zero_of_lt_minDiff (c := c) (d := 2) (by omega) (by omega); omega
+      have hdm2' : diffMult c 2 = 0 := diffMult_eq_zero_of_lt_minDiff (by omega) (by omega)
       obtain ⟨hsum, _, _, _, _, _, _, _, hd2, hd1⟩ :=
         symm_diffMult_formulas (q := q) hvc (by omega) (by omega) (by omega) h7 h6 h5
       have hc4_le : c 4 ≤ q := by
         rw [hd1] at hdm1; unfold pairCount at hdm1
         rw [TE_five, TS_five, BE_four, BS_four] at hdm1
-        clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hvc; omega
+        clear hvc; omega
       have hq_le : q ≤ c 4 := by
         obtain ⟨m, hm10, hTSm, hBSm⟩ := exists_midDigit hvc (by omega)
         have hm5 : m = 5 := by
           by_contra hne5
           rcases lt_or_gt_of_ne hne5 with hlt5 | hgt5
           · have h1' : TE c 5 ≤ TS c m := TE_anti (c := c) (by omega : m + 1 ≤ 5)
-            have h2' : TE c 5 = ell c + q := by rw [TE_five]; clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hvc; omega
+            have h2' : TE c 5 = ell c + q := by rw [TE_five]; clear hvc; omega
             omega
           · have h1' := BS_mono (c := c) (by omega : 6 ≤ m)
-            have h2' : BE c 5 = ell c + c 4 := by rw [BE_five]; clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hvc; omega
+            have h2' : BE c 5 = ell c + c 4 := by rw [BE_five]; clear hvc; omega
             change BE c 5 ≤ BS c m at h1'; omega
         subst hm5
-        rw [TS_five] at hTSm; clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hvc; omega
+        rw [TS_five] at hTSm; clear hvc; omega
       have hc4_eq : c 4 = q := by omega
       have hc3_0 : c 3 = 0 := by
-        rw [hd2] at hdm2; unfold pairCount at hdm2
-        rw [TE_six, TS_six, BE_four, BS_four] at hdm2
-        clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hvc; omega
+        rw [hd2] at hdm2'; unfold pairCount at hdm2'
+        rw [TE_six, TS_six, BE_four, BS_four] at hdm2'
+        clear hvc; omega
       exact ⟨hc3_0, hc4_eq⟩
     have hs2_asym : ∀ {c1 c2 : ℕ → ℕ}, ValidCount n c1 → ValidCount n c2 →
         ell c1 = ell cC → ell c2 = ell cC → minDiff c1 = 3 → minDiff c2 = 3 →
@@ -3526,31 +3797,34 @@ theorem cycle_same_minDigit_is_fam3 {n : ℕ} {cC cD : ℕ → ℕ}
       intro c1 c2 hvc1 hvc2 hel1 hel2 hL1 hL2 h10 h11 h19 h18 h17 h16 h15
         h20 h21 h29 h28 h27 h26 h25 h2eq h14 h24pos hb4
       obtain ⟨h23, h24⟩ := hs2_imp hvc2 hel2 hL2 h20 h21 h29 h28 h27 h26 h25 h24pos
+      clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hs2_imp hsymC hsymD hsumC hsumD hne_lower hsame hMC9 hMD9 hmaxC hmaxD hbC hcC0 hcC1 hcD0 hcD1
       obtain ⟨hsum2, _, _, _, _, hd5, hd4, _, _, _⟩ :=
         symm_diffMult_formulas (q := q) hvc2 (by omega) (by omega) (by omega) h27 h26 h25
       have hp72 : pairCount c2 7 2 = c2 2 - q := by
         unfold pairCount; rw [TE_seven, TS_seven, BS_two, BE_two]
-        clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hs2_imp hvc1 hvc2; omega
+        clear hvc1 hvc2; omega
       have hp94 : pairCount c2 9 4 = q - c2 2 := by
         unfold pairCount; rw [TE_nine, TS_nine, BS_four, BE_four]
-        clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hs2_imp hvc1 hvc2; omega
+        clear hvc1 hvc2; omega
       have hp73 : pairCount c2 7 3 = 0 := pairCount_eq_zero_of_right_zero h23
       have hp84 : pairCount c2 8 4 = 0 := pairCount_eq_zero_of_left_zero (by omega) h28
       have hp83 : pairCount c2 8 3 = 0 := pairCount_eq_zero_of_left_zero (by omega) h28
       have hc22_eq : c2 2 = q := by
-        clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hs2_imp hvc1 hvc2; omega
+        rw [hd4, hd5, hp72, hp94, hp73, hp84, hp83] at hb4
+        clear hvc1 hvc2; omega
       have hsum1 : c1 0 + c1 1 + c1 2 + c1 3 + c1 4 = ell c1 := by
-        have := hvc1.sum_expand; clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hs2_imp hvc1 hvc2; omega
+        have := hvc1.sum_expand; clear hvc1 hvc2; omega
       have hc13_eq : c1 3 = q := by
-        clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hs2_imp hvc1 hvc2; omega
+        clear hvc1 hvc2; omega
       obtain ⟨_, _, _, _, _, _, _, hd13, _, _⟩ :=
         symm_diffMult_formulas (q := q) hvc1 (by omega) (by omega) (by omega) h17 h16 h15
       have hp63 : pairCount c1 6 3 = 0 := by
         unfold pairCount; rw [TS_six, BE_three]
-        clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hs2_imp hvc1 hvc2; omega
+        clear hvc1 hvc2; omega
       have hp74 : pairCount c1 7 4 = 0 := pairCount_eq_zero_of_right_zero h14
       have hdm3_pos : 0 < diffMult c1 3 := by rw [← hL1]; exact (maxDiff_bounds (by omega)).2.2.2.1
-      clear hCD hDC hdich hcD_eq hcC_eq hsC_b hsD_b hs2_imp hvc1 hvc2; omega
+      rw [hd13, hp63, hp74] at hdm3_pos
+      clear hvc1 hvc2; omega
     exfalso
     by_cases hC4 : cC 4 = 0
     · by_cases hD4 : cD 4 = 0
@@ -3768,7 +4042,6 @@ private lemma stage3_s2 {n : ℕ} {cC cD : ℕ → ℕ}
   rw [ht9] at hTEt
   omega
 
-set_option maxHeartbeats 1600000 in
 private lemma stage3_s1_21a {L q : ℕ} {cC cD : ℕ → ℕ}
     (hqpos : 1 ≤ q)
     (hD0 : cD 0 = 0) (hD1 : cD 1 = 1) (hD3 : cD 3 = 1) (hD4 : cD 4 = q)
@@ -3784,75 +4057,85 @@ private lemma stage3_s1_21a {L q : ℕ} {cC cD : ℕ → ℕ}
     (hDC7 : cC 7 = diffMult cD 7) :
     False := by
   have hb2_eq : cD 2 = 2 * q - 2 := by
+    clear hL_D hC0 hC1 hC5 hC8 hC9 hCD4 hDC2 hDC3 hDC6 hDC7
     have h4D := (diffMult_expand cD).2.2.2.2.2.1
     have h5D := (diffMult_expand cD).2.2.2.2.1
     have hp40 : pairCount cD 4 0 = 0 := pairCount_eq_zero_of_right_zero hD0
     have hp51 : pairCount cD 5 1 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_5]; omega
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_5, hD0, hD1, hD6, hD7, hD8, hD9]; omega
     have hp62 : pairCount cD 6 2 = 0 := pairCount_eq_zero_of_left_zero (by omega) hD6
     have hp84 : pairCount cD 8 4 = 0 := pairCount_eq_zero_of_left_zero (by omega) hD8
     have hp95 : pairCount cD 9 5 = 0 := by
-      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_5]; omega
+      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_5, hD0, hD1, hD3, hD4, hD9]; omega
     have hp50 : pairCount cD 5 0 = 0 := pairCount_eq_zero_of_right_zero hD0
     have hp61 : pairCount cD 6 1 = 0 := pairCount_eq_zero_of_left_zero (by omega) hD6
     have hp83 : pairCount cD 8 3 = 0 := pairCount_eq_zero_of_left_zero (by omega) hD8
     have hp73 : pairCount cD 7 3 = (2 + cD 2) - max q (1 + cD 2) := by
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3]; omega
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3, hD0, hD1, hD3, hD7, hD8, hD9]; omega
     have hp72 : pairCount cD 7 2 = (1 + cD 2) - q := by
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_2]; omega
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_2, hD0, hD1, hD7, hD8, hD9]; omega
     have hp94 : pairCount cD 9 4 = q - (2 + cD 2) := by
-      rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_4]; omega
+      rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_4, hD0, hD1, hD3, hD4, hD9]; omega
+    rw [h4D, h5D, hp40, hp51, hp62, hp84, hp95, hp50, hp61, hp83, hp73, hp72, hp94] at hDC4
+    clear h4D h5D hp40 hp51 hp62 hp84 hp95 hp50 hp61 hp83 hp73 hp72 hp94 hD0 hD1 hD3 hD4 hD5 hD6 hD7 hD8 hD9
     omega
   have hC_vals : cC 7 = q - 1 ∧ cC 2 = q + 1 ∧ cC 6 = q ∧ cC 3 = q - 1 := by
+    clear hL_D hC0 hC1 hC4 hC5 hC8 hC9 hCD4 hDC4
     have h3D := (diffMult_expand cD).2.2.2.2.2.2.1
     have h6D := (diffMult_expand cD).2.2.2.1
     have h7D := (diffMult_expand cD).2.2.1
     have hp30 : pairCount cD 3 0 = 0 := pairCount_eq_zero_of_right_zero hD0
     have hp41 : pairCount cD 4 1 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_4]; omega
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_4, hD0, hD1, hD5, hD6, hD7, hD8, hD9]; omega
     have hp52 : pairCount cD 5 2 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_5]; omega
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_5, hD0, hD1, hD6, hD7, hD8, hD9]; omega
     have hp63 : pairCount cD 6 3 = 0 := pairCount_eq_zero_of_left_zero (by omega) hD6
     have hp85 : pairCount cD 8 5 = 0 := pairCount_eq_zero_of_left_zero (by omega) hD8
     have hp96 : pairCount cD 9 6 = 0 := by
-      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_6]; omega
+      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_6, hD0, hD1, hD3, hD4, hD5, hD9]; omega
     have hp74 : pairCount cD 7 4 = q := by
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_4]; omega
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_4, hD0, hD1, hD3, hD4, hD7, hD8, hD9]; omega
     have hp60 : pairCount cD 6 0 = 0 := pairCount_eq_zero_of_right_zero hD0
     have hp71 : pairCount cD 7 1 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_7]; omega
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_7, hD0, hD1, hD8, hD9]; omega
     have hp82 : pairCount cD 8 2 = 0 := pairCount_eq_zero_of_left_zero (by omega) hD8
     have hp93 : pairCount cD 9 3 = 0 := by
-      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_3]; omega
+      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_3, hD0, hD1, hD9]; omega
     have hp70 : pairCount cD 7 0 = 0 := pairCount_eq_zero_of_right_zero hD0
     have hp81 : pairCount cD 8 1 = 0 := pairCount_eq_zero_of_left_zero (by omega) hD8
     have hp92 : pairCount cD 9 2 = q - 1 := by
-      rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_2]; omega
+      rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_2, hD0, hD1, hD9]; omega
+    rw [h3D, hp30, hp41, hp52, hp63, hp74, hp85, hp96] at hDC3 hDC6
+    rw [h6D, hp60, hp71, hp82, hp93] at hDC3 hDC6
+    rw [h7D, hp70, hp81, hp92] at hDC2 hDC7
+    clear h3D h6D h7D hp30 hp41 hp52 hp63 hp74 hp85 hp96 hp60 hp71 hp82 hp93 hp70 hp81 hp92
+      hD0 hD1 hD3 hD4 hD5 hD6 hD7 hD8 hD9 hb2_eq
     exact ⟨by omega, by omega, by omega, by omega⟩
   rcases hC_vals with ⟨hC7_eq, hC2_eq, hC6_eq, hC3_eq⟩
+  clear hD0 hD1 hD3 hD5 hD6 hD7 hD8 hD9 hL_D hDC2 hDC3 hDC4 hDC6 hDC7 hb2_eq
   have h4C := (diffMult_expand cC).2.2.2.2.2.1
   have h5C := (diffMult_expand cC).2.2.2.2.1
   have hc40 : pairCount cC 4 0 = 0 := pairCount_eq_zero_of_right_zero hC0
   have hc51 : pairCount cC 5 1 = 0 := pairCount_eq_zero_of_right_zero hC1
   have hc62 : pairCount cC 6 2 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_6]; omega
+    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_6, hC0, hC1, hC2_eq, hC7_eq, hC8, hC9]; omega
   have hc73 : pairCount cC 7 3 = q - 1 := by
-    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3]; omega
+    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3, hC0, hC1, hC2_eq, hC3_eq, hC7_eq, hC8, hC9]; omega
   have hc84 : pairCount cC 8 4 = 0 := by
-    apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_8, BS_4]; omega
+    apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_8, BS_4, hC0, hC1, hC2_eq, hC3_eq, hC8, hC9]; omega
   have hc95 : pairCount cC 9 5 = 0 := by
-    apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_5]; omega
+    apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_5, hC0, hC1, hC2_eq, hC3_eq, hC4, hC9]; omega
   have hc50 : pairCount cC 5 0 = 0 := pairCount_eq_zero_of_right_zero hC0
   have hc61 : pairCount cC 6 1 = 0 := pairCount_eq_zero_of_right_zero hC1
   have hc72 : pairCount cC 7 2 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_7]; omega
+    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_7, hC0, hC1, hC2_eq, hC8, hC9]; omega
   have hc83 : pairCount cC 8 3 = 0 := by
-    apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_8, BS_3]; omega
+    apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_8, BS_3, hC0, hC1, hC2_eq, hC8, hC9]; omega
   have hc94 : pairCount cC 9 4 = 0 := by
-    apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_4]; omega
+    apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_4, hC0, hC1, hC2_eq, hC3_eq, hC9]; omega
+  rw [h4C, h5C, hc40, hc51, hc62, hc73, hc84, hc95, hc50, hc61, hc72, hc83, hc94, hD4] at hCD4
   omega
 
-set_option maxHeartbeats 800000 in
 private lemma stage3_s1_21b {L q : ℕ} {cC cD : ℕ → ℕ}
     (hqpos : 1 ≤ q)
     (hD0 : cD 0 = 0) (hD1 : cD 1 = 1) (hb3_ge : q + 2 ≤ cD 3)
@@ -3869,8 +4152,9 @@ private lemma stage3_s1_21b {L q : ℕ} {cC cD : ℕ → ℕ}
     (hpC73 : pairCount cC 7 3 = 0) :
     False := by
   by_cases hq2 : 2 ≤ q
-  · have ha3_0 : cC 3 = 0 := by
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3] at hpC73
+  · clear hD0 hD1 hb4_0 _hD5 hD6 hD7 hD8 hD9 hL_D hCD7 hDC4
+    have ha3_0 : cC 3 = 0 := by
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3, hC0, hC1, hC2, hC7, hC8, hC9] at hpC73
       omega
     have hL_C : L = 2 * q + 1 := by
       have := (BE_expand cC).2.2.2.2.1; omega
@@ -3879,50 +4163,53 @@ private lemma stage3_s1_21b {L q : ℕ} {cC cD : ℕ → ℕ}
     have hc30 : pairCount cC 3 0 = 0 := pairCount_eq_zero_of_right_zero hC0
     have hc41 : pairCount cC 4 1 = 0 := pairCount_eq_zero_of_right_zero hC1
     have hc52 : pairCount cC 5 2 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_5]; omega
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_5, hC0, hC1, hC2, hC6, hC7, hC8, hC9, ha3_0]; omega
     have hc63 : pairCount cC 6 3 = 0 := pairCount_eq_zero_of_right_zero ha3_0
     have hc74 : pairCount cC 7 4 = q - 1 := by
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_4]; omega
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_4, hC0, hC1, hC2, ha3_0, hC4, hC7, hC8, hC9]; omega
     have hc85 : pairCount cC 8 5 = 0 := by
-      apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_8, BS_5]; omega
+      apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_8, BS_5, hC0, hC1, hC2, ha3_0, hC4, hC8, hC9]; omega
     have hc96 : pairCount cC 9 6 = 0 := by
-      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_6]; omega
+      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_6, hC0, hC1, hC2, ha3_0, hC4, hC5, hC9]; omega
     have hc60 : pairCount cC 6 0 = 0 := pairCount_eq_zero_of_right_zero hC0
     have hc71 : pairCount cC 7 1 = 0 := pairCount_eq_zero_of_right_zero hC1
     have hc82 : pairCount cC 8 2 = 1 := by
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_2]; omega
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_2, hC0, hC1, hC2, hC8, hC9]; omega
     have hc93 : pairCount cC 9 3 = 0 := pairCount_eq_zero_of_right_zero ha3_0
+    rw [h3C, h6C, hc30, hc41, hc52, hc63, hc74, hc85, hc96, hc60, hc71, hc82, hc93] at hCD3
     omega
   · have hq1 : q = 1 := by omega
     have hL_C : L = 3 + cC 3 := by
       have := (BE_expand cC).2.2.2.2.1; omega
     have hb2_0 : cD 2 = 0 := by
+      clear hD0 hD1 hb3_ge hb4_0 _hD5 hD6 hD8 hD9 hL_D hCD3 hDC4 hpC73 hBC4 hL_C
       have h7C := (diffMult_expand cC).2.2.1
       have h2C := (diffMult_expand cC).2.2.2.2.2.2.2.1
       have hc70 : pairCount cC 7 0 = 0 := pairCount_eq_zero_of_right_zero hC0
       have hc81 : pairCount cC 8 1 = 0 := pairCount_eq_zero_of_right_zero hC1
       have hc92 : pairCount cC 9 2 = 1 := by
-        rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_2]; omega
+        rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_2, hC0, hC1, hC2, hC9, hq1]; omega
       have hc20 : pairCount cC 2 0 = 0 := pairCount_eq_zero_of_right_zero hC0
       have hc31 : pairCount cC 3 1 = 0 := pairCount_eq_zero_of_right_zero hC1
       have hc42 : pairCount cC 4 2 = 0 := by
-        apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_4]; omega
+        apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_4, hC0, hC1, hC2, hC5, hC6, hC7, hC8, hC9, hq1]; omega
       have hc53 : pairCount cC 5 3 = 0 := by
-        apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_3, TS_5]; omega
+        apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_3, TS_5, hC0, hC1, hC2, hC6, hC7, hC8, hC9, hq1]; omega
       have hc64 : pairCount cC 6 4 = 1 := by
-        rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_6, BS_4]; omega
+        rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_6, BS_4, hC0, hC1, hC2, hC4, hC6, hC7, hC8, hC9, hq1]; omega
       have hc75 : pairCount cC 7 5 = 0 := pairCount_eq_zero_of_left_zero (by omega) (by omega)
       have hc86 : pairCount cC 8 6 = 0 := by
-        apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_8, BS_6]; omega
+        apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_8, BS_6, hC0, hC1, hC2, hC4, hC5, hC8, hC9, hq1]; omega
       have hc97 : pairCount cC 9 7 = 0 := by
-        apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_7]; omega
+        apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_7, hC0, hC1, hC2, hC4, hC5, hC6, hC9, hq1]; omega
+      rw [h7C, h2C, hc70, hc81, hc92, hc20, hc31, hc42, hc53, hc64, hc75, hc86, hc97] at hCD7
       omega
     have hpD73 : pairCount cD 7 3 = 2 := by
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3]; omega
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3, hD0, hD1, hb2_0, hD7, hD8, hD9, hq1]; omega
     have hle : pairCount cD 7 3 ≤ diffMult cD 4 := pairCount_le_diffMult (by omega) (by omega)
     omega
 
-set_option maxHeartbeats 2400000 in
+set_option maxHeartbeats 600000 in
 private lemma stage3_s1 {n : ℕ} {cC cD : ℕ → ℕ}
     (hCD : KapStep n cC cD) (hDC : KapStep n cD cC)
     (h2 : 2 ≤ ell cC) (hell : ell cC = ell cD)
@@ -3953,6 +4240,7 @@ private lemma stage3_s1 {n : ℕ} {cC cD : ℕ → ℕ}
   have hD7 : cD 7 = cD 2 + 2 := by omega
   have hD3 : cD 3 = cD 6 + 1 := by omega
   have hD5 : cD 5 = cD 4 := by omega
+  clear hCD2 hCD5 hCD6 hCD8
   have hBD4 : BE cD 4 = L := by have := hCD.B4_eq; rw [hMC, hLC] at this; norm_num at this; omega
   have hTD5 : TE cD 5 = L + q := by have := hCD.T4_eq; rw [hMC, hLC] at this; norm_num at this; omega
   have hL_D : 1 + cD 2 + cD 3 + cD 4 = L := by
@@ -3995,25 +4283,20 @@ private lemma stage3_s1 {n : ℕ} {cC cD : ℕ → ℕ}
   have hdD9 : diffMult cD 9 = 0 := diffMult_eq_zero_of_gt_maxDiff (by omega)
   have hdD1 : diffMult cD 1 = 0 := diffMult_eq_zero_of_lt_minDiff (by omega) (by omega)
   have hdD2 : diffMult cD 2 = 0 := diffMult_eq_zero_of_lt_minDiff (by omega) (by omega)
-  have hDC2 := hDC.count_eq 2 (by omega)
-  have hDC3 := hDC.count_eq 3 (by omega)
-  have hDC4 := hDC.count_eq 4 (by omega)
-  have hDC5 := hDC.count_eq 5 (by omega)
-  have hDC6 := hDC.count_eq 6 (by omega)
-  have hDC7 := hDC.count_eq 7 (by omega)
-  have hDC8 := hDC.count_eq 8 (by omega)
-  rw [hMD] at hDC2 hDC3 hDC4 hDC5 hDC6 hDC7 hDC8
-  norm_num at hDC2 hDC3 hDC4 hDC5 hDC6 hDC7 hDC8
-  rw [if_neg (by omega : 8 ≠ minDiff cD), if_neg (by omega : 8 ≠ minDiff cD - 1)] at hDC8
-  rw [if_neg (by omega : 5 ≠ minDiff cD), if_neg (by omega : 5 ≠ minDiff cD - 1)] at hDC5
-  rw [if_neg (by omega : 4 ≠ minDiff cD - 1)] at hDC4
-  rw [if_neg (by omega : 7 ≠ minDiff cD), if_neg (by omega : 7 ≠ minDiff cD - 1)] at hDC7
-  rw [if_neg (by omega : 2 ≠ minDiff cD)] at hDC2
-  have hite4 : (if 4 = minDiff cD then 1 else 0) ≤ 1 := by split_ifs <;> omega
-  have hite2 : (if 2 = minDiff cD - 1 then 1 else 0) ≤ 1 := by split_ifs <;> omega
-  have hC8 : cC 8 = 1 := by omega
+  have hC8 : cC 8 = 1 := by
+    have hDC8 := hDC.count_eq 8 (by omega)
+    rw [hMD] at hDC8; norm_num at hDC8
+    rw [if_neg (by omega : 8 ≠ minDiff cD), if_neg (by omega : 8 ≠ minDiff cD - 1)] at hDC8
+    omega
   -- Edge-case note 1: prove cC 4 ≥ 1 and cC 5 = q
-  have hC5_le_a4_add : cC 5 ≤ cC 4 + 1 := by omega
+  have hC5_bounds : cC 4 ≤ cC 5 ∧ cC 5 ≤ cC 4 + 1 := by
+    have hDC4 := hDC.count_eq 4 (by omega)
+    have hDC5 := hDC.count_eq 5 (by omega)
+    rw [hMD] at hDC4 hDC5; norm_num at hDC4 hDC5
+    rw [if_neg (by omega : 5 ≠ minDiff cD), if_neg (by omega : 5 ≠ minDiff cD - 1)] at hDC5
+    rw [if_neg (by omega : 4 ≠ minDiff cD - 1)] at hDC4
+    have hite4 : (if 4 = minDiff cD then 1 else 0) ≤ 1 := by split_ifs <;> omega
+    exact ⟨by omega, by omega⟩
   have hC4pos : 0 < cC 4 := by
     by_contra h0
     obtain ⟨tC, bC, hbt, ht10, htb, hTSt, hTEt, hBSb, hBEb⟩ :=
@@ -4095,8 +4378,14 @@ private lemma stage3_s1 {n : ℕ} {cC cD : ℕ → ℕ}
       have : TE cD tD ≤ TS cD 7 := TE_anti (by omega)
       omega
     have hLD3 : minDiff cD = 3 := by omega
-    rw [hLD3] at hDC2 hDC3 hDC4 hDC6
-    norm_num at hDC2 hDC3 hDC4 hDC6
+    have hDC2 := hDC.count_eq 2 (by omega)
+    have hDC3 := hDC.count_eq 3 (by omega)
+    have hDC4 := hDC.count_eq 4 (by omega)
+    have hDC5 := hDC.count_eq 5 (by omega)
+    have hDC6 := hDC.count_eq 6 (by omega)
+    have hDC7 := hDC.count_eq 7 (by omega)
+    rw [hMD, hLD3] at hDC2 hDC3 hDC4 hDC5 hDC6 hDC7
+    norm_num at hDC2 hDC3 hDC4 hDC5 hDC6 hDC7
     have hC4_q : cC 4 = q := by omega
     exact stage3_s1_21a hqpos hD0 hD1 hD3_1 hb4_eq (by omega) hD6_0 hD7 hD8 hD9 hL_D
       hC0 hC1 hC4_q hC5_eq_q hC8 hC9 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
@@ -4125,21 +4414,46 @@ private lemma stage3_s1 {n : ℕ} {cC cD : ℕ → ℕ}
     have ha2_ge : q + 1 ≤ cC 2 := by
       rw [pairCount, hTE8C, hBE3C, hTS8C, hBS3C] at hpC83
       rw [pairCount, hTE8C, hBC4, hTS8C, hBS4C] at hpC84
+      clear hCD hDC h2 hell hMC hLC hMD hLDlo hLDhi hD0 hD1 hC0 hC1 hD9 hC9 hm8D h2L hn_eq
+        hdC8 hdC1 hCD3 hCD4 hCD7 hD8 hD7 hD3 hD5 hBD4 hTD5 hL_D hLD4 hBC4 hTC5 hdD9 hdD1 hdD2
+        hC8 hC5_bounds hC4pos hC5_eq_q hb4pos hb4_0 hdC4 hdC5 hpC72 hpC73
+        hTS8C hTE8C hBS3C hBE3C hBS4C hTS7C hTE7C hBS2C hBE2C
       omega
-    have hC7_ge : cC 2 - 2 ≤ cC 7 := by omega
+    have hC7_ge : cC 2 - 2 ≤ cC 7 := by
+      have hDC2 := hDC.count_eq 2 (by omega)
+      have hDC7 := hDC.count_eq 7 (by omega)
+      rw [hMD] at hDC2 hDC7; norm_num at hDC2 hDC7
+      rw [if_neg (by omega : 7 ≠ minDiff cD), if_neg (by omega : 7 ≠ minDiff cD - 1)] at hDC7
+      rw [if_neg (by omega : 2 ≠ minDiff cD)] at hDC2
+      have hite2 : (if 2 = minDiff cD - 1 then 1 else 0) ≤ 1 := by split_ifs <;> omega
+      omega
     have ha2_eq : cC 2 = q + 1 := by
       rw [pairCount, hTE7C, hBE2C, hTS7C, hBS2C] at hpC72
+      clear hCD hDC h2 hell hMC hLC hMD hLDlo hLDhi hD0 hD1 hC0 hC1 hD9 hC9 hm8D h2L hn_eq
+        hdC8 hdC1 hCD3 hCD4 hCD7 hD8 hD7 hD3 hD5 hBD4 hTD5 hL_D hLD4 hBC4 hTC5 hdD9 hdD1 hdD2
+        hC8 hC5_bounds hC4pos hC5_eq_q hb4pos hb4_0 hdC4 hdC5 hpC83 hpC84 hpC73
+        hTS8C hTE8C hBS3C hBE3C hBS4C hTS7C hTE7C hBS2C hBE2C
       omega
     -- Check minDiff cD = 4 (2.1c) vs minDiff cD = 3 (2.1b)
     by_cases hLD4' : minDiff cD = 4
     · -- Subcase 2.1c: minDiff cD = 4
-      rw [hLD4'] at hDC2 hDC3 hDC4 hDC6
-      norm_num at hDC2 hDC3 hDC4 hDC6
+      have hDC2 := hDC.count_eq 2 (by omega)
+      have hDC3 := hDC.count_eq 3 (by omega)
+      have hDC4 := hDC.count_eq 4 (by omega)
+      have hDC5 := hDC.count_eq 5 (by omega)
+      have hDC6 := hDC.count_eq 6 (by omega)
+      have hDC7 := hDC.count_eq 7 (by omega)
+      rw [hMD, hLD4'] at hDC2 hDC3 hDC4 hDC5 hDC6 hDC7
+      norm_num at hDC2 hDC3 hDC4 hDC5 hDC6 hDC7
       have hC7_q : cC 7 = q := by omega
       have hq_ge2 : 2 ≤ q := by omega
       -- Need cC 3 ≥ 2 from cC 6 ≥ 1
       obtain ⟨tC, bC, hbt, ht10, htb, hTSt, hTEt, hBSb, hBEb⟩ :=
         exists_last_pair hCD.validIn hCD.ell_pos
+      clear hCD hDC h2 hell hMC hMD hLDlo hLDhi hD0 hD1 hD9 hm8D h2L hn_eq hdC8 hdC1
+        hCD3 hCD4 hCD7 hD8 hD7 hD3 hD5 hBD4 hTD5 hL_D hLD4 hdD9 hdD1 hdD2
+        hC5_bounds hb4pos hb4_0 hdC4 hdC5 hpC83 hpC84 hpC72 hTS8C hTE8C hBS4C hBS2C hBE2C
+        ha2_ge hC7_ge hDC2 hDC4 hDC5 hDC7
       have hbC4 : bC = 4 := by
         have hBS4 : BS cC 4 = L - cC 4 := by rw [BE_eq_BS_add] at hBC4; omega
         by_cases hlt : bC < 4
@@ -4157,25 +4471,37 @@ private lemma stage3_s1 {n : ℕ} {cC cD : ℕ → ℕ}
       omega
     · -- Subcase 2.1b: minDiff cD = 3
       have hLD3 : minDiff cD = 3 := by omega
-      rw [hLD3] at hDC2 hDC3 hDC4 hDC6
-      norm_num at hDC2 hDC3 hDC4 hDC6
+      clear hCD h2 hMC hLC hLDlo hLDhi hm8D h2L hn_eq hdC8 hdC1 hCD4 hTC5 hC5_bounds hC4pos
+        hb4pos hdC4 hdC5 hpC83 hpC84 hpC72 hTS8C hTE8C hBS3C hBE3C hBS4C hTS7C hTE7C hBS2C hBE2C
+        ha2_ge hC7_ge hLD4 hLD4'
+      have hDC2 := hDC.count_eq 2 (by decide)
+      have hDC3 := hDC.count_eq 3 (by decide)
+      have hDC4 := hDC.count_eq 4 (by decide)
+      have hDC5 := hDC.count_eq 5 (by decide)
+      have hDC6 := hDC.count_eq 6 (by decide)
+      have hDC7 := hDC.count_eq 7 (by decide)
+      rw [hMD, hLD3] at hDC2 hDC3 hDC4 hDC5 hDC6 hDC7
+      simp only [Nat.reduceSub, Nat.reduceEqDiff, ite_true, ite_false, add_zero, zero_add] at hDC2 hDC3 hDC4 hDC5 hDC6 hDC7
       have hC7_eq : cC 7 = q - 1 := by omega
       have hC4_eq : cC 4 = q := by omega
       have hC6_eq : cC 6 = cC 3 + 1 := by omega
+      clear hDC2 hDC3 hDC5 hDC6 hDC7
       -- Force b3 ≥ q + 2 from last pair of D
       obtain ⟨tD, bD, hbt, ht10, htb, hTSt, hTEt, hBSb, hBEb⟩ :=
         exists_last_pair hDC.validIn hDC.ell_pos
-      have hbD3 : bD = 3 := by
-        have hBE3 : BE cD 3 = L := by rw [BE_four_eq] at hBD4; omega
-        have hBS3 : BS cD 3 = L - cD 3 := by rw [BE_eq_BS_add] at hBE3; omega
-        by_cases hlt : bD < 3
-        · have : BE cD bD ≤ BS cD 3 := BS_mono (by omega); omega
-        · by_cases hgt : 3 < bD
-          · have : BE cD 3 ≤ BS cD bD := BS_mono (by omega); omega
-          · omega
-      have htD6 : tD = 6 := by omega
-      rw [htD6] at hTSt
       have hb3_ge : q + 2 ≤ cD 3 := by
+        clear hDC hMD hC0 hC1 hC9 hCD3 hCD7 hL_D hBC4 hdD9 hdD1 hdD2 hC8 hC5_eq_q hpC73 ha2_eq
+          hDC4 hC7_eq hC4_eq hC6_eq
+        have hbD3 : bD = 3 := by
+          have hBE3 : BE cD 3 = L := by rw [BE_four_eq] at hBD4; omega
+          have hBS3 : BS cD 3 = L - cD 3 := by rw [BE_eq_BS_add] at hBE3; omega
+          by_cases hlt : bD < 3
+          · have : BE cD bD ≤ BS cD 3 := BS_mono (by omega); omega
+          · by_cases hgt : 3 < bD
+            · have : BE cD 3 ≤ BS cD bD := BS_mono (by omega); omega
+            · omega
+        have htD6 : tD = 6 := by omega
+        rw [htD6] at hTSt
         have h5 := TE_five_eq cD
         have h6 := TE_eq_TS_add (c := cD) (by omega : 6 < 10)
         omega
@@ -4183,7 +4509,6 @@ private lemma stage3_s1 {n : ℕ} {cC cD : ℕ → ℕ}
         hC0 hC1 ha2_eq hC4_eq hC5_eq_q hC6_eq hC7_eq hC8 hC9 hBC4
         (by omega) (by omega) (by omega) hpC73
 
-set_option maxHeartbeats 1200000 in
 private lemma stage3_s0_le4 {n : ℕ} {cC cD : ℕ → ℕ}
     (hCD : KapStep n cC cD) (hDC : KapStep n cD cC)
     (h2 : 2 ≤ ell cC) (hell : ell cC = ell cD)
@@ -4207,15 +4532,17 @@ private lemma stage3_s0_le4 {n : ℕ} {cC cD : ℕ → ℕ}
     by_contra hgt
     have hdD4 : diffMult cD 4 = 0 := diffMult_eq_zero_of_lt_minDiff (by omega) (by omega)
     have hdD5 : diffMult cD 5 = 0 := diffMult_eq_zero_of_lt_minDiff (by omega) (by omega)
-    have hDC4 := hDC.count_eq 4 (by omega)
-    have hDC5 := hDC.count_eq 5 (by omega)
-    rw [hMD] at hDC4 hDC5
-    norm_num at hDC4 hDC5
-    rw [if_neg (by omega : 4 ≠ minDiff cD), if_neg (by omega : 4 ≠ minDiff cD - 1)] at hDC4
-    rw [if_neg (by omega : 5 ≠ minDiff cD)] at hDC5
-    have hite5 : (if 5 = minDiff cD - 1 then 1 else 0) ≤ 1 := by split_ifs <;> omega
-    have hC4_0 : cC 4 = 0 := by omega
-    have hC5_le1 : cC 5 ≤ 1 := by omega
+    have hC4_0 : cC 4 = 0 := by
+      have hDC4 := hDC.count_eq 4 (by omega)
+      rw [hMD] at hDC4; norm_num at hDC4
+      rw [if_neg (by omega : 4 ≠ minDiff cD), if_neg (by omega : 4 ≠ minDiff cD - 1)] at hDC4
+      omega
+    have hC5_le1 : cC 5 ≤ 1 := by
+      have hDC5 := hDC.count_eq 5 (by omega)
+      rw [hMD] at hDC5; norm_num at hDC5
+      rw [if_neg (by omega : 5 ≠ minDiff cD)] at hDC5
+      have hite5 : (if 5 = minDiff cD - 1 then 1 else 0) ≤ 1 := by split_ifs <;> omega
+      omega
     have hBC4 : BE cC 4 = L := by
       have := hDC.B4_eq; rw [← hell, hMD, if_neg (by omega), if_neg (by omega)] at this; omega
     have hTC5 : TE cC 5 = L + q := by
@@ -4273,14 +4600,16 @@ private lemma stage3_s0_le4 {n : ℕ} {cC cD : ℕ → ℕ}
     have hTE8 : TE cD 8 = cD 1 + 3 := by rw [TE_eq_TS_add (by omega), TS_8]; omega
     have hb2_1 : cD 2 = 1 := by omega
     have hb3_1 : cD 3 = 1 := by omega
-    have h5D := (diffMult_expand cD).2.2.2.2.1
-    have hp50 : pairCount cD 5 0 = 0 := pairCount_eq_zero_of_left_zero (by omega) (by omega)
-    have hp61 : pairCount cD 6 1 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_6]; omega
-    have hp72 : pairCount cD 7 2 = 0 := pairCount_eq_zero_of_left_zero (by omega) (by omega)
-    have hp83 : pairCount cD 8 3 = 1 := by
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_3]; omega
-    have hp94 : pairCount cD 9 4 = 0 := pairCount_eq_zero_of_right_zero hb4_0
+    have hdD5_1 : diffMult cD 5 = 1 := by
+      have h5D := (diffMult_expand cD).2.2.2.2.1
+      have hp50 : pairCount cD 5 0 = 0 := pairCount_eq_zero_of_left_zero (by omega) (by omega)
+      have hp61 : pairCount cD 6 1 = 0 := by
+        apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_6, hD0, hD7, hD8, hD9, hb2_1, hq1]; omega
+      have hp72 : pairCount cD 7 2 = 0 := pairCount_eq_zero_of_left_zero (by omega) (by omega)
+      have hp83 : pairCount cD 8 3 = 1 := by
+        rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_3, hD0, hb2_1, hb3_1, hD8, hD9, hq1]; omega
+      have hp94 : pairCount cD 9 4 = 0 := pairCount_eq_zero_of_right_zero hb4_0
+      rw [h5D, hp50, hp61, hp72, hp83, hp94]
     have hdD4 : diffMult cD 4 = 0 := diffMult_eq_zero_of_lt_minDiff (by omega) (by omega)
     have hDC5 := hDC.count_eq 5 (by omega)
     rw [hMD, hLD5eq] at hDC5
@@ -4300,25 +4629,6 @@ private lemma stage3_s0_le4 {n : ℕ} {cC cD : ℕ → ℕ}
     have hdC5 : diffMult cC 5 = 0 := by omega
     have hdC3 : diffMult cC 3 = 0 := by omega
     have hdC6 : diffMult cC 6 = 0 := by omega
-    have h6D := (diffMult_expand cD).2.2.2.1
-    have h7D := (diffMult_expand cD).2.2.1
-    have h8D := (diffMult_expand cD).2.1
-    have hp60 : pairCount cD 6 0 = 0 := pairCount_eq_zero_of_left_zero (by omega) (by omega)
-    have hp71 : pairCount cD 7 1 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_7]; omega
-    have hp82 : pairCount cD 8 2 = min (cD 1 + 3) (1 + cD 1 + cD 2) - max 1 (1 + cD 1) := by
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_2]; omega
-    have hp93 : pairCount cD 9 3 = 0 := pairCount_eq_zero_of_right_zero hb3_0
-    have hp70 : pairCount cD 7 0 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_zero, TS_7]; omega
-    have hp81 : pairCount cD 8 1 = cD 1 := by
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_1]; omega
-    have hp92 : pairCount cD 9 2 = 0 := by
-      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_2]; omega
-    have hp80 : pairCount cD 8 0 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_zero, TS_8]; omega
-    have hp91 : pairCount cD 9 1 = 0 := by
-      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_1]; omega
     have hBE2 : BE cD 2 = L := by have := (BE_expand cD).2.2.1; omega
     have hbD2 : bD = 2 := by
       have hBS2 : BS cD 2 = L - cD 2 := by rw [BE_eq_BS_add] at hBE2; omega
@@ -4329,6 +4639,31 @@ private lemma stage3_s0_le4 {n : ℕ} {cC cD : ℕ → ℕ}
         · omega
     have htD7 : tD = 7 := by omega
     have hb2_ge3 : 3 ≤ cD 2 := by rw [htD7, TS_7] at hTSt; omega
+    have hdD6_2 : diffMult cD 6 = 2 := by
+      have h6D := (diffMult_expand cD).2.2.2.1
+      have hp60 : pairCount cD 6 0 = 0 := pairCount_eq_zero_of_left_zero (by omega) (by omega)
+      have hp71 : pairCount cD 7 1 = 0 := by
+        apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_7, hD0, hD8, hD9, hq1]; omega
+      have hp82 : pairCount cD 8 2 = 2 := by
+        rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_2, hD0, hD8, hD9, hq1]; omega
+      have hp93 : pairCount cD 9 3 = 0 := pairCount_eq_zero_of_right_zero hb3_0
+      rw [h6D, hp60, hp71, hp82, hp93]
+    have hdD7_b1 : diffMult cD 7 = cD 1 := by
+      have h7D := (diffMult_expand cD).2.2.1
+      have hp70 : pairCount cD 7 0 = 0 := by
+        apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_zero, TS_7, hD0, hD8, hD9, hq1]; omega
+      have hp81 : pairCount cD 8 1 = cD 1 := by
+        rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_1, hD0, hD8, hD9, hq1]; omega
+      have hp92 : pairCount cD 9 2 = 0 := by
+        apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_2, hD0, hD9, hq1]; omega
+      rw [h7D, hp70, hp81, hp92]; omega
+    have hdD8_0 : diffMult cD 8 = 0 := by
+      have h8D := (diffMult_expand cD).2.1
+      have hp80 : pairCount cD 8 0 = 0 := by
+        apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_zero, TS_8, hD0, hD9, hq1]
+      have hp91 : pairCount cD 9 1 = 0 := by
+        apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_1, hD0, hD9, hq1]
+      rw [h8D, hp80, hp91]
     have hdD1 : diffMult cD 1 = 0 := diffMult_eq_zero_of_lt_minDiff (by omega) (by omega)
     have hdD2 : diffMult cD 2 = 0 := diffMult_eq_zero_of_lt_minDiff (by omega) (by omega)
     have hdD3 : diffMult cD 3 = 0 := diffMult_eq_zero_of_lt_minDiff (by omega) (by omega)
@@ -4348,11 +4683,11 @@ private lemma stage3_s0_le4 {n : ℕ} {cC cD : ℕ → ℕ}
     by_cases hb1_0 : cD 1 = 0
     · have hp93C : pairCount cC 9 3 = 0 :=
         pairCount_eq_zero_of_diffMult_eq_zero (by omega) (by omega) hdC6
-      rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_3] at hp93C
+      rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_3, hC0, hC1_1, hC2_eq, hC3_2, hC9, hb1_0, hq1] at hp93C
       omega
     · have hp73C : pairCount cC 7 3 = 0 :=
         pairCount_eq_zero_of_diffMult_eq_zero (by omega) (by omega) hdC4
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3] at hp73C
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3, hC0, hC1_1, hC2_eq, hC3_2, hC7_eq, hC8_0, hC9, hq1] at hp73C
       omega
 
 private lemma stage3_s0_22a {L q : ℕ} {cC cD : ℕ → ℕ}
@@ -4420,7 +4755,6 @@ private lemma stage3_s0_22bd_le {L q : ℕ} {cC cD : ℕ → ℕ}
     omega
   omega
 
-set_option maxHeartbeats 600000 in
 private lemma stage3_s0_22e {L q : ℕ} {cC cD : ℕ → ℕ}
     (hqpos : 1 ≤ q)
     (hD0 : cD 0 = 1) (hb2_ge2 : 2 ≤ cD 2) (hb3_eq : cD 3 = q)
@@ -4440,65 +4774,74 @@ private lemma stage3_s0_22e {L q : ℕ} {cC cD : ℕ → ℕ}
     False := by
   have hC8_0 : cC 8 = 0 := by
     by_contra hpos
+    have hC1_8 : cC 1 = cC 8 + 1 := by omega
+    clear hC1_eq hC8_eq hD0 hb2_ge2 hb3_eq hb4_0 hD5 hD6 hD7 hD8 hD9 hL_D hCD2 hDC4 _hpC72 hpC94
     have ha2_ge_q : q ≤ cC 2 := by
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_3] at hpC83
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_4] at hpC84
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_3, hC0, hC1_8, hC9] at hpC83
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_4, hC0, hC1_8, hC9] at hpC84
       omega
-    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3] at hpC73
+    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3, hC0, hC1_8, hC7_eq, hC9] at hpC73
     omega
   have hC1_1 : cC 1 = 1 := by omega
+  have hq_or_b1 : q = 1 ∨ cD 1 = 0 := by omega
+  clear hC1_eq hC8_eq
   have ha23_ge : q ≤ cC 2 + cC 3 := by
-    rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_4] at hpC94
+    rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_4, hC0, hC1_1, hC9] at hpC94
     omega
   have hb2_eq_q : cD 2 = q := by
+    clear hD0 hb2_ge2 hb3_eq hb4_0 hD5 hD6 hD7 hD8 hD9 hL_D hDC4 hpC83 hpC84 _hpC72 hpC94 hq_or_b1 hL_C
     have h2C := (diffMult_expand cC).2.2.2.2.2.2.2.1
     have h7C := (diffMult_expand cC).2.2.1
     have hc70 : pairCount cC 7 0 = 0 := pairCount_eq_zero_of_right_zero hC0
     have hc81 : pairCount cC 8 1 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC8_0
     have hc20 : pairCount cC 2 0 = 0 := pairCount_eq_zero_of_right_zero hC0
     have hc31 : pairCount cC 3 1 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_3]; omega
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_3, hC0, hC1_1, hC5_eq, hC6_eq, hC7_eq, hC8_0, hC9]; omega
     have hc42 : pairCount cC 4 2 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_4]; omega
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_4, hC0, hC1_1, hC5_eq, hC6_eq, hC7_eq, hC8_0, hC9]; omega
     have hc53 : pairCount cC 5 3 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_3, TS_5]; omega
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_3, TS_5, hC0, hC1_1, hC6_eq, hC7_eq, hC8_0, hC9]; omega
     have hc75 : pairCount cC 7 5 = 0 := by
-      apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_7, BS_5]; omega
+      apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_7, BS_5, hC0, hC1_1, hC7_eq, hC8_0, hC9]; omega
     have hc86 : pairCount cC 8 6 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC8_0
     have hc97 : pairCount cC 9 7 = 0 := by
-      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_7]; omega
+      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_7, hC0, hC1_1, hC5_eq, hC6_eq, hC9]; omega
     by_cases ha2pos : 0 < cC 2
     · have ha23_le : cC 2 + cC 3 ≤ q := by
-        rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3] at hpC73
+        rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3, hC0, hC1_1, hC7_eq, hC8_0, hC9] at hpC73
         omega
       have hc92 : pairCount cC 9 2 = cC 2 := by
-        rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_2]; omega
+        rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_2, hC0, hC1_1, hC9]; omega
       have hc64 : pairCount cC 6 4 = cC 3 - 1 := by
-        rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_6, BS_4]; omega
+        rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_6, BS_4, hC0, hC1_1, hC6_eq, hC7_eq, hC8_0, hC9]; omega
+      rw [h2C, h7C, hc20, hc31, hc42, hc53, hc64, hc75, hc86, hc97, hc70, hc81, hc92] at hCD2
       omega
     · have ha2_0 : cC 2 = 0 := by omega
       have hc92 : pairCount cC 9 2 = 0 := pairCount_eq_zero_of_right_zero ha2_0
       have hc64 : pairCount cC 6 4 = q - 1 := by
-        rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_6, BS_4]; omega
+        rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_6, BS_4, hC0, hC1_1, ha2_0, hC6_eq, hC7_eq, hC8_0, hC9]; omega
+      rw [h2C, h7C, hc20, hc31, hc42, hc53, hc64, hc75, hc86, hc97, hc70, hc81, hc92] at hCD2
       omega
-  have hb1_0 : cD 1 = 0 := by omega
+  have hb1_0 : cD 1 = 0 := by rcases hq_or_b1 with rfl | h <;> omega
+  clear hC0 hC1_1 hC3_pos hC5_eq hC6_eq hC7_eq hC8_0 hC9 hL_C hCD2 hpC83 hpC84 _hpC72 hpC73 hpC94 ha23_ge hq_or_b1 hL_D
   have h4D := (diffMult_expand cD).2.2.2.2.2.1
   have h5D := (diffMult_expand cD).2.2.2.2.1
   have hp40 : pairCount cD 4 0 = 0 := pairCount_eq_zero_of_left_zero (by omega) hb4_0
   have hp51 : pairCount cD 5 1 = 0 := pairCount_eq_zero_of_right_zero hb1_0
   have hp62 : pairCount cD 6 2 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_6]; omega
+    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_6, hD0, hb1_0, hb2_eq_q, hD7, hD8, hD9]; omega
   have hp73 : pairCount cD 7 3 = q - 1 := by
-    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3]; omega
+    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3, hD0, hb1_0, hb2_eq_q, hb3_eq, hD7, hD8, hD9]; omega
   have hp84 : pairCount cD 8 4 = 0 := pairCount_eq_zero_of_right_zero hb4_0
-  have hp95 : pairCount cD 9 5 = 0 := pairCount_eq_zero_of_right_zero (by omega)
-  have hp50 : pairCount cD 5 0 = 0 := pairCount_eq_zero_of_left_zero (by omega) (by omega)
+  have hp95 : pairCount cD 9 5 = 0 := pairCount_eq_zero_of_right_zero hD5
+  have hp50 : pairCount cD 5 0 = 0 := pairCount_eq_zero_of_left_zero (by omega) hD5
   have hp61 : pairCount cD 6 1 = 0 := pairCount_eq_zero_of_right_zero hb1_0
   have hp72 : pairCount cD 7 2 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_7]; omega
+    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_7, hD0, hb1_0, hb2_eq_q, hD8, hD9]; omega
   have hp83 : pairCount cD 8 3 = 1 := by
-    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_3]; omega
+    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_3, hD0, hb1_0, hb2_eq_q, hb3_eq, hD8, hD9]; omega
   have hp94 : pairCount cD 9 4 = 0 := pairCount_eq_zero_of_right_zero hb4_0
+  rw [h4D, h5D, hp40, hp51, hp62, hp73, hp84, hp95, hp50, hp61, hp72, hp83, hp94] at hDC4
   omega
 
 private lemma stage3_s0_22c_c8pos {L q : ℕ} {cC cD : ℕ → ℕ}
@@ -4519,79 +4862,90 @@ private lemma stage3_s0_22c_c8pos {L q : ℕ} {cC cD : ℕ → ℕ}
     (hpC72 : pairCount cC 7 2 = 0) (hpC73 : pairCount cC 7 3 = 0)
     (hpos : 0 < cC 8) :
     False := by
+  have hC8_le_q1 : cC 8 ≤ q - 1 := by omega
+  have hC8_le_b1 : cC 8 ≤ cD 1 := by omega
+  clear hC8_eq
   have ha2_ge_q : q ≤ cC 2 := by
-    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_3] at hpC83
-    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_4] at hpC84
+    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_3, hC0, hC1_eq, hC9] at hpC83
+    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_4, hC0, hC1_eq, hC9] at hpC84
     omega
   have ha23_le_q : cC 2 + cC 3 ≤ q := by
-    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_2] at hpC72
-    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3] at hpC73
+    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_2, hC0, hC1_eq, hC7_eq, hC9] at hpC72
+    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3, hC0, hC1_eq, hC7_eq, hC9] at hpC73
     omega
   have ha2_q : cC 2 = q := by omega
   have ha3_0 : cC 3 = 0 := by omega
-  have h2C := (diffMult_expand cC).2.2.2.2.2.2.2.1
-  have h3C := (diffMult_expand cC).2.2.2.2.2.2.1
-  have h6C := (diffMult_expand cC).2.2.2.1
-  have h7C := (diffMult_expand cC).2.2.1
-  have hc20 : pairCount cC 2 0 = 0 := pairCount_eq_zero_of_right_zero hC0
-  have hc31 : pairCount cC 3 1 = 0 := pairCount_eq_zero_of_left_zero (by omega) ha3_0
-  have hc42 : pairCount cC 4 2 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_4]; omega
-  have hc53 : pairCount cC 5 3 = 0 := pairCount_eq_zero_of_right_zero ha3_0
-  have hc64 : pairCount cC 6 4 = 1 := by
-    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_6, BS_4]; omega
-  have hc75 : pairCount cC 7 5 = 0 := by
-    apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_7, BS_5]; omega
-  have hc86 : pairCount cC 8 6 = 0 := by
-    apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_8, BS_6]; omega
-  have hc97 : pairCount cC 9 7 = 0 := by
-    apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_7]; omega
-  have hc70 : pairCount cC 7 0 = 0 := pairCount_eq_zero_of_right_zero hC0
-  have hc81 : pairCount cC 8 1 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_8]; omega
-  have hc92 : pairCount cC 9 2 = q - cC 8 := by
-    rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_2]; omega
-  have hc30 : pairCount cC 3 0 = 0 := pairCount_eq_zero_of_right_zero hC0
-  have hc41 : pairCount cC 4 1 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_4]; omega
-  have hc52 : pairCount cC 5 2 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_5]; omega
-  have hc63 : pairCount cC 6 3 = 0 := pairCount_eq_zero_of_right_zero ha3_0
-  have hc74 : pairCount cC 7 4 = q - 1 := by
-    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_4]; omega
-  have hc85 : pairCount cC 8 5 = 0 := by
-    apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_8, BS_5]; omega
-  have hc96 : pairCount cC 9 6 = 0 := by
-    apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_6]; omega
-  have hc60 : pairCount cC 6 0 = 0 := pairCount_eq_zero_of_right_zero hC0
-  have hc71 : pairCount cC 7 1 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_7]; omega
-  have hc82 : pairCount cC 8 2 = cC 8 := by
-    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_2]; omega
-  have hc93 : pairCount cC 9 3 = 0 := pairCount_eq_zero_of_right_zero ha3_0
-  have hb2_eq : cD 2 = q - cC 8 + 2 := by omega
+  clear hpC83 hpC84 hpC72 hpC73 ha2_ge_q ha23_le_q
+  have hb2_and_b3 : cD 2 = q - cC 8 + 2 ∧ cD 3 = q - 1 + cC 8 := by
+    clear hD0 _hD2pos hb3_ge hb4_0 hD5 hD6 hD7 hD8 hD9 hL_D hDC4 hL_C hC8_le_b1
+    have h2C := (diffMult_expand cC).2.2.2.2.2.2.2.1
+    have h3C := (diffMult_expand cC).2.2.2.2.2.2.1
+    have h6C := (diffMult_expand cC).2.2.2.1
+    have h7C := (diffMult_expand cC).2.2.1
+    have hc20 : pairCount cC 2 0 = 0 := pairCount_eq_zero_of_right_zero hC0
+    have hc31 : pairCount cC 3 1 = 0 := pairCount_eq_zero_of_left_zero (by omega) ha3_0
+    have hc42 : pairCount cC 4 2 = 0 := by
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_4, hC0, hC1_eq, ha2_q, hC6_eq, ha3_0, hC7_eq, hC9]; omega
+    have hc53 : pairCount cC 5 3 = 0 := pairCount_eq_zero_of_right_zero ha3_0
+    have hc64 : pairCount cC 6 4 = 1 := by
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_6, BS_4, hC0, hC1_eq, ha2_q, ha3_0, hC4_eq, hC6_eq, hC7_eq, hC9]; omega
+    have hc75 : pairCount cC 7 5 = 0 := by
+      apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_7, BS_5, hC0, hC1_eq, ha2_q, ha3_0, hC4_eq, hC7_eq, hC9]; omega
+    have hc86 : pairCount cC 8 6 = 0 := by
+      apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_8, BS_6, hC0, hC1_eq, ha2_q, ha3_0, hC4_eq, hC9]; omega
+    have hc97 : pairCount cC 9 7 = 0 := by
+      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_7, hC0, hC1_eq, ha2_q, ha3_0, hC4_eq, hC6_eq, hC9]; omega
+    have hc70 : pairCount cC 7 0 = 0 := pairCount_eq_zero_of_right_zero hC0
+    have hc81 : pairCount cC 8 1 = 0 := by
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_8, hC0, hC1_eq, hC9]; omega
+    have hc92 : pairCount cC 9 2 = q - cC 8 := by
+      rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_2, hC0, hC1_eq, ha2_q, hC9]; omega
+    have hc30 : pairCount cC 3 0 = 0 := pairCount_eq_zero_of_right_zero hC0
+    have hc41 : pairCount cC 4 1 = 0 := by
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_4, hC0, hC1_eq, hC6_eq, ha3_0, hC7_eq, ha2_q, hC9]; omega
+    have hc52 : pairCount cC 5 2 = 0 := by
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_5, hC0, hC1_eq, ha2_q, hC6_eq, ha3_0, hC7_eq, hC9]; omega
+    have hc63 : pairCount cC 6 3 = 0 := pairCount_eq_zero_of_right_zero ha3_0
+    have hc74 : pairCount cC 7 4 = q - 1 := by
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_4, hC0, hC1_eq, ha2_q, ha3_0, hC4_eq, hC7_eq, hC9]; omega
+    have hc85 : pairCount cC 8 5 = 0 := by
+      apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_8, BS_5, hC0, hC1_eq, ha2_q, ha3_0, hC4_eq, hC9]; omega
+    have hc96 : pairCount cC 9 6 = 0 := by
+      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_6, hC0, hC1_eq, ha2_q, ha3_0, hC4_eq, hC9]; omega
+    have hc60 : pairCount cC 6 0 = 0 := pairCount_eq_zero_of_right_zero hC0
+    have hc71 : pairCount cC 7 1 = 0 := by
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_7, hC0, hC1_eq, hC9]; omega
+    have hc82 : pairCount cC 8 2 = cC 8 := by
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_2, hC0, hC1_eq, ha2_q, hC9]; omega
+    have hc93 : pairCount cC 9 3 = 0 := pairCount_eq_zero_of_right_zero ha3_0
+    rw [h2C, h7C, hc20, hc31, hc42, hc53, hc64, hc75, hc86, hc97, hc70, hc81, hc92] at hCD2
+    rw [h3C, h6C, hc30, hc41, hc52, hc63, hc74, hc85, hc96, hc60, hc71, hc82, hc93] at hCD3
+    exact ⟨by omega, by omega⟩
+  have hb2_eq : cD 2 = q - cC 8 + 2 := hb2_and_b3.1
+  have hb3_eq : cD 3 = q - 1 + cC 8 := hb2_and_b3.2
   have hC8_ge2 : 2 ≤ cC 8 := by omega
+  clear hC0 hC2_pos hC6_eq hC7_eq hC9 hCD2 hCD3 hb2_and_b3
   have h4D := (diffMult_expand cD).2.2.2.2.2.1
   have h5D := (diffMult_expand cD).2.2.2.2.1
   have hp40 : pairCount cD 4 0 = 0 := pairCount_eq_zero_of_left_zero (by omega) hb4_0
   have hp51 : pairCount cD 5 1 = 0 := pairCount_eq_zero_of_left_zero (by omega) hD5
   have hp62 : pairCount cD 6 2 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_6]; omega
+    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_6, hD0, hD7, hD8, hD9]; omega
   have hp84 : pairCount cD 8 4 = 0 := pairCount_eq_zero_of_right_zero hb4_0
   have hp95 : pairCount cD 9 5 = 0 := pairCount_eq_zero_of_right_zero hD5
   have hp50 : pairCount cD 5 0 = 0 := pairCount_eq_zero_of_left_zero (by omega) hD5
   have hp61 : pairCount cD 6 1 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_6]; omega
+    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_6, hD0, hD7, hD8, hD9]; omega
   have hp72 : pairCount cD 7 2 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_7]; omega
+    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_7, hD0, hD8, hD9]; omega
   have hp94 : pairCount cD 9 4 = 0 := pairCount_eq_zero_of_right_zero hb4_0
   have h8373 : pairCount cD 8 3 + pairCount cD 7 3 ≤ q := by
     rw [pairCount_add_top (u := 7) (v := 3) cD (by omega),
-      TE_eq_TS_add (by omega), TS_8, TS_7, BS_3]
+      TE_eq_TS_add (by omega), TS_8, TS_7, BS_3, hD0, hD8, hD9]
     omega
+  rw [h4D, h5D, hp40, hp51, hp62, hp84, hp95, hp50, hp61, hp72, hp94] at hDC4
   omega
 
-set_option maxHeartbeats 600000 in
 private lemma stage3_s0_22c {n L q : ℕ} {cC cD : ℕ → ℕ}
     (hValidC : ValidCount n cC) (hValidD : ValidCount n cD)
     (hn_eq : n = 2 * L + q) (hqpos : 1 ≤ q)
@@ -4618,109 +4972,124 @@ private lemma stage3_s0_22c {n L q : ℕ} {cC cD : ℕ → ℕ}
       hC0 (by omega) hC2_pos hC4_eq hC5_ge hC6_eq hC7_eq hC8_eq hC9 hL_C
       hCD2 hCD3 hDC4 hpC83 hpC84 hpC72 hpC73 (by omega)
   have hC1_1 : cC 1 = 1 := by omega
+  have hq_or_b1 : q = 1 ∨ cD 1 = 0 := by omega
+  clear hC1_eq hC8_eq hpC83 hpC84
   have ha2_1 : cC 2 = 1 := by
     by_contra hne
     have ha2_ge2 : 2 ≤ cC 2 := by omega
+    clear hValidC hValidD hn_eq hD0 hD2pos hb4_0 hD5 hD6 hD7 hD8 hD9 hL_D hL_C hCD2 hDC4 hDC7 hq_or_b1
     have ha23_le : cC 2 + cC 3 ≤ q := by
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_2] at hpC72
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3] at hpC73
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_2, hC0, hC1_1, hC7_eq, hC8_0, hC9] at hpC72
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3, hC0, hC1_1, hC7_eq, hC8_0, hC9] at hpC73
       omega
     have ha23_ge : q ≤ cC 2 + cC 3 := by
-      rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_4] at hpC94
+      rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_4, hC0, hC1_1, hC9] at hpC94
       omega
     have h3C := (diffMult_expand cC).2.2.2.2.2.2.1
     have h6C := (diffMult_expand cC).2.2.2.1
     have hc30 : pairCount cC 3 0 = 0 := pairCount_eq_zero_of_right_zero hC0
     have hc41 : pairCount cC 4 1 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_4]; omega
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_4, hC0, hC1_1, hC6_eq, hC7_eq, hC8_0, hC9]; omega
     have hc52 : pairCount cC 5 2 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_5]; omega
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_5, hC0, hC1_1, hC6_eq, hC7_eq, hC8_0, hC9]; omega
     have hc63 : pairCount cC 6 3 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_3, TS_6]; omega
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_3, TS_6, hC0, hC1_1, hC7_eq, hC8_0, hC9]; omega
     have hc74 : pairCount cC 7 4 = cC 2 - 1 := by
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_4]; omega
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_4, hC0, hC1_1, hC4_eq, hC7_eq, hC8_0, hC9]; omega
     have hc85 : pairCount cC 8 5 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC8_0
     have hc96 : pairCount cC 9 6 = 0 := by
-      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_6]; omega
+      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_6, hC0, hC1_1, hC4_eq, hC9]; omega
     have hc60 : pairCount cC 6 0 = 0 := pairCount_eq_zero_of_right_zero hC0
     have hc71 : pairCount cC 7 1 = 0 := by
-      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_7]; omega
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_7, hC0, hC1_1, hC8_0, hC9]; omega
     have hc82 : pairCount cC 8 2 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC8_0
     have hc93 : pairCount cC 9 3 = cC 3 := by
-      rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_3]; omega
+      rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_3, hC0, hC1_1, hC9]; omega
+    rw [h3C, h6C, hc30, hc41, hc52, hc63, hc74, hc85, hc96, hc60, hc71, hc82, hc93] at hCD3
     omega
   have hC7_0 : cC 7 = 0 := by omega
   have ha3_ge : q - 1 ≤ cC 3 := by
-    rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_4] at hpC94
+    rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_4, hC0, hC1_1, ha2_1, hC9] at hpC94
     omega
-  have h2C := (diffMult_expand cC).2.2.2.2.2.2.2.1
-  have h3C := (diffMult_expand cC).2.2.2.2.2.2.1
-  have h6C := (diffMult_expand cC).2.2.2.1
-  have h7C := (diffMult_expand cC).2.2.1
-  have hc70 : pairCount cC 7 0 = 0 := pairCount_eq_zero_of_right_zero hC0
-  have hc81 : pairCount cC 8 1 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC8_0
-  have hc92 : pairCount cC 9 2 = 1 := by
-    rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_2]; omega
-  have hc20 : pairCount cC 2 0 = 0 := pairCount_eq_zero_of_right_zero hC0
-  have hc31 : pairCount cC 3 1 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_3]; omega
-  have hc42 : pairCount cC 4 2 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_4]; omega
-  have hc53 : pairCount cC 5 3 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_3, TS_5]; omega
-  have hc64 : pairCount cC 6 4 = q := by
-    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_6, BS_4]; omega
-  have hc75 : pairCount cC 7 5 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC7_0
-  have hc86 : pairCount cC 8 6 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC8_0
-  have hc97 : pairCount cC 9 7 = 0 := pairCount_eq_zero_of_right_zero hC7_0
-  have hc30 : pairCount cC 3 0 = 0 := pairCount_eq_zero_of_right_zero hC0
-  have hc41 : pairCount cC 4 1 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_4]; omega
-  have hc52 : pairCount cC 5 2 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_5]; omega
-  have hc63 : pairCount cC 6 3 = cC 3 + 1 - q := by
-    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_6, BS_3]; omega
-  have hc74 : pairCount cC 7 4 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC7_0
-  have hc85 : pairCount cC 8 5 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC8_0
-  have hc96 : pairCount cC 9 6 = 0 := by
-    apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_6]; omega
-  have hc60 : pairCount cC 6 0 = 0 := pairCount_eq_zero_of_right_zero hC0
-  have hc71 : pairCount cC 7 1 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC7_0
-  have hc82 : pairCount cC 8 2 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC8_0
-  have hc93 : pairCount cC 9 3 = q - 1 := by
-    rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_3]; omega
-  have hb2_eq : cD 2 = q + 2 := by omega
-  have hb3_eq : cD 3 = cC 3 := by omega
+  clear hpC72 hpC73 hpC94
+  have hb23 : cD 2 = q + 2 ∧ cD 3 = cC 3 := by
+    clear hValidC hValidD hn_eq hD0 hD2pos hb3_ge hb4_0 hD5 hD6 hD7 hD8 hD9 hL_D hL_C hDC4 hDC7 hq_or_b1
+    have h2C := (diffMult_expand cC).2.2.2.2.2.2.2.1
+    have h3C := (diffMult_expand cC).2.2.2.2.2.2.1
+    have h6C := (diffMult_expand cC).2.2.2.1
+    have h7C := (diffMult_expand cC).2.2.1
+    have hc70 : pairCount cC 7 0 = 0 := pairCount_eq_zero_of_right_zero hC0
+    have hc81 : pairCount cC 8 1 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC8_0
+    have hc92 : pairCount cC 9 2 = 1 := by
+      rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_2, hC0, hC1_1, ha2_1, hC9]; omega
+    have hc20 : pairCount cC 2 0 = 0 := pairCount_eq_zero_of_right_zero hC0
+    have hc31 : pairCount cC 3 1 = 0 := by
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_3, hC0, hC1_1, hC6_eq, hC7_0, hC8_0, hC9]; omega
+    have hc42 : pairCount cC 4 2 = 0 := by
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_4, hC0, hC1_1, ha2_1, hC6_eq, hC7_0, hC8_0, hC9]; omega
+    have hc53 : pairCount cC 5 3 = 0 := by
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_3, TS_5, hC0, hC1_1, ha2_1, hC6_eq, hC7_0, hC8_0, hC9]; omega
+    have hc64 : pairCount cC 6 4 = q := by
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_6, BS_4, hC0, hC1_1, ha2_1, hC4_eq, hC6_eq, hC7_0, hC8_0, hC9]; omega
+    have hc75 : pairCount cC 7 5 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC7_0
+    have hc86 : pairCount cC 8 6 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC8_0
+    have hc97 : pairCount cC 9 7 = 0 := pairCount_eq_zero_of_right_zero hC7_0
+    have hc30 : pairCount cC 3 0 = 0 := pairCount_eq_zero_of_right_zero hC0
+    have hc41 : pairCount cC 4 1 = 0 := by
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_1, TS_4, hC0, hC1_1, hC6_eq, hC7_0, hC8_0, hC9]; omega
+    have hc52 : pairCount cC 5 2 = 0 := by
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_5, hC0, hC1_1, ha2_1, hC6_eq, hC7_0, hC8_0, hC9]; omega
+    have hc63 : pairCount cC 6 3 = cC 3 + 1 - q := by
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_6, BS_3, hC0, hC1_1, ha2_1, hC6_eq, hC7_0, hC8_0, hC9]; omega
+    have hc74 : pairCount cC 7 4 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC7_0
+    have hc85 : pairCount cC 8 5 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC8_0
+    have hc96 : pairCount cC 9 6 = 0 := by
+      apply pairCount_eq_zero_of_le_top; rw [TE_nine_eq, BS_6, hC0, hC1_1, ha2_1, hC4_eq, hC9]; omega
+    have hc60 : pairCount cC 6 0 = 0 := pairCount_eq_zero_of_right_zero hC0
+    have hc71 : pairCount cC 7 1 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC7_0
+    have hc82 : pairCount cC 8 2 = 0 := pairCount_eq_zero_of_left_zero (by omega) hC8_0
+    have hc93 : pairCount cC 9 3 = q - 1 := by
+      rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_3, hC0, hC1_1, ha2_1, hC9]; omega
+    rw [h2C, h7C, hc20, hc31, hc42, hc53, hc64, hc75, hc86, hc97, hc70, hc81, hc92] at hCD2
+    rw [h3C, h6C, hc30, hc41, hc52, hc63, hc74, hc85, hc96, hc60, hc71, hc82, hc93] at hCD3
+    exact ⟨by omega, by omega⟩
+  have hb2_eq : cD 2 = q + 2 := hb23.1
+  have hb3_eq : cD 3 = cC 3 := hb23.2
+  clear hCD2 hCD3 hb23
   have hq1 : q = 1 := by
     by_contra hne
-    have hb1_0 : cD 1 = 0 := by omega
+    have hb1_0 : cD 1 = 0 := by rcases hq_or_b1 with rfl | h <;> omega
     have hp92D : pairCount cD 9 2 = q - 1 := by
-      rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_2]; omega
+      rw [pairCount, TE_nine_eq, BE_eq_BS_add, TS_nine, BS_2, hD0, hb1_0, hb2_eq, hD9]; omega
     have hle : pairCount cD 9 2 ≤ diffMult cD 7 := pairCount_le_diffMult (by omega) (by omega)
     omega
   have hb1_0 : cD 1 = 0 := by
     have hp81D : pairCount cD 8 1 = cD 1 := by
-      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_1]; omega
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_1, hD0, hD8, hD9, hq1]; omega
     have hle : pairCount cD 8 1 ≤ diffMult cD 7 := pairCount_le_diffMult (by omega) (by omega)
     omega
-  have h4D := (diffMult_expand cD).2.2.2.2.2.1
-  have h5D := (diffMult_expand cD).2.2.2.2.1
-  have hp40 : pairCount cD 4 0 = 0 := pairCount_eq_zero_of_left_zero (by omega) hb4_0
-  have hp51 : pairCount cD 5 1 = 0 := pairCount_eq_zero_of_right_zero hb1_0
-  have hp62 : pairCount cD 6 2 = 0 := by
-    apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_6]; omega
-  have hp73 : pairCount cD 7 3 = 1 := by
-    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3]; omega
-  have hp84 : pairCount cD 8 4 = 0 := pairCount_eq_zero_of_right_zero hb4_0
-  have hp95 : pairCount cD 9 5 = 0 := pairCount_eq_zero_of_right_zero hD5
-  have hp50 : pairCount cD 5 0 = 0 := pairCount_eq_zero_of_left_zero (by omega) hD5
-  have hp61 : pairCount cD 6 1 = 0 := pairCount_eq_zero_of_right_zero hb1_0
-  have hp72 : pairCount cD 7 2 = 1 := by
-    rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_2]; omega
-  have hp83 : pairCount cD 8 3 = 0 := by
-    apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_8, BS_3]; omega
-  have hp94 : pairCount cD 9 4 = 0 := pairCount_eq_zero_of_right_zero hb4_0
-  have hC4_2 : cC 4 = 2 := by omega
+  clear hq_or_b1 hDC7
+  have hC4_2 : cC 4 = 2 := by
+    have h4D := (diffMult_expand cD).2.2.2.2.2.1
+    have h5D := (diffMult_expand cD).2.2.2.2.1
+    have hp40 : pairCount cD 4 0 = 0 := pairCount_eq_zero_of_left_zero (by omega) hb4_0
+    have hp51 : pairCount cD 5 1 = 0 := pairCount_eq_zero_of_right_zero hb1_0
+    have hp62 : pairCount cD 6 2 = 0 := by
+      apply pairCount_eq_zero_of_le_bot; rw [BE_eq_BS_add, BS_2, TS_6, hD0, hb1_0, hb2_eq, hD7, hD8, hD9, hq1]; omega
+    have hp73 : pairCount cD 7 3 = 1 := by
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_3, hD0, hb1_0, hb2_eq, hD7, hD8, hD9, hq1]; omega
+    have hp84 : pairCount cD 8 4 = 0 := pairCount_eq_zero_of_right_zero hb4_0
+    have hp95 : pairCount cD 9 5 = 0 := pairCount_eq_zero_of_right_zero hD5
+    have hp50 : pairCount cD 5 0 = 0 := pairCount_eq_zero_of_left_zero (by omega) hD5
+    have hp61 : pairCount cD 6 1 = 0 := pairCount_eq_zero_of_right_zero hb1_0
+    have hp72 : pairCount cD 7 2 = 1 := by
+      rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_2, hD0, hb1_0, hb2_eq, hD7, hD8, hD9, hq1]; omega
+    have hp83 : pairCount cD 8 3 = 0 := by
+      apply pairCount_eq_zero_of_le_top; rw [TE_eq_TS_add (by omega), TS_8, BS_3, hD0, hb1_0, hb2_eq, hD8, hD9, hq1]; omega
+    have hp94 : pairCount cD 9 4 = 0 := pairCount_eq_zero_of_right_zero hb4_0
+    rw [h4D, h5D, hp40, hp51, hp62, hp73, hp84, hp95, hp50, hp61, hp72, hp83, hp94] at hDC4
+    omega
+  clear hDC4
   set k := cC 3 - 2
   have hValidA : ValidCount n (fam2CountVecA k) := by
     refine ⟨?_, ?_⟩
@@ -4739,14 +5108,36 @@ private lemma stage3_s0_22c {n L q : ℕ} {cC cD : ℕ → ℕ}
   have hEqC : cC = fam2CountVecA k := by
     rw [hValidC.eq_iff hValidA]
     intro j hj
-    interval_cases j <;> simp only [fam2CountVecA] <;> omega
+    match j with
+    | 0 => exact hC0
+    | 1 => exact hC1_1
+    | 2 => exact ha2_1
+    | 3 => change cC 3 = k + 2; omega
+    | 4 => exact hC4_2
+    | 5 => change cC 5 = 2; omega
+    | 6 => change cC 6 = k + 3; omega
+    | 7 => exact hC7_0
+    | 8 => exact hC8_0
+    | 9 => change cC 9 = 2; omega
+    | _ + 10 => omega
   have hEqD : cD = fam2CountVecB k := by
     rw [hValidD.eq_iff hValidB]
     intro j hj
-    interval_cases j <;> simp only [fam2CountVecB] <;> omega
+    match j with
+    | 0 => exact hD0
+    | 1 => exact hb1_0
+    | 2 => change cD 2 = 3; omega
+    | 3 => change cD 3 = k + 2; omega
+    | 4 => exact hb4_0
+    | 5 => exact hD5
+    | 6 => change cD 6 = k + 2; omega
+    | 7 => change cD 7 = 2; omega
+    | 8 => change cD 8 = 2; omega
+    | 9 => change cD 9 = 1; omega
+    | _ + 10 => omega
   exact Or.inr (Or.inl ⟨k, by omega, Or.inl ⟨hEqC, hEqD⟩⟩)
 
-set_option maxHeartbeats 1600000 in
+set_option maxHeartbeats 600000 in
 private lemma stage3_s0 {n : ℕ} {cC cD : ℕ → ℕ}
     (hCD : KapStep n cC cD) (hDC : KapStep n cD cC)
     (h2 : 2 ≤ ell cC) (hell : ell cC = ell cD)
@@ -4777,6 +5168,7 @@ private lemma stage3_s0 {n : ℕ} {cC cD : ℕ → ℕ}
   have hD7 : cD 7 = cD 2 - 1 := by omega
   have hD6 : cD 6 = cD 3 := by omega
   have hD5 : cD 5 = cD 4 := by omega
+  clear hCD5 hCD6 hCD7 hCD8
   have hBD4 : BE cD 4 = L := by have := hCD.B4_eq; rw [hMC, hLC] at this; norm_num at this; omega
   have hTD5 : TE cD 5 = L + q := by have := hCD.T4_eq; rw [hMC, hLC] at this; norm_num at this; omega
   have hL_D : 1 + cD 1 + cD 2 + cD 3 + cD 4 = L := by
@@ -4790,25 +5182,17 @@ private lemma stage3_s0 {n : ℕ} {cC cD : ℕ → ℕ}
   have hTC5 : TE cC 5 = L + q := by
     have := hDC.T4_eq; rw [← hell, hMD, if_neg (by omega), if_neg (by omega)] at this; omega
   have hdD1 : diffMult cD 1 = 0 := diffMult_eq_zero_of_lt_minDiff (by omega) (by omega)
-  have hDC1 := hDC.count_eq 1 (by omega)
-  have hDC2 := hDC.count_eq 2 (by omega)
-  have hDC3 := hDC.count_eq 3 (by omega)
-  have hDC4 := hDC.count_eq 4 (by omega)
-  have hDC5 := hDC.count_eq 5 (by omega)
-  have hDC6 := hDC.count_eq 6 (by omega)
-  have hDC7 := hDC.count_eq 7 (by omega)
-  have hDC8 := hDC.count_eq 8 (by omega)
-  rw [hMD] at hDC1 hDC2 hDC3 hDC4 hDC5 hDC6 hDC7 hDC8
-  norm_num at hDC1 hDC2 hDC3 hDC4 hDC5 hDC6 hDC7 hDC8
-  rw [if_neg (by omega : 8 ≠ minDiff cD), if_neg (by omega : 8 ≠ minDiff cD - 1)] at hDC8
-  rw [if_neg (by omega : 5 ≠ minDiff cD), if_neg (by omega : 5 ≠ minDiff cD - 1)] at hDC5
-  rw [if_neg (by omega : 4 ≠ minDiff cD - 1)] at hDC4
-  rw [if_neg (by omega : 1 ≠ minDiff cD)] at hDC1
-  have hite4 : (if 4 = minDiff cD then 1 else 0) ≤ 1 := by split_ifs <;> omega
-  have hite1 : (if 1 = minDiff cD - 1 then 1 else 0) = (if minDiff cD = 2 then 1 else 0) := by
-    split_ifs <;> omega
-  have hite1_le : (if minDiff cD = 2 then 1 else 0) ≤ 1 := by split_ifs <;> omega
-  have hC5_ge_C4 : cC 4 ≤ cC 5 ∧ cC 5 ≤ cC 4 + 1 := ⟨by omega, by omega⟩
+  have hDC5 : cC 5 = diffMult cD 5 + diffMult cD 4 := by
+    have h := hDC.count_eq 5 (by omega)
+    rw [hMD] at h; norm_num at h
+    rw [if_neg (by omega : 5 ≠ minDiff cD), if_neg (by omega : 5 ≠ minDiff cD - 1)] at h
+    omega
+  have hC5_ge_C4 : cC 4 ≤ cC 5 ∧ cC 5 ≤ cC 4 + 1 := by
+    have hDC4 := hDC.count_eq 4 (by omega)
+    rw [hMD] at hDC4; norm_num at hDC4
+    rw [if_neg (by omega : 4 ≠ minDiff cD - 1)] at hDC4
+    have hite4 : (if 4 = minDiff cD then 1 else 0) ≤ 1 := by split_ifs <;> omega
+    omega
   -- From last pair of C: tC = 5, bC = 4, cC 5 ≥ q + 1, diffMult cC 1 = cC 5 - q
   have hC5_ge_q1 : q + 1 ≤ cC 5 := by
     obtain ⟨tC, bC, hbt, ht10, htb, hTSt, hTEt, hBSb, hBEb⟩ :=
@@ -4879,8 +5263,20 @@ private lemma stage3_s0 {n : ℕ} {cC cD : ℕ → ℕ}
       rw [pairCount, hTE9, hBE1, TS_nine, hBS1]
       exact min_sub_max_one q (cD 1) hqpos
     omega
-  have hC8_eq : cC 8 = min (q - 1) (cD 1) := by omega
-  have hC1_eq : cC 1 = min (q - 1) (cD 1) + 1 + (if minDiff cD = 2 then 1 else 0) := by omega
+  set d2 := if minDiff cD = 2 then 1 else 0 with hd2_def
+  have hd2_le : d2 ≤ 1 := by rw [hd2_def]; split_ifs <;> omega
+  have hC8_dm : cC 8 = diffMult cD 8 := by
+    have hDC8 := hDC.count_eq 8 (by omega)
+    rw [hMD] at hDC8; norm_num at hDC8
+    rw [if_neg (by omega : 8 ≠ minDiff cD), if_neg (by omega : 8 ≠ minDiff cD - 1)] at hDC8
+    omega
+  have hC1_dm : cC 1 = diffMult cD 8 + 1 + d2 := by
+    have hDC1 := hDC.count_eq 1 (by omega)
+    rw [hMD] at hDC1; norm_num at hDC1
+    rw [if_neg (by omega : 1 ≠ minDiff cD)] at hDC1
+    have hite1 : (if 1 = minDiff cD - 1 then 1 else 0) = d2 := by
+      rw [hd2_def]; split_ifs <;> omega
+    omega
   have hm8C : diffMult cC 8 = cC 1 := by
     have h8C := (diffMult_expand cC).2.1
     have hp80 : pairCount cC 8 0 = 0 := pairCount_eq_zero_of_right_zero hC0
@@ -4889,11 +5285,12 @@ private lemma stage3_s0 {n : ℕ} {cC cD : ℕ → ℕ}
       have hBS1 : BS cC 1 = 0 := by rw [BS_1, hC0]
       have hBE1 : BE cC 1 = cC 1 := by rw [BE_eq_BS_add, hBS1, zero_add]
       rw [pairCount, hTE9, hBE1, TS_nine, hBS1]
+      have hC1_le : cC 1 ≤ q + 1 := by omega
       omega
     omega
   -- Master Identity (10)
-  have hMaster : cD 1 + q + 1 = min (q - 1) (cD 1) + cC 5 + (if minDiff cD = 2 then 1 else 0) := by
-    omega
+  have hMaster : cD 1 + q + 1 = diffMult cD 8 + cC 5 + d2 := by omega
+  clear hCD1
   -- Step 4 (Edge-Case Note 2): Partition b4 into b4 = q vs b4 = 0 ∧ b3 ≥ 1
   have hb4_le_q : cD 4 ≤ q := by
     by_contra hgt
@@ -4963,14 +5360,18 @@ private lemma stage3_s0 {n : ℕ} {cC cD : ℕ → ℕ}
             · have : TE cD tD ≤ TS cD 6 := TE_anti (by omega); omega
             · omega
         omega
-      rw [hLD2] at hDC1 hDC2 hDC3 hDC4 hDC6 hDC7 hC1_eq hMaster
-      norm_num at hDC1 hDC2 hDC3 hDC4 hDC6 hDC7 hC1_eq hMaster
+      have hd2_1 : d2 = 1 := by rw [hd2_def, if_pos hLD2]
+      have hDC4 := hDC.count_eq 4 (by omega)
+      rw [hMD, hLD2] at hDC4; norm_num at hDC4
       have hb1_ge_q : q ≤ cD 1 := by omega
       have hC4_eq : cC 4 = cD 1 + 1 := by omega
       have hC5_eq : cC 5 = cD 1 + 1 := by omega
       have hC1_q1 : cC 1 = q + 1 := by omega
       -- Bound b2 ≤ q + 1 from C
       have hb2_le : cD 2 ≤ q + 1 := by
+        clear hCD hDC h2 hell hMC hLC hMD hLDlo hLDhi hD0 hD9 hD8 hD2pos hD7 hD6 hD5 hBD4 hTD5 hL_D hLD4
+          hdD1 hDC5 hC5_ge_C4 hC5_ge_q1 hm1C hm8D hd2_le hC8_dm hC1_dm hm8C hMaster hb4_le_q hb4_eq
+          hb3pos hLD2 hd2_1 hDC4 hCD3 hCD4
         have h7C := (diffMult_expand cC).2.2.1
         have h2C := (diffMult_expand cC).2.2.2.2.2.2.2.1
         have hTE9C : TE cC 9 = q + 1 := by rw [TE_nine_eq, hC9]
@@ -5014,20 +5415,24 @@ private lemma stage3_s0 {n : ℕ} {cC cD : ℕ → ℕ}
           have h1 : TE cC 9 ≤ TE cC 6 := TE_anti (by omega)
           have h2' : BE cC 4 ≤ BS cC 7 := BS_mono (by omega)
           omega
+        rw [h7C, h2C, hc70, hc81, hc92, hc20, hc31, hc42, hc53, hc75, hc86, hc97] at hCD2
         omega
       exact stage3_s0_22a hqpos hD0 hD2pos hb3pos hb4_eq (by omega) hD6 hD7 hD8 hD9 hL_D
         hb1_ge_q hb2_le hC4_eq (by omega)
     · -- Subcases 2.2b & 2.2d: b4 = q, b3 = 0 -> minDiff cD ∈ {3, 4}
+      clear hm8D
       have hb3_0 : cD 3 = 0 := by omega
       have hdC3 : diffMult cC 3 = 0 := by omega
       have hdC6 : diffMult cC 6 = 0 := by omega
       by_cases hb2_le : cD 2 ≤ q + 1
       · exact stage3_s0_22bd_le hqpos hD0 hD2pos hb3_0 hb4_eq (by omega) (by omega) hD7 hD8 hD9
-          hL_D hb2_le hC5_ge_q1 (by omega)
+          hL_D hb2_le hC5_ge_q1 hDC5
       · -- b2 ≥ q + 2: forces minDiff cD = 3, cC 3 ≥ q + 1, pairCount cC 6 3 > 0
         have hLD3 : minDiff cD = 3 := by
           obtain ⟨tD, bD, hbt, ht10, htb, hTSt, hTEt, hBSb, hBEb⟩ :=
             exists_last_pair hDC.validIn hDC.ell_pos
+          clear hCD hDC h2 hMC hLC hMD hLDlo hLDhi hC0 hC9 hm9D hdC9 hCD2 hCD3 hCD4 hBC4 hTC5
+            hdD1 hDC5 hC5_ge_C4 hC5_ge_q1 hm1C hd2_le hC8_dm hC1_dm hm8C hMaster hb4_le_q hdC3 hdC6
           have hbD4 : bD = 4 := by
             have hBS4 : BS cD 4 = L - q := by rw [BE_eq_BS_add] at hBD4; omega
             by_cases hlt : bD < 4
@@ -5035,8 +5440,8 @@ private lemma stage3_s0 {n : ℕ} {cC cD : ℕ → ℕ}
             · by_cases hgt : 4 < bD
               · have : BE cD 4 ≤ BS cD bD := BS_mono (by omega); omega
               · omega
-          have hTE7 : TE cD 7 = L := by rw [TE_eq_TS_add (by omega), TS_7]; omega
-          have hTS7 : TS cD 7 = q + cD 1 + 2 := by rw [TS_7]; omega
+          have hTE7 : TE cD 7 = L := by rw [TE_eq_TS_add (by omega), TS_7, hD7, hD8, hD9]; omega
+          have hTS7 : TS cD 7 = q + cD 1 + 2 := by rw [TS_7, hD8, hD9]; omega
           have htD7 : tD = 7 := by
             by_cases hlt : tD < 7
             · have : TE cD 7 ≤ TS cD tD := TS_anti (by omega); omega
@@ -5044,12 +5449,17 @@ private lemma stage3_s0 {n : ℕ} {cC cD : ℕ → ℕ}
               · have : TE cD tD ≤ TS cD 7 := TE_anti (by omega); omega
               · omega
           omega
-        rw [hLD3] at hDC1 hDC2 hDC3 hDC4 hDC6 hDC7 hC1_eq
-        norm_num at hDC1 hDC2 hDC3 hDC4 hDC6 hDC7 hC1_eq
+        have hd2_0 : d2 = 0 := by rw [hd2_def, if_neg (by omega)]
+        have hDC2 := hDC.count_eq 2 (by omega)
+        have hDC3 := hDC.count_eq 3 (by omega)
+        have hDC6 := hDC.count_eq 6 (by omega)
+        have hDC7 := hDC.count_eq 7 (by omega)
+        rw [hMD, hLD3] at hDC2 hDC3 hDC6 hDC7
+        norm_num at hDC2 hDC3 hDC6 hDC7
         have hp74 : pairCount cD 7 4 = q := by
-          rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_4]; omega
+          rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_7, BS_4, hD0, hb3_0, hb4_eq, hD7, hD8, hD9]; omega
         have hp82 : 2 ≤ pairCount cD 8 2 := by
-          rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_2]; omega
+          rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_8, BS_2, hD0, hD8, hD9]; omega
         have hle3 : pairCount cD 7 4 ≤ diffMult cD 3 := pairCount_le_diffMult (by omega) (by omega)
         have hle6 : pairCount cD 8 2 ≤ diffMult cD 6 := pairCount_le_diffMult (by omega) (by omega)
         have ha3_ge : q + 1 ≤ cC 3 := by omega
@@ -5057,7 +5467,10 @@ private lemma stage3_s0 {n : ℕ} {cC cD : ℕ → ℕ}
         have hC7_eq : cC 7 + 1 = cC 2 := by omega
         have hpC63 : pairCount cC 6 3 = 0 :=
           pairCount_eq_zero_of_diffMult_eq_zero (by omega) (by omega) hdC3
-        rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_6, BS_3] at hpC63
+        rw [pairCount, TE_eq_TS_add (by omega), BE_eq_BS_add, TS_6, BS_3, hC0, hC6_eq, hC9] at hpC63
+        clear hCD hDC h2 hell hMC hLC hMD hLDlo hLDhi hD0 hD9 hm9D hdC9 hCD2 hCD3 hCD4 hD8 hD2pos
+          hD7 hD6 hD5 hBD4 hTD5 hL_D hLD4 hBC4 hTC5 hdD1 hDC5 hC5_ge_C4 hm1C hd2_le hm8C hMaster
+          hb4_le_q hb4_eq hb3pos hb3_0 hdC3 hdC6 hb2_le hLD3 hDC2 hDC3 hDC6 hDC7 hp74 hp82 hle3 hle6
         omega
   · -- Case II: b4 = 0, b3 ≥ 1 (Subcases 2.2e and 2.2c -> Family 2!)
     have hdC4 : diffMult cC 4 = 0 := by omega
@@ -5075,6 +5488,9 @@ private lemma stage3_s0 {n : ℕ} {cC cD : ℕ → ℕ}
     -- Force b3 ≥ q from exists_midDigit on D
     have hb3_ge_q : q ≤ cD 3 := by
       obtain ⟨mD, hm10, hTSm, hBSm⟩ := exists_midDigit hDC.validIn (by omega)
+      clear hCD hDC h2 hMC hLC hMD hLDlo hLDhi hC0 hC9 hm9D hdC9 hCD2 hCD3 hCD4 hBC4 hTC5
+        hdD1 hDC5 hC5_ge_C4 hC5_ge_q1 hm1C hm8D hd2_le hC8_dm hC1_dm hm8C hMaster hb4_le_q
+        hdC4 hdC5 hpC83 hpC84 hpC72 hpC73 hpC94
       have hm6 : mD = 6 := by
         have hBS7 : BS cD 7 = L + cD 3 := by
           rw [BS_7]; omega
@@ -5093,6 +5509,9 @@ private lemma stage3_s0 {n : ℕ} {cC cD : ℕ → ℕ}
     obtain ⟨tD, bD, hbt, ht10, htb, hTSt, hTEt, hBSb, hBEb⟩ :=
       exists_last_pair hDC.validIn hDC.ell_pos
     have hbD3 : bD = 3 := by
+      clear hCD hDC h2 hMC hLC hMD hLDlo hLDhi hC0 hC9 hm9D hdC9 hCD2 hCD3 hCD4 hBC4 hTC5
+        hdD1 hDC5 hC5_ge_C4 hC5_ge_q1 hm1C hm8D hd2_le hC8_dm hC1_dm hm8C hMaster hb4_le_q
+        hdC4 hdC5 hpC83 hpC84 hpC72 hpC73 hpC94
       have hBE3 : BE cD 3 = L := by rw [BE_four_eq] at hBD4; omega
       have hBS3 : BS cD 3 = L - cD 3 := by rw [BE_eq_BS_add] at hBE3; omega
       by_cases hlt : bD < 3
@@ -5101,53 +5520,78 @@ private lemma stage3_s0 {n : ℕ} {cC cD : ℕ → ℕ}
         · have : BE cD 3 ≤ BS cD bD := BS_mono (by omega); omega
         · omega
     have hLD_ge3 : 3 ≤ minDiff cD := by
+      clear hCD hDC h2 hMC hLC hMD hLDhi hC0 hC9 hm9D hdC9 hCD2 hCD3 hCD4 hBC4 hTC5
+        hdD1 hDC5 hC5_ge_C4 hC5_ge_q1 hm1C hm8D hd2_le hC8_dm hC1_dm hm8C hMaster hb4_le_q
+        hdC4 hdC5 hpC83 hpC84 hpC72 hpC73 hpC94
       by_contra hlt
       have ht5 : tD = 5 := by omega
       rw [ht5] at hTSt hTEt
       have := TE_eq_TS_add (c := cD) (by omega : 5 < 10)
       omega
+    have hd2_0 : d2 = 0 := by rw [hd2_def, if_neg (by omega)]
     have hL_C : cC 1 + cC 2 + cC 3 + cC 4 = L := by
-      have := (BE_expand cC).2.2.2.2.1; omega
+      have := (BE_expand cC).2.2.2.2.1; clear hm8D; omega
     by_cases hLD4' : minDiff cD = 4
     · -- Subcase 2.2e: minDiff cD = 4 -> b3 = q, b2 ≥ 2 -> contradiction
       exfalso
-      rw [hLD4'] at hDC1 hDC2 hDC3 hDC4 hDC6 hDC7 hC1_eq hMaster
-      norm_num at hDC1 hDC2 hDC3 hDC4 hDC6 hDC7 hC1_eq hMaster
-      have htD7 : tD = 7 := by omega
-      rw [htD7] at hTSt hTEt
-      have hTE7D : TE cD 7 = L + q - cD 3 := by
-        have h5 := TE_five_eq cD
-        have h6 := TE_six_eq cD
-        omega
-      have hb3_eq : cD 3 = q := by omega
-      have hb2_ge2 : 2 ≤ cD 2 := by
-        have := TE_eq_TS_add (c := cD) (by omega : 7 < 10); omega
-      have hC7_eq : cC 7 = cC 2 := by omega
-      have hC3_pos : 1 ≤ cC 3 := by omega
-      have hC6_eq : cC 6 = cC 3 - 1 := by omega
-      have hC5_eq : cC 5 = cC 4 + 1 := by omega
-      have hC4_ge_q : q ≤ cC 4 := by omega
-      exact stage3_s0_22e hqpos hD0 hb2_ge2 hb3_eq hb4_0 (by omega) (by omega) hD7 hD8 hD9 hL_D
-        hC0 (by omega) hC3_pos hC4_ge_q hC5_eq hC6_eq hC7_eq hC8_eq hC9 hL_C
-        (by omega) (by omega) hpC83 hpC84 hpC72 hpC73 hpC94
+      have hDC2 := hDC.count_eq 2 (by omega)
+      have hDC3 := hDC.count_eq 3 (by omega)
+      have hDC4 := hDC.count_eq 4 (by omega)
+      have hDC6 := hDC.count_eq 6 (by omega)
+      have hDC7 := hDC.count_eq 7 (by omega)
+      rw [hMD, hLD4'] at hDC2 hDC3 hDC4 hDC6 hDC7
+      norm_num at hDC2 hDC3 hDC4 hDC6 hDC7
+      have hb3_and_b2 : cD 3 = q ∧ 2 ≤ cD 2 := by
+        clear hCD hDC h2 hMC hLC hMD hLDlo hLDhi hC0 hC9 hm9D hdC9 hCD2 hCD3 hCD4 hBC4 hTC5
+          hdD1 hDC5 hC5_ge_C4 hC5_ge_q1 hm1C hm8D hd2_le hC8_dm hC1_dm hm8C hMaster hb4_le_q
+          hdC4 hdC5 hpC83 hpC84 hpC72 hpC73 hpC94 hL_C hDC2 hDC3 hDC4 hDC6 hDC7
+        have htD7 : tD = 7 := by omega
+        rw [htD7] at hTSt hTEt
+        have hTE7D : TE cD 7 = L + q - cD 3 := by
+          have h5 := TE_five_eq cD
+          have h6 := TE_six_eq cD
+          omega
+        have hb3_eq : cD 3 = q := by omega
+        have hb2_ge2 : 2 ≤ cD 2 := by
+          have := TE_eq_TS_add (c := cD) (by omega : 7 < 10); omega
+        exact ⟨hb3_eq, hb2_ge2⟩
+      have hb3_eq : cD 3 = q := hb3_and_b2.1
+      have hb2_ge2 : 2 ≤ cD 2 := hb3_and_b2.2
+      clear hb3_and_b2
+      have hC7_eq : cC 7 = cC 2 := by clear hm8D; omega
+      have hC3_pos : 1 ≤ cC 3 := by clear hm8D; omega
+      have hC6_eq : cC 6 = cC 3 - 1 := by clear hm8D; omega
+      have hC5_eq : cC 5 = cC 4 + 1 := by clear hm8D; omega
+      have hC4_ge_q : q ≤ cC 4 := by clear hm8D; omega
+      exact stage3_s0_22e hqpos hD0 hb2_ge2 hb3_eq hb4_0 (by clear hm8D; omega) (by clear hm8D; omega) hD7 hD8 hD9 hL_D
+        hC0 (by rw [hC1_dm, hd2_0, add_zero]; exact congrArg (· + 1) hm8D) hC3_pos hC4_ge_q hC5_eq hC6_eq hC7_eq (hC8_dm.trans hm8D) hC9 hL_C
+        (by clear hm8D; omega) (by clear hm8D; omega) hpC83 hpC84 hpC72 hpC73 hpC94
     · -- Subcase 2.2c: minDiff cD = 3 -> b3 ≥ q + 1 -> FAMILY 2!
       have hLD3 : minDiff cD = 3 := by omega
-      rw [hLD3] at hDC1 hDC2 hDC3 hDC4 hDC6 hDC7 hC1_eq hMaster
-      norm_num at hDC1 hDC2 hDC3 hDC4 hDC6 hDC7 hC1_eq hMaster
-      have htD6 : tD = 6 := by omega
-      rw [htD6] at hTSt
+      have hDC2 := hDC.count_eq 2 (by omega)
+      have hDC3 := hDC.count_eq 3 (by omega)
+      have hDC4 := hDC.count_eq 4 (by omega)
+      have hDC6 := hDC.count_eq 6 (by omega)
+      have hDC7 := hDC.count_eq 7 (by omega)
+      rw [hMD, hLD3] at hDC2 hDC3 hDC4 hDC6 hDC7
+      norm_num at hDC2 hDC3 hDC4 hDC6 hDC7
       have hb3_ge : q + 1 ≤ cD 3 := by
+        clear hCD hDC h2 hMC hLC hMD hLDlo hLDhi hC0 hC9 hm9D hdC9 hCD2 hCD3 hCD4 hBC4 hTC5
+          hdD1 hDC5 hC5_ge_C4 hC5_ge_q1 hm1C hm8D hd2_le hC8_dm hC1_dm hm8C hMaster hb4_le_q
+          hdC4 hdC5 hpC83 hpC84 hpC72 hpC73 hpC94 hL_C hDC2 hDC3 hDC4 hDC6 hDC7
+        have htD6 : tD = 6 := by omega
+        rw [htD6] at hTSt
         have h5 := TE_five_eq cD
         have h6 := TE_eq_TS_add (c := cD) (by omega : 6 < 10)
         omega
-      have hC2_pos : 1 ≤ cC 2 := by omega
-      have hC7_eq : cC 7 = cC 2 - 1 := by omega
-      have hC6_eq : cC 6 = cC 3 + 1 := by omega
-      have hC4_eq : cC 4 = cC 5 := by omega
+      have hC2_pos : 1 ≤ cC 2 := by clear hm8D; omega
+      have hC7_eq : cC 7 = cC 2 - 1 := by clear hm8D; omega
+      have hC6_eq : cC 6 = cC 3 + 1 := by clear hm8D; omega
+      have hC4_eq : cC 4 = cC 5 := by clear hm8D; omega
       have hdD2 : diffMult cD 2 = 0 := diffMult_eq_zero_of_lt_minDiff (by omega) (by omega)
       exact stage3_s0_22c hCD.validIn hDC.validIn hn_eq hqpos hD0 hD2pos hb3_ge hb4_0 (by omega)
-        hD6 hD7 hD8 hD9 hL_D hC0 (by omega) hC2_pos hC4_eq hC5_ge_q1 hC6_eq hC7_eq hC8_eq hC9 hL_C
-        (by omega) (by omega) (by omega) (by omega) hpC83 hpC84 hpC72 hpC73 hpC94
+        hD6 hD7 hD8 hD9 hL_D hC0 (by rw [hC1_dm, hd2_0, add_zero]; exact congrArg (· + 1) hm8D) hC2_pos hC4_eq hC5_ge_q1 hC6_eq hC7_eq (hC8_dm.trans hm8D) hC9 hL_C
+        (by clear hm8D; omega) (by clear hm8D; omega) (by clear hm8D; omega) (by clear hm8D; omega) hpC83 hpC84 hpC72 hpC73 hpC94
 
 /-- Stage 3 (Stan Dolan): Different smallest digits (WLOG `minDigit cD < minDigit cC`)
     forces Family 2. -/
@@ -5599,31 +6043,37 @@ theorem h2_of_classification
           (digitCount x1 = digitCount (kap x2) ∧ digitCount (kap x1) = digitCount x2) := by
         rcases h1 with ⟨ht1, hp1⟩ | ⟨ht1, k1, hk1, hp1⟩ | ⟨u1, v1, z1, huv1, huvz1, h9z1, ht1, hp1⟩
         · rcases h2 with ⟨ht2, hp2⟩ | ⟨ht2, _⟩ | ⟨_, _, _, _, _, _, ht2, _⟩
-          · rcases hp1 with ⟨hA1, hB1⟩ | ⟨hB1, hA1⟩ <;>
-              rcases hp2 with ⟨hA2, hB2⟩ | ⟨hB2, hA2⟩ <;>
-              simp_all
-          · rw [ht1, ht2] at htag; simp at htag
-          · rw [ht1, ht2] at htag; simp at htag
+          · rcases hp1 with ⟨hA1, hB1⟩ | ⟨hB1, hA1⟩ <;> rcases hp2 with ⟨hA2, hB2⟩ | ⟨hB2, hA2⟩
+            · exact Or.inl ⟨hA1.trans hA2.symm, hB1.trans hB2.symm⟩
+            · exact Or.inr ⟨hA1.trans hA2.symm, hB1.trans hB2.symm⟩
+            · exact Or.inr ⟨hB1.trans hB2.symm, hA1.trans hA2.symm⟩
+            · exact Or.inl ⟨hB1.trans hB2.symm, hA1.trans hA2.symm⟩
+          · rw [ht1, ht2] at htag; simp only [Prod.mk.injEq] at htag; exact absurd htag.1 (by decide)
+          · rw [ht1, ht2] at htag; simp only [Prod.mk.injEq] at htag; exact absurd htag.1 (by decide)
         · rcases h2 with ⟨ht2, _⟩ | ⟨ht2, k2, hk2, hp2⟩ | ⟨_, _, _, _, _, _, ht2, _⟩
-          · rw [ht1, ht2] at htag; simp at htag
+          · rw [ht1, ht2] at htag; simp only [Prod.mk.injEq] at htag; exact absurd htag.1 (by decide)
           · have hk : k1 = k2 := by omega
             subst hk
-            rcases hp1 with ⟨hA1, hB1⟩ | ⟨hB1, hA1⟩ <;>
-              rcases hp2 with ⟨hA2, hB2⟩ | ⟨hB2, hA2⟩ <;>
-              simp_all
-          · rw [ht1, ht2] at htag; simp at htag
+            rcases hp1 with ⟨hA1, hB1⟩ | ⟨hB1, hA1⟩ <;> rcases hp2 with ⟨hA2, hB2⟩ | ⟨hB2, hA2⟩
+            · exact Or.inl ⟨hA1.trans hA2.symm, hB1.trans hB2.symm⟩
+            · exact Or.inr ⟨hA1.trans hA2.symm, hB1.trans hB2.symm⟩
+            · exact Or.inr ⟨hB1.trans hB2.symm, hA1.trans hA2.symm⟩
+            · exact Or.inl ⟨hB1.trans hB2.symm, hA1.trans hA2.symm⟩
+          · rw [ht1, ht2] at htag; simp only [Prod.mk.injEq] at htag; exact absurd htag.1 (by decide)
         · rcases h2 with ⟨ht2, _⟩ | ⟨ht2, _⟩ | ⟨u2, v2, z2, huv2, huvz2, h9z2, ht2, hp2⟩
-          · rw [ht1, ht2] at htag; simp at htag
-          · rw [ht1, ht2] at htag; simp at htag
+          · rw [ht1, ht2] at htag; simp only [Prod.mk.injEq] at htag; exact absurd htag.1 (by decide)
+          · rw [ht1, ht2] at htag; simp only [Prod.mk.injEq] at htag; exact absurd htag.1 (by decide)
           · rw [ht1, ht2] at htag
             simp only [Prod.mk.injEq] at htag
             have hu : u1 = u2 := htag.2.2.2
             have hv : v1 = v2 := by omega
             have hz : z1 = z2 := by omega
             subst hu; subst hv; subst hz
-            rcases hp1 with ⟨hA1, hB1⟩ | ⟨hB1, hA1⟩ <;>
-              rcases hp2 with ⟨hA2, hB2⟩ | ⟨hB2, hA2⟩ <;>
-              simp_all
+            rcases hp1 with ⟨hA1, hB1⟩ | ⟨hB1, hA1⟩ <;> rcases hp2 with ⟨hA2, hB2⟩ | ⟨hB2, hA2⟩
+            · exact Or.inl ⟨hA1.trans hA2.symm, hB1.trans hB2.symm⟩
+            · exact Or.inr ⟨hA1.trans hA2.symm, hB1.trans hB2.symm⟩
+            · exact Or.inr ⟨hB1.trans hB2.symm, hA1.trans hA2.symm⟩
+            · exact Or.inl ⟨hB1.trans hB2.symm, hA1.trans hA2.symm⟩
       rw [Finset.mem_coe, Finset.mem_filter] at hx1 hx2
       rcases hpair_eq with ⟨hA, hB⟩ | ⟨hA, hB⟩
       · have hkeq := hDet (kap x1) (kap x2) (fun d _ => congrFun hB d)
