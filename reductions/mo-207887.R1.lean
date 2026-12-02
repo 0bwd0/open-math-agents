@@ -704,6 +704,21 @@ theorem single_test (w : FreeGroup (Fin 3)) :
 
 end WordGirth
 
+namespace WordCoefficient
+
+theorem covers_of_inv {w : FreeGroup (Fin 3)} (h : (∃ c u : FreeGroup (Fin 2), w⁻¹=FreeGroup.lift ![FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1] c,FreeGroup.of 2] u ∧ ((∃ x y : Multiplicative ℤ, FreeGroup.lift ![x,y] c=Multiplicative.ofAdd 1) ∨
+      (∀ (G : Type) [Group G] (x y : G), let k := x*y*x⁻¹*y⁻¹
+        Commute x k → Commute y k → FreeGroup.lift ![x,y] c=k)))) : (∃ c u : FreeGroup (Fin 2), w=FreeGroup.lift ![FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1] c,FreeGroup.of 2] u ∧ ((∃ x y : Multiplicative ℤ, FreeGroup.lift ![x,y] c=Multiplicative.ofAdd 1) ∨
+      (∀ (G : Type) [Group G] (x y : G), let k := x*y*x⁻¹*y⁻¹
+        Commute x k → Commute y k → FreeGroup.lift ![x,y] c=k))) := by
+  obtain ⟨c,u,eq,det⟩ := h
+  refine ⟨c,u⁻¹,?_,det⟩
+  change w=(FreeGroup.lift _) (u⁻¹)
+  rw [map_inv]
+  exact (inv_inv w).symm.trans (congrArg Inv.inv eq)
+
+end WordCoefficient
+
 namespace OMA.R_mo_207887_R1
 
 /-- Two labelled point families with the same collision pattern can be matched by a permutation. -/
@@ -975,14 +990,20 @@ def H3 : Prop := ∀ w : FreeGroup (Fin 3),
     (∀ (G : Type) [Group G] [Finite G], ∀ x y : G, ∃ z : G, eval w x y z=1) →
     (∃ s t v : ℤ, ∀ (G : Type) [Group G] (x y : G),
     let k := x*y*x⁻¹*y⁻¹
-    Commute x k → Commute y k → eval w x y (y^t*x^s*k^v)=1)
+    Commute x k → Commute y k → eval w x y (y^t*x^s*k^v)=1) ∧
+    (∀ c u : FreeGroup (Fin 2), w=FreeGroup.lift ![FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1] c,FreeGroup.of 2] u → ((∃ x y : Multiplicative ℤ, FreeGroup.lift ![x,y] c=Multiplicative.ofAdd 1) ∨
+      (∀ (G : Type) [Group G] (x y : G), let k := x*y*x⁻¹*y⁻¹
+        Commute x k → Commute y k → FreeGroup.lift ![x,y] c=k)) →
+      ∃ j : ℤ, ∀ (G : Type) [Group G] (x y : G), eval w x y ((FreeGroup.lift ![x,y] c)^j)=1)
 
 /-- One-variable equations with zero signed exponent of the unknown, over the rank-two free group. -/
 def H1 : Prop :=
   let F := FreeGroup (Fin 2)
   let a : F := FreeGroup.of 0
   let b : F := FreeGroup.of 1
-  ∀ w : FreeGroup (Fin 3), (∃ s t v : ℤ, ∀ (G : Type) [Group G] (x y : G),
+  ∀ w : FreeGroup (Fin 3), ¬(∃ c u : FreeGroup (Fin 2), w=FreeGroup.lift ![FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1] c,FreeGroup.of 2] u ∧ ((∃ x y : Multiplicative ℤ, FreeGroup.lift ![x,y] c=Multiplicative.ofAdd 1) ∨
+      (∀ (G : Type) [Group G] (x y : G), let k := x*y*x⁻¹*y⁻¹
+        Commute x k → Commute y k → FreeGroup.lift ![x,y] c=k))) → (∃ s t v : ℤ, ∀ (G : Type) [Group G] (x y : G),
     let k := x*y*x⁻¹*y⁻¹
     Commute x k → Commute y k → eval w x y (y^t*x^s*k^v)=1) →
     (∀ (n : ℕ) (K : Type) [Field K] [IsAlgClosed K] (x y : Matrix.GeneralLinearGroup (Fin n) K), ∃ z, eval w x y z=1) →
@@ -1000,7 +1021,9 @@ def H2 : Prop :=
   let F := FreeGroup (Fin 2)
   let a : F := FreeGroup.of 0
   let b : F := FreeGroup.of 1
-  ∀ w : FreeGroup (Fin 3), (∃ s t v : ℤ, ∀ (G : Type) [Group G] (x y : G),
+  ∀ w : FreeGroup (Fin 3), ¬(∃ c u : FreeGroup (Fin 2), w=FreeGroup.lift ![FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1] c,FreeGroup.of 2] u ∧ ((∃ x y : Multiplicative ℤ, FreeGroup.lift ![x,y] c=Multiplicative.ofAdd 1) ∨
+      (∀ (G : Type) [Group G] (x y : G), let k := x*y*x⁻¹*y⁻¹
+        Commute x k → Commute y k → FreeGroup.lift ![x,y] c=k))) → (∃ s t v : ℤ, ∀ (G : Type) [Group G] (x y : G),
     let k := x*y*x⁻¹*y⁻¹
     Commute x k → Commute y k → eval w x y (y^t*x^s*k^v)=1) →
     (∀ (n : ℕ) (K : Type) [Field K] [IsAlgClosed K] (x y : Matrix.GeneralLinearGroup (Fin n) K), ∃ z, eval w x y z=1) →
@@ -1023,13 +1046,19 @@ theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_mo_207887.main := by
   intro hz hp hclass hnil
   constructor
   · intro w hw G _ x y
+    obtain ⟨witness,cyclic⟩ := hclass w hw
+    by_cases covered : (∃ c u : FreeGroup (Fin 2), w=FreeGroup.lift ![FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1] c,FreeGroup.of 2] u ∧ ((∃ x y : Multiplicative ℤ, FreeGroup.lift ![x,y] c=Multiplicative.ofAdd 1) ∨
+      (∀ (G : Type) [Group G] (x y : G), let k := x*y*x⁻¹*y⁻¹
+        Commute x k → Commute y k → FreeGroup.lift ![x,y] c=k)))
+    · obtain ⟨c,u,shape,det⟩ := covered
+      obtain ⟨j,valid⟩ := cyclic c u shape det
+      exact ⟨_,valid G x y⟩
     by_cases power : Group.IsNilpotent G ∧ ∃ e : ℤ, ∀ g : G,
         g^((eval w (1 : Multiplicative ℤ) 1 (Multiplicative.ofAdd 1)).toAdd*e)=g
     · obtain ⟨nil,e,he⟩ := power
       letI : Group.IsNilpotent G := nil
       exact ((hnil w e G he x y).2 1)
     have linear := GroupLinear.linear_witness w hw
-    have witness := hclass w hw
     by_cases central : Commute x (x*y*x⁻¹*y⁻¹) ∧ Commute y (x*y*x⁻¹*y⁻¹)
     · obtain ⟨s,t,v,valid⟩ := witness
       exact ⟨_,valid G x y central.1 central.2⟩
@@ -1058,14 +1087,14 @@ theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_mo_207887.main := by
           obtain ⟨z,eq⟩ := linear n K a b
           change eval w a b z=1 at eq
           exact ⟨z,by rw [hi,eq,inv_one]⟩
-        have cert := hp w⁻¹ inverseWitness linInv pos' (by
+        have cert := hp w⁻¹ (fun h => covered (WordCoefficient.covers_of_inv h)) inverseWitness linInv pos' (by
           obtain ⟨v,hv⟩ := localRoot
           refine ⟨v,?_⟩
           exact (map_inv _ w).trans (congrArg Inv.inv hv |>.trans inv_one))
         obtain ⟨t,ht⟩ := (WordGirth.single_test w⁻¹).2 cert
         exact ⟨t,inv_eq_one.mp ((hi a b t) ▸ ht)⟩
-      · exact (WordGirth.single_test w).2 (hz w witness linear zero localRoot)
-      · exact (WordGirth.single_test w).2 (hp w witness linear pos localRoot)
+      · exact (WordGirth.single_test w).2 (hz w covered witness linear zero localRoot)
+      · exact (WordGirth.single_test w).2 (hp w covered witness linear pos localRoot)
     obtain ⟨t,ht⟩ := root
     let φ : F →* G := FreeGroup.lift ![x,y]
     refine ⟨φ t,?_⟩

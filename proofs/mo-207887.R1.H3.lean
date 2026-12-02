@@ -278,4 +278,146 @@ theorem class_two_word (w : FreeGroup (Fin 3))
 
 end WordHeisenberg
 
-theorem OMA.solution : OMA.R_mo_207887_R1.H3 := WordHeisenberg.class_two_word
+namespace WordCyclic
+open OMA.S_mo_207887 WordHeisenberg
+
+/-- Two signed exponent sums give the value of a binary word on commuting elements. -/
+private theorem collect (u : FreeGroup (Fin 2)) : ∃ p q : ℤ, ∀ (G : Type) [Group G]
+    (x y : G), Commute x y → FreeGroup.lift ![x,y] u=x^p*y^q := by
+  induction u using FreeGroup.induction_on with
+  | C1 => exact ⟨0,0,by intros;simp⟩
+  | of i =>
+    fin_cases i
+    · exact ⟨1,0,by intros;simp⟩
+    · exact ⟨0,1,by intros;simp⟩
+  | inv_of u ih =>
+    obtain ⟨p,q,h⟩ := ih
+    refine ⟨-p,-q,?_⟩
+    intro G inst x y co
+    rw [map_inv,h G x y co,mul_inv_rev,←zpow_neg,←zpow_neg]
+    exact ((co.zpow_left (-p)).zpow_right (-q)).symm.eq
+  | mul u v h i =>
+    obtain ⟨p,q,h⟩ := h
+    obtain ⟨p',q',i⟩ := i
+    refine ⟨p+p',q+q',?_⟩
+    intro G inst x y co
+    rw [map_mul,h G x y co,i G x y co,zpow_add,zpow_add]
+    calc x^p*y^q*(x^p'*y^q')=x^p*(y^q*x^p')*y^q' := by group
+         _ = _ := by rw [((co.zpow_left p').zpow_right q).symm.eq];group
+
+private def central : Multiplicative ℤ →* Heis ℤ where
+  toFun i := ⟨0,0,i.toAdd⟩
+  map_one' := rfl
+  map_mul' a b := by
+    apply Heis.ext
+    · rfl
+    · rfl
+    · change a.toAdd+b.toAdd=a.toAdd+b.toAdd+0*0
+      ring
+
+private def project (second : Bool) : Heis ℤ →* Multiplicative ℤ where
+  toFun t := Multiplicative.ofAdd (if second then t.y else t.x)
+  map_one' := by cases second <;> rfl
+  map_mul' a b := by cases second <;> rfl
+
+private theorem project_rule {z : Heis ℤ} {p q : ℤ}
+    (h : (central (Multiplicative.ofAdd 1))^p*z^q=1) : ∃ j : ℤ,p+j*q=0 := by
+  let unit : Multiplicative ℤ := Multiplicative.ofAdd 1
+  have coordinate (second : Bool) : q*(if second then z.y else z.x)=0 := by
+    have v := congrArg (project second) h
+    rw [map_mul (project second),map_zpow (project second),map_zpow (project second),map_one (project second)] at v
+    have zero : project second (central unit)=1 := by cases second <;> rfl
+    change (project second (central unit))^p*(project second z)^q=1 at v
+    rw [zero,one_zpow,one_mul] at v
+    exact congrArg Multiplicative.toAdd v
+  have centerLaw {a b : ℤ} (eq : (central unit)^a*(central (Multiplicative.ofAdd b))^q=1) : a+b*q=0 := by
+    rw [←map_zpow central unit a,←map_zpow central (Multiplicative.ofAdd b) q,←map_mul central] at eq
+    have t := congrArg Heis.z eq
+    change a*1+q*b=0 at t
+    linarith only [t,mul_comm q b]
+  by_cases zero : q=0
+  · refine ⟨0,centerLaw (b:=0) ?_⟩
+    simpa [zero,unit] using h
+  · have zx : z.x=0 := (mul_eq_zero.mp (coordinate false)).resolve_left zero
+    have zy : z.y=0 := (mul_eq_zero.mp (coordinate true)).resolve_left zero
+    have form : z=central (Multiplicative.ofAdd z.z) := Heis.ext zx zy rfl
+    exact ⟨z.z,centerLaw (form ▸ h)⟩
+
+private theorem transfer (c u : FreeGroup (Fin 2)) (w : FreeGroup (Fin 3))
+    (shape : w=FreeGroup.lift ![FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1] c,
+      FreeGroup.of 2] u) {G : Type} [Group G] (x y z : G) :
+    eval w x y z=FreeGroup.lift ![FreeGroup.lift ![x,y] c,z] u := by
+  subst w
+  let φ : FreeGroup (Fin 3) →* G := FreeGroup.lift ![x,y,z]
+  let cc : FreeGroup (Fin 2) →* FreeGroup (Fin 3) := FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1]
+  have h : φ.comp cc=FreeGroup.lift ![x,y] := by
+    apply FreeGroup.ext_hom;intro i;fin_cases i <;> simp [φ,cc]
+  change (φ.comp (FreeGroup.lift ![cc c,FreeGroup.of 2])) u=_
+  apply DFunLike.congr_fun
+  apply FreeGroup.ext_hom
+  intro i;fin_cases i
+  · simpa [φ,cc] using DFunLike.congr_fun h c
+  · simp [φ]
+
+/-- If the sole coefficient evaluates to the unit central coordinate in
+the integral Heisenberg group, finite solubility gives a power of that
+coefficient solving the word equation in every group. -/
+theorem central_word (c u : FreeGroup (Fin 2)) (w : FreeGroup (Fin 3))
+    (shape : w=FreeGroup.lift ![FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1] c,
+      FreeGroup.of 2] u)
+    (image : FreeGroup.lift ![A ℤ,B ℤ] c=⟨0,0,1⟩)
+    (finite : ∀ (G : Type) [Group G] [Finite G] (x y : G), ∃ z,eval w x y z=1) :
+    ∃ j : ℤ,∀ (G : Type) [Group G] (x y : G),eval w x y ((FreeGroup.lift ![x,y] c)^j)=1 := by
+  obtain ⟨p,q,h⟩ := collect u
+  obtain ⟨z,hz⟩ := integral_root w (fun n hn => by
+    letI : NeZero n := ⟨hn.ne'⟩
+    exact finite (Heis (ZMod n)) (A _) (B _))
+  rw [transfer c u w shape,image] at hz
+  have co : Commute (⟨0,0,1⟩ : Heis ℤ) z := by
+    apply Heis.ext
+    · change 0+z.x=z.x+0;ring
+    · change 0+z.y=z.y+0;ring
+    · change 1+z.z+0*z.y=z.z+1+z.x*0;ring
+  rw [h _ _ _ co] at hz
+  obtain ⟨j,eq⟩ := project_rule hz
+  refine ⟨j,?_⟩
+  intro G inst x y
+  let v := FreeGroup.lift ![x,y] c
+  rw [transfer c u w shape]
+  change FreeGroup.lift ![v,v^j] u=1
+  rw [h _ _ _ ((Commute.refl v).zpow_right j),←zpow_mul,←zpow_add,eq,zpow_zero]
+
+theorem abelian_word (c u : FreeGroup (Fin 2)) (w : FreeGroup (Fin 3))
+    (shape : w=FreeGroup.lift ![FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1] c,
+      FreeGroup.of 2] u)
+    (unit : ∃ x y : Multiplicative ℤ, FreeGroup.lift ![x,y] c=Multiplicative.ofAdd 1)
+    (test : ∀ x y : Multiplicative ℤ, ∃ z,eval w x y z=1) :
+    ∃ j : ℤ,∀ (G : Type) [Group G] (x y : G),eval w x y ((FreeGroup.lift ![x,y] c)^j)=1 := by
+  obtain ⟨p,q,h⟩ := collect u
+  obtain ⟨x,y,coord⟩ := unit
+  obtain ⟨z,hz⟩ := test x y
+  rw [transfer c u w shape,coord,h _ _ _ (Commute.all ..)] at hz
+  have s := congrArg Multiplicative.toAdd hz
+  change p*1+q*z.toAdd=0 at s
+  have solved : p+z.toAdd*q=0 := by linarith only [s,mul_comm q z.toAdd]
+  refine ⟨z.toAdd,?_⟩
+  intro G inst a b
+  let v := FreeGroup.lift ![a,b] c
+  rw [transfer c u w shape]
+  change FreeGroup.lift ![v,v^z.toAdd] u=1
+  rw [h _ _ _ ((Commute.refl v).zpow_right _),←zpow_mul,←zpow_add,solved,zpow_zero]
+
+end WordCyclic
+
+open WordHeisenberg in
+theorem OMA.solution : OMA.R_mo_207887_R1.H3 := by
+  intro w finite
+  have cls := class_two_word w finite
+  refine ⟨cls,?_⟩
+  intro c u shape det
+  rcases det with ab|central
+  · apply WordCyclic.abelian_word c u w shape ab
+    obtain ⟨s,t,v,h⟩ := cls
+    exact fun x y => ⟨_,h (Multiplicative ℤ) x y (Commute.all ..) (Commute.all ..)⟩
+  · apply WordCyclic.central_word c u w shape _ finite
+    exact central (Heis ℤ) (A ℤ) (B ℤ) (by rfl) (by rfl)
