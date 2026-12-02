@@ -59,25 +59,20 @@ theorem count_eq (n : ℕ) : count n = (n:ℚ)^4 + 4*n^3 + 5*n^2 + 5*n + 1 := by
   push_cast
   ring
 
-theorem recur (n : ℕ) : terms (n+6) = 5*terms (n+5) - 10*terms (n+4) +
-    10*terms (n+3) - 5*terms (n+2) + terms (n+1) := by
-  simp [terms, count_eq]
-  ring
-
-open PowerSeries in
-theorem gf : ((1 : PowerSeries ℚ) - X)^5 * PowerSeries.mk terms =
-    (X * (16 - X + 15*X^2 - 7*X^3 + X^4) : PowerSeries ℚ) := by
-  ring_nf
-  ext k
-  simp only [map_neg, map_add, map_sub, coeff_mul_ofNat, coeff_X_pow_mul', coeff_mk,
-    coeff_X_pow, coeff_X]
-  rcases lt_or_ge k 6 with hk | hk
-  · interval_cases k <;> norm_num [terms, count_eq]
-  · obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le' hk
-    simp (disch := omega) [Nat.add_sub_assoc, terms, count_eq]
-    ring
-
 end A269584P
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a269584.main :=
-  ⟨A269584P.count_eq, A269584P.recur, A269584P.gf⟩
+open A269584P OMA.S_oeis_a269584 PowerSeries in
+theorem OMA.solution : type_of% @OMA.S_oeis_a269584.main := by
+  refine ⟨count_eq, ?_, ?_⟩
+  · intro n
+    simp [terms, count_eq]
+    ring
+  · ring_nf
+    ext k
+    simp only [map_neg, map_add, map_sub, coeff_mul_ofNat, coeff_X_pow_mul', coeff_mk,
+      coeff_X_pow, coeff_X]
+    rcases lt_or_ge k 6 with hk | hk
+    · interval_cases k <;> norm_num [terms, count_eq]
+    · obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le' hk
+      simp (disch := omega) [Nat.add_sub_assoc, terms, count_eq]
+      ring
