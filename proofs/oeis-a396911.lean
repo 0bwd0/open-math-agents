@@ -2870,46 +2870,12 @@ end OMA.A396911
 namespace OMA.A396911
 
 /-- The candidate indices for the first 460 steps. -/
-private def prefixIndices : List ℕ := [
-  0, 1, 4, 9, 17, 30, 43, 64, 85, 106, 127, 161,
-  195, 229, 263, 297, 331, 386, 441, 496, 551, 606, 661, 716,
-  771, 826, 881, 970, 1059, 1148, 1237, 1326, 1415, 1504, 1593, 1682,
-  1771, 1860, 1949, 2038, 2127, 2216, 2305, 2449, 2593, 2737, 2881, 3025,
-  3169, 3313, 3457, 3601, 3745, 3889, 4033, 4177, 4321, 4465, 4609, 4753,
-  4897, 5041, 5185, 5329, 5473, 5617, 5761, 5905, 6138, 6371, 6604, 6837,
-  7070, 7303, 7536, 7769, 8002, 8235, 8468, 8701, 8934, 9167, 9400, 9633,
-  9866, 10099, 10332, 10565, 10798, 11031, 11264, 11497, 11730, 11963, 12196, 12429,
-  12662, 12895, 13128, 13361, 13594, 13827, 14060, 14293, 14526, 14759, 14992, 15225,
-  15458, 15691, 16068, 16445, 16822, 17199, 17576, 17953, 18330, 18707, 19084, 19461,
-  19838, 20215, 20592, 20969, 21346, 21723, 22100, 22477, 22854, 23231, 23608, 23985,
-  24362, 24739, 25116, 25493, 25870, 26247, 26624, 27001, 27378, 27755, 28132, 28509,
-  28886, 29263, 29640, 30017, 30394, 30771, 31148, 31525, 31902, 32279, 32656, 33033,
-  33410, 33787, 34164, 34541, 34918, 35295, 35672, 36049, 36426, 36803, 37180, 37557,
-  37934, 38311, 38688, 39065, 39442, 39819, 40196, 40573, 40950, 41560, 42170, 42780,
-  43390, 44000, 44610, 45220, 45830, 46440, 47050, 47660, 48270, 48880, 49490, 50100,
-  50710, 51320, 51930, 52540, 53150, 53760, 54370, 54980, 55590, 56200, 56810, 57420,
-  58030, 58640, 59250, 59860, 60470, 61080, 61690, 62300, 62910, 63520, 64130, 64740,
-  65350, 65960, 66570, 67180, 67790, 68400, 69010, 69620, 70230, 70840, 71450, 72060,
-  72670, 73280, 73890, 74500, 75110, 75720, 76330, 76940, 77550, 78160, 78770, 79380,
-  79990, 80600, 81210, 81820, 82430, 83040, 83650, 84260, 84870, 85480, 86090, 86700,
-  87310, 87920, 88530, 89140, 89750, 90360, 90970, 91580, 92190, 92800, 93410, 94020,
-  94630, 95240, 95850, 96460, 97070, 97680, 98290, 98900, 99510, 100120, 100730, 101340,
-  101950, 102560, 103170, 103780, 104390, 105000, 105610, 106220, 106830, 107817, 108804, 109791,
-  110778, 111765, 112752, 113739, 114726, 115713, 116700, 117687, 118674, 119661, 120648, 121635,
-  122622, 123609, 124596, 125583, 126570, 127557, 128544, 129531, 130518, 131505, 132492, 133479,
-  134466, 135453, 136440, 137427, 138414, 139401, 140388, 141375, 142362, 143349, 144336, 145323,
-  146310, 147297, 148284, 149271, 150258, 151245, 152232, 153219, 154206, 155193, 156180, 157167,
-  158154, 159141, 160128, 161115, 162102, 163089, 164076, 165063, 166050, 167037, 168024, 169011,
-  169998, 170985, 171972, 172959, 173946, 174933, 175920, 176907, 177894, 178881, 179868, 180855,
-  181842, 182829, 183816, 184803, 185790, 186777, 187764, 188751, 189738, 190725, 191712, 192699,
-  193686, 194673, 195660, 196647, 197634, 198621, 199608, 200595, 201582, 202569, 203556, 204543,
-  205530, 206517, 207504, 208491, 209478, 210465, 211452, 212439, 213426, 214413, 215400, 216387,
-  217374, 218361, 219348, 220335, 221322, 222309, 223296, 224283, 225270, 226257, 227244, 228231,
-  229218, 230205, 231192, 232179, 233166, 234153, 235140, 236127, 237114, 238101, 239088, 240075,
-  241062, 242049, 243036, 244023, 245010, 245997, 246984, 247971, 248958, 249945, 250932, 251919,
-  252906, 253893, 254880, 255867, 256854, 257841, 258828, 259815, 260802, 261789, 262776, 263763,
-  264750, 265737, 266724, 267711, 268698, 269685, 270672, 271659, 272646, 273633, 274620, 275607,
-  276594, 277581, 278568, 279555, 280542]
+private def prefixIndices : List ℕ :=
+  -- Each pair gives the number of repetitions and the Fibonacci step size.
+  let runs : List (ℕ × ℕ) := [
+    (1, 1), (1, 3), (1, 5), (1, 8), (2, 13), (4, 21), (6, 34), (10, 55), (16, 89),
+    (25, 144), (42, 233), (67, 377), (108, 610), (176, 987)]
+  (runs.flatMap fun (count, step) => List.replicate count step).scanl (· + ·) 0
 
 private def prefixIndex (n : ℕ) : ℕ := rowIndex prefixIndices n
 
@@ -2929,116 +2895,30 @@ private def prefixRow (n : ℕ) : Bool :=
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 0 in
-private theorem prefix_rows_0 : (List.range' 0 14).all prefixRow = true := by
-  decide +kernel
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem prefix_rows_14 : (List.range' 14 14).all prefixRow = true := by
-  decide +kernel
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem prefix_rows_28 : (List.range' 28 32).all prefixRow = true := by
-  decide +kernel
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem prefix_rows_60 : (List.range' 60 32).all prefixRow = true := by
-  decide +kernel
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem prefix_rows_92 : (List.range' 92 32).all prefixRow = true := by
-  decide +kernel
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem prefix_rows_124 : (List.range' 124 32).all prefixRow = true := by
-  decide +kernel
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem prefix_rows_156 : (List.range' 156 32).all prefixRow = true := by
-  decide +kernel
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem prefix_rows_188 : (List.range' 188 32).all prefixRow = true := by
-  decide +kernel
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem prefix_rows_220 : (List.range' 220 32).all prefixRow = true := by
-  decide +kernel
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem prefix_rows_252 : (List.range' 252 32).all prefixRow = true := by
-  decide +kernel
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem prefix_rows_284 : (List.range' 284 32).all prefixRow = true := by
-  decide +kernel
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem prefix_rows_316 : (List.range' 316 32).all prefixRow = true := by
-  decide +kernel
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem prefix_rows_348 : (List.range' 348 32).all prefixRow = true := by
-  decide +kernel
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem prefix_rows_380 : (List.range' 380 32).all prefixRow = true := by
-  decide +kernel
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem prefix_rows_412 : (List.range' 412 32).all prefixRow = true := by
-  decide +kernel
-
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
-private theorem prefix_rows_444 : (List.range' 444 16).all prefixRow = true := by
-  decide +kernel
+private theorem prefix_blocks (block : Fin 16) :
+    (List.range' (if block.val < 2 then 14 * block.val else 32 * block.val - 36)
+      (if block.val < 2 then 14 else if block.val = 15 then 16 else 32)).all prefixRow = true := by
+  fin_cases block <;> decide +kernel
 
 private theorem prefix_rows (n : ℕ) (hn : n < 460) : prefixRow n = true := by
-  by_cases h0 : n < 14
-  · exact List.all_eq_true.mp prefix_rows_0 n (List.mem_range'_1.mpr (by omega))
-  by_cases h14 : n < 28
-  · exact List.all_eq_true.mp prefix_rows_14 n (List.mem_range'_1.mpr (by omega))
-  by_cases h28 : n < 60
-  · exact List.all_eq_true.mp prefix_rows_28 n (List.mem_range'_1.mpr (by omega))
-  by_cases h60 : n < 92
-  · exact List.all_eq_true.mp prefix_rows_60 n (List.mem_range'_1.mpr (by omega))
-  by_cases h92 : n < 124
-  · exact List.all_eq_true.mp prefix_rows_92 n (List.mem_range'_1.mpr (by omega))
-  by_cases h124 : n < 156
-  · exact List.all_eq_true.mp prefix_rows_124 n (List.mem_range'_1.mpr (by omega))
-  by_cases h156 : n < 188
-  · exact List.all_eq_true.mp prefix_rows_156 n (List.mem_range'_1.mpr (by omega))
-  by_cases h188 : n < 220
-  · exact List.all_eq_true.mp prefix_rows_188 n (List.mem_range'_1.mpr (by omega))
-  by_cases h220 : n < 252
-  · exact List.all_eq_true.mp prefix_rows_220 n (List.mem_range'_1.mpr (by omega))
-  by_cases h252 : n < 284
-  · exact List.all_eq_true.mp prefix_rows_252 n (List.mem_range'_1.mpr (by omega))
-  by_cases h284 : n < 316
-  · exact List.all_eq_true.mp prefix_rows_284 n (List.mem_range'_1.mpr (by omega))
-  by_cases h316 : n < 348
-  · exact List.all_eq_true.mp prefix_rows_316 n (List.mem_range'_1.mpr (by omega))
-  by_cases h348 : n < 380
-  · exact List.all_eq_true.mp prefix_rows_348 n (List.mem_range'_1.mpr (by omega))
-  by_cases h380 : n < 412
-  · exact List.all_eq_true.mp prefix_rows_380 n (List.mem_range'_1.mpr (by omega))
-  by_cases h412 : n < 444
-  · exact List.all_eq_true.mp prefix_rows_412 n (List.mem_range'_1.mpr (by omega))
-  exact List.all_eq_true.mp prefix_rows_444 n (List.mem_range'_1.mpr (by omega))
+  by_cases early : n < 28
+  · let block : Fin 16 := ⟨n / 14, by omega⟩
+    have small : block.val < 2 := by dsimp [block]; omega
+    exact List.all_eq_true.mp (prefix_blocks block) n (List.mem_range'_1.mpr (by
+      simp only [if_pos small]
+      dsimp [block]
+      omega))
+  · let block : Fin 16 := ⟨(n + 36) / 32, by omega⟩
+    have after : ¬block.val < 2 := by dsimp [block]; omega
+    exact List.all_eq_true.mp (prefix_blocks block) n (List.mem_range'_1.mpr (by
+      simp only [if_neg after]
+      by_cases last : block.val = 15
+      · rw [if_pos last, last]
+        dsimp [block] at last
+        omega
+      · rw [if_neg last]
+        dsimp [block]
+        omega))
 
 set_option maxRecDepth 20000 in
 private theorem prefix_length : prefixIndices.length = 461 := by decide +kernel
