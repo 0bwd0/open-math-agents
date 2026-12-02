@@ -31,11 +31,13 @@ private lemma exists_finset_subset_card {α : Type*} {s : Set α} (hs : s.Infini
     obtain ⟨F, hFsub, hFcard⟩ := exists_finset_subset_card hs k
     have hne : (s \ (↑F : Set α)).Nonempty := by
       by_contra h
-      rw [Set.not_nonempty_iff_eq_empty, Set.diff_eq_empty] at h
-      exact hs (F.finite_toSet.subset h)
+      have hsub : s ⊆ (↑F : Set α) := fun x hxs => by
+        by_contra hxF
+        exact h ⟨x, hxs, hxF⟩
+      exact hs (F.finite_toSet.subset hsub)
     obtain ⟨x, hxs, hxF⟩ := hne
     have hxF' : x ∉ F := hxF
-    exact ⟨insert x F, Set.insert_subset hxs hFsub, by simp [hxF', hFcard]⟩
+    exact ⟨insert x F, by simpa only [Finset.coe_insert] using Set.insert_subset hxs hFsub, by simp [hxF', hFcard]⟩
 
 private lemma packing_inter_ball_finite {C : Set E6} (hC : IsSpherePacking 6 C) {M : ℝ} (hM : 0 < M) :
     (C ∩ Metric.ball (0 : E6) M).Finite := by
@@ -70,7 +72,7 @@ private lemma packing_inter_ball_finite {C : Set E6} (hC : IsSpherePacking 6 C) 
   have hv_ne_top : volume (Metric.ball (0 : E6) 1) ≠ ∞ :=
     (measure_ball_lt_top (μ := (volume : Measure E6))).ne
   have hv_pos : 0 < (volume (Metric.ball (0 : E6) 1)).toReal :=
-    ENNReal.toReal_pos (measure_ball_pos volume (0 : E6) zero_lt_one).ne' hv_ne_top
+    ENNReal.toReal_pos (Metric.measure_ball_pos volume (0 : E6) zero_lt_one).ne' hv_ne_top
   have htr := ENNReal.toReal_mono (ENNReal.mul_ne_top ENNReal.ofReal_ne_top hv_ne_top) hvol_le
   rw [ENNReal.toReal_mul, ENNReal.toReal_mul, ENNReal.toReal_natCast,
     ENNReal.toReal_ofReal (by positivity)] at htr
@@ -88,7 +90,6 @@ private def cube (L : ℝ) : Set E6 :=
 private lemma mem_cube_iff (L : ℝ) (u : E6) :
     u ∈ cube L ↔ ∀ i : Fin 6, u i ∈ Set.Icc (0 : ℝ) L := by
   simp only [cube, Set.mem_preimage, Set.mem_univ_pi]
-  rfl
 
 private lemma measurableSet_cube (L : ℝ) : MeasurableSet (cube L) := by
   have hpi : MeasurableSet (Set.univ.pi fun _ : Fin 6 => Set.Icc (0 : ℝ) L) :=
@@ -113,7 +114,7 @@ private lemma norm_le_of_mem_cube {L : ℝ} (hL : 0 ≤ L) {u : E6} (hu : u ∈ 
       refine Finset.sum_le_sum fun i _ => ?_
       have hi := hu i
       rw [Real.norm_eq_abs, abs_of_nonneg hi.1]
-      exact sq_le_sq' (by linarith) hi.2
+      exact sq_le_sq' (by linarith [hi.1, hi.2]) hi.2
     have hconst : (∑ _i : Fin 6, L ^ 2) = 6 * L ^ 2 := by simp
     nlinarith [sq_nonneg L]
   calc
@@ -153,7 +154,7 @@ private lemma card_finset_mul_vol_le {L D R : ℝ} (hL : 0 < L) (hD : 0 ≤ D) (
       volume_cube hL.le]
   let V1 : ℝ := (volume (Metric.ball (0 : E6) 1)).toReal
   have hV1_pos : 0 < V1 := ENNReal.toReal_pos
-    (measure_ball_pos volume (0 : E6) zero_lt_one).ne'
+    (Metric.measure_ball_pos volume (0 : E6) zero_lt_one).ne'
     (measure_ball_lt_top (μ := (volume : Measure E6))).ne
   have hpt : ∀ t : E6,
       (∑ c ∈ S, (Qc c).indicator 1 t) ≤ ENNReal.ofReal (D * L ^ 6 / V1) := by
@@ -174,7 +175,7 @@ private lemma card_finset_mul_vol_le {L D R : ℝ} (hL : 0 < L) (hD : 0 ≤ D) (
       obtain ⟨cy, hcy, rfl⟩ := hy
       have hcxy : cx ≠ cy := fun h => hxy (by rw [h])
       have hdist := hS_pack cx (Finset.mem_filter.mp hcx).1 cy (Finset.mem_filter.mp hcy).1 hcxy
-      rw [dist_eq_norm, dist_eq_norm] at hdist ⊢
+      rw [dist_eq_norm] at hdist ⊢
       rwa [sub_sub_sub_cancel_right]
     have hFt_cube : ∀ x ∈ Ft, ∀ i : Fin 6, x i ∈ Set.Icc (0 : ℝ) L := by
       intro x hx
@@ -275,7 +276,7 @@ theorem OMA.solution : OMA.R_wp_sphere_packing_R1_H3_R1.H2 := by
     have hv1_ne_top : volume (Metric.ball (0 : E6) 1) ≠ ∞ :=
       (measure_ball_lt_top (μ := (volume : Measure E6))).ne
     have hv1_pos : 0 < (volume (Metric.ball (0 : E6) 1)).toReal :=
-      ENNReal.toReal_pos (measure_ball_pos volume (0 : E6) zero_lt_one).ne' hv1_ne_top
+      ENNReal.toReal_pos (Metric.measure_ball_pos volume (0 : E6) zero_lt_one).ne' hv1_ne_top
     have hnum_le : (volume ((⋃ x ∈ C, Metric.ball x 1) ∩ Metric.ball (0 : E6) R)).toReal ≤
         (S.card : ℝ) * (volume (Metric.ball (0 : E6) 1)).toReal := by
       have h := ENNReal.toReal_mono (ENNReal.mul_ne_top (ENNReal.natCast_ne_top S.card) hv1_ne_top)
@@ -299,6 +300,7 @@ theorem OMA.solution : OMA.R_wp_sphere_packing_R1_H3_R1.H2 := by
         D * ((R + 1 + 6 * L) ^ 6 * (volume (Metric.ball (0 : E6) 1)).toReal) := by
       have hratio : (1 + (1 + 6 * L) / R) * R = R + 1 + 6 * L := by
         rw [add_mul, one_mul, div_mul_cancel₀ _ hR.ne']
+        ring
       calc
         D * (1 + (1 + 6 * L) / R) ^ 6 * (R ^ 6 * (volume (Metric.ball (0 : E6) 1)).toReal)
             = D * (((1 + (1 + 6 * L) / R) * R) ^ 6 * (volume (Metric.ball (0 : E6) 1)).toReal) := by
@@ -326,7 +328,7 @@ theorem OMA.solution : OMA.R_wp_sphere_packing_R1_H3_R1.H2 := by
     have hR_pos' : 63 * D * (1 + 6 * L) / ε ≤ R := by linarith
     have h1 : 63 * D * (1 + 6 * L) ≤ R * ε := (div_le_iff₀ hε).mp hR_pos'
     rw [show 63 * D * ((1 + 6 * L) / R) = (63 * D * (1 + 6 * L)) / R by ring]
-    exact (div_le_iff₀ hR_pos).mpr (by rw [mul_comm]; exact h1)
+    exact (div_le_iff₀ hR_pos).mpr (by rw [mul_comm ε R]; exact h1)
   have hfinal : D * (1 + 63 * ((1 + 6 * L) / R)) ≤ D + ε := by
     have heq : D * (1 + 63 * ((1 + 6 * L) / R)) = D + 63 * D * ((1 + 6 * L) / R) := by ring
     linarith
