@@ -1525,16 +1525,43 @@ private theorem rigid {A : Type} [CommGroup A] {p m : ℕ} (P : IsPGroup p A)
   obtain ⟨k,hk⟩ := P x
   exact finite_level k x hk
 
-/-- At every prime-power index, a cyclic Sylow subgroup and extremal root
-count force Burnside's normal-complement condition. -/
-theorem prime_power_structure {n p k : ℕ} [hp : Fact p.Prime] (hk : 0<k) (size : Nat.card G=p^k*n)
-    (ct : {g:G | g^n=1}.ncard=n) (P : Sylow p G) [IsCyclic P] :
+/-- Fixing the p-torsion suffices to centralize an abelian Sylow subgroup. -/
+private theorem normalizer_rigid {p : ℕ} [hp : Fact p.Prime] (P : Sylow p G) [IsMulCommutative P]
+    (fixed : ∀ g : G,g∈Subgroup.normalizer (P:Set G) → ∀ y : P,y^p=1 → Commute g (y:G)) :
     Subgroup.normalizer (P:Set G)≤Subgroup.centralizer (P:Set G) := by
   classical
   let S : Subgroup G := P
   let N := Subgroup.normalizer (S:Set G)
   let f := S.normalizerMonoidHom
   let m := f.ker.index
+  have sub : S≤Subgroup.centralizer (S:Set G) := Subgroup.le_centralizer_iff_isMulCommutative.mpr inferInstance
+  have md : m∣P.index := by
+    change S.normalizerMonoidHom.ker.index∣S.index
+    rw [Subgroup.normalizerMonoidHom_ker]
+    exact (Subgroup.relIndex_dvd_of_le_left N sub).trans (Subgroup.relIndex_dvd_index_of_le S.le_normalizer)
+  have cop : m.Coprime p := (hp.out.coprime_iff_not_dvd.mpr (fun d=>P.not_dvd_index (d.trans md))).symm
+  intro g hg
+  let a : N := ⟨g,hg⟩
+  let φ := f a
+  have per : φ^m=1 := by
+    change (f a)^m=1
+    rw [←map_pow];exact f.ker.pow_index_mem a
+  have tors (y : P) (kill : y^p=1) : φ y=y := by
+    apply Subtype.ext
+    change g*(y:G)*g⁻¹=(y:G)
+    exact mul_inv_eq_iff_eq_mul.mpr (fixed g hg y kill).eq
+  letI : CommGroup P := { (inferInstance : Group P) with mul_comm := mul_comm' }
+  have eq := rigid P.2 cop φ per tors
+  have mem : a∈S.normalizerMonoidHom.ker := eq
+  rw [Subgroup.normalizerMonoidHom_ker] at mem
+  exact mem
+
+/-- At every prime-power index, a cyclic Sylow subgroup and extremal root
+count force Burnside's normal-complement condition. -/
+theorem prime_power_structure {n p k : ℕ} [hp : Fact p.Prime] (hk : 0<k) (size : Nat.card G=p^k*n)
+    (ct : {g:G | g^n=1}.ncard=n) (P : Sylow p G) [IsCyclic P] :
+    Subgroup.normalizer (P:Set G)≤Subgroup.centralizer (P:Set G) := by
+  classical
   have idv : P.index∣n := ((hp.out.coprime_iff_not_dvd.mpr P.not_dvd_index).pow_left k).symm.dvd_of_dvd_mul_left
     (size ▸ (P:Subgroup G).index_dvd_card)
   have dv : n∣Nat.card G := size ▸ dvd_mul_left n (p^k)
@@ -1549,33 +1576,17 @@ theorem prime_power_structure {n p k : ℕ} [hp : Fact p.Prime] (hk : 0<k) (size
     have le := Nat.le_of_dvd np d
     have big := Nat.mul_lt_mul_of_pos_right (Nat.one_lt_pow hk.ne' hp.out.one_lt) np
     omega
-  have sub : S≤Subgroup.centralizer (S:Set G) := Subgroup.le_centralizer_iff_isMulCommutative.mpr inferInstance
-  have md : m∣P.index := by
-    change S.normalizerMonoidHom.ker.index∣S.index
-    rw [Subgroup.normalizerMonoidHom_ker]
-    exact (Subgroup.relIndex_dvd_of_le_left N sub).trans (Subgroup.relIndex_dvd_index_of_le S.le_normalizer)
-  have cop : m.Coprime p := (hp.out.coprime_iff_not_dvd.mpr (fun d=>P.not_dvd_index (d.trans md))).symm
-  intro g hg
-  let a : N := ⟨g,hg⟩
-  let φ := f a
-  have per : φ^m=1 := by
-    change (f a)^m=1
-    rw [←map_pow];exact f.ker.pow_index_mem a
-  have tors (y : P) (kill : y^p=1) : φ y=y := by
-    have cover := cyclic_cover size P y kill
-    have one : Commute (t:G) (1*(y:G)*1⁻¹) := by
-      simpa only [one_mul,inv_one,mul_one] using (show Commute (t:G) (y:G) from congrArg Subtype.val (mul_comm' t y))
-    have two : Commute (t:G) (g*(y:G)*g⁻¹) := by
-      exact congrArg Subtype.val (mul_comm' t (φ y))
-    have eq := commutes_unique dv ct (y:G) cover bad g 1 two one
-    apply Subtype.ext
-    change g*(y:G)*g⁻¹=(y:G)
-    simpa using eq
-  letI : CommGroup P := { (inferInstance : Group P) with mul_comm := mul_comm' }
-  have eq := rigid P.2 cop φ per tors
-  have mem : a∈S.normalizerMonoidHom.ker := eq
-  rw [Subgroup.normalizerMonoidHom_ker] at mem
-  exact mem
+  apply normalizer_rigid P
+  intro g hg y kill
+  let φ := (P:Subgroup G).normalizerMonoidHom ⟨g,hg⟩
+  have cover := cyclic_cover size P y kill
+  have one : Commute (t:G) (1*(y:G)*1⁻¹) := by
+    simpa only [one_mul,inv_one,mul_one] using (show Commute (t:G) (y:G) from congrArg Subtype.val (mul_comm' t y))
+  have two : Commute (t:G) (g*(y:G)*g⁻¹) := by
+    exact congrArg Subtype.val (mul_comm' t (φ y))
+  have eq := commutes_unique dv ct (y:G) cover bad g 1 two one
+  apply mul_inv_eq_iff_eq_mul.mp
+  simpa using eq
 
 /-- For a cyclic Sylow p-subgroup, the full extremal Frobenius conjecture
 holds for every exponent whose index is any power of p. -/
@@ -1915,6 +1926,267 @@ theorem prime_class_bound {G : Type} [Group G] [Finite G] {p k n : ℕ} [hp : Fa
     simp
   rwa [←eq]
 end FrobeniusDensity
+
+namespace FrobeniusExact
+open Subgroup
+variable {G : Type} [Group G] [Finite G]
+
+private theorem same_line {p : ℕ} [hp : Fact p.Prime] (P : Sylow p G) [IsCyclic P]
+    {x z : G} (ox : orderOf x=p) (oz : orderOf z=p) (xz : Commute x z) : x∈zpowers z := by
+  let A := zpowers x
+  let B := zpowers z
+  have pg (w : G) (ow : orderOf w=p) : IsPGroup p (zpowers w) :=
+    IsPGroup.of_card (n:=1) (by rw [Nat.card_zpowers,ow,pow_one])
+  have sub : A≤Subgroup.normalizer (B:Set G) := by
+    apply le_trans _ (Subgroup.centralizer_le_normalizer (B:Set G))
+    apply Subgroup.zpowers_le.mpr
+    intro b hb
+    obtain ⟨j,rfl⟩ := Subgroup.mem_zpowers_iff.mp hb
+    exact (xz.zpow_right j).symm.eq
+  obtain ⟨Q,hQ⟩ := ((pg x ox).to_sup_of_normal_right' (pg z oz) sub).exists_le_sylow
+  letI : IsCyclic Q := isCyclic_of_surjective (P.equiv Q).toMonoidHom (P.equiv Q).surjective
+  let X : Q := ⟨x,hQ ((show A≤A⊔B from le_sup_left) (Subgroup.mem_zpowers x))⟩
+  let Z : Q := ⟨z,hQ ((show B≤A⊔B from le_sup_right) (Subgroup.mem_zpowers z))⟩
+  have line := FrobeniusFusion.cyclic_torsion hp.out ((Subgroup.orderOf_coe Z).symm.trans oz) (y:=X)
+    (show X^p=1 from Subtype.ext (orderOf_dvd_iff_pow_eq_one.mp (ox ▸ dvd_refl p)))
+  obtain ⟨j,hj⟩ := Subgroup.mem_zpowers_iff.mp line
+  exact Subgroup.mem_zpowers_iff.mpr ⟨j,congrArg Subtype.val hj⟩
+
+private theorem commuting_count {p n k : ℕ} [hp : Fact p.Prime] (P : Sylow p G) [IsCyclic P]
+    (size : Nat.card G=p^k*n) {g : G} (bad : g^n≠1) :
+    Nat.card {x : G // orderOf x=p ∧ Commute g x}=p-1 := by
+  classical
+  let z := g^(orderOf g/p)
+  have oz : orderOf z=p := orderOf_pow_orderOf_div (orderOf_pos _).ne' (FrobeniusFusion.prime_part hp.out size g bad)
+  let L := zpowers z
+  have card : Nat.card L=p := (Nat.card_zpowers z).trans oz
+  let e : {x:G // orderOf x=p ∧ Commute g x} ≃ {u:L // u≠1} := {
+    toFun := fun ⟨x,ox,hx⟩ => ⟨⟨x,same_line P ox oz ((hx.symm).pow_right _)⟩,fun h=>
+      hp.out.ne_one (ox.symm.trans (orderOf_eq_one_iff.mpr (congrArg Subtype.val h)))⟩
+    invFun := fun u=>⟨u.val.val,by
+      apply And.intro
+      · apply orderOf_eq_prime _ (fun h=>u.2 (Subtype.ext h))
+        exact orderOf_dvd_iff_pow_eq_one.mp (card ▸ L.orderOf_dvd_natCard u.val.2)
+      · obtain ⟨j,eq⟩ := Subgroup.mem_zpowers_iff.mp u.val.2
+        exact eq ▸ (((Commute.refl g).pow_right _).zpow_right j)⟩
+    left_inv := by rintro ⟨v,h1,h2⟩;rfl
+    right_inv := fun _=>rfl }
+  letI := Fintype.ofFinite L
+  rw [Nat.card_congr e,Nat.card_eq_fintype_card,Fintype.card_subtype_compl,←Nat.card_eq_fintype_card,card]
+  simp
+
+/-- A central order-p element in a cyclic Sylow p-subgroup forces its
+normalizer to centralize it. -/
+theorem central_torsion {p : ℕ} [hp : Fact p.Prime] (P : Sylow p G) [IsCyclic P]
+    (y : P) (oy : orderOf y=p) (central : (y:G)∈Subgroup.center G) :
+    Subgroup.normalizer (P:Set G)≤Subgroup.centralizer (P:Set G) := by
+  apply FrobeniusFusion.normalizer_rigid P
+  intro g _ x kill
+  obtain ⟨i,eq⟩ := Subgroup.mem_zpowers_iff.mp (FrobeniusFusion.cyclic_torsion hp.out oy kill)
+  have comm : Commute g (y:G) := Subgroup.mem_center_iff.mp central g
+  exact (congrArg Subtype.val eq) ▸ comm.zpow_right i
+
+private theorem local_count {p n k : ℕ} [hp : Fact p.Prime] (P : Sylow p G) [IsCyclic P]
+    (size : Nat.card G=p^k*n) (x : G) (ox : orderOf x=p) :
+    p^k*Nat.card (FrobeniusIndex.Bad (Subgroup.centralizer {x}) n) =
+      (p^k-1)*Nat.card (Subgroup.centralizer {x}) := by
+  let C := Subgroup.centralizer ({x}:Set G)
+  have pg : IsPGroup p (zpowers x) := IsPGroup.of_card (n:=1) (by rw [Nat.card_zpowers,ox,pow_one])
+  obtain ⟨Q,hQ⟩ := pg.exists_le_sylow
+  letI : IsCyclic Q := isCyclic_of_surjective (P.equiv Q).toMonoidHom (P.equiv Q).surjective
+  let y : Q := ⟨x,hQ (Subgroup.mem_zpowers x)⟩
+  have le : (Q:Subgroup G)≤C := by
+    intro a ha
+    apply Subgroup.mem_centralizer_singleton_iff.mpr
+    exact congrArg Subtype.val (mul_comm' (⟨a,ha⟩:Q) y)
+  let S := Q.subtype le
+  let e := Subgroup.subgroupOfEquivOfLe le
+  letI : IsCyclic S := isCyclic_of_surjective e.symm.toMonoidHom e.symm.surjective
+  let z : S := e.symm y
+  have oz : orderOf z=p := (e.symm.orderOf_eq y).trans ((Subgroup.orderOf_coe y).symm.trans ox)
+  have center : (z:C)∈Subgroup.center C := by
+    apply Subgroup.mem_center_iff.mpr
+    intro w
+    apply Subtype.ext
+    exact Subgroup.mem_centralizer_singleton_iff.mp w.2
+  have norm := central_torsion S z oz center
+  have idv : C.index∣Q.index := Subgroup.index_dvd_of_le le
+  have co : (p^k).Coprime C.index := ((hp.out.coprime_iff_not_dvd.mpr (fun h=>Q.not_dvd_index (h.trans idv))).pow_left k)
+  have d : C.index∣n := co.symm.dvd_of_dvd_mul_left (size ▸ C.index_dvd_card)
+  obtain ⟨s,es⟩ := d
+  have localSize : Nat.card C=p^k*s := by
+    apply Nat.eq_of_mul_eq_mul_left (Nat.pos_of_ne_zero (Subgroup.index_ne_zero_of_finite (H:=C)))
+    rw [Subgroup.index_mul_card,size,es];ring
+  have exactCount : {w:C | w^s=1}.ncard=s := by
+    rcases Nat.eq_zero_or_pos k with rfl|kp
+    · simp only [pow_zero,one_mul] at localSize
+      rw [show {w:C | w^s=1}=Set.univ from Set.eq_univ_of_forall fun w=>localSize ▸ pow_card_eq_one' (x:=w),
+        Set.ncard_univ,localSize]
+    · exact (FrobeniusFusion.count_iff_normalizer kp localSize S).mpr norm
+  have same : {w:C | w^n=1}={w:C | w^s=1} := by
+    ext w
+    simp only [Set.mem_setOf_eq,←orderOf_dvd_iff_pow_eq_one]
+    constructor
+    · intro hk
+      have a := Nat.dvd_gcd hk (orderOf_dvd_natCard w)
+      rw [es,localSize,Nat.gcd_mul_right,co.symm.gcd_eq_one] at a
+      simpa using a
+    · exact fun h=>h.trans (es ▸ dvd_mul_left s C.index)
+  have bal := FrobeniusIndex.balance C n
+  rw [same,exactCount] at bal
+  change p^k*Nat.card (FrobeniusIndex.Bad C n)=(p^k-1)*Nat.card C
+  have pred : p^k-1+1=p^k := Nat.sub_add_cancel (Nat.pow_pos hp.out.pos)
+  nlinarith only [congrArg (fun t : ℕ=>p^k*t) bal,congrArg (fun t : ℕ=>t*Nat.card C) pred,localSize]
+
+private abbrev classes (G : Type) [Group G] (p : ℕ) : Set (ConjClasses G) :=
+  {c | ∃ x : G,orderOf x=p ∧ ConjClasses.mk x=c}
+
+private theorem order_conj {x y : G} (h : IsConj x y) : orderOf x=orderOf y := by
+  obtain ⟨u,eq⟩ := isConj_iff.mp h
+  exact ((MulAut.conj u).orderOf_eq x).symm.trans (congrArg orderOf eq)
+
+private theorem centralizer_sum (p : ℕ) [Fintype G] :
+    ∑ᶠ x : {x:G // orderOf x=p},Nat.card (Subgroup.centralizer ({x.val}:Set G)) =
+      (classes G p).ncard*Nat.card G := by
+  classical
+  let T := {x:G // orderOf x=p}
+  letI := Fintype.ofFinite (ConjClasses G)
+  letI := Fintype.ofFinite T
+  let C (x : G) := Subgroup.centralizer ({x}:Set G)
+  let h (z : T) := ConjClasses.mk z.val
+  change (∑ᶠ z : T,Nat.card (C z.val))=_
+  rw [finsum_eq_sum_of_fintype,←Finset.sum_fiberwise_of_maps_to (s:=Finset.univ) (t:=Finset.univ)
+    (g:=h) (by simp) (fun z : T=>Nat.card (C z.val))]
+  have fiber (c : ConjClasses G) : (∑ z ∈ Finset.univ.filter (fun z : T=>h z=c),Nat.card (C z.val)) =
+      if c ∈ classes G p then Nat.card G else 0 := by
+    by_cases yes : c∈classes G p
+    · obtain ⟨a,oa,rfl⟩ := yes
+      let S := Finset.univ.filter (fun z : T=>h z=ConjClasses.mk a)
+      let e : {z : T // h z=ConjClasses.mk a} ≃ (ConjClasses.mk a).carrier := {
+        toFun := fun z=>⟨z.val.val,ConjClasses.mem_carrier_iff_mk_eq.mpr z.2⟩
+        invFun := fun z=>⟨⟨z.val,(order_conj (ConjClasses.mk_eq_mk_iff_isConj.mp
+          (ConjClasses.mem_carrier_iff_mk_eq.mp z.2))).trans oa⟩,ConjClasses.mem_carrier_iff_mk_eq.mp z.2⟩
+        left_inv := fun _=>rfl
+        right_inv := fun _=>rfl }
+      have sc : S.card=(C a).index := by
+        rw [←FrobeniusCount.class_index a,←Nat.card_coe_set_eq]
+        calc
+          _ = Nat.card {z : T // h z=ConjClasses.mk a} := by rw [Nat.card_eq_fintype_card,Fintype.card_subtype]
+          _ = _ := Nat.card_congr e
+      rw [if_pos (show ConjClasses.mk a∈classes G p from ⟨a,oa,rfl⟩)]
+      calc
+        _ = ∑ _z ∈ S,Nat.card (C a) := by
+          apply Finset.sum_congr rfl
+          intro z hz
+          obtain ⟨u,eq⟩ := isConj_iff.mp (ConjClasses.mk_eq_mk_iff_isConj.mp (Finset.mem_filter.mp hz).2)
+          have ec : (MulAut.conj u) z.val=a := eq
+          rw [←ec]
+          exact Nat.card_congr (FrobeniusCount.central_conj (MulAut.conj u) z.val).toEquiv
+        _ = _ := by rw [Finset.sum_const,nsmul_eq_mul,Nat.cast_id,sc,Subgroup.index_mul_card]
+    · rw [if_neg yes]
+      apply Finset.sum_eq_zero
+      intro z hz
+      exact (yes ⟨z.val,z.2,(Finset.mem_filter.mp hz).2⟩).elim
+  simp_rw [fiber]
+  rw [←Finset.sum_filter,Finset.sum_const,nsmul_eq_mul,Nat.cast_id,Set.ncard_eq_toFinset_card']
+  congr 1
+  apply congrArg Finset.card
+  ext q;simp
+
+/-- Exact root count at all p-power indices with cyclic Sylow p-subgroup.
+The only additional datum is the number of conjugacy classes of order-p
+elements; it is independent of the chosen exponent. -/
+theorem exact_count {p k n : ℕ} [hp : Fact p.Prime] (P : Sylow p G) [IsCyclic P]
+    (size : Nat.card G=p^k*n) :
+    (p-1)*(Nat.card G-{g:G | g^n=1}.ncard) =
+      (classes G p).ncard*(Nat.card G-n) := by
+  classical
+  letI := Fintype.ofFinite G
+  let T := {x:G // orderOf x=p}
+  let B := FrobeniusIndex.Bad G n
+  letI := Fintype.ofFinite T
+  letI := Fintype.ofFinite B
+  let C (x : T) := Subgroup.centralizer ({x.val}:Set G)
+  let L (g : B) := {x : G // orderOf x=p ∧ Commute g.val x}
+  let J (z : T) := FrobeniusIndex.Bad (C z) n
+  let e : (Σ g : B,L g) ≃ (Σ z : T,J z) := {
+    toFun := fun ⟨g,x⟩=>⟨⟨x.val,x.2.1⟩,⟨⟨g.val,Subgroup.mem_centralizer_singleton_iff.mpr x.2.2.eq⟩,
+      fun h=>g.2 (congrArg Subtype.val h)⟩⟩
+    invFun := fun ⟨x,g⟩=>⟨⟨g.val.val,fun h=>g.2 (Subtype.ext h)⟩,⟨x.val,x.2,
+      Subgroup.mem_centralizer_singleton_iff.mp g.val.2⟩⟩
+    left_inv := by rintro ⟨⟨g,b⟩,⟨x,ox,c⟩⟩;rfl
+    right_inv := fun _=>rfl }
+  have global : (p-1)*Nat.card B=∑ z : T,Nat.card (J z) := by
+    have h := Nat.card_congr e
+    rw [Nat.card_sigma,Nat.card_sigma] at h
+    have same (g : B) : Nat.card (L g)=p-1 := commuting_count P size g.2
+    simpa only [same,Finset.sum_const,Finset.card_univ,Nat.nsmul_eq_mul,←Nat.card_eq_fintype_card,
+      mul_comm (Nat.card B) (p-1)] using h
+  have sum := Finset.sum_congr (s₁:=Finset.univ) (s₂:=Finset.univ) rfl
+    (fun (z : T) _=>local_count P size z.val z.2)
+  change (∑ z : T,p^k*Nat.card (J z))=∑ z : T,(p^k-1)*Nat.card (C z) at sum
+  have mass : ∑ z : T,Nat.card (C z)=(classes G p).ncard*Nat.card G := by
+    simpa only [finsum_eq_sum_of_fintype] using (centralizer_sum (G:=G) p)
+  rw [←Finset.mul_sum,←Finset.mul_sum,←global,mass] at sum
+  have bal := FrobeniusIndex.balance G n
+  have bad : Nat.card G-{g:G | g^n=1}.ncard=Nat.card B := by dsimp [B];omega
+  have pos : 0<p^k := Nat.pow_pos hp.out.pos
+  have pr : p^k-1+1=p^k := Nat.sub_add_cancel pos
+  have cut : Nat.card G-n=(p^k-1)*n := by
+    have h := congrArg (fun v : ℕ=>v*n) pr
+    rw [add_mul,one_mul,←size] at h
+    omega
+  rw [bad,cut]
+  apply Nat.eq_of_mul_eq_mul_left pos
+  rw [sum,size]
+  ring
+
+/-- Integer form of the cyclic Sylow count: at index pᵏ, subtract n
+times the number of prime-order classes times 1+p+⋯+p^(k-1). -/
+theorem geometric_count {p k n : ℕ} [hp : Fact p.Prime] (P : Sylow p G) [IsCyclic P]
+    (size : Nat.card G=p^k*n) :
+    {g:G | g^n=1}.ncard+(classes G p).ncard*(∑ i ∈ Finset.range k,p^i)*n=Nat.card G := by
+  have h := exact_count P size
+  have pos : 0<p-1 := Nat.sub_pos_of_lt hp.out.one_lt
+  have cut : Nat.card G-n=(p^k-1)*n := by rw [size,Nat.sub_mul,one_mul]
+  rw [cut,←geom_sum_mul_of_one_le hp.out.one_le] at h
+  have eq := Nat.eq_of_mul_eq_mul_left pos
+    (h.trans (show (classes G p).ncard*((∑ i ∈ Finset.range k,p^i)*(p-1)*n)=
+      (p-1)*((classes G p).ncard*(∑ i ∈ Finset.range k,p^i)*n) by ring))
+  have bal := FrobeniusIndex.balance G n
+  omega
+
+/-- A single multiplication of the exponent by p adds exactly n roots
+per conjugacy class of elements of order p. -/
+theorem successive_counts {p k n : ℕ} [hp : Fact p.Prime] (P : Sylow p G) [IsCyclic P]
+    (size : Nat.card G=p^(k+1)*n) :
+    {g:G | g^(p*n)=1}.ncard={g:G | g^n=1}.ncard+(classes G p).ncard*n := by
+  have high := geometric_count P size
+  have low := geometric_count (k:=k) (n:=p*n) P (by rw [size,pow_succ];ring)
+  rw [Finset.sum_range_succ'] at high
+  simp_rw [pow_succ' p] at high
+  rw [←Finset.mul_sum,pow_zero] at high
+  nlinarith only [high,low]
+
+/-- When the index is a prime p, every finite group has an explicit root
+count. A noncyclic Sylow subgroup gives all |G| roots; otherwise subtract
+n for each conjugacy class of order-p elements. -/
+theorem prime_index_count {p n : ℕ} [hp : Fact p.Prime] (P : Sylow p G) (size : Nat.card G=p*n) :
+    (IsCyclic P → {g:G | g^n=1}.ncard+(classes G p).ncard*n=Nat.card G) ∧
+    (¬IsCyclic P → {g:G | g^n=1}=Set.univ) := by
+  constructor
+  · intro cy
+    letI := cy
+    simpa using geometric_count (k:=1) P (by simpa using size)
+  · intro non
+    apply Set.eq_univ_of_forall
+    intro x
+    by_contra bad
+    obtain ⟨Q,cy,_⟩ := FrobeniusIndex.cyclic_sylow hp.out size x bad
+    letI := cy
+    exact non (isCyclic_of_surjective (Q.equiv P).toMonoidHom (Q.equiv P).surjective)
+
+end FrobeniusExact
 
 namespace OMA.R_opg_subgroup_formed_by_elements_of_order_dividing_n_R1_H2_R3
 
