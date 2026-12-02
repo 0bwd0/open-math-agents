@@ -1583,6 +1583,62 @@ theorem prime_power_index {n p k : ℕ} [hp : Fact p.Prime] (size : Nat.card G=p
       (size ▸ (P:Subgroup G).index_dvd_card)
 end FrobeniusFusion
 
+namespace FrobeniusFusion
+variable {G : Type} [Group G] [Finite G]
+
+/-- A cyclic quotient by a normal Hall subgroup gives exactly n roots
+for each divisor n of the group order containing the order of the kernel. -/
+theorem exact_hall_cyclic (K : Subgroup G) [K.Normal] [IsCyclic (G ⧸ K)]
+    (cop : (Nat.card K).Coprime (Nat.card (G ⧸ K))) {n : ℕ}
+    (dv : n∣Nat.card G) (dk : Nat.card K∣n) : {g:G | g^n=1}.ncard=n := by
+  classical
+  obtain ⟨t,rfl⟩ := dk
+  have kp := Nat.card_pos (α:=K)
+  rw [Subgroup.card_eq_card_quotient_mul_card_subgroup K,mul_comm (Nat.card K) t] at dv
+  have td : t∣Nat.card (G ⧸ K) := Nat.dvd_of_mul_dvd_mul_right kp dv
+  have tp := Nat.pos_of_dvd_of_pos td (Nat.card_pos (α:=G ⧸ K))
+  letI := Fintype.ofFinite (G ⧸ K)
+  let T := {x : G ⧸ K | x^t=1}
+  have tc : T.ncard=t := by
+    apply le_antisymm _ (FrobeniusCount.lower_bound _ _ td)
+    rw [Set.ncard_eq_toFinset_card']
+    change {x : G ⧸ K | x^t=1}.toFinset.card≤t
+    rw [Set.toFinset_ofPred]
+    exact IsCyclic.card_pow_eq_one_le (α:=G ⧸ K) tp
+  have eq : {g:G | g^(Nat.card K*t)=1}=QuotientGroup.mk ⁻¹' T := by
+    ext g
+    rw [mul_comm (Nat.card K) t]
+    exact FrobeniusIndex.lift_hall K t cop g
+  rw [eq,←Nat.card_coe_set_eq,QuotientGroup.card_preimage_mk,Nat.card_coe_set_eq,tc]
+
+/-- For cyclic Sylow p-subgroups, equality at any positive prime-power
+index is equivalent to the normalizer centralizing the Sylow subgroup. -/
+theorem count_iff_normalizer {p k n : ℕ} [hp : Fact p.Prime] (hk : 0<k)
+    (size : Nat.card G=p^k*n) (P : Sylow p G) [IsCyclic P] :
+    {g:G | g^n=1}.ncard=n ↔ Subgroup.normalizer (P:Set G)≤Subgroup.centralizer (P:Set G) := by
+  refine ⟨fun ct=>prime_power_structure hk size ct P,?_⟩
+  intro norm
+  let f := MonoidHom.transferSylow P norm
+  let K := f.ker
+  have comp : K.IsComplement' (P:Subgroup G) := MonoidHom.ker_transferSylow_isComplement' P norm
+  have kc : Nat.card K=P.index := comp.index_eq_card.symm
+  have qeq : G ⧸ K ≃* P := comp.symm.QuotientMulEquiv
+  letI : IsCyclic (G ⧸ K) := isCyclic_of_surjective qeq.symm.toMonoidHom qeq.symm.surjective
+  apply exact_hall_cyclic K
+  · rw [kc,Nat.card_congr qeq.toEquiv];exact P.card_coprime_index.symm
+  · exact size ▸ dvd_mul_left n (p^k)
+  · rw [kc]
+    exact ((hp.out.coprime_iff_not_dvd.mpr P.not_dvd_index).pow_left k).symm.dvd_of_dvd_mul_left
+      (size ▸ (P:Subgroup G).index_dvd_card)
+
+/-- Extremality at one positive p-power index forces extremality at every
+positive p-power index for the same cyclic Sylow subgroup. -/
+theorem simultaneous_indices {p i j n m : ℕ} [Fact p.Prime] (hi : 0 < i) (hj : 0 < j)
+    (sn : Nat.card G=p^i*n) (sm : Nat.card G=p^j*m) (P : Sylow p G) [IsCyclic P] :
+    {g:G | g^n=1}.ncard=n ↔ {g:G | g^m=1}.ncard=m :=
+  (count_iff_normalizer hi sn P).trans (count_iff_normalizer hj sm P).symm
+end FrobeniusFusion
+
 namespace OMA.R_opg_subgroup_formed_by_elements_of_order_dividing_n_R1_H2_R3
 
 /-- A squarefree exponent with at least three prime factors. Each cyclic subgroup
