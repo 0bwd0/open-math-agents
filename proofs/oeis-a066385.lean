@@ -54,6 +54,9 @@ We give explicit two-block piecewise-linear permutations for each congruence cla
 `n = 6t + 1`, `n = 6t + 3`, and `n = 6t + 5` (`t ≥ 1`), proving injectivity (hence bijectivity on
 `Fin n`) and bounding every consecutive triple sum by `9t + 5`, `9t + 8`, `9t + 11` respectively.
 -/
+-- Note: the docstring above (step 1 and the parenthetical in the summary) describes the original
+-- lower bound for odd n ≥ 7, n ∉ {9, 15}; this file now proves the lower bound only for odd
+-- n ≥ 17, which is exactly the range the statement needs.
 
 -- Change note (shortened proof): the proof now works directly with the canonical
 -- `OMA.S_oeis_a066385.maxTriple` / `OMA.S_oeis_a066385.a` and the closed form
@@ -557,7 +560,7 @@ private lemma lower_bound {k : ℕ} (hk : 8 ≤ k) (p : Equiv.Perm (Fin (2 * k +
     omega
   -- Split into 3 ∤ N (1 cycle of length N) vs 3 ∣ N (3 cycles of length N / 3)
   by_cases h3dvd : 3 ∣ N
-  · -- Case 3 ∣ N: N = 3 * m, with m ≥ 7 (since N ≥ 7, odd, N ≠ 9, N ≠ 15)
+  · -- Case 3 ∣ N: N = 3 * m, with m ≥ 7 (since N ≥ 17, odd and divisible by 3, so N ≥ 21)
     obtain ⟨m, hmN⟩ := h3dvd
     have hm7 : 7 ≤ m := by omega
     have : NeZero m := ⟨by omega⟩
