@@ -289,7 +289,15 @@ def H2 : Prop :=
   let accelerated := Nat.rec (motive := fun _ => ℕ → ℕ) id
     (fun _ previous k => if jump k=2*k then previous (2*k) else jump k) 8
   ∀ p a : ℕ, 0<p → 128<a → a≤2^(8*p)*(1+2^(8*p)) → accelerated^[p] a=a →
+    (133613≤8*p ∨ ∃ i : ℕ,i<8*p ∧ jump^[i] a≤10^9) →
     ∃ t : ℕ, t<p ∧ accelerated^[t] a ≤ 128
+
+/-- Any ordinary cycle avoiding the first billion scaled inputs takes at least
+133613 moves. This statement also applies to a finite closed segment. -/
+def H3 : Prop := ∀ (orbit : ℕ → ℕ) (n : ℕ), 0<n → orbit n=orbit 0 →
+    (∀ i≤n,10^9≤orbit i) →
+    (∀ i<n, orbit (i+1)=2*orbit i ∨ ⌊φ*(orbit (i+1):ℝ)+1/√5⌋₊=orbit i) →
+    133613≤n
 
 /-- No eight successive doublings are all outside the image of the Lucas shift. -/
 theorem shift_encounter (k : ℕ) : ∃ i < 8, ∃ j : ℕ, ⌊φ*(j:ℝ)+1/√5⌋₊=2^i*k := by
@@ -433,7 +441,7 @@ private theorem finite_orbits (accelerated : ℕ → ℕ) (R : ℕ → ℕ → P
 
 set_option maxRecDepth 32768 in
 set_option maxHeartbeats 8000000 in
-theorem main : H1 → H2 → type_of% @OMA.S_oeis_a399308.main := by
+theorem main : H1 → H2 → H3 → type_of% @OMA.S_oeis_a399308.main := by
   let up := (fun k : ℕ => ⌊φ*(k:ℝ)+1/√5⌋₊)
 
   have shifted_value {S : Finset ℕ} {k : ℕ} (rep : IsMinimalLucasRep S (5*k)) :
@@ -629,6 +637,25 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a399308.main := by
     obtain ⟨n,le,pos,path⟩ := run_length 8 k
     exact ⟨n,pos (by decide),le,path⟩
 
+  have run_time (f k : ℕ) : ∃ j : ℕ,j≤f ∧ (0<f → 0<j) ∧ jump^[j] k=run f k := by
+    induction f generalizing k with
+    | zero => exact ⟨0,le_rfl,id,rfl⟩
+    | succ f ih =>
+      rw [run_succ]
+      split
+      next eq =>
+        obtain ⟨j,le,_,h⟩ := ih (2*k)
+        exact ⟨j+1,by omega,by omega,by rwa [Function.iterate_succ_apply,eq]⟩
+      next => exact ⟨1,by omega,by omega,by simp⟩
+  have elapsed (p a : ℕ) : ∃ j : ℕ,p≤j ∧ j≤8*p ∧ jump^[j] a=accelerated^[p] a := by
+    induction p with
+    | zero => exact ⟨0,le_rfl,by decide,rfl⟩
+    | succ p ih =>
+      obtain ⟨i,pl,pu,hi⟩ := ih
+      obtain ⟨j,ju,jp,hj⟩ := run_time 8 (accelerated^[p] a)
+      have := jp (by decide)
+      exact ⟨j+i,by omega,by omega,by rw [Function.iterate_add_apply,hi,Function.iterate_succ_apply'];exact hj⟩
+
   have run_path (f k : ℕ) : Relation.ReflTransGen BeattyStep k (run f k) := by
     induction f generalizing k with
     | zero => exact .refl
@@ -698,11 +725,29 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a399308.main := by
 
   have small_good := checked_good settles Good @settles_sound finite_check
 
-  intro bounded cycles
+  intro bounded cycles tall
   apply sufficient (finite_orbits accelerated BeattyStep acc_iter @acc_pos small_good bounded ?_)
   intro a p ha hp cycle
   have bound := pbounds accelerated blocks hp cycle
-  obtain ⟨t,_,hit⟩ := cycles p a hp ha bound cycle
+  obtain ⟨j,pl,pu,e⟩ := elapsed p a
+  have back : jump^[j] a=a := e.trans cycle
+  by_cases hitSmall : ∃ i : ℕ,i<8*p ∧ jump^[i] a≤10^9
+  · obtain ⟨t,_,hit⟩ := cycles p a hp ha bound cycle (Or.inr hitSmall)
+    exact ⟨t,hit⟩
+  have size (i : ℕ) (lt : i<8*p) : 10^9≤jump^[i] a := by
+    by_contra! small
+    exact hitSmall ⟨i,lt,small.le⟩
+  have large (i : ℕ) (le : i≤j) : 10^9≤jump^[i] a := by
+    rcases lt_or_eq_of_le le with lt|rfl
+    · exact size i (lt_of_lt_of_le lt pu)
+    · rw [back];exact size 0 (by omega)
+  have enough := tall (fun i => jump^[i] a) j (by omega) back large (by
+    intro i _
+    rw [Function.iterate_succ_apply']
+    rcases jump_step (jump^[i] a) with down|⟨dbl,_⟩
+    · exact Or.inr down
+    · exact Or.inl dbl)
+  obtain ⟨t,_,hit⟩ := cycles p a hp ha bound cycle (Or.inl (enough.trans pu))
   exact ⟨t,hit⟩
 
 end OMA.R_oeis_a399308_R1
