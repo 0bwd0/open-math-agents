@@ -18,21 +18,6 @@ By sharp two-endpoint interpolation (`2 * E(s) + E(t) ≥ t` suffices for every 
 
 namespace OMA.R_BeaverMathOlympiad_beaver_math_olympiad_problem_2_antihydra_variants_set_R3
 
-/-- Certified initial range through `150,981,972` and base `2/5`-density at `100,663,296`. -/
-def H1 : Prop :=
-  ∀ (a : ℕ → ℕ), a 0 = 8 → (∀ n, a (n + 1) = (3 * a n) / 2) →
-    (∀ n : ℕ, n ≤ 150981972 →
-      ((Finset.Ico 0 n).filter fun x ↦ Odd (a x)).card ≤
-        2 * ((Finset.Ico 0 n).filter fun x ↦ Even (a x)).card) ∧
-    2 * 100663296 ≤ 5 * ((Finset.Ico 0 100663296).filter fun x ↦ Even (a x)).card
-
-/-- Open asymptotic core: `2/5`-density along the `4/3`-ratio schedule from `100,663,296`. -/
-def H2 : Prop :=
-  ∀ (a : ℕ → ℕ), a 0 = 8 → (∀ n, a (n + 1) = (3 * a n) / 2) →
-    ∀ k : ℕ, 1 ≤ k →
-      let t := Nat.rec 100663296 (fun _ x ↦ 4 * x / 3) k
-      2 * t ≤ 5 * ((Finset.Ico 0 t).filter fun x ↦ Even (a x)).card
-
 private lemma odd_add_even (a : ℕ → ℕ) (n : ℕ) :
     ((Finset.Ico 0 n).filter fun x ↦ Odd (a x)).card +
       ((Finset.Ico 0 n).filter fun x ↦ Even (a x)).card = n := by
@@ -80,6 +65,21 @@ private lemma grid_unbounded (n : ℕ) :
   | succ n ih =>
     have hstep := grid_step_ge n
     omega
+
+/-- Certified initial range through `150,981,972` and base `2/5`-density at `100,663,296`. -/
+def H1 : Prop :=
+  ∀ (a : ℕ → ℕ), a 0 = 8 → (∀ n, a (n + 1) = (3 * a n) / 2) →
+    (∀ n : ℕ, n ≤ 150981972 →
+      ((Finset.Ico 0 n).filter fun x ↦ Odd (a x)).card ≤
+        2 * ((Finset.Ico 0 n).filter fun x ↦ Even (a x)).card) ∧
+    2 * 100663296 ≤ 5 * ((Finset.Ico 0 100663296).filter fun x ↦ Even (a x)).card
+
+/-- Open asymptotic core: `2/5`-density along the `4/3`-ratio schedule from `100,663,296`. -/
+def H2 : Prop :=
+  ∀ (a : ℕ → ℕ), a 0 = 8 → (∀ n, a (n + 1) = (3 * a n) / 2) →
+    ∀ k : ℕ, 1 ≤ k →
+      let t := Nat.rec 100663296 (fun _ x ↦ 4 * x / 3) k
+      2 * t ≤ 5 * ((Finset.Ico 0 t).filter fun x ↦ Even (a x)).card
 
 theorem main : H1 → H2 → type_of% @BeaverMathOlympiad.beaver_math_olympiad_problem_2_antihydra.variants.set := by
   intro h1 h2 a a_ini a_rec n
