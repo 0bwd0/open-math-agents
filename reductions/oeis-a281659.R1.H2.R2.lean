@@ -430,7 +430,7 @@ lemma small_prime_seeds_85 (p : ℕ) (hp : p.Prime) (ho : Odd p) (hbound : p ≤
   · exact ⟨1604, 535, 10, 712, seed_85_199⟩
   · exact ⟨1492, 866, 8, 899, seed_85_211⟩
 
-/- An explicit family also supplies infinitely many odd nonsquare inputs. -/
+/- Explicit odd nonsquare families and unbounded squarefree classes. -/
 lemma quartic_representation (t : ℕ) :
     P (16 * (t + 1) ^ 4 + (t + 1) ^ 2 + 1)
       (4 * t ^ 2 + 8 * t + 3) (3 * t + 3) 0 0 := by
@@ -467,6 +467,58 @@ theorem infinitely_many_odd_nonsquare :
   refine ⟨quartic_odd u, quartic_nonsquare (2 * u + 1), ?_⟩
   apply (OMA.R_oeis_a281659_R1.pos_iff _).mpr
   exact ⟨_, _, 0, 0, quartic_representation (2 * u + 1)⟩
+
+
+lemma quartic_coprime_parameter (m : ℕ) :
+    Nat.Coprime (16 * (2 * m) ^ 4 + (2 * m) ^ 2 + 1) m := by
+  have heq : 16 * (2 * m) ^ 4 + (2 * m) ^ 2 + 1 = 1 + m * (256 * m ^ 3 + 4 * m) := by
+    ring
+  rw [heq, Nat.coprime_add_mul_left_left]
+  simp
+
+lemma quartic_coprime_family (m : ℕ) (hm : 0 < m) :
+    Odd (16 * (2 * m) ^ 4 + (2 * m) ^ 2 + 1) ∧
+    ¬ IsSquare (16 * (2 * m) ^ 4 + (2 * m) ^ 2 + 1) ∧
+    0 < a (16 * (2 * m) ^ 4 + (2 * m) ^ 2 + 1) ∧
+    Nat.Coprime (16 * (2 * m) ^ 4 + (2 * m) ^ 2 + 1) m := by
+  have ht : (2 * m - 1) + 1 = 2 * m := Nat.sub_add_cancel (by omega)
+  refine ⟨?_, ?_, ?_, quartic_coprime_parameter m⟩
+  · refine ⟨8 * (2 * m) ^ 4 + 2 * m ^ 2, ?_⟩
+    ring
+  · simpa only [ht] using quartic_nonsquare (2 * m - 1)
+  · apply (OMA.R_oeis_a281659_R1.pos_iff _).mpr
+    refine ⟨4 * (2 * m - 1) ^ 2 + 8 * (2 * m - 1) + 3, 3 * (2 * m - 1) + 3, 0, 0, ?_⟩
+    simpa only [ht] using quartic_representation (2 * m - 1)
+
+theorem unbounded_squarefree_classes (B : ℕ) :
+    ∃ b k x y z w : ℕ, B < b ∧ Squarefree b ∧ Odd b ∧ b ≠ 1 ∧
+      P (k ^ 2 * b) x y z w := by
+  let m := B.factorial
+  let n := 16 * (2 * m) ^ 4 + (2 * m) ^ 2 + 1
+  obtain ⟨hnodd, hnns, hnpos, hcop⟩ := quartic_coprime_family m (Nat.factorial_pos B)
+  obtain ⟨x, y, z, w, hP⟩ := (OMA.R_oeis_a281659_R1.pos_iff _).mp hnpos
+  obtain ⟨b, k, hkb, hfree⟩ := Nat.sq_mul_squarefree n
+  have hbodd : Odd b := (Nat.odd_mul.mp (show Odd (k ^ 2 * b) by
+    simpa only [hkb] using hnodd)).2
+  have hb1 : b ≠ 1 := by
+    intro hb
+    apply hnns
+    change IsSquare n
+    refine ⟨k, ?_⟩
+    simpa only [hb, mul_one, pow_two] using hkb.symm
+  have hbpos : 0 < b := by
+    obtain ⟨t, ht⟩ := hbodd
+    omega
+  have hbdiv : b ∣ n := by
+    rw [← hkb]
+    exact dvd_mul_left _ _
+  have hbco : Nat.Coprime b m := Nat.Coprime.of_dvd_left hbdiv hcop
+  have hbound : B < b := by
+    by_contra h
+    have hbB : b ≤ B := by omega
+    exact hb1 (hbco.eq_one_of_dvd (Nat.dvd_factorial hbpos hbB))
+  refine ⟨b, k, x, y, z, w, hbound, hfree, hbodd, hb1, ?_⟩
+  simpa only [hkb] using hP
 
 theorem main : H1 → H2 → H3 → OMA.R_oeis_a281659_R1.H2 := by
   intro hfree h71 h85 n hn _ hn71 hn85
@@ -510,5 +562,551 @@ theorem main : H1 → H2 → H3 → OMA.R_oeis_a281659_R1.H2 := by
     · obtain ⟨x, y, z, w, hP⟩ := hfree a ha hfreea ha71 ha85
       refine ⟨k * x, k * y, k * z, k * w, ?_⟩
       simpa only [hka] using scale_representation a k x y z w hP
+
+namespace ThreeModFour
+
+lemma representation (s : ℕ) :
+    P (s ^ 4 + s ^ 2 + 1) (s ^ 2) 1 s 0 := by
+  refine ⟨⟨3 * s ^ 2 + 4, ?_⟩, ?_⟩ <;> ring
+
+lemma nonsquare (s : ℕ) (hs : 0 < s) : ¬ IsSquare (s ^ 4 + s ^ 2 + 1) := by
+  have hlo : (s ^ 2) ^ 2 < s ^ 4 + s ^ 2 + 1 := by
+    calc
+      _ = s ^ 4 := by ring
+      _ < _ := by omega
+  have hhi : s ^ 4 + s ^ 2 + 1 < (s ^ 2 + 1) ^ 2 := by
+    calc
+      _ < (s ^ 4 + s ^ 2 + 1) + s ^ 2 := by
+        have hpos : 0 < s ^ 2 := by positivity
+        omega
+      _ = _ := by ring
+  rintro ⟨r, hr⟩
+  by_cases h : r ≤ s ^ 2
+  · have hb : r * r ≤ (s ^ 2) ^ 2 := by
+      simpa only [pow_two] using Nat.mul_self_le_mul_self h
+    omega
+  · have h' : s ^ 2 + 1 ≤ r := by omega
+    have hb : (s ^ 2 + 1) ^ 2 ≤ r * r := by
+      simpa only [pow_two] using Nat.mul_self_le_mul_self h'
+    omega
+
+lemma residue (u : ℕ) : ((2 * u + 1) ^ 4 + (2 * u + 1) ^ 2 + 1) % 4 = 3 := by
+  have heq : (2 * u + 1) ^ 4 + (2 * u + 1) ^ 2 + 1 =
+      4 * (4 * u ^ 4 + 8 * u ^ 3 + 7 * u ^ 2 + 3 * u) + 3 := by ring
+  rw [heq]
+  omega
+
+lemma coprime_parameter (s : ℕ) : Nat.Coprime (s ^ 4 + s ^ 2 + 1) s := by
+  have heq : s ^ 4 + s ^ 2 + 1 = 1 + s * (s ^ 3 + s) := by ring
+  rw [heq, Nat.coprime_add_mul_left_left]
+  simp
+
+theorem infinitely_many :
+    Set.Infinite {n : ℕ | n % 4 = 3 ∧ ¬ IsSquare n ∧ 0 < a n} := by
+  let f : ℕ → ℕ := fun u => (2 * u + 1) ^ 4 + (2 * u + 1) ^ 2 + 1
+  have hm : StrictMono f := by
+    intro u v huv
+    dsimp [f]
+    gcongr
+  have hi : Set.Infinite (Set.range f) := Set.infinite_range_of_injective hm.injective
+  apply hi.mono
+  rintro n ⟨u, rfl⟩
+  refine ⟨residue u, nonsquare (2 * u + 1) (by omega), ?_⟩
+  apply (OMA.R_oeis_a281659_R1.pos_iff _).mpr
+  exact ⟨_, 1, _, 0, representation (2 * u + 1)⟩
+
+
+theorem unbounded_squarefree_classes (B : ℕ) :
+    ∃ b k x y z w : ℕ, B < b ∧ Squarefree b ∧ b % 4 = 3 ∧
+      P (k ^ 2 * b) x y z w := by
+  let m := ∏ i ∈ Finset.range (B + 1), (2 * i + 1)
+  have hm : Odd m := by
+    apply Nat.odd_iff.mpr
+    dsimp [m]
+    rw [Finset.prod_nat_mod]
+    simp [Nat.add_mod]
+  have hmpos : 0 < m := by
+    obtain ⟨i, hi⟩ := hm
+    omega
+  let n := m ^ 4 + m ^ 2 + 1
+  have hnmod : n % 4 = 3 := by
+    obtain ⟨u, hu⟩ := hm
+    have hu' : m = 2 * u + 1 := by omega
+    simpa only [n, hu'] using residue u
+  have hnodd : Odd n := Nat.odd_iff.mpr (by omega)
+  obtain ⟨b, k, hkb, hfree⟩ := Nat.sq_mul_squarefree n
+  have hoddprod : Odd (k ^ 2 * b) := by simpa only [hkb] using hnodd
+  have hbodd : Odd b := (Nat.odd_mul.mp hoddprod).2
+  have hkodd : Odd k := by
+    simpa [pow_two, Nat.odd_mul] using (Nat.odd_mul.mp hoddprod).1
+  have hkmod : k ^ 2 % 4 = 1 := by
+    obtain ⟨u, hu⟩ := hkodd
+    have heq : k ^ 2 = 4 * (u ^ 2 + u) + 1 := by rw [hu]; ring
+    rw [heq]
+    omega
+  have hbmod : b % 4 = 3 := by
+    rw [← hkb, Nat.mul_mod, hkmod] at hnmod
+    simpa using hnmod
+  have hbdiv : b ∣ n := by
+    rw [← hkb]
+    exact dvd_mul_left _ _
+  have hbco : Nat.Coprime b m := Nat.Coprime.of_dvd_left hbdiv (coprime_parameter m)
+  have hbound : B < b := by
+    by_contra h
+    have hbB : b ≤ B := by omega
+    obtain ⟨i, hi⟩ := hbodd
+    have hi' : b = 2 * i + 1 := by omega
+    have himem : i ∈ Finset.range (B + 1) := by simp; omega
+    have hd : 2 * i + 1 ∣ m := Finset.dvd_prod_of_mem (fun j => 2 * j + 1) himem
+    have hb1 := hbco.eq_one_of_dvd (show b ∣ m by simpa only [← hi'] using hd)
+    omega
+  refine ⟨b, k, m ^ 2, 1, m, 0, hbound, hfree, hbmod, ?_⟩
+  simpa only [hkb] using representation m
+
+end ThreeModFour
+
+namespace ElevenModTwelve
+
+lemma representation (u : ℕ) :
+    P (9 + ((6 * u + 7) ^ 2 + 2) ^ 2 + (6 * u + 5) ^ 2 + (6 * u + 8) ^ 2)
+      3 ((6 * u + 7) ^ 2 + 2) (6 * u + 5) (6 * u + 8) := by
+  refine ⟨⟨9 + 4 * ((6 * u + 7) ^ 2 + 2), ?_⟩, ?_⟩ <;> ring
+
+lemma residue (u : ℕ) :
+    (9 + ((6 * u + 7) ^ 2 + 2) ^ 2 + (6 * u + 5) ^ 2 + (6 * u + 8) ^ 2) % 12 = 11 := by
+  have heq : 9 + ((6 * u + 7) ^ 2 + 2) ^ 2 + (6 * u + 5) ^ 2 + (6 * u + 8) ^ 2 =
+      12 * (108 * u ^ 4 + 504 * u ^ 3 + 900 * u ^ 2 + 727 * u + 224) + 11 := by ring
+  rw [heq]
+  omega
+
+lemma nonsquare (u : ℕ) :
+    ¬ IsSquare (9 + ((6 * u + 7) ^ 2 + 2) ^ 2 + (6 * u + 5) ^ 2 + (6 * u + 8) ^ 2) := by
+  let n := 9 + ((6 * u + 7) ^ 2 + 2) ^ 2 + (6 * u + 5) ^ 2 + (6 * u + 8) ^ 2
+  have hlo : ((6 * u + 7) ^ 2 + 2) ^ 2 < n := by dsimp [n]; omega
+  have hhi : n < ((6 * u + 7) ^ 2 + 3) ^ 2 := by
+    have heq : n + (12 * u + 5) = ((6 * u + 7) ^ 2 + 3) ^ 2 := by dsimp [n]; ring
+    omega
+  rintro ⟨r, hr⟩
+  change n = r * r at hr
+  by_cases h : r ≤ (6 * u + 7) ^ 2 + 2
+  · have hb := Nat.mul_self_le_mul_self h
+    have hpow : ((6 * u + 7) ^ 2 + 2) * ((6 * u + 7) ^ 2 + 2) =
+        ((6 * u + 7) ^ 2 + 2) ^ 2 := by ring
+    rw [hpow] at hb
+    omega
+  · have h' : (6 * u + 7) ^ 2 + 3 ≤ r := by omega
+    have hb := Nat.mul_self_le_mul_self h'
+    have hpow : ((6 * u + 7) ^ 2 + 3) * ((6 * u + 7) ^ 2 + 3) =
+        ((6 * u + 7) ^ 2 + 3) ^ 2 := by ring
+    rw [hpow] at hb
+    omega
+
+theorem infinitely_many :
+    Set.Infinite {n : ℕ | n % 12 = 11 ∧ ¬ IsSquare n ∧ 0 < a n} := by
+  let f : ℕ → ℕ := fun u =>
+    9 + ((6 * u + 7) ^ 2 + 2) ^ 2 + (6 * u + 5) ^ 2 + (6 * u + 8) ^ 2
+  have hm : StrictMono f := by
+    intro u v huv
+    dsimp [f]
+    gcongr
+  have hi : Set.Infinite (Set.range f) := Set.infinite_range_of_injective hm.injective
+  apply hi.mono
+  rintro n ⟨u, rfl⟩
+  refine ⟨residue u, nonsquare u, ?_⟩
+  apply (OMA.R_oeis_a281659_R1.pos_iff _).mpr
+  exact ⟨3, _, _, _, representation u⟩
+
+
+lemma residue_odd_parameter (u : ℕ) (hu : Odd u) :
+    (9 + ((6 * u + 7) ^ 2 + 2) ^ 2 + (6 * u + 5) ^ 2 + (6 * u + 8) ^ 2) % 24 = 23 := by
+  have heq : 9 + ((6 * u + 7) ^ 2 + 2) ^ 2 + (6 * u + 5) ^ 2 + (6 * u + 8) ^ 2 =
+      24 * (54 * u ^ 4 + 252 * u ^ 3 + 450 * u ^ 2 + 363 * u + 112) + 12 * u + 11 := by ring
+  rw [heq]
+  have hpar := Nat.odd_iff.mp hu
+  omega
+
+theorem unbounded_squarefree_classes (B : ℕ) :
+    ∃ b k x y z w : ℕ, B < b ∧ Squarefree b ∧ b % 24 = 23 ∧
+      P (k ^ 2 * b) x y z w := by
+  let m := ∏ i ∈ Finset.range (B + 1), (6 * i + 5)
+  have hm6 : m % 6 = 1 ∨ m % 6 = 5 := by
+    have all_sets (s : Finset ℕ) :
+        (∏ i ∈ s, (6 * i + 5)) % 6 = 1 ∨ (∏ i ∈ s, (6 * i + 5)) % 6 = 5 := by
+      induction s using Finset.induction_on with
+      | empty => simp
+      | @insert i s hi ih =>
+        rw [Finset.prod_insert hi, Nat.mul_mod]
+        have hterm : (6 * i + 5) % 6 = 5 := by omega
+        rw [hterm]
+        rcases ih with h | h <;> rw [h] <;> norm_num
+    exact all_sets _
+  have hmpos : 0 < m := by rcases hm6 with h | h <;> omega
+  have hmsq : 0 < m ^ 2 := by positivity
+  have hmpow : m ^ 2 % 6 = 1 := by
+    rw [Nat.pow_mod]
+    rcases hm6 with h | h <;> rw [h]
+  have hmpow12 : m ^ 2 % 12 = 1 := by
+    let q := m / 6
+    rcases hm6 with h | h
+    · have hd : m = 6 * q + 1 := by dsimp [q]; omega
+      have heq : m ^ 2 = 12 * (3 * q ^ 2 + q) + 1 := by rw [hd]; ring
+      rw [heq]
+      omega
+    · have hd : m = 6 * q + 5 := by dsimp [q]; omega
+      have heq : m ^ 2 = 12 * (3 * q ^ 2 + 5 * q + 2) + 1 := by rw [hd]; ring
+      rw [heq]
+      omega
+  have hmc : Nat.Coprime m 6 := by
+    apply Nat.coprime_prod_left_iff.mpr
+    intro i _
+    have heq : 6 * i + 5 = 5 + 6 * i := by omega
+    rw [heq, Nat.coprime_add_mul_left_left]
+    decide
+  have h2 : Nat.Coprime 2 m := Nat.Coprime.of_dvd_left (by decide : 2 ∣ 6) hmc.symm
+  have h3 : Nat.Coprime 3 m := Nat.Coprime.of_dvd_left (by decide : 3 ∣ 6) hmc.symm
+  have hm18 : Nat.Coprime 18 m := by
+    exact Nat.Coprime.mul_left h2 (Nat.Coprime.pow_left 2 h3)
+  let u := (13 * m ^ 2 - 7) / 6
+  have hc : 6 * u + 7 = 13 * m ^ 2 := by dsimp [u]; omega
+  have huodd : Odd u := Nat.odd_iff.mpr (by omega)
+  let n := 9 + ((6 * u + 7) ^ 2 + 2) ^ 2 + (6 * u + 5) ^ 2 + (6 * u + 8) ^ 2
+  have hnmod : n % 24 = 23 := residue_odd_parameter u huodd
+  have hrel : n + 2 * (6 * u + 7) = (6 * u + 7) ^ 4 + 6 * (6 * u + 7) ^ 2 + 18 := by
+    dsimp [n]
+    ring
+  rw [hc] at hrel
+  have heq : n + m * (26 * m) = 18 + m * (28561 * m ^ 7 + 1014 * m ^ 3) := by
+    calc
+      _ = n + 2 * (13 * m ^ 2) := by ring
+      _ = (13 * m ^ 2) ^ 4 + 6 * (13 * m ^ 2) ^ 2 + 18 := hrel
+      _ = _ := by ring
+  have hnco : Nat.Coprime n m := by
+    have h : Nat.Coprime (n + m * (26 * m)) m := by
+      rw [heq, Nat.coprime_add_mul_left_left]
+      exact hm18
+    exact (Nat.coprime_add_mul_left_left n m (26 * m)).mp h
+  obtain ⟨b, k, hkb, hfree⟩ := Nat.sq_mul_squarefree n
+  have hbmod : b % 24 = 23 := by
+    have hprod : (k ^ 2 * b) % 24 = 23 := by simpa only [hkb] using hnmod
+    rw [Nat.mul_mod, Nat.pow_mod] at hprod
+    generalize hr : k % 24 = r at hprod
+    have hrange : r < 24 := by rw [← hr]; exact Nat.mod_lt _ (by decide)
+    interval_cases r <;> norm_num at hprod <;> omega
+  have hbdiv : b ∣ n := by
+    rw [← hkb]
+    exact dvd_mul_left _ _
+  have hbco : Nat.Coprime b m := Nat.Coprime.of_dvd_left hbdiv hnco
+  have hbound : B < b := by
+    by_contra h
+    have hbB : b ≤ B := by omega
+    let i := (b - 5) / 6
+    have hi : b = 6 * i + 5 := by dsimp [i]; omega
+    have himem : i ∈ Finset.range (B + 1) := by simp; omega
+    have hd : 6 * i + 5 ∣ m := Finset.dvd_prod_of_mem (fun j => 6 * j + 5) himem
+    have hb1 := hbco.eq_one_of_dvd (show b ∣ m by simpa only [← hi] using hd)
+    omega
+  refine ⟨b, k, 3, (6 * u + 7) ^ 2 + 2, 6 * u + 5, 6 * u + 8, hbound, hfree, hbmod, ?_⟩
+  simpa only [hkb] using representation u
+
+end ElevenModTwelve
+
+namespace SeventyOne
+
+lemma square_mod_eight (v : ℕ) : v ^ 2 % 8 ∈ ({0, 1, 4} : Finset ℕ) := by
+  have hv : v % 8 < 8 := Nat.mod_lt _ (by decide)
+  rw [Nat.pow_mod]
+  generalize heq : v % 8 = t at *
+  interval_cases t <;> decide
+
+lemma square_mod_sixteen (v : ℕ) : v ^ 2 % 16 ∈ ({0, 1, 4, 9} : Finset ℕ) := by
+  have hv : v % 16 < 16 := Nat.mod_lt _ (by decide)
+  rw [Nat.pow_mod]
+  generalize heq : v % 16 = t at *
+  interval_cases t <;> decide
+
+lemma no_three_squares (x y z : ℕ) : (x ^ 2 + y ^ 2 + z ^ 2) % 8 ≠ 7 := by
+  have check : ∀ X ∈ ({0, 1, 4} : Finset ℕ), ∀ Y ∈ ({0, 1, 4} : Finset ℕ),
+      ∀ Z ∈ ({0, 1, 4} : Finset ℕ), (X + Y + Z) % 8 ≠ 7 := by decide +kernel
+  have h := check _ (square_mod_eight x) _ (square_mod_eight y) _ (square_mod_eight z)
+  simpa only [Nat.add_mod, Nat.mod_mod] using h
+
+lemma coordinates_positive (n x y z w : ℕ) (hn : n % 8 = 7)
+    (hs : x ^ 2 + y ^ 2 + z ^ 2 + w ^ 2 = n) :
+    0 < x ∧ 0 < y ∧ 0 < z ∧ 0 < w := by
+  have hx : x ≠ 0 := by
+    intro h
+    subst x
+    exact no_three_squares y z w (by simpa using (congrArg (fun v : ℕ => v % 8) hs).trans hn)
+  have hy : y ≠ 0 := by
+    intro h
+    subst y
+    exact no_three_squares x z w (by simpa using (congrArg (fun v : ℕ => v % 8) hs).trans hn)
+  have hz : z ≠ 0 := by
+    intro h
+    subst z
+    exact no_three_squares x y w (by simpa using (congrArg (fun v : ℕ => v % 8) hs).trans hn)
+  have hw : w ≠ 0 := by
+    intro h
+    subst w
+    exact no_three_squares x y z (by simpa using (congrArg (fun v : ℕ => v % 8) hs).trans hn)
+  exact ⟨Nat.pos_of_ne_zero hx, Nat.pos_of_ne_zero hy, Nat.pos_of_ne_zero hz, Nat.pos_of_ne_zero hw⟩
+
+lemma first_coordinate_odd (n x y z w : ℕ) (hn : n % 8 = 7) (hP : P n x y z w) : Odd x := by
+  obtain ⟨⟨r, hr⟩, hs⟩ := hP
+  have check : ∀ X ∈ ({0, 1, 4, 9} : Finset ℕ), ∀ Y ∈ ({0, 1, 4, 9} : Finset ℕ),
+      ∀ Z ∈ ({0, 1, 4, 9} : Finset ℕ), ∀ W ∈ ({0, 1, 4, 9} : Finset ℕ),
+      ∀ R ∈ ({0, 1, 4, 9} : Finset ℕ),
+      (X + Y + Z + W) % 8 = 7 → (9 * X + 16 * Y + 24 * Z + 48 * W) % 16 = R →
+      X % 2 = 1 := by decide +kernel
+  have mod_eight (v : ℕ) : (v % 16) % 8 = v % 8 := Nat.mod_mod_of_dvd v (by decide)
+  have hnorm : (x ^ 2 % 16 + y ^ 2 % 16 + z ^ 2 % 16 + w ^ 2 % 16) % 8 = 7 := by
+    have heq : (x ^ 2 % 16 + y ^ 2 % 16 + z ^ 2 % 16 + w ^ 2 % 16) % 8 =
+        (x ^ 2 + y ^ 2 + z ^ 2 + w ^ 2) % 8 := by
+      simp only [Nat.add_mod, mod_eight, Nat.mod_mod]
+    exact heq.trans ((congrArg (fun v : ℕ => v % 8) hs).trans hn)
+  have hweighted :
+      (9 * (x ^ 2 % 16) + 16 * (y ^ 2 % 16) + 24 * (z ^ 2 % 16) + 48 * (w ^ 2 % 16)) % 16 =
+        r ^ 2 % 16 := by
+    have heq : 9 * x ^ 2 + 16 * y ^ 2 + 24 * z ^ 2 + 48 * w ^ 2 = r ^ 2 := by
+      simpa only [pow_two] using hr
+    simpa [Nat.add_mod, Nat.mul_mod] using congrArg (fun v : ℕ => v % 16) heq
+  have hxmod := check _ (square_mod_sixteen x) _ (square_mod_sixteen y)
+    _ (square_mod_sixteen z) _ (square_mod_sixteen w) _ (square_mod_sixteen r) hnorm hweighted
+  have hxmod2 : x ^ 2 % 2 = 1 := by
+    simpa only [Nat.mod_mod_of_dvd _ (by decide : 2 ∣ 16)] using hxmod
+  apply Nat.odd_iff.mpr
+  by_contra h
+  have heven : x % 2 = 0 := by have ht := Nat.mod_lt x (by decide : 0 < 2); omega
+  simp [Nat.pow_mod, heven] at hxmod2
+
+lemma odd_square_mod_eight (k : ℕ) (hk : Odd k) : k ^ 2 % 8 = 1 := by
+  have hpar : (k % 8) % 2 = 1 := by
+    simpa only [Nat.mod_mod_of_dvd _ (by decide : 2 ∣ 8)] using Nat.odd_iff.mp hk
+  have hbound : k % 8 < 8 := Nat.mod_lt _ (by decide)
+  rw [Nat.pow_mod]
+  generalize heq : k % 8 = t at *
+  interval_cases t <;> norm_num at *
+
+theorem exceptional_class_structure (k x y z w : ℕ) (hk : Odd k)
+    (hP : P (71 * k ^ 2) x y z w) : Odd x ∧ 0 < x ∧ 0 < y ∧ 0 < z ∧ 0 < w := by
+  have hn : (71 * k ^ 2) % 8 = 7 := by simp [Nat.mul_mod, odd_square_mod_eight k hk]
+  exact ⟨first_coordinate_odd _ x y z w hn hP,
+    coordinates_positive _ x y z w hn hP.2⟩
+
+end SeventyOne
+
+namespace EightyFive
+
+lemma forbidden_ternary_residues (d z w : ℕ) :
+    (d ^ 2 + 3 * z ^ 2 + 5 * w ^ 2) % 25 ≠ 10 ∧
+    (d ^ 2 + 3 * z ^ 2 + 5 * w ^ 2) % 25 ≠ 15 := by
+  have check : ∀ D Z W : Fin 25,
+      (D.val ^ 2 + 3 * Z.val ^ 2 + 5 * W.val ^ 2) % 25 ≠ 10 ∧
+      (D.val ^ 2 + 3 * Z.val ^ 2 + 5 * W.val ^ 2) % 25 ≠ 15 := by decide +kernel
+  have h := check ⟨d % 25, Nat.mod_lt _ (by decide)⟩
+    ⟨z % 25, Nat.mod_lt _ (by decide)⟩ ⟨w % 25, Nat.mod_lt _ (by decide)⟩
+  simpa [Nat.add_mod, Nat.mul_mod, Nat.pow_mod] using h
+
+lemma exceptional_residue (p : ℕ) (hp : p % 5 ≠ 0) :
+    (85 * p ^ 2) % 25 = 10 ∨ (85 * p ^ 2) % 25 = 15 := by
+  have hpar : (p % 25) % 5 ≠ 0 := by
+    simpa only [Nat.mod_mod_of_dvd _ (by decide : 5 ∣ 25)] using hp
+  have hbound : p % 25 < 25 := Nat.mod_lt _ (by decide)
+  simp only [Nat.mul_mod, Nat.pow_mod, Nat.mod_mod]
+  generalize heq : p % 25 = t at *
+  interval_cases t <;> norm_num at *
+
+lemma ternary_of_product (x y z w : ℕ) (hp : x * y = z ^ 2 + 2 * w ^ 2) :
+    ∃ d : ℕ, d ^ 2 + 3 * z ^ 2 + 5 * w ^ 2 = x ^ 2 + y ^ 2 + z ^ 2 + w ^ 2 := by
+  rcases le_total x y with h | h
+  · let d := y - x
+    have hd : d + x = y := Nat.sub_add_cancel h
+    refine ⟨d, ?_⟩
+    rw [← hd] at hp ⊢
+    nlinarith only [hp]
+  · let d := x - y
+    have hd : d + y = x := Nat.sub_add_cancel h
+    refine ⟨d, ?_⟩
+    rw [← hd] at hp ⊢
+    nlinarith only [hp]
+
+theorem no_product_construction (p : ℕ) (hp : p % 5 ≠ 0) :
+    ¬ ∃ x y z w : ℕ,
+      x ^ 2 + y ^ 2 + z ^ 2 + w ^ 2 = 85 * p ^ 2 ∧ x * y = z ^ 2 + 2 * w ^ 2 := by
+  rintro ⟨x, y, z, w, hn, hprod⟩
+  obtain ⟨d, hd⟩ := ternary_of_product x y z w hprod
+  rw [hn] at hd
+  have hbad := forbidden_ternary_residues d z w
+  have hres := exceptional_residue p hp
+  rw [hd] at hbad
+  rcases hres with h | h <;> omega
+
+theorem square_root_not_linear_sum (p x y z w r : ℕ) (hp : p % 5 ≠ 0)
+    (hn : x ^ 2 + y ^ 2 + z ^ 2 + w ^ 2 = 85 * p ^ 2)
+    (hr : 9 * x ^ 2 + 16 * y ^ 2 + 24 * z ^ 2 + 48 * w ^ 2 = r ^ 2) :
+    r ≠ 3 * x + 4 * y := by
+  intro heq
+  rw [heq] at hr
+  have hprod : x * y = z ^ 2 + 2 * w ^ 2 := by nlinarith only [hr]
+  exact no_product_construction p hp ⟨x, y, z, w, hn, hprod⟩
+
+end EightyFive
+
+namespace Secant
+
+lemma plane_identity (a12 a13 a23 b12 b13 b23 : ℤ) :
+    let c1 := a13 * b12 - a12 * b13
+    let c2 := a12 * b23 - a23 * b12
+    let c3 := a23 * b13 - a13 * b23
+    let u := c2 * c3
+    let v := c1 * c3
+    let w := c1 * c2
+    (a12 * u * v + a13 * u * w + a23 * v * w = 0) ∧
+      (b12 * u * v + b13 * u * w + b23 * v * w = 0) := by
+  dsimp
+  constructor <;> ring
+
+lemma prime_210731 : Nat.Prime 210731 := by norm_num
+
+lemma new_71_prime_case : P (71 * 210731 ^ 2) 655647 1191046 33595 1141641 := by
+  refine ⟨⟨9442135, ?_⟩, ?_⟩ <;> norm_num
+
+lemma prime_1231 : Nat.Prime 1231 := by norm_num
+
+lemma new_85_prime_case : P (85 * 1231 ^ 2) 10240 3680 962 3079 := by
+  refine ⟨⟨40468, ?_⟩, ?_⟩ <;> norm_num
+
+end Secant
+
+namespace Tangent
+
+lemma quartic_modEq (c0 c1 c2 c3 c4 q u v : ℕ) (h : Nat.ModEq q u v) :
+    Nat.ModEq q (c0 + c1 * u + c2 * u ^ 2 + c3 * u ^ 3 + c4 * u ^ 4)
+      (c0 + c1 * v + c2 * v ^ 2 + c3 * v ^ 3 + c4 * v ^ 4) := by
+  exact ((((Nat.ModEq.refl c0).add ((Nat.ModEq.refl c1).mul h)).add
+    ((Nat.ModEq.refl c2).mul (h.pow 2))).add
+    ((Nat.ModEq.refl c3).mul (h.pow 3))).add ((Nat.ModEq.refl c4).mul (h.pow 4))
+
+theorem exists_coprime_value (f : ℕ → ℕ)
+    (hcong : ∀ q u v : ℕ, Nat.ModEq q u v → Nat.ModEq q (f u) (f v))
+    (h01 : Nat.Coprime (f 0) (f 1)) (m : ℕ) (hm : 0 < m) :
+    ∃ t : ℕ, Nat.Coprime (f t) m := by
+  let a := f 0
+  let e := m.factorial
+  let t := (m - 1) * a ^ e + 1
+  refine ⟨t, ?_⟩
+  by_contra hbad
+  have hgcd : Nat.gcd (f t) m ≠ 1 := hbad
+  obtain ⟨q, hq, hqgcd⟩ := Nat.exists_prime_and_dvd hgcd
+  have hqf : q ∣ f t := hqgcd.trans (Nat.gcd_dvd_left _ _)
+  have hqm : q ∣ m := hqgcd.trans (Nat.gcd_dvd_right _ _)
+  by_cases hqa : q ∣ a
+  · have hpower : q ∣ a ^ e := dvd_pow hqa (Nat.factorial_pos m).ne'
+    have ht1 : Nat.ModEq q t 1 := by
+      change t % q = 1 % q
+      simp [t, Nat.add_mod, Nat.mul_mod, Nat.mod_eq_zero_of_dvd hpower]
+    have heval := hcong q t 1 ht1
+    have hqf1 : q ∣ f 1 := (heval.dvd_iff (dvd_refl q)).mp hqf
+    have hg : Nat.gcd (f 0) (f 1) = 1 := h01
+    have hqone : q ∣ 1 := by
+      rw [← hg]
+      exact Nat.dvd_gcd hqa hqf1
+    exact hq.not_dvd_one hqone
+  · have hco : Nat.Coprime a q := (hq.coprime_iff_not_dvd.mpr hqa).symm
+    have hfermat := Nat.ModEq.pow_card_sub_one_eq_one hq hco
+    have hqle : q ≤ m := Nat.le_of_dvd hm hqm
+    have hdiv : q - 1 ∣ e := Nat.dvd_factorial (by have := hq.two_le; omega) (by omega)
+    obtain ⟨d, hd⟩ := hdiv
+    have hpowe : Nat.ModEq q (a ^ e) 1 := by
+      rw [hd, pow_mul]
+      simpa only [one_pow] using hfermat.pow d
+    have hstep := ((Nat.ModEq.refl (m - 1)).mul hpowe).add (Nat.ModEq.refl 1)
+    have htm : Nat.ModEq q t m := by
+      simpa only [t, mul_one, Nat.sub_add_cancel (by omega : 1 ≤ m)] using hstep
+    have hqt : q ∣ t := (htm.dvd_iff (dvd_refl q)).mpr hqm
+    have ht0 : Nat.ModEq q t 0 := by
+      change t % q = 0 % q
+      simpa only [Nat.zero_mod] using Nat.mod_eq_zero_of_dvd hqt
+    have heval := hcong q t 0 ht0
+    exact hqa ((heval.dvd_iff (dvd_refl q)).mp hqf)
+
+lemma integer_to_natural (b k : ℕ)
+    (h : ∃ x y z w r : ℤ,
+      x ^ 2 + y ^ 2 + z ^ 2 + w ^ 2 = (b : ℤ) * (k : ℤ) ^ 2 ∧
+      9 * x ^ 2 + 16 * y ^ 2 + 24 * z ^ 2 + 48 * w ^ 2 = r ^ 2) :
+    ∃ x y z w : ℕ, P (b * k ^ 2) x y z w := by
+  obtain ⟨x, y, z, w, r, hn, hr⟩ := h
+  refine ⟨x.natAbs, y.natAbs, z.natAbs, w.natAbs, ?_, ?_⟩
+  · have hs : 9 * x.natAbs ^ 2 + 16 * y.natAbs ^ 2 + 24 * z.natAbs ^ 2 + 48 * w.natAbs ^ 2 =
+        r.natAbs ^ 2 := by
+      apply Int.ofNat_inj.mp
+      simpa only [Nat.cast_add, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat,
+        Int.natCast_natAbs, sq_abs] using hr
+    exact ⟨r.natAbs, by simpa only [pow_two] using hs⟩
+  · apply Int.ofNat_inj.mp
+    simpa only [Nat.cast_add, Nat.cast_mul, Nat.cast_pow, Int.natCast_natAbs, sq_abs] using hn
+
+lemma integer_family_71 (t : ℤ) :
+    ∃ x y z w r : ℤ,
+      x ^ 2 + y ^ 2 + z ^ 2 + w ^ 2 = 71 * (210731 + 556884427347377161227411380973616522602844164320563916825671023329125000078830196686848 * t + 21404164519773898988613262480278324153898926037761321847877209171413112538130186952544219465604492101543873183796141310358203912470158329842802286959250118801184201207971840 * t ^ 2 + 4273961895960725774423097202798136815337387993078540702706273224562424270630924810318071322124074644094830300375894754812068197337694042975830942176491278227159409276275129957041111739095015561218460664129206907384232127019155239396558968743146094067712 * t ^ 3 + 507457405006927333984169483593115046433476112928863745023849507521338961836436457841730987779135761984404124329005164719098728160504076767034240582029245082185600698343462694054612922588869129656273827700210951917356713836265664636489208738407111517034794864038508345740055916579228291066478998371786376015924105810370366153459642553860096 * t ^ 4) ^ 2 ∧
+      9 * x ^ 2 + 16 * y ^ 2 + 24 * z ^ 2 + 48 * w ^ 2 = r ^ 2 := by
+  refine ⟨655647 + 19280596221952193319700695251753865999332931819405164496651094681414382216673997541277696 * t + (-5242163826125827105095533723949010651354348021589557679297131343129060187390448202178589126686372028367084138957199423408978726280631847511303381193841612283710137557843968) * t ^ 2 + 890068777714050444609591092265263386941972394177423609026087785492559124786336168395416856405915915699162583049980732516188497546054324590020313759525781332964772838991279078985904495902088302275286418711774573237990978542804087252617017354474379745951744 * t ^ 3 + (-1864969815491716989417493949532574543986136775714858051237357438227251413703659439649804789844058845971817190718861251692228787223609272102299964168579529278121473886509041070219699666108250672793198304336219390115995999443879260305621360977791382213186931589225505485297348153836135777128656949575356750843549981067172219334497408013828096) * t ^ 4, 1191046 + 5182310655246644868089721945382760828991366864448633456559684054704463349355503825584128 * t + 110443246242873069691555954027986509116181339196356074653309767263048407403916628888668922860941296057405390115033169023107757256096594038655155275670902191784424261143232512 * t ^ 2 + (-96383789154203555764934852039298546795348255726558312076958847912265636524150440286963840887564678026584357799685749271239696531024446937760123661610020393666277138712228793996523669055156769727994075534538293013114164967148319369106856440375834287538176) * t ^ 3 + 2923047582819118366455580240820181707306944317945422716647262780414876904632009687801201136530029737578023508900127038238363670151551312023726594787036711134970898527415816027420282522584572797727864371487591009287688312841609655861381954129994940042595977054382508722240657496968142120197529601037087237721586158013004519705403054866038784 * t ^ 4, 33595 + (-101580072594264208208185252893464475791351865665951409381703379552254754379911198647844864) * t + (-774281736560507978181120109065395734478814269325012780576484014977701385231374653482038378194054672634590788957456135165188480529818539451011172217861143126746542295220224) * t ^ 2 + 7604301209279966657030995517232397532887948042298446904417824043897293659236232117028089946368984971102631017443811535397228171426157532103802433843591002452245204388682659973291754996318924938297620537885742505405171779616606695924168065922553726506106880 * t ^ 3 + 88582199572054273892798374769429545770237857686700427996427281637024769947790648477158904520330018202017245072671242018938209922971929477669506767104394871466498127753747319683342876179608502726114246626745640847254546098915777088780767831082769703419054262047063266964299302507926274284226825833323561205083119521546617166379798136619008 * t ^ 4, 1141641 + (-6191966860515459156022814146067414929766018963047032985624321992226777568793136860168192) * t + 163624387570454458777072783396078998515449918241187843895898847120551666579055866800199451969245552196861608393171356936240914018629884967538850092407407822551942246942375936 * t ^ 2 + 568679278278788853060528675639109584104779187477818336114434621869470414826290616969369477099864394685393501640227042858728861955022151068338936666836564685988332358470512606724791532520355315890603782718615013028436794673769906135046677247215187009732608 * t ^ 3 + 2500651491200037132817832575593091734194372955081787681373640429986043183777502302239488010734265611601096473524811067029449551964090014803679716232115489317230973252740699732627978537860740957249342717645328335827428148670252063825801777382093102466880120920150301910857437961287655889036664588621691044262668371933947693987274212423761920 * t ^ 4, 9442135 + (-22101444717444457119093163751238806238210338693148848401426879315911578849068503393959936) * t + 1182564221570585775936247339390441779557639427009342105784668846701021866386354941082141043741273876162675166976113942874337346344107931480727227678246308705669856703375474688 * t ^ 2 + 3002494567927618106845544142064789462864832367410659340558207854972797285433011414594524041025967526465769268286810528185604237744563281344377259783908275904037950313275028639755361148092813223226052657786371836955054035848992891167920309721103737741639680 * t ^ 3 + 21641511686205356650498766259262310824020304307807312478050240158955555479066013717591331490383963734904286485963997447987679831645550782976356087047555680536395517895208462086294316448625494962537950605562977466934314584221478338138841836058215430254364919690888396821843981279935556413645906921142671537012031348741354456728237182105419776 * t ^ 4, ?_, ?_⟩ <;> ring
+
+lemma natural_family_71 (t : ℕ) :
+    let k : ℕ := 210731 + 556884427347377161227411380973616522602844164320563916825671023329125000078830196686848 * t + 21404164519773898988613262480278324153898926037761321847877209171413112538130186952544219465604492101543873183796141310358203912470158329842802286959250118801184201207971840 * t ^ 2 + 4273961895960725774423097202798136815337387993078540702706273224562424270630924810318071322124074644094830300375894754812068197337694042975830942176491278227159409276275129957041111739095015561218460664129206907384232127019155239396558968743146094067712 * t ^ 3 + 507457405006927333984169483593115046433476112928863745023849507521338961836436457841730987779135761984404124329005164719098728160504076767034240582029245082185600698343462694054612922588869129656273827700210951917356713836265664636489208738407111517034794864038508345740055916579228291066478998371786376015924105810370366153459642553860096 * t ^ 4
+    ∃ x y z w : ℕ, P (71 * k ^ 2) x y z w := by
+  apply integer_to_natural 71 (210731 + 556884427347377161227411380973616522602844164320563916825671023329125000078830196686848 * t + 21404164519773898988613262480278324153898926037761321847877209171413112538130186952544219465604492101543873183796141310358203912470158329842802286959250118801184201207971840 * t ^ 2 + 4273961895960725774423097202798136815337387993078540702706273224562424270630924810318071322124074644094830300375894754812068197337694042975830942176491278227159409276275129957041111739095015561218460664129206907384232127019155239396558968743146094067712 * t ^ 3 + 507457405006927333984169483593115046433476112928863745023849507521338961836436457841730987779135761984404124329005164719098728160504076767034240582029245082185600698343462694054612922588869129656273827700210951917356713836265664636489208738407111517034794864038508345740055916579228291066478998371786376015924105810370366153459642553860096 * t ^ 4)
+  simpa only [Nat.cast_add, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat] using
+    integer_family_71 (t : ℤ)
+
+theorem arbitrarily_rough_71 (m : ℕ) (hm : 0 < m) :
+    ∃ k : ℕ, Odd k ∧ 1 < k ∧ Nat.Coprime k m ∧
+      ∃ x y z w : ℕ, P (71 * k ^ 2) x y z w := by
+  let f : ℕ → ℕ := fun t => 210731 + 556884427347377161227411380973616522602844164320563916825671023329125000078830196686848 * t + 21404164519773898988613262480278324153898926037761321847877209171413112538130186952544219465604492101543873183796141310358203912470158329842802286959250118801184201207971840 * t ^ 2 + 4273961895960725774423097202798136815337387993078540702706273224562424270630924810318071322124074644094830300375894754812068197337694042975830942176491278227159409276275129957041111739095015561218460664129206907384232127019155239396558968743146094067712 * t ^ 3 + 507457405006927333984169483593115046433476112928863745023849507521338961836436457841730987779135761984404124329005164719098728160504076767034240582029245082185600698343462694054612922588869129656273827700210951917356713836265664636489208738407111517034794864038508345740055916579228291066478998371786376015924105810370366153459642553860096 * t ^ 4
+  have hcong : ∀ q u v : ℕ, Nat.ModEq q u v → Nat.ModEq q (f u) (f v) := by
+    intro q u v h
+    exact quartic_modEq 210731 556884427347377161227411380973616522602844164320563916825671023329125000078830196686848 21404164519773898988613262480278324153898926037761321847877209171413112538130186952544219465604492101543873183796141310358203912470158329842802286959250118801184201207971840 4273961895960725774423097202798136815337387993078540702706273224562424270630924810318071322124074644094830300375894754812068197337694042975830942176491278227159409276275129957041111739095015561218460664129206907384232127019155239396558968743146094067712 507457405006927333984169483593115046433476112928863745023849507521338961836436457841730987779135761984404124329005164719098728160504076767034240582029245082185600698343462694054612922588869129656273827700210951917356713836265664636489208738407111517034794864038508345740055916579228291066478998371786376015924105810370366153459642553860096 q u v h
+  have h01 : Nat.Coprime (f 0) (f 1) := by norm_num [f]
+  obtain ⟨t, ht⟩ := exists_coprime_value f hcong h01 (2 * m) (by positivity)
+  have hodd : Odd (f t) := Nat.coprime_two_right.mp
+    (Nat.Coprime.of_dvd_right (dvd_mul_right 2 m) ht)
+  have hco : Nat.Coprime (f t) m := Nat.Coprime.of_dvd_right (dvd_mul_left m 2) ht
+  refine ⟨f t, hodd, ?_, hco, ?_⟩
+  · dsimp [f]
+    omega
+  · exact natural_family_71 t
+
+
+lemma integer_family_85 (t : ℤ) :
+    ∃ x y z w r : ℤ,
+      x ^ 2 + y ^ 2 + z ^ 2 + w ^ 2 = 85 * (1231 + 52611518414599618165664445289509303498302271488 * t + 21384294738180534499461176064212342411097219780990549148468827845862146210808635420810531762601984 * t ^ 2 + 628156125925435246040241109915411248917571433066264079019013893033718340557638396891298352818072922653006953871028392295980053983710278582272 * t ^ 3 + 93411613521995876169798561558497666117182104277996170245696829432770361366212629094550509601176901573692029970093417199524014502530446126205858945748280203351547080050078468253881536102793216 * t ^ 4) ^ 2 ∧
+      9 * x ^ 2 + 16 * y ^ 2 + 24 * z ^ 2 + 48 * w ^ 2 = r ^ 2 := by
+  refine ⟨10240 + 3681549234663310586105446782108831531589576785920 * t + 178004027443848218592418742384873415875594024844518398866737057058300838264274230823318506029711360 * t ^ 2 + 35525421804811451128150270105284347379968769998265979863630837772246563673462300408515884176547877641352167872597616599112703177968037480366080 * t ^ 3 + 778203038254143432278189967651225292572007213839423403982572413303195015348446622478138807921653067234762206229405327385058951724880937806583948527866548421478277628601313688857377750898442240 * t ^ 4, 3680 + (-18245860976743542783615754294649298811106457006080) * t + 64882093031996854030498811169618345056675893227444636283426488373277845988543467743207104289177600 * t ^ 2 + (-159577805650506937279114971360745342668356237908986245567525241484782371995391694826255923851819056243232506132457437212383298572256672827310080) * t ^ 3 + 286270649079165196855394170239740301453067956069799580569067946491348813072017984819539471127601198745060425507595821385762647273994464847963232105873011324445562775447908244419326529943633920 * t ^ 4, 962 + (-147561248511944058043455667776746796900725571584) * t + 14343190651721893823521904704722956859357462130572934967040043420152388294330977522058768781672448 * t ^ 2 + 12933620815086443576293596139922854824243943004936854573874242432212229003185275606411875138307933900849395786120139992566991607440716316278784 * t ^ 3 + 51503832123572785425434047568593583813562334116810779039489745377145262762076577411287778607797625393739437058911710539153673982263197694306136554612405569224741985245464798345502535463206912 * t ^ 4, 3079 + 11397422663801253092753590237344599263253605609472 * t + 52608675104251187639674789372391719966383396437765624123771338767613960447720777960907934076502016 * t ^ 2 + 98536326220301991787455963840261495192250549537404950713289447302815250258220416913178425867485207494626175795176763741865817935507464365539328 * t ^ 3 + 226899786185293483805091332929556583759643079648253674805690648223340504085597079017054240774811741503135574752016351101383819156662422858300769680068364492366027797064226068839030527312789504 * t ^ 4, 40468 + 23376897286220765473665950046214359104015027585024 * t + 700231655600888170121994530402501343638889269904122958657713916501544322668654247776467683452649472 * t ^ 2 + 199100375246674608300412368377064444941815225384119429292818303952977018854706993805993435072702635471745052783098430817452950725129450737893376 * t ^ 3 + 3049013933567009854326636462692918867434406312525264727360086668756150246150179952969607155907186367587884216428683129524015659265109368841332757254808672682972719036734131277863488215337402368 * t ^ 4, ?_, ?_⟩ <;> ring
+
+lemma natural_family_85 (t : ℕ) :
+    let k : ℕ := 1231 + 52611518414599618165664445289509303498302271488 * t + 21384294738180534499461176064212342411097219780990549148468827845862146210808635420810531762601984 * t ^ 2 + 628156125925435246040241109915411248917571433066264079019013893033718340557638396891298352818072922653006953871028392295980053983710278582272 * t ^ 3 + 93411613521995876169798561558497666117182104277996170245696829432770361366212629094550509601176901573692029970093417199524014502530446126205858945748280203351547080050078468253881536102793216 * t ^ 4
+    ∃ x y z w : ℕ, P (85 * k ^ 2) x y z w := by
+  apply integer_to_natural 85 (1231 + 52611518414599618165664445289509303498302271488 * t + 21384294738180534499461176064212342411097219780990549148468827845862146210808635420810531762601984 * t ^ 2 + 628156125925435246040241109915411248917571433066264079019013893033718340557638396891298352818072922653006953871028392295980053983710278582272 * t ^ 3 + 93411613521995876169798561558497666117182104277996170245696829432770361366212629094550509601176901573692029970093417199524014502530446126205858945748280203351547080050078468253881536102793216 * t ^ 4)
+  simpa only [Nat.cast_add, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat] using
+    integer_family_85 (t : ℤ)
+
+theorem arbitrarily_rough_85 (m : ℕ) (hm : 0 < m) :
+    ∃ k : ℕ, Odd k ∧ 1 < k ∧ Nat.Coprime k m ∧
+      ∃ x y z w : ℕ, P (85 * k ^ 2) x y z w := by
+  let f : ℕ → ℕ := fun t => 1231 + 52611518414599618165664445289509303498302271488 * t + 21384294738180534499461176064212342411097219780990549148468827845862146210808635420810531762601984 * t ^ 2 + 628156125925435246040241109915411248917571433066264079019013893033718340557638396891298352818072922653006953871028392295980053983710278582272 * t ^ 3 + 93411613521995876169798561558497666117182104277996170245696829432770361366212629094550509601176901573692029970093417199524014502530446126205858945748280203351547080050078468253881536102793216 * t ^ 4
+  have hcong : ∀ q u v : ℕ, Nat.ModEq q u v → Nat.ModEq q (f u) (f v) := by
+    intro q u v h
+    exact quartic_modEq 1231 52611518414599618165664445289509303498302271488 21384294738180534499461176064212342411097219780990549148468827845862146210808635420810531762601984 628156125925435246040241109915411248917571433066264079019013893033718340557638396891298352818072922653006953871028392295980053983710278582272 93411613521995876169798561558497666117182104277996170245696829432770361366212629094550509601176901573692029970093417199524014502530446126205858945748280203351547080050078468253881536102793216 q u v h
+  have h01 : Nat.Coprime (f 0) (f 1) := by norm_num [f]
+  obtain ⟨t, ht⟩ := exists_coprime_value f hcong h01 (2 * m) (by positivity)
+  have hodd : Odd (f t) := Nat.coprime_two_right.mp
+    (Nat.Coprime.of_dvd_right (dvd_mul_right 2 m) ht)
+  have hco : Nat.Coprime (f t) m := Nat.Coprime.of_dvd_right (dvd_mul_left m 2) ht
+  refine ⟨f t, hodd, ?_, hco, ?_⟩
+  · dsimp [f]
+    omega
+  · exact natural_family_85 t
+
+end Tangent
 
 end OMA.R_oeis_a281659_R1_H2_R2
