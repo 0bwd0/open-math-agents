@@ -380,6 +380,290 @@ theorem triple_obstructions {a b x y z : ℕ} (start : 53≤a) (ab : a≤b)
 
 end Erdos458Weight
 
+namespace Erdos458Egyptian
+open Finset
+/-- A uniform denominator bound for a one-sided gap in a sum of at
+most r positive unit fractions. D bounds the target denominator. -/
+private def bound : ℕ → ℕ → ℕ
+  | 0,D => 2*D
+  | r+1,D => bound r (2*(r+1)*D^2)
+
+private theorem bound_leading (r D:ℕ) (pos:0<D) : 2*D≤bound r D := by
+  induction r generalizing D with
+  | zero => rfl
+  | succ r ih =>
+    change _≤bound r (2*(r+1)*D^2)
+    apply le_trans _ (ih _ (by positivity))
+    nlinarith [Nat.le_mul_self D,Nat.mul_le_mul_right (D^2) (show 1≤r+1 by omega)]
+
+/-- A closed upper bound for the recursive denominator estimate. -/
+private theorem bound_power (r D B k:ℕ) (base:2*(r+1)≤B) (size:D≤B^k) :
+    bound r D≤B^((k+1)*2^r) := by
+  induction r generalizing D k with
+  | zero =>
+    change 2*D≤_
+    simpa [pow_succ,mul_comm] using (Nat.mul_le_mul (by omega : 2≤B) size)
+  | succ r ih =>
+    have cap : 2*(r+1)*D^2≤B^(2*k+1) := calc
+      _ ≤ B*(B^k)^2 := Nat.mul_le_mul (by omega) (Nat.pow_le_pow_left size _)
+      _ = _ := by rw [←pow_mul,pow_succ];ring_nf
+    have h := ih _ (2*k+1) (by omega) cap
+    change bound r (2*(r+1)*D^2)≤_
+    rw [show (k+1)*2^(r+1)=(2*k+1+1)*2^r by rw [pow_succ];ring]
+    exact h
+
+/-- For any positive rational target with denominator at most D, every
+sum of at most r unit fractions strictly below it misses it by at least
+1 / bound r D. Repetitions of denominators are allowed. -/
+theorem separated {ι:Type*} [DecidableEq ι] (r D:ℕ) (S:Finset ι) (d:ι→ℕ)
+    {A M:ℕ} (pos:0<M) (cap:M≤D) (count:S.card≤r)
+    (live:∀ i∈S,0<d i) (below:(∑ i∈S,(1:ℚ)/d i)<(A:ℚ)/M) :
+    (∑ i∈S,(1:ℚ)/d i)+1/(bound r D:ℚ)≤(A:ℚ)/M := by
+  have dpos : 0<D := pos.trans_le cap
+  have qm : (0:ℚ)<M := by exact_mod_cast pos
+  have non : 0≤∑ i∈S,(1:ℚ)/d i := sum_nonneg (fun _ _=>by positivity)
+  have ap : (0:ℚ)<A := (div_pos_iff_of_pos_right qm).mp (non.trans_lt below)
+  have aa : (1:ℚ)≤A := by exact_mod_cast (show 1≤A by exact_mod_cast ap)
+  have step := bound_leading r D dpos
+  have slack : (1:ℚ)/bound r D≤1/(2*M) := by
+    apply one_div_le_one_div_of_le (by positivity)
+    exact_mod_cast (Nat.mul_le_mul_left 2 cap).trans step
+  cases r with
+  | zero =>
+    have hs : S=∅ := card_eq_zero.mp (by omega)
+    subst S
+    simp only [sum_empty,zero_add]
+    exact slack.trans ((one_div_le_one_div_of_le qm (by linarith)).trans
+      (div_le_div_of_nonneg_right aa qm.le))
+  | succ r =>
+    by_cases ex : ∃ i∈S,d i≤2*(r+1)*M
+    · obtain ⟨i,hi,small⟩ := ex
+      have di := live i hi
+      have qi : (0:ℚ)<d i := by exact_mod_cast di
+      let U := S.erase i
+      let L : ℚ := ∑ j∈U,(1:ℚ)/d j
+      have part : (∑ j∈S,(1:ℚ)/d j)=L+1/d i := (sum_erase_add _ _ hi).symm
+      rw [part] at below ⊢
+      have ln : 0≤L := sum_nonneg (fun _ _=>by positivity)
+      have ai : M≤A*d i := by
+        have h : (1:ℚ)/d i < (A:ℚ)/M := by linarith
+        rw [div_lt_div_iff₀ qi qm] at h
+        exact_mod_cast (show (M:ℚ)≤A*d i by linarith)
+      have sub : ((A*d i-M:ℕ):ℚ)/(M*d i)=(A:ℚ)/M-1/d i := by
+        rw [Nat.cast_sub ai,Nat.cast_mul]
+        field_simp
+      have bd : M*d i≤2*(r+1)*D^2 := calc
+        _ ≤ M*(2*(r+1)*M) := Nat.mul_le_mul_left _ small
+        _ = 2*(r+1)*M^2 := by ring
+        _ ≤ _ := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left cap _)
+      have card : U.card≤r := by rw [show U=S.erase i from rfl,card_erase_of_mem hi];omega
+      have hyp : L<((A*d i-M:ℕ):ℚ)/(M*d i) := by rw [sub];linarith
+      have res := separated r (2*(r+1)*D^2) U d (A:=A*d i-M) (M:=M*d i) (by positivity) bd card
+        (fun j hj=>live j (mem_of_mem_erase hj)) (by simpa only [Nat.cast_mul] using hyp)
+      change L+1/(bound r (2*(r+1)*D^2):ℚ)≤((A*d i-M:ℕ):ℚ)/((M*d i:ℕ):ℚ) at res
+      rw [Nat.cast_mul,sub] at res
+      change L+1/d i+1/(bound r (2*(r+1)*D^2):ℚ)≤_
+      linarith
+    · have each (i:ι) (hi:i∈S) : (1:ℚ)/d i≤1/(2*(r+1)*M) := by
+        apply one_div_le_one_div_of_le (by positivity)
+        exact_mod_cast (show 2*(r+1)*M≤d i by have := not_le.mp (fun h=>ex ⟨i,hi,h⟩);omega)
+      have tot := sum_le_sum each
+      rw [sum_const,nsmul_eq_mul] at tot
+      have c : (S.card:ℚ)≤(r:ℚ)+1 := by exact_mod_cast count
+      have small : (∑ i∈S,(1:ℚ)/d i) ≤ 1/(2*M) := by
+        apply le_trans tot
+        calc
+          _ ≤ ((r:ℚ)+1)*(1/(2*(r+1)*M)) := mul_le_mul_of_nonneg_right c (by positivity)
+          _ = _ := by field_simp
+      have base : 1/(2*(M:ℚ))+1/(2*M)=1/M := by field_simp <;> ring
+      linarith [div_le_div_of_nonneg_right aa qm.le]
+termination_by r
+end Erdos458Egyptian
+
+namespace Erdos458Egyptian
+open Finset
+/-- Enclose the sum of the remaining reciprocals by r / lo. If this
+does not decide the interval, branch on the smallest denominator. -/
+private def passes (c:ℚ) : ℕ → ℕ → ℚ → Bool
+  | 0,_,s => decide (s ≤ c ∨ 1 ≤ s)
+  | r+1,lo,s =>
+    if 1 ≤ s ∨ s+(r+1)/lo ≤ c then true else
+    let stop := max lo ⌈((r+1):ℚ)/(c-s)⌉₊
+    let first := max lo (⌊(1:ℚ)/(1-s)⌋₊+1)
+    decide (s+(r+1)/stop ≤ c) &&
+      (List.range' first (stop-first)).all (fun d=>passes c r d (s+1/d))
+
+private theorem passes_sound {ι:Type*} [DecidableEq ι] (c:ℚ) (r lo:ℕ) (s:ℚ)
+    (S:Finset ι) (d:ι→ℕ) (size:S.card=r) (pos:0<lo) (least:∀ i∈S,lo ≤ d i)
+    (cert:passes c r lo s=true) :
+    s+(∑ i∈S,(1:ℚ)/d i) ≤ c ∨ 1 ≤ s+∑ i∈S,(1:ℚ)/d i := by
+  induction r generalizing lo s S with
+  | zero =>
+    rw [card_eq_zero.mp size,sum_empty,add_zero]
+    exact of_decide_eq_true cert
+  | succ r ih =>
+    let W := ∑ i∈S,(1:ℚ)/d i
+    change s+W ≤ c ∨ 1 ≤ s+W
+    have non : 0 ≤ W := sum_nonneg (fun _ _=>by positivity)
+    have bound (t:ℕ) (tp:0<t) (h:∀ i∈S,t ≤ d i) : W ≤ (r+1)/t := by
+      have he (i:ι) (hi:i∈S) : (1:ℚ)/d i ≤ 1/t := one_div_le_one_div_of_le (by positivity) (by exact_mod_cast h i hi)
+      have b := sum_le_sum he
+      rw [sum_const,nsmul_eq_mul,size,Nat.cast_add_one] at b
+      simpa [W,div_eq_mul_inv] using b
+    dsimp only [passes] at cert
+    split_ifs at cert with cut
+    · rcases cut with a|b
+      · exact Or.inr (by linarith)
+      · exact Or.inl ((add_le_add (le_refl s) (bound lo pos least)).trans b)
+    · let stop := max lo ⌈((r+1):ℚ)/(c-s)⌉₊
+      obtain ⟨tail,children⟩ := Bool.and_eq_true_iff.mp cert
+      obtain ⟨i,hi,minimal⟩ := S.exists_min_image d (card_pos.mp (by omega))
+      by_cases large : stop ≤ d i
+      · have all j hj := large.trans (minimal j hj)
+        exact Or.inl ((add_le_add (le_refl s) (bound stop (pos.trans_le (le_max_left ..)) all)).trans (of_decide_eq_true tail))
+      · have part : W=(∑ j∈S.erase i,(1:ℚ)/d j)+1/d i := (sum_erase_add _ _ hi).symm
+        by_cases done : 1 ≤ s+1/d i
+        · have nonrest : 0 ≤ ∑ j∈S.erase i,(1:ℚ)/d j := sum_nonneg (fun _ _=>by positivity)
+          exact Or.inr (by linarith)
+        let first := max lo (⌊(1:ℚ)/(1-s)⌋₊+1)
+        have di := pos.trans_le (least i hi)
+        have qi : (0:ℚ)<d i := by exact_mod_cast di
+        have sp : 0<1-s := by have := div_pos (by norm_num : (0:ℚ)<1) qi;linarith
+        have floorLt : ⌊(1:ℚ)/(1-s)⌋₊<d i := by
+          apply (Nat.floor_lt (by positivity)).mpr
+          apply (div_lt_iff₀ sp).mpr
+          have h := (div_lt_iff₀ qi).mp (show (1:ℚ)/d i<1-s by linarith)
+          linarith [mul_comm (1-s) (d i:ℚ)]
+        have left : first ≤ d i := max_le (least i hi) floorLt
+        have mem : d i∈List.range' first (stop-first) := by
+          rw [List.mem_range'_1];constructor <;> omega
+        have h := ih (d i) (s+1/d i) (S.erase i) (by rw [card_erase_of_mem hi,size];omega)
+          (pos.trans_le (least i hi)) (fun j hj=>minimal j (mem_of_mem_erase hj))
+          (List.all_eq_true.mp children _ mem)
+        have eq : s+W=(s+1/d i)+∑ j∈S.erase i,(1:ℚ)/d j := by
+          dsimp only [W];rw [←sum_erase_add _ _ hi];ring
+        rwa [eq]
+
+set_option maxRecDepth 10000 in
+set_option maxHeartbeats 8000000 in
+private theorem four_check : passes (1805/1806) 4 2 0=true := by decide +kernel
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 20000000 in
+private theorem five_check : passes (3263441/3263442) 5 2 0=true := by decide +kernel
+
+end Erdos458Egyptian
+
+namespace Erdos458Egyptian
+open Finset Erdos458Weight
+
+/-- Inside a prime gap, a positive logarithmic margin at the left
+endpoint suffices for the least-common-multiple inequality. -/
+theorem of_margin {a b:ℕ} (start:2≤a) (ab:a≤b)
+    (gap:∀ n∈Ioc a b,¬n.Prime) (sub:weight ((Ioc a b).filter IsPrimePow)<1)
+    (margin:Real.log 2≤(1-(weight ((Ioc a b).filter IsPrimePow):ℝ))*Real.log a) :
+    (∏ n∈(Ioc a b).filter IsPrimePow,n.minFac)<a := by
+  let S := (Ioc a b).filter IsPrimePow
+  let W := ∑ n∈S,(1:ℝ)/degree n
+  have castW : (weight S:ℝ)=W := by unfold weight W;push_cast;rfl
+  have w0 : 0≤W := sum_nonneg (fun _ _=>by positivity)
+  have lt : W<1 := by rw [←castW];exact_mod_cast sub
+  change Real.log 2≤(1-(weight S:ℝ))*Real.log a at margin
+  rw [castW] at margin
+  have aa : (0:ℝ)<a := by exact_mod_cast (show 0<a by omega)
+  have bb : (0:ℝ)<b := by exact_mod_cast (show 0<b by omega)
+  obtain ⟨q,pq,lo,hi⟩ := Nat.exists_prime_lt_and_le_two_mul a (by omega)
+  have bnd : b<2*a := lt_of_not_ge (fun h=>gap q (mem_Ioc.mpr ⟨lo,hi.trans h⟩) pq)
+  have lbound := Real.log_lt_log bb (show (b:ℝ)<2*a by exact_mod_cast bnd)
+  rw [Real.log_mul (by norm_num) aa.ne'] at lbound
+  have log2 : 0<Real.log 2 := Real.log_pos (by norm_num)
+  have target : W*Real.log b<Real.log a := by
+    nlinarith only [margin,mul_lt_mul_of_pos_right lt log2,
+      mul_le_mul_of_nonneg_left lbound.le w0]
+  have pp : (0:ℝ)<((∏ n∈S,n.minFac:ℕ):ℝ) := by exact_mod_cast prod_pos (fun n _=>Nat.minFac_pos n)
+  apply (Nat.cast_lt (α:=ℝ)).mp
+  apply (Real.log_lt_log_iff pp aa).mp
+  rw [log_sum (by omega : 1≤a) gap]
+  apply lt_of_le_of_lt _ target
+  dsimp only [W]
+  rw [sum_mul]
+  apply sum_le_sum
+  intro n hn
+  obtain ⟨lo,hi⟩ := mem_Ioc.mp (mem_filter.mp hn).1
+  exact mul_le_mul_of_nonneg_left (Real.log_le_log (by exact_mod_cast (show 0<n by omega)) (by exact_mod_cast hi)) (by positivity)
+
+end Erdos458Egyptian
+
+namespace Erdos458Egyptian
+open Finset Erdos458Weight
+
+private def threshold (r:ℕ) : ℕ :=
+  if r=4 then 1806 else if r=5 then 3263442 else (2*(r+1))^(2^r)
+
+private theorem weight_margin {a b:ℕ} (start:2≤a) (gap:∀ n∈Ioc a b,¬n.Prime)
+    (sub:weight ((Ioc a b).filter IsPrimePow)<1) :
+    let S := (Ioc a b).filter IsPrimePow
+    weight S+1/(threshold S.card:ℚ)≤1 := by
+  intro S
+  have den i (hi:i∈S) : 2≤degree i := full_degree (by omega : 1≤a) gap hi
+  have below : (∑ i∈S,(1:ℚ)/degree i)<1 := sub
+  by_cases four : S.card=4
+  · have h := passes_sound (1805/1806) 4 2 0 S degree four (by decide) den four_check
+    simp only [zero_add] at h
+    have upper := h.resolve_right below.not_ge
+    simp only [threshold,if_pos four]
+    change (∑ i∈S,(1:ℚ)/degree i)+1/(1806:ℚ)≤1
+    linarith
+  by_cases five : S.card=5
+  · have h := passes_sound (3263441/3263442) 5 2 0 S degree five (by decide) den five_check
+    simp only [zero_add] at h
+    have upper := h.resolve_right below.not_ge
+    simp only [threshold,if_neg four,if_pos five]
+    change (∑ i∈S,(1:ℚ)/degree i)+1/(3263442:ℚ)≤1
+    linarith
+  have sep := separated S.card 1 S degree (A:=1) (M:=1) (by decide) (by decide) le_rfl
+    (fun i hi=>lt_of_lt_of_le (by decide : 0<2) (den i hi)) (by simpa using below)
+  have bd := bound_power S.card 1 (2*(S.card+1)) 0 le_rfl (by simp)
+  simp only [zero_add,one_mul] at bd
+  have bp : 0<bound S.card 1 := (show 0<2*1 by decide).trans_le (bound_leading _ _ (by decide))
+  have compare : (1:ℚ)/(threshold S.card)≤1/(bound S.card 1) := by
+    apply one_div_le_one_div_of_le (by exact_mod_cast bp)
+    simpa only [threshold,if_neg four,if_neg five] using (show (bound S.card 1:ℚ)≤((2*(S.card+1))^(2^S.card):ℕ) by exact_mod_cast bd)
+  change (∑ i∈S,(1:ℚ)/degree i)+_≤_
+  simp only [Nat.cast_one,div_one] at sep
+  linarith
+
+/-- At four and five prime powers the denominator estimates can be
+taken to be 1806 and 3263442. At any multiplicity this gives a
+closed finite threshold for the exact reciprocal-exponent test. -/
+theorem threshold_iff {a b:ℕ} (start:2≤a) (ab:a≤b)
+    (gap:∀ n∈Ioc a b,¬n.Prime)
+    (large:2^(threshold ((Ioc a b).filter IsPrimePow).card)≤a) :
+    (∏ n∈(Ioc a b).filter IsPrimePow,n.minFac)<a ↔ weight ((Ioc a b).filter IsPrimePow)<1 := by
+  constructor
+  · intro h
+    exact lt_of_not_ge (fun bad=>(obstruction start gap bad).not_ge h.le)
+  intro sub
+  apply of_margin start ab gap sub
+  let S := (Ioc a b).filter IsPrimePow
+  let B := threshold S.card
+  have bp : (0:ℝ)<B := by
+    have h : 0<B := by dsimp only [B,threshold];split_ifs <;> positivity
+    exact_mod_cast h
+  have rat : weight S+1/(B:ℚ)≤1 := weight_margin start gap sub
+  have casted : (weight S:ℝ)+1/(B:ℝ)≤1 := by
+    simpa only [Rat.cast_add,Rat.cast_div,Rat.cast_one,Rat.cast_natCast] using (Rat.cast_le (K:=ℝ)).mpr rat
+  have logs := Real.log_le_log (by positivity : (0:ℝ)<2^B) (show (2:ℝ)^B≤a by exact_mod_cast large)
+  rw [Real.log_pow] at logs
+  have la : 0≤Real.log a := Real.log_nonneg (by exact_mod_cast (show 1≤a by omega))
+  calc
+    Real.log 2 ≤ Real.log a/B := (le_div_iff₀ bp).mpr (by simpa [mul_comm] using logs)
+    _ = (1/(B:ℝ))*Real.log a := by ring
+    _ ≤ (1-(weight S:ℝ))*Real.log a := mul_le_mul_of_nonneg_right (by linarith) la
+
+end Erdos458Egyptian
+
+
 namespace Erdos458Range
 open Finset Erdos458Weight
 
@@ -2394,7 +2678,8 @@ def H2 : Prop := ∀ a b : ℕ, a.Prime → (b+1).Prime → 100000000 < a → a 
   let S := (Ioc a b).filter IsPrimePow
   let W : ℚ := ∑ n ∈ S, (1:ℚ)/(n.factorization n.minFac)
   3 ≤ S.card → 41/42 < W →
-    W < 1 ∧ (4 ≤ S.card → (∏ n ∈ S, n.minFac) < a)
+    W < 1 ∧ (4 ≤ S.card → a < 2^(if S.card=4 then 1806 else if S.card=5 then 3263442 else (2*(S.card+1))^(2^S.card)) →
+      (1-(W:ℝ))*Real.log a < Real.log 2 → (∏ n ∈ S, n.minFac) < a)
 
 theorem log_base_product (a b : ℕ) :
     (∑ n ∈ Ioc a b, vonMangoldt n) =
@@ -2631,7 +2916,11 @@ theorem main : H1 → H2 → OMA.R_Erdos458_erdos_458_R1.H2 := by
     · exact Erdos458Weight.sufficient start hab gap low
     obtain ⟨under,budget⟩ := crowded a b (prime k) (hnext ▸ prime (k+1)) beyond hab gap uniq many (lt_of_not_ge low)
     by_cases four : 4≤S.card
-    · exact budget four
+    · by_cases big : 2^(if S.card=4 then 1806 else if S.card=5 then 3263442 else (2*(S.card+1))^(2^S.card))≤a
+      · exact (Erdos458Egyptian.threshold_iff (by omega : 2≤a) hab gap big).mpr under
+      by_cases enough : Real.log 2≤(1-(Erdos458Weight.weight S:ℝ))*Real.log a
+      · exact Erdos458Egyptian.of_margin (by omega) hab gap under enough
+      exact budget four (lt_of_not_ge big) (lt_of_not_ge enough)
     · exact (Erdos458Weight.triple_iff start hab gap (by change S.card=3;omega)).mpr under
   · exact small_gaps a b (prime k) (by omega) hb gap
 
