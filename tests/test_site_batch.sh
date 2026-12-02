@@ -129,6 +129,85 @@ run || fail "filing order: $(tail -5 "$fx/err")"
 jq -e 'select(.seq == 11 and (.retryAt | length > 0))' "$MOCK_SITE/reports.log" > /dev/null || fail "a deferral without its time"
 [[ $(reported 13) == landed* ]] || fail "a later pull request held a receipt back: $(reported 13)"
 
+# 3d. Open batches the map does not cover (tools/batch_lib.sh: <map>.missing, a head not read in time; <map>.nohead, no
+# head on GitHub). A receipt received after (or in the same second as) such a batch's opening by another author: behind
+# a .missing batch it waits, its place kept (SITE_MISSING_HOLD=0: logged only); behind a .nohead one (it cannot land)
+# it goes ahead, logged ("would hold"). The batch's own author, and a batch opened after the receipt, hold nothing back.
+setup
+cat >> "$fx/repo/tools/batch_lib.sh" <<'EOF'
+# (test: the map leaves out the batches in $MISSING_BATCHES (listed in <map>.missing) and $NOHEAD_BATCHES (<map>.nohead))
+eval "base_$(declare -f build_open_paths)"
+build_open_paths() {
+  base_build_open_paths "$@" || return 1
+  local n k
+  for k in missing nohead; do
+    local v=MISSING_BATCHES; [[ $k == nohead ]] && v=NOHEAD_BATCHES
+    for n in ${!v:-}; do echo "$n" >> "$2.$k"; awk -F'\t' -v n="$n" '$2 != n' "$2" > "$2.t" && mv -f "$2.t" "$2"; done
+  done
+}
+EOF
+tie=$(date -u -d "@$(( $(date +%s) - 3000 ))" +%Y-%m-%dT%H:%M:%S)
+for n in 62 64 66; do
+  rm -rf "$fx/b$n"; mkdir -p "$fx/b$n"; git clone -q "file://$fx/origin.git" "$fx/b$n/c"
+  echo "batch $n" > "$fx/b$n/c/statements/m$n.lean"
+  git -C "$fx/b$n/c" add -A && git -C "$fx/b$n/c" commit -qm "b$n" && git -C "$fx/b$n/c" push -q origin "HEAD:refs/pull/$n/head"
+done
+jq -n --arg early "$(date -u -d "@$(( $(date +%s) - 7200 ))" +%Y-%m-%dT%H:%M:%SZ)" --arg late "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg tie "${tie}Z" \
+  '{total_count: 3, incomplete_results: false, items: [{number: 62, title: "[batch] m62", user: {login: "Frank"}, created_at: $early},
+    {number: 64, title: "[batch] m64", user: {login: "eve"}, created_at: $late}, {number: 66, title: "[batch] m66", user: {login: "eve"}, created_at: $tie}]}' > "$fx/search.json"
+claim <<'EOF'
+23 statements/x1.lean gina x1
+24 statements/x2.lean frank x2
+EOF
+MISSING_BATCHES="62 64" run || fail "missing batches: $(tail -5 "$fx/err")"
+[[ $(reported 23) == "defer an open batch from another author opened before this file was received (#62) could not be read yet"* ]] ||
+  fail "a receipt went ahead of an earlier open batch the map could not read: $(reported 23)"
+jq -e 'select(.seq == 23 and (.retryAt | length > 0) and (has("keep") | not))' "$MOCK_SITE/reports.log" > /dev/null || fail "missing batches: the wait has no retry time, or a keep"
+[[ $(reported 24) == landed* ]] || fail "a .missing batch held back its own author, or one opened later held back a receipt: $(reported 24)"
+# the same second as the receipt: the batch first
+AT="${tie}.400Z" claim <<'EOF'
+25 statements/x3.lean gina x3
+EOF
+MISSING_BATCHES="66" run || fail "missing batch, a tie: $(tail -5 "$fx/err")"
+[[ $(reported 25) == "defer an open batch from another author opened before this file was received (#66)"* ]] || fail "missing batch, a tie: $(reported 25)"
+# no head on GitHub: logged, and the receipt goes ahead
+echo "26 statements/x4.lean gina x4" | claim
+NOHEAD_BATCHES="62 64" run || fail "no-head batches: $(tail -5 "$fx/err")"
+[[ $(reported 26) == landed* ]] || fail "a batch with no head held a receipt back: $(reported 26)"
+grep -qx '[0-9:]* would hold: 26 statements/x4.lean behind batch #62 (head missing or unrelated to main: it cannot land)' "$fx/err" || fail "no-head batches: not logged: $(grep -i hold "$fx/err")"
+! grep -q 'would hold: [0-9]* [^ ]* behind batch #64' "$fx/err" || fail "no-head batches: a batch opened after the receipt logged"
+# SITE_MISSING_HOLD=0: a .missing batch is only logged too
+echo "27 statements/x5.lean gina x5" | claim
+MISSING_BATCHES="62" SITE_MISSING_HOLD=0 run || fail "missing batches, no hold: $(tail -5 "$fx/err")"
+[[ $(reported 27) == landed* ]] || fail "SITE_MISSING_HOLD=0 held a receipt: $(reported 27)"
+grep -qx '[0-9:]* would hold: 27 statements/x5.lean behind batch #62 (not read in time)' "$fx/err" || fail "missing batches, no hold: not logged: $(grep -i hold "$fx/err")"
+# a held receipt that has waited longer than SITE_MISSING_HOLD_HOURS: no longer held (an error is logged)
+AT=$(ago 7200) claim <<'EOF'
+28 statements/x6.lean gina x6
+EOF
+MISSING_BATCHES="62" SITE_MISSING_HOLD_HOURS=1 run || fail "missing batch, bound: $(tail -5 "$fx/err")"
+[[ $(reported 28) == landed* ]] || fail "an unread batch held a receipt past SITE_MISSING_HOLD_HOURS: $(reported 28)"
+grep -q 'error: receipt 28 (statements/x6.lean) has waited over 1 h; batch #62 is still not read' "$fx/err" || fail "missing batch, bound: no error logged"
+# an opening time that cannot be read counts as earlier
+jq '.items[0].created_at = "not a time"' "$fx/search.json" > "$fx/search.t" && mv -f "$fx/search.t" "$fx/search.json"
+AT=$(ago 600) claim <<'EOF'
+29 statements/x7.lean gina x7
+EOF
+MISSING_BATCHES="62" run || fail "missing batch, unreadable time: $(tail -5 "$fx/err")"
+[[ $(reported 29) == "defer an open batch from another author opened before this file was received (#62)"* ]] || fail "an unread batch with an unreadable opening time did not hold: $(reported 29)"
+rm -rf "$fx/b62" "$fx/b64" "$fx/b66"
+# a batch whose head shares no history with main (an orphan commit force-pushed to it) can never land: the real map
+# lists it as one that cannot land, and it holds nothing back (logged)
+setup
+o=$(mktemp -d); git init -q -b x "$o/c"; echo "orphan" > "$o/c/m68.lean"; git -C "$o/c" add -A && git -C "$o/c" commit -qm orphan
+git -C "$o/c" push -q "file://$fx/origin.git" "HEAD:refs/pull/68/head"; rm -rf "$o"
+jq -n --arg early "$(date -u -d "@$(( $(date +%s) - 7200 ))" +%Y-%m-%dT%H:%M:%SZ)" \
+  '{total_count: 1, incomplete_results: false, items: [{number: 68, title: "[batch] orphan", user: {login: "mallory"}, created_at: $early}]}' > "$fx/search.json"
+echo "30 statements/x8.lean gina x8" | claim
+run || fail "orphan batch: $(tail -5 "$fx/err")"
+[[ $(reported 30) == landed* ]] || fail "a batch sharing no history with main held a receipt: $(reported 30)"
+grep -qx '[0-9:]* would hold: 30 statements/x8.lean behind batch #68 (head missing or unrelated to main: it cannot land)' "$fx/err" || fail "orphan batch: not logged as one that cannot land: $(grep -i 'hold\|cannot land' "$fx/err")"
+
 # 3b. Filed early (the pull requests' rule): a proof received before its statement reached main is rejected, whether
 # the statement landed since (late) or comes in this claim from another submission (n7); a proof of a statement long on
 # main (s2), or one in its own submission (n1 above), is not.

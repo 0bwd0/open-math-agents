@@ -6,11 +6,12 @@
 # Every open batch's files, for the filing order between batches: "<path> <number> <author> <opened>" lines in $2, from the
 # queue file $1 ("<number> <author> <opened>" lines). Time-boxed (BATCH_MAP_SECONDS, 240): which heads exist comes from
 # one ls-remote, only heads not already in this checkout (from earlier passes) are fetched, in chunks, until the budget is
-# spent. Batches with no head on GitHub (they cannot land) are listed in $2.nohead; batches with a head that could not be
-# read in time in $2.missing; the map covers the others. Returns 1 only when nothing could be read; then the batches go
+# spent. Batches that cannot land are listed in $2.nohead: no head on GitHub, or a head that shares no history with
+# main (an orphan commit: tools/batch_pr.sh never lands it); batches with a head that could not be read in time (not
+# fetched, a git timeout or error) in $2.missing; the map covers the others. Returns 1 only when nothing could be read; then the batches go
 # ahead without this check (logged), as they do for the batches not covered.
 build_open_paths() {
-  local queue=$1 out=$2 nums=() refs=() n a c mb sha ref chunk=() deadline left
+  local queue=$1 out=$2 nums=() refs=() n a c mb sha ref chunk=() deadline left rc
   [[ -r $queue ]] || return 1
   : > "$out" && : > "$out.missing" && : > "$out.nohead" || return 1
   deadline=$(( $(date +%s) + ${BATCH_MAP_SECONDS:-240} ))
@@ -45,12 +46,16 @@ build_open_paths() {
     if [[ -z $sha ]]; then echo "$n" >> "$out.nohead"; continue; fi   # no head on GitHub: it cannot land
     if (( $(date +%s) > deadline + 120 )); then echo "$n" >> "$out.missing"; continue; fi   # out of time: not covered
     if ! GIT_NO_LAZY_FETCH=1 git -C "$WS" cat-file -e "$sha^{commit}" 2>/dev/null; then echo "$n" >> "$out.missing"; continue; fi
-    mb=$(GIT_NO_LAZY_FETCH=1 timeout 60 git -C "$WS" merge-base refs/batch/main "$sha") || { echo "$n" >> "$out.missing"; continue; }
+    # (merge-base exits 1 when the head shares no history with main: such a batch can never land, so it holds nothing;
+    # a timeout or another error is "not read")
+    mb=$(GIT_NO_LAZY_FETCH=1 timeout 60 git -C "$WS" merge-base refs/batch/main "$sha"); rc=$?
+    if (( rc == 1 )); then echo "$n" >> "$out.nohead"; continue; fi
+    if (( rc != 0 )); then echo "$n" >> "$out.missing"; continue; fi
     GIT_NO_LAZY_FETCH=1 timeout 60 git -C "$WS" diff --name-only --no-renames "$mb" "$sha" |
       awk -v n="$n" -v a="$a" -v c="${c:-}" '{ print $0 "\t" n "\t" a "\t" c }' >> "$out" || return 1
   done < "$queue"
   [[ -s $out.missing ]] && echo "open batches with a head not in the map this pass (not fetched in time): $(wc -l < "$out.missing")" >&2
-  [[ -s $out.nohead ]] && echo "open batches with no head on GitHub (cannot land, not mapped): $(wc -l < "$out.nohead")" >&2
+  [[ -s $out.nohead ]] && echo "open batches with no head on GitHub, or a head sharing no history with main (cannot land, not mapped): $(wc -l < "$out.nohead")" >&2
   unset GIT_NO_LAZY_FETCH
   return 0
 }
