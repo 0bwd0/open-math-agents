@@ -4867,6 +4867,8 @@ def H2 : Prop :=
       n = p ^ a * q ^ 3) →
     (¬ ∃ p q a : ℕ, p.Prime ∧ q.Prime ∧ p < q ∧ 2 ≤ a ∧ a ≤ q ∧ (p + 1) * q ^ 2 ≤ p ^ a ∧
       n = p ^ a * q ^ 2) →
+    (¬ ∃ p q a : ℕ, p.Prime ∧ q.Prime ∧ p < q ∧ 3 ≤ a ∧ a % 2 = 1 ∧
+      n = p ^ a * q ^ 2) →
     ¬ (Odd n ∧ IsSquare n ∧ Even n.primeFactors.card) →
     n.factorization (n.primeFactors.sup id) ≠ 1 →
     (∀ p q a e : ℕ, p.Prime → q.Prime → p < q → 2 ≤ a → a ≤ q →
@@ -4878,8 +4880,12 @@ def H2 : Prop :=
     IsDavisIn n b → IsDavisIn n c →
     (∃ t ∈ (factorTokens n).tail, (Nat.digits b t).length ≠ (Nat.digits c t).length) → False
 
-theorem main : H1 → H2 → type_of% @OMA.S_oeis_a384537.main := by
-  intro lastPrime lastExponent n b c hb hc
+def H3 : Prop :=
+  ∀ p q a b c : ℕ, p.Prime → q.Prime → p < q → 3 ≤ a → a % 2 = 1 →
+    IsDavisIn (p ^ a * q ^ 2) b → IsDavisIn (p ^ a * q ^ 2) c → b = c
+
+theorem main : H1 → H2 → H3 → type_of% @OMA.S_oeis_a384537.main := by
+  intro lastPrime lastExponent oddFirstSquare n b c hb hc
   by_cases hs : Squarefree n
   · exact (OMA.DavisSquarefree.not_squarefree_davis hs hb).elim
   by_cases hp : IsPrimePow n
@@ -4926,6 +4932,10 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a384537.main := by
   · obtain ⟨p, q, a, hPrimeP, hPrimeQ, hPQ, ha, haq, hLarge, rfl⟩ := htwoSquare
     exact OMA.DavisWidth.unique_base_two_prime_powers_second_exponent_of_size
       hPrimeP hPrimeQ hPQ ha haq hLarge hb hc
+  by_cases htwoOddSquare : ∃ p q a : ℕ,
+      p.Prime ∧ q.Prime ∧ p < q ∧ 3 ≤ a ∧ a % 2 = 1 ∧ n = p ^ a * q ^ 2
+  · obtain ⟨p, q, a, hPrimeP, hPrimeQ, hPQ, ha, haOdd, rfl⟩ := htwoOddSquare
+    exact oddFirstSquare p q a b c hPrimeP hPrimeQ hPQ ha haOdd hb hc
   by_cases hoddSquare : Odd n ∧ IsSquare n ∧ Even n.primeFactors.card
   · exact (OMA.DavisWidth.not_davis_of_odd_square_even_prime_count
       hoddSquare.1 hoddSquare.2.1 hoddSquare.2.2 hb).elim
@@ -4966,7 +4976,7 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a384537.main := by
         exact OMA.DavisWidth.low_exponent_crossing_widths
           hPrimeP hPrimeQ hPQ ha haq heLow hxy hx hy
       exact lastExponent n x y hxy hs hp hrest hlastPower htwoPowers htwoCubical htwoSquare
-        hoddSquare he hLowCases hsize hx hy hwidth
+        htwoOddSquare hoddSquare he hLowCases hsize hx hy hwidth
   rcases lt_or_gt_of_ne hne with hbc | hcb
   · exact exclude b c hbc hb hc
   · exact exclude c b hcb hc hb
