@@ -1109,6 +1109,39 @@ for (const [live, long] of [[false, false], [true, false], [false, true], [true,
   });
 }
 
+test("the duplicate lookup reads only the (hash, path) pairs asked about, not every path a hash was ever sent at", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const read = [];   // rows each statement returned during the lookups
+  let spying = false;
+  const base = d1(db), spy = { ...base, prepare: (sql) => {
+    const st = base.prepare(sql), wrap = (x) => ({ ...x, bind: (...a) => wrap(x.bind(...a)), all: async () => { const r = await x.all(); if (spying) read.push(r.results.length); return r; } });
+    return wrap(st);
+  } };
+  const s = new D1SubmitStore(spy);
+  await s.init();
+  // one content, sent at 3,000 paths over time by others (receipts, claims, queued), and twice by alice at one path
+  const h = "c".repeat(64), seqs = [];
+  const ins = db.prepare("INSERT INTO sub_receipts VALUES (?, '2026-01-01T00:00:00Z', ?, ?, ?, ?, 'sub', 'd', ?, ?)");
+  for (let i = 1; i <= 3000; i++) {
+    ins.run(i, i % 7 ? "bob" : "carol", `proofs/old${i}.lean`, "0".repeat(40), h, "0".repeat(64), "1".repeat(64));
+    db.prepare("INSERT INTO sub_taken VALUES (?, ?, ?, ?)").run(h, `proofs/old${i}.lean`, i, "bob");
+  }
+  ins.run(3001, "alice", "proofs/mine.lean", "0".repeat(40), h, "0".repeat(64), "1".repeat(64));
+  ins.run(3002, "alice", "proofs/mine.lean", "0".repeat(40), h, "0".repeat(64), "1".repeat(64));
+  const files = [{ sha256: h, path: "proofs/old17.lean" }, { sha256: h, path: "proofs/mine.lean" }, { sha256: h, path: "proofs/new.lean" }, { sha256: "d".repeat(64), path: "proofs/old17.lean" }];
+  spying = true;
+  const live = await s.firstReceipts(files, { handle: "alice", live: true });
+  assert.deepEqual([...live].map(([k, v]) => [k.split(" ")[1], v.seq]), [["proofs/old17.lean", 17]]);
+  const shadow = await s.firstReceipts(files, { handle: "alice", live: false });
+  spying = false;
+  assert.deepEqual([...shadow].map(([k, v]) => [k.split(" ")[1], v.seq]).sort(), [["proofs/mine.lean", 3001], ["proofs/old17.lean", 17]]);
+  assert.ok(read.length && read.every((n) => n <= files.length), `a lookup read ${Math.max(...read)} rows for ${files.length} files`);
+  // and by index, not by scanning the hash's rows (the query plans)
+  const plan = (sql) => db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all("x", "y").map((r) => r.detail).join("; ");
+  assert.match(plan("SELECT t.seq FROM (VALUES (?, ?)) AS v JOIN sub_taken t ON t.sha256 = v.column1 AND t.path = v.column2"), /USING PRIMARY KEY/);
+  assert.match(plan("SELECT r.seq FROM (VALUES (?, ?)) AS v JOIN sub_receipts r INDEXED BY sub_receipts_path ON r.path = v.column2 AND r.sha256 = v.column1"), /USING INDEX sub_receipts_path/);
+});
+
 test("door storage: a path's name is at most 200 characters (its bytes are stored several times; the reservation counts them)", async () => {
   const ok = `proofs/${"a".repeat(200)}.lean`, long = `proofs/${"a".repeat(201)}.lean`, huge = `proofs/${"a".repeat(60_000)}.lean`;
   assert.equal(parseManifest(await manifest("alice", { [ok]: "x" })).files[0].path, ok);

@@ -132,27 +132,29 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
   async firstReceipts(files: { sha256: string; path: string }[], by: { handle: string; live: boolean }) {
     await this.init();
     const out = new Map<string, { seq: number; handle: string; landed: boolean }>();
-    const want = new Set(files.map((f) => takenKey(f.sha256, f.path)));
-    const uniq = [...new Set(files.map((f) => f.sha256))];
-    for (let i = 0; i < uniq.length; i += 90) {
-      const chunk = uniq.slice(i, i + 90), marks = chunk.map(() => "?").join(",");
+    // only the (hash, path) pairs asked about, joined to a VALUES list: a hash sent at many paths (its claims and
+    // receipts at all of them) is never read whole. sub_taken is keyed by (sha256, path); the receipts are looked up by
+    // path (sub_receipts_path: a path has few receipts), not by hash (one hash may have thousands). 45 pairs a statement
+    // (2 parameters each, under D1's 100).
+    const pairs = [...new Map(files.map((f) => [takenKey(f.sha256, f.path), f])).values()];
+    for (let i = 0; i < pairs.length; i += 45) {
+      const chunk = pairs.slice(i, i + 45), vals = chunk.map(() => "(?, ?)").join(","), args = chunk.flatMap((f) => [f.sha256, f.path]);
       const r = await this.db.prepare(
-        `SELECT t.sha256, t.path, t.seq, t.handle, q.state FROM sub_taken t LEFT JOIN sub_queue q ON q.seq = t.seq WHERE t.sha256 IN (${marks})`,
-      ).bind(...chunk).all<{ sha256: string; path: string; seq: number; handle: string; state: string | null }>();
-      for (const row of r.results) {
-        const k = takenKey(row.sha256, row.path);
-        if (want.has(k)) out.set(k, { seq: Number(row.seq), handle: row.handle, landed: row.state === "landed" });
-      }
+        `SELECT t.sha256, t.path, t.seq, t.handle, q.state FROM (VALUES ${vals}) AS v
+         JOIN sub_taken t ON t.sha256 = v.column1 AND t.path = v.column2 LEFT JOIN sub_queue q ON q.seq = t.seq`,
+      ).bind(...args).all<{ sha256: string; path: string; seq: number; handle: string; state: string | null }>();
+      for (const row of r.results) out.set(takenKey(row.sha256, row.path), { seq: Number(row.seq), handle: row.handle, landed: row.state === "landed" });
       if (by.live) continue;
       // shadow: the sender's own earlier receipt of the same file is "already received" (a resend adds nothing); it
       // claims nothing, so no one else's file is kept out by it
       const own = await this.db.prepare(
-        `SELECT sha256, path, MIN(seq) AS seq, handle FROM sub_receipts WHERE sha256 IN (${marks}) AND handle = ? COLLATE NOCASE
-         GROUP BY sha256, path`,
-      ).bind(...chunk, by.handle).all<{ sha256: string; path: string; seq: number; handle: string }>();
+        `SELECT r.sha256, r.path, MIN(r.seq) AS seq, r.handle FROM (VALUES ${vals}) AS v
+         JOIN sub_receipts r INDEXED BY sub_receipts_path ON r.path = v.column2 AND r.sha256 = v.column1
+         WHERE r.handle = ? COLLATE NOCASE GROUP BY r.sha256, r.path`,
+      ).bind(...args, by.handle).all<{ sha256: string; path: string; seq: number; handle: string }>();
       for (const row of own.results) {
         const k = takenKey(row.sha256, row.path);
-        if (want.has(k) && !out.has(k)) out.set(k, { seq: Number(row.seq), handle: row.handle, landed: false });
+        if (!out.has(k)) out.set(k, { seq: Number(row.seq), handle: row.handle, landed: false });
       }
     }
     return out;
