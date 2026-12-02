@@ -424,8 +424,14 @@ index_of() { local q=$1 j; for (( j = 0; j < N; j++ )); do [[ ${PATHS[$j]} == "$
 declare -A LAND=()
 plan() {  # $1 main as fetched: LANDED (indexes; only those in ONLY when it is set), or FLAGS_UNKNOWN=1
   local live=$1 changed kind i p pre fr
-  # (what this run landed itself is not a change under its checks)
-  changed=$("${G[@]}" diff --name-only "$START" "$live" | grep -vxF -f "$BC/own-landed"); LANDED=(); LAND=(); FLAGS_UNKNOWN=0
+  # (what this run landed itself is not a change under its checks, as long as main still holds the very version that was
+  # checked and landed, by blob id from the tree: one changed by another commit after it landed, between two pushes of
+  # a split, is a change, so a proof is never landed on a statement other than the one it was checked against)
+  changed=$("${G[@]}" diff --name-only "$START" "$live" | while IFS= read -r q; do
+      if grep -qxF -- "$q" "$BC/own-landed" && j=$(index_of "$q") &&
+         [[ $("${G[@]}" rev-parse -q --verify "$live:$q" 2>/dev/null) == "${BLOB[$j]}" ]]; then continue; fi
+      printf '%s\n' "$q"
+    done); LANDED=(); LAND=(); FLAGS_UNKNOWN=0
   # recovered (landed by an earlier run): counts as landed for its proofs while main still holds it, unchanged since START
   for (( i = 0; i < N; i++ )); do
     [[ -n ${LANDED_AT[$i]:-} ]] || continue
@@ -446,6 +452,8 @@ plan() {  # $1 main as fetched: LANDED (indexes; only those in ONLY when it is s
       if pre=$(prerequisite_of "$p"); then
         if [[ -n ${LAND[$pre]:-} ]]; then :
         elif j=$(index_of "$pre"); then
+          # landed by this run, then changed on main by someone else: checked again against the new version (not the author's)
+          if [[ -n ${LANDED_AT[$j]:-} ]]; then keep_place "$i" "$pre changed on main after it landed, while this file was checked: checked again"; continue; fi
           if [[ ${VERDICT[$j]} == defer ]]; then block "$i" "its $pre waits" 7200; else VERDICT[$i]=rejected; REASON[$i]="its prerequisite $pre in this claim was not merged"; fi
           continue
         elif "${G[@]}" cat-file -e "$START:$pre" 2>/dev/null; then

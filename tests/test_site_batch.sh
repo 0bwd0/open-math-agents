@@ -445,6 +445,46 @@ jq -e 'select(.seq == 34 and .keep == "count")' "$MOCK_SITE/reports.log" > /dev/
 git --git-dir="$fx/origin.git" log --format=%s "$main0..main" | grep -qvE '^\[site\] [0-9]+ files \(claim c[0-9]+\)$' && fail "a landing commit not of the job's form"
 for s in 32 33 35 36; do grep -q "^Receipt: $s " <(git --git-dir="$fx/origin.git" log --format=%B "$main0..main") || fail "no Receipt line for $s"; done
 
+# 6c. A split push: the statement lands in one push, another commit changes it on main, then its proof's push comes.
+# What this run landed is no change under its checks only while main holds the version it checked: changed since, the
+# proof (checked against the old statement) does not land; it goes back in its place to be checked again (no keep).
+setup
+cat > "$fx/origin.git/hooks/pre-receive" <<'EOF'
+#!/bin/sh
+while read -r old new ref; do
+  for f in $(git diff --name-only "$old" "$new"); do
+    if git show "$new:$f" | grep -q POISON; then echo "remote: error: GH013: Repository rule violations found for $f" >&2; exit 1; fi
+  done
+done
+EOF
+cat > "$fx/origin.git/hooks/post-receive" <<EOF
+#!/bin/sh
+# right after the statement lands: someone else's commit changes it on main
+while read -r old new ref; do
+  [ "\$ref" = refs/heads/main ] && [ ! -e "$fx/r1-changed" ] || continue
+  git cat-file -e "\$new:statements/r1.lean" 2>/dev/null && ! git cat-file -e "\$old:statements/r1.lean" 2>/dev/null || continue
+  touch "$fx/r1-changed"
+  b=\$(echo "r1, corrected by someone else" | git hash-object -w --stdin)
+  GIT_INDEX_FILE="$fx/r1.idx" git read-tree "\$new" && GIT_INDEX_FILE="$fx/r1.idx" git update-index --cacheinfo "100644,\$b,statements/r1.lean" &&
+    c=\$(GIT_INDEX_FILE="$fx/r1.idx" git write-tree) && c=\$(git commit-tree "\$c" -p "\$new" -m "a pull request changes r1") &&
+    git update-ref refs/heads/main "\$c" "\$new"
+  rm -f "$fx/r1.idx"
+done
+EOF
+chmod +x "$fx/origin.git/hooks/pre-receive" "$fx/origin.git/hooks/post-receive"; rm -f "$fx/r1-changed"
+claim <<'EOF'
+51 statements/r1.lean alice r1
+52/s51 proofs/r1.lean alice proof-of-r1
+53 statements/r9.lean mallory POISON
+EOF
+sleep() { :; }; export -f sleep
+run || fail "changed after it landed: $(tail -5 "$fx/err")"
+unset -f sleep; rm -f "$fx/origin.git/hooks/pre-receive" "$fx/origin.git/hooks/post-receive"
+[[ -e $fx/r1-changed && $(reported 51) == landed* ]] || fail "changed after it landed: the statement did not land first: $(reported 51)"
+[[ $(reported 52) == "defer statements/r1.lean changed on main after it landed"* ]] || fail "a proof landed on a statement changed after its check: $(reported 52)"
+! git --git-dir="$fx/origin.git" cat-file -e main:proofs/r1.lean 2>/dev/null || fail "the proof is on main"
+! jq -e 'select(.seq == 52 and .keep)' "$MOCK_SITE/reports.log" > /dev/null || fail "changed after it landed: a keep for the proof"
+
 # 6b. Main moves under the check (a proof's statement changes; another file's path is taken by a pull request): not the
 # author's doing, so both keep their receipts (deferred and checked again), nothing lands.
 setup
