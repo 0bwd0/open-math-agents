@@ -222,6 +222,43 @@ SITE_MISSING_HOLD_HOURS=6 run || fail "stale missing list: $(tail -5 "$fx/err")"
 [[ $(reported 31) == landed* ]] || fail "a stale open-paths.missing held a receipt: $(reported 31)"
 rm -rf "$fx/b62" "$fx/b64" "$fx/b66"
 
+# 3f. The real map (tools/batch_lib.sh build_open_paths): a batch whose head shares no history with main (an orphan
+# commit force-pushed to it) can never land, so it is listed as one that cannot land and holds nothing back (logged);
+# merge-base failing otherwise (another exit status), or exiting 1 in a shallow clone (the shared history may be cut
+# off), is "not read": the receipt waits.
+setup
+o=$(mktemp -d); git init -q -b x "$o/c"; echo "orphan" > "$o/c/m68.lean"; git -C "$o/c" add -A && git -C "$o/c" commit -qm orphan
+git -C "$o/c" push -q "file://$fx/origin.git" "HEAD:refs/pull/68/head"; rm -rf "$o"
+jq -n --arg early "$(date -u -d "@$(( $(date +%s) - 7200 ))" +%Y-%m-%dT%H:%M:%SZ)" \
+  '{total_count: 1, incomplete_results: false, items: [{number: 68, title: "[batch] orphan", user: {login: "mallory"}, created_at: $early}]}' > "$fx/search.json"
+echo "30 statements/x8.lean gina x8" | claim
+run || fail "orphan batch: $(tail -5 "$fx/err")"
+[[ $(reported 30) == landed* ]] || fail "a batch sharing no history with main held a receipt: $(reported 30)"
+grep -qx '[0-9:]* would hold: 30 statements/x8.lean behind batch #68 (head missing or unrelated to main: it cannot land)' "$fx/err" || fail "orphan batch: not logged as one that cannot land: $(grep -i 'hold\|cannot land' "$fx/err")"
+realgit=$(command -v git); mkdir -p "$fx/mbwrap"
+cat > "$fx/mbwrap/git" <<EOF
+#!/usr/bin/env bash
+# (test: merge-base against main fails with \$FAKE_MB_RC; rev-parse --is-shallow-repository answers \$FAKE_SHALLOW)
+if [[ " \$* " == *" merge-base refs/batch/main "* && -n \${FAKE_MB_RC:-} ]]; then exit "\$FAKE_MB_RC"; fi
+if [[ " \$* " == *" rev-parse --is-shallow-repository "* && -n \${FAKE_SHALLOW:-} ]]; then echo "\$FAKE_SHALLOW"; exit 0; fi
+exec "$realgit" "\$@"
+EOF
+chmod +x "$fx/mbwrap/git"
+setup
+o=$(mktemp -d); git clone -q "file://$fx/origin.git" "$o/c"; echo "b70" > "$o/c/statements/m70.lean"; git -C "$o/c" add -A && git -C "$o/c" commit -qm b70
+git -C "$o/c" push -q origin "HEAD:refs/pull/70/head"; rm -rf "$o"
+jq -n --arg early "$(date -u -d "@$(( $(date +%s) - 7200 ))" +%Y-%m-%dT%H:%M:%SZ)" \
+  '{total_count: 1, incomplete_results: false, items: [{number: 70, title: "[batch] b70", user: {login: "mallory"}, created_at: $early}]}' > "$fx/search.json"
+echo "32 statements/y1.lean gina y1" | claim
+PATH="$fx/mbwrap:$PATH" FAKE_MB_RC=128 run || fail "merge-base error: $(tail -5 "$fx/err")"
+[[ $(reported 32) == "defer an open batch from another author opened before this file was received (#70) could not be read yet"* ]] || fail "a merge-base error (not 1) was taken for a batch that cannot land: $(reported 32)"
+echo "33 statements/y2.lean gina y2" | claim
+PATH="$fx/mbwrap:$PATH" FAKE_MB_RC=1 FAKE_SHALLOW=true run || fail "merge-base 1, shallow: $(tail -5 "$fx/err")"
+[[ $(reported 33) == "defer an open batch from another author opened before this file was received (#70) could not be read yet"* ]] || fail "merge-base 1 in a shallow clone was taken for a batch that cannot land: $(reported 33)"
+echo "34 statements/y3.lean gina y3" | claim
+PATH="$fx/mbwrap:$PATH" FAKE_MB_RC=1 FAKE_SHALLOW=false run || fail "merge-base 1, full clone: $(tail -5 "$fx/err")"
+[[ $(reported 34) == landed* ]] || fail "merge-base 1 in a full clone (unrelated histories) held a receipt: $(reported 34)"
+
 # 3b. Filed early (the pull requests' rule): a proof received before its statement reached main is rejected, whether
 # the statement landed since (late) or comes in this claim from another submission (n7); a proof of a statement long on
 # main (s2), or one in its own submission (n1 above), is not.
@@ -888,6 +925,44 @@ for k in $(seq 1 10); do echo "$k statements/m$k.lean bob$(( k % 2 )) POISON-$k"
 SITE_PUSH_MAX=6 run || fail "B7 (two authors): $(tail -5 "$fx/err")"
 (( $(jq -s '[.[] | select(.keep == "count")] | length' "$MOCK_SITE/reports.log") == 5 && $(jq -s '[.[] | select(.keep == "mark")] | length' "$MOCK_SITE/reports.log") == 5 )) || fail "B7 (two authors): $(jq -c '{seq, keep}' "$MOCK_SITE/reports.log" | tr '\n' ' ')"
 unset -f sleep; rm -f "$fx/origin.git/hooks/pre-receive"
+
+# 6d. A split: the statement lands in one push, another commit changes it on main, then its proof's push comes. What
+# this run landed is no change under its checks only while main holds the version it checked: changed since, the proof
+# (checked against the old statement) does not land; it goes back in its place to be checked again (no keep).
+setup
+cat > "$fx/origin.git/hooks/pre-receive" <<'EOF'
+#!/bin/sh
+# (a rule refusing, naming no file, a push that adds the statement and its proof at once: the job splits them)
+while read -r old new ref; do
+  f=$(git diff --name-only "$old" "$new")
+  if echo "$f" | grep -qx statements/r1.lean && echo "$f" | grep -qx proofs/r1.lean; then echo "remote: error: GH013: Repository rule violations found" >&2; exit 1; fi
+done
+EOF
+cat > "$fx/origin.git/hooks/post-receive" <<EOF
+#!/bin/sh
+# right after the statement lands: someone else's commit changes it on main
+while read -r old new ref; do
+  [ "\$ref" = refs/heads/main ] && [ ! -e "$fx/r1-changed" ] || continue
+  git cat-file -e "\$new:statements/r1.lean" 2>/dev/null && ! git cat-file -e "\$old:statements/r1.lean" 2>/dev/null || continue
+  touch "$fx/r1-changed"
+  b=\$(echo "r1, corrected by someone else" | git hash-object -w --stdin)
+  GIT_INDEX_FILE="$fx/r1.idx" git read-tree "\$new" && GIT_INDEX_FILE="$fx/r1.idx" git update-index --cacheinfo "100644,\$b,statements/r1.lean" &&
+    c=\$(GIT_INDEX_FILE="$fx/r1.idx" git write-tree) && c=\$(git commit-tree "\$c" -p "\$new" -m "a pull request changes r1") &&
+    git update-ref refs/heads/main "\$c" "\$new"
+  rm -f "$fx/r1.idx"
+done
+EOF
+chmod +x "$fx/origin.git/hooks/pre-receive" "$fx/origin.git/hooks/post-receive"; rm -f "$fx/r1-changed"
+claim <<'EOF'
+51 statements/r1.lean alice r1
+52/s51 proofs/r1.lean alice proof-of-r1
+EOF
+run || fail "changed after it landed: $(tail -5 "$fx/err")"
+rm -f "$fx/origin.git/hooks/pre-receive" "$fx/origin.git/hooks/post-receive"
+[[ -e $fx/r1-changed && $(reported 51) == landed* ]] || fail "changed after it landed: the statement did not land first: $(reported 51)"
+[[ $(reported 52) == "defer statements/r1.lean changed on main after it landed"* ]] || fail "a proof landed on a statement changed after its check: $(reported 52)"
+! git --git-dir="$fx/origin.git" cat-file -e main:proofs/r1.lean 2>/dev/null || fail "the proof is on main"
+! jq -e 'select(.seq == 52 and .keep)' "$MOCK_SITE/reports.log" > /dev/null || fail "changed after it landed: a keep for the proof"
 
 # 6b. Main moves under the check (a proof's statement changes; another file's path is taken by a pull request): not the
 # author's doing, so both keep their receipts (deferred and checked again), nothing lands.

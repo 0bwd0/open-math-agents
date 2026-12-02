@@ -507,7 +507,14 @@ declare -A LAND=() UNK=()
 plan() {  # $1 main as fetched: LANDED (indexes; only those in ONLY when it is set) and POSTPONED, or FLAGS_UNKNOWN=1
   local live=$1 changed kind i p pre fr
   # (what this run landed itself is not a change under its checks)
-  changed=$("${G[@]}" diff --name-only "$START" "$live" | grep -vxF -f "$BC/own-landed"); LANDED=(); LAND=(); UNK=(); FLAGS_UNKNOWN=0; POSTPONED=(); POSTPONE_S=0
+  # (only while main still holds the very version that was checked and landed, by blob id from the tree: one changed by
+  # another commit after it landed, between two pushes of a split, is a change, so a proof never lands on a statement
+  # other than the one it was checked against)
+  changed=$("${G[@]}" diff --name-only "$START" "$live" | while IFS= read -r q; do
+      if grep -qxF -- "$q" "$BC/own-landed" && j=$(index_of "$q") &&
+         [[ $("${G[@]}" rev-parse -q --verify "$live:$q" 2>/dev/null) == "${BLOB[$j]}" ]]; then continue; fi
+      printf '%s\n' "$q"
+    done); LANDED=(); LAND=(); UNK=(); FLAGS_UNKNOWN=0; POSTPONED=(); POSTPONE_S=0
   # recovered (landed by an earlier run): counts as landed for its proofs while main still holds it, unchanged since START
   for (( i = 0; i < N; i++ )); do
     [[ -n ${LANDED_AT[$i]:-} ]] || continue
@@ -530,6 +537,8 @@ plan() {  # $1 main as fetched: LANDED (indexes; only those in ONLY when it is s
         if [[ -n ${LAND[$pre]:-} ]]; then :
         elif [[ -n ${UNK[$pre]:-} ]]; then keep_place "$i" "whether $pre is on main could not be read: tried again"; continue
         elif j=$(index_of "$pre"); then
+          # landed by this run, then changed on main by someone else: checked again against the new version (not the author's)
+          if [[ -n ${LANDED_AT[$j]:-} ]]; then keep_place "$i" "$pre changed on main after it landed, while this file was checked: checked again"; continue; fi
           # still to be pushed, in another group (a split): this file goes after it
           if [[ ${VERDICT[$j]} == accepted && -z ${LANDED_AT[$j]:-} && -n ${PENDING[$j]:-} ]]; then
             POSTPONED+=("$i"); [[ ${PENDING[$j]} == s ]] && POSTPONE_S=1; continue
