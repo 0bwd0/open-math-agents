@@ -66,7 +66,8 @@ async function post(req: Request) {
       const n = Math.min(MAX_FILES, Math.max(1, Math.floor(Number(b.n) || 100)));
       // receipts received before the listing began (when the merger says), else 30 minutes before it was published
       const from = list?.listedFrom ? Date.parse(list.listedFrom) : NaN;
-      const cutoff = Number.isFinite(from) && from <= at ? from : at - ORDER_MARGIN_MS;
+      // (#174096: the listing must begin strictly after the receipt, in whole seconds as tools/site_batch.sh checks it)
+      const cutoff = Number.isFinite(from) && from <= at ? Math.floor(from / 1000) * 1000 - 1 : at - ORDER_MARGIN_MS;
       const files = await store.claim(n, MAX_BYTES, b.claim, LEASE_SECONDS, now, new Date(cutoff).toISOString());
       return json({ live: true, claim: b.claim, leaseSeconds: LEASE_SECONDS, listAt: list!.at, files });
     }

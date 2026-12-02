@@ -186,6 +186,37 @@ setup; jq -n --arg f "$(ago 7200)" '{asOf: "2099-01-01T00:00:00Z", listedFrom: $
 echo "22 statements/w2.lean alice w2" | claim
 run || fail "listedFrom: $(tail -5 "$fx/err")"
 [[ $(reported 22) == "defer the list of open pull requests is not yet newer"* ]] || fail "listedFrom: $(reported 22)"
+# 4c. listedFrom in the same second as the receipt is not after it (#174096's strict rule): the file waits.
+setup; t=$(ago 3600); jq -n --arg f "${t%.000Z}Z" '{asOf: "2099-01-01T00:00:00Z", listedFrom: $f, earliest: {}}' > "$MOCK_SITE/earliest.json"
+echo "23 statements/w3.lean alice w3" | AT=$t claim
+run || fail "listedFrom same second: $(tail -5 "$fx/err")"
+[[ $(reported 23) == "defer the list of open pull requests is not yet newer"* ]] || fail "listedFrom same second: $(reported 23)"
+jq -n --arg f "$(ago 3599)" '{asOf: "2099-01-01T00:00:00Z", listedFrom: $f, earliest: {}}' > "$MOCK_SITE/earliest.json"
+echo "23 statements/w3.lean alice w3" | AT=$t claim
+run || fail "listedFrom a second later: $(tail -5 "$fx/err")"
+[[ $(reported 23) == landed* ]] || fail "listedFrom a second later: $(reported 23)"
+
+# 4d. An earlier open batch from another author whose head GitHub does not have (#61: not in the map): by default only
+# logged ("would hold"), the file lands; with SITE_MISSING_HOLD=1 it keeps its place and waits. The author's own batch,
+# or one opened after the receipt, is not named.
+setup
+jq -n --arg early "$(date -u -d "@$(( $(date +%s) - 7200 ))" +%Y-%m-%dT%H:%M:%SZ)" --arg late "$(date -u -d "@$(( $(date +%s) - 60 ))" +%Y-%m-%dT%H:%M:%SZ)" \
+  '{total_count: 3, incomplete_results: false, items: [{number: 61, title: "[batch] x", user: {login: "frank"}, created_at: $early},
+    {number: 62, title: "[batch] y", user: {login: "Gina"}, created_at: $early}, {number: 63, title: "[batch] z", user: {login: "hal"}, created_at: $late}]}' > "$fx/search.json"
+printf '%s\n' "31 statements/m1.lean alice m1" "32 statements/m2.lean frank m2" | claim
+run || fail "missing head: $(tail -5 "$fx/err")"
+grep -q 'would hold: 31 statements/m1.lean behind batch #61 (head missing)' "$fx/err" || fail "missing head not logged: $(tail -5 "$fx/err")"
+grep -q 'would hold: 32 statements/m2.lean behind batch #62 (head missing)' "$fx/err" || fail "another author's missing head not logged for 32"
+! grep -q 'behind batch #63' "$fx/err" || fail "a batch opened after the receipt was named"
+[[ $(reported 31) == landed* && $(reported 32) == landed* ]] || fail "a missing head held a receipt by default: $(reported 31) / $(reported 32)"
+setup
+jq -n --arg early "$(date -u -d "@$(( $(date +%s) - 7200 ))" +%Y-%m-%dT%H:%M:%SZ)" \
+  '{total_count: 1, incomplete_results: false, items: [{number: 61, title: "[batch] x", user: {login: "frank"}, created_at: $early}]}' > "$fx/search.json"
+echo "33 statements/m3.lean alice m3" | claim
+SITE_MISSING_HOLD=1 run || fail "missing head, held: $(tail -5 "$fx/err")"
+grep -q 'hold: 33 statements/m3.lean behind batch #61 (head missing)' "$fx/err" || fail "missing head hold not logged"
+[[ $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" && $(reported 33) == "defer an earlier open batch from another author (#61) could not be read"* ]] ||
+  fail "SITE_MISSING_HOLD=1 did not hold: $(reported 33)"
 
 # 5. Landed earlier, its report lost: recognised by its Receipt line, reported landed, nothing new pushed.
 setup

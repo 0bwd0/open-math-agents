@@ -14,7 +14,8 @@
 # (the push), a GitHub OIDC token (GitHub Actions' id-token, or SITE_OIDC), and for the Lean check OMA_FC and ELAN_HOME
 # (as tools/batch_pr.sh). Optional: OMA_SITE (https://lefttosolve.com), SITE_BATCH_MAX (files per claim, 100), LANES
 # (2), HOLD_HOURS (48), ORDER_MARGIN (1800 s), CHECK (default tools/batch_check.sh), BATCH_PUSH_GAP/BATCH_PUSH_STAMP,
-# SITE_PUSH_MAX (push attempts per run, 60), SITE_REFUSALS_MAX (refusals with nothing pushed before giving up, 12).
+# SITE_PUSH_MAX (push attempts per run, 60), SITE_REFUSALS_MAX (refusals with nothing pushed before giving up, 12),
+# SITE_MISSING_HOLD (1: hold a receipt behind an earlier open batch whose head could not be read; default 0, logged only).
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 source "$ROOT/tools/batch_lib.sh" || { echo "cannot load tools/batch_lib.sh" >&2; exit 1; }
@@ -282,6 +283,14 @@ list_open_batches "$BC/open-queue" && build_open_paths "$BC/open-queue" "$BC/ope
   for (( i = 0; i < N; i++ )); do [[ -n ${VERDICT[$i]} ]] || keep_place "$i" "the open batches could not be read (filing order)"; done
   report; die "cannot read the open batches (filing order): the claim's files return to the queue" 4
 }
+# Open batches whose head could not be read this pass (open-paths.missing: no head on GitHub, or not fetched in the time
+# box): their files are not in the map, so one of them may have a receipt's file. The maintainer's decision for now: such
+# a receipt is not held, only logged ("would hold: <seq> <path> behind batch #<n> (head missing)") when the batch was
+# opened before the receipt by another author; SITE_MISSING_HOLD=1 holds it instead (it keeps its place and is tried
+# again). A batch without a readable opening time counts as earlier.
+: > "$BC/open-missing"
+[[ ! -s $BC/open-paths.missing ]] ||
+  awk 'NR == FNR { m[$1] = 1; next } ($1 in m) { print $1 "\t" $2 "\t" $3 }' "$BC/open-paths.missing" "$BC/open-queue" > "$BC/open-missing"
 : > "$BC/earliest.tsv"
 for h in $(for (( i = 0; i < N; i++ )); do [[ -z ${VERDICT[$i]} ]] && printf '%s\n' "${HANDLE[$i]}"; done | sort -fu); do
   q=""
@@ -296,7 +305,8 @@ for h in $(for (( i = 0; i < N; i++ )); do [[ -z ${VERDICT[$i]} ]] && printf '%s
   (( from <= as_of )) || from=0   # never later than the list itself: else the margin decides
   for (( i = 0; i < N; i++ )); do
     [[ -z ${VERDICT[$i]} && ${HANDLE[$i],,} == "${h,,}" ]] || continue
-    if (( from > 0 )); then ready=$(( from >= AT[i] )); else ready=$(( as_of >= AT[i] + ${ORDER_MARGIN:-1800} )); fi
+    # (#174096: the listing must begin strictly after the file was received, in whole seconds)
+    if (( from > 0 )); then ready=$(( from > AT[i] )); else ready=$(( as_of >= AT[i] + ${ORDER_MARGIN:-1800} )); fi
     if (( AT[i] == 0 || ! ready )); then REASON[$i]="the list of open pull requests is not yet newer than this file (filing order)"; WAIT[$i]=1; continue; fi
     e=$(jq -r --arg p "${PATHS[$i]}" '.earliest[$p] // empty | "\(.pr) \(.since)"' <<< "$json")
     if [[ -n $e ]]; then
@@ -309,7 +319,17 @@ for h in $(for (( i = 0; i < N; i++ )); do [[ -z ${VERDICT[$i]} ]] && printf '%s
     b_pr=$(awk -F'\t' -v p="${PATHS[$i]}" -v me="${HANDLE[$i],,}" -v at="${AT_ISO[$i]}" \
       '$1 == p && tolower($3) != me && $4 ~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$/ && $4 < at { print $2; exit }' "$BC/open-paths")
     if [[ $b_pr =~ ^[0-9]+$ ]]; then
-      block "$i" "an earlier open batch from another author (#$b_pr) has this file: it goes first" 7200
+      block "$i" "an earlier open batch from another author (#$b_pr) has this file: it goes first" 7200; continue
+    fi
+    m_pr=$(awk -F'\t' -v me="${HANDLE[$i],,}" -v at="${AT_ISO[$i]}" \
+      'tolower($2) != me && ($3 !~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$/ || $3 < at) { print $1; exit }' "$BC/open-missing")
+    if [[ $m_pr =~ ^[0-9]+$ ]]; then
+      if [[ ${SITE_MISSING_HOLD:-0} == 1 ]]; then
+        log "hold: ${SEQ[$i]} ${PATHS[$i]} behind batch #$m_pr (head missing)"
+        keep_place "$i" "an earlier open batch from another author (#$m_pr) could not be read this pass (filing order)"
+      else
+        log "would hold: ${SEQ[$i]} ${PATHS[$i]} behind batch #$m_pr (head missing)"
+      fi
     fi
   done
 done
