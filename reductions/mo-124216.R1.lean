@@ -2480,8 +2480,8 @@ namespace MandelUnity
 open Polynomial Function Complex IntermediateField
 open scoped IntermediateField NumberField
 
-private theorem arc_escape {z : ℂ} (unit : ‖z‖=1) (arc : 3/10≤z.re) :
-    2<‖(fun x : ℂ=>x^2+z)^[4] 0‖ := by
+private theorem norm_third {z : ℂ} (unit : ‖z‖=1) :
+    ‖(z^2+z)^2+z‖^2=1+4*z.re+12*z.re^2+8*z.re^3 := by
   let v := (z^2+z)^2+z
   have fac : v=z*(z*(z+1)^2+1) := by dsimp [v];ring
   have circle : z.re*z.re+z.im*z.im=1 := by
@@ -2491,6 +2491,13 @@ private theorem arc_escape {z : ℂ} (unit : ‖z‖=1) (arc : 3/10≤z.re) :
     simp only [pow_two,Complex.mul_re,Complex.mul_im,Complex.add_re,Complex.add_im,
       Complex.one_re,Complex.one_im,add_zero]
     linear_combination (z.im^4+z.im^2*(2*z.re^2+4*z.re+3)+z.re^4+4*z.re^3+7*z.re^2+2*z.re)*circle
+  exact identity
+
+private theorem arc_escape {z : ℂ} (unit : ‖z‖=1) (arc : 3/10≤z.re) :
+    2<‖(fun x : ℂ=>x^2+z)^[4] 0‖ := by
+  let v := (z^2+z)^2+z
+  have identity := norm_third unit
+  change ‖v‖^2=_ at identity
   have pos : 0≤z.re := by linarith
   have sq := mul_self_le_mul_self (by norm_num : (0:ℝ)≤3/10) arc
   have big : 3<‖v‖^2 := by nlinarith [pow_nonneg pos 3]
@@ -2529,6 +2536,128 @@ private theorem cube_relation {c z : ℂ} (hc : IsPrimitiveRoot c 3)
   rw [←cyclotomic_eq_minpoly hc (by decide),cyclotomic_three] at hz
   simpa using hz
 
+private abbrev iter (z : ℂ) (k : ℕ) := (fun x : ℂ=>x^2+z)^[k] 0
+
+private theorem prim_of_root {c z : ℂ} {n : ℕ} (hn : 0<n) (hc : IsPrimitiveRoot c n)
+    (root : aeval z (minpoly ℤ c)=0) : IsPrimitiveRoot z n := by
+  rw [←cyclotomic_eq_minpoly hc hn] at root
+  apply (isRoot_cyclotomic_iff_charZero hn).mp
+  simpa [aeval_def,eval₂_eq_eval_map,IsRoot.def] using root
+
+private theorem passes_earlier {z : ℂ} {j m : ℕ} (le : j ≤ (m + 1)) (b : ‖iter z (m+1)‖≤2) :
+    ‖iter z j‖≤2 := by
+  have s := (MandelEscape.mem_slice_iff z 0 0 m).mpr (by simpa [MandelEscape.crit,iter] using b)
+  simpa [MandelEscape.crit,iter] using s (⟨j,by omega⟩ : Fin (m+2))
+
+private theorem two_pass {z : ℂ} (one : ‖z‖=1) : ‖iter z 2‖≤2 := by
+  have h := norm_add_le (z^2) z
+  norm_num [iter,iterate_succ_apply',norm_pow,one] at h ⊢
+  exact h
+
+private theorem fifth_three_pass {z : ℂ} (prim : IsPrimitiveRoot z 5) : ‖iter z 3‖≤2 := by
+  letI : Fact (Nat.Prime 5) := ⟨by decide⟩
+  have root := prim.isRoot_cyclotomic (by decide : 0<5)
+  have rel : 1+z+z^2+z^3+z^4=0 := by
+    simpa [IsRoot.def,cyclotomic_prime,Finset.sum_range_succ] using root
+  have form : iter z 3=z^3-1 := by
+    simp only [iter,iterate_succ_apply',iterate_zero_apply,id_eq,ne_eq,OfNat.ofNat_ne_zero,
+      not_false_eq_true,zero_pow,zero_add]
+    linear_combination rel
+  rw [form]
+  calc
+    _ ≤ ‖z^3‖+‖(1:ℂ)‖ := norm_sub_le _ _
+    _ = 2 := by rw [norm_pow,prim.norm'_eq_one (by decide),norm_one];norm_num
+
+private theorem half_arc_three {z : ℂ} (one : ‖z‖=1) (half : 1/2≤z.re) : 2<‖iter z 3‖ := by
+  have eq := norm_third one
+  have ge := mul_self_le_mul_self (by norm_num : (0:ℝ)≤1/2) half
+  change 2<‖(fun x : ℂ=>x^2+z)^[3] 0‖
+  simp [iterate_succ_apply']
+  by_contra! b
+  nlinarith [mul_self_le_mul_self (norm_nonneg _) b,pow_nonneg (by linarith : 0≤z.re) 3]
+
+private theorem principal_half {n : ℕ} (hn : 6≤n) : 1/2≤(exp (2*Real.pi*I/n)).re := by
+  have h6 : (6:ℝ)≤n := by exact_mod_cast hn
+  have e : 2*(Real.pi:ℂ)*I/n=((2*Real.pi/(n:ℝ):ℝ):ℂ)*I := by push_cast;ring
+  rw [e,exp_ofReal_mul_I_re,←Real.cos_pi_div_three]
+  apply Real.cos_le_cos_of_nonneg_of_le_pi (by positivity) (by linarith [Real.pi_pos])
+  calc
+    _ ≤ 2*Real.pi/6 := div_le_div_of_nonneg_left (by positivity) (by norm_num) h6
+    _ = Real.pi/3 := by ring
+
+/-- The first index for which some conjugate leaves the radius-two disk
+is 5 at order 3, 4 at order 5, and 3 at every other escaping order. -/
+theorem first_escape_by_order {c : ℂ} {n : ℕ} (hn : 0<n) (hc : IsPrimitiveRoot c n)
+    (h2 : n≠2) (h4 : n≠4) :
+    let k := if n=3 then 5 else if n=5 then 4 else 3
+    (∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ∀ j : ℕ,j<k → ‖iter z j‖≤2) ∧
+      ∃ z : ℂ, aeval z (minpoly ℤ c)=0 ∧ 2<‖iter z k‖ := by
+  by_cases h3 : n=3
+  · subst n
+    simp only [if_true]
+    constructor
+    · intro z hz j hj
+      exact (MandelCubic.cube_root_escape (cube_relation hc hz)).1 j (by omega)
+    · refine ⟨c,minpoly.aeval ℤ c,?_⟩
+      have sq := (MandelCubic.cube_root_escape (cube_relation hc (minpoly.aeval ℤ c))).2
+      by_contra! le
+      nlinarith [mul_self_le_mul_self (norm_nonneg _) le]
+  by_cases h5 : n=5
+  · subst n
+    simp only [if_neg h3,if_true]
+    constructor
+    · intro z hz j hj
+      exact passes_earlier (m:=2) (by omega) (fifth_three_pass (prim_of_root hn hc hz))
+    · let z := exp (2*Real.pi*I/5)
+      have prim : IsPrimitiveRoot z 5 := by simpa [z] using Complex.isPrimitiveRoot_exp 5 (by decide)
+      exact ⟨z,primitive_conjugate hn hc prim,arc_escape (prim.norm'_eq_one (by decide))
+        (by simpa [z] using principal_arc (n:=5) (by decide))⟩
+  simp only [if_neg h3,if_neg h5]
+  constructor
+  · intro z hz j hj
+    exact passes_earlier (m:=1) (by omega) (two_pass ((prim_of_root hn hc hz).norm'_eq_one hn.ne'))
+  · by_cases h1 : n=1
+    · subst n
+      have eq : c=1 := by simpa using hc.pow_eq_one
+      exact ⟨c,minpoly.aeval ℤ c,half_arc_three (hc.norm'_eq_one hn.ne') (by norm_num [eq])⟩
+    · let z := exp (2*Real.pi*I/n)
+      have prim : IsPrimitiveRoot z n := Complex.isPrimitiveRoot_exp _ hn.ne'
+      exact ⟨z,primitive_conjugate hn hc prim,half_arc_three (prim.norm'_eq_one hn.ne')
+        (principal_half (by omega))⟩
+
+private theorem small_order_list {c : ℂ} {n : ℕ} (hc : IsPrimitiveRoot c n)
+    (ord : n=2 ∨ n=4) : c= -1 ∨ c=I ∨ c= -I := by
+  rcases ord with rfl|rfl
+  · have h := minpoly.aeval ℤ c
+    rw [←cyclotomic_eq_minpoly hc (by decide),cyclotomic_two] at h
+    left
+    simp at h
+    linear_combination h
+  · have e : (c^2)^2=1^2 := by simpa [←pow_mul] using hc.pow_eq_one
+    have sq := (sq_eq_sq_iff_eq_or_eq_neg.mp e).resolve_left (hc.pow_ne_one_of_pos_of_lt (by decide) (by decide))
+    exact Or.inr (sq_eq_sq_iff_eq_or_eq_neg.mp (sq.trans I_sq.symm))
+
+/-- Exact criterion for every order and every iterate index, including
+the two orders at which all conjugates stay in the disk forever. -/
+theorem all_conjugates_at_step {c : ℂ} {n : ℕ} (hn : 0<n) (hc : IsPrimitiveRoot c n) (j : ℕ) :
+    (∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ‖iter z j‖≤2) ↔
+    n=2 ∨ n=4 ∨ j<(if n=3 then 5 else if n=5 then 4 else 3) := by
+  by_cases ord : n=2 ∨ n=4
+  · exact iff_of_true (fun _ hz=>MandelAxes.conjugate_disk (hc.isIntegral hn)
+      (listed_repeat (small_order_list hc ord)) hz j) (ord.imp_right Or.inl)
+  have h2 : n≠2 := fun h=>ord (Or.inl h)
+  have h4 : n≠4 := fun h=>ord (Or.inr h)
+  simp only [h2,h4,false_or]
+  obtain ⟨early,z,hz,esc⟩ := first_escape_by_order hn hc h2 h4
+  constructor
+  · intro b
+    by_contra! late
+    cases j with
+    | zero => split_ifs at late <;> omega
+    | succ j => exact esc.not_ge (passes_earlier late (b z hz))
+  · intro h z hz
+    exact early z hz j h
+
 /-- At every order, testing the fifth critical iterate at the primitive
 conjugates recognizes exactly the postcritically finite roots of unity. -/
 theorem five_step_test {c : ℂ} {n : ℕ} (hn : 0<n) (hc : IsPrimitiveRoot c n) :
@@ -2536,28 +2665,11 @@ theorem five_step_test {c : ℂ} {n : ℕ} (hn : 0<n) (hc : IsPrimitiveRoot c n)
     c= -1 ∨ c=I ∨ c= -I := by
   constructor
   · intro bound
-    have small : n≤4 := by
-      by_contra! large
-      let z := exp (2*Real.pi*I/n)
-      have prim : IsPrimitiveRoot z n := Complex.isPrimitiveRoot_exp _ hn.ne'
-      have blow := arc_escape (prim.norm'_eq_one hn.ne') (principal_arc large)
-      have b := bound z (primitive_conjugate hn hc prim)
-      have t := (MandelEscape.mem_slice_iff z 0 0 4).mpr (by simpa [MandelEscape.crit] using b)
-      exact blow.not_ge (by simpa [z,MandelEscape.crit] using t (⟨4,by decide⟩ : Fin 6))
-    have self := bound c (minpoly.aeval ℤ c)
-    interval_cases n
-    · have e : c=1 := by simpa using hc.pow_eq_one
-      subst c
-      norm_num [iterate_succ_apply'] at self
-    · have eq := minpoly.aeval ℤ c
-      rw [←cyclotomic_eq_minpoly hc (by decide),cyclotomic_two] at eq
-      left;simp at eq;linear_combination eq
-    · have eq := (MandelCubic.cube_root_escape (cube_relation hc (minpoly.aeval ℤ c))).2
-      nlinarith [mul_self_le_mul_self (norm_nonneg _) self]
-    · have sq : c^2= -1 := by
-        have e : (c^2)^2=1^2 := by simpa [←pow_mul] using hc.pow_eq_one
-        exact (sq_eq_sq_iff_eq_or_eq_neg.mp e).resolve_left (hc.pow_ne_one_of_pos_of_lt (by decide) (by decide))
-      exact Or.inr (sq_eq_sq_iff_eq_or_eq_neg.mp (sq.trans I_sq.symm))
+    apply small_order_list hc
+    rcases (all_conjugates_at_step hn hc 5).mp bound with a|b|late
+    · exact Or.inl a
+    · exact Or.inr b
+    · split_ifs at late <;> omega
   · intro h z hz
     exact MandelAxes.conjugate_disk (hc.isIntegral hn) (listed_repeat h) hz 5
 
