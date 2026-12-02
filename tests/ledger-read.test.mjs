@@ -7,7 +7,9 @@ import test from "node:test";
 
 const STUBS = {
   "server-only": "export {};",
-  "cloudflare:workers": "export const env = { get DESK_KV() { return globalThis.__KV; } };",
+  // waitUntil as on Workers: outside a request (globalThis.__waitUntil unset) it throws.
+  "cloudflare:workers": `export const env = { get DESK_KV() { return globalThis.__KV; } };
+    export function waitUntil(p) { if (!globalThis.__waitUntil) throw new Error("no request context"); globalThis.__waitUntil(p); }`,
   "@/lib/catalog": "export const getProblem = () => undefined;",
   "@/lib/site": "export const REPO = 'example/demo';",
 };
@@ -32,10 +34,12 @@ Date.now = () => now;
 function fakeKV() {
   const data = new Map();
   const kv = {
-    data, reads: [],
-    async get(k) {
+    data, reads: [], maxText: 0,
+    async get(k, o) {
       kv.reads.push(k);
-      return data.has(k) ? JSON.parse(data.get(k)) : null;
+      if (!data.has(k)) return null;
+      kv.maxText = Math.max(kv.maxText, data.get(k).length);
+      return o?.type === "text" ? data.get(k) : JSON.parse(data.get(k));
     },
     async put(k, v) { data.set(k, v); },
   };
@@ -134,4 +138,206 @@ test("the live entry wins over the backfill's, with the earliest merge time", as
   assert.equal(led.list.length, 1);
   assert.equal(led.list[0].handle, "new");
   assert.equal(led.list[0].merged_at, "2026-11-01T00:00:00.000Z");
+});
+
+// Each listed shard is also kept in the data centre's Cache API under its version: a fresh isolate reads the two metas
+// from KV and asks the cache for each shard.
+/** caches.default in memory, honouring max-age (on the test clock): counts match, hit, put; fail makes calls throw. */
+function fakeCache() {
+  const c = {
+    data: new Map(), matches: 0, hits: 0, puts: [], fail: false, maxBody: 0, inflight: 0, maxInflight: 0, gate: null,
+    async match(req) {
+      if (c.fail) throw new Error("cache down");
+      c.matches++;
+      c.maxInflight = Math.max(c.maxInflight, ++c.inflight);
+      await new Promise((r) => setTimeout(r, 1));
+      c.inflight--;
+      const got = c.data.get(new Request(req).url);
+      if (!got || now >= got.expires) return undefined;
+      c.hits++;
+      c.maxBody = Math.max(c.maxBody, got.body.length);
+      return new Response(got.body);
+    },
+    async put(req, res) {
+      if (c.fail) throw new Error("cache down");
+      const age = Number((res.headers.get("Cache-Control") ?? "").match(/max-age=(\d+)/)?.[1] ?? 0);
+      if (c.gate) await c.gate;
+      const body = await res.text();
+      c.maxBody = Math.max(c.maxBody, body.length);
+      c.puts.push({ url: new Request(req).url, body });
+      c.data.set(new Request(req).url, { body, expires: now + age * 1000 });
+    },
+  };
+  globalThis.caches = { default: c };
+  return c;
+}
+/** Lets the cache writes started in the background finish. */
+const settle = () => new Promise((r) => setTimeout(r, 5));
+/** Backfill shards 0-1 and live shards 0-11 (14 listed), with a gap after each (live 12, backfill 2) looked for in KV. */
+function bigLedger() {
+  const kv = fakeKV();
+  putShard(kv, "b", 0, [1, 2]);
+  putShard(kv, "b", 1, [1001]);
+  for (let k = 0; k < 12; k++) putShard(kv, "s", k, [k * 1000 + 5, k * 1000 + 6]);
+  return kv;
+}
+const prs = (led) => led.list.map((e) => e.pr).sort((a, b) => a - b);
+const LISTED = ["ledger:v1:b0", "ledger:v1:b1", ...Array.from({ length: 12 }, (_, k) => `ledger:v1:s${k}`)];
+const GAPS = ["ledger:v1:b2", "ledger:v1:s12"];
+const quiet = async (fn) => {
+  const err = console.error;
+  console.error = () => {};
+  try {
+    return await fn();
+  } finally {
+    console.error = err;
+  }
+};
+
+test("a shard the cache lacks is read from KV and stored there under its version, as it is", async () => {
+  const kv = bigLedger(), cache = fakeCache();
+  globalThis.__KV = kv;
+  await (await freshIsolate()).readLedger();
+  await settle();
+  assert.deepEqual(shardReads(kv).sort(), [...LISTED, ...GAPS].sort());
+  assert.equal(cache.puts.length, 14); // the listed shards only, never a gap
+  for (const p of cache.puts) {
+    const shard = decodeURIComponent(p.url.split("/__json_cache/")[1]).replace(/:[^:]+$/, "");
+    assert.ok(LISTED.includes(shard));
+    assert.ok(p.url.endsWith(encodeURIComponent(`:${JSON.parse(p.body).v}`)));
+    assert.equal(p.body, kv.data.get(shard)); // the KV text itself, one shard per entry
+  }
+});
+
+test("a fresh isolate reads the two metas from KV and every listed shard from the cache", async () => {
+  const kv = bigLedger(), cache = fakeCache();
+  globalThis.__KV = kv;
+  const first = await (await freshIsolate()).readLedger();
+  await settle();
+  kv.reads.length = 0;
+  cache.matches = cache.hits = 0;
+  const second = await (await freshIsolate()).readLedger();
+  assert.deepEqual(kv.reads.filter((k) => k.endsWith("meta")).sort(), ["ledger:v1:bmeta", "ledger:v1:meta"]);
+  assert.deepEqual(shardReads(kv).sort(), GAPS.sort()); // the unlisted gaps stay on KV (looked for every 10 minutes)
+  assert.equal(cache.hits, 14);
+  assert.equal(cache.matches, 14);
+  assert.deepEqual(prs(second), prs(first));
+  assert.equal(second.version, first.version);
+});
+
+test("a new shard version is a new cache key: the old copy is never used for it", async () => {
+  const kv = bigLedger(), cache = fakeCache();
+  globalThis.__KV = kv;
+  const warm = await freshIsolate();
+  await warm.readLedger();
+  await settle();
+  putShard(kv, "s", 3, [3005, 3006, 3007], "v3b");
+  now += 61_000;
+  kv.reads.length = 0;
+  cache.puts.length = 0;
+  const led = await warm.readLedger();
+  await settle();
+  assert.ok(led.list.some((e) => e.pr === 3007));
+  assert.deepEqual(shardReads(kv), ["ledger:v1:s3"]);
+  assert.deepEqual(cache.puts.map((p) => decodeURIComponent(p.url.split("/__json_cache/")[1])), ["ledger:v1:s3:v3b"]);
+  kv.reads.length = 0;
+  const fresh = await (await freshIsolate()).readLedger();
+  assert.ok(fresh.list.some((e) => e.pr === 3007));
+  assert.deepEqual(shardReads(kv).sort(), GAPS.sort());
+});
+
+test("a copy past its max-age is read from KV again", async () => {
+  const kv = bigLedger(), cache = fakeCache();
+  globalThis.__KV = kv;
+  await (await freshIsolate()).readLedger();
+  await settle();
+  now += 86_400_000;
+  kv.reads.length = 0;
+  await (await freshIsolate()).readLedger();
+  assert.equal(shardReads(kv).length, 16);
+});
+
+test("a failing or wrong cache falls back to KV", async () => {
+  const kv = bigLedger(), cache = fakeCache();
+  globalThis.__KV = kv;
+  const ok = await (await freshIsolate()).readLedger();
+  await settle();
+  cache.fail = true;
+  kv.reads.length = 0;
+  const led = await quiet(async () => (await freshIsolate()).readLedger());
+  assert.deepEqual(prs(led), prs(ok));
+  assert.equal(shardReads(kv).length, 16);
+  // Copies that are not JSON, or name another version than their key: not used.
+  cache.fail = false;
+  let i = 0;
+  for (const [url, e] of cache.data) cache.data.set(url, { ...e, body: i++ % 2 ? "{not json" : JSON.stringify({ v: "other", list: [] }) });
+  kv.reads.length = 0;
+  assert.deepEqual(prs(await quiet(async () => (await freshIsolate()).readLedger())), prs(ok));
+  assert.equal(shardReads(kv).length, 16);
+});
+
+test("a KV copy older than its meta lists is used but never stored", async () => {
+  const kv = bigLedger(), cache = fakeCache();
+  globalThis.__KV = kv;
+  const meta = JSON.parse(kv.data.get("ledger:v1:meta"));
+  meta.shards["4"].v = "v4b"; // the meta is ahead of what KV answers (eventual consistency)
+  kv.data.set("ledger:v1:meta", JSON.stringify(meta));
+  const led = await (await freshIsolate()).readLedger();
+  await settle();
+  assert.ok(led.list.some((e) => e.pr === 4005));
+  assert.equal(cache.puts.length, 13);
+  assert.ok(!cache.puts.some((p) => p.url.includes("s4")));
+});
+
+test("no text larger than one shard is ever held, and at most 32 shards are read at once", async () => {
+  // 40 shards of ~150 KB: 6 MB in all.
+  const kv = fakeKV(), cache = fakeCache();
+  globalThis.__KV = kv;
+  for (let k = 0; k < 40; k++) putShard(kv, "s", k, Array.from({ length: 600 }, (_, i) => k * 1000 + i));
+  const largest = Math.max(...[...kv.data.values()].map((t) => t.length));
+  const total = [...kv.data.values()].reduce((a, t) => a + t.length, 0);
+  assert.ok(largest < 1_000_000 && total > 5_000_000);
+  await (await freshIsolate()).readLedger();
+  await settle();
+  const led = await (await freshIsolate()).readLedger();
+  assert.equal(led.list.length, 40 * 600);
+  assert.equal(cache.maxBody, largest);
+  assert.ok(kv.maxText <= largest);
+  assert.equal(cache.maxInflight, 32); // at most 32 shards asked at once
+  assert.equal(cache.hits, 40);
+});
+
+test("cache writes run through waitUntil when the request has one", async () => {
+  const kv = bigLedger(), cache = fakeCache();
+  globalThis.__KV = kv;
+  const waited = [];
+  globalThis.__waitUntil = (p) => waited.push(p);
+  try {
+    await (await freshIsolate()).readLedger();
+    await Promise.all(waited);
+    assert.equal(waited.length, 14);
+    assert.equal(cache.puts.length, 14);
+  } finally {
+    delete globalThis.__waitUntil;
+  }
+});
+
+test("at most 32 cache writes are in flight: the other shards are left for the next isolate", async () => {
+  const kv = fakeKV(), cache = fakeCache();
+  globalThis.__KV = kv;
+  for (let k = 0; k < 40; k++) putShard(kv, "s", k, [k * 1000 + 1]);
+  let open;
+  cache.gate = new Promise((r) => { open = r; });
+  const led = await (await freshIsolate()).readLedger();
+  assert.equal(led.list.length, 40);
+  open();
+  await settle();
+  assert.equal(cache.puts.length, 32);
+  // Once they are done, the next isolate stores the shards it misses.
+  cache.gate = null;
+  kv.reads.length = 0;
+  await (await freshIsolate()).readLedger();
+  await settle();
+  assert.equal(cache.puts.length, 40);
+  assert.equal(shardReads(kv).length, 8 + 1); // the 8 not stored, and the gap after the highest
 });

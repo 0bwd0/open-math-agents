@@ -33,13 +33,17 @@ export function joinFlight<T>(flights: Map<string, Flight>, key: string, again: 
 }
 const ORIGIN = (process.env.SITE_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? "https://lefttosolve.com").replace(/\/$/, "");
 
-function edgeCache(): Cache | null {
+/** The data centre's Cache API (caches.default), or null where the runtime has none. */
+export function edgeCache(): Cache | null {
   try {
     return (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default ?? null;
   } catch {
     return null;
   }
 }
+
+/** The data centre's cache key of a JSON value (never served to visitors: only these modules read it). */
+export const jsonCacheRequest = (key: string) => new Request(`${ORIGIN}/__json_cache/${encodeURIComponent(key)}`);
 
 /** ctx.waitUntil of the current request (cloudflare:workers exports it), or null where the runtime has none. */
 function waitUntilFn(): ((p: Promise<unknown>) => void) | null {
@@ -48,6 +52,18 @@ function waitUntilFn(): ((p: Promise<unknown>) => void) | null {
     return typeof w === "function" ? w : null;
   } catch {
     return null;
+  }
+}
+
+/** Runs p after the response where the runtime allows it (waitUntil), else lets it run on; its failure is logged only. */
+export function inBackground(p: Promise<unknown>, label: string) {
+  const safe = p.catch((e) => console.error(label, e));
+  const later = waitUntilFn();
+  if (!later) return;
+  try {
+    later(safe);
+  } catch {
+    // no request context to wait in: it runs on as it is
   }
 }
 
@@ -174,7 +190,7 @@ export async function cachedJSON<T>(key: string, ttl: number, compute: () => Pro
   const flight = staleFor > 0 ? `${key}\u0000stale` : key;
   const running = joinFlight(INFLIGHT, flight, () => cachedJSON(key, ttl, compute, opts));
   if (running) return running;
-  const req = new Request(`${ORIGIN}/__json_cache/${encodeURIComponent(key)}`);
+  const req = jsonCacheRequest(key);
   const p = (async () => {
     const got = await fromColo<T>(req);
     if (got && ageOf(got) < ttl * 1000) {
