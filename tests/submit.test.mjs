@@ -1386,3 +1386,28 @@ test("the queue: a claim's answer lists every claim that has held each file (a l
   assert.deepEqual(db.prepare("SELECT claim, seq FROM sub_claim_files ORDER BY seq").all().map((r) => [r.claim, r.seq]),
     [["claimhist03", seq], ["claimhist04", b.receipts[0].seq]]);
 });
+
+test("the door checks replays and the handle's limits before it reads or hashes any file", async () => {
+  const s = new MemStore();
+  const big = "y".repeat(1000);
+  const sent = await body("alice", { "proofs/r.lean": big });
+  assert.equal((await acceptSubmission(s, lookup, sent)).ok, true);
+  const spy = (b) => { const o = { hashed: false }; o.req = { ...b, files: { get "proofs/r.lean"() { o.hashed = true; return big; } } }; return o; };
+  // the same manifest again: a replay, its files never read
+  const again = spy(sent);
+  const r = await acceptSubmission(s, lookup, again.req);
+  assert.deepEqual([r.status, r.error, again.hashed], [409, "replay", false]);
+  // a replay whose files do not match: still a replay (the files are not looked at)
+  assert.equal((await acceptSubmission(s, lookup, { ...sent, files: { "proofs/r.lean": "other" } })).error, "replay");
+  // a handle at its hourly limit, or past its daily files: refused before any file is read
+  const now = new Date();
+  for (let i = 0; i < LIMITS.submissionsPerHour; i++) s.subs.push({ handle: "alice", receivedAt: now.toISOString(), files: 1 });
+  const hour = spy(await body("alice", { "proofs/r.lean": big }));
+  const h = await acceptSubmission(s, lookup, hour.req);
+  assert.deepEqual([h.status, h.error, hour.hashed], [429, "rate_limited", false]);
+  const s2 = new MemStore();
+  s2.subs.push({ handle: "alice", receivedAt: new Date(now.getTime() - 2 * 3600_000).toISOString(), files: LIMITS.filesPerDay });
+  const day = spy(await body("alice", { "proofs/r.lean": big }));
+  const d = await acceptSubmission(s2, lookup, day.req);
+  assert.deepEqual([d.status, d.error, day.hashed], [429, "rate_limited", false]);
+});

@@ -462,6 +462,13 @@ export async function acceptSubmission(
     return fail(401, "key_not_on_github", `the signing key is not among https://github.com/${m.handle}.keys`);
   }
   if (!(await verifySshSig(sig, enc.encode(body.manifest)))) return fail(401, "bad_signature");
+  // then the limits and replays (a few indexed reads), before any file is read or hashed: a replayed manifest, or one
+  // from a handle at its limits, costs no hashing (counted again by the reservation below, one by one)
+  const recent = await store.recent(m.handle, new Date(now.getTime() - 3600_000).toISOString());
+  if (recent.submissions >= LIMITS.submissionsPerHour) return fail(429, "rate_limited", `at most ${LIMITS.submissionsPerHour} submissions an hour`);
+  const day = await store.recent(m.handle, new Date(now.getTime() - 86_400_000).toISOString());
+  if (day.files + m.files.length > LIMITS.filesPerDay) return fail(429, "rate_limited", `at most ${LIMITS.filesPerDay} files a day`);
+  if (await store.hasNonce(m.handle, m.nonce)) return fail(409, "replay", "this manifest was received already");
   // then the files: sizes first, then bytes against the manifest's blob ids and SHA-256s
   const blobs: Blob[] = [];
   let total = 0;
@@ -478,12 +485,6 @@ export async function acceptSubmission(
     const bytes = enc.encode(b.content);
     if ((await gitBlobId(bytes)) !== b.gitBlob || (await sha256hex(bytes)) !== b.sha256) return fail(400, "file_mismatch", `${m.files[i].path} does not match its manifest line`);
   }
-  // limits and replays
-  const recent = await store.recent(m.handle, new Date(now.getTime() - 3600_000).toISOString());
-  if (recent.submissions >= LIMITS.submissionsPerHour) return fail(429, "rate_limited", `at most ${LIMITS.submissionsPerHour} submissions an hour`);
-  const day = await store.recent(m.handle, new Date(now.getTime() - 86_400_000).toISOString());
-  if (day.files + m.files.length > LIMITS.filesPerDay) return fail(429, "rate_limited", `at most ${LIMITS.filesPerDay} files a day`);
-  if (await store.hasNonce(m.handle, m.nonce)) return fail(409, "replay", "this manifest was received already");
   const id = (await sha256hex(`${m.handle} ${m.nonce}`)).slice(0, 24);
   // the reservation: the checks above are reads, so every request of a burst passes them at once; this one write counts
   // them one by one, before anything is stored (the files are written only with the receipts, in commit's transaction)
