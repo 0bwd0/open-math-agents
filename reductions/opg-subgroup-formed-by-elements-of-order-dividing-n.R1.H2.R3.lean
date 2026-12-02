@@ -1304,10 +1304,9 @@ private theorem orbit_mass {G X : Type} [Group G] [Finite G] [Finite X] [MulActi
   simp only [←Nat.card_eq_fintype_card] at h
   rwa [orbit_eq_univ,Nat.card_coe_set_eq,Set.ncard_univ] at h
 
-private theorem bad_bound {G X : Type} [Group G] [Finite G] [Fintype X] [Nonempty X]
-    [MulAction G X] [IsPretransitive G X] {n r : ℕ} (rp : 0<r) (size : Nat.card G=r*n)
-    (count : {g : G | g^n=1}.ncard=n) :
-    Nat.card (Σ x : X,Bad (stabilizer G x) n) ≤ Nat.card (Bad G n) := by
+private theorem incidence_bound {G X : Type} [Group G] [Finite G] [Fintype X] [Nonempty X]
+    [MulAction G X] [IsPretransitive G X] {n r : ℕ} (rp : 0<r) (size : Nat.card G=r*n) :
+    Nat.card (Σ x : X,Bad (stabilizer G x) n) ≤ (r-1)*n := by
   classical
   let x := Classical.arbitrary X
   have mx := orbit_mass (G:=G) x
@@ -1320,12 +1319,21 @@ private theorem bad_bound {G X : Type} [Group G] [Finite G] [Fintype X] [Nonempt
   rw [←Finset.mul_sum,Finset.sum_const,Finset.card_univ,Nat.nsmul_eq_mul,←Nat.card_eq_fintype_card] at sum
   have product : Nat.card X*((r-1)*Nat.card (stabilizer G x))=(r-1)*Nat.card G := by rw [←mx];ring
   rw [product] at sum
-  have bal := FrobeniusIndex.balance G n
-  rw [count] at bal
   rw [Nat.card_sigma]
   apply Nat.le_of_mul_le_mul_left (c:=r) _ rp
-  have pred : r-1+1=r := by omega
-  nlinarith only [sum,congrArg (fun z : ℕ=>r*z) bal,congrArg (fun z : ℕ=>z*Nat.card G) pred,size]
+  calc
+    _ ≤ (r-1)*Nat.card G := sum
+    _ = _ := by rw [size];ring
+
+private theorem bad_bound {G X : Type} [Group G] [Finite G] [Fintype X] [Nonempty X]
+    [MulAction G X] [IsPretransitive G X] {n r : ℕ} (rp : 0<r) (size : Nat.card G=r*n)
+    (count : {g : G | g^n=1}.ncard=n) :
+    Nat.card (Σ x : X,Bad (stabilizer G x) n) ≤ Nat.card (Bad G n) := by
+  have bound := incidence_bound (X:=X) rp size
+  have bal := FrobeniusIndex.balance G n
+  rw [count,size] at bal
+  have pred : r-1+1=r := Nat.sub_add_cancel rp
+  exact bound.trans (by nlinarith only [bal,congrArg (fun z : ℕ=>z*n) pred])
 
 /-- In a finite transitive action, if every element not killed by n has a
 fixed point and exactly n elements are killed by n, each such fixed point is unique. -/
@@ -1806,6 +1814,107 @@ theorem abelian_index {p k n : ℕ} [Fact p.Prime] (size : Nat.card G=p^k*n)
   · letI := abelian_rigidity pos size ct cl P
     exact FrobeniusFusion.prime_power_index size ct P
 end FrobeniusLines
+
+namespace FrobeniusDensity
+open MulAction Subgroup
+
+/-- If every element outside the n-th roots fixes at least m points in
+a transitive action, their number times m is bounded by |G|-n. -/
+theorem fixed_point_bound {G X : Type} [Group G] [Finite G] [Finite X] [Nonempty X]
+    [MulAction G X] [IsPretransitive G X] {n m : ℕ} (dv : n∣Nat.card G)
+    (fixed : ∀ g : G,g^n≠1 → m≤Nat.card {x : X // g • x=x}) :
+    m*(Nat.card G-{g:G | g^n=1}.ncard)≤Nat.card G-n := by
+  classical
+  letI := Fintype.ofFinite X
+  let B := FrobeniusAction.Bad G n
+  letI := Fintype.ofFinite B
+  let J := Σ x : X,FrobeniusAction.Bad (stabilizer G x) n
+  let F (g : B) := {x : X // g.val • x=x}
+  let e : (Σ g : B,F g) ≃ J := {
+    toFun := fun ⟨g,x⟩=>⟨x.val,⟨⟨g.val,x.2⟩,fun h=>g.2 (congrArg Subtype.val h)⟩⟩
+    invFun := fun ⟨x,g⟩=>⟨⟨g.val.val,fun h=>g.2 (Subtype.ext h)⟩,⟨x,g.val.2⟩⟩
+    left_inv := fun _=>rfl
+    right_inv := fun _=>rfl }
+  let r := Nat.card G/n
+  have size : Nat.card G=r*n := (Nat.div_mul_cancel dv).symm
+  have rp : 0<r := by
+    apply Nat.pos_of_ne_zero
+    intro zz
+    rw [zz,zero_mul] at size
+    exact (Nat.card_pos (α:=G)).ne' size
+  have cap := FrobeniusAction.incidence_bound (X:=X) rp size
+  have sum := Finset.sum_le_sum (s:=Finset.univ) (fun (g : B) _=>fixed g.val g.2)
+  change ∑ _g : B,m≤∑ g : B,Nat.card (F g) at sum
+  rw [Finset.sum_const,Finset.card_univ,Nat.nsmul_eq_mul,←Nat.card_eq_fintype_card,
+    ←Nat.card_sigma,Nat.card_congr e] at sum
+  have bal := FrobeniusIndex.balance G n
+  have bad : Nat.card G-{g:G | g^n=1}.ncard=Nat.card B := by change _=Nat.card (FrobeniusIndex.Bad G n);omega
+  have pred : r-1+1=r := Nat.sub_add_cancel rp
+  have sub : Nat.card G-n=(r-1)*n := by
+    have eq := congrArg (fun z : ℕ=>z*n) pred
+    rw [add_mul,one_mul,←size] at eq
+    omega
+  rw [bad,sub,mul_comm]
+  exact sum.trans cap
+
+/-- Each conjugate of y inside its own cyclic subgroup supplies another
+fixed point for every element centralizing a conjugate of y. -/
+theorem fusion_bound {G : Type} [Group G] [Finite G] {n : ℕ} (dv : n∣Nat.card G) (y : G)
+    (cover : ∀ g : G,g^n≠1 → ∃ u : G,Commute g (u*y*u⁻¹)) :
+    Nat.card {z : zpowers y // IsConj y (z:G)} * (Nat.card G-{g:G | g^n=1}.ncard) ≤ Nat.card G-n := by
+  classical
+  letI : Finite (ConjAct G) := Finite.of_equiv G ConjAct.toConjAct.toEquiv
+  let X := orbit (ConjAct G) y
+  letI : Nonempty X := ⟨⟨y,mem_orbit_self _⟩⟩
+  apply fixed_point_bound (G:=ConjAct G) (X:=X) dv
+  intro a ba
+  let g := ConjAct.ofConjAct a
+  obtain ⟨u,hu⟩ := cover g ba
+  let e := MulAut.conj u
+  let S := {z : zpowers y // IsConj y (z:G)}
+  let point (z : S) : X := ⟨e (z.val:G),ConjAct.mem_orbit_conjAct.mpr
+    (z.2.trans (isConj_iff.mpr ⟨u,rfl⟩)).symm⟩
+  have isfixed (z : S) : a • point z=point z := by
+    apply Subtype.ext
+    apply mul_inv_eq_iff_eq_mul.mpr
+    obtain ⟨j,eq⟩ := Subgroup.mem_zpowers_iff.mp z.val.2
+    change g*e (z.val:G)=e (z.val:G)*g
+    rw [←eq,map_zpow]
+    exact (hu.zpow_right j).eq
+  let f (z : S) : {x : X // a • x=x} := ⟨point z,isfixed z⟩
+  exact Nat.card_le_card_of_injective f (fun z w h=>Subtype.ext (Subtype.ext
+    (e.injective (congrArg (fun v : {x : X // a • x=x}=>v.val.val) h))))
+
+/-- If all elements of order p form one conjugacy class, the proportion
+of nonroots is at most (1 - n/|G|)/(p-1) for every p-power index. -/
+theorem prime_class_bound {G : Type} [Group G] [Finite G] {p k n : ℕ} [hp : Fact p.Prime]
+    (size : Nat.card G=p^k*n) (all : ∀ x y : G,orderOf x=p → orderOf y=p → IsConj x y)
+    (y : G) (oy : orderOf y=p) :
+    (p-1)*(Nat.card G-{g:G | g^n=1}.ncard)≤Nat.card G-n := by
+  classical
+  have cl : FrobeniusLines.oneClass G p := by
+    intro v w ov ow
+    obtain ⟨u,eq⟩ := isConj_iff.mp (all v w ov ow)
+    exact ⟨u,eq ▸ Subgroup.mem_zpowers w⟩
+  have estimate := fusion_bound (size ▸ dvd_mul_left n (p^k)) y (FrobeniusLines.conjugate_cover size cl y oy)
+  let H := zpowers y
+  have card : Nat.card H=p := (Nat.card_zpowers y).trans oy
+  have iffne (z : H) : IsConj y (z:G) ↔ z≠1 := by
+    constructor
+    · rintro h rfl
+      have e : orderOf y=orderOf (1:G) := congrArg orderOf (isConj_one_left.mp h)
+      rw [oy,orderOf_one] at e;exact hp.out.ne_one e
+    · intro nz
+      apply all y z oy
+      have kill : (z:G)^p=1 := orderOf_dvd_iff_pow_eq_one.mp (card ▸ H.orderOf_dvd_natCard z.2)
+      exact orderOf_eq_prime kill (fun eq=>nz (Subtype.ext eq))
+  have eq : Nat.card {z : H // IsConj y (z:G)}=p-1 := by
+    letI := Fintype.ofFinite H
+    simp_rw [iffne]
+    rw [Nat.card_eq_fintype_card,Fintype.card_subtype_compl,←Nat.card_eq_fintype_card,card]
+    simp
+  rwa [←eq]
+end FrobeniusDensity
 
 namespace OMA.R_opg_subgroup_formed_by_elements_of_order_dividing_n_R1_H2_R3
 
