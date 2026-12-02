@@ -945,6 +945,446 @@ private theorem exterior {a u : ℂ} {b t : ℝ} (nu : u≠0) (hit : a+(b:ℂ)*u
 
 end MandelTip
 
+namespace MandelPrime
+open Polynomial
+open scoped Polynomial
+
+private noncomputable def P (n : ℕ) : ℤ[X] := (fun z : ℤ[X] => z^2+X)^[n] 0
+private theorem step (n : ℕ) : P (n+1)=(P n)^2+X := Function.iterate_succ_apply' _ _ _
+private noncomputable def Q : ℕ → ℤ[X]
+  | 0 => 0
+  | n+1 => (P n + C ((P n).eval (-2)))*Q n+1
+
+private theorem factor (n : ℕ) : P n-C ((P n).eval (-2))=(X+2)*Q n := by
+  induction n with
+  | zero => simp [P,Q]
+  | succ n h =>
+    rw [step,Q]
+    simp only [eval_add,eval_pow,eval_X,map_add,map_pow,map_neg,map_ofNat]
+    linear_combination (P n+C ((P n).eval (-2)))*h
+
+private theorem tip (n : ℕ) : (P (n+2)).eval (-2)=2 := by
+  induction n with
+  | zero => norm_num [P,Function.iterate_succ_apply']
+  | succ n ih => rw [show n+1+2=n+2+1 by omega,step];simp [ih]
+
+private abbrev F := ZMod 2
+private noncomputable abbrev red := Int.castRingHom F
+private noncomputable abbrev p (n : ℕ) : F[X] := (P n).map red
+private noncomputable abbrev q (n : ℕ) : F[X] := (Q n).map red
+theorem p_zero : p 0=0 := by simp [p,P]
+theorem pstep (n : ℕ) : p (n+1)=(p n)^2+X := by simp [p,step]
+
+private theorem zero_val (n : ℕ) : (p n).eval 0=0 := by
+  induction n with
+  | zero => simp [p,P]
+  | succ n ih => rw [pstep];simp [ih]
+
+private theorem red_tip (n : ℕ) : red ((P n).eval (-2))=0 := by
+  cases n with
+  | zero => simp [P]
+  | succ n =>
+    cases n with
+    | zero => norm_num [P,red];exact CharP.cast_eq_zero _ 2
+    | succ n => rw [tip];exact CharP.cast_eq_zero _ 2
+
+private theorem red_factor (n : ℕ) : p n=X*q n := by
+  have h := congrArg (Polynomial.map red) (factor n)
+  simp only [Polynomial.map_sub,Polynomial.map_C,Polynomial.map_mul,Polynomial.map_add,
+    Polynomial.map_X,Polynomial.map_ofNat,red_tip,C_0,sub_zero] at h
+  have two : (2:F[X])=0 := CharP.cast_eq_zero _ 2
+  simpa only [two,add_zero] using h
+
+private theorem q_at_zero (n : ℕ) : (q (n+1)).eval 0=1 := by
+  change ((Q (n+1)).map red).eval 0=1
+  rw [Q,Polynomial.map_add,Polynomial.map_mul,Polynomial.map_add,Polynomial.map_C,red_tip]
+  simp only [C_0,add_zero,Polynomial.map_one,eval_add,eval_mul,eval_one]
+  change (p n).eval 0 * _+1=1
+  rw [zero_val,zero_mul,zero_add]
+
+private theorem one_val (n : ℕ) : (p n).eval 1=(n:F) := by
+  induction n with
+  | zero => simp [p,P]
+  | succ n ih =>
+    rw [pstep];simp only [eval_add,eval_pow,eval_X,Nat.cast_succ,ih]
+    have h (a : F) : a^2=a := ZMod.pow_card a
+    rw [h]
+
+private theorem frob (n : ℕ) : (p n)^2-p n=X^(2^n)-X := by
+  induction n with
+  | zero => simp [p,P]
+  | succ n ih =>
+    have h := congrArg (frobenius F[X] 2) ih
+    simp only [map_sub,frobenius_def] at h
+    rw [pstep,pow_succ 2 n,pow_mul]
+    have two : (2:F[X])=0 := by exact CharP.cast_eq_zero _ 2
+    linear_combination h + (p n)^2*X*two
+
+private theorem degree_factor {m : ℕ} (prime : m.Prime) (odd : Odd m) {f : F[X]}
+    (irr : Irreducible f) (dvd : f ∣ q m) : f.natDegree=m := by
+  have dp : f ∣ p m := (red_factor m) ▸ dvd_mul_of_dvd_right dvd _
+  have dh : f ∣ X^(2^m)-X := (frob m) ▸ dvd_sub (dvd_pow dp (by decide : 2≠0)) dp
+  have card : Nat.card F=2 := by simp [F,Nat.card_eq_fintype_card]
+  have dh' : f ∣ X^(Nat.card F)^m-X := by simpa only [card] using dh
+  rcases (Nat.dvd_prime prime).mp (irr.natDegree_dvd_of_dvd_X_pow_card_pow_sub_X dh') with one|done
+  · exfalso
+    have d1 := irr.natDegree_dvd_iff_dvd_X_pow_card_pow_sub_X.mp (show f.natDegree ∣ 1 by rw [one])
+    rw [card,pow_one,show (X:F[X])^2-X=X*(X-1) by ring] at d1
+    obtain ⟨n,rfl⟩ := Nat.exists_eq_succ_of_ne_zero prime.ne_zero
+    rcases irr.prime.dvd_or_dvd d1 with forZero|forOne
+    · have h := (irr.associated_of_dvd irreducible_X forZero).symm.dvd.trans dvd
+      have z := X_dvd_iff.mp h
+      have h0 : (q (n+1)).eval 0=0 := by simpa only [coeff_zero_eq_eval_zero] using z
+      rw [q_at_zero] at h0
+      exact one_ne_zero h0
+    · have h := (irr.associated_of_dvd (irreducible_X_sub_C (1:F)) (by simpa using forOne)).symm.dvd.trans dvd
+      have z := dvd_iff_isRoot.mp h
+      have v := congrArg (Polynomial.eval (1:F)) (red_factor (n+1))
+      simp only [eval_mul,eval_X,one_mul,one_val] at v
+      obtain ⟨t,ht⟩ := odd
+      change (q (n+1)).eval 1=0 at z
+      change n+1=2*t+1 at ht
+      rw [z,ht] at v
+      have two : (2:F)=0 := CharP.cast_eq_zero _ 2
+      simp [Nat.cast_add,Nat.cast_mul,two] at v
+  · exact done
+
+private theorem degrees {m : ℕ} (prime : m.Prime) (odd : Odd m) (f : F[X]) :
+    f ∣ q m → m ∣ f.natDegree := by
+  induction f using WfDvdMonoid.induction_on_irreducible with
+  | zero => simp
+  | unit u hu => simp [natDegree_eq_zero_of_isUnit hu]
+  | mul a i ha hi ih =>
+    intro dvd
+    rw [natDegree_mul hi.ne_zero ha,degree_factor prime odd hi ((dvd_mul_right i a).trans dvd)]
+    exact dvd_add dvd_rfl (ih ((dvd_mul_left a i).trans dvd))
+
+theorem degree_square {m : ℕ} (prime : m.Prime) (odd : Odd m) {f : F[X]}
+    (nz : f≠0) (dvd : f ∣ (p m)^2) :
+    ∃ j k : ℕ, j ≤ 2 ∧ f.natDegree=j+m*k := by
+  rw [red_factor m,mul_pow,pow_two (q m)] at dvd
+  obtain ⟨u,v,hu,hv,he⟩ := exists_dvd_and_dvd_of_dvd_mul dvd
+  obtain ⟨s,t,hs,ht,hv'⟩ := exists_dvd_and_dvd_of_dvd_mul hv
+  rw [he,hv'] at nz ⊢
+  have hst := mul_ne_zero_iff.mp (mul_ne_zero_iff.mp nz).2
+  obtain ⟨a,ha⟩ := degrees prime odd _ hs
+  obtain ⟨b,hb⟩ := degrees prime odd _ ht
+  refine ⟨u.natDegree,a+b,?_,?_⟩
+  · simpa using natDegree_le_of_dvd hu (pow_ne_zero 2 (X_ne_zero (R := F)))
+  · rw [natDegree_mul (mul_ne_zero_iff.mp nz).1 (mul_ne_zero_iff.mp nz).2,
+        natDegree_mul hst.1 hst.2,ha,hb,mul_add]
+
+private theorem monic_P (n : ℕ) : (P (n+1)).IsMonicOfDegree (2^n) := by
+  induction n with
+  | zero => simpa [P] using (isMonicOfDegree_X ℤ)
+  | succ n ih =>
+    rw [step,pow_succ 2 n]
+    apply (ih.pow 2).add_right
+    rw [natDegree_X]
+    have h : 0<2^n := by positivity
+    omega
+
+private theorem critical_eval {E : Type} [Field E] [CharZero E] (x : E) (n : ℕ) :
+    aeval x (P n)=(fun z : E => z^2+x)^[n] 0 := by
+  induction n with
+  | zero => simp [P]
+  | succ n ih => rw [step,map_add,map_pow,aeval_X,ih,Function.iterate_succ_apply']
+
+/-- At odd prime depth, every root of the equation sending the critical point
+to 2, apart from -2 itself, has algebraic degree a multiple of the depth. -/
+theorem prime_depth_degree {E : Type} [Field E] [CharZero E] {x : E} {m : ℕ}
+    (prime : m.Prime) (odd : Odd m) (hit : (fun z : E => z^2+x)^[m] 0=2) (ne : x≠ -2) :
+    m ∣ (minpoly ℚ x).natDegree := by
+  obtain ⟨n,rfl⟩ := Nat.exists_eq_add_of_le' prime.two_le
+  have ev := (critical_eval x (n+2)).trans hit
+  have mono := (monic_P (n+1)).sub (q := C (2:ℤ)) (by rw [natDegree_C];positivity)
+  have hi : IsIntegral ℤ x := ⟨_,mono.monic,by
+    change aeval x (P (n+2)-C 2)=0
+    rw [map_sub,ev,aeval_C];norm_num⟩
+  have hv := congrArg (aeval x) (factor (n+2))
+  rw [tip] at hv
+  simp only [map_sub,ev,aeval_C,map_mul,map_add,aeval_X,map_ofNat,sub_self] at hv
+  have hQ : aeval x (Q (n+2))=0 := (mul_eq_zero.mp hv.symm).resolve_left (by
+    intro h;apply ne;linear_combination h)
+  have div := Polynomial.map_dvd red (minpoly.isIntegrallyClosed_dvd hi hQ)
+  have h := degrees prime odd _ div
+  rw [(minpoly.monic hi).natDegree_map] at h
+  rw [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ hi,(minpoly.monic hi).natDegree_map]
+  exact h
+
+end MandelPrime
+
+namespace MandelGaussianDegree
+open Polynomial
+open scoped Polynomial
+private abbrev F := ZMod 2
+private abbrev red := Int.castRingHom F
+private theorem irred_root {E : Type} [Field E] [CharZero E] (x : E) (f : ℤ[X]) :
+    f≠0 → aeval x f=0 → ∃ g : ℤ[X], Irreducible g ∧ g ∣ f ∧ aeval x g=0 := by
+  induction f using WfDvdMonoid.induction_on_irreducible with
+  | zero => simp
+  | unit u hu =>
+    intro _ bad
+    exact False.elim ((hu.map (aeval x)).ne_zero bad)
+  | mul a i ha hi ih =>
+    intro _ h
+    rw [map_mul,mul_eq_zero] at h
+    rcases h with h|h
+    · exact ⟨_,hi,dvd_mul_right _ _,h⟩
+    · obtain ⟨g,hg,div,zero⟩ := ih ha h
+      exact ⟨g,hg,div.trans (dvd_mul_left _ _),zero⟩
+
+private theorem min_degree {E : Type} [Field E] [CharZero E] (x : E) {g : ℤ[X]}
+    (irr : Irreducible g) (h : aeval x g=0) : (minpoly ℚ x).natDegree=g.natDegree := by
+  have nz : g.natDegree≠0 := by
+    intro z
+    have v := eq_C_of_natDegree_eq_zero z
+    have c : g.coeff 0=0 := by
+      rw [v,aeval_C] at h
+      change ((g.coeff 0 : ℤ):E)=0 at h
+      exact_mod_cast h
+    exact irr.ne_zero (by rw [v,c,C_0])
+  let G := g.map (algebraMap ℤ ℚ)
+  have irr' : Irreducible G := (IsPrimitive.Int.irreducible_iff_irreducible_map_cast (irr.isPrimitive nz)).mp irr
+  have ev : aeval x G=0 := by
+    dsimp only [G];rw [aeval_map_algebraMap];exact h
+  have hx : IsIntegral ℚ x := (show IsAlgebraic ℚ x from ⟨G,irr'.ne_zero,ev⟩).isIntegral
+  have div := minpoly.dvd ℚ x ev
+  have eq := (minpoly.irreducible hx).associated_of_dvd irr' div
+  have d := le_antisymm (natDegree_le_of_dvd div irr'.ne_zero)
+    (natDegree_le_of_dvd eq.symm.dvd (minpoly.ne_zero hx))
+  rw [d]
+  exact natDegree_map_eq_of_injective (algebraMap ℤ ℚ).injective_int _
+
+private theorem descend {E : Type} [Field E] [CharZero E] (x : E) (f : ℤ[X])
+    (h : aeval x f=0) (nz : f.map red≠0) (deg : (f.map red).natDegree=f.natDegree) :
+    ∃ g : F[X], g≠0 ∧ g ∣ f.map red ∧ (minpoly ℚ x).natDegree=g.natDegree := by
+  obtain ⟨u,irr,⟨v,eq⟩,root⟩ := irred_root x f (fun z => nz (by simp [z])) h
+  rw [eq,Polynomial.map_mul] at nz ⊢
+  have a := mul_ne_zero_iff.mp nz
+  have hv : v≠0 := fun z => a.2 (by simp [z])
+  rw [eq,Polynomial.map_mul,natDegree_mul a.1 a.2,natDegree_mul irr.ne_zero hv] at deg
+  refine ⟨_,a.1,dvd_mul_right _ _,?_⟩
+  rw [min_degree x irr root]
+  have := u.natDegree_map_le (f := red)
+  have := v.natDegree_map_le (f := red)
+  omega
+
+private theorem shift_square {m : ℕ} (prime : m.Prime) (odd : Odd m) (a : F) {g : F[X]} (nz : g≠0)
+    (dvd : g ∣ ((MandelPrime.p m).comp (X+C a))^2) :
+    ∃ j k : ℕ, j≤2 ∧ g.natDegree=j+m*k := by
+  let T : F[X] := X+C a
+  have two : (2:F[X])=0 := CharP.cast_eq_zero _ 2
+  have inv : T.comp T=X := by
+    simp only [T,add_comp,X_comp,C_comp,add_assoc,←two_mul,two,zero_mul,C_0,add_zero]
+  have dec (u : F[X]) : (u.comp T).natDegree=u.natDegree := by simp [T,natDegree_comp]
+  obtain ⟨v,eq⟩ := dvd
+  have e := congrArg (fun f : F[X] => f.comp T) eq
+  change (((MandelPrime.p m).comp T)^2).comp T=(g*v).comp T at e
+  rw [pow_comp,comp_assoc,inv,comp_X,mul_comp] at e
+  have n : g.comp T≠0 := fun ht => nz (by
+    have h := congrArg (fun f : F[X] => f.comp T) ht
+    simpa only [comp_assoc,inv,comp_X,zero_comp] using h)
+  simpa only [dec] using MandelPrime.degree_square prime odd n (Dvd.intro (v.comp T) e.symm)
+
+private noncomputable def pair (A B : ℤ[X]) (d : ℤ) : ℕ → ℤ[X] × ℤ[X]
+  | 0 => (A,B)
+  | n+1 =>
+    let (r,s) := pair A B d n
+    let h := C (d^(2^(n+1)-1))
+    (r^2-s^2+h*A, 2*r*s+h*B)
+
+private theorem sizes (A B : ℤ[X]) (d : ℤ) (ha : A.natDegree≤1) (hb : B.natDegree≤1) (n : ℕ) :
+    (pair A B d n).1.natDegree ≤ 2^n ∧ (pair A B d n).2.natDegree ≤ 2^n := by
+  induction n with
+  | zero => simpa [pair] using And.intro ha hb
+  | succ n ih =>
+    let r := (pair A B d n).1
+    let s := (pair A B d n).2
+    let h := C (d^(2^(n+1)-1))
+    change (r^2-s^2+h*A).natDegree ≤ _ ∧ (2*r*s+h*B).natDegree ≤ _
+    have l : r.natDegree≤2^n := ih.1
+    have k : s.natDegree≤2^n := ih.2
+    have ha' : (h*A).natDegree≤1 := (natDegree_mul_le).trans (by simpa [h] using ha)
+    have hb' : (h*B).natDegree≤1 := (natDegree_mul_le).trans (by simpa [h] using hb)
+    have pos : 0<2^n := by positivity
+    rw [pow_succ 2 n]
+    constructor <;> apply natDegree_add_le_of_degree_le
+    · apply (natDegree_sub_le (r^2) (s^2)).trans
+      simp only [natDegree_pow];omega
+    · omega
+    · apply natDegree_mul_le.trans
+      have u : ((2:ℤ[X])*r).natDegree≤r.natDegree := by
+        apply natDegree_mul_le.trans
+        simp
+      omega
+    · omega
+
+private theorem parity (A B : ℤ[X]) (d : ℤ) (hd : red d=1) (a : F)
+    (line : A.map red+B.map red=X+C a) (n : ℕ) :
+    (pair A B d n).1.map red+(pair A B d n).2.map red =
+      (MandelPrime.p (n+1)).comp (X+C a) := by
+  induction n with
+  | zero =>
+    have h := MandelPrime.p_zero
+    simpa [pair,MandelPrime.pstep,h] using line
+  | succ n ih =>
+    let r := (pair A B d n).1
+    let s := (pair A B d n).2
+    let h := C (d^(2^(n+1)-1))
+    change (r^2-s^2+h*A).map red+(2*r*s+h*B).map red=_
+    have h1 : h.map red=1 := by unfold h;rw [Polynomial.map_C,map_pow,hd,one_pow,C_1]
+    have two : (2:F[X])=0 := CharP.cast_eq_zero _ 2
+    change r.map red+s.map red=_ at ih
+    rw [MandelPrime.pstep (n+1),add_comp,pow_comp,X_comp,←ih,←line]
+    simp only [Polynomial.map_add,Polynomial.map_sub,Polynomial.map_pow,Polynomial.map_mul,
+      Polynomial.map_ofNat,h1,two,one_mul,zero_mul,zero_add]
+    linear_combination -(s.map red)^2*two-r.map red*s.map red*two
+
+private noncomputable def circle (A B : ℤ[X]) (d : ℤ) (n : ℕ) : ℤ[X] :=
+  (pair A B d n).1^2+(pair A B d n).2^2-C (4*(d^(2^n))^2)
+
+private theorem circle_mod (A B : ℤ[X]) (d : ℤ) (hd : red d=1) (a : F)
+    (line : A.map red+B.map red=X+C a) (n : ℕ) :
+    (circle A B d n).map red=((MandelPrime.p (n+1)).comp (X+C a))^2 := by
+  rw [←parity A B d hd a line n]
+  have four : red 4=0 := by change ((4:ℤ):ZMod 2)=0;decide
+  have two : (2:F[X])=0 := CharP.cast_eq_zero _ 2
+  unfold circle
+  rw [Polynomial.map_sub,Polynomial.map_C,map_mul,four,zero_mul,C_0,sub_zero]
+  simp only [Polynomial.map_sub,Polynomial.map_add,Polynomial.map_pow,Polynomial.map_C,
+    map_mul,four,zero_mul,C_0,sub_zero]
+  linear_combination -((pair A B d n).1.map red)*((pair A B d n).2.map red)*two
+
+private theorem trace_degree (n : ℕ) : (MandelPrime.p (n+1)).IsMonicOfDegree (2^n) := by
+  induction n with
+  | zero =>
+    have h := MandelPrime.p_zero
+    simpa [MandelPrime.pstep,h] using (isMonicOfDegree_X F)
+  | succ n ih =>
+    rw [MandelPrime.pstep (n+1),pow_succ 2 n]
+    apply (ih.pow 2).add_right
+    rw [natDegree_X]
+    have h : 0<2^n := by positivity
+    omega
+
+private theorem degree_at_circle (A B : ℤ[X]) (d : ℤ) (hd : red d=1) (a : F)
+    (line : A.map red+B.map red=X+C a) (hA : A.natDegree≤1) (hB : B.natDegree≤1)
+    (n : ℕ) (prime : (n+1).Prime) (odd : Odd (n+1)) (x : ℝ) (h : aeval x (circle A B d n)=0) :
+    ∃ j k : ℕ, j≤2 ∧ (minpoly ℚ x).natDegree=j+(n+1)*k := by
+  have cm := circle_mod A B d hd a line n
+  have t := trace_degree n
+  have deg : ((circle A B d n).map red).natDegree=2*2^n := by
+    rw [cm,natDegree_pow,natDegree_comp,natDegree_X_add_C,t.natDegree_eq,mul_one]
+  have nz : (circle A B d n).map red≠0 := by
+    intro z
+    rw [z,natDegree_zero] at deg
+    have pos : 0<2^n := by positivity
+    omega
+  have keep : ((circle A B d n).map red).natDegree=(circle A B d n).natDegree := by
+    apply le_antisymm (natDegree_map_le ..)
+    rw [deg]
+    have ⟨l,r⟩ := sizes A B d hA hB n
+    unfold circle
+    apply (natDegree_sub_le ..).trans
+    apply max_le
+    · apply natDegree_add_le_of_degree_le <;> rw [natDegree_pow] <;> omega
+    · rw [natDegree_C]
+      exact Nat.zero_le _
+  obtain ⟨g,gn,div,eq⟩ := descend x _ h nz keep
+  rw [cm] at div
+  simpa only [eq] using shift_square prime odd a gn div
+
+private noncomputable def orbit (c : ℂ) (n : ℕ) := (fun z : ℂ => z^2+c)^[n] 0
+
+private theorem evaluate_pair (A B : ℤ[X]) (d : ℤ) (t : ℝ) (c : ℂ)
+    (lin : (aeval t A:ℂ)+(aeval t B:ℂ)*Complex.I=(d:ℂ)*c) (n : ℕ) :
+    (aeval t (pair A B d n).1:ℂ)+(aeval t (pair A B d n).2:ℂ)*Complex.I =
+      (d:ℂ)^(2^n)*orbit c (n+1) := by
+  induction n with
+  | zero => simpa [pair,orbit] using lin
+  | succ n ih =>
+    let r := (pair A B d n).1
+    let s := (pair A B d n).2
+    let u := (aeval t r:ℂ)
+    let v := (aeval t s:ℂ)
+    let h := (d:ℂ)^(2^(n+1)-1)
+    have sq : (u^2-v^2)+(2*u*v)*Complex.I = (u+v*Complex.I)^2 := by
+      linear_combination -v^2*Complex.I_sq
+    change u+v*Complex.I=(d:ℂ)^(2^n)*orbit c (n+1) at ih
+    have gain : h*(d:ℂ)=(d:ℂ)^(2^(n+1)) := by
+      dsimp [h];rw [←pow_succ]
+      congr 1
+      have z : 0<2^(n+1) := by positivity
+      omega
+    have next : orbit c (n+1+1)=(orbit c (n+1))^2+c := Function.iterate_succ_apply' _ _ _
+    change (aeval t (r^2-s^2+C (d^(2^(n+1)-1))*A):ℂ)+
+      (aeval t (2*r*s+C (d^(2^(n+1)-1))*B):ℂ)*Complex.I=_
+    simp only [map_add,map_sub,map_pow,map_mul,map_ofNat,aeval_C,eq_intCast]
+    push_cast
+    simp only [map_intCast,Complex.ofReal_intCast]
+    change u^2-v^2+h*(aeval t A:ℂ)+(2*u*v+h*(aeval t B:ℂ))*Complex.I=_
+    calc _ = ((u^2-v^2)+(2*u*v)*Complex.I)+h*((aeval t A:ℂ)+(aeval t B:ℂ)*Complex.I) := by ring
+         _ = _ := by
+           rw [sq,ih,lin,←mul_assoc h,gain,next,pow_succ 2 n,pow_mul];ring
+
+private theorem circle_root (A B : ℤ[X]) (d : ℤ) (t : ℝ) (c : ℂ)
+    (lin : (aeval t A:ℂ)+(aeval t B:ℂ)*Complex.I=(d:ℂ)*c) (n : ℕ)
+    (hit : ‖orbit c (n+1)‖=2) : aeval t (circle A B d n)=0 := by
+  let u := aeval t (pair A B d n).1
+  let v := aeval t (pair A B d n).2
+  have h := congrArg Complex.normSq (evaluate_pair A B d t c lin n)
+  change Complex.normSq ((u:ℂ)+(v:ℂ)*Complex.I)=Complex.normSq ((d:ℂ)^(2^n)*orbit c (n+1)) at h
+  have ho : Complex.normSq (orbit c (n+1))=4 := by rw [←Complex.sq_norm,hit];norm_num
+  rw [map_mul,map_pow,ho] at h
+  have hd : Complex.normSq (d:ℂ)=(d:ℝ)^2 := by simp [Complex.normSq_apply,pow_two]
+  rw [hd] at h
+  simp [Complex.normSq_apply] at h
+  unfold circle
+  rw [map_sub,aeval_C]
+  simp only [map_add,map_pow,eq_intCast,Int.cast_mul,Int.cast_ofNat,Int.cast_pow]
+  push_cast
+  change u^2+v^2-4*((d:ℝ)^(2^n))^2=0
+  rw [←pow_mul, Nat.mul_comm (2^n),pow_mul]
+  nlinarith only [h]
+
+/-- Exact degree congruences for every escape-circle root on every Gaussian
+rational line with odd common denominator and odd sum of direction numerators. -/
+theorem gaussian_circle_degree (a b u v d : ℤ) (hd : Odd d) (hu : Odd (u+v))
+    (z w : ℂ) (origin : (d:ℂ)*z=(a:ℂ)+(b:ℂ)*Complex.I)
+    (direction : (d:ℂ)*w=(u:ℂ)+(v:ℂ)*Complex.I) (t : ℝ) (m : ℕ)
+    (prime : m.Prime) (odd : Odd m) (hit : ‖(fun x : ℂ => x^2+(z+(t:ℂ)*w))^[m] 0‖=2) :
+    ∃ j k : ℕ, j≤2 ∧ (minpoly ℚ t).natDegree=j+m*k := by
+  obtain ⟨n,rfl⟩ := Nat.exists_eq_succ_of_ne_zero prime.ne_zero
+  let A := C a + C u * X
+  let B := C b + C v * X
+  let o := red (a+b)
+  have one (k : ℤ) (hk : Odd k) : red k=1 := by
+    obtain ⟨l,hl⟩ := hk
+    rw [hl,map_add,map_mul,map_one,map_ofNat]
+    have two : (2:F)=0 := CharP.cast_eq_zero _ 2
+    rw [two,zero_mul,zero_add]
+  apply degree_at_circle A B d (one d hd) o _ _ _ n prime odd t
+  · apply circle_root A B d t (z+(t:ℂ)*w) _ n hit
+    dsimp only [A,B]
+    simp only [map_add,map_mul,aeval_X,aeval_C,eq_intCast]
+    push_cast
+    simp only [map_intCast,Complex.ofReal_intCast]
+    linear_combination -origin-(t:ℂ)*direction
+  · dsimp only [A,B,o]
+    simp only [Polynomial.map_add,Polynomial.map_mul,Polynomial.map_C,Polynomial.map_X,map_add]
+    have h := congrArg (C : F →+* F[X]) (one (u+v) hu)
+    simp only [map_add,map_one] at h
+    linear_combination X*h
+  · apply natDegree_add_le_of_degree_le (by simp)
+    apply natDegree_mul_le.trans
+    simp
+  · apply natDegree_add_le_of_degree_le (by simp)
+    apply natDegree_mul_le.trans
+    simp
+
+end MandelGaussianDegree
+
 namespace OMA.R_mo_124216_R1
 open OMA.S_mo_124216
 private def orbit (c : ℝ) : ℕ → ℝ
@@ -1251,6 +1691,32 @@ theorem coordinate_degree_test {a u : ℂ} (aa : IsAlgebraic ℚ a) (au : IsAlge
     have out := outer_tip_faces_left hm nu 0 (by rwa [←eqB])
     exact alt.elim (fun h => h.not_ge out) (fun h => h ((tip_incidence_iff a u nu).1 ⟨_,tip⟩))
 
+/-- On every nonstabilizing line in this parity class, the degree of the
+outer root at an odd prime depth eventually dominates that depth. -/
+theorem prime_depth_growth {a u : ℂ} (aa : IsAlgebraic ℚ a) (au : IsAlgebraic ℚ u)
+    (nu : u≠0) (hm : a∈mandelbrot) (large : 0<u.re ∨ (a.re+2)*u.im ≠ a.im*u.re) :
+    let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+(a+(t:ℂ)*u))^[n+1] 0‖=2}
+    (∀ A C U V D : ℤ, Odd D → Odd (U+V) →
+    (D:ℂ)*a=(A:ℂ)+(C:ℂ)*Complex.I → (D:ℂ)*u=(U:ℂ)+(V:ℂ)*Complex.I →
+    ∀ᶠ n : ℕ in Filter.atTop, (n+1).Prime → Odd (n+1) →
+      n+1 ≤ (minpoly ℚ (B n)).natDegree) := by
+  intro B A C U V D hd hu hor hdir
+  have growth := (coordinate_degree_test aa au nu hm).2 large
+  have low : ∀ᶠ n : ℕ in Filter.atTop, 3 ≤ (minpoly ℚ (B n)).natDegree :=
+    (Filter.tendsto_atTop.mp growth) 3
+  filter_upwards [low] with n h
+  intro prime odd
+  have hit : ‖(fun z : ℂ => z^2+(a+(B n:ℂ)*u))^[n+1] 0‖=2 := by
+    have eqB : B n=sSup (MandelEscape.slice a u n) :=
+      (MandelEscape.greatest_root hm nu n).csSup_eq
+    rw [eqB]
+    exact (MandelEscape.greatest_root hm nu n).1
+  obtain ⟨j,k,hj,eq⟩ := MandelGaussianDegree.gaussian_circle_degree A C U V D hd hu
+    a u hor hdir (B n) (n+1) prime odd hit
+  cases k with
+  | zero => simp only [Nat.mul_zero,Nat.add_zero] at eq; omega
+  | succ k => rw [Nat.mul_succ] at eq; omega
+
 private theorem reduce_ray {a u : ℂ} (aa : IsAlgebraic ℚ a) (au : IsAlgebraic ℚ u)
     (nu : u≠0) (hm : a∈mandelbrot) (solve : let param (t : ℝ) := a+(t:ℂ)*u
   let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+param t)^[n+1] 0‖=2}
@@ -1260,6 +1726,10 @@ private theorem reduce_ray {a u : ℂ} (aa : IsAlgebraic ℚ a) (au : IsAlgebrai
   StrictAnti B → (∀ n : ℕ, IsAlgebraic ℚ (B n) ∧ t<B n) →
   (∃ m : ℤ, m≠0 ∧ ∀ n : ℕ, IsIntegral ℤ ((m:ℂ)*(B n:ℂ))) →
   Filter.Tendsto (fun n => (minpoly ℚ (B n)).natDegree) Filter.atTop Filter.atTop →
+  (∀ A C U V D : ℤ, Odd D → Odd (U+V) →
+    (D:ℂ)*a=(A:ℂ)+(C:ℂ)*Complex.I → (D:ℂ)*u=(U:ℂ)+(V:ℂ)*Complex.I →
+    ∀ᶠ n : ℕ in Filter.atTop, (n+1).Prime → Odd (n+1) →
+      n+1 ≤ (minpoly ℚ (B n)).natDegree) →
   LinearIndependent ↥(algebraicClosure ℚ ℂ) (fun n : ℕ =>
     if n=0 then (1:ℂ) else ((‖(fun z : ℂ => z^2+c)^[n] 0‖^2 : ℝ):ℂ)) →
   (∀ n : ℕ, 0<n → ∀ z : ℂ, (fun x : ℂ => x^2+c)^[n] z=z →
@@ -1306,6 +1776,7 @@ private theorem reduce_ray {a u : ℂ} (aa : IsAlgebraic ℚ a) (au : IsAlgebrai
     refine ⟨allAlg n,lt_of_le_of_ne (ciInf_le low n) (fun eq => ht (eq.symm ▸ allAlg n))⟩
   · exact den
   · exact deg
+  · exact prime_depth_growth aa au nu hm ((coordinate_degree_test aa au nu hm).1 deg)
   · convert indep using 2
     rename_i n
     cases n <;> simp only [Nat.succ_ne_zero,if_false,if_true,MandelRadius.radiusValue,MandelRadius.point] <;> rfl
@@ -1329,6 +1800,10 @@ def H1 : Prop := ∀ a : ℂ, IsAlgebraic ℚ a → a ∈ mandelbrot → 0 < a.i
   StrictAnti B → (∀ n : ℕ, IsAlgebraic ℚ (B n) ∧ t<B n) →
   (∃ m : ℤ, m≠0 ∧ ∀ n : ℕ, IsIntegral ℤ ((m:ℂ)*(B n:ℂ))) →
   Filter.Tendsto (fun n => (minpoly ℚ (B n)).natDegree) Filter.atTop Filter.atTop →
+  (∀ A C U V D : ℤ, Odd D → Odd (U+V) →
+    (D:ℂ)*a=(A:ℂ)+(C:ℂ)*Complex.I → (D:ℂ)*u=(U:ℂ)+(V:ℂ)*Complex.I →
+    ∀ᶠ n : ℕ in Filter.atTop, (n+1).Prime → Odd (n+1) →
+      n+1 ≤ (minpoly ℚ (B n)).natDegree) →
   LinearIndependent ↥(algebraicClosure ℚ ℂ) (fun n : ℕ =>
     if n=0 then (1:ℂ) else ((‖(fun z : ℂ => z^2+c)^[n] 0‖^2 : ℝ):ℂ)) →
   (∀ n : ℕ, 0<n → ∀ z : ℂ, (fun x : ℂ => x^2+c)^[n] z=z →
@@ -1345,6 +1820,10 @@ def H2 : Prop := ∀ a u : ℂ, IsAlgebraic ℚ a → IsAlgebraic ℚ u → a �
   StrictAnti B → (∀ n : ℕ, IsAlgebraic ℚ (B n) ∧ t<B n) →
   (∃ m : ℤ, m≠0 ∧ ∀ n : ℕ, IsIntegral ℤ ((m:ℂ)*(B n:ℂ))) →
   Filter.Tendsto (fun n => (minpoly ℚ (B n)).natDegree) Filter.atTop Filter.atTop →
+  (∀ A C U V D : ℤ, Odd D → Odd (U+V) →
+    (D:ℂ)*a=(A:ℂ)+(C:ℂ)*Complex.I → (D:ℂ)*u=(U:ℂ)+(V:ℂ)*Complex.I →
+    ∀ᶠ n : ℕ in Filter.atTop, (n+1).Prime → Odd (n+1) →
+      n+1 ≤ (minpoly ℚ (B n)).natDegree) →
   LinearIndependent ↥(algebraicClosure ℚ ℂ) (fun n : ℕ =>
     if n=0 then (1:ℂ) else ((‖(fun z : ℂ => z^2+c)^[n] 0‖^2 : ℝ):ℂ)) →
   (∀ n : ℕ, 0<n → ∀ z : ℂ, (fun x : ℂ => x^2+c)^[n] z=z →
