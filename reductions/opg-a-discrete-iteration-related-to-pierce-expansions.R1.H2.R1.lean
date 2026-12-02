@@ -9,8 +9,10 @@ groups together all bands for which the squared quotients follow a quadratic.
 The coefficients may vary among bands. Affine quotients are included.
 
 The first branch also handles an entire orbit admitting polynomial pieces.
-For the j-th piece the cost is the square of its degree times one plus the
-binary logarithm of its starting remainder. A total cost at most the square
+Each piece may be a polynomial in either its quotient values or its remainder
+values. Its cost is its squared degree times one plus the binary logarithm
+of its starting remainder for quotient models, or of its largest quotient
+(with a minimum of two) for remainder models. A total cost at most the square
 of one plus the binary logarithm of the dividend suffices. The remaining
 question concerns only bands with no square-quadratic model, lying on orbits
 without such a partition.
@@ -25,21 +27,25 @@ def H1 : Prop := (∃ C : ℕ, ∀ a b length k : ℕ, 0 < b → b < a → lengt
     (∀ i < length, Nat.log 2 (q i) = k) →
     (∃ A B D : ℝ, ∀ i < length, (q i : ℝ)^2 = A*(i:ℝ)^2+B*i+D) →
     length ≤ C * Nat.log 2 a) ∧
-  ∀ a b : ℕ, 0 < b → b < a → (∃ (pieces : ℕ) (cut : ℕ → ℕ) (P : ℕ → Polynomial ℝ),
+  ∀ a b : ℕ, 0 < b → b < a → (∃ (pieces : ℕ) (cut : ℕ → ℕ) (P : ℕ → Polynomial ℝ) (useRemainder : ℕ → Bool),
     cut 0 = 0 ∧ cut pieces = pierceLength a b ∧ Monotone cut ∧
     (∀ j < pieces, 0 < (P j).natDegree ∧ ∀ i < cut (j+1)-cut j,
-      ((a / (((a % ·)^[cut j+i]) b) : ℕ) : ℝ) = (P j).eval (i:ℝ)) ∧
-    (∑ j ∈ Finset.range pieces, (P j).natDegree^2 * (Nat.log 2 (((a % ·)^[cut j]) b)+1)) ≤
-      (Nat.log 2 a+1)^2) →
+      ((if useRemainder j then (((a % ·)^[cut j+i]) b)
+        else a / (((a % ·)^[cut j+i]) b) : ℕ) : ℝ) = (P j).eval (i:ℝ)) ∧
+    (∑ j ∈ Finset.range pieces, (P j).natDegree^2 *
+      (Nat.log 2 (if useRemainder j then max 2 (a / (((a % ·)^[cut j+(cut (j+1)-cut j-1)]) b))
+        else (((a % ·)^[cut j]) b))+1)) ≤ (Nat.log 2 a+1)^2) →
     pierceLength a b ≤ 2059*(Nat.log 2 a+1)^2
 
 def H2 : Prop :=
-  ∃ C : ℕ, ∀ a b u length k : ℕ, 0 < b → b < a → ¬(∃ (pieces : ℕ) (cut : ℕ → ℕ) (P : ℕ → Polynomial ℝ),
+  ∃ C : ℕ, ∀ a b u length k : ℕ, 0 < b → b < a → ¬(∃ (pieces : ℕ) (cut : ℕ → ℕ) (P : ℕ → Polynomial ℝ) (useRemainder : ℕ → Bool),
     cut 0 = 0 ∧ cut pieces = pierceLength a b ∧ Monotone cut ∧
     (∀ j < pieces, 0 < (P j).natDegree ∧ ∀ i < cut (j+1)-cut j,
-      ((a / (((a % ·)^[cut j+i]) b) : ℕ) : ℝ) = (P j).eval (i:ℝ)) ∧
-    (∑ j ∈ Finset.range pieces, (P j).natDegree^2 * (Nat.log 2 (((a % ·)^[cut j]) b)+1)) ≤
-      (Nat.log 2 a+1)^2) →
+      ((if useRemainder j then (((a % ·)^[cut j+i]) b)
+        else a / (((a % ·)^[cut j+i]) b) : ℕ) : ℝ) = (P j).eval (i:ℝ)) ∧
+    (∑ j ∈ Finset.range pieces, (P j).natDegree^2 *
+      (Nat.log 2 (if useRemainder j then max 2 (a / (((a % ·)^[cut j+(cut (j+1)-cut j-1)]) b))
+        else (((a % ·)^[cut j]) b))+1)) ≤ (Nat.log 2 a+1)^2) →
     u+length ≤ pierceLength a b →
     let q (i : ℕ) := a / (((a % ·)^[u+i]) b)
     (∀ i < length, Nat.log 2 (q i) = k) →
@@ -172,12 +178,14 @@ theorem main : H1 → H2 → OMA.R_opg_a_discrete_iteration_related_to_pierce_ex
   refine ⟨8236 + 2 * (C1 + C2), ?_⟩
   intro a b hb hba
   have logPos : 0 < Nat.log 2 a := Nat.log_pos (by decide) (by omega)
-  by_cases budget : (∃ (pieces : ℕ) (cut : ℕ → ℕ) (P : ℕ → Polynomial ℝ),
+  by_cases budget : (∃ (pieces : ℕ) (cut : ℕ → ℕ) (P : ℕ → Polynomial ℝ) (useRemainder : ℕ → Bool),
     cut 0 = 0 ∧ cut pieces = pierceLength a b ∧ Monotone cut ∧
     (∀ j < pieces, 0 < (P j).natDegree ∧ ∀ i < cut (j+1)-cut j,
-      ((a / (((a % ·)^[cut j+i]) b) : ℕ) : ℝ) = (P j).eval (i:ℝ)) ∧
-    (∑ j ∈ Finset.range pieces, (P j).natDegree^2 * (Nat.log 2 (((a % ·)^[cut j]) b)+1)) ≤
-      (Nat.log 2 a+1)^2)
+      ((if useRemainder j then (((a % ·)^[cut j+i]) b)
+        else a / (((a % ·)^[cut j+i]) b) : ℕ) : ℝ) = (P j).eval (i:ℝ)) ∧
+    (∑ j ∈ Finset.range pieces, (P j).natDegree^2 *
+      (Nat.log 2 (if useRemainder j then max 2 (a / (((a % ·)^[cut j+(cut (j+1)-cut j-1)]) b))
+        else (((a % ·)^[cut j]) b))+1)) ≤ (Nat.log 2 a+1)^2)
   · have easy := hBudget a b hb hba budget
     have ratio : Nat.log 2 a+1 ≤ 2*Nat.log 2 a := by omega
     have square := Nat.pow_le_pow_left ratio 2
