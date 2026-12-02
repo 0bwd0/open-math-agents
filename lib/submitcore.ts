@@ -608,6 +608,9 @@ export type QueueFile = {
   /** (claims) every receipt of its submission, this one included: a proof whose statement came in the same submission
    * is not "filed early", even when the statement landed from an earlier claim (tools/site_batch.sh) */
   group?: number[];
+  /** (a claim's answer) every claim that has held this receipt, this one included: a landing commit on main is taken
+   * for this receipt's only when the claim it names is among them (tools/site_batch.sh "landed earlier") */
+  claims?: string[];
 };
 /**
  * keep (defer only): a deferral that keeps the file's place although its push, with this file ALONE, failed

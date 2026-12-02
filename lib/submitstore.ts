@@ -82,6 +82,13 @@ export const SCHEMA = [
   `INSERT OR IGNORE INTO sub_taken (sha256, path, seq, handle) SELECT r.sha256, r.path, MIN(r.seq), r.handle FROM sub_receipts r
      JOIN sub_queue q ON q.seq = r.seq WHERE q.state IN ('queued', 'claimed', 'landed') AND NOT EXISTS (SELECT 1 FROM sub_taken)
      GROUP BY r.sha256, r.path`,
+  // Every claim that ever held a receipt (sub_queue.claim keeps the current one only): the batch job believes a landing
+  // commit on main for a receipt ("landed earlier", tools/site_batch.sh) only when the claim it names held that receipt,
+  // so a commit that merely looks like a landing cannot mark a receipt landed or credit it.
+  `CREATE TABLE IF NOT EXISTS sub_claim_files (claim TEXT NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (seq, claim)) WITHOUT ROWID`,
+  // the claims held before this table (a no-op once any is recorded)
+  `INSERT OR IGNORE INTO sub_claim_files (claim, seq) SELECT claim, seq FROM sub_queue WHERE claim IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM sub_claim_files)`,
 ];
 /** A job's checks fail this many times (faults), and the file is rejected rather than claimed again forever. */
 export const MAX_ATTEMPTS = 5;
@@ -153,11 +160,12 @@ export const toReceipt = (r: ReceiptRow): Receipt => ({
   submission: r.submission, sigDigest: r.sig_digest, prevHash: r.prev_hash, entryHash: r.entry_hash,
 });
 
-type QueueRow = ReceiptRow & { agent: string; model: string; content: string; state?: string; landed_sha?: string | null; refused?: number | null };
+type QueueRow = ReceiptRow & { agent: string; model: string; content: string; state?: string; landed_sha?: string | null; refused?: number | null; claims?: string | null };
 const toQueueFile = (r: QueueRow): QueueFile => ({
   seq: Number(r.seq), path: r.path, gitBlob: r.git_blob, sha256: r.sha256, content: r.content, handle: r.handle,
   receivedAt: r.received_at, submission: r.submission, agent: r.agent, model: r.model, entryHash: r.entry_hash,
   ...(Number(r.refused ?? 0) > 0 ? { refused: Number(r.refused) } : {}),
+  ...(r.claims !== undefined ? { claims: String(r.claims ?? "").split(" ").filter(Boolean).sort() } : {}),
 });
 // (refused: the keeps of the file's push in the current run of them, counted or by time, sub_keeps; the batch job pushes
 // such files last, each alone)
@@ -396,10 +404,20 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
   async claim(n: number, maxBytes: number, claim: string, leaseSeconds: number, now: Date, receivedBefore: string): Promise<QueueFile[]> {
     await this.init();
     const nowIso = now.toISOString(), until = new Date(now.getTime() + leaseSeconds * 1000).toISOString();
-    const held = () => this.db.prepare(`${QUEUE_SELECT} WHERE q.claim = ? AND q.state = 'claimed' ORDER BY q.seq`).bind(claim).all<QueueRow>();
+    // (with every claim that has held each file, this one included: tools/site_batch.sh "landed earlier")
+    const held = () => this.db.prepare(
+      `SELECT r.*, s.agent, s.model, b.content, q.state, q.landed_sha, k.kept AS refused,
+         (SELECT GROUP_CONCAT(cf.claim, ' ') FROM sub_claim_files cf WHERE cf.seq = q.seq) AS claims FROM sub_queue q
+       JOIN sub_receipts r ON r.seq = q.seq JOIN sub_submissions s ON s.id = r.submission JOIN sub_blobs b ON b.sha256 = r.sha256
+       LEFT JOIN sub_keeps k ON k.seq = q.seq
+       WHERE q.claim = ? AND q.state = 'claimed' ORDER BY q.seq`,
+    ).bind(claim).all<QueueRow>();
     // the same claim again (a retried request whose answer was lost, even one still running): what it holds, nothing more
+    // every file this claim holds, in its history (also on a retry: an earlier attempt may have stopped before writing it)
+    const record = () => this.db.prepare("INSERT OR IGNORE INTO sub_claim_files (claim, seq) SELECT claim, seq FROM sub_queue WHERE claim = ? AND state = 'claimed'")
+      .bind(claim).run();
     const fresh = changes(await this.db.prepare("INSERT OR IGNORE INTO sub_claim_ids (claim, at) VALUES (?, ?)").bind(claim, nowIso).run());
-    if (!fresh) return this.withGroups((await held()).results.map(toQueueFile));
+    if (!fresh) { await record(); return this.withGroups((await held()).results.map(toQueueFile)); }
     // Claimable: queued (and not deferred), or claimed under a lease that ran out; received before the cut-off; and no
     // earlier receipt of the same path from another submission still outstanding (receipt order holds across jobs).
     // A submission is claimed whole or not at all: none of its files deferred, held by a live claim, or behind an earlier
@@ -458,6 +476,7 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
       }
       if (!progressed) break;
     }
+    if (got) await record();
     return this.withGroups((await held()).results.map(toQueueFile));
   }
   /** Each file with the receipts of its submission (group): what was sent together, landed in whichever claim. */

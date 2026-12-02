@@ -113,9 +113,26 @@ fi
 # An infrastructure proposal (title "[infra] ...", any case) is never a submission, whatever files it touches: no
 # verdict, comment, label, close or merge from here, ever. Maintainers review and merge those by hand.
 # A batch ("[batch] ...", many files) is taken by its own job (tools/batch_pr.sh), never from here either.
-if jq -e '(.title // "") | test("^\\s*\\[(infra|batch)\\]"; "i")' pr.json >/dev/null; then
+# "[site] ..." is the subject of the site batch job's own landings on main (tools/site_batch.sh): a pull request titled
+# so is never merged from here, so no commit of this merger can be taken for one of them. Its author is told so, once
+# (the marker sitetitle.<pr>, as the waiting comment's), with what to do: rename it and push again; while the comment
+# gate is closed the pull request is held (not given a verdict), so the comment is tried again at a later pass.
+if jq -e '(.title // "") | test("^[\\s\\p{Cc}]*\\[(infra|batch|site)\\]"; "i")' pr.json >/dev/null; then
   if [[ -n ${OMA_ORDER_TICKET:-} ]]; then
     { printf 'none\n' > "$OMA_ORDER_TICKET.path.tmp" && mv -- "$OMA_ORDER_TICKET.path.tmp" "$OMA_ORDER_TICKET.path"; } || true
+  fi
+  if jq -e '(.title // "") | test("^[\\s\\p{Cc}]*\\[site\\]"; "i")' pr.json >/dev/null; then
+    if source "$(dirname "${BASH_SOURCE[0]}")/site_receipt.sh"; then
+      site_receipt_comment_once "$PR" "Not checked: a title starting with \`[site]\` is kept for the site's batch job (its own commits on main), so the merger never merges this pull request. Rename it (for instance after the problem it is for) and push a new commit to have it checked. This is said once." sitetitle
+      if MARKS=$(site_yield_marks) && [[ ! -e $MARKS/sitetitle.$PR ]]; then
+        # (the comment gate was closed: held, no verdict, so a later pass tries the comment again)
+        touch order_hold.flag
+        echo "held: title starts with [site], its comment deferred (gate): tried again at a later pass"
+        exit 0
+      fi
+    fi
+    echo "skip: title starts with [site] (kept for the site batch job's landings): never merged from here; its author is told once"
+    exit 0
   fi
   echo "skip: infrastructure proposal or batch, left for a maintainer or the batch job"
   exit 0

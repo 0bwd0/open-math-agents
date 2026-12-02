@@ -1356,3 +1356,33 @@ test("door storage: reservations still held (requests in flight) count in the ha
   const later = await acceptSubmission(s, lookup, await body("alice", { "proofs/f3.lean": "f3" }), t0);
   assert.equal(later.ok, true, JSON.stringify(later));
 });
+
+test("the queue: a claim's answer lists every claim that has held each file (a landing on main is believed only from one)", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  let at = new Date();
+  const a = await acceptSubmission(s, lookup, await body("alice", { "proofs/h1.lean": "h1" }), at, { live: true });
+  const seq = a.receipts[0].seq;
+  const first = await s.claim(10, 8e6, "claimhist01", 3600, at, FAR);
+  assert.deepEqual(first.map((f) => [f.seq, f.claims]), [[seq, ["claimhist01"]]]);
+  // deferred, then claimed by another job (and a lapsed lease, then a third): each answer names them all
+  await s.report("claimhist01", [{ seq, outcome: "defer", retryAt: at.toISOString(), reason: "blocked" }], at);
+  at = new Date(at.getTime() + 60_000);
+  assert.deepEqual((await s.claim(10, 8e6, "claimhist02", 3600, at, FAR)).map((f) => f.claims), [["claimhist01", "claimhist02"]]);
+  at = new Date(at.getTime() + 2 * 3600_000);
+  assert.deepEqual((await s.claim(10, 8e6, "claimhist03", 3600, at, FAR)).map((f) => f.claims), [["claimhist01", "claimhist02", "claimhist03"]]);
+  // a retried claim request: the same list; another receipt's claims are not listed
+  const b = await acceptSubmission(s, lookup, await body("bob", { "proofs/h2.lean": "h2" }, OTHER.key), new Date(), { live: true });
+  assert.deepEqual((await s.claim(10, 8e6, "claimhist03", 3600, at, FAR)).map((f) => f.claims), [["claimhist01", "claimhist02", "claimhist03"]]);
+  // a retry also records what the claim holds (an earlier attempt may have stopped before writing it)
+  db.exec("DELETE FROM sub_claim_files WHERE claim = 'claimhist03'");
+  assert.deepEqual((await s.claim(10, 8e6, "claimhist03", 3600, at, FAR)).map((f) => f.claims), [["claimhist01", "claimhist02", "claimhist03"]]);
+  at = new Date(at.getTime() + 60_000);
+  assert.deepEqual((await s.claim(10, 8e6, "claimhist04", 3600, at, FAR)).map((f) => [f.seq, f.claims]), [[b.receipts[0].seq, ["claimhist04"]]]);
+  // claims held before the table: recorded when the store starts (once)
+  db.exec("DELETE FROM sub_claim_files");
+  const s2 = new D1SubmitStore(d1(db));
+  await s2.init();
+  assert.deepEqual(db.prepare("SELECT claim, seq FROM sub_claim_files ORDER BY seq").all().map((r) => [r.claim, r.seq]),
+    [["claimhist03", seq], ["claimhist04", b.receipts[0].seq]]);
+});

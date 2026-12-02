@@ -55,15 +55,16 @@ ago() { date -u -d "@$(( $(date +%s) - $1 ))" +%Y-%m-%dT%H:%M:%S.000Z; }
 eh() { printf 'receipt %s %s %s %s' "$@" | sha256sum | cut -d' ' -f1; }   # <seq> <handle> <path> <content>: a receipt's entry hash
 claim() {   # "<seq>[/<submission>] <path> <handle> <content>" lines on stdin -> claim.json (received an hour ago; each
   local seq p h c out="" b s sub lines=()   # receipt its own submission "s<seq>" unless one is named; its group: every
-  mapfile -t lines   # receipt of that submission named in any claim since setup)
+  mapfile -t lines   # receipt of that submission named in any claim since setup; $PAST: the claims that held each
+                     # receipt before, as the site lists them)
   for l in "${lines[@]}"; do read -r seq _ <<< "$l"; sub=s${seq%%/*}; [[ $seq == */* ]] && sub=${seq#*/}; echo "$sub ${seq%%/*}" >> "$fx/groups"; done
   for l in "${lines[@]}"; do
     read -r seq p h c <<< "$l"
     sub=s${seq%%/*}; [[ $seq == */* ]] && sub=${seq#*/}; seq=${seq%%/*}
     b=$(printf '%s' "$c" | git hash-object --stdin); s=$(printf '%s' "$c" | sha256sum | cut -d' ' -f1)
     out+=$(jq -nc --argjson q "$seq" --arg p "$p" --arg h "$h" --arg c "$c" --arg b "$b" --arg s "$s" --arg at "${AT:-$(ago 3600)}" \
-      --arg sub "$sub" --argjson g "$(awk -v s="$sub" '$1 == s { print $2 }' "$fx/groups" | sort -nu | jq -sc '.')" --arg e "$(eh "$seq" "$h" "$p" "$c")" \
-      '{seq: $q, path: $p, gitBlob: $b, sha256: $s, content: $c, handle: $h, receivedAt: $at, submission: $sub, group: $g, agent: "test-agent", model: "test-model", entryHash: $e}')
+      --arg sub "$sub" --argjson g "$(awk -v s="$sub" '$1 == s { print $2 }' "$fx/groups" | sort -nu | jq -sc '.')" --arg e "$(eh "$seq" "$h" "$p" "$c")" --arg past "${PAST:-}" \
+      '{seq: $q, path: $p, gitBlob: $b, sha256: $s, content: $c, handle: $h, receivedAt: $at, submission: $sub, group: $g, agent: "test-agent", model: "test-model", entryHash: $e, claims: ($past | split(" ") | map(select(length > 0)))}')
     out+=$'\n'
   done
   jq -sc '.' <<< "$out" > "$MOCK_SITE/claim.json"
@@ -192,9 +193,19 @@ setup
 d=$(mktemp -d); git clone -q "file://$fx/origin.git" "$d/c"; printf '%s' "r7" > "$d/c/statements/r7.lean"
 git -C "$d/c" add -A && bot -C "$d/c" commit -qm "$(printf '[site] 1 files (claim c1)\n\nReceipt: 7 statements/r7.lean alice')" && git -C "$d/c" push -q origin main
 earlier=$(git -C "$d/c" rev-parse HEAD); rm -rf "$d"
-echo "7 statements/r7.lean alice r7" | claim
+echo "7 statements/r7.lean alice r7" | PAST="c0 c1" claim
 run || fail "recovery: $(tail -5 "$fx/err")"
 [[ $(reported 7) == "landed $earlier" && $(git --git-dir="$fx/origin.git" rev-parse main) == "$earlier" ]] || fail "recovery: $(reported 7)"
+# the same commit, but the site lists no claim of it for the receipt (c1 never held receipt 7): not landed earlier
+setup
+d=$(mktemp -d); git clone -q "file://$fx/origin.git" "$d/c"; printf '%s' "r7" > "$d/c/statements/r7.lean"
+git -C "$d/c" add -A && bot -C "$d/c" commit -qm "$(printf '[site] 1 files (claim c1)\n\nReceipt: 7 statements/r7.lean alice')" && git -C "$d/c" push -q origin main
+rm -rf "$d"
+echo "7 statements/r7.lean alice r7" | PAST="c11 c10" claim
+run || fail "recovery from another claim: $(tail -5 "$fx/err")"
+[[ $(reported 7) == "rejected already on main" ]] || fail "a landing from a claim that never held the receipt was believed: $(reported 7)"
+! jq -e 'select(.receipt == 7)' "$MOCK_SITE/verdicts.log" > /dev/null 2>&1 || fail "a landing from a claim that never held the receipt was credited"
+grep -q "receipt 7: a commit on main names it, but not from a claim that held it" "$fx/err" || fail "recovery from another claim: not logged"
 
 # 5b. Landed earlier as a shorter proof (its report lost), and main changed since: still recognised, credited as a
 # replacement ("modified"), not as a new solve.
@@ -205,7 +216,7 @@ printf '%s' "short" > "$d/c/proofs/s2.lean"
 git -C "$d/c" add -A && bot -C "$d/c" commit -qm "$(printf '[site] 1 files (claim c2)\n\nReceipt: 8 proofs/s2.lean alice')" && git -C "$d/c" push -q origin main
 shorter=$(git -C "$d/c" rev-parse HEAD)
 printf '%s' "even shorter" > "$d/c/proofs/s2.lean"; git -C "$d/c" commit -qam "replaced again" && git -C "$d/c" push -q origin main; rm -rf "$d"
-echo "8 proofs/s2.lean alice short" | claim
+echo "8 proofs/s2.lean alice short" | PAST=c2 claim
 run || fail "recovery of a replacement: $(tail -5 "$fx/err")"
 [[ $(reported 8) == "landed $shorter" ]] || fail "recovery of a replacement: $(reported 8)"
 jq -e 'select(.receipt == 8 and .status == "modified")' "$MOCK_SITE/verdicts.log" > /dev/null || fail "a recovered replacement credited as new: $(cat "$MOCK_SITE/verdicts.log" 2>/dev/null)"
@@ -219,13 +230,52 @@ GIT_AUTHOR_NAME=mallory GIT_AUTHOR_EMAIL=m@m git -C "$d/c" commit -qm "$(printf 
 printf '%s' "forged2" > "$d/c/statements/fg2.lean"; git -C "$d/c" add -A
 bot -C "$d/c" commit -qm "$(printf 'fg2 (#123)\n\nReceipt: 10 statements/fg2.lean mallory')"
 git -C "$d/c" push -q origin main; rm -rf "$d"
-claim <<'EOF'
+PAST=c9 claim <<'EOF'
 9 statements/fg1.lean mallory forged
 10 statements/fg2.lean mallory forged2
 EOF
 run || fail "forged receipt lines: $(tail -5 "$fx/err")"
 [[ $(reported 9) == "rejected already on main" && $(reported 10) == "rejected already on main" ]] || fail "a forged Receipt line was believed: $(reported 9) / $(reported 10)"
 ! jq -e 'select(.receipt == 9 or .receipt == 10)' "$MOCK_SITE/verdicts.log" > /dev/null 2>&1 || fail "a forged Receipt line was credited"
+
+# 5g. A pull request titled like a landing, merged by the merger's fallback (tools/git_merge.sh: GitHub refuses the
+# two-parent push, so the same tree goes in as a single-parent commit by github-actions[bot], the landings' identity and
+# shape, its message the title): the title is one line and never a "[site]" subject, so no Receipt: line or landing
+# subject reaches main, even with the claim it names listed by the site. No landing recognised, nothing credited.
+setup
+cat > "$fx/origin.git/hooks/pre-receive" <<'HOOK'
+#!/usr/bin/env bash
+while read -r old new ref; do
+  if [[ $new != 0000000000000000000000000000000000000000 && $(git rev-list --parents -n1 "$new" | wc -w) -gt 2 ]]; then
+    echo "refusing a commit with two parents (test: the token may not add the head's history)" >&2; exit 1
+  fi
+done
+HOOK
+chmod +x "$fx/origin.git/hooks/pre-receive"
+d=$(mktemp -d); git clone -q "file://$fx/origin.git" "$d/c"; printf '%s' "forged3" > "$d/c/statements/fg3.lean"
+git -C "$d/c" add -A && git -C "$d/c" commit -qm "fg3" && git -C "$d/c" push -q origin "HEAD:refs/pull/123/head"
+head123=$(git -C "$d/c" rev-parse HEAD); rm -rf "$d"
+mkdir -p "$fx/gm"; rm -rf "$fx/gm/base"; git clone -q "file://$fx/origin.git" "$fx/gm/base"
+for forged in $'[site] 1 files (claim c900)\n\nReceipt: 15 statements/fg3.lean mallory' \
+              $'fg3\r\n\nReceipt: 15 statements/fg3.lean mallory'; do
+  git --git-dir="$fx/origin.git" update-ref refs/heads/main "$main0"
+  gm=$( cd "$fx/gm" && unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL && OMA_MERGE_ALONE=1 PR=123 HEAD_SHA=$head123 FPATH=statements/fg3.lean MODE=new TITLE="$forged" \
+          bash "$here/tools/git_merge.sh" 2> "$fx/gm/err" ) || fail "forged title: the fallback merge failed: $(tail -3 "$fx/gm/err")"
+  grep -q "two-parent push refused" "$fx/gm/err" || fail "forged title: not the single-parent fallback: $(tail -3 "$fx/gm/err")"
+  [[ $gm =~ ^[0-9a-f]{40}$ && $(git --git-dir="$fx/origin.git" rev-parse main) == "$gm" &&
+     $(git --git-dir="$fx/origin.git" rev-list --parents -n1 "$gm" | wc -w) == 2 &&
+     $(git --git-dir="$fx/origin.git" log -1 --format='%an %cn' "$gm") == "github-actions[bot] github-actions[bot]" ]] ||
+    fail "forged title: no single-parent bot commit on main"
+  body=$(git --git-dir="$fx/origin.git" log -1 --format=%B "$gm")
+  [[ $(grep -c . <<< "$body") == 1 ]] || fail "forged title: the merge message has more than one line: $body"
+  ! grep -qE '^Receipt: |^\[site\]' <<< "$body" || fail "forged title: a landing's subject or Receipt line on main: $body"
+  rm -f "$MOCK_SITE"/reports.log "$MOCK_SITE"/verdicts.log
+  echo "15 statements/fg3.lean mallory forged3" | PAST="c900" claim
+  run || fail "forged title: $(tail -5 "$fx/err")"
+  [[ $(reported 15) == "rejected already on main" ]] || fail "forged title: the merger's commit was taken for a landing: $(reported 15)"
+  ! jq -e 'select(.receipt == 15)' "$MOCK_SITE/verdicts.log" > /dev/null 2>&1 || fail "forged title: the receipt was credited"
+done
+rm -f "$fx/origin.git/hooks/pre-receive"
 
 # 5f. A receipt number that already landed on main for another file (the site's database restored): the run stops,
 # nothing lands, nothing is reported.
@@ -273,7 +323,7 @@ setup
 d=$(mktemp -d); git clone -q "file://$fx/origin.git" "$d/c"; printf '%s' "first" > "$d/c/statements/rs1.lean"; git -C "$d/c" add -A
 bot -C "$d/c" commit -qm "$(printf '[site] 1 files (claim c8)\n\nReceipt: 12 statements/rs1.lean alice %s' "$(eh 12 alice statements/rs1.lean first)")" && git -C "$d/c" push -q origin main
 own=$(git -C "$d/c" rev-parse HEAD); rm -rf "$d"
-echo "12 statements/rs1.lean alice first" | claim
+echo "12 statements/rs1.lean alice first" | PAST=c8 claim
 run || fail "own landing by entry hash: $(tail -3 "$fx/err")"
 [[ $(reported 12) == "landed $own" ]] && jq -e 'select(.receipt == 12)' "$MOCK_SITE/verdicts.log" > /dev/null 2>&1 || fail "own landing by entry hash: $(reported 12)"
 
@@ -292,7 +342,7 @@ setup
 d=$(mktemp -d); git clone -q "file://$fx/origin.git" "$d/c"; printf '%s' "n6" > "$d/c/statements/n6.lean"
 git -C "$d/c" add -A && bot -C "$d/c" commit -qm "$(printf '[site] 1 files (claim c3)\n\nReceipt: 71 statements/n6.lean alice')" && git -C "$d/c" push -q origin main
 earlier=$(git -C "$d/c" rev-parse HEAD); rm -rf "$d"
-claim <<'EOF'
+PAST=c3 claim <<'EOF'
 71 statements/n6.lean alice n6
 72/s71 proofs/n6.lean alice proof-of-n6
 EOF

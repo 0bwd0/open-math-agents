@@ -190,12 +190,17 @@ site_receipt_check() {
 # (siteyield.<pr> in OMA_SITE_YIELD_MARKS, default the merger's done/, saved with its state) comes first: an
 # interruption after it loses the comment, never doubles it. No marker directory: no comment. The comment gate is
 # shared with the rejections; a closed gate leaves the comment for a later turn.
-site_receipt_comment_once() {
-  local marks="${OMA_SITE_YIELD_MARKS:-${GITHUB_WORKSPACE:+$GITHUB_WORKSPACE/done}}" pr=$1
-  [[ -n $marks && $pr =~ ^[1-9][0-9]*$ ]] || return 0
-  [[ -e $marks/siteyield.$pr ]] && return 0
+site_yield_marks() {  # the merger's marker directory, saved with its state (done/), or nothing
+  local m="${OMA_SITE_YIELD_MARKS:-${GITHUB_WORKSPACE:+$GITHUB_WORKSPACE/done}}"
+  [[ -n $m ]] && printf '%s\n' "$m"
+}
+site_receipt_comment_once() {  # [$3: the marker's name, siteyield by default]
+  local marks pr=$1 mark=${3:-siteyield}
+  marks=$(site_yield_marks) || marks=""
+  [[ -n $marks && $pr =~ ^[1-9][0-9]*$ && $mark =~ ^[a-z]+$ ]] || return 0
+  [[ -e $marks/$mark.$pr ]] && return 0
   comment_gate || { echo "site receipt: waiting comment deferred (gate)"; return 0; }
-  mkdir -p -- "$marks" && touch -- "$marks/siteyield.$pr" || return 0
+  mkdir -p -- "$marks" && touch -- "$marks/$mark.$pr" || return 0
   comment "$2" || echo "site receipt: waiting comment refused"
   return 0
 }

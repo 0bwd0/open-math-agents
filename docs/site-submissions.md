@@ -219,3 +219,14 @@ while the old receipts under those numbers are public and some may be on main: r
 hashes first, and publish that they are void. A landing on main under one of them stays bound to its old entry hash
 (its credit stays with its author), so once the batch job claims a new receipt under such a number, every run stops
 (exit 5) until that receipt is rejected by hand; a number that never landed is not protected at all.
+
+## Landings recognised on main
+
+A claim whose report was lost (or whose lease lapsed after its push) leaves a `[site] N files (claim c...)` commit on
+main with a `Receipt:` line per file. The next claim of those receipts takes them as landed only when the commit has one
+parent, is authored and committed by github-actions[bot], and names a claim the site recorded as having held that
+receipt (`sub_claim_files`, sent with each file of a claim's answer as `claims`). The merger writes as
+github-actions[bot] too, so it never merges a pull request titled `[site] ...` (tools/verdict_one.sh) and puts a pull
+request's title into its commit as one line only (tools/git_merge.sh). Deploy the site before the batch job relies on
+`claims`: a file whose claim answer lists no claims is never taken as landed earlier (it is rejected as already on
+main).

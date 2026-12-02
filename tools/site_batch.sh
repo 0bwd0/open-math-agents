@@ -122,7 +122,7 @@ fi
 CLAIM="c$(date -u +%Y%m%d%H%M%S)$RANDOM$RANDOM"
 ans=$(queue_api "$(jq -nc --arg c "$CLAIM" --argjson n "${SITE_BATCH_MAX:-100}" '{action: "claim", claim: $c, n: $n}')") || die "cannot claim from the site's queue"
 jq -e '.files | length > 0' <<< "$ans" > /dev/null || { log "the site's queue is empty"; exit 0; }
-declare -a SEQ=() ENTRY=() PATHS=() BLOB=() HANDLE=() AT=() AT_ISO=() AGENT=() MODEL=() KIND=() STATUS=() VERDICT=() REASON=() WAIT=() RETRY=() KEEP=() SUBM=() GROUP=() REFUSED=()
+declare -a SEQ=() ENTRY=() PATHS=() BLOB=() HANDLE=() AT=() AT_ISO=() AGENT=() MODEL=() KIND=() STATUS=() VERDICT=() REASON=() WAIT=() RETRY=() KEEP=() SUBM=() GROUP=() REFUSED=() CLAIMS=()
 # a blocker that may clear (an earlier pull request or batch, a review flag): the file waits and is tried again, for a
 # week from when it was received; after that it is rejected (and can be sent again)
 block() {  # $1 index, $2 reason, $3 seconds until it is tried again
@@ -143,6 +143,8 @@ while IFS= read -r row; do
   ENTRY+=("$(jq -r '.entryHash // "" | select(test("^[0-9a-f]{64}$")) // ""' <<< "$row" 2>/dev/null)")
   SUBM+=("$(jq -r '.submission // ""' <<< "$row")")
   GROUP+=(" $(jq -r '[(.group // [])[] | numbers | tostring] | join(" ")' <<< "$row") ")   # its submission's receipts
+  # every claim that has held this receipt, as the site recorded them ("landed earlier" below)
+  CLAIMS+=("$(jq -r '[.claims // [] | .[] | strings | select(test("^[A-Za-z0-9_-]{1,64}$"))] | join(" ")' <<< "$row" 2>/dev/null)")
   AT+=("$(date -u -d "$(jq -r .receivedAt <<< "$row")" +%s 2>/dev/null || echo 0)")
   AT_ISO+=("$(date -u -d "@${AT[N]}" +%Y-%m-%dT%H:%M:%SZ)")   # whole seconds, as GitHub's times
   AGENT+=("$(jq -r '.agent | gsub("[^ -~]"; "")' <<< "$row")"); MODEL+=("$(jq -r '.model | gsub("[^ -~]"; "")' <<< "$row")")
@@ -180,16 +182,19 @@ declare -a LANDED_AT=()
 # its bytes at its path (same_receipt, below). Its status (a new file, or a shorter proof replacing one) comes from that commit, whatever main holds there now. Only
 # this job's own landings count: a "[site] N files (claim c...)" commit with one parent, authored and committed by the
 # job's identity. A Receipt: line anywhere else (a pull request's message, a merge) is not believed: it would credit
-# a file a second time, or for someone else.
+# a file a second time, or for someone else. And that identity is not proof enough (the merger commits as
+# github-actions[bot] too, a pull request's title in the message): the claim the commit names must be one that held
+# the receipt, as the site recorded it (the claim's answer, "claims"). A receipt the site lists no claims for is never
+# taken as landed earlier: on main already, it is rejected as such.
 "${G[@]}" log --first-parent --format='%H%x09%P%x09%an%x09%ae%x09%cn%x09%ce%x09%s' -E --grep='^Receipt: [0-9]+ ' "$START" -- 2>/dev/null |
   awk -F'\t' -v n="$BOT_NAME" -v e="$BOT_EMAIL" \
     '$2 ~ /^[0-9a-f]+$/ && length($2) == 40 && $3 == n && $4 == e && $5 == n && $6 == e &&
-     $7 ~ /^\[site\] [0-9]+ files \(claim c[0-9]+\)$/ { print "@" $1 }' > "$BC/site-commits" || true
-: > "$BC/landed-receipts"   # "<seq> <path> <handle> <entry hash, or - on an older line> <commit>"
-while read -r line; do
+     $7 ~ /^\[site\] [0-9]+ files \(claim c[0-9]+\)$/ { cl = $7; sub(/^.*\(claim /, "", cl); sub(/\)$/, "", cl); print "@" $1 " " cl }' > "$BC/site-commits" || true
+: > "$BC/landed-receipts"   # "<seq> <path> <handle> <entry hash, or - on an older line> <commit> <claim it names>"
+while read -r line cl; do
   c=${line#@}
   "${G[@]}" log -1 --format=%B "$c" |
-    awk -v c="$c" '/^Receipt: [0-9]+ [^ ]+ [^ ]+/ { print $2, $3, $4, ($5 ~ /^[0-9a-f]{64}$/ ? $5 : "-"), c }' >> "$BC/landed-receipts"
+    awk -v c="$c" -v cl="$cl" '/^Receipt: [0-9]+ [^ ]+ [^ ]+/ { print $2, $3, $4, ($5 ~ /^[0-9a-f]{64}$/ ? $5 : "-"), c, cl }' >> "$BC/landed-receipts"
 done < "$BC/site-commits"
 # same_receipt <index> <path> <handle> <entry hash or -> <commit>: whether a landing's Receipt: line under this file's
 # number is this very receipt. Its entry hash (the receipt's identity: its number, time, author, file and the hash of
@@ -207,18 +212,24 @@ same_receipt() {
 # and recognising the old landing as this receipt's would credit its author for someone else's file.
 reused=""
 for (( i = 0; i < N; i++ )); do
-  while read -r _ lp lh lx lc; do
+  while read -r _ lp lh lx lc _; do
     same_receipt "$i" "$lp" "$lh" "$lx" "$lc" || reused+="receipt ${SEQ[$i]} (${PATHS[$i]}, ${HANDLE[$i]}) landed on main as $lp by $lh in $lc; "
   done < <(awk -v s="${SEQ[$i]}" '$1 == s' "$BC/landed-receipts")
 done
 [[ -z $reused ]] || die "the site's receipt numbers are reused (its database restored?): ${reused}nothing lands until it is put right" 5
 for (( i = 0; i < N; i++ )); do
   [[ -z ${VERDICT[$i]} ]] || continue
-  c=""
-  while read -r _ lp lh lx lc; do
-    if same_receipt "$i" "$lp" "$lh" "$lx" "$lc"; then c=$lc; break; fi
+  # (the first landing that is this very receipt, from a claim that held it)
+  c="" named=""
+  while read -r _ lp lh lx lc lcl; do
+    same_receipt "$i" "$lp" "$lh" "$lx" "$lc" || continue
+    named=1
+    if [[ -n $lcl && " ${CLAIMS[$i]} " == *" $lcl "* ]]; then c=$lc; break; fi
   done < <(awk -v s="${SEQ[$i]}" '$1 == s' "$BC/landed-receipts")
-  [[ $c =~ ^[0-9a-f]{40}$ ]] || continue
+  if ! [[ $c =~ ^[0-9a-f]{40}$ ]]; then
+    [[ -z $named ]] || log "receipt ${SEQ[$i]}: a commit on main names it, but not from a claim that held it: not taken as landed"
+    continue
+  fi
   LANDED_AT[$i]=$c; VERDICT[$i]=accepted; REASON[$i]="landed earlier"; KIND[$i]=${PATHS[$i]%%/*}
   STATUS[$i]=A; "${G[@]}" cat-file -e "$c^1:${PATHS[$i]}" 2>/dev/null && STATUS[$i]=M
 done

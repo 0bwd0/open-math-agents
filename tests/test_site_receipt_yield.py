@@ -80,7 +80,7 @@ class SiteReceiptYieldTest(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(["git", "-C", str(self.source), *args], text=True).strip()
 
-    def run_verdict(self, answers=(), live=(LIVE,), switch="on", author="alice", extra_env=None, fresh=True):
+    def run_verdict(self, answers=(), live=(LIVE,), switch="on", author="alice", extra_env=None, fresh=True, title=None):
         if fresh:
             main = self.git("rev-parse", "main")
             self.git("checkout", "-q", "-B", "pr")
@@ -103,6 +103,8 @@ class SiteReceiptYieldTest(unittest.TestCase):
             (self.slot / "artifact/verdict.json").write_text(json.dumps({"verdict": "accepted", "reason": "kernel accepted"}))
             pr = {"number": 7, "state": "open", "base": {"ref": "main"}, "head": {"sha": self.head}, "changed_files": 1,
                   "created_at": CREATED, "draft": False, "labels": [], "user": {"login": author}}
+            if title is not None:
+                pr["title"] = title
             (self.root / "pr.json").write_text(json.dumps(pr))
         control = self.slot / "base/.github/merger-site-yield"
         control.parent.mkdir(exist_ok=True)
@@ -124,7 +126,8 @@ class SiteReceiptYieldTest(unittest.TestCase):
                "CURL_LIVE": str(self.root / "live"),
                "PATH": str(self.bin) + os.pathsep + os.environ["PATH"], "OMA_FILED_EARLY_RULE_AT": "2000-01-01T00:00:00Z",
                "OMA_SITE": "https://site.invalid", "OMA_SITE_RECEIPT_RETRY_SLEEP": "0", "OMA_COMMENT_EVERY": "0",
-               "OMA_SITE_YIELD_MARKS": str(self.marks), "OMA_SITE_YIELD_DIR": str(self.cache)}
+               "OMA_SITE_YIELD_MARKS": str(self.marks), "OMA_SITE_YIELD_DIR": str(self.cache),
+               "RELINT": str(self.root / "relint.json")}   # (this test's own: /tmp/relint.json is shared)
         for k in ("GITHUB_WORKSPACE", "OMA_PREREQ_CACHE", "RUNNER_TEMP", "OMA_ORDER_TICKET"):
             env.pop(k, None)
         env.update(extra_env or {})
@@ -150,6 +153,42 @@ class SiteReceiptYieldTest(unittest.TestCase):
         self.assertFalse((self.slot / "reason.txt").exists())     # held, not rejected
         self.assertEqual("/comments -f body=" in self.calls, comment, self.calls)
         self.assertRegex(self.out, r"(?m)^held: site receipt ")    # merger_loop.sh site_hold_save keys on this
+
+    # a title shaped like the site batch job's landings ("[site] ...", tools/site_batch.sh) is never merged from here,
+    # whatever its case or leading blanks and control characters: skipped like [infra] and [batch]
+    def test_site_title_never_merged(self):
+        for title in ("[site] 1 files (claim c900)", "[SITE] 1 files", "  [site] x", "\n[site] 1 files (claim c9)\n\nReceipt: 1 p a",
+                      "\r\x01[Site] y"):
+            with self.subTest(title=title):
+                (self.marks / "sitetitle.7").unlink(missing_ok=True)
+                self.run_verdict(answers=[NONE], switch=None, title=title)
+                self.assertIn("skip: title starts with [site]", self.out)
+                self.assertNotIn("/merge", self.calls)
+                self.assertNotIn("state=closed", self.calls)
+                # its author is told why, and what to do, once
+                self.assertIn("/comments -f body=Not checked: a title starting with `[site]`", self.calls)
+                self.run_verdict(answers=[NONE], switch=None, title=title, fresh=False)
+                self.assertIn("skip: title starts with [site]", self.out)
+                self.assertNotIn("/comments", self.calls)
+                self.assertNotIn("/merge", self.calls)
+        # the comment gate closed: held (no verdict), the comment tried again at the next pass
+        (self.marks / "sitetitle.7").unlink(missing_ok=True)
+        (self.bin / "flock").write_text("#!/bin/sh\nexit 1\n")
+        self.run_verdict(answers=[NONE], switch=None, title="[site] x")
+        self.assertTrue((self.slot / "order_hold.flag").exists(), self.out)
+        self.assertIn("its comment deferred (gate)", self.out)
+        self.assertNotIn("/comments", self.calls)
+        self.assertNotIn("/merge", self.calls)
+        (self.bin / "flock").write_text("#!/bin/sh\nexit 0\n")
+        self.run_verdict(answers=[NONE], switch=None, title="[site] x", fresh=False)
+        self.assertFalse((self.slot / "order_hold.flag").exists())
+        self.assertIn("/comments -f body=Not checked", self.calls)
+        self.assertIn("skip: title starts with [site]", self.out)
+        self.run_verdict(answers=[NONE], switch=None, title="[infra] tools")
+        self.assertIn("skip: infrastructure proposal or batch", self.out)
+        self.assertNotIn("/comments", self.calls)
+        self.run_verdict(answers=[NONE], switch=None, title="proof of mo-9 [site]")
+        self.assert_merged()
 
     # switch off (the default on main), missing or expired: nothing changes, the site is never asked
     def test_switch_off(self):
