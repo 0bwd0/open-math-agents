@@ -1411,3 +1411,35 @@ test("the door checks replays and the handle's limits before it reads or hashes 
   const d = await acceptSubmission(s2, lookup, day.req);
   assert.deepEqual([d.status, d.error, day.hashed], [429, "rate_limited", false]);
 });
+
+test("the earliest view without an author: per path the earliest receipt and the earliest from another handle, one read for every author", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  // proofs/x.lean: alice twice (other bytes), then bob, then alice again; proofs/y.lean: bob only; proofs/z.lean: none
+  for (const [h, k, c] of [["alice", ED, "x1"], ["Alice", ED, "x2"], ["bob", OTHER, "x3"], ["alice", ED, "x4"]]) {
+    assert.ok((await acceptSubmission(s, lookup, await body(h, { "proofs/x.lean": c }, k.key), t0, { live: true })).ok);
+  }
+  assert.ok((await acceptSubmission(s, lookup, await body("bob", { "proofs/y.lean": "y" }, OTHER.key), t0, { live: true })).ok);
+  const all = await s.earliestOutstandingAll(["proofs/x.lean", "proofs/y.lean", "proofs/z.lean", "proofs/x.lean"]);
+  assert.deepEqual([...all.keys()].sort(), ["proofs/x.lean", "proofs/y.lean"]);
+  const x = all.get("proofs/x.lean"), y = all.get("proofs/y.lean");
+  assert.deepEqual([x.seq, x.handle, x.other.seq, x.other.handle], [1, "alice", 3, "bob"]);
+  assert.deepEqual([y.seq, y.handle, y.other], [5, "bob", undefined]);
+  // the same decision as the per-author read, for every author
+  for (const by of ["alice", "ALICE", "bob", "carol"]) {
+    const one = await s.earliestOutstanding(["proofs/x.lean", "proofs/y.lean"], by);
+    for (const p of ["proofs/x.lean", "proofs/y.lean"]) {
+      const e = all.get(p), pick = e.handle.toLowerCase() === by.toLowerCase() ? e.other : { seq: e.seq, handle: e.handle, receivedAt: e.receivedAt };
+      assert.deepEqual(pick ?? null, one.get(p) ?? null, `${by} ${p}`);
+    }
+  }
+  // landed or rejected receipts are not outstanding: x's first two decided, so bob's is first and alice's next
+  db.exec("UPDATE sub_queue SET state = 'rejected' WHERE seq = 1; UPDATE sub_queue SET state = 'landed' WHERE seq = 2; UPDATE sub_queue SET state = 'claimed' WHERE seq = 3");
+  const x2 = (await s.earliestOutstandingAll(["proofs/x.lean"])).get("proofs/x.lean");
+  assert.deepEqual([x2.seq, x2.handle, x2.other.seq, x2.other.handle], [3, "bob", 4, "alice"]);
+  // the public view: by omitted gives this form; by given, the older one; nothing while not live
+  assert.equal((await earliestView(s, true, ["proofs/x.lean"], "")).earliest["proofs/x.lean"].other.seq, 4);
+  assert.equal((await earliestView(s, true, ["proofs/x.lean"], "bob")).earliest["proofs/x.lean"].seq, 4);
+  assert.deepEqual(await earliestView(s, false, ["proofs/x.lean"], ""), { enabled: true, live: false, earliest: {} });
+});

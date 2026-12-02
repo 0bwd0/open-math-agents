@@ -416,13 +416,17 @@ case "$VERDICT" in
     # Site submissions, step 3 (tools/site_receipt.sh; switch .github/merger-site-yield on main, off by default): an
     # earlier receipt of the site on the same path, from another author, goes first while the site's live switch is on.
     # Held, not rejected: the run is not marked done (order_hold.flag) and the merger asks again later, with a growing
-    # wait (merger_loop.sh, sitehold/); one waiting comment per pull request. A failed read holds only while live.
+    # wait (merger_loop.sh, sitehold/); one waiting comment per pull request. A failed read always holds (as "busy"
+    # while the live switch is not known); only the switch off on main lets everything go.
     if source "$(dirname "${BASH_SOURCE[0]}")/site_receipt.sh" &&
        site_yield_on "${GITHUB_WORKSPACE:-.}/base/.github/merger-site-yield"; then
       tick siteyield
-      SITE_HOLD="" SITE_RECEIPT=""
-      if ! SITE_RECEIPT=$(site_receipt_check "$FPATH" "$(jq -r '.user.login // empty' pr.json)" \
-                          "$(jq -r '.created_at // empty' pr.json)"); then
+      SITE_HOLD="" SITE_RECEIPT="" SITE_RC=0
+      SITE_RECEIPT=$(site_receipt_check "$FPATH" "$(jq -r '.user.login // empty' pr.json)" \
+                     "$(jq -r '.created_at // empty' pr.json)") || SITE_RC=$?
+      if (( SITE_RC == 2 )); then   # the site's rate limit (429) or busy: unknown, asked again soon (merger_loop.sh)
+        SITE_HOLD="held: site receipt check busy for $FPATH (the site answered 429 or is busy, or gave no answer while its live switch is not known), asked again soon"
+      elif (( SITE_RC != 0 )); then
         SITE_HOLD="held: site receipt check failed for $FPATH (live switch on), asked again later"
       elif [[ $SITE_RECEIPT == earlier\ * ]]; then
         read -r _ SITE_SEQ SITE_AT <<< "$SITE_RECEIPT"

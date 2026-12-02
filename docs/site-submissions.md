@@ -94,6 +94,44 @@ above both and far below what it takes to make the site hash and store gigabytes
 rule, with a 10-second period and a 10-second block; paid plans allow longer periods, longer blocks and more rules (then
 split it: `/api/submit` at 10 per minute, `/api/queue` at 60 per minute).
 
+### The merger must be exempt
+
+The merger (tools/merger_loop.sh, tools/site_receipt.sh) asks `GET /api/queue` (the live switch) and
+`GET /api/queue?view=earliest` (earlier receipts) before it merges a pull request, from GitHub Actions runners whose
+addresses are shared with every other GitHub user. Counted per IP with everyone else, it would be blocked in bursts, and
+while the site is live a pull request it cannot ask about is held. So the rule must not count it:
+
+- Create a random value (`openssl rand -hex 32`), store it as the repository secret `OMA_SITE_MERGER_KEY`, and give it
+  to the merger's step as the environment variable of that name; tools/site_receipt.sh then sends it as the header
+  `X-OMA-Merger` on every read.
+- In the rule's expression, add `and not any(http.request.headers["x-oma-merger"][*] eq "<that value>")`.
+
+(Cloudflare cannot check the merger's GitHub OIDC token in a WAF rule; a shared value in a header is what it can match.
+The reads it exempts are public and bounded: at most 200 paths a read, the counts computed once a minute.)
+
+What the merger does to stay well under any limit: the slots share one read. A slot that needs paths records them in the
+merger's shared directory and the first to take its lock asks for every wanted path at once (200 at most per request,
+in a URL of at most 8000 bytes, `by=` omitted: per path the earliest receipt and the earliest from another handle,
+which answers for every author). An answer from the live site (`"live": true`) is kept per path for 10 minutes for
+pull requests opened at least a minute before it was read (only to let a pull request go: a hold is always decided on a
+fresh read); a 404, or an answer from a site not live, serves only the read that got it. An HTTP 429 is never retried
+at once: the answer is unknown, the pull request is held (live switch on) and asked again in about a minute, without
+the growing wait of a real hold. A 429 to the receipts read (or one still failing with a 5xx after two retries) also
+marks the site busy in the shared directory for a minute, or as long as its `Retry-After` asks (at most ten minutes):
+until then no slot asks the site at all, including the slots that were waiting for the lock, and each check answers as
+for a 429. So a block costs one request, however many slots are running. A failed read of the live switch marks
+nothing and never stops the receipts read.
+
+The merger fails closed: with `.github/merger-site-yield` on, a pull request goes on only on an answer that says so (no
+earlier receipt, a later one, or a site that says it is not live or has no submissions). Any other outcome holds it: a
+429 or a busy site, no answer, a timeout, a 401, 403, 404 or 5xx (a WAF or bot rule that blocks GitHub's runners
+included), an unparsable answer (a challenge page). While the live switch is known on (read by this merger run, or
+by an earlier one: the last state read is kept with the merger's saved state, `done/sitelive.on` or `.off`), that
+is a failed check, asked again with the growing wait; while it is not known (never read, or last read off more than
+five minutes ago), it is held as busy and asked again in about a minute. A site that is not there or not in use is
+told by the switch being off, never by a failure to reach it: turn `.github/merger-site-yield` off (a commit to
+main) and the site is not asked at all.
+
 What the code does without the rule, so a burst stays cheap: the signature is checked before any file is hashed (a
 request not signed by a key on the handle's GitHub account hashes nothing); an unknown handle costs one GitHub read per
 isolate a day (or ten minutes, for a key added since) and never a KV write; `POST /api/queue` reads at most 512 KB before

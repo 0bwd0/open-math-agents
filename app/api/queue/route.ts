@@ -15,14 +15,16 @@ const MAX_FILES = 200, MAX_BYTES = 8_000_000;
  * old, per isolate: D1SubmitStore.counts).
  * GET /api/queue?view=earliest&paths=<file>,...&by=<author>: for each file, the earliest receipt not yet landed or
  * rejected from another author (the batch job's filing order: an earlier receipt goes before a later pull request);
- * nothing while the site is not live (lib/submitcore.ts earliestView).
+ * without by=, the earliest and ("other") the earliest from another handle, for any author (the merger asks for up to
+ * 200 files at once); nothing while the site is not live (lib/submitcore.ts earliestView).
  */
 async function get(req: Request) {
   const store = submitStore();
   const sp = new URL(req.url).searchParams;
   if (sp.get("view") === "earliest") {
+    // by= omitted: one answer for every author (per path the earliest and the earliest from another handle)
     const paths = (sp.get("paths") ?? "").split(",").filter(Boolean), by = sp.get("by") ?? "";
-    if (!paths.length || paths.length > 200 || !paths.every((p) => PATH_RE.test(p)) || !HANDLE_RE.test(by)) return json({ error: "bad_request" }, 400);
+    if (!paths.length || paths.length > 200 || !paths.every((p) => PATH_RE.test(p)) || (by !== "" && !HANDLE_RE.test(by))) return json({ error: "bad_request" }, 400);
     return json(await earliestView(store, store ? await submitLive() : false, paths, by));
   }
   if (!store) return json({ enabled: false, live: false });

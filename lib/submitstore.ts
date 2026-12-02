@@ -512,6 +512,34 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     }
     return out;
   }
+  /**
+   * For each path, the earliest receipt still queued or claimed and, as "other", the earliest from a handle other than
+   * that one's: what earliestOutstanding(paths, by) gives for ANY author `by` (the first unless it is by's, else the
+   * other), so one answer serves many pull requests (the merger asks for up to 200 paths at once).
+   */
+  async earliestOutstandingAll(paths: string[]) {
+    await this.init();
+    type Hit = { seq: number; handle: string; receivedAt: string };
+    const out = new Map<string, Hit & { other?: Hit }>();
+    const uniq = [...new Set(paths)];
+    for (let i = 0; i < uniq.length; i += 90) {
+      const chunk = uniq.slice(i, i + 90);
+      const r = await this.db.prepare(
+        `WITH o AS (SELECT r.path, r.seq, r.handle, r.received_at FROM sub_receipts r JOIN sub_queue q ON q.seq = r.seq
+                    WHERE r.path IN (${chunk.map(() => "?").join(",")}) AND q.state IN ('queued', 'claimed')),
+              f AS (SELECT o.* FROM o WHERE o.seq = (SELECT MIN(seq) FROM o o2 WHERE o2.path = o.path)),
+              n AS (SELECT o.* FROM o JOIN f ON f.path = o.path
+                    WHERE o.seq = (SELECT MIN(o3.seq) FROM o o3 WHERE o3.path = o.path AND o3.handle != f.handle COLLATE NOCASE))
+         SELECT 'first' AS k, path, seq, handle, received_at FROM f UNION ALL SELECT 'other', path, seq, handle, received_at FROM n`,
+      ).bind(...chunk).all<{ k: string; path: string; seq: number; handle: string; received_at: string }>();
+      for (const x of r.results) if (x.k === "first") out.set(x.path, { seq: Number(x.seq), handle: x.handle, receivedAt: x.received_at });
+      for (const x of r.results) {
+        const e = out.get(x.path);
+        if (x.k === "other" && e) e.other = { seq: Number(x.seq), handle: x.handle, receivedAt: x.received_at };
+      }
+    }
+    return out;
+  }
   async report(claim: string, results: QueueResult[], now: Date) {
     await this.init();
     const nowIso = now.toISOString();

@@ -648,6 +648,8 @@ export interface QueueStore {
   renew(claim: string, leaseSeconds: number, now: Date): Promise<number[]>;
   /** For each path, the earliest receipt not yet landed or rejected, from a handle other than `by`. */
   earliestOutstanding(paths: string[], by: string): Promise<Map<string, { seq: number; handle: string; receivedAt: string }>>;
+  /** For each path, the earliest receipt not yet landed or rejected and ("other") the earliest from another handle. */
+  earliestOutstandingAll(paths: string[]): Promise<Map<string, { seq: number; handle: string; receivedAt: string; other?: { seq: number; handle: string; receivedAt: string } }>>;
   /** Credit states of landed files. */
   credit(results: CreditState[], now: Date): Promise<number>;
   /** Landed files whose credit is still owed: never sent or refused, withheld (flags change), or held and now due. */
@@ -657,12 +659,15 @@ export interface QueueStore {
 }
 /**
  * GET /api/queue?view=earliest: for each file, the earliest receipt not yet landed or rejected from another author (the
- * filing order the batch jobs keep). Nothing while the site is not live: with the live switch off (a rollback) the
+ * filing order the batch jobs keep); without an author (by=), the earliest and, as "other", the earliest from a handle
+ * other than that one's, which answers for any author (the merger's many-paths read, tools/site_receipt.sh). Nothing while the site is not live: with the live switch off (a rollback) the
  * receipts left queued land nowhere, so they must hold no pull request or batch back. They are not dropped: turned on
  * again, the site's batch job takes them in their order (against pull requests opened before them only).
  */
-export async function earliestView(store: Pick<QueueStore, "earliestOutstanding"> | null, live: boolean, paths: string[], by: string) {
+export async function earliestView(store: Pick<QueueStore, "earliestOutstanding" | "earliestOutstandingAll"> | null, live: boolean, paths: string[], by: string) {
   if (!store || !live) return { enabled: Boolean(store), live: false, earliest: {} };
+  // without an author: per path the earliest and the earliest from another handle (one answer for every author)
+  if (!by) return { enabled: true, live: true, earliest: Object.fromEntries(await store.earliestOutstandingAll(paths)) };
   return { enabled: true, live: true, earliest: Object.fromEntries(await store.earliestOutstanding(paths, by)) };
 }
 /** The largest body POST /api/queue reads (before its token is checked): a report of 500 results with their reasons. */
