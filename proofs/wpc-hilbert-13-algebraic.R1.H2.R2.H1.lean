@@ -500,5 +500,426 @@ private theorem lower (E : IntermediateField ℂ L) (T : Polynomial E) (h : Norm
 
 end HilbertLocus
 
-theorem OMA.solution : OMA.R_wpc_hilbert_13_algebraic_R1_H2_R2.H1 :=
-  ⟨HilbertLocus.interpolate,HilbertLocus.lower⟩
+/-! Two-input construction for the normalized sparse septic. -/
+
+open OMA.S_wpc_hilbert_13_algebraic Polynomial
+
+namespace HilbertSparseSolve
+
+private noncomputable def extendBy (E : IntermediateField ℂ L) (x : L) :=
+  E ⊔ IntermediateField.adjoin ℂ ({x} : Set L)
+
+private theorem generator_mem (E : IntermediateField ℂ L) (x : L) :
+    x ∈ extendBy E x :=
+  (show IntermediateField.adjoin ℂ ({x} : Set L) ≤ extendBy E x from le_sup_right)
+    (IntermediateField.subset_adjoin ℂ _ (Set.mem_singleton x))
+
+private noncomputable abbrev pair (u v : L) := IntermediateField.adjoin ℂ ({u,v} : Set L)
+
+private theorem left_mem (u v : L) : u ∈ pair u v :=
+  IntermediateField.subset_adjoin ℂ _ (Set.mem_insert _ _)
+
+private theorem right_mem (u v : L) : v ∈ pair u v :=
+  IntermediateField.subset_adjoin ℂ _ (by simp)
+
+private theorem polynomial_call (E : IntermediateField ℂ L) (u v a b c y : L)
+    (hu : u ∈ E) (hv : v ∈ E) (ha : a ∈ pair u v) (hb : b ∈ pair u v) (hc : c ∈ pair u v)
+    (eqn : y^7+a*y^2+b*y+c=0) : TwoVariableStep E (extendBy E y) := by
+  let A : pair u v := ⟨a,ha⟩
+  let B : pair u v := ⟨b,hb⟩
+  let D : pair u v := ⟨c,hc⟩
+  refine ⟨u,hu,v,hv,y,IsIntegral.isAlgebraic ?_,rfl⟩
+  refine ⟨X^7 + C A*X^2 + C B*X + C D, by monicity!, ?_⟩
+  simpa [IntermediateField.algebraMap_apply,A,B,D] using eqn
+
+/-- One two-input call and rational field operations suffice for every root
+of a sparse septic. If a and b are nonzero, the rational scale b/a makes the
+coefficients of Z² and Z equal in the transformed equation. -/
+theorem root_in_one_step (E : IntermediateField ℂ L) (a b c y : L)
+    (ha : a ∈ E) (hb : b ∈ E) (hc : c ∈ E) (eqn : y^7+a*y^2+b*y+c=0) :
+    ∃ G : IntermediateField ℂ L, TwoVariableStep E G ∧ y ∈ G := by
+  by_cases a0 : a = 0
+  · subst a
+    exact ⟨extendBy E y, polynomial_call E b c 0 b c y hb hc (pair b c).zero_mem
+      (left_mem _ _) (right_mem _ _) eqn, generator_mem E y⟩
+  by_cases b0 : b = 0
+  · subst b
+    exact ⟨extendBy E y, polynomial_call E a c a 0 c y ha hc (left_mem _ _)
+      (pair a c).zero_mem (right_mem _ _) eqn, generator_mem E y⟩
+  let s := b/a
+  have sn : s ≠ 0 := div_ne_zero b0 a0
+  have hs : s ∈ E := E.div_mem hb ha
+  let u := a/s^5
+  let v := c/s^7
+  let z := y/s
+  have hu : u ∈ E := E.div_mem ha (pow_mem hs (5 : ℕ))
+  have hv : v ∈ E := E.div_mem hc (pow_mem hs (7 : ℕ))
+  have hz : z^7+u*z^2+u*z+v=0 := by
+    have middle : a/s^5 = b/s^6 := by
+      dsimp [s]
+      field_simp
+    calc
+      _ = (y^7+a*y^2+b*y+c)/s^7 := by
+        change (y/s)^7+(a/s^5)*(y/s)^2+(a/s^5)*(y/s)+c/s^7 = _
+        nth_rw 2 [middle]
+        field_simp
+      _ = 0 := by rw [eqn,zero_div]
+  have step := polynomial_call E u v u u v z hu hv (left_mem _ _)
+    (left_mem _ _) (right_mem _ _) hz
+  refine ⟨extendBy E z, step, ?_⟩
+  have lifts : E ≤ extendBy E z := le_sup_left
+  simpa [z,sn] using (extendBy E z).mul_mem (generator_mem E z) (lifts hs)
+
+/-- Convert a reachability certificate to the indexed tower used by the
+original problem. -/
+theorem composition_of_reach {E : IntermediateField ℂ L} {x : L}
+    (reach : Relation.ReflTransGen TwoVariableStep (IntermediateField.adjoin ℂ (Set.range var)) E)
+    (hx : x ∈ E) : IsTwoVariableComposition x := by
+  let base := IntermediateField.adjoin ℂ (Set.range var)
+  have encode {D : IntermediateField ℂ L} (path : Relation.ReflTransGen TwoVariableStep base D) :
+      ∃ (n : ℕ) (F : Fin (n+1) → IntermediateField ℂ L), F 0 = base ∧ F (Fin.last n) = D ∧
+      ∀ i : Fin n, TwoVariableStep (F i.castSucc) (F i.succ) := by
+    induction path with
+    | refl => exact ⟨0,fun _ => base,rfl,rfl,fun i => i.elim0⟩
+    | @tail D G _ edge ih =>
+      obtain ⟨n,F,first,last,steps⟩ := ih
+      refine ⟨n+1, Fin.snoc F G, ?_,?_,?_⟩
+      · simpa only [Fin.snoc_apply_zero] using first
+      · exact Fin.snoc_last _ _
+      · intro i
+        refine Fin.lastCases ?_ (fun j => ?_) i
+        · simpa only [Fin.snoc_castSucc, Fin.succ_last, Fin.snoc_last, last] using edge
+        · simpa only [← Fin.castSucc_succ, Fin.snoc_castSucc] using steps j
+  obtain ⟨n,F,hF0,hFl,hF⟩ := encode reach
+  exact ⟨n,F,hF0,hF,hFl.symm ▸ hx⟩
+
+end HilbertSparseSolve
+
+
+open Finset Polynomial
+namespace HilbertSimpleImages
+
+/-- Positive multiplicities cannot annihilate the first m power sums on at
+most m distinct nonzero values in characteristic zero. -/
+theorem many_values {F ι : Type*} [Field F] [CharZero F] [Fintype ι] [DecidableEq F]
+    (v : ι → F) (m : ℕ) (some_nonzero : ∃ i, v i ≠ 0)
+    (moments : ∀ k ∈ Icc 1 m, ∑ i, (v i)^k = 0) :
+    m < ((univ.image v).erase 0).card := by
+  classical
+  let D := univ.filter (fun i => v i ≠ 0)
+  let S := (univ.image v).erase 0
+  have mS {i} (hi : i ∈ D) : v i ∈ S :=
+    mem_erase.mpr ⟨(mem_filter.mp hi).2,mem_image_of_mem v (mem_univ i)⟩
+  by_contra! small
+  let q : F[X] := ∏ s ∈ S, (X - C s)
+  have degree : q.natDegree = S.card := by simp [q]
+  have q0 : q.coeff 0 ≠ 0 := by
+    rw [coeff_zero_eq_eval_zero]
+    simp only [q,eval_prod,eval_sub,eval_X,eval_C,zero_sub,ne_eq,prod_eq_zero_iff,neg_eq_zero]
+    exact fun ⟨s,hs,hz⟩ => (ne_of_mem_erase hs) hz
+  have nonempty : D.Nonempty := by
+    obtain ⟨i,hi⟩ := some_nonzero
+    exact ⟨i,mem_filter.mpr ⟨mem_univ i,hi⟩⟩
+  have sumD (k : ℕ) (hk : k ∈ Icc 1 m) : ∑ i ∈ D, (v i)^k = 0 := by
+    rw [← moments k hk]
+    refine sum_subset (subset_univ _) ?_
+    intro i _ hi
+    have hzero : v i = 0 := by simpa [D] using hi
+    rw [hzero, zero_pow (by have := (mem_Icc.mp hk).1; omega)]
+  have atnode (i : ι) (hi : i ∈ D) : q.eval (v i) = 0 := by
+    simp only [q,eval_prod,eval_sub,eval_X,eval_C,prod_eq_zero_iff]
+    exact ⟨v i,mS hi,sub_self _⟩
+  have weighted (k : ℕ) (hk : k ∈ range (m+1)) (hp : k ≠ 0) :
+      (∑ i ∈ D, q.coeff k*(v i)^k) = 0 := by
+    rw [← mul_sum, sumD k (mem_Icc.mpr ⟨by omega, by have := mem_range.mp hk; omega⟩), mul_zero]
+  have expand : (∑ i ∈ D, q.eval (v i)) =
+      ∑ k ∈ range (m+1), ∑ i ∈ D, q.coeff k*(v i)^k := by
+    simp_rw [eval_eq_sum_range' (show q.natDegree < m+1 by rw [degree]; exact Nat.lt_succ_of_le small)]
+    exact sum_comm
+  rw [sum_eq_zero atnode, sum_eq_single 0 weighted (by simp)] at expand
+  simp only [pow_zero,mul_one,sum_const,nsmul_eq_mul] at expand
+  exact (mul_ne_zero (Nat.cast_ne_zero.mpr (card_ne_zero.mpr nonempty)) q0) expand.symm
+
+/-- Among seven values with four zero moments, at least one nonzero value
+has a unique preimage, as long as the seven values are not all zero. -/
+theorem simple_nonzero {F : Type*} [Field F] [CharZero F]
+    (v : Fin 7 → F) (some_nonzero : ∃ i, v i ≠ 0)
+    (moments : ∀ k ∈ Icc 1 4, ∑ i, (v i)^k = 0) :
+    ∃ i, v i ≠ 0 ∧ ∀ j, v j = v i → j = i := by
+  classical
+  let S := (univ.image v).erase 0
+  have many : 4 < S.card := many_values v 4 some_nonzero moments
+  obtain ⟨y, hy, hcount⟩ := exists_card_fiber_lt_of_card_lt_mul (f := v)
+    (s := univ) (t := S) (n := 2) (by simp only [card_univ,Fintype.card_fin]; omega)
+  obtain ⟨hy0, hmem⟩ := mem_erase.mp hy
+  obtain ⟨i, _, hi⟩ := mem_image.mp hmem
+  refine ⟨i,hi ▸ hy0,?_⟩
+  intro j hj
+  by_contra hji
+  have hp : 1 < (univ.filter (fun z => v z = y)).card :=
+    one_lt_card.mpr ⟨j, by simp [hj,hi], i, by simp [hi],hji⟩
+  omega
+
+/-- In a Galois overfield, a simple image under a polynomial recovers its
+unique preimage by field operations once the image lies in the base. -/
+theorem recover_preimage {k L : Type*} [Field k] [Field L] [Algebra k L] [IsGalois k L]
+    (f g : k[X]) (x : L) (hx : aeval x f = 0)
+    (hy : aeval x g ∈ Set.range (algebraMap k L))
+    (unique : ∀ x' : L, aeval x' f = 0 → aeval x' g = aeval x g → x' = x) :
+    x ∈ Set.range (algebraMap k L) := by
+  obtain ⟨y,hy⟩ := hy
+  apply (InfiniteGalois.mem_range_algebraMap_iff_fixed x).mpr
+  intro σ
+  apply unique
+  · rw [aeval_algHom_apply, hx, map_zero]
+  · rw [aeval_algHom_apply, ← hy, σ.commutes]
+
+private noncomputable def rootsPolynomial {F : Type*} [Field F] (s : Multiset F) : F[X] :=
+  (s.map (fun z => X - C z)).prod
+
+private theorem map_rootsPolynomial {F : Type*} [Field F] (s : Multiset F) (σ : F →+* F) :
+    (rootsPolynomial s).map σ = rootsPolynomial (s.map σ) := by
+  simp only [rootsPolynomial, Polynomial.map_multiset_prod, Multiset.map_map,
+    Function.comp_def, Polynomial.map_sub, map_X, map_C]
+
+/-- Applying a base-field polynomial to all roots, with their multiplicities,
+produces a polynomial whose coefficients descend to the base field. -/
+theorem coefficients_descend {k F : Type*} [Field k] [Field F] [Algebra k F] [IsGalois k F]
+    (f T : k[X]) (s : Multiset F) (hr : rootsPolynomial s = f.map (algebraMap k F)) (n : ℕ) :
+    (rootsPolynomial (s.map (fun x => aeval x T))).coeff n ∈ Set.range (algebraMap k F) := by
+  apply (InfiniteGalois.mem_range_algebraMap_iff_fixed _).mpr
+  intro σ
+  let h : F →+* F := σ.toRingEquiv.toRingHom
+  have fixed : (rootsPolynomial s).map h = rootsPolynomial s := by
+    rw [hr, Polynomial.map_map]
+    congr 1
+    ext z
+    exact σ.commutes z
+  have inv : s.map h = s := by
+    rw [map_rootsPolynomial] at fixed
+    have e := congrArg roots fixed
+    simpa only [rootsPolynomial,roots_multiset_prod_X_sub_C] using e
+  let t := s.map (fun x => aeval x T)
+  have invT : t.map h = t := by
+    change (s.map (fun x => aeval x T)).map h = _
+    calc
+      _ = (s.map h).map (fun x => aeval x T) := by
+        simp only [Multiset.map_map]
+        congr 1
+        funext x
+        exact (aeval_algHom_apply σ x T).symm
+      _ = _ := congrArg (Multiset.map (fun x => aeval x T)) inv
+  change h ((rootsPolynomial t).coeff n) = _
+  rw [← coeff_map,map_rootsPolynomial,invT]
+
+private theorem elementary_zero {F : Type*} [Field F] [CharZero F] {ι : Type*} [Fintype ι]
+    (v : ι → F) (m : ℕ) (mom : ∀ j ∈ Icc 1 m, ∑ i, (v i)^j = 0)
+    {k : ℕ} (hk : k ∈ Icc 1 m) : (univ.val.map v).esymm k = 0 := by
+  classical
+  have h := congrArg (MvPolynomial.aeval v : MvPolynomial ι F → F)
+    (MvPolynomial.mul_esymm_eq_sum ι F k)
+  simp only [map_mul,map_neg,map_one,map_pow,map_natCast,map_sum,
+    MvPolynomial.aeval_esymm_eq_multiset_esymm,MvPolynomial.psum,MvPolynomial.aeval_X] at h
+  have sumzero : (∑ a ∈ (Finset.HasAntidiagonal.antidiagonal k).filter
+      (fun p : ℕ × ℕ => p.1 < k),
+      (-1 : F)^a.1 * (univ.val.map v).esymm a.1 * ∑ i, v i^a.2) = 0 := by
+    apply Finset.sum_eq_zero
+    rintro ⟨a,b⟩ hab
+    obtain ⟨hdiag,hlt⟩ := mem_filter.mp hab
+    have hs : a+b=k := Finset.HasAntidiagonal.mem_antidiagonal.mp hdiag
+    have hkm := (mem_Icc.mp hk).2
+    rw [mom b (mem_Icc.mpr ⟨by omega,by omega⟩),mul_zero]
+  rw [sumzero,mul_zero] at h
+  exact (mul_eq_zero.mp h).resolve_left (Nat.cast_ne_zero.mpr (by have := (mem_Icc.mp hk).1; omega))
+
+/-- The polynomial of the seven images has only four potentially nonzero terms. -/
+theorem sparse_polynomial {F : Type*} [Field F] [CharZero F] (v : Fin 7 → F)
+    (mom : ∀ j ∈ Icc 1 4, ∑ i, (v i)^j = 0) :
+    let q := rootsPolynomial (univ.val.map v)
+    q = X^7+C (q.coeff 2)*X^2+C (q.coeff 1)*X+C (q.coeff 0) := by
+  dsimp only
+  let s := univ.val.map v
+  let q := rootsPolynomial s
+  change q = _
+  have card : s.card = 7 := by simp [s]
+  have coeff (j : ℕ) (hj : j ≤ 7) :
+      q.coeff j = (-1 : F)^(7-j)*s.esymm (7-j) := by
+    change (s.map (fun z => X-C z)).prod.coeff j = _
+    rw [Multiset.prod_X_sub_C_coeff s (card ▸ hj),card]
+  have zeros (k : ℕ) (hk : k ∈ Icc 1 4) : s.esymm k = 0 := elementary_zero v 4 mom hk
+  have c3 : q.coeff 3 = 0 := by rw [coeff 3 (by decide)]; norm_num [zeros 4 (by decide)]
+  have c4 : q.coeff 4 = 0 := by rw [coeff 4 (by decide)]; norm_num [zeros 3 (by decide)]
+  have c5 : q.coeff 5 = 0 := by rw [coeff 5 (by decide)]; norm_num [zeros 2 (by decide)]
+  have c6 : q.coeff 6 = 0 := by rw [coeff 6 (by decide)]; norm_num [zeros 1 (by decide)]
+  have c7 : q.coeff 7 = 1 := by rw [coeff 7 (by decide)]; simp [Multiset.esymm]
+  have hn : q.natDegree = 7 := by simp [q,rootsPolynomial,Polynomial.natDegree_multiset_prod_X_sub_C_eq_card,card]
+  have exp := q.as_sum_range_C_mul_X_pow' (show q.natDegree < 8 by omega)
+  change q = X^7+C (q.coeff 2)*X^2+C (q.coeff 1)*X+C (q.coeff 0)
+  refine exp.trans ?_
+  simp only [Finset.sum_range_succ,Finset.sum_range_zero,zero_add,pow_zero,pow_one,mul_one,
+    c3,c4,c5,c6,c7,map_zero,map_one,zero_mul,add_zero,one_mul]
+  ring
+
+open OMA.S_wpc_hilbert_13_algebraic
+
+private noncomputable def original : L[X] :=
+  X^7+C (var 0)*X^3+C (var 1)*X^2+C (var 2)*X+1
+
+private theorem ambient_galois (E : IntermediateField ℂ L) (vars : ∀ i, var i ∈ E) :
+    IsGalois E L := by
+  let R := MvPolynomial (Fin 3) ℂ
+  let i : R →+* L := (algebraMap K L).comp (algebraMap R K)
+  have hp (p : R) : i p ∈ E := by
+    induction p using MvPolynomial.induction_on with
+    | C a => exact E.algebraMap_mem a
+    | add p q hp hq => rw [map_add]; exact E.add_mem hp hq
+    | mul_X p n hp => rw [map_mul]; exact E.mul_mem hp (vars n)
+  have hK (x : K) : algebraMap K L x ∈ E := by
+    obtain ⟨p,q,_,rfl⟩ := IsFractionRing.div_surjective R x
+    rw [map_div₀]
+    exact E.div_mem (hp p) (hp q)
+  let torsion : Module.IsTorsionFree E L := Module.isTorsionFree_iff_algebraMap_injective.mpr (algebraMap E L).injective
+  let inc : K →+* E := (algebraMap K L).codRestrict E hK
+  let : Algebra K E := inc.toAlgebra
+  let : IsScalarTower K E L := IsScalarTower.of_algebraMap_eq fun x => rfl
+  let alg : Algebra.IsAlgebraic E L := Algebra.IsAlgebraic.tower_top (K := K) E
+  let : @IsAlgClosure E L _ _ _ torsion := ⟨inferInstance,alg⟩
+  infer_instance
+
+private noncomputable def definedOver (E : IntermediateField ℂ L) (hv : ∀ i, var i ∈ E) : E[X] :=
+  X^7+C ⟨var 0,hv 0⟩*X^3+C ⟨var 1,hv 1⟩*X^2+C ⟨var 2,hv 2⟩*X+1
+
+private theorem definedOver_map (E : IntermediateField ℂ L) (hv : ∀ i, var i ∈ E) :
+    (definedOver E hv).map E.subtype = original := by
+  simp [definedOver,original]
+  rfl
+
+private theorem root_iff {E : IntermediateField ℂ L} (hv : ∀ i, var i ∈ E)
+    (r : Fin 7 → L) (hr : rootsPolynomial (univ.val.map r) = original) (x : L) :
+    aeval x (definedOver E hv) = 0 ↔ ∃ i, r i = x := by
+  classical
+  change (definedOver E hv).eval₂ E.subtype x = 0 ↔ _
+  rw [eval₂_eq_eval_map,definedOver_map,← hr]
+  simp only [rootsPolynomial, eval_multiset_prod, Multiset.map_map, Function.comp_def, eval_sub,
+    eval_X, eval_C, Multiset.prod_eq_zero_iff, Multiset.mem_map, Finset.mem_univ_val, true_and,
+    sub_eq_zero]
+  exact exists_congr fun i => eq_comm
+
+private theorem recover_in_one_step (E : IntermediateField ℂ L) (hv : ∀ i, var i ∈ E)
+    (T : E[X]) (hn : T ≠ 0) (hd : T.natDegree ≤ 6) (r : Fin 7 → L)
+    (hr : rootsPolynomial (univ.val.map r) = original) (ri : Function.Injective r)
+    (mom : ∀ k ∈ Icc 1 4, ∑ i, (aeval (r i) T)^k = 0)
+    (solveSparse : ∀ a b c y : L, a ∈ E → b ∈ E → c ∈ E →
+      y^7+a*y^2+b*y+c=0 → ∃ G : IntermediateField ℂ L, TwoVariableStep E G ∧ y ∈ G) :
+    ∃ (G : IntermediateField ℂ L) (i : Fin 7), TwoVariableStep E G ∧ r i ∈ G := by
+  classical
+  let : IsGalois E L := ambient_galois E hv
+  let v (i : Fin 7) := aeval (r i) T
+  have nz : ∃ i, v i ≠ 0 := by
+    by_contra! none
+    let P := T.map E.subtype
+    have deg : P.natDegree < Fintype.card (Fin 7) := by
+      rw [show P.natDegree = T.natDegree from
+        natDegree_map_eq_of_injective (show Function.Injective E.subtype from fun _ _ h => Subtype.ext h) T,
+        Fintype.card_fin]
+      omega
+    have hz := eq_zero_of_natDegree_lt_card_of_eval_eq_zero P ri (fun i =>
+      (eval_map ..).trans (none i)) deg
+    exact hn ((Polynomial.map_eq_zero_iff (show Function.Injective E.subtype from fun _ _ h => Subtype.ext h)).mp hz)
+  obtain ⟨i,_,uni⟩ := simple_nonzero v nz mom
+  let s := univ.val.map r
+  let q := rootsPolynomial (univ.val.map v)
+  have desc (n : ℕ) : q.coeff n ∈ E := by
+    have d := coefficients_descend (definedOver E hv) T s (hr.trans (definedOver_map E hv).symm) n
+    obtain ⟨c,hc⟩ := d
+    have eq : q = rootsPolynomial (s.map (fun x => aeval x T)) := by
+      simp only [q,s,v,Multiset.map_map,Function.comp_def]
+    rw [eq,← hc]
+    exact c.property
+  have eqn : (v i)^7 + q.coeff 2*(v i)^2 + q.coeff 1*(v i) + q.coeff 0 = 0 := by
+    have node : q.eval (v i) = 0 := by
+      simp only [q,rootsPolynomial,eval_multiset_prod,Multiset.map_map,Function.comp_def,
+        eval_sub,eval_X,eval_C,Multiset.prod_eq_zero_iff,Multiset.mem_map]
+      exact ⟨i,Finset.mem_univ_val _,sub_self _⟩
+    have e := congrArg (eval (v i)) (sparse_polynomial v mom)
+    change q.eval (v i) = _ at e
+    rw [node] at e
+    simpa only [eval_add,eval_pow,eval_X,eval_mul,eval_C] using e.symm
+  obtain ⟨G,hG,hy⟩ := solveSparse _ _ _ _ (desc 2) (desc 1) (desc 0) eqn
+  have le : E ≤ G := by obtain ⟨_,_,_,_,_,_,rfl⟩ := hG; exact le_sup_left
+  have vg (j : Fin 3) := le (hv j)
+  let : IsGalois G L := ambient_galois G vg
+  let U := T.map (IntermediateField.inclusion le).toRingHom
+  have coherence (x : L) : aeval x U = aeval x T := by
+    change (T.map (IntermediateField.inclusion le).toRingHom).eval₂ G.subtype x =
+      T.eval₂ E.subtype x
+    rw [eval₂_map]
+    rfl
+  have unique (x : L) (hx : aeval x (definedOver G vg) = 0)
+      (he : aeval x U = aeval (r i) U) : x = r i := by
+    obtain ⟨j,rfl⟩ := (root_iff vg r hr x).mp hx
+    rw [coherence,coherence] at he
+    exact congrArg r (uni j he)
+  have elem := recover_preimage (definedOver G vg) U (r i)
+    ((root_iff vg r hr _).mpr ⟨i,rfl⟩)
+    (show aeval (r i) U ∈ Set.range (algebraMap G L) by
+      rw [coherence]; exact ⟨⟨v i,hy⟩,rfl⟩) unique
+  obtain ⟨g,hg⟩ := elem
+  exact ⟨G,i,hG,hg ▸ g.property⟩
+
+/-- The index set in every enumeration of the particular septic is free from
+repetition, by separability in characteristic zero. -/
+private theorem ordered_injective (r : Fin 7 → L)
+    (hr : rootsPolynomial (univ.val.map r) = original) : Function.Injective r := by
+  have mapped : HilbertLocus.p.map (algebraMap K L) = original := by
+    simp [HilbertLocus.p,HilbertLocus.septic,original,var]
+  have sep : original.Separable := mapped ▸ HilbertLocus.p_irreducible.separable.map
+  rw [← hr] at sep
+  have nd := Polynomial.nodup_roots sep
+  rw [rootsPolynomial,roots_multiset_prod_X_sub_C] at nd
+  exact fun _ _ he => Multiset.inj_on_of_nodup_map nd _ (mem_univ_val _) _ (mem_univ_val _) he
+
+/-- Once a tower contains the coefficients of a nonzero normalizing polynomial
+of degree ≤ 6, one further two-input call suffices to contain an original root. -/
+theorem normalization_one_more_call (E : IntermediateField ℂ L) (hv : ∀ i, var i ∈ E)
+    (T : E[X]) (hn : T ≠ 0) (hd : T.natDegree ≤ 6) (r : Fin 7 → L)
+    (hr : ((univ.val.map r).map (fun z => X - C z)).prod =
+      (X^7 + C (var 0)*X^3+C (var 1)*X^2+C (var 2)*X+1 : L[X]))
+    (mom : ∀ k ∈ Icc 1 4, ∑ i, ((T.map E.subtype).eval (r i))^k = 0) :
+    ∃ (G : IntermediateField ℂ L) (x : L), TwoVariableStep E G ∧ x ∈ G ∧
+      x^7+var 0*x^3+var 1*x^2+var 2*x+1=0 := by
+  have moment (k : ℕ) (hk : k ∈ Icc 1 4) : ∑ i, (aeval (r i) T)^k=0 := by
+    have H := mom k hk
+    simp only [eval_map] at H
+    exact H
+  obtain ⟨G,i,edge,mem⟩ := recover_in_one_step E hv T hn hd r hr
+    (ordered_injective r hr) moment (HilbertSparseSolve.root_in_one_step E)
+  refine ⟨G,r i,edge,mem,?_⟩
+  have he := (root_iff hv r hr _).mpr ⟨i,rfl⟩
+  simpa [definedOver,IntermediateField.algebraMap_apply] using he
+
+/-- The remaining degree-four through degree-six locus formulation follows
+back from the original conjecture, so excluding it loses no information. -/
+theorem no_locus_of_hilbert (hilbert : type_of% @OMA.S_wpc_hilbert_13_algebraic.main) :
+    OMA.R_wpc_hilbert_13_algebraic_R1_H2_R2.H2 := by
+  intro E path T _ h
+  obtain ⟨hn,hd,r,hr,mom⟩ := h
+  have lePath {J : IntermediateField ℂ L} (walk : Relation.ReflTransGen TwoVariableStep
+      (IntermediateField.adjoin ℂ (Set.range var)) J) : IntermediateField.adjoin ℂ (Set.range var) ≤ J := by
+    induction walk with
+    | refl => exact le_rfl
+    | tail _ edge ih =>
+      obtain ⟨_,_,_,_,_,_,rfl⟩ := edge
+      exact ih.trans le_sup_left
+  have contain := lePath path
+  have hv (i : Fin 3) := contain (IntermediateField.subset_adjoin ℂ _ (Set.mem_range_self i))
+  obtain ⟨G,x,hG,mx,hx⟩ := normalization_one_more_call E hv T hn hd r hr mom
+  exact hilbert x hx (HilbertSparseSolve.composition_of_reach (path.tail hG) mx)
+
+end HilbertSimpleImages
+
+
+theorem OMA.solution : OMA.R_wpc_hilbert_13_algebraic_R1_H2_R2.H1 := by
+  refine ⟨HilbertLocus.interpolate, HilbertLocus.lower, ?_⟩
+  rintro E T hv ⟨hn,hd,r,hr,mom⟩
+  exact HilbertSimpleImages.normalization_one_more_call E hv T hn hd r hr mom
