@@ -2129,6 +2129,177 @@ theorem polynomial_test (D : ℕ) : ∃ P : ℤ[X],
     exact single_equation deg
 end MandelUniform
 
+namespace MandelTotallyReal
+open Polynomial Function IntermediateField
+open scoped Polynomial IntermediateField NumberField
+
+private abbrev realConjugates (c : ℂ) := ∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ∃ r : ℝ,z=(r:ℂ)
+private abbrev certificate {R : Type*} [CommRing R] (x : R) := x^3*(x+1)^2*(x+2)
+
+private theorem small_value {r : ℝ} (lo : -2≤r) (hi : r≤27/50) : |certificate r|<1 := by
+  by_cases neg : r≤0
+  · let u := (r+1)^2
+    have u0 : 0≤u := sq_nonneg _
+    have u1 : u≤1 := by dsimp [u];nlinarith [mul_nonpos_of_nonpos_of_nonneg neg (by linarith : 0≤r+2)]
+    have q : 0≤u*(1-u) := mul_nonneg u0 (by linarith)
+    have bound : u*(1-u)≤1/4 := by nlinarith [sq_nonneg (u-1/2)]
+    have id : certificate r= -(r^2*(u*(1-u))) := by dsimp [certificate,u];ring
+    rw [id,abs_neg,abs_of_nonneg (mul_nonneg (sq_nonneg _) q)]
+    rcases eq_or_lt_of_le lo with h|h
+    · rw [←h];norm_num [u,←h]
+    · have sq : r^2<4 := by nlinarith [mul_pos (by linarith : 0<r+2) (by linarith : 0<2-r)]
+      nlinarith [mul_nonneg (sq_nonneg r) (sub_nonneg.mpr bound)]
+  · have r0 : 0≤r := by linarith
+    rw [abs_of_nonneg (show 0≤certificate r by dsimp [certificate];positivity)]
+    calc
+      _ ≤ (27/50:ℝ)^3*(27/50+1)^2*(27/50+2) := by unfold certificate;gcongr
+      _ < 1 := by norm_num
+
+private theorem real_bounds {r : ℝ} (last : ‖(fun x : ℂ=>x^2+(r:ℂ))^[4] 0‖≤2) :
+    -2≤r ∧ r≤27/50 := by
+  have slice := (MandelEscape.mem_slice_iff (r:ℂ) 0 0 3).mpr (by simpa [MandelEscape.crit] using last)
+  have first := slice (⟨1,by decide⟩ : Fin 5)
+  have ab : |r|≤2 := by simpa [MandelEscape.crit,Real.norm_eq_abs] using first
+  refine ⟨(abs_le.mp ab).1,?_⟩
+  by_contra! large
+  have rr : 0≤r := by linarith
+  have hmono (n : ℕ) : (fun x:ℝ=>x^2+27/50)^[n] 0≤(fun x:ℝ=>x^2+r)^[n] 0 ∧
+      0≤(fun x:ℝ=>x^2+27/50)^[n] 0 := by
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      simp only [iterate_succ_apply']
+      exact ⟨add_le_add (pow_le_pow_left₀ ih.2 ih.1 2) large.le,by positivity⟩
+  have last' : |(fun x:ℝ=>x^2+r)^[4] 0|≤2 := by
+    have m := MandelHouse.point_map Complex.ofRealHom r 4
+    change ((MandelHouse.point r 4:ℝ):ℂ)=MandelHouse.point (r:ℂ) 4 at m
+    rw [←MandelHouse.point_iter,←m,Complex.norm_real,Real.norm_eq_abs] at last
+    simpa [MandelHouse.point,Function.iterate_succ_apply',Real.norm_eq_abs] using last
+  have h := (hmono 4).1.trans (le_abs_self _)
+  have e : (2:ℝ)<(fun x:ℝ=>x^2+27/50)^[4] 0 := by norm_num [iterate_succ_apply']
+  linarith
+
+/-- No algebraic integers other than 0, −1 and −2 have all conjugates
+in the real interval [−2, 27/50]. An integral auxiliary polynomial is
+strictly smaller than one there in absolute value. -/
+theorem interval_integers {c : ℂ} (ic : IsIntegral ℤ c)
+    (bound : ∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ∃ r : ℝ, z=(r:ℂ) ∧ -2≤r ∧ r≤27/50) :
+    c=0 ∨ c= -1 ∨ c= -2 := by
+  let K := ℚ⟮c⟯
+  letI : FiniteDimensional ℚ K := adjoin.finiteDimensional (ic.tower_top (A:=ℚ))
+  letI : NumberField K := {}
+  let a : K := ⟨c,mem_adjoin_simple_self ℚ c⟩
+  let inc := K.val.restrictScalars ℤ
+  have ia : IsIntegral ℤ a := (isIntegral_algHom_iff inc inc.injective).mp ic
+  have aux : IsIntegral ℤ (certificate a) := ((ia.pow 3).mul ((ia.add isIntegral_one).pow 2)).mul (ia.add (isIntegral_natCast 2))
+  have zero : certificate a=0 := by
+    by_contra non
+    let b : NumberField.RingOfIntegers K := ⟨certificate a,aux⟩
+    have bn : b≠0 := fun h=>non (congrArg Subtype.val h)
+    obtain ⟨σ,big⟩ := NumberField.exists_conjugate_one_le_norm bn
+    let φ := σ.toRatAlgHom.restrictScalars ℤ
+    have poly : minpoly ℤ c=minpoly ℤ a := minpoly.algHom_eq inc inc.injective a
+    have root : aeval (σ a) (minpoly ℤ c)=0 := by
+      rw [poly,show σ a=φ a from rfl,aeval_algHom_apply,minpoly.aeval,map_zero]
+    obtain ⟨r,hr,lo,hi⟩ := bound (σ a) root
+    change 1≤‖σ (a^3*(a+1)^2*(a+2))‖ at big
+    simp only [map_mul,map_pow,map_add,map_one,map_ofNat,hr] at big
+    have same : (r:ℂ)^3*((r:ℂ)+1)^2*((r:ℂ)+2)=((certificate r:ℝ):ℂ) := by push_cast;rfl
+    rw [same,Complex.norm_real,Real.norm_eq_abs] at big
+    exact (small_value lo hi).not_ge big
+  have z : certificate c=0 := congrArg Subtype.val zero
+  rcases mul_eq_zero.mp z with h|h
+  · rcases mul_eq_zero.mp h with h|h
+    · exact Or.inl (by simpa using h)
+    · have e : c+1=0 := by simpa using h
+      right;left;linear_combination e
+  · right;right;linear_combination h
+
+/-- For totally real algebraic integers, the fourth critical iterate of each
+conjugate decides postcritical finiteness, in every algebraic degree. -/
+theorem four_step_test {c : ℂ} (ic : IsIntegral ℤ c) (real : realConjugates c) :
+    (∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ‖(fun x : ℂ=>x^2+z)^[4] 0‖≤2) ↔ c=0 ∨ c= -1 ∨ c= -2 := by
+  constructor
+  · intro last
+    apply interval_integers ic
+    intro z hz
+    obtain ⟨r,rfl⟩ := real z hz
+    exact ⟨r,rfl,real_bounds (last _ hz)⟩
+  · intro h z hz
+    have rep := MandelQuadratic.simple_repeat c (h.imp_right (fun h=>h.imp_right Or.inl))
+    have src : aeval z (X^(0-(minpoly ℤ c).natDegree)*minpoly ℤ c)=0 := by simp [hz]
+    exact (MandelEscape.disk_criterion z).mp
+      (MandelQuadratic.bounded_repeat (MandelQuadratic.other_repeat ic rep rfl src)) 4
+
+/-- The complete list of totally real postcritically finite parameters. -/
+theorem classification {c : ℂ} (real : realConjugates c) :
+    (∃ i j : ℕ,i<j ∧ (fun z : ℂ=>z^2+c)^[i] 0=(fun z : ℂ=>z^2+c)^[j] 0) ↔ c=0 ∨ c= -1 ∨ c= -2 := by
+  constructor
+  · intro rep
+    have ic := MandelQuadratic.integral_repeat rep
+    apply (four_step_test ic real).mp
+    intro z hz
+    have src : aeval z (X^(0-(minpoly ℤ c).natDegree)*minpoly ℤ c)=0 := by simp [hz]
+    exact (MandelEscape.disk_criterion z).mp
+      (MandelQuadratic.bounded_repeat (MandelQuadratic.other_repeat ic rep rfl src)) 4
+  · intro h
+    exact MandelQuadratic.simple_repeat c (h.imp_right (fun h=>h.imp_right Or.inl))
+
+/-- The positive root of X²+X−1 and its other real conjugate both pass
+three steps, although the positive root has infinite critical orbit. -/
+theorem three_steps_insufficient : ∃ c : ℂ, IsIntegral ℤ c ∧ realConjugates c ∧
+    (∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ∀ j : ℕ,j≤3 → ‖(fun x : ℂ=>x^2+z)^[j] 0‖≤2) ∧
+    ¬(∃ i j : ℕ,i<j ∧ (fun x : ℂ=>x^2+c)^[i] 0=(fun x : ℂ=>x^2+c)^[j] 0) := by
+  let a : ℝ := (Real.sqrt 5-1)/2
+  let b : ℝ := (-Real.sqrt 5-1)/2
+  have sq : Real.sqrt 5^2=5 := Real.sq_sqrt (by norm_num)
+  have ab : a+b= -1 := by dsimp [a,b];ring
+  have prod : a*b= -1 := by dsimp [a,b];nlinarith
+  have ap : 0<a := by dsimp [a];nlinarith [Real.sqrt_nonneg 5]
+  have bounds : -2≤a ∧ a≤1 ∧ -2≤b ∧ b≤1 := by dsimp [a,b];constructor <;> (repeat' constructor) <;> nlinarith [Real.sqrt_nonneg 5]
+  let Q : ℤ[X] := X^2+X-1
+  have mono : Q.Monic := by
+    have hx : (X:ℤ[X]).IsMonicOfDegree 1 := ⟨natDegree_X,monic_X⟩
+    have h2 : (X^2:ℤ[X]).IsMonicOfDegree 2 := by simpa using hx.pow 2
+    exact ((h2.add_right (show (X:ℤ[X]).natDegree<2 by simp)).sub (by simp)).monic
+  have ev (z : ℂ) : aeval z Q=(z-(a:ℂ))*(z-(b:ℂ)) := by
+    have sm : (a:ℂ)+(b:ℂ)= -1 := by exact_mod_cast ab
+    have pd : (a:ℂ)*(b:ℂ)= -1 := by exact_mod_cast prod
+    simp [Q];linear_combination z*sm-pd
+  have root : aeval (a:ℂ) Q=0 := by simp [ev]
+  have ic : IsIntegral ℤ (a:ℂ) := ⟨Q,mono,root⟩
+  obtain ⟨T,eq⟩ := minpoly.isIntegrallyClosed_dvd ic root
+  have which (z : ℂ) (hz : aeval z (minpoly ℤ (a:ℂ))=0) :
+      ∃ r : ℝ,z=(r:ℂ) ∧ -2≤r ∧ r≤1 ∧ z^2+z=1 := by
+    have rz : aeval z Q=0 := by rw [eq,map_mul,hz,zero_mul]
+    have poly : z^2+z=1 := by simpa [Q,sub_eq_zero] using rz
+    rw [ev,mul_eq_zero] at rz
+    rcases rz with h|h
+    · exact ⟨a,sub_eq_zero.mp h,bounds.1,bounds.2.1,poly⟩
+    · exact ⟨b,sub_eq_zero.mp h,bounds.2.2.1,bounds.2.2.2,poly⟩
+  have reals : realConjugates (a:ℂ) := by
+    intro z hz
+    obtain ⟨r,hr,_⟩ := which z hz
+    exact ⟨r,hr⟩
+  refine ⟨a,ic,reals,?_,?_⟩
+  · intro z hz j hj
+    obtain ⟨r,rfl,lo,hi,poly⟩ := which z hz
+    have realpoly : r^2+r=1 := by exact_mod_cast poly
+    have u : |r|≤2 := abs_le.mpr ⟨lo,by linarith⟩
+    have v : |1+r|≤2 := abs_le.mpr ⟨by linarith,by linarith⟩
+    have normAdd : ‖(1:ℂ)+(r:ℂ)‖≤2 := by
+      rw [←Complex.ofReal_one,←Complex.ofReal_add,Complex.norm_real,Real.norm_eq_abs];exact v
+    interval_cases j <;> simp [iterate_succ_apply',poly,Real.norm_eq_abs,u,normAdd]
+  · intro rep
+    rcases (classification reals).mp rep with h|h|h
+    · have : a=0 := by exact_mod_cast h
+      linarith
+    · have : a= -1 := by exact_mod_cast h
+      linarith
+    · have : a= -2 := by exact_mod_cast h
+      linarith
+end MandelTotallyReal
+
 namespace OMA.R_mo_124216_R1
 open OMA.S_mo_124216
 private def orbit (c : ℝ) : ℕ → ℝ
