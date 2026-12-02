@@ -18,8 +18,8 @@ the nonsingular case of Schneider and Thom, *Word maps with constants on
 symmetric groups*, https://arxiv.org/abs/2206.11956.
 
 For part (a) it suffices to solve one-variable equations with coefficients
-the two generators of a fixed free group, given roots in all its finite
-quotients. Inverting the word reduces negative exponent sum to positive.
+the two generators of a fixed free group, given one common root in its free profinite completion. The compactness
+argument also applies to arbitrary simultaneous systems of word equations. Inverting the word reduces negative exponent sum to positive.
 Each remaining case comes with a common word witness in all groups of nilpotency class at most two. The cases are separated by the signed exponent of the unknown.
 -/
 
@@ -234,6 +234,154 @@ theorem linear_witness (w : FreeGroup (Fin 3))
   rw [←eq,MonoidHom.comp_apply,hq,map_one]
 
 end GroupLinear
+
+namespace WordProfinite
+open Set
+open scoped Topology
+private theorem lift_natural {A X Y : Type} [Group X] [Group Y] (f : X →* Y) (v : A → X)
+    (w : FreeGroup A) : f (FreeGroup.lift v w)=FreeGroup.lift (f ∘ v) w := by
+  have h : f.comp (FreeGroup.lift v)=FreeGroup.lift (f ∘ v) := by
+    apply FreeGroup.ext_hom
+    intro i
+    simp
+  exact DFunLike.congr_fun h w
+
+private theorem continuous_word {A T G : Type} [TopologicalSpace T] [Group G] [TopologicalSpace G]
+    [IsTopologicalGroup G] (v : T → A → G) (h : ∀ i,Continuous (fun t => v t i)) (w : FreeGroup A) :
+    Continuous (fun t => FreeGroup.lift (v t) w) := by
+  induction w using FreeGroup.induction_on with
+  | C1 => simpa using (continuous_const : Continuous (fun _ : T => (1:G)))
+  | of a => simpa using h a
+  | inv_of a => simp only [map_inv,FreeGroup.lift_apply_of]; exact (h a).inv
+  | mul x y hx hy => simp only [map_mul]; exact hx.mul hy
+
+/-- A system of group-word equations with fixed coefficients has a common
+root in a profinite group precisely when each finite subsystem has one in
+every quotient by an open normal subgroup. The set of unknowns may be infinite. -/
+theorem compact_system {A V W : Type} (G : ProfiniteGrp.{0}) (a : A → G)
+    (word : W → FreeGroup (A ⊕ V)) :
+    (∃ z : V → G, ∀ i,FreeGroup.lift (Sum.elim a z) (word i)=1) ↔
+    ∀ s : Finset W, ∀ N : OpenNormalSubgroup G, ∃ z : V → G ⧸ N.toSubgroup,
+      ∀ i ∈ s, FreeGroup.lift (Sum.elim ((QuotientGroup.mk' N.toSubgroup) ∘ a) z) (word i)=1 := by
+  classical
+  constructor
+  · rintro ⟨z,hz⟩ s N
+    let f := QuotientGroup.mk' N.toSubgroup
+    refine ⟨f ∘ z,fun i _ => ?_⟩
+    have e := lift_natural f (Sum.elim a z) (word i)
+    rw [hz,map_one] at e
+    exact (show (f ∘ Sum.elim a z)=Sum.elim (f ∘ a) (f ∘ z) by funext j;cases j <;> rfl) ▸ e.symm
+  · intro localRoot
+    let label := Finset W × OpenNormalSubgroup G
+    let S (q : label) : Set (V → G) := {z | ∀ i ∈ q.1,FreeGroup.lift (Sum.elim a z) (word i) ∈ q.2}
+    have closed (q) : IsClosed (S q) := by
+      have cont (i : W) : Continuous (fun z : V → G => FreeGroup.lift (Sum.elim a z) (word i)) :=
+        continuous_word (fun z : V → G => Sum.elim a z) (by rintro (b|v); exact continuous_const; exact continuous_apply v) _
+      have e : S q=⋂ i ∈ q.1,(fun z : V → G => FreeGroup.lift (Sum.elim a z) (word i)) ⁻¹' (q.2 : Set G) := by ext;simp [S]
+      rw [e]
+      exact isClosed_iInter (fun i => isClosed_iInter (fun _ => q.2.toOpenSubgroup.isClosed.preimage (cont i)))
+    have directed : Directed (· ⊇ ·) S := by
+      rintro ⟨s,n⟩ ⟨t,m⟩
+      refine ⟨(s∪t,n⊓m),?_,?_⟩
+      · intro z hz i hi
+        exact (hz i (Finset.mem_union_left t hi)).1
+      · intro z hz i hi
+        exact (hz i (Finset.mem_union_right s hi)).2
+    have existsRoot (q) : (S q).Nonempty := by
+      obtain ⟨v,hv⟩ := localRoot q.1 q.2
+      let f := QuotientGroup.mk' q.2.toSubgroup
+      choose z eq using fun i => QuotientGroup.mk'_surjective q.2.toSubgroup (v i)
+      have e : f ∘ Sum.elim a z=Sum.elim (f ∘ a) v := by
+        funext j
+        cases j with
+        | inl b => rfl
+        | inr i => exact eq i
+      refine ⟨z,fun i hi => (QuotientGroup.eq_one_iff _).mp ?_⟩
+      change f (FreeGroup.lift (Sum.elim a z) (word i))=1
+      rw [lift_natural,e]
+      exact hv i hi
+    haveI : Nonempty label := ⟨(∅,{ toOpenSubgroup := ⊤, isNormal' := Subgroup.normal_top })⟩
+    obtain ⟨z,hz⟩ := IsCompact.nonempty_iInter_of_directed_nonempty_isCompact_isClosed S directed existsRoot
+      (fun i => (closed i).isCompact) closed
+    refine ⟨z,fun i => ?_⟩
+    by_contra h
+    obtain ⟨N,hN⟩ := ProfiniteGrp.exist_openNormalSubgroup_sub_open_nhds_of_one
+      (isOpen_compl_singleton (X:=G) (x:=FreeGroup.lift (Sum.elim a z) (word i)))
+      (show (1:G) ∈ ({FreeGroup.lift (Sum.elim a z) (word i)} : Set G)ᶜ from fun e => h e.symm)
+    exact hN ((mem_iInter.mp hz ({i},N)) i (Finset.mem_singleton_self _)) rfl
+
+open ProfiniteGrp.ProfiniteCompletion CategoryTheory
+private abbrev F (A : Type) := GrpCat.of (FreeGroup A)
+private noncomputable def generators (A : Type) (i : A) : completion (F A) :=
+  etaFn (F A) (FreeGroup.of i)
+
+/-- Substituting into a single profinite solution works simultaneously for every equation. -/
+theorem continuous_substitution {A V W : Type} (words : W → FreeGroup (A ⊕ V))
+    (z : V → completion (F A)) (hz : ∀ i,FreeGroup.lift (Sum.elim (generators A) z) (words i)=1)
+    (P : ProfiniteGrp.{0}) (a : A → P) :
+    ∃ f : completion (F A) ⟶ P, (∀ j,f (generators A j)=a j) ∧
+      ∀ i,FreeGroup.lift (Sum.elim a (f ∘ z)) (words i)=1 := by
+  let g : F A ⟶ GrpCat.of P := GrpCat.ofHom (FreeGroup.lift a)
+  let f := lift g
+  have ev (i) : f (generators A i)=a i := by
+    have eq := ConcreteCategory.congr_hom (lift_eta g) (FreeGroup.of i)
+    exact eq.trans (FreeGroup.lift_apply_of (f:=a))
+  refine ⟨f,ev,fun i => ?_⟩
+  have e := lift_natural f.hom.toMonoidHom (Sum.elim (generators A) z) (words i)
+  have sub : f.hom.toMonoidHom ∘ Sum.elim (generators A) z=Sum.elim a (f ∘ z) := by
+    funext j
+    cases j with
+    | inl k => exact ev k
+    | inr k => rfl
+  rw [hz,map_one,sub] at e
+  exact e.symm
+
+/-- The same tuple of profinite words supplies witnesses to a whole system of equations,
+in every profinite group, by continuous substitution for its coefficients. -/
+theorem free_profinite_witness {A V W : Type} (words : W → FreeGroup (A ⊕ V)) :
+    (∀ (G : Type) [Group G] [Finite G] (a : A → G) (s : Finset W),
+      ∃ z : V → G, ∀ i ∈ s,FreeGroup.lift (Sum.elim a z) (words i)=1) ↔
+    ∃ z : V → completion (F A), ∀ i,FreeGroup.lift (Sum.elim (generators A) z) (words i)=1 := by
+  constructor
+  · intro finiteRoot
+    apply (compact_system _ _ _).2
+    intro s N
+    exact finiteRoot _ _ s
+  · rintro ⟨z,hz⟩ G inst fin a s
+    let P := ProfiniteGrp.ofFiniteGrp (FiniteGrp.of G)
+    obtain ⟨f,_,root⟩ := continuous_substitution words z hz P a
+    exact ⟨f ∘ z,fun i _ => root i⟩
+
+private def renameThree : Fin 3 → Fin 2 ⊕ Unit := ![.inl 0,.inl 1,.inr ()]
+private noncomputable def wordThree (w : FreeGroup (Fin 3)) : FreeGroup (Fin 2 ⊕ Unit) :=
+  FreeGroup.lift (FreeGroup.of ∘ renameThree) w
+private theorem wordThree_eval {G : Type} [Group G] (a : Fin 2 → G) (z : Unit → G) (w) :
+    FreeGroup.lift (Sum.elim a z) (wordThree w)=FreeGroup.lift ![a 0,a 1,z ()] w := by
+  have eq : (FreeGroup.lift (Sum.elim a z)).comp (FreeGroup.lift (FreeGroup.of ∘ renameThree))=
+      FreeGroup.lift ![a 0,a 1,z ()] := by
+    apply FreeGroup.ext_hom
+    intro i
+    fin_cases i <;> simp [renameThree]
+  exact DFunLike.congr_fun eq w
+
+/-- A single point of the free profinite group on two generators encodes
+solubility at every coefficient pair in every finite group. -/
+theorem free_pair (w : FreeGroup (Fin 3)) :
+    (∀ (G : Type) [Group G] [Finite G], ∀ x y : G, ∃ z : G, FreeGroup.lift ![x,y,z] w=1) ↔
+      ∃ z : completion (F (Fin 2)), FreeGroup.lift ![generators (Fin 2) 0,generators (Fin 2) 1,z] w=1 := by
+  classical
+  have eq := free_profinite_witness (fun _ : Unit => wordThree w)
+  constructor
+  · intro good
+    obtain ⟨z,hz⟩ := eq.1 (fun G inst fin a s => by
+      obtain ⟨t,ht⟩ := good G (a 0) (a 1)
+      exact ⟨fun _ => t,fun _ _ => (wordThree_eval ..).trans ht⟩)
+    exact ⟨z (), (wordThree_eval ..).symm.trans (hz ())⟩
+  · rintro ⟨z,hz⟩ G inst fin x y
+    obtain ⟨t,ht⟩ := eq.2 ⟨fun _ => z,fun _ => (wordThree_eval ..).trans hz⟩ G ![x,y] {()}
+    exact ⟨t (), (wordThree_eval ..).symm.trans (ht () (Finset.mem_singleton_self _))⟩
+
+end WordProfinite
 
 namespace OMA.R_mo_207887_R1
 
@@ -518,7 +666,8 @@ def H1 : Prop :=
     Commute x k → Commute y k → eval w x y (y^t*x^s*k^v)=1) →
     (∀ (n : ℕ) (K : Type) [Field K] [IsAlgClosed K] (x y : Matrix.GeneralLinearGroup (Fin n) K), ∃ z, eval w x y z=1) →
     (eval w (1 : Multiplicative ℤ) 1 (Multiplicative.ofAdd 1)).toAdd = 0 →
-    (∀ N : Subgroup F, ∀ [N.Normal] [Finite (F ⧸ N)], ∃ t : F, eval w a b t ∈ N) →
+    (let η := ProfiniteGrp.ProfiniteCompletion.etaFn (GrpCat.of F)
+     ∃ t : ProfiniteGrp.ProfiniteCompletion.completion (GrpCat.of F), eval w (η a) (η b) t=1) →
     ∃ t : F, eval w a b t = 1
 
 /-- One-variable equations with positive signed exponent of the unknown, over the rank-two free group. -/
@@ -531,7 +680,8 @@ def H2 : Prop :=
     Commute x k → Commute y k → eval w x y (y^t*x^s*k^v)=1) →
     (∀ (n : ℕ) (K : Type) [Field K] [IsAlgClosed K] (x y : Matrix.GeneralLinearGroup (Fin n) K), ∃ z, eval w x y z=1) →
     0 < (eval w (1 : Multiplicative ℤ) 1 (Multiplicative.ofAdd 1)).toAdd →
-    (∀ N : Subgroup F, ∀ [N.Normal] [Finite (F ⧸ N)], ∃ t : F, eval w a b t ∈ N) →
+    (let η := ProfiniteGrp.ProfiniteCompletion.etaFn (GrpCat.of F)
+     ∃ t : ProfiniteGrp.ProfiniteCompletion.completion (GrpCat.of F), eval w (η a) (η b) t=1) →
     ∃ t : F, eval w a b t = 1
 
 /-- The word map is invertible on any nilpotent group on which its last
@@ -557,14 +707,7 @@ theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_mo_207887.main := by
     let F := FreeGroup (Fin 2)
     let a : F := FreeGroup.of 0
     let b : F := FreeGroup.of 1
-    have localRoot (N : Subgroup F) [N.Normal] [Finite (F ⧸ N)] :
-        ∃ t : F, eval w a b t ∈ N := by
-      let π := QuotientGroup.mk' N
-      obtain ⟨v,hv⟩ := hw (F ⧸ N) (π a) (π b)
-      obtain ⟨t,rfl⟩ := QuotientGroup.mk'_surjective N v
-      refine ⟨t,(QuotientGroup.eq_one_iff _).mp ?_⟩
-      change π (eval w a b t) = 1
-      simpa only [natural_eval] using hv
+    have localRoot := (WordProfinite.free_pair w).1 hw
     let e := fun v : FreeGroup (Fin 3) => (eval v (1 : Multiplicative ℤ) 1 (Multiplicative.ofAdd 1)).toAdd
     have hi {A : Type} [Group A] (x y z : A) :
         eval w⁻¹ x y z = (eval w x y z)⁻¹ := map_inv _ _
@@ -586,9 +729,10 @@ theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_mo_207887.main := by
           obtain ⟨z,eq⟩ := linear n K a b
           change eval w a b z=1 at eq
           exact ⟨z,by rw [hi,eq,inv_one]⟩
-        obtain ⟨t,ht⟩ := hp w⁻¹ inverseWitness linInv pos' (fun N _ _ => by
-          obtain ⟨t,ht⟩ := localRoot N
-          exact ⟨t,hi a b t ▸ N.inv_mem ht⟩)
+        obtain ⟨t,ht⟩ := hp w⁻¹ inverseWitness linInv pos' (by
+          obtain ⟨v,hv⟩ := localRoot
+          refine ⟨v,?_⟩
+          exact (map_inv _ w).trans (congrArg Inv.inv hv |>.trans inv_one))
         exact ⟨t,inv_eq_one.mp ((hi a b t) ▸ ht)⟩
       · exact hz w witness linear zero localRoot
       · exact hp w witness linear pos localRoot
