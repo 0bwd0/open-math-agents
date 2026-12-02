@@ -17,7 +17,9 @@ Trusted: reads git objects only, never runs or parses pull request content.
                                                          path "-" when not provable; parent empty when the answer
                                                          may change (it is not cached); cache rows "head parent path"
                                                          spare the objects, and are checked against main again
-  batch_heads.py files <git> <graph> <main> <pr> <head>  the merger's files.json for one head, or exit 1
+  batch_heads.py files <git> <graph> <main> <pr> <head>  the merger's files.json for one head, or exit 1: the added
+                                                         file above, or one modified proofs/<id>.lean that main holds
+                                                         exactly as the head's parent does (a shorter replacement)
 """
 import json
 import os
@@ -205,16 +207,44 @@ def list_open(refs_path, repo, pages=int(os.environ.get("HEAD_LIST_PAGES", "80")
         cursor = page["pageInfo"]["endCursor"]
 
 
+def blob_at(repo, commit, path):
+    """the object id of path in commit (trees only, no blob is read), or None"""
+    run = git(repo, "rev-parse", "--verify", "-q", f"{commit}:{path}")
+    oid = run.stdout.decode().strip()
+    return oid if run.returncode == 0 and OID.fullmatch(oid) else None
+
+
+def changed_proof(repo, head, parent, main):
+    """A shorter replacement, for the merger's own re-check only (the census still routes added files alone): the
+    diff parent..head is exactly one modified proofs/<id>.lean and main holds that file exactly as the parent does.
+    The parent is then the merge base, main never changed the file since, and GitHub's merge into main takes the
+    head's file: its first-parent diff is that one modified file. Anything else waits for the merge ref, as before."""
+    diff = changes(repo, head, parent)
+    if not diff or len(diff) != 1 or diff[0][0] != "M":
+        return None
+    path = diff[0][1]
+    if not (FILE.fullmatch(path) and path.startswith("proofs/")):
+        return None
+    before = blob_at(repo, parent, path)
+    return path if before and before == blob_at(repo, main, path) else None
+
+
 def files(repo, graph, main, pr, head):
     if not (pr.isdigit() and OID.fullmatch(head)):
         sys.exit(1)
     reach = ancestors(graph, main)
     if reach is None:
         sys.exit(1)
-    parent, path, _, _ = judge(repo, head, raw_parents(repo, [head]).get(head), reach, main_files(repo, main))
-    if path == "-":
-        sys.exit(1)
-    json.dump([{"filename": path, "status": "added"}], sys.stdout)
+    parent, path, reason, _ = judge(repo, head, raw_parents(repo, [head]).get(head), reach, main_files(repo, main))
+    if path != "-":
+        json.dump([{"filename": path, "status": "added"}], sys.stdout)
+        return
+    if reason == "status M" and parent in reach:
+        path = changed_proof(repo, head, parent, main)
+        if path:
+            json.dump([{"filename": path, "status": "modified"}], sys.stdout)
+            return
+    sys.exit(1)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Merge an accepted pull request with git, when GitHub's merge API refuses this workflow's token ("Resource not
 # accessible by integration": #7514, #7562, #7031, ... were accepted on 27 November and never merged).
-# Called by tools/verdict_one.sh after every one of its checks passed (one-file rule from the merge ref, head pinned,
+# Called by tools/verdict_one.sh after every one of its checks passed (one-file rule from the head or merge ref, head pinned,
 # trusted re-lint, shortest-proof rule); trusted: it never runs pull request code. Each merge is one commit on top of
 # main whose tree is main's plus exactly the checked file (the blob at HEAD_SHA), with the pull request's head as second
 # parent, so GitHub marks the pull request merged (its head becomes part of main); the commit is checked to change that

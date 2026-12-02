@@ -623,12 +623,16 @@ list_pending_pulls() {
        (.author.login | endswith("[bot]") | not) then (.author.login + "[bot]") else .author.login end),
        review: any(.labels.nodes[]; .name == "needs-human-review"),
        moreLabels: .labels.pageInfo.hasNextPage}' open_page.json > open_page.jsonl || return 1
-    # A heavily labelled PR is rare. Resolve its complete label list via REST.
-    local n review
+    # A heavily labelled PR is rare. Resolve its complete label list via REST: the issue's labels, never pulls/<n>,
+    # whose read makes GitHub compute the pull request's mergeability (a test merge written under the repository's
+    # write lock). One true or false per page of labels.
+    local n review pages
     while read -r n; do
       [[ ! -e "$ROOT/budget_low" && $n =~ ^[0-9]+$ ]] || return 1
-      review=$(gh api "repos/$REPO/pulls/$n" --jq 'any(.labels[]; .name == "needs-human-review")') || return 1
-      [[ $review == true || $review == false ]] || return 1
+      pages=$(gh api "repos/$REPO/issues/$n/labels?per_page=100" --paginate \
+        --jq 'if type == "array" then any(.[]; .name == "needs-human-review") else error end') || return 1
+      [[ -n $pages ]] && ! grep -qvxE 'true|false' <<< "$pages" || return 1
+      if grep -qx true <<< "$pages"; then review=true; else review=false; fi
       jq -c --argjson n "$n" --argjson review "$review" 'if .number == $n then .review=$review else . end' \
         open_page.jsonl > resolved.jsonl && mv resolved.jsonl open_page.jsonl || return 1
     done < <(jq -r 'select(.moreLabels and (.review|not)) | .number' open_page.jsonl)

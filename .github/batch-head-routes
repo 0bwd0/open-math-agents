@@ -1,5 +1,8 @@
-# While this file is on main, an open pull request that GitHub gave no merge ref (it has not computed the test merge)
-# is described from its head instead (tools/batch_heads.py): the census routes it, its batch shard checks it with the
-# head in place of the merge commit, and the merger re-checks the one-file rule from the head when the merge ref is
-# missing or older than the head (tools/verdict_one.sh). Pull requests with a merge ref are untouched. Delete this file
-# (one commit) to go back. Read by tools/batch_check.sh (census and shards) and tools/verdict_one.sh.
+# While this file is on main, open pull requests are described from their head (tools/batch_heads.py) where the head
+# alone proves the answer. The census routes a pull request that GitHub gave no merge ref (it has not computed the test
+# merge) and its batch shard checks it with the head in place of the merge commit (tools/batch_check.sh). The merger
+# (tools/verdict_one.sh) reads the one-file rule from refs/pull/<n>/head first, for every review, before
+# tools/rejected_diff.sh and the merge ref: one parent that main contains, then exactly one added file not on main, or
+# exactly one modified proofs/<id>.lean that main holds as that parent does. The merge ref, then the API, are the
+# fallback when the head cannot prove it. Delete this file (one commit) to go back: that turns off both the merger's
+# head-first order and the census and shard head routes. Read by tools/batch_check.sh and tools/verdict_one.sh.
