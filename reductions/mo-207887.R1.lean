@@ -20,7 +20,7 @@ symmetric groups*, https://arxiv.org/abs/2206.11956.
 For part (a) it suffices to solve one-variable equations with coefficients
 the two generators of a fixed free group, given roots in all its finite
 quotients. Inverting the word reduces negative exponent sum to positive.
-The two remaining cases are separated by the signed exponent of the unknown.
+Each remaining case comes with a common word witness in all groups of nilpotency class at most two. The cases are separated by the signed exponent of the unknown.
 -/
 
 namespace OMA.R_mo_207887_R1
@@ -289,12 +289,21 @@ theorem natural_eval {F G : Type} [Group F] [Group G] (φ : F →* G)
     intro i; fin_cases i <;> simp
   exact DFunLike.congr_fun h w
 
+/-- The class-two case of the finite-to-arbitrary-group implication. -/
+def H3 : Prop := ∀ w : FreeGroup (Fin 3),
+    (∀ (G : Type) [Group G] [Finite G], ∀ x y : G, ∃ z : G, eval w x y z=1) →
+    (∃ s t v : ℤ, ∀ (G : Type) [Group G] (x y : G),
+    let k := x*y*x⁻¹*y⁻¹
+    Commute x k → Commute y k → eval w x y (y^t*x^s*k^v)=1)
+
 /-- One-variable equations with zero signed exponent of the unknown, over the rank-two free group. -/
 def H1 : Prop :=
   let F := FreeGroup (Fin 2)
   let a : F := FreeGroup.of 0
   let b : F := FreeGroup.of 1
-  ∀ w : FreeGroup (Fin 3),
+  ∀ w : FreeGroup (Fin 3), (∃ s t v : ℤ, ∀ (G : Type) [Group G] (x y : G),
+    let k := x*y*x⁻¹*y⁻¹
+    Commute x k → Commute y k → eval w x y (y^t*x^s*k^v)=1) →
     (eval w (1 : Multiplicative ℤ) 1 (Multiplicative.ofAdd 1)).toAdd = 0 →
     (∀ N : Subgroup F, ∀ [N.Normal] [Finite (F ⧸ N)], ∃ t : F, eval w a b t ∈ N) →
     ∃ t : F, eval w a b t = 1
@@ -304,15 +313,21 @@ def H2 : Prop :=
   let F := FreeGroup (Fin 2)
   let a : F := FreeGroup.of 0
   let b : F := FreeGroup.of 1
-  ∀ w : FreeGroup (Fin 3),
+  ∀ w : FreeGroup (Fin 3), (∃ s t v : ℤ, ∀ (G : Type) [Group G] (x y : G),
+    let k := x*y*x⁻¹*y⁻¹
+    Commute x k → Commute y k → eval w x y (y^t*x^s*k^v)=1) →
     0 < (eval w (1 : Multiplicative ℤ) 1 (Multiplicative.ofAdd 1)).toAdd →
     (∀ N : Subgroup F, ∀ [N.Normal] [Finite (F ⧸ N)], ∃ t : F, eval w a b t ∈ N) →
     ∃ t : F, eval w a b t = 1
 
-theorem main : H1 → H2 → type_of% @OMA.S_mo_207887.main := by
-  intro hz hp
+theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_207887.main := by
+  intro hz hp hclass
   constructor
   · intro w hw G _ x y
+    have witness := hclass w hw
+    by_cases central : Commute x (x*y*x⁻¹*y⁻¹) ∧ Commute y (x*y*x⁻¹*y⁻¹)
+    · obtain ⟨s,t,v,valid⟩ := witness
+      exact ⟨_,valid G x y central.1 central.2⟩
     let F := FreeGroup (Fin 2)
     let a : F := FreeGroup.of 0
     let b : F := FreeGroup.of 1
@@ -333,12 +348,19 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_207887.main := by
           change 0 < Multiplicative.toAdd (eval w⁻¹ (1 : Multiplicative ℤ) 1 (Multiplicative.ofAdd 1))
           rw [hi]
           exact neg_pos.mpr neg
-        obtain ⟨t,ht⟩ := hp w⁻¹ pos' (fun N _ _ => by
+        have inverseWitness : (∃ s t v : ℤ, ∀ (G : Type) [Group G] (x y : G),
+    let k := x*y*x⁻¹*y⁻¹
+    Commute x k → Commute y k → eval w⁻¹ x y (y^t*x^s*k^v)=1) := by
+          obtain ⟨s,t,v,valid⟩ := witness
+          refine ⟨s,t,v,?_⟩
+          intro K inst a b c ac bc
+          rw [hi,valid K a b ac bc,inv_one]
+        obtain ⟨t,ht⟩ := hp w⁻¹ inverseWitness pos' (fun N _ _ => by
           obtain ⟨t,ht⟩ := localRoot N
           exact ⟨t,hi a b t ▸ N.inv_mem ht⟩)
         exact ⟨t,inv_eq_one.mp ((hi a b t) ▸ ht)⟩
-      · exact hz w zero localRoot
-      · exact hp w pos localRoot
+      · exact hz w witness zero localRoot
+      · exact hp w witness pos localRoot
     obtain ⟨t,ht⟩ := root
     let φ : F →* G := FreeGroup.lift ![x,y]
     refine ⟨φ t,?_⟩

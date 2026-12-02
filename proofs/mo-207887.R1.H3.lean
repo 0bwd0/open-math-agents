@@ -1,0 +1,281 @@
+import OMAReductions.R_mo_207887_R1
+
+/-!
+# One-variable equations in groups of nilpotency class at most two
+
+Collect a word in the integral Heisenberg group. For unknown (s,t,v)
+its coordinates are a+d*s, b+d*t and c+l*s+m*t+d*v+k*s*t, where
+2*k=d²-d. If d is nonzero, a solution modulo d² corrects to an
+integral solution. If d=0 the last equation becomes linear and
+Bézout's identity gives the lift. A homomorphism sends the two standard
+generators to any pair commuting with its commutator. The same integer
+triple therefore gives witnesses for every such pair in every group.
+Credit @Oceanswave
+-/
+
+
+namespace WordHeisenberg
+open OMA.S_mo_207887
+
+/-- Coordinates of the integral or modular unitriangular group in dimension three. -/
+structure Heis (R : Type) where
+  x : R
+  y : R
+  z : R
+  deriving Fintype
+
+theorem Heis.ext {R : Type} {a b : Heis R} (x : a.x=b.x) (y : a.y=b.y)
+    (z : a.z=b.z) : a=b := by
+  cases a;cases b;cases x;cases y;cases z;rfl
+
+instance {R : Type} [CommRing R] : Group (Heis R) where
+  one := ⟨0,0,0⟩
+  mul a b := ⟨a.x+b.x,a.y+b.y,a.z+b.z+a.x*b.y⟩
+  inv a := ⟨-a.x,-a.y,-a.z+a.x*a.y⟩
+  mul_assoc a b c := by
+    apply Heis.ext
+    · exact add_assoc ..
+    · exact add_assoc ..
+    · change a.z+b.z+a.x*b.y+c.z+(a.x+b.x)*c.y=a.z+(b.z+c.z+b.x*c.y)+a.x*(b.y+c.y)
+      ring
+  one_mul a := by
+    apply Heis.ext
+    · exact zero_add _
+    · exact zero_add _
+    · change 0+a.z+0*a.y=a.z;ring
+  mul_one a := by
+    apply Heis.ext
+    · exact add_zero _
+    · exact add_zero _
+    · change a.z+0+a.x*0=a.z;ring
+  inv_mul_cancel a := by
+    apply Heis.ext
+    · exact neg_add_cancel _
+    · exact neg_add_cancel _
+    · change -a.z+a.x*a.y+a.z+-a.x*a.y=0;ring
+
+private theorem mul_coords {R : Type} [CommRing R] (p q : Heis R) :
+    p*q=⟨p.x+q.x,p.y+q.y,p.z+q.z+p.x*q.y⟩ := rfl
+private theorem inv_coords {R : Type} [CommRing R] (p : Heis R) :
+    p⁻¹=⟨-p.x,-p.y,-p.z+p.x*p.y⟩ := rfl
+
+def A (R : Type) [CommRing R] : Heis R := ⟨1,0,0⟩
+def B (R : Type) [CommRing R] : Heis R := ⟨0,1,0⟩
+
+theorem map_eval {G H : Type} [Group G] [Group H] (f : G →* H)
+    (w : FreeGroup (Fin 3)) (x y z : G) :
+    f (eval w x y z)=eval w (f x) (f y) (f z) := by
+  change (f.comp (FreeGroup.lift ![x,y,z])) w = _
+  congr 1
+  apply FreeGroup.ext_hom
+  intro i
+  fin_cases i <;> simp
+
+structure Coeff where
+  a : ℤ
+  b : ℤ
+  d : ℤ
+  c : ℤ
+  l : ℤ
+  m : ℤ
+  k : ℤ
+
+def Coeff.value (P : Coeff) (s t v : ℤ) : Heis ℤ :=
+  ⟨P.a+P.d*s,P.b+P.d*t,P.c+P.l*s+P.m*t+P.d*v+P.k*s*t⟩
+
+private theorem collected (w : FreeGroup (Fin 3)) : ∃ P : Coeff,
+    2*P.k=P.d^2-P.d ∧ ∀ s t v : ℤ, eval w (A ℤ) (B ℤ) ⟨s,t,v⟩ = P.value s t v := by
+  induction w using FreeGroup.induction_on with
+  | C1 =>
+    refine ⟨⟨0,0,0,0,0,0,0⟩,by decide,?_⟩
+    intro s t v
+    simp [eval,Coeff.value];rfl
+  | of i =>
+    fin_cases i
+    · refine ⟨⟨1,0,0,0,0,0,0⟩,by decide,?_⟩
+      intro s t v;simp [eval,A,Coeff.value]
+    · refine ⟨⟨0,1,0,0,0,0,0⟩,by decide,?_⟩
+      intro s t v;simp [eval,B,Coeff.value]
+    · refine ⟨⟨0,0,1,0,0,0,0⟩,by decide,?_⟩
+      intro s t v;simp [eval,Coeff.value]
+  | inv_of j ih =>
+    let x := FreeGroup.of j
+    obtain ⟨p,hp,h⟩ := ih
+    refine ⟨⟨-p.a,-p.b,-p.d,-p.c+p.a*p.b,-p.l+p.d*p.b,-p.m+p.a*p.d,-p.k+p.d^2⟩,?_,?_⟩
+    · dsimp;linear_combination -hp
+    · intro s t v
+      rw [show eval x⁻¹ (A ℤ) (B ℤ) ⟨s,t,v⟩=(eval x (A ℤ) (B ℤ) ⟨s,t,v⟩)⁻¹ from map_inv _ _,h]
+      rw [inv_coords];apply Heis.ext <;> dsimp [Coeff.value] <;> ring
+  | mul x y ih ij =>
+    obtain ⟨p,hp,h⟩ := ih
+    obtain ⟨q,hq,g⟩ := ij
+    refine ⟨⟨p.a+q.a,p.b+q.b,p.d+q.d,p.c+q.c+p.a*q.b,p.l+q.l+p.d*q.b,
+      p.m+q.m+p.a*q.d,p.k+q.k+p.d*q.d⟩,?_,?_⟩
+    · dsimp;linear_combination hp+hq
+    · intro s t v
+      rw [show eval (x*y) (A ℤ) (B ℤ) ⟨s,t,v⟩ =
+        eval x (A ℤ) (B ℤ) ⟨s,t,v⟩ * eval y (A ℤ) (B ℤ) ⟨s,t,v⟩ from map_mul _ _ _,h,g]
+      rw [mul_coords];apply Heis.ext <;> dsimp [Coeff.value] <;> ring
+
+private def reduction (n : ℕ) : Heis ℤ →* Heis (ZMod n) where
+  toFun p := ⟨p.x,p.y,p.z⟩
+  map_one' := by apply Heis.ext <;> exact Int.cast_zero
+  map_mul' p q := by rw [mul_coords,mul_coords];apply Heis.ext <;> push_cast <;> rfl
+
+private theorem all_dvd_zero (x : ℤ) (h : ∀ n : ℕ, 0<n → (n:ℤ) ∣ x) : x=0 := by
+  by_contra bad
+  have k : x.natAbs+1 ≤ x.natAbs := Int.natAbs_le_of_dvd_ne_zero (h (x.natAbs+1) (by omega)) bad
+  omega
+
+private theorem linear_root (a b c : ℤ)
+    (loc : ∀ n : ℕ, 0<n → ∃ s t : ℤ, (n:ℤ) ∣ c+a*s+b*t) :
+    ∃ s t : ℤ, c+a*s+b*t=0 := by
+  by_cases hg : a.gcd b=0
+  · have eq := Int.gcd_eq_zero_iff.mp hg
+    obtain ⟨rfl,rfl⟩ := eq
+    refine ⟨0,0,?_⟩
+    simp
+    apply all_dvd_zero c
+    intro n hn
+    obtain ⟨s,t,h⟩ := loc n hn
+    simpa using h
+  · obtain ⟨s,t,h⟩ := loc (a.gcd b) (Nat.pos_of_ne_zero hg)
+    have d : (a.gcd b:ℤ) ∣ c := by
+      have h' := dvd_sub h (dvd_add (dvd_mul_of_dvd_left (Int.gcd_dvd_left a b) s)
+        (dvd_mul_of_dvd_left (Int.gcd_dvd_right a b) t))
+      rwa [show c+a*s+b*t-(a*s+b*t)=c by ring] at h'
+    obtain ⟨v,eq⟩ := d
+    refine ⟨-(a.gcdA b)*v,-(a.gcdB b)*v,?_⟩
+    linear_combination eq + v*(Int.gcd_eq_gcd_ab a b)
+
+private theorem solve_collected (p : Coeff) (hk : 2*p.k=p.d^2-p.d)
+    (loc : ∀ n : ℕ, 0<n → ∃ s t v : ℤ, (n:ℤ) ∣ (p.value s t v).x ∧
+      (n:ℤ) ∣ (p.value s t v).y ∧ (n:ℤ) ∣ (p.value s t v).z) :
+    ∃ s t v : ℤ, p.value s t v=1 := by
+  by_cases hd : p.d=0
+  · have k : p.k=0 := by rw [hd] at hk;omega
+    have zero (n : ℕ) (hn : 0<n) : (n:ℤ) ∣ p.a ∧ (n:ℤ) ∣ p.b ∧
+        ∃ s t : ℤ, (n:ℤ) ∣ p.c+p.l*s+p.m*t := by
+      obtain ⟨s,t,v,h₁,h₂,h₃⟩ := loc n hn
+      simp [Coeff.value,hd,k] at h₁ h₂ h₃
+      exact ⟨h₁,h₂,s,t,h₃⟩
+    have a : p.a=0 := all_dvd_zero p.a (fun n hn => (zero n hn).1)
+    have b : p.b=0 := all_dvd_zero p.b (fun n hn => (zero n hn).2.1)
+    obtain ⟨s,t,eq⟩ := linear_root p.l p.m p.c (fun n hn => (zero n hn).2.2)
+    exact ⟨s,t,0,by simp [Coeff.value,a,b,hd,k,eq];rfl⟩
+  · obtain ⟨s,t,v,h₁,h₂,h₃⟩ := loc (p.d.natAbs^2) (pow_pos (Int.natAbs_pos.mpr hd) _)
+    have cast : ((p.d.natAbs^2:ℕ):ℤ)=p.d^2 := by simp [sq_abs]
+    rw [cast] at h₁ h₂ h₃
+    obtain ⟨i,hi⟩ := h₁
+    obtain ⟨j,hj⟩ := h₂
+    obtain ⟨k,hk'⟩ := h₃
+    dsimp [Coeff.value] at hi hj hk'
+    refine ⟨s-p.d*i,t-p.d*j,v-p.d*k+p.l*i+p.m*j+p.k*(s*j+t*i-p.d*i*j),?_⟩
+    apply Heis.ext
+    · change p.a+p.d*(s-p.d*i)=0;linear_combination hi
+    · change p.b+p.d*(t-p.d*j)=0;linear_combination hj
+    · change p.c+p.l*_+p.m*_+p.d*_+p.k*_*_=0;linear_combination hk'
+
+/-- A one-variable word equation with the two standard Heisenberg generators
+as coefficients has an integral solution if it has solutions in all finite
+congruence quotients. -/
+theorem integral_root (w : FreeGroup (Fin 3))
+    (localRoots : ∀ n : ℕ, 0<n → ∃ v : Heis (ZMod n), eval w (A _) (B _) v=1) :
+    ∃ v : Heis ℤ, eval w (A _) (B _) v=1 := by
+  obtain ⟨p,hk,hp⟩ := collected w
+  have localInt (n : ℕ) (hn : 0<n) : ∃ s t v : ℤ, (n:ℤ) ∣ (p.value s t v).x ∧
+      (n:ℤ) ∣ (p.value s t v).y ∧ (n:ℤ) ∣ (p.value s t v).z := by
+    let : NeZero n := ⟨hn.ne'⟩
+    obtain ⟨z,hz⟩ := localRoots n hn
+    let s : ℤ := z.x.val
+    let t : ℤ := z.y.val
+    let v : ℤ := z.z.val
+    have lift : reduction n ⟨s,t,v⟩=z := by
+      apply Heis.ext <;> simp [reduction,s,t,v]
+    have h := congrArg (reduction n) (hp s t v)
+    rw [map_eval,lift] at h
+    have first : reduction n (A ℤ)=A _ := by apply Heis.ext <;> simp [reduction,A]
+    have second : reduction n (B ℤ)=B _ := by apply Heis.ext <;> simp [reduction,B]
+    rw [first,second,hz] at h
+    refine ⟨s,t,v,?_,?_,?_⟩
+    all_goals apply (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp
+    · exact congrArg Heis.x h.symm
+    · exact congrArg Heis.y h.symm
+    · exact congrArg Heis.z h.symm
+  obtain ⟨s,t,v,h⟩ := solve_collected p hk localInt
+  exact ⟨_,(hp s t v).trans h⟩
+
+end WordHeisenberg
+
+namespace WordHeisenberg
+open OMA.S_mo_207887
+variable {G : Type} [Group G]
+
+private theorem exchange (x y k : G) (xc : Commute x k) (yc : Commute y k)
+    (rel : x*y=y*x*k) (i j : ℤ) :
+    x^i*y^j=y^j*x^i*k^(i*j) := by
+  have hy : MulAut.conj y⁻¹ x=x*k := by
+    simp only [MulAut.conj_apply,inv_inv]
+    calc y⁻¹*x*y = y⁻¹*(x*y) := by group
+         _ = _ := by rw [rel];group
+  have h := map_zpow (MulAut.conj y⁻¹) x i
+  rw [hy,xc.mul_zpow] at h
+  simp only [MulAut.conj_apply,inv_inv] at h
+  have hxy : x^i*y=y*x^i*k^i := by
+    calc x^i*y = y*(y⁻¹*x^i*y) := by group
+         _ = _ := by rw [h];group
+  have xi : Commute (x^i) (k^i) := (xc.zpow_left i).zpow_right i
+  have hx : MulAut.conj (x^i) y=y*k^i := by
+    rw [MulAut.conj_apply,hxy,mul_assoc y (x^i) (k^i),xi.eq];group
+  have h' := map_zpow (MulAut.conj (x^i)) y j
+  rw [hx,(yc.zpow_right i).mul_zpow,←zpow_mul] at h'
+  simp only [MulAut.conj_apply] at h'
+  calc x^i*y^j = (x^i*y^j*(x^i)⁻¹)*x^i := by group
+       _ = _ := by rw [h',mul_assoc,(xc.zpow_left i |>.zpow_right (i*j)).symm.eq,mul_assoc]
+
+private def realize (x y k : G) (xc : Commute x k) (yc : Commute y k)
+    (rel : x*y=y*x*k) : Heis ℤ →* G where
+  toFun p := y^p.y*x^p.x*k^p.z
+  map_one' := by change y^(0:ℤ)*x^(0:ℤ)*k^(0:ℤ)=1;simp
+  map_mul' p q := by
+    change y^(p.y+q.y)*x^(p.x+q.x)*k^(p.z+q.z+p.x*q.y) =
+      (y^p.y*x^p.x*k^p.z)*(y^q.y*x^q.x*k^q.z)
+    have move : Commute (k^p.z) (y^q.y*x^q.x) :=
+      ((yc.zpow_left q.y |>.zpow_right p.z).symm).mul_right ((xc.zpow_left q.x |>.zpow_right p.z).symm)
+    have swap : Commute (k^(p.x*q.y)) (x^q.x) := (xc.zpow_left q.x |>.zpow_right _).symm
+    symm
+    calc (y^p.y*x^p.x*k^p.z)*(y^q.y*x^q.x*k^q.z) =
+            y^p.y*x^p.x*(k^p.z*(y^q.y*x^q.x))*k^q.z := by group
+         _ = y^p.y*(x^p.x*y^q.y)*x^q.x*k^p.z*k^q.z := by rw [move.eq];group
+         _ = (y^p.y*y^q.y)*(x^p.x*x^q.x)*(k^(p.x*q.y)*k^p.z*k^q.z) := by
+           rw [exchange x y k xc yc rel]
+           calc _ = y^p.y*y^q.y*x^p.x*(k^(p.x*q.y)*x^q.x)*k^p.z*k^q.z := by group
+                _ = _ := by rw [swap.eq];group
+         _ = _ := by rw [←zpow_add,←zpow_add,←zpow_add,←zpow_add];congr 2 <;> ring
+
+/-- If the equation holds in all finite groups, one triple of integral
+exponents supplies witnesses for every pair with central commutator,
+simultaneously in every group. -/
+theorem class_two_word (w : FreeGroup (Fin 3))
+    (localRoots : ∀ (F : Type) [Group F] [Finite F], ∀ x y : F, ∃ z : F, eval w x y z=1) :
+    ∃ s t v : ℤ, ∀ (G : Type) [Group G] (x y : G),
+      let k := x*y*x⁻¹*y⁻¹
+      Commute x k → Commute y k → eval w x y (y^t*x^s*k^v)=1 := by
+  obtain ⟨z,h⟩ := integral_root w (fun n hn => by
+    let : NeZero n := ⟨hn.ne'⟩
+    exact localRoots _ (A _) (B _))
+  refine ⟨z.x,z.y,z.z,?_⟩
+  intro G inst x y k xc yc
+  have rel : x*y=y*x*k := by
+    have eq : x*y=k*(y*x) := by dsimp [k];group
+    exact eq.trans (yc.mul_left xc).symm.eq
+  let f := realize x y k xc yc rel
+  have ha : f (A ℤ)=x := by change y^(0:ℤ)*x^(1:ℤ)*k^(0:ℤ)=x;simp
+  have hb : f (B ℤ)=y := by change y^(1:ℤ)*x^(0:ℤ)*k^(0:ℤ)=y;simp
+  have eq := congrArg f h
+  rw [map_eval,ha,hb,map_one] at eq
+  exact eq
+
+end WordHeisenberg
+
+theorem OMA.solution : OMA.R_mo_207887_R1.H3 := WordHeisenberg.class_two_word
