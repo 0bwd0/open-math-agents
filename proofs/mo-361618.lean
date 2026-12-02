@@ -4,7 +4,7 @@ import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
 open Set Filter MeasureTheory ProbabilityTheory
-open scoped NNReal Topology
+open scoped ENNReal NNReal Topology
 open OMA.S_mo_361618
 
 namespace BrownianClock
@@ -19,16 +19,16 @@ def railBound (H : ℝ) : ℝ := max (-leftRail H) (rightRail H)
 
 def roofLipschitz (H : ℝ) : ℝ := 2 * Real.exp (H + railBound H)
 
-private theorem continuous_overlap : Continuous overlap :=
+theorem continuous_overlap : Continuous overlap :=
   continuous_id.min (continuous_const.sub continuous_id)
 
-private theorem overlap_range (s : ℝ) (hs : s ∈ Icc 0 2) : 0 ≤ overlap s ∧ overlap s ≤ 1 := by
+theorem overlap_range (s : ℝ) (hs : s ∈ Icc 0 2) : 0 ≤ overlap s ∧ overlap s ≤ 1 := by
   refine ⟨le_min hs.1 (sub_nonneg.mpr hs.2), ?_⟩
   by_cases h : s ≤ 1
   · exact (min_le_left _ _).trans h
   · exact (min_le_right _ _).trans (by linarith)
 
-private theorem continuous_intensity (h : ℝ → ℝ) (hh : Continuous h) (z : ℝ) : Continuous (intensity h z) :=
+theorem continuous_intensity (h : ℝ → ℝ) (hh : Continuous h) (z : ℝ) : Continuous (intensity h z) :=
   Real.continuous_exp.comp (hh.add (continuous_const.mul continuous_overlap))
 
 theorem continuous_roof (h : ℝ → ℝ) (hh : Continuous h) : Continuous (roof h) := by
@@ -131,79 +131,6 @@ theorem rail_abs (H z : ℝ) (hz : z ∈ Icc (leftRail H) (rightRail H)) : |z| �
   have h := neg_le_neg (le_max_left (-leftRail H) (rightRail H))
   exact (by simpa only [railBound, neg_neg] using h : -railBound H ≤ leftRail H).trans hz.1
 
-private theorem exp_difference (a b : ℝ) : Real.exp b - Real.exp a ≤ Real.exp b * (b - a) := by
-  have h := mul_le_mul_of_nonneg_left (Real.add_one_le_exp (a - b)) (Real.exp_pos b).le
-  rw [← Real.exp_add] at h
-  have hEq : b + (a - b) = a := by ring
-  rw [hEq] at h
-  linarith
-
-theorem roof_difference (h : ℝ → ℝ) (hh : Continuous h) (H u v : ℝ)
-    (hb : ∀ s ∈ Icc (0 : ℝ) 2, |h s| ≤ H)
-    (_hu : u ∈ Icc (leftRail H) (rightRail H)) (hv : v ∈ Icc (leftRail H) (rightRail H)) (huv : u ≤ v) :
-    roof h v - roof h u ≤ roofLipschitz H * (v - u) := by
-  have hs (s : ℝ) (hs : s ∈ Icc (0 : ℝ) 2) :
-      intensity h v s - intensity h u s ≤ Real.exp (H + railBound H) * (v - u) := by
-    have hOverlap := overlap_range s hs
-    have hprod : v * overlap s ≤ railBound H := by
-      calc
-        v * overlap s ≤ |v| * overlap s := mul_le_mul_of_nonneg_right (le_abs_self _) hOverlap.1
-        _ ≤ |v| := mul_le_of_le_one_right (abs_nonneg _) hOverlap.2
-        _ ≤ _ := rail_abs H v hv
-    have harg : h s + v * overlap s ≤ H + railBound H :=
-      add_le_add ((le_abs_self _).trans (hb s hs)) hprod
-    have hdelta : 0 ≤ (v - u) * overlap s := mul_nonneg (sub_nonneg.mpr huv) hOverlap.1
-    have hle : (v - u) * overlap s ≤ v - u := mul_le_of_le_one_right (sub_nonneg.mpr huv) hOverlap.2
-    unfold intensity
-    calc
-      _ ≤ Real.exp (h s + v * overlap s) * ((h s + v * overlap s) - (h s + u * overlap s)) := exp_difference _ _
-      _ = Real.exp (h s + v * overlap s) * ((v - u) * overlap s) := by ring
-      _ ≤ _ := mul_le_mul (Real.exp_le_exp.mpr harg) hle hdelta (Real.exp_pos _).le
-  have huInt : IntervalIntegrable (intensity h u) volume 0 2 := (continuous_intensity h hh u).intervalIntegrable 0 2
-  have hvInt : IntervalIntegrable (intensity h v) volume 0 2 := (continuous_intensity h hh v).intervalIntegrable 0 2
-  unfold roof
-  rw [← intervalIntegral.integral_sub hvInt huInt]
-  have hFn : IntervalIntegrable (fun s => intensity h v s - intensity h u s) volume 0 2 := hvInt.sub huInt
-  calc
-    _ ≤ ∫ _s in (0 : ℝ)..2, Real.exp (H + railBound H) * (v - u) :=
-      intervalIntegral.integral_mono_on (by norm_num) hFn intervalIntegrable_const hs
-    _ = _ := by rw [intervalIntegral.integral_const]; simp [roofLipschitz, mul_assoc]
-
-/-- Pushing a density lower bound through the Brownian middle-block mass gives a
-uniform lower probability on every subinterval of the common output interval. -/
-theorem roof_interval_minorization (ν : Measure ℝ) [IsFiniteMeasure ν] (h : ℝ → ℝ)
-    (hh : Continuous h) (H δ : ℝ) (hH : 0 ≤ H) (hδ : 0 ≤ δ)
-    (hb : ∀ s ∈ Icc (0 : ℝ) 2, |h s| ≤ H)
-    (hDensity : ∀ x ∈ Icc (leftRail H) (rightRail H), ∀ y ∈ Icc (leftRail H) (rightRail H),
-      x ≤ y → δ * (y - x) ≤ ν.real (Ioc x y)) :
-    ∀ a ∈ Icc (1 : ℝ) 2, ∀ b ∈ Icc (1 : ℝ) 2, a ≤ b →
-      δ / roofLipschitz H * (b - a) ≤ ν.real ((roof h) ⁻¹' Ioc a b) := by
-  have hRail : leftRail H ≤ rightRail H := by
-    unfold leftRail rightRail
-    linarith [(Real.exp_pos H)]
-  have hIVT := intermediate_value_Icc hRail (continuous_roof h hh).continuousOn
-  have hL := roof_left h hh H hb
-  have hR := roof_right h hh H hH hb
-  intro a ha b hb' hab
-  obtain ⟨x, hx, hax⟩ := hIVT (show a ∈ Icc (roof h (leftRail H)) (roof h (rightRail H)) from
-    ⟨by linarith [ha.1], ha.2.trans hR⟩)
-  obtain ⟨y, hy, hby⟩ := hIVT (show b ∈ Icc (roof h (leftRail H)) (roof h (rightRail H)) from
-    ⟨by linarith [hb'.1], hb'.2.trans hR⟩)
-  have hxy : x ≤ y := (roof_strictMono h hh).le_iff_le.mp (by rw [hax, hby]; exact hab)
-  have hM : 0 < roofLipschitz H := by unfold roofLipschitz; positivity
-  have hLips := roof_difference h hh H x y hb hx hy hxy
-  rw [hax, hby] at hLips
-  calc
-    _ = δ * ((b - a) / roofLipschitz H) := by ring
-    _ ≤ δ * (y - x) := mul_le_mul_of_nonneg_left ((div_le_iff₀ hM).2 (by simpa [mul_comm] using hLips)) hδ
-    _ ≤ ν.real (Ioc x y) := hDensity x hx y hy hxy
-    _ ≤ _ := by
-      refine measureReal_mono ?_ (measure_ne_top _ _)
-      intro z hz
-      change a < roof h z ∧ roof h z ≤ b
-      rw [← hax, ← hby]
-      exact ⟨(roof_strictMono h hh) hz.1, (roof_strictMono h hh).monotone hz.2⟩
-
 theorem joined_window_log (before bridge after : ℝ → ℝ) (hb₀ : bridge 0 = 0)
     (z s : ℝ) (hs : s ∈ Icc (0 : ℝ) 2) :
     joined before bridge after z (s + 1) - joined before bridge after z s =
@@ -268,56 +195,233 @@ theorem blockBase_bound (before bridge after : ℝ → ℝ) (K : ℝ) (_hK : 0 �
     refine (habs _ _ _).trans ?_
     linarith [hBridge 1 (by norm_num), hBridge _ hs', hAfter _ hs']
 
-private theorem gaussian_lower_on_rails (V : ℝ≥0) (hV : 0 < V) (H : ℝ) :
-    ∀ x ∈ Icc (leftRail H) (rightRail H), ∀ y ∈ Icc (leftRail H) (rightRail H),
-      x ≤ y → gaussianPDFReal 0 V (railBound H) * (y - x) ≤ (gaussianReal 0 V).real (Ioc x y) := by
-  intro x hx y hy hxy
-  let c := gaussianPDFReal 0 V (railBound H)
-  have hle (z : ℝ) (hz : z ∈ Ioc x y) : c ≤ gaussianPDFReal 0 V z := by
-    have hBound : |z| ≤ railBound H := rail_abs H z ⟨hx.1.trans hz.1.le, hz.2.trans hy.2⟩
-    have hS : z ^ 2 ≤ railBound H ^ 2 := by
-      rw [← sq_abs z]
-      exact (sq_le_sq₀ (abs_nonneg _) ((abs_nonneg _).trans hBound)).2 hBound
-    dsimp [c]
-    simp only [gaussianPDFReal_def, sub_zero]
-    apply mul_le_mul_of_nonneg_left _ (by positivity)
-    apply Real.exp_le_exp.mpr
-    have hDen : (0 : ℝ) ≤ 2 * (V : ℝ) := by positivity
-    exact div_le_div_of_nonneg_right (neg_le_neg hS) hDen
-  have hInt : (∫ _ in Ioc x y, c) ≤ ∫ z in Ioc x y, gaussianPDFReal 0 V z :=
-    setIntegral_mono_on (integrableOn_const (hs := measure_Ioc_lt_top.ne))
-      (integrable_gaussianPDFReal _ _).integrableOn measurableSet_Ioc hle
-  rw [Measure.real_def, gaussianReal_apply_eq_integral _ hV.ne',
-    ENNReal.toReal_ofReal (integral_nonneg (gaussianPDFReal_nonneg _ _))]
-  convert hInt using 1
-  rw [setIntegral_const, smul_eq_mul, Measure.real_def, Real.volume_Ioc,
-    ENNReal.toReal_ofReal (sub_nonneg.mpr hxy)]
-  ring
+theorem gaussian_density_lower (V : ℝ≥0) (H z : ℝ)
+    (hz : z ∈ Icc (leftRail H) (rightRail H)) :
+    gaussianPDFReal 0 V (railBound H) ≤ gaussianPDFReal 0 V z := by
+  have hBound : |z| ≤ railBound H := rail_abs H z hz
+  have hS : z ^ 2 ≤ railBound H ^ 2 := by
+    rw [← sq_abs z]
+    exact (sq_le_sq₀ (abs_nonneg _) ((abs_nonneg _).trans hBound)).2 hBound
+  simp only [gaussianPDFReal_def, sub_zero]
+  apply mul_le_mul_of_nonneg_left _ (by positivity)
+  apply Real.exp_le_exp.mpr
+  have hDen : (0 : ℝ) ≤ 2 * (V : ℝ) := by positivity
+  exact div_le_div_of_nonneg_right (neg_le_neg hS) hDen
 
-/-- The common mass interval for normalized two-block Brownian windows, uniformly
-over bounded endpoint and bridge profiles. -/
-theorem gaussian_block_minorization (V : ℝ≥0) (hV : 0 < V) (K : ℝ) (hK : 0 ≤ K) :
+private def massSlope (h : ℝ → ℝ) (z : ℝ) : ℝ :=
+  ∫ s in (0 : ℝ)..2, overlap s * intensity h z s
+
+private theorem continuous_massSlope (h : ℝ → ℝ) (hh : Continuous h) : Continuous (massSlope h) := by
+  have hJoint : Continuous (Function.uncurry (fun z s => overlap s * intensity h z s)) :=
+    (continuous_overlap.comp continuous_snd).mul
+      (Real.continuous_exp.comp ((hh.comp continuous_snd).add (continuous_fst.mul (continuous_overlap.comp continuous_snd))))
+  exact intervalIntegral.continuous_parametric_intervalIntegral_of_continuous' hJoint 0 2
+
+private theorem derivative_intensity (h : ℝ → ℝ) (s z : ℝ) :
+    HasDerivAt (fun θ => intensity h θ s) (overlap s * intensity h z s) z := by
+  have h := ((((hasDerivAt_id z).mul_const (overlap s)).const_add (h s)).exp)
+  simpa only [intensity, id_eq, one_mul, mul_one, mul_comm] using h
+
+private theorem roof_derivative (h : ℝ → ℝ) (hh : Continuous h) (H : ℝ)
+    (hb : ∀ s ∈ Icc (0 : ℝ) 2, |h s| ≤ H) (z : ℝ) : HasDerivAt (roof h) (massSlope h z) z := by
+  let μ := volume.restrict (Ioc (0 : ℝ) 2)
+  let J := Ioo (z - 1) (z + 1)
+  let C := Real.exp (H + (|z| + 1))
+  have hJ : J ∈ 𝓝 z := Ioo_mem_nhds (by linarith) (by linarith)
+  have hFint : Integrable (intensity h z) μ :=
+    ((continuous_intensity h hh z).intervalIntegrable 0 2).1
+  have hFS (θ : ℝ) : Continuous (fun s => overlap s * intensity h θ s) :=
+    continuous_overlap.mul (continuous_intensity h hh θ)
+  have hBound : ∀ᵐ s ∂μ, ∀ θ ∈ J, ‖overlap s * intensity h θ s‖ ≤ C := by
+    filter_upwards [ae_restrict_mem (μ := volume) (s := Ioc (0 : ℝ) 2) measurableSet_Ioc] with s hs
+    intro θ hθ
+    have hs' : s ∈ Icc (0 : ℝ) 2 := ⟨hs.1.le, hs.2⟩
+    have hO := overlap_range s hs'
+    have hθb : |θ| ≤ |z| + 1 := by
+      have h1 : |θ - z| ≤ 1 := abs_le.mpr ⟨by linarith [hθ.1], by linarith [hθ.2]⟩
+      calc
+        |θ| = |θ - z + z| := by rw [sub_add_cancel]
+        _ ≤ |θ - z| + |z| := abs_add_le _ _
+        _ ≤ _ := by linarith
+    have hMul : θ * overlap s ≤ |z| + 1 := by
+      calc
+        _ ≤ |θ| * overlap s := mul_le_mul_of_nonneg_right (le_abs_self _) hO.1
+        _ ≤ |θ| := mul_le_of_le_one_right (abs_nonneg _) hO.2
+        _ ≤ _ := hθb
+    have hI : 0 ≤ intensity h θ s := (Real.exp_pos _).le
+    rw [Real.norm_eq_abs, abs_of_nonneg (mul_nonneg hO.1 hI)]
+    calc
+      _ ≤ intensity h θ s := mul_le_of_le_one_left (Real.exp_pos _).le hO.2
+      _ ≤ _ := Real.exp_le_exp.mpr (add_le_add ((le_abs_self _).trans (hb s hs')) hMul)
+  have hDeriv := (hasDerivAt_integral_of_dominated_loc_of_deriv_le (μ := μ)
+    (F := intensity h) (F' := fun θ s => overlap s * intensity h θ s) (bound := fun _ => C) hJ
+    (Eventually.of_forall fun θ => (continuous_intensity h hh θ).aestronglyMeasurable) hFint
+    (hFS z).aestronglyMeasurable hBound (integrable_const _)
+    (Eventually.of_forall fun s θ _ => derivative_intensity h s θ)).2
+  have h0 : (0 : ℝ) ≤ 2 := by norm_num
+  change HasDerivAt (fun θ => ∫ s in (0 : ℝ)..2, intensity h θ s)
+    (∫ s in (0 : ℝ)..2, overlap s * intensity h z s) z
+  simp only [intervalIntegral.integral_of_le h0]
+  exact hDeriv
+
+private theorem slope_nonneg (h : ℝ → ℝ) (z : ℝ) : 0 ≤ massSlope h z := by
+  apply intervalIntegral.integral_nonneg (by norm_num)
+  intro s hs
+  exact mul_nonneg (overlap_range s hs).1 (Real.exp_pos _).le
+
+private theorem slope_le (h : ℝ → ℝ) (hh : Continuous h) (H z : ℝ)
+    (hb : ∀ s ∈ Icc (0 : ℝ) 2, |h s| ≤ H) (hz : z ∈ Icc (leftRail H) (rightRail H)) :
+    massSlope h z ≤ roofLipschitz H := by
+  calc
+    _ ≤ ∫ _ in (0 : ℝ)..2, Real.exp (H + railBound H) := by
+      apply intervalIntegral.integral_mono_on (by norm_num)
+        ((continuous_overlap.mul (continuous_intensity h hh z)).intervalIntegrable _ _) intervalIntegrable_const
+      intro s hs
+      have hO := overlap_range s hs
+      have hz' : z * overlap s ≤ railBound H := by
+        calc
+          _ ≤ |z| * overlap s := mul_le_mul_of_nonneg_right (le_abs_self _) hO.1
+          _ ≤ |z| := mul_le_of_le_one_right (abs_nonneg _) hO.2
+          _ ≤ _ := rail_abs H z hz
+      calc
+        _ ≤ intensity h z s := mul_le_of_le_one_left (Real.exp_pos _).le hO.2
+        _ ≤ _ := Real.exp_le_exp.mpr (add_le_add ((le_abs_self _).trans (hb s hs)) hz')
+    _ = _ := by rw [intervalIntegral.integral_const]; simp [roofLipschitz]
+
+private theorem gaussian_roof_borel (V : ℝ≥0) (hV : 0 < V) (h : ℝ → ℝ) (hh : Continuous h)
+    (H : ℝ) (hH : 0 ≤ H) (hb : ∀ s ∈ Icc (0 : ℝ) 2, |h s| ≤ H) (S : Set ℝ) (hS : MeasurableSet S) :
+    gaussianPDFReal 0 V (railBound H) / roofLipschitz H * volume.real (S ∩ Ioc 1 2) ≤
+      (gaussianReal 0 V).real (roof h ⁻¹' S) := by
+  let a := leftRail H
+  let b := rightRail H
+  let F := roof h
+  let F' := massSlope h
+  let κ := gaussianPDFReal 0 V (railBound H) / roofLipschitz H
+  let Q := S ∩ Ioc (1 : ℝ) 2
+  let E := Ioc a b ∩ F ⁻¹' Q
+  have hQ : MeasurableSet Q := hS.inter measurableSet_Ioc
+  have hQE : MeasurableSet (F ⁻¹' Q) := (continuous_roof h hh).measurable hQ
+  have hab : a ≤ b := by dsimp [a, b, leftRail, rightRail]; linarith [Real.exp_pos H]
+  have hFab : F a ≤ F b := (roof_strictMono h hh).monotone hab
+  have hQsub : Q ⊆ Ioc (F a) (F b) := by
+    intro y hy
+    exact ⟨(roof_left h hh H hb).trans_lt (by linarith [hy.2.1]), hy.2.2.trans (roof_right h hh H hH hb)⟩
+  have hOut : (∫ y in F a..F b, Q.indicator (fun _ : ℝ => (1 : ℝ)) y) = volume.real Q := by
+    rw [intervalIntegral.integral_of_le hFab, setIntegral_indicator hQ, inter_eq_right.mpr hQsub]
+    simp
+  have hCoV := intervalIntegral.integral_comp_mul_deriv_of_deriv_nonneg (a := a) (b := b) (f := F) (f' := F')
+    (g := Q.indicator (fun _ : ℝ => (1 : ℝ))) (continuous_roof h hh).continuousOn
+    (fun z _ => roof_derivative h hh H hb z) (fun z _ => slope_nonneg h z)
+  have hEqF : (fun z => (Q.indicator (fun _ : ℝ => (1 : ℝ)) ∘ F) z * F' z) =
+      (F ⁻¹' Q).indicator F' := by
+    funext z
+    by_cases hz : F z ∈ Q <;> simp [hz]
+  rw [hOut, hEqF, intervalIntegral.integral_of_le hab, setIntegral_indicator hQE] at hCoV
+  have hL : 0 < roofLipschitz H := by unfold roofLipschitz; positivity
+  have hδ := gaussianPDFReal_pos 0 V (railBound H) hV.ne'
+  have hPos : 0 ≤ κ := div_nonneg hδ.le hL.le
+  have hIntegrable : IntegrableOn F' E := (continuous_massSlope h hh).integrableOn_Icc.mono_set
+    (inter_subset_left.trans Ioc_subset_Icc_self)
+  have hPDF : Integrable (gaussianPDFReal 0 V) := integrable_gaussianPDFReal _ _
+  have hCompare (z : ℝ) (hz : z ∈ E) : κ * F' z ≤ gaussianPDFReal 0 V z := by
+    have hzRail : z ∈ Icc a b := ⟨hz.1.1.le, hz.1.2⟩
+    calc
+      _ ≤ κ * roofLipschitz H := mul_le_mul_of_nonneg_left (slope_le h hh H z hb hzRail) hPos
+      _ = gaussianPDFReal 0 V (railBound H) := div_mul_cancel₀ _ hL.ne'
+      _ ≤ _ := gaussian_density_lower V H z hzRail
+  have hES : E ⊆ F ⁻¹' S := fun _ hz => hz.2.1
+  calc
+    _ = ∫ z in E, κ * F' z := by rw [integral_const_mul, hCoV]
+    _ ≤ ∫ z in E, gaussianPDFReal 0 V z := setIntegral_mono_on (hIntegrable.const_mul _)
+      hPDF.integrableOn (measurableSet_Ioc.inter hQE) hCompare
+    _ ≤ ∫ z in F ⁻¹' S, gaussianPDFReal 0 V z :=
+      setIntegral_mono_set hPDF.integrableOn (Eventually.of_forall (gaussianPDFReal_nonneg _ _)) hES.eventuallyLE
+    _ = _ := by
+      rw [Measure.real_def, gaussianReal_apply_eq_integral _ hV.ne',
+        ENNReal.toReal_ofReal (integral_nonneg (gaussianPDFReal_nonneg _ _))]
+
+/-- Borel-set minorization for the common two-block mass component. -/
+theorem gaussian_block_borel_minorization (V : ℝ≥0) (hV : 0 < V) (K : ℝ) (hK : 0 ≤ K) :
     ∃ η : ℝ, 0 < η ∧ ∀ (before bridge after : ℝ → ℝ),
       Continuous before → Continuous bridge → Continuous after → bridge 0 = 0 → after 0 = 0 →
       (∀ s ∈ Icc (0 : ℝ) 1, |before s| ≤ K) →
       (∀ s ∈ Icc (0 : ℝ) 1, |bridge s| ≤ K) →
       (∀ s ∈ Icc (0 : ℝ) 1, |after s| ≤ K) →
-      ∀ a ∈ Icc (1 : ℝ) 2, ∀ b ∈ Icc (1 : ℝ) 2, a ≤ b →
-        η * (b - a) ≤ (gaussianReal 0 V).real (blockMass before bridge after ⁻¹' Ioc a b) := by
+      ∀ S : Set ℝ, MeasurableSet S → η * volume.real (S ∩ Ioc (1 : ℝ) 2) ≤
+        (gaussianReal 0 V).real (blockMass before bridge after ⁻¹' S) := by
   let H := 3 * K
   let δ := gaussianPDFReal 0 V (railBound H)
   have hδ : 0 < δ := gaussianPDFReal_pos _ _ _ hV.ne'
   have hLip : 0 < roofLipschitz H := by unfold roofLipschitz; positivity
   refine ⟨δ / roofLipschitz H, div_pos hδ hLip, ?_⟩
-  intro before bridge after hc₁ hc₂ hc₃ hz₀ hy₀ h₁ h₂ h₃ a ha b hb hab
+  intro before bridge after hc₁ hc₂ hc₃ hz₀ hy₀ h₁ h₂ h₃ S hS
   have hCont := continuous_blockBase before bridge after hc₁ hc₂ hc₃ hz₀ hy₀
-  have hm := roof_interval_minorization (gaussianReal 0 V) (blockBase before bridge after) hCont H δ
-    (by dsimp [H]; positivity) hδ.le (blockBase_bound before bridge after K hK h₁ h₂ h₃)
-    (gaussian_lower_on_rails V hV H) a ha b hb hab
+  have hm := gaussian_roof_borel V hV (blockBase before bridge after) hCont H
+    (by dsimp [H]; positivity) (blockBase_bound before bridge after K hK h₁ h₂ h₃) S hS
   have hEq : blockMass before bridge after = roof (blockBase before bridge after) :=
     funext (block_mass_eq_roof before bridge after hz₀)
   rw [hEq]
   exact hm
+
+/-- Independent middle bridges and next even blocks give a product component in the
+joint distribution of the added mass and the new latent state. -/
+theorem gaussian_joint_minorization {Y Z : Type*} [MeasurableSpace Y] [MeasurableSpace Z]
+    (νY : Measure Y) [IsFiniteMeasure νY] (νZ : Measure Z) [IsFiniteMeasure νZ]
+    (SY : Set Y) (hSY : MeasurableSet SY) (SZ : Set Z) (hSZ : MeasurableSet SZ)
+    (V : ℝ≥0) (hV : 0 < V) (K : ℝ) (hK : 0 ≤ K)
+    (before : ℝ → ℝ) (bridge : Z → ℝ → ℝ) (after : Y → ℝ → ℝ)
+    (hBefore : Continuous before) (hBeforeBound : ∀ s ∈ Icc (0 : ℝ) 1, |before s| ≤ K)
+    (hBridge : ∀ z ∈ SZ, Continuous (bridge z) ∧ bridge z 0 = 0 ∧
+      ∀ s ∈ Icc (0 : ℝ) 1, |bridge z s| ≤ K)
+    (hAfter : ∀ y ∈ SY, Continuous (after y) ∧ after y 0 = 0 ∧
+      ∀ s ∈ Icc (0 : ℝ) 1, |after y s| ≤ K)
+    (hMeas : Measurable (massAndNext before bridge after)) :
+    ∃ η : ℝ≥0∞, 0 < η ∧ η ≠ ∞ ∧ ∀ S : Set (Y × ℝ), MeasurableSet S →
+      η * νZ SZ * ((νY.restrict SY).prod (volume.restrict (Ioc (1 : ℝ) 2))) S ≤
+        (νY.prod (νZ.prod (gaussianReal 0 V))) ((massAndNext before bridge after) ⁻¹' S) := by
+  obtain ⟨δ, hδ, hAll⟩ := gaussian_block_borel_minorization V hV K hK
+  let η := ENNReal.ofReal δ
+  let G := gaussianReal 0 V
+  let W := volume.restrict (Ioc (1 : ℝ) 2)
+  let F := massAndNext before bridge after
+  have hη : 0 < η := ENNReal.ofReal_pos.mpr hδ
+  have hηf : η ≠ ∞ := ENNReal.ofReal_ne_top
+  refine ⟨η, hη, hηf, fun S hS => ?_⟩
+  have hWhole : MeasurableSet (F ⁻¹' S) := hMeas hS
+  have hInner (y : Y) (hy : y ∈ SY) :
+      η * νZ SZ * W (Prod.mk y ⁻¹' S) ≤ (νZ.prod G) (Prod.mk y ⁻¹' (F ⁻¹' S)) := by
+    let Q := Prod.mk y ⁻¹' S
+    let P := Prod.mk y ⁻¹' (F ⁻¹' S)
+    have hQ : MeasurableSet Q := measurable_prodMk_left hS
+    have hP : MeasurableSet P := measurable_prodMk_left hWhole
+    have hPoint (z : Z) (hz : z ∈ SZ) : η * W Q ≤ G (Prod.mk z ⁻¹' P) := by
+      have hY := hAfter y hy
+      have hZ := hBridge z hz
+      have h := hAll before (bridge z) (after y) hBefore hZ.1 hY.1 hZ.2.1 hY.2.1
+        hBeforeBound hZ.2.2 hY.2.2 Q hQ
+      have hFin : volume (Q ∩ Ioc (1 : ℝ) 2) ≠ ∞ :=
+        ((measure_mono inter_subset_right).trans_lt (measure_Ioc_lt_top (μ := volume))).ne
+      have hGFin : G (blockMass before (bridge z) (after y) ⁻¹' Q) ≠ ∞ := measure_ne_top _ _
+      have h' := ENNReal.ofReal_le_ofReal h
+      rw [ENNReal.ofReal_mul hδ.le, Measure.real_def, Measure.real_def,
+        ENNReal.ofReal_toReal hFin, ENNReal.ofReal_toReal hGFin] at h'
+      rw [show W Q = volume (Q ∩ Ioc (1 : ℝ) 2) from Measure.restrict_apply hQ]
+      exact h'
+    calc
+      _ = ∫⁻ _ in SZ, η * W Q ∂νZ := by rw [setLIntegral_const]; ac_rfl
+      _ ≤ ∫⁻ z in SZ, G (Prod.mk z ⁻¹' P) ∂νZ := by
+        apply lintegral_mono_ae
+        exact (ae_restrict_mem hSZ).mono hPoint
+      _ ≤ ∫⁻ z, G (Prod.mk z ⁻¹' P) ∂νZ := lintegral_mono' Measure.restrict_le_self le_rfl
+      _ = _ := (Measure.prod_apply hP).symm
+  change (η * νZ SZ) * ((νY.restrict SY).prod W) S ≤ (νY.prod (νZ.prod G)) (F ⁻¹' S)
+  rw [Measure.prod_apply hS, Measure.prod_apply hWhole,
+    ← lintegral_const_mul' _ _ (ENNReal.mul_ne_top hηf (measure_ne_top _ _))]
+  calc
+    _ ≤ ∫⁻ y in SY, (νZ.prod G) (Prod.mk y ⁻¹' (F ⁻¹' S)) ∂νY := by
+      apply lintegral_mono_ae
+      exact (ae_restrict_mem hSY).mono hInner
+    _ ≤ _ := lintegral_mono' Measure.restrict_le_self le_rfl
 
 variable {Ω : Type*} [MeasurableSpace Ω]
 
@@ -437,8 +541,11 @@ end
 end BrownianClock
 
 theorem OMA.solution : type_of% @OMA.S_mo_361618.main := by
-  refine ⟨BrownianClock.block_mass_eq_roof, fun V hV K hK => BrownianClock.gaussian_block_minorization V hV K hK,
-    ?_, ?_⟩
+  refine ⟨BrownianClock.block_mass_eq_roof, fun V hV K hK => BrownianClock.gaussian_block_borel_minorization V hV K hK,
+    ?_, ?_, ?_⟩
+  · intro Y Z _ _ νY _ νZ _ SY hSY SZ hSZ V hV K hK before bridge after hBefore hBeforeBound hBridge hAfter hMeas
+    exact BrownianClock.gaussian_joint_minorization νY νZ SY hSY SZ hSZ V hV K hK before bridge after
+      hBefore hBeforeBound hBridge hAfter hMeas
   · intro Ω _ μ _ clock inverse b L hMono hInverse hMass
     exact BrownianClock.large_level_short_physical_gap μ clock inverse b L hMono hInverse hMass
   · intro Ω _ μ _ R hR f hf hBound p hLimit A B hB hAB

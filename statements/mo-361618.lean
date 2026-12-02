@@ -2,6 +2,9 @@ import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 import Mathlib.Probability.Distributions.Gaussian.Real
+import Mathlib.Analysis.Calculus.ParametricIntegral
+import Mathlib.MeasureTheory.Integral.IntervalIntegral.IntegrationByParts
+import Mathlib.MeasureTheory.Measure.Prod
 import Mathlib.MeasureTheory.Measure.Real
 
 /-!
@@ -15,7 +18,8 @@ exp(B(s+ε)-B(s-ε)), the covariance of the two events in the question tends
 to zero when the second interval is [c,c+w] and c tends to infinity.
 
 The formalization checks the normalized two-block identity, the common mass
-minorization on subintervals, the vanishing short-physical-gap event, and the
+minorization on all Borel sets, its extension to the joint transition, the
+vanishing short-physical-gap event, and the
 transfer from a limiting profile at a finite regeneration clock to covariance
 convergence. Applying the transfer to Brownian motion uses classical splitting,
 conditional laws for Brownian bridges, and the key renewal theorem. The steps
@@ -61,7 +65,7 @@ namespace OMA.S_mo_361618
 noncomputable section
 
 open Set Filter MeasureTheory ProbabilityTheory
-open scoped NNReal Topology
+open scoped ENNReal NNReal Topology
 
 /-- Normalized overlap with the middle Brownian block across the two-step interval. -/
 def overlap (s : ℝ) : ℝ := min s (2 - s)
@@ -90,6 +94,11 @@ def regenerated {Ω : Type*} (R : Ω → ℝ) (c : ℝ) : Set Ω := {ω | R ω �
 def restartedProfile {Ω : Type*} (f : ℝ → ℝ) (R : Ω → ℝ) (c : ℝ) : Ω → ℝ :=
   (regenerated R c).indicator (fun ω => f (c - R ω))
 
+/-- Output of two overlapping blocks, keeping the next even block as the latent state. -/
+def massAndNext {Y Z : Type*} (before : ℝ → ℝ) (bridge : Z → ℝ → ℝ)
+    (after : Y → ℝ → ℝ) (ω : Y × (Z × ℝ)) : Y × ℝ :=
+  (ω.1, blockMass before (bridge ω.2.1) (after ω.1) ω.2.2)
+
 theorem main :
     (∀ (before bridge after : ℝ → ℝ), bridge 0 = 0 →
       ∀ z, blockMass before bridge after z = roof (blockBase before bridge after) z) ∧
@@ -99,8 +108,20 @@ theorem main :
         (∀ s ∈ Icc (0 : ℝ) 1, |before s| ≤ K) →
         (∀ s ∈ Icc (0 : ℝ) 1, |bridge s| ≤ K) →
         (∀ s ∈ Icc (0 : ℝ) 1, |after s| ≤ K) →
-        ∀ a ∈ Icc (1 : ℝ) 2, ∀ b ∈ Icc (1 : ℝ) 2, a ≤ b →
-          η * (b - a) ≤ (gaussianReal 0 V).real (blockMass before bridge after ⁻¹' Ioc a b)) ∧
+        ∀ S : Set ℝ, MeasurableSet S →
+          η * volume.real (S ∩ Ioc (1 : ℝ) 2) ≤ (gaussianReal 0 V).real (blockMass before bridge after ⁻¹' S)) ∧
+    (∀ (Y Z : Type*) [MeasurableSpace Y] [MeasurableSpace Z]
+        (νY : Measure Y) [IsFiniteMeasure νY] (νZ : Measure Z) [IsFiniteMeasure νZ]
+        (SY : Set Y), MeasurableSet SY → ∀ SZ : Set Z, MeasurableSet SZ →
+      ∀ V : ℝ≥0, 0 < V → ∀ K : ℝ, 0 ≤ K →
+      ∀ (before : ℝ → ℝ) (bridge : Z → ℝ → ℝ) (after : Y → ℝ → ℝ),
+      Continuous before → (∀ s ∈ Icc (0 : ℝ) 1, |before s| ≤ K) →
+      (∀ z ∈ SZ, Continuous (bridge z) ∧ bridge z 0 = 0 ∧ ∀ s ∈ Icc (0 : ℝ) 1, |bridge z s| ≤ K) →
+      (∀ y ∈ SY, Continuous (after y) ∧ after y 0 = 0 ∧ ∀ s ∈ Icc (0 : ℝ) 1, |after y s| ≤ K) →
+      Measurable (massAndNext before bridge after) →
+      ∃ η : ℝ≥0∞, 0 < η ∧ η ≠ ∞ ∧ ∀ S : Set (Y × ℝ), MeasurableSet S →
+        η * νZ SZ * ((νY.restrict SY).prod (volume.restrict (Ioc (1 : ℝ) 2))) S ≤
+          (νY.prod (νZ.prod (gaussianReal 0 V))) ((massAndNext before bridge after) ⁻¹' S)) ∧
     (∀ (Ω : Type*) [MeasurableSpace Ω] (μ : Measure Ω) [IsFiniteMeasure μ]
         (clock inverse : Ω → ℝ → ℝ) (b L : ℝ),
       (∀ ω, StrictMono (clock ω)) → (∀ ω c, clock ω (inverse ω c) = c) →
