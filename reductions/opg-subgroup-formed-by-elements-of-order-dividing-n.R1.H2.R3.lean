@@ -2585,6 +2585,192 @@ theorem odd_index_four_dichotomy {m : ℕ} (odd : Odd m) (size : Nat.card G=4*m)
 
 end FrobeniusFour
 
+namespace FrobeniusAbelianFour
+open Subgroup FrobeniusSquare
+open scoped Classical
+variable {G : Type} [Group G] [Finite G]
+
+private theorem card_sylow {m p t : ℕ} [hp : Fact p.Prime] (co : p.Coprime m)
+    (sz : Nat.card G=p^t*m) (P : Sylow p G) : Nat.card P=p^t := by
+  have nz : m≠0 := by intro e;rw [e,mul_zero] at sz;exact Nat.card_pos.ne' sz
+  rw [P.card_eq_multiplicity,sz,Nat.factorization_mul (pow_ne_zero _ hp.out.ne_zero) nz,
+    Finsupp.add_apply,Nat.factorization_pow_self hp.out,
+    Nat.factorization_eq_zero_of_not_dvd (hp.out.coprime_iff_not_dvd.mp co),add_zero]
+
+private theorem contained {p t : ℕ} [Fact p.Prime] {x : G} (ord : orderOf x=p^t) :
+    ∃ P : Sylow p G,x∈P := by
+  have pg : IsPGroup p (zpowers x) := IsPGroup.of_card (n:=t) (by rwa [Nat.card_zpowers])
+  obtain ⟨P,le⟩ := pg.exists_le_sylow
+  exact ⟨P,le (mem_zpowers x)⟩
+
+private theorem odd_half {H : Type} [Group H] [Finite H] {t m : ℕ} (odd : Odd m)
+    (size : Nat.card H=2*t) (dt : t∣m) : {x:H | x^m=1}.ncard=t := by
+  have post : 0<t := by by_contra! h;rw [show t=0 by omega,mul_zero] at size;exact Nat.card_pos.ne' size
+  have same : {x:H | x^m=1}={x:H | x^t=1} := by
+    ext x
+    change x^m=1 ↔ x^t=1
+    rw [←orderOf_dvd_iff_pow_eq_one,←orderOf_dvd_iff_pow_eq_one]
+    constructor
+    · exact fun h=>((Nat.coprime_two_right.mpr odd).coprime_dvd_left h).dvd_of_dvd_mul_left
+        (size ▸ orderOf_dvd_natCard x)
+    · exact fun h=>h.trans dt
+  have div : t∣Nat.card H := size ▸ dvd_mul_left t 2
+  obtain ⟨j,eq⟩ := FrobeniusCount.frobenius H t div
+  have small : j≤2 := by
+    apply (Nat.mul_le_mul_left_iff post).mp
+    rw [←eq,mul_comm t 2,←size];exact Set.ncard_le_card _
+  have par := FrobeniusFour.odd_root_count (G:=H) odd
+  rw [same,eq,Nat.odd_mul] at par
+  obtain ⟨v,hv⟩ := par.2
+  rw [same,eq,show j=1 by omega,mul_one]
+
+private theorem local_mass {m k : ℕ} (odd : Odd m) (size : Nat.card G=2^(k+2)*m)
+    (P : Sylow 2 G) [IsMulCommutative P] (x : G) (ox : orderOf x=2^(k+1)) :
+    weight (Q x) 2 * 2^(k+2)=Nat.card (C x) := by
+  obtain ⟨S,hx⟩ := contained ox
+  letI : IsMulCommutative S := ⟨⟨fun a b=>by
+    apply (S.equiv P).injective
+    simpa only [map_mul] using mul_comm' ((S.equiv P) a) ((S.equiv P) b)⟩⟩
+  have sC : (S:Subgroup G)≤C x := by
+    intro z hz
+    exact mem_centralizer_singleton_iff.mpr (congrArg Subtype.val (mul_comm' (⟨z,hz⟩:S) ⟨x,hx⟩))
+  have sc := card_sylow (Nat.coprime_two_left.mpr odd) size S
+  have sd : 2^(k+2) ∣ Nat.card (C x) := sc ▸ card_dvd_of_le sC
+  obtain ⟨t,ct⟩ := sd
+  have dt : t∣m := (Nat.mul_dvd_mul_iff_left (by positivity : 0<2^(k+2))).mp
+    (ct ▸ size ▸ (C x).card_subgroup_dvd_card)
+  have kc : Nat.card (K x)=2^(k+1) := by rw [Nat.card_zpowers,←Subgroup.orderOf_coe];exact ox
+  have qc : Nat.card (Q x)=2*t := by
+    apply Nat.eq_of_mul_eq_mul_right (by positivity : 0<2^(k+1))
+    rw [←kc,←Subgroup.card_eq_card_quotient_mul_card_subgroup,ct,kc,pow_succ 2 (k+1)];ring
+  have dv : Nat.card (Q x)∣2*m := qc ▸ Nat.mul_dvd_mul_left 2 dt
+  rw [←local_weight _ dv (Nat.coprime_two_left.mpr odd),odd_half odd qc dt,ct,mul_comm]
+
+/-- For an abelian noncyclic Sylow 2-subgroup at index four, each
+conjugacy class of order 2^(k+1) contributes exactly m missing roots. -/
+theorem exact_count [Fintype G] {m k : ℕ} (odd : Odd m) (size : Nat.card G=2^(k+2)*m)
+    (P : Sylow 2 G) [IsMulCommutative P] (nc : ¬IsCyclic P) :
+    {x:G | x^(2^k*m)=1}.ncard+(FrobeniusExact.classes G (2^(k+1))).ncard*m=Nat.card G := by
+  classical
+  let S := Finset.univ.filter (fun x:G=>orderOf x=2^(k+1))
+  let W (x:G) := weight (Q x) 2
+  have mass : ∑ x∈S,Nat.card (C x)=(FrobeniusExact.classes G (2^(k+1))).ncard*Nat.card G := by
+    have v := FrobeniusExact.centralizer_sum (G:=G) (2^(k+1))
+    rw [finsum_eq_sum_of_fintype] at v
+    exact (Finset.sum_subtype S (by simp [S]) (fun x:G=>Nat.card (C x))).trans v
+  have total : (∑ x∈S,W x)=(FrobeniusExact.classes G (2^(k+1))).ncard*m := by
+    apply Nat.eq_of_mul_eq_mul_right (by positivity : 0<2^(k+2))
+    rw [Finset.sum_mul]
+    calc
+      _ = ∑ x∈S,Nat.card (C x) := Finset.sum_congr rfl fun x hx=>local_mass odd size P x (Finset.mem_filter.mp hx).2
+      _ = _ := by rw [mass,size];ring
+  have h := square_index_count size (Nat.coprime_two_left.mpr odd) P
+  rw [if_neg nc,add_zero,←Finset.sum_filter] at h
+  change _+(∑ x∈S,W x)=_ at h
+  rwa [total] at h
+
+private theorem class_le_sylow {p t : ℕ} [Fact p.Prime] (P : Sylow p G) :
+    (FrobeniusExact.classes G (p^t)).ncard≤{a:P | orderOf a=p^t}.ncard := by
+  let F (y : {a:P // orderOf a=p^t}) : FrobeniusExact.classes G (p^t) :=
+    ⟨ConjClasses.mk (y.val:G),y.val,((Subgroup.orderOf_coe y.val).trans y.2),rfl⟩
+  apply Nat.card_le_card_of_surjective F
+  rintro ⟨_,x,ord,rfl⟩
+  obtain ⟨S,mem⟩ := contained ord
+  obtain ⟨u,rfl⟩ := MulAction.exists_smul_eq G P S
+  let e := P.equivSMul u
+  let z : (u • P : Sylow p G) := ⟨x,mem⟩
+  let y := e.symm z
+  have ordy : orderOf y=p^t := by
+    rw [show orderOf y=orderOf z from e.symm.orderOf_eq z,←Subgroup.orderOf_coe];exact ord
+  refine ⟨⟨y,ordy⟩,Subtype.ext (ConjClasses.mk_eq_mk_iff_isConj.mpr (isConj_iff.mpr ⟨u,?_⟩))⟩
+  exact congrArg Subtype.val (e.apply_symm_apply z)
+
+private theorem kernel_lower {A : Type} [CommGroup A] [Finite A] {p k : ℕ} [hp : Fact p.Prime]
+    (pg : IsPGroup p A) (nc : ¬IsCyclic A) (pos : 0<k) {x : A} (ord : orderOf x=p^(k+1)) :
+    p^(k+1)≤Nat.card (powMonoidHom (α:=A) (p^k)).ker := by
+  classical
+  let K := (powMonoidHom (α:=A) (p^k)).ker
+  obtain ⟨j,card⟩ := (pg.to_subgroup K).exists_card_eq
+  suffices k<j by rw [show (powMonoidHom (α:=A) (p^k)).ker=K from rfl,card];exact Nat.pow_le_pow_right hp.out.pos this
+  by_contra! lo
+  have small : Nat.card K≤p^k := card.trans_le (Nat.pow_le_pow_right hp.out.pos lo)
+  have div : p^k∣orderOf x := ord ▸ pow_dvd_pow p (Nat.le_succ k)
+  let y := x^(orderOf x/(p^k))
+  have oy : orderOf y=p^k := orderOf_pow_orderOf_div (orderOf_pos _).ne' div
+  let z : K := ⟨y,orderOf_dvd_iff_pow_eq_one.mp oy.dvd⟩
+  letI : IsCyclic K := isCyclic_of_card_le_orderOf z (by rw [←Subgroup.orderOf_coe];exact small.trans_eq oy.symm)
+  let B := (powMonoidHom (α:=A) p).ker
+  let f (a : B) : {b:K // b^p=1} :=
+    ⟨⟨a.val,FrobeniusCount.kills (x:=a.val) a.2 (dvd_pow_self p pos.ne')⟩,Subtype.ext a.2⟩
+  have b := Nat.card_le_card_of_injective f (fun _ _ h=>Subtype.ext (congrArg (fun b:{b:K // b^p=1}=>b.val.val) h))
+  letI := Fintype.ofFinite K
+  have tor : Nat.card {b:K // b^p=1}≤p := by
+    rw [Nat.card_eq_fintype_card,Fintype.card_subtype]
+    exact IsCyclic.card_pow_eq_one_le hp.out.pos
+  exact nc (FrobeniusLines.cyclic_of_rank_one pg (b.trans tor))
+
+private theorem few_maximal (P : Sylow 2 G) [IsMulCommutative P] {k : ℕ} (pos : 0<k)
+    (sc : Nat.card P=2^(k+2)) (nc : ¬IsCyclic P) :
+    {a:P | orderOf a=2^(k+1)}.ncard≤2^(k+1) := by
+  classical
+  letI : CommGroup P := { (inferInstance : Group P) with mul_comm := mul_comm' }
+  let B := {a:P | orderOf a=2^(k+1)}
+  by_cases e : B.Nonempty
+  · obtain ⟨x,hx⟩ := e
+    have low := kernel_lower P.2 nc pos (x:=x) hx
+    let K := (powMonoidHom (α:=P) (2^k)).ker
+    have dis : Disjoint B (K:Set P) := Set.disjoint_left.mpr (by
+      intro a ha hit
+      have div := orderOf_dvd_of_pow_eq_one (show a^(2^k)=1 from hit)
+      rw [show orderOf a=2^(k+1) from ha] at div
+      exact (pow_lt_pow_right₀ (by decide : 1<(2:ℕ)) (Nat.lt_succ_self k)).not_ge
+        (Nat.le_of_dvd (by positivity) div))
+    have bound := Set.ncard_le_card (B ∪ (K:Set P))
+    rw [Set.ncard_union_eq dis] at bound
+    change B.ncard+Nat.card K≤Nat.card P at bound
+    rw [sc,pow_succ 2 (k+1)] at bound
+    change 2^(k+1)≤Nat.card K at low
+    change B.ncard≤2^(k+1)
+    omega
+  · rw [show {a:P | orderOf a=2^(k+1)}=∅ from Set.not_nonempty_iff_eq_empty.mp e,Set.ncard_empty];exact Nat.zero_le _
+
+/-- At even exponent and index four, a noncyclic abelian Sylow 2-subgroup
+forces at least twice the extremal number of roots. -/
+theorem twice_lower [Fintype G] {k m : ℕ} (pos : 0<k) (odd : Odd m) (size : Nat.card G=2^(k+2)*m)
+    (P : Sylow 2 G) [IsMulCommutative P] (nc : ¬IsCyclic P) :
+    2*(2^k*m)≤{x:G | x^(2^k*m)=1}.ncard := by
+  have bound := (class_le_sylow (t:=k+1) P).trans (few_maximal P pos (card_sylow (Nat.coprime_two_left.mpr odd) size P) nc)
+  have scaled := Nat.mul_le_mul_right m bound
+  have eq := exact_count odd size P nc
+  rw [size,pow_succ 2 (k+1),pow_succ] at eq
+  rw [pow_succ] at scaled
+  nlinarith only [scaled,eq]
+
+/-- Frobenius' subgroup conclusion at index four whenever the Sylow
+2-subgroup is abelian, for both odd and even exponents. -/
+theorem index_four {n : ℕ} (size : Nat.card G=4*n) (ct : {x:G | x^n=1}.ncard=n)
+    (P : Sylow 2 G) [IsMulCommutative P] :
+    ∃ H : Subgroup G,H.Normal ∧ ∀ x:G,x∈H ↔ x^n=1 := by
+  classical
+  letI := Fintype.ofFinite G
+  by_cases cy : IsCyclic P
+  · letI := cy
+    exact FrobeniusFusion.prime_power_index (p:=2) (k:=2) (by simpa using size) ct P
+  by_cases odd : Odd n
+  · exact FrobeniusFour.odd_index_four odd size ct
+  have nz : n≠0 := by intro h;rw [h,mul_zero] at size;exact Nat.card_pos.ne' size
+  let k := n.factorization 2
+  let m := ordCompl[2] n
+  have eq : 2^k*m=n := Nat.ordProj_mul_ordCompl_eq_self n 2
+  have om : Odd m := Nat.coprime_two_left.mp (Nat.coprime_ordCompl Nat.prime_two nz)
+  have hk : 0<k := Nat.prime_two.factorization_pos_of_dvd nz (even_iff_two_dvd.mp (Nat.not_odd_iff_even.mp odd))
+  have sz : Nat.card G=2^(k+2)*m := by rw [size,←eq,pow_add];ring
+  have bad := twice_lower hk om sz P cy
+  rw [eq,ct] at bad
+  omega
+
+end FrobeniusAbelianFour
+
 namespace OMA.R_opg_subgroup_formed_by_elements_of_order_dividing_n_R1_H2_R3
 
 /-- A squarefree exponent with at least three prime factors. Each cyclic subgroup
@@ -2593,7 +2779,7 @@ def H1 : Prop :=
   ∀ (G : Type) [Group G] [Fintype G] (n : ℕ), Squarefree n →
     3 ≤ n.primeFactors.card → n ∣ Nat.card G →
     ¬(Nat.card G/n).Prime →
-    (Nat.card G=4*n → Even n) →
+    (Nat.card G=4*n → Even n ∧ ∀ P : Sylow 2 G, ¬IsMulCommutative P) →
     (∀ (p k : ℕ), p.Prime → Nat.card G=p^k*n → ∀ P : Sylow p G, ¬IsCyclic P) →
     (∀ (p k m : ℕ), p.Prime → p.Coprime m → n=p^k*m → Nat.card G=p^(k+2)*m →
       p^k*(p^2-1)≤{q:ConjClasses G | ∃ x:G,orderOf x=p^(k+1) ∧ ConjClasses.mk x=q}.ncard*p) →
@@ -2618,7 +2804,7 @@ def H2 : Prop :=
   ∀ (G : Type) [Group G] [Fintype G] (n : ℕ), 1 < n → ¬ Squarefree n →
     ¬ IsPrimePow n → n ∣ Nat.card G →
     ¬(Nat.card G/n).Prime →
-    (Nat.card G=4*n → Even n) →
+    (Nat.card G=4*n → Even n ∧ ∀ P : Sylow 2 G, ¬IsMulCommutative P) →
     (∀ (p k : ℕ), p.Prime → Nat.card G=p^k*n → ∀ P : Sylow p G, ¬IsCyclic P) →
     (∀ (p k m : ℕ), p.Prime → p.Coprime m → n=p^k*m → Nat.card G=p^(k+2)*m →
       p^k*(p^2-1)≤{q:ConjClasses G | ∃ x:G,orderOf x=p^(k+1) ∧ ConjClasses.mk x=q}.ncard*p) →
@@ -2703,11 +2889,15 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
     intro P comm
     letI := comm
     exact powers p k prime size P (FrobeniusLines.abelian_rigidity pos size count cl P)
-  have fourIndex (size : Nat.card G=4*n) : Even n := by
-    by_contra absent
-    have odd := Nat.not_even_iff_odd.mp absent
-    obtain ⟨H,_,mem⟩ := FrobeniusFour.odd_index_four odd size count
-    exact existsH ⟨H,FrobeniusRadical.card_of_roots count mem⟩
+  have fourIndex (size : Nat.card G=4*n) : Even n ∧ ∀ P : Sylow 2 G, ¬IsMulCommutative P := by
+    constructor
+    · by_contra absent
+      obtain ⟨H,_,mem⟩ := FrobeniusFour.odd_index_four (Nat.not_even_iff_odd.mp absent) size count
+      exact existsH ⟨H,FrobeniusRadical.card_of_roots count mem⟩
+    · intro P comm
+      letI := comm
+      obtain ⟨H,_,mem⟩ := FrobeniusAbelianFour.index_four size count P
+      exact existsH ⟨H,FrobeniusRadical.card_of_roots count mem⟩
   have cofactor : ¬(Nat.card G/n).Prime := by
     intro prime
     have size : Nat.card G=(Nat.card G/n)*n := (Nat.div_mul_cancel dv).symm
