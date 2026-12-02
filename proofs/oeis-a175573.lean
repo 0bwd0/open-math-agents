@@ -10,7 +10,7 @@ import OMAStatements.S_oeis_a175573
 -- `abs_θ4_sub_one_le`, `θ4_pos_of_lt_third`, `theta3Coeff_nonneg`, `theta3Coeff_zero`; added
 -- `hasSum_θ3` (via Mathlib's `HasSum.nat_add_neg`) and `two_sub_θ3_le_θ4` (from `θ3_add_θ4`);
 -- rewrote the proofs of `tsum_sum_equiv` (via Mathlib's `Summable.tsum_sum`), `one_le_θ3`,
--- `J_theta_eq_pi` (positivity and limits of theta_4 now from `two_sub_θ3_le_θ4` and `θ4_le_θ3`)
+-- `J_theta_eq_pi` (positivity of theta_4 from `two_sub_θ3_le_θ4` and `θ3_le_bound`; its limit by squeezing between `2 - θ3` and `θ3`)
 -- and `hasSum_theta3Coeff` (from `hasSum_θ3`); `θ3_le_bound` now states
 -- `θ3 q + 1 ≤ 2 * (1 - q)⁻¹` with a new proof.
 namespace NeonProof
