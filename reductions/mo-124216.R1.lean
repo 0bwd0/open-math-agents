@@ -1385,6 +1385,265 @@ theorem gaussian_circle_degree (a b u v d : ℤ) (hd : Odd d) (hu : Odd (u+v))
 
 end MandelGaussianDegree
 
+namespace MandelQuadratic
+open OMA.S_mo_124216 Function Polynomial Complex
+
+private def orbit (t m : ℤ) : ℕ→ℤ×ℤ
+  | 0 => (0,0)
+  | n+1 =>
+    let (a,b) := orbit t m n
+    (a^2-m*b^2,2*a*b+t*b^2+1)
+
+private def form (t m : ℤ) (v : ℤ×ℤ) := v.1^2+t*v.1*v.2+m*v.2^2
+
+private theorem orbit_eval {c : ℂ} {t m : ℤ} (rel : c^2=(t:ℂ)*c-m) (n : ℕ) :
+    (fun z : ℂ=>z^2+c)^[n] 0=((orbit t m n).1:ℂ)+(orbit t m n).2*c := by
+  induction n with
+  | zero => simp [orbit]
+  | succ n ih =>
+    rw [iterate_succ_apply',ih]
+    simp only [orbit]
+    push_cast
+    linear_combination ((orbit t m n).2:ℂ)^2*rel
+
+private theorem trace_norm {c : ℂ} {t m : ℤ} (im : c.im≠0) (rel : c^2=(t:ℂ)*c-m) :
+    2*c.re=t ∧ Complex.normSq c=m := by
+  have r := congrArg Complex.re rel
+  have i := congrArg Complex.im rel
+  simp [pow_two,Complex.mul_re,Complex.mul_im] at r i
+  have p : (2*c.re-(t:ℝ))*c.im=0 := by linarith only [i]
+  have e := (mul_eq_zero.mp p).resolve_right im
+  refine ⟨by linarith,?_⟩
+  rw [Complex.normSq_apply]
+  nlinarith only [r,congrArg (fun a:ℝ=>a*c.re) e]
+
+private theorem form_eq (c : ℂ) (t m : ℤ) (h : 2*c.re=t) (g : Complex.normSq c=m) (v : ℤ×ℤ) :
+    Complex.normSq ((v.1:ℂ)+v.2*c)=(form t m v:ℝ) := by
+  rw [Complex.normSq_apply] at g ⊢
+  simp only [Complex.add_re,Complex.intCast_re,Complex.mul_re,Complex.intCast_im,zero_mul,sub_zero,
+    Complex.add_im,Complex.mul_im,zero_add,add_zero,form]
+  push_cast
+  linear_combination ((v.2:ℝ)^2)*g - ((v.1:ℝ)*v.2)* (h.symm)
+
+private theorem finite_orbits : ∀ (a : Fin 7) (b : Fin 5),
+    let t : ℤ := (a.val:ℤ)-3
+    let m : ℤ := b.val
+    0 < m → t^2<4*m → (∀ n : Fin 6, form t m (orbit t m n.val) ≤ 4) → t=0 ∧ m=1 := by decide +kernel
+
+/-- Among nonreal roots of monic quadratic polynomials with integer
+coefficients, the only parameters in the Mandelbrot set are ±i. -/
+private theorem five {c : ℂ} (im : c.im≠0)
+    (disk : ∀ n : ℕ,n ≤ 5 → ‖(fun z : ℂ=>z^2+c)^[n] 0‖ ≤ 2)
+    {t m : ℤ} (rel : c^2=(t:ℂ)*c-m) : c=I ∨ c= -I := by
+  obtain ⟨tr,norm⟩ := trace_norm im rel
+  have cb : ‖c‖ ≤ 2 := by simpa using disk 1 (by decide)
+  have mag : (m:ℝ) ≤ 4 := by rw [←norm,Complex.normSq_eq_norm_sq];nlinarith [norm_nonneg c]
+  have mi : m ≤ 4 := by exact_mod_cast mag
+  have discr : (t:ℝ)^2 < 4*m := by
+    rw [←norm,Complex.normSq_apply,←tr]
+    nlinarith [sq_pos_of_ne_zero im]
+  have di : t^2<4*m := by exact_mod_cast discr
+  have low : 0 < m := by nlinarith [sq_nonneg t]
+  have lt : -3 ≤ t ∧ t ≤ 3 := by constructor <;> by_contra! h <;> nlinarith
+  let a : Fin 7 := ⟨(t+3).toNat,by omega⟩
+  let b : Fin 5 := ⟨m.toNat,by omega⟩
+  have ta : (a.val:ℤ)-3=t := by dsimp [a];omega
+  have mb : (b.val:ℤ)=m := by dsimp [b];omega
+  have calc' := finite_orbits a b
+  dsimp only at calc'
+  rw [ta,mb] at calc'
+  obtain ⟨rfl,rfl⟩ := calc' low di (fun n=>by
+    have bound := disk n (by omega)
+    rw [orbit_eval rel] at bound
+    have num := form_eq c t m tr norm (orbit t m n.val)
+    rw [Complex.normSq_eq_norm_sq] at num
+    exact_mod_cast (show (form t m (orbit t m n.val):ℝ) ≤ 4 by
+      nlinarith only [bound,num,norm_nonneg (((orbit t m n.val).1:ℂ)+(orbit t m n.val).2*c)]))
+  apply sq_eq_sq_iff_eq_or_eq_neg.mp
+  simpa [Complex.I_sq] using rel
+
+/-- The critical orbit repeats. -/
+private def repeats (c : ℂ) := ∃ i j : ℕ,i<j ∧ (fun z : ℂ=>z^2+c)^[i] 0=(fun z : ℂ=>z^2+c)^[j] 0
+
+private theorem bounded_repeat {c : ℂ} (rep : repeats c) : c∈mandelbrot := by
+  obtain ⟨i,j,lt,eq⟩ := rep
+  let f := fun z : ℂ=>z^2+c
+  let R := ∑ n∈Finset.range j,‖f^[n] 0‖
+  refine ⟨R,fun n=>?_⟩
+  change ‖f^[n] 0‖ ≤ R
+  induction n using Nat.strong_induction_on with | h n ih =>
+    by_cases small : n<j
+    · exact Finset.single_le_sum (fun x _=>norm_nonneg (f^[x] 0)) (Finset.mem_range.mpr small)
+    · have same : f^[n-j+i] 0=f^[n] 0 := by
+        have e : n-j+j=n := Nat.sub_add_cancel (le_of_not_gt small)
+        conv_rhs => rw [←e]
+        simp only [Function.iterate_add_apply]
+        exact congrArg (f^[n-j]) eq
+      rw [←same];exact ih _ (by omega)
+
+private noncomputable def critPoly : ℕ→ℤ[X]
+  | 0 => 0
+  | n+1 => (critPoly n)^2+X
+
+private theorem poly_eval (c : ℂ) (n : ℕ) : aeval c (critPoly n)=(fun z : ℂ=>z^2+c)^[n] 0 := by
+  induction n with
+  | zero => simp [critPoly]
+  | succ n ih => simp [critPoly,ih,iterate_succ_apply']
+
+private theorem poly_degree (n : ℕ) : (critPoly (n+1)).IsMonicOfDegree (2^n) := by
+  induction n with
+  | zero => simpa [critPoly] using (show (X:ℤ[X]).IsMonicOfDegree 1 from ⟨natDegree_X,monic_X⟩)
+  | succ n ih =>
+    rw [critPoly,pow_succ]
+    apply (ih.pow 2).add_right
+    rw [natDegree_X]
+    have : 0<2^n := by positivity
+    omega
+
+private theorem integral_repeat {c : ℂ} (rep : repeats c) : IsIntegral ℤ c := by
+  obtain ⟨i,j,lt,eq⟩ := rep
+  obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : j≠0)
+  refine ⟨critPoly (k+1)-critPoly i,((poly_degree k).sub ?_).monic,?_⟩
+  · cases i with
+    | zero => simp [critPoly]
+    | succ m => rw [(poly_degree m).natDegree_eq];exact Nat.pow_lt_pow_right (by decide) (by omega)
+  · change aeval c (critPoly (k+1)-critPoly i)=0
+    rw [map_sub,poly_eval,poly_eval,eq,sub_self]
+
+private theorem quadratic_poly {c : ℂ} (integral : IsIntegral ℤ c) (deg : (minpoly ℚ c).natDegree ≤ 2) :
+    ∃ Q : ℤ[X], Q=X^(2-(minpoly ℤ c).natDegree)*minpoly ℤ c ∧ Q.IsMonicOfDegree 2 ∧ aeval c Q=0 := by
+  let P := minpoly ℤ c
+  have d : P.natDegree ≤ 2 := by
+    rwa [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ integral,
+      natDegree_map_eq_of_injective (algebraMap ℤ ℚ).injective_int] at deg
+  let Q := X^(2-P.natDegree)*P
+  refine ⟨Q,rfl,⟨?_,(monic_X_pow _).mul (minpoly.monic integral)⟩,?_⟩
+  · change (X^(2-P.natDegree)*P).natDegree=2
+    rw [natDegree_mul (pow_ne_zero _ X_ne_zero) (minpoly.ne_zero integral),natDegree_X_pow]
+    change 2-P.natDegree+P.natDegree=2
+    omega
+  · simp [Q,P,minpoly.aeval]
+
+private theorem quad_eval {Q : ℤ[X]} (mon : Q.IsMonicOfDegree 2) (z : ℂ) :
+    aeval z Q=z^2+(Q.coeff 1:ℂ)*z+Q.coeff 0 := by
+  rw [aeval_eq_sum_range' (n:=3) (by rw [mon.natDegree_eq];decide)]
+  have leading : Q.coeff 2=1 := by rw [←mon.natDegree_eq,coeff_natDegree,mon.monic.leadingCoeff]
+  simp only [Finset.sum_range_succ,Finset.sum_range_zero,zero_add,leading,
+    Algebra.smul_def,eq_intCast,Int.cast_one,pow_zero,pow_one,one_mul,mul_one]
+  ring
+
+theorem nonreal_degree_two {c : ℂ} (integral : IsIntegral ℤ c) (deg : (minpoly ℚ c).natDegree ≤ 2)
+    (im : c.im≠0) (disk : ∀ n : ℕ,n ≤ 5 → ‖(fun z : ℂ=>z^2+c)^[n] 0‖ ≤ 2) : c=I ∨ c= -I := by
+  obtain ⟨Q,_,mon,root⟩ := quadratic_poly integral deg
+  rw [quad_eval mon] at root
+  apply five im disk (t:= -Q.coeff 1) (m:=Q.coeff 0)
+  push_cast;linear_combination root
+
+private theorem other_repeat {c d : ℂ} (ic : IsIntegral ℤ c) (rep : repeats c) {Q : ℤ[X]}
+    (closed : Q=X^(2-(minpoly ℤ c).natDegree)*minpoly ℤ c) (root : aeval d Q=0) : repeats d := by
+  by_cases zero : d=0
+  · subst d;exact ⟨0,1,by decide,by simp⟩
+  have minD : aeval d (minpoly ℤ c)=0 := by
+    rw [closed,map_mul,map_pow,aeval_X] at root
+    exact (mul_eq_zero.mp root).resolve_left (pow_ne_zero _ zero)
+  obtain ⟨i,j,lt,rep⟩ := rep
+  let R := critPoly i-critPoly j
+  have rc : aeval c R=0 := by simp [R,poly_eval,rep]
+  have dv : minpoly ℚ c∣R.map (algebraMap ℤ ℚ) := minpoly.dvd ℚ c (by rwa [aeval_map_algebraMap])
+  have rd : aeval d (minpoly ℚ c)=0 := by rw [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ ic,aeval_map_algebraMap];exact minD
+  obtain ⟨T,hT⟩ := dv
+  have rr : aeval d R=0 := by rw [←aeval_map_algebraMap ℚ d R,hT,map_mul,rd,zero_mul]
+  exact ⟨i,j,lt,sub_eq_zero.mp (by simpa [R,poly_eval] using rr)⟩
+
+private theorem real_table : ∀ (u : Fin 5) (v : Fin 5),
+    let t : ℤ := (u.val:ℤ)-4
+    let m : ℤ := v.val
+    4*m ≤ t^2 → 0 ≤ m+2*t+4 → ∃ k l : Fin 3, t = -((k.val:ℤ)+l.val) ∧ m=(k.val:ℤ)*l.val := by decide +kernel
+
+private theorem real_roots {r s : ℝ} {t m : ℤ} (rL : -2 ≤ r) (rH : r ≤ 1/4)
+    (sL : -2 ≤ s) (sH : s ≤ 1/4) (sum : r+s=t) (prod : r*s=m) : r=0 ∨ r= -1 ∨ r= -2 := by
+  have tr : -4 ≤ t ∧ t ≤ 0 := by
+    constructor
+    · exact_mod_cast (show (-4:ℝ) ≤ (t:ℝ) by linarith)
+    · by_contra! h
+      have hh : (1:ℝ) ≤ (t:ℝ) := by exact_mod_cast (show 1 ≤ t by omega)
+      linarith
+  have mr : 0 ≤ m ∧ m ≤ 4 := by
+    constructor
+    · by_contra! h
+      have hh : (m:ℝ) ≤ -1 := by exact_mod_cast (show m ≤ -1 by omega)
+      nlinarith only [prod,hh,mul_nonneg (sub_nonneg.mpr rH) (sub_nonneg.mpr sL),
+        mul_nonneg (sub_nonneg.mpr sH) (sub_nonneg.mpr rL),sum,rL,sL,
+        mul_nonneg (sub_nonneg.mpr rH) (sub_nonneg.mpr sH),mul_nonneg (sub_nonneg.mpr rL) (sub_nonneg.mpr sL)]
+    · exact_mod_cast (show (m:ℝ) ≤ 4 by
+        rcases le_total r 0 with rn|rp <;> rcases le_total s 0 with sn|sp
+        · nlinarith [mul_le_mul (by linarith : -r ≤ 2) (by linarith : -s ≤ 2) (by linarith : 0 ≤ -s) (by norm_num : (0:ℝ) ≤ 2)]
+        · nlinarith [mul_nonpos_of_nonpos_of_nonneg rn sp]
+        · nlinarith [mul_nonpos_of_nonneg_of_nonpos rp sn]
+        · nlinarith [mul_le_mul rH sH sp (by norm_num : (0:ℝ) ≤ 1/4)])
+  have disc : 4*m ≤ t^2 := by exact_mod_cast (show 4*(m:ℝ) ≤ (t:ℝ)^2 by rw [←sum,←prod];nlinarith [sq_nonneg (r-s)])
+  have edge : 0 ≤ m+2*t+4 := by exact_mod_cast (show (0:ℝ) ≤ (m:ℝ)+2*(t:ℝ)+4 by rw [←sum,←prod];nlinarith [mul_nonneg (sub_nonneg.mpr rL) (sub_nonneg.mpr sL)])
+  let u : Fin 5 := ⟨(t+4).toNat,by omega⟩
+  let v : Fin 5 := ⟨m.toNat,by omega⟩
+  have h := real_table u v
+  dsimp only at h
+  rw [show (u.val:ℤ)-4=t by dsimp [u];omega,show (v.val:ℤ)=m by dsimp [v];omega] at h
+  obtain ⟨k,l,tk,mk⟩ := h disc edge
+  have tk' : (t:ℝ)= -((k.val:ℝ)+l.val) := by exact_mod_cast tk
+  have mk' : (m:ℝ)=(k.val:ℝ)*l.val := by exact_mod_cast mk
+  have fact : (r+k.val)*(r+l.val)=0 := by
+    linear_combination r*(sum.trans tk')-(prod.trans mk')
+  rcases mul_eq_zero.mp fact with hk|hl
+  · fin_cases k <;> norm_num at hk <;> grind
+  · fin_cases l <;> norm_num at hl <;> grind
+
+private theorem simple_repeat (c : ℂ) (h : c=0 ∨ c= -1 ∨ c= -2 ∨ c=I ∨ c= -I) : repeats c := by
+  have imaginary (z : ℂ) (sq : z^2= -1) : repeats z := by
+    refine ⟨2,4,by decide,?_⟩
+    have r : z^2=((0:ℤ):ℂ)*z-(1:ℤ) := by simpa using sq
+    rw [orbit_eval r,orbit_eval r]
+    have eq : orbit 0 1 2=orbit 0 1 4 := by decide
+    rw [eq]
+  rcases h with rfl|rfl|rfl|rfl|rfl
+  · exact ⟨0,1,by decide,by simp⟩
+  · exact ⟨0,2,by decide,by norm_num [Function.iterate_succ_apply']⟩
+  · exact ⟨2,3,by decide,by norm_num [Function.iterate_succ_apply']⟩
+  · exact imaginary _ (by simp)
+  · exact imaginary _ (by simp)
+
+/-- Classification of postcritically finite quadratic maps with parameter
+degree at most two. -/
+theorem classification (realBounds : ∀ r : ℝ,(r:ℂ)∈mandelbrot → -2 ≤ r ∧ r ≤ 1/4)
+    (c : ℂ) (deg : (minpoly ℚ c).natDegree ≤ 2) :
+    (∃ i j : ℕ,i<j ∧ (fun z : ℂ=>z^2+c)^[i] 0=(fun z : ℂ=>z^2+c)^[j] 0) ↔
+    c=0 ∨ c= -1 ∨ c= -2 ∨ c=I ∨ c= -I := by
+  refine ⟨fun rep=>?_,simple_repeat _⟩
+  have ic := integral_repeat rep
+  have mc := bounded_repeat rep
+  by_cases im : c.im=0
+  · obtain ⟨Q,closed,mon,root⟩ := quadratic_poly ic deg
+    let t := -Q.coeff 1
+    let m := Q.coeff 0
+    let s : ℝ := t-c.re
+    have cr : (c.re:ℂ)=c := Complex.ext (by simp) (by simp [im])
+    have rr : c.re^2+(Q.coeff 1:ℝ)*c.re+Q.coeff 0=0 := by
+      rw [quad_eval mon] at root
+      exact_mod_cast (show (c.re:ℂ)^2+(Q.coeff 1:ℂ)*c.re+Q.coeff 0=0 by rw [cr];exact root)
+    have sum : c.re+s=(t:ℝ) := by dsimp [s];ring
+    have prod : c.re*s=(m:ℝ) := by dsimp [s,t,m];push_cast;linear_combination -rr
+    have sr : aeval (s:ℂ) Q=0 := by
+      rw [quad_eval mon]
+      exact_mod_cast (show s^2+(Q.coeff 1:ℝ)*s+Q.coeff 0=0 by dsimp [s,t];push_cast;linear_combination rr)
+    obtain ⟨rL,rH⟩ := realBounds _ (cr ▸ mc)
+    obtain ⟨sL,sH⟩ := realBounds _ (bounded_repeat (other_repeat ic rep closed sr))
+    rcases real_roots rL rH sL sH sum prod with zero|one|two
+    · exact Or.inl (by rw [←cr,zero];norm_num)
+    · exact Or.inr (Or.inl (by rw [←cr,one];norm_num))
+    · exact Or.inr (Or.inr (Or.inl (by rw [←cr,two];norm_num)))
+  · exact Or.inr (Or.inr (Or.inr (nonreal_degree_two ic deg im (fun n _=>(MandelEscape.disk_criterion c).1 mc n))))
+
+end MandelQuadratic
+
 namespace OMA.R_mo_124216_R1
 open OMA.S_mo_124216
 private def orbit (c : ℝ) : ℕ → ℝ
@@ -1448,6 +1707,22 @@ private lemma real_slice (c : ℝ) : (c : ℂ) ∈ mandelbrot ↔ -2 ≤ c ∧ c
       · nlinarith [sq_nonneg (orbit c n)]
       · nlinarith [mul_nonneg (show 0 ≤ b-orbit c n by linarith [ih.2])
                        (show 0 ≤ b+orbit c n by linarith [ih.1])]
+
+/-- The quadratic parameters of degree at most two with finite critical orbit. -/
+theorem postcritically_finite_degree_two (c : ℂ) (deg : (minpoly ℚ c).natDegree ≤ 2) :
+    (∃ i j : ℕ, i < j ∧ (fun z : ℂ => z^2+c)^[i] 0 = (fun z : ℂ => z^2+c)^[j] 0) ↔
+      c = 0 ∨ c = -1 ∨ c = -2 ∨ c = Complex.I ∨ c = -Complex.I :=
+  MandelQuadratic.classification (fun r => (real_slice r).mp) c deg
+
+/-- Five iterations decide boundedness for nonreal quadratic algebraic integers. -/
+theorem five_step_quadratic_test {c : ℂ} (hc : IsIntegral ℤ c)
+    (deg : (minpoly ℚ c).natDegree ≤ 2) (im : c.im ≠ 0) :
+    (∀ n : ℕ, n ≤ 5 → ‖(fun z : ℂ => z^2+c)^[n] 0‖ ≤ 2) ↔
+      c = Complex.I ∨ c = -Complex.I := by
+  refine ⟨MandelQuadratic.nonreal_degree_two hc deg im, ?_⟩
+  intro h n _
+  exact (MandelEscape.disk_criterion c).1
+    (MandelQuadratic.bounded_repeat (MandelQuadratic.simple_repeat c (Or.inr (Or.inr (Or.inr h))))) n
 
 open ComplexConjugate
 open scoped Pointwise
