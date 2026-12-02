@@ -3085,22 +3085,13 @@ theorem gap_power {a b:ℕ} (large:100000000≤a) (gap:∀ n∈Ioc a b,¬n.Prime
     _ ≤ a*a^1805 := by rw [mul_pow];exact Nat.mul_le_mul_right _ (le_of_not_gt small)
     _ = a^1806 := (pow_succ' a 1805).symm
 
-/-- For four prime powers in any gap starting above one hundred
-million, the reciprocal-exponent test is both necessary and sufficient. -/
-theorem four_iff {a b:ℕ} (large:100000000≤a) (ab:a≤b) (gap:∀ n∈Ioc a b,¬n.Prime)
-    (four:((Ioc a b).filter IsPrimePow).card=4) :
-    (∏ n∈(Ioc a b).filter IsPrimePow,n.minFac)<a ↔ weight ((Ioc a b).filter IsPrimePow)<1 := by
-  constructor
-  · intro h
-    exact lt_of_not_ge (fun bad=>(obstruction (by omega) gap bad).not_ge h.le)
-  intro sub
+/-- A weight of at most 1805/1806 suffices at every multiplicity once
+the starting point exceeds one hundred million. -/
+theorem sufficient {a b:ℕ} (large:100000000≤a) (ab:a≤b) (gap:∀ n∈Ioc a b,¬n.Prime)
+    (boundQ:weight ((Ioc a b).filter IsPrimePow)≤1805/1806) :
+    (∏ n∈(Ioc a b).filter IsPrimePow,n.minFac)<a := by
   let S := (Ioc a b).filter IsPrimePow
-  have margin := Erdos458Egyptian.weight_margin (by omega : 2≤a) gap sub
-  have wQ : weight S≤1805/1806 := by
-    dsimp only at margin
-    rw [show Erdos458Egyptian.threshold ((Ioc a b).filter IsPrimePow).card=1806 by simp [Erdos458Egyptian.threshold,four]] at margin
-    change weight S+1/(1806:ℚ)≤1 at margin
-    linarith
+  have wQ : weight S≤1805/1806 := boundQ
   have wR : (∑ n∈S,(1:ℝ)/degree n)≤1805/1806 := by
     unfold weight at wQ
     have h := (Rat.cast_le (K:=ℝ)).mpr wQ
@@ -3123,6 +3114,24 @@ theorem four_iff {a b:ℕ} (large:100000000≤a) (ab:a≤b) (gap:∀ n∈Ioc a b
   intro n hn
   obtain ⟨lo,hi⟩ := mem_Ioc.mp (mem_filter.mp hn).1
   exact mul_le_mul_of_nonneg_left (Real.log_le_log (by exact_mod_cast (show 0<n by omega)) (by exact_mod_cast hi)) (by positivity)
+
+/-- For four prime powers in any gap starting above one hundred
+million, the reciprocal-exponent test is both necessary and sufficient. -/
+theorem four_iff {a b:ℕ} (large:100000000≤a) (ab:a≤b) (gap:∀ n∈Ioc a b,¬n.Prime)
+    (four:((Ioc a b).filter IsPrimePow).card=4) :
+    (∏ n∈(Ioc a b).filter IsPrimePow,n.minFac)<a ↔ weight ((Ioc a b).filter IsPrimePow)<1 := by
+  constructor
+  · intro h
+    exact lt_of_not_ge (fun bad=>(obstruction (by omega) gap bad).not_ge h.le)
+  intro sub
+  let S := (Ioc a b).filter IsPrimePow
+  have margin := Erdos458Egyptian.weight_margin (by omega : 2≤a) gap sub
+  have wQ : weight S≤1805/1806 := by
+    dsimp only at margin
+    rw [show Erdos458Egyptian.threshold ((Ioc a b).filter IsPrimePow).card=1806 by simp [Erdos458Egyptian.threshold,four]] at margin
+    change weight S+1/(1806:ℚ)≤1 at margin
+    linarith
+  exact sufficient large ab gap wQ
 end Erdos458ShortGaps
 
 namespace Erdos458Range
@@ -5219,7 +5228,7 @@ def H2 : Prop := ∀ a b : ℕ, a.Prime → (b+1).Prime → 100000000 < a → a 
   (∀ p q : ℕ, p.Prime → q.Prime → p^2 ∈ Ioc a b → q^2 ∈ Ioc a b → p = q) →
   let S := (Ioc a b).filter IsPrimePow
   let W : ℚ := ∑ n ∈ S, (1:ℚ)/(n.factorization n.minFac)
-  3 ≤ S.card → 41/42 < W →
+  3 ≤ S.card → 1805/1806 < W →
     W < 1 ∧ (5 ≤ S.card → a < 2^(if S.card=5 then 3263442 else (2*(S.card+1))^(2^S.card)) →
       (1-(W:ℝ))*Real.log a < Real.log 2 → (∏ n ∈ S, n.minFac) < a)
 
@@ -5512,8 +5521,8 @@ theorem main : H1 → H2 → OMA.R_Erdos458_erdos_458_R1.H2 := by
       by_contra! hs
       exact hard ⟨large,sparse_cover large hb gap uniq (by change S.card≤2;omega)⟩
     have start : 53≤a := by omega
-    by_cases low : Erdos458Weight.weight S≤41/42
-    · exact Erdos458Weight.sufficient start hab gap low
+    by_cases low : Erdos458Weight.weight S≤1805/1806
+    · exact Erdos458ShortGaps.sufficient beyond.le hab gap low
     obtain ⟨under,budget⟩ := crowded a b (prime k) (hnext ▸ prime (k+1)) beyond hab gap uniq many (lt_of_not_ge low)
     by_cases four : 4≤S.card
     · by_cases exactFour : S.card=4
