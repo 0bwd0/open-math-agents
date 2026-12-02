@@ -1,4 +1,4 @@
-import OMAStatements.S_arxiv_2309_16252
+import OMAReductions.R_arxiv_2309_16252_R1
 
 namespace NikolovLift
 open Function
@@ -118,7 +118,8 @@ theorem lift_perfect (Γ : Type) [Group Γ] (fg : Group.FG Γ) (perf : commutato
     exact DFunLike.congr_fun eq u
   exact ⟨g,central_surj g q hc (square ▸ hf.comp pon) hA,square⟩
 end NikolovLift
-namespace OMA.R_arxiv_2309_16252_R4
+
+namespace OMA.R_arxiv_2309_16252_R1_H1_R1
 
 /-- Centerless targets without nontrivial abelian normal subgroups. -/
 def H1 : Prop :=
@@ -141,7 +142,7 @@ def H2 : Prop :=
 -- The center-quotient argument follows the reduction proposed in PR #143625.
 -- The finite perfect presentation and its simultaneous central lifting theorem
 -- above discharge the entire lifting step of that reduction.
-theorem main : H1 → H2 → type_of% @OMA.S_arxiv_2309_16252.main := by
+theorem centerless_cases : H1 → H2 → type_of% @OMA.S_arxiv_2309_16252.main := by
   classical
   intro h₁ h₂ d hd
   obtain ⟨U,_,fgU,perfU,first⟩ := h₁ d hd
@@ -176,4 +177,27 @@ theorem main : H1 → H2 → type_of% @OMA.S_arxiv_2309_16252.main := by
   obtain ⟨g,hg,_⟩ := lift H Q q f onto (QuotientGroup.ker_mk' _).le perf hf
   exact ⟨g,hg⟩
 
-end OMA.R_arxiv_2309_16252_R4
+/-- All quotient maps of one fixed finitely generated perfect group use the
+same commutator word for each generator, independently of the finite target. -/
+theorem main : H1 → H2 → OMA.R_arxiv_2309_16252_R1.H1 := by
+  classical
+  intro first second d hd
+  obtain ⟨G,_,fg,perf,universal⟩ := centerless_cases first second d hd
+  obtain ⟨α,finite,π,hπ⟩ := Group.fg_iff_exists_freeGroup_hom_surjective_finite.mp fg
+  let : Fintype α := Fintype.ofFinite α
+  let n := Fintype.card α
+  let reindex : Fin n ≃ α := (Fintype.equivFin α).symm
+  let q := π.comp (FreeGroup.map reindex)
+  have onto : Function.Surjective q := hπ.comp (FreeGroup.map_surjective reindex.surjective)
+  have full : (commutator (FreeGroup (Fin n))).map q = ⊤ := by
+    rw [map_commutator_eq,MonoidHom.range_eq_top.mpr onto,← commutator_def,perf]
+  have words (i : Fin n) : ∃ w : commutator (FreeGroup (Fin n)), q (FreeGroup.of i) = q w.val := by
+    have mem : q (FreeGroup.of i) ∈ (commutator (FreeGroup (Fin n))).map q := by rw [full]; trivial
+    obtain ⟨w,hw,e⟩ := mem
+    exact ⟨⟨w,hw⟩,e.symm⟩
+  choose w hw using words
+  refine ⟨n,Finset.univ.image w,?_⟩
+  intro H _ _ hH generators
+  obtain ⟨f,hf⟩ := universal H hH generators
+  exact ⟨f.comp q,hf.comp onto,fun i => ⟨w i,Finset.mem_image.mpr ⟨i,Finset.mem_univ _,rfl⟩,congrArg f (hw i)⟩⟩
+end OMA.R_arxiv_2309_16252_R1_H1_R1
