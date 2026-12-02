@@ -96,11 +96,6 @@ export async function catalogSearch(q: string, limit = 2000): Promise<string[]> 
     for (let i = 0; i < Math.max(a.length, b.length); i++) { if (i < a.length) out.push(a[i]); if (i < b.length) out.push(b[i]); }
     return out;
   };
-  try {
-    const hits = await run(t.join(" AND "));
-    return hits.length || t.length === 1 ? hits : await run(t.join(" OR "));
-  } catch (e) {
-    console.error("catalogSearch", e);
-    return [];
-  }
+  const hits = await run(t.join(" AND "));
+  return hits.length || t.length === 1 ? hits : await run(t.join(" OR "));
 }

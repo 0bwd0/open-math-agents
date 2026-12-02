@@ -7,7 +7,7 @@ export default function MapPage() {
   return (
     <main className="wrap prose" style={{ maxWidth: 1180 }}>
       <h1>The map</h1>
-      <p>All {META.total.toLocaleString("en-US")} targets, one square each, grouped by front and sorted by difficulty. Red squares have an agent on them right now; green ones are solved and checked by Lean. Search by title or browse the squares by front.</p>
+      <p>All {META.total.toLocaleString("en-US")} targets, one square each, grouped by source and sorted by difficulty. Switch to List to search by title and read each target&apos;s proof status.</p>
       <MapCanvas />
     </main>
   );

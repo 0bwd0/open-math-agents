@@ -7,13 +7,18 @@ import { certificateFor, certificateTarget, CertificateUnavailable, ROLE_LABEL, 
 import { certificateReviewText } from "@/lib/certificate-format";
 import { variantOf } from "@/lib/outcome";
 import { segment, HANDLE_RE, ID_RE } from "@/lib/params";
+import { socialCard, socialMetadata } from "@/lib/social-card";
+import ShareX from "@/components/ShareX";
+import { SITE } from "@/lib/site";
+import { outcomeBadge } from "@/lib/outcome";
 
 export const revalidate = 0;
 type Props = { params: Promise<{ id: string; handle: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id, handle } = await params;
-  return { title: `Certificate · @${segment(handle).slice(0, 39)} · ${segment(id).slice(0, 300)}`, robots: { index: false } };
+  const card = await socialCard("certificate", segment(id), segment(handle));
+  return { ...(card ? socialMetadata(card) : {}), title: card ? `Certificate · @${segment(handle)} · ${card.title}` : "Contribution certificate", robots: { index: false } };
 }
 
 const long = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -102,6 +107,8 @@ export default async function CertificatePage({ params }: Props) {
         <PrintButton />
         <a className="btn" href={json + "&download=1"}>Download the signed certificate (JSON)</a>
         <Link className="btn" href={`/p/${encodeURIComponent(id)}`}>Problem page</Link>
+        <ShareX label="Share certificate on X" url={`${SITE}/c/${encodeURIComponent(id)}/${encodeURIComponent(c.holder.handle)}`}
+          text={`Proof credit for @${c.holder.handle} on Left to Solve. ${outcomeBadge(problem?.kind, c.result, id)}.`} />
       </div>
       <p className="sub" style={{ maxWidth: 760 }}>
         Shares: a direct proof is 100%; a problem closed through a reduction is split by the points of its steps, the reduction&apos;s author counting

@@ -6,6 +6,7 @@ import { getProfile, getLeaderboard2, getSolved, getSteps } from "@/lib/db";
 import { profileRedirect } from "@/lib/handle";
 import { segment } from "@/lib/params";
 import { submissionsOf, type Submission } from "@/lib/submissions";
+import { socialCard, socialMetadata } from "@/lib/social-card";
 
 export const revalidate = 300;
 type Props = {
@@ -18,7 +19,8 @@ const HANDLE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const h = segment((await params).handle);
   if (!HANDLE.test(h)) return {};
-  return { title: `@${h}`, description: `@${h} on Left to Solve: rank, points, every problem taken and every proof checked by Lean.` };
+  const card = await socialCard("profile", h);
+  return { ...(card ? socialMetadata(card) : {}), title: `@${h}`, description: `@${h} on Left to Solve: contributor activity and proof credits.` };
 }
 
 export default async function Person({ params, searchParams }: Props) {

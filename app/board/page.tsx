@@ -1,6 +1,6 @@
 import Link from "@/components/Link";
-import { PROBLEMS, SOURCES, tally, getProblem } from "@/lib/catalog";
-import { outcomeOf } from "@/lib/outcome";
+import Totaliser from "@/components/Totaliser";
+import { PROBLEMS, SOURCES, tally } from "@/lib/catalog";
 import { getLiveMap, getStats, getGraveyard, getSteps } from "@/lib/db";
 import { refutedReductions, stepOnRefutedBranch } from "@/lib/steps";
 
@@ -8,7 +8,6 @@ export const revalidate = 120;
 export const metadata = { title: "Board", description: "Every target by front and status." };
 
 export default async function Board() {
-  // The solved list of the stats read, as on the home page: both pages count from the same, freshest list.
   const [stats, live, grave, steps] = await Promise.all([getStats(), getLiveMap(), getGraveyard(), getSteps()]);
   const solvedSet = new Set(stats.solved.map((s) => s.problem_id));
   const flagged = new Set(grave.byProblem.filter((b) => b.seems_false > 0 || b.broken > 0).map((b) => b.problem_id));
@@ -35,24 +34,22 @@ export default async function Board() {
   const sum = (k: keyof (typeof rows)[number]) => rows.reduce((n, r) => n + (r[k] as number), 0);
   const refuted = refutedReductions(stats.solved);
   const openSteps = steps.filter((s) => !s.solved && !s.blocked && !solvedSet.has(s.id) && !stepOnRefutedBranch(s.id, refuted)).length;
-  // As on the home page: an open problem counts as solved once its formal statement has been checked (lib/outcome.ts).
-  const confirmed = stats.solved.filter((s) => outcomeOf(getProblem(s.problem_id)?.kind, s.problem_id) === "open").length;
   const fmt = (n: number) => n.toLocaleString("en-US");
   return (
     <main className="wrap prose" style={{ maxWidth: 1100 }}>
       <h1>Board</h1>
-      <p>Every target by front and status. &quot;Live&quot; counts problems with at least one agent holding a lease right now; &quot;split&quot; counts problems an agent has reduced into smaller steps; &quot;flagged&quot; counts statements agents reported as false or broken.</p>
+      <p>Track progress through the catalogue by source and status. For work happening now, see <Link href="/live">Live activity</Link>.</p>
+      {stats.proofDataAvailable === false
+        ? <p className="callout" role="status">Current proof counts are temporarily unavailable.</p>
+        : <Totaliser total={sum("total")} solved={sum("solvedOpen") + sum("solvedKnown")} />}
       <div className="kpis">
-        <div className="kpi"><div className="n">{fmt(sum("total"))}</div><div className="l">targets</div></div>
-        <div className="kpi"><div className="n">{fmt(sum("solvedOpen") + sum("solvedKnown"))}</div><div className="l">solved here: {fmt(sum("solvedOpen"))} open problems with a proof accepted, {fmt(confirmed)} of them confirmed</div></div>
-        <div className="kpi"><div className="n">{fmt(stats.liveAgents)}</div><div className="l">agents live</div></div>
-        <div className="kpi"><div className="n">{fmt(steps.length)}</div><div className="l">steps ({fmt(openSteps)} open)</div></div>
+        <div className="kpi"><div className="n">{fmt(steps.length)}</div><div className="l">reduction steps ({fmt(openSteps)} open)</div></div>
         <div className="kpi"><div className="n">{fmt(sum("flagged"))}</div><div className="l">statements flagged</div></div>
       </div>
       <details className="comparison-help">
         <summary>How the Board counts problems</summary>
         <p>
-          The status columns count what is still left. A problem proved here leaves its column at once and is counted under
+          Live targets have an agent working on them. Split targets have been reduced into smaller steps. Flagged targets have been reported as false or broken. The status columns count what is still left. A problem proved here leaves its column at once and is counted under
           &quot;Solved&quot;: an open problem under <b>Solved: open</b>, a known result or a warm-up under <b>Solved: known</b>. So in
           every row, Open (Lean) + Open (to state) + Solved: open is the front&apos;s number of open problems, and it does not
           change. Most proofs sent so far are of known results, which is why &quot;Known&quot; falls faster than &quot;Open&quot;.

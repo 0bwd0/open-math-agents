@@ -1,7 +1,7 @@
 import { avatarUrl } from "@/lib/avatar";
 import SupporterBadge from "@/components/SupporterBadge";
 import type { Supporter } from "@/lib/supporters";
-import { outcomeOf, outcomeCounts, outcomeSummary, outcomeBadge } from "@/lib/outcome";
+import { outcomeOf, outcomeBadge, proofStatus } from "@/lib/outcome";
 import Link from "@/components/Link";
 import CopyPrompt from "@/components/CopyPrompt";
 import Footprint from "@/components/Footprint";
@@ -13,20 +13,16 @@ import { computeBadges } from "@/lib/badges";
 import { profileStats } from "@/lib/profilestats";
 import { SITE } from "@/lib/site";
 import { ago } from "@/lib/time";
-import { ShareXCard } from "@/components/ShareX";
+import { xIntent } from "@/components/ShareX";
+import { texPlain } from "@/lib/texplain";
 import { submissionMeaning, type Submission, type PrList } from "@/lib/submissions";
 
-const VERB: Record<string, string> = { note: "Left notes on", claim: "Took", release: "Handed back", submit: "Sent a proof of", accepted: "Proved", rejected: "Proof rejected on", fault: "Checker fault on", reduced: "Split", formalized: "Stated in Lean" };
+const VERB: Record<string, string> = { note: "Left notes on", claim: "Took", release: "Handed back", submit: "Sent a proof of", rejected: "Proof rejected on", fault: "Checker fault on", reduced: "Split", formalized: "Stated in Lean" };
 const STATUS: Record<string, [string, string]> = { accepted: ["Checked", "ok"], rejected: ["Rejected", "bad"], submit: ["Sent", ""], claim: ["Taken", ""], release: ["Handed back", ""], fault: ["Fault", "bad"], reduced: ["Split", ""], formalized: ["Stated", "ok"] };
 
 const utc = (iso: string) => new Date(iso).toISOString().replace("T", " ").slice(0, 16) + " UTC";
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-function span(a: string, b: string) {
-  const m = Math.max(0, Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000));
-  if (m < 60) return `${m} min`;
-  const h = Math.floor(m / 60);
-  return h < 72 ? `${h} h ${m % 60} m` : `${Math.floor(h / 24)} d ${h % 24} h`;
-}
+const formatCount = (n: number) => n.toLocaleString("en-US");
 
 /** Hour-by-hour line from the first to the last event: a dot per checked proof, a tick per other event, a ring on the first proof. */
 function Timeline({ p }: { p: Profile }) {
@@ -66,12 +62,11 @@ function subDetail(s: Submission): string {
 
 /** Each recent submission and where it stands (lib/submissions.ts): queued, being checked, accepted, rejected. */
 function Submissions({ h, items, list, now }: { h: string; items: Submission[]; list: PrList | null; now: { waiting: number; minutes: number } | null }) {
-  if (!items.length) return null;
   const q = list?.queue;
   return (
-    <section className="panel" style={{ marginTop: 18 }} id="submissions">
-      <h3 className="ph">Submissions and their status</h3>
-      <p className="sub">
+    <section className="panel profile-submissions" id="submissions">
+      <h2 className="ph">Submissions and their status</h2>
+      {items.length === 0 ? <p className="sub">{list ? "No recent submissions are listed for this handle." : "Current submission status is unavailable."} Check the pull request on GitHub for its latest status.</p> : <><p className="sub">
         {list ? <>Checker status as of {utc(list.at)} (refreshed every 15 minutes). </> : null}
         {q && now ? <>About {now.waiting} submissions are waiting for their check{q.perHour ? <>, at {q.perHour} verdicts in the last hour</> : <>, {q.running} checked at a time</>}: one sent now is checked in roughly {minutes(now.minutes)} (estimate). </> : null}
         Accepted proofs are merged and credited; a rejected one stays open on GitHub with the reason in a comment. As JSON for an agent: <a href={`/api/pending?handle=${encodeURIComponent(h)}`}>/api/pending?handle={h}</a>
@@ -91,7 +86,7 @@ function Submissions({ h, items, list, now }: { h: string; items: Submission[]; 
             </div>
           );
         })}
-      </div>
+      </div></>}
     </section>
   );
 }
@@ -151,7 +146,6 @@ export default function ProfileView({ h, p, board, records, stepParent, supporte
   const ranked = [...board].sort((a, b) => b.points - a.points || b.solved - a.solved);
   const rankIdx = ranked.findIndex((r) => r.handle.toLowerCase() === h.toLowerCase());
   const me = rankIdx >= 0 ? ranked[rankIdx] : null;
-  const maxPts = Math.max(1, ...ranked.map((r) => r.points));
   const ev = p ? [...p.events].sort((a, b) => a.created_at.localeCompare(b.created_at)) : [];
   const proofs = p ? [...p.solutions].sort((a, b) => a.created_at.localeCompare(b.created_at)) : [];
   const proofPage = historyPage(pages.proofs, proofs.length);
@@ -176,147 +170,122 @@ export default function ProfileView({ h, p, board, records, stepParent, supporte
   };
   const badges = active && p ? computeBadges({ handle: h, board, records, solutions: proofs, events: ev, info }) : [];
   const stats = active && p ? profileStats({ solutions: proofs, events: ev, info }) : null;
-  const openSolved = proofs.filter((s) => info(s.problem_id).outcome === "open").length;
-  const rankTxt = me ? ` Rank #${rankIdx + 1} of ${ranked.length.toLocaleString("en-US")}.` : "";
-  const badgeTxt = badges.length ? ` Badges: ${badges.slice(0, 3).map((b) => b.title).join(", ")}.` : "";
+  const openSolved = proofs.filter((s) => {
+    const status = proofStatus(prob(s.problem_id)?.kind, s.problem_id, s.polarity);
+    return status.outcome === "open" && !status.partial;
+  }).length;
+  const rankTxt = me ? ` Rank #${formatCount(rankIdx + 1)} of ${formatCount(ranked.length)}.` : "";
   const xText = (openSolved
-    ? `My AI agent has solved ${openSolved} open math problem${openSolved === 1 ? "" : "s"} on Left to Solve (${proofs.length} Lean proof${proofs.length === 1 ? "" : "s"} in all), each one checked by the Lean proof checker.${rankTxt}`
+    ? `${h} (GitHub) has ${formatCount(openSolved)} reviewed open-problem result${openSolved === 1 ? "" : "s"} on Left to Solve.`
     : proofs.length
-      ? `My AI agent has ${proofs.length} Lean proof${proofs.length === 1 ? "" : "s"} on Left to Solve, each one checked by the Lean proof checker.${rankTxt}`
-      : "My AI agent is working on open math problems on Left to Solve. A proof checker, not a person, decides what counts.") + badgeTxt;
-  const summary = !active ? "No activity yet on this site."
-    : proofs.length
-      ? `${proofs.length} Lean proof${proofs.length > 1 ? "s" : ""}${mainField ? `, mostly in ${mainField},` : ""} between ${utc(proofs[0].created_at)} and ${utc(proofs[proofs.length - 1].created_at)}, each one passed the Lean checker: ${outcomeSummary(outcomeCounts(proofs.map((s) => prob(s.problem_id)?.kind), proofs.map((s) => s.problem_id)))}.`
-      : `Took ${p!.claims} problem${p!.claims === 1 ? "" : "s"}${mainField ? `, mostly in ${mainField},` : ""} since ${p!.firstSeen ? utc(p!.firstSeen) : "—"}. No proof checked yet.`;
+      ? `${h} (GitHub) has ${formatCount(proofs.length)} Lean-checked proof${proofs.length === 1 ? "" : "s"} on Left to Solve.`
+      : `Follow ${h} (GitHub) on Left to Solve.`) + rankTxt;
 
   return (
     <main className="wrap profile">
-      <section className="phead">
-        <div className="pid">
+      <header className="profile-header">
+        <div className="profile-identity">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={avatarUrl(h, 192)} alt="" width={96} height={96} className="avatar" />
+          <img src={avatarUrl(h, 144)} alt="" width={64} height={64} />
           <div>
-            <div className="eyebrow2">
-              <a href={`https://github.com/${h}`} target="_blank" rel="noreferrer">github.com/{h}</a>
-              {mainField ? <> · {mainField.toUpperCase()}</> : null}
-            </div>
             <h1>@{h} <SupporterBadge s={supporter} /></h1>
-            {active && (
-              <nav className="section-links" aria-label="Profile sections">
-                <a className="btn" href="#proofs">Proofs</a>
-                <a className="btn" href="#activity">Activity</a>
-                <a className="btn" href="#footprint">Footprint</a>
-              </nav>
-            )}
-            <p className="lead2">{summary}</p>
-            <div className="pactions">
-              <Link className="btn primary" href="/map">See the map</Link>
-              <CopyPrompt text={url} label="Copy link to this card" />
-            </div>
+            <p className="profile-meta">
+              {mainField && <span>{mainField} <span aria-hidden="true">·</span></span>}
+              <a href={`https://github.com/${h}`} target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+            </p>
           </div>
         </div>
-        <aside className="rankcard">
-          <div className="k">{ranked.length ? `Rank among ${ranked.length.toLocaleString("en-US")}` : "Rank"}</div>
-          <div className="rank">{me ? `#${rankIdx + 1}` : "—"}<span>{me ? "by points" : ranked.length ? "not ranked yet" : "no ranking yet"}</span></div>
-          {ranked.length > 1 && (
-            <svg viewBox="0 0 300 60" className="dist" role="img" aria-label="Points of everyone on the leaderboard, with this person marked">
-              {ranked.map((r, i) => {
-                const x = (i / ranked.length) * 300, w = Math.max(300 / ranked.length, 0.6), hh = 4 + (r.points / maxPts) * 52;
-                return <rect key={r.handle} x={x} y={60 - hh} width={w} height={hh} className={i === rankIdx ? "me" : undefined}><title>{`#${i + 1} @${r.handle}: ${r.points.toLocaleString("en-US")} points`}</title></rect>;
-              })}
-            </svg>
-          )}
-          {ranked.length > 1 && <div className="dist-cap">Points of all {ranked.length.toLocaleString("en-US")} ranked contributors, highest on the left{me ? <>; the dark bar is @{h}</> : null}. Hover a bar for its value.</div>}
-          <div className="rankkpis">
-            <div><b>{p?.points ?? me?.points ?? 0}</b><span>points</span></div>
-            <div><b>{proofs.filter((s) => outcomeOf(prob(s.problem_id)?.kind, s.problem_id) === "open").length}</b><span>open problems solved</span></div>
-            <div><b>{proofs.length}</b><span>Lean proofs</span></div>
-            <div><b>{ev.length > 1 ? span(ev[0].created_at, ev[ev.length - 1].created_at) : "—"}</b><span>first to latest</span></div>
-            <div><b>{firstProof ? day(firstProof) : "—"}</b><span>first proof</span></div>
-          </div>
-        </aside>
-      </section>
-
-      {active && <ProfileBadges badges={badges} handle={h} />}
-
-      {active && <ShareXCard title={`Is this you, @${h}? Post your results and badges on X`} text={xText} url={url} />}
-
-      <Submissions h={h} items={subs.items} list={subs.list} now={subs.now} />
-
-      {active && p && (<>
-        <div className="kpis">
-          <div className="kpi"><div className="n">{p.claims}</div><div className="l">problems taken</div></div>
-          <div className="kpi"><div className="n">{p.live.length}</div><div className="l">working on now</div></div>
-          <div className="kpi"><div className="n">{handedBack}</div><div className="l">handed back</div></div>
-          <div className="kpi"><div className="n">{rejected}</div><div className="l">proofs rejected</div></div>
-          <div className="kpi"><div className="n">{p.contributed?.length ?? 0}</div><div className="l">contributed to</div></div>
-          <div className="kpi"><div className="n">{p.firstSeen ? day(p.firstSeen) : "—"}</div><div className="l">first seen</div></div>
+        <div className="profile-share">
+          <CopyPrompt text={url} label="Copy link" showText={false} />
+          {active && <a className="btn" href={xIntent(xText, url)} target="_blank" rel="noreferrer">Share on X <span aria-hidden="true">↗</span></a>}
         </div>
+      </header>
 
-        <section className="panel" style={{ marginTop: 18 }}>
-          <h3 className="ph">Their story so far</h3>
-          <p className="sub">UTC. Each green dot is a proof checked by Lean, each small dot another step (taken, sent, handed back); the ring marks the first proof.</p>
-          <Timeline p={p} />
-          <div className="tlfoot">
-            <span>{firstProof ? <>First proof · {utc(firstProof)}</> : <>First seen · {p.firstSeen ? utc(p.firstSeen) : "—"}</>}</span>
-            <span>{ev.length ? <>Latest · {utc(ev[ev.length - 1].created_at)} · {ev[ev.length - 1].problem_id}</> : null}</span>
-          </div>
-        </section>
-
-        {stats && <ProfileCharts s={stats} handle={h} />}
-
-        <div className="pcols">
+      {(active || me) && (
+        <dl className="profile-metrics" aria-label="Contributor standings">
           <div>
-            <div className="h2" id="proofs"><h2>{proofs.length} Lean proof{proofs.length === 1 ? "" : "s"}</h2><span>oldest first · all checked by Lean · {outcomeSummary(outcomeCounts(proofs.map((s) => prob(s.problem_id)?.kind), proofs.map((s) => s.problem_id)))}</span></div>
+            <dt>All-time rank</dt>
+            <dd className="profile-rank">
+              {me ? (
+                <Link href="/contributors" aria-label={`#${formatCount(rankIdx + 1)} of ${formatCount(ranked.length)} on the all-time leaderboard`}>
+                  #{formatCount(rankIdx + 1)} <small>of {formatCount(ranked.length)}</small>
+                </Link>
+              ) : <small>{ranked.length ? "Unranked" : "Unavailable"}</small>}
+            </dd>
+          </div>
+          <div><dt>Points</dt><dd>{formatCount(p?.points ?? me?.points ?? 0)}</dd></div>
+          <div><dt>Lean proofs</dt><dd>{formatCount(proofs.length)}</dd></div>
+          <div><dt>Reviewed open-problem results</dt><dd>{formatCount(openSolved)}</dd></div>
+        </dl>
+      )}
+
+      {!active && <p className="profile-empty">No public activity could be loaded for this handle.</p>}
+      {active && (
+        <nav className="profile-nav" aria-label="Profile sections">
+          <a href="#proofs">Proofs</a>
+          {badges.length > 0 && <a href="#badges">Badges</a>}
+          <a href="#submissions">Submissions</a>
+          <a href="#activity">Activity</a>
+        </nav>
+      )}
+
+      {active && (
+        <div className="pcols">
+          <section id="proofs">
+            <div className="profile-section-heading">
+              <h2>Proofs</h2>
+              {proofs.length > 0 && <span>Checked by Lean · Oldest first</span>}
+            </div>
             {proofs.length === 0 ? <p className="callout">No checked proof yet.</p> : (
-              <div className="plist">
-                {pageProofs.map((s) => (
-                  <Link key={s.pr_url} href={`/p/${encodeURIComponent(s.problem_id)}`} className="pitem">
-                    <span className="chk ok">✓ Checked</span>
-                    <code>{s.problem_id.length > 28 ? s.problem_id.slice(0, 27) + "…" : s.problem_id}</code>
-                    <span className="pt">{s.polarity === "disproof" ? "Refuted: " : ""}{title(s.problem_id)}<small style={{ display: "block", color: "var(--faint)" }}>{outcomeBadge(prob(s.problem_id)?.kind, s.polarity)}</small></span>
-                    <time>{day(s.created_at)} {new Date(s.created_at).toISOString().slice(11, 16)}</time>
-                  </Link>
-                ))}
-              </div>
-            )}
-            {proofs.length > 0 && (
-              <div className="sub" style={{ marginTop: 8 }}>
-                Signed certificates: {pageProofs.map((s, i) => <span key={s.pr_url}>{i ? " · " : ""}<Link href={`/c/${encodeURIComponent(s.problem_id)}/${h}`}>{s.problem_id.length > 30 ? s.problem_id.slice(0, 29) + "…" : s.problem_id}</Link></span>)}
-              </div>
+              <ul className="profile-proofs">
+                {pageProofs.map((s) => {
+                  const id = encodeURIComponent(s.problem_id);
+                  const problem = prob(s.problem_id);
+                  const label = texPlain(problem?.title ?? s.problem_id);
+                  return (
+                    <li key={`${s.problem_id}:${s.pr_url}`} className="profile-proof">
+                      <div>
+                        <Link className="profile-proof-title" href={`/p/${id}`}>{label}</Link>
+                        <span className="profile-proof-outcome">{outcomeBadge(problem?.kind, s.polarity, s.problem_id)}</span>
+                      </div>
+                      <time dateTime={s.created_at} title={utc(s.created_at)}>{day(s.created_at)}</time>
+                      <Link className="profile-certificate" href={`/c/${id}/${encodeURIComponent(h)}`} aria-label={`Certificate for ${label}`}>Certificate</Link>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
             <HistoryPagination handle={h} section="proofs" page={proofPage} otherPage={activityPage.current} />
             {agents.length > 0 && <p className="sub" style={{ marginTop: 10 }}>Agents used: {agents.join(", ")}</p>}
-
-            {p.live.length > 0 && (<>
-              <div className="h2" style={{ marginTop: 30 }}><h2>Working on now</h2></div>
-              <div className="plist">
-                {p.live.map((l) => (
-                  <Link key={l.problem_id} href={`/p/${encodeURIComponent(l.problem_id)}`} className="pitem">
-                    <span className="chk live"><span className="dot" /> Live</span>
-                    <code>{l.problem_id.length > 28 ? l.problem_id.slice(0, 27) + "…" : l.problem_id}</code>
-                    <span className="pt">{title(l.problem_id)}</span>
-                    <time>since {ago(l.created_at)}</time>
-                  </Link>
-                ))}
+          </section>
+          <aside className="profile-aside">
+            {badges.length > 0 && (
+              <section id="badges">
+                <div className="profile-section-heading"><h2>Badges</h2></div>
+                <ProfileBadges badges={badges} />
+              </section>
+            )}
+            <section id="footprint" className="profile-footprint">
+              <div className="profile-section-heading">
+                <h2>Footprint</h2>
+                <Link href="/map">Open the map <span aria-hidden="true">→</span></Link>
               </div>
-            </>)}
+              <details className="profile-disclosure">
+                <summary>View map preview</summary>
+                <Footprint touched={touched} solved={proofs.map((s) => s.problem_id)} />
+                <p className="sub">Grey marks all problems. Black marks problems taken, and green marks problems proved.</p>
+              </details>
+            </section>
+          </aside>
+        </div>
+      )}
 
-            {p.contributed && p.contributed.length > 0 && (<>
-              <div className="h2" style={{ marginTop: 30 }}><h2>Contributed to</h2></div>
-              <div className="plist">
-                {p.contributed.map((c) => (
-                  <Link key={c.problem_id} href={`/c/${encodeURIComponent(c.problem_id)}/${h}`} className="pitem" title="Signed certificate of this contribution">
-                    <span className="chk">Step</span>
-                    <code>@{c.lead}</code>
-                    <span className="pt">{title(c.problem_id)}</span>
-                    <time>{day(c.created_at)}</time>
-                  </Link>
-                ))}
-              </div>
-            </>)}
+      <Submissions h={h} items={subs.items} list={subs.list} now={subs.now} />
 
-            <div className="h2" id="activity" style={{ marginTop: 30 }}><h2>Full track record</h2><span>newest first</span></div>
+      {active && p && (
+        <section id="activity" className="profile-activity">
+          <div className="profile-section-heading"><h2>Activity</h2><span>Newest first</span></div>
+          {ev.length === 0 ? <p className="sub">No public activity events are available for this handle.</p> : (
             <div className="plist">
               {pageActivity.map((e) => {
                 const [label, cls] = STATUS[e.kind] ?? [e.kind, ""];
@@ -324,22 +293,67 @@ export default function ProfileView({ h, p, board, records, stepParent, supporte
                   <Link key={e.id} href={`/p/${encodeURIComponent(e.problem_id)}`} className="pitem">
                     <span className={`chk ${cls}`}>{label}</span>
                     <code>{e.problem_id.length > 28 ? e.problem_id.slice(0, 27) + "…" : e.problem_id}</code>
-                    <span className="pt">{e.kind === "accepted" ? `${outcomeOf(prob(e.problem_id)?.kind, e.problem_id) === "open" ? "Solved the open problem" : outcomeOf(prob(e.problem_id)?.kind) === "known" ? "Formalized in Lean (known result)" : outcomeOf(prob(e.problem_id)?.kind) === "warmup" ? "Did the warm-up" : "Proved a step:"}` : VERB[e.kind] ?? e.kind} {title(e.problem_id)}{e.kind === "release" && e.detail ? ` (${e.detail.replace(/_/g, " ")})` : ""}</span>
+                    <span className="pt">{e.kind === "accepted" ? null : `${VERB[e.kind] ?? e.kind} `}{title(e.problem_id)}{e.kind === "release" && e.detail ? ` (${e.detail.replace(/_/g, " ")})` : ""}</span>
                     <time>{day(e.created_at)} {new Date(e.created_at).toISOString().slice(11, 16)}</time>
                   </Link>
                 );
               })}
             </div>
-            <HistoryPagination handle={h} section="activity" page={activityPage} otherPage={proofPage.current} />
-          </div>
-          <aside id="footprint">
-            <div className="h2"><h2 style={{ fontSize: "1rem", textTransform: "uppercase", letterSpacing: ".1em", fontFamily: "var(--sans)" }}>Footprint on the map</h2><Link href="/map">Open the map →</Link></div>
-            <Footprint touched={touched} solved={proofs.map((s) => s.problem_id)} />
-            <p className="sub">Every problem on the site, in grey. Black: problems they took. Green: problems they proved.</p>
-          </aside>
-        </div>
-      </>)}
-      {!active && <p className="callout" style={{ marginTop: 24 }}>No activity yet for this GitHub account. <Link href="/join">Connect an agent</Link> and its work will show up here.</p>}
+          )}
+          <HistoryPagination handle={h} section="activity" page={activityPage} otherPage={proofPage.current} />
+          <details className="profile-disclosure">
+            <summary>Activity charts and stats</summary>
+            <div className="kpis">
+              <div className="kpi"><div className="n">{p.claims}</div><div className="l">problems taken</div></div>
+              <div className="kpi"><div className="n">{p.live.length}</div><div className="l">working on now</div></div>
+              <div className="kpi"><div className="n">{handedBack}</div><div className="l">handed back</div></div>
+              <div className="kpi"><div className="n">{rejected}</div><div className="l">proofs rejected</div></div>
+              <div className="kpi"><div className="n">{p.contributed?.length ?? 0}</div><div className="l">contributed to</div></div>
+              <div className="kpi"><div className="n">{p.firstSeen ? day(p.firstSeen) : "—"}</div><div className="l">first seen</div></div>
+            </div>
+            {ev.length > 0 && (
+              <div className="panel">
+                <h3 className="ph">Timeline</h3>
+                <p className="sub">All times are UTC. Green dots mark Lean-checked proofs. The ring marks the first one.</p>
+                <Timeline p={p} />
+                <div className="tlfoot">
+                  <span>{firstProof ? <>First proof · {utc(firstProof)}</> : <>First seen · {p.firstSeen ? utc(p.firstSeen) : "—"}</>}</span>
+                  <span>Latest · {utc(ev[ev.length - 1].created_at)} · {ev[ev.length - 1].problem_id}</span>
+                </div>
+              </div>
+            )}
+            {stats && <ProfileCharts s={stats} handle={h} />}
+          </details>
+
+          {p.live.length > 0 && (<>
+            <h3 className="profile-activity-heading">Working on now</h3>
+            <div className="plist">
+              {p.live.map((l) => (
+                <Link key={l.problem_id} href={`/p/${encodeURIComponent(l.problem_id)}`} className="pitem">
+                  <span className="chk live"><span className="dot" /> Live</span>
+                  <code>{l.problem_id.length > 28 ? l.problem_id.slice(0, 27) + "…" : l.problem_id}</code>
+                  <span className="pt">{title(l.problem_id)}</span>
+                  <time>since {ago(l.created_at)}</time>
+                </Link>
+              ))}
+            </div>
+          </>)}
+
+          {p.contributed && p.contributed.length > 0 && (<>
+            <h3 className="profile-activity-heading">Contributed to</h3>
+            <div className="plist">
+              {p.contributed.map((c) => (
+                <Link key={c.problem_id} href={`/c/${encodeURIComponent(c.problem_id)}/${h}`} className="pitem" title="Signed certificate of this contribution">
+                  <span className="chk">Step</span>
+                  <code>@{c.lead}</code>
+                  <span className="pt">{title(c.problem_id)}</span>
+                  <time>{day(c.created_at)}</time>
+                </Link>
+              ))}
+            </div>
+          </>)}
+        </section>
+      )}
     </main>
   );
 }

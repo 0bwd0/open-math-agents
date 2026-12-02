@@ -1,60 +1,62 @@
-"use client";
-import { useEffect, useRef, useState } from "react";
 import Link from "@/components/Link";
 
-/** tier sets the logo size: the bigger the contribution, the bigger the logo. */
-export type BandSponsor = { name: string; url?: string; logo: string; tier: "backer" | "supporter" | "sponsor" | "lead"; showName?: boolean; small?: boolean };
+export type BandSponsor = {
+  name: string;
+  url?: string;
+  logo: string;
+  tier: "backer" | "supporter" | "sponsor" | "lead";
+  showName?: boolean;
+  small?: boolean;
+};
 
-/**
- * "Made possible by": every sponsor's logo in one band under the hero. The logos stand still while they fit; once they
- * overflow the band they scroll slowly in a loop (paused on hover, never with reduced motion).
- */
-export default function SponsorBand({ sponsors, slot }: { sponsors: BandSponsor[]; slot: string }) {
-  const box = useRef<HTMLSpanElement>(null);
-  const group = useRef<HTMLSpanElement>(null);
-  const [moving, setMoving] = useState(false);
-  const [dur, setDur] = useState(30);
+const tiers = [
+  ["lead", "Lead sponsors"],
+  ["sponsor", "Sponsors"],
+  ["supporter", "Supporters"],
+  ["backer", "Backers"],
+] as const;
 
-  useEffect(() => {
-    const check = () => {
-      if (!box.current || !group.current) return;
-      const w = group.current.scrollWidth;
-      const fits = w <= box.current.clientWidth + 1;
-      setMoving(!fits && !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-      setDur(Math.max(20, Math.round(w / 45))); // about 45 px per second, whatever the number of logos
-    };
-    check();
-    const ro = new ResizeObserver(check);
-    if (box.current) ro.observe(box.current);
-    if (group.current) ro.observe(group.current);
-    return () => ro.disconnect();
-  }, [sponsors.length]);
-
-  const logos = (hidden: boolean) =>
-    sponsors.map((s) => {
-      // eslint-disable-next-line @next/next/no-img-element
-      const img = (
-        <>
-          <img src={s.logo} alt={hidden || s.showName ? "" : s.name} className={s.small ? "t-small" : `t-${s.tier}`} />
-          {s.showName ? <span className={`sname t-${s.tier}`}>{s.name}</span> : null}
-        </>
-      );
-      return s.url
-        ? <a key={s.name} href={s.url} target="_blank" rel="noreferrer sponsored" title={s.name} tabIndex={hidden ? -1 : undefined}>{img}</a>
-        : <span key={s.name} title={s.name}>{img}</span>;
-    });
-
+export default function SponsorBand({ sponsors, slot, compact }: { sponsors: BandSponsor[]; slot: string; compact: boolean }) {
   return (
-    <section className="backed" aria-label="Sponsors">
+    <section className={compact ? "backed backed-compact" : "backed"} aria-labelledby="sponsor-band-title">
       <div className="wrap backed-in">
-        <span className="k">Made possible by</span>
-        <span className={`marks${moving ? " moving" : ""}`} ref={box}>
-          <span className="track" style={moving ? { animationDuration: `${dur}s` } : undefined}>
-            <span className="group" ref={group}>{logos(false)}</span>
-            {moving && <span className="group" aria-hidden="true">{logos(true)}</span>}
-          </span>
-        </span>
-        <Link href="/sponsors#tiers" className="slot">{slot}</Link>
+        <div className="backed-head">
+          <h2 id="sponsor-band-title">Made possible by</h2>
+          <Link href="/sponsors#tiers" className="slot">{slot}</Link>
+        </div>
+        {tiers.map(([tier, label]) => {
+          const members = sponsors.filter((sponsor) => sponsor.tier === tier);
+          if (!members.length) return null;
+
+          return (
+            <div key={tier} className={`backed-tier backed-tier-${tier}`}>
+              <h3 id={`sponsor-band-${tier}`}>{label}</h3>
+              <ul className="backed-logos" aria-labelledby={`sponsor-band-${tier}`} role="list">
+                {members.map((sponsor) => {
+                  const className = `sponsor-mark${sponsor.showName ? " with-name" : ""}${sponsor.small ? " small-mark" : ""}`;
+                  const mark = (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={sponsor.logo} alt={sponsor.showName ? "" : sponsor.name} />
+                      {sponsor.showName && <span>{sponsor.name}</span>}
+                    </>
+                  );
+                  return (
+                    <li key={sponsor.name}>
+                      {sponsor.url ? (
+                        <a className={className} href={sponsor.url} target="_blank" rel="noreferrer sponsored" title={sponsor.name}>
+                          {mark}
+                        </a>
+                      ) : (
+                        <div className={className}>{mark}</div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
       </div>
     </section>
   );

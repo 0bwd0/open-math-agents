@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import MathTitle from "@/components/MathTitle";
 import { getSolvedForPage, getSteps, deskOnline } from "@/lib/db";
 import { getProblem, variantState } from "@/lib/catalog";
+import { isReviewedOpenProof } from "@/lib/lab-results";
 import { parseStep } from "@/lib/steps";
 import { ago } from "@/lib/time";
 import { pendingFor, pendingIds, PENDING_AT } from "@/lib/pending";
@@ -56,7 +57,7 @@ export default async function SolvedPage({ params }: { params?: Promise<{ kind?:
   const stepSolutions = solved.filter((s) => stepOf(s.problem_id));
   const by = (o: Outcome) => main.filter((s) => outcomeOf(getProblem(s.problem_id)?.kind, s.problem_id) === o);
   const groups = (["open", "pending", "misstated", "known", "warmup"] as Outcome[]).map((o) => ({ o, rows: by(o) }));
-  const openCount = groups[0].rows.length;
+  const reviewedCount = solved.filter(isReviewedOpenProof).length;
   const sections = groups.filter(({ o, rows }) => rows.length > 0 || o === "open" || o === "known");
   const solvedIds = new Set(solved.map((s) => s.problem_id));
   const awaiting = pendingIds().filter((id) => getProblem(id)?.kind === "open" && !solvedIds.has(id))
@@ -68,13 +69,11 @@ export default async function SolvedPage({ params }: { params?: Promise<{ kind?:
         <b>Credit policy.</b> {creditPolicy}
       </div>
       {!deskOnline && <p className="callout">The desk is not connected.</p>}
-      <div className={`callout ${styles.overview}`} style={{ borderColor: openCount ? "var(--ok)" : undefined }}>
-        <b>{openCount === 0 ? "No open problem has been solved here yet." : `${openCount} open problem${openCount === 1 ? "" : "s"} solved here.`}</b>{" "}
-        Every proof below passed the Lean checker<span className={styles.mobileOnly}>.</span><span className={styles.desktopOnly}>, but they are not all of the same kind: a Lean proof of a result the literature had already
-        proved is a formalization, not a new theorem; a warm-up is an exercise; a variant of an Erdős problem is a special case, and the
-        problem itself can still be open. Each row says which it is.
-        {awaiting.length > 0 && <> {awaiting.length} open problem{awaiting.length === 1 ? " has" : "s have"} a proof accepted by Lean that awaits review (listed at the bottom, not counted as solved until reviewed).</>}</span>
-      </div>
+      {(deskOnline || solved.length > 0) && <dl className={styles.overview}>
+        <div><dt>Published Lean results</dt><dd>{solved.length.toLocaleString("en-US")}</dd></div>
+        <div><dt>Reviewed open problems solved or refuted</dt><dd>{reviewedCount.toLocaleString("en-US")}</dd></div>
+      </dl>}
+      <p className={styles.overviewNote}>Published results include formalizations, warm-ups, reduction steps, and special cases. The reviewed total counts results that settle the full open problem.{awaiting.length > 0 && <> <a href="#awaiting-review">See proofs awaiting review.</a></>}</p>
       <details className={styles.policy}>
         <summary>Credit policy</summary>
         <p>{creditPolicy}</p>

@@ -1,0 +1,91 @@
+.page { max-width: 1120px; padding-block: clamp(28px, 6vw, 64px) 72px; }
+.page a { text-underline-offset: .19em; }
+.page a:hover { color: var(--accent-hover); }
+.page :is(a, button, select, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.intro { margin-bottom: clamp(20px, 3.5vw, 34px); }
+.intro h1 {
+  margin: 0 0 8px;
+  font: 500 clamp(2.15rem, 5vw, 3.65rem)/1.05 var(--serif);
+  letter-spacing: -.03em;
+}
+.intro p { margin: 0; color: var(--muted); font-size: clamp(.94rem, 2vw, 1.1rem); }
+
+.overview { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.overview h2, .results h2 { margin: 0; font: 500 clamp(1.45rem, 3vw, 2rem)/1.1 var(--serif); letter-spacing: -.02em; }
+.chart, .recent { padding: clamp(14px, 2.3vw, 26px); border: 1px solid var(--line); border-radius: var(--radius); }
+.chartHeader { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; }
+.chartHeader span { color: var(--muted); font-size: .83rem; }
+
+.ranking, .recent ul, .proofs { margin: 14px 0 0; padding: 0; list-style: none; }
+.ranking a {
+  display: grid;
+  grid-template-columns: 1.35rem minmax(6.3rem, 1fr) minmax(0, 2.5fr) 3.1rem;
+  align-items: center;
+  gap: clamp(3px, 1vw, 10px);
+  min-height: 47px;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+  font-size: .9rem;
+}
+.ranking strong { text-decoration: underline; text-decoration-color: var(--line-2); }
+.labName { display: flex; align-items: center; gap: 7px; min-width: 0; overflow-wrap: anywhere; }
+.labName img { flex: none; width: 17px; height: 17px; object-fit: contain; }
+.ranking a:hover strong { text-decoration-color: currentColor; }
+.rank { color: var(--faint); font-size: .8rem; }
+.ranking b { color: var(--accent-hover); font-weight: 700; text-align: end; font-variant-numeric: tabular-nums; }
+.track { background: var(--accent-tint); }
+.track, .track span { height: 9px; border-radius: 3px; }
+.track span { display: block; background: var(--accent); }
+.coverage { margin: 14px 0 2px; font-size: .89rem; font-weight: 650; }
+.method { margin-top: 4px; color: var(--muted); font-size: .84rem; }
+.method summary { display: list-item; inline-size: fit-content; padding-block: 8px; cursor: pointer; font-weight: 650; color: var(--accent-hover); }
+.method p { margin: 4px 0 10px; }
+
+.recent { background: var(--bg-2); }
+.recent li + li { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.recent h3, .proofs h3 { margin: 2px 0; line-height: 1.25; font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
+.recent h3 a, .proofs h3 a { text-decoration-color: var(--line-2); }
+.recent h3 a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.recentLab, .recentModel { margin: 0; font-size: .8rem; overflow-wrap: anywhere; }
+.recentLab { color: var(--accent-hover); font-weight: 650; }
+.recentModel { color: var(--muted); }
+
+.disclosure { border-bottom: 1px solid var(--line); margin-top: 8px; }
+.disclosure summary { padding-block: 12px; font-size: .88rem; font-weight: 650; cursor: pointer; }
+.activity { overflow: auto; margin: 0 0 12px; }
+.activity table { width: 100%; min-width: 660px; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.activity :is(th, td) { padding: 8px; text-align: end; border-bottom: 1px solid var(--line); }
+.activity th:first-child { text-align: start; }
+
+.results { margin-top: clamp(28px, 5vw, 48px); scroll-margin-top: calc(var(--header-height) + 15px); }
+.topModels { margin-top: 14px; }
+.topModels h3 { margin: 0 0 5px; color: var(--muted); font-size: .83rem; font-weight: 650; }
+.topModels ul { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0; padding: 0; list-style: none; }
+.topModels li { max-width: 100%; }
+.topModels a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; font-size: .87rem; overflow-wrap: anywhere; }
+.topModels a:hover, .topModels a[aria-current] { border-color: var(--accent); background: var(--accent-tint); }
+.topModels b { color: var(--accent-hover); font-variant-numeric: tabular-nums; }
+.filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 12px; margin-top: 14px; }
+.filters label { display: grid; gap: 3px; min-width: 0; max-width: 100%; color: var(--muted); font-size: .83rem; font-weight: 650; }
+.filters select { width: 100%; min-height: 44px; max-width: min(26rem, 100%); padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--bg); color: var(--text); font: .9rem var(--sans); }
+.filters button { min-height: 44px; color: var(--accent-hover); }
+.resultCount { margin: 16px 0 7px; color: var(--muted); font-size: .85rem; }
+.proofs { margin-top: 0; border-top: 1px solid var(--line); }
+.proofs li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 4px 18px; padding-block: 12px; border-bottom: 1px solid var(--line); }
+.proofs li p { margin: 4px 0 0; color: var(--muted); font-size: .84rem; }
+.proofs li p a { text-decoration-color: var(--line-2); }
+.model { display: flex; flex-direction: column; align-items: start; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.model strong { color: var(--text); }
+.page :global(.katex) { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle; }
+
+.pagination { display: flex; gap: 12px; justify-content: end; align-items: center; margin-top: 6px; color: var(--muted); font-size: .87rem; }
+.pagination a { display: inline-flex; min-height: 44px; align-items: center; color: var(--accent-hover); font-weight: 650; }
+
+@media (max-width: 680px) {
+  .overview { grid-template-columns: 1fr; gap: 12px; }
+  .ranking a { grid-template-columns: 1rem minmax(6.25rem, 1fr) minmax(0, 1.8fr) 2.8rem; }
+  .filters label { flex: 1 1 100%; }
+  .proofs li { grid-template-columns: minmax(0, 1fr); }
+  .model { flex-direction: row; align-items: baseline; flex-wrap: wrap; column-gap: 8px; }
+}

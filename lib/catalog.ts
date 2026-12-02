@@ -5,6 +5,7 @@ import cardsRaw from "@/data/gen/cards.json";
 import overridesRaw from "@/data/status_overrides.json";
 import variantStatesRaw from "@/data/gen/variant_states.json";
 import { outcomeOf } from "@/lib/outcome";
+import { groupProblemFamilies } from "@/lib/problem-families";
 import { catalogSearch, problemDetail, problemDetails, excerpts } from "@/lib/d1";
 
 /** open/known/warmup: has a Lean statement, provable now. unformalized: open, but nobody has stated it in Lean yet. */
@@ -110,8 +111,8 @@ export type Tally = { left: Record<Kind, number>; solved: Record<Kind, number>; 
 /**
  * The catalogue's count of each kind split in two: what is still left, and what was proved here (left + solved = the
  * count of that kind, always). The kinds are fixed when the catalogue is built; the solved list is live. A problem
- * proved here therefore leaves its column ("open", "known"...) the moment it enters "solved". The home page, /board and
- * /programs all count this way, from the same solved list (getStats().solved), so their numbers agree.
+ * proved here therefore leaves its column ("open", "known"...) the moment it enters "solved". The Problems page, Board and
+ * research programs use the same solved list (getStats().solved).
  */
 export function tally(ps: Problem[], solved: Set<string>): Tally {
   const zero = () => ({ open: 0, known: 0, warmup: 0, unformalized: 0 }) as Record<Kind, number>;
@@ -230,6 +231,7 @@ export type Query = {
   live?: Map<string, number>;
   solved?: Set<string>;
   hideSolved?: boolean;
+  groupFamilies?: boolean;
 };
 
 /** Clay Millennium Prize problems in the catalogue: $1,000,000 each from the Clay Mathematics Institute, under its rules. */
@@ -281,8 +283,11 @@ export async function search(query: Query) {
   let list: Problem[];
   const q = query.q?.trim();
   const erdos = q && q.length <= 40 ? q.match(/^erd(?:o|ő|oe)s ?#? ?(\d{1,6})$/i) : null;
+  const exact = q ? BY_ID.get(q) : undefined;
   if (erdos) {
     list = PROBLEMS.filter((p) => p.erdos === Number(erdos[1]));
+  } else if (exact) {
+    list = [exact];
   } else if (q) {
     // BM25 order from D1, then lifted by fame and by an exact title match, so "collatz" puts the Collatz
     // conjecture above forum questions that mention it ten times.
@@ -302,7 +307,10 @@ export async function search(query: Query) {
   if (query.kind && query.kind !== "all") list = list.filter((p) => p.kind === query.kind);
   if (query.source && query.source !== "all") list = list.filter((p) => p.source === query.source);
   if (query.field && query.field !== "all") list = list.filter((p) => p.fields.includes(query.field!));
-  if (query.hideSolved && query.solved) list = list.filter((p) => !query.solved!.has(p.id));
+  const solved = query.solved;
+  if (query.hideSolved && solved) {
+    list = list.filter((p) => !solved.has(p.id) || (query.groupFamilies && outcomeOf(p.kind, p.id) === "misstated"));
+  }
   const sort = query.sort ?? (q ? "relevance" : "famous");
   if (sort === "famous") list.sort((a, b) => b.fame - a.fame || b.difficulty - a.difficulty || a.id.localeCompare(b.id));
   if (sort === "hardest") list.sort((a, b) => b.difficulty - a.difficulty || a.id.localeCompare(b.id));
@@ -312,10 +320,13 @@ export async function search(query: Query) {
     const live = query.live;
     list.sort((a, b) => (live.get(b.id) ?? 0) - (live.get(a.id) ?? 0) || b.difficulty - a.difficulty);
   }
-  const total = list.length;
   const offset = Math.max(0, query.offset ?? 0);
   const limit = Math.min(200, Math.max(1, query.limit ?? 30));
-  return { total, items: list.slice(offset, offset + limit) };
+  if (!query.groupFamilies || q) return { total: list.length, items: list.slice(offset, offset + limit) };
+  const grouped = groupProblemFamilies(list);
+  const page = grouped.slice(offset, offset + limit);
+  const families = new Map(page.flatMap(({ problem, family }) => family ? [[problem.id, family] as const] : []));
+  return { total: grouped.length, items: page.map(({ problem }) => problem), families };
 }
 
 export { texPlain } from "@/lib/texplain";
@@ -323,6 +334,7 @@ import { texPlain } from "@/lib/texplain";
 
 /** Compact card shape sent to the browser. The excerpt comes from D1 (see withExcerpts). */
 export function toCard(p: Problem, excerpt = "") {
+  const prize = prizeOf(p);
   return {
     claimed: Boolean(p.claim),
     id: p.id,
@@ -332,6 +344,7 @@ export function toCard(p: Problem, excerpt = "") {
     fields: p.fields,
     difficulty: p.difficulty,
     prize: p.prize,
+    eligiblePrize: prize && prize.usd > 0 ? prize.label : undefined,
     excerpt,
   };
 }

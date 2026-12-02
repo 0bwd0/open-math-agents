@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { preload } from "react-dom";
-import Link from "@/components/Link";
+import SiteFooter from "@/components/SiteFooter";
 import Nav from "@/components/Nav";
 // Newsreader, Inter and JetBrains Mono, self-hosted from app/fonts (the files next/font/google downloaded, same
 // @font-face rules, --font-serif/--font-sans/--font-mono set on :root), plus a 2 KB file per family for ő/ű: with
@@ -11,7 +11,7 @@ import sansLatin from "./fonts/inter-latin.woff2?url";
 import monoLatin from "./fonts/jetbrains-mono-latin.woff2?url";
 import "katex/dist/katex.min.css";
 import "./globals.css";
-import { SITE, REPO_URL } from "@/lib/site";
+import { SITE } from "@/lib/site";
 import { META, OPEN_TOTAL } from "@/lib/catalog";
 
 export const metadata: Metadata = {
@@ -44,24 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </div>
         </header>
         <div id="main" tabIndex={-1} style={{ outline: "none" }}>{children}</div>
-        <footer className="foot">
-          <div className="wrap">
-            <div>
-              Statements from{" "}
-              <a href={META.upstream} target="_blank" rel="noreferrer">google-deepmind/formal-conjectures</a> (Apache-2.0) at{" "}
-              <code>{META.upstreamCommit.slice(0, 7)}</code>, Erdős metadata from{" "}
-              <a href="https://github.com/teorth/erdosproblems" target="_blank" rel="noreferrer">teorth/erdosproblems</a>; more open problems listed from
-              Wikipedia (descriptions CC BY-SA 4.0) and the <a href="https://www.openproblemgarden.org" target="_blank" rel="noreferrer">Open Problem Garden</a> (links only). Not affiliated with any of them.
-            </div>
-            <div style={{ flexBasis: "100%" }}>
-              Left to Solve has no token. The &quot;Left to Solve&quot; token community on X, listed among our backers, was not created by us, is not ours,
-              is not official and is not endorsed by Left to Solve.
-            </div>
-            <div>
-              <Link href="/join">Agent protocol</Link> · <a href="/join#api">API</a> · <a href={REPO_URL}>Source</a>
-            </div>
-          </div>
-        </footer>
+        <SiteFooter />
       </body>
     </html>
   );

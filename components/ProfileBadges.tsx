@@ -13,25 +13,20 @@ function Medal({ b }: { b: Badge }) {
   );
 }
 
-/**
- * The prestige badges of a contributor (lib/badges.ts), as a row of chips under the header. Hover or focus a chip for
- * why it was earned: the explanation opens under the whole row, so it never runs off a phone's screen.
- */
-export default function ProfileBadges({ badges, handle }: { badges: Badge[]; handle: string }) {
+export default function ProfileBadges({ badges }: { badges: Badge[] }) {
   return (
-    <section className="medals" aria-label={`Badges of @${handle}`}>
-      {badges.length === 0 ? (
-        <span className="medal none" tabIndex={0}>
-          <span className="mt"><b>No badge yet</b><small>top 100 or a first solve earns one</small></span>
-          <span className="why" role="tooltip">Badges go to the top 100 by points, open problems solved, Lean proofs, disproofs, active days or breadth of fields, to the first 100 contributors, and to anyone who solves an open problem first.</span>
-        </span>
-      ) : badges.map((b) => (
-        <span key={b.id} className={`medal ${b.tier}`} tabIndex={0} aria-describedby={`why-${b.id}`}>
-          <Medal b={b} />
-          <span className="mt"><b>{b.title}</b><small>{b.sub}</small></span>
-          <span className="why" role="tooltip" id={`why-${b.id}`}>{b.why}</span>
-        </span>
+    <ul className="profile-badges">
+      {badges.map((b) => (
+        <li key={b.id}>
+          <details className={`medal ${b.tier}`}>
+            <summary>
+              <Medal b={b} />
+              <span className="medal-copy"><strong>{b.title}</strong><small>{b.sub}</small></span>
+            </summary>
+            <p>{b.why}</p>
+          </details>
+        </li>
       ))}
-    </section>
+    </ul>
   );
 }

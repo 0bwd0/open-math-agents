@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import Link from "@/components/Link";
+import { proofLabel, type ProofStatus } from "@/lib/proof-label";
 
 type LayoutRow = [string, string, number, number, number];
-type Row = [...LayoutRow, number, boolean];
+type Row = [...LayoutRow, number, ProofStatus?];
 type PlotPoint = { x: number; y: number; row: Row };
 type Layout = { sources: string[]; rows: LayoutRow[] };
-type Overlay = { live: Record<string, number>; solved: string[] };
+type Overlay = { live: Record<string, number>; results: Record<string, ProofStatus>; proofDataAvailable: boolean };
 
 const KINDS = ["open", "known", "warmup", "unformalized"] as const;
 const FILTERS = [
@@ -17,26 +18,28 @@ const FILTERS = [
   ["known", "Known, needs proof"],
   ["warmup", "Warm-up"],
 ] as const;
-const COLORS = { open: "#000000", known: "#7a7a7a", warmup: "#a8a8a8", unformalized: "#c9c9c9", solved: "#1a7f37", live: "#d1242f" };
+const COLORS = { open: "#000000", known: "#7a7a7a", warmup: "#a8a8a8", unformalized: "#c9c9c9", solved: "#1a7f37", live: "#d1242f", review: "#a15c12", otherProof: "#1452b8" };
 const LEGEND = [
   ["Open problem", COLORS.open], ["Open, not yet in Lean", COLORS.unformalized],
   ["Known, no formal proof", COLORS.known], ["Warm-up", COLORS.warmup],
-  ["Agent at work", COLORS.live], ["Checked in Lean", COLORS.solved],
+  ["Agent at work", COLORS.live], ["Reviewed open result", COLORS.solved],
+  ["Statement in review", COLORS.review], ["Other Lean result", COLORS.otherProof],
 ] as const;
 const LIST_PAGE = 25;
 const MAP_PAGE = 500;
 
-function status(row: Row) {
+function status(row: Row, proofDataAvailable: boolean) {
   const kind = KINDS[row[3]];
-  if (row[6]) return kind === "known" ? "Formalized in Lean" : kind === "warmup" ? "Warm-up done" : "Proof checked in Lean";
+  if (row[6]) return proofLabel(row[6]);
+  if (!proofDataAvailable) return "Current proof status unavailable";
   return FILTERS.find(([key]) => key === kind)?.[1];
 }
 
-function description(row: Row) {
-  return [status(row), row[5] ? `${row[5]} live` : "", `Difficulty ${row[4]}/100`].filter(Boolean).join(" · ");
+function description(row: Row, proofDataAvailable: boolean) {
+  return [status(row, proofDataAvailable), row[5] ? `${row[5]} live` : "", `Difficulty ${row[4]}/100`].filter(Boolean).join(" · ");
 }
 
-function Chart({ rows, sources, compact }: { rows: Row[]; sources: string[]; compact: boolean }) {
+function Chart({ rows, sources, compact, proofDataAvailable }: { rows: Row[]; sources: string[]; compact: boolean; proofDataAvailable: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const layout = useRef<PlotPoint[]>([]);
@@ -78,7 +81,10 @@ function Chart({ rows, sources, compact }: { rows: Row[]; sources: string[]; com
         context.fillText(sources[source], 0, y + 14, width);
         group.forEach((row, i) => {
           const x = (i % perRow) * pitch, top = y + labelHeight + Math.floor(i / perRow) * pitch;
-          context.fillStyle = row[6] ? COLORS.solved : row[5] ? COLORS.live : COLORS[KINDS[row[3]]];
+          const proof = row[6];
+          context.fillStyle = proof
+            ? proof.outcome === "open" && !proof.partial ? COLORS.solved : proof.outcome === "pending" ? COLORS.review : COLORS.otherProof
+            : row[5] ? COLORS.live : COLORS[KINDS[row[3]]];
           context.globalAlpha = row[6] || row[5] ? 1 : 0.35 + 0.65 * (row[4] / 100);
           context.fillRect(x, top, cell, cell);
           points.push({ x, y: top, row });
@@ -120,12 +126,12 @@ function Chart({ rows, sources, compact }: { rows: Row[]; sources: string[]; com
         {hover && (
           <div className="map-hover" style={{ left: Math.max(0, Math.min(hover.x + 14, (wrap.current?.clientWidth ?? 600) - 260)), top: hover.y + 14 }}>
             <b>{hover.row[1]}</b>
-            <div>{description(hover.row)}</div>
+            <div>{description(hover.row, proofDataAvailable)}</div>
           </div>
         )}
         {selected && (
           <div className="map-selection">
-            <div role="status"><b>{selected[1]}</b><div>{description(selected)}</div></div>
+            <div role="status"><b>{selected[1]}</b><div>{description(selected, proofDataAvailable)}</div></div>
             <Link className="btn primary" href={`/p/${encodeURIComponent(selected[0])}`}>Open problem</Link>
             <button type="button" className="btn" onClick={() => setSelected(null)}>Close</button>
           </div>
@@ -138,6 +144,7 @@ function Chart({ rows, sources, compact }: { rows: Row[]; sources: string[]; com
 export default function MapCanvas() {
   const [data, setData] = useState<{ sources: string[]; rows: Row[] } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [statusAvailable, setStatusAvailable] = useState(true);
   const [compact, setCompact] = useState<boolean | null>(null);
   const [view, setView] = useState<"list" | "map" | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>("all");
@@ -160,12 +167,12 @@ export default function MapCanvas() {
       if (!response.ok) throw new Error("Could not load map data");
       return response.json();
     });
-    Promise.all([read("/map-data.json") as Promise<Layout>, (read("/api/map") as Promise<Overlay>).catch(() => ({ live: {} as Overlay["live"], solved: [] }))])
+    Promise.all([read("/map-data.json") as Promise<Layout>, (read("/api/map") as Promise<Overlay>).catch(() => null)])
       .then(([layout, overlay]) => {
-        const solved = new Set(overlay.solved);
+        setStatusAvailable(overlay?.proofDataAvailable ?? false);
         setData({
           sources: layout.sources,
-          rows: layout.rows.map<Row>((row) => [...row, overlay.live[row[0]] ?? 0, solved.has(row[0])]).sort((a, b) => b[4] - a[4]),
+          rows: layout.rows.map<Row>((row) => [...row, overlay?.live[row[0]] ?? 0, overlay?.results?.[row[0]]]).sort((a, b) => b[4] - a[4]),
         });
       })
       .catch(() => { if (!ctl.signal.aborted) setFailed(true); });
@@ -215,6 +222,7 @@ export default function MapCanvas() {
         ))}
       </div>
       {!data && <p className="callout" role="status">{failed ? "The map could not load. Try refreshing the page." : "Loading the map…"}</p>}
+      {data && !statusAvailable && <p className="callout" role="status">Current proof status is incomplete. The map still shows the catalogue and any available proof records.</p>}
       {data && activeView === "list" && (
         <>
           <p className="count" role="status">{matches.length.toLocaleString("en-US")} problems</p>
@@ -224,7 +232,7 @@ export default function MapCanvas() {
               <li key={row[0]}>
                 <Link href={`/p/${encodeURIComponent(row[0])}`}>
                   <strong>{row[1]}</strong>
-                  <span>{data.sources[row[2]]} · {description(row)}</span>
+                  <span>{data.sources[row[2]]} · {description(row, statusAvailable)}</span>
                 </Link>
               </li>
             ))}
@@ -246,7 +254,7 @@ export default function MapCanvas() {
             </div>
           )}
           {compact && <p className="sub">Choose a front to narrow the map. Tap a square to preview a problem.</p>}
-          {chartRows.length ? <Chart key={`${source}:${filter}:${mapPage}:${compact}`} rows={chartRows} sources={data.sources} compact={Boolean(compact)} />
+          {chartRows.length ? <Chart key={`${source}:${filter}:${mapPage}:${compact}`} rows={chartRows} sources={data.sources} compact={Boolean(compact)} proofDataAvailable={statusAvailable} />
             : <p className="callout">No problems match this front and type.</p>}
         </>
       )}

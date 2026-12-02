@@ -5,6 +5,25 @@
   display: none;
 }
 
+.overview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px clamp(24px, 5vw, 64px);
+  margin: 16px 0 0;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+}
+
+.overview > div { display: flex; flex-direction: column-reverse; gap: 4px; }
+.overview dt, .overviewNote { color: var(--muted); font-size: .875rem; }
+.overview dd {
+  margin: 0;
+  font: 500 clamp(1.6rem, 4vw, 2.4rem)/1 var(--serif);
+  font-variant-numeric: tabular-nums;
+}
+
 .note {
   color: var(--faint);
   font-size: .8rem;
@@ -31,17 +50,6 @@
 
   .mobileOnly {
     display: inline;
-  }
-
-  .page .overview {
-    padding: 12px 14px;
-    font-size: .875rem;
-  }
-
-  .overview b {
-    display: block;
-    font-size: 1rem;
-    font-variant-numeric: tabular-nums;
   }
 
   .policy {

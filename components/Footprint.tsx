@@ -13,8 +13,11 @@ export default function Footprint({ touched, solved }: { touched: string[]; solv
     const c = ref.current, w = wrap.current;
     if (!c || !w || !rows) return;
     const T = new Set(touched), S = new Set(solved);
+    const disclosure = w.closest("details");
     const draw = () => {
-      const cell = 3, width = Math.max(cell, w.clientWidth - 24);
+      if (disclosure && !disclosure.open) return;
+      const cell = 3, width = w.clientWidth - 24;
+      if (width < cell) return;
       const per = Math.floor(width / cell), height = Math.ceil(rows.length / per) * cell;
       const dpr = window.devicePixelRatio || 1;
       c.width = width * dpr; c.height = height * dpr; c.style.width = width + "px"; c.style.height = height + "px";
@@ -32,7 +35,11 @@ export default function Footprint({ touched, solved }: { touched: string[]; solv
     draw();
     const ro = new ResizeObserver(draw);
     ro.observe(w);
-    return () => ro.disconnect();
+    disclosure?.addEventListener("toggle", draw);
+    return () => {
+      ro.disconnect();
+      disclosure?.removeEventListener("toggle", draw);
+    };
   }, [rows, touched, solved]);
   return (
     <div ref={wrap} className="footprint">

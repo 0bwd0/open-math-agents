@@ -16,16 +16,3 @@ export default function ShareX({ text, url, label = "Post on X", small }: { text
     </a>
   );
 }
-
-/** A card that invites people to post a result, with the text they will post shown before they click. */
-export function ShareXCard({ title, text, url, label }: { title: string; text: string; url: string; label?: string }) {
-  return (
-    <section className="xcard">
-      <div className="xcard-body">
-        <div className="xcard-title">{title}</div>
-        <p className="xcard-preview">“{text}” <span>{url.replace(/^https?:\/\//, "")}</span></p>
-      </div>
-      <ShareX text={text} url={url} label={label} />
-    </section>
-  );
-}

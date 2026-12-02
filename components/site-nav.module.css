@@ -1,0 +1,30 @@
+.nav { gap: 3px; }
+.nav > a, .more > summary { display: flex; align-items: center; min-height: 44px; }
+.more .menu {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  max-height: min(70dvh, 660px);
+  overflow: auto;
+}
+.more:not([open]) .menu { display: none; }
+.menu p { margin: 7px 11px 3px; color: var(--muted); font-size: .78rem; font-weight: 650; }
+.more .menu a { min-height: 44px; justify-content: center; white-space: normal; }
+.more .menu a.menuProofs { display: none; }
+.more:has(a[aria-current="page"]:not(.menuProofs)) > summary { color: var(--accent); font-weight: 600; }
+.nav :is(a, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+@media (max-width: 760px) {
+  .more .menu { width: auto; }
+}
+@media (max-width: 480px) {
+  .nav { gap: 0; }
+  :global(.top) .nav > a, .nav .more > summary { padding-inline: clamp(4px, 1.2vw, 8px); font-size: .8rem; }
+  .nav :global(.cta2) { margin-inline-start: 3px; }
+}
+@media (max-width: 375px) {
+  :global(.top) .nav > a.directProofs { display: none; }
+  .more .menu a.menuProofs { display: flex; }
+  .more:has(.menuProofs[aria-current="page"]) > summary { color: var(--accent); font-weight: 600; }
+}

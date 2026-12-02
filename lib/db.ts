@@ -320,6 +320,8 @@ async function api<T>(fn: string, args: Record<string, unknown> = {}, revalidate
 }
 
 export type Stats = {
+  /** False when live counters fell back to published records after a desk read failed. */
+  proofDataAvailable?: boolean;
   liveAgents: number;
   liveProblems: number;
   top: { problem_id: string; agents: number }[];
@@ -330,7 +332,7 @@ export type Stats = {
   contributors: number;
 };
 
-const EMPTY: Stats = { liveAgents: 0, liveProblems: 0, top: [], solved: [], solvedToday: 0, claimsToday: 0, contributors: 0 };
+const EMPTY: Stats = { proofDataAvailable: false, liveAgents: 0, liveProblems: 0, top: [], solved: [], solvedToday: 0, claimsToday: 0, contributors: 0 };
 
 /** The counters of the home page, the board and the programs (one read, shared, so they always agree): 60 s, and the
  * global KV copy makes that about one database call a minute worldwide (the database caches it 20 s itself). */
@@ -589,7 +591,10 @@ function ledgerCached<T, R = T>(key: string, ttl: number, raw: () => Promise<T>,
 }
 const valueOf = <R>(p: Promise<{ value: R }>) => p.then((r) => r.value);
 
-export const getStats = () => valueOf(ledgerCached("ledger-merged-stats", 300, statsDb, (s, b) => b.L.mergeStats(s, b.extra, b.world)));
+export const getStats = () => valueOf(cachedIfOk("ledger-merged-stats", 300, async () => {
+  const result = await withLedger("ledger-merged-stats", statsDb, (s, b) => b.L.mergeStats(s, b.extra, b.world));
+  return { value: result.value, ok: result.ok && result.value.proofDataAvailable !== false };
+}));
 const solvedMerged = (opts: { staleFor?: number; keepFor?: number }) =>
   valueOf(ledgerCached("ledger-merged-solved", 300, solvedDb, (_v, b) => b.L.mergeSolved(b.solved, b.extra, b.world), opts));
 // How long past its 5 minutes the merged solved list may still be shown by getSolvedForPage while it is redone in the

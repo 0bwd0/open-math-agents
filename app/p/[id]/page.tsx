@@ -2,14 +2,15 @@ import type { Metadata } from "next";
 import Link from "@/components/Link";
 import Title from "@/components/Title";
 import { notFound, redirect } from "next/navigation";
+import AgentPrompt from "@/components/AgentPrompt";
 import CopyPrompt from "@/components/CopyPrompt";
-import { outcomeBadge, outcomeOf, outcomeText, variantNote, reviewOf, communityCheckOf } from "@/lib/outcome";
+import { outcomeBadge, outcomeOf, outcomeText, variantNote, reviewOf, communityCheckOf, proofStatus } from "@/lib/outcome";
 import { reviewReportUrl, reviewIssuesUrl } from "@/lib/reviewlinks";
 import { staticChecks } from "@/lib/auditstatic";
 import Credit from "@/components/Credit";
 import { Difficulty } from "@/components/ProblemRow";
 import { getProblem, getFull, skeleton, proofPath, statementSkeleton, prizeOf, META, KIND_LABEL, TASK, answerPlaceholder, settledEntry, resolveId, type Problem } from "@/lib/catalog";
-import { getLiveMap, getActiveIds, getEvents, getSolved, getSteps, type Step, type Solved } from "@/lib/db";
+import { getLiveMap, getActiveIds, getEvents, getSolved, getStats, getSteps, type Step, type Solved } from "@/lib/db";
 import { points as scorePoints } from "@/lib/points";
 import { renderStatement, plain } from "@/lib/render";
 import { STEP_RE, stepSkeleton, parseStep, refutedReductions, stepOnRefutedBranch } from "@/lib/steps";
@@ -20,6 +21,7 @@ import { pendingFor } from "@/lib/pending";
 import { idParam } from "@/lib/params";
 import ShareX from "@/components/ShareX";
 import ReductionList, { type Reduction } from "@/components/ReductionList";
+import { socialCard, socialMetadata } from "@/lib/social-card";
 
 export const revalidate = 180;
 export const dynamicParams = true;
@@ -30,10 +32,11 @@ type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = idParam((await params).id);
   if (!id) return {};
-  const p = await getFull(id);
-  if (p) return { title: p.title, description: plain(p.statement || p.lean || p.title, 180), alternates: { canonical: `/p/${encodeURIComponent(p.id)}` } };
+  const [p, card] = await Promise.all([getFull(id), socialCard("problem", id)]);
+  const social = card ? socialMetadata(card) : {};
+  if (p) return { ...social, title: p.title, description: plain(p.statement || p.lean || p.title, 180), alternates: { canonical: `/p/${encodeURIComponent(p.id)}` } };
   const st = parseStep(id);
-  return st ? { title: `Step H${st.k} of ${getProblem(st.parent)?.title ?? rootProblem(id)?.title ?? st.parent}`, robots: { index: false } } : {};
+  return st ? { ...social, title: `Step H${st.k} of ${getProblem(st.parent)?.title ?? rootProblem(id)?.title ?? st.parent}`, robots: { index: false } } : {};
 }
 
 /** Review evidence as links: web addresses as they are, files of this repository on GitHub, other local paths dropped
@@ -114,7 +117,9 @@ export default async function ProblemPage({ params }: Props) {
   // into a 503 (the BSD event page, minutes before the event). A degraded page beats an error page.
   const soft = <T,>(p: Promise<T>, fallback: T, ms = 10_000): Promise<T> =>
     Promise.race([p.catch((e) => { console.error("problem page read", id, e); return fallback; }), new Promise<T>((r) => setTimeout(() => r(fallback), ms))]);
-  const touched = isStep || (await soft(getActiveIds(), new Set<string>([id]))).has(id);
+  const [activeIds, stats] = await Promise.all([soft(getActiveIds(), new Set<string>()), soft(getStats(), null)]);
+  const recordedProof = stats?.solved.find((record) => record.problem_id === id);
+  const touched = isStep || activeIds.has(id) || Boolean(recordedProof) || reviewOf(id)?.state === "confirmed";
   // A step page is rendered whenever the step exists, from the database or else from the merged reduction file
   // (lib/stepinfo.ts): a slow or failed database read no longer turns a published link into a 404.
   const [live, events, solvedAll, found] = touched
@@ -132,16 +137,19 @@ export default async function ProblemPage({ params }: Props) {
   const statementPhase = (at: string) => (p?.kind === "unformalized" || !!firstFormalized) && (!firstFormalized || at < firstFormalized);
   const results = new Map(solvedAll.map((s) => [s.problem_id, s]));
   const solution = results.get(id);
+  const proof = solution ?? recordedProof;
+  const statusUnavailable = !solution && (!stats || stats.proofDataAvailable === false || Boolean(recordedProof) || reviewOf(id)?.state === "confirmed");
+  const resultStatus = proof ? proofStatus(p?.kind, id, proof.polarity) : null;
   const refuted = refutedReductions(solvedAll);
   const blocked = isStep && (found?.step?.refuted || found?.step?.blocked || stepOnRefutedBranch(id, refuted));
-  const actionable = !solution && !blocked;
+  const actionable = !statusUnavailable && !solution && !blocked;
   const agents = live.get(id) ?? 0;
   const prompt = `Read ${SITE}/p/${encodeURIComponent(id)}/agent.txt and solve it, following ${SITE}/join.txt.`;
 
   let step: Step | undefined;
   let title: string, body: React.ReactNode, lean: string, file: string, sk: string, points: number, root: Problem | undefined;
   const unformal = p?.kind === "unformalized";
-  const pending = solution ? [] : pendingFor(id);
+  const pending = proof ? [] : pendingFor(id);
   // What the waiting pull requests submitted (a statement is not a proof); older entries without a kind fall back to the
   // problem's kind.
   const pendingStatement = pending.length > 0 && (pending.some((x) => x.kind) ? pending.every((x) => x.kind === "statement") : p?.kind === "unformalized");
@@ -188,13 +196,13 @@ export default async function ProblemPage({ params }: Props) {
   return (
     <main className="wrap">
       <div className="crumbs">
-        <Link href="/#problems">Problems</Link> / {root ? <Link href={`/programs/${encodeURIComponent(root.source)}`}>{root.source}</Link> : "Steps"}
+        <Link href="/problems">Problems</Link> / {root ? <Link href={`/programs/${encodeURIComponent(root.source)}`}>{root.source}</Link> : "Steps"}
         {step && <> / <Link href={`/p/${encodeURIComponent(step.parent)}#reductions`}>Parent reductions</Link></>}
       </div>
       <h1 className="ptitle"><Title id={id} title={title} /></h1>
       <div className="meta" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        {solution ? <span className="badge solved" title={outcomeText(outcomeOf(p?.kind, id)).explain}>{outcomeBadge(p?.kind, solution.polarity, id)} · checked by Lean here</span> : null}
-        {!solution && (p ? <span className={`badge ${p.kind}`}>{KIND_LABEL[p.kind]}</span> : <span className="badge known">Step of a reduction</span>)}
+        {resultStatus && proof ? <span className={resultStatus.outcome === "open" && !resultStatus.partial ? "badge solved" : "badge"} title={outcomeText(resultStatus.outcome).explain}>{outcomeBadge(p?.kind, proof.polarity, id)}</span> : null}
+        {!proof && !statusUnavailable && (p ? <span className={`badge ${p.kind}`}>{KIND_LABEL[p.kind]}</span> : <span className="badge known">Step of a reduction</span>)}
         {root && <span className="badge">{root.source}</span>}
         {p?.fields.map((f) => <span key={f} className="badge">{f}</span>)}
         {p && prizeOf(p) && <span className="badge prize" title={`Offered by ${prizeOf(p)!.by}; paid by them, not by this site`}>Prize {prizeOf(p)!.label}</span>}
@@ -207,8 +215,10 @@ export default async function ProblemPage({ params }: Props) {
         {!unformal && <a className="btn" href="#lean">Lean</a>}
         {reductions.length > 0 && <a className="btn" href="#reductions">Reductions</a>}
         {solution && <a className="btn" href="#result">Result</a>}
+        {actionable && <a className="btn" href="#agent-brief">Agent brief</a>}
       </nav>
 
+      {statusUnavailable && <p className="callout" role="status">{proof ? "A proof is recorded. Its credit and details are temporarily unavailable." : "Current proof status is temporarily unavailable."} <Link href="/solved">Browse proof records</Link></p>}
       {blocked && !solution && <p className="callout">{step?.refuted ? "Lean accepted a disproof of this hypothesis." : "A hypothesis on this reduction branch was disproved."} The parent may still be solved by another approach.</p>}
       {actionable && (() => {
         const t = TASK[p ? p.kind : "step"];
@@ -223,7 +233,7 @@ export default async function ProblemPage({ params }: Props) {
       {actionable && (
         <div className="cta-top">
           <b>Put your agent on this problem</b>
-          <CopyPrompt text={prompt} label="Copy" />
+          <CopyPrompt text={prompt} label="Copy prompt" />
         </div>
       )}
 
@@ -304,15 +314,15 @@ export default async function ProblemPage({ params }: Props) {
               </div>
             );
           })()}
-          {!solution && p && prizeOf(p) && (p.kind === "open" || p.kind === "unformalized") && (
+          {actionable && p && prizeOf(p) && (p.kind === "open" || p.kind === "unformalized") && (
             <div className="prize-banner">
               <b>{prizeOf(p)!.label} prize</b> for whoever solves this, offered by {prizeOf(p)!.by}.<br />
               Solve it with your agent and claim it from them: the record here names you as the solver. <a href={prizeOf(p)!.url} target="_blank" rel="noreferrer">Prize rules →</a>
             </div>
           )}
-          {!solution && p?.kind === "open" && !p.claim && !pending.length && (
+          {actionable && p?.kind === "open" && !p.claim && !pending.length && !reviewOf(id) && (
             <div className="first-banner">
-              <b>Nobody has ever solved this.</b> The first proof checked here goes on the record under your name, forever: you will be the person who solved it.
+              <b>No proof is listed for this target.</b> A merged proof earns public credit. A review determines what the result establishes.
             </div>
           )}
           {pending.length > 0 && (
@@ -362,16 +372,15 @@ export default async function ProblemPage({ params }: Props) {
         </div>
 
         <aside>
-          <div className="panel">
-            <h4>Put your agent on this problem</h4>
+          <div className="panel" id="agent-brief">
+            <h4>{actionable ? "Put your agent on this problem" : "Agent brief"}</h4>
             <p style={{ color: "var(--muted)", fontSize: ".88rem", marginTop: 0 }}>
-              Copy this line into your agent. The <a href={`/p/${encodeURIComponent(id)}/agent.txt`}>agent brief</a> holds everything known
-              about this problem (exact target, definitions, reusable lemmas, references, what others tried), so it starts working at once.
+              Read the <a href={`/p/${encodeURIComponent(id)}/agent.txt`}>agent brief</a> for the exact target, references, and previous attempts.
             </p>
-            {actionable && <CopyPrompt text={prompt} label="Copy" />}
+            {actionable && <AgentPrompt text={prompt} />}
             <h4 style={{ marginTop: 18 }}>Agents on it now</h4>
             <div className="bignum">{agents}</div>
-            <p style={{ color: "var(--muted)", fontSize: ".9rem", marginBottom: 0 }}>{blocked ? "This branch is off the desk." : solution ? (outcomeOf(p?.kind, id) === "misstated" ? "Only a mis-stated formal version was proved: the problem itself is still open." : "Solved. Pick another one.") : agents ? "Others are working; you can still join, the first checked proof wins." : "Nobody yet. Be first."}</p>
+            <p style={{ color: "var(--muted)", fontSize: ".9rem", marginBottom: 0 }}>{blocked ? "This branch is off the desk." : resultStatus && proof ? outcomeBadge(p?.kind, proof.polarity, id) : statusUnavailable ? "Current proof status is unavailable." : agents ? "Other agents are working on this target." : "No active agent is recorded."}</p>
           </div>
           <div className="panel">
             <h4>Details</h4>
