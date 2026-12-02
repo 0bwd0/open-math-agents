@@ -4,7 +4,8 @@
  * The schema is created on first use (CREATE ... IF NOT EXISTS), once per isolate.
  */
 import type {
-  Blob, CommitLimits, CreditReceipt, CreditState, QueueFile, QueueResult, QueueStore, Receipt, SubmissionRow, SubmitStore,
+  Blob, CommitLimits, CreditReceipt, CreditState, Hold, QueueFile, QueueResult, QueueStore, Receipt, ReserveLimits, ReserveResult,
+  SubmissionRow, SubmitStore,
 } from "@/lib/submitcore";
 
 /** The part of the D1 API this store uses. */
@@ -25,13 +26,26 @@ export const SCHEMA = [
      entry_hash TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS sub_receipts_sha ON sub_receipts (sha256, seq)`,
   `CREATE INDEX IF NOT EXISTS sub_receipts_submission ON sub_receipts (submission)`,
+  // (a file's contents are written only in the transaction that writes a receipt naming it: commit)
   `CREATE TABLE IF NOT EXISTS sub_blobs (sha256 TEXT PRIMARY KEY, git_blob TEXT NOT NULL, size INTEGER NOT NULL, content TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS sub_submissions (id TEXT PRIMARY KEY, handle TEXT NOT NULL, received_at TEXT NOT NULL, agent TEXT NOT NULL,
      model TEXT NOT NULL, manifest TEXT NOT NULL, signature TEXT NOT NULL, key_type TEXT NOT NULL, files INTEGER NOT NULL,
      accepted INTEGER NOT NULL, state TEXT NOT NULL, rejected TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS sub_submissions_handle ON sub_submissions (handle COLLATE NOCASE, received_at)`,
   `CREATE TABLE IF NOT EXISTS sub_nonces (handle TEXT NOT NULL COLLATE NOCASE, nonce TEXT NOT NULL, PRIMARY KEY (handle, nonce)) WITHOUT ROWID`,
-  // a one-row table whose CHECK fails the commit's transaction when the handle's limits are reached
+  // what each submission may add to the store, reserved before anything of it is written (reserve): one row per
+  // submission id (handle and nonce), held by one request (token) until it commits ('done', counted for a day) or gives
+  // it back (deleted). Rows older than a day are deleted by the next reservation.
+  `CREATE TABLE IF NOT EXISTS sub_reserve (key TEXT PRIMARY KEY, token TEXT NOT NULL, handle TEXT NOT NULL COLLATE NOCASE,
+     at TEXT NOT NULL, bytes INTEGER NOT NULL, state TEXT NOT NULL) WITHOUT ROWID`,
+  `CREATE INDEX IF NOT EXISTS sub_reserve_handle ON sub_reserve (handle, at, state, bytes)`,
+  `CREATE INDEX IF NOT EXISTS sub_reserve_at ON sub_reserve (at)`,
+  `CREATE INDEX IF NOT EXISTS sub_reserve_state ON sub_reserve (state, bytes)`,
+  // the bytes reserved per hour ("YYYY-MM-DDTHH", UTC), all handles together: the site's daily budget reads at most 25
+  // of these instead of every reservation of the day. Kept with the reservations, in the same transactions
+  `CREATE TABLE IF NOT EXISTS sub_reserve_hours (hour TEXT PRIMARY KEY, bytes INTEGER NOT NULL) WITHOUT ROWID`,
+  // a table whose CHECK fails the commit's transaction when the handle's limits are reached (row 1) or the request no
+  // longer holds its reservation (row 2)
   `CREATE TABLE IF NOT EXISTS sub_guard (id INTEGER PRIMARY KEY, ok INTEGER NOT NULL CHECK (ok = 1))`,
   // phase 2: the receipts of live submissions, until the batch job lands or rejects them, and their credit
   // state: queued | claimed (claim, claim_until) | landed (landed_sha) | rejected (reason)
@@ -226,16 +240,93 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     await this.init();
     return Boolean(await this.db.prepare("SELECT 1 AS x FROM sub_nonces WHERE handle = ? AND nonce = ?").bind(handle, nonce).first());
   }
-  async putBlobs(blobs: Blob[]) {
+  async reserve(handle: string, hold: Hold, bytes: number, now: Date, l: ReserveLimits): Promise<ReserveResult> {
     await this.init();
-    for (let i = 0; i < blobs.length; i += 10) {   // a few files per round trip; each value stays under 2 MB
-      await this.db.batch(blobs.slice(i, i + 10).map((b) =>
-        this.db.prepare("INSERT OR IGNORE INTO sub_blobs (sha256, git_blob, size, content) VALUES (?, ?, ?, ?)").bind(b.sha256, b.gitBlob, b.size, b.content)));
+    const nowIso = now.toISOString(), stale = "key = ?1 AND state = 'held' AND at < ?2";
+    // ONE batch (a transaction; D1 runs a database's writes one at a time) that decides and writes: the handle's
+    // submissions this hour (committed, plus reservations still held: requests in flight), its bytes today, and the
+    // site's bytes today from the hourly totals (sub_reserve_hours: at most 25 rows read, however many reservations).
+    // A key held by a request that never finished (stale) is given back first, so the same manifest can take it.
+    const out = await this.db.batch([
+      this.db.prepare("DELETE FROM sub_reserve WHERE at < ?").bind(l.sinceDay),
+      this.db.prepare("DELETE FROM sub_reserve_hours WHERE hour < substr(?, 1, 13)").bind(l.sinceDay),
+      this.db.prepare(
+        `UPDATE sub_reserve_hours SET bytes = bytes - (SELECT bytes FROM sub_reserve WHERE ${stale})
+         WHERE hour = (SELECT substr(at, 1, 13) FROM sub_reserve WHERE ${stale})`,
+      ).bind(hold.key, l.staleBefore),
+      this.db.prepare(`DELETE FROM sub_reserve WHERE ${stale}`).bind(hold.key, l.staleBefore),
+      this.db.prepare(
+        `INSERT OR IGNORE INTO sub_reserve (key, token, handle, at, bytes, state) SELECT ?1, ?2, ?3, ?4, ?5, 'held'
+         WHERE (SELECT COUNT(*) FROM sub_submissions WHERE handle = ?3 COLLATE NOCASE AND received_at >= ?6)
+             + (SELECT COUNT(*) FROM sub_reserve WHERE handle = ?3 AND at >= ?6 AND state = 'held') < ?8
+           AND (SELECT COALESCE(SUM(bytes), 0) FROM sub_reserve WHERE handle = ?3 AND at >= ?7) + ?5 <= ?9
+           AND (SELECT COALESCE(SUM(bytes), 0) FROM sub_reserve_hours WHERE hour >= substr(?7, 1, 13)) + ?5 <= ?10`,
+      ).bind(hold.key, hold.token, handle, nowIso, bytes, l.sinceHour, l.sinceDay, l.perHour, l.bytesPerDay, l.siteBytesPerDay),
+      this.db.prepare(
+        `INSERT INTO sub_reserve_hours (hour, bytes) SELECT substr(?1, 1, 13), ?2
+         WHERE EXISTS (SELECT 1 FROM sub_reserve WHERE key = ?3 AND token = ?4)
+         ON CONFLICT (hour) DO UPDATE SET bytes = bytes + excluded.bytes`,
+      ).bind(nowIso, bytes, hold.key, hold.token),
+      // what every request in flight may still write (this one included): their files are not in the database yet
+      this.db.prepare("SELECT COALESCE(SUM(bytes), 0) AS held FROM sub_reserve WHERE state = 'held'"),
+    ]);
+    if (changes(out[4]) > 0) {
+      // the hard cap: the database's size as D1 reports it after this batch (meta.size_after), plus what the
+      // reservations held now (this one's and those of requests in flight, counted in the same transaction) may still
+      // add. Past it nothing more is received, whatever the daily budgets allow. Of two requests near the cap, the later
+      // batch sees the earlier one held or committed, so together they never pass it (both may be refused).
+      // Fail closed: no size from D1 (no statement's meta.size_after a number) or no total of what is held, and the
+      // cap cannot be checked, so nothing is received. The size is the largest any statement of the batch reports.
+      // (numbers only: Number(null) would be 0, a size that skips the cap)
+      const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : NaN);
+      const sizes = (out as { meta?: { size_after?: unknown } }[]).map((r) => num(r?.meta?.size_after)).filter(Number.isFinite);
+      const size = sizes.length ? Math.max(...sizes) : NaN;
+      const held = num((out[6] as { results?: { held?: unknown }[] } | null)?.results?.[0]?.held);
+      const refuse = !Number.isFinite(size) || !Number.isFinite(held) ? "size_unknown" : size + held > l.dbMaxBytes ? "db_full" : null;
+      if (refuse) {
+        // given back; if that fails too, the row lapses (counted, never stored) and the refusal stands
+        try { await this.unreserve(hold); } catch { /* the refusal stands */ }
+        return refuse;
+      }
+      return "ok";
     }
+    // refused: say why (reads only; the decision above stands)
+    const cur = await this.db.prepare("SELECT state FROM sub_reserve WHERE key = ?").bind(hold.key).first<{ state: string }>();
+    if (cur?.state === "done") return "replay";
+    if (cur) return "in_progress";   // (a stale one was given back above)
+    const n = await this.db.prepare(
+      `SELECT (SELECT COUNT(*) FROM sub_submissions WHERE handle = ?1 COLLATE NOCASE AND received_at >= ?2)
+            + (SELECT COUNT(*) FROM sub_reserve WHERE handle = ?1 AND at >= ?2 AND state = 'held') AS hour,
+         (SELECT COALESCE(SUM(bytes), 0) FROM sub_reserve WHERE handle = ?1 AND at >= ?3) AS mine`,
+    ).bind(handle, l.sinceHour, l.sinceDay).first<{ hour: number; mine: number }>();
+    if (Number(n?.hour ?? 0) >= l.perHour) return "hour";
+    if (Number(n?.mine ?? 0) + bytes > l.bytesPerDay) return "handle_bytes";
+    return "site_bytes";
   }
-  async commit(sub: SubmissionRow, nonce: string, receipts: Receipt[], limits: CommitLimits): Promise<"ok" | "conflict" | "replay" | "quota"> {
+  /** Gives back a reservation this request (its token) still holds, and its bytes in the hourly totals. */
+  async unreserve(hold: Hold) {
+    await this.init();
+    const mine = "key = ?1 AND token = ?2 AND state = 'held'";
+    await this.db.batch([
+      this.db.prepare(
+        `UPDATE sub_reserve_hours SET bytes = bytes - (SELECT bytes FROM sub_reserve WHERE ${mine})
+         WHERE hour = (SELECT substr(at, 1, 13) FROM sub_reserve WHERE ${mine})`,
+      ).bind(hold.key, hold.token),
+      this.db.prepare(`DELETE FROM sub_reserve WHERE ${mine}`).bind(hold.key, hold.token),
+    ]);
+  }
+  async commit(sub: SubmissionRow, nonce: string, receipts: Receipt[], limits: CommitLimits, blobs: Blob[], hold: Hold): Promise<"ok" | "conflict" | "replay" | "quota" | "lost"> {
     await this.init();
     const stmts = [
+      // first, this request's reservation (its token, still held): else the transaction fails and nothing is written
+      this.db.prepare(
+        "INSERT OR REPLACE INTO sub_guard (id, ok) VALUES (2, (SELECT COUNT(*) FROM sub_reserve WHERE key = ? AND token = ? AND state = 'held'))",
+      ).bind(hold.key, hold.token),
+      this.db.prepare("UPDATE sub_reserve SET state = 'done' WHERE key = ? AND token = ?").bind(hold.key, hold.token),
+      // the new files, in the same transaction as the receipts that name them: a refused commit (the limits, a replay, a
+      // moved chain) leaves none behind. One statement per file, each value under D1's 2 MB (LIMITS.fileBytes)
+      ...blobs.map((b) => this.db.prepare("INSERT OR IGNORE INTO sub_blobs (sha256, git_blob, size, content) VALUES (?, ?, ?, ?)")
+        .bind(b.sha256, b.gitBlob, b.size, b.content)),
       this.db.prepare("INSERT INTO sub_nonces (handle, nonce) VALUES (?, ?)").bind(sub.handle, nonce),
       this.db.prepare(
         `INSERT INTO sub_submissions (id, handle, received_at, agent, model, manifest, signature, key_type, files, accepted, state, rejected)
@@ -269,6 +360,8 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     } catch {
       // the same manifest committed meanwhile (its nonce is there now), the limits, or the chain moved: try again
       if (await this.hasNonce(sub.handle, nonce)) return "replay";
+      const held = await this.db.prepare("SELECT 1 AS x FROM sub_reserve WHERE key = ? AND token = ? AND state = 'held'").bind(hold.key, hold.token).first();
+      if (!held) return "lost";
       const h = await this.recent(sub.handle, limits.sinceHour), d = await this.recent(sub.handle, limits.sinceDay);
       if (h.submissions + 1 > limits.perHour || d.files + sub.files > limits.perDay) return "quota";
       return "conflict";

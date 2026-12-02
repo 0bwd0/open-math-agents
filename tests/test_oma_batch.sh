@@ -392,6 +392,12 @@ check "OMA_SUBMIT=site while the site is in shadow mode: the pull request goes o
 site_files e; : > "$GH_LOG"; echo 503 > "$T/submit_mode"
 OUT="$(OMA_SUBMIT=site OMA_SSH_KEY="$T/sshkey" PR_NUMBER=99 tools/oma.sh send 2>&1)"; RC=$?
 check "OMA_SUBMIT: a site that fails falls back to the pull request" '[ $RC -eq 0 ] && [[ "$OUT" == *"the site answered HTTP 503"*"sending the pull request"* ]] && [[ "$OUT" == *"/pull/99"* ]]'
+# the door's limits (429 rate_limited: the handle's hour or bytes; 507 site_full_today: the site's bytes): by pull request
+for st in 429 507; do
+  site_files "lim$st"; : > "$GH_LOG"; echo "$st" > "$T/submit_mode"
+  OUT="$(OMA_SUBMIT=site OMA_SSH_KEY="$T/sshkey" PR_NUMBER=1$st tools/oma.sh send 2>&1)"; RC=$?
+  check "OMA_SUBMIT: a site that refuses with HTTP $st falls back to the pull request" '[ $RC -eq 0 ] && [[ "$OUT" == *"the site answered HTTP '$st'"*"sending the pull request"* ]] && [[ "$OUT" == *"/pull/1'$st'"* ]] && grep -qx "\[batch\] 1 files: s-lim'$st'" "$GH_LOG"'
+done
 site_files f; : > "$GH_LOG"; : > "$MOCK_LOG"
 OUT="$(OMA_SUBMIT=site OMA_SSH_KEY="$T/no-such-key" PR_NUMBER=100 tools/oma.sh send 2>&1)"; RC=$?
 check "OMA_SUBMIT: without a key, the pull request" '[ $RC -eq 0 ] && [ "$(site_calls)" = 0 ] && [[ "$OUT" == *"no SSH key"* ]] && [[ "$OUT" == *"/pull/100"* ]]'
