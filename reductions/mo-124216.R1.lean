@@ -2476,6 +2476,154 @@ theorem one_step_insufficient : ∃ c : ℂ, IsIntegral ℤ c ∧ imagConjugates
     rcases (two_step_test ic imag).mp test with h|h|h <;> rw [h] at hc <;> norm_num [I_sq] at hc
 end MandelAxes
 
+namespace MandelUnity
+open Polynomial Function Complex IntermediateField
+open scoped IntermediateField NumberField
+
+private theorem arc_escape {z : ℂ} (unit : ‖z‖=1) (arc : 3/10≤z.re) :
+    2<‖(fun x : ℂ=>x^2+z)^[4] 0‖ := by
+  let v := (z^2+z)^2+z
+  have fac : v=z*(z*(z+1)^2+1) := by dsimp [v];ring
+  have circle : z.re*z.re+z.im*z.im=1 := by
+    simpa [←Complex.normSq_apply,Complex.normSq_eq_norm_sq,unit]
+  have identity : ‖v‖^2=1+4*z.re+12*z.re^2+8*z.re^3 := by
+    rw [fac,norm_mul,unit,one_mul,Complex.sq_norm,Complex.normSq_apply]
+    simp only [pow_two,Complex.mul_re,Complex.mul_im,Complex.add_re,Complex.add_im,
+      Complex.one_re,Complex.one_im,add_zero]
+    linear_combination (z.im^4+z.im^2*(2*z.re^2+4*z.re+3)+z.re^4+4*z.re^3+7*z.re^2+2*z.re)*circle
+  have pos : 0≤z.re := by linarith
+  have sq := mul_self_le_mul_self (by norm_num : (0:ℝ)≤3/10) arc
+  have big : 3<‖v‖^2 := by nlinarith [pow_nonneg pos 3]
+  have h := norm_sub_le (v^2+z) z
+  rw [add_sub_cancel_right,norm_pow,unit] at h
+  have e : 2<‖v^2+z‖ := by linarith
+  simpa [v,iterate_succ_apply'] using e
+
+private theorem principal_arc {n : ℕ} (hn : 5≤n) :
+    3/10≤(exp (2*Real.pi*I/n)).re := by
+  have h5 : (5:ℝ)≤n := by exact_mod_cast hn
+  have pos : (0:ℝ)<n := by linarith
+  have e : 2*(Real.pi:ℂ)*I/n=((2*Real.pi/(n:ℝ):ℝ):ℂ)*I := by push_cast;ring
+  rw [e,exp_ofReal_mul_I_re]
+  have le : 2*Real.pi/(n:ℝ)≤2*Real.pi/5 :=
+    div_le_div_of_nonneg_left (by positivity) (by norm_num) h5
+  have cos_bound := Real.cos_le_cos_of_nonneg_of_le_pi (by positivity : 0≤2*Real.pi/(n:ℝ))
+    (by linarith [Real.pi_pos] : 2*Real.pi/5≤Real.pi) le
+  apply le_trans _ cos_bound
+  rw [show 2*Real.pi/5=2*(Real.pi/5) by ring,Real.cos_two_mul,Real.cos_pi_div_five]
+  have s := Real.sq_sqrt (by norm_num : (0:ℝ)≤5)
+  have lo : 11/5≤Real.sqrt 5 := by
+    by_contra! lt
+    nlinarith [mul_self_lt_mul_self (Real.sqrt_nonneg 5) lt]
+  nlinarith
+
+private theorem listed_repeat {c : ℂ} (h : c= -1 ∨ c=I ∨ c= -I) : MandelQuadratic.repeats c :=
+  MandelQuadratic.simple_repeat c (Or.inr (h.imp_right Or.inr))
+
+private theorem primitive_conjugate {c z : ℂ} {n : ℕ} (hn : 0<n)
+    (hc : IsPrimitiveRoot c n) (hz : IsPrimitiveRoot z n) : aeval z (minpoly ℤ c)=0 := by
+  rw [←cyclotomic_eq_minpoly hc hn,cyclotomic_eq_minpoly hz hn,minpoly.aeval]
+
+private theorem cube_relation {c z : ℂ} (hc : IsPrimitiveRoot c 3)
+    (hz : aeval z (minpoly ℤ c)=0) : z^2+z+1=0 := by
+  rw [←cyclotomic_eq_minpoly hc (by decide),cyclotomic_three] at hz
+  simpa using hz
+
+/-- At every order, testing the fifth critical iterate at the primitive
+conjugates recognizes exactly the postcritically finite roots of unity. -/
+theorem five_step_test {c : ℂ} {n : ℕ} (hn : 0<n) (hc : IsPrimitiveRoot c n) :
+    (∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ‖(fun x : ℂ=>x^2+z)^[5] 0‖≤2) ↔
+    c= -1 ∨ c=I ∨ c= -I := by
+  constructor
+  · intro bound
+    have small : n≤4 := by
+      by_contra! large
+      let z := exp (2*Real.pi*I/n)
+      have prim : IsPrimitiveRoot z n := Complex.isPrimitiveRoot_exp _ hn.ne'
+      have blow := arc_escape (prim.norm'_eq_one hn.ne') (principal_arc large)
+      have b := bound z (primitive_conjugate hn hc prim)
+      have t := (MandelEscape.mem_slice_iff z 0 0 4).mpr (by simpa [MandelEscape.crit] using b)
+      exact blow.not_ge (by simpa [z,MandelEscape.crit] using t (⟨4,by decide⟩ : Fin 6))
+    have self := bound c (minpoly.aeval ℤ c)
+    interval_cases n
+    · have e : c=1 := by simpa using hc.pow_eq_one
+      subst c
+      norm_num [iterate_succ_apply'] at self
+    · have eq := minpoly.aeval ℤ c
+      rw [←cyclotomic_eq_minpoly hc (by decide),cyclotomic_two] at eq
+      left;simp at eq;linear_combination eq
+    · have eq := (MandelCubic.cube_root_escape (cube_relation hc (minpoly.aeval ℤ c))).2
+      nlinarith [mul_self_le_mul_self (norm_nonneg _) self]
+    · have sq : c^2= -1 := by
+        have e : (c^2)^2=1^2 := by simpa [←pow_mul] using hc.pow_eq_one
+        exact (sq_eq_sq_iff_eq_or_eq_neg.mp e).resolve_left (hc.pow_ne_one_of_pos_of_lt (by decide) (by decide))
+      exact Or.inr (sq_eq_sq_iff_eq_or_eq_neg.mp (sq.trans I_sq.symm))
+  · intro h z hz
+    exact MandelAxes.conjugate_disk (hc.isIntegral hn) (listed_repeat h) hz 5
+
+theorem classification {c : ℂ} {n : ℕ} (hn : 0<n) (hc : IsPrimitiveRoot c n) :
+    MandelQuadratic.repeats c ↔ c= -1 ∨ c=I ∨ c= -I := by
+  refine ⟨fun rep=>(five_step_test hn hc).mp (fun z hz=>?_),listed_repeat⟩
+  exact MandelAxes.conjugate_disk (hc.isIntegral hn) rep hz 5
+
+/-- Every conjugate of a primitive cube root passes the first four tests. -/
+theorem four_steps_insufficient : ∃ c : ℂ, IsPrimitiveRoot c 3 ∧
+    (∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ∀ k : ℕ,k≤4 → ‖(fun x : ℂ=>x^2+z)^[k] 0‖≤2) ∧
+    ¬MandelQuadratic.repeats c := by
+  let c := exp (2*Real.pi*I/3)
+  have hc : IsPrimitiveRoot c 3 := by simpa [c] using Complex.isPrimitiveRoot_exp 3 (by decide)
+  refine ⟨c,hc,fun z hz=>(MandelCubic.cube_root_escape (cube_relation hc hz)).1,?_⟩
+  intro rep
+  have self := MandelAxes.conjugate_disk (hc.isIntegral (by decide)) rep (minpoly.aeval ℤ c) 5
+  have eq := (MandelCubic.cube_root_escape (cube_relation hc (minpoly.aeval ℤ c))).2
+  nlinarith [mul_self_le_mul_self (norm_nonneg _) self]
+private theorem primitive_in_disk {c : ℂ} (ic : IsIntegral ℤ c) (nz : c≠0)
+    (disk : ∀ z : ℂ,aeval z (minpoly ℤ c)=0 → ‖z‖≤1) :
+    ∃ n : ℕ, 0<n ∧ IsPrimitiveRoot c n := by
+  let K := ℚ⟮c⟯
+  letI : FiniteDimensional ℚ K := adjoin.finiteDimensional (ic.tower_top (A:=ℚ))
+  letI : NumberField K := {}
+  let a : K := ⟨c,mem_adjoin_simple_self ℚ c⟩
+  let inc := K.val.restrictScalars ℤ
+  have ia : IsIntegral ℤ a := (isIntegral_algHom_iff inc inc.injective).mp ic
+  have an : a≠0 := fun h=>nz (congrArg Subtype.val h)
+  obtain ⟨m,hm,one⟩ := NumberField.Embeddings.pow_eq_one_of_norm_le_one K ℂ an ia (by
+    intro σ
+    apply disk
+    let φ := σ.toRatAlgHom.restrictScalars ℤ
+    have eq : minpoly ℤ c=minpoly ℤ a := minpoly.algHom_eq inc inc.injective a
+    rw [eq,show σ a=φ a from rfl,aeval_algHom_apply,minpoly.aeval,map_zero])
+  have pow : c^m=1 := congrArg (algebraMap K ℂ) one
+  exact IsPrimitiveRoot.exists_pos pow (by omega)
+
+/-- For an algebraic integer whose conjugates are all in the closed unit
+disk, the fifth-iterate test at its conjugates has exactly four solutions. -/
+theorem closed_disk_test {c : ℂ} (ic : IsIntegral ℤ c)
+    (disk : ∀ z : ℂ,aeval z (minpoly ℤ c)=0 → ‖z‖≤1) :
+    (∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ‖(fun x : ℂ=>x^2+z)^[5] 0‖≤2) ↔
+    c=0 ∨ c= -1 ∨ c=I ∨ c= -I := by
+  constructor
+  · intro b
+    by_cases z : c=0
+    · exact Or.inl z
+    · obtain ⟨n,hn,prim⟩ := primitive_in_disk ic z disk
+      exact Or.inr ((five_step_test hn prim).mp b)
+  · intro h z hz
+    exact MandelAxes.conjugate_disk ic
+      (MandelQuadratic.simple_repeat c (h.imp_right fun v=>v.imp_right Or.inr)) hz 5
+
+theorem closed_disk_classification {c : ℂ}
+    (disk : ∀ z : ℂ,aeval z (minpoly ℤ c)=0 → ‖z‖≤1) :
+    MandelQuadratic.repeats c ↔ c=0 ∨ c= -1 ∨ c=I ∨ c= -I := by
+  constructor
+  · intro rep
+    have ic := MandelQuadratic.integral_repeat rep
+    exact (closed_disk_test ic disk).mp fun z hz=>MandelAxes.conjugate_disk ic rep hz 5
+  · intro h
+    exact MandelQuadratic.simple_repeat c (h.imp_right fun v=>v.imp_right Or.inr)
+
+end MandelUnity
+
 namespace OMA.R_mo_124216_R1
 open OMA.S_mo_124216
 private def orbit (c : ℝ) : ℕ → ℝ
@@ -2902,16 +3050,30 @@ private def finiteOrbit (z : ℂ) := ∃ i j : ℕ, i<j ∧
 private def leastOrigin (a u : ℂ) := ∀ v : ℝ, finiteOrbit (a+(v:ℂ)*u) →
   finiteOrbit a ∧ (minpoly ℚ a).natDegree ≤ (minpoly ℚ (a+(v:ℂ)*u)).natDegree
 
+open scoped Classical
+
+private noncomputable def recognizedOrbit (z : ℂ) : Prop :=
+  if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → ‖w‖≤1 then
+    z=0 ∨ z= -1 ∨ z=Complex.I ∨ z= -Complex.I
+  else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → w.re=0 ∨ w.im=0 then
+    z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I
+  else
+    let b := MandelUniform.horizon (minpoly ℚ z).natDegree
+    (fun x : ℂ=>x^2+z)^[b.factorial+b] 0=(fun x : ℂ=>x^2+z)^[b] 0
+
+private theorem recognize (z : ℂ) : finiteOrbit z ↔ recognizedOrbit z := by
+  unfold recognizedOrbit
+  split_ifs with disk axes
+  · exact MandelUnity.closed_disk_classification disk
+  · exact MandelAxes.classification axes
+  · exact MandelUniform.single_equation le_rfl
+
 private theorem finite_origin_test {a u : ℂ} (best : leastOrigin a u) :
-    ∀ v : ℝ, (let z := a+(v:ℂ)*u
-              let b := MandelUniform.horizon (minpoly ℚ z).natDegree
-              (fun x : ℂ=>x^2+z)^[b.factorial+b] 0=(fun x : ℂ=>x^2+z)^[b] 0) →
-      (let b := MandelUniform.horizon (minpoly ℚ a).natDegree
-       (fun x : ℂ=>x^2+a)^[b.factorial+b] 0=(fun x : ℂ=>x^2+a)^[b] 0) ∧
-      (minpoly ℚ a).natDegree≤(minpoly ℚ (a+(v:ℂ)*u)).natDegree := by
+    ∀ v : ℝ, recognizedOrbit (a+(v:ℂ)*u) →
+      recognizedOrbit a ∧ (minpoly ℚ a).natDegree≤(minpoly ℚ (a+(v:ℂ)*u)).natDegree := by
   intro v hv
-  obtain ⟨rep,deg⟩ := best v ((MandelUniform.single_equation le_rfl).mpr hv)
-  exact ⟨(MandelUniform.single_equation le_rfl).mp rep,deg⟩
+  obtain ⟨rep,deg⟩ := best v ((recognize _).mpr hv)
+  exact ⟨(recognize _).mp rep,deg⟩
 
 private theorem shift_endpoint {a u : ℂ} (nu : u≠0) (v : ℝ)
     (hb : a+(v:ℂ)*u ∈ mandelbrot) :
@@ -2969,9 +3131,14 @@ def H1 : Prop := ∀ a : ℂ, IsAlgebraic ℚ a → a ∈ mandelbrot → 0 < a.i
   ∀ u : ℂ, u = 1 ∨ u = -1 →
     let param (t : ℝ) := a+(t:ℂ)*u
   let finiteOrbit (z : ℂ) :=
-    let B := (minpoly ℚ z).natDegree * ∏ j : Fin ((minpoly ℚ z).natDegree+1),
-      (2*((minpoly ℚ z).natDegree.choose j * 2^(minpoly ℚ z).natDegree)+1)
-    (fun x : ℂ => x^2+z)^[B.factorial+B] 0 = (fun x : ℂ => x^2+z)^[B] 0
+    if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → ‖w‖≤1 then
+      z=0 ∨ z= -1 ∨ z=Complex.I ∨ z= -Complex.I
+    else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → w.re=0 ∨ w.im=0 then
+      z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I
+    else
+      let B := (minpoly ℚ z).natDegree * ∏ j : Fin ((minpoly ℚ z).natDegree+1),
+        (2*((minpoly ℚ z).natDegree.choose j * 2^(minpoly ℚ z).natDegree)+1)
+      (fun x : ℂ => x^2+z)^[B.factorial+B] 0 = (fun x : ℂ => x^2+z)^[B] 0
   (∀ v : ℝ, finiteOrbit (param v) →
     finiteOrbit a ∧ (minpoly ℚ a).natDegree ≤ (minpoly ℚ (param v)).natDegree) →
   let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+param t)^[n+1] 0‖=2}
@@ -2995,9 +3162,14 @@ def H1 : Prop := ∀ a : ℂ, IsAlgebraic ℚ a → a ∈ mandelbrot → 0 < a.i
 def H2 : Prop := ∀ a u : ℂ, IsAlgebraic ℚ a → IsAlgebraic ℚ u → a ∈ mandelbrot →
   u.im = 1 → let param (t : ℝ) := a+(t:ℂ)*u
   let finiteOrbit (z : ℂ) :=
-    let B := (minpoly ℚ z).natDegree * ∏ j : Fin ((minpoly ℚ z).natDegree+1),
-      (2*((minpoly ℚ z).natDegree.choose j * 2^(minpoly ℚ z).natDegree)+1)
-    (fun x : ℂ => x^2+z)^[B.factorial+B] 0 = (fun x : ℂ => x^2+z)^[B] 0
+    if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → ‖w‖≤1 then
+      z=0 ∨ z= -1 ∨ z=Complex.I ∨ z= -Complex.I
+    else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → w.re=0 ∨ w.im=0 then
+      z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I
+    else
+      let B := (minpoly ℚ z).natDegree * ∏ j : Fin ((minpoly ℚ z).natDegree+1),
+        (2*((minpoly ℚ z).natDegree.choose j * 2^(minpoly ℚ z).natDegree)+1)
+      (fun x : ℂ => x^2+z)^[B.factorial+B] 0 = (fun x : ℂ => x^2+z)^[B] 0
   (∀ v : ℝ, finiteOrbit (param v) →
     finiteOrbit a ∧ (minpoly ℚ a).natDegree ≤ (minpoly ℚ (param v)).natDegree) →
   let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+param t)^[n+1] 0‖=2}
