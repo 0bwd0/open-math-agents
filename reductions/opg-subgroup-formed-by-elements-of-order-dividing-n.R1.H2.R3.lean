@@ -1639,6 +1639,174 @@ theorem simultaneous_indices {p i j n m : ℕ} [Fact p.Prime] (hi : 0 < i) (hj :
   (count_iff_normalizer hi sn P).trans (count_iff_normalizer hj sm P).symm
 end FrobeniusFusion
 
+namespace FrobeniusLines
+open Subgroup
+variable {G : Type} [Group G] [Finite G]
+
+/-- Any two order-p subgroups are conjugate, expressed on generators. -/
+private abbrev oneClass (G : Type) [Group G] (p : ℕ) :=
+  ∀ x y : G,orderOf x=p → orderOf y=p → ∃ u : G,u*x*u⁻¹∈zpowers y
+
+private theorem conjugate_cover {p k n : ℕ} [hp : Fact p.Prime] (size : Nat.card G=p^k*n)
+    (cl : oneClass G p) (x : G) (ox : orderOf x=p) (g : G) (bad : g^n≠1) :
+    ∃ u : G, Commute g (u*x*u⁻¹) := by
+  let y := g^(orderOf g/p)
+  have oy : orderOf y=p := orderOf_pow_orderOf_div (orderOf_pos _).ne' (FrobeniusFusion.prime_part hp.out size g bad)
+  obtain ⟨u,hu⟩ := cl x y ox oy
+  obtain ⟨i,eq⟩ := Subgroup.mem_zpowers_iff.mp hu
+  exact ⟨u,eq ▸ (((Commute.refl g).pow_right _).zpow_right i)⟩
+
+/-- If all order-p subgroups are conjugate, each nonroot centralizes
+exactly one order-p subgroup at an extremal prime-power index. -/
+theorem unique_line {p k n : ℕ} [hp : Fact p.Prime] (size : Nat.card G=p^k*n)
+    (ct : {g:G | g^n=1}.ncard=n) (cl : oneClass G p) {g : G} (bad : g^n≠1)
+    {x y : G} (ox : orderOf x=p) (oy : orderOf y=p) (gx : Commute g x) (gy : Commute g y) :
+    x∈zpowers y := by
+  obtain ⟨u,hu⟩ := cl x y ox oy
+  obtain ⟨i,eq⟩ := Subgroup.mem_zpowers_iff.mp hu
+  have gu : Commute g (u*x*u⁻¹) := eq ▸ gy.zpow_right i
+  have g1 : Commute g (1*x*1⁻¹) := by simpa using gx
+  have same := FrobeniusFusion.commutes_unique (size ▸ dvd_mul_left n (p^k)) ct x
+    (conjugate_cover size cl x ox) bad u 1 gu g1
+  simpa using (same ▸ hu : 1*x*1⁻¹∈zpowers y)
+
+private theorem rank_bound (p k : ℕ) : ∀ (A : Type) [CommGroup A] [Finite A],
+    Nat.card (powMonoidHom (α:=A) p).ker ≤ p → (∀ a : A,a^(p^k)=1) → Nat.card A≤p^k := by
+  induction k with
+  | zero =>
+    intro A _ _ _ exp
+    haveI : Subsingleton A := ⟨fun x y=>by simpa using (exp x).trans (exp y).symm⟩
+    simp [Nat.card_unique]
+  | succ k ih =>
+    intro A _ _ small exp
+    let f := powMonoidHom (α:=A) p
+    let R := f.range
+    let h := powMonoidHom (α:=R) p
+    let emb (x : h.ker) : f.ker := ⟨x.val.val,congrArg Subtype.val x.2⟩
+    have dim : Nat.card h.ker≤p := (Nat.card_le_card_of_injective emb
+      (fun _ _ e=>Subtype.ext (Subtype.ext (congrArg (fun z : f.ker=>z.val) e)))).trans small
+    have killed (a : R) : a^(p^k)=1 := by
+      obtain ⟨x,hx⟩ := a.2
+      apply Subtype.ext
+      change (a:A)^(p^k)=1
+      rw [←hx]
+      change (x^p)^(p^k)=1
+      rw [←pow_mul,←pow_succ'];exact exp x 
+    have bound := ih R dim killed
+    rw [←f.ker.card_mul_index,Subgroup.index_ker,pow_succ,mul_comm (p^k) p]
+    exact Nat.mul_le_mul small bound
+
+/-- A finite abelian p-group with at most p elements killed by p is cyclic. -/
+private theorem cyclic_of_rank_one {p : ℕ} [Fact p.Prime] {A : Type} [CommGroup A] [Finite A]
+    (pg : IsPGroup p A) (small : Nat.card (powMonoidHom (α:=A) p).ker≤p) : IsCyclic A := by
+  obtain ⟨k,eq⟩ := isPGroup_iff_exponent_eq_pow.mp pg
+  obtain ⟨x,ox⟩ := Monoid.exists_orderOf_eq_exponent (G:=A) Monoid.ExponentExists.of_finite
+  apply isCyclic_of_card_le_orderOf x
+  rw [ox,eq]
+  exact rank_bound p k A small (fun a=>eq ▸ Monoid.pow_exponent_eq_one a)
+
+private theorem sylow_nonroot {n p k : ℕ} [hp : Fact p.Prime] (pos : 0<k) (size : Nat.card G=p^k*n)
+    (ct : {g:G | g^n=1}.ncard=n) (P : Sylow p G) : ∃ t : P,t^n≠1 := by
+  classical
+  have dv : n∣Nat.card G := size ▸ dvd_mul_left n (p^k)
+  have np := Nat.pos_of_dvd_of_pos dv (Nat.card_pos (α:=G))
+  obtain ⟨g,bad⟩ : ∃ g:G,g^n≠1 := by
+    by_contra! all
+    have same : {g:G | g^n=1}=Set.univ := Set.eq_univ_of_forall all
+    rw [same,Set.ncard_univ,size] at ct
+    have h := Nat.mul_lt_mul_of_pos_right (Nat.one_lt_pow pos.ne' hp.out.one_lt) np
+    omega
+  have idv : P.index∣n := ((hp.out.coprime_iff_not_dvd.mpr P.not_dvd_index).pow_left k).symm.dvd_of_dvd_mul_left
+    (size ▸ (P:Subgroup G).index_dvd_card)
+  obtain ⟨s,hs⟩ := idv
+  let z := g^P.index
+  have kill : z^(Nat.card P)=1 := by
+    dsimp [z];rw [←pow_mul,Subgroup.index_mul_card,pow_card_eq_one']
+  have badz : z^n≠1 := by
+    intro yes
+    have co := P.card_coprime_index.coprime_dvd_left (orderOf_dvd_of_pow_eq_one kill)
+    have div := co.dvd_of_dvd_mul_left (hs ▸ orderOf_dvd_of_pow_eq_one yes)
+    apply bad
+    rw [hs,pow_mul]
+    exact orderOf_dvd_iff_pow_eq_one.mp div
+  have pgroup : IsPGroup p (zpowers z) := by
+    apply IsPGroup.of_card_dvd_pow (n:=(Nat.card G).factorization p)
+    rw [Nat.card_zpowers,←P.card_eq_multiplicity]
+    exact orderOf_dvd_of_pow_eq_one kill
+  obtain ⟨Q,hQ⟩ := pgroup.exists_le_sylow
+  let v : Q := ⟨z,hQ (Subgroup.mem_zpowers z)⟩
+  let e := P.equiv Q
+  refine ⟨e.symm v,?_⟩
+  intro h
+  have h' := congrArg e h
+  rw [map_pow,map_one,e.apply_symm_apply] at h'
+  exact badz (congrArg Subtype.val h')
+
+/-- An extremal positive p-power index forbids any nontrivial action of
+the normalizer of an order-p subgroup on that subgroup, provided all such
+subgroups are conjugate. The Sylow subgroups may be nonabelian. -/
+theorem line_normalizer {p k n : ℕ} [hp : Fact p.Prime] (pos : 0<k) (size : Nat.card G=p^k*n)
+    (ct : {g:G | g^n=1}.ncard=n) (cl : oneClass G p) (y : G) (oy : orderOf y=p) :
+    Subgroup.normalizer (zpowers y:Set G)≤Subgroup.centralizer (zpowers y:Set G) := by
+  let P : Sylow p G := default
+  obtain ⟨t,bt⟩ := sylow_nonroot pos size ct P
+  have bad : (t:G)^n≠1 := fun h=>bt (Subtype.ext h)
+  let cover := conjugate_cover size cl y oy
+  obtain ⟨u,hu⟩ := cover t bad
+  intro w hw
+  have mem := ((Subgroup.mem_normalizer_iff.mp hw) y).mp (Subgroup.mem_zpowers y)
+  obtain ⟨j,hj⟩ := Subgroup.mem_zpowers_iff.mp mem
+  let e := MulAut.conj u
+  have val : e (w*y*w⁻¹)=(u*w)*y*(u*w)⁻¹ := by simp [e,MulAut.conj_apply,mul_assoc]
+  have hu' : Commute (t:G) (e y) := hu
+  have h2 : Commute (t:G) ((u*w)*y*(u*w)⁻¹) := by
+    rw [←val,←hj,map_zpow]
+    exact hu'.zpow_right j
+  have eq := FrobeniusFusion.commutes_unique (size ▸ dvd_mul_left n (p^k)) ct y cover bad (u*w) u h2 hu
+  have fixes : w*y*w⁻¹=y := e.injective (val.trans eq)
+  have cw : Commute w y := mul_inv_eq_iff_eq_mul.mp fixes
+  intro z hz
+  obtain ⟨i,rfl⟩ := Subgroup.mem_zpowers_iff.mp hz
+  exact (cw.zpow_right i).symm.eq
+
+/-- When order-p subgroups form one conjugacy class, extremality at any
+positive p-power index forces each abelian Sylow p-subgroup to be cyclic. -/
+theorem abelian_rigidity {p k n : ℕ} [hp : Fact p.Prime] (pos : 0<k) (size : Nat.card G=p^k*n)
+    (ct : {g:G | g^n=1}.ncard=n) (cl : oneClass G p) (P : Sylow p G) [IsMulCommutative P] :
+    IsCyclic P := by
+  letI : CommGroup P := { (inferInstance : Group P) with mul_comm := mul_comm' }
+  obtain ⟨t,bad⟩ := sylow_nonroot pos size ct P
+  have bad' : (t:G)^n≠1 := fun h=>bad (Subtype.ext h)
+  let y := t^(orderOf t/p)
+  have dp : p∣orderOf t := by
+    rw [←Subgroup.orderOf_coe t]
+    exact FrobeniusFusion.prime_part hp.out size t bad'
+  have oy : orderOf y=p := orderOf_pow_orderOf_div (orderOf_pos _).ne' dp
+  apply cyclic_of_rank_one P.2
+  let E := (powMonoidHom (α:=P) p).ker
+  have sub : E≤zpowers y := by
+    intro x hx
+    by_cases one : x=1
+    · rw [one];exact Subgroup.one_mem _
+    have ox : orderOf x=p := orderOf_eq_prime (show x^p=1 from hx) one
+    have line := unique_line size ct cl bad' ((Subgroup.orderOf_coe x).trans ox) ((Subgroup.orderOf_coe y).trans oy)
+      (show Commute (t:G) x from congrArg Subtype.val (mul_comm t x))
+      (show Commute (t:G) y from congrArg Subtype.val (mul_comm t y))
+    obtain ⟨i,h⟩ := Subgroup.mem_zpowers_iff.mp line
+    exact Subgroup.mem_zpowers_iff.mpr ⟨i,Subtype.ext h⟩
+  exact (Subgroup.card_le_of_le sub).trans (by rw [Nat.card_zpowers,oy])
+/-- The extremal roots form a normal subgroup at all p-power indices
+if the Sylow subgroup is abelian and the order-p subgroups are conjugate. -/
+theorem abelian_index {p k n : ℕ} [Fact p.Prime] (size : Nat.card G=p^k*n)
+    (ct : {g:G | g^n=1}.ncard=n) (cl : oneClass G p) (P : Sylow p G) [IsMulCommutative P] :
+    ∃ H : Subgroup G,H.Normal ∧ ∀ x : G,x∈H ↔ x^n=1 := by
+  rcases Nat.eq_zero_or_pos k with rfl|pos
+  · simp only [pow_zero,one_mul] at size
+    exact ⟨⊤,inferInstance,fun x=>iff_of_true (Subgroup.mem_top _) (size ▸ (pow_card_eq_one' (x:=x)))⟩
+  · letI := abelian_rigidity pos size ct cl P
+    exact FrobeniusFusion.prime_power_index size ct P
+end FrobeniusLines
+
 namespace OMA.R_opg_subgroup_formed_by_elements_of_order_dividing_n_R1_H2_R3
 
 /-- A squarefree exponent with at least three prime factors. Each cyclic subgroup
@@ -1648,6 +1816,10 @@ def H1 : Prop :=
     3 ≤ n.primeFactors.card → n ∣ Nat.card G →
     ¬(Nat.card G/n).Prime →
     (∀ (p k : ℕ), p.Prime → Nat.card G=p^k*n → ∀ P : Sylow p G, ¬IsCyclic P) →
+    (∀ (p k : ℕ), p.Prime → 0<k → Nat.card G=p^k*n →
+      (∀ x y : G,orderOf x=p → orderOf y=p → ∃ u : G,u*x*u⁻¹∈Subgroup.zpowers y) →
+      (∀ P : Sylow p G, ¬IsMulCommutative P) ∧
+      ∀ y : G,orderOf y=p → Subgroup.normalizer (Subgroup.zpowers y:Set G)≤Subgroup.centralizer (Subgroup.zpowers y:Set G)) →
     (∀ M : Subgroup G, n ∣ Nat.card M → M=⊤) →
     (∀ L : Subgroup G, n ∣ Nat.card L → ¬Group.IsSolvable L) →
     (∀ K : Subgroup G, K.Normal → K≠⊥ →
@@ -1666,6 +1838,10 @@ def H2 : Prop :=
     ¬ IsPrimePow n → n ∣ Nat.card G →
     ¬(Nat.card G/n).Prime →
     (∀ (p k : ℕ), p.Prime → Nat.card G=p^k*n → ∀ P : Sylow p G, ¬IsCyclic P) →
+    (∀ (p k : ℕ), p.Prime → 0<k → Nat.card G=p^k*n →
+      (∀ x y : G,orderOf x=p → orderOf y=p → ∃ u : G,u*x*u⁻¹∈Subgroup.zpowers y) →
+      (∀ P : Sylow p G, ¬IsMulCommutative P) ∧
+      ∀ y : G,orderOf y=p → Subgroup.normalizer (Subgroup.zpowers y:Set G)≤Subgroup.centralizer (Subgroup.zpowers y:Set G)) →
     (∀ M : Subgroup G, n ∣ Nat.card M → M=⊤) →
     (∀ L : Subgroup G, n ∣ Nat.card L → ¬Group.IsSolvable L) →
     (∀ K : Subgroup G, K.Normal → K≠⊥ →
@@ -1728,6 +1904,14 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
     letI := cy
     obtain ⟨H,_,mem⟩ := FrobeniusFusion.prime_power_index size count P
     exact existsH ⟨H,FrobeniusRadical.card_of_roots count mem⟩
+  have lines (p k : ℕ) (prime : p.Prime) (pos : 0<k) (size : Nat.card G=p^k*n) (cl : FrobeniusLines.oneClass G p) :
+      (∀ P : Sylow p G, ¬IsMulCommutative P) ∧
+      ∀ y : G,orderOf y=p → Subgroup.normalizer (Subgroup.zpowers y:Set G)≤Subgroup.centralizer (Subgroup.zpowers y:Set G) := by
+    letI : Fact p.Prime := ⟨prime⟩
+    refine ⟨?_,FrobeniusLines.line_normalizer pos size count cl⟩
+    intro P comm
+    letI := comm
+    exact powers p k prime size P (FrobeniusLines.abelian_rigidity pos size count cl P)
   have cofactor : ¬(Nat.card G/n).Prime := by
     intro prime
     have size : Nat.card G=(Nat.card G/n)*n := (Nat.div_mul_cancel dv).symm
@@ -1756,10 +1940,10 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
       have pq : p*q = n := by simpa [hpq] using hnprod
       rw [← pq] at dv count ⊢
       exact SemiprimeRoots.frobenius_semiprime (G := G) hp hq hpq dv count
-    · have lt := squareCase G n square (by omega) dv cofactor powers minimal residual radical actions existsH
+    · have lt := squareCase G n square (by omega) dv cofactor powers lines minimal residual radical actions existsH
       rw [total] at lt
       exact (Nat.lt_irrefl _ lt).elim
-  · have lt := mixedCase G n two square pp dv cofactor powers minimal residual radical actions existsH
+  · have lt := mixedCase G n two square pp dv cofactor powers lines minimal residual radical actions existsH
     rw [total] at lt
     exact (Nat.lt_irrefl _ lt).elim
 
