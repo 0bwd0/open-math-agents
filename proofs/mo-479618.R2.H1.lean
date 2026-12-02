@@ -1610,6 +1610,155 @@ theorem column_frequency {Ω:Type} [MeasurableSpace Ω] (μ:Measure Ω) [IsProba
   simpa only [sub_div,sub_add_cancel,zero_add,F] using both
 end PascalDiagonal
 
+namespace PascalSpacetime
+open scoped Classical
+open PascalBlock PascalParityWindow
+
+/-- Evolution of the second bit on a cone whose top entries are all even. -/
+def evolve (s:ℕ→Bool) : ℕ→ℕ→Bool
+  | 0,i => s i
+  | r+1,i => xor (evolve s r i) (evolve s r (i+1))
+
+def extend {w:ℕ} (s:Fin w→Bool) (i:ℕ) : Bool := if h:i<w then s ⟨i,h⟩ else false
+
+private theorem propagate (c:ℕ×ℕ→Bool) (n j w:ℕ) (s:Fin w→Bool)
+    (init:∀ i<w,entry c n (j+i)%4=residue (extend s i))
+    (r i:ℕ) (h:i+r<w) :
+    entry c (n+r) (j+i+r)%4=residue (evolve (extend s) r i) := by
+  induction r generalizing i with
+  | zero => simpa [evolve] using init i (by omega)
+  | succ r ih =>
+    have l := ih i (by omega)
+    have b := ih (i+1) (by omega)
+    rw [show j+(i+1)+r=j+i+r+1 by omega] at b
+    rw [show n+(r+1)=n+r+1 by omega,show j+i+(r+1)=j+i+r+1 by omega,
+      PascalDiagonal.step_everywhere,evolve]
+    apply (PascalDiagonal.read_right _ _ _ _ _ l).mpr
+    simpa using b
+
+private def compatible {w:ℕ} (T:Finset (ℕ×ℕ)) (v:ℕ×ℕ→ℕ) (s:Fin w→Bool) : Prop :=
+  ∀ q∈T,residue (evolve (extend s) q.1 q.2)=v q
+
+private noncomputable def obs (T:Finset (ℕ×ℕ)) (v:ℕ×ℕ→ℕ) (n j:ℕ) (c:ℕ×ℕ→Bool) : ℝ :=
+  if ∀ q∈T,entry c (n+q.1) (j+q.2+q.1)%4=v q then 1 else 0
+
+private noncomputable def atom {w:ℕ} (s:Fin w→Bool) (n j:ℕ) (c:ℕ×ℕ→Bool) : ℝ :=
+  wordIndicator (range w) (extend s) (fun i=>entry c n (j+i))
+
+private theorem sandwich (w:ℕ) (T:Finset (ℕ×ℕ)) (width:∀ q∈T,q.2+q.1<w)
+    (v:ℕ×ℕ→ℕ) (n j:ℕ) (c:ℕ×ℕ→Bool) :
+    let G := univ.filter (compatible (w:=w) T v)
+    (∑ s∈G,atom s n j c) ≤ obs T v n j c ∧
+      (∑ s∈Gᶜ,atom s n j c) ≤ 1-obs T v n j c := by
+  classical
+  dsimp only
+  let fits (s:Fin w→Bool) := ∀ i<w,entry c n (j+i)%4=residue (extend s i)
+  have atom_eq (s:Fin w→Bool) : atom s n j c=if fits s then 1 else 0 := by
+    simp only [atom,wordIndicator,mem_range,fits]
+  by_cases ex:∃ s,fits s
+  · obtain ⟨s,hs⟩ := ex
+    have uniq (t:Fin w→Bool) : fits t ↔ t=s := by
+      refine ⟨fun ht=>funext fun i=>?_,fun eq=>eq ▸ hs⟩
+      have h := (ht i i.isLt).symm.trans (hs i i.isLt)
+      simp only [extend,dif_pos i.isLt,Fin.eta] at h
+      exact (show Function.Injective residue from fun a b h=>by cases a <;> cases b <;> simp_all [residue]) h
+    have outcome : (∀ q∈T,entry c (n+q.1) (j+q.2+q.1)%4=v q) ↔ compatible T v s := by
+      unfold compatible
+      exact forall_congr' fun q=>forall_congr' fun h=>by rw [propagate c n j w s hs _ _ (width q h)]
+    simp only [atom_eq,uniq,obs,outcome,sum_ite_eq',mem_filter,mem_univ,true_and,mem_compl]
+    by_cases h:compatible T v s <;> simp [h]
+  · have none (s:Fin w→Bool) : ¬fits s := fun h=>ex ⟨s,h⟩
+    simp only [atom_eq,if_neg (none _),sum_const_zero,obs]
+    split <;> norm_num
+
+private theorem integrable_obs {Ω:Type} [MeasurableSpace Ω] (μ:Measure Ω) [IsProbabilityMeasure μ]
+    (C:ℕ×ℕ→Ω→Bool) (hm:∀ i,Measurable (C i)) (w:ℕ) (T:Finset (ℕ×ℕ))
+    (width:∀ q∈T,q.2+q.1<w) (v:ℕ×ℕ→ℕ) (n j:ℕ) :
+    Integrable (fun ω=>obs T v n j (fun i=>C i ω)) μ := by
+  let H := n+w
+  let J := Fin (H+1) × Fin (H+1)
+  let X (ω:Ω) (j:J) := C (j.1.val,j.2.val) ω
+  let ext (e:J→Bool) (i:ℕ×ℕ) :=
+    if h:i.1≤H ∧ i.2≤H then e (⟨i.1,by omega⟩,⟨i.2,by omega⟩) else false
+  let F (e:J→Bool) := obs T v n j (ext e)
+  have hX : Measurable X := measurable_pi_lambda _ (fun _=>hm _)
+  have hF : Integrable F (μ.map X) := .of_finite
+  apply (hF.comp_aemeasurable hX.aemeasurable).congr
+  refine .of_forall fun ω=>?_
+  change obs T v n j (ext (X ω))=_
+  have eq (q) (h:q∈T) : row (ext (X ω)) (n+q.1)=row (fun i=>C i ω) (n+q.1) := by
+    apply PascalFiniteLaw.row_agrees
+    intro i k hi _ hk
+    have bound := width q h
+    simp [ext,X,show i≤H by dsimp [H];omega,show k≤H by dsimp [H];omega]
+  unfold obs
+  congr 1
+  exact propext (forall_congr' fun q=>forall_congr' fun h=>by simp only [entry,eq q h])
+
+/-- The limiting expected frequency of any finite arrangement of residues modulo
+four across several rows is the fraction of horizontal binary seeds whose XOR
+evolution produces it. Coordinates (r,i) observe row n+r and column j+i+r. -/
+theorem cylinder_frequency {Ω:Type} [MeasurableSpace Ω] (μ:Measure Ω) [IsProbabilityMeasure μ]
+    (p:ℝ) (hp:0<p) (hp':p<1) (C:ℕ×ℕ→Ω→Bool) (hm:∀ i,Measurable (C i))
+    (ind:iIndepFun C μ) (law:∀ i,μ {ω | C i ω=true}=ENNReal.ofReal p)
+    (w:ℕ) (T:Finset (ℕ×ℕ)) (width:∀ q∈T,q.2+q.1<w) (v:ℕ×ℕ→ℕ) :
+    Tendsto (fun N=>block (fun n j=>∫ ω,
+      if ∀ q∈T,entry (fun i=>C i ω) (n+q.1) (j+q.2+q.1)%4=v q then (1:ℝ) else 0 ∂μ)
+      0 0 N/area N) atTop
+      (𝓝 (((univ.filter (fun s:Fin w→Bool=>∀ q∈T,residue (evolve (extend s) q.1 q.2)=v q)).card:ℝ)/(2:ℝ)^w)) := by
+  classical
+  let G := univ.filter (compatible (w:=w) T v)
+  let P (n j:ℕ) := ∫ ω,obs T v n j (fun i=>C i ω) ∂μ
+  let A (s:Fin w→Bool) := wordProb μ C (range w) (extend s)
+  let M (S:Finset (Fin w→Bool)) (N:ℕ) := block (fun n j=>∑ s∈S,A s n j) 0 0 N/area N
+  have lim (S:Finset (Fin w→Bool)) : Tendsto (M S) atTop (𝓝 ((S.card:ℝ)/(2:ℝ)^w)) := by
+    have each (s:Fin w→Bool) (_:s∈S) : Tendsto (fun N=>block (A s) 0 0 N/area N) atTop (𝓝 (1/(2:ℝ)^w)) := by
+      simpa [A] using word_frequency μ p hp hp' C hm ind law (range w) (extend s)
+    simpa only [M,block_sum,sum_div,sum_const,nsmul_eq_mul,mul_one_div] using tendsto_finsetSum S each
+  have inte (n j:ℕ) (s:Fin w→Bool) : Integrable (fun ω=>atom s n j (fun i=>C i ω)) μ :=
+    PascalResidues.integrable_row μ C hm n (fun l=>wordIndicator (range w) (extend s) (fun i=>l.getD (j+i) 0))
+  have lower (n j:ℕ) : (∑ s∈G,A s n j) ≤ P n j := by
+    change (∑ s∈G,∫ ω,atom s n j (fun i=>C i ω) ∂μ) ≤ _
+    rw [←integral_finsetSum _ (fun s _=>inte n j s)]
+    exact integral_mono (integrable_finsetSum _ (fun s _=>inte n j s))
+      (integrable_obs μ C hm w T width v n j) (fun ω=>(sandwich w T width v n j _).1)
+  have upper (n j:ℕ) : (∑ s∈Gᶜ,A s n j) ≤ 1-P n j := by
+    change (∑ s∈Gᶜ,∫ ω,atom s n j (fun i=>C i ω) ∂μ) ≤ _
+    rw [←integral_finsetSum _ (fun s _=>inte n j s)]
+    have h := integral_mono (integrable_finsetSum Gᶜ (fun s _=>inte n j s))
+      ((integrable_const (1:ℝ)).sub (integrable_obs μ C hm w T width v n j))
+      (fun ω=>(sandwich w T width v n j (fun i=>C i ω)).2)
+    simpa only [Pi.sub_apply,integral_sub (integrable_const (1:ℝ)) (integrable_obs μ C hm w T width v n j),
+      integral_const,probReal_univ,one_smul,P] using h
+  have card : (Gᶜ.card:ℝ)+G.card=(2:ℝ)^w := by
+    exact_mod_cast (show Gᶜ.card+G.card=2^w by simpa using G.card_compl_add_card)
+  have eq : 1-(Gᶜ.card:ℝ)/(2:ℝ)^w=G.card/(2:ℝ)^w := by
+    field_simp
+    linarith
+  have high := (tendsto_const_nhds (x:=(1:ℝ))).sub (lim Gᶜ)
+  rw [eq] at high
+  have hg : (univ.filter (fun s:Fin w→Bool=>∀ q∈T,residue (evolve (extend s) q.1 q.2)=v q))=G := by
+    ext s
+    simp only [G,mem_filter,compatible]
+  rw [hg]
+  change Tendsto (fun N=>block P 0 0 N/area N) _ (𝓝 ((G.card:ℝ)/(2:ℝ)^w))
+  apply (lim G).squeeze' high
+  · exact .of_forall fun N=>div_le_div_of_nonneg_right (block_mono lower N) (area_nonneg N)
+  · filter_upwards [eventually_ge_atTop 1] with N hN
+    have pos : 0<area N := by
+      have : 0<N := by omega
+      unfold area
+      positivity
+    have h := block_mono upper N
+    have delta : block (fun n j=>1-P n j) 0 0 N=area N-block P 0 0 N := by
+      rw [←PascalResidues.block_ones N]
+      simp only [block,sum_sub_distrib]
+    rw [delta] at h
+    change block P 0 0 N/area N ≤ 1-block (fun n j=>∑ s∈Gᶜ,A s n j) 0 0 N/area N
+    rw [le_sub_iff_add_le,←add_div,div_le_iff₀ pos,one_mul]
+    linarith
+end PascalSpacetime
+
 theorem OMA.solution : OMA.R_mo_479618_R2.H1 := by
   intro Ω _ μ _ p C hp hp' hm hi h T v
   have hd := PascalBlock.word_frequency μ p hp hp' C hm hi h T v
