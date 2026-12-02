@@ -203,7 +203,7 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     const held = () => this.db.prepare(`${QUEUE_SELECT} WHERE q.claim = ? AND q.state = 'claimed' ORDER BY q.seq`).bind(claim).all<QueueRow>();
     // the same claim again (a retried request whose answer was lost, even one still running): what it holds, nothing more
     const fresh = changes(await this.db.prepare("INSERT OR IGNORE INTO sub_claim_ids (claim, at) VALUES (?, ?)").bind(claim, nowIso).run());
-    if (!fresh) return (await held()).results.map(toQueueFile);
+    if (!fresh) return this.withGroups((await held()).results.map(toQueueFile));
     // Claimable: queued (and not deferred), or claimed under a lease that ran out; received before the cut-off; and no
     // earlier receipt of the same path from another submission still outstanding (receipt order holds across jobs).
     // A submission is claimed whole or not at all: none of its files deferred, held by a live claim, or behind an earlier
@@ -234,7 +234,18 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
       }
       if (!progressed) break;
     }
-    return (await held()).results.map(toQueueFile);
+    return this.withGroups((await held()).results.map(toQueueFile));
+  }
+  /** Each file with the receipts of its submission (group): what was sent together, landed in whichever claim. */
+  private async withGroups(files: QueueFile[]) {
+    const subs = [...new Set(files.map((f) => f.submission))], groups = new Map<string, number[]>();
+    for (let i = 0; i < subs.length; i += 90) {
+      const chunk = subs.slice(i, i + 90);
+      const r = await this.db.prepare(`SELECT submission, seq FROM sub_receipts WHERE submission IN (${chunk.map(() => "?").join(",")}) ORDER BY seq`)
+        .bind(...chunk).all<{ submission: string; seq: number }>();
+      for (const x of r.results) groups.set(x.submission, [...(groups.get(x.submission) ?? []), Number(x.seq)]);
+    }
+    return files.map((f) => ({ ...f, group: groups.get(f.submission) ?? [f.seq] }));
   }
   async renew(claim: string, leaseSeconds: number, now: Date): Promise<number[]> {
     await this.init();

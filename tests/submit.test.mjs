@@ -329,6 +329,7 @@ test("the queue: claims never overlap, whole submissions, leases, reports, credi
   assert.equal(pair[0].handle, "alice");
   assert.equal(pair.find((f) => f.path === "proofs/q1.lean").content, "pq1");
   assert.equal(pair[0].agent, "test-agent");
+  assert.deepEqual(pair.map((f) => f.group), [[1, 2], [1, 2]], "each file names its submission's receipts");
   // nothing left to claim while the leases run; after they run out, the files come back
   assert.deepEqual(await s.claim(10, 8e6, "claimcccccc", 3600, t0, FAR), []);
   const later = new Date(t0.getTime() + 2 * 3600_000);
@@ -529,4 +530,26 @@ test("the queue: a refused push keeps a file's place at most KEEP_MAX times or K
   const kk = db.prepare("SELECT n, since FROM sub_keeps WHERE seq = ?").get(kc);
   assert.deepEqual([kk.n, kk.since], [2, new Date(t0.getTime() + 10 * 3600_000).toISOString()]);
   assert.equal(db.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(kc).state, "queued");
+});
+
+test("the queue: a proof claimed after its statement landed still names the statement's receipt (same submission)", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  const a = await acceptSubmission(s, lookup, await body("alice", { "statements/g1.lean": "sg1", "proofs/g1.lean": "pg1" }), t0, { live: true });
+  const b = await acceptSubmission(s, lookup, await body("bob", { "proofs/g2.lean": "pg2" }, OTHER.key), t0, { live: true });
+  assert.ok(a.ok && b.ok);
+  const [st, pf] = [a.receipts.find((r) => r.path === "statements/g1.lean").seq, a.receipts.find((r) => r.path === "proofs/g1.lean").seq];
+  const first = await s.claim(10, 8e6, "claimgroup1", 3600, t0, FAR);
+  assert.deepEqual(first.find((f) => f.seq === pf).group, [st, pf].sort((x, y) => x - y));
+  assert.deepEqual(first.find((f) => f.path === "proofs/g2.lean").group, [b.receipts[0].seq]);
+  // the statement lands; the proof waits (an earlier pull request on its path); bob's is rejected
+  const soon = new Date(t0.getTime() + 600_000);
+  await s.report("claimgroup1", [{ seq: st, outcome: "landed", sha: "d".repeat(40) },
+    { seq: pf, outcome: "defer", retryAt: soon.toISOString(), reason: "an earlier pull request" }, { seq: b.receipts[0].seq, outcome: "rejected", reason: "x" }], t0);
+  // the next claim holds the proof alone, and still names the landed statement's receipt as its submission's
+  const next = await s.claim(10, 8e6, "claimgroup2", 3600, soon, FAR);
+  assert.deepEqual(next.map((f) => [f.seq, f.group]), [[pf, [st, pf].sort((x, y) => x - y)]]);
+  // a repeated claim request answers the same
+  assert.deepEqual((await s.claim(10, 8e6, "claimgroup2", 3600, soon, FAR)).map((f) => f.group), [[st, pf].sort((x, y) => x - y)]);
 });

@@ -391,6 +391,9 @@ export async function acceptSubmission(
 export type QueueFile = {
   seq: number; path: string; gitBlob: string; sha256: string; content: string; handle: string; receivedAt: string;
   submission: string; agent: string; model: string;
+  /** (claims) every receipt of its submission, this one included: a proof whose statement came in the same submission
+   * is not "filed early", even when the statement landed from an earlier claim (tools/site_batch.sh) */
+  group?: number[];
 };
 /**
  * keep (defer only): a deferral that keeps the file's place although the push of it failed (tools/site_batch.sh): "count"
