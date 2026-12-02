@@ -1011,7 +1011,7 @@ theorem exact_values_of_layout (w : ℕ → ℕ) (hdigits : ∀ i, w i ≤ 6)
     rwa [heq] at hh
 
 /-- The exact platform fixed-point conclusion, with the word construction
-explicitly on the premise side rather than asserted as an axiom. -/
+explicitly on the premise side rather than assumed. -/
 theorem fixed_and_periodic_of_layout (w : ℕ → ℕ) (hdigits : ∀ i, w i ≤ 6)
     (hsecond : 0 < w 1) (S : Layout w)
     (cofinal : ∀ k N : ℕ, 0 < k → ∃ j P : ℕ,
@@ -1022,11 +1022,6 @@ theorem fixed_and_periodic_of_layout (w : ℕ → ℕ) (hdigits : ∀ i, w i ≤
   have h : ∃ x : ℝ, 0 < x ∧ x ≤ 1 ∧ kappa x = x := ⟨x,by linarith,by linarith,hf⟩
   exact ⟨h,periodic_of_nonzero_fixed h⟩
 
-#print axioms template_high_period
-#print axioms Layout.all_bounds
-#print axioms aligned_approximations
-#print axioms exact_values_of_layout
-#print axioms fixed_and_periodic_of_layout
 
 end MO376516.Assembly
 
@@ -1203,7 +1198,6 @@ theorem realize_steps (extend : ∀ j u, ∃ v, Step j u v) :
   obtain ⟨x,h₁,h₂,h₃,h₄,h₅⟩ := exact_values_of_layout w (fun i => (hd i).2) (hd 1).1 S cofinal win
   exact ⟨x,h₁,h₂,h₃,fun b h => h₄ b h.1 h.2,h₅⟩
 
-#print axioms realize_steps
 
 
 private theorem append_word_lt {w : ℕ → ℕ} {n : ℕ} (h : ∀ i < n, w i ≤ 6) :
@@ -1364,8 +1358,6 @@ theorem fixed_and_periodic_of_extension (extend : CrossBaseExtension) :
   have hx : ∃ x : ℝ, 0 < x ∧ x ≤ 1 ∧ kappa x = x := ⟨x,by linarith,by linarith,h₅⟩
   exact ⟨hx,OMA.S_mo_376516.periodic_of_nonzero_fixed hx⟩
 
-#print axioms exact_values_of_extension
-#print axioms fixed_and_periodic_of_extension
 
 end MO376516.Construction
 
@@ -1513,7 +1505,6 @@ theorem scale_approx {b : ℕ} (hb : IsOther b) (target δ : ℝ)
     Real.exp_log (by linarith : (0:ℝ)<b),Real.exp_log (by norm_num : (0:ℝ)<11),
     Real.exp_log ht] at ht'
 
-#print axioms scale_approx
 end MO376516.Scale
 
 namespace MO376516.Filling
@@ -1644,7 +1635,6 @@ theorem shifted_prefixes (u : ℕ → ℕ) {x : ℝ}
   dsimp [y]
   constructor <;> linarith [(hx e).1,(hx e).2]
 
-#print axioms shifted_prefixes
 
 theorem prefix_window_at_large {v : ℕ → ℕ} {y lo₀ hi₀ : ℝ}
     (hy₁ : lo₀ < y) (hy₂ : y < hi₀) (N : ℕ)
@@ -1821,17 +1811,9 @@ theorem exact_values :
       OMA.S_mo_376516.kappa x = x :=
   exact_values_of_extension cross_base_extension
 
-#print axioms cross_base_extension
-#print axioms exact_values
 end MO376516.Filling
 
-namespace OMA
-
 /-- MathOverflow 376516 Q2: the all-base critical-exponent map has a nonzero fixed point. -/
-theorem solution : type_of% @OMA.S_mo_376516.main :=
+theorem OMA.solution : type_of% @OMA.S_mo_376516.main :=
   (MO376516.Construction.fixed_and_periodic_of_extension
     MO376516.Filling.cross_base_extension).1
-
-#print axioms OMA.solution
-
-end OMA
