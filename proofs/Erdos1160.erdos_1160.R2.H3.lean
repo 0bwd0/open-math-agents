@@ -74,17 +74,6 @@ open Subgroup
 
 variable {G : Type*} [Group G] [Finite G]
 
-/-- Any tuple whose image generates the Frattini quotient generates the group itself. -/
-theorem lift_generating_tuple {ι : Type*} (x : ι → G)
-    (h : Subgroup.closure (Set.range (fun i => QuotientGroup.mk' (frattini G) (x i))) = ⊤) :
-    Subgroup.closure (Set.range x) = ⊤ := by
-  let q := QuotientGroup.mk' (frattini G)
-  have hh : (Subgroup.closure (Set.range x)).map q = ⊤ := by
-    rw [MonoidHom.map_closure, ← Set.range_comp]
-    exact h
-  apply frattini_nongenerating
-  have he := congrArg (Subgroup.comap q) hh
-  simpa [Subgroup.comap_map_eq, q] using he
 
 private theorem conditions_at_maximal {p : ℕ} [Fact p.Prime] (hG : IsPGroup p G)
     (M : Subgroup G) (hm : IsCoatom M) :
@@ -202,46 +191,7 @@ open Subgroup
 
 variable {G : Type*} [Group G] [Finite G] (K : Subgroup G) [K.Normal]
 
-/-- Generating modulo any subgroup contained in the Frattini subgroup suffices. -/
-theorem closure_top_of_quotient {ι : Type*} (hK : K ≤ frattini G) (x : ι → G)
-    (h : closure (Set.range fun i => QuotientGroup.mk' K (x i)) = ⊤) :
-    closure (Set.range x) = ⊤ := by
-  let q := QuotientGroup.mk' K
-  have hmap : (closure (Set.range x)).map q = ⊤ := by
-    rw [MonoidHom.map_closure, ← Set.range_comp]
-    exact h
-  have hsup := congrArg (Subgroup.comap q) hmap
-  have hfull : closure (Set.range x) ⊔ K = ⊤ := by
-    simpa [q, Subgroup.comap_map_eq] using hsup
-  apply frattini_nongenerating
-  exact top_unique (hfull ▸ sup_le_sup_left hK _)
 
-/-- Starting with a specified free presentation of the quotient, choose
-lifts of those same generators. The free map is onto G, and projecting it
-recovers the original presentation map as a homomorphism. -/
-theorem lift_free_surjection {d : ℕ} (hK : K ≤ frattini G)
-    (f : FreeGroup (Fin d) →* G ⧸ K) (hf : Function.Surjective f) :
-    ∃ x : Fin d → G, Function.Surjective (FreeGroup.lift x) ∧
-      (QuotientGroup.mk' K).comp (FreeGroup.lift x) = f := by
-  let q := QuotientGroup.mk' K
-  choose x hx using fun i : Fin d => QuotientGroup.mk'_surjective K (f (FreeGroup.of i))
-  have same : q.comp (FreeGroup.lift x) = f := by
-    apply FreeGroup.ext_hom
-    intro i
-    simpa [q] using hx i
-  refine ⟨x, ?_, same⟩
-  apply FreeGroup.lift_surjective_iff_closure_range_eq_top.mpr
-  apply closure_top_of_quotient K hK
-  have hgf : (fun i => q (x i)) = (fun i => f (FreeGroup.of i)) := funext hx
-  change closure (Set.range (fun i => q (x i))) = ⊤
-  rw [hgf, ←FreeGroup.range_lift_eq_closure]
-  have he : FreeGroup.lift (fun i => f (FreeGroup.of i)) = f := by
-    apply FreeGroup.ext_hom
-    simp
-  rw [he]
-  exact MonoidHom.range_eq_top.mpr hf
-
-/-- The same conclusion for a prescribed quotient model Q and epimorphism π. -/
 theorem lift_free_surjection_of_epi {Q : Type*} [Group Q] {d : ℕ} (π : G →* Q)
     (hπ : Function.Surjective π) (hK : π.ker ≤ frattini G)
     (f : FreeGroup (Fin d) →* Q) (hf : Function.Surjective f) :
@@ -262,21 +212,6 @@ theorem lift_free_surjection_of_epi {Q : Type*} [Group Q] {d : ℕ} (π : G →*
     simpa only [Subgroup.comap_map_eq, Subgroup.comap_top] using he
   exact top_unique (hr ▸ sup_le_sup_left hK _)
 
-theorem rank_quotient_eq (hK : K ≤ frattini G) : Group.rank (G ⧸ K) = Group.rank G := by
-  classical
-  let q := QuotientGroup.mk' K
-  apply le_antisymm (Group.rank_le_of_surjective q (QuotientGroup.mk'_surjective K))
-  obtain ⟨S,hs,hgen⟩ := Group.rank_spec (G ⧸ K)
-  choose x hx using fun a : S => QuotientGroup.mk'_surjective K a.val
-  have image : Set.range (fun a : S => q (x a)) = S := by
-    have ee : (fun a : S => q (x a)) = (fun a : S => a.val) := funext hx
-    rw [ee]
-    exact Subtype.range_coe
-  have htop := closure_top_of_quotient K hK x (image ▸ hgen)
-  let T := Finset.univ.image x
-  have ht : (T : Set G) = Set.range x := by simp [T]
-  have hle := Group.rank_le (S:=T) (ht ▸ htop)
-  exact hle.trans (by simpa [T,hs] using Finset.card_image_le (s:=(Finset.univ : Finset S)) (f:=x))
 
 end Erdos1160Certificate.RankLift
 
@@ -425,9 +360,6 @@ noncomputable def representative {ι : Type*} [Finite ι] (F : ι → FiniteGrp.
   apply Subtype.ext
   exact h
 
-theorem representative_injective {ι : Type*} [Finite ι] (F : ι → FiniteGrp.{0}) :
-    Function.Injective (representative F) :=
-  Function.LeftInverse.injective (label_representative F)
 
 noncomputable def toRepresentative {ι : Type*} [Finite ι] (F : ι → FiniteGrp.{0}) (i : ι) :
     F i ≃* F (representative F (label F i)) :=
@@ -796,11 +728,6 @@ theorem central_subset_count (F C : Type) [Group F] [Group C] [Finite C]
     rw [hem] at hs
     simp [Set.eq_empty_iff_forall_notMem.mpr (fun _ hx => hs hx)]
 
-theorem central_count (F C : Type) [Group F] [Group C] [Finite C]
-    (R : Set F) [Finite R] :
-    (Set.range (fun X : Realization F C R => classOf X.grp)).ncard ≤
-      (Nat.card C)^(Nat.card R) :=
-  central_subset_count F C R _ (fun _ hx => hx)
 
 end Erdos1160Certificate.CentralDefect
 
@@ -858,13 +785,6 @@ theorem inside_normal {a : ℕ} (hg : Nat.card G = p^(a+1))
   rw [ck, hg, pow_succ] at eq
   exact Nat.eq_of_mul_eq_mul_right (Fact.out : p.Prime).pos eq.symm
 
-theorem prime_kernel {a : ℕ} (hg : Nat.card G = p^(a+1)) :
-    ∃ K : Subgroup G, ∃ _ : K.Normal, K ≤ Subgroup.center G ∧ Nat.card K=p ∧
-      Nat.card (G ⧸ K)=p^a := by
-  have hnt : Nontrivial G := Finite.one_lt_card_iff_nontrivial.mp (by
-    rw [hg]; exact Nat.one_lt_pow (by omega) (Fact.out : p.Prime).one_lt)
-  obtain ⟨K, kn, _, hc, ck, cq⟩ := inside_normal hg (⊤ : Subgroup G) top_ne_bot
-  exact ⟨K, kn, hc, ck, cq⟩
 
 omit [Finite G] in
 /-- In a lift generated by the chosen generator lifts, some defining
@@ -1135,12 +1055,6 @@ def coordinates : π.ker × Fin l ≃ G where
 @[simp] theorem coordinates_apply (h : π.ker) (i : Fin l) :
     coordinates π x hx (h,i) = (h : G) * x^i.val := rfl
 
-/-- Surjectivity supplies the lifted generator required to construct the coordinates. -/
-theorem exists_coordinates (hπ : Function.Surjective π) :
-    ∃ x : G, ∃ e : π.ker × Fin l ≃ G, π x = Multiplicative.ofAdd (1 : ZMod l) ∧
-        ∀ h i, e (h,i) = (h : G) * x^i.val := by
-  obtain ⟨x,hx⟩ := hπ (Multiplicative.ofAdd 1)
-  exact ⟨x, coordinates π x hx, hx, coordinates_apply π x hx⟩
 
 end Erdos1160Certificate.CyclicCoordinates
 
@@ -1426,17 +1340,7 @@ theorem action_pow_inner (x : G) (l : ℕ) (hx : x^l ∈ H) :
   rw [← map_pow]
   exact MulAut.conjNormal_val (H := H) (h := ⟨x^l,hx⟩)
 
-theorem lift_power_fixed (x : G) (l : ℕ) (hx : x^l ∈ H) :
-    action H x (⟨x^l,hx⟩ : H) = ⟨x^l,hx⟩ := by
-  apply Subtype.ext
-  change x*x^l*x⁻¹=x^l
-  rw [← pow_succ', pow_succ, mul_inv_cancel_right]
 
-theorem mem_of_coset_pow (x : G) (l : ℕ) (hl : (x : G ⧸ H)^l=1) : x^l ∈ H :=
-  (QuotientGroup.eq_one_iff _).mp ((QuotientGroup.mk_pow H x l).trans hl)
-
-/-- The conjugation map restricted to the kernel factors through the quotient
-after projecting to the outer automorphisms. -/
 def outerAction : G ⧸ H →* (MulAut H ⧸ inner H) :=
   QuotientGroup.lift H ((QuotientGroup.mk' (inner H)).comp MulAut.conjNormal) (by
     intro x hx
@@ -1447,22 +1351,6 @@ def outerAction : G ⧸ H →* (MulAut H ⧸ inner H) :=
 @[simp] theorem outerAction_mk (x : G) :
     outerAction H (x : G ⧸ H) = (action H x : MulAut H ⧸ inner H) := rfl
 
-theorem outer_order_dvd (x : G) (l : ℕ) (hl : (x : G ⧸ H)^l = 1) :
-    orderOf ((action H x : MulAut H) : MulAut H ⧸ inner H) ∣ l := by
-  apply orderOf_dvd_of_pow_eq_one
-  rw [← outerAction_mk, ← map_pow, hl, map_one]
-
-/-- Choosing an actual automorphism representative of the same outer action
-can always be realized by changing the lift inside its original coset. -/
-theorem adjust_lift (x : G) (alpha : MulAut H)
-    (ho : (alpha : MulAut H ⧸ inner H) = (action H x : MulAut H ⧸ inner H)) :
-    ∃ y : G, (y : G ⧸ H) = (x : G ⧸ H) ∧ action H y = alpha := by
-  obtain ⟨h, hinner⟩ := (QuotientGroup.eq_iff_div_mem.mp ho : alpha / action H x ∈ inner H)
-  refine ⟨(h:G)*x, ?_, ?_⟩
-  · rw [QuotientGroup.mk_mul, (QuotientGroup.eq_one_iff _).mpr h.property, one_mul]
-  · change MulAut.conjNormal ((h:G)*x) = alpha
-    rw [map_mul, MulAut.conjNormal_val, hinner]
-    exact div_mul_cancel _ _
 
 end Erdos1160Certificate.LiftAction
 
@@ -1614,21 +1502,6 @@ theorem class_has_rep (P : Sylow p K) {x : K} (hx : x ^ p = 1) :
     exact ⟨x,hQ (mem_zpowers x),rfl⟩
   · exact (isConj_iff.mpr ⟨a,rfl⟩).symm
 
-/-- The number of types of outer actions of order dividing p is bounded
-by the p-part of the group order. Here K may in particular be Out(H). -/
-theorem class_count (K : Type*) [Group K] [Finite K] (p : ℕ) [Fact p.Prime] :
-    (ConjClasses.mk '' {x : K | x^p=1}).ncard ≤ p^(Nat.card K).factorization p := by
-  classical
-  let P : Sylow p K := default
-  have hsub : ConjClasses.mk '' {x : K | x ^ p = 1} ⊆ ConjClasses.mk '' (P : Set K) := by
-    rintro c ⟨x,hx,rfl⟩
-    exact class_has_rep P hx
-  calc
-    _ ≤ (ConjClasses.mk '' (P : Set K)).ncard :=
-      Set.ncard_le_ncard hsub ((Set.toFinite (P : Set K)).image _)
-    _ ≤ (P : Set K).ncard := Set.ncard_image_le
-    _ = Nat.card P := Nat.card_coe_set_eq _ |>.symm
-    _ = _ := P.card_eq_multiplicity
 
 end Erdos1160Certificate.OuterChoices
 
@@ -1717,15 +1590,6 @@ theorem replace_kernel {P : Type} [Group P] (X J : FiniteGrp.{0}) (π : X →* P
     classOf J = classOf (FiniteGrp.of π.ker) ↔ Nonempty (J ≃* π.ker) :=
   class_eq_iff (J:=J) (L:=FiniteGrp.of π.ker)
 
-theorem extensionsOf_congr {J L : FiniteGrp.{0}} (h : classOf J = classOf L) (p : ℕ) :
-    extensionsOf J p = extensionsOf L p := by
-  obtain ⟨e⟩ := class_eq_iff.mp h
-  ext q
-  constructor
-  · rintro ⟨X, ⟨π, hp, ⟨g⟩⟩, rfl⟩
-    exact ⟨X,⟨π,hp,⟨e.symm.trans g⟩⟩,rfl⟩
-  · rintro ⟨X, ⟨π, hp, ⟨g⟩⟩, rfl⟩
-    exact ⟨X,⟨π,hp,⟨e.trans g⟩⟩,rfl⟩
 
 theorem kernel_card_mul {p : ℕ} (X : FiniteGrp.{0})
     (π : X →* Multiplicative (ZMod p)) (hsurj : Function.Surjective π) :
@@ -2051,34 +1915,11 @@ theorem gl_block_order_dvd (q : ℕ) [Fact q.Prime] {d a : ℕ} (hda : d ≤ a) 
     rw [hadd, Nat.mul_add, Nat.mul_one, pow_add, ← Nat.mul_assoc, gl_order_next]
     exact (Nat.mul_dvd_mul ih (Nat.pow_dvd_pow q hda)).trans (dvd_mul_left _ _)
 
-theorem gl_order_dvd_of_le (q : ℕ) [Fact q.Prime] {d a : ℕ} (hda : d ≤ a) :
-    glOrder q d ∣ glOrder q a :=
-  (dvd_mul_right _ _).trans (gl_block_order_dvd q hda)
 
-theorem gl_valuation_mono (q p : ℕ) [Fact q.Prime] :
-    Monotone (fun d => (glOrder q d).factorization p) := by
-  intro d a h
-  exact (Nat.factorization_le_iff_dvd (show glOrder q d ≠ 0 from Nat.card_pos.ne')
-    (show glOrder q a ≠ 0 from Nat.card_pos.ne')).2 (gl_order_dvd_of_le q h) p
-
-/-- The generator-lift divisibility suffices to bound the entire automorphism order by divisibility,
-including its defining-prime part, by GL in the full logarithmic order dimension. -/
 theorem aut_dvd_gl_full (P : Type*) [Group P] (q : ℕ) [Fact q.Prime] {d a : ℕ}
     (hda : d ≤ a) (h : Nat.card (MulAut P) ∣ glOrder q d * q^(d*(a-d))) :
     Nat.card (MulAut P) ∣ glOrder q a := h.trans (gl_block_order_dvd q hda)
 
-theorem aut_valuation_of_generator_lifts (P : Type*) [Group P] [Finite P]
-    (q p : ℕ) [Fact q.Prime] {d a : ℕ} (hda : d ≤ a)
-    (h : Nat.card (MulAut P) ∣ glOrder q d * q^(d*(a-d))) :
-    (Nat.card (MulAut P)).factorization p ≤
-      if p = q then a*(a-1)/2 else ∑ i ∈ Finset.range a, (q^(i+1)-1).factorization p := by
-  have hle := (Nat.factorization_le_iff_dvd
-    (show Nat.card (MulAut P) ≠ 0 from Nat.card_pos.ne')
-    (show glOrder q a ≠ 0 from Nat.card_pos.ne')).2 (aut_dvd_gl_full P q hda h) p
-  split_ifs with he
-  · subst p
-    rwa [gl_valuation_same] at hle
-  · rwa [gl_valuation_distinct _ _ _ he] at hle
 
 end Erdos1160Certificate.Upper
 
@@ -2140,16 +1981,6 @@ theorem pgroup_aut_card_dvd_gl {p a : ℕ} [Fact p.Prime] (P : Type*) [Group P] 
   obtain ⟨d, ⟨e⟩, cq, au⟩ := FrattiniLinear.frattini_structure (IsPGroup.of_card hP)
   exact pgroup_aut_aux hP e cq au
 
-theorem pgroup_aut_valuation_le {q a : ℕ} [Fact q.Prime] (P : Type*) [Group P] [Finite P]
-    (hP : Nat.card P = q^a) (p : ℕ) :
-    (Nat.card (MulAut P)).factorization p ≤
-      if p = q then a*(a-1)/2 else ∑ i ∈ Finset.range a, (q^(i+1)-1).factorization p := by
-  have h := (Nat.factorization_le_iff_dvd (show Nat.card (MulAut P) ≠ 0 from Nat.card_pos.ne')
-    (show glOrder q a ≠ 0 from Nat.card_pos.ne')).2 (pgroup_aut_card_dvd_gl P hP) p
-  split_ifs with hp
-  · subst p
-    rwa [gl_valuation_same] at h
-  · rwa [gl_valuation_distinct _ _ _ hp] at h
 
 end Erdos1160Certificate.Upper
 
@@ -3067,11 +2898,6 @@ theorem projective_rank_step_explicit {p a d : ℕ} [hp : Fact p.Prime] (hd : 0<
       ((p^(rankStepExponent d a)-1)/(p-1)) :=
   projective_rank_step hp.out (by omega) (fun G cg rg => stratum_presentation p d hd a G cg rg)
 
-theorem projective_rank_two_81 : (rankClasses 3 4 2).ncard ≤ 363 := by
-  have s := projective_rank_step_explicit (p:=3) (a:=3) (d:=2) (by decide) (by decide)
-  have c := Cube.cube_rank_two (p:=3) (by decide)
-  norm_num [rankStepExponent] at s
-  omega
 
 end Erdos1160Certificate.Upper
 
@@ -3384,11 +3210,6 @@ def mul {d r : Nat} (c : Fin d → Fin d → Vec r)
     (g h : Vec d × Vec r) : Vec d × Vec r :=
   (plus g.1 h.1, plus (plus g.2 h.2) (pairing c g.1 h.1))
 
-theorem lift_square {d r : Nat} (c : Fin d → Fin d → Vec r) (x : Vec d) (w : Vec r) :
-    mul c (x,w) (x,w) = (fun _ => false, squareMap c x) := by
-  apply Prod.ext
-  · funext s; simp [mul, plus]
-  · funext s; simp [mul, plus, squareMap]
 
 theorem diagonal {d r : Nat} (c : Fin d → Fin d → Vec r) (i : Fin d) :
     squareMap c (basis i) = c i i := by
@@ -3702,13 +3523,6 @@ theorem recover_coefficient {d r : Nat} {c c' : Fin d → Fin d → Vec r}
   have e := congrArg unpack (h (pack x))
   simpa only [square_eval, unpack_pack] using e
 
-theorem recover_from_group_squares {d r : Nat} {c c' : Fin d → Fin d → Vec r}
-    (h : ∀ x : BitVec d,
-      (form c).mul (x,0) (x,0) = (form c').mul (x,0) (x,0))
-    {i j : Fin d} (hij : i ≤ j) : c i j = c' i j := by
-  apply recover_coefficient _ hij
-  intro x
-  simpa only [BinaryForm.square] using congrArg Prod.snd (h x)
 
 end Erdos1160Certificate.TriangularForm
 
@@ -3756,11 +3570,6 @@ theorem basis_images_of_tag {d e : Nat} {f g : Vec d → Vec e}
   funext j
   simpa only [decode_cell] using congrArg (fun w => unpack w (cell i j)) h
 
-theorem additive_tag_injective {d e : Nat} {f g : Vec d → Vec e}
-    (hf : Additive f) (hg : Additive g) (h : tag f = tag g) : f = g :=
-  additive_eq_of_basis hf hg (basis_images_of_tag h)
-
-/-- The bit-vector version consumes the quotient-change function directly. -/
 def wordTag {d e : Nat} (f : BitVec d → BitVec e) : BitVec (d*e) :=
   tag (fun x => unpack (f (pack x)))
 
@@ -3771,15 +3580,6 @@ theorem word_basis_of_tag {d e : Nat} {f g : BitVec d → BitVec e}
     (g:=fun x => unpack (g (pack x))) h i
   simpa only [pack_unpack] using congrArg pack hi
 
-theorem word_tag_injective {d e : Nat} {f g : BitVec d → BitVec e}
-    (hf : ∀ x y, f (x ^^^ y) = f x ^^^ f y)
-    (hg : ∀ x y, g (x ^^^ y) = g x ^^^ g y) (h : wordTag f = wordTag g) : f = g := by
-  have eq := additive_tag_injective
-    (f:=fun x => unpack (f (pack x))) (g:=fun x => unpack (g (pack x)))
-    (fun x y => by simp [hf]) (fun x y => by simp [hg]) h
-  funext w
-  have out := congrArg pack (congrFun eq (unpack w))
-  simpa only [pack_unpack] using out
 
 end Erdos1160Certificate.BasisTag
 
@@ -3823,15 +3623,6 @@ theorem span_polarization (x y : BitVec d) :
     B.SquareSpan ((B.eval (x ^^^ y) (x ^^^ y) ^^^ B.eval x x) ^^^ B.eval y y) :=
   B.span_add (B.span_add (B.span_value _) (B.span_value _)) (B.span_value _)
 
-theorem product_iff_zero_first (hspan : ∀ w, B.SquareSpan w) (z : Carrier d r) :
-    B.SquareProduct z ↔ z.1=0 := by
-  constructor
-  · exact B.squareProduct_fst
-  · obtain ⟨x,w⟩ := z
-    intro h
-    change x=0 at h
-    subst x
-    exact (B.span_iff_product w).mp (hspan w)
 
 def prefixValue (w : BitVec r) : Nat → BitVec r
   | 0 => 0
@@ -3963,8 +3754,6 @@ def entry {r s : Nat} (w : BitVec (s*r)) (row : Fin r) :
   | .inl i => decide (row = i)
   | .inr j => w.getLsbD (j.val*r + row.val)
 
-theorem identity_block {r s : Nat} (w : BitVec (s*r)) (i j : Fin r) :
-    entry w i (.inl j) = decide (i = j) := rfl
 
 theorem recover_word {r s : Nat} {u v : BitVec (s*r)}
     (same : ∀ i j, entry u i j = entry v i j) : u = v := by
@@ -4253,10 +4042,6 @@ noncomputable def wordAut {n : ℕ} (f : BitVec n → BitVec n) (hb : Function.B
       (vectorWord n).symm (f (vectorWord n x)) + (vectorWord n).symm (f (vectorWord n y))
     rw [vectorWord_add, ha,vectorWord_symm_xor]
 
-theorem wordAut_recovers {n : ℕ} (f : BitVec n → BitVec n) (hb ha) (x : BitVec n) :
-    vectorWord n (wordAut f hb ha ((vectorWord n).symm x)) = f x := by
-  change vectorWord n ((vectorWord n).symm (f (vectorWord n ((vectorWord n).symm x)))) = _
-  simp
 
 theorem cardAddAut (n : ℕ) :
     Nat.card (V n ≃+ V n) = ∏ i : Fin n, (2^n - 2^i.val) := by
@@ -4438,36 +4223,7 @@ end Erdos1160Certificate.SharpBinary
 namespace Erdos1160Certificate.Upper
 open OfficialCount
 
-theorem rank_le_total (p a d : ℕ) :
-    (rankClasses p a d).ncard ≤ (classesOfOrder (p^a)).ncard := by
-  apply Set.ncard_le_ncard _ (finite_groups_of_order _)
-  rintro _ ⟨G,⟨h,_⟩,rfl⟩
-  exact ⟨G,h,rfl⟩
 
-theorem order729_of_short_order81 (h81 : (classesOfOrder 81).ncard ≤ 15) :
-    (classesOfOrder 729).ncard ≤ (classesOfOrder 1024).ncard := by
-  let C a d := (rankClasses 3 a d).ncard
-  have h (a d : ℕ) (hd : 0<d) (hda : d≤a) :
-      C (a+1) d ≤ C a d * ((3^(rankStepExponent d a)-1)/(3-1)) :=
-    projective_rank_step_explicit hd hda
-  have c42 : C 4 2 ≤ 15 := (rank_le_total 3 4 2).trans h81
-  have c43 : C 4 3 ≤ 15 := (rank_le_total 3 4 3).trans h81
-  have c52 := h 4 2 (by decide) (by decide)
-  have c62 := h 5 2 (by decide) (by decide)
-  have c53 := h 4 3 (by decide) (by decide)
-  have c63 := h 5 3 (by decide) (by decide)
-  have c54 : C 5 4 ≤ 2*3^6 := Cube.first_central_count (p:=3) (by decide) 3
-  have c64 := h 5 4 (by decide) (by decide)
-  have c65 : C 6 5 ≤ 2*3^10 := Cube.first_central_count (p:=3) (by decide) 4
-  have c61 : C 6 1 ≤ 1 := rank_one_count (p:=3) 6
-  have c66 : C 6 6 ≤ 1 := rank_full_count (p:=3) 6
-  have sum := all_classes_le_rank_sum (p:=3) (a:=6) (by decide)
-  change _ ≤ ∑ d ∈ Finset.Icc 1 6, C 6 d at sum
-  rw [show Finset.Icc 1 6 = ({1,2,3,4,5,6} : Finset ℕ) by decide] at sum
-  simp at sum
-  norm_num [rankStepExponent] at c52 c62 c53 c63 c54 c64 c65 sum
-  have lo := SharpBinary.lower1024
-  omega
 
 end Erdos1160Certificate.Upper
 
@@ -4475,39 +4231,8 @@ end Erdos1160Certificate.Upper
 namespace Erdos1160Certificate.Upper
 open OfficialCount
 
-theorem frattini_index_congr {G H : Type} [Group G] [Group H] (e : G ≃* H) :
-    Nat.card (G ⧸ frattini G) = Nat.card (H ⧸ frattini H) := by
-  have he : (frattini G).map e.toMonoidHom = frattini H := by
-    apply le_antisymm
-    · exact Subgroup.map_le_iff_le_comap.mpr (frattini_le_comap_frattini_of_surjective e.surjective)
-    · intro h hh
-      exact ⟨e.symm h,frattini_le_comap_frattini_of_surjective (φ:=e.symm.toMonoidHom) e.symm.surjective hh,e.apply_symm_apply h⟩
-  rw [← Subgroup.index_eq_card,← Subgroup.index_eq_card,← he]
-  exact ((frattini G).index_map_equiv e).symm
 
-theorem disjoint_ranks {p a d e : ℕ} (hp : p.Prime) (hne : d≠e) :
-    Disjoint (rankClasses p a d) (rankClasses p a e) := by
-  apply Set.disjoint_left.mpr
-  rintro _ ⟨G,⟨_,hg⟩,rfl⟩ ⟨H,⟨_,hh⟩,eq⟩
-  obtain ⟨iso⟩ := class_eq_iff.mp eq
-  exact hne ((Nat.pow_right_inj hp.one_lt).mp (hg.symm.trans ((frattini_index_congr iso).symm.trans hh)))
 
-theorem rank_sum_le_all {p a : ℕ} (hp : p.Prime) (D : Finset ℕ) :
-    ∑ d ∈ D, (rankClasses p a d).ncard ≤ (classesOfOrder (p^a)).ncard := by
-  classical
-  let U (d : D) := rankClasses p a d.val
-  have uni : (⋃ d : D, U d) ⊆ classesOfOrder (p^a) := by
-    intro x hx
-    obtain ⟨d,G,⟨hc,_⟩,rfl⟩ := Set.mem_iUnion.mp hx
-    exact ⟨G,hc,rfl⟩
-  have dis : ∀ i j : D, i≠j → Disjoint (U i) (U j) :=
-    fun _ _ h => disjoint_ranks hp (fun hv => h (Subtype.ext hv))
-  have he := Set.ncard_iUnion_of_finite (fun d : D => rankClasses_finite p a d.val) (fun _ _ h => dis _ _ h)
-  rw [finsum_eq_sum_of_fintype] at he
-  calc
-    _ = ∑ d : D, (U d).ncard := (Finset.sum_coe_sort D _).symm
-    _ = (⋃ d : D, U d).ncard := he.symm
-    _ ≤ _ := Set.ncard_le_ncard uni (finite_groups_of_order _)
 
 end Erdos1160Certificate.Upper
 
@@ -4515,27 +4240,6 @@ end Erdos1160Certificate.Upper
 namespace Erdos1160Certificate.Upper
 open OfficialCount
 
-theorem order243_from_presentations (h81 : (classesOfOrder 81).ncard ≤ 15)
-    (pres : ∀ G : FiniteGrp.{0}, Nat.card G=3^4 → Nat.card (G ⧸ frattini G)=3^3 →
-      HasPresentation G 3 7) :
-    (classesOfOrder 243).ncard ≤ (classesOfOrder 256).ncard := by
-  let C a d := (rankClasses 3 a d).ncard
-  have h : C 4 2 + C 4 3 ≤ 15 := by
-    have h0 := (rank_sum_le_all (a:=4) (by decide : Nat.Prime 3) ({2,3} : Finset ℕ)).trans h81
-    simpa [C] using h0
-  have r2 : C 5 2 ≤ C 4 2 * ((3^6-1)/(3-1)) := projective_rank_step (by decide)
-    (by decide) (Cube.rank_two_fourth_presentation (p:=3) (by decide))
-  have r3 : C 5 3 ≤ C 4 3 * ((3^7-1)/(3-1)) := projective_rank_step (by decide) (by decide) pres
-  have r4 : C 5 4 ≤ 2*3^6 := Cube.first_central_count (p:=3) (by decide) 3
-  have r1 : C 5 1 ≤ 1 := rank_one_count (p:=3) 5
-  have r5 : C 5 5 ≤ 1 := rank_full_count (p:=3) 5
-  have sum := all_classes_le_rank_sum (p:=3) (a:=5) (by decide)
-  change _ ≤ ∑ d ∈ Finset.Icc 1 5, C 5 d at sum
-  rw [show Finset.Icc 1 5 = ({1,2,3,4,5} : Finset ℕ) by decide] at sum
-  simp at sum
-  norm_num at r2 r3 r4 sum
-  have lo := SharpBinary.lower256
-  omega
 
 end Erdos1160Certificate.Upper
 
@@ -4977,8 +4681,6 @@ open scoped commutatorElement
 
 def rev {G : Type*} [Group G] (s : Bool) (x : G) := if s then x⁻¹ else x
 
-private theorem rev_comp {G : Type*} [Group G] (a b : Bool) (x : G) :
-    rev a (rev b x) = rev (a ^^ b) x := by cases a <;> cases b <;> simp [rev]
 
 theorem rev_comm {G : Type*} [Group G] (s t : Bool) (a b : G)
     (hc : ⁅a,b⁆ ∈ Subgroup.center G) :
@@ -5988,54 +5690,10 @@ open Subgroup
 
 variable {H : Type*} [Group H] [Finite H] {p q : ℕ} [Fact p.Prime] [Fact q.Prime]
 
-def pairTuple (P : Sylow p H) (Q : Sylow q H) : Bool → Subgroup H
-  | false => P
-  | true => Q
 
-/-- Independent conjugators for two complementary Sylows can be chosen equal. -/
-theorem pair_inner (P : Sylow p H) (Q : Sylow q H)
-    (hcomp : IsComplement' (P : Subgroup H) (Q : Subgroup H)) :
-    InnerTransitive (pairTuple P Q) := by
-  intro a
-  obtain ⟨g,hg⟩ := MulAction.exists_smul_eq H P (P.mapSurjective (f:=a.toMonoidHom) a.surjective)
-  obtain ⟨h,hh⟩ := MulAction.exists_smul_eq H Q (Q.mapSurjective (f:=a.toMonoidHom) a.surjective)
-  obtain ⟨⟨u,v⟩, huv⟩ := hcomp.2 (g⁻¹*h)
-  change (u:H)*(v:H)=g⁻¹*h at huv
-  have equ : g*(u:H) = h*((v:H)⁻¹) := by
-    calc
-      _ = g*((u:H)*(v:H))*(v:H)⁻¹ := by group
-      _ = _ := by rw [huv]; group
-  refine ⟨g*(u:H),?_⟩
-  intro i
-  cases i with
-  | false =>
-    have hu : (u:H) • P = P := Sylow.smul_eq_iff_mem_normalizer.mpr (Subgroup.le_normalizer u.property)
-    have he : (g*(u:H)) • P = P.mapSurjective (f:=a.toMonoidHom) a.surjective := by rw [mul_smul,hu,hg]
-    exact congrArg Sylow.toSubgroup he.symm
-  | true =>
-    have hv : ((v:H)⁻¹) • Q = Q := Sylow.smul_eq_iff_mem_normalizer.mpr
-      (Subgroup.le_normalizer (Q.inv_mem v.property))
-    have he : (g*(u:H)) • Q = Q.mapSurjective (f:=a.toMonoidHom) a.surjective := by rw [equ,mul_smul,hv,hh]
-    exact congrArg Sylow.toSubgroup he.symm
 
 omit [Finite H] [Fact p.Prime] [Fact q.Prime] in
-theorem pair_generates (P : Sylow p H) (Q : Sylow q H)
-    (hcomp : IsComplement' (P : Subgroup H) (Q : Subgroup H)) :
-    closure (⋃ i, (pairTuple P Q i : Set H)) = ⊤ := by
-  apply eq_top_iff.mpr
-  intro g _
-  obtain ⟨⟨u,v⟩,rfl⟩ := hcomp.2 g
-  exact mul_mem (subset_closure (Set.mem_iUnion.mpr ⟨false,u.property⟩))
-    (subset_closure (Set.mem_iUnion.mpr ⟨true,v.property⟩))
 
-theorem pair_outer_dvd (P : Sylow p H) (Q : Sylow q H)
-    (hc : Nat.card P * Nat.card Q = Nat.card H) (hcop : Nat.Coprime (Nat.card P) (Nat.card Q)) :
-    Nat.card (MulAut H ⧸ LiftAction.inner H) ∣ Nat.card (MulAut P) * Nat.card (MulAut Q) := by
-  have comp := isComplement'_of_coprime hc hcop
-  have h := outer_card_dvd (pairTuple P Q) (pair_generates P Q comp) (pair_inner P Q comp)
-  rw [Fintype.prod_bool] at h
-  rw [mul_comm]
-  exact h
 
 end Erdos1160Certificate.SylowRestrictions
 
@@ -6074,24 +5732,7 @@ end Erdos1160Certificate.Upper
 namespace Erdos1160Certificate.Upper
 open SylowRestrictions
 
-theorem two_prime_multiplicities {n p q a b : ℕ} (hp : p.Prime) (hq : q.Prime)
-    (hne : p ≠ q) (h : n=p^a*q^b) :
-    n.factorization p=a ∧ n.factorization q=b := by
-  subst n
-  rw [Nat.factorization_mul (pow_ne_zero _ hp.ne_zero) (pow_ne_zero _ hq.ne_zero)]
-  simp [hp.factorization_pow, hq.factorization_pow, hne, Ne.symm hne]
 
-theorem two_prime_outer_aut_dvd (H : Type*) [Group H] [Finite H] {p q : ℕ}
-    [hp : Fact p.Prime] [hq : Fact q.Prime] (hne : p≠q) (a b : ℕ)
-    (card : Nat.card H=p^a*q^b) (P : Sylow p H) (Q : Sylow q H) :
-    Nat.card (MulAut H ⧸ LiftAction.inner H) ∣ Nat.card (MulAut P)*Nat.card (MulAut Q) := by
-  have hval := two_prime_multiplicities hp.out hq.out hne card
-  have hcP : Nat.card P=p^a := P.card_eq_multiplicity.trans (congrArg _ hval.1)
-  have hcQ : Nat.card Q=q^b := Q.card_eq_multiplicity.trans (congrArg _ hval.2)
-  apply pair_outer_dvd P Q
-  · rw [hcP,hcQ,card]
-  · rw [hcP,hcQ]
-    exact ((Nat.coprime_primes hp.out hq.out).mpr hne).pow_left _ |>.pow_right _
 
 end Erdos1160Certificate.Upper
 
@@ -6112,21 +5753,6 @@ theorem outer_bound_of_tuple (S : (i : (Nat.card H).primeFactors) → Sylow i.va
   let _ : Fact i.val.Prime := ⟨Nat.prime_of_mem_primeFactors i.property⟩
   exact pgroup_aut_card_dvd_gl (S i) (S i).card_eq_multiplicity
 
-/-- The complete numerical bound in the two-prime case; no Hall tuple
-hypothesis appears in this theorem. -/
-theorem two_prime_outer_valuation {p q : ℕ} [hp : Fact p.Prime] [hq : Fact q.Prime]
-    (hne : p≠q) (a b : ℕ) (card : Nat.card H=p^a*q^b) (s : ℕ) :
-    (Nat.card (MulAut H ⧸ LiftAction.inner H)).factorization s ≤ localVal s p a + localVal s q b := by
-  let P : Sylow p H := default
-  let Q : Sylow q H := default
-  have hv := two_prime_multiplicities hp.out hq.out hne card
-  have hp' := pgroup_aut_card_dvd_gl P (P.card_eq_multiplicity.trans (congrArg _ hv.1))
-  have hq' := pgroup_aut_card_dvd_gl Q (Q.card_eq_multiplicity.trans (congrArg _ hv.2))
-  have h := (two_prime_outer_aut_dvd H hne a b card P Q).trans (Nat.mul_dvd_mul hp' hq')
-  have hpz : glOrder p a ≠ 0 := Nat.card_pos.ne'
-  have hqz : glOrder q b ≠ 0 := Nat.card_pos.ne'
-  have hle := (Nat.factorization_le_iff_dvd Nat.card_pos.ne' (mul_ne_zero hpz hqz)).2 h s
-  simpa only [Nat.factorization_mul hpz hqz, Finsupp.add_apply, gl_localVal] using hle
 
 end Erdos1160Certificate.Upper
 
@@ -6419,13 +6045,6 @@ theorem kernel_le_hall (hN : p.Coprime (Nat.card N)) {H : Subgroup G} (hH : Hall
   have one := Nat.eq_one_of_dvd_coprimes (hN.pow_left e) d₁ d₂
   exact le_sup_right.trans (Subgroup.relIndex_eq_one.mp one)
 
-theorem hall_map (hN : p.Coprime (Nat.card N)) {H : Subgroup G} (hH : HallAt p H) :
-    HallAt p (H.map (QuotientGroup.mk' N)) := by
-  refine ⟨hH.1.coprime_dvd_right (H.card_map_dvd _), ?_⟩
-  obtain ⟨e,he⟩ := hH.2
-  refine ⟨e, ?_⟩
-  rw [Subgroup.index_map_eq _ (QuotientGroup.mk'_surjective N), he]
-  simpa using kernel_le_hall N hN hH
 
 omit [Finite G] in
 theorem hall_comap (hN : p.Coprime (Nat.card N)) {L : Subgroup (G ⧸ N)}
@@ -7077,24 +6696,12 @@ end Erdos1160Certificate.Upper
 namespace Erdos1160Certificate.Upper
 open OfficialCount
 
-def smallCatalogue : Prop :=
-  ∀ n m : ℕ, 4 ≤ m → m ≤ 10 → Odd n → ¬ n.Prime →
-    2^(m-1)<n → n<2^m →
-      (solvableClasses n).ncard ≤ ([2,5,4,15,67,16,504] : List ℕ)[m-4]?.getD 0
 
 theorem solvable_le_all (n : ℕ) : (solvableClasses n).ncard ≤ (classesOfOrder n).ncard := by
   apply Set.ncard_le_ncard _ (finite_groups_of_order n)
   rintro _ ⟨G, ⟨h,_⟩, rfl⟩
   exact ⟨G,h,rfl⟩
 
-/-- On powers of 3 the verified presentation estimate applies to the same
-solvable isomorphism-class set as the general formula. -/
-theorem prime_three_two_bounds (a : ℕ) (ha : 2≤a) :
-    (solvableClasses (3^a)).ncard ≤ min (factorOrderings (3^a)*factorWeights (3^a))
-        (2+∑ d ∈ Finset.Ico 2 a, 3^(a*d*(a-d)/2)) := by
-  exact le_min (explicit_product_bound _ (by positivity))
-    ((solvable_le_all _).trans
-      (fixed_rank_prime_power_upper (p:=3) ha))
 
 end Erdos1160Certificate.Upper
 
@@ -7109,18 +6716,7 @@ theorem square_order_two (p : ℕ) [Fact p.Prime] : (solvableClasses (p^2)).ncar
   simpa using fixed_rank_prime_power_upper (p:=p) (a:=2) (by decide)
 
 set_option maxRecDepth 8192 in
-theorem order_fifteen : (solvableClasses 15).ncard ≤ 2 :=
-  (explicit_product_bound 15 (by decide)).trans (by decide +kernel)
 
-theorem small_order_four (n : ℕ) (hodd : Odd n) (hnp : ¬ n.Prime)
-    (hlo : 2^(4-1) < n) (hhi : n < 2^4) : (solvableClasses n).ncard ≤ 2 := by
-  have h11 : n ≠ 11 := fun e => hnp (e ▸ (by decide : Nat.Prime 11))
-  have h13 : n ≠ 13 := fun e => hnp (e ▸ (by decide : Nat.Prime 13))
-  obtain ⟨t,ht⟩ := hodd
-  have hn : n=9 ∨ n=15 := by norm_num at hlo hhi; omega
-  rcases hn with rfl|rfl
-  · exact square_order_two 3
-  · exact order_fifteen
 
 end Erdos1160Certificate.Upper
 
@@ -7414,14 +7010,6 @@ theorem transferResidual_eq {m : ℕ} (hm : 4≤ m) (ht : m≤10) :
     transferResidual m = remainingOrders m := by
   interval_cases m <;> decide +kernel
 
-theorem small_catalogue_of_remaining
-    (check : ∀ m n, n ∈ remainingOrders m → (solvableClasses n).ncard ≤ smallCatalogBound m)
-    {n m : ℕ} (hm : 4≤ m) (ht : m≤10) (ho : Odd n) (hn : ¬n.Prime)
-    (lo : 2^(m-1)<n) (hi : n<2^m) : (solvableClasses n).ncard ≤ smallCatalogBound m := by
-  by_cases h : n ∈ remainingOrders m
-  · exact check m n h
-  · apply catalogue_outside_transfer hm ht ho hn lo hi
-    rwa [transferResidual_eq hm ht]
 end Erdos1160Certificate.Upper
 
 -- Source module LinearLower
@@ -7908,22 +7496,6 @@ def productTest (m i : ℕ) : Bool :=
   let n := 2^(m-1)+2*i+1
   decide (n=3^(n.factorization 3) ∨ factorOrderings n * factorWeights n ≤ binaryLower m)
 
-theorem window_of_check {m : ℕ} (hm : 2≤ m)
-    (hcheck : (List.range (2^(m-2))).all (productTest m)=true)
-    (n : ℕ) (ho : Odd n) (lo : 2^(m-1)<n) (hi : n<2^m) (hm4 : 4≤ m)
-    (hnp : n ≠ 3^(n.factorization 3)) : (solvableClasses n).ncard ≤
-      (OfficialCount.classesOfOrder (2^m)).ncard := by
-  let B : ℕ := 2^(m-2)
-  have h1 : 2^(m-1)=2*B := by change _=2*2^(m-2); rw [←pow_succ']; congr 1; omega
-  have h2 : 2^m=4*B := by
-    change _=4*2^(m-2)
-    rw [show (4:ℕ)=2^2 by decide,←pow_add]; congr 1; omega
-  obtain ⟨s,hs⟩ := ho
-  let i := s-B
-  have hv : i<B ∧ 2^(m-1)+2*i+1 = n := by dsimp only [i]; omega
-  have h := List.all_eq_true.mp hcheck i (List.mem_range.mpr hv.1)
-  simp only [productTest,hv.2,decide_eq_true_eq] at h
-  exact ((explicit_product_bound n (Nat.zero_lt_of_lt lo).ne').trans (h.resolve_left hnp)).trans (complete_lower m hm4)
 
 
 end Erdos1160Certificate.Upper
@@ -8042,21 +7614,8 @@ theorem fastTest_spec {bound n : ℕ} (hn : n≠0) (limit : n≤65536)
   exact h.2
 
 
-/-- Executable window cost with a verified fallback. Only the fast branch is needed
-by the dyadic certificates; the fallback keeps the pointwise equation unconditional. -/
-def fastUpper (n : ℕ) : ℕ :=
-  let L := trial 280 n 2
-  if n≠0 ∧ n≤65536 ∧ valid L n=true then fastProduct L else factorOrderings n * factorWeights n
 
-theorem fastUpper_eq (n : ℕ) : fastUpper n = factorOrderings n * factorWeights n := by
-  unfold fastUpper
-  dsimp only
-  split_ifs with h
-  · exact fastProduct_eq h.2.2 h.1 h.2.1
-  · rfl
 
-theorem fastThreeVal (n : ℕ) (hn : n≠0) (h : n≤65536) : val 16 3 n = n.factorization 3 :=
-  val_eq 16 (by decide) hn (h.trans_lt (by decide))
 
 end Erdos1160Certificate.Upper.FastFactor
 
@@ -8139,13 +7698,6 @@ theorem scaledBudget_le (m : ℕ) (hm : 62≤ m) (ht : m<300) :
   rw [hr,Nat.mul_sub,Nat.sub_sub,← sq,Nat.add_comm (r^2) (d^2)] at he
   exact hb.trans (Nat.mul_le_mul_left _ he)
 
-theorem large_from_nat {m x : ℕ} (hm : 62≤ m) (ht : m<300)
-    (h : x^budgetScale ≤ 2^scaledBudget m) : x ≤ (classesOfOrder (2^m)).ncard := by
-  apply le_trans _ (square_sup_lower m)
-  apply (Nat.pow_le_pow_iff_left (by decide : budgetScale≠0)).mp
-  change _ ≤ (2^(squareExponent m))^budgetScale
-  rw [← pow_mul,Nat.mul_comm (squareExponent m)]
-  exact h.trans (Nat.pow_le_pow_right (by decide) (scaledBudget_le m hm ht))
 
 theorem realBudget_le (m : ℕ) (hm : 62≤ m) (ht : m<300) :
     realBudget m ≤ (squareExponent m : ℝ) := by
@@ -8508,33 +8060,6 @@ end Erdos1160Certificate.Upper
 namespace Erdos1160Certificate.Upper
 open OfficialCount
 
-theorem singleton_prime_middle {m n : ℕ} (hm : 11≤ m) (ht : m≤61) (ho : Odd n) (hnp : ¬ n.Prime)
-    (lo : 2^(m-1)<n) (hi : n<2^m) (hc : n.primeFactors.card=1) :
-    (solvableClasses n).ncard ≤ (classesOfOrder (2^m)).ncard := by
-  obtain ⟨p,hp⟩ := Finset.card_eq_one.mp hc
-  have hmemp : p∈n.primeFactors := hp ▸ Finset.mem_singleton_self p
-  have pp := Nat.prime_of_mem_primeFactors hmemp
-  have hN : n≠0 := (Nat.zero_lt_of_lt lo).ne'
-  have hpow : n=p^(n.factorization p) := by
-    have H := Nat.prod_primeFactors_pow_factorization hN
-    simpa only [hp,Finset.prod_singleton] using H
-  have hval : 2≤n.factorization p := by
-    have hv := pp.factorization_pos_of_dvd hN (Nat.mem_primeFactors.mp hmemp).2.1
-    by_contra! hh
-    have one : n.factorization p=1 := by omega
-    rw [one,pow_one] at hpow
-    exact hnp (hpow ▸ pp)
-  have p3 : 3≤p := by
-    have hp2 := pp.two_le
-    have neq : p≠2 := by rintro rfl; exact ho.not_two_dvd_nat ((Nat.mem_primeFactors.mp hmemp).2.1)
-    omega
-  let : Fact p.Prime := ⟨pp⟩
-  have hall := pure_power_middle hm ht p3 hval (hpow ▸ lo) (hpow ▸ hi)
-  apply le_trans (b := (classesOfOrder n).ncard)
-  · apply Set.ncard_le_ncard _ (finite_groups_of_order n)
-    rintro _ ⟨G,⟨card,_⟩,rfl⟩
-    exact ⟨G,card,rfl⟩
-  · simpa only [←hpow] using hall
 
 end Erdos1160Certificate.Upper
 
@@ -8897,27 +8422,7 @@ theorem mixed_tail_pair (n p q : ℕ) (hp : p.Prime) (hq : q.Prime) (h5 : 5≤p)
   · norm_num at hp' ⊢; linarith
   · norm_num at hq' ⊢; linarith
 
-theorem three_seven_pair (n q : ℕ) (hq : q.Prime) (h7 : 7≤q) :
-    directedCost n 3 q + directedCost n q 3 ≤ (13/10:ℝ)*primeMass n 3*primeMass n q := by
-  have h3 := log_lower 3 19 12 (by decide)
-  have hq' := log_lower q 14 5 ((by decide : 2^14 ≤ 7^5).trans (Nat.pow_le_pow_left h7 _))
-  apply pair_from_bounds n 3 q 2 6 (by decide) hq (by decide) (by omega) (by decide)
-      (by omega) (14/19) (15/28) _ (by norm_num) _ _ (by decide) (by decide)
-  · norm_num at h3 ⊢; linarith
-  · norm_num at hq' ⊢; linarith
 
-theorem seven_tail_pair (n p q : ℕ) (hp : p.Prime) (hq : q.Prime) (h7 : 7≤p) (hlt : p<q) :
-    directedCost n p q + directedCost n q p ≤ (3/4:ℝ)*primeMass n p*primeMass n q := by
-  have h11 : 11≤q := by
-    by_contra! neg
-    have hq8 : q=8 ∨ q=9 ∨ q=10 := by omega
-    rcases hq8 with rfl|rfl|rfl <;> exact (by decide : ¬Nat.Prime _) hq
-  have hp' := log_lower p 14 5 ((by decide : 2^14 ≤ 7^5).trans (Nat.pow_le_pow_left h7 _))
-  have hq' := log_lower q 24 7 ((by decide : 2^24 ≤ 11^7).trans (Nat.pow_le_pow_left h11 _))
-  apply pair_from_bounds n p q 6 10 hp hq (by omega) hlt (by omega) (by omega)
-    (11/28) (49/144) _ (by norm_num) _ _ (by decide) (by decide)
-  · norm_num at hp' ⊢; linarith
-  · norm_num at hq' ⊢; linarith
 
 end Erdos1160Certificate.Upper
 
@@ -9060,16 +8565,6 @@ theorem estimate_for_order {n m : ℕ} (hm : n≤2^m) (pos : 0<n) (odd : Odd n)
   obtain ⟨cap,hy⟩ := cap_from_order hm (mixed_cofactor pos odd mix)
   exact estimate_within_budget lo hi cap hy
 
-/-- Can also apply at smaller exponents when the single profile checks. -/
-theorem estimate_for_tested_order {n m : ℕ} (hm : n≤2^m) (pos : 0<n) (odd : Odd n)
-    (mix : n ≠ 3^(n.factorization 3)) (pass : tested m (n.factorization 3) = true) :
-    estimate m (n.factorization 3) ≤ (exponent m : ℝ) := by
-  obtain ⟨cap,hy⟩ := cap_from_order hm (mixed_cofactor pos odd mix)
-  apply (estimate_le_numerator hy).trans
-  apply (div_le_iff₀ (by norm_num : (0:ℝ)<443556000)).mpr
-  have h := (of_decide_eq_true pass) cap
-  rw [mul_comm] at h
-  exact_mod_cast h
 
 end Erdos1160Certificate.MixedProfiles
 
@@ -9316,10 +8811,6 @@ theorem envelope_to_classes {m n : ℕ} (hn : 0<n)
   have hle := (Real.logb_le_logb (by norm_num : (1:ℝ)<2) (by exact_mod_cast hx) (by positivity)).mp hreal
   exact (explicit_product_bound n hn.ne').trans ((show x ≤ 2^(squareExponent m) by exact_mod_cast hle).trans (square_sup_lower m))
 
-theorem mixed_test_to_classes {n m : ℕ} (hn : 0<n) (ho : Odd n) (hi : n≤2^m)
-    (hMix : n≠3^(n.factorization 3)) (test : MixedProfiles.tested m (n.factorization 3) = true) :
-    (solvableClasses n).ncard ≤ (classesOfOrder (2^m)).ncard :=
-  envelope_to_classes hn ((mixed_log_estimate ho hn hi).trans (MixedProfiles.estimate_for_tested_order hi hn ho hMix test))
 
 theorem middle_from_24 {m n : ℕ} (hm : 24≤ m) (ht : m≤61) (ho : Odd n) (hnp : ¬ n.Prime)
     (lo : 2^(m-1)<n) (hi : n<2^m) :
