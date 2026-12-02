@@ -1253,11 +1253,15 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
       echo "$(date -u +%H:%M:%S) queue: dropped a malformed row: $(printf '%s' "$ROW" | tr '\t' ' ' | cut -c1-160)" >> "$ROOT/merger_out.txt"
       i=$(( i - 1 )); continue   # this slot takes the next row in the same pass
     fi
-    if (( PICKED_SETTLED )); then
+    if (( PICKED_SETTLED )) || {
+      [[ $MODE == batch && $ATT == 3 && ( $CONC == success || $CONC == failure ) ]] &&
+        canonical_batch_identity "$ID" "$SHA" "$URL" "$TITLE" &&
+        [[ -f "$ROOT/done/pr.${TITLE#batch #}.$SHA" ]]
+    }; then
       # An independent worker has delivered this exact PR and head. The old
       # run can retire even when its artifact is unavailable on a cold runner.
       touch "done/$ID.$ATT" || { QI=$((QI - 1)); break; }
-      continue
+      i=$(( i - 1 )); continue
     fi
     if ! can_admit_review_slot "$i"; then QI=$(( QI - 1 )); break; fi
     if ! reserve_merger_turn "$ROW" "$ID.$ATT"; then

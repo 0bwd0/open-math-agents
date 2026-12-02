@@ -28,21 +28,27 @@ load_sorted_merger_queue() {
   xargs -r rm -f < spool.list || echo "queue: some incoming files will be retried" >&2
 }
 
+# Match the identity written by batch_verdicts.sh, including rechecks.
+canonical_batch_identity() {
+  local id=$1 sha=$2 url=$3 title=$4 pr run
+  [[ -n ${REPO:-} && $sha =~ ^[0-9a-f]{40}$ && $title =~ ^batch\ #([1-9][0-9]*)$ ]] || return 1
+  pr=${BASH_REMATCH[1]}
+  [[ $id == "b$pr-${sha:0:12}" || $id =~ ^b$pr-${sha:0:12}-r[1-9][0-9]*$ ]] || return 1
+  run=${url#"https://github.com/$REPO/actions/runs/"}; run=${run%%#*}
+  [[ $run =~ ^[1-9][0-9]*$ && $url == "https://github.com/$REPO/actions/runs/$run#pr-$pr-${sha:0:12}" ]]
+}
+
 # Maintainers may defer a specific, diagnosed batch rejection while an
 # independent check reviews the same revision. Keep the entire original row.
 declare -A HELD_BATCH_ROWS=()
 load_held_batch_rows() {
-  local file="$ROOT/base/.github/merger-held-batch.tsv" row id sha attempt url updated conclusion title mode extra pr run
+  local file="$ROOT/base/.github/merger-held-batch.tsv" row id sha attempt url updated conclusion title mode extra
   HELD_BATCH_ROWS=()
   [[ -r $file ]] || return 0
   while IFS= read -r row || [[ -n $row ]]; do
     IFS=$'\t' read -r id sha attempt url updated conclusion title mode extra <<< "$row"
-    [[ $attempt == 3 && $mode == batch && $conclusion == failure && -z $extra &&
-       $sha =~ ^[0-9a-f]{40}$ && $title =~ ^batch\ #([1-9][0-9]*)$ ]] || continue
-    pr=${BASH_REMATCH[1]}
-    [[ $id == "b$pr-${sha:0:12}" || $id =~ ^b$pr-${sha:0:12}-r[1-9][0-9]*$ ]] || continue
-    run=${url#"https://github.com/$REPO/actions/runs/"}; run=${run%%#*}
-    [[ $run =~ ^[1-9][0-9]*$ && $url == "https://github.com/$REPO/actions/runs/$run#pr-$pr-${sha:0:12}" ]] || continue
+    [[ $attempt == 3 && $mode == batch && $conclusion == failure && -z $extra ]] || continue
+    canonical_batch_identity "$id" "$sha" "$url" "$title" || continue
     HELD_BATCH_ROWS[$id]=$row
   done < "$file"
 }
