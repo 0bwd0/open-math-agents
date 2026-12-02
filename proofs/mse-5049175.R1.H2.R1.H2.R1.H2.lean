@@ -19,7 +19,7 @@ Its complex roots have nonzero imaginary part of absolute value at least 1/8.
 The explicit Fourier remainder excludes every partner of degree at least 90.
 Kernel-checked finite differences at integers handle the smaller degrees.
 For exponent eight the coefficient cutoff of its residual sextic is 256.
-The cases below 256 use the same finite-difference argument.
+The cases below 256 use the same finite-difference argument. The ninth and tenth sums share one exceptional quadratic factor. Finite differences and explicit tail bounds exclude that factor and their remaining quartic and sextic factors from all later indices.
 
 A fixed first polynomial has finitely many roots. Root multiplicities at zero,
 minus one and minus one half then recover the stated gcd bound over the rationals.
@@ -3429,6 +3429,1024 @@ theorem no_common_root_after_refined (n m : ℕ) (hn : 0<n) (fn : f n ≠ 0) (hm
 
 end FaulhaberDegreeBound
 
+open OMA.S_mse_5049175 Polynomial
+open FaulhaberFiniteCertificate FaulhaberExplicitRadius FaulhaberExplicitCriterion
+
+namespace FaulhaberGoldenFactor
+
+/-- The only nonstandard irreducible factor shared by the ninth and tenth power sums. -/
+noncomputable def Q {R : Type*} [Ring R] : R[X] := X^2 + X - 1
+
+private theorem degree_int : (Q : ℤ[X]).natDegree = 2 := by unfold Q; compute_degree!
+
+theorem irreducible : Irreducible (Q : ℚ[X]) := by
+  apply irreducible_of_degree_le_three_of_not_isRoot
+  · have h : (Q : ℚ[X]).natDegree = 2 := by unfold Q; compute_degree!
+    simp [h]
+  · intro x hx
+    have h : x^2 + x - 1 = 0 := by simpa [Polynomial.IsRoot, Q] using hx
+    have hs : ¬ IsSquare (5 : ℚ) := by norm_num
+    exact hs ⟨2*x+1, by nlinarith⟩
+
+private def value (k : ℕ) : ℚ := (k:ℚ)^2 + k - 1
+
+private theorem value_ne_zero (k : ℕ) : value k ≠ 0 := by
+  cases k with
+  | zero => norm_num [value]
+  | succ k =>
+    dsimp [value]
+    push_cast
+    nlinarith [sq_nonneg (k:ℚ), Nat.cast_nonneg (α := ℚ) k]
+
+private theorem index_bound : indexCutoff (Q : ℤ[X]) = 148 := by
+  have lead : (Q : ℤ[X]).leadingCoeff.natAbs = 1 := by
+    rw [← coeff_natDegree, degree_int]
+    norm_num [Q, coeff_add, coeff_sub, coeff_X_pow, coeff_X, coeff_one]
+  have sup : (Finset.range (Q : ℤ[X]).natDegree).sup (fun i => ((Q : ℤ[X]).coeff i).natAbs) = 1 := by
+    rw [degree_int]
+    apply le_antisymm
+    · apply Finset.sup_le
+      intro i hi
+      rw [Finset.mem_range] at hi
+      interval_cases i <;> norm_num [Q, coeff_add, coeff_sub, coeff_X_pow, coeff_X, coeff_one]
+    · have hc : ((Q : ℤ[X]).coeff 0).natAbs = 1 := by
+        norm_num [Q, coeff_add, coeff_sub, coeff_X_pow, coeff_X, coeff_one]
+      rw [← hc]
+      exact Finset.le_sup (f := fun i => ((Q : ℤ[X]).coeff i).natAbs) (by decide)
+  have rad : radius (Q : ℤ[X]) = 3 := by rw [radius, sup, lead]; decide +kernel
+  rw [indexCutoff, separationDenominator, rad, degree_int, lead]
+  decide +kernel
+
+private theorem int_root {z : ℂ} : (Q : ℚ[X]).aeval z = 0 ↔
+    ((Q : ℤ[X]).map (algebraMap ℤ ℂ)).eval z = 0 := by
+  simp [Q]
+
+private theorem half_nonzero (a : ℤ) : ((Q : ℤ[X]).map (algebraMap ℤ ℂ)).eval ((a : ℂ)/2) ≠ 0 := by
+  intro h
+  let z : ℂ := (a : ℂ) / 2
+  have hq : (Q : ℚ[X]).aeval z = 0 := int_root.mpr h
+  have hlin : (X - C ((a : ℚ) / 2)).aeval z = 0 := by simp [z]
+  have hd := (irreducible.dvd_iff_aeval_eq_zero hq).mp hlin
+  have hdeg := natDegree_le_of_dvd hd (X_sub_C_ne_zero ((a:ℚ)/2))
+  have hdegQ : (Q : ℚ[X]).natDegree = 2 := by unfold Q; compute_degree!
+  rw [hdegQ, natDegree_X_sub_C] at hdeg
+  omega
+
+set_option maxHeartbeats 1800000 in
+private theorem check_11_26 (m : ℕ) (lo : 11 ≤ m) (hi : m ≤ 26) : witness value m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_27_42 (m : ℕ) (lo : 27 ≤ m) (hi : m ≤ 42) : witness value m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_43_58 (m : ℕ) (lo : 43 ≤ m) (hi : m ≤ 58) : witness value m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_59_74 (m : ℕ) (lo : 59 ≤ m) (hi : m ≤ 74) : witness value m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_75_90 (m : ℕ) (lo : 75 ≤ m) (hi : m ≤ 90) : witness value m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_91_106 (m : ℕ) (lo : 91 ≤ m) (hi : m ≤ 106) : witness value m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_107_122 (m : ℕ) (lo : 107 ≤ m) (hi : m ≤ 122) : witness value m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_123_138 (m : ℕ) (lo : 123 ≤ m) (hi : m ≤ 138) : witness value m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 1800000 in
+private theorem check_139_146 (m : ℕ) (lo : 139 ≤ m) (hi : m ≤ 146) : witness value m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+private theorem finiteWitness (m : ℕ) (lo : 10 < m) (hi : m ≤ 146) : witness value m ≠ 0 := by
+  by_cases h : m ≤ 26
+  · exact check_11_26 m (by omega) h
+  by_cases h : m ≤ 42
+  · exact check_27_42 m (by omega) h
+  by_cases h : m ≤ 58
+  · exact check_43_58 m (by omega) h
+  by_cases h : m ≤ 74
+  · exact check_59_74 m (by omega) h
+  by_cases h : m ≤ 90
+  · exact check_75_90 m (by omega) h
+  by_cases h : m ≤ 106
+  · exact check_91_106 m (by omega) h
+  by_cases h : m ≤ 122
+  · exact check_107_122 m (by omega) h
+  by_cases h : m ≤ 138
+  · exact check_123_138 m (by omega) h
+  exact check_139_146 m (by omega) hi
+
+/-- Beyond exponent ten, the quadratic factor shared by the ninth and tenth sums never recurs. -/
+theorem excludes_later (err : BernoulliRootError) {m : ℕ} (hm : 10 < m) {z : ℂ}
+    (hz : (Q : ℚ[X]).aeval z = 0) : ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  by_cases hs : m ≤ 146
+  · have nd := not_dvd_of_witness (Q : ℚ[X]) value (fun k => by simp [Q,value]) value_ne_zero (finiteWitness m hm hs)
+    intro hf
+    apply nd ((irreducible.dvd_iff_aeval_eq_zero hz).mp _)
+    rwa [Polynomial.aeval_def, ← Polynomial.eval_map]
+  · have hn : (Q : ℤ[X]) ≠ 0 := by intro he; have hd := degree_int; rw [he, natDegree_zero] at hd; omega
+    exact power_sum_ne err hn half_nonzero (int_root.mp hz) (by rw [index_bound]; omega)
+
+end FaulhaberGoldenFactor
+
+open Polynomial OMA.S_mse_5049175
+
+namespace FaulhaberNineQuartic
+
+/-- The factor `2 (X²+X)² - 3 (X²+X) + 3` of the ninth Faulhaber polynomial. -/
+noncomputable def Q9 {R : Type*} [Ring R] : R[X] :=
+  2 * X^4 + 4 * X^3 - X^2 - 3 * X + 3
+
+private local instance : Fact (Nat.Prime 7) := ⟨by decide⟩
+
+private noncomputable def qmod7 : (ZMod 7)[X] :=
+  X ^ 4 + C 2 * X ^ 3 + C 3 * X ^ 2 + C 2 * X + C 5
+
+private theorem qmod7_no_linear :
+    ∀ a : ZMod 7, a ^ 4 + 2 * a ^ 3 + 3 * a ^ 2 + 2 * a + 5 ≠ 0 := by decide +kernel
+
+private theorem qmod7_no_quadratic :
+    ∀ a b c d : ZMod 7, ¬ (a + c = 2 ∧ b + a*c + d = 3 ∧ a*d + b*c = 2 ∧ b*d = 5) := by
+  decide +kernel
+
+private theorem qmod7_irreducible : Irreducible qmod7 := by
+  have hmon : qmod7.Monic := by unfold qmod7; monicity!
+  have hdeg : qmod7.natDegree = 4 := by unfold qmod7; compute_degree!
+  have hne : qmod7 ≠ 1 := by intro h; rw [h, natDegree_one] at hdeg; omega
+  rw [hmon.irreducible_iff_lt_natDegree_lt hne]
+  intro p hp hpd hdiv
+  rw [hdeg, Finset.mem_Ioc] at hpd
+  obtain ⟨r, hr⟩ := hdiv
+  have hrm : r.Monic := hp.of_mul_monic_left (hr ▸ hmon)
+  have hrd : 4 = p.natDegree + r.natDegree := by
+    rw [← hdeg, hr, natDegree_mul hp.ne_zero hrm.ne_zero]
+  have hd : p.natDegree = 1 ∨ p.natDegree = 2 := by omega
+  rcases hd with hd | hd
+  · obtain ⟨a, ha⟩ := isMonicOfDegree_one_iff.mp ⟨hd, hp⟩
+    have he := congrArg (Polynomial.eval (-a)) hr
+    rw [ha] at he
+    apply qmod7_no_linear (-a)
+    simpa [qmod7] using he
+  · have hrd2 : r.natDegree = 2 := by omega
+    obtain ⟨a, b, hpa⟩ := isMonicOfDegree_two_iff.mp ⟨hd, hp⟩
+    obtain ⟨c, d, hrc⟩ := isMonicOfDegree_two_iff.mp ⟨hrd2, hrm⟩
+    have hpoly : qmod7 = X ^ 4 + C (a + c) * X ^ 3 + C (b + a*c + d) * X ^ 2 +
+        C (a*d + b*c) * X + C (b*d) := by
+      rw [hr, hpa, hrc]
+      simp only [map_add, map_mul]
+      ring
+    apply qmod7_no_quadratic a b c d
+    have h3 := congrArg (fun s : (ZMod 7)[X] => s.coeff 3) hpoly
+    have h2 := congrArg (fun s : (ZMod 7)[X] => s.coeff 2) hpoly
+    have h1 := congrArg (fun s : (ZMod 7)[X] => s.coeff 1) hpoly
+    have h0 := congrArg (fun s : (ZMod 7)[X] => s.coeff 0) hpoly
+    simp only [qmod7, coeff_add, coeff_C_mul, coeff_X_pow, coeff_X, coeff_C] at h3 h2 h1 h0
+    norm_num at h3 h2 h1 h0
+    exact ⟨h3.symm, h2.symm, h1.symm, h0.symm⟩
+
+private theorem q9_int_primitive : (Q9 : ℤ[X]).IsPrimitive := by
+  rw [isPrimitive_iff_isUnit_of_C_dvd]
+  intro r hr
+  have hc := (C_dvd_iff_dvd_coeff r (Q9 : ℤ[X])).mp hr 2
+  have hcoeff : (Q9 : ℤ[X]).coeff 2 = -1 := by
+    norm_num [Q9, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+  rw [hcoeff] at hc
+  exact isUnit_of_dvd_unit hc isUnit_neg_one
+
+private theorem q9_int_irreducible : Irreducible (Q9 : ℤ[X]) := by
+  let φ : ℤ →+* ZMod 7 := Int.castRingHom _
+  have hm : (Q9 : ℤ[X]).map φ = qmod7 * C 2 := by
+    have h7 : (7 : (ZMod 7)[X]) = 0 := by
+      rw [← C_ofNat 7, show (7 : ZMod 7) = 0 by decide, map_zero]
+    simp [Q9, qmod7, φ, C_ofNat]
+    linear_combination -h7 * (X^2 + X + 1)
+  have hirr : Irreducible ((Q9 : ℤ[X]).map φ) := by
+    rw [hm, irreducible_mul_isUnit (isUnit_C.mpr (isUnit_iff_ne_zero.mpr (by decide)))]
+    exact qmod7_irreducible
+  have hlc : (Q9 : ℤ[X]).leadingCoeff = 2 := by
+    have hn : (Q9 : ℤ[X]).natDegree = 4 := by unfold Q9; compute_degree!
+    rw [← coeff_natDegree, hn]
+    norm_num [Q9, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+  have hlead : φ ((Q9 : ℤ[X]).leadingCoeff) ≠ 0 := by rw [hlc]; decide
+  refine ⟨hirr.not_isUnit ∘ IsUnit.map (mapRingHom φ), fun a b hab => ?_⟩
+  have hmul : (Q9 : ℤ[X]).map φ = a.map φ * b.map φ := by rw [hab, Polynomial.map_mul]
+  have hcoeff : φ a.leadingCoeff * φ b.leadingCoeff ≠ 0 := by
+    rwa [← map_mul, ← leadingCoeff_mul, ← hab]
+  have unit_of_map (p : ℤ[X]) (hd : p ∣ (Q9 : ℤ[X]))
+      (hl : φ p.leadingCoeff ≠ 0) (hu : IsUnit (p.map φ)) : IsUnit p := by
+    have hdeg := natDegree_eq_zero_of_isUnit hu
+    rw [natDegree_map_eq_iff.mpr (Or.inl hl)] at hdeg
+    rw [eq_C_of_natDegree_eq_zero hdeg] at hd ⊢
+    exact isUnit_C.mpr (isPrimitive_iff_isUnit_of_C_dvd.mp q9_int_primitive _ hd)
+  obtain ha | hb := hirr.isUnit_or_isUnit hmul
+  · exact Or.inl (unit_of_map a ⟨b, hab⟩ (left_ne_zero_of_mul hcoeff) ha)
+  · exact Or.inr (unit_of_map b ⟨a, hab.trans (mul_comm a b)⟩ (right_ne_zero_of_mul hcoeff) hb)
+
+theorem q9_irreducible : Irreducible (Q9 : ℚ[X]) := by
+  have h := (IsPrimitive.Int.irreducible_iff_irreducible_map_cast q9_int_primitive).mp q9_int_irreducible
+  simpa [Q9] using h
+
+
+theorem q9_half_nonzero (a : ℤ) :
+    ((Q9 : ℤ[X]).map (algebraMap ℤ ℂ)).eval ((a : ℂ) / 2) ≠ 0 := by
+  intro h
+  let z : ℂ := (a : ℂ) / 2
+  have hQ : (Q9 : ℚ[X]).aeval z = 0 := by
+    simp only [Q9, Polynomial.eval_map, Polynomial.eval₂_add, Polynomial.eval₂_mul,
+      Polynomial.eval₂_sub, Polynomial.eval₂_pow, Polynomial.eval₂_X, Polynomial.eval₂_ofNat,
+      map_add, map_sub, map_mul, map_pow, map_ofNat, Polynomial.aeval_X] at h ⊢
+    exact h
+  have hlin : (X - C ((a : ℚ) / 2)).aeval z = 0 := by
+    simp [z]
+  have hd := (q9_irreducible.dvd_iff_aeval_eq_zero hQ).mp hlin
+  have hdeg := natDegree_le_of_dvd hd (X_sub_C_ne_zero ((a:ℚ)/2))
+  have h4 : (Q9 : ℚ[X]).natDegree = 4 := by unfold Q9; compute_degree!
+  rw [h4, natDegree_X_sub_C] at hdeg
+  omega
+
+end FaulhaberNineQuartic
+
+open OMA.S_mse_5049175 Polynomial Finset
+
+namespace FaulhaberNineQuartic
+
+private def blockValue (k : ℕ) : ℚ :=
+  let x : ℚ := k
+  2*x^4 + 4*x^3 - x^2 - 3*x + 3
+
+private theorem eval_quartic (k : ℕ) : (Q9 : ℚ[X]).eval (k : ℚ) = blockValue k := by
+  simp [Q9, blockValue]
+
+private theorem block_ne_zero (k : ℕ) : blockValue k ≠ 0 := by
+  change 2*(k:ℚ)^4 + 4*(k:ℚ)^3 - (k:ℚ)^2 - 3*(k:ℚ) + 3 ≠ 0
+  nlinarith [sq_nonneg (4*(k:ℚ)^2 + 4*(k:ℚ) - 3)]
+
+private def witness := FaulhaberFiniteCertificate.witness blockValue
+
+set_option maxHeartbeats 3000000 in
+private theorem check_11_22 (m : ℕ) (lo : 11 ≤ m) (hi : m ≤ 22) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 3000000 in
+private theorem check_23_34 (m : ℕ) (lo : 23 ≤ m) (hi : m ≤ 34) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 3000000 in
+private theorem check_35_46 (m : ℕ) (lo : 35 ≤ m) (hi : m ≤ 46) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 3000000 in
+private theorem check_47_58 (m : ℕ) (lo : 47 ≤ m) (hi : m ≤ 58) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 3000000 in
+private theorem check_59_70 (m : ℕ) (lo : 59 ≤ m) (hi : m ≤ 70) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 3000000 in
+private theorem check_71_82 (m : ℕ) (lo : 71 ≤ m) (hi : m ≤ 82) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 3000000 in
+private theorem check_83_94 (m : ℕ) (lo : 83 ≤ m) (hi : m ≤ 94) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 3000000 in
+private theorem check_95_106 (m : ℕ) (lo : 95 ≤ m) (hi : m ≤ 106) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 3000000 in
+private theorem check_107_118 (m : ℕ) (lo : 107 ≤ m) (hi : m ≤ 118) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 3000000 in
+private theorem check_119_130 (m : ℕ) (lo : 119 ≤ m) (hi : m ≤ 130) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 3000000 in
+private theorem check_131_142 (m : ℕ) (lo : 131 ≤ m) (hi : m ≤ 142) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 3000000 in
+private theorem check_143_154 (m : ℕ) (lo : 143 ≤ m) (hi : m ≤ 154) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 3000000 in
+private theorem check_155_166 (m : ℕ) (lo : 155 ≤ m) (hi : m ≤ 166) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 3000000 in
+private theorem check_167_178 (m : ℕ) (lo : 167 ≤ m) (hi : m ≤ 178) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 3000000 in
+private theorem check_179_190 (m : ℕ) (lo : 179 ≤ m) (hi : m ≤ 190) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 3000000 in
+private theorem check_191_198 (m : ℕ) (lo : 191 ≤ m) (hi : m ≤ 198) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+/-- The ninth Faulhaber quartic divides none of the power sums of indices 11 through 198. -/
+theorem finite_no_quartic (m : ℕ) (lo : 11 ≤ m) (hi : m ≤ 198) : ¬ (Q9 : ℚ[X]) ∣ f m := by
+  apply FaulhaberFiniteCertificate.not_dvd_of_witness _ blockValue eval_quartic block_ne_zero
+  by_cases h : m ≤ 22
+  · exact check_11_22 m (by omega) h
+  by_cases h : m ≤ 34
+  · exact check_23_34 m (by omega) h
+  by_cases h : m ≤ 46
+  · exact check_35_46 m (by omega) h
+  by_cases h : m ≤ 58
+  · exact check_47_58 m (by omega) h
+  by_cases h : m ≤ 70
+  · exact check_59_70 m (by omega) h
+  by_cases h : m ≤ 82
+  · exact check_71_82 m (by omega) h
+  by_cases h : m ≤ 94
+  · exact check_83_94 m (by omega) h
+  by_cases h : m ≤ 106
+  · exact check_95_106 m (by omega) h
+  by_cases h : m ≤ 118
+  · exact check_107_118 m (by omega) h
+  by_cases h : m ≤ 130
+  · exact check_119_130 m (by omega) h
+  by_cases h : m ≤ 142
+  · exact check_131_142 m (by omega) h
+  by_cases h : m ≤ 154
+  · exact check_143_154 m (by omega) h
+  by_cases h : m ≤ 166
+  · exact check_155_166 m (by omega) h
+  by_cases h : m ≤ 178
+  · exact check_167_178 m (by omega) h
+  by_cases h : m ≤ 190
+  · exact check_179_190 m (by omega) h
+  exact check_191_198 m (by omega) hi
+
+end FaulhaberNineQuartic
+
+open Polynomial OMA.S_mse_5049175
+open FaulhaberExplicitRadius FaulhaberExplicitCriterion
+
+namespace FaulhaberNineQuartic
+
+private theorem q9_degree : (Q9 : ℤ[X]).natDegree = 4 := by
+  unfold Q9
+  compute_degree!
+
+private theorem q9_leading_abs : (Q9 : ℤ[X]).leadingCoeff.natAbs = 2 := by
+  rw [← coeff_natDegree, q9_degree]
+  norm_num [Q9, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+
+private theorem q9_sup :
+    (Finset.range (Q9 : ℤ[X]).natDegree).sup (fun i => ((Q9 : ℤ[X]).coeff i).natAbs) = 4 := by
+  have hc : ((Q9 : ℤ[X]).coeff 3).natAbs = 4 := by
+    norm_num [Q9, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+  apply le_antisymm
+  · apply Finset.sup_le
+    intro i hi
+    rw [q9_degree, Finset.mem_range] at hi
+    interval_cases i <;>
+      norm_num [Q9, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+  · rw [← hc]
+    exact Finset.le_sup (f := fun i => ((Q9 : ℤ[X]).coeff i).natAbs)
+      (by rw [q9_degree, Finset.mem_range]; decide)
+
+theorem q9_indexCutoff : indexCutoff (Q9 : ℤ[X]) = 200 := by
+  rw [indexCutoff, separationDenominator, radius, q9_sup, q9_degree, q9_leading_abs]
+  decide +kernel
+
+private theorem q9_int_ne_zero : (Q9 : ℤ[X]) ≠ 0 := by
+  intro h
+  have hd := q9_degree
+  rw [h, natDegree_zero] at hd
+  omega
+
+private theorem q9_int_root {z : ℂ}
+    (h : (Q9 : ℚ[X]).aeval z = 0) : ((Q9 : ℤ[X]).map (algebraMap ℤ ℂ)).eval z = 0 := by
+  simp only [Q9, Polynomial.eval_map, Polynomial.eval₂_add, Polynomial.eval₂_mul,
+    Polynomial.eval₂_sub, Polynomial.eval₂_pow, Polynomial.eval₂_X, Polynomial.eval₂_ofNat,
+    map_add, map_sub, map_mul, map_pow, map_ofNat, Polynomial.aeval_X] at h ⊢
+  exact h
+
+/-- Roots in the quartic factor of the ninth sum cannot occur in any sum of powers of index
+above ten. -/
+theorem no_quartic_common_root (err : BernoulliRootError) {m : ℕ} (hm : 10 < m)
+    {z : ℂ} (hq : (Q9 : ℚ[X]).aeval z = 0) :
+    ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  by_cases h : m ≤ 198
+  · intro hroot
+    apply finite_no_quartic m (by omega) h
+    apply (q9_irreducible.dvd_iff_aeval_eq_zero hq).mp
+    simpa only [Polynomial.aeval_def, ← Polynomial.eval_map] using hroot
+  · apply power_sum_ne err q9_int_ne_zero q9_half_nonzero (q9_int_root hq)
+    rw [q9_indexCutoff]
+    omega
+
+/-- The ninth power sum has the standard double roots and the two indicated factors. -/
+theorem f_nine_factor :
+    f 9 = C (1 / 20) * (X ^ 2 * (X + 1)^2 * (X^2 + X - 1) * Q9) := by
+  have h3 : _root_.bernoulli 3 = 0 := by decide +kernel
+  have h4 : _root_.bernoulli 4 = -1 / 30 := by decide +kernel
+  have h5 : _root_.bernoulli 5 = 0 := by decide +kernel
+  have h6 : _root_.bernoulli 6 = 1 / 42 := by decide +kernel
+  have h7 : _root_.bernoulli 7 = 0 := by decide +kernel
+  have h8 : _root_.bernoulli 8 = -1 / 30 := by decide +kernel
+  have h9 : _root_.bernoulli 9 = 0 := by decide +kernel
+  have h10 : _root_.bernoulli 10 = 5 / 66 := by decide +kernel
+  apply Polynomial.funext
+  intro x
+  norm_num [f, Polynomial.eval_smul, Polynomial.eval_comp, Polynomial.eval_finsetSum,
+    Polynomial.eval_monomial, Polynomial.bernoulli_eval_zero, Polynomial.bernoulli,
+    Finset.sum_range_succ, h3, h4, h5, h6, h7, h8, h9, h10, Nat.choose, Q9]
+  ring
+end FaulhaberNineQuartic
+
+open Polynomial OMA.S_mse_5049175
+open scoped Polynomial
+
+namespace FaulhaberTenSextic
+
+/-- The nonstandard sextic factor of the tenth Faulhaber polynomial. -/
+noncomputable def Q10 {R : Type*} [Ring R] : R[X] :=
+  3*X^6 + 9*X^5 + 2*X^4 - 11*X^3 + 3*X^2 + 10*X - 5
+
+private local instance : Fact (Nat.Prime 2) := ⟨by decide⟩
+
+private noncomputable def qmod2 : (ZMod 2)[X] :=
+  X^6 + X^5 + X^3 + X^2 + 1
+
+private theorem qmod2_no_linear : ∀ a : ZMod 2, qmod2.eval a ≠ 0 := by
+  have h : ∀ a : ZMod 2, a^6 + a^5 + a^3 + a^2 + 1 ≠ 0 := by decide +kernel
+  simpa [qmod2] using h
+
+private theorem no_low_divisor {s q r : (ZMod 2)[X]} (hm : s.Monic)
+    (eq : qmod2 = s*q+r) (hr : r.degree < s.degree) (hn : r ≠ 0) :
+    qmod2 %ₘ s ≠ 0 := by
+  rw [eq, add_modByMonic, (modByMonic_eq_zero_iff_dvd hm).mpr (dvd_mul_right _ _),
+    zero_add, (modByMonic_eq_self_iff hm).mpr hr]
+  exact hn
+
+private theorem zmod2_cases : ∀ a : ZMod 2, a = 0 ∨ a = 1 := by decide +kernel
+
+private theorem qmod2_no_quadratic :
+    ∀ a b : ZMod 2, qmod2 %ₘ (X^2 + C a * X + C b) ≠ 0 := by
+  intro a b
+  rcases zmod2_cases a with rfl | rfl <;> rcases zmod2_cases b with rfl | rfl
+  · simp only [C_0, zero_mul, add_zero]
+    apply no_low_divisor (q := (X^4 + X^3 + X + 1)) (r := (1))
+    · monicity!
+    · have h2 : (2 : (ZMod 2)[X]) = 0 := by
+        rw [← C_ofNat 2, show (2 : ZMod 2) = 0 by decide, map_zero]
+      unfold qmod2
+      linear_combination h2 * (0)
+    · apply degree_lt_degree
+      have hs : (X^2 : (ZMod 2)[X]).natDegree = 2 := by compute_degree!
+      have hr : (1 : (ZMod 2)[X]).natDegree = 0 := by compute_degree!
+      rw [hs, hr]
+      decide
+    · intro h
+      have e := congrArg (fun p : (ZMod 2)[X] => p.coeff 0) h
+      norm_num [coeff_add, coeff_X_pow, coeff_X, coeff_one] at e
+  · simp only [C_0, C_1, zero_mul, add_zero]
+    apply no_low_divisor (q := (X^4 + X^3 + X^2)) (r := (1))
+    · monicity!
+    · have h2 : (2 : (ZMod 2)[X]) = 0 := by
+        rw [← C_ofNat 2, show (2 : ZMod 2) = 0 by decide, map_zero]
+      unfold qmod2
+      linear_combination h2 * (-X^4)
+    · apply degree_lt_degree
+      have hs : (X^2 + 1 : (ZMod 2)[X]).natDegree = 2 := by compute_degree!
+      have hr : (1 : (ZMod 2)[X]).natDegree = 0 := by compute_degree!
+      rw [hs, hr]
+      decide
+    · intro h
+      have e := congrArg (fun p : (ZMod 2)[X] => p.coeff 0) h
+      norm_num [coeff_add, coeff_X_pow, coeff_X, coeff_one] at e
+  · simp only [C_0, C_1, one_mul, add_zero]
+    apply no_low_divisor (q := (X^4 + X)) (r := (1))
+    · monicity!
+    · have h2 : (2 : (ZMod 2)[X]) = 0 := by
+        rw [← C_ofNat 2, show (2 : ZMod 2) = 0 by decide, map_zero]
+      unfold qmod2
+      linear_combination h2 * (0)
+    · apply degree_lt_degree
+      have hs : (X^2 + X : (ZMod 2)[X]).natDegree = 2 := by compute_degree!
+      have hr : (1 : (ZMod 2)[X]).natDegree = 0 := by compute_degree!
+      rw [hs, hr]
+      decide
+    · intro h
+      have e := congrArg (fun p : (ZMod 2)[X] => p.coeff 0) h
+      norm_num [coeff_add, coeff_X_pow, coeff_X, coeff_one] at e
+  · simp only [C_1, one_mul]
+    apply no_low_divisor (q := (X^4 + X^2)) (r := (1))
+    · monicity!
+    · have h2 : (2 : (ZMod 2)[X]) = 0 := by
+        rw [← C_ofNat 2, show (2 : ZMod 2) = 0 by decide, map_zero]
+      unfold qmod2
+      linear_combination h2 * (-X^4)
+    · apply degree_lt_degree
+      have hs : (X^2 + X + 1 : (ZMod 2)[X]).natDegree = 2 := by compute_degree!
+      have hr : (1 : (ZMod 2)[X]).natDegree = 0 := by compute_degree!
+      rw [hs, hr]
+      decide
+    · intro h
+      have e := congrArg (fun p : (ZMod 2)[X] => p.coeff 0) h
+      norm_num [coeff_add, coeff_X_pow, coeff_X, coeff_one] at e
+
+private theorem qmod2_no_cubic :
+    ∀ a b c : ZMod 2, qmod2 %ₘ (X^3 + C a * X^2 + C b * X + C c) ≠ 0 := by
+  intro a b c
+  rcases zmod2_cases a with rfl | rfl <;> rcases zmod2_cases b with rfl | rfl <;> rcases zmod2_cases c with rfl | rfl
+  · simp only [C_0, zero_mul, add_zero]
+    apply no_low_divisor (q := (X^3 + X^2 + 1)) (r := (X^2 + 1))
+    · monicity!
+    · have h2 : (2 : (ZMod 2)[X]) = 0 := by
+        rw [← C_ofNat 2, show (2 : ZMod 2) = 0 by decide, map_zero]
+      unfold qmod2
+      linear_combination h2 * (0)
+    · apply degree_lt_degree
+      have hs : (X^3 : (ZMod 2)[X]).natDegree = 3 := by compute_degree!
+      have hr : (X^2 + 1 : (ZMod 2)[X]).natDegree = 2 := by compute_degree!
+      rw [hs, hr]
+      decide
+    · intro h
+      have e := congrArg (fun p : (ZMod 2)[X] => p.coeff 2) h
+      norm_num [coeff_add, coeff_X_pow, coeff_X, coeff_one] at e
+  · simp only [C_0, C_1, zero_mul, add_zero]
+    apply no_low_divisor (q := (X^3 + X^2)) (r := (1))
+    · monicity!
+    · have h2 : (2 : (ZMod 2)[X]) = 0 := by
+        rw [← C_ofNat 2, show (2 : ZMod 2) = 0 by decide, map_zero]
+      unfold qmod2
+      linear_combination h2 * (0)
+    · apply degree_lt_degree
+      have hs : (X^3 + 1 : (ZMod 2)[X]).natDegree = 3 := by compute_degree!
+      have hr : (1 : (ZMod 2)[X]).natDegree = 0 := by compute_degree!
+      rw [hs, hr]
+      decide
+    · intro h
+      have e := congrArg (fun p : (ZMod 2)[X] => p.coeff 0) h
+      norm_num [coeff_add, coeff_X_pow, coeff_X, coeff_one] at e
+  · simp only [C_0, C_1, zero_mul, one_mul, add_zero]
+    apply no_low_divisor (q := (X^3 + X^2 + X)) (r := (1))
+    · monicity!
+    · have h2 : (2 : (ZMod 2)[X]) = 0 := by
+        rw [← C_ofNat 2, show (2 : ZMod 2) = 0 by decide, map_zero]
+      unfold qmod2
+      linear_combination h2 * (-X^4)
+    · apply degree_lt_degree
+      have hs : (X^3 + X : (ZMod 2)[X]).natDegree = 3 := by compute_degree!
+      have hr : (1 : (ZMod 2)[X]).natDegree = 0 := by compute_degree!
+      rw [hs, hr]
+      decide
+    · intro h
+      have e := congrArg (fun p : (ZMod 2)[X] => p.coeff 0) h
+      norm_num [coeff_add, coeff_X_pow, coeff_X, coeff_one] at e
+  · simp only [C_0, C_1, zero_mul, one_mul, add_zero]
+    apply no_low_divisor (q := (X^3 + X^2 + X + 1)) (r := (X^2))
+    · monicity!
+    · have h2 : (2 : (ZMod 2)[X]) = 0 := by
+        rw [← C_ofNat 2, show (2 : ZMod 2) = 0 by decide, map_zero]
+      unfold qmod2
+      linear_combination h2 * (-X^4 - X^3 - X^2 - X)
+    · apply degree_lt_degree
+      have hs : (X^3 + X + 1 : (ZMod 2)[X]).natDegree = 3 := by compute_degree!
+      have hr : (X^2 : (ZMod 2)[X]).natDegree = 2 := by compute_degree!
+      rw [hs, hr]
+      decide
+    · intro h
+      have e := congrArg (fun p : (ZMod 2)[X] => p.coeff 2) h
+      norm_num [coeff_add, coeff_X_pow, coeff_X, coeff_one] at e
+  · simp only [C_0, C_1, zero_mul, one_mul, add_zero]
+    apply no_low_divisor (q := (X^3 + 1)) (r := (1))
+    · monicity!
+    · have h2 : (2 : (ZMod 2)[X]) = 0 := by
+        rw [← C_ofNat 2, show (2 : ZMod 2) = 0 by decide, map_zero]
+      unfold qmod2
+      linear_combination h2 * (0)
+    · apply degree_lt_degree
+      have hs : (X^3 + X^2 : (ZMod 2)[X]).natDegree = 3 := by compute_degree!
+      have hr : (1 : (ZMod 2)[X]).natDegree = 0 := by compute_degree!
+      rw [hs, hr]
+      decide
+    · intro h
+      have e := congrArg (fun p : (ZMod 2)[X] => p.coeff 0) h
+      norm_num [coeff_add, coeff_X_pow, coeff_X, coeff_one] at e
+  · simp only [C_0, C_1, zero_mul, one_mul, add_zero]
+    apply no_low_divisor (q := (X^3)) (r := (X^2 + 1))
+    · monicity!
+    · have h2 : (2 : (ZMod 2)[X]) = 0 := by
+        rw [← C_ofNat 2, show (2 : ZMod 2) = 0 by decide, map_zero]
+      unfold qmod2
+      linear_combination h2 * (0)
+    · apply degree_lt_degree
+      have hs : (X^3 + X^2 + 1 : (ZMod 2)[X]).natDegree = 3 := by compute_degree!
+      have hr : (X^2 + 1 : (ZMod 2)[X]).natDegree = 2 := by compute_degree!
+      rw [hs, hr]
+      decide
+    · intro h
+      have e := congrArg (fun p : (ZMod 2)[X] => p.coeff 2) h
+      norm_num [coeff_add, coeff_X_pow, coeff_X, coeff_one] at e
+  · simp only [C_0, C_1, one_mul, add_zero]
+    apply no_low_divisor (q := (X^3 + X)) (r := (1))
+    · monicity!
+    · have h2 : (2 : (ZMod 2)[X]) = 0 := by
+        rw [← C_ofNat 2, show (2 : ZMod 2) = 0 by decide, map_zero]
+      unfold qmod2
+      linear_combination h2 * (-X^4)
+    · apply degree_lt_degree
+      have hs : (X^3 + X^2 + X : (ZMod 2)[X]).natDegree = 3 := by compute_degree!
+      have hr : (1 : (ZMod 2)[X]).natDegree = 0 := by compute_degree!
+      rw [hs, hr]
+      decide
+    · intro h
+      have e := congrArg (fun p : (ZMod 2)[X] => p.coeff 0) h
+      norm_num [coeff_add, coeff_X_pow, coeff_X, coeff_one] at e
+  · simp only [C_1, one_mul]
+    apply no_low_divisor (q := (X^3 + X + 1)) (r := (X^2))
+    · monicity!
+    · have h2 : (2 : (ZMod 2)[X]) = 0 := by
+        rw [← C_ofNat 2, show (2 : ZMod 2) = 0 by decide, map_zero]
+      unfold qmod2
+      linear_combination h2 * (-X^4 - X^3 - X^2 - X)
+    · apply degree_lt_degree
+      have hs : (X^3 + X^2 + X + 1 : (ZMod 2)[X]).natDegree = 3 := by compute_degree!
+      have hr : (X^2 : (ZMod 2)[X]).natDegree = 2 := by compute_degree!
+      rw [hs, hr]
+      decide
+    · intro h
+      have e := congrArg (fun p : (ZMod 2)[X] => p.coeff 2) h
+      norm_num [coeff_add, coeff_X_pow, coeff_X, coeff_one] at e
+
+private theorem qmod2_irreducible : Irreducible qmod2 := by
+  have hmon : qmod2.Monic := by unfold qmod2; monicity!
+  have hdeg : qmod2.natDegree = 6 := by unfold qmod2; compute_degree!
+  have hne : qmod2 ≠ 1 := by intro h; rw [h, natDegree_one] at hdeg; omega
+  rw [hmon.irreducible_iff_lt_natDegree_lt hne]
+  intro p hp hpd hdiv
+  rw [hdeg, Finset.mem_Ioc] at hpd
+  obtain ⟨r, hr⟩ := hdiv
+  have hrm : r.Monic := hp.of_mul_monic_left (hr ▸ hmon)
+  have hrd : 6 = p.natDegree + r.natDegree := by
+    rw [← hdeg, hr, natDegree_mul hp.ne_zero hrm.ne_zero]
+  have hd : p.natDegree = 1 ∨ p.natDegree = 2 ∨ p.natDegree = 3 := by omega
+  rcases hd with hd | hd | hd
+  · obtain ⟨a, ha⟩ := isMonicOfDegree_one_iff.mp ⟨hd, hp⟩
+    have he := congrArg (Polynomial.eval (-a)) hr
+    rw [ha] at he
+    have ha0 : (-a : ZMod 2) + a = 0 := neg_add_cancel a
+    exact qmod2_no_linear (-a) (by simpa only [eval_mul, eval_add, eval_X, eval_C, ha0, zero_mul] using he)
+  · obtain ⟨a,b,hp'⟩ := isMonicOfDegree_two_iff.mp ⟨hd,hp⟩
+    have hrem := (modByMonic_eq_zero_iff_dvd hp).mpr (show p ∣ qmod2 from ⟨r,hr⟩)
+    rw [hp'] at hrem
+    exact qmod2_no_quadratic a b hrem
+  · have hp3 : p.coeff 3 = 1 := by rw [← hd, coeff_natDegree, hp.leadingCoeff]
+    have hp' : p = X^3 + C (p.coeff 2)*X^2 + C (p.coeff 1)*X + C (p.coeff 0) := by
+      conv_lhs => rw [p.as_sum_range_C_mul_X_pow, hd]
+      simp [Finset.sum_range_succ, hp3]
+      ring
+    have hrem := (modByMonic_eq_zero_iff_dvd hp).mpr (show p ∣ qmod2 from ⟨r,hr⟩)
+    rw [hp'] at hrem
+    exact qmod2_no_cubic _ _ _ hrem
+
+private theorem q10_int_primitive : (Q10 : ℤ[X]).IsPrimitive := by
+  rw [isPrimitive_iff_isUnit_of_C_dvd]
+  intro r hr
+  have hc2 := (C_dvd_iff_dvd_coeff r (Q10 : ℤ[X])).mp hr 4
+  have hc3 := (C_dvd_iff_dvd_coeff r (Q10 : ℤ[X])).mp hr 6
+  have h2 : (Q10 : ℤ[X]).coeff 4 = 2 := by
+    norm_num [Q10, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+  have h3 : (Q10 : ℤ[X]).coeff 6 = 3 := by
+    norm_num [Q10, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+  rw [h2] at hc2
+  rw [h3] at hc3
+  exact isUnit_of_dvd_unit (by simpa using dvd_sub hc3 hc2) isUnit_one
+
+private theorem q10_int_irreducible : Irreducible (Q10 : ℤ[X]) := by
+  let φ : ℤ →+* ZMod 2 := Int.castRingHom _
+  have hm : (Q10 : ℤ[X]).map φ = qmod2 := by
+    have h2 : (2 : (ZMod 2)[X]) = 0 := by
+      rw [← C_ofNat 2, show (2 : ZMod 2) = 0 by decide, map_zero]
+    simp [Q10, qmod2, φ]
+    linear_combination h2 * (X^6 + 4*X^5 + X^4 - 6*X^3 + X^2 + 5*X - 3)
+  have hirr : Irreducible ((Q10 : ℤ[X]).map φ) := hm ▸ qmod2_irreducible
+  have hlc : (Q10 : ℤ[X]).leadingCoeff = 3 := by
+    have hn : (Q10 : ℤ[X]).natDegree = 6 := by unfold Q10; compute_degree!
+    rw [← coeff_natDegree, hn]
+    norm_num [Q10, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+  have hlead : φ ((Q10 : ℤ[X]).leadingCoeff) ≠ 0 := by rw [hlc]; decide
+  refine ⟨hirr.not_isUnit ∘ IsUnit.map (mapRingHom φ), fun a b hab => ?_⟩
+  have hmul : (Q10 : ℤ[X]).map φ = a.map φ * b.map φ := by rw [hab, Polynomial.map_mul]
+  have hcoeff : φ a.leadingCoeff * φ b.leadingCoeff ≠ 0 := by
+    rwa [← map_mul, ← leadingCoeff_mul, ← hab]
+  have unit_of_map (p : ℤ[X]) (hd : p ∣ (Q10 : ℤ[X]))
+      (hl : φ p.leadingCoeff ≠ 0) (hu : IsUnit (p.map φ)) : IsUnit p := by
+    have hdeg := natDegree_eq_zero_of_isUnit hu
+    rw [natDegree_map_eq_iff.mpr (Or.inl hl)] at hdeg
+    rw [eq_C_of_natDegree_eq_zero hdeg] at hd ⊢
+    exact isUnit_C.mpr (isPrimitive_iff_isUnit_of_C_dvd.mp q10_int_primitive _ hd)
+  obtain ha | hb := hirr.isUnit_or_isUnit hmul
+  · exact Or.inl (unit_of_map a ⟨b, hab⟩ (left_ne_zero_of_mul hcoeff) ha)
+  · exact Or.inr (unit_of_map b ⟨a, hab.trans (mul_comm a b)⟩ (right_ne_zero_of_mul hcoeff) hb)
+
+theorem q10_irreducible : Irreducible (Q10 : ℚ[X]) := by
+  have h := (IsPrimitive.Int.irreducible_iff_irreducible_map_cast q10_int_primitive).mp q10_int_irreducible
+  simpa [Q10] using h
+
+
+theorem q10_half_nonzero (a : ℤ) :
+    ((Q10 : ℤ[X]).map (algebraMap ℤ ℂ)).eval ((a : ℂ) / 2) ≠ 0 := by
+  intro h
+  let z : ℂ := (a : ℂ) / 2
+  have hQ : (Q10 : ℚ[X]).aeval z = 0 := by
+    simp only [Q10, Polynomial.eval_map, Polynomial.eval₂_add, Polynomial.eval₂_mul,
+      Polynomial.eval₂_sub, Polynomial.eval₂_pow, Polynomial.eval₂_X, Polynomial.eval₂_ofNat,
+      map_add, map_sub, map_mul, map_pow, map_ofNat, Polynomial.aeval_X] at h ⊢
+    exact h
+  have hlin : (X - C ((a : ℚ) / 2)).aeval z = 0 := by
+    simp [z]
+  have hd := (q10_irreducible.dvd_iff_aeval_eq_zero hQ).mp hlin
+  have hdeg := natDegree_le_of_dvd hd (X_sub_C_ne_zero ((a:ℚ)/2))
+  have h4 : (Q10 : ℚ[X]).natDegree = 6 := by unfold Q10; compute_degree!
+  rw [h4, natDegree_X_sub_C] at hdeg
+  omega
+
+end FaulhaberTenSextic
+
+open OMA.S_mse_5049175 Polynomial Finset
+
+namespace FaulhaberTenSextic
+
+private def blockValue (k : ℕ) : ℚ :=
+  let x : ℚ := k
+  3*x^6 + 9*x^5 + 2*x^4 - 11*x^3 + 3*x^2 + 10*x - 5
+
+private theorem eval_sextic (k : ℕ) : (Q10 : ℚ[X]).eval (k : ℚ) = blockValue k := by
+  simp [Q10, blockValue]
+
+private theorem block_ne_zero (k : ℕ) : blockValue k ≠ 0 := by
+  cases k with
+  | zero => norm_num [blockValue]
+  | succ k =>
+    let x : ℚ := (k:ℚ) + 1
+    have hx : 1 ≤ x := by dsimp [x]; linarith [show (0 : ℚ) ≤ k by positivity]
+    have hs : 0 ≤ x^2 + x - 2 := by nlinarith [sq_nonneg (x-1)]
+    have eq : blockValue (k+1) =
+        3*(x^2+x-2)^3 + 11*(x^2+x-2)^2 + 18*(x^2+x-2) + 11 := by
+      simp only [blockValue, Nat.cast_add, Nat.cast_one, x]
+      ring
+    rw [eq]
+    exact ne_of_gt (by positivity)
+
+private def witness := FaulhaberFiniteCertificate.witness blockValue
+
+set_option maxHeartbeats 4000000 in
+private theorem check_11_22 (m : ℕ) (lo : 11 ≤ m) (hi : m ≤ 22) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_23_34 (m : ℕ) (lo : 23 ≤ m) (hi : m ≤ 34) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_35_46 (m : ℕ) (lo : 35 ≤ m) (hi : m ≤ 46) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_47_58 (m : ℕ) (lo : 47 ≤ m) (hi : m ≤ 58) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_59_70 (m : ℕ) (lo : 59 ≤ m) (hi : m ≤ 70) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_71_82 (m : ℕ) (lo : 71 ≤ m) (hi : m ≤ 82) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_83_94 (m : ℕ) (lo : 83 ≤ m) (hi : m ≤ 94) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_95_106 (m : ℕ) (lo : 95 ≤ m) (hi : m ≤ 106) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_107_118 (m : ℕ) (lo : 107 ≤ m) (hi : m ≤ 118) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_119_130 (m : ℕ) (lo : 119 ≤ m) (hi : m ≤ 130) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_131_142 (m : ℕ) (lo : 131 ≤ m) (hi : m ≤ 142) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_143_154 (m : ℕ) (lo : 143 ≤ m) (hi : m ≤ 154) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_155_166 (m : ℕ) (lo : 155 ≤ m) (hi : m ≤ 166) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_167_178 (m : ℕ) (lo : 167 ≤ m) (hi : m ≤ 178) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_179_190 (m : ℕ) (lo : 179 ≤ m) (hi : m ≤ 190) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_191_202 (m : ℕ) (lo : 191 ≤ m) (hi : m ≤ 202) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_203_214 (m : ℕ) (lo : 203 ≤ m) (hi : m ≤ 214) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_215_226 (m : ℕ) (lo : 215 ≤ m) (hi : m ≤ 226) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_227_238 (m : ℕ) (lo : 227 ≤ m) (hi : m ≤ 238) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_239_250 (m : ℕ) (lo : 239 ≤ m) (hi : m ≤ 250) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+set_option maxHeartbeats 4000000 in
+private theorem check_251_252 (m : ℕ) (lo : 251 ≤ m) (hi : m ≤ 252) : witness m ≠ 0 := by
+  interval_cases m <;> decide +kernel
+
+/-- The tenth Faulhaber sextic divides none of the power sums of indices 11 through 252. -/
+theorem finite_no_sextic (m : ℕ) (lo : 11 ≤ m) (hi : m ≤ 252) : ¬ (Q10 : ℚ[X]) ∣ f m := by
+  apply FaulhaberFiniteCertificate.not_dvd_of_witness _ blockValue eval_sextic block_ne_zero
+  by_cases h : m ≤ 22
+  · exact check_11_22 m (by omega) h
+  by_cases h : m ≤ 34
+  · exact check_23_34 m (by omega) h
+  by_cases h : m ≤ 46
+  · exact check_35_46 m (by omega) h
+  by_cases h : m ≤ 58
+  · exact check_47_58 m (by omega) h
+  by_cases h : m ≤ 70
+  · exact check_59_70 m (by omega) h
+  by_cases h : m ≤ 82
+  · exact check_71_82 m (by omega) h
+  by_cases h : m ≤ 94
+  · exact check_83_94 m (by omega) h
+  by_cases h : m ≤ 106
+  · exact check_95_106 m (by omega) h
+  by_cases h : m ≤ 118
+  · exact check_107_118 m (by omega) h
+  by_cases h : m ≤ 130
+  · exact check_119_130 m (by omega) h
+  by_cases h : m ≤ 142
+  · exact check_131_142 m (by omega) h
+  by_cases h : m ≤ 154
+  · exact check_143_154 m (by omega) h
+  by_cases h : m ≤ 166
+  · exact check_155_166 m (by omega) h
+  by_cases h : m ≤ 178
+  · exact check_167_178 m (by omega) h
+  by_cases h : m ≤ 190
+  · exact check_179_190 m (by omega) h
+  by_cases h : m ≤ 202
+  · exact check_191_202 m (by omega) h
+  by_cases h : m ≤ 214
+  · exact check_203_214 m (by omega) h
+  by_cases h : m ≤ 226
+  · exact check_215_226 m (by omega) h
+  by_cases h : m ≤ 238
+  · exact check_227_238 m (by omega) h
+  by_cases h : m ≤ 250
+  · exact check_239_250 m (by omega) h
+  exact check_251_252 m (by omega) hi
+
+end FaulhaberTenSextic
+
+open Polynomial OMA.S_mse_5049175
+open FaulhaberExplicitRadius FaulhaberExplicitCriterion
+
+namespace FaulhaberTenSextic
+
+private theorem q10_degree : (Q10 : ℤ[X]).natDegree = 6 := by
+  unfold Q10
+  compute_degree!
+
+private theorem q10_leading_abs : (Q10 : ℤ[X]).leadingCoeff.natAbs = 3 := by
+  rw [← coeff_natDegree, q10_degree]
+  norm_num [Q10, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+
+private theorem q10_sup :
+    (Finset.range (Q10 : ℤ[X]).natDegree).sup (fun i => ((Q10 : ℤ[X]).coeff i).natAbs) = 11 := by
+  have hc : ((Q10 : ℤ[X]).coeff 3).natAbs = 11 := by
+    norm_num [Q10, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+  apply le_antisymm
+  · apply Finset.sup_le
+    intro i hi
+    rw [q10_degree, Finset.mem_range] at hi
+    interval_cases i <;>
+      norm_num [Q10, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+  · rw [← hc]
+    exact Finset.le_sup (f := fun i => ((Q10 : ℤ[X]).coeff i).natAbs)
+      (by rw [q10_degree, Finset.mem_range]; decide)
+
+theorem q10_indexCutoff : indexCutoff (Q10 : ℤ[X]) = 254 := by
+  rw [indexCutoff, separationDenominator, radius, q10_sup, q10_degree, q10_leading_abs]
+  decide +kernel
+
+private theorem q10_int_ne_zero : (Q10 : ℤ[X]) ≠ 0 := by
+  intro h
+  have hd := q10_degree
+  rw [h, natDegree_zero] at hd
+  omega
+
+private theorem q10_int_root {z : ℂ}
+    (h : (Q10 : ℚ[X]).aeval z = 0) : ((Q10 : ℤ[X]).map (algebraMap ℤ ℂ)).eval z = 0 := by
+  simp only [Q10, Polynomial.eval_map, Polynomial.eval₂_add, Polynomial.eval₂_mul,
+    Polynomial.eval₂_sub, Polynomial.eval₂_pow, Polynomial.eval₂_X, Polynomial.eval₂_ofNat,
+    map_add, map_sub, map_mul, map_pow, map_ofNat, Polynomial.aeval_X] at h ⊢
+  exact h
+
+/-- Roots in the sextic factor of the tenth sum cannot occur in any sum of powers of index
+above ten. -/
+theorem no_sextic_common_root (err : BernoulliRootError) {m : ℕ} (hm : 10 < m)
+    {z : ℂ} (hq : (Q10 : ℚ[X]).aeval z = 0) :
+    ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  by_cases h : m ≤ 252
+  · intro hroot
+    apply finite_no_sextic m (by omega) h
+    apply (q10_irreducible.dvd_iff_aeval_eq_zero hq).mp
+    simpa only [Polynomial.aeval_def, ← Polynomial.eval_map] using hroot
+  · apply power_sum_ne err q10_int_ne_zero q10_half_nonzero (q10_int_root hq)
+    rw [q10_indexCutoff]
+    omega
+
+/-- The tenth power sum has the standard roots and the two indicated factors. -/
+theorem f_ten_factor :
+    f 10 = C (1 / 66) * (X * (X + 1) * (2*X + 1) * (X^2 + X - 1) * Q10) := by
+  have h3 : _root_.bernoulli 3 = 0 := by decide +kernel
+  have h4 : _root_.bernoulli 4 = -1 / 30 := by decide +kernel
+  have h5 : _root_.bernoulli 5 = 0 := by decide +kernel
+  have h6 : _root_.bernoulli 6 = 1 / 42 := by decide +kernel
+  have h7 : _root_.bernoulli 7 = 0 := by decide +kernel
+  have h8 : _root_.bernoulli 8 = -1 / 30 := by decide +kernel
+  have h9 : _root_.bernoulli 9 = 0 := by decide +kernel
+  have h10 : _root_.bernoulli 10 = 5 / 66 := by decide +kernel
+  have h11 : _root_.bernoulli 11 = 0 := by decide +kernel
+  apply Polynomial.funext
+  intro x
+  norm_num [f, Polynomial.eval_smul, Polynomial.eval_comp, Polynomial.eval_finsetSum,
+    Polynomial.eval_monomial, Polynomial.bernoulli_eval_zero, Polynomial.bernoulli,
+    Finset.sum_range_succ, h3, h4, h5, h6, h7, h8, h9, h10, h11, Nat.choose, Q10]
+  ring
+end FaulhaberTenSextic
+
+open Polynomial OMA.S_mse_5049175
+namespace FaulhaberNineTen
+
+/-- Beyond the exceptional pair, all later partners of the ninth and tenth powers
+have only the standard common roots. -/
+theorem no_later_common (err : FaulhaberExplicitCriterion.BernoulliRootError)
+    {n m : ℕ} (hn : n = 9 ∨ n = 10) (hm : 10 < m) {z : ℂ}
+    (hnz : ((f n).map (algebraMap ℚ ℂ)).IsRoot z)
+    (h0 : z ≠ 0) (h1 : z ≠ -1) (hhalf : z ≠ -(1:ℂ)/2) :
+    ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  by_cases hg : (FaulhaberGoldenFactor.Q : ℚ[X]).aeval z = 0
+  · exact FaulhaberGoldenFactor.excludes_later err hm hg
+  have hgold : z^2 + z - 1 ≠ 0 := by simpa [FaulhaberGoldenFactor.Q] using hg
+  have hplus : z + 1 ≠ 0 := fun e => h1 (by linear_combination e)
+  have htwice : 2*z + 1 ≠ 0 := fun e => hhalf (by linear_combination e/2)
+  have he : (f n).aeval z = 0 := by
+    simpa only [Polynomial.IsRoot, Polynomial.aeval_def, ← Polynomial.eval_map] using hnz
+  rcases hn with rfl | rfl
+  · apply FaulhaberNineQuartic.no_quartic_common_root err hm
+    rw [FaulhaberNineQuartic.f_nine_factor] at he
+    simpa [h0, hplus, hgold] using he
+  · apply FaulhaberTenSextic.no_sextic_common_root err hm
+    rw [FaulhaberTenSextic.f_ten_factor] at he
+    simpa [map_ofNat, h0, hplus, htwice, hgold] using he
+
+end FaulhaberNineTen
+
 theorem OMA.solution : OMA.R_mse_5049175_R1_H2_R1_H2_R1.H2 := by
   classical
   intro n hn
@@ -3453,13 +4471,14 @@ theorem OMA.solution : OMA.R_mse_5049175_R1_H2_R1_H2_R1.H2 := by
     · intro hex
       exact Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by have := limit m hex; omega), hex⟩
   have small (m : ℕ) (hnBig : 5 < n) (hmBig : 5 < m) (hne : n ≠ m)
-      (he : n = 6 ∨ n = 7 ∨ m = 6 ∨ m = 7 ∨ (n = 8 ∧ 8 < m) ∨ (m = 8 ∧ 8 < n)) : m ∉ S := by
+      (hle : min n m ≤ 10) (h9 : ¬ (n = 9 ∧ m = 10)) (h10 : ¬ (n = 10 ∧ m = 9)) : m ∉ S := by
     intro hmS
     obtain ⟨z, hz, hnz, hmz⟩ := (members m).mp hmS
     have h0 : z ≠ 0 := fun e => hz (by simp [e])
     have h1 : z ≠ -1 := fun e => hz (by simp [e])
     have hhalf : z ≠ -(1:ℂ)/2 := fun e => hz (by simp [e])
-    rcases he with rfl | rfl | rfl | rfl | ⟨rfl, hm8⟩ | ⟨rfl, hn8⟩
+    have he : n = 6 ∨ n = 7 ∨ m = 6 ∨ m = 7 ∨ (n = 8 ∧ 8 < m) ∨ (m = 8 ∧ 8 < n) ∨ (n = 9 ∨ n = 10) ∧ 10 < m ∨ (m = 9 ∨ m = 10) ∧ 10 < n := by omega
+    rcases he with rfl | rfl | rfl | rfl | ⟨rfl, hm8⟩ | ⟨rfl, hn8⟩ | ⟨h, hm⟩ | ⟨h, hn⟩
     · exact FaulhaberSix.sixth_root_separation m (by omega) hne.symm z hnz h0 h1 hhalf hmz
     · exact FaulhaberSeven.seven_nonstandard_excluded m hmBig hne.symm hnz h0 h1 hmz
     · exact FaulhaberSix.sixth_root_separation n (by omega) hne z hmz h0 h1 hhalf hnz
@@ -3468,6 +4487,8 @@ theorem OMA.solution : OMA.R_mse_5049175_R1_H2_R1_H2_R1.H2 := by
       exact hz (by simpa [neg_div] using loc)
     · have loc := FaulhaberEight.standard_roots_only FaulhaberAsymptotics.bernoulli_root_error n hn8 hmz hnz
       exact hz (by simpa [neg_div] using loc)
+    · exact FaulhaberNineTen.no_later_common FaulhaberAsymptotics.bernoulli_root_error h hm hnz h0 h1 hhalf hmz
+    · exact FaulhaberNineTen.no_later_common FaulhaberAsymptotics.bernoulli_root_error h hn hmz h0 h1 hhalf hnz
   refine ⟨S, members, fun m hm => limit m ((members m).mp hm), small, ?_⟩
   intro m hm outside
   apply FaulhaberComplexRootBridge.gcd_bound_of_complex_roots n m hn hm
