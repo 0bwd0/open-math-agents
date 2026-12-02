@@ -172,13 +172,11 @@ lemma saddle_lower_bound (u x : ℝ) (hx : 0 < x) :
     _ = 5 * ((1 / (8 : ℝ) ^ 4) ^ ((1 / 5 : ℝ)) * x ^ (-(4 / 5 : ℝ))) := by ring
     _ ≤ Real.exp (4 * u) + 1 / (2 * x * Real.exp u) := ham
 
-/-- Gluing lemma: a function `g : ℝ → ℝ` vanishing on `(-∞, 0]`, smooth on `(0, ∞)`,
-whose `k`-th derivatives all tend to `0` as `x → 0⁺`, is globally `C^∞` on `ℝ`. -/
--- Note: the docstring above now describes `contDiff_infty_of_zero_le_tendsto_zero`; the lemma
--- `contDiff_of_zero_le_tendsto_zero` below was rewritten (statement and proof changed: it now
+/-- Gluing step: for `g : ℝ → ℝ` vanishing on `(-∞, 0]`, smooth on `(0, ∞)`, whose `k`-th
+derivatives all tend to `0` as `x → 0⁺`, every `iteratedDeriv m g` is differentiable on `ℝ`. -/
+-- Note: `contDiff_of_zero_le_tendsto_zero` was rewritten (statement and proof changed: it now
 -- concludes `Differentiable ℝ (iteratedDeriv m g)`, proved via
--- `hasDerivWithinAt_Ici_of_tendsto_deriv`), and `contDiff_infty_of_zero_le_tendsto_zero` was
--- rewritten (proof now uses `contDiff_of_differentiable_iteratedDeriv`).
+-- `hasDerivWithinAt_Ici_of_tendsto_deriv`).
 lemma contDiff_of_zero_le_tendsto_zero (m : ℕ) :
     ∀ g : ℝ → ℝ, (∀ x ≤ 0, g x = 0) → ContDiffOn ℝ ∞ g (Set.Ioi 0) →
       (∀ k : ℕ, Tendsto (iteratedDeriv k g) (𝓝[>] 0) (𝓝 0)) →
@@ -205,6 +203,10 @@ lemma contDiff_of_zero_le_tendsto_zero (m : ℕ) :
     exact ih _ (fun x hx => (hd g hz hs ht x hx).deriv) (hs.deriv_of_isOpen isOpen_Ioi (by simp))
       fun k => by rw [← iteratedDeriv_succ']; exact ht _
 
+/-- Gluing lemma: a function `g : ℝ → ℝ` vanishing on `(-∞, 0]`, smooth on `(0, ∞)`,
+whose `k`-th derivatives all tend to `0` as `x → 0⁺`, is globally `C^∞` on `ℝ`. -/
+-- Note: the proof of `contDiff_infty_of_zero_le_tendsto_zero` was rewritten (now uses
+-- `contDiff_of_differentiable_iteratedDeriv`).
 lemma contDiff_infty_of_zero_le_tendsto_zero (g : ℝ → ℝ)
     (hzero : ∀ x ≤ 0, g x = 0)
     (hsmooth : ContDiffOn ℝ ∞ g (Set.Ioi 0))
@@ -512,11 +514,13 @@ lemma bFun_sWitness_pos : 0 < bFun sWitness := by
 
 /-! ## Part 3: Unified parametric differentiation of `x ↦ ∫ a, w a * cexp (c a / x) ∂μ` -/
 -- Note (changes in Part 3): rewritten `norm_evalExpInvTerms_le` (statement now bounds by
--- `(1 + y⁻¹)` for any `0 < y ≤ x`), `iteratedDeriv_integral_exp_inv` (hypotheses changed; it
--- now also yields the derivative norm bound) and `iteratedDeriv_complex_re` (proof via
+-- `(1 + y⁻¹)` for any `0 < y ≤ x`), `iteratedDeriv_integral_exp_inv` (hypotheses changed; its old
+-- conclusion, smoothness plus the explicit formula `iteratedDeriv k F x = ∫ ...`, was replaced by
+-- smoothness plus a bound `‖iteratedDeriv k F x‖ ≤ C * (1 + x⁻¹) ^ (2 * k) * E x` for
+-- `0 < x ≤ 1` with weight `E x`) and `iteratedDeriv_complex_re` (proof via
 -- `ContinuousLinearMap.iteratedFDeriv_comp_left`); removed
--- `norm_iteratedDeriv_integral_exp_inv_le` (its content is now part of
--- `iteratedDeriv_integral_exp_inv`), `contDiffOn_iteratedDeriv_Ioi` and
+-- `norm_iteratedDeriv_integral_exp_inv_le` (a bound of this kind is now the
+-- second conclusion of `iteratedDeriv_integral_exp_inv`), `contDiffOn_iteratedDeriv_Ioi` and
 -- `iteratedDeriv_complex_im` (the first two together with their docstrings); added
 -- `re_laplace` and `norm_ofReal_mul_cexp_le`.
 
@@ -635,8 +639,9 @@ lemma norm_evalExpInvTerms_le (k : ℕ) :
 
 /-- Unified parametric differentiation lemma for Laplace-type integrals
 `F(x) = ∫ a, w a * cexp (c a / x) ∂μ`. -/
--- Note: this lemma was rewritten (hypotheses and statement changed); it now also contains the
--- norm bound of the removed `norm_iteratedDeriv_integral_exp_inv_le`.
+-- Note: this lemma was rewritten (hypotheses and statement changed): its old conclusion,
+-- smoothness plus the explicit formula `iteratedDeriv k F x = ∫ ...`, was replaced by smoothness
+-- plus the bound `‖iteratedDeriv k F x‖ ≤ C * (1 + x⁻¹) ^ (2 * k) * E x` for `0 < x ≤ 1`.
 lemma iteratedDeriv_integral_exp_inv {α : Type*} [MeasurableSpace α] {μ : Measure α}
     (w c : α → ℂ) (C_w : α → ℝ) (E : ℝ → ℝ)
     (hw_meas : AEStronglyMeasurable w μ)
@@ -718,9 +723,8 @@ lemma iteratedDeriv_integral_exp_inv {α : Type*} [MeasurableSpace α] {μ : Mea
         mul_le_mul (hbd _ x x hca hx le_rfl) ha (norm_nonneg _) (by positivity)
     _ = _ := by ring
 
-/-- `iteratedDeriv` commutes with `Complex.re` and `Complex.im` for `C^∞` functions on `(0, ∞)`. -/
--- Note: only the `Complex.re` version remains (`iteratedDeriv_complex_im` was removed, so the
--- docstring's `Complex.im` part is no longer covered); the proof was rewritten.
+/-- `iteratedDeriv` commutes with `Complex.re` for `C^∞` functions on `(0, ∞)`. -/
+-- Note: the proof was rewritten; the former `iteratedDeriv_complex_im` was removed.
 lemma iteratedDeriv_complex_re (f : ℝ → ℂ) (hf : ContDiffOn ℝ ∞ f (Set.Ioi 0))
     (k : ℕ) {x : ℝ} (hx : 0 < x) :
     iteratedDeriv k (fun t => (f t).re) x = (iteratedDeriv k f x).re := by
@@ -746,7 +750,8 @@ lemma norm_ofReal_mul_cexp_le {w : ℝ} (s t : ℝ) (hw : |w| ≤ 1) :
 -- Note (changes in Part 4): added `GW`, `GContour_eq`, `norm_GContour_le` and `laplace_Ioc`;
 -- rewritten `BFun_eq_contour` (proof only), `BFun_smooth_and_decay` (proof only),
 -- `M0Fun_smooth_and_deriv_bound` (statement now only for `0 < x ≤ 1`; proof rewritten) and
--- `RFun_deriv_bound` (proof adjusted to the new `M0Fun_smooth_and_deriv_bound`).
+-- `RFun_deriv_bound` (proof adjusted to the new `M0Fun_smooth_and_deriv_bound` and switched
+-- from `iteratedDeriv_const_succ` to `iteratedDeriv_const`).
 
 noncomputable def BFun (x : ℝ) : ℝ :=
   ∫ s in (0 : ℝ)..1, Real.exp (-s / x) * bFun s
@@ -1384,9 +1389,9 @@ lemma M0Fun_lower_bound {x : ℝ} (hx : 0 < x) (hx_small : x ≤ 1 / 10000) :
     _ ≤ ∫ s in s1..s2, Real.exp (-s / x) * (bFun s) ^ 2 := hint_ge
     _ ≤ M0Fun x := hint_sub
 
-/-- Smoothness and polynomial-in-`x⁻¹` derivative bounds for `M0Fun` on `(0, ∞)` (Lemma 2.5). -/
--- Note: `M0Fun_smooth_and_deriv_bound` was rewritten; its bound is now stated only for
--- `0 < x ≤ 1`, so the docstring's `(0, ∞)` applies to the smoothness part only.
+/-- Smoothness of `M0Fun` on `(0, ∞)` and polynomial-in-`x⁻¹` derivative bounds on `(0, 1]`
+(Lemma 2.5). -/
+-- Note: `M0Fun_smooth_and_deriv_bound` was rewritten (statement and proof changed).
 lemma M0Fun_smooth_and_deriv_bound :
     ContDiffOn ℝ ∞ M0Fun (Set.Ioi 0) ∧
     ∀ k : ℕ, ∃ C > 0, ∀ x : ℝ, 0 < x → x ≤ 1 → |iteratedDeriv k M0Fun x| ≤ C * (1 + x⁻¹) ^ (2 * k) := by
@@ -1401,12 +1406,13 @@ lemma M0Fun_smooth_and_deriv_bound :
     (by simpa using mul_le_mul_of_nonneg_right (by linarith : C ≤ C + 1) (by positivity : (0 : ℝ) ≤ (1 + x⁻¹) ^ (2 * k))))
 
 /-- Reciprocal `R(x) = 1 / M₀(x)` and its `exp(A_k * x^(-2/3))` derivative bounds (Lemma 2.6). -/
--- Note: the proof of `RFun_deriv_bound` was changed (adapted to `M0Fun_smooth_and_deriv_bound`).
 noncomputable def RFun (x : ℝ) : ℝ := (M0Fun x)⁻¹
 
 lemma RFun_smooth : ContDiffOn ℝ ∞ RFun (Set.Ioi 0) :=
   M0Fun_smooth_and_deriv_bound.1.inv fun _ hx => (M0Fun_pos hx).ne'
 
+-- Note: the proof of `RFun_deriv_bound` was changed (adapted to the new
+-- `M0Fun_smooth_and_deriv_bound`, and switched from `iteratedDeriv_const_succ` to `iteratedDeriv_const`).
 lemma RFun_deriv_bound :
     ∀ k : ℕ, ∃ C > 0, ∃ A ≥ 0, ∀ x : ℝ, 0 < x → x ≤ 1 / 10000 →
       |iteratedDeriv k RFun x| ≤ C * Real.exp (A * x ^ (-(2 / 3 : ℝ))) := by
