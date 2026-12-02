@@ -3030,6 +3030,314 @@ theorem five_step_test {x:ℂ} (ic:IsIntegral ℤ x) (deg:(minpoly ℚ x).natDeg
 
 end MandelQuartic
 
+namespace MandelReductionCycle
+open Function Polynomial
+open MandelQuadratic
+variable {F:Type} [Field F] [CharP F 2]
+
+private abbrev fn {R:Type} [CommRing R] (c:R) (x:R) := x^2+c
+private abbrev orb {R:Type} [CommRing R] (c:R) (n:ℕ) := (fn c)^[n] 0
+
+private theorem evaluate {R:Type} [CommRing R] [Algebra ℤ R] (x:R) (n:ℕ) :
+    aeval x (critPoly n)=orb x n := by
+  induction n with
+  | zero => simp [critPoly,orb]
+  | succ n ih =>
+    rw [critPoly,map_add,map_pow,aeval_X,ih]
+    exact (iterate_succ_apply' (fn x) n 0).symm
+
+private noncomputable def factor (i j:ℕ) : ℕ→ℤ[X]
+  | 0 => 1
+  | n+1 => factor i j n*(critPoly (i+n)+critPoly (j+n))
+
+private theorem difference (i j m:ℕ) : critPoly (i+m)-critPoly (j+m)=
+    (critPoly i-critPoly j)*factor i j m := by
+  induction m with
+  | zero => simp [factor]
+  | succ m ih =>
+    rw [Nat.add_succ,Nat.add_succ,critPoly,critPoly,factor,←mul_assoc,←ih]
+    ring
+
+private theorem transfer {x:ℂ} (ic:IsIntegral ℤ x) {w:F} (root:aeval w (minpoly ℤ x)=0)
+    {P:ℤ[X]} (eq:aeval x P=0) : aeval w P=0 := by
+  obtain ⟨Q,e⟩ := minpoly.isIntegrallyClosed_dvd ic eq
+  rw [e,map_mul,root,zero_mul]
+
+/-- Distinct points on a common periodic part of the critical orbit stay
+distinct at every residue root of the minimal polynomial in characteristic two. -/
+theorem collision_iff {x:ℂ} (ic:IsIntegral ℤ x) {w:F} (root:aeval w (minpoly ℤ x)=0)
+    {i j m:ℕ} (pos:0 < m) (pi:orb x (i+m)=orb x i) (pj:orb x (j+m)=orb x j) :
+    orb x i=orb x j ↔ orb w i=orb w j := by
+  constructor
+  · intro eq
+    apply sub_eq_zero.mp
+    simpa only [map_sub,evaluate] using transfer ic root (P:=critPoly i-critPoly j)
+      (by rw [map_sub,evaluate,evaluate,eq,sub_self])
+  · intro eq
+    by_contra ne
+    have delta := congrArg (aeval x) (difference i j m)
+    simp only [map_sub,map_mul,evaluate,pi,pj] at delta
+    have one : aeval x (factor i j m)=1 :=
+      mul_left_cancel₀ (sub_ne_zero.mpr ne) (by simpa only [mul_one] using delta.symm)
+    have still := transfer ic root (P:=factor i j m-1) (by simp [one])
+    have zero (k:ℕ) : aeval w (factor i j (k+1))=0 := by
+      induction k with
+      | zero =>
+        simp only [factor,map_mul,map_one,Nat.add_zero,map_add,evaluate,eq,one_mul]
+        rw [←two_mul,show (2:F)=0 from CharP.cast_eq_zero F 2,zero_mul]
+      | succ k ih => rw [factor,map_mul,ih,zero_mul]
+    obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero pos.ne'
+    simp only [map_sub,map_one,zero,zero_sub,neg_eq_zero] at still
+    exact one_ne_zero still
+
+private theorem inj (w:F) : Function.Injective (fn w) := by
+  intro u v eq
+  have sq : u^2=v^2 := add_right_cancel eq
+  rcases sq_eq_sq_iff_eq_or_eq_neg.mp sq with h|h
+  · exact h
+  · have dbl : v+v=0 := by rw [←two_mul,show (2:F)=0 from CharP.cast_eq_zero F 2,zero_mul]
+    exact h.trans (neg_eq_iff_add_eq_zero.mpr dbl)
+
+/-- Every period of the eventual critical cycle is detected exactly by
+the orbit of zero at any characteristic-two residue root. -/
+theorem period_iff {x:ℂ} (ic:IsIntegral ℤ x) {w:F} (root:aeval w (minpoly ℤ x)=0)
+    {i m:ℕ} (pos:0 < m) (per:IsPeriodicPt (fn x) m (orb x i)) (n:ℕ) :
+    IsPeriodicPt (fn x) n (orb x i) ↔ IsPeriodicPt (fn w) n 0 := by
+  have add (R:Type) [CommRing R] (z:R) (j k:ℕ) : orb z (j+k)=(fn z)^[k] (orb z j) := by
+    rw [Nat.add_comm,orb,iterate_add_apply]
+  have pi : orb x (i+m)=orb x i := (add _ x i m).trans per
+  have pj : orb x (i+n+m)=orb x (i+n) := by
+    rw [show i+n+m=i+m+n by omega,add _ x (i+m) n,pi,←add]
+  have equiv := collision_iff ic root pos pj pi
+  change (fn x)^[n] (orb x i)=orb x i ↔ orb w n=0
+  rw [←add,equiv,Nat.add_comm i n,add _ w n i]
+  exact (inj w).iterate i |>.eq_iff
+
+private theorem shift {R:Type} [Field R] [CharP R 2] (u v:R) (m:ℕ) :
+    (fn u)^[m] v=v^(2^m)+orb u m := by
+  induction m with
+  | zero => simp [orb]
+  | succ m ih =>
+    rw [iterate_succ_apply',ih,pow_succ,pow_mul,show orb u (m+1)=fn u (orb u m) from iterate_succ_apply' _ _ _]
+    unfold fn
+    rw [add_sq,show (2:R)=0 from CharP.cast_eq_zero R 2];ring
+
+/-- Over a residue field of order 2^s, the critical cycle length divides 2s. -/
+theorem period_dvd_twice [Fintype F] {s:ℕ} (card:Fintype.card F=2^s)
+    {x:ℂ} (ic:IsIntegral ℤ x) {w:F} (root:aeval w (minpoly ℤ x)=0)
+    {i m:ℕ} (pos:0 < m) (per:IsPeriodicPt (fn x) m (orb x i)) :
+    minimalPeriod (fn x) (orb x i)∣2*s := by
+  apply isPeriodicPt_iff_minimalPeriod_dvd.mp
+  apply (period_iff ic root pos per _).mpr
+  change (fn w)^[2*s] 0=0
+  rw [two_mul,iterate_add_apply,shift w ((fn w)^[s] 0),←card,FiniteField.pow_card]
+  change orb w s+orb w s=0
+  rw [←two_mul,show (2:F)=0 from CharP.cast_eq_zero F 2,zero_mul]
+end MandelReductionCycle
+
+namespace MandelReductionCycle
+open Polynomial Function IntermediateField
+open MandelQuadratic
+private abbrev A := AlgebraicClosure (ZMod 2)
+
+private theorem double_period (K:Type) [Field K] [CharP K 2] [Fintype K] (w:K) {s:ℕ}
+    (card:Fintype.card K=2^s) : orb w (2*s)=0 := by
+  change (fn w)^[2*s] 0=0
+  rw [two_mul,iterate_add_apply,shift w ((fn w)^[s] 0),←card,FiniteField.pow_card]
+  change orb w s+orb w s=0
+  rw [←two_mul,show (2:K)=0 from CharP.cast_eq_zero K 2,zero_mul]
+
+private theorem residue {x:ℂ} (ic:IsIntegral ℤ x) :
+    ∃(s:ℕ) (w:A), 0<s ∧ s≤(minpoly ℚ x).natDegree ∧ aeval w (minpoly ℤ x)=0 ∧ orb w (2*s)=0 := by
+  classical
+  let Q := minpoly ℤ x
+  let R := Q.map (algebraMap ℤ (ZMod 2))
+  have mon : R.Monic := (minpoly.monic ic).map _
+  have deg : R.natDegree=(minpoly ℚ x).natDegree := by
+    rw [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ ic]
+    exact ((minpoly.monic ic).natDegree_map _).trans ((minpoly.monic ic).natDegree_map _).symm
+  have pos : 0<R.natDegree := deg ▸ minpoly.natDegree_pos (ic.tower_top (A:=ℚ))
+  let P := R.map (algebraMap (ZMod 2) A)
+  have dn : P.natDegree=R.natDegree := mon.natDegree_map _
+  obtain ⟨w,hr⟩ := IsAlgClosed.exists_root P (by
+    intro h
+    have z := natDegree_eq_zero_iff_degree_le_zero.mpr h.le
+    change P.natDegree=0 at z
+    omega)
+  have hw : aeval w R=0 := by simpa [P,Polynomial.IsRoot,eval_map,aeval_def] using hr
+  have full : aeval w Q=0 := by simpa only [R,aeval_map_algebraMap] using hw
+  have iw : IsIntegral (ZMod 2) w := ⟨R,mon,hw⟩
+  let K := (ZMod 2)⟮w⟯
+  letI : FiniteDimensional (ZMod 2) K := adjoin.finiteDimensional iw
+  letI : Fintype K := Fintype.ofEquiv _ (Module.finBasis (ZMod 2) K).equivFun.symm.toEquiv
+  let s := Module.finrank (ZMod 2) K
+  have cs : Fintype.card K=2^s := by rw [Module.card_eq_pow_finrank (K:=ZMod 2),ZMod.card]
+  have sd : s≤R.natDegree := by
+    change Module.finrank (ZMod 2) (ZMod 2)⟮w⟯≤_
+    rw [adjoin.finrank iw]
+    exact natDegree_le_of_dvd (minpoly.dvd (ZMod 2) w hw) mon.ne_zero
+  let v:K := ⟨w,mem_adjoin_simple_self _ _⟩
+  have eq (n:ℕ) : K.val (orb v n)=orb w n := by
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+      change K.val ((fn v)^[n+1] 0)=(fn w)^[n+1] 0
+      rw [iterate_succ_apply',iterate_succ_apply']
+      exact congrArg₂ (·+·) (congrArg (·^2) ih) rfl
+  exact ⟨s,w,Module.finrank_pos,sd.trans_eq deg,full,(eq _).symm.trans (congrArg K.val (double_period K v cs))⟩
+
+private noncomputable abbrev normInt (Q P:ℤ[X]) := resultant Q P
+
+private theorem norm_product (K:Type) [Field K] [IsAlgClosed K] (Q P:ℤ[X]) (mon:Q.Monic) :
+    (normInt Q P:K)=(((Q.map (algebraMap ℤ K)).roots.map (fun w=>aeval w P)).prod) := by
+  classical
+  let f := algebraMap ℤ K
+  have eq := resultant_eq_prod_eval (Q.map f) (P.map f) P.natDegree natDegree_map_le (IsAlgClosed.splits _)
+  rw [mon.natDegree_map,(mon.map f).leadingCoeff,one_pow,one_mul,resultant_map_map] at eq
+  simpa only [eval_map,aeval_def,f,eq_intCast,normInt] using eq
+
+private theorem norm_mul' (Q U V:ℤ[X]) (mon:Q.Monic) :
+    normInt Q (U*V)=normInt Q U*normInt Q V := by
+  apply (Int.cast_injective (α:=ℂ))
+  simp only [Int.cast_mul,norm_product ℂ _ _ mon,map_mul,Multiset.prod_map_mul]
+
+private theorem even_norm {Q P:ℤ[X]} (mon:Q.Monic) {w:A}
+    (root:aeval w Q=0) (van:aeval w P=0) : (2:ℤ)∣normInt Q P := by
+  have qw : w∈(Q.map (algebraMap ℤ A)).roots :=
+    (mem_roots (mon.map _).ne_zero).mpr (by simpa [IsRoot,eval_map,aeval_def] using root)
+  have kill : (normInt Q P:A)=0 := by
+    rw [norm_product A Q P mon,Multiset.prod_eq_zero_iff]
+    exact Multiset.mem_map.mpr ⟨w,qw,van⟩
+  exact (CharP.intCast_eq_zero_iff A 2 (normInt Q P)).mp kill
+
+private theorem abs_norm {x:ℂ} (ic:IsIntegral ℤ x) (P:ℤ[X])
+    (bound:∀v:ℂ,aeval v (minpoly ℤ x)=0 → ‖aeval v P‖≤4) :
+    |normInt (minpoly ℤ x) P|≤(4:ℤ)^(minpoly ℚ x).natDegree := by
+  let Q := minpoly ℤ x
+  let S := (Q.map (algebraMap ℤ ℂ)).roots
+  have pro (T:Multiset ℂ) (h:∀v∈T,‖aeval v P‖≤4) :
+      ‖(T.map (fun w=>aeval w P)).prod‖≤4^T.card := by
+    induction T using Multiset.induction_on with
+    | empty => simp
+    | cons v T ih =>
+      simp only [Multiset.map_cons,Multiset.prod_cons,norm_mul,Multiset.card_cons,pow_succ']
+      exact mul_le_mul (h v (by simp)) (ih (fun a ha=>h a (by simp [ha]))) (norm_nonneg _) (by norm_num)
+  have b := pro S (fun v hv=>bound v (by
+    have := (mem_roots ((minpoly.monic ic).map (algebraMap ℤ ℂ)).ne_zero).mp hv
+    simpa [Q,IsRoot,eval_map,aeval_def] using this))
+  have card : S.card=(minpoly ℚ x).natDegree := by
+    rw [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ ic]
+    change (Q.map _).roots.card=_
+    rw [(IsAlgClosed.splits _).natDegree_eq_card_roots.symm]
+    exact ((minpoly.monic ic).natDegree_map _).trans ((minpoly.monic ic).natDegree_map _).symm
+  rw [←norm_product ℂ Q P (minpoly.monic ic),Complex.norm_intCast,card] at b
+  exact_mod_cast b
+
+private theorem vanishes {x:ℂ} (ic:IsIntegral ℤ x) (P:ℤ[X]) (h:normInt (minpoly ℤ x) P=0) : aeval x P=0 := by
+  let Q := minpoly ℤ x
+  have z : (normInt Q P:ℂ)=0 := by exact_mod_cast h
+  rw [norm_product ℂ Q P (minpoly.monic ic),Multiset.prod_eq_zero_iff] at z
+  obtain ⟨v,hv,zv⟩ := Multiset.mem_map.mp z
+  have rootQ : aeval v Q=0 := by
+    have := (mem_roots ((minpoly.monic ic).map (algebraMap ℤ ℂ)).ne_zero).mp hv
+    simpa [IsRoot,eval_map,aeval_def] using this
+  let R := P.map (algebraMap ℤ ℚ)
+  have vx : aeval v (minpoly ℚ x)=0 := by
+    rw [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ ic,aeval_map_algebraMap];exact rootQ
+  have same := minpoly.eq_of_irreducible_of_monic (minpoly.irreducible (ic.tower_top (A:=ℚ))) vx
+    (minpoly.monic (ic.tower_top (A:=ℚ)))
+  have dv := minpoly.dvd ℚ v (p:=R) (by rwa [aeval_map_algebraMap])
+  obtain ⟨T,eq⟩ := same ▸ dv
+  rw [←aeval_map_algebraMap ℚ x P,show P.map (algebraMap ℤ ℚ)=R from rfl,eq,map_mul,minpoly.aeval,zero_mul]
+end MandelReductionCycle
+
+namespace MandelReductionCycle
+open Polynomial Function
+open MandelQuadratic
+
+/-- Over a degree-d parameter the critical orbit enters a cycle by time 2d
+and its eventual cycle length divides 2s for some 1 ≤ s ≤ d.
+It suffices to check the escape disk on the conjugates through time 4d. -/
+theorem linear_collision {x:ℂ} (ic:IsIntegral ℤ x) {D:ℕ} (deg:(minpoly ℚ x).natDegree≤D)
+    (bound:∀v:ℂ,aeval v (minpoly ℤ x)=0 → ∀j:ℕ,j≤4*D → ‖orb v j‖≤2) :
+    ∃s:ℕ,0<s ∧ s≤(minpoly ℚ x).natDegree ∧ orb x (2*D+2*s)=orb x (2*D) := by
+  obtain ⟨s,w,hs,sd,root,per⟩ := residue ic
+  let m := 2*s
+  let Q := minpoly ℤ x
+  let U (k:ℕ) := critPoly (k+m)-critPoly k
+  let V (k:ℕ) := critPoly (k+m)+critPoly k
+  have same (k:ℕ) : orb w (k+m)=orb w k := by
+    change (fn w)^[k+m] 0=_
+    rw [iterate_add_apply,show (fn w)^[m] 0=0 from per]
+  have vm (k:ℕ) : (2:ℤ)∣normInt Q (V k) := by
+    apply even_norm (minpoly.monic ic) root
+    dsimp only [V]
+    rw [map_add,evaluate,evaluate,same,←two_mul,show (2:A)=0 from CharP.cast_eq_zero A 2,zero_mul]
+  have grows (k:ℕ) : (2:ℤ)^(k+1)∣normInt Q (U k) := by
+    induction k with
+    | zero =>
+      change (2:ℤ)∣normInt Q (U 0)
+      apply even_norm (minpoly.monic ic) root
+      dsimp only [U]
+      rw [map_sub,evaluate,evaluate,same,sub_self]
+    | succ k ih =>
+      have step : U (k+1)=U k*V k := by
+        unfold U V
+        rw [show k+1+m=k+m+1 by omega,critPoly,critPoly]
+        ring
+      rw [step,norm_mul' _ _ _ (minpoly.monic ic),pow_succ]
+      exact mul_dvd_mul ih (vm k)
+  let k := 2*D
+  have sz := abs_norm ic (U k) (by
+    intro v hv
+    dsimp only [U]
+    rw [map_sub,evaluate,evaluate]
+    have a := bound v hv (k+m) (by dsimp [k,m];omega)
+    have b := bound v hv k (by dsimp [k];omega)
+    linarith only [norm_sub_le (orb v (k+m)) (orb v k),a,b])
+  have z : normInt Q (U k)=0 := by
+    by_contra nz
+    have lower := Int.le_of_dvd (abs_pos.mpr nz) ((dvd_abs _ _).mpr (grows k))
+    have upper : (4:ℤ)^(minpoly ℚ x).natDegree≤4^D := pow_le_pow_right₀ (by decide) deg
+    have power : (2:ℤ)^(k+1)=2*4^D := by rw [pow_succ',show (2:ℤ)^k=(2^2)^D from pow_mul _ _ _,show (2:ℤ)^2=4 by decide]
+    rw [power] at lower
+    have pos : 0<(4:ℤ)^D := pow_pos (by decide) _
+    change |normInt Q (U k)|≤_ at sz
+    omega
+  refine ⟨s,hs,sd,sub_eq_zero.mp ?_⟩
+  simpa only [U,map_sub,evaluate,k,m] using vanishes ic (U k) z
+
+/-- A single disk check at time 4D on every conjugate decides whether an
+algebraic integer of degree at most D is postcritically finite. -/
+theorem four_degree_test {x:ℂ} (ic:IsIntegral ℤ x) {D:ℕ} (deg:(minpoly ℚ x).natDegree≤D) :
+    repeats x ↔ ∀v:ℂ,aeval v (minpoly ℤ x)=0 → ‖orb v (4*D)‖≤2 := by
+  constructor
+  · exact fun rep v hv=>MandelAxes.conjugate_disk ic rep hv _
+  · intro last
+    have bound (v:ℂ) (hv:aeval v (minpoly ℤ x)=0) (j:ℕ) (hj:j≤4*D) : ‖orb v j‖≤2 := by
+      have fin := last v hv
+      rcases h : 4*D with _|r
+      · have : j=0 := by omega
+        simp [this,orb]
+      · rw [h] at fin
+        have slice := (MandelEscape.mem_slice_iff v 0 0 r).mpr (by simpa [MandelEscape.crit,orb,fn] using fin)
+        simpa [MandelEscape.crit,orb,fn] using slice (⟨j,by omega⟩:Fin (r+2))
+    obtain ⟨s,hs,_,eq⟩ := linear_collision ic deg bound
+    exact ⟨2*D,2*D+2*s,by omega,eq.symm⟩
+
+/-- A degree-only exact recognition test, using at most 4D iterates
+and no integrality hypothesis. -/
+theorem short_equation {x:ℂ} {D:ℕ} (deg:(minpoly ℚ x).natDegree≤D) :
+    repeats x ↔ ∃s:ℕ,0<s ∧ s≤D ∧ orb x (2*D+2*s)=orb x (2*D) := by
+  constructor
+  · intro rep
+    have ic := integral_repeat rep
+    obtain ⟨s,hs,sd,eq⟩ := linear_collision ic deg (fun v hv j _=>MandelAxes.conjugate_disk ic rep hv j)
+    exact ⟨s,hs,sd.trans deg,eq⟩
+  · rintro ⟨s,hs,_,eq⟩
+    exact ⟨2*D,2*D+2*s,by omega,eq.symm⟩
+end MandelReductionCycle
+
 namespace OMA.R_mo_124216_R1
 open OMA.S_mo_124216
 private def orbit (c : ℝ) : ℕ → ℝ
@@ -3467,8 +3775,8 @@ private noncomputable def recognizedOrbit (z : ℂ) : Prop :=
   else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → w.re=0 ∨ w.im=0 then
     z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I
   else
-    let b := MandelUniform.horizon (minpoly ℚ z).natDegree
-    (fun x : ℂ=>x^2+z)^[b.factorial+b] 0=(fun x : ℂ=>x^2+z)^[b] 0
+      let D := (minpoly ℚ z).natDegree
+      ∃s:ℕ,0<s ∧ s≤D ∧ (fun x:ℂ=>x^2+z)^[2*D+2*s] 0=(fun x:ℂ=>x^2+z)^[2*D] 0
 
 private theorem recognize (z : ℂ) : finiteOrbit z ↔ recognizedOrbit z := by
   unfold recognizedOrbit
@@ -3476,7 +3784,7 @@ private theorem recognize (z : ℂ) : finiteOrbit z ↔ recognizedOrbit z := by
   · exact MandelQuartic.classification z deg
   · exact MandelUnity.closed_disk_classification disk
   · exact MandelAxes.classification axes
-  · exact MandelUniform.single_equation le_rfl
+  · exact MandelReductionCycle.short_equation le_rfl
 
 private theorem finite_origin_test {a u : ℂ} (best : leastOrigin a u) :
     ∀ v : ℝ, recognizedOrbit (a+(v:ℂ)*u) →
@@ -3549,9 +3857,8 @@ def H1 : Prop := ∀ a : ℂ, IsAlgebraic ℚ a → a ∈ mandelbrot → 0 < a.i
     else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → w.re=0 ∨ w.im=0 then
       z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I
     else
-      let B := (minpoly ℚ z).natDegree * ∏ j : Fin ((minpoly ℚ z).natDegree+1),
-        (2*((minpoly ℚ z).natDegree.choose j * 2^(minpoly ℚ z).natDegree)+1)
-      (fun x : ℂ => x^2+z)^[B.factorial+B] 0 = (fun x : ℂ => x^2+z)^[B] 0
+      let D := (minpoly ℚ z).natDegree
+      ∃s:ℕ,0<s ∧ s≤D ∧ (fun x:ℂ=>x^2+z)^[2*D+2*s] 0=(fun x:ℂ=>x^2+z)^[2*D] 0
   (∀ v : ℝ, finiteOrbit (param v) →
     finiteOrbit a ∧ (minpoly ℚ a).natDegree ≤ (minpoly ℚ (param v)).natDegree) →
   let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+param t)^[n+1] 0‖=2}
@@ -3583,9 +3890,8 @@ def H2 : Prop := ∀ a u : ℂ, IsAlgebraic ℚ a → IsAlgebraic ℚ u → a �
     else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → w.re=0 ∨ w.im=0 then
       z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I
     else
-      let B := (minpoly ℚ z).natDegree * ∏ j : Fin ((minpoly ℚ z).natDegree+1),
-        (2*((minpoly ℚ z).natDegree.choose j * 2^(minpoly ℚ z).natDegree)+1)
-      (fun x : ℂ => x^2+z)^[B.factorial+B] 0 = (fun x : ℂ => x^2+z)^[B] 0
+      let D := (minpoly ℚ z).natDegree
+      ∃s:ℕ,0<s ∧ s≤D ∧ (fun x:ℂ=>x^2+z)^[2*D+2*s] 0=(fun x:ℂ=>x^2+z)^[2*D] 0
   (∀ v : ℝ, finiteOrbit (param v) →
     finiteOrbit a ∧ (minpoly ℚ a).natDegree ≤ (minpoly ℚ (param v)).natDegree) →
   let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+param t)^[n+1] 0‖=2}
