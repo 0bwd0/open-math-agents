@@ -1759,6 +1759,251 @@ theorem cylinder_frequency {Ω:Type} [MeasurableSpace Ω] (μ:Measure Ω) [IsPro
     linarith
 end PascalSpacetime
 
+namespace PascalAmplification
+open PascalBlock PascalParityWindow PascalCoinSpectrum
+open scoped Classical
+
+private def fresh (n j:ℕ) (i:Fin 3) : ℕ×ℕ :=
+  if i=0 then (n+1,j) else if i=1 then (n+1,j+1) else (n+2,j+1)
+
+private theorem double_cell (c:ℕ×ℕ→Bool) (n j:ℕ) (heads:∀ i,c (fresh n j i)=true) :
+    2*entry c n j ≤ entry c (n+2) (j+1) := by
+  have h₀ : c (n+1,j)=true := by simpa [fresh] using heads 0
+  have h₁ : c (n+1,j+1)=true := by simpa [fresh] using heads 1
+  have h₂ : c (n+2,j+1)=true := by simpa [fresh] using heads 2
+  have left : entry c n j ≤ entry c (n+1) j := by
+    cases j with
+    | zero => simp only [entry,left_edge,le_refl]
+    | succ j => rw [PascalDiagonal.step_everywhere,h₀]; simp [combine]
+  have right : entry c n j ≤ entry c (n+1) (j+1) := by
+    rw [PascalDiagonal.step_everywhere,h₁];simp [combine]
+  rw [show n+2=n+1+1 by omega,PascalDiagonal.step_everywhere,h₂]
+  simp only [combine,if_true]
+  omega
+
+private theorem fresh_expectation {Ω:Type} [MeasurableSpace Ω] (μ:Measure Ω) [IsProbabilityMeasure μ]
+    (p:ℝ) (hp:0≤p) (hp':p≤1) (C:ℕ×ℕ→Ω→Bool) (hm:∀ i,Measurable (C i))
+    (ind:iIndepFun C μ) (bias:∀ i,μ {ω | C i ω=true}=ENNReal.ofReal p)
+    (n j:ℕ) (f:List ℕ→ℝ) :
+    (∫ ω,if ∀ i,C (fresh n j i) ω=true then f (row (fun i=>C i ω) n) else 0 ∂μ)=
+    p^3*(∫ ω,f (row (fun i=>C i ω) n) ∂μ) := by
+  classical
+  let J := Fin (n+1) × Fin (n+1)
+  let past (x:J) : ℕ×ℕ := (x.1.val,x.2.val)
+  let idx : J ⊕ Fin 3 → ℕ×ℕ := Sum.elim past (fresh n j)
+  have inj : Function.Injective idx := by
+    rintro (a|a) (b|b) eq
+    · exact congrArg Sum.inl (Prod.ext (Fin.ext (congrArg Prod.fst eq)) (Fin.ext (congrArg Prod.snd eq)))
+    · have h : a.1.val=(fresh n j b).1 := congrArg Prod.fst eq
+      have := a.1.isLt
+      fin_cases b <;> simp [fresh] at h <;> omega
+    · have h : (fresh n j a).1=b.1.val := congrArg Prod.fst eq
+      have := b.1.isLt
+      fin_cases a <;> simp [fresh] at h <;> omega
+    · apply congrArg Sum.inr
+      change fresh n j a=fresh n j b at eq
+      fin_cases a <;> fin_cases b <;> simp_all [fresh]
+  let ext (a:J→Bool) (x:ℕ×ℕ) := if h:x.1<n+1 ∧ x.2<n+1 then a (⟨x.1,h.1⟩,⟨x.2,h.2⟩) else false
+  let F (a:J→Bool) := f (row (ext a) n)
+  have rep (ω:Ω) : f (row (fun i=>C i ω) n)=F (fun a=>C (past a) ω) := by
+    apply congrArg f
+    apply PascalFiniteLaw.row_agrees
+    intro i k hi _ hk
+    simp only [ext,past,dif_pos (show i<n+1 ∧ k<n+1 by omega)]
+  simp_rw [rep]
+  have formula := PascalFiniteLaw.finite_coin_formula μ p hp hp' (fun t=>C (idx t)) (fun _=>hm _) (ind.precomp inj)
+    (fun _=>bias _) (fun e=>if ∀ i,e (.inr i)=true then F (fun a=>e (.inl a)) else 0)
+  simp only [idx,Sum.elim_inl,Sum.elim_inr] at formula
+  have rewrite_gate : (∫ ω,if ∀ i,C (fresh n j i) ω=true then F (fun a=>C (past a) ω) else 0 ∂μ)=
+      ∑ e:(J ⊕ Fin 3)→Bool,(∏ i,law p (e i))*(if ∀ i,e (.inr i)=true then F (fun a=>e (.inl a)) else 0) := by
+    convert! formula using 1
+  rw [rewrite_gate]
+  rw [PascalFiniteLaw.finite_coin_formula μ p hp hp' (fun a=>C (past a)) (fun _=>hm _)
+    (ind.precomp (fun a b h=>Prod.ext (Fin.ext (congrArg Prod.fst h)) (Fin.ext (congrArg Prod.snd h))))
+    (fun _=>bias _) F]
+  have mixed := PascalWindowBias.mixed_sum p
+    (fun (a:J→Bool) (v:Fin 3→Bool)=>if ∀ i,v i=true then F a else 0)
+  change (∑ e:(J ⊕ Fin 3)→Bool,(∏ i,law p (e i))*(if ∀ i,e (.inr i)=true then F (fun a=>e (.inl a)) else 0))=_
+  rw [mixed,mul_sum]
+  apply sum_congr rfl
+  intro a _
+  have alltrue (v:Fin 3→Bool) : (∀ i,v i=true) ↔ v=fun _=>true := ⟨fun h=>funext h,fun h=>h ▸ fun _=>rfl⟩
+  simp only [alltrue,mul_ite,mul_zero,sum_ite_eq',mem_univ,if_true]
+  simp [law, mul_left_comm]
+
+variable {Ω:Type} [MeasurableSpace Ω] (μ:Measure Ω) [IsProbabilityMeasure μ]
+    (p:ℝ) (hp:0≤p) (hp':p≤1) (C:ℕ×ℕ→Ω→Bool) (hm:∀ i,Measurable (C i))
+    (ind:iIndepFun C μ) (bias:∀ i,μ {ω | C i ω=true}=ENNReal.ofReal p)
+
+include hp hp' hm ind bias
+
+private theorem gain (f g:ℕ→ℝ) (fn:∀ a,0≤f a) (gn:∀ a,0≤g a)
+    (scale:∀ a b,2*a≤b→f a≤g b) (n j:ℕ) :
+    p^3*(∫ ω,f (entry (fun i=>C i ω) n j) ∂μ) ≤
+    ∫ ω,g (entry (fun i=>C i ω) (n+2) (j+1)) ∂μ := by
+  unfold entry
+  rw [←fresh_expectation μ p hp hp' C hm ind bias n j (fun l=>f (l.getD j 0))]
+  apply integral_mono_of_nonneg (.of_forall (fun ω=>by split <;> simp [fn]))
+    (PascalResidues.integrable_row μ C hm (n+2) (fun l=>g (l.getD (j+1) 0)))
+  filter_upwards with ω
+  split
+  · exact scale _ _ (double_cell _ n j (by assumption))
+  · exact gn _
+
+/-- Probability that a cell reaches an integer threshold. -/
+noncomputable def tail (t n j:ℕ) : ℝ :=
+  ∫ ω,if t≤entry (fun i=>C i ω) n j then (1:ℝ) else 0 ∂μ
+
+private theorem tail_step (t n j:ℕ) : p^3*tail μ C t n j≤tail μ C (2*t) (n+2) (j+1) := by
+  apply gain μ p hp hp' C hm ind bias (fun a=>if t≤a then 1 else 0) (fun a=>if 2*t≤a then 1 else 0)
+  · intro a;split <;> norm_num
+  · intro a;split <;> norm_num
+  · intro a b h
+    split_ifs <;> norm_num <;> omega
+
+private theorem tail_iterate (t n j k:ℕ) :
+    (p^3)^k*tail μ C t n j≤tail μ C (2^k*t) (n+2*k) (j+k) := by
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    have h := mul_le_mul_of_nonneg_left ih (pow_nonneg hp 3)
+    have step := tail_step μ p hp hp' C hm ind bias (2^k*t) (n+2*k) (j+k)
+    convert h.trans step using 1 <;> first | ring | (congr 1 <;> ring)
+
+omit hp hp' hm ind bias in
+private theorem shifted_sum (f:ℕ→ℝ) (non:∀ i,0≤f i) (a b c:ℕ) (h:a+b≤c) :
+    (∑ i∈range a,f (i+b)) ≤ ∑ i∈range c,f i := by
+  calc
+    _ ≤ ∑ i∈range (b+a),f i := by
+      rw [sum_range_add]; simp only [Nat.add_comm b]
+      linarith [sum_nonneg (s:=range b) (fun i _=>non i)]
+    _ ≤ _ := sum_le_sum_of_subset_of_nonneg (range_mono (by omega)) (fun i _ _=>non i)
+
+omit hp hp' hm ind bias in
+private theorem fit_triangle (F:ℕ→ℕ→ℝ) (non:∀ n j,0≤F n j) (k N:ℕ) :
+    block (fun n j=>F (n+2*k) (j+k)) 0 0 N ≤ block F 0 0 (N+2*k) := by
+  simp only [block,Nat.zero_add]
+  calc
+    _ ≤ ∑ n∈range N,∑ j∈range (n+2*k+1),F (n+2*k) j :=
+      sum_le_sum (fun n _=>shifted_sum _ (non _) _ _ _ (by omega))
+    _ ≤ _ := shifted_sum (fun n=>∑ j∈range (n+1),F n j)
+      (fun n=>sum_nonneg (fun j _=>non n j)) _ _ _ (le_refl _)
+
+omit hp hp' hm ind bias in
+private theorem area_ratio (k:ℕ) : Tendsto (fun N=>area N/area (N+k)) atTop (𝓝 1) := by
+  have h := tendsto_natCast_div_add_atTop (k:ℝ)
+  have h' := (tendsto_add_atTop_iff_nat 1).mpr h
+  have hprod := h.mul h'
+  rw [one_mul] at hprod
+  apply hprod.congr'
+  filter_upwards [eventually_ge_atTop 1] with N hN
+  have hn : 0 < (N:ℝ) := by exact_mod_cast (by omega : 0<N)
+  simp only [area,Nat.cast_add,Nat.cast_one]
+  field_simp
+  <;> ring
+
+/-- A polynomial lower tail at every nondegenerate bias. In the triangle of
+the first N rows, the expected fraction of cells at least 2^(k+1) eventually
+exceeds every number below p^(3k)/2. -/
+theorem positive_tail_density (hpos:0<p) (hlt:p<1) (k:ℕ) (b:ℝ) (hb:b<(p^3)^k/2) :
+    ∀ᶠ N in atTop,b<block (tail μ C (2^(k+1))) 0 0 N/area N := by
+  let W := wordProb μ C {0} (fun _=>true)
+  have seed (n j:ℕ) : W n j ≤ tail μ C 2 n j := by
+    apply integral_mono (PascalResidues.integrable_row μ C hm n (fun l=>wordIndicator {0} (fun _=>true) (fun i=>l.getD (j+i) 0)))
+      (PascalResidues.integrable_row μ C hm n (fun l=>if 2≤l.getD j 0 then (1:ℝ) else 0))
+    intro ω
+    simp only [wordIndicator,mem_singleton,forall_eq,residue,if_true,Nat.add_zero]
+    split_ifs <;> norm_num <;> omega
+  have freq : Tendsto (fun N=>block W 0 0 N/area N) atTop (𝓝 (1/2:ℝ)) := by
+    simpa [W] using word_frequency μ p hpos hlt C hm ind bias {0} (fun _=>true)
+  have bound (N:ℕ) : (p^3)^k*block W 0 0 N≤block (tail μ C (2^(k+1))) 0 0 (N+2*k) := by
+    have pt (n j:ℕ) : (p^3)^k*W n j≤tail μ C (2^(k+1)) (n+2*k) (j+k) :=
+      (mul_le_mul_of_nonneg_left (seed n j) (by positivity)).trans (by
+        simpa only [pow_succ] using tail_iterate μ p hp hp' C hm ind bias 2 n j k)
+    have first := block_mono pt N
+    have last := fit_triangle (tail μ C (2^(k+1))) (fun _ _=>integral_nonneg (fun _=>by split <;> norm_num)) k N
+    simpa only [block,mul_sum] using first.trans last
+  have h := ((freq.const_mul ((p^3)^k)).mul (area_ratio (2*k)))
+  simp only [mul_one,mul_one_div] at h
+  obtain ⟨M,hM⟩ := eventually_atTop.mp (h.eventually_const_lt hb)
+  filter_upwards [eventually_ge_atTop (M+2*k+1)] with N hN
+  let m := N-2*k
+  have eq : m+2*k=N := by dsimp [m];omega
+  have pos : 0<area m := by
+    have : 0 < m := by dsimp [m];omega
+    unfold area; positivity
+  have hlow := hM m (by dsimp [m];omega)
+  change b < ((p^3)^k*(block W 0 0 m/area m))*(area m/area (m+2*k)) at hlow
+  rw [←eq]
+  apply hlow.trans_le
+  calc
+    _ = (p^3)^k*block W 0 0 m/area (m+2*k) := by field_simp
+    _ ≤ _ := div_le_div_of_nonneg_right (bound m) (area_nonneg _)
+/-- Mean of the d-th powers of all cells in the first N rows, in expectation. -/
+noncomputable def moment (d N:ℕ) : ℝ :=
+  block (fun n j=>∫ ω,(entry (fun i=>C i ω) n j:ℝ)^d ∂μ) 0 0 N/area N
+
+/-- A finite-time version, including the endpoints p=0 and p=1. Repeating
+the three-coin doubling event k times above a boundary cell gives geometric
+growth of its descendant's d-th moment whenever 2^d p^3 > 1. -/
+theorem cell_moment_growth (d k n:ℕ) :
+    ((2:ℝ)^d*p^3)^k ≤ ∫ ω,(entry (fun i=>C i ω) (n+2*k) k:ℝ)^d ∂μ := by
+  induction k with
+  | zero => simp only [pow_zero,Nat.mul_zero,Nat.add_zero,entry,left_edge,Nat.cast_one,one_pow,
+      integral_const,probReal_univ,one_smul,le_refl]
+  | succ k ih =>
+    let r := n+2*k
+    have step := gain μ p hp hp' C hm ind bias (fun a=>((2:ℝ)*a)^d) (fun a=>(a:ℝ)^d)
+      (fun a=>by positivity) (fun a=>by positivity) (fun a b h=>pow_le_pow_left₀
+        (by positivity) (by exact_mod_cast h) d) r k
+    simp only [mul_pow,integral_const_mul] at step
+    rw [pow_succ]
+    calc
+      _ ≤ (∫ ω,(entry (fun i=>C i ω) r k:ℝ)^d ∂μ)*((2:ℝ)^d*p^3) :=
+        mul_le_mul_of_nonneg_right ih (by positivity)
+      _ = p^3*((2:ℝ)^d*∫ ω,(entry (fun i=>C i ω) r k:ℝ)^d ∂μ) := by ring
+      _ ≤ _ := by simpa only [r,show n+2*(k+1)=n+2*k+2 by omega] using step
+
+/-- For every positive bias, sufficiently high fixed integer moments diverge.
+The sufficient condition is explicit: 2^d times p^3 exceeds one. -/
+theorem moment_diverges (hpos:0<p) (hlt:p<1) (d:ℕ) (growth:1<(2:ℝ)^d*p^3) :
+    Tendsto (moment μ C d) atTop atTop := by
+  apply tendsto_atTop.2
+  intro b
+  obtain ⟨k,hk⟩ := pow_unbounded_of_one_lt (4*b) growth
+  have pos : 0 < (p^3)^k := by positivity
+  have ht := positive_tail_density μ p hp hp' C hm ind bias hpos hlt k ((p^3)^k/4) (by linarith)
+  filter_upwards [ht] with N hN
+  let t : ℕ := 2^(k+1)
+  have cell (n j:ℕ) : (t:ℝ)^d*tail μ C t n j ≤ ∫ ω,(entry (fun i=>C i ω) n j:ℝ)^d ∂μ := by
+    unfold tail
+    rw [←integral_const_mul]
+    apply integral_mono_of_nonneg (.of_forall (fun ω=>by split <;> positivity))
+      (PascalResidues.integrable_row μ C hm n (fun l=>(l.getD j 0:ℝ)^d))
+    filter_upwards with ω
+    split_ifs with h
+    · rw [mul_one]
+      exact pow_le_pow_left₀ (by positivity) (by exact_mod_cast h) d
+    · rw [mul_zero]; positivity
+  have blockbound := div_le_div_of_nonneg_right (block_mono cell N) (area_nonneg N)
+  have lower : (t:ℝ)^d*(block (tail μ C t) 0 0 N/area N) ≤ moment μ C d N := by
+    simpa only [moment,block,←mul_div_assoc,mul_sum] using blockbound
+  have tbound : ((2:ℝ)^d)^k ≤ (t:ℝ)^d := by
+    dsimp [t]
+    push_cast
+    rw [←pow_mul, Nat.mul_comm, pow_mul]
+    exact pow_le_pow_left₀ (by positivity) (by
+      rw [pow_succ]
+      linarith [show 0≤(2:ℝ)^k by positivity]) d
+  calc
+    b ≤ ((2:ℝ)^d)^k*((p^3)^k/4) := by
+      rw [mul_pow] at hk
+      linarith
+    _ ≤ (t:ℝ)^d*((p^3)^k/4) := mul_le_mul_of_nonneg_right tbound (by positivity)
+    _ ≤ _ := (mul_le_mul_of_nonneg_left hN.le (by positivity)).trans lower
+
+end PascalAmplification
+
 theorem OMA.solution : OMA.R_mo_479618_R2.H1 := by
   intro Ω _ μ _ p C hp hp' hm hi h T v
   have hd := PascalBlock.word_frequency μ p hp hp' C hm hi h T v
