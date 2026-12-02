@@ -2064,10 +2064,71 @@ private theorem reduce_ray {a u : ℂ} (aa : IsAlgebraic ℚ a) (au : IsAlgebrai
     rw [eq]
     exact alg_div (ac.sub aa) au
 
+private def finiteOrbit (z : ℂ) := ∃ i j : ℕ, i<j ∧
+  (fun x : ℂ => x^2+z)^[i] 0 = (fun x : ℂ => x^2+z)^[j] 0
+
+private def leastOrigin (a u : ℂ) := ∀ v : ℝ, finiteOrbit (a+(v:ℂ)*u) →
+  finiteOrbit a ∧ (minpoly ℚ a).natDegree ≤ (minpoly ℚ (a+(v:ℂ)*u)).natDegree
+
+private theorem shift_endpoint {a u : ℂ} (nu : u≠0) (v : ℝ)
+    (hb : a+(v:ℂ)*u ∈ mandelbrot) :
+    endpoint a u = endpoint (a+(v:ℂ)*u) u + v := by
+  let b := a+(v:ℂ)*u
+  let S := {t : ℝ | b+(t:ℂ)*u∈mandelbrot}
+  let e := OrderIso.addRight v
+  have shift (t : ℝ) : b+(t:ℂ)*u=a+((t+v:ℝ):ℂ)*u := by dsimp [b]; push_cast; ring
+  have eqn : e '' S = {t : ℝ | a+(t:ℂ)*u∈mandelbrot} := by
+    ext t
+    constructor
+    · rintro ⟨w,hw,rfl⟩
+      change a+((w+v:ℝ):ℂ)*u ∈ mandelbrot
+      rwa [←shift]
+    · intro ht
+      refine ⟨t-v,?_,by change t-v+v=t; ring⟩
+      change b+((t-v:ℝ):ℂ)*u ∈ mandelbrot
+      rwa [shift,sub_add_cancel]
+  have ne : S.Nonempty := ⟨0,by simpa [S,b] using hb⟩
+  have bd : BddAbove S := (MandelEscape.above_bound b u nu 0).mono (fun _ h => MandelEscape.in_slice h 0)
+  exact (congrArg sSup eqn).symm.trans (e.map_csSup' ne bd).symm
+
+private theorem least_origin_suffices {a u : ℂ} (ha : IsAlgebraic ℚ a) (hu : IsAlgebraic ℚ u)
+    (nu : u≠0) (hm : a∈mandelbrot)
+    (solve : ∀ v : ℝ, IsAlgebraic ℚ (a+(v:ℂ)*u) → a+(v:ℂ)*u∈mandelbrot →
+      leastOrigin (a+(v:ℂ)*u) u → IsAlgebraic ℚ (endpoint (a+(v:ℂ)*u) u)) :
+    IsAlgebraic ℚ (endpoint a u) := by
+  classical
+  let p (d : ℕ) := ∃ v : ℝ, finiteOrbit (a+(v:ℂ)*u) ∧ (minpoly ℚ (a+(v:ℂ)*u)).natDegree=d
+  by_cases ex : ∃ d, p d
+  · obtain ⟨v,rep,dv⟩ := Nat.find_spec ex
+    have hb : IsAlgebraic ℚ (a+(v:ℂ)*u) :=
+      ((MandelQuadratic.integral_repeat rep).tower_top (A:=ℚ)).isAlgebraic
+    have inside := MandelQuadratic.bounded_repeat rep
+    have hv : IsAlgebraic ℚ v := by
+      apply alg_cast.mp
+      have eq : ((a+(v:ℂ)*u)-a)/u=(v:ℂ) := by field_simp [nu] <;> ring
+      rw [←eq]
+      exact alg_div (hb.sub ha) hu
+    have best : leastOrigin (a+(v:ℂ)*u) u := by
+      intro w hw
+      refine ⟨rep,?_⟩
+      have eq : a+(v:ℂ)*u+(w:ℂ)*u=a+((v+w:ℝ):ℂ)*u := by push_cast; ring
+      rw [dv,eq]
+      exact Nat.find_min' ex ⟨v+w,eq ▸ hw,rfl⟩
+    rw [shift_endpoint nu v inside]
+    exact (solve v hb inside best).add hv
+  · have best : leastOrigin a u := by
+      intro v h
+      exact False.elim (ex ⟨_,v,h,rfl⟩)
+    simpa using solve 0 (by simpa using ha) (by simpa using hm) (by simpa using best)
+
 /-- Horizontal slices strictly above the real axis, in the two unit directions. -/
 def H1 : Prop := ∀ a : ℂ, IsAlgebraic ℚ a → a ∈ mandelbrot → 0 < a.im →
   ∀ u : ℂ, u = 1 ∨ u = -1 →
     let param (t : ℝ) := a+(t:ℂ)*u
+  let finiteOrbit (z : ℂ) := ∃ i j : ℕ, i<j ∧
+    (fun x : ℂ => x^2+z)^[i] 0 = (fun x : ℂ => x^2+z)^[j] 0
+  (∀ v : ℝ, finiteOrbit (param v) →
+    finiteOrbit a ∧ (minpoly ℚ a).natDegree ≤ (minpoly ℚ (param v)).natDegree) →
   let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+param t)^[n+1] 0‖=2}
   let t := ⨅ n,B n
   let c := param t
@@ -2088,6 +2149,10 @@ def H1 : Prop := ∀ a : ℂ, IsAlgebraic ℚ a → a ∈ mandelbrot → 0 < a.i
 /-- Nonhorizontal lines, oriented upwards with vertical component one. -/
 def H2 : Prop := ∀ a u : ℂ, IsAlgebraic ℚ a → IsAlgebraic ℚ u → a ∈ mandelbrot →
   u.im = 1 → let param (t : ℝ) := a+(t:ℂ)*u
+  let finiteOrbit (z : ℂ) := ∃ i j : ℕ, i<j ∧
+    (fun x : ℂ => x^2+z)^[i] 0 = (fun x : ℂ => x^2+z)^[j] 0
+  (∀ v : ℝ, finiteOrbit (param v) →
+    finiteOrbit a ∧ (minpoly ℚ a).natDegree ≤ (minpoly ℚ (param v)).natDegree) →
   let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+param t)^[n+1] 0‖=2}
   let t := ⨅ n,B n
   let c := param t
@@ -2112,13 +2177,22 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_124216.main := by
       (h : IsAlgebraic ℚ (endpoint z (w/(r : ℂ)))) : IsAlgebraic ℚ (endpoint z w) := by
     rw [scale_endpoint z w hr, ← div_eq_inv_mul]
     exact alg_div h halg
+  have horizontalUnit (z w : ℂ) (hz : IsAlgebraic ℚ z) (hw : IsAlgebraic ℚ w)
+      (nz : w≠0) (hm : z∈mandelbrot) (hi : 0<z.im) (dw : w=1 ∨ w= -1) :
+      IsAlgebraic ℚ (endpoint z w) := by
+    apply least_origin_suffices hz hw nz hm
+    intro v hb inside best
+    have im : 0<(z+(v:ℂ)*w).im := by rcases dw with h|h <;> simpa [h] using hi
+    exact reduce_ray hb hw nz inside (hor _ hb inside im w dw best)
   have upwards (z w : ℂ) (hz : IsAlgebraic ℚ z) (hw : IsAlgebraic ℚ w)
       (hm : z ∈ mandelbrot) (hi : 0 < w.im) : IsAlgebraic ℚ (endpoint z w) := by
     have hwi := (alg_coords hw).2
     apply renorm z w w.im hi hwi
     have un : w/(w.im:ℂ)≠0 := div_ne_zero (fun e => by simp [e] at hi) (by exact_mod_cast hi.ne')
-    exact reduce_ray hz (alg_div hw (alg_cast.mpr hwi)) un hm
-      (oblique z _ hz (alg_div hw (alg_cast.mpr hwi)) hm (by simp [hi.ne']))
+    have alg := alg_div hw (alg_cast.mpr hwi)
+    apply least_origin_suffices hz alg un hm
+    intro v hb inside best
+    exact reduce_ray hb alg un inside (oblique _ _ hb alg inside (by simp [hi.ne']) best)
   have horizontal (z : ℂ) (v : ℝ) (hz : IsAlgebraic ℚ z) (hv : IsAlgebraic ℚ v)
       (hm : z ∈ mandelbrot) (hi : 0 < z.im) (hne : v ≠ 0) :
       IsAlgebraic ℚ (endpoint z (v : ℂ)) := by
@@ -2126,11 +2200,11 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_124216.main := by
     · apply renorm z v (-v) (by linarith) hv.neg
       have ee : (v:ℂ)/((-v:ℝ):ℂ) = -1 := by simp [hne]
       rw [ee]
-      exact reduce_ray hz (by simpa using (alg_cast.mpr (alg_rat_real (-1)))) (by norm_num) hm (hor z hz hm hi _ (Or.inr rfl))
+      exact horizontalUnit z _ hz (by simpa using (alg_cast.mpr (alg_rat_real (-1)))) (by norm_num) hm hi (Or.inr rfl)
     · apply renorm z v v hp hv
       have ee : (v:ℂ)/(v:ℂ) = 1 := by simp [hne]
       rw [ee]
-      exact reduce_ray hz (by simpa using (alg_cast.mpr (alg_rat_real 1))) one_ne_zero hm (hor z hz hm hi _ (Or.inl rfl))
+      exact horizontalUnit z _ hz (by simpa using (alg_cast.mpr (alg_rat_real 1))) one_ne_zero hm hi (Or.inl rfl)
   rcases lt_trichotomy u.im 0 with down|level|up
   · rw [← conj_endpoint]
     exact upwards _ _ (alg_conj ha) (alg_conj hu) (conj_mem.mpr haM) (by simpa using down)
