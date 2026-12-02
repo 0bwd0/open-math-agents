@@ -7,7 +7,7 @@ namespace OMA.Arxiv200406232Proof
 
 /-! ### Part 1: Basic definitions, zeta(3), Li2, Li3, continuity, duplication, derivatives -/
 -- Change note (shortening): The separate defs Li2 and Li3 named in this header were removed: they
--- are now the single clamped series Li p (used as Li 2 and Li 3), continuous on all of R. Removed:
+-- are now the single clamped series Li p (used as Li 1, Li 2 and Li 3; continuous on R for p ≥ 2). Removed:
 -- Li2, Li3, summable_one_div_add_one_sq, summable_one_div_add_one_cube, summable_Li2_term,
 -- summable_Li3_term, continuousOn_Li2, continuousOn_Li3, continuousAt_Li2, continuousAt_Li3,
 -- tendsto_one_sub_nhdsGT_zero, Li2_zero, Li3_zero, Li2_one, Li3_one, Li2_duplication,
