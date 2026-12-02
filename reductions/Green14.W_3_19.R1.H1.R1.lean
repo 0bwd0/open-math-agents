@@ -11,7 +11,7 @@ The underlying value was computed by Ahmed, Kullmann, and Snevily
 (arXiv:1102.5433, §3.1).
 
 The parent step has a red site within distance two of the center of a
-349-site interval. Both tests below use only the prefix indexed from 0 to 347.
+349-site interval. The two endpoint tests use the prefix indexed from 0 to 347.
 
 For a blue extension, enlarge the red set until every additional red site
 would form a triple. A blue 18-term progression in this larger red coloring
@@ -26,6 +26,10 @@ For a red extension, delete redundant red sites while retaining 0 and the
 prescribed red site just left of the center. Each other remaining red site
 is then the unique red point of some 19-term progression. It suffices to
 find a red pair in this smaller set whose third term is the new endpoint.
+If such a pair is absent, adjoining 348 and taking the union with its reflection
+gives a symmetric red set hitting every 19-term progression. The symmetric test
+produces a triple in this union. It uses a point exclusive to each orientation,
+so only prefixes exhibiting such a mixed triple remain in the red endpoint test.
 -/
 
 namespace OMA.R_Green14_W_3_19_R1_H1_R1
@@ -44,7 +48,7 @@ def H1 : Prop :=
       ¬ (∀ u ∈ ([17, 20, 22, 29, 31, 34] : List ℕ), a + u * h ∈ S)) →
     ∃ a d : ℕ, 0 < d ∧ a + 18 * d = 348 ∧ ∀ t : Fin 18, a + t.val * d ∉ S
 
-/-- A minimal transversal with the two protected red sites must contain an incoming red pair. -/
+/-- The red endpoint test restricted to minimal transversals with a mixed reflected triple. -/
 def H2 : Prop :=
   ∀ j : ℕ, 1 ≤ j → j ≤ 2 → ∀ S : Finset ℕ, S ⊆ Finset.range 348 →
     0 ∈ S → 174 - j ∈ S →
@@ -54,7 +58,50 @@ def H2 : Prop :=
     (∀ x ∈ S, x ≠ 0 → x ≠ 174 - j → ∃ a d : ℕ, 0 < d ∧ a + 18 * d < 348 ∧
       (∃ t : Fin 19, a + t.val * d = x) ∧
       ∀ t : Fin 19, a + t.val * d ∈ S → a + t.val * d = x) →
+    (let R (x : ℕ) := x = 348 ∨ x ∈ S
+     ∃ a d : ℕ, 0 < d ∧ a + 2*d ≤ 348 ∧
+       (R a ∨ R (348-a)) ∧ (R (a+d) ∨ R (348-(a+d))) ∧
+       (R (a+2*d) ∨ R (348-(a+2*d))) ∧
+       ¬ (R a ∧ R (a+d) ∧ R (a+2*d)) ∧
+       ¬ (R (348-a) ∧ R (348-(a+d)) ∧ R (348-(a+2*d)))) →
     ∃ a d : ℕ, 0 < d ∧ a + 2 * d = 348 ∧ a ∈ S ∧ a + d ∈ S
+
+/-- The reflection-symmetric transversal test on the whole interval. -/
+def H3 : Prop :=
+  ∀ j : ℕ, 1 ≤ j → j ≤ 2 → ∀ R : ℕ → Prop,
+    (∀ x ≤ 348, R x ↔ R (348-x)) → R 348 → R (174-j) →
+    (∀ x : ℕ, 174-j < x → x < 174+j → ¬ R x) →
+    (∀ a d : ℕ, 0 < d → a+18*d ≤ 348 → ∃ t : Fin 19, R (a+t.val*d)) →
+    ∃ a d : ℕ, 0 < d ∧ a+2*d ≤ 348 ∧ R a ∧ R (a+d) ∧ R (a+2*d)
+
+lemma triple_in_reflected_union (test : H3) (j : ℕ) (hj : 1 ≤ j ∧ j ≤ 2)
+    (R : ℕ → Prop) (endpoint : R 348) (anchor : R (174-j))
+    (gap : ∀ x : ℕ, 174-j < x → x < 174+j → ¬ R x)
+    (hit : ∀ a d : ℕ, 0 < d → a+18*d ≤ 348 → ∃ t : Fin 19, R (a+t.val*d))
+    (free : ∀ a d : ℕ, 0 < d → a+2*d ≤ 348 → R a → R (a+d) → ¬ R (a+2*d)) :
+    ∃ a d : ℕ, 0 < d ∧ a+2*d ≤ 348 ∧
+      (R a ∨ R (348-a)) ∧ (R (a+d) ∨ R (348-(a+d))) ∧
+      (R (a+2*d) ∨ R (348-(a+2*d))) ∧
+      ¬ (R a ∧ R (a+d) ∧ R (a+2*d)) ∧
+      ¬ (R (348-a) ∧ R (348-(a+d)) ∧ R (348-(a+2*d))) := by
+  let U (x : ℕ) := R x ∨ R (348-x)
+  have refl (x : ℕ) (hx : x ≤ 348) : U x ↔ U (348-x) := by
+    simp only [U, show 348-(348-x) = x from by omega]
+    exact or_comm
+  have blank (x : ℕ) (lo : 174-j < x) (hi : x < 174+j) : ¬ U x :=
+    fun h => h.elim (gap x lo hi) (gap (348-x) (by omega) (by omega))
+  have covers (a d : ℕ) (hd : 0 < d) (he : a+18*d ≤ 348) :
+      ∃ t : Fin 19, U (a+t.val*d) := by
+    obtain ⟨t, ht⟩ := hit a d hd he
+    exact ⟨t, Or.inl ht⟩
+  obtain ⟨a, d, hd, he, h0, h1, h2⟩ := test j hj.1 hj.2 U refl
+    (Or.inl endpoint) (Or.inl anchor) blank covers
+  refine ⟨a, d, hd, he, h0, h1, h2, fun h => free a d hd he h.1 h.2.1 h.2.2, ?_⟩
+  intro ⟨last, middle, first⟩
+  let b := 348-(a+2*d)
+  have hm : b+d = 348-(a+d) := by dsimp [b]; omega
+  have hl : b+2*d = 348-a := by dsimp [b]; omega
+  exact free b d hd (by omega) first (by rwa [hm]) (by rwa [hl])
 
 lemma maximal_extension (S board : Finset ℕ) (hS : S ⊆ board)
     (hfree : ∀ a d : ℕ, 0 < d → a ∈ S → a + d ∈ S → a + 2 * d ∉ S) :
@@ -287,8 +334,8 @@ lemma left_endpoint (test : H1) (w : ℕ → Bool)
     simpa only [show 348 - (348 - c)=c from by omega] using hred
   exact right_endpoint test rev free' hit' ⟨348 - c, by omega, by omega, cr⟩
 
-theorem main : H1 → H2 → OMA.R_Green14_W_3_19_R1.H1 := by
-  intro blue_test red_test r j _ hj hanchor hgap
+theorem main : H1 → H2 → H3 → OMA.R_Green14_W_3_19_R1.H1 := by
+  intro blue_test red_test reflection_test r j _ hj hanchor hgap
   classical
   let w (x : ℕ) := r (Fin.ofNat 349 x)
   by_contra none
@@ -332,8 +379,23 @@ theorem main : H1 → H2 → OMA.R_Green14_W_3_19_R1.H1 := by
     have hblue := hgap u (by simpa only [val] using hlo) (by simpa only [val] using hhi)
     change w x = false at hblue
     simp [hred] at hblue
+  let R (x : ℕ) := x = 348 ∨ x ∈ M
+  have red (x : ℕ) (hx : R x) : w x = true := by
+    rcases hx with e | h
+    · exact e ▸ right
+    · exact ((mem x).mp (incl h)).2
+  have coverR (a d : ℕ) (hd : 0 < d) (he : a+18*d ≤ 348) : ∃ t : Fin 19, R (a+t.val*d) := by
+    by_cases e : a+18*d = 348
+    · exact ⟨⟨18, by decide⟩, Or.inl e⟩
+    obtain ⟨t, ht⟩ := covers a d hd (by omega)
+    exact ⟨t, Or.inr ht⟩
+  have gapR (x : ℕ) (lo : 174-j.val < x) (hi : x < 174+j.val) : ¬ R x :=
+    fun h => h.elim (by omega) (fun hx => gap x hx lo hi)
+  have mixed := triple_in_reflected_union reflection_test j.val ⟨hjpos, hj⟩ R
+    (Or.inl rfl) (Or.inr hnear) gapR coverR
+    (fun a d hd he h0 h1 h2 => free a d hd (by omega) (red _ h0) (red _ h1) (red _ h2))
   obtain ⟨a, d, hd, hend, ha, hb⟩ := red_test j.val hjpos hj M bound hzero hnear gap
-    (fun a d hd ha hb hc => hfree a d hd (incl ha) (incl hb) (incl hc)) covers each_private
+    (fun a d hd ha hb hc => hfree a d hd (incl ha) (incl hb) (incl hc)) covers each_private mixed
   exact free a d hd (by omega) ((mem _).mp (incl ha)).2 ((mem _).mp (incl hb)).2
     (by simpa only [hend] using right)
 
