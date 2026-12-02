@@ -994,16 +994,18 @@ def H3 : Prop := ∀ w : FreeGroup (Fin 3),
     (∀ c u : FreeGroup (Fin 2), w=FreeGroup.lift ![FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1] c,FreeGroup.of 2] u → ((∃ x y : Multiplicative ℤ, FreeGroup.lift ![x,y] c=Multiplicative.ofAdd 1) ∨
       (∀ (G : Type) [Group G] (x y : G), let k := x*y*x⁻¹*y⁻¹
         Commute x k → Commute y k → FreeGroup.lift ![x,y] c=k)) →
-      ∃ j : ℤ, ∀ (G : Type) [Group G] (x y : G), eval w x y ((FreeGroup.lift ![x,y] c)^j)=1)
+      ∃ j : ℤ, ∀ (G : Type) [Group G] (x y : G), eval w x y ((FreeGroup.lift ![x,y] c)^j)=1) ∧
+    (∀ c u : FreeGroup (Fin 2),
+      w=FreeGroup.lift ![FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1] c,FreeGroup.of 2] u →
+      (eval w (1:Multiplicative ℤ) 1 (Multiplicative.ofAdd 1)).toAdd=0 →
+      ∀ (G : Type) [Group G] (x y : G), eval w x y 1=1)
 
 /-- One-variable equations with zero signed exponent of the unknown, over the rank-two free group. -/
 def H1 : Prop :=
   let F := FreeGroup (Fin 2)
   let a : F := FreeGroup.of 0
   let b : F := FreeGroup.of 1
-  ∀ w : FreeGroup (Fin 3), ¬(∃ c u : FreeGroup (Fin 2), w=FreeGroup.lift ![FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1] c,FreeGroup.of 2] u ∧ ((∃ x y : Multiplicative ℤ, FreeGroup.lift ![x,y] c=Multiplicative.ofAdd 1) ∨
-      (∀ (G : Type) [Group G] (x y : G), let k := x*y*x⁻¹*y⁻¹
-        Commute x k → Commute y k → FreeGroup.lift ![x,y] c=k))) → (∃ s t v : ℤ, ∀ (G : Type) [Group G] (x y : G),
+  ∀ w : FreeGroup (Fin 3), ¬(∃ c u : FreeGroup (Fin 2), w=FreeGroup.lift ![FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1] c,FreeGroup.of 2] u) → (∃ s t v : ℤ, ∀ (G : Type) [Group G] (x y : G),
     let k := x*y*x⁻¹*y⁻¹
     Commute x k → Commute y k → eval w x y (y^t*x^s*k^v)=1) →
     (∀ (n : ℕ) (K : Type) [Field K] [IsAlgClosed K] (x y : Matrix.GeneralLinearGroup (Fin n) K), ∃ z, eval w x y z=1) →
@@ -1046,7 +1048,7 @@ theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_mo_207887.main := by
   intro hz hp hclass hnil
   constructor
   · intro w hw G _ x y
-    obtain ⟨witness,cyclic⟩ := hclass w hw
+    obtain ⟨witness,cyclic,erases⟩ := hclass w hw
     by_cases covered : (∃ c u : FreeGroup (Fin 2), w=FreeGroup.lift ![FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1] c,FreeGroup.of 2] u ∧ ((∃ x y : Multiplicative ℤ, FreeGroup.lift ![x,y] c=Multiplicative.ofAdd 1) ∨
       (∀ (G : Type) [Group G] (x y : G), let k := x*y*x⁻¹*y⁻¹
         Commute x k → Commute y k → FreeGroup.lift ![x,y] c=k)))
@@ -1093,7 +1095,10 @@ theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_mo_207887.main := by
           exact (map_inv _ w).trans (congrArg Inv.inv hv |>.trans inv_one))
         obtain ⟨t,ht⟩ := (WordGirth.single_test w⁻¹).2 cert
         exact ⟨t,inv_eq_one.mp ((hi a b t) ▸ ht)⟩
-      · exact (WordGirth.single_test w).2 (hz w covered witness linear zero localRoot)
+      · by_cases shaped : ∃ c u : FreeGroup (Fin 2), w=FreeGroup.lift ![FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1] c,FreeGroup.of 2] u
+        · obtain ⟨c,u,shape⟩ := shaped
+          exact ⟨1,erases c u shape zero F a b⟩
+        · exact (WordGirth.single_test w).2 (hz w shaped witness linear zero localRoot)
       · exact (WordGirth.single_test w).2 (hp w covered witness linear pos localRoot)
     obtain ⟨t,ht⟩ := root
     let φ : F →* G := FreeGroup.lift ![x,y]
