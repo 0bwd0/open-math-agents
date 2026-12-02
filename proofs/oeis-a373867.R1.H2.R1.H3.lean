@@ -187,7 +187,25 @@ theorem common_narrow {e o p a z h : ℕ} (ho : 2≤o) (ep : 0<e) (hp : 2≤p)
   
 end PowerGap
 
-theorem OMA.solution : OMA.R_oeis_a373867_R1_H2_R1.H3 := by
+theorem PowerGap.ratio_bounds : OMA.R_oeis_a373867_R1_H2_R1.H3 := by
   intro e o p a z he ho hp base eq
   exact ⟨PowerGap.common_bound ho (by omega) hp base eq,
     fun h hpos threshold => PowerGap.common_narrow ho (by omega) hp hpos threshold base eq⟩
+
+/-- If one of two inputs greater than one divides the other and at least one is
+even, their Leyland sum is a square exactly for the unordered pair {2,6}. -/
+theorem OMA.Leyland_divisible_square_iff {x y z : ℕ} (hx : 1<x) (hy : 1<y)
+    (div : y∣x ∨ x∣y) (even : Even x ∨ Even y) :
+    x^y+y^x=z^2 ↔ ((x=6 ∧ y=2) ∨ (x=2 ∧ y=6)) ∧ z=10 := by
+  constructor
+  · intro eq
+    rcases div with d|d
+    · have ev : Even x := even.elim id (fun h => even_iff_two_dvd.mpr ((even_iff_two_dvd.mp h).trans d))
+      obtain ⟨a,b,c⟩ := OMA.R_oeis_a373867_R1_H2_R1.divisible_square PowerGap.ratio_bounds hx hy ev d eq
+      exact ⟨Or.inl ⟨a,b⟩,c⟩
+    · have ev : Even y := even.elim (fun h => even_iff_two_dvd.mpr ((even_iff_two_dvd.mp h).trans d)) id
+      obtain ⟨b,a,c⟩ := OMA.R_oeis_a373867_R1_H2_R1.divisible_square PowerGap.ratio_bounds hy hx ev d (by rwa [add_comm])
+      exact ⟨Or.inr ⟨a,b⟩,c⟩
+  · rintro ⟨(⟨rfl,rfl⟩|⟨rfl,rfl⟩),rfl⟩ <;> decide
+
+theorem OMA.solution : OMA.R_oeis_a373867_R1_H2_R1.H3 := PowerGap.ratio_bounds

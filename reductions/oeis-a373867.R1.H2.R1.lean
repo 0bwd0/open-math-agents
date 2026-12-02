@@ -158,7 +158,7 @@ private theorem noCubes {e o z a b : ℕ} (ep : 0<e) (op : 0<o)
 
 /-- The square case remaining after removing all powers of two as even arguments. -/
 def H1 : Prop := ∀ e o q z : ℕ, 1 < e → 1 < o → Even e → Odd o →
-    q.Prime → Odd q → q ∣ e → 1025<o → (IsSquare e → 1025<e) →
+    q.Prime → Odd q → q ∣ e → ¬o∣e → 1025<o → (IsSquare e → 1025<e) →
     ¬(∃ a b : ℕ, e^o=a^4 ∧ o^e=b^4) →
     (e<4*o ∧ ∀ h : ℕ, 0<h → 4^h≤o → h*e < (h+1)*2*o) →
     (∀ r : ℕ, r.Prime → o*padicValNat r e ≠ e*padicValNat r o →
@@ -185,6 +185,95 @@ base. H3 makes each resulting input strip unbounded in its other variable. -/
 def H4 : Prop := ∀ e o : ℕ, 1<e → 1<o → Even e → Odd o →
     ((o≤1025 ∧ e<4*o) ∨ (IsSquare e ∧ e≤1025 ∧ o<4*e)) → ∀ z : ℕ,e^o+o^e≠z^2
 
+namespace LeylandMultiple
+
+private theorem cancel {a b z : ℕ} (ha : 0<a) (h : a^2*b=z^2) : ∃ r : ℕ, b=r^2 := by
+  obtain ⟨r,hr⟩ := (Nat.pow_dvd_pow_iff (by decide : 2≠0)).mp (show a^2∣z^2 from ⟨b,h.symm⟩)
+  rw [hr,mul_pow] at h
+  exact ⟨r,Nat.eq_of_mul_eq_mul_left (pow_pos ha 2) h⟩
+
+private theorem gap {a d z : ℕ} (hd : 0<d) (small : d≤2*a) (h : d+a^2=z^2) : False := by
+  have lt : a<z := by nlinarith
+  nlinarith [Nat.pow_le_pow_left (show a+1≤z by omega) 2]
+
+/-- After the ratio bound, only the ratios one, two, and three remain. -/
+theorem classify {k y z : ℕ} (hy : 1<y) (hk : 0<k) (ev : Even (k*y))
+    (bound : k*y<4*y) (h : (k*y)^y+y^(k*y)=z^2) : y=2 ∧ k=3 := by
+  have kl : k<4 := (Nat.mul_lt_mul_right (by omega : 0<y)).mp bound
+  -- The candidate quotients are one, two, and three.
+  interval_cases k
+  · simp only [one_mul] at ev h
+    obtain ⟨m,hm⟩ := ev
+    have sq : y^y=(y^m)^2 := by rw [←pow_mul,show m*2=y by omega]
+    rw [sq] at h
+    obtain ⟨r,hr⟩ := cancel (a:=y^m) (b:=2) (by positivity) (by omega : (y^m)^2*2=z^2)
+    exact False.elim (gap (a:=1) (d:=1) (by decide) (by decide) (by simpa using hr))
+  · rw [mul_pow,pow_mul'] at h
+    have fact : y^y*(2^y+y^y)=z^2 := by nlinarith only [h]
+    rcases Nat.even_or_odd y with even|odd
+    · obtain ⟨m,hm⟩ := even
+      have ym : y=2*m := by omega
+      have sq (t : ℕ) : t^y=(t^m)^2 := by rw [ym,mul_comm 2 m,pow_mul]
+      have factor : ((2*y)^m)^2*((m^m)^2+1)=z^2 := by
+        rw [←fact,←sq, mul_pow,←sq m]
+        conv_rhs => arg 2;arg 2;arg 1;rw [ym]
+        rw [mul_pow];ring
+      obtain ⟨r,hr⟩ := cancel (by positivity) factor
+      have mp : 0 < m := by omega
+      exact False.elim (gap (a:=m^m) (d:=1) (z:=r) (by decide) (by have := pow_pos mp m;omega) (by omega))
+    · -- For odd y the two displayed factors are coprime and must both be squares.
+      have cp : Nat.Coprime (y^y) (2^y+y^y) := Nat.coprime_add_self_right.mpr
+            (((Nat.coprime_two_right.mpr odd).pow_left _).pow_right _)
+      have unit {a b : ℕ} (h : a.Coprime b) : IsUnit (gcd a b) := by
+        change IsUnit (Nat.gcd a b);rw [h.gcd_eq_one];exact isUnit_one
+      obtain ⟨a,ha⟩ := exists_eq_pow_of_mul_eq_pow (unit cp) fact
+      obtain ⟨b,hb⟩ := exists_eq_pow_of_mul_eq_pow (unit cp.symm) (show (2^y+y^y)*y^y=z^2 by rw [mul_comm]; exact fact)
+      have oa : Odd a := by
+        by_contra! na
+        have ea : Even a := Nat.not_odd_iff_even.mp na
+        have bad : Even (a^2) := by rw [pow_two];exact ea.mul_right a
+        exact (Nat.not_even_iff_odd.mpr (odd.pow (n:=y))) (ha ▸ bad)
+      rw [ha] at hb
+      have diff := (OMA.R_oeis_a373867_R1_H2_R1.squareDifference oa hb).2
+      by_cases four : 4≤y
+      · have le := Nat.pow_le_pow_left four y
+        rw [show 4=2^2 by decide,←pow_mul,Nat.mul_comm 2 y,pow_mul,ha] at le
+        nlinarith
+      · obtain rfl : y=3 := by obtain ⟨i,hi⟩ := odd;omega
+        norm_num at diff
+        norm_num at ha
+        nlinarith
+  · have even : Even y := by
+      rcases Nat.even_or_odd y with yes|no
+      · exact yes
+      · exact False.elim ((Nat.not_even_iff_odd.mpr ((by decide : Odd 3).mul no)) ev)
+    obtain ⟨m,hm⟩ := even
+    have sq : y^y=(y^m)^2 := by rw [←pow_mul,show m*2=y by omega]
+    rw [mul_pow,pow_mul'] at h
+    have factor : (y^m)^2*(3^y+(y^y)^2)=z^2 := by rw [←sq];nlinarith only [h]
+    obtain ⟨r,hr⟩ := cancel (by positivity) factor
+    refine ⟨?_,rfl⟩
+    by_contra! ne
+    exact gap (by positivity) (by have := Nat.pow_le_pow_left (show 3≤y by omega) y;omega) hr
+
+end LeylandMultiple
+
+/-- Exact classification when the larger input is even and is a multiple of the smaller.
+This includes both even-even inputs and mixed-parity inputs. -/
+theorem divisible_square (gap : H3) {x y z : ℕ} (hx : 1<x) (hy : 1<y)
+    (ev : Even x) (div : y∣x) (eq : x^y+y^x=z^2) : x=6 ∧ y=2 ∧ z=10 := by
+  obtain ⟨k,hk⟩ := div
+  have hk' : x=k*y := by rw [hk,mul_comm]
+  have kp : 0<k := by by_contra! zero;simp [Nat.eq_zero_of_le_zero zero] at hk;omega
+  have base : y^x=(y^(x/2))^2 := by
+    rw [←pow_mul,Nat.div_mul_cancel (even_iff_two_dvd.mp ev)]
+  have bound := (gap x y 2 _ _ hx hy (by decide) base eq).1
+  obtain ⟨rfl,rfl⟩ := LeylandMultiple.classify hy kp (hk' ▸ ev) (hk' ▸ bound) (hk' ▸ eq)
+  norm_num at hk'
+  subst x
+  norm_num at eq
+  exact ⟨rfl,rfl,by nlinarith⟩
+
 theorem oriented (hs : H1) (hp : H2) (gap : H3) (strip : H4) {e o : ℕ} (he : 1 < e)
     (ho : 1 < o) (ev : Even e) (od : Odd o) :
     ¬ OMA.S_oeis_a373867.IsPerfectPower (e^o + o^e) := by
@@ -210,6 +299,10 @@ theorem oriented (hs : H1) (hp : H2) (gap : H3) (strip : H4) {e o : ℕ} (he : 1
       obtain ⟨bound,narrow⟩ := gap e o 2 _ _ he ho (by decide) base eq
       by_cases small : o≤1025
       · exact strip e o he ho ev od (Or.inl ⟨small,bound⟩) _ eq
+      have nd : ¬o∣e := by
+        intro divides
+        have value := (divisible_square gap he ho ev divides eq).2.1
+        omega
       have squareBase : IsSquare e → 1025<e := by
         rintro ⟨a,ha⟩
         by_contra! low
@@ -220,7 +313,7 @@ theorem oriented (hs : H1) (hp : H2) (gap : H3) (strip : H4) {e o : ℕ} (he : 1
         rintro ⟨x,y,l,r⟩
         exact noFourth (by omega) (by omega) l r eq
       apply hs e o q _ he ho ev od pr (pr.odd_of_ne_two nq)
-        (div.trans (hm ▸ dvd_mul_left m (2^t))) (by omega) squareBase nf ⟨bound,by simpa using narrow⟩ _ _ eq
+        (div.trans (hm ▸ dvd_mul_left m (2^t))) nd (by omega) squareBase nf ⟨bound,by simpa using narrow⟩ _ _ eq
       · exact fun r hr diff => PowerGap.valuation (by omega) (by omega) hr eq diff
       · exact fun m dvd cop => PowerGap.unit_residue (by decide) eq dvd cop
           (Nat.coprime_two_right.mpr od)
