@@ -221,8 +221,44 @@ def H1 : Prop :=
         (∀ j ≤ N, 0 < j → Even j → a j = 0 ∧ b j = 0) →
         ∀ A B, feasible A B → energy A B ≤ energy a b
 
-/-- Analytic step. Every maximizing coefficient vector has a single rotation
-under which the sine coefficients vanish simultaneously. -/
+/-- A two-sided perturbation that increases neither endpoint's Fourier energy
+vanishes in all modes of positive weight. The fixed constant term removes the
+only negative weight. -/
+theorem no_two_sided_variation (N : ℕ) (a b u v : ℕ → ℝ)
+    (hu : u 0 = 0) (hv : v 0 = 0)
+    (hp : (∑ j ∈ Finset.range (N+1), ((j : ℝ)^2-1) *
+      ((a j+u j)^2+(b j+v j)^2)) ≤
+      ∑ j ∈ Finset.range (N+1), ((j : ℝ)^2-1) * (a j^2+b j^2))
+    (hm : (∑ j ∈ Finset.range (N+1), ((j : ℝ)^2-1) *
+      ((a j-u j)^2+(b j-v j)^2)) ≤
+      ∑ j ∈ Finset.range (N+1), ((j : ℝ)^2-1) * (a j^2+b j^2)) :
+    ∀ j ∈ Finset.range (N+1), 2 ≤ j → u j = 0 ∧ v j = 0 := by
+  let d := fun j : ℕ => ((j : ℝ)^2-1) * (u j^2+v j^2)
+  have nonneg (j : ℕ) : 0 ≤ d j := by
+    by_cases hj : j = 0
+    · subst j; simp [d, hu, hv]
+    · have h1 : (1 : ℝ) ≤ j := by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hj
+      exact mul_nonneg (by nlinarith [sq_nonneg ((j : ℝ)-1)]) (by positivity)
+  have identity (j : ℕ) :
+      ((j : ℝ)^2-1)*((a j+u j)^2+(b j+v j)^2) +
+      ((j : ℝ)^2-1)*((a j-u j)^2+(b j-v j)^2) =
+      2*(((j : ℝ)^2-1)*(a j^2+b j^2)) + 2*d j := by dsimp [d]; ring
+  have h := Finset.sum_congr (s₁ := Finset.range (N+1)) rfl (fun j _ => identity j)
+  simp only [Finset.sum_add_distrib, ← Finset.mul_sum] at h
+  have total : ∑ j ∈ Finset.range (N+1), d j ≤ 0 := by linarith only [h, hp, hm]
+  intro j hj hj2
+  have single := Finset.single_le_sum (f := d) (fun i _ => nonneg i) hj
+  have zero : d j = 0 := le_antisymm (single.trans total) (nonneg j)
+  have h2 : (2 : ℝ) ≤ j := by exact_mod_cast hj2
+  have weight : 0 < (j : ℝ)^2-1 := by nlinarith [sq_nonneg ((j : ℝ)-1)]
+  have squares : u j^2+v j^2 = 0 := (mul_eq_zero.mp zero).resolve_left weight.ne'
+  have uz : u j^2 = 0 := by nlinarith [sq_nonneg (u j), sq_nonneg (v j)]
+  have vz : v j^2 = 0 := by linarith
+  exact ⟨by simpa [pow_two, mul_eq_zero] using uz, by simpa [pow_two, mul_eq_zero] using vz⟩
+
+/-- Analytic step. Among the maximizers, it suffices to consider extreme
+coefficient vectors: any centered perturbation feasible in both directions
+vanishes through the degree cutoff. -/
 def H2 : Prop :=
   ∀ (w : ℝ) (N : ℕ),
     let feasible := fun (a b : ℕ → ℝ) =>
@@ -234,6 +270,9 @@ def H2 : Prop :=
       ∑ j ∈ Finset.range (N + 1), ((j : ℝ)^2 - 1) * (a j ^ 2 + b j ^ 2)
     5 ≤ N → 0 < w → ∀ a b, feasible a b →
       (∀ A B, feasible A B → energy A B ≤ energy a b) →
+      (∀ u v : ℕ → ℝ, u 0 = 0 → v 0 = 0 →
+        feasible (a+u) (b+v) → feasible (a-u) (b-v) →
+        ∀ j ∈ Finset.range (N+1), 2 ≤ j → u j = 0 ∧ v j = 0) →
       ∃ φ : ℝ, ∀ j ∈ Finset.range (N + 1),
         b j * Real.cos ((j : ℝ) * φ) = a j * Real.sin ((j : ℝ) * φ)
 
@@ -246,6 +285,8 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_136061.main := by
   have curv := curvature_nonneg hK.1 (hK.2.2.1.mono interior_subset) N o a b repr
   have hmax := geom w N hn K hw hK hmin o a b repr ha0 hb0 ha1 hb1 even
   obtain ⟨φ, hφ⟩ := phases w N hn hw a b ⟨ha0,hb0,ha1,hb1,even,curv⟩ hmax
+    (fun u v hu hv hp hm => no_two_sided_variation N a b u v hu hv
+      (hmax (a+u) (b+v) hp) (hmax (a-u) (b-v) hm))
   exact ⟨o, φ, cosineExpansion repr φ hφ⟩
 
 end OMA.R_mo_136061_R1
