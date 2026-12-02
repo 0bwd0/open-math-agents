@@ -205,11 +205,11 @@ lemma mem_prior_terms {u v x : ℕ} (huv : u ≤ v) (h : x ∈ terms u) : x ∈ 
 /-- At a first putative collision with a forced product p*x, x is still absent
 from the prefix preceding its selection. For an earlier ordinary choice q,
 q divides x, so x would have blocked that choice. For an earlier forced
-product q*y, prime order gives q<p and hence x<y, so x would have blocked
+product q*y, prime order gives q < p and hence x < y, so x would have blocked
 the choice of y as the least novel multiple of q. -/
-lemma unequal_in_order (horder : H2) (n m : ℕ) (hn : 1 ≤ n) (hnm : n<m) : a n ≠ a m := by
+lemma unequal_in_order (horder : H2) (n m : ℕ) (hn : 1 ≤ n) (hnm : n < m) : a n ≠ a m := by
   intro he
-  by_cases hm : m<3
+  by_cases hm : m < 3
   · have hn' : n=1 := by omega
     have hm' : m=2 := by omega
     subst n; subst m; exact (by decide : a 1 ≠ a 2) he
@@ -235,7 +235,7 @@ lemma unequal_in_order (horder : H2) (n m : ℕ) (hn : 1 ≤ n) (hnm : n<m) : a 
       interval_cases n <;> norm_num [a,terms] at hvalue <;> omega
     let j := n-3
     have hnj : n=j+3 := by dsimp [j];omega
-    have hjk : j<k := by omega
+    have hjk : j < k := by omega
     rcases classify j with ⟨q,hq,hordinary⟩ | ⟨hj,hq,hqdiv,hqnov,hqforced⟩
     · have hqM : q ∣ p*x := by
         rw [←hvalue,hnj,hordinary]
@@ -250,14 +250,14 @@ lemma unequal_in_order (horder : H2) (n m : ℕ) (hn : 1 ≤ n) (hnm : n<m) : a 
       exact hmiss (mem_prior_terms (by omega : j ≤ k-1) (least_novel_prior _ hxpos hqx hless))
     · let q := a (j+1)
       let y := a (j+2)
-      have hqp : q<p := horder (j+1) (k+1) (by omega) (by omega) hq hp
+      have hqp : q < p := horder (j+1) (k+1) (by omega) (by omega) hq hp
       have heq : q*y=p*x := by rw [←hqforced,←hnj];exact hvalue
       have hqx : q ∣ x := by
         have hd : q ∣ p*x := heq ▸ dvd_mul_right q y
         rcases hq.dvd_mul.mp hd with h | h
         · exact h.trans hpx
         · exact h
-      have hless : x<y := by
+      have hless : x < y := by
         by_contra! h
         have h1 := Nat.mul_le_mul_left q h
         have h2 := Nat.mul_lt_mul_of_pos_right hqp hxpos
