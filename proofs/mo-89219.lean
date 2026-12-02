@@ -2100,6 +2100,194 @@ theorem law_limit (c : ℕ) (hc : 2≤c) :
 
 end MiniLimit
 
+namespace MiniTails
+open Set Filter OMA.S_mo_89219
+open scoped Topology
+
+private def F (c : ℕ) (x : ℝ) := (1-(1-x)^c)^c
+
+private theorem inner (c : ℕ) {x : ℝ} (hx : x∈Icc (0:ℝ) 1) :
+    1-(1-x)^c∈Icc (0:ℝ) 1 := by
+  have l : 0≤1-x := by linarith [hx.2]
+  have h := pow_le_one₀ l (by linarith [hx.1] : 1-x≤1) (n:=c)
+  exact ⟨by linarith,by linarith [pow_nonneg l c]⟩
+
+private theorem stage (c : ℕ) (n : ℕ) :
+    MapsTo (distribution c n) (Icc (0:ℝ) 1) (Icc 0 1) ∧
+    MonotoneOn (distribution c n) (Icc (0:ℝ) 1) := by
+  induction n with
+  | zero => exact ⟨fun _ h => h,fun _ _ _ _ h => h⟩
+  | succ n ih =>
+    have step (x : ℝ) : distribution c (n+1) x=F c (distribution c n x) :=
+      Function.iterate_succ_apply' _ _ _
+    constructor
+    · intro x hx
+      rw [step]
+      have h := inner c (ih.1 hx)
+      exact ⟨pow_nonneg h.1 c,pow_le_one₀ h.1 h.2⟩
+    · intro x hx y hy le
+      rw [step,step]
+      apply pow_le_pow_left₀ (inner c (ih.1 hx)).1
+      apply sub_le_sub_left
+      exact pow_le_pow_left₀ (sub_nonneg.mpr (ih.1 hy).2) (sub_le_sub_left (ih.2 hx hy le) _) _
+
+private theorem sandwich {c : ℕ} (hc : 2≤c) {x : ℝ} (hx : x∈Icc (0:ℝ) 1) :
+    x^c ≤ F c x ∧ (c:ℝ)^2 * F c x ≤ ((c:ℝ)^2*x)^c ∧
+    (1-x)^c ≤ 1-F c x ∧ (c:ℝ)^2*(1-F c x) ≤ ((c:ℝ)^2*(1-x))^c := by
+  have cc : 1≤(c:ℝ) := by exact_mod_cast (by omega : 1≤c)
+  have pos : 0≤(c:ℝ) := by positivity
+  have powlow {t : ℝ} (h : t∈Icc (0:ℝ) 1) : t^c≤t := by
+    simpa using pow_le_pow_of_le_one h.1 h.2 (show 1≤c by omega)
+  have bern {t : ℝ} (h : t∈Icc (0:ℝ) 1) : 1-(1-t)^c ≤ c*t := by
+    have b := one_add_mul_le_pow (by linarith [h.2] : -2≤-t) c
+    rw [←sub_eq_add_neg] at b
+    linarith
+  have u := inner c hx
+  have v : 1-x∈Icc (0:ℝ) 1 := ⟨by linarith [hx.2],by linarith [hx.1]⟩
+  have cs : (c:ℝ)^2≤(c:ℝ)^c := pow_le_pow_right₀ cc hc
+  have c1 : (c:ℝ)≤(c:ℝ)^c := by simpa using pow_le_pow_right₀ cc (show 1≤c by omega)
+  have mult (y : ℝ) (hy : 0≤y) : (c:ℝ)^2*(c^c*y^c)≤((c:ℝ)^2*y)^c := by
+    rw [mul_pow, sq (c:ℝ), mul_pow]
+    exact (by nlinarith only [mul_le_mul_of_nonneg_right cs (mul_nonneg (pow_nonneg pos c) (pow_nonneg hy c))] :
+      (c:ℝ)*c*(↑c^c*y^c) ≤ c^c*c^c*y^c)
+  refine ⟨pow_le_pow_left₀ hx.1 (by linarith [powlow v]) _,?_,by dsimp [F];linarith [powlow u],?_⟩
+  · apply le_trans _ (mult x hx.1)
+    rw [←mul_pow]
+    exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ u.1 (bern hx) _) (sq_nonneg _)
+  · apply le_trans _ (mult (1-x) v.1)
+    apply mul_le_mul_of_nonneg_left _ (sq_nonneg _)
+    have b := bern (show (1-x)^c∈Icc (0:ℝ) 1 from ⟨pow_nonneg v.1 _,pow_le_one₀ v.1 v.2⟩)
+    exact b.trans (mul_le_mul_of_nonneg_right c1 (pow_nonneg v.1 c))
+
+private theorem amplify {c : ℕ} {e : ℕ → ℝ} (non : ∀ n,0≤e n)
+    (step : ∀ n,e n^c ≤ e (n+1) ∧ (c:ℝ)^2*e (n+1) ≤ ((c:ℝ)^2*e n)^c)
+    (N j : ℕ) : (e N)^(c^j) ≤ e (N+j) ∧ (c:ℝ)^2*e (N+j) ≤ ((c:ℝ)^2*e N)^(c^j) := by
+  induction j with
+  | zero => simp
+  | succ j ih =>
+    rw [pow_succ, pow_mul, pow_mul, Nat.add_succ]
+    exact ⟨(pow_le_pow_left₀ (pow_nonneg (non N) _) ih.1 c).trans (step _).1,
+      (step _).2.trans (pow_le_pow_left₀ (mul_nonneg (sq_nonneg _) (non _)) ih.2 c)⟩
+
+/-- Two-sided bounds for both tails after any number of additional minimax rounds. -/
+theorem tails {c : ℕ} (hc : 2≤c) {x : ℝ} (hx : x∈Icc (0:ℝ) 1) (N j : ℕ) :
+    let D := fun n => distribution c n x
+    D N^(c^j) ≤ D (N+j) ∧ (c:ℝ)^2*D (N+j)≤((c:ℝ)^2*D N)^(c^j) ∧
+    (1-D N)^(c^j) ≤ 1-D (N+j) ∧ (c:ℝ)^2*(1-D (N+j))≤((c:ℝ)^2*(1-D N))^(c^j) := by
+  intro D
+  have h (n : ℕ) := (stage c n).1 hx
+  have s (n : ℕ) := sandwich hc (h n)
+  have lo := amplify (e:=D) (fun n => (h n).1) (fun n => by
+    rw [show D (n+1)=F c (D n) from Function.iterate_succ_apply' _ _ _]
+    exact ⟨(s n).1,(s n).2.1⟩) N j
+  have hi := amplify (e:=fun n=>1-D n) (fun n => sub_nonneg.mpr (h n).2) (fun n => by
+    have eq : D (n+1)=F c (D n) := Function.iterate_succ_apply' _ _ _
+    rw [eq];exact (s n).2.2) N j
+  exact ⟨lo.1,lo.2,hi⟩
+
+/-- Outside every fixed interval containing the threshold in its interior,
+both tails converge uniformly at a doubly exponential rate in the depth. -/
+theorem uniform_tails (c : ℕ) (hc : 2≤c) {r a b : ℝ} (hr : r∈Icc (0:ℝ) 1)
+    (root : r^c=1-r) (ha : a∈Ico (0:ℝ) (1-r)) (hb : b∈Ioc (1-r) (1:ℝ)) :
+    ∃ N : ℕ, ∀ j : ℕ,
+      (∀ x∈Icc (0:ℝ) a, (c:ℝ)^2*distribution c (N+j) x≤(1/2:ℝ)^(c^j)) ∧
+      (∀ x∈Icc b (1:ℝ), (c:ℝ)^2*(1-distribution c (N+j) x)≤(1/2:ℝ)^(c^j)) := by
+  obtain ⟨s,_,_,uniq,_,low,high,_⟩ := MiniLimit.law_limit c hc
+  obtain rfl := uniq r hr root
+  have alo : a∈Icc (0:ℝ) 1 := ⟨ha.1,by linarith [ha.2,hr.1]⟩
+  have bhi : b∈Icc (0:ℝ) 1 := ⟨by linarith [hb.1,hr.2],hb.2⟩
+  have e := (tendsto_const_nhds (x:=(c:ℝ)^2)).mul (low a ha)
+  have f := (tendsto_const_nhds (x:=(c:ℝ)^2)).mul ((tendsto_const_nhds (x:=(1:ℝ))).sub (high b hb))
+  simp only [sub_self,mul_zero] at e f
+  obtain ⟨N,hN⟩ := ((e.eventually_lt_const (by norm_num : (0:ℝ)<1/2)).and
+    (f.eventually_lt_const (by norm_num : (0:ℝ)<1/2))).exists
+  refine ⟨N,?_⟩
+  intro j
+  constructor
+  · intro x hx
+    have mon := (stage c (N+j)).2 (show x∈Icc (0:ℝ) 1 from ⟨hx.1,hx.2.trans alo.2⟩) alo hx.2
+    exact ((mul_le_mul_of_nonneg_left mon (sq_nonneg _)).trans (tails hc alo N j).2.1).trans
+      (pow_le_pow_left₀ (mul_nonneg (sq_nonneg _) ((stage c N).1 alo).1) hN.1.le _)
+  · intro x hx
+    have mon := (stage c (N+j)).2 bhi (show x∈Icc (0:ℝ) 1 from ⟨bhi.1.trans hx.1,hx.2⟩) hx.1
+    exact ((mul_le_mul_of_nonneg_left (sub_le_sub_left mon 1) (sq_nonneg _)).trans (tails hc bhi N j).2.2.2).trans
+      (pow_le_pow_left₀ (mul_nonneg (sq_nonneg _) (sub_nonneg.mpr ((stage c N).1 bhi).2)) hN.2.le _)
+
+/-- The normalized roots of either tail converge to a base whose powers
+approximate that tail, at every depth, within the same factor c². -/
+private theorem rate {c : ℕ} (hc : 2≤c) (e : ℕ→ℝ) (unit : ∀ n,e n∈Icc (0:ℝ) 1)
+    (step : ∀ n,e n^c ≤ e (n+1) ∧ (c:ℝ)^2*e (n+1) ≤ ((c:ℝ)^2*e n)^c) :
+    ∃ q∈Icc (0:ℝ) 1, Tendsto (fun n=> (e n)^(((c^n:ℕ):ℝ)⁻¹)) atTop (𝓝 q) ∧
+      ∀ n, e n≤q^(c^n) ∧ q^(c^n)≤(c:ℝ)^2*e n := by
+  let K := (c:ℝ)^2
+  let lo := fun n : ℕ => (e n)^(((c^n:ℕ):ℝ)⁻¹)
+  let hi := fun n : ℕ => (K*e n)^(((c^n:ℕ):ℝ)⁻¹)
+  have Kn : 0≤K := sq_nonneg _
+  have one : 1≤K := by
+    have h : 1≤(c:ℝ) := by exact_mod_cast (show 1≤c by omega)
+    exact one_le_pow₀ h
+  have expne (n : ℕ) : c^n≠0 := pow_ne_zero _ (by omega)
+  have lp (n : ℕ) : lo n^(c^n)=e n := Real.rpow_inv_natCast_pow (unit n).1 (expne n)
+  have up (n : ℕ) : hi n^(c^n)=K*e n := Real.rpow_inv_natCast_pow (mul_nonneg Kn (unit n).1) (expne n)
+  have ln (n : ℕ) : 0≤lo n := Real.rpow_nonneg (unit n).1 _
+  have un (n : ℕ) : 0≤hi n := Real.rpow_nonneg (mul_nonneg Kn (unit n).1) _
+  have inc : Monotone lo := monotone_nat_of_le_succ (fun n => by
+    apply le_of_pow_le_pow_left₀ (expne (n+1)) (ln _)
+    rw [lp,pow_succ,pow_mul,lp];exact (step n).1)
+  have dec : Antitone hi := antitone_nat_of_succ_le (fun n => by
+    apply le_of_pow_le_pow_left₀ (expne (n+1)) (un _)
+    rw [up,pow_succ,pow_mul,up];exact (step n).2)
+  have lh (n : ℕ) : lo n≤hi n := by
+    apply le_of_pow_le_pow_left₀ (expne n) (un _)
+    rw [lp,up];exact le_mul_of_one_le_left (unit n).1 one
+  have bound (n : ℕ) : lo n≤1 := by
+    apply le_of_pow_le_pow_left₀ (expne n) zero_le_one
+    rw [lp,one_pow];exact (unit n).2
+  have bd : BddAbove (range lo) := ⟨1,by rintro x ⟨n,rfl⟩;exact bound n⟩
+  let q := ⨆ n,lo n
+  have le (n : ℕ) : lo n≤q := le_ciSup bd n
+  have qn := (ln 0).trans (le 0)
+  refine ⟨q,⟨qn,ciSup_le bound⟩,tendsto_atTop_ciSup inc bd,fun n => ⟨?_,?_⟩⟩
+  · rw [←lp n];exact pow_le_pow_left₀ (ln _) (le _) _
+  · have h : q≤hi n := ciSup_le (fun j => (inc (Nat.le_max_left j n)).trans
+        ((lh (max j n)).trans (dec (Nat.le_max_right j n))))
+    rw [←up n];exact pow_le_pow_left₀ qn h _
+
+/-- Every point strictly inside either basin has a rate base strictly between
+zero and one. Its tail lies between q^(c^n)/c² and q^(c^n) at every depth. -/
+theorem sharp_tail {c : ℕ} (hc : 2≤c) {r x : ℝ} (hr : r∈Icc (0:ℝ) 1)
+    (root : r^c=1-r) (hx : x∈Ioo (0:ℝ) 1) (off : x≠1-r) :
+    let e := fun n => if x<1-r then distribution c n x else 1-distribution c n x
+    ∃ q∈Ioo (0:ℝ) 1, Tendsto (fun n=> (e n)^(((c^n:ℕ):ℝ)⁻¹)) atTop (𝓝 q) ∧
+      ∀ n, e n≤q^(c^n) ∧ q^(c^n)≤(c:ℝ)^2*e n := by
+  intro e
+  obtain ⟨s,_,_,uniq,_,low,high,_⟩ := MiniLimit.law_limit c hc
+  obtain rfl := uniq r hr root
+  have mem (n : ℕ) := (stage c n).1 (show x∈Icc (0:ℝ) 1 from ⟨hx.1.le,hx.2.le⟩)
+  have split (n : ℕ) := sandwich hc (mem n)
+  have nextStep (n : ℕ) : distribution c (n+1) x=F c (distribution c n x) :=
+    Function.iterate_succ_apply' _ _ _
+  have info : (∀ n,e n∈Icc (0:ℝ) 1) ∧
+      (∀ n,e n^c≤e (n+1) ∧ (c:ℝ)^2*e (n+1)≤((c:ℝ)^2*e n)^c) ∧
+      0<e 0 ∧ Tendsto e atTop (𝓝 0) := by
+    by_cases lt : x<1-r
+    · simp only [e,if_pos lt]
+      exact ⟨mem,fun n => by rw [nextStep];exact ⟨(split n).1,(split n).2.1⟩,hx.1,low _ ⟨hx.1.le,lt⟩⟩
+    · simp only [e,if_neg lt]
+      refine ⟨fun n => ⟨sub_nonneg.mpr (mem n).2,by linarith [(mem n).1]⟩,
+        fun n => by rw [nextStep];exact (split n).2.2,sub_pos.mpr hx.2,?_⟩
+      simpa using (tendsto_const_nhds (x:=(1:ℝ))).sub (high _ ⟨lt_of_le_of_ne (le_of_not_gt lt) off.symm,hx.2.le⟩)
+  obtain ⟨q,hq,lim,est⟩ := rate hc e info.1 info.2.1
+  have pos : 0<q := by simpa using info.2.2.1.trans_le (est 0).1
+  have conv := (tendsto_const_nhds (x:=(c:ℝ)^2)).mul info.2.2.2
+  simp only [mul_zero] at conv
+  obtain ⟨n,hn⟩ := (conv.eventually_lt_const zero_lt_one).exists
+  have lt : q<1 := lt_of_le_of_ne hq.2 (by
+    rintro rfl;have eq := (est n).2;rw [one_pow] at eq;exact (not_lt_of_ge eq) hn)
+  exact ⟨q,⟨pos,lt⟩,lim,est⟩
+
+end MiniTails
+
 theorem OMA.solution : type_of% @OMA.S_mo_89219.main := by
   intro c n hc _
   exact OMA.minimax_all_depths c n hc
