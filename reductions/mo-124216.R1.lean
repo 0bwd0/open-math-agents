@@ -3909,6 +3909,336 @@ theorem exact_preperiod {x:ℂ} (rep:repeats x) (tip:x≠ -2)
     · simp [small,Nat.clog_le_iff_le_pow (by decide : 1<2)]
 end MandelReductionCycle
 
+
+namespace MandelQuintic
+open Polynomial Function
+private abbrev F := ZMod 5
+local instance : Fact (Nat.Prime 5) := ⟨by decide⟩
+private abbrev V := F × F × F × F × F
+private def bump (q v:V) : V :=
+  let (a,b,c,d,e) := q
+  let (u,w,s,t,h) := v
+  (-a*h,u-b*h,w-c*h,s-d*h,t-e*h)
+private def mix (a:F) (v w:V) : V :=
+  let (v₀,v₁,v₂,v₃,v₄) := v
+  let (w₀,w₁,w₂,w₃,w₄) := w
+  (a*v₀+w₀,a*v₁+w₁,a*v₂+w₂,a*v₃+w₃,a*v₄+w₄)
+private def plusConst (a:F) (v:V) : V := (v.1+a,v.2)
+private def times (q v w:V) : V :=
+  let (a,b,c,d,e) := v
+  mix a w (bump q (mix b w (bump q (mix c w (bump q (mix d w (bump q (mix e w 0))))))))
+private def iter (q:V) : ℕ → V
+  | 0 => 0
+  | n+1 => mix 1 (0,1,0,0,0) (times q (iter q n) (iter q n))
+private def horner (q:V) : List F → V
+  | [] => 0
+  | a::s => plusConst a (bump q (horner q s))
+private def good (q:V) : Bool :=
+  decide (iter q 10 ≠ 0) && decide (horner q [2,2,4,6,6,6,4,1] ≠ 0) &&
+    decide (horner q [1,0,0,0,4,6,6,4,1] ≠ 0)
+set_option maxRecDepth 16384 in
+set_option maxHeartbeats 0 in
+private theorem no_divisor (a b c d e:F) : good (a,b,c,d,e)=true := by
+  revert b c d e
+  fin_cases a <;> decide +kernel
+end MandelQuintic
+
+namespace MandelQuintic
+open Polynomial Function
+local instance : Fact (Nat.Prime 5) := ⟨by decide⟩
+private noncomputable def form (v:V) : F[X] :=
+  let (a,b,c,d,e) := v
+  C a + C b*X + C c*X^2 + C d*X^3 + C e*X^4
+private noncomputable def monicForm (q:V) : F[X] := X^5+form q
+private def coeffs (Q:F[X]) : V := (Q.coeff 0,Q.coeff 1,Q.coeff 2,Q.coeff 3,Q.coeff 4)
+private theorem reconstruct {Q:F[X]} (mon:Q.IsMonicOfDegree 5) : monicForm (coeffs Q)=Q := by
+  conv_rhs => rw [← Polynomial.sum_C_mul_X_pow_eq Q]
+  rw [Polynomial.sum_over_range' Q (by simp) (n:=6) (by rw [mon.natDegree_eq];decide)]
+  have lead : Q.coeff 5=1 := by simpa only [mon.natDegree_eq] using (show Q.coeff Q.natDegree=1 from mon.monic)
+  simp [monicForm,coeffs,form,Finset.sum_range_succ,lead]
+  ring
+private theorem small {v:V} : (form v).natDegree≤4 := by
+  obtain ⟨a,b,c,d,e⟩ := v
+  refine natDegree_le_iff_coeff_eq_zero.mpr fun n hn => ?_
+  simp [form,coeff_add,coeff_C_mul,coeff_X_pow,coeff_X,coeff_C,show n≠0 by omega,show 1≠n by omega,show n≠2 by omega,show n≠3 by omega,show n≠4 by omega]
+private theorem recover (v:V) : coeffs (form v)=v := by
+  obtain ⟨a,b,c,d,e⟩ := v
+  simp [coeffs,form,coeff_add,coeff_C_mul,coeff_X_pow,coeff_X,coeff_C]
+private noncomputable def value (q v:V) := AdjoinRoot.mk (monicForm q) (form v)
+private theorem val_zero (q:V) : value q 0=0 := by simp [value,form]
+private theorem inject_zero {Q:F[X]} (mon:Q.IsMonicOfDegree 5) {v:V} (hv:value (coeffs Q) v=0) : v=0 := by
+  have dv : Q∣form v := by
+    rw [←reconstruct mon,←AdjoinRoot.mk_eq_zero]
+    exact hv
+  have van : form v=0 := by
+    by_contra nz
+    have le := Polynomial.natDegree_le_of_dvd dv nz
+    have := small (v:=v)
+    rw [mon.natDegree_eq] at le
+    omega
+  rw [←recover v,van]
+  simp [coeffs]
+private theorem bump_sound (q v:V) :
+    value q (bump q v)=AdjoinRoot.root (monicForm q)*value q v := by
+  rw [value,value,AdjoinRoot.root,←map_mul,AdjoinRoot.mk_eq_mk]
+  obtain ⟨a,b,c,d,e⟩ := q
+  obtain ⟨u,w,s,t,h⟩ := v
+  exact ⟨-C h,by simp only [form,monicForm,bump,map_neg,map_mul,map_sub];ring⟩
+private theorem mix_sound (q v w:V) (a:F) :
+    value q (mix a v w)=AdjoinRoot.of (monicForm q) a*value q v+value q w := by
+  obtain ⟨u₀,u₁,u₂,u₃,u₄⟩ := v
+  obtain ⟨w₀,w₁,w₂,w₃,w₄⟩ := w
+  change AdjoinRoot.mk _ _=AdjoinRoot.mk _ (C a)*AdjoinRoot.mk _ _+AdjoinRoot.mk _ _
+  rw [←map_mul,←map_add]
+  congr 1
+  simp only [mix,form,map_mul,map_add];ring
+private theorem times_sound (q v w:V) : value q (times q v w)=value q v*value q w := by
+  obtain ⟨a,b,c,d,e⟩ := v
+  simp only [times,mix_sound,bump_sound,val_zero,add_zero]
+  simp only [value,form,map_add,map_mul,map_pow,AdjoinRoot.mk_C,AdjoinRoot.mk_X]
+  ring
+private theorem iter_sound (q:V) (n:ℕ) : value q (iter q n)=MandelReductionCycle.orb (AdjoinRoot.root (monicForm q)) n := by
+  induction n with
+  | zero => exact val_zero q
+  | succ n ih =>
+    rw [iter,mix_sound,times_sound,ih]
+    simp only [map_one,one_mul,MandelReductionCycle.orb,iterate_succ_apply',MandelReductionCycle.fn]
+    have h : value q (0,1,0,0,0)=AdjoinRoot.root (monicForm q) := by simp [value,form]
+    rw [h];ring
+end MandelQuintic
+
+namespace MandelQuintic
+open Function Polynomial MandelReductionCycle MandelQuadratic
+local instance : Fact (Nat.Prime 5) := ⟨by decide⟩
+private noncomputable def integerPoly : List ℤ → ℤ[X]
+  | [] => 0
+  | a::s => C a+X*integerPoly s
+private theorem horner_sound (q:V) (s:List ℤ) :
+    value q (horner q (s.map fun a:ℤ=>(a:F))) =
+      AdjoinRoot.mk (monicForm q) ((integerPoly s).map (algebraMap ℤ F)) := by
+  induction s with
+  | nil => simp [horner,integerPoly,val_zero]
+  | cons a s ih =>
+    have add (y:F) (v:V) : value q (plusConst y v) = value q v + AdjoinRoot.of (monicForm q) y := by
+      obtain ⟨u,w,t,b,c⟩ := v
+      simp only [value,plusConst,form,map_add,map_mul,map_pow,AdjoinRoot.mk_C]
+      ring
+    simp only [List.map_cons,horner,add,bump_sound,ih,integerPoly,Polynomial.map_add,
+      Polynomial.map_mul,Polynomial.map_X,Polynomial.map_C,map_add,map_mul,AdjoinRoot.mk_C,AdjoinRoot.mk_X]
+    rw [add_comm];rfl
+private def seven : List ℤ := [2,2,4,6,6,6,4,1]
+private def eight : List ℤ := [1,0,0,0,4,6,6,4,1]
+private theorem sieve {x:ℂ} (ic:IsIntegral ℤ x) (deg:(minpoly ℚ x).natDegree=5) :
+    orb x 10≠0 ∧ aeval x (integerPoly seven)≠0 ∧ aeval x (integerPoly eight)≠0 := by
+  let Q := (minpoly ℤ x).map (algebraMap ℤ F)
+  have mon : Q.IsMonicOfDegree 5 := ⟨by
+    rw [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ ic,(minpoly.monic ic).natDegree_map] at deg
+    exact ((minpoly.monic ic).natDegree_map _).trans deg, (minpoly.monic ic).map _⟩
+  let q := coeffs Q
+  have test := no_divisor q.1 q.2.1 q.2.2.1 q.2.2.2.1 q.2.2.2.2
+  change good q=true at test
+  simp only [good,Bool.and_eq_true,decide_eq_true_eq] at test
+  have maps (P:ℤ[X]) (ev:aeval x P=0) :
+      AdjoinRoot.mk (monicForm q) (P.map (algebraMap ℤ F))=0 := by
+    rw [AdjoinRoot.mk_eq_zero,show monicForm q=Q from reconstruct mon]
+    exact Polynomial.map_dvd _ (minpoly.isIntegrallyClosed_dvd ic ev)
+  refine ⟨fun h=>test.1.1 (inject_zero mon ?_),fun h=>test.1.2 (inject_zero mon ?_),
+    fun h=>test.2 (inject_zero mon ?_)⟩
+  · rw [iter_sound,←evaluate,←aeval_map_algebraMap F,AdjoinRoot.aeval_eq]
+    exact maps _ ((evaluate x 10).trans h)
+  · exact (horner_sound q seven).trans (maps _ h)
+  · exact (horner_sound q eight).trans (maps _ h)
+
+set_option maxHeartbeats 800000 in
+private theorem short_excluded {x:ℂ} (ic:IsIntegral ℤ x) (deg:(minpoly ℚ x).natDegree=5) :
+    orb x 6≠orb x 4 := by
+  intro hit
+  have z : aeval x (critPoly 6-critPoly 4)=0 := by rw [map_sub,evaluate,evaluate,hit,sub_self]
+  have fact : critPoly 6-critPoly 4 =
+      X^5*(X+1)^3*(X+2)*(X^2+1)*(X^3+2*X^2+2*X+2)*(X^3+X^2-X+1)*
+        integerPoly seven*integerPoly eight := by
+    simp only [critPoly,seven,eight,integerPoly,C_ofNat,C_1,C_0]
+    ring
+  rw [fact] at z
+  simp only [map_mul,mul_eq_zero,pow_eq_zero_iff (by decide : 5≠0),
+    pow_eq_zero_iff (by decide : 3≠0),map_pow] at z
+  have low (P:ℤ[X]) (d:P.natDegree<5) (nz:P≠0) (ev:aeval x P=0) : False := by
+    have le := Polynomial.natDegree_le_of_dvd (minpoly.isIntegrallyClosed_dvd ic ev) nz
+    rw [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ ic,(minpoly.monic ic).natDegree_map] at deg
+    omega
+  obtain ⟨_,s,t⟩ := sieve ic deg
+  rcases z with (short|s7)|s8
+  · rcases short with ((((h|h)|h)|h)|h)|h
+    all_goals apply low _ _ _ h
+    all_goals first | compute_degree! | (intro eq; have bad := congrArg (Polynomial.eval (1:ℤ)) eq; norm_num at bad)
+  · exact s s7
+  · exact t s8
+end MandelQuintic
+
+namespace MandelQuintic
+open Function Polynomial MandelReductionCycle MandelQuadratic
+
+/-- No quadratic map with a quintic parameter has a finite critical orbit.
+At two, its cycle has period dividing ten. A period divisible by five forces
+the reduced quintic to be irreducible and hence zero to be periodic. The two
+possible orbit equations are then excluded by the degree-five sieve. -/
+theorem no_degree_five {x:ℂ} (deg:(minpoly ℚ x).natDegree=5) : ¬repeats x := by
+  intro rep
+  have ic := integral_repeat rep
+  have noShort := short_excluded ic deg
+  have tip : x≠ -2 := by
+    intro bad
+    apply noShort
+    rw [bad,show 6=4+2 by decide,tip_fixed,show 4=2+2 by decide,tip_fixed]
+  have hit := ((logarithmic_equation x).mp rep).2
+  rw [deg] at hit
+  change orb x (4+10)=orb x 4 at hit
+  have per : IsPeriodicPt (fn x) 10 (orb x 4) := by
+    change (fn x)^[10] ((fn x)^[4] 0)=_
+    rw [←iterate_add_apply];exact hit
+  let n := minimalPeriod (fn x) (orb x 4)
+  have dn : n∣10 := per.minimalPeriod_dvd
+  have long : 5∣n := by
+    by_contra no
+    have little : n∣2 := by
+      have bounded (j:ℕ) (le:j≤10) (dv:j∣10) (ne:¬5∣j) : j∣2 := by
+        interval_cases j <;> norm_num at *
+      exact bounded n (Nat.le_of_dvd (by decide) dn) dn no
+    have cut := (isPeriodicPt_minimalPeriod (fn x) (orb x 4)).trans_dvd little
+    change (fn x)^[2] ((fn x)^[4] 0)=_ at cut
+    rw [←iterate_add_apply] at cut;exact noShort cut
+  let Q := (minpoly ℤ x).map (algebraMap ℤ (ZMod 2))
+  have mon : Q.Monic := (minpoly.monic ic).map _
+  have degree : Q.natDegree=5 := by
+    rw [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ ic,(minpoly.monic ic).natDegree_map] at deg
+    exact ((minpoly.monic ic).natDegree_map _).trans deg
+  have unit : ¬IsUnit Q := fun u=>by have := natDegree_eq_zero_of_isUnit u;omega
+  obtain ⟨h,irr,div⟩ := WfDvdMonoid.exists_irreducible_factor unit mon.ne_zero
+  have d2 := (factor_degree ic (by decide : 0<10) per irr div).2.1
+  have five : 5∣h.natDegree := ((by decide : Nat.Prime 5).dvd_mul.mp (long.trans d2)).resolve_left (by decide)
+  have hd := Nat.le_of_dvd irr.natDegree_pos five
+  have eq := Polynomial.eq_of_dvd_of_natDegree_le_of_leadingCoeff div (degree ▸ hd)
+    ((binary_monic irr.ne_zero).leadingCoeff.trans mon.leadingCoeff.symm)
+  have sf : Squarefree Q := eq ▸ irr.squarefree
+  obtain ⟨r,hr,period⟩ := (periodic_iff_squarefree rep tip).mpr sf
+  exact (sieve ic deg).1 (isPeriodicPt_of_mem_periodicPts_of_isPeriodicPt_iterate
+    (f:=fn x) (x:=0) (n:=4) ⟨r,hr,period⟩ per)
+
+/-- The complete list of postcritically finite parameters through degree
+five still consists of the rational, quadratic and cubic cases. -/
+theorem classification (x:ℂ) (deg:(minpoly ℚ x).natDegree≤5) :
+    repeats x ↔ MandelCubic.listed x := by
+  by_cases low:(minpoly ℚ x).natDegree≤4
+  · exact MandelQuartic.classification x low
+  exact ⟨fun h=>(no_degree_five (by omega) h).elim,MandelCubic.sufficient⟩
+end MandelQuintic
+
+namespace MandelQuintic
+open Polynomial Function MandelReductionCycle MandelQuadratic
+private abbrev K := ZMod 3
+local instance : Fact (Nat.Prime 3) := ⟨by decide⟩
+private noncomputable def reducedSix : K[X] := X^6+2*X^2+1
+private theorem reduced_irred : Irreducible reducedSix := by
+  have degree : reducedSix.natDegree=6 := by unfold reducedSix;compute_degree!
+  apply (Polynomial.irreducible_iff_lt_natDegree_lt (fun eq=>by simp [eq] at degree)
+    (fun u=>by have := natDegree_eq_zero_of_isUnit u;omega)).mpr
+  intro p mon small divides
+  rw [Finset.mem_Ioc,degree] at small
+  obtain ⟨h,irr,dh⟩ := WfDvdMonoid.exists_irreducible_factor
+    (fun u=>small.1.ne' (natDegree_eq_zero_of_isUnit u)) mon.ne_zero
+  have lo := irr.natDegree_pos
+  have hi := (natDegree_le_of_dvd dh mon.ne_zero).trans small.2
+  have dv := irr.natDegree_dvd_iff_dvd_X_pow_card_pow_sub_X.mp (dvd_refl h.natDegree)
+  rw [Nat.card_eq_fintype_card,ZMod.card] at dv
+  have zero : (3:K[X])=0 := CharP.cast_eq_zero _ 3
+  have stop (j:ℕ) (eq:h.natDegree=j) (cop:IsCoprime reducedSix (X^3^j-X)) : False := by
+    rw [eq] at dv
+    exact irr.not_isUnit (cop.isUnit_of_dvd' (dh.trans divides) dv)
+  have choices : h.natDegree=1 ∨ h.natDegree=2 ∨ h.natDegree=3 := by omega
+  rcases choices with e|e|e
+  · apply stop 1 e
+    refine ⟨1,2*X+2*X^3,?_⟩
+    unfold reducedSix
+    linear_combination (X^6)*zero
+  · apply stop 2 e
+    refine ⟨1+2*X^2+X^4+X^6+2*X^8,X+2*X^3+X^5,?_⟩
+    unfold reducedSix
+    linear_combination (X^2+X^4+X^6+2*X^8+2*X^10+X^12+X^14)*zero
+  · apply stop 3 e
+    refine ⟨1+2*X^2+2*X^4+X^8+2*X^10+2*X^12+X^14+2*X^16+2*X^20+X^26,X+2*X^5,?_⟩
+    unfold reducedSix
+    linear_combination (X^2+2*X^4+X^6+X^8+2*X^10+2*X^12+2*X^14+2*X^16+2*X^18+X^20+2*X^22+X^26+X^28+X^32)*zero
+
+private noncomputable def centerPoly : ℤ[X] := X^6+3*X^5+3*X^4+3*X^3+2*X^2+1
+private theorem centerMon : centerPoly.Monic := by
+  apply monic_of_natDegree_le_of_coeff_eq_one (n:=6)
+  · unfold centerPoly;compute_degree!
+  · norm_num [centerPoly,coeff_add,coeff_X_pow,coeff_ofNat_mul,coeff_one]
+private theorem centerIrr : Irreducible centerPoly := by
+  apply centerMon.irreducible_of_irreducible_map (algebraMap ℤ K)
+  have three : (3:K[X])=0 := CharP.cast_eq_zero _ 3
+  simpa [centerPoly,reducedSix,three] using reduced_irred
+
+private theorem eval_four (x:ℂ) : orb x 4=orb x 2*aeval x centerPoly := by
+  have fac : critPoly 4=critPoly 2*centerPoly := by simp only [critPoly,centerPoly];ring
+  rw [←evaluate,fac,map_mul,evaluate]
+private theorem center_degree {x:ℂ} (rt:aeval x centerPoly=0) : (minpoly ℚ x).natDegree=6 := by
+  let Q := centerPoly.map (algebraMap ℤ ℚ)
+  have qm : Q.Monic := centerMon.map _
+  have qi : Irreducible Q := (IsPrimitive.Int.irreducible_iff_irreducible_map_cast centerMon.isPrimitive).mp centerIrr
+  have root : aeval x Q=0 := by simpa only [Q,aeval_map_algebraMap] using rt
+  rw [←minpoly.eq_of_irreducible_of_monic qi root qm,centerMon.natDegree_map]
+  unfold centerPoly;compute_degree!
+
+/-- Zero has exact period four precisely at the roots of the primitive
+period-four sextic. Every such parameter has degree six over the rationals. -/
+theorem period_four (x:ℂ) : minimalPeriod (fn x) 0=4 ↔ aeval x centerPoly=0 := by
+  constructor
+  · intro per
+    have hit := (isPeriodicPt_minimalPeriod (fn x) 0).eq
+    rw [per] at hit
+    change orb x 4=0 at hit
+    rcases mul_eq_zero.mp ((eval_four x).symm.trans hit) with early|zero
+    · have two : IsPeriodicPt (fn x) 2 0 := early
+      have dv := two.minimalPeriod_dvd
+      rw [per] at dv;norm_num at dv
+    · exact zero
+  · intro rt
+    have hit : IsPeriodicPt (fn x) 4 0 := by
+      change orb x 4=0;rw [eval_four,rt,mul_zero]
+    have no : ¬IsPeriodicPt (fn x) 2 0 := by
+      intro two
+      change orb x 2=0 at two
+      have eq : x*(x+1)=0 := by
+        simp only [orb,iterate_succ_apply',iterate_zero_apply,fn,zero_pow (by decide : 2≠0),zero_add] at two
+        linear_combination two
+      rcases mul_eq_zero.mp eq with z|z
+      · subst x;norm_num [centerPoly,map_ofNat] at rt
+      · have : x= -1 := by linear_combination z
+        rw [this] at rt;norm_num [centerPoly,map_ofNat] at rt
+    let n := minimalPeriod (fn x) 0
+    have dv : n∣4 := hit.minimalPeriod_dvd
+    have small := Nat.le_of_dvd (by decide : 0<4) dv
+    have ne : ¬n∣2 := fun d=>no (isPeriodicPt_iff_minimalPeriod_dvd.mpr d)
+    have only (j:ℕ) (le:j≤4) (div:j∣4) (exc:¬j∣2) : j=4 := by interval_cases j <;> norm_num at *
+    exact only n small dv ne
+
+/-- Degree six is attained immediately after the degree-four and
+degree-five gaps. -/
+theorem degree_six_example : ∃x:ℂ,(minpoly ℚ x).natDegree=6 ∧ minimalPeriod (fn x) 0=4 := by
+  let Q := centerPoly.map (algebraMap ℤ ℂ)
+  have d : centerPoly.natDegree=6 := by unfold centerPoly;compute_degree!
+  obtain ⟨x,hx⟩ := IsAlgClosed.exists_root Q (by
+    rw [degree_eq_natDegree (centerMon.map _).ne_zero,centerMon.natDegree_map,d];decide)
+  have rt : aeval x centerPoly=0 := by simpa only [Q,IsRoot.def,eval_map_algebraMap] using hx
+  exact ⟨x,center_degree rt,(period_four x).mpr rt⟩
+/-- Each root of the explicit sextic supplies a finite critical orbit. -/
+theorem center_repeats {x:ℂ} (root:x^6+3*x^5+3*x^4+3*x^3+2*x^2+1=0) : repeats x := by
+  have rt : aeval x centerPoly=0 := by simpa only [centerPoly,map_add,map_mul,map_pow,map_ofNat,
+    aeval_X,map_one] using root
+  exact ⟨0,4,by decide,(by rw [eval_four,rt,mul_zero];rfl : orb x 4=orb x 0).symm⟩
+end MandelQuintic
+
 namespace OMA.R_mo_124216_R1
 open OMA.S_mo_124216
 private def orbit (c : ℝ) : ℕ → ℝ
@@ -4338,9 +4668,10 @@ private def leastOrigin (a u : ℂ) := ∀ v : ℝ, finiteOrbit (a+(v:ℂ)*u) �
 open scoped Classical
 
 private noncomputable def recognizedOrbit (z : ℂ) : Prop :=
-  if (minpoly ℚ z).natDegree≤4 then
+  if (minpoly ℚ z).natDegree≤5 then
       (z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I) ∨
       z^3+z^2-z+1=0 ∨ z^3+2*z^2+z+1=0 ∨ z^3+2*z^2+2*z+2=0
+    else if z^6+3*z^5+3*z^4+3*z^3+2*z^2+1=0 then True
     else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → ‖w‖≤1 then
     z=0 ∨ z= -1 ∨ z=Complex.I ∨ z= -Complex.I
   else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → w.re=0 ∨ w.im=0 then
@@ -4354,7 +4685,9 @@ private noncomputable def recognizedOrbit (z : ℂ) : Prop :=
 private theorem recognize (z : ℂ) : finiteOrbit z ↔ recognizedOrbit z := by
   unfold recognizedOrbit
   split
-  · next deg => exact MandelQuartic.classification z deg
+  · next deg => exact MandelQuintic.classification z deg
+  split
+  · next center => exact iff_true_intro (MandelQuintic.center_repeats center)
   split
   · next disk => exact MandelUnity.closed_disk_classification disk
   split
@@ -4424,9 +4757,10 @@ def H1 : Prop := ∀ a : ℂ, IsAlgebraic ℚ a → a ∈ mandelbrot → 0 < a.i
   ∀ u : ℂ, u = 1 ∨ u = -1 →
     let param (t : ℝ) := a+(t:ℂ)*u
   let finiteOrbit (z : ℂ) :=
-    if (minpoly ℚ z).natDegree≤4 then
+    if (minpoly ℚ z).natDegree≤5 then
       (z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I) ∨
       z^3+z^2-z+1=0 ∨ z^3+2*z^2+z+1=0 ∨ z^3+2*z^2+2*z+2=0
+    else if z^6+3*z^5+3*z^4+3*z^3+2*z^2+1=0 then True
     else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → ‖w‖≤1 then
       z=0 ∨ z= -1 ∨ z=Complex.I ∨ z= -Complex.I
     else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → w.re=0 ∨ w.im=0 then
@@ -4459,9 +4793,10 @@ def H1 : Prop := ∀ a : ℂ, IsAlgebraic ℚ a → a ∈ mandelbrot → 0 < a.i
 def H2 : Prop := ∀ a u : ℂ, IsAlgebraic ℚ a → IsAlgebraic ℚ u → a ∈ mandelbrot →
   u.im = 1 → let param (t : ℝ) := a+(t:ℂ)*u
   let finiteOrbit (z : ℂ) :=
-    if (minpoly ℚ z).natDegree≤4 then
+    if (minpoly ℚ z).natDegree≤5 then
       (z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I) ∨
       z^3+z^2-z+1=0 ∨ z^3+2*z^2+z+1=0 ∨ z^3+2*z^2+2*z+2=0
+    else if z^6+3*z^5+3*z^4+3*z^3+2*z^2+1=0 then True
     else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → ‖w‖≤1 then
       z=0 ∨ z= -1 ∨ z=Complex.I ∨ z= -Complex.I
     else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → w.re=0 ∨ w.im=0 then
