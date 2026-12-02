@@ -21,27 +21,26 @@ private noncomputable def psi (y : ℝ) : ℝ :=
 private lemma hasDerivAt_phi {x : ℝ} (hx : 0 ≤ x) :
     HasDerivAt phi (x ^ 2 * (2 + x) / (1 + x) ^ 2) x := by
   have h1x : 1 + x ≠ 0 := by linarith
-  have h1 : HasDerivAt (fun y : ℝ => 1 + y) 1 x := by
-    convert (hasDerivAt_const (c := (1 : ℝ)) (x := x)).fun_add (hasDerivAt_id' x) using 1
-    ring
-  have hdiv : HasDerivAt (fun y : ℝ => y / (1 + y)) (1 / (1 + x) ^ 2) x := by
-    convert (hasDerivAt_id' x).fun_div h1 h1x using 1
-    ring
+  have h1 : HasDerivAt (fun y : ℝ => 1 + y) 1 x :=
+    ((hasDerivAt_const (c := (1 : ℝ)) (x := x)).fun_add (hasDerivAt_id' x)).congr_deriv (by ring)
+  have hdiv : HasDerivAt (fun y : ℝ => y / (1 + y)) (1 / (1 + x) ^ 2) x :=
+    ((hasDerivAt_id' x).fun_div h1 h1x).congr_deriv (by ring)
   have hlog : HasDerivAt (fun y : ℝ => Real.log (1 + y)) (1 / (1 + x)) x :=
     h1.log h1x
-  convert (hdiv.fun_sub hlog).fun_add ((hasDerivAt_pow 2 x).div_const (2 : ℝ)) using 1
-  norm_num
-  field_simp
-  ring
+  exact ((hdiv.fun_sub hlog).fun_add ((hasDerivAt_pow 2 x).div_const (2 : ℝ))).congr_deriv <| by
+    norm_num
+    field_simp
+    ring
 
 private lemma hasDerivAt_psi {x : ℝ} (hx : 0 ≤ x) :
     HasDerivAt psi (-(x ^ 3 * (13 + 14 * x + 4 * x ^ 2) / (3 * (1 + x) ^ 2))) x := by
+  have : 0 < 1 + x := by linarith
   let h3 := ((hasDerivAt_pow 3 x).const_mul (2 : ℝ)).div_const (3 : ℝ)
   let h4 := (hasDerivAt_pow 4 x).div_const (3 : ℝ)
-  convert ((hasDerivAt_phi hx).fun_sub h3).fun_sub h4 using 1
-  norm_num
-  field_simp
-  ring
+  exact (((hasDerivAt_phi hx).fun_sub h3).fun_sub h4).congr_deriv <| by
+    norm_num
+    field_simp
+    ring
 
 private lemma phi_nonneg {y : ℝ} (hy : 0 ≤ y) : 0 ≤ phi y := by
   have hmono : MonotoneOn phi (Ici (0 : ℝ)) :=
@@ -49,7 +48,9 @@ private lemma phi_nonneg {y : ℝ} (hy : 0 ≤ y) : 0 ≤ phi y := by
       (fun x hx => (hasDerivAt_phi hx).continuousAt.continuousWithinAt)
       (fun x hx => (hasDerivAt_phi (interior_subset hx)).hasDerivWithinAt)
       (fun x hx => by have hx0 : 0 ≤ x := interior_subset hx; positivity)
-  have hle : phi 0 ≤ phi y := hmono le_rfl hy hy
+  have h0 : (0 : ℝ) ∈ Ici (0 : ℝ) := by simp
+  have hy' : y ∈ Ici (0 : ℝ) := by simpa using hy
+  have hle : phi 0 ≤ phi y := hmono h0 hy' hy
   simpa [phi] using hle
 
 private lemma psi_nonpos {y : ℝ} (hy : 0 ≤ y) : psi y ≤ 0 := by
@@ -60,7 +61,9 @@ private lemma psi_nonpos {y : ℝ} (hy : 0 ≤ y) : psi y ≤ 0 := by
       (fun x hx => by
         have hx0 : 0 ≤ x := interior_subset hx
         exact neg_nonpos.mpr (by positivity))
-  have hle : psi y ≤ psi 0 := hanti le_rfl hy hy
+  have h0 : (0 : ℝ) ∈ Ici (0 : ℝ) := by simp
+  have hy' : y ∈ Ici (0 : ℝ) := by simpa using hy
+  have hle : psi y ≤ psi 0 := hanti h0 hy' hy
   simpa [psi, phi] using hle
 
 theorem OMA.solution : OMA.R_oeis_a340745_R1.H1 := by
