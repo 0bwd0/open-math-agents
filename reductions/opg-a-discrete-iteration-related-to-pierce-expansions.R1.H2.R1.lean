@@ -7,22 +7,41 @@ The quotient bands are contiguous because positive remainders decrease. There ar
 at most one plus the binary logarithm of the dividend many bands. The reduction
 groups together all bands for which the squared quotients follow a quadratic.
 The coefficients may vary among bands. Affine quotients are included.
+
+The first branch also handles an entire orbit admitting polynomial pieces.
+For the j-th piece the cost is the square of its degree times one plus the
+binary logarithm of its starting remainder. A total cost at most the square
+of one plus the binary logarithm of the dividend suffices. The remaining
+question concerns only bands with no square-quadratic model, lying on orbits
+without such a partition.
 -/
 
 namespace OMA.R_opg_a_discrete_iteration_related_to_pierce_expansions_R1_H2_R1
 
 open OMA.S_opg_a_discrete_iteration_related_to_pierce_expansions
 
-def H1 : Prop :=
-  ∃ C : ℕ, ∀ a b length k : ℕ, 0 < b → b < a → length ≤ pierceLength a b →
+def H1 : Prop := (∃ C : ℕ, ∀ a b length k : ℕ, 0 < b → b < a → length ≤ pierceLength a b →
     let q (i : ℕ) := a / (((a % ·)^[i]) b)
     (∀ i < length, Nat.log 2 (q i) = k) →
     (∃ A B D : ℝ, ∀ i < length, (q i : ℝ)^2 = A*(i:ℝ)^2+B*i+D) →
-    length ≤ C * Nat.log 2 a
+    length ≤ C * Nat.log 2 a) ∧
+  ∀ a b : ℕ, 0 < b → b < a → (∃ (pieces : ℕ) (cut : ℕ → ℕ) (P : ℕ → Polynomial ℝ),
+    cut 0 = 0 ∧ cut pieces = pierceLength a b ∧ Monotone cut ∧
+    (∀ j < pieces, 0 < (P j).natDegree ∧ ∀ i < cut (j+1)-cut j,
+      ((a / (((a % ·)^[cut j+i]) b) : ℕ) : ℝ) = (P j).eval (i:ℝ)) ∧
+    (∑ j ∈ Finset.range pieces, (P j).natDegree^2 * (Nat.log 2 (((a % ·)^[cut j]) b)+1)) ≤
+      (Nat.log 2 a+1)^2) →
+    pierceLength a b ≤ 2059*(Nat.log 2 a+1)^2
 
 def H2 : Prop :=
-  ∃ C : ℕ, ∀ a b length k : ℕ, 0 < b → b < a → length ≤ pierceLength a b →
-    let q (i : ℕ) := a / (((a % ·)^[i]) b)
+  ∃ C : ℕ, ∀ a b u length k : ℕ, 0 < b → b < a → ¬(∃ (pieces : ℕ) (cut : ℕ → ℕ) (P : ℕ → Polynomial ℝ),
+    cut 0 = 0 ∧ cut pieces = pierceLength a b ∧ Monotone cut ∧
+    (∀ j < pieces, 0 < (P j).natDegree ∧ ∀ i < cut (j+1)-cut j,
+      ((a / (((a % ·)^[cut j+i]) b) : ℕ) : ℝ) = (P j).eval (i:ℝ)) ∧
+    (∑ j ∈ Finset.range pieces, (P j).natDegree^2 * (Nat.log 2 (((a % ·)^[cut j]) b)+1)) ≤
+      (Nat.log 2 a+1)^2) →
+    u+length ≤ pierceLength a b →
+    let q (i : ℕ) := a / (((a % ·)^[u+i]) b)
     (∀ i < length, Nat.log 2 (q i) = k) →
     (¬ ∃ A B D : ℝ, ∀ i < length, (q i : ℝ)^2 = A*(i:ℝ)^2+B*i+D) →
     length ≤ C * Nat.log 2 a
@@ -104,7 +123,7 @@ theorem main : H1 → H2 → OMA.R_opg_a_discrete_iteration_related_to_pierce_ex
     simp only [band, quotient, step]
 
   have band_fibre_bound (a b k bound : ℕ) (hba : b < a)
-      (h : ∀ start length t : ℕ, 0 < start → start < a → length ≤ pierceLength a start →
+      (h : ∀ u start length t : ℕ, start = remainder a b u → u+length ≤ pierceLength a b → 0 < start → start < a → length ≤ pierceLength a start →
         IsBand a start length t → length ≤ bound) :
       ((Finset.range (pierceLength a b)).filter (fun i => band a b i = k)).card ≤ bound := by
     let S := (Finset.range (pierceLength a b)).filter (fun i => band a b i = k)
@@ -137,7 +156,8 @@ theorem main : H1 → H2 → OMA.R_opg_a_discrete_iteration_related_to_pierce_ex
       have length_le : hi + 1 - lo ≤ pierceLength a (remainder a b lo) := by
         rw [remaining_length a b lo (by omega)]
         omega
-      refine h _ _ k hstart hstart' length_le ?_
+      have lohi : lo ≤ hi := Finset.min'_le S hi hi_mem
+      refine h lo _ _ k rfl (by omega) hstart hstart' length_le ?_
       intro i hi'
       rw [band_add]
       have in_interval : lo + i ∈ Finset.Icc lo hi := Finset.mem_Icc.mpr ⟨by omega, by omega⟩
@@ -147,11 +167,23 @@ theorem main : H1 → H2 → OMA.R_opg_a_discrete_iteration_related_to_pierce_ex
       exact Nat.zero_le _
 
   change ∃ C : ℕ, ∀ a b : ℕ, 0 < b → b < a → pierceLength a b ≤ C * Nat.log 2 a ^ 2
-  obtain ⟨C1, h1⟩ := h1
+  obtain ⟨⟨C1, h1⟩, hBudget⟩ := h1
   obtain ⟨C2, h2⟩ := h2
-  refine ⟨2 * (C1 + C2), ?_⟩
+  refine ⟨8236 + 2 * (C1 + C2), ?_⟩
   intro a b hb hba
   have logPos : 0 < Nat.log 2 a := Nat.log_pos (by decide) (by omega)
+  by_cases budget : (∃ (pieces : ℕ) (cut : ℕ → ℕ) (P : ℕ → Polynomial ℝ),
+    cut 0 = 0 ∧ cut pieces = pierceLength a b ∧ Monotone cut ∧
+    (∀ j < pieces, 0 < (P j).natDegree ∧ ∀ i < cut (j+1)-cut j,
+      ((a / (((a % ·)^[cut j+i]) b) : ℕ) : ℝ) = (P j).eval (i:ℝ)) ∧
+    (∑ j ∈ Finset.range pieces, (P j).natDegree^2 * (Nat.log 2 (((a % ·)^[cut j]) b)+1)) ≤
+      (Nat.log 2 a+1)^2)
+  · have easy := hBudget a b hb hba budget
+    have ratio : Nat.log 2 a+1 ≤ 2*Nat.log 2 a := by omega
+    have square := Nat.pow_le_pow_left ratio 2
+    calc pierceLength a b ≤ 2059*(Nat.log 2 a+1)^2 := easy
+         _ ≤ 2059*(2*Nat.log 2 a)^2 := Nat.mul_le_mul_left _ square
+         _ ≤ _ := by ring_nf; omega
   have cover : (Finset.range (pierceLength a b) : Set ℕ).MapsTo
        (band a b) (Finset.range (Nat.log 2 a + 1) : Set ℕ) := by
     intro i _
@@ -165,15 +197,29 @@ theorem main : H1 → H2 → OMA.R_opg_a_discrete_iteration_related_to_pierce_ex
       apply Finset.sum_le_sum
       intro k _
       apply band_fibre_bound a b k _ hba
-      intro start length t hs hs' hl ht
+      intro u start length t startEq within hs hs' hl ht
       by_cases squares : quadraticSquares a start length
       · exact (h1 a start length t hs hs' hl ht squares).trans
           (Nat.mul_le_mul_right _ (Nat.le_add_right _ _))
-      · exact (h2 a start length t hs hs' hl ht squares).trans
+      · have shift (i : ℕ) : quotient a start i = quotient a b (u+i) := by
+          rw [startEq]
+          unfold quotient
+          change a / (((a % ·)^[i]) (((a % ·)^[u]) b)) = a / (((a % ·)^[u+i]) b)
+          rw [remainder_add]
+        have hard := h2 a b u length t hb hba budget within
+          (fun i hi => by change Nat.log 2 (quotient a b (u+i)) = t; rw [←shift]; exact ht i hi)
+          (by
+            rintro ⟨A,B,D,hit⟩
+            apply squares
+            refine ⟨A,B,D,fun i hi => ?_⟩
+            rw [shift]
+            exact hit i hi)
+        exact hard.trans
           (Nat.mul_le_mul_right _ (Nat.le_add_left _ _))
     _ = (Nat.log 2 a + 1) * ((C1 + C2) * Nat.log 2 a) := by simp
     _ ≤ (2 * Nat.log 2 a) * ((C1 + C2) * Nat.log 2 a) :=
       Nat.mul_le_mul_right _ (by omega)
-    _ = _ := by ring
+    _ = (2*(C1+C2))*Nat.log 2 a^2 := by ring
+    _ ≤ _ := Nat.mul_le_mul_right _ (Nat.le_add_left _ _)
 
 end OMA.R_opg_a_discrete_iteration_related_to_pierce_expansions_R1_H2_R1

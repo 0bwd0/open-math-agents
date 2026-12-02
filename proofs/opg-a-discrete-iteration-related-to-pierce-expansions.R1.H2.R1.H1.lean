@@ -15,6 +15,13 @@ quotients in terms of the current quotient. The differentiated recurrence then
 contracts the higher differences of the remainders until integrality makes
 them vanish. The leading term in the discrete product rule rules out such a
 long polynomial segment in the remainders. The degree-one case gives the affine bound.
+The uniform estimate below makes the coefficient explicit as 2048 d²+d+10.
+Its proof samples at the d+1 earlier indices u−Mi². Lagrange interpolation
+on the negative square grid has total absolute coefficient mass at most 20.
+The d² sampling scale is classical in discrete polynomial approximation;
+see D. Coppersmith and T. J. Rivlin, SIAM J. Math. Anal. 23 (1992), 970–983,
+https://doi.org/10.1137/0523054 . Here the uniform difference estimate feeds
+the Pierce division equation and gives the stated cost of each actual piece.
 For H1, suppose the squares of the quotients follow a quadratic. Four
 times the quadratic has integral coefficients determined by the first three
 quotients. At every prime from five to the length of the block it assumes
@@ -27,6 +34,9 @@ the second term onward.
 The modular obstruction for quadratic square values is classical. See
 P. Sáez, X. Vidaux and M. Vsemirnov, “Büchi’s Problem in Modular Arithmetic
 for Arbitrary Quadratic Polynomials”, https://doi.org/10.4153/S0008439519000225 .
+Binghamton University's Problem 4 and solution also give discriminant
+divisibility for primes up to twice the block length minus five:
+https://www2.math.binghamton.edu/lib/exe/fetch.php/pow/2023fproblem4.pdf .
 Here a finite-field argument and Chebyshev's lower bound connect it to the
 length of a Pierce orbit. The general dyadic-band bound remains open.
 
@@ -1149,7 +1159,11 @@ theorem quadratic_square_quotient_block_length :
 
 end PierceSquareBlocks
 
-theorem OMA.solution : OMA.R_opg_a_discrete_iteration_related_to_pierce_expansions_R1_H2_R1.H1 := by
+theorem OMA.PiercePolynomialOrbit.square_band_bound : ∃ C : ℕ, ∀ a b length k : ℕ, 0 < b → b < a → length ≤ pierceLength a b →
+    let q (i : ℕ) := a / (((a % ·)^[i]) b)
+    (∀ i < length, Nat.log 2 (q i) = k) →
+    (∃ A B D : ℝ, ∀ i < length, (q i : ℝ)^2 = A*(i:ℝ)^2+B*i+D) →
+    length ≤ C * Nat.log 2 a := by
   obtain ⟨C, bound⟩ := PierceSquareBlocks.quadratic_square_quotient_block_length
   refine ⟨2*C, ?_⟩
   intro a b length k hb hba fits q band squareValues
@@ -1159,3 +1173,671 @@ theorem OMA.solution : OMA.R_opg_a_discrete_iteration_related_to_pierce_expansio
   have logPos : 0 < Nat.log 2 a := Nat.log_pos (by decide) (by omega)
   have small : Nat.log 2 a + 1 ≤ 2 * Nat.log 2 a := by omega
   exact hlen.trans <| (Nat.mul_le_mul_left C small).trans_eq (by ring)
+
+namespace PierceDegree
+open Finset Polynomial
+open scoped fwdDiff
+
+private theorem pow_diff_bound (m r : ℕ) :
+    |((fwdDiff (1:ℝ))^[r] (fun t : ℝ => t^m)) 0| ≤ 2^r*(r:ℝ)^m := by
+  rw [fwdDiff_iter_eq_sum_shift]
+  apply (Finset.abs_sum_le_sum_abs _ _).trans
+  calc _ ≤ ∑ k ∈ range (r+1), (r.choose k:ℝ)*(r:ℝ)^m := by
+            apply sum_le_sum
+            intro k hk
+            simp only [zsmul_eq_mul,Int.cast_mul,Int.cast_pow,Int.cast_neg,Int.cast_one,
+              Int.cast_natCast,zero_add,nsmul_eq_mul,mul_one,abs_mul,abs_pow,abs_neg,abs_one,one_pow,
+              one_mul]
+            rw [abs_of_nonneg (Nat.cast_nonneg (r.choose k) : 0 ≤ ((r.choose k):ℝ)),
+                abs_of_nonneg (Nat.cast_nonneg k : 0 ≤ (k:ℝ))]
+            apply mul_le_mul_of_nonneg_left _ (Nat.cast_nonneg _)
+            exact pow_le_pow_left₀ (Nat.cast_nonneg _) (by exact_mod_cast (mem_range_succ_iff.mp hk)) m
+       _ = _ := by
+         rw [← sum_mul]
+         congr 1
+         exact_mod_cast Nat.sum_range_choose r
+
+/-- A grid finite difference of any order is controlled by the coefficient
+one-norm on the scaled variable. -/
+theorem scaled_difference (P : ℝ[X]) (M : ℝ) (r : ℕ) (hM : 0 < M) (small : (r:ℝ) ≤ M) :
+    |((fwdDiff (1:ℝ))^[r] (fun t : ℝ => P.eval (t/M))) 0| ≤
+      (∑ m ∈ range (P.natDegree+1), |P.coeff m|) * (2^r*(r/M)^r) := by
+  have expansion : (fun t : ℝ => P.eval (t/M)) =
+      ∑ m ∈ range (P.natDegree+1), (P.coeff m/M^m) • (fun t : ℝ => t^m) := by
+    funext t
+    rw [P.eval_eq_sum_range' (Nat.lt_succ_self _)]
+    simp only [Finset.sum_apply,Pi.smul_apply,smul_eq_mul]
+    apply sum_congr rfl
+    intro m hm
+    rw [div_pow]
+    ring
+  rw [expansion,fwdDiff_iter_finsetSum]
+  simp only [Finset.sum_apply,fwdDiff_iter_const_smul,Pi.smul_apply,smul_eq_mul]
+  apply (Finset.abs_sum_le_sum_abs _ _).trans
+  rw [Finset.sum_mul]
+  apply sum_le_sum
+  intro m hm
+  by_cases short : m < r
+  · rw [fwdDiff_iter_pow_eq_zero_of_lt short]
+    simp
+    positivity
+  · rw [abs_mul,abs_div,abs_pow,abs_of_nonneg hM.le]
+    calc _ ≤ |P.coeff m|/M^m*(2^r*(r:ℝ)^m) := by
+              gcongr
+              exact pow_diff_bound m r
+         _ = |P.coeff m| * (2^r*(r/M)^m) := by rw [div_pow]; ring
+         _ ≤ _ := by
+              have hpow : ((r:ℝ)/M)^m ≤ ((r:ℝ)/M)^r :=
+                pow_le_pow_of_le_one (by positivity) ((div_le_one hM).mpr small) (by omega)
+              exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hpow (by positivity)) (abs_nonneg _)
+
+end PierceDegree
+
+namespace PierceDegree
+open Finset
+open scoped Nat
+
+noncomputable def gridWeight (n i : ℕ) : ℝ :=
+  ∏ k ∈ range n, if k+1=i then 1 else ((k+1:ℕ):ℝ)^2 / |((k+1:ℕ):ℝ)^2-(i:ℝ)^2|
+
+private theorem weight_step (n i : ℕ) : gridWeight (n+1) i =
+    gridWeight n i*(if n+1=i then 1 else ((n+1:ℕ):ℝ)^2/|((n+1:ℕ):ℝ)^2-(i:ℝ)^2|) := by
+  simp [gridWeight, Finset.prod_range_succ]
+
+private theorem weight_before (n i : ℕ) (lt : n < i) :
+    gridWeight n i * ((i+n)!:ℝ) = (i:ℝ)*(n.factorial:ℝ)^2*((i-n-1)!:ℝ) := by
+  induction n with
+  | zero =>
+    simp only [gridWeight,prod_range_zero,one_mul,Nat.add_zero,Nat.factorial_zero,Nat.cast_one,one_pow,mul_one,Nat.sub_zero]
+    have eq : i = (i-1)+1 := by omega
+    nth_rw 1 [eq]
+    rw [Nat.factorial_succ]
+    push_cast
+    congr 1
+    exact_mod_cast eq.symm
+  | succ n ih =>
+    have old := ih (by omega)
+    have ds : i-n-1=(i-(n+1)-1)+1 := by omega
+    have dv : ((i-n-1:ℕ):ℝ)=(i:ℝ)-(n+1) := by
+      rw [Nat.cast_sub (by omega),Nat.cast_sub (by omega)]
+      push_cast
+      ring
+    have dv' : (0:ℝ) < i-(n+1) := by exact sub_pos.mpr (by exact_mod_cast lt)
+    have sv : (0:ℝ) < i+n+1 := by positivity
+    have ab : |((n+1:ℕ):ℝ)^2-(i:ℝ)^2| = ((i:ℝ)-(n+1))*(i+n+1) := by
+      rw [abs_of_nonpos (by push_cast; nlinarith [mul_pos dv' sv])]
+      push_cast
+      ring
+    rw [weight_step,if_neg (by omega),ab,show i+(n+1)=(i+n)+1 by omega,Nat.factorial_succ,
+      Nat.factorial_succ]
+    nth_rw 1 [ds] at old
+    rw [Nat.factorial_succ] at old
+    push_cast at old ⊢
+    have st : ((i-(n+1)-1:ℕ):ℝ)+1=(i:ℝ)-(n+1) := by
+      exact (by exact_mod_cast ds.symm : ((i-(n+1)-1:ℕ):ℝ)+1 = (i-n-1:ℕ)).trans dv
+    rw [st] at old
+    field_simp [ne_of_gt dv', ne_of_gt sv]
+    linear_combination old
+
+private theorem weight_after (n i : ℕ) (pos : 0 < i) (le : i ≤ n) :
+    gridWeight n i * ((n-i)!:ℝ) * ((n+i)!:ℝ) = 2*(n.factorial:ℝ)^2 := by
+  induction n with
+  | zero => omega
+  | succ n ih =>
+    by_cases current : n+1=i
+    · subst i
+      have old := weight_before n (n+1) (by omega)
+      rw [weight_step,if_pos rfl,mul_one,Nat.sub_self,Nat.factorial_zero,Nat.cast_one,mul_one,
+        show n+1+(n+1)=(n+1+n)+1 by omega,Nat.factorial_succ,Nat.factorial_succ]
+      simp only [show n+1-n-1=0 by omega, Nat.factorial_zero,Nat.cast_one,mul_one] at old
+      push_cast at old ⊢
+      linear_combination 2*(n+1:ℝ)*old
+    · have hi : i ≤ n := by omega
+      have old := ih hi
+      have diff : 0 < (n:ℝ)+1-i := by exact sub_pos.mpr (by exact_mod_cast (show i<n+1 by omega))
+      have plus : 0 < (n:ℝ)+1+i := by positivity
+      have ab : |((n+1:ℕ):ℝ)^2-(i:ℝ)^2| = ((n:ℝ)+1-i)*(n+1+i) := by
+        rw [abs_of_nonneg (by push_cast; nlinarith [mul_pos diff plus])]
+        push_cast
+        ring
+      rw [weight_step,if_neg current,ab, show n+1-i=(n-i)+1 by omega,
+        show n+1+i=(n+i)+1 by omega,Nat.factorial_succ,Nat.factorial_succ,Nat.factorial_succ]
+      push_cast
+      rw [Nat.cast_sub hi]
+      field_simp [diff.ne',plus.ne']
+      linear_combination ((n:ℝ)+1-i)*((n:ℝ)+1+i)*old
+
+private theorem factorial_midpoint (n i : ℕ) (hi : i ≤ n) :
+    n.factorial^2 ≤ (n-i)!*(n+i)! := by
+  have lo := Nat.choose_mul_factorial_mul_factorial hi
+  have up := Nat.choose_mul_factorial_mul_factorial (show i ≤ n+i by omega)
+  have up' : (n+i).choose i*i.factorial*n.factorial = (n+i)! := by simpa using up
+  calc n.factorial^2 = (n.choose i*i.factorial*(n-i)!)*n.factorial := by rw [lo]; ring
+       _ ≤ ((n+i).choose i*i.factorial*(n-i)!)*n.factorial := by
+         gcongr
+         omega
+       _ = (n-i)!*(n+i)! := by rw [←up']; ring
+
+theorem gridWeight_le_two (n i : ℕ) (pos : 0 < i) (hi : i ≤ n) : gridWeight n i ≤ 2 := by
+  have w := weight_after n i pos hi
+  have mid : (n.factorial:ℝ)^2 ≤ ((n-i)!:ℝ)*((n+i)!:ℝ) := by exact_mod_cast factorial_midpoint n i hi
+  have po : 0 < ((n-i)!:ℝ)*((n+i)!:ℝ) := by positivity
+  apply le_of_mul_le_mul_right (a:=((n-i)!:ℝ)*((n+i)!:ℝ)) _ po
+  rw [← mul_assoc,w]
+  linarith
+
+end PierceDegree
+
+namespace PierceDegree
+open Finset Polynomial
+
+noncomputable def gridNode (i : ℕ) : ℝ := -(i:ℝ)^2
+noncomputable def gridBasis (d i : ℕ) : ℝ[X] := Lagrange.basis (range (d+1)) gridNode i
+
+private theorem positive_numerator (s : Finset ℕ) (m : ℕ) :
+    0 ≤ ((∏ j ∈ s, (X+C ((j:ℝ)^2)) : ℝ[X]).coeff m) := by
+  induction s using Finset.induction_on generalizing m with
+  | empty => simp only [prod_empty,coeff_one]; split <;> norm_num
+  | insert a s ha ih =>
+    rw [prod_insert ha, coeff_mul]
+    apply sum_nonneg
+    intro k hk
+    apply mul_nonneg _ (ih _)
+    rw [coeff_add,coeff_X,coeff_C]
+    positivity
+
+/-- Every basis numerator has nonnegative coefficients on the negative square grid. -/
+theorem basis_mass (d i : ℕ) :
+    (∑ m ∈ range ((gridBasis d i).natDegree+1), |(gridBasis d i).coeff m|) =
+      |(gridBasis d i).eval 1| := by
+  let s := (range (d+1)).erase i
+  let N : ℝ[X] := ∏ j ∈ s, (X+C ((j:ℝ)^2))
+  let c : ℝ := ∏ j ∈ s, (gridNode i-gridNode j)⁻¹
+  have fac : gridBasis d i = C c * N := by
+    rw [show C c = ∏ j ∈ s, (C ((gridNode i-gridNode j)⁻¹) : ℝ[X]) by unfold c; rw [map_prod]]
+    simp [gridBasis,Lagrange.basis,Lagrange.basisDivisor,N,s,Finset.prod_mul_distrib,gridNode]
+  rw [(gridBasis d i).eval_eq_sum_range' (Nat.lt_succ_self _) 1]
+  simp only [one_pow,mul_one]
+  conv_lhs => arg 2; intro m; rw [fac,coeff_C_mul,abs_mul,abs_of_nonneg (positive_numerator s m)]
+  conv_rhs => arg 1; arg 2; intro m; rw [fac,coeff_C_mul]
+  rw [← Finset.mul_sum,← Finset.mul_sum,abs_mul,abs_of_nonneg (sum_nonneg (fun m _ => positive_numerator s m))]
+
+private noncomputable def inflation (n : ℕ) : ℝ :=
+  ∏ k ∈ range n, (1 + 1 / ((k+1:ℕ):ℝ)^2)
+
+private theorem inflation_bound_aux (n : ℕ) :
+    inflation (n+1) ≤ 4*((n:ℝ)+1)/((n:ℝ)+2) := by
+  induction n with
+  | zero => norm_num [inflation,Finset.prod_range_succ]
+  | succ n ih =>
+    rw [show inflation (n+1+1)=inflation (n+1) * (1+1/((n+1+1:ℕ):ℝ)^2) by simp only [inflation, Finset.prod_range_succ]]
+    push_cast
+    have po : 0 < (n:ℝ)+1+1 := by positivity
+    apply (mul_le_mul_of_nonneg_right ih (by positivity)).trans
+    field_simp
+    nlinarith
+
+private theorem inflation_bound (n : ℕ) : inflation n ≤ 4 := by
+  cases n with
+  | zero => norm_num [inflation]
+  | succ n =>
+    apply (inflation_bound_aux n).trans
+    rw [div_le_iff₀ (by positivity)]
+    linarith
+
+
+private noncomputable def kernelTerm (i k : ℕ) : ℝ :=
+  if k=i then 1 else (1+(k:ℝ)^2)/|(k:ℝ)^2-(i:ℝ)^2|
+
+private theorem eval_basis_prod (d i : ℕ) (hi : i ≤ d) :
+    |(gridBasis d i).eval 1|=∏ k ∈ range (d+1), kernelTerm i k := by
+  unfold gridBasis Lagrange.basis
+  rw [Polynomial.eval_prod, Finset.abs_prod]
+  unfold kernelTerm
+  rw [← Finset.prod_erase_mul _ _ (show i ∈ range (d+1) from mem_range_succ_iff.mpr hi)]
+  simp only [if_true,mul_one]
+  apply prod_congr rfl
+  intro k hk
+  have ne := ne_of_mem_erase hk
+  rw [if_neg ne]
+  simp [Lagrange.basisDivisor,gridNode,abs_mul,abs_inv,abs_of_nonneg (show 0≤1+(k:ℝ)^2 by positivity),div_eq_inv_mul]
+  left
+  congr 1
+  ring
+
+private theorem pos_kernel (d i : ℕ) :
+    (∏ k ∈ range d, kernelTerm i (k+1)) ≤ inflation d*gridWeight d i := by
+  rw [inflation,gridWeight,← Finset.prod_mul_distrib]
+  apply Finset.prod_le_prod (fun _ _ => by unfold kernelTerm; split <;> positivity)
+  intro k hk
+  unfold kernelTerm
+  obtain hit|miss := eq_or_ne (k+1) i
+  · rw [if_pos hit,if_pos hit,mul_one]
+    exact le_add_of_nonneg_right (by positivity)
+  · rw [if_neg miss,if_neg miss]
+    have po : (0:ℝ)<(k+1:ℕ) := by positivity
+    have eq : (1+(k+1:ℕ)^2:ℝ)/|((k+1:ℕ):ℝ)^2-(i:ℝ)^2| =
+        (1+1/((k+1:ℕ):ℝ)^2)*(((k+1:ℕ):ℝ)^2/|((k+1:ℕ):ℝ)^2-(i:ℝ)^2|) := by
+      rw [div_eq_mul_inv,div_eq_mul_inv,div_eq_mul_inv]
+      field_simp [ne_of_gt po]
+      rw [add_comm]
+    exact eq.le
+
+private theorem gridWeight_zero (n : ℕ) : gridWeight n 0 = 1 := by
+  unfold gridWeight
+  apply Finset.prod_eq_one
+  intro k hk
+  have kp : (0:ℝ) < (k+1:ℕ) := by positivity
+  simp
+  positivity
+
+private theorem eval_zero_le (d : ℕ) : |(gridBasis d 0).eval 1| ≤ 4 := by
+  rw [eval_basis_prod d 0 (by omega), Finset.prod_range_succ']
+  rw [show kernelTerm 0 0 = 1 by simp [kernelTerm],mul_one]
+  exact (pos_kernel d 0).trans (by simpa [gridWeight_zero] using inflation_bound d)
+
+private theorem eval_nonzero_le (d i : ℕ) (hi : i ≤ d) (pos : 0 < i) :
+    |(gridBasis d i).eval 1| ≤ 8/(i:ℝ)^2 := by
+  rw [eval_basis_prod d i hi, Finset.prod_range_succ']
+  have k0 : kernelTerm i 0 = 1/(i:ℝ)^2 := by simp [kernelTerm, Nat.ne_of_lt pos,abs_of_nonneg (sq_nonneg (i:ℝ))]
+  rw [k0,div_eq_mul_inv,one_mul,div_eq_mul_inv]
+  apply mul_le_mul_of_nonneg_right _ (by positivity)
+  apply (pos_kernel d i).trans
+  have infl : 0 ≤ inflation d := by unfold inflation; exact prod_nonneg (fun _ _ => by positivity)
+  calc _ ≤ inflation d*2 := mul_le_mul_of_nonneg_left (gridWeight_le_two d i pos hi) infl
+       _ ≤ _ := by linarith [inflation_bound d]
+
+private theorem inv_square_sum_aux (d : ℕ) :
+    (∑ k ∈ range (d+1), 1/((k+1:ℕ):ℝ)^2) ≤ 2-1/((d+1:ℕ):ℝ) := by
+  induction d with
+  | zero => norm_num
+  | succ d ih =>
+    rw [Finset.sum_range_succ]
+    apply (add_le_add ih (le_refl _)).trans
+    push_cast
+    field_simp
+    nlinarith
+
+/-- The total absolute coefficient mass of the negative-square Lagrange
+basis is bounded independently of the degree. -/
+theorem grid_mass_universal (d : ℕ) :
+    (∑ i ∈ range (d+1), ∑ m ∈ range ((gridBasis d i).natDegree+1), |(gridBasis d i).coeff m|) ≤ 20 := by
+  simp_rw [basis_mass]
+  rw [Finset.sum_range_succ']
+  have es : (∑ k ∈ range d, |(gridBasis d (k+1)).eval 1|) ≤ 8*∑ k ∈ range d, 1/((k+1:ℕ):ℝ)^2 := by
+    rw [Finset.mul_sum]
+    apply sum_le_sum
+    intro k hk
+    simpa [div_eq_mul_inv] using eval_nonzero_le d (k+1) (mem_range.mp hk) (by omega)
+  have isq : (∑ k ∈ range d, 1/((k+1:ℕ):ℝ)^2) ≤ 2 := by
+    cases d with
+    | zero => norm_num
+    | succ d => exact (inv_square_sum_aux d).trans (sub_le_self _ (by positivity))
+  linarith [eval_zero_le d]
+
+end PierceDegree
+
+namespace PierceDegree
+open Finset Polynomial
+open scoped fwdDiff
+
+private theorem square_interpolation (P : ℝ[X]) (d : ℕ) (hd : P.natDegree ≤ d)
+    (u M : ℝ) (hM : M ≠ 0) :
+    (fun x : ℝ => P.eval (u+x)) = ∑ i ∈ range (d+1),
+      (P.eval (u+M*gridNode i)) • (fun x : ℝ => (gridBasis d i).eval (x/M)) := by
+  let nodes := Finset.range (d+1)
+  let Q := P.comp (C u + C M * X)
+  have nodes_inj : Set.InjOn gridNode (nodes : Set ℕ) := by
+    intro i _ j _ e
+    change -(i:ℝ)^2=-(j:ℝ)^2 at e
+    have : (i:ℝ) = j := (sq_eq_sq₀ (by positivity) (by positivity)).mp (by linarith)
+    exact_mod_cast this
+  have deg1 : (C u + C M * X).natDegree ≤ 1 := by
+    apply (natDegree_add_le _ _).trans
+    exact max_le (by simp) (by simpa using natDegree_C_mul_le M (X : ℝ[X]))
+  have small : Q.natDegree ≤ d :=
+    (natDegree_comp_le).trans <| (Nat.mul_le_mul_left P.natDegree deg1).trans (by simpa using hd)
+  have low : Q.degree < (nodes.card : WithBot ℕ) := by
+    apply Q.degree_le_natDegree.trans_lt
+    dsimp [nodes]
+    rw [Finset.card_range]
+    exact_mod_cast Nat.lt_succ_of_le small
+  have polynomial := Lagrange.eq_interpolate (f := Q) nodes_inj low
+  rw [Lagrange.interpolate_apply] at polynomial
+  funext x
+  have res := congrArg (fun f : ℝ[X] => f.eval (x/M)) polynomial
+  simp only [Polynomial.eval_finsetSum,Polynomial.eval_mul,Polynomial.eval_C,
+    Q,Polynomial.eval_comp,Polynomial.eval_add,Polynomial.eval_X] at res
+  simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+  have eq : u+M*(x/M)=u+x := by field_simp
+  rw [eq] at res
+  exact res
+
+/-- A constant independent of the degree, from sampling at the d+1 points
+u, u−M, u−4M, …, u−d²M. -/
+theorem square_grid_difference (P : ℝ[X]) (d r : ℕ) (hd : P.natDegree ≤ d)
+    (u M B : ℝ) (hM : 0 < M) (hr : (r:ℝ) ≤ M) (hB : 0 ≤ B)
+    (sample : ∀ i ≤ d, |P.eval (u+M*gridNode i)| ≤ B) :
+    |((fwdDiff (1:ℝ))^[r] (fun x : ℝ => P.eval (u+x))) 0| ≤
+      20*B*(2^r*(r/M)^r) := by
+  let W := (2:ℝ)^r*(r/M)^r
+  have wPos : 0 ≤ W := by dsimp [W]; positivity
+  rw [square_interpolation P d hd u M hM.ne',fwdDiff_iter_finsetSum]
+  simp only [Finset.sum_apply,fwdDiff_iter_const_smul,Pi.smul_apply,smul_eq_mul]
+  apply (Finset.abs_sum_le_sum_abs _ _).trans
+  calc _ ≤ ∑ i ∈ range (d+1), ((∑ m ∈ range ((gridBasis d i).natDegree+1), |(gridBasis d i).coeff m|)*B)*W := by
+            apply sum_le_sum
+            intro i hi
+            rw [abs_mul]
+            have small := scaled_difference (gridBasis d i) M r hM hr
+            calc _ ≤ B*((∑ m ∈ range ((gridBasis d i).natDegree+1), |(gridBasis d i).coeff m|)*W) :=
+                    mul_le_mul (sample i (mem_range_succ_iff.mp hi)) small (abs_nonneg _) hB
+                 _ = _ := by ring
+       _ = (∑ i ∈ range (d+1), ∑ m ∈ range ((gridBasis d i).natDegree+1), |(gridBasis d i).coeff m|)*B*W := by
+            rw [← Finset.sum_mul,← Finset.sum_mul]
+       _ ≤ _ := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right (grid_mass_universal d) hB) wPos
+
+end PierceDegree
+
+namespace PierceDegree
+open Finset
+
+private theorem choose_order (s r : ℕ) :
+    (s.choose r:ℝ)*(r:ℝ)^r ≤ (3*(s:ℝ))^r := by
+  have fact : (r:ℝ)^r ≤ (3:ℝ)^r*(r.factorial:ℝ) := by
+    apply (div_le_iff₀ (by positivity : (0:ℝ) < (r.factorial:ℝ))).mp
+    apply (Real.pow_div_factorial_le_exp (r:ℝ) (Nat.cast_nonneg r) r).trans
+    rw [← mul_one (r:ℝ),Real.exp_nat_mul]
+    exact pow_le_pow_left₀ (Real.exp_pos _).le Real.exp_one_lt_three.le _
+  have caps : (r.factorial:ℝ)*(s.choose r:ℝ) ≤ (s:ℝ)^r := by
+    exact_mod_cast (Nat.descFactorial_eq_factorial_mul_choose s r) ▸ Nat.descFactorial_le_pow s r
+  calc _ ≤ (s.choose r:ℝ)*((3:ℝ)^r*(r.factorial:ℝ)) := mul_le_mul_of_nonneg_left fact (by positivity)
+       _ = 3^r*((r.factorial:ℝ)*(s.choose r:ℝ)) := by ring
+       _ ≤ 3^r*(s:ℝ)^r := mul_le_mul_of_nonneg_left caps (by positivity)
+       _ = _ := (mul_pow _ _ _).symm
+
+private theorem product_order (s r : ℕ) (M B : ℝ) (hB : 0 ≤ B) (hM : 0 < M) :
+    (2:ℝ)^r*(s.choose r:ℝ)*(20*B*(2^r*(r/M)^r)) ≤ 20*B*(12*s/M)^r := by
+  have eq : (4:ℝ)^r = 2^r*2^r := by rw [←mul_pow]; norm_num
+  have tr : (3*(s:ℝ))^r*(4:ℝ)^r=(12*(s:ℝ))^r := by rw [←mul_pow]; ring
+  calc _ = ((s.choose r:ℝ)*(r:ℝ)^r)*((4:ℝ)^r/M^r)*(20*B) := by rw [div_pow,eq]; ring
+       _ ≤ (3*(s:ℝ))^r*((4:ℝ)^r/M^r)*(20*B) := by
+            apply mul_le_mul_of_nonneg_right _ (by positivity)
+            apply mul_le_mul_of_nonneg_right (choose_order s r) (by positivity)
+       _ = _ := by rw [div_pow,←tr]; ring
+
+/-- The binomially weighted sum of quotient differences consumes at most half
+the current quotient when the grid scale exceeds the derivative order by 2048. -/
+theorem weight_sum_le (D : ℕ → ℝ) (s K : ℕ) (M B : ℝ) (sK : s ≤ K) (hK : 0 < K)
+    (scale : (2048:ℝ)*K ≤ M) (hB : 0 ≤ B)
+    (change : ∀ r < s, |D (r+1)| ≤ 20*B*(2^(r+1)*(((r+1:ℕ):ℝ)/M)^(r+1))) :
+    (∑ r ∈ range s, (2:ℝ)^(r+1)*(s.choose (r+1):ℝ)*|D (r+1)|) ≤ B/2 := by
+  have kpos : (0:ℝ)<K := by exact_mod_cast hK
+  have Mpos : 0 < M := by linarith
+  let t := 12*(s:ℝ)/M
+  have tp : 0 ≤ t := by dsimp [t]; positivity
+  have tiny : t ≤ 1/128 := by
+    dsimp [t]
+    rw [div_le_iff₀ Mpos]
+    have : (s:ℝ) ≤ K := by exact_mod_cast sK
+    linarith
+  have half : t ≤ 1/2 := by linarith
+  have small (r : ℕ) : t^(r+1) ≤ (1/2:ℝ)^r*(1/128) := by
+    rw [pow_succ]
+    exact mul_le_mul (pow_le_pow_left₀ tp half r) tiny tp (by positivity)
+  calc _ ≤ ∑ r ∈ range s, (20*B*(1/128))*(1/2:ℝ)^r := by
+            apply sum_le_sum
+            intro r hr
+            have prod := product_order s (r+1) M B hB Mpos
+            calc _ ≤ _ := mul_le_mul_of_nonneg_left (change r (mem_range.mp hr)) (by positivity)
+                 _ ≤ 20*B*t^(r+1) := prod
+                 _ ≤ 20*B*((1/2:ℝ)^r*(1/128)) := mul_le_mul_of_nonneg_left (small r) (by positivity)
+                 _ = _ := by ring
+       _ = (20*B*(1/128))*∑ r ∈ range s, (1/2:ℝ)^r := by rw [Finset.mul_sum]
+       _ ≤ (20*B*(1/128))*2 := mul_le_mul_of_nonneg_left (sum_geometric_two_le s) (by positivity)
+       _ ≤ _ := by linarith
+
+end PierceDegree
+
+namespace PierceDegree
+open Finset Polynomial OMA.PierceSmooth
+open scoped fwdDiff
+
+/-- Relate integer differences on an orbit to polynomial differences over the reals. -/
+private theorem diff_eval {P : ℝ[X]} {q : ℕ → ℤ} {N : ℕ}
+    (digits : ∀ i < N, (q i : ℝ) = P.eval (i:ℝ)) (k j : ℕ) (inside : j+k < N) :
+    (diff q k j : ℝ) = ((fwdDiff (1 : ℝ))^[k] P.eval) j := by
+  induction k generalizing j with
+  | zero => exact digits j (by omega)
+  | succ k ih =>
+    rw [diff, Int.cast_sub, ih (j+1) (by omega), ih j (by omega)]
+    simp only [Function.iterate_succ_apply', fwdDiff, Nat.cast_add, Nat.cast_one]
+
+private theorem window_order {P : ℝ[X]} {q : ℕ → ℤ} {N : ℕ}
+    (digits : ∀ i < N, (q i : ℝ) = P.eval (i:ℝ)) {k j : ℕ}
+    (large : P.natDegree < k) (inside : j+k < N) : diff q k j = 0 := by
+  have eq := diff_eval digits k j inside
+  rw [Polynomial.fwdDiff_iter_eq_zero_of_degree_lt large] at eq
+  change (diff q k j : ℝ) = (0:ℝ) at eq
+  exact_mod_cast eq
+
+private theorem top_order {P : ℝ[X]} {q : ℕ → ℤ} {N : ℕ}
+    (digits : ∀ i < N, (q i : ℝ) = P.eval (i:ℝ)) (hd : 0 < P.natDegree) {j : ℕ}
+    (inside : j+P.natDegree < N) : diff q P.natDegree j ≠ 0 := by
+  have eq := diff_eval digits P.natDegree j inside
+  rw [Polynomial.fwdDiff_iter_degree_eq_factorial] at eq
+  have hn : P ≠ 0 := by rintro rfl; simp at hd
+  have nz := (Polynomial.leadingCoeff_ne_zero.mpr hn)
+  intro h
+  simp only [h, Int.cast_zero, Pi.smul_apply, smul_eq_mul] at eq
+  have : (0 : ℝ) < (P.natDegree.factorial : ℕ) := by positivity
+  have z : (0 : ℝ) = P.leadingCoeff*(P.natDegree.factorial : ℕ) := eq
+  exact (mul_ne_zero nz this.ne') z.symm
+
+private theorem past_grid_change (P : ℝ[X]) (q : ℕ → ℤ) (d j r M N : ℕ)
+    (degree : P.natDegree ≤ d) (step : 0 < M) (order : r ≤ M)
+    (past : M*d^2 ≤ j) (inside : j+r < N)
+    (digits : ∀ i < N, (q i : ℝ) = P.eval (i:ℝ))
+    (positive : ∀ i < N, 0 ≤ q i)
+    (mono : ∀ i k, i ≤ k → k < N → q i ≤ q k) :
+    |(diff q r j:ℝ)| ≤ 20*(q j:ℝ)*(2^r*((r:ℝ)/M)^r) := by
+  have ja : j < N := by omega
+  have samples (i : ℕ) (hi : i ≤ d) : |P.eval ((j:ℝ)+M*gridNode i)| ≤ q j := by
+    have sub : M*i^2 ≤ j := (Nat.mul_le_mul_left M (Nat.pow_le_pow_left hi 2)).trans past
+    have idx : j-M*i^2 < N := (Nat.sub_le _ _).trans_lt ja
+    have D := digits (j-M*i^2) idx
+    rw [Nat.cast_sub sub] at D
+    push_cast at D
+    rw [show (j:ℝ)+M*gridNode i=(j:ℝ)-M*(i:ℝ)^2 by unfold gridNode; ring,←D,
+      abs_of_nonneg (by exact_mod_cast positive _ idx)]
+    exact_mod_cast mono _ _ (Nat.sub_le ..) ja
+  have h := square_grid_difference P d r degree (j:ℝ) M (q j) (by exact_mod_cast step)
+    (by exact_mod_cast order) (by exact_mod_cast positive j ja) samples
+  have commute := fwdDiff_iter_comp_add (1:ℝ) P.eval (j:ℝ) r 0
+  have eq : ((fwdDiff (1:ℝ))^[r] (fun x : ℝ => P.eval ((j:ℝ)+x))) 0 = (diff q r j : ℝ) := by
+    rw [diff_eval digits r j inside]
+    simpa [add_comm] using commute
+  rwa [eq] at h
+
+theorem uniform_polynomial_block (d : ℕ) (degree_pos : 0 < d)
+    (P : ℝ[X]) (q x : ℕ → ℤ) (a : ℤ) (B N : ℕ)
+    (deg : P.natDegree = d) (digits : ∀ i < N, (q i : ℝ) = P.eval (i:ℝ))
+    (positive : ∀ i < N, 0 ≤ q i) (strict : ∀ i j, i < j → j < N → q i < q j)
+    (height : ∀ i < N, 0 < x i ∧ x i ≤ B)
+    (rec : ∀ i < N, q i*x i + x (i+1) = a) :
+    N ≤ (2048*d^2+d+10)*(Nat.log 2 B+1) := by
+  let K := Nat.log 2 B+1
+  let M := 2048*K
+  let L := M*d^2+8
+  have Kpos : 0 < K := Nat.zero_lt_succ _
+  have Mpos : 0 < M := by dsimp [M]; positivity
+  have monotone' (i j : ℕ) (ij : i ≤ j) (jN : j < N) : q i ≤ q j := by
+    rcases ij.eq_or_lt with rfl | h
+    · rfl
+    · exact (strict i j h jN).le
+  have lower (j : ℕ) (hj : j < N) : (j:ℤ) ≤ q j := by
+    induction j with
+    | zero => exact positive _ hj
+    | succ j ih =>
+      have h := strict j (j+1) (by omega) hj
+      have prev := ih (by omega)
+      push_cast
+      omega
+  by_contra! long
+  change (2048*d^2+d+10)*K < N at long
+  have room : L+(d+2)*K < N := by
+    have eq : (2048*d^2+d+10)*K = M*d^2+(d+2)*K+8*K := by dsimp [M]; ring
+    dsimp [L]
+    omega
+  have smooth (k : ℕ) (cap : k < K) (j : ℕ) (lo : L ≤ j) (win : j+2*(k+1)<N) :
+      4+variation q k j ≤ q j := by
+    have ja : j < N := by omega
+    have past : M*d^2 ≤ j := by dsimp [L] at lo; omega
+    have large : (8:ℤ) ≤ q j := (show (8:ℤ) ≤ j by dsimp [L] at lo; exact_mod_cast (show 8≤j by omega)).trans (lower j ja)
+    have small (r : ℕ) (rr : r < k+1) := past_grid_change P q d j (r+1) M N deg.le Mpos
+      (by dsimp [M]; omega) past (by omega) digits positive monotone'
+    have bound := weight_sum_le (fun t => (diff q t j:ℝ)) (k+1) K M (q j)
+      (by omega) Kpos (by dsimp [M]; push_cast; rfl) (by exact_mod_cast positive j ja) small
+    have twice : 2*variation q k j ≤ q j := by
+      unfold variation
+      have current : 2*((∑ r ∈ range (k+1), (2:ℝ)^(r+1)*((k+1).choose (r+1):ℝ)*|(diff q (r+1) j:ℝ)|)) ≤ (q j:ℝ) := by linarith
+      exact_mod_cast current
+    omega
+  have zero := smooth_polynomial_exponential x q a (B:ℤ) d L N K degree_pos rec
+    (fun i hi => (height i hi).1) (fun i hi => (height i hi).2)
+    (fun i _ hi => window_order digits (by omega) (by omega))
+    (fun i hi => by rw [←deg]; exact top_order digits (by omega) (by omega)) smooth room
+  have low : 2^K ≤ B := by exact_mod_cast zero
+  exact (Nat.lt_pow_succ_log_self (b := 2) (by decide) B).not_ge low
+
+open OMA.S_opg_a_discrete_iteration_related_to_pierce_expansions
+open OMA.R_opg_a_discrete_iteration_related_to_pierce_expansions_R1_H2_R1
+
+/-- Uniform in the degree of the polynomial, the dividend, the offset and all coefficients. -/
+theorem uniform_quotient_block (d : ℕ) (hd : 0 < d) (a b u N : ℕ) (P : ℝ[X])
+    (fits : u+N ≤ pierceLength a b) (deg : P.natDegree = d)
+    (values : ∀ i < N, ((a / (((a % ·)^[u+i]) b) : ℕ) : ℝ) = P.eval (i:ℝ)) :
+    N ≤ (2048*d^2+d+10)*(Nat.log 2 (((a % ·)^[u]) b) + 1) := by
+  let x (j : ℕ) := ((a % ·)^[u+j]) b
+  let q (j : ℕ) := a / x j
+  have pos (j : ℕ) (hj : j < N) : 0 < x j := remainder_pos a b (u+j) (by omega)
+  have succ (j : ℕ) : x (j+1) = a % x j := by
+    change ((a % ·)^[u+(j+1)]) b = a % (((a % ·)^[u+j]) b)
+    rw [← Nat.add_assoc]; exact remainder_succ a b (u+j)
+  have division (j : ℕ) : q j * x j + x (j+1) = a := by
+    rw [succ]
+    simpa [q, Nat.mul_comm] using Nat.div_add_mod a (x j)
+  have bounded (j : ℕ) (hj : j < N) : x j ≤ x 0 := by
+    induction j with
+    | zero => rfl
+    | succ j ih =>
+      rw [succ]; exact (Nat.mod_lt _ (pos j (by omega))).le.trans (ih (by omega))
+  have increasing (j : ℕ) (hj : j+1 < N) : q j < q (j+1) := by
+    apply (Nat.le_div_iff_mul_le (pos _ hj)).2
+    have dec : x (j+1) ≤ x j := by rw [succ]; exact (Nat.mod_lt _ (pos _ (by omega))).le
+    calc (q j+1)*x (j+1) = q j*x (j+1) + x (j+1) := by ring
+         _ ≤ q j*x j + x (j+1) := Nat.add_le_add_right (Nat.mul_le_mul_left _ dec) _
+         _ = a := division j
+  have all_pairs (i j : ℕ) (ij : i<j) (jN : j<N) : q i < q j := by
+    induction j with
+    | zero => omega
+    | succ j ih =>
+      by_cases eq : i = j
+      · subst i; exact increasing j jN
+      · exact (ih (by omega) (by omega)).trans (increasing j jN)
+  have result := uniform_polynomial_block d hd P (fun i => (q i:ℤ)) (fun i => (x i:ℤ)) a (x 0) N deg
+    (fun i hi => by rw [Int.cast_natCast]; exact values i hi)
+    (fun i _ => Int.natCast_nonneg _)
+    (fun i j ij jN => by exact_mod_cast all_pairs i j ij jN)
+    (fun i hi => ⟨by exact_mod_cast pos i hi, by exact_mod_cast bounded i hi⟩)
+    (fun i _ => by exact_mod_cast division i)
+  simpa [x] using result
+
+
+end PierceDegree
+
+namespace PierceDegree
+
+open Polynomial Finset
+open OMA.S_opg_a_discrete_iteration_related_to_pierce_expansions
+open OMA.R_opg_a_discrete_iteration_related_to_pierce_expansions_R1_H2_R1
+
+/-- The weighted consecutive polynomial partition used by the public reduction. -/
+def HasPolynomialPartition (a b : ℕ) : Prop :=
+  ∃ (pieces : ℕ) (cut : ℕ → ℕ) (P : ℕ → Polynomial ℝ),
+    cut 0 = 0 ∧ cut pieces = pierceLength a b ∧ Monotone cut ∧
+    (∀ j < pieces, 0 < (P j).natDegree ∧ ∀ i < cut (j+1)-cut j,
+      ((a / (((a % ·)^[cut j+i]) b) : ℕ) : ℝ) = (P j).eval (i:ℝ)) ∧
+    (∑ j ∈ Finset.range pieces, (P j).natDegree^2 * (Nat.log 2 (((a % ·)^[cut j]) b)+1)) ≤
+      (Nat.log 2 a+1)^2
+
+/-- A single actual block of degree squared at most its initial logarithmic
+height already satisfies a squared logarithmic length bound. -/
+theorem growing_degree_block (d : ℕ) (hd : 0 < d) (a b u N : ℕ) (P : ℝ[X])
+    (fits : u+N ≤ pierceLength a b) (deg : P.natDegree = d)
+    (values : ∀ i < N, ((a / (((a % ·)^[u+i]) b) : ℕ) : ℝ) = P.eval (i:ℝ))
+    (budget : d^2 ≤ Nat.log 2 (((a % ·)^[u]) b)+1) :
+    N ≤ 2059*(Nat.log 2 (((a % ·)^[u]) b)+1)^2 := by
+  have term : 2048*d^2+d+10 ≤ 2059*d^2 := by nlinarith [Nat.le_mul_self d]
+  calc _ ≤ _ := uniform_quotient_block d hd a b u N P fits deg values
+       _ ≤ (2059*d^2)*(Nat.log 2 (((a % ·)^[u]) b)+1) := Nat.mul_le_mul_right _ term
+       _ ≤ (2059*(Nat.log 2 (((a % ·)^[u]) b)+1))*(Nat.log 2 (((a % ·)^[u]) b)+1) :=
+           Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ budget)
+       _ = _ := by ring
+
+/-- Sum the bounds for disjoint consecutive pieces, retaining the actual
+starting remainder of each one even after crossing a dyadic band boundary. -/
+theorem partition_length (a b : ℕ) (partition : HasPolynomialPartition a b) :
+    pierceLength a b ≤ 2059*(Nat.log 2 a+1)^2 := by
+  obtain ⟨s,cut,P,first,last,mono,pieces,budget⟩ := partition
+  let cost (j : ℕ) := (P j).natDegree^2*(Nat.log 2 (((a % ·)^[cut j]) b)+1)
+  have telescopes (m : ℕ) : cut m = ∑ j ∈ range m, (cut (j+1)-cut j) := by
+    induction m with
+    | zero => simpa using first
+    | succ m ih =>
+      rw [sum_range_succ,←ih]
+      change cut (m+1) = cut m + (cut (m+1)-cut m)
+      have adj : cut m ≤ cut (m+1) := mono (by omega)
+      omega
+  have bound (j : ℕ) (hj : j ∈ range s) : cut (j+1)-cut j ≤ 2059*cost j := by
+    have lim : j < s := mem_range.mp hj
+    obtain ⟨pos,values⟩ := pieces j lim
+    have rangeEnd := mono (show j+1 ≤ s by omega)
+    rw [last] at rangeEnd
+    have adj : cut j ≤ cut (j+1) := mono (by omega)
+    have result := uniform_quotient_block (P j).natDegree pos a b (cut j) (cut (j+1)-cut j)
+      (P j) (by omega) rfl values
+    have c : 2048*(P j).natDegree^2+(P j).natDegree+10 ≤ 2059*(P j).natDegree^2 := by
+      nlinarith [Nat.le_mul_self (P j).natDegree]
+    exact result.trans <| (Nat.mul_le_mul_right _ c).trans_eq (by dsimp [cost]; ring)
+  calc pierceLength a b = ∑ j ∈ range s, (cut (j+1)-cut j) := last.symm.trans (telescopes s)
+       _ ≤ ∑ j ∈ range s, 2059*cost j := sum_le_sum bound
+       _ = 2059 * ∑ j ∈ range s, cost j := (Finset.mul_sum ..).symm
+       _ ≤ _ := Nat.mul_le_mul_left _ budget
+
+/-- A simpler sufficient condition uses only the sum of squared degrees. -/
+theorem partition_length_of_degree_sum (a b s : ℕ) (hba : b ≤ a)
+    (cut : ℕ → ℕ) (P : ℕ → ℝ[X])
+    (first : cut 0 = 0) (last : cut s = pierceLength a b) (mono : Monotone cut)
+    (pieces : ∀ j < s, 0 < (P j).natDegree ∧ ∀ i < cut (j+1)-cut j,
+      ((a / (((a % ·)^[cut j+i]) b) : ℕ) : ℝ) = (P j).eval (i:ℝ))
+    (budget : (∑ j ∈ range s, (P j).natDegree^2) ≤ Nat.log 2 a+1) :
+    pierceLength a b ≤ 2059*(Nat.log 2 a+1)^2 := by
+  apply partition_length a b
+  refine ⟨s,cut,P,first,last,mono,pieces,?_⟩
+  have remLe (j : ℕ) : (((a % ·)^[j]) b) ≤ a := by
+    cases j with
+    | zero => simpa using hba
+    | succ j => rw [remainder_succ]; exact Nat.mod_le _ _
+  calc _ ≤ ∑ j ∈ range s, (P j).natDegree^2*(Nat.log 2 a+1) := by
+            apply sum_le_sum
+            intro j _
+            exact Nat.mul_le_mul_left _ (Nat.add_le_add_right (Nat.log_mono_right (remLe _)) 1)
+       _ = (∑ j ∈ range s, (P j).natDegree^2)*(Nat.log 2 a+1) := (Finset.sum_mul ..).symm
+       _ ≤ (Nat.log 2 a+1)*(Nat.log 2 a+1) := Nat.mul_le_mul_right _ budget
+       _ = _ := by ring
+
+end PierceDegree
+
+theorem OMA.solution : OMA.R_opg_a_discrete_iteration_related_to_pierce_expansions_R1_H2_R1.H1 :=
+  ⟨OMA.PiercePolynomialOrbit.square_band_bound, fun a b _ _ => PierceDegree.partition_length a b⟩
