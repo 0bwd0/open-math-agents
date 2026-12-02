@@ -60,59 +60,20 @@ def loopY (x : ℕ) : ℕ → Bool
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
-theorem chunk0 : loopY 0 3487 = true := by decide +kernel
+theorem chunks : loopY 0 3487 = true ∧ loopY 1 3487 = true ∧ loopY 2 3487 = true ∧ loopY 3 3487 = true ∧ loopY 4 3487 = true ∧ loopY 5 3487 = true ∧ loopY 6 3487 = true ∧ loopY 7 3487 = true ∧ loopY 8 3487 = true ∧ loopY 9 3487 = true ∧ loopY 10 3487 = true ∧ loopY 11 3487 = true ∧ loopY 12 3487 = true ∧ loopY 13 3487 = true := by decide +kernel
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-theorem chunk1 : loopY 1 3487 = true := by decide +kernel
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-theorem chunk2 : loopY 2 3487 = true := by decide +kernel
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-theorem chunk3 : loopY 3 3487 = true := by decide +kernel
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-theorem chunk4 : loopY 4 3487 = true := by decide +kernel
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-theorem chunk5 : loopY 5 3487 = true := by decide +kernel
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-theorem chunk6 : loopY 6 3487 = true := by decide +kernel
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-theorem chunk7 : loopY 7 3487 = true := by decide +kernel
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-theorem chunk8 : loopY 8 3487 = true := by decide +kernel
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-theorem chunk9 : loopY 9 3487 = true := by decide +kernel
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-theorem chunk10 : loopY 10 3487 = true := by decide +kernel
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-theorem chunk11 : loopY 11 3487 = true := by decide +kernel
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-theorem chunk12 : loopY 12 3487 = true := by decide +kernel
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-theorem chunk13 : loopY 13 3487 = true := by decide +kernel
 
 lemma loopY_spec {x n : ℕ} (h : loopY x n = true) : ∀ y < n, hit x y = false := by
   induction n with
@@ -128,7 +89,7 @@ set_option maxRecDepth 100000 in
 lemma all_chunks : ∀ x < 14, loopY x 3487 = true := by
   intro x hx
   interval_cases x
-  exacts [chunk0, chunk1, chunk2, chunk3, chunk4, chunk5, chunk6, chunk7, chunk8, chunk9, chunk10, chunk11, chunk12, chunk13]
+  exacts [chunks.1, chunks.2.1, chunks.2.2.1, chunks.2.2.2.1, chunks.2.2.2.2.1, chunks.2.2.2.2.2.1, chunks.2.2.2.2.2.2.1, chunks.2.2.2.2.2.2.2.1, chunks.2.2.2.2.2.2.2.2.1, chunks.2.2.2.2.2.2.2.2.2.1, chunks.2.2.2.2.2.2.2.2.2.2.1, chunks.2.2.2.2.2.2.2.2.2.2.2.1, chunks.2.2.2.2.2.2.2.2.2.2.2.2.1, chunks.2.2.2.2.2.2.2.2.2.2.2.2.2]
 
 open OMA.S_oeis_a343400 in
 lemma no_rep {x y z : ℕ} (h : P 4051736 x y z) : False := by
