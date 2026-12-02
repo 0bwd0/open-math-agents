@@ -3338,6 +3338,577 @@ theorem short_equation {x:ℂ} {D:ℕ} (deg:(minpoly ℚ x).natDegree≤D) :
     exact ⟨2*D,2*D+2*s,by omega,eq.symm⟩
 end MandelReductionCycle
 
+namespace MandelReductionCycle
+open Function Polynomial MandelQuadratic
+private noncomputable abbrev red (P:ℤ[X]) := P.map (algebraMap ℤ (ZMod 2))
+
+/-- All irreducible factors at two detect the same eventual cycle. Their
+degrees divide the exact period, and the period divides twice each degree. -/
+theorem factor_degree {x:ℂ} (ic:IsIntegral ℤ x) {i m:ℕ} (pos:0 < m) (per:IsPeriodicPt (fn x) m (orb x i))
+    {h:(ZMod 2)[X]} (irr:Irreducible h) (div:h∣red (minpoly ℤ x)) :
+    let n := minimalPeriod (fn x) (orb x i)
+    h.natDegree∣n ∧ n∣2*h.natDegree ∧ h∣red (critPoly n) := by
+  classical
+  let n := minimalPeriod (fn x) (orb x i)
+  letI : Fact (Irreducible h) := ⟨irr⟩
+  let K := AdjoinRoot h
+  letI : CharP K 2 := charP_of_injective_algebraMap (algebraMap (ZMod 2) K).injective 2
+  let w := AdjoinRoot.root h
+  let b := AdjoinRoot.powerBasis irr.ne_zero
+  letI : Fintype K := Fintype.ofEquiv _ b.basis.equivFun.symm.toEquiv
+  have card : Fintype.card K=2^h.natDegree := by
+    rw [Fintype.card_congr b.basis.equivFun.toEquiv,Fintype.card_fun,Fintype.card_fin,ZMod.card]
+    rfl
+  have vanish : aeval w (minpoly ℤ x)=0 := by
+    rw [←aeval_map_algebraMap (ZMod 2) w,AdjoinRoot.aeval_eq,AdjoinRoot.mk_eq_zero];exact div
+  have modper := (period_iff ic vanish pos per n).mp (isPeriodicPt_minimalPeriod _ _)
+  have ret : orb w n=0 := modper
+  have divides : h∣red (critPoly n) := by
+    rw [←AdjoinRoot.mk_eq_zero,←AdjoinRoot.aeval_eq]
+    simpa only [red,aeval_map_algebraMap,evaluate] using ret
+  have fixed : w^(2^n)=w := by
+    have h1 : orb w (n+1)=w := by rw [show orb w (n+1)=fn w (orb w n) from iterate_succ_apply' _ _ _,ret];simp [fn]
+    have h2 : orb w (n+1)=(fn w)^[n] w := by simp [orb,iterate_succ_apply,fn]
+    rw [h2,shift,ret,add_zero] at h1
+    exact h1
+  have poly : h∣X^(Nat.card (ZMod 2))^n-X := by
+    rw [←AdjoinRoot.mk_eq_zero,←AdjoinRoot.aeval_eq,map_sub,map_pow,aeval_X,Nat.card_eq_fintype_card,ZMod.card]
+    exact sub_eq_zero.mpr fixed
+  exact ⟨irr.natDegree_dvd_of_dvd_X_pow_card_pow_sub_X poly,period_dvd_twice card ic vanish pos per,divides⟩
+
+/-- The exact period divides twice the parameter degree. The entire reduced
+minimal polynomial divides the D-th power of the period polynomial. -/
+theorem period_degree {x:ℂ} (ic:IsIntegral ℤ x) {i m:ℕ} (pos:0 < m) (per:IsPeriodicPt (fn x) m (orb x i)) :
+    let n := minimalPeriod (fn x) (orb x i)
+    let D := (minpoly ℚ x).natDegree
+    n∣2*D ∧ red (minpoly ℤ x)∣(red (critPoly n))^D := by
+  let Q := red (minpoly ℤ x)
+  let n := minimalPeriod (fn x) (orb x i)
+  let T := red (critPoly n)
+  have nz : Q≠0 := ((minpoly.monic ic).map _).ne_zero
+  have dg : Q.natDegree=(minpoly ℚ x).natDegree := by
+    rw [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ ic]
+    exact ((minpoly.monic ic).natDegree_map _).trans ((minpoly.monic ic).natDegree_map _).symm
+  have claim (P:(ZMod 2)[X]) : P∣Q → n∣2*P.natDegree ∧ P∣T^P.natDegree := by
+    induction P using WfDvdMonoid.induction_on_irreducible with
+    | zero => intro bad;exact (nz (zero_dvd_iff.mp bad)).elim
+    | unit u hu =>
+      intro _
+      rw [natDegree_eq_zero_of_isUnit hu,mul_zero,pow_zero]
+      exact ⟨dvd_zero _,hu.dvd⟩
+    | mul a h ha irr ih =>
+      intro dv
+      have loc := factor_degree ic pos per irr ((dvd_mul_right h a).trans dv)
+      obtain ⟨na,td⟩ := ih ((dvd_mul_left a h).trans dv)
+      have hd := irr.natDegree_pos
+      rw [natDegree_mul irr.ne_zero ha,mul_add,pow_add]
+      exact ⟨dvd_add loc.2.1 na,mul_dvd_mul (loc.2.2.trans (dvd_pow_self _ hd.ne')) td⟩
+  simpa only [←dg] using claim Q dvd_rfl
+
+/-- A single equality, at times 2D and 4D, decides postcritical finiteness
+in exact degree D. -/
+theorem single_linear {x:ℂ} (positive:0<(minpoly ℚ x).natDegree) :
+    let D := (minpoly ℚ x).natDegree
+    repeats x ↔ orb x (4*D)=orb x (2*D) := by
+  let D := (minpoly ℚ x).natDegree
+  constructor
+  · intro rep
+    obtain ⟨s,hs,_,eq⟩ := (short_equation (D:=D) le_rfl).mp rep
+    have per : IsPeriodicPt (fn x) (2*s) (orb x (2*D)) := by
+      change (fn x)^[2*s] ((fn x)^[2*D] 0)=_
+      rw [←iterate_add_apply,Nat.add_comm];exact eq
+    have div := (period_degree (integral_repeat rep) (by omega : 0 < 2*s) per).1
+    have big := isPeriodicPt_iff_minimalPeriod_dvd.mpr div
+    change (fn x)^[2*D] ((fn x)^[2*D] 0)=_ at big
+    rw [←iterate_add_apply] at big
+    convert big using 2 <;> omega
+  · intro eq
+    change 0<D at positive
+    exact ⟨2*D,4*D,by omega,eq.symm⟩
+end MandelReductionCycle
+
+namespace MandelReductionCycle
+open Function Polynomial MandelQuadratic
+private noncomputable abbrev delta (m k:ℕ) := critPoly (k+m)-critPoly k
+
+private theorem delta_step (m k:ℕ) :
+    delta m (k+1)=delta m k*(delta m k+C 2*critPoly k) := by
+  unfold delta
+  rw [show k+1+m=k+m+1 by omega,critPoly,critPoly]
+  simp only [map_ofNat]
+  ring
+
+private theorem delta_mod (m k:ℕ) : red (delta m k)=(red (critPoly m))^(2^k) := by
+  induction k with
+  | zero => simp [delta,critPoly,red]
+  | succ k ih =>
+    change Polynomial.map _ (delta m (k+1))=_
+    rw [delta_step,Polynomial.map_mul,Polynomial.map_add,Polynomial.map_mul,Polynomial.map_C]
+    change red (delta m k)*(red (delta m k)+C (2:ZMod 2)*_)=_
+    rw [show (2:ZMod 2)=0 by decide,C_0,zero_mul,add_zero,ih,pow_succ,pow_mul,pow_two]
+
+/-- Lifting divisibility from characteristic two extracts a factor of two
+in the integral order generated by the parameter. -/
+private theorem lift_two (Q P:ℤ[X]) (mon:Q.Monic) (div:red Q∣red P) :
+    ∃T:ℤ[X],∀v:ℂ,aeval v Q=0 → aeval v P=2*aeval v T := by
+  let R := P %ₘ Q
+  have zero : red R=0 := by
+    change Polynomial.map _ (P %ₘ Q)=0
+    rw [map_modByMonic _ mon]
+    exact (modByMonic_eq_zero_iff_dvd (mon.map _)).mpr div
+  have coeff (j:ℕ) : (2:ℤ)∣R.coeff j := by
+    apply (CharP.intCast_eq_zero_iff (ZMod 2) 2 _).mp
+    simpa [red,coeff_map] using congrArg (fun p:(ZMod 2)[X]=>p.coeff j) zero
+  obtain ⟨T,e⟩ := (C_dvd_iff_dvd_coeff _ _).mpr coeff
+  refine ⟨T,fun v hv=>?_⟩
+  have eq := congrArg (aeval v) (modByMonic_add_div P Q)
+  change aeval v (R+Q*(P /ₘ Q))=aeval v P at eq
+  simpa only [e,map_add,map_mul,aeval_C,eq_intCast,Int.cast_ofNat,map_ofNat,hv,zero_mul,add_zero] using eq.symm
+
+private theorem contract {x:ℂ} (ic:IsIntegral ℤ x) (T:ℤ[X])
+    (small:∀v:ℂ,aeval v (minpoly ℤ x)=0 → ‖aeval v T‖≤1) (strict:‖aeval x T‖<1) : aeval x T=0 := by
+  classical
+  let Q := minpoly ℤ x
+  let S := (Q.map (algebraMap ℤ ℂ)).roots
+  have root (v:ℂ) (hv:v∈S) : aeval v Q=0 := by
+    have eq := (mem_roots ((minpoly.monic ic).map (algebraMap ℤ ℂ)).ne_zero).mp hv
+    simpa [Q,IsRoot,eval_map,aeval_def] using eq
+  have mem : x∈S := (mem_roots ((minpoly.monic ic).map _).ne_zero).mpr
+    (by simpa [IsRoot,eval_map,aeval_def,Q] using minpoly.aeval ℤ x)
+  obtain ⟨U,eq⟩ := Multiset.exists_cons_of_mem mem
+  have bound (L:Multiset ℂ) (incl:L≤S) : ‖(L.map (fun v=>aeval v T)).prod‖≤1 := by
+    induction L using Multiset.induction_on with
+    | empty => simp
+    | cons z L ih =>
+      rw [Multiset.map_cons,Multiset.prod_cons,norm_mul]
+      have a := small z (root z (Multiset.mem_of_le incl (by simp)))
+      have b := ih ((Multiset.le_cons_self _ _).trans incl)
+      exact (mul_le_mul a b (norm_nonneg _) (by norm_num)).trans (by norm_num)
+  have num : ‖(normInt Q T:ℂ)‖<1 := by
+    rw [norm_product ℂ Q T (minpoly.monic ic)]
+    change ‖(S.map (fun v=>aeval v T)).prod‖<1
+    rw [eq,Multiset.map_cons,Multiset.prod_cons,norm_mul]
+    have b := bound U (eq ▸ Multiset.le_cons_self _ _)
+    exact (mul_le_mul_of_nonneg_left b (norm_nonneg _)).trans_lt (by simpa using strict)
+  rw [Complex.norm_intCast] at num
+  have z : |normInt Q T|<(1:ℤ) := by exact_mod_cast num
+  have lim := abs_lt.mp z
+  apply vanishes ic T
+  change normInt Q T=0
+  omega
+
+private theorem inside {x:ℂ} (rep:repeats x) (tip:x≠ -2) (j:ℕ) : ‖orb x j‖<2 := by
+  have ic := integral_repeat rep
+  have b (k:ℕ) : ‖orb x k‖≤2 := MandelAxes.conjugate_disk ic rep (minpoly.aeval ℤ x) k
+  have bx : ‖x‖≤2 := by simpa [orb,fn] using b 1
+  apply lt_of_le_of_ne (b j)
+  intro eq
+  have next : ‖(orb x j)^2+x‖≤2 := by simpa only [orb,iterate_succ_apply',fn] using b (j+1)
+  have sq : ‖(orb x j)^2‖≤‖(orb x j)^2+x‖+‖x‖ := by
+    have h := norm_sub_le ((orb x j)^2+x) x
+    rwa [show (orb x j)^2+x-x=(orb x j)^2 by ring] at h
+  rw [norm_pow,eq] at sq
+  have bx' : ‖x‖=2 := by nlinarith
+  exact tip (MandelEscape.disk_tip bx' (by simpa [orb,fn,iterate_succ_apply'] using b 2))
+
+/-- If the reduced minimal polynomial divides the 2^k-th power of the
+m-th critical polynomial, reduction lifts the collision by time k+1.
+The disk tip −2 is the only exception to the strict contraction step. -/
+theorem lift_cycle {x:ℂ} (rep:repeats x) (tip:x≠ -2) {m k:ℕ}
+    (dv:red (minpoly ℤ x)∣(red (critPoly m))^(2^k)) :
+    orb x (k+1+m)=orb x (k+1) := by
+  have ic := integral_repeat rep
+  let Q := minpoly ℤ x
+  obtain ⟨T,lifted⟩ := lift_two Q (delta m k) (minpoly.monic ic) (delta_mod m k ▸ dv)
+  let U := T*(T+critPoly k)
+  have eq (v:ℂ) (hv:aeval v Q=0) : orb v (k+1+m)-orb v (k+1)=4*aeval v U := by
+    rw [←evaluate v (k+1+m),←evaluate v (k+1)]
+    rw [←map_sub,show critPoly (k+1+m)-critPoly (k+1)=delta m (k+1) from rfl,
+      delta_step,map_mul,map_add,map_mul,aeval_C,lifted v hv]
+    simp only [U,map_mul,map_add,eq_intCast,Int.cast_ofNat]
+    ring
+  have scaled (v:ℂ) (hv:aeval v Q=0) :
+      4*‖aeval v U‖≤‖orb v (k+1+m)‖+‖orb v (k+1)‖ := by
+    have h := norm_sub_le (orb v (k+1+m)) (orb v (k+1))
+    rw [eq v hv,norm_mul] at h
+    simpa using h
+  have sm (v:ℂ) (hv:aeval v Q=0) : ‖aeval v U‖≤1 := by
+    linarith only [scaled v hv,MandelAxes.conjugate_disk ic rep hv (k+1+m),MandelAxes.conjugate_disk ic rep hv (k+1)]
+  have strict : ‖aeval x U‖<1 := by
+    linarith only [scaled x (minpoly.aeval ℤ x),inside rep tip (k+1+m),inside rep tip (k+1)]
+  exact sub_eq_zero.mp (by rw [eq x (minpoly.aeval ℤ x),contract ic U sm strict,mul_zero])
+end MandelReductionCycle
+
+namespace MandelReductionCycle
+open Function Polynomial MandelQuadratic
+
+/-- A collision in characteristic zero must already be visible modulo two.
+The converse holds at the next step for a finite orbit away from −2. -/
+theorem necessary_mod {x:ℂ} (ic:IsIntegral ℤ x) {k m:ℕ}
+    (hit:orb x (k+m)=orb x k) : red (minpoly ℤ x)∣(red (critPoly m))^(2^k) := by
+  have z : aeval x (delta m k)=0 := by simp only [delta,map_sub,evaluate,hit,sub_self]
+  rw [←delta_mod]
+  exact Polynomial.map_dvd _ (minpoly.isIntegrallyClosed_dvd ic z)
+
+/-- Once the eventual period is known, the least index giving a modular
+collision determines the actual preperiod to within one iterate. -/
+theorem modular_tail {x:ℂ} (rep:repeats x) (tip:x≠ -2) {m:ℕ}
+    (ex:∃k:ℕ,orb x (k+m)=orb x k) :
+    let valid : ℕ→Prop := fun k=>red (minpoly ℤ x)∣(red (critPoly m))^(2^k)
+    ∃ k:ℕ, valid k ∧ (∀j:ℕ,j<k → ¬valid j) ∧
+      (∀j:ℕ,j<k → orb x (j+m)≠orb x j) ∧ orb x (k+1+m)=orb x (k+1) := by
+  classical
+  let valid : ℕ→Prop := fun k=>red (minpoly ℤ x)∣(red (critPoly m))^(2^k)
+  have e : ∃k,valid k := ex.imp (fun _ h=>necessary_mod (integral_repeat rep) h)
+  let k := Nat.find e
+  have vk := Nat.find_spec e
+  exact ⟨k,vk,fun _ hj=>Nat.find_min e hj,
+    fun _ hj h=>Nat.find_min e hj (necessary_mod (integral_repeat rep) h),lift_cycle rep tip vk⟩
+
+private theorem tip_fixed (k:ℕ) : orb (-2:ℂ) (k+2)=2 := by
+  induction k with
+  | zero => norm_num [orb,fn,iterate_succ_apply']
+  | succ k ih =>
+    rw [show k+1+2=(k+2)+1 by omega,show orb (-2:ℂ) ((k+2)+1)=fn (-2:ℂ) (orb (-2:ℂ) (k+2))
+      from iterate_succ_apply' _ _ _,ih]
+    norm_num [fn]
+
+/-- One equality of explicit iterates decides postcritical finiteness.
+The first index grows logarithmically with the degree. The second exceeds
+it by twice the exact degree. Positive degree excludes transcendental inputs. -/
+theorem logarithmic_equation (x:ℂ) :
+    let D := (minpoly ℚ x).natDegree
+    let L := max 2 (Nat.clog 2 D+1)
+    repeats x ↔ 0<D ∧ orb x (L+2*D)=orb x L := by
+  let D := (minpoly ℚ x).natDegree
+  let L := max 2 (Nat.clog 2 D+1)
+  constructor
+  · intro rep
+    have ic := integral_repeat rep
+    have positive : 0<D := minpoly.natDegree_pos (ic.tower_top (A:=ℚ))
+    refine ⟨positive,?_⟩
+    change orb x (L+2*D)=orb x L
+    have ge : 2≤L := le_max_left _ _
+    by_cases tip:x= -2
+    · rw [tip,show L+2*D=(L+2*D-2)+2 by omega,tip_fixed,show L=(L-2)+2 by omega,tip_fixed]
+    obtain ⟨s,hs,_,eq⟩ := (short_equation (D:=D) le_rfl).mp rep
+    have per : IsPeriodicPt (fn x) (2*s) (orb x (2*D)) := by
+      change (fn x)^[2*s] ((fn x)^[2*D] 0)=_
+      rw [←iterate_add_apply,Nat.add_comm];exact eq
+    obtain ⟨dv,power⟩ := period_degree ic (by omega : 0 < 2*s) per
+    let n := minimalPeriod (fn x) (orb x (2*D))
+    have g : Nat.clog 2 D+1≤L := le_max_right _ _
+    have exponent : D≤2^(L-1) := (Nat.le_pow_clog (by decide : 1<2) D).trans
+      (Nat.pow_le_pow_right (by decide) (by omega))
+    have hit := lift_cycle rep tip (k:=L-1) (m:=n) (power.trans (pow_dvd_pow _ exponent))
+    rw [Nat.sub_add_cancel (by omega : 1≤L)] at hit
+    have period : IsPeriodicPt (fn x) n (orb x L) := by
+      change (fn x)^[n] ((fn x)^[L] 0)=_
+      rw [←iterate_add_apply,Nat.add_comm];exact hit
+    have big := period.trans_dvd dv
+    change (fn x)^[2*D] ((fn x)^[L] 0)=_ at big
+    rw [←iterate_add_apply,Nat.add_comm] at big
+    exact big
+  · rintro ⟨hd,eq⟩
+    exact ⟨L,L+2*D,by change 0<D at hd;omega,eq.symm⟩
+end MandelReductionCycle
+
+namespace MandelReductionCycle
+open Function Polynomial MandelQuadratic
+private theorem sum_pow {K:Type} [Field K] [CharP K 2] (w:K) (j:ℕ) :
+    orb w j=∑i∈Finset.range j,w^(2^i) := by
+  induction j with
+  | zero => simp [orb]
+  | succ j ih =>
+    rw [show orb w (j+1)=(fn w)^[j] w by simp [orb,iterate_succ_apply,fn],shift,ih,Finset.sum_range_succ,add_comm]
+
+private theorem binary_monic {h:(ZMod 2)[X]} (nz:h≠0) : h.Monic := by
+  have nonzero := leadingCoeff_ne_zero.mpr nz
+  change h.leadingCoeff=1
+  have either : ∀v:ZMod 2,v=0 ∨ v=1 := by decide
+  exact (either _).resolve_left nonzero
+
+/-- The penultimate coefficient of any irreducible factor modulo two
+determines whether the period is its degree or twice its degree. -/
+theorem period_from_factor {x:ℂ} (ic:IsIntegral ℤ x) {i m:ℕ} (pos:0 < m)
+    (per:IsPeriodicPt (fn x) m (orb x i)) {h:(ZMod 2)[X]} (irr:Irreducible h) (div:h∣red (minpoly ℤ x)) :
+    minimalPeriod (fn x) (orb x i)=if h.nextCoeff=0 then h.natDegree else 2*h.natDegree := by
+  classical
+  let n := minimalPeriod (fn x) (orb x i)
+  have loc := factor_degree ic pos per irr div
+  letI : Fact (Irreducible h) := ⟨irr⟩
+  let K := AdjoinRoot h
+  letI : CharP K 2 := charP_of_injective_algebraMap (algebraMap (ZMod 2) K).injective 2
+  let w := AdjoinRoot.root h
+  let b := AdjoinRoot.powerBasis irr.ne_zero
+  letI : Fintype K := Fintype.ofEquiv _ b.basis.equivFun.symm.toEquiv
+  have root : aeval w (minpoly ℤ x)=0 := by
+    rw [←aeval_map_algebraMap (ZMod 2) w,AdjoinRoot.aeval_eq,AdjoinRoot.mk_eq_zero];exact div
+  have dim : Module.finrank (ZMod 2) K=h.natDegree := b.finrank
+  have tr : Algebra.trace (ZMod 2) K w= -h.nextCoeff := by
+    have z := b.trace_gen_eq_nextCoeff_minpoly 
+    rw [AdjoinRoot.minpoly_powerBasis_gen_of_monic (binary_monic irr.ne_zero)] at z
+    exact z
+  have eq := FiniteField.algebraMap_trace_eq_sum_pow (ZMod 2) K w
+  rw [dim,Nat.card_eq_fintype_card,ZMod.card,←sum_pow,tr] at eq
+  have yes : n∣h.natDegree ↔ h.nextCoeff=0 := by
+    rw [←isPeriodicPt_iff_minimalPeriod_dvd,period_iff ic root pos per]
+    change orb w h.natDegree=0 ↔ _
+    rw [←eq,map_neg,neg_eq_zero,map_eq_zero]
+  split_ifs with zero
+  · exact Nat.dvd_antisymm (yes.mpr zero) loc.1
+  obtain ⟨u,eu⟩ := loc.1
+  have dpos := irr.natDegree_pos
+  have hdu : u∣2 := by
+    obtain ⟨v,hv⟩ := loc.2.1
+    refine ⟨v,Nat.eq_of_mul_eq_mul_left dpos ?_⟩
+    simpa only [eu,mul_assoc,mul_left_comm,mul_comm] using hv
+  rcases (Nat.dvd_prime Nat.prime_two).mp hdu with one|two
+  · have same : n=h.natDegree := by simpa only [one,mul_one] using eu
+    exact (zero (yes.mp (same ▸ dvd_rfl))).elim
+  · simpa only [two,mul_comm] using eu
+
+/-- The trace coefficient of the full parameter polynomial records the
+parity of twice the degree divided by the exact eventual period. -/
+theorem period_parity {x:ℂ} (ic:IsIntegral ℤ x) {i m:ℕ} (pos:0 < m) (per:IsPeriodicPt (fn x) m (orb x i)) :
+    let n := minimalPeriod (fn x) (orb x i)
+    let D := (minpoly ℚ x).natDegree
+    ∃u:ℕ,2*D=n*u ∧ (u:ZMod 2)=(red (minpoly ℤ x)).nextCoeff := by
+  let Q := red (minpoly ℤ x)
+  let n := minimalPeriod (fn x) (orb x i)
+  have nz : Q≠0 := ((minpoly.monic ic).map _).ne_zero
+  have dg : Q.natDegree=(minpoly ℚ x).natDegree := by
+    rw [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ ic]
+    exact ((minpoly.monic ic).natDegree_map _).trans ((minpoly.monic ic).natDegree_map _).symm
+  have claim (P:(ZMod 2)[X]) : P∣Q → ∃u:ℕ,2*P.natDegree=n*u ∧ (u:ZMod 2)=P.nextCoeff := by
+    induction P using WfDvdMonoid.induction_on_irreducible with
+    | zero => intro bad;exact (nz (zero_dvd_iff.mp bad)).elim
+    | unit u hu =>
+      intro _
+      have deg := natDegree_eq_zero_of_isUnit hu
+      exact ⟨0,by simp [deg],by simp [Polynomial.nextCoeff,deg]⟩
+    | mul a h ha irr ih =>
+      intro dvd
+      have loc := period_from_factor ic pos per irr ((dvd_mul_right _ _).trans dvd)
+      change n=_ at loc
+      obtain ⟨v,ev,par⟩ := ih ((dvd_mul_left _ _).trans dvd)
+      rw [natDegree_mul irr.ne_zero ha,mul_add,(binary_monic irr.ne_zero).nextCoeff_mul (binary_monic ha),ev]
+      by_cases zero:h.nextCoeff=0
+      · rw [if_pos zero] at loc
+        exact ⟨2+v,by rw [←loc,mul_add];ring,by rw [zero,←par,Nat.cast_add,Nat.cast_ofNat,show (2:ZMod 2)=0 by decide]⟩
+      · rw [if_neg zero] at loc
+        have one : h.nextCoeff=1 := (show ∀t:ZMod 2,t=0 ∨ t=1 by decide) _ |>.resolve_left zero
+        exact ⟨1+v,by rw [←loc,mul_add,mul_one],by simp [one,←par]⟩
+  simpa only [←dg] using claim Q dvd_rfl
+end MandelReductionCycle
+
+namespace MandelReductionCycle
+open Function Polynomial MandelQuadratic
+
+private theorem degree_iff_even {x:ℂ} (ic:IsIntegral ℤ x) {i m:ℕ} (pos:0 < m)
+    (per:IsPeriodicPt (fn x) m (orb x i)) :
+    minimalPeriod (fn x) (orb x i)∣(minpoly ℚ x).natDegree ↔ (red (minpoly ℤ x)).nextCoeff=0 := by
+  obtain ⟨u,eq,trace⟩ := period_parity ic pos per
+  let n := minimalPeriod (fn x) (orb x i)
+  let D := (minpoly ℚ x).natDegree
+  change 2*D=n*u at eq
+  have np : 0<n := per.minimalPeriod_pos pos
+  rw [←trace,ZMod.natCast_eq_zero_iff]
+  constructor
+  · rintro ⟨v,hv⟩
+    change D=n*v at hv
+    refine ⟨v,Nat.eq_of_mul_eq_mul_left np ?_⟩
+    rw [←eq,hv];ring
+  · rintro ⟨v,hv⟩
+    refine ⟨v,Nat.eq_of_mul_eq_mul_left (by decide : 0<2) ?_⟩
+    rw [eq,hv];ring
+
+/-- When the trace coefficient is even the cycle length divides D. When it
+is odd, the cycle length divides 2D and does not divide D. -/
+theorem trace_equation (x:ℂ) :
+    let D := (minpoly ℚ x).natDegree
+    let L := max 2 (Nat.clog 2 D+1)
+    let e := if (red (minpoly ℤ x)).nextCoeff=0 then D else 2*D
+    repeats x ↔ 0<D ∧ orb x (L+e)=orb x L := by
+  let D := (minpoly ℚ x).natDegree
+  let L := max 2 (Nat.clog 2 D+1)
+  constructor
+  · intro rep
+    obtain ⟨hd,hit⟩ := (logarithmic_equation x).mp rep
+    refine ⟨hd,?_⟩
+    split_ifs with even
+    · have per : IsPeriodicPt (fn x) (2*D) (orb x L) := by
+        change (fn x)^[2*D] ((fn x)^[L] 0)=_
+        rw [←iterate_add_apply,Nat.add_comm];exact hit
+      have pos : 0 < 2*D := by change 0<D at hd;omega
+      have cut := isPeriodicPt_iff_minimalPeriod_dvd.mpr ((degree_iff_even (integral_repeat rep) pos per).mpr even)
+      change (fn x)^[D] ((fn x)^[L] 0)=_ at cut
+      rw [←iterate_add_apply,Nat.add_comm] at cut
+      exact cut
+    · exact hit
+  · rintro ⟨hd,hit⟩
+    change 0<D at hd
+    split_ifs at hit
+    · exact ⟨L,L+D,by omega,hit.symm⟩
+    · exact ⟨L,L+2*D,by omega,hit.symm⟩
+
+/-- For positive degree the exact candidate period is read off from any
+single irreducible factor of the reduction modulo two. -/
+theorem factor_equation {x:ℂ} {h:(ZMod 2)[X]} (irr:Irreducible h)
+    (div:h∣red (minpoly ℤ x)) :
+    let L := max 2 (Nat.clog 2 (minpoly ℚ x).natDegree+1)
+    let n := if h.nextCoeff=0 then h.natDegree else 2*h.natDegree
+    repeats x ↔ orb x (L+n)=orb x L := by
+  let D := (minpoly ℚ x).natDegree
+  let L := max 2 (Nat.clog 2 D+1)
+  let n := if h.nextCoeff=0 then h.natDegree else 2*h.natDegree
+  constructor
+  · intro rep
+    obtain ⟨hd,hit⟩ := (logarithmic_equation x).mp rep
+    have per : IsPeriodicPt (fn x) (2*D) (orb x L) := by
+      change (fn x)^[2*D] ((fn x)^[L] 0)=_
+      rw [←iterate_add_apply,Nat.add_comm];exact hit
+    have eq := period_from_factor (integral_repeat rep) (by change 0<D at hd;omega : 0 < 2*D) per irr div
+    have exactPer := isPeriodicPt_minimalPeriod (fn x) (orb x L)
+    rw [eq] at exactPer
+    change (fn x)^[n] ((fn x)^[L] 0)=_ at exactPer
+    rw [←iterate_add_apply,Nat.add_comm] at exactPer
+    exact exactPer
+  · intro hit
+    have hn : 0<n := by dsimp only [n];split <;> have := irr.natDegree_pos <;> omega
+    exact ⟨L,L+n,by omega,hit.symm⟩
+end MandelReductionCycle
+
+namespace MandelReductionCycle
+open Function Polynomial MandelQuadratic
+
+/-- A collision after one further iterate forces a modular collision already
+at the preceding iterate: the two parents are equal up to sign. -/
+private theorem previous_mod {x:ℂ} (ic:IsIntegral ℤ x) {k m:ℕ}
+    (hit:orb x (k+1+m)=orb x (k+1)) : red (minpoly ℤ x)∣(red (critPoly m))^(2^k) := by
+  have sq : (orb x (k+m))^2=(orb x k)^2 := by
+    rw [show k+1+m=(k+m)+1 by omega] at hit
+    exact add_right_cancel (by simpa only [orb,iterate_succ_apply',fn] using hit :
+      (orb x (k+m))^2+x=(orb x k)^2+x)
+  rcases sq_eq_sq_iff_eq_or_eq_neg.mp sq with same|opposite
+  · exact necessary_mod ic same
+  have z : aeval x (critPoly (k+m)+critPoly k)=0 := by rw [map_add,evaluate,evaluate,opposite,neg_add_cancel]
+  have div := Polynomial.map_dvd (algebraMap ℤ (ZMod 2)) (minpoly.isIntegrallyClosed_dvd ic z)
+  rw [←delta_mod]
+  have eq : red (delta m k)=red (critPoly (k+m)+critPoly k) := by
+    change (critPoly (k+m)-critPoly k).map _=(critPoly (k+m)+critPoly k).map _
+    rw [Polynomial.map_sub,Polynomial.map_add,sub_eq_add_neg,CharTwo.neg_eq]
+  rw [eq];exact div
+
+private theorem trace_squarefree {m:ℕ} (pos:0 < m) : Squarefree (red (critPoly m)) := by
+  obtain ⟨r,rfl⟩ := Nat.exists_eq_succ_of_ne_zero pos.ne'
+  apply Polynomial.Separable.squarefree
+  change IsCoprime _ (derivative _)
+  have d : derivative (red (critPoly (r+1)))=1 := by
+    rw [critPoly,red,Polynomial.map_add,Polynomial.map_pow,Polynomial.map_X,derivative_add,derivative_sq,derivative_X]
+    simp only [show (2:ZMod 2)=0 from rfl,C_0,zero_mul,zero_add]
+  rw [d];exact isCoprime_one_right
+
+/-- For a finite critical orbit away from the disk tip, the first collision
+is completely determined by the multiplicities of the factors at two.
+At time k+1 the cycle has been reached precisely when every multiplicity
+is at most 2^k. -/
+theorem tail_from_multiplicities {x:ℂ} (rep:repeats x) (tip:x≠ -2)
+    {i m:ℕ} (pos:0 < m) (per:IsPeriodicPt (fn x) m (orb x i)) (k:ℕ) :
+    let n := minimalPeriod (fn x) (orb x i)
+    orb x (k+1+n)=orb x (k+1) ↔
+      ∀h:(ZMod 2)[X],Irreducible h → emultiplicity h (red (minpoly ℤ x))≤(2^k:ℕ) := by
+  let n := minimalPeriod (fn x) (orb x i)
+  have ic := integral_repeat rep
+  let Q := red (minpoly ℤ x)
+  let T := red (critPoly n)
+  have nz : Q≠0 := ((minpoly.monic ic).map _).ne_zero
+  have sf : Squarefree T := trace_squarefree (per.minimalPeriod_pos pos)
+  have criterion : Q∣T^(2^k) ↔ ∀h:(ZMod 2)[X], Irreducible h → emultiplicity h Q≤(2^k:ℕ) := by
+    rw [UniqueFactorizationMonoid.dvd_iff_emultiplicity_le nz]
+    constructor
+    · intro yes h irr
+      have cap := ((squarefree_iff_emultiplicity_le_one _).mp sf h).resolve_right irr.not_isUnit
+      have le := yes h irr.prime
+      rw [emultiplicity_pow irr.prime] at le
+      exact le.trans (by simpa only [mul_one] using mul_le_mul_right cap _)
+    · intro all h prime
+      by_cases hd:h∣Q
+      · have dv : h∣T := (factor_degree ic pos per prime.irreducible hd).2.2
+        have lo : (1:ℕ∞)≤emultiplicity h T := by
+          exact (pow_dvd_iff_le_emultiplicity (k:=1)).mp (by simpa using dv)
+        rw [emultiplicity_pow prime]
+        exact (all h prime.irreducible).trans (by simpa only [mul_one] using mul_le_mul_right lo _)
+      · simp [emultiplicity_eq_zero.mpr hd]
+  exact ⟨fun hit=>criterion.mp (previous_mod ic hit),fun h=>lift_cycle rep tip (criterion.mpr h)⟩
+
+/-- Except at −2, zero is itself periodic exactly when the reduced
+parameter polynomial is squarefree. -/
+theorem periodic_iff_squarefree {x:ℂ} (rep:repeats x) (tip:x≠ -2) :
+    (∃m:ℕ,0 < m ∧ orb x m=0) ↔ Squarefree (red (minpoly ℤ x)) := by
+  have ic := integral_repeat rep
+  constructor
+  · rintro ⟨m,hm,h⟩
+    have zero : aeval x (critPoly m)=0 := (evaluate x m).trans h
+    exact (trace_squarefree hm).squarefree_of_dvd (Polynomial.map_dvd _ (minpoly.isIntegrallyClosed_dvd ic zero))
+  · intro sf
+    obtain ⟨i,j,less,hit⟩ := show repeats x from rep
+    let m := j-i
+    have pos : 0 < m := by dsimp [m];omega
+    have per : IsPeriodicPt (fn x) m (orb x i) := by
+      change (fn x)^[m] ((fn x)^[i] 0)=_
+      rw [←iterate_add_apply,show m+i=j from Nat.sub_add_cancel less.le];exact hit.symm
+    let n := minimalPeriod (fn x) (orb x i)
+    have np : 0 < n := per.minimalPeriod_pos pos
+    obtain ⟨_,pow⟩ := period_degree ic pos per
+    have dv : red (minpoly ℤ x)∣red (critPoly n) :=
+      (sf.dvd_pow_iff_dvd (minpoly.natDegree_pos (ic.tower_top (A:=ℚ))).ne').mp pow
+    have t := lift_cycle rep tip (m:=n) (k:=0) (by simpa using dv)
+    have sq : (orb x n)^2=(0:ℂ)^2 := by
+      change orb x (1+n)=orb x 1 at t
+      rw [Nat.add_comm] at t
+      simpa only [orb,iterate_succ_apply',fn,iterate_zero_apply,add_left_inj] using t
+    exact ⟨n,np,by simpa using sq⟩
+end MandelReductionCycle
+
+namespace MandelReductionCycle
+open Function Polynomial MandelQuadratic
+
+/-- For a finite critical orbit other than the endpoint −2, the largest
+multiplicity of a factor of the minimal polynomial modulo two gives the
+exact preperiod. Multiplicity one means zero is already periodic. -/
+theorem exact_preperiod {x:ℂ} (rep:repeats x) (tip:x≠ -2)
+    {i m:ℕ} (pos:0 < m) (per:IsPeriodicPt (fn x) m (orb x i))
+    (e:ℕ) (upper:∀h:(ZMod 2)[X],Irreducible h → emultiplicity h (red (minpoly ℤ x))≤e)
+    (attained:∃h:(ZMod 2)[X],Irreducible h ∧ emultiplicity h (red (minpoly ℤ x))=e) (j:ℕ) :
+    let n := minimalPeriod (fn x) (orb x i)
+    orb x (j+n)=orb x j ↔ (if e≤1 then 0 else Nat.clog 2 e+1)≤j := by
+  let n := minimalPeriod (fn x) (orb x i)
+  have step (k:ℕ) : orb x (k+1+n)=orb x (k+1) ↔ e≤2^k := by
+    refine (tail_from_multiplicities rep tip pos per k).trans ?_
+    obtain ⟨h,irr,eq⟩ := attained
+    constructor
+    · intro all
+      have le := all h irr
+      rw [eq] at le
+      exact_mod_cast le
+    · intro le h irr
+      exact (upper h irr).trans (by exact_mod_cast le)
+  change orb x (j+n)=orb x j ↔ _
+  cases j with
+  | zero =>
+    have origin : orb x (1+n)=orb x 1 ↔ orb x (0+n)=orb x 0 := by
+      rw [Nat.add_comm 1 n]
+      simp [orb,iterate_succ_apply',fn]
+    refine origin.symm.trans ((step 0).trans ?_)
+    by_cases small:e≤1 <;> simp [small]
+  | succ k =>
+    rw [step k]
+    by_cases small:e≤1
+    · simp [small,small.trans (Nat.one_le_pow _ _ (by decide : 0<2))]
+    · simp [small,Nat.clog_le_iff_le_pow (by decide : 1<2)]
+end MandelReductionCycle
+
 namespace OMA.R_mo_124216_R1
 open OMA.S_mo_124216
 private def orbit (c : ℝ) : ℕ → ℝ
@@ -3776,15 +4347,19 @@ private noncomputable def recognizedOrbit (z : ℂ) : Prop :=
     z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I
   else
       let D := (minpoly ℚ z).natDegree
-      ∃s:ℕ,0<s ∧ s≤D ∧ (fun x:ℂ=>x^2+z)^[2*D+2*s] 0=(fun x:ℂ=>x^2+z)^[2*D] 0
+      let L := max 2 (Nat.clog 2 D+1)
+      let e := if ((minpoly ℤ z).map (algebraMap ℤ (ZMod 2))).nextCoeff=0 then D else 2*D
+      0<D ∧ (fun x:ℂ=>x^2+z)^[L+e] 0=(fun x:ℂ=>x^2+z)^[L] 0
 
 private theorem recognize (z : ℂ) : finiteOrbit z ↔ recognizedOrbit z := by
   unfold recognizedOrbit
-  split_ifs with deg disk axes
-  · exact MandelQuartic.classification z deg
-  · exact MandelUnity.closed_disk_classification disk
-  · exact MandelAxes.classification axes
-  · exact MandelReductionCycle.short_equation le_rfl
+  split
+  · next deg => exact MandelQuartic.classification z deg
+  split
+  · next disk => exact MandelUnity.closed_disk_classification disk
+  split
+  · next axes => exact MandelAxes.classification axes
+  · exact MandelReductionCycle.trace_equation z
 
 private theorem finite_origin_test {a u : ℂ} (best : leastOrigin a u) :
     ∀ v : ℝ, recognizedOrbit (a+(v:ℂ)*u) →
@@ -3858,7 +4433,9 @@ def H1 : Prop := ∀ a : ℂ, IsAlgebraic ℚ a → a ∈ mandelbrot → 0 < a.i
       z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I
     else
       let D := (minpoly ℚ z).natDegree
-      ∃s:ℕ,0<s ∧ s≤D ∧ (fun x:ℂ=>x^2+z)^[2*D+2*s] 0=(fun x:ℂ=>x^2+z)^[2*D] 0
+      let L := max 2 (Nat.clog 2 D+1)
+      let e := if ((minpoly ℤ z).map (algebraMap ℤ (ZMod 2))).nextCoeff=0 then D else 2*D
+      0<D ∧ (fun x:ℂ=>x^2+z)^[L+e] 0=(fun x:ℂ=>x^2+z)^[L] 0
   (∀ v : ℝ, finiteOrbit (param v) →
     finiteOrbit a ∧ (minpoly ℚ a).natDegree ≤ (minpoly ℚ (param v)).natDegree) →
   let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+param t)^[n+1] 0‖=2}
@@ -3891,7 +4468,9 @@ def H2 : Prop := ∀ a u : ℂ, IsAlgebraic ℚ a → IsAlgebraic ℚ u → a �
       z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I
     else
       let D := (minpoly ℚ z).natDegree
-      ∃s:ℕ,0<s ∧ s≤D ∧ (fun x:ℂ=>x^2+z)^[2*D+2*s] 0=(fun x:ℂ=>x^2+z)^[2*D] 0
+      let L := max 2 (Nat.clog 2 D+1)
+      let e := if ((minpoly ℤ z).map (algebraMap ℤ (ZMod 2))).nextCoeff=0 then D else 2*D
+      0<D ∧ (fun x:ℂ=>x^2+z)^[L+e] 0=(fun x:ℂ=>x^2+z)^[L] 0
   (∀ v : ℝ, finiteOrbit (param v) →
     finiteOrbit a ∧ (minpoly ℚ a).natDegree ≤ (minpoly ℚ (param v)).natDegree) →
   let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+param t)^[n+1] 0‖=2}
