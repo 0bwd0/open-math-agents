@@ -327,7 +327,7 @@ def H1 : Prop :=
 /-- Find a potential on finite rows. Its variation over a whole prefix telescopes
 to a boundary term. The one-row inequality only involves a finite Bernoulli sum. -/
 def H2 : Prop :=
-  ∀ p : ℝ, 0 < p → p < 21/100 → ∀ L : ℝ, 0 < L →
+  ∀ p : ℝ, 0 < p → p < 41/200 → ∀ L : ℝ, 0 < L →
     ∃ (T : Finset ℕ) (v : ℕ → Bool),
     let hits (n : ℕ) (l : List ℕ) : ℝ := ∑ j ∈ range (n+1), if ∀ d ∈ T, l.getD (j+d) 0 % 4 = (if v d then 2 else 0) then (1:ℝ) else 0
     let advance (n : ℕ) (l : List ℕ) (s : Fin (n+2) → Bool) := List.ofFn fun j : Fin (n+2) =>
@@ -342,7 +342,7 @@ def H2 : Prop :=
 /-- A quantitative, finite-depth row bound for the upper bias interval. -/
 def H3 : Prop :=
   ∀ (Ω : Type) [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
-    (p : ℝ) (C : ℕ × ℕ → Ω → Bool), 21/100 ≤ p → p ≤ 1 →
+    (p : ℝ) (C : ℕ × ℕ → Ω → Bool), 41/200 ≤ p → p ≤ 1 →
     (∀ i, Measurable (C i)) → iIndepFun C μ →
     (∀ i, μ {ω | C i ω = true} = ENNReal.ofReal p) → ∀ n : ℕ,
     (10001/10000:ℝ)^n ≤ 2 * ∫ ω, ((row (fun i => C i ω) n).sum : ℝ) ∂μ
@@ -353,7 +353,7 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_479618.main := by
   let S (n : ℕ) := ∫ ω, ((R n ω).sum:ℝ) ∂μ
   have avg (N : ℕ) : (∫ ω, mean (fun i => C i ω) N ∂μ) = (∑ n ∈ range N,S n)/((N:ℝ)*(N+1)/2) := by
     simp only [mean,integral_div,integral_finsetSum _ (fun n _ => integrable_row μ C hm n (fun l => (l.sum:ℝ))),S,R]
-  by_cases upper : 21/100 ≤ p
+  by_cases upper : 41/200 ≤ p
   · apply tendsto_atTop_mono' atTop _ tendsto_natCast_atTop_atTop
     let r : ℝ := 10001/10000
     have hr : 1 < r := by norm_num [r]
@@ -375,7 +375,7 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_479618.main := by
       have hquad : (n:ℝ)^2 ≥ 2*n := by nlinarith [mul_nonneg hn0 (sub_nonneg.mpr hn)]
       nlinarith [mul_nonneg (sq_nonneg (n:ℝ)) (sub_nonneg.mpr hn)]
     nlinarith only [hden,hsmall,hmS n,hsum]
-  have small : p < 21/100 := lt_of_not_ge upper
+  have small : p < 41/200 := lt_of_not_ge upper
   apply tendsto_atTop.2
   intro t
   let threshold : ℝ := |t|+1
