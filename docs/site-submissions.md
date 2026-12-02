@@ -352,3 +352,20 @@ the queue with its number (its place in the filing order), its lapses and keeps 
 another receipt took those bytes at that path meanwhile (then the earlier landing decides, as for any copy). Release it
 once the cause is understood: if it still stops the runner it is claimed alone again after two lapses, and quarantined
 after two more.
+
+## Filing order against open batches the map does not cover
+
+The batch job's map of open batches (`tools/batch_lib.sh` `build_open_paths`) may cover only some of them: main's
+time-boxed version lists in `open-paths.missing` the batches with a head on GitHub it could not read in time, and in
+`open-paths.nohead` those that cannot land (no head on GitHub, or a head sharing no history with main). Their files are
+unknown, so a receipt received after (or in the same second as: whole seconds, a same-second opening counts as earlier)
+the opening of such a batch by another author may be one of theirs; an opening time that cannot be read counts as
+earlier.
+
+- Behind a `.missing` batch, which can still land first, the receipt waits, in its place, tried again in a quarter of an
+  hour, until the map covers that batch (the maintainer's decision). Bounded: a receipt received more than
+  `SITE_MISSING_HOLD_HOURS` (6) ago is no longer held by an unread batch, and an error is logged (a batch that stays
+  unreadable for hours needs a person). `SITE_MISSING_HOLD=0` makes the check a log line only (`would hold: <seq>
+  <path> behind batch #<n> (not read in time)`).
+- Behind a `.nohead` batch, which cannot land, the receipt goes ahead, logged (`would hold: ... (head missing or
+  unrelated to main: it cannot land)`).
