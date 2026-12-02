@@ -47,6 +47,52 @@ load_held_batch_rows() {
   done < "$file"
 }
 
+# A previous worker records the statement only after holding a proof at this
+# exact PR head. Read the two trusted review files and the proof tree once per
+# main refresh so replaying those holds does not occupy another review slot.
+declare -A FLAGGED_WITHOUT_PROOF=()
+load_flagged_batch_holds() {
+  FLAGGED_WITHOUT_PROOF=()
+  compgen -G "$ROOT/flaghold/[0-9]*.*" >/dev/null || return 0
+  local repo="$ROOT/base" rev flags present file id
+  local -x GIT_NO_LAZY_FETCH=1
+  local -a paths=()
+  rev=$(git -C "$repo" rev-parse --verify 'HEAD^{commit}') || return 0
+  flags=$(set -o pipefail
+    for file in content/open_review.json content/community_review.json; do
+      git -C "$repo" cat-file blob "$rev:$file" || exit 1
+    done | jq -rs 'map((.flagged // {}) |
+      if type == "object" then keys else error("invalid flag list") end) | add | unique[]'
+  ) || return 0
+  while IFS= read -r id; do
+    [[ $id =~ ^[A-Za-z0-9_.\'-]+$ ]] && paths+=("$id.lean")
+  done <<< "$flags"
+  (( ${#paths[@]} )) || return 0
+  present=$(git -C "$repo" ls-tree --name-only "$rev:proofs" -- "${paths[@]}") || return 0
+  for file in "${paths[@]}"; do FLAGGED_WITHOUT_PROOF[${file%.lean}]=1; done
+  while IFS= read -r file; do
+    [[ -z $file ]] || unset 'FLAGGED_WITHOUT_PROOF[${file%.lean}]'
+  done <<< "$present"
+  return 0
+}
+
+defer_known_flagged_batch() {
+  local id=$1 sha=$2 attempt=$3 title=$4 mode=$5 pr statement artifact_pr
+  [[ $mode == batch && $attempt == 3 && ${#FLAGGED_WITHOUT_PROOF[@]} -gt 0 &&
+     $sha =~ ^[0-9a-f]{40}$ && $title =~ ^batch\ #([1-9][0-9]{0,8})$ ]] || return 1
+  pr=${BASH_REMATCH[1]}
+  [[ $id == "b$pr-${sha:0:12}" || $id =~ ^b$pr-${sha:0:12}-r[1-9][0-9]*$ ]] || return 1
+  [[ -f "$ROOT/flaghold/$pr.$sha" && ! -e "$ROOT/done/pr.$pr.$sha" &&
+     ! -e "$ORDER_ROWS/$id.$attempt" && ! -e "$ROOT/writer-turns/$id.$attempt" &&
+     -s "$ROOT/batch/$id/verdict.json" && -f "$ROOT/batch/$id/pr.txt" ]] || return 1
+  statement=$(< "$ROOT/flaghold/$pr.$sha") || return 1
+  [[ ${#statement} -le 200 && $statement =~ ^[A-Za-z0-9_.\'-]+$ &&
+     -n ${FLAGGED_WITHOUT_PROOF[$statement]:-} ]] || return 1
+  artifact_pr=$(< "$ROOT/batch/$id/pr.txt") && [[ $artifact_pr == "$pr" ]] || return 1
+  TZ=UTC printf '%(%H:%M:%S)T #%s run %s.%s: held: statement %s is flagged, review slot left available\n' \
+    "$NOW" "$pr" "$id" "$attempt" "$statement" >> "$ROOT/vlog.txt"
+}
+
 # Coalescing green reviews needs only exact revision identities. It can run
 # at the baseline slot count without changing the writer's filing-order policy.
 review_coalescing_mode() {

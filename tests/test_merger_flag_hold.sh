@@ -51,3 +51,59 @@ rm -f "$ROOT/done/pr.7.$sha"; printf '../mo-2;rm\n' > "$ROOT/flaghold/7.$sha"
 case_run r5
 [[ $(wc -l < "$MARK") == 4 ]]
 echo 'Verified flagged-statement holds in the merger loop: saved, reused without verdict_one.sh, and released.'
+
+# A hydrated batch repeat can give its slot to another row at admission.
+# Missing or ambiguous evidence still goes through verdict(), including after
+# an operator lifts the flag or a proof reaches main.
+source "$root/tools/merger_pick.sh"
+ORDER_ROWS="$ROOT/review-rows"; NOW=$(date +%s)
+id="b7-${sha:0:12}-r100"
+held() { defer_known_flagged_batch "$id" "$sha" 3 'batch #7' batch; }
+expect_worker() {
+  if held; then echo "expected worker admission for $1" >&2; exit 1; fi
+}
+mkdir -p "$ORDER_ROWS" "$ROOT/writer-turns" "$ROOT/batch/$id" "$ROOT/base/proofs"
+echo proof > "$ROOT/base/proofs/other.lean"
+printf '{"flagged":{"community-id":{}}}\n' > "$ROOT/base/content/community_review.json"
+review '"mo-1":{}'
+rm -f "$ROOT/done/pr.7.$sha" "$ROOT/flaghold/7.$sha"
+cp "$ROOT/batch/r1/"* "$ROOT/batch/$id/"
+load_flagged_batch_holds
+expect_worker 'first review of a head'
+echo mo-1 > "$ROOT/flaghold/7.$sha"
+load_flagged_batch_holds
+held
+[[ ! -e "$ROOT/done/$id.3" && ! -e "$ROOT/done/pr.7.$sha" ]]
+echo community-id > "$ROOT/flaghold/7.$sha"
+held
+printf 'mo-1\nextra\n' > "$ROOT/flaghold/7.$sha"
+expect_worker 'malformed saved statement'
+echo mo-1 > "$ROOT/flaghold/7.$sha"
+for existing in "$ORDER_ROWS/$id.3" "$ROOT/writer-turns/$id.3" "$ROOT/done/pr.7.$sha"; do
+  touch "$existing"
+  expect_worker "$existing"
+  rm "$existing"
+done
+if defer_known_flagged_batch "$id" "${sha%?}8" 3 'batch #7' batch; then exit 1; fi
+echo 8 > "$ROOT/batch/$id/pr.txt"
+expect_worker 'artifact for another PR'
+echo 7 > "$ROOT/batch/$id/pr.txt"
+mv "$ROOT/batch/$id/verdict.json" "$ROOT/saved-verdict"
+expect_worker 'cold archive'
+mv "$ROOT/saved-verdict" "$ROOT/batch/$id/verdict.json"
+echo proof > "$ROOT/base/proofs/mo-1.lean"
+review '"mo-1":{}'
+load_flagged_batch_holds
+expect_worker 'proof now present on main'
+rm "$ROOT/base/proofs/mo-1.lean"
+review '"different":{}'
+load_flagged_batch_holds
+expect_worker 'flag resolved'
+review '"mo-1":{}'
+load_flagged_batch_holds
+held
+echo invalid > "$ROOT/base/content/community_review.json"
+review '"mo-1":{}'
+load_flagged_batch_holds
+expect_worker 'unreadable policy after a positive snapshot'
+echo 'Verified flagged batch admission, restored turns, missing artifacts and release on main.'

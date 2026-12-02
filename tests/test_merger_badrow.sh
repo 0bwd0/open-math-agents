@@ -29,13 +29,22 @@ bad='{"message":"Not Found","documentation_url":"https://docs.github.com/rest","
 QL=()
 printf -v row '%s\t%040d\t3\thttps://github.com/o/r/actions/runs/9#pr-7-000000000000\t2026-01-01T00:00:00Z\tsuccess\tbatch #7\tbatch' "$bad" 7
 QL+=("$row")
+sha=$(printf '%040x' 6); batch_id="b6-${sha:0:12}"
+mkdir -p "$ROOT/flaghold" "$ROOT/batch/$batch_id"
+echo flagged-statement > "$ROOT/flaghold/6.$sha"
+echo 6 > "$ROOT/batch/$batch_id/pr.txt"
+echo '{"verdict":"accepted"}' > "$ROOT/batch/$batch_id/verdict.json"
+FLAGGED_WITHOUT_PROOF[flagged-statement]=1
+printf -v row '%s\t%s\t3\turl\t2026-01-01T00:00:00Z\tsuccess\tbatch #6\tbatch' "$batch_id" "$sha"
+QL+=("$row")
 for n in 8 9; do
   printf -v row '%s\t%040d\t1\turl\t2026-01-01T00:00:00Z\tsuccess\tcheck-proof #%s\t' "$n" "$n" "$n"; QL+=("$row")
 done
 NOW=$(( NOW + 1 )); source ./admit.sh
 grep -q 'queue: dropped a malformed row: {"message":"Not Found"' merger_out.txt || { echo "row not dropped"; exit 1; }
 ! grep -q 'review admission deferred' merger_out.txt 2>/dev/null || { echo "admissions were deferred"; exit 1; }
-[[ $ORDER_ADMIT_AFTER == 0 && $QI == 3 && $BUSY == 2 && -e done/8.1 && -e done/9.1 ]] || { echo "next rows not admitted: QI=$QI BUSY=$BUSY"; exit 1; }
+[[ $ORDER_ADMIT_AFTER == 0 && $QI == 4 && $BUSY == 2 && -e done/8.1 && -e done/9.1 ]] || { echo "next rows not admitted: QI=$QI BUSY=$BUSY"; exit 1; }
+[[ ! -e done/$batch_id.3 && ! -e done/pr.6.$sha && ! -e "$ORDER_ROWS/$batch_id.3" ]] || exit 1
 # the saved queue no longer holds it
 printf '%s\n' "${QL[@]:$QI}" | grep -q 'Not Found' && { echo "row still queued"; exit 1; }
 echo "dispatcher: malformed queue row dropped, next rows admitted passed."

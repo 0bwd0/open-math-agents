@@ -510,6 +510,7 @@ refresh() {  # main moved on (merges): pull it; each verdict slot's copy is sync
   TOOLS_REV=$(review_tools_rev "$ROOT/base" || git -C "$ROOT/base" rev-parse HEAD:tools 2>/dev/null || echo "$BASE_REV")
   use_reviewed_checkout_revision
   load_held_batch_rows
+  load_flagged_batch_holds
 }
 declare -A SYNCED=() SYNCED_AT=() SYNC_RETRY=() SYNC_PIDS=() SYNC_REVS=()
 COLD_SYNC=""
@@ -1260,6 +1261,11 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
       continue
     fi
     if ! can_admit_review_slot "$i"; then QI=$(( QI - 1 )); break; fi
+    if defer_known_flagged_batch "$ID" "$SHA" "$ATT" "$TITLE" "$MODE"; then
+      # The worker would release this run for the next batch scan. Leave its
+      # artifact and both completion markers alone and admit the next row now.
+      i=$(( i - 1 )); continue
+    fi
     if ! reserve_merger_turn "$ROW" "$ID.$ATT"; then
       # A worker without a saved row could disappear on failure or handover.
       QI=$((QI - 1)); ORDER_ADMIT_AFTER=$((NOW + 30))
