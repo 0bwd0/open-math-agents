@@ -20,6 +20,8 @@ symmetric groups*, https://arxiv.org/abs/2206.11956.
 For part (a) it suffices to solve one-variable equations with coefficients
 the two generators of a fixed free group, given one common root in its free profinite completion. The compactness
 argument also applies to arbitrary simultaneous systems of word equations. Inverting the word reduces negative exponent sum to positive.
+A solution of length at most R is detected exactly in one specified finite
+2-group of matrices, and the two remaining cases ask for one successful radius.
 Each remaining case comes with a common word witness in all groups of nilpotency class at most two. The cases are separated by the signed exponent of the unknown.
 -/
 
@@ -383,6 +385,325 @@ theorem free_pair (w : FreeGroup (Fin 3)) :
 
 end WordProfinite
 
+namespace WordGirth
+open Matrix
+open scoped MatrixGroups
+private abbrev L := Fin 2 × Bool
+private abbrev F := FreeGroup (Fin 2)
+private def gen (i : Fin 2) : SL(2,ℤ) :=
+  ![SpecialLinearGroup.transvection (zero_ne_one : (0:Fin 2)≠1) 4,
+    SpecialLinearGroup.transvection (one_ne_zero : (1:Fin 2)≠0) 4] i
+private def letter (l : L) : SL(2,ℤ) := cond l.2 (gen l.1) (gen l.1)⁻¹
+private def step (l : L) (v : Fin 2 → ℤ) : Fin 2 → ℤ :=
+  let c : ℤ := if l.2 then 4 else -4
+  if l.1=0 then ![v 0+c*v 1,v 1] else ![v 0,v 1+c*v 0]
+private theorem advance (l : L) (v : Fin 2 → ℤ) : letter l • v = step l v := by
+  rcases l with ⟨i,b⟩
+  ext j
+  change ((letter (i,b)).val *ᵥ v) j=_
+  fin_cases i <;> cases b <;> fin_cases j <;>
+    simp [letter,gen,SpecialLinearGroup.transvection_inv,SpecialLinearGroup.smul_def,
+      SpecialLinearGroup.transvection_coe,step,Matrix.smul_eq_mulVec,Matrix.add_mulVec,
+      Matrix.single_mulVec_eq,Pi.single_apply] <;> ring
+
+private def sector (l : L) (v : Fin 2 → ℤ) : Prop :=
+  let a := v l.1
+  let b := (if l.2 then 1 else -1 : ℤ)*v (if l.1=0 then 1 else 0)
+  (0<b ∧ b<a) ∨ (a<b ∧ b<0)
+private theorem first (l : L) : sector l (step l (fun _ => 1)) := by
+  obtain ⟨i,b⟩ := l
+  fin_cases i <;> cases b <;> norm_num [sector,step]
+private theorem next (a b : L) (v : Fin 2 → ℤ) (red : a.1=b.1 → a.2=b.2)
+    (old : sector b v) : sector a (step a v) := by
+  obtain ⟨i,s⟩ := a
+  obtain ⟨j,t⟩ := b
+  fin_cases i <;> fin_cases j <;> cases s <;> cases t <;>
+    simp [sector,step] at * <;> omega
+private theorem out (a : L) : ¬sector a (fun _ => 1) := by
+  obtain ⟨i,b⟩ := a
+  fin_cases i <;> cases b <;> norm_num [sector,step]
+
+private def value (l : List L) : Fin 2 → ℤ := (FreeGroup.lift gen (FreeGroup.mk l)) • fun _ => 1
+private theorem cons_step (a : L) (l : List L) : value (a::l)=step a (value l) := by
+  change ((l.cons a).map letter).prod • _=_
+  rw [List.map_cons,List.prod_cons,mul_smul,advance]
+  rfl
+private theorem ping (a : L) (l : List L) (h : FreeGroup.IsReduced (a::l)) : sector a (value (a::l)) := by
+  induction l generalizing a with
+  | nil => rw [cons_step];exact first _
+  | cons b tail ih =>
+    rw [cons_step]
+    obtain ⟨rel,rest⟩ := List.isChain_cons_cons.mp h
+    exact next a b _ rel (ih b rest)
+
+private theorem bound (l : List L) (j : Fin 2) :
+    -(5^(l.length) : ℤ)≤value l j ∧ value l j≤5^(l.length) := by
+  induction l generalizing j with
+  | nil => simp [value,FreeGroup.lift_mk]
+  | cons a l ih =>
+    have h := ih 0
+    have k := ih 1
+    rw [cons_step,List.length_cons,pow_succ]
+    obtain ⟨i,b⟩ := a
+    fin_cases i <;> cases b <;> fin_cases j <;> simp [step] <;> omega
+
+private def rep (n : ℕ) : F →* SL(2,ZMod n) :=
+  (SpecialLinearGroup.map (Int.castRingHom (ZMod n))).comp (FreeGroup.lift gen)
+
+private theorem collision {n : ℕ} (w : F) (e : rep n w=1) (j : Fin 2) :
+    (value w.toWord j : ZMod n)=1 := by
+  let M := (FreeGroup.lift gen w).val
+  have eq (i k : Fin 2) : ((M i k : ℤ) : ZMod n)=(1 : Matrix (Fin 2) (Fin 2) (ZMod n)) i k := by
+    exact congrArg (fun g : SL(2,ZMod n) => g.val i k) e
+  change (((FreeGroup.lift gen (FreeGroup.mk w.toWord)) • (fun _ : Fin 2 => (1:ℤ))) j : ZMod n)=1
+  rw [FreeGroup.mk_toWord]
+  change (((M *ᵥ (fun _ => (1:ℤ))) j : ℤ) : ZMod n)=1
+  simp only [Matrix.mulVec, dotProduct,Fin.sum_univ_two,mul_one,Int.cast_add]
+  rw [eq,eq]
+  fin_cases j <;> simp [Matrix.one_apply]
+
+/-- Reduction modulo n of the two integral elementary matrices with
+off-diagonal entry 4 detects every nontrivial word of length r if n > 5^r+1. -/
+theorem girth (n : ℕ) (w : F) (hn : 5^w.toWord.length+1<n) (e : rep n w=1) : w=1 := by
+  by_contra bad
+  have nonempty : w.toWord ≠ [] := fun h => bad (FreeGroup.toWord_eq_nil_iff.mp h)
+  obtain ⟨a,l,hl⟩ := List.exists_cons_of_ne_nil nonempty
+  have inside := ping a l (hl ▸ FreeGroup.isReduced_toWord (x:=w))
+  apply out a
+  have equal : value w.toWord = fun _ => 1 := by
+    funext j
+    have c := collision w e j
+    have div : (n:ℤ) ∣ value w.toWord j-1 := by
+      apply (ZMod.intCast_zmod_eq_zero_iff_dvd ..).1
+      rw [Int.cast_sub,Int.cast_one,c,sub_self]
+    have hb := bound w.toWord j
+    have lim : (5:ℤ)^w.toWord.length+1<n := by exact_mod_cast hn
+    by_contra diff
+    have nz : value w.toWord j-1≠0 := sub_ne_zero.mpr diff
+    rcases lt_or_gt_of_ne nz with neg|pos
+    · have ge := Int.le_of_dvd (neg_pos.mpr neg) (dvd_neg.mpr div)
+      omega
+    · have ge := Int.le_of_dvd pos div
+      omega
+  rw [hl] at equal
+  rwa [equal] at inside
+
+private theorem length_substitution {A : Type} (v : A → F) (k : ℕ)
+    (bound : ∀ i, FreeGroup.norm (v i)≤k) (w : FreeGroup A) [DecidableEq A] :
+    FreeGroup.norm (FreeGroup.lift v w)≤w.toWord.length*k := by
+  have aux (l : List (A × Bool)) : FreeGroup.norm (FreeGroup.lift v (FreeGroup.mk l))≤l.length*k := by
+    induction l with
+    | nil => simp [FreeGroup.lift_mk,FreeGroup.norm_one]
+    | cons a l h =>
+      have mul : FreeGroup.lift v (FreeGroup.mk (a::l))=
+          (cond a.2 (v a.1) (v a.1)⁻¹)*FreeGroup.lift v (FreeGroup.mk l) := by simp [FreeGroup.lift_mk]
+      rw [mul,List.length_cons,Nat.succ_mul]
+      apply (FreeGroup.norm_mul_le ..).trans
+      cases a with | mk i b =>
+        cases b <;> simp only [Bool.cond_false,Bool.cond_true,FreeGroup.norm_inv_eq] <;>
+          have := bound i <;> omega
+  simpa only [FreeGroup.mk_toWord] using aux w.toWord
+
+private def sub (w : FreeGroup (Fin 3)) (t : F) : F :=
+  FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1,t] w
+private theorem length_sub (w : FreeGroup (Fin 3)) (t : F) :
+    FreeGroup.norm (sub w t)≤w.toWord.length*max 1 (FreeGroup.norm t) := by
+  apply length_substitution
+  intro i
+  fin_cases i <;> simp [FreeGroup.norm_of]
+
+/-- In a single explicit two-generator congruence quotient, every root with a
+short enough word representative already gives an exact root in the free group. -/
+theorem lift_short (n : ℕ) (w : FreeGroup (Fin 3)) (t : F)
+    (size : 5^(w.toWord.length*max 1 (FreeGroup.norm t))+1<n)
+    (root : rep n (sub w t)=1) : sub w t=1 := by
+  apply girth n _ _ root
+  have le := Nat.pow_le_pow_right (show 0<5 by decide) (length_sub w t)
+  exact (Nat.succ_le_succ le).trans_lt size
+
+private theorem finite_approx (w : FreeGroup (Fin 3))
+    (h : ∀ (G : Type) [Group G] [Finite G], ∀ x y : G, ∃ z : G,FreeGroup.lift ![x,y,z] w=1)
+    (n : ℕ) [NeZero n] : ∃ t : F,rep n (sub w t)=1 := by
+  let f := (rep n).rangeRestrict
+  obtain ⟨z,hz⟩ := h (rep n).range (f (FreeGroup.of 0)) (f (FreeGroup.of 1))
+  obtain ⟨t,rfl⟩ := (rep n).rangeRestrict_surjective z
+  have eq : f.comp (FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1,t])=
+      FreeGroup.lift ![f (FreeGroup.of 0),f (FreeGroup.of 1),f t] := by
+    apply FreeGroup.ext_hom
+    intro i
+    fin_cases i <;> simp
+  refine ⟨t,?_⟩
+  have hh : f (sub w t)=1 := (DFunLike.congr_fun eq w).trans hz
+  exact congrArg Subtype.val hh
+
+/-- For each proposed radius R, one specified finite matrix group suffices
+to test whether a free-group witness of length at most R exists. -/
+theorem bounded_criterion (w : FreeGroup (Fin 3)) (R n : ℕ)
+    (size : 5^(w.toWord.length*max 1 R)+1<n) :
+    (∃ t : F,FreeGroup.norm t≤R ∧ sub w t=1) ↔
+    ∃ t : F,FreeGroup.norm t≤R ∧ rep n (sub w t)=1 := by
+  constructor
+  · rintro ⟨t,h,eq⟩
+    exact ⟨t,h,by rw [eq,map_one]⟩
+  · rintro ⟨t,h,eq⟩
+    refine ⟨t,h,lift_short n w t ?_ eq⟩
+    exact (Nat.succ_le_succ (Nat.pow_le_pow_right (by decide) (Nat.mul_le_mul_left _ (max_le_max_left 1 h)))).trans_lt size
+
+private abbrev M := Matrix (Fin 2) (Fin 2) ℤ
+private theorem mod_two (w : F) : rep 2 w=1 := by
+  have zero : rep 2=1 := by
+    apply FreeGroup.ext_hom
+    intro i
+    change SpecialLinearGroup.map (Int.castRingHom (ZMod 2)) (FreeGroup.lift gen (FreeGroup.of i))=1
+    rw [FreeGroup.lift_apply_of]
+    apply Subtype.ext
+    ext j k
+    change ((gen i).val j k : ZMod 2)=(1 : Matrix (Fin 2) (Fin 2) (ZMod 2)) j k
+    fin_cases i <;> fin_cases j <;> fin_cases k <;> decide
+  rw [zero];rfl
+
+private theorem initial (w : F) : ∃ B : M, (FreeGroup.lift gen w).val=1+(2:ℤ) • B := by
+  let A := (FreeGroup.lift gen w).val
+  have dv (i j : Fin 2) : (2:ℤ) ∣ A i j-(1:M) i j := by
+    apply (ZMod.intCast_zmod_eq_zero_iff_dvd ..).1
+    have e := congrArg (fun g : SL(2,ZMod 2) => g.val i j) (mod_two w)
+    change ((A i j:ℤ):ZMod 2)=(1 : Matrix (Fin 2) (Fin 2) (ZMod 2)) i j at e
+    rw [Int.cast_sub,e]
+    fin_cases i <;> fin_cases j <;> norm_num [Matrix.one_apply]
+  choose B hB using dv
+  refine ⟨Matrix.of B,?_⟩
+  ext i j
+  change A i j=(1:M) i j+2*B i j
+  linarith only [hB i j]
+
+private theorem power_near (A : M) (h : ∃ B : M,A=1+(2:ℤ) • B) (k : ℕ) :
+    ∃ B : M,A^(2^k)=1+((2:ℤ)^(k+1)) • B := by
+  induction k with
+  | zero => simpa using h
+  | succ k ih =>
+    obtain ⟨B,hB⟩ := ih
+    refine ⟨B+((2:ℤ)^k) • (B*B),?_⟩
+    rw [pow_succ 2 k,pow_mul,hB,pow_two,add_mul,mul_add,mul_add,one_mul,one_mul,mul_one,
+      Matrix.smul_mul,Matrix.mul_smul,smul_smul,smul_add,smul_smul]
+    ext i j
+    simp only [Matrix.add_apply,Matrix.smul_apply,smul_eq_mul,pow_succ]
+    ring
+
+/-- All the explicit quotient groups at powers of two are finite 2-groups.
+In the quotient modulo 2^(k+1), every element has order dividing 2^k. -/
+theorem exponent_bound (k : ℕ) (g : (rep (2^(k+1))).range) : g^(2^k)=1 := by
+  obtain ⟨w,hw⟩ := g.property
+  apply Subtype.ext
+  change g.val^(2^k)=1
+  rw [←hw,←map_pow]
+  obtain ⟨B,e⟩ := power_near _ (initial w) k
+  apply Subtype.ext
+  ext i j
+  change (((FreeGroup.lift gen (w^(2^k))).val i j:ℤ) : ZMod (2^(k+1)))=(1 : Matrix (Fin 2) (Fin 2) (ZMod (2^(k+1)))) i j
+  rw [map_pow]
+  change ((((FreeGroup.lift gen w).val^(2^k)) i j:ℤ) : ZMod (2^(k+1)))=_
+  rw [e]
+  simp only [Matrix.add_apply,Matrix.smul_apply,smul_eq_mul,Int.cast_add,Int.cast_mul,Int.cast_pow,Int.cast_ofNat]
+  have zero : (2:ZMod (2^(k+1)))^(k+1)=0 := by
+    simpa only [Nat.cast_pow,Nat.cast_ofNat] using ZMod.natCast_self (2^(k+1))
+  rw [zero,zero_mul,add_zero]
+  fin_cases i <;> fin_cases j <;> norm_num [Matrix.one_apply]
+theorem two_group (k : ℕ) : IsPGroup 2 (rep (2^(k+1))).range :=
+  isPGroup_iff_pow_pow_eq_one.2 (fun g => ⟨k,exponent_bound k g⟩)
+
+private def modulus (w : FreeGroup (Fin 3)) (R : ℕ) : ℕ :=
+  2^(3*(w.toWord.length*max 1 R)+2)
+private theorem exceeds (w : FreeGroup (Fin 3)) (R : ℕ) :
+    5^(w.toWord.length*max 1 R)+1 < modulus w R := by
+  let k := w.toWord.length*max 1 R
+  have h : 5^k≤8^k := Nat.pow_le_pow_left (by decide) _
+  change 5^k+1 < 2^(3*k+2)
+  have base : (2:ℕ)^(3*k)=8^k := pow_mul 2 3 k
+  rw [pow_add,base]
+  change 5^k+1<8^k*4
+  have pos : 0<8^k := by positivity
+  omega
+private theorem mod_nonzero (w : FreeGroup (Fin 3)) (R : ℕ) : NeZero (modulus w R) :=
+  ⟨by unfold modulus;positivity⟩
+private noncomputable def minimum (w : FreeGroup (Fin 3)) (R : ℕ) : ℕ :=
+  sInf {n : ℕ | ∃ t : F,FreeGroup.norm t=n ∧ rep (modulus w R) (sub w t)=1}
+private theorem attained (w : FreeGroup (Fin 3))
+    (h : ∀ (G : Type) [Group G] [Finite G], ∀ x y : G,∃ z : G,FreeGroup.lift ![x,y,z] w=1) (R : ℕ) :
+    ∃ t : F,FreeGroup.norm t=minimum w R ∧ rep (modulus w R) (sub w t)=1 := by
+  haveI := mod_nonzero w R
+  obtain ⟨t,eq⟩ := finite_approx w h (modulus w R)
+  exact Nat.sInf_mem (s := {n | ∃ t : F,FreeGroup.norm t=n ∧ rep (modulus w R) (sub w t)=1}) ⟨_,t,rfl,eq⟩
+
+/-- With roots in all finite groups, the shortest witness lengths in these
+specified finite 2-groups have an exact dichotomy: eventual equality with
+the shortest genuine witness, or strict growth beyond each current radius. -/
+theorem length_dichotomy (w : FreeGroup (Fin 3))
+    (h : ∀ (G : Type) [Group G] [Finite G], ∀ x y : G,∃ z : G,FreeGroup.lift ![x,y,z] w=1) :
+    (∃ t : F,sub w t=1 ∧ ∀ R≥FreeGroup.norm t,minimum w R=FreeGroup.norm t) ∨
+    ((∀ t : F,sub w t≠1) ∧ ∀ R,R < minimum w R) := by
+  classical
+  by_cases root : ∃ t : F,sub w t=1
+  · obtain ⟨t0,ht0⟩ := root
+    let S : Set ℕ := {d | ∃ t : F,FreeGroup.norm t=d ∧ sub w t=1}
+    obtain ⟨t,ht,eq⟩ := (show sInf S ∈ S from Nat.sInf_mem ⟨_,t0,rfl,ht0⟩)
+    refine Or.inl ⟨t,eq,fun R hR => ?_⟩
+    have upper : minimum w R≤FreeGroup.norm t := Nat.sInf_le ⟨t,rfl,by rw [eq,map_one]⟩
+    obtain ⟨v,ev,hs⟩ := attained w h R
+    have small : FreeGroup.norm v≤R := ev ▸ upper.trans hR
+    have realRoot := lift_short (modulus w R) w v
+      ((Nat.succ_le_succ (Nat.pow_le_pow_right (by decide) (Nat.mul_le_mul_left _ (max_le_max_left 1 small)))).trans_lt (exceeds w R)) hs
+    exact le_antisymm upper (ht ▸ ev ▸ Nat.sInf_le (s:=S) ⟨v,rfl,realRoot⟩)
+  · push_neg at root
+    refine Or.inr ⟨root,fun R => ?_⟩
+    by_contra! low
+    obtain ⟨v,ev,hv⟩ := attained w h R
+    obtain ⟨t,_,ht⟩ := (bounded_criterion w R _ (exceeds w R)).2 ⟨v,ev.trans_le low,hv⟩
+    exact root t ht
+
+private def coeff (n : ℕ) (i : Fin 2) : SL(2,ZMod n) :=
+  ![SpecialLinearGroup.transvection (zero_ne_one : (0:Fin 2)≠1) 4,
+    SpecialLinearGroup.transvection (one_ne_zero : (1:Fin 2)≠0) 4] i
+private theorem rep_eq (n : ℕ) : rep n=FreeGroup.lift (coeff n) := by
+  apply FreeGroup.ext_hom
+  intro i
+  change SpecialLinearGroup.map (Int.castRingHom (ZMod n)) (FreeGroup.lift gen (FreeGroup.of i))=_
+  rw [FreeGroup.lift_apply_of,FreeGroup.lift_apply_of]
+  apply Subtype.ext
+  ext j k
+  change ((gen i).val j k : ZMod n)=(coeff n i).val j k
+  fin_cases i <;> fin_cases j <;> fin_cases k <;>
+    norm_num [gen,coeff,SpecialLinearGroup.transvection_coe,Matrix.one_apply,Matrix.single_apply]
+private theorem apply_sub (n : ℕ) (w : FreeGroup (Fin 3)) (t : F) :
+    rep n (sub w t)=FreeGroup.lift ![coeff n 0,coeff n 1,FreeGroup.lift (coeff n) t] w := by
+  have e : (rep n).comp (FreeGroup.lift ![FreeGroup.of 0,FreeGroup.of 1,t])=
+      FreeGroup.lift ![coeff n 0,coeff n 1,FreeGroup.lift (coeff n) t] := by
+    apply FreeGroup.ext_hom
+    intro i
+    fin_cases i <;> simp [rep_eq]
+  exact DFunLike.congr_fun e w
+
+/-- A discrete solution exists precisely when one finite 2-group test admits
+a witness in the indicated finite ball of radius R. -/
+theorem single_test (w : FreeGroup (Fin 3)) :
+    (∃ t : F,sub w t=1) ↔ ∃ R : ℕ, let n := 2^(3*(w.toWord.length*max 1 R)+2)
+      let v : Fin 2 → SL(2,ZMod n) := ![
+        SpecialLinearGroup.transvection (zero_ne_one : (0:Fin 2)≠1) 4,
+        SpecialLinearGroup.transvection (one_ne_zero : (1:Fin 2)≠0) 4]
+      ∃ t : F,FreeGroup.norm t≤R ∧ FreeGroup.lift ![v 0,v 1,FreeGroup.lift v t] w=1 := by
+  constructor
+  · rintro ⟨t,e⟩
+    refine ⟨FreeGroup.norm t,t,le_rfl,?_⟩
+    let n := modulus w (FreeGroup.norm t)
+    change FreeGroup.lift ![coeff n 0,coeff n 1,FreeGroup.lift (coeff n) t] w=1
+    rw [←apply_sub,e,map_one]
+  · rintro ⟨R,t,le,eq⟩
+    change FreeGroup.lift ![coeff (modulus w R) 0,coeff (modulus w R) 1,FreeGroup.lift (coeff (modulus w R)) t] w=1 at eq
+    rw [←apply_sub] at eq
+    obtain ⟨s,_,hs⟩ := (bounded_criterion w R (modulus w R) (exceeds w R)).2 ⟨t,le,eq⟩
+    exact ⟨s,hs⟩
+
+end WordGirth
+
 namespace OMA.R_mo_207887_R1
 
 /-- Two labelled point families with the same collision pattern can be matched by a permutation. -/
@@ -668,7 +989,11 @@ def H1 : Prop :=
     (eval w (1 : Multiplicative ℤ) 1 (Multiplicative.ofAdd 1)).toAdd = 0 →
     (let η := ProfiniteGrp.ProfiniteCompletion.etaFn (GrpCat.of F)
      ∃ t : ProfiniteGrp.ProfiniteCompletion.completion (GrpCat.of F), eval w (η a) (η b) t=1) →
-    ∃ t : F, eval w a b t = 1
+    ∃ R : ℕ, let n := 2^(3*(w.toWord.length*max 1 R)+2)
+      let v : Fin 2 → Matrix.SpecialLinearGroup (Fin 2) (ZMod n) := ![
+        Matrix.SpecialLinearGroup.transvection (zero_ne_one : (0:Fin 2)≠1) 4,
+        Matrix.SpecialLinearGroup.transvection (one_ne_zero : (1:Fin 2)≠0) 4]
+      ∃ t : F, FreeGroup.norm t≤R ∧ eval w (v 0) (v 1) (FreeGroup.lift v t)=1
 
 /-- One-variable equations with positive signed exponent of the unknown, over the rank-two free group. -/
 def H2 : Prop :=
@@ -682,7 +1007,11 @@ def H2 : Prop :=
     0 < (eval w (1 : Multiplicative ℤ) 1 (Multiplicative.ofAdd 1)).toAdd →
     (let η := ProfiniteGrp.ProfiniteCompletion.etaFn (GrpCat.of F)
      ∃ t : ProfiniteGrp.ProfiniteCompletion.completion (GrpCat.of F), eval w (η a) (η b) t=1) →
-    ∃ t : F, eval w a b t = 1
+    ∃ R : ℕ, let n := 2^(3*(w.toWord.length*max 1 R)+2)
+      let v : Fin 2 → Matrix.SpecialLinearGroup (Fin 2) (ZMod n) := ![
+        Matrix.SpecialLinearGroup.transvection (zero_ne_one : (0:Fin 2)≠1) 4,
+        Matrix.SpecialLinearGroup.transvection (one_ne_zero : (1:Fin 2)≠0) 4]
+      ∃ t : F, FreeGroup.norm t≤R ∧ eval w (v 0) (v 1) (FreeGroup.lift v t)=1
 
 /-- The word map is invertible on any nilpotent group on which its last
 exponent admits a uniform inverse power. -/
@@ -729,13 +1058,14 @@ theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_mo_207887.main := by
           obtain ⟨z,eq⟩ := linear n K a b
           change eval w a b z=1 at eq
           exact ⟨z,by rw [hi,eq,inv_one]⟩
-        obtain ⟨t,ht⟩ := hp w⁻¹ inverseWitness linInv pos' (by
+        have cert := hp w⁻¹ inverseWitness linInv pos' (by
           obtain ⟨v,hv⟩ := localRoot
           refine ⟨v,?_⟩
           exact (map_inv _ w).trans (congrArg Inv.inv hv |>.trans inv_one))
+        obtain ⟨t,ht⟩ := (WordGirth.single_test w⁻¹).2 cert
         exact ⟨t,inv_eq_one.mp ((hi a b t) ▸ ht)⟩
-      · exact hz w witness linear zero localRoot
-      · exact hp w witness linear pos localRoot
+      · exact (WordGirth.single_test w).2 (hz w witness linear zero localRoot)
+      · exact (WordGirth.single_test w).2 (hp w witness linear pos localRoot)
     obtain ⟨t,ht⟩ := root
     let φ : F →* G := FreeGroup.lift ![x,y]
     refine ⟨φ t,?_⟩
