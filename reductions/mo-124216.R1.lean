@@ -736,14 +736,12 @@ open Polynomial Filter Set
 open scoped Polynomial IntermediateField NNReal
 private noncomputable abbrev K := algebraicClosure ℚ ℂ
 
-private theorem finite_degree (D : ℕ) (R : ℝ) :
-    Set.Finite {x : K | IsIntegral ℤ x ∧ (minpoly ℤ x).natDegree ≤ D ∧
-      ∀ σ : K →ₐ[ℚ] ℂ, ‖σ x‖ ≤ R} := by
+private theorem polynomial_cover (D : ℕ) (R : ℝ) :
+    {x : K | IsIntegral ℤ x ∧ (minpoly ℤ x).natDegree ≤ D ∧ ∀ σ : K →ₐ[ℚ] ℂ, ‖σ x‖ ≤ R} ⊆
+    ⋃ p ∈ {p : ℤ[X] | p.natDegree ≤ D ∧ (p.map (Int.castRingHom ℂ)).mahlerMeasure ≤ (max 1 R)^D},
+      p.rootSet K := by
   classical
   let B : ℝ≥0 := ⟨max 1 R,le_trans zero_le_one (le_max_left ..)⟩
-  let S := {p : ℤ[X] | p.natDegree ≤ D ∧ (p.map (Int.castRingHom ℂ)).mahlerMeasure ≤ B^D}
-  have fs : S.Finite := finite_mahlerMeasure_le D (B^D)
-  apply (fs.biUnion (fun p _ => p.rootSet_finite K)).subset
   rintro x ⟨hx,deg,h⟩
   let p := minpoly ℤ x
   refine Set.mem_iUnion₂.mpr ⟨p,⟨deg,?_⟩,mem_rootSet.mpr ⟨minpoly.ne_zero hx,minpoly.aeval ..⟩⟩
@@ -771,6 +769,15 @@ private theorem finite_degree (D : ℕ) (R : ℝ) :
   apply (prodBound q.roots roots).trans
   apply pow_le_pow_right₀ (le_max_left ..)
   exact q.card_roots'.trans ((p.natDegree_map_le).trans deg)
+
+private theorem finite_degree (D : ℕ) (R : ℝ) :
+    Set.Finite {x : K | IsIntegral ℤ x ∧ (minpoly ℤ x).natDegree ≤ D ∧
+      ∀ σ : K →ₐ[ℚ] ℂ, ‖σ x‖ ≤ R} := by
+  classical
+  let B : ℝ≥0 := ⟨max 1 R,le_trans zero_le_one (le_max_left ..)⟩
+  let S := {p : ℤ[X] | p.natDegree ≤ D ∧ (p.map (Int.castRingHom ℂ)).mahlerMeasure ≤ B^D}
+  have fs : S.Finite := finite_mahlerMeasure_le D (B^D)
+  exact (fs.biUnion (fun p _ => p.rootSet_finite K)).subset (polynomial_cover D R)
 
 theorem tendsto_degrees (f : ℕ → K) (inj : Function.Injective f)
     (hi : ∀ n, IsIntegral ℤ (f n)) {R : ℝ} (hR : ∀ n (σ : K →ₐ[ℚ] ℂ), ‖σ (f n)‖ ≤ R) :
@@ -1958,6 +1965,170 @@ theorem four_steps_insufficient :
       mul_nonneg (sub_nonneg.mpr b) (by positivity : 0≤2+‖(fun x : ℂ => x^2+c)^[5] 0‖)]
 end MandelCubic
 
+namespace MandelUniform
+open Polynomial IntermediateField Function
+open scoped Polynomial IntermediateField NNReal
+private noncomputable abbrev K := algebraicClosure ℚ ℂ
+private abbrev points (D : ℕ) := {x : K | IsIntegral ℤ x ∧ (minpoly ℤ x).natDegree ≤ D ∧
+    ∀ σ : K →ₐ[ℚ] ℂ, ‖σ x‖≤2}
+
+/-- An explicit horizon for degree D obtained by counting algebraic integers
+whose complex conjugates all lie in the closed disk of radius two. -/
+private abbrev horizon (D : ℕ) := D * ∏ j : Fin (D+1), (2*(D.choose j*2^D)+1)
+
+private theorem bounded_count (D : ℕ) : (points D).ncard≤horizon D := by
+  classical
+  let S := {p : ℤ[X] | p.natDegree≤D ∧ (p.map (Int.castRingHom ℂ)).mahlerMeasure≤(2:ℝ)^D}
+  have fs : S.Finite := Polynomial.finite_mahlerMeasure_le D ((2:ℝ≥0)^D)
+  have sub : points D ⊆ ⋃ p ∈ S, p.rootSet K := by
+    simpa [points,S] using MandelDegree.polynomial_cover D 2
+  have b := Set.ncard_le_ncard sub (fs.biUnion (fun p _=>p.rootSet_finite K))
+  have cap : S.ncard≤∏ j : Fin (D+1), (2*(D.choose j*2^D)+1) := by
+    have floor (j : Fin (D+1)) : ⌊(D.choose j:ℝ≥0)*(2:ℝ≥0)^D⌋₊=D.choose j*2^D := by
+      rw [show (D.choose j:ℝ≥0)*2^D=((D.choose j*2^D:ℕ):ℝ≥0) by norm_cast,Nat.floor_natCast]
+    simpa [S,floor] using Polynomial.card_mahlerMeasure_le_prod D ((2:ℝ≥0)^D)
+  unfold horizon
+  apply b.trans
+  apply (fs.ncard_biUnion_le _).trans
+  rw [finsum_mem_eq_finite_toFinset_sum _ fs]
+  calc
+    _ ≤ ∑ _p ∈ fs.toFinset, D := Finset.sum_le_sum fun p h=>
+      (p.ncard_rootSet_le K).trans ((fs.mem_toFinset.mp h).1)
+    _ = D * S.ncard := by simp [Set.ncard_eq_toFinset_card S fs,Nat.mul_comm]
+    _ ≤ _ := Nat.mul_le_mul_left D cap
+
+private theorem orbit_degree (a : K) (ic : IsIntegral ℤ a) (n : ℕ) :
+    IsIntegral ℤ (MandelHouse.point a n) ∧
+    (minpoly ℤ (MandelHouse.point a n)).natDegree≤(minpoly ℚ a).natDegree := by
+  let L := ℚ⟮a⟯
+  let y := MandelHouse.point a n
+  have ints (i : ℕ) : IsIntegral ℤ (MandelHouse.point a i) := by
+    induction i with
+    | zero => exact isIntegral_zero
+    | succ i ih => exact (ih.pow 2).add ic
+  have mem (i : ℕ) : MandelHouse.point a i∈L := by
+    induction i with
+    | zero => exact L.zero_mem
+    | succ i ih => exact L.add_mem (L.pow_mem ih 2) (mem_adjoin_simple_self ℚ a)
+  have ia := ic.tower_top (A:=ℚ)
+  letI : FiniteDimensional ℚ L := adjoin.finiteDimensional ia
+  let v : L := ⟨y,mem n⟩
+  have eq : minpoly ℚ y=minpoly ℚ v := (minpoly.algHom_eq L.val L.val.injective v)
+  refine ⟨ints n,?_⟩
+  rw [←(minpoly.monic (ints n)).natDegree_map (algebraMap ℤ ℚ),
+    ←minpoly.isIntegrallyClosed_eq_field_fractions' ℚ (ints n)]
+  change (minpoly ℚ y).natDegree≤_
+  rw [eq,←adjoin.finrank ia]
+  exact minpoly.natDegree_le _
+
+private theorem collision (D : ℕ) (a : K) (ic : IsIntegral ℤ a) (deg : (minpoly ℚ a).natDegree≤D)
+    (bound : ∀ n : ℕ,n≤horizon D → ∀ σ : K →ₐ[ℚ] ℂ, ‖σ (MandelHouse.point a n)‖≤2) :
+    ∃ i j : ℕ,i<j ∧ j≤horizon D ∧ MandelHouse.point a i=MandelHouse.point a j := by
+  classical
+  letI := (MandelDegree.finite_degree D 2).fintype
+  let f (i : Fin (horizon D+1)) : points D :=
+    ⟨MandelHouse.point a i,(orbit_degree a ic i).1,((orbit_degree a ic i).2.trans deg),
+      bound i (by omega)⟩
+  have small : Fintype.card (points D)<Fintype.card (Fin (horizon D+1)) := by
+    rw [Fintype.card_fin,←Nat.card_eq_fintype_card,Nat.card_coe_set_eq]
+    exact Nat.lt_succ_of_le (bounded_count D)
+  obtain ⟨i,j,ne,eq⟩ := Fintype.exists_ne_map_eq_of_card_lt f small
+  have eq' : MandelHouse.point a i=MandelHouse.point a j := congrArg Subtype.val eq
+  rcases lt_or_gt_of_ne ne with h|h
+  · exact ⟨i,j,h,Nat.le_of_lt_succ j.isLt,eq'⟩
+  · exact ⟨j,i,h,Nat.le_of_lt_succ i.isLt,eq'.symm⟩
+
+/-- The finite test for all algebraic degrees needs only the final iterate
+of each conjugate. A successful test gives a repetition by that same time. -/
+theorem terminal_test {c : ℂ} (ic : IsIntegral ℤ c) {D : ℕ} (deg : (minpoly ℚ c).natDegree≤D) :
+    (∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ‖(fun x : ℂ => x^2+z)^[horizon D] 0‖≤2) ↔
+    ∃ i j : ℕ, i<j ∧ j≤horizon D ∧
+      (fun x : ℂ => x^2+c)^[i] 0=(fun x : ℂ => x^2+c)^[j] 0 := by
+  constructor
+  · intro last
+    let a : K := ⟨c,mem_algebraicClosure_iff.mpr ((ic.tower_top (A:=ℚ)).isAlgebraic)⟩
+    let inc := (algebraicClosure ℚ ℂ).val
+    have ia : IsIntegral ℤ a := (isIntegral_algHom_iff (inc.restrictScalars ℤ) inc.injective).mp ic
+    have rat : minpoly ℚ c=minpoly ℚ a := minpoly.algHom_eq inc inc.injective a
+    have integ : minpoly ℤ c=minpoly ℤ a := minpoly.algHom_eq (inc.restrictScalars ℤ) inc.injective a
+    have bound (n : ℕ) (hn : n≤horizon D) (σ : K →ₐ[ℚ] ℂ) : ‖σ (MandelHouse.point a n)‖≤2 := by
+      have hz : aeval (σ a) (minpoly ℤ c)=0 := by
+        rw [integ,show σ a=(σ.restrictScalars ℤ) a from rfl,aeval_algHom_apply,minpoly.aeval,map_zero]
+      change ‖σ.toRingHom (MandelHouse.point a n)‖≤2
+      rw [MandelHouse.point_map σ.toRingHom,MandelHouse.point_iter]
+      rcases hk : horizon D with _|k
+      · have e : n=0 := by omega
+        simp [e]
+      · have endpt := last (σ a) hz
+        rw [hk] at endpt
+        have slice := (MandelEscape.mem_slice_iff (σ a) 0 0 k).mpr (by simpa [MandelEscape.crit] using endpt)
+        have h := slice (⟨n,by omega⟩ : Fin (k+2))
+        simpa [MandelEscape.crit] using h
+    obtain ⟨i,j,h,jb,eq⟩ := collision D a ia (rat ▸ deg) bound
+    refine ⟨i,j,h,jb,?_⟩
+    simpa only [MandelHouse.point_map,MandelHouse.point_iter,show inc.toRingHom a=c from rfl] using congrArg inc.toRingHom eq
+  · rintro ⟨i,j,lt,_,eq⟩ z hz
+    have src : aeval z (X^(0-(minpoly ℤ c).natDegree)*minpoly ℤ c)=0 := by simp [hz]
+    exact (MandelEscape.disk_criterion z).mp (MandelQuadratic.bounded_repeat
+      (MandelQuadratic.other_repeat ic ⟨i,j,lt,eq⟩ rfl src)) _
+
+/-- A bounded-degree integral parameter is postcritically finite exactly
+when every conjugate passes the terminal escape test. -/
+theorem finite_orbit_iff {c : ℂ} (ic : IsIntegral ℤ c) {D : ℕ} (deg : (minpoly ℚ c).natDegree≤D) :
+    (∃ i j : ℕ, i<j ∧ (fun x : ℂ => x^2+c)^[i] 0=(fun x : ℂ => x^2+c)^[j] 0) ↔
+    ∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ‖(fun x : ℂ => x^2+z)^[horizon D] 0‖≤2 := by
+  constructor
+  · intro rep z hz
+    have src : aeval z (X^(0-(minpoly ℤ c).natDegree)*minpoly ℤ c)=0 := by simp [hz]
+    exact (MandelEscape.disk_criterion z).mp
+      (MandelQuadratic.bounded_repeat (MandelQuadratic.other_repeat ic rep rfl src)) _
+  · intro ht
+    obtain ⟨i,j,h,_,e⟩ := (terminal_test ic deg).mp ht
+    exact ⟨i,j,h,e⟩
+/-- One equality of explicit iterates detects every postcritically finite
+parameter of bounded degree, without requiring its integrality as input. -/
+theorem single_equation {c : ℂ} {D : ℕ} (deg : (minpoly ℚ c).natDegree≤D) :
+    (∃ i j : ℕ, i<j ∧ (fun x : ℂ => x^2+c)^[i] 0=(fun x : ℂ => x^2+c)^[j] 0) ↔
+    (fun x : ℂ => x^2+c)^[(horizon D).factorial+horizon D] 0 =
+      (fun x : ℂ => x^2+c)^[horizon D] 0 := by
+  let B := horizon D
+  let f := fun x : ℂ=>x^2+c
+  constructor
+  · intro rep
+    have ic := MandelQuadratic.integral_repeat rep
+    obtain ⟨i,j,lt,le,eq⟩ := (terminal_test ic deg).mp ((finite_orbit_iff ic deg).mp rep)
+    have per : IsPeriodicPt f (j-i) (f^[i] 0) := by
+      change f^[j-i] (f^[i] 0)=f^[i] 0
+      rw [←iterate_add_apply,Nat.sub_add_cancel lt.le]
+      exact eq.symm
+    have long := (per.trans_dvd (Nat.dvd_factorial (by omega) (show j-i≤B by dsimp [B];omega))).apply_iterate (B-i)
+    change f^[(B.factorial)+B] 0=f^[B] 0
+    rw [iterate_add_apply]
+    have hi : i≤B := lt.le.trans le
+    rwa [←iterate_add_apply,Nat.sub_add_cancel hi] at long
+  · intro eq
+    exact ⟨B,B.factorial+B,by have := Nat.factorial_pos B;omega,eq.symm⟩
+/-- For each degree bound, a single monic integer polynomial cuts out the
+postcritically finite locus among all parameters of that degree or less. -/
+theorem polynomial_test (D : ℕ) : ∃ P : ℤ[X],
+    P.IsMonicOfDegree (2^((horizon D).factorial+horizon D-1)) ∧
+    ∀ c : ℂ, (minpoly ℚ c).natDegree≤D →
+      ((∃ i j : ℕ, i<j ∧ (fun x : ℂ => x^2+c)^[i] 0=(fun x : ℂ => x^2+c)^[j] 0) ↔ aeval c P=0) := by
+  let B := horizon D
+  let m := B.factorial+B-1
+  have pos := Nat.factorial_pos B
+  have e : m+1=B.factorial+B := by dsimp [m];omega
+  refine ⟨MandelQuadratic.critPoly (m+1)-MandelQuadratic.critPoly B,
+    (MandelQuadratic.poly_degree m).sub ?_,?_⟩
+  · rcases h : B with _|k
+    · simp [MandelQuadratic.critPoly]
+    · rw [(MandelQuadratic.poly_degree k).natDegree_eq]
+      exact Nat.pow_lt_pow_right (by decide) (by omega)
+  · intro c deg
+    rw [map_sub,MandelQuadratic.poly_eval,MandelQuadratic.poly_eval,sub_eq_zero,e]
+    exact single_equation deg
+end MandelUniform
+
 namespace OMA.R_mo_124216_R1
 open OMA.S_mo_124216
 private def orbit (c : ℝ) : ℕ → ℝ
@@ -2384,6 +2555,17 @@ private def finiteOrbit (z : ℂ) := ∃ i j : ℕ, i<j ∧
 private def leastOrigin (a u : ℂ) := ∀ v : ℝ, finiteOrbit (a+(v:ℂ)*u) →
   finiteOrbit a ∧ (minpoly ℚ a).natDegree ≤ (minpoly ℚ (a+(v:ℂ)*u)).natDegree
 
+private theorem finite_origin_test {a u : ℂ} (best : leastOrigin a u) :
+    ∀ v : ℝ, (let z := a+(v:ℂ)*u
+              let b := MandelUniform.horizon (minpoly ℚ z).natDegree
+              (fun x : ℂ=>x^2+z)^[b.factorial+b] 0=(fun x : ℂ=>x^2+z)^[b] 0) →
+      (let b := MandelUniform.horizon (minpoly ℚ a).natDegree
+       (fun x : ℂ=>x^2+a)^[b.factorial+b] 0=(fun x : ℂ=>x^2+a)^[b] 0) ∧
+      (minpoly ℚ a).natDegree≤(minpoly ℚ (a+(v:ℂ)*u)).natDegree := by
+  intro v hv
+  obtain ⟨rep,deg⟩ := best v ((MandelUniform.single_equation le_rfl).mpr hv)
+  exact ⟨(MandelUniform.single_equation le_rfl).mp rep,deg⟩
+
 private theorem shift_endpoint {a u : ℂ} (nu : u≠0) (v : ℝ)
     (hb : a+(v:ℂ)*u ∈ mandelbrot) :
     endpoint a u = endpoint (a+(v:ℂ)*u) u + v := by
@@ -2439,8 +2621,10 @@ private theorem least_origin_suffices {a u : ℂ} (ha : IsAlgebraic ℚ a) (hu :
 def H1 : Prop := ∀ a : ℂ, IsAlgebraic ℚ a → a ∈ mandelbrot → 0 < a.im →
   ∀ u : ℂ, u = 1 ∨ u = -1 →
     let param (t : ℝ) := a+(t:ℂ)*u
-  let finiteOrbit (z : ℂ) := ∃ i j : ℕ, i<j ∧
-    (fun x : ℂ => x^2+z)^[i] 0 = (fun x : ℂ => x^2+z)^[j] 0
+  let finiteOrbit (z : ℂ) :=
+    let B := (minpoly ℚ z).natDegree * ∏ j : Fin ((minpoly ℚ z).natDegree+1),
+      (2*((minpoly ℚ z).natDegree.choose j * 2^(minpoly ℚ z).natDegree)+1)
+    (fun x : ℂ => x^2+z)^[B.factorial+B] 0 = (fun x : ℂ => x^2+z)^[B] 0
   (∀ v : ℝ, finiteOrbit (param v) →
     finiteOrbit a ∧ (minpoly ℚ a).natDegree ≤ (minpoly ℚ (param v)).natDegree) →
   let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+param t)^[n+1] 0‖=2}
@@ -2463,8 +2647,10 @@ def H1 : Prop := ∀ a : ℂ, IsAlgebraic ℚ a → a ∈ mandelbrot → 0 < a.i
 /-- Nonhorizontal lines, oriented upwards with vertical component one. -/
 def H2 : Prop := ∀ a u : ℂ, IsAlgebraic ℚ a → IsAlgebraic ℚ u → a ∈ mandelbrot →
   u.im = 1 → let param (t : ℝ) := a+(t:ℂ)*u
-  let finiteOrbit (z : ℂ) := ∃ i j : ℕ, i<j ∧
-    (fun x : ℂ => x^2+z)^[i] 0 = (fun x : ℂ => x^2+z)^[j] 0
+  let finiteOrbit (z : ℂ) :=
+    let B := (minpoly ℚ z).natDegree * ∏ j : Fin ((minpoly ℚ z).natDegree+1),
+      (2*((minpoly ℚ z).natDegree.choose j * 2^(minpoly ℚ z).natDegree)+1)
+    (fun x : ℂ => x^2+z)^[B.factorial+B] 0 = (fun x : ℂ => x^2+z)^[B] 0
   (∀ v : ℝ, finiteOrbit (param v) →
     finiteOrbit a ∧ (minpoly ℚ a).natDegree ≤ (minpoly ℚ (param v)).natDegree) →
   let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+param t)^[n+1] 0‖=2}
@@ -2497,7 +2683,7 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_124216.main := by
     apply least_origin_suffices hz hw nz hm
     intro v hb inside best
     have im : 0<(z+(v:ℂ)*w).im := by rcases dw with h|h <;> simpa [h] using hi
-    exact reduce_ray hb hw nz inside (hor _ hb inside im w dw best)
+    exact reduce_ray hb hw nz inside (hor _ hb inside im w dw (finite_origin_test best))
   have upwards (z w : ℂ) (hz : IsAlgebraic ℚ z) (hw : IsAlgebraic ℚ w)
       (hm : z ∈ mandelbrot) (hi : 0 < w.im) : IsAlgebraic ℚ (endpoint z w) := by
     have hwi := (alg_coords hw).2
@@ -2506,7 +2692,7 @@ theorem main : H1 → H2 → type_of% @OMA.S_mo_124216.main := by
     have alg := alg_div hw (alg_cast.mpr hwi)
     apply least_origin_suffices hz alg un hm
     intro v hb inside best
-    exact reduce_ray hb alg un inside (oblique _ _ hb alg inside (by simp [hi.ne']) best)
+    exact reduce_ray hb alg un inside (oblique _ _ hb alg inside (by simp [hi.ne']) (finite_origin_test best))
   have horizontal (z : ℂ) (v : ℝ) (hz : IsAlgebraic ℚ z) (hv : IsAlgebraic ℚ v)
       (hm : z ∈ mandelbrot) (hi : 0 < z.im) (hne : v ≠ 0) :
       IsAlgebraic ℚ (endpoint z (v : ℂ)) := by
