@@ -1091,13 +1091,15 @@ test("door storage: the database's size (D1 meta.size_after) is a hard cap: near
   assert.equal(LIMITS.dbMaxBytes, 7_000_000_000);
 });
 
-for (const live of [false, true]) {
-  test(`door storage: many tiny files cost rows, not bytes: what is reserved covers the database's growth (${live ? "live" : "shadow"})`, { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+for (const [live, long] of [[false, false], [true, false], [false, true], [true, true]]) {
+  test(`door storage: many tiny files cost rows, not bytes: what is reserved covers the database's growth (${live ? "live" : "shadow"}${long ? ", 200-character paths" : ""})`, { skip: !sqlite && "node:sqlite unavailable" }, async () => {
     const db = new sqlite.DatabaseSync(":memory:"), s = new D1SubmitStore(d1(db));
     await acceptSubmission(s, lookup, await body("bob", { "proofs/warm.lean": "warm" }, OTHER.key), new Date(), { live });   // (the schema's pages)
     const before = dbSize(db), reservedBefore = count(db, "SELECT SUM(bytes) AS n FROM sub_reserve");
-    for (let k = 0; k < 25; k++) {
-      const files = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`proofs/tiny_${k}_${i}.lean`, `t${k}.${i}`]));
+    // (long paths: the longest the door takes, each stored several times over: the reservation counts their bytes)
+    const name = (k, i) => long ? `${"p".repeat(200 - `_${k}_${i}`.length)}_${k}_${i}` : `tiny_${k}_${i}`;
+    for (let k = 0; k < (long ? 20 : 25); k++) {
+      const files = Object.fromEntries(Array.from({ length: long ? 100 : 200 }, (_, i) => [`proofs/${name(k, i)}.lean`, `t${k}.${i}`]));
       const r = await acceptSubmission(s, lookup, await body(k % 2 ? "bob" : "alice", files, keyOf(k % 2 ? "bob" : "alice")), new Date(), { live });
       assert.equal(r.ok, true, JSON.stringify(r).slice(0, 300));
     }
@@ -1106,6 +1108,25 @@ for (const live of [false, true]) {
     hoursAddUp(db);
   });
 }
+
+test("door storage: a path's name is at most 200 characters (its bytes are stored several times; the reservation counts them)", async () => {
+  const ok = `proofs/${"a".repeat(200)}.lean`, long = `proofs/${"a".repeat(201)}.lean`, huge = `proofs/${"a".repeat(60_000)}.lean`;
+  assert.equal(parseManifest(await manifest("alice", { [ok]: "x" })).files[0].path, ok);
+  for (const p of [long, huge]) { const m = await manifest("alice", { [p]: "x" }); assert.throws(() => parseManifest(m), /bad_path|manifest_too_large/); }
+  const r = await acceptSubmission(new MemStore(), lookup, await body("alice", { [huge]: "x" }));
+  assert.equal(r.ok, false);
+  // two submissions alike but for their paths' lengths: reserved bytes differ by pathCopiesPerFile x the difference
+  const seen = [];
+  for (const p of ["proofs/s.lean", `proofs/${"s".repeat(190)}.lean`]) {
+    const st = new MemStore(), base = st.reserve.bind(st);
+    st.reserve = (h, hold, bytes, ...rest) => { seen.push(bytes); return base(h, hold, bytes, ...rest); };
+    const b = await body("alice", { [p]: "same content" }), m = b.manifest;
+    assert.equal((await acceptSubmission(st, lookup, b)).ok, true);
+    seen.push(-enc.encode(m).length - enc.encode(b.signature).length);
+  }
+  const net = [seen[0] + seen[1], seen[2] + seen[3]];   // (manifest and signature taken out: they differ with the path too)
+  assert.equal(net[1] - net[0], LIMITS.pathCopiesPerFile * 189);
+});
 
 test("door storage: reservations still held (requests in flight) count in the handle's hour; an hour old, no longer", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
   const db = new sqlite.DatabaseSync(":memory:"), s = new D1SubmitStore(d1(db));

@@ -30,7 +30,9 @@ enough (60 submissions of 8 MB an hour is 11.5 GB a day from one account), so th
 A submission counts its files (all of them, as sent), `LIMITS.rowBytesPerFile` (1,500 bytes) per file for the rows it
 adds besides the contents (its receipt, indexes, and for a live receipt its queue and claim rows: many tiny files cost
 rows, not bytes; tests/submit.test.mjs checks that what is reserved covers the growth of a SQLite database, about
-0.9 KB a file in shadow mode and 1.3 KB live), its manifest and its signature. The count is RESERVED before
+0.9 KB a file in shadow mode and 1.3 KB live), its paths' bytes `LIMITS.pathCopiesPerFile` (3) times more (a path is
+stored in the receipt's row, the receipts' path index and the claim's row; a path's name is at most 200 characters, so a
+long path is not counted as a short one: the test also covers 200-character paths), its manifest and its signature. The count is RESERVED before
 anything of the submission is written (table `sub_reserve`): one conditional `INSERT ... SELECT ... WHERE` that reads
 the handle's submissions this hour (committed ones, plus reservations still held by requests in flight), its bytes today
 and the site's bytes today (from hourly totals, `sub_reserve_hours`: at most 25 rows read, not every reservation of

@@ -1,7 +1,7 @@
 import { guarded, json } from "@/lib/desk";
 import { verifyWorkflowToken } from "@/lib/ghoidc";
 import { getPrList } from "@/lib/submissions";
-import { PATH_RE, HANDLE_RE, QUEUE_BODY_MAX, earliestView, parseCredits, parseResults, readLimited, restoreGate } from "@/lib/submitcore";
+import { PATH_SHAPE_RE, HANDLE_RE, QUEUE_BODY_MAX, earliestView, parseCredits, parseResults, readLimited, restoreGate } from "@/lib/submitcore";
 import { submitLive, submitRestoreGuard, submitStore } from "@/lib/submitenv";
 
 /** A receipt is claimed only once the merger's list of open pull requests is this much newer than it: the batch job then
@@ -22,7 +22,7 @@ async function get(req: Request) {
   const sp = new URL(req.url).searchParams;
   if (sp.get("view") === "earliest") {
     const paths = (sp.get("paths") ?? "").split(",").filter(Boolean), by = sp.get("by") ?? "";
-    if (!paths.length || paths.length > 200 || !paths.every((p) => PATH_RE.test(p)) || !HANDLE_RE.test(by)) return json({ error: "bad_request" }, 400);
+    if (!paths.length || paths.length > 200 || !paths.every((p) => PATH_SHAPE_RE.test(p)) || !HANDLE_RE.test(by)) return json({ error: "bad_request" }, 400);
     return json(await earliestView(store, store ? await submitLive() : false, paths, by));
   }
   if (!store) return json({ enabled: false, live: false });

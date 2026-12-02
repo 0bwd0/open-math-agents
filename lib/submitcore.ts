@@ -35,6 +35,9 @@ export const LIMITS = {
   // what each file adds to the database besides its contents (its receipt, the submission's row, indexes, the queue and
   // claim rows of a live receipt), counted with its bytes: many tiny files cost rows, not bytes (tests measure it)
   rowBytesPerFile: 1_500,
+  // and its path's bytes this many times more (the receipt's row, the receipts' path index, the claim's row and key),
+  // so a long path is not counted as a short one (the manifest's copy of it is counted with the manifest)
+  pathCopiesPerFile: 3,
   // the database's size past which nothing more is received (507 site_full), whatever the daily budgets: a hard cap
   // under D1's 10 GB, read from D1 itself (meta.size_after) at each reservation. The Worker variable SUBMIT_DB_MAX_BYTES
   // sets it (declared in cloudflare.config.ts)
@@ -42,7 +45,12 @@ export const LIMITS = {
 } as const;
 /** A reservation whose request never finished (the isolate stopped) may be taken over by the same manifest after this. */
 export const RESERVE_STALE_MS = 5 * 60_000;
-export const PATH_RE = /^(proofs|reductions|statements)\/[A-Za-z0-9_.'-]+\.lean$/;
+/** A submitted file's path: a name of 1 to 200 characters (as tools/pending_index.py and app/api/pending): its bytes
+ * are stored several times (the reservation counts them), and the batch job could not write a name over 255 bytes. */
+export const PATH_RE = /^(proofs|reductions|statements)\/[A-Za-z0-9_.'-]{1,200}\.lean$/;
+/** The shape of a path a read may name (any length: a path the door refuses has no receipt, and the merger asks about
+ * pull requests' paths, which are not limited this way). */
+export const PATH_SHAPE_RE = /^(proofs|reductions|statements)\/[A-Za-z0-9_.'-]+\.lean$/;
 export const HANDLE_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const TEXT_RE = /^[\x20-\x7e]{0,100}$/; // agent and model: printable ASCII, no newlines
 const ZERO = "0".repeat(64);
@@ -489,8 +497,10 @@ export async function acceptSubmission(
   // them one by one, before anything is stored (the files are written only with the receipts, in commit's transaction)
   const hold: Hold = { key: id, token: hex(crypto.getRandomValues(new Uint8Array(16))) };
   const siteBytesPerDay = opts.siteBytesPerDay ?? LIMITS.siteBytesPerDay;
-  // (its files, their rows, its manifest and signature)
-  const bytes = total + m.files.length * LIMITS.rowBytesPerFile + enc.encode(body.manifest).length + enc.encode(body.signature).length;
+  // (its files, their rows and the copies of their paths, its manifest and signature)
+  const pathBytes = m.files.reduce((a, f) => a + enc.encode(f.path).length, 0);
+  const bytes = total + m.files.length * LIMITS.rowBytesPerFile + LIMITS.pathCopiesPerFile * pathBytes +
+    enc.encode(body.manifest).length + enc.encode(body.signature).length;
   const reserved = await store.reserve(m.handle, hold, bytes, now, {
     sinceHour: new Date(now.getTime() - 3600_000).toISOString(), sinceDay: new Date(now.getTime() - 86_400_000).toISOString(),
     perHour: LIMITS.submissionsPerHour, bytesPerDay: LIMITS.bytesPerDay, siteBytesPerDay,
