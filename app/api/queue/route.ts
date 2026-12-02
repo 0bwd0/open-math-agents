@@ -1,8 +1,8 @@
 import { guarded, json } from "@/lib/desk";
 import { verifyWorkflowToken } from "@/lib/ghoidc";
 import { getPrList } from "@/lib/submissions";
-import { PATH_RE, HANDLE_RE, QUEUE_BODY_MAX, earliestView, parseCredits, parseResults, readLimited } from "@/lib/submitcore";
-import { submitLive, submitStore } from "@/lib/submitenv";
+import { PATH_RE, HANDLE_RE, QUEUE_BODY_MAX, earliestView, parseCredits, parseResults, readLimited, restoreGate } from "@/lib/submitcore";
+import { submitLive, submitRestoreGuard, submitStore } from "@/lib/submitenv";
 
 /** A receipt is claimed only once the merger's list of open pull requests is this much newer than it: the batch job then
  * sees every pull request opened before the receipt (the filing order between the two; the listing takes minutes). */
@@ -32,7 +32,8 @@ async function get(req: Request) {
 /**
  * The batch job's side of the queue (tools/site_batch.sh), only from .github/workflows/batch-pr.yml on main, proved by
  * its GitHub OIDC token: {oidc, action, ...}
- *   claim  {n, claim}: up to n files (oldest receipt first, whole submissions), this claim's for an hour
+ *   claim  {n, claim}: up to n files (oldest receipt first, whole submissions), this claim's for an hour; none while
+ *          the receipt log is closed or behind its checkpoint (lib/submitcore.ts restoreGate)
  *   renew  {claim}: the claim's lease extended; the receipts it still holds (only those may be landed)
  *   report {claim, results: [{seq, outcome: landed|rejected|fault|defer, sha?, reason?, retryAt?}]}
  *   credit {results: [{seq, credit: ok|held|withheld|owed, due?}]}
@@ -55,6 +56,9 @@ async function post(req: Request) {
   switch (b.action) {
     case "claim": {
       if (!(await submitLive())) return json({ live: false, files: [] });
+      // while the receipt log is closed or behind its checkpoint (a restore: docs/site-submissions.md), nothing is claimed
+      const gate = await restoreGate(store, await submitRestoreGuard());
+      if (gate) return json({ live: true, files: [], note: `nothing is claimed while receipts are refused (${gate.error})` });
       if (typeof b.claim !== "string" || !/^[A-Za-z0-9_-]{8,64}$/.test(b.claim)) return json({ error: "bad_request", hint: "claim: 8-64 [A-Za-z0-9_-]" }, 400);
       const list = await getPrList().catch(() => null);
       const at = list ? Date.parse(list.at) : NaN;

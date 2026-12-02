@@ -52,6 +52,7 @@ setup() {   # main: statements/old.lean and statements/s2.lean, long on main; th
   main0=$(git --git-dir="$fx/origin.git" rev-parse main)
 }
 ago() { date -u -d "@$(( $(date +%s) - $1 ))" +%Y-%m-%dT%H:%M:%S.000Z; }
+eh() { printf 'receipt %s %s %s %s' "$@" | sha256sum | cut -d' ' -f1; }   # <seq> <handle> <path> <content>: a receipt's entry hash
 claim() {   # "<seq>[/<submission>] <path> <handle> <content>" lines on stdin -> claim.json (received an hour ago; each
   local seq p h c out="" b s sub lines=()   # receipt its own submission "s<seq>" unless one is named; its group: every
   mapfile -t lines   # receipt of that submission named in any claim since setup)
@@ -61,8 +62,8 @@ claim() {   # "<seq>[/<submission>] <path> <handle> <content>" lines on stdin ->
     sub=s${seq%%/*}; [[ $seq == */* ]] && sub=${seq#*/}; seq=${seq%%/*}
     b=$(printf '%s' "$c" | git hash-object --stdin); s=$(printf '%s' "$c" | sha256sum | cut -d' ' -f1)
     out+=$(jq -nc --argjson q "$seq" --arg p "$p" --arg h "$h" --arg c "$c" --arg b "$b" --arg s "$s" --arg at "${AT:-$(ago 3600)}" \
-      --arg sub "$sub" --argjson g "$(awk -v s="$sub" '$1 == s { print $2 }' "$fx/groups" | sort -nu | jq -sc '.')" \
-      '{seq: $q, path: $p, gitBlob: $b, sha256: $s, content: $c, handle: $h, receivedAt: $at, submission: $sub, group: $g, agent: "test-agent", model: "test-model"}')
+      --arg sub "$sub" --argjson g "$(awk -v s="$sub" '$1 == s { print $2 }' "$fx/groups" | sort -nu | jq -sc '.')" --arg e "$(eh "$seq" "$h" "$p" "$c")" \
+      '{seq: $q, path: $p, gitBlob: $b, sha256: $s, content: $c, handle: $h, receivedAt: $at, submission: $sub, group: $g, agent: "test-agent", model: "test-model", entryHash: $e}')
     out+=$'\n'
   done
   jq -sc '.' <<< "$out" > "$MOCK_SITE/claim.json"
@@ -95,7 +96,8 @@ msg=$(git --git-dir="$fx/origin.git" log -1 --format=%B "$tip")
 grep -qE '^\[site\] 3 files \(claim c[0-9]+\)$' <<< "$msg" || fail "subject: $(head -1 <<< "$msg")"
 [[ $(git --git-dir="$fx/origin.git" log -1 --format='%an <%ae> %cn <%ce>' "$tip") == "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>" ]] ||
   fail "landing identity: $(git --git-dir="$fx/origin.git" log -1 --format='%an <%ae> %cn <%ce>' "$tip")"
-grep -qx 'Receipt: 1 statements/n1.lean alice' <<< "$msg" && grep -qx 'Receipt: 3 proofs/s2.lean bob' <<< "$msg" &&
+grep -qx "Receipt: 1 statements/n1.lean alice $(eh 1 alice statements/n1.lean n1-statement)" <<< "$msg" &&
+  grep -qx "Receipt: 3 proofs/s2.lean bob $(eh 3 bob proofs/s2.lean proof-of-s2)" <<< "$msg" &&
   grep -qx 'Submitted-by: alice (agent: test-agent; model: test-model)' <<< "$msg" || fail "trailers: $msg"
 [[ $(git --git-dir="$fx/origin.git" diff --name-only "$main0" "$tip" | sort | tr '\n' ' ') == "proofs/n1.lean proofs/s2.lean statements/n1.lean " ]] || fail "landed files"
 [[ $(reported 1) == "landed $tip" && $(reported 3) == "landed $tip" ]] || fail "landed reports: $(cat "$MOCK_SITE/reports.log")"
@@ -224,6 +226,56 @@ EOF
 run || fail "forged receipt lines: $(tail -5 "$fx/err")"
 [[ $(reported 9) == "rejected already on main" && $(reported 10) == "rejected already on main" ]] || fail "a forged Receipt line was believed: $(reported 9) / $(reported 10)"
 ! jq -e 'select(.receipt == 9 or .receipt == 10)' "$MOCK_SITE/verdicts.log" > /dev/null 2>&1 || fail "a forged Receipt line was credited"
+
+# 5f. A receipt number that already landed on main for another file (the site's database restored): the run stops,
+# nothing lands, nothing is reported.
+setup
+d=$(mktemp -d); git clone -q "file://$fx/origin.git" "$d/c"; printf '%s' "first" > "$d/c/statements/rs1.lean"; git -C "$d/c" add -A
+bot -C "$d/c" commit -qm "$(printf '[site] 1 files (claim c4)\n\nReceipt: 12 statements/rs1.lean alice')" && git -C "$d/c" push -q origin main; rm -rf "$d"
+before=$(git --git-dir="$fx/origin.git" rev-parse main)
+claim <<'EOF'
+12 statements/rs2.lean bob second
+13 statements/rs3.lean bob third
+EOF
+rc=0; run || rc=$?
+[[ $rc == 5 && $(git --git-dir="$fx/origin.git" rev-parse main) == "$before" && ! -s $MOCK_SITE/reports.log ]] || fail "a reused receipt number: rc $rc, $(cat "$MOCK_SITE/reports.log" 2>/dev/null)"
+grep -q "receipt numbers are reused" "$fx/err" || fail "a reused receipt number: $(tail -2 "$fx/err")"
+# the same number for the same path but other bytes: reused too
+setup
+d=$(mktemp -d); git clone -q "file://$fx/origin.git" "$d/c"; printf '%s' "first" > "$d/c/statements/rs1.lean"; git -C "$d/c" add -A
+bot -C "$d/c" commit -qm "$(printf '[site] 1 files (claim c5)\n\nReceipt: 12 statements/rs1.lean alice')" && git -C "$d/c" push -q origin main; rm -rf "$d"
+echo "12 statements/rs1.lean bob other-bytes" | claim
+rc=0; run || rc=$?
+[[ $rc == 5 ]] || fail "a reused receipt number (same path, other bytes): rc $rc"
+
+# 5g. After a restore, the same number for the SAME public file to another author (Bob sent Alice's landed file again
+# and got her old number): not Alice's landing recognised as Bob's (no report, no credit to Bob); the run stops. By the
+# entry hash on the landing's Receipt: line, and by the author on a line from before the hashes.
+for line in "Receipt: 12 statements/rs1.lean alice $(eh 12 alice statements/rs1.lean first)" "Receipt: 12 statements/rs1.lean alice"; do
+  setup
+  d=$(mktemp -d); git clone -q "file://$fx/origin.git" "$d/c"; printf '%s' "first" > "$d/c/statements/rs1.lean"; git -C "$d/c" add -A
+  bot -C "$d/c" commit -qm "$(printf '[site] 1 files (claim c6)\n\n%s' "$line")" && git -C "$d/c" push -q origin main; rm -rf "$d"
+  before=$(git --git-dir="$fx/origin.git" rev-parse main)
+  echo "12 statements/rs1.lean bob first" | claim
+  rc=0; run || rc=$?
+  [[ $rc == 5 && $(git --git-dir="$fx/origin.git" rev-parse main) == "$before" && ! -s $MOCK_SITE/reports.log && ! -s $MOCK_SITE/verdicts.log ]] ||
+    fail "another author under a reused number for the same file ($line): rc $rc, $(cat "$MOCK_SITE/reports.log" "$MOCK_SITE/verdicts.log" 2>/dev/null)"
+done
+# the same author and file under a reused number, but another receipt (another entry hash): reused too
+setup
+d=$(mktemp -d); git clone -q "file://$fx/origin.git" "$d/c"; printf '%s' "first" > "$d/c/statements/rs1.lean"; git -C "$d/c" add -A
+bot -C "$d/c" commit -qm "$(printf '[site] 1 files (claim c7)\n\nReceipt: 12 statements/rs1.lean alice %s' "$(eh 99 alice statements/rs1.lean first)")" && git -C "$d/c" push -q origin main; rm -rf "$d"
+echo "12 statements/rs1.lean alice first" | claim
+rc=0; run || rc=$?
+[[ $rc == 5 && ! -s $MOCK_SITE/reports.log ]] || fail "another receipt (entry hash) under the same number: rc $rc"
+# its own landing (the same entry hash), its report lost: recognised and credited as before
+setup
+d=$(mktemp -d); git clone -q "file://$fx/origin.git" "$d/c"; printf '%s' "first" > "$d/c/statements/rs1.lean"; git -C "$d/c" add -A
+bot -C "$d/c" commit -qm "$(printf '[site] 1 files (claim c8)\n\nReceipt: 12 statements/rs1.lean alice %s' "$(eh 12 alice statements/rs1.lean first)")" && git -C "$d/c" push -q origin main
+own=$(git -C "$d/c" rev-parse HEAD); rm -rf "$d"
+echo "12 statements/rs1.lean alice first" | claim
+run || fail "own landing by entry hash: $(tail -3 "$fx/err")"
+[[ $(reported 12) == "landed $own" ]] && jq -e 'select(.receipt == 12)' "$MOCK_SITE/verdicts.log" > /dev/null 2>&1 || fail "own landing by entry hash: $(reported 12)"
 
 # 5c. A statement deferred by the filing order holds its proof in the same claim back with it.
 setup

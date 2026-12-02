@@ -142,7 +142,7 @@ export const toReceipt = (r: ReceiptRow): Receipt => ({
 type QueueRow = ReceiptRow & { agent: string; model: string; content: string; state?: string; landed_sha?: string | null; refused?: number | null };
 const toQueueFile = (r: QueueRow): QueueFile => ({
   seq: Number(r.seq), path: r.path, gitBlob: r.git_blob, sha256: r.sha256, content: r.content, handle: r.handle,
-  receivedAt: r.received_at, submission: r.submission, agent: r.agent, model: r.model,
+  receivedAt: r.received_at, submission: r.submission, agent: r.agent, model: r.model, entryHash: r.entry_hash,
   ...(Number(r.refused ?? 0) > 0 ? { refused: Number(r.refused) } : {}),
 });
 // (refused: the keeps of the file's push in the current run of them, counted or by time, sub_keeps; the batch job pushes
@@ -181,6 +181,11 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     await this.init();
     const r = await this.db.prepare("SELECT seq, entry_hash FROM sub_receipts ORDER BY seq DESC LIMIT 1").first<{ seq: number; entry_hash: string }>();
     return r ? { seq: Number(r.seq), hash: r.entry_hash } : { seq: 0, hash: ZERO };
+  }
+  async receiptHash(seq: number) {
+    await this.init();
+    const r = await this.db.prepare("SELECT entry_hash FROM sub_receipts WHERE seq = ?").bind(seq).first<{ entry_hash: string }>();
+    return r ? r.entry_hash : null;
   }
   async firstReceipts(files: { sha256: string; path: string }[], by: { handle: string; live: boolean }) {
     await this.init();

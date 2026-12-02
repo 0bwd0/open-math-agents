@@ -10,7 +10,7 @@ import { join } from "node:path";
 import {
   CONSENT_V1, MANIFEST_HEADER, NAMESPACE, LIMITS, acceptSubmission, gitBlobId, parseKeys, parseManifest, parseSshSig,
   receiptLine, sha256hex, verifyChain, verifySshSig, parseResults, parseCredits, receiptAsPr, receiptUrl, githubKeyLookup, earliestView,
-  readLimited, QUEUE_BODY_MAX,
+  readLimited, QUEUE_BODY_MAX, parseRestoreGuard, restoreGate, checkpointState, restoreGuardReader, GUARD_KEYS, GUARD_TTL_MS, GUARD_STALE_MS,
 } from "../lib/submitcore.ts";
 import { D1SubmitStore, KEEP_HOURS, KEEP_LONE_HOURS, KEEP_MAX, KEEP_MAX_HOURS, MAX_ATTEMPTS } from "../lib/submitstore.ts";
 
@@ -49,6 +49,7 @@ async function body(handle, files, key = ED.key, opts = {}) {
 class MemStore {
   receipts = []; blobs = new Map(); subs = []; nonces = new Set(); conflicts = 0; taken = new Map();
   async head() { const r = this.receipts.at(-1); return r ? { seq: r.seq, hash: r.entryHash } : { seq: 0, hash: "0".repeat(64) }; }
+  async receiptHash(seq) { return this.receipts.find((r) => r.seq === seq)?.entryHash ?? null; }
   async firstReceipts(files, by) {   // as lib/submitstore.ts: live claims; in shadow mode, the sender's own receipts too
     const m = new Map();
     for (const f of files) {
@@ -155,6 +156,173 @@ test("the door: the chain moved meanwhile, so the receipts are sealed again; Git
   assert.equal(await verifyChain(s.receipts), true);
   const down = await acceptSubmission(s, async () => null, await body("alice", { "proofs/y.lean": "y" }));
   assert.deepEqual([down.status, down.error], [503, "keys_unavailable"]);
+});
+
+test("the door: the restore guard (closed, or a checkpoint the log does not hold): nothing read, stored or counted", async () => {
+  const s = new MemStore();
+  const r1 = await acceptSubmission(s, lookup, await body("alice", { "proofs/f1.lean": "f1" }));
+  assert.equal(r1.ok, true);
+  const cp = { seq: 1, hash: r1.receipts[0].entryHash };
+  let looked = 0;
+  const spyLookup = async (h) => { looked++; return lookup(h); };
+  // a signed submission whose files are watched: under the guard none is read, no key is looked up, no blob stored,
+  // no nonce or submission recorded (the same manifest is received once the door reopens)
+  const sent = await body("alice", { "proofs/f2.lean": "f2" });
+  let read = false;
+  const watched = () => ({ ...sent, files: { get "proofs/f2.lean"() { read = true; return "f2"; } } });
+  const refused = async (guard, live) => {
+    const out = await acceptSubmission(s, spyLookup, watched(), new Date(), { live, guard });
+    assert.equal(out.status, 503, JSON.stringify(out));
+    assert.deepEqual([read, looked, s.blobs.size, s.nonces.size, s.subs.length, s.receipts.length], [false, 0, 1, 1, 1, 1], out.error);
+    return out.error;
+  };
+  for (const live of [false, true]) {   // shadow receipts too
+    assert.equal(await refused({ closed: true, checkpoint: null }, live), "receipts_closed");
+    assert.equal(await refused({ closed: true, checkpoint: cp }, live), "receipts_closed");
+    assert.equal(await refused({ closed: false, checkpoint: { seq: 5, hash: cp.hash } }, live), "receipt_log_behind");
+    assert.equal(await refused({ closed: false, checkpoint: { seq: 1, hash: "f".repeat(64) } }, live), "receipt_log_diverged");
+  }
+  // the log holds the checkpoint (number and hash): receipts again, numbered past it, on its chain
+  const ok = await acceptSubmission(s, lookup, sent, new Date(), { guard: { closed: false, checkpoint: cp } });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(s.receipts[1].seq, 2);
+  assert.equal(s.receipts[1].prevHash, cp.hash);
+  assert.equal(await verifyChain(s.receipts), true);
+});
+
+// a DESK_KV stand-in: get(key, "text"); `fail` makes every read throw
+function guardKV(values = {}) {
+  const kv = { values: { ...values }, reads: 0, fail: false,
+    async get(k, t) { assert.equal(t, "text"); kv.reads++; if (kv.fail) throw new Error("kv down"); return kv.values[k] ?? null; } };
+  return kv;
+}
+
+test("the door: the restore guard read from KV (closed, behind, diverged, malformed): refused before any key, file or blob", async () => {
+  const s = new MemStore();
+  const r1 = await acceptSubmission(s, lookup, await body("alice", { "proofs/k1.lean": "k1" }));
+  assert.equal(r1.ok, true);
+  const hash = r1.receipts[0].entryHash;
+  let looked = 0;
+  const spyLookup = async (h) => { looked++; return lookup(h); };
+  const sent = await body("alice", { "proofs/k2.lean": "k2" });
+  let read = false;
+  const watched = () => ({ ...sent, files: { get "proofs/k2.lean"() { read = true; return "k2"; } } });
+  const cases = [
+    [{ [GUARD_KEYS.closed]: '{"closed":true}' }, "receipts_closed"],
+    [{ [GUARD_KEYS.closed]: '{"closed":true}', [GUARD_KEYS.checkpoint]: JSON.stringify({ seq: 1, hash }) }, "receipts_closed"],
+    [{ [GUARD_KEYS.checkpoint]: JSON.stringify({ seq: 5, hash }) }, "receipt_log_behind"],
+    [{ [GUARD_KEYS.checkpoint]: JSON.stringify({ seq: 1, hash: "f".repeat(64) }) }, "receipt_log_diverged"],
+    [{ [GUARD_KEYS.closed]: "1" }, "receipts_closed"],                  // malformed: closed
+    [{ [GUARD_KEYS.checkpoint]: `1:${hash}` }, "receipts_closed"],      // malformed: closed
+  ];
+  for (const live of [false, true]) {
+    for (const [values, error] of cases) {
+      const guard = await restoreGuardReader(() => guardKV(values))();
+      const out = await acceptSubmission(s, spyLookup, watched(), new Date(), { live, guard });
+      assert.deepEqual([out.status, out.error], [503, error], JSON.stringify(values));
+      assert.deepEqual([read, looked, s.blobs.size, s.nonces.size, s.subs.length, s.receipts.length], [false, 0, 1, 1, 1, 1], error);
+    }
+  }
+  // the log holds the checkpoint read from KV: receipts again, past it, on its chain
+  const guard = await restoreGuardReader(() => guardKV({ [GUARD_KEYS.checkpoint]: JSON.stringify({ seq: 1, hash }) }))();
+  assert.deepEqual(guard, { closed: false, checkpoint: { seq: 1, hash } });
+  const ok = await acceptSubmission(s, lookup, sent, new Date(), { live: true, guard });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.deepEqual([s.receipts[1].seq, s.receipts[1].prevHash], [2, hash]);
+});
+
+test("the restore guard from KV: unset is open (shadow and live unchanged); read once a minute; a KV error closes only without a recent read", async () => {
+  // no keys, or no KV binding at all: no guard, receipts as before
+  for (const kv of [() => guardKV(), () => null]) {
+    const g = await restoreGuardReader(kv)();
+    assert.deepEqual(g, { closed: false, checkpoint: null });
+    const s = new MemStore();
+    for (const live of [false, true]) {
+      const out = await acceptSubmission(s, lookup, await body("alice", { [`proofs/u${live}.lean`]: `u${live}` }), new Date(), { live, guard: g });
+      assert.equal(out.ok, true, JSON.stringify(out));
+    }
+    assert.equal(await restoreGate(s, g), null);
+  }
+  // read at most once a minute per isolate; a key set meanwhile is seen once the minute is over
+  let t = 1_000_000;
+  const kv = guardKV();
+  const read = restoreGuardReader(() => kv, () => ({}), () => t);
+  assert.equal((await read()).closed, false);
+  assert.equal(kv.reads, 2);
+  kv.values[GUARD_KEYS.closed] = '{"closed":true}';
+  t += GUARD_TTL_MS - 1;
+  assert.equal((await read()).closed, false);
+  assert.equal(kv.reads, 2);
+  t += 1;
+  assert.equal((await read()).closed, true);
+  // a KV error: the last read serves (a transient error does not change the door) ...
+  kv.values = {};
+  t += GUARD_TTL_MS;
+  assert.equal((await read()).closed, false);   // reopened
+  const at = t;
+  kv.fail = true;
+  t = at + GUARD_TTL_MS;
+  assert.deepEqual(await read(), { closed: false, checkpoint: null });
+  t = at + GUARD_STALE_MS - 1;
+  assert.equal((await read()).closed, false);
+  // ... for five minutes after it was made at most: then closed (a key may be set and cannot be seen)
+  t = at + GUARD_STALE_MS;
+  const down = await read();
+  assert.equal(down.closed, true);
+  assert.ok(down.unreadable);
+  assert.deepEqual(await restoreGate(new MemStore(), down).then((g) => g?.error), "restore_guard_unreadable");
+  // the failure is not remembered: KV readable again, the door follows it at once
+  kv.fail = false;
+  assert.deepEqual(await read(), { closed: false, checkpoint: null });
+  // a new isolate with KV down: closed from its first request
+  const fresh = guardKV({});
+  fresh.fail = true;
+  const g = await restoreGuardReader(() => fresh)();
+  assert.equal(g.closed, true);
+  assert.ok(g.unreadable);
+  // SUBMIT_CLOSED closes whatever KV says, and is read on every call
+  let vars = { closed: "1" };
+  const withVars = restoreGuardReader(() => guardKV(), () => vars, () => t);
+  assert.equal((await withVars()).closed, true);
+  vars = {};
+  assert.equal((await withVars()).closed, false);
+});
+
+test("the restore guard: parsed fail-safe; the checkpoint's state against the log", async () => {
+  const h = "a".repeat(64);
+  const cpv = (seq, hash = h) => JSON.stringify({ seq, hash });
+  assert.deepEqual(parseRestoreGuard({}), { closed: false, checkpoint: null });
+  assert.deepEqual(parseRestoreGuard({ closed: null, checkpoint: null }, { closed: "0", checkpoint: "" }), { closed: false, checkpoint: null });
+  assert.deepEqual(parseRestoreGuard({ closed: '{"closed":false}' }), { closed: false, checkpoint: null });
+  assert.deepEqual(parseRestoreGuard({ closed: '{"closed": true}', checkpoint: cpv(12) }), { closed: true, checkpoint: { seq: 12, hash: h } });
+  assert.deepEqual(parseRestoreGuard({ checkpoint: ` ${cpv(12)} ` }), { closed: false, checkpoint: { seq: 12, hash: h } });
+  // the Worker variable SUBMIT_CLOSED closes too (as a TOML number as well); it never opens what KV closed
+  assert.deepEqual(parseRestoreGuard({}, { closed: 1 }), { closed: true, checkpoint: null });
+  assert.deepEqual(parseRestoreGuard({}, { closed: "1" }), { closed: true, checkpoint: null });
+  assert.deepEqual(parseRestoreGuard({ closed: '{"closed":true}' }, { closed: "0" }), { closed: true, checkpoint: null });
+  // anything unexpected closes: a typo never reopens the door
+  const bad = [
+    [{ closed: "1" }, {}], [{ closed: "true" }, {}], [{ closed: '{"closed":"false"}' }, {}], [{ closed: '{"live":true}' }, {}],
+    [{ closed: '{"closed":false,"x":1}' }, {}], [{ closed: "" }, {}], [{ closed: "[]" }, {}],
+    [{ checkpoint: `12:${h}` }, {}], [{ checkpoint: cpv(12, h.slice(1)) }, {}], [{ checkpoint: cpv(12, h.toUpperCase()) }, {}],
+    [{ checkpoint: cpv(0) }, {}], [{ checkpoint: cpv("12") }, {}], [{ checkpoint: cpv(1.5) }, {}], [{ checkpoint: "{" }, {}],
+    [{ checkpoint: JSON.stringify({ seq: 12, hash: h, note: "x" }) }, {}],
+    [{}, { closed: "yes" }], [{}, { checkpoint: `12:${h}` }],   // a SUBMIT_CHECKPOINT variable is not a checkpoint: it closes
+  ];
+  for (const [kv, vars] of bad) {
+    const g = parseRestoreGuard(kv, vars);
+    assert.equal(g.closed, true, JSON.stringify([kv, vars]));
+    assert.ok(g.malformed, JSON.stringify([kv, vars]));
+  }
+  const s = new MemStore();
+  assert.equal(await restoreGate(s, undefined), null);
+  assert.equal(await restoreGate(s, { closed: false, checkpoint: null }), null);
+  const r = await acceptSubmission(s, lookup, await body("alice", { "proofs/g1.lean": "g1", "proofs/g2.lean": "g2" }));
+  const [a, b] = r.receipts;
+  assert.equal(await checkpointState(s, { seq: a.seq, hash: a.entryHash }), "holds");   // past it, on its chain
+  assert.equal(await checkpointState(s, { seq: b.seq, hash: b.entryHash }), "holds");
+  assert.equal(await checkpointState(s, { seq: b.seq, hash: a.entryHash }), "diverged");
+  assert.equal(await checkpointState(s, { seq: b.seq + 1, hash: h }), "behind");
 });
 
 test("the door: rate limits per hour and per day", async () => {
@@ -324,6 +492,30 @@ test("the D1 store: a file is taken only by a live receipt of it at that path, q
   await s.report("claimtaken2", [{ seq: g.seq, outcome: "landed", sha: "d".repeat(40) }], t0);
   const b2 = await acceptSubmission(s, lookup, await body("bob", { "proofs/f.lean": "F" }, OTHER.key), t0, { live: true });
   assert.deepEqual(b2.rejected.map((r) => [r.reason, r.receipt]), [["identical_to_an_earlier_receipt", g.seq]]);
+});
+
+test("the D1 store: the restore guard's checkpoint, number and hash", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  assert.equal(await s.receiptHash(1), null);
+  const r = await acceptSubmission(s, lookup, await body("alice", { "proofs/h1.lean": "h1", "proofs/h2.lean": "h2" }), new Date(), { live: true });
+  const [a, b] = r.receipts;
+  assert.equal(await s.receiptHash(a.seq), a.entryHash);
+  // the batch job's claim names each receipt's entry hash (its Receipt: line carries it; a landing is checked by it)
+  const claimed = await s.claim(10, 8e6, "claimhash1", 3600, new Date(), new Date(Date.now() + 86_400_000).toISOString());
+  assert.deepEqual(claimed.map((f) => [f.seq, f.entryHash]), [[a.seq, a.entryHash], [b.seq, b.entryHash]]);
+  assert.equal(await checkpointState(s, { seq: b.seq, hash: b.entryHash }), "holds");
+  // the database restored to before b: behind its checkpoint, so no receipt (b's number is not handed out again)
+  for (const t of ["sub_receipts", "sub_queue", "sub_taken"]) db.prepare(`DELETE FROM ${t} WHERE seq = ?`).run(b.seq);
+  const cp = { seq: b.seq, hash: b.entryHash };
+  assert.equal(await checkpointState(s, cp), "behind");
+  const behind = await acceptSubmission(s, lookup, await body("bob", { "proofs/h3.lean": "h3" }, OTHER.key), new Date(), { live: true, guard: { closed: false, checkpoint: cp } });
+  assert.deepEqual([behind.status, behind.error], [503, "receipt_log_behind"]);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sub_blobs WHERE content = 'h3'").get().n, 0);
+  // refilled from another chain (b's number given to another file): diverged, still closed
+  const other = await acceptSubmission(s, lookup, await body("bob", { "proofs/h4.lean": "h4" }, OTHER.key), new Date(), { live: true });
+  assert.equal(other.ok && other.receipts[0].seq, b.seq, JSON.stringify(other));
+  assert.equal(await checkpointState(s, cp), "diverged");
 });
 
 test("the D1 store: the hourly limit holds for submissions sent at once", { skip: !sqlite && "node:sqlite unavailable" }, async () => {

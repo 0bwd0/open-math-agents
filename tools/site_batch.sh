@@ -4,7 +4,7 @@
 # rules, the shortest-proof rule, the trusted lint and the Lean check in the sandbox: tools/batch_check.sh commit), keeps
 # the same filing order (an earlier open pull request or batch from another author goes first, by when it was opened
 # against when the file was received; between receipts, receipt order), and lands the accepted files in ONE commit on
-# main ("[site] N files", a Receipt: and a Submitted-by: line for each). Then it tells the site each file's outcome and
+# main ("[site] N files", a Receipt: line (number, path, author, entry hash) and a Submitted-by: line for each). Then it tells the site each file's outcome and
 # credits each author under the receipt's link (/r/<seq>), the same 48-hour hold applying (a proof of a statement that
 # reached main less than 48 hours earlier, by any path, is credited once the statement is 48 hours old and unflagged).
 # Nothing happens while the site is not live.
@@ -122,7 +122,7 @@ fi
 CLAIM="c$(date -u +%Y%m%d%H%M%S)$RANDOM$RANDOM"
 ans=$(queue_api "$(jq -nc --arg c "$CLAIM" --argjson n "${SITE_BATCH_MAX:-100}" '{action: "claim", claim: $c, n: $n}')") || die "cannot claim from the site's queue"
 jq -e '.files | length > 0' <<< "$ans" > /dev/null || { log "the site's queue is empty"; exit 0; }
-declare -a SEQ=() PATHS=() BLOB=() HANDLE=() AT=() AT_ISO=() AGENT=() MODEL=() KIND=() STATUS=() VERDICT=() REASON=() WAIT=() RETRY=() KEEP=() REFUSED=() SUBM=() GROUP=()
+declare -a SEQ=() ENTRY=() PATHS=() BLOB=() HANDLE=() AT=() AT_ISO=() AGENT=() MODEL=() KIND=() STATUS=() VERDICT=() REASON=() WAIT=() RETRY=() KEEP=() SUBM=() GROUP=() REFUSED=()
 # a blocker that may clear (an earlier pull request or batch, a review flag): the file waits and is tried again, for a
 # week from when it was received; after that it is rejected (and can be sent again)
 block() {  # $1 index, $2 reason, $3 seconds until it is tried again
@@ -139,6 +139,8 @@ keep_place() {  # $1 index, $2 reason, $3 seconds until it is tried again (defau
 N=0
 while IFS= read -r row; do
   SEQ+=("$(jq -r .seq <<< "$row")"); PATHS+=("$(jq -r .path <<< "$row")"); HANDLE+=("$(jq -r .handle <<< "$row")")
+  # the receipt's entry hash: its identity (a number can be handed out again after a restore; this hash cannot)
+  ENTRY+=("$(jq -r '.entryHash // "" | select(test("^[0-9a-f]{64}$")) // ""' <<< "$row" 2>/dev/null)")
   SUBM+=("$(jq -r '.submission // ""' <<< "$row")")
   GROUP+=(" $(jq -r '[(.group // [])[] | numbers | tostring] | join(" ")' <<< "$row") ")   # its submission's receipts
   AT+=("$(date -u -d "$(jq -r .receivedAt <<< "$row")" +%s 2>/dev/null || echo 0)")
@@ -174,27 +176,49 @@ report() {
 declare -a LANDED_AT=()
 
 # --- landed earlier (a report lost, or a lapsed claim's push): its commit on main names the receipt -------------------
-# One scan of main since the oldest receipt of the claim; the commit must hold the receipt's bytes at its path. Its
-# status (a new file, or a shorter proof replacing one) comes from that commit, whatever main holds there now. Only
+# One scan of main's history (all of it: see "receipt numbers" below); the commit must name this very receipt and hold
+# its bytes at its path (same_receipt, below). Its status (a new file, or a shorter proof replacing one) comes from that commit, whatever main holds there now. Only
 # this job's own landings count: a "[site] N files (claim c...)" commit with one parent, authored and committed by the
 # job's identity. A Receipt: line anywhere else (a pull request's message, a merge) is not believed: it would credit
 # a file a second time, or for someone else.
-oldest=$(printf '%s\n' "${AT[@]}" | sort -n | head -1)
-"${G[@]}" log --first-parent --since="$(date -u -d "@$(( ${oldest:-0} - 3600 ))" +%Y-%m-%dT%H:%M:%SZ)" \
-  --format='%H%x09%P%x09%an%x09%ae%x09%cn%x09%ce%x09%s' -E --grep='^Receipt: [0-9]+ ' "$START" -- 2>/dev/null |
+"${G[@]}" log --first-parent --format='%H%x09%P%x09%an%x09%ae%x09%cn%x09%ce%x09%s' -E --grep='^Receipt: [0-9]+ ' "$START" -- 2>/dev/null |
   awk -F'\t' -v n="$BOT_NAME" -v e="$BOT_EMAIL" \
     '$2 ~ /^[0-9a-f]+$/ && length($2) == 40 && $3 == n && $4 == e && $5 == n && $6 == e &&
      $7 ~ /^\[site\] [0-9]+ files \(claim c[0-9]+\)$/ { print "@" $1 }' > "$BC/site-commits" || true
-: > "$BC/landed-receipts"
+: > "$BC/landed-receipts"   # "<seq> <path> <handle> <entry hash, or - on an older line> <commit>"
 while read -r line; do
   c=${line#@}
-  "${G[@]}" log -1 --format=%B "$c" | sed -nE "s/^Receipt: ([0-9]+) ([^ ]+) .*/\1 \2 $c/p" >> "$BC/landed-receipts"
+  "${G[@]}" log -1 --format=%B "$c" |
+    awk -v c="$c" '/^Receipt: [0-9]+ [^ ]+ [^ ]+/ { print $2, $3, $4, ($5 ~ /^[0-9a-f]{64}$/ ? $5 : "-"), c }' >> "$BC/landed-receipts"
 done < "$BC/site-commits"
+# same_receipt <index> <path> <handle> <entry hash or -> <commit>: whether a landing's Receipt: line under this file's
+# number is this very receipt. Its entry hash (the receipt's identity: its number, time, author, file and the hash of
+# the receipt before) when both sides have one; else (a line from before the hashes, or a site that does not send them)
+# the path, the author and the bytes at that path in that commit.
+same_receipt() {
+  local i=$1 lp=$2 lh=$3 lx=$4 lc=$5
+  [[ $lp == "${PATHS[$i]}" && $("${G[@]}" rev-parse -q --verify "$lc:$lp" 2>/dev/null) == "${BLOB[$i]}" ]] || return 1
+  if [[ $lx != - && -n ${ENTRY[$i]} ]]; then [[ $lx == "${ENTRY[$i]}" ]]; else [[ ${lh,,} == "${HANDLE[$i],,}" ]]; fi
+}
+# Receipt numbers: a number that already landed on main must be the same receipt (above). The site assigns them in its
+# database; restored to an earlier state (D1 Time Travel), it would hand the numbers since out again, to other files or
+# to another author of the same file. Then nothing lands, nothing is reported (the claim lapses; every run stops here)
+# until the site's log is put right (docs/site-submissions.md): landing would put two files under one receipt's link,
+# and recognising the old landing as this receipt's would credit its author for someone else's file.
+reused=""
+for (( i = 0; i < N; i++ )); do
+  while read -r _ lp lh lx lc; do
+    same_receipt "$i" "$lp" "$lh" "$lx" "$lc" || reused+="receipt ${SEQ[$i]} (${PATHS[$i]}, ${HANDLE[$i]}) landed on main as $lp by $lh in $lc; "
+  done < <(awk -v s="${SEQ[$i]}" '$1 == s' "$BC/landed-receipts")
+done
+[[ -z $reused ]] || die "the site's receipt numbers are reused (its database restored?): ${reused}nothing lands until it is put right" 5
 for (( i = 0; i < N; i++ )); do
   [[ -z ${VERDICT[$i]} ]] || continue
-  c=$(awk -v s="${SEQ[$i]}" -v p="${PATHS[$i]}" '$1 == s && $2 == p { print $3; exit }' "$BC/landed-receipts")
+  c=""
+  while read -r _ lp lh lx lc; do
+    if same_receipt "$i" "$lp" "$lh" "$lx" "$lc"; then c=$lc; break; fi
+  done < <(awk -v s="${SEQ[$i]}" '$1 == s' "$BC/landed-receipts")
   [[ $c =~ ^[0-9a-f]{40}$ ]] || continue
-  [[ $("${G[@]}" rev-parse -q --verify "$c:${PATHS[$i]}" 2>/dev/null) == "${BLOB[$i]}" ]] || continue
   LANDED_AT[$i]=$c; VERDICT[$i]=accepted; REASON[$i]="landed earlier"; KIND[$i]=${PATHS[$i]%%/*}
   STATUS[$i]=A; "${G[@]}" cat-file -e "$c^1:${PATHS[$i]}" 2>/dev/null && STATUS[$i]=M
 done
@@ -243,7 +267,7 @@ for (( i = 0; i < N; i++ )); do
         if (( rc == 2 )); then keep_place "$i" "when $pre reached main could not be read (filing order)"; continue; fi
         read -r t c <<< "$tc"
         if (( rc == 0 && t > AT[i] )); then
-          s=$(awk -v p="$pre" -v c="$c" '$2 == p && $3 == c { print $1; exit }' "$BC/landed-receipts")
+          s=$(awk -v p="$pre" -v c="$c" '$2 == p && $5 == c { print $1; exit }' "$BC/landed-receipts")
           if [[ ! ( $s =~ ^[0-9]+$ && ${GROUP[$i]} == *" $s "* ) ]]; then
             VERDICT[$i]=rejected; REASON[$i]="filed early: received before its prerequisite $pre was on main; send it again now that it is"; continue
           fi
@@ -402,10 +426,10 @@ plan() {  # $1 main as fetched: LANDED (indexes; only those in ONLY when it is s
     done
   done
 }
-message() {  # the commit message: one Receipt line per file, one Submitted-by line per author
+message() {  # the commit message: one Receipt line per file (its number, path, author and entry hash), one Submitted-by line per author
   local i
   printf '[site] %d files (claim %s)\n\n' "${#LANDED[@]}" "$CLAIM"
-  for i in "${LANDED[@]}"; do printf 'Receipt: %s %s %s\n' "${SEQ[$i]}" "${PATHS[$i]}" "${HANDLE[$i]}"; done
+  for i in "${LANDED[@]}"; do printf 'Receipt: %s %s %s%s\n' "${SEQ[$i]}" "${PATHS[$i]}" "${HANDLE[$i]}" "${ENTRY[$i]:+ ${ENTRY[$i]}}"; done
   for i in "${LANDED[@]}"; do printf 'Submitted-by: %s (agent: %s; model: %s)\n' "${HANDLE[$i]}" "${AGENT[$i]:-unknown}" "${MODEL[$i]:-unknown}"; done | sort -u
 }
 MERGED=""; declare -a LANDED=() POSTPONED=() Q=() S=(); declare -A ONLY=() PENDING=() ALONE=() ALONE_KIND=() NAMED=() LT=() SMALL=() ONEAUTH=() KEPT_BEFORE=(); POSTPONE_S=0
