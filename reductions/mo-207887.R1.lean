@@ -23,6 +23,218 @@ quotients. Inverting the word reduces negative exponent sum to positive.
 Each remaining case comes with a common word witness in all groups of nilpotency class at most two. The cases are separated by the signed exponent of the unknown.
 -/
 
+namespace GroupLinear
+open FirstOrder FirstOrder.Language FirstOrder.Field FirstOrder.Ring
+open scoped FirstOrder
+open BoundedFormula
+
+private theorem across (φ : Language.ring.Sentence)
+    (base : ∀ (p : ℕ) [Fact p.Prime], letI := compatibleRingOfRing (AlgebraicClosure (ZMod p))
+      AlgebraicClosure (ZMod p) ⊨ φ)
+    (K : Type) [Field K] [IsAlgClosed K] [CompatibleRing K] : K ⊨ φ := by
+  have pos {p : ℕ} (hp : p.Prime) : Theory.ACF p ⊨ᵇ φ := by
+    letI : Fact p.Prime := ⟨hp⟩
+    letI := compatibleRingOfRing (AlgebraicClosure (ZMod p))
+    exact ((ACF_isComplete (Or.inl hp)).realize_sentence_iff _ (AlgebraicClosure (ZMod p))).1 (base p)
+  let q := ringChar K
+  have c := CharP.char_is_prime_or_zero K q
+  apply ((ACF_isComplete c).realize_sentence_iff _ K).2
+  rcases c with h|h
+  · exact pos h
+  · rw [h,ACF_zero_realize_iff_infinite_ACF_prime_realize]
+    convert! Set.infinite_univ (α := Nat.Primes)
+    exact Set.eq_univ_iff_forall.mpr (fun p => pos p.2)
+
+private noncomputable def equations {P Z I J : Type} [Finite P] [Finite Z] [Finite I] [Finite J]
+    (pre : I → FreeCommRing P) (post : J → FreeCommRing (P ⊕ Z)) : Language.ring.Sentence :=
+  let h : Language.ring.Formula P := iInf (fun i => (termOfFreeCommRing (pre i)).equal 0)
+  let k : Language.ring.Formula (P ⊕ Z) := iInf (fun j => (termOfFreeCommRing (post j)).equal 0)
+  Formula.iAlls P (Formula.relabel Sum.inr (h.imp (Formula.iExs Z k)))
+
+private theorem realize_eqs {P Z I J K : Type} [Finite P] [Finite Z] [Finite I] [Finite J]
+    [Field K] [CompatibleRing K] (pre : I → FreeCommRing P) (post : J → FreeCommRing (P ⊕ Z)) :
+    (K ⊨ equations pre post) ↔ ∀ v : P → K, (∀ i,FreeCommRing.lift v (pre i)=0) →
+      ∃ w : Z → K, ∀ j, FreeCommRing.lift (Sum.elim v w) (post j)=0 := by
+  simp [equations,Sentence.Realize,Formula.Realize,Formula.relabel,Term.equal,Function.comp_def,
+    realize_termOfFreeCommRing]
+
+open Matrix
+open scoped MatrixGroups
+private theorem small_matrices {F K : Type} [Field F] [Finite F] [Field K]
+    [Algebra F K] [alg : Algebra.IsAlgebraic F K] (n : ℕ)
+    (x y : GL (Fin n) K) :
+    ∃ (H : Type) (_ : Group H) (_ : Finite H) (f : H →* GL (Fin n) K),
+      x ∈ Set.range f ∧ y ∈ Set.range f := by
+  classical
+  let entry (b : Bool × Bool × Fin n × Fin n) : K :=
+    if b.1 then (if b.2.1 then x else x⁻¹) b.2.2.1 b.2.2.2
+    else (if b.2.1 then y else y⁻¹) b.2.2.1 b.2.2.2
+  let s := Finset.univ.image entry
+  let A := Algebra.adjoin F (s : Set K)
+  have mem (b) : entry b ∈ A := Algebra.subset_adjoin (Finset.mem_image_of_mem entry (Finset.mem_univ b))
+  have := isNoetherian_adjoin_finset s (fun x _ => isAlgebraic_iff_isIntegral.1 (alg.isAlgebraic x))
+  haveI : Finite A := Module.finite_of_finite F
+  let f := Matrix.GeneralLinearGroup.map (n:=Fin n) A.val.toRingHom
+  refine ⟨GL (Fin n) A,inferInstance,inferInstance,f,?_,?_⟩
+  · let X : Matrix (Fin n) (Fin n) A := Matrix.of (fun i j => ⟨x i j,mem (true,true,i,j)⟩)
+    let Xi : Matrix (Fin n) (Fin n) A := Matrix.of (fun i j => ⟨(x⁻¹) i j,mem (true,false,i,j)⟩)
+    have inj : Function.Injective (A.val.toRingHom.mapMatrix (m:=Fin n)) := Matrix.map_injective Subtype.val_injective
+    have hx : A.val.toRingHom.mapMatrix X=x.val := rfl
+    have hi : A.val.toRingHom.mapMatrix Xi=x.inv := rfl
+    refine ⟨⟨X,Xi,inj (by rw [map_mul,map_one,hx,hi,x.val_inv]),inj (by rw [map_mul,map_one,hi,hx,x.inv_val])⟩,Units.ext hx⟩
+  · let Y : Matrix (Fin n) (Fin n) A := Matrix.of (fun i j => ⟨y i j,mem (false,true,i,j)⟩)
+    let Yi : Matrix (Fin n) (Fin n) A := Matrix.of (fun i j => ⟨(y⁻¹) i j,mem (false,false,i,j)⟩)
+    have inj : Function.Injective (A.val.toRingHom.mapMatrix (m:=Fin n)) := Matrix.map_injective Subtype.val_injective
+    have hy : A.val.toRingHom.mapMatrix Y=y.val := rfl
+    have hi : A.val.toRingHom.mapMatrix Yi=y.inv := rfl
+    refine ⟨⟨Y,Yi,inj (by rw [map_mul,map_one,hy,hi,y.val_inv]),inj (by rw [map_mul,map_one,hi,hy,y.inv_val])⟩,Units.ext hy⟩
+
+private abbrev IJ (n : ℕ) := Fin n × Fin n
+private abbrev V (n : ℕ) := Bool × IJ n
+private abbrev Par (n : ℕ) := Bool × V n
+private abbrev M (n : ℕ) (R : Type) := Matrix (Fin n) (Fin n) R
+private def mat {n R} (v : V n → R) (b : Bool) : M n R := Matrix.of (fun i j => v (b,i,j))
+private def unitCond {n R} [CommRing R] (v : V n → R) (q : V n) : R :=
+  (mat v q.1 * mat v (!q.1) - 1) q.2.1 q.2.2
+private def preCond {n R} [CommRing R] (v : Par n → R) (q : Par n) : R :=
+  unitCond (fun r => v (q.1,r)) q.2
+private def letters {n R} (v : Par n ⊕ V n → R) (i : Fin 3) (b : Bool) : M n R :=
+  ![mat (fun r => v (.inl (true,r))) b,mat (fun r => v (.inl (false,r))) b,
+    mat (fun r => v (.inr r)) b] i
+private def word {n R} [CommRing R] (v : Par n ⊕ V n → R) (l : List (Fin 3 × Bool)) :
+    M n R := (l.map (fun x => letters v x.1 x.2)).prod
+private def postCond {n R} [CommRing R] (l : List (Fin 3 × Bool)) (v : Par n ⊕ V n → R) :
+    V n ⊕ IJ n → R := Sum.elim (unitCond (fun r => v (.inr r)))
+      (fun ij => (word v l - 1) ij.1 ij.2)
+
+private theorem natural_unit {n R S} [CommRing R] [CommRing S] (f : R →+* S)
+    (v : V n → R) (q : V n) : f (unitCond v q)= unitCond (f ∘ v) q := by
+  change (f.mapMatrix (mat v q.1 * mat v (!q.1) - 1)) q.2.1 q.2.2=_
+  rw [map_sub,map_mul,map_one]
+  rfl
+private theorem natural_word {n R S} [CommRing R] [CommRing S] (f : R →+* S)
+    (v : Par n ⊕ V n → R) (l : List (Fin 3 × Bool)) :
+    f.mapMatrix (word v l)= word (f ∘ v) l := by
+  unfold word
+  rw [map_list_prod,List.map_map]
+  congr 1
+  apply List.map_congr_left
+  rintro ⟨i,b⟩ _
+  fin_cases i <;> rfl
+private theorem natural_post {n R S} [CommRing R] [CommRing S] (f : R →+* S)
+    (v : Par n ⊕ V n → R) (l : List (Fin 3 × Bool)) (q) :
+    f (postCond l v q)=postCond l (f ∘ v) q := by
+  cases q with
+  | inl r => exact natural_unit f _ r
+  | inr ij =>
+    change (f.mapMatrix (word v l-1)) ij.1 ij.2=_
+    rw [map_sub,map_one,natural_word]
+    rfl
+
+private theorem matrix_sentence (n : ℕ) (l : List (Fin 3 × Bool)) {K : Type}
+    [Field K] [CompatibleRing K] :
+    (K ⊨ equations (preCond (n:=n) FreeCommRing.of) (postCond l FreeCommRing.of)) ↔
+    ∀ x : Par n → K, (∀ q,preCond x q=0) →
+      ∃ z : V n → K, ∀ q,postCond l (Sum.elim x z) q=0 := by
+  rw [realize_eqs]
+  have pr (v : Par n → K) (q : Par n) : FreeCommRing.lift v (preCond FreeCommRing.of q)=preCond v q := by
+    rw [preCond,natural_unit]
+    simp [preCond,Function.comp_def]
+  have po (v : Par n ⊕ V n → K) (q) : FreeCommRing.lift v (postCond l FreeCommRing.of q)=postCond l v q := by
+    rw [natural_post]
+    simp [Function.comp_def]
+  simp only [pr,po]
+
+private def raw {K n} [Field K] (x : GL (Fin n) K) : V n → K :=
+  fun q => (if q.1 then x.val else x.inv) q.2.1 q.2.2
+private theorem raw_good {K n} [Field K] (x : GL (Fin n) K) (q) : unitCond (raw x) q=0 := by
+  obtain ⟨b,i,j⟩ := q
+  cases b
+  · change (x.inv*x.val-1) i j=0
+    rw [x.inv_val,sub_self];rfl
+  · change (x.val*x.inv-1) i j=0
+    rw [x.val_inv,sub_self];rfl
+private def unpack {K n} [Field K] (v : V n → K) (good : ∀ q,unitCond v q=0) : GL (Fin n) K :=
+  ⟨mat v true,mat v false,by ext i j;exact sub_eq_zero.mp (good (true,i,j)),
+    by ext i j;exact sub_eq_zero.mp (good (false,i,j))⟩
+private theorem raw_unpack {K n} [Field K] (v : V n → K) (good : ∀ q,unitCond v q=0) :
+    raw (unpack v good)=v := by
+  funext ⟨b,i,j⟩
+  cases b <;> rfl
+private def inputs {K n} [Field K] (x y : GL (Fin n) K) : Par n → K :=
+  fun q => if q.1 then raw x q.2 else raw y q.2
+private theorem word_value {K n} [Field K] (x y z : GL (Fin n) K) (w : FreeGroup (Fin 3)) :
+    word (Sum.elim (inputs x y) (raw z)) w.toWord=(FreeGroup.lift ![x,y,z] w).val := by
+  conv_rhs => rw [← FreeGroup.mk_toWord (x:=w),FreeGroup.lift_mk]
+  change _=(Units.coeHom _) ((w.toWord.map _).prod)
+  rw [map_list_prod,List.map_map]
+  unfold word
+  congr 1
+  apply List.map_congr_left
+  rintro ⟨i,b⟩ _
+  fin_cases i <;> cases b <;> rfl
+
+private theorem sentence_iff {K : Type} [Field K] [CompatibleRing K] (n : ℕ) (w : FreeGroup (Fin 3)) :
+    (K ⊨ equations (preCond (n:=n) FreeCommRing.of) (postCond w.toWord FreeCommRing.of)) ↔
+      ∀ x y : GL (Fin n) K, ∃ z : GL (Fin n) K, FreeGroup.lift ![x,y,z] w=1 := by
+  rw [matrix_sentence]
+  constructor
+  · intro h x y
+    have admissible (q : Par n) : preCond (inputs x y) q=0 := by
+      rcases q with ⟨b,r⟩
+      cases b
+      · exact raw_good y r
+      · exact raw_good x r
+    obtain ⟨v,hv⟩ := h (inputs x y) admissible
+    have good (r) : unitCond v r=0 := hv (.inl r)
+    let z := unpack v good
+    refine ⟨z,Units.ext ?_⟩
+    rw [←word_value]
+    ext i j
+    have e := hv (.inr (i,j))
+    change (word (Sum.elim (inputs x y) v) w.toWord) i j - (1:M n K) i j=0 at e
+    rw [show raw z=v from raw_unpack v good]
+    exact sub_eq_zero.mp e
+  · intro h v hv
+    let x := unpack (fun r => v (true,r)) (fun r => hv (true,r))
+    let y := unpack (fun r => v (false,r)) (fun r => hv (false,r))
+    have ev : inputs x y=v := by
+      funext ⟨b,r⟩
+      cases b
+      · exact congrFun (raw_unpack (fun r => v (false,r)) (fun r => hv (false,r))) r
+      · exact congrFun (raw_unpack (fun r => v (true,r)) (fun r => hv (true,r))) r
+    obtain ⟨z,hz⟩ := h x y
+    refine ⟨raw z,?_⟩
+    rintro (r|⟨i,j⟩)
+    · exact raw_good z r
+    · change (word (Sum.elim v (raw z)) w.toWord-1) i j=0
+      rw [←ev,word_value,hz,Units.val_one,sub_self];rfl
+
+/-- A word equation soluble at every pair in each finite group is soluble at
+every pair of matrices in every general linear group over an algebraically closed field. -/
+theorem linear_witness (w : FreeGroup (Fin 3))
+    (allG : ∀ (G : Type) [Group G] [Finite G], ∀ x y : G, ∃ z : G, FreeGroup.lift ![x,y,z] w=1)
+    (n : ℕ) (K : Type) [Field K] [IsAlgClosed K] (x y : GL (Fin n) K) :
+    ∃ z : GL (Fin n) K, FreeGroup.lift ![x,y,z] w=1 := by
+  letI := compatibleRingOfRing K
+  apply (sentence_iff n w).1 _ x y
+  apply across
+  intro p hp
+  letI := compatibleRingOfRing (AlgebraicClosure (ZMod p))
+  apply (sentence_iff n w).2
+  intro a b
+  obtain ⟨H,group,fin,f,⟨u,rfl⟩,⟨v,rfl⟩⟩ := small_matrices (F:=ZMod p) n a b
+  obtain ⟨q,hq⟩ := allG H u v
+  refine ⟨f q,?_⟩
+  have eq : f.comp (FreeGroup.lift ![u,v,q])=FreeGroup.lift ![f u,f v,f q] := by
+    apply FreeGroup.ext_hom
+    intro i
+    fin_cases i <;> simp
+  change (FreeGroup.lift ![f u,f v,f q]) w=1
+  rw [←eq,MonoidHom.comp_apply,hq,map_one]
+
+end GroupLinear
+
 namespace OMA.R_mo_207887_R1
 
 /-- Two labelled point families with the same collision pattern can be matched by a permutation. -/
@@ -304,6 +516,7 @@ def H1 : Prop :=
   ∀ w : FreeGroup (Fin 3), (∃ s t v : ℤ, ∀ (G : Type) [Group G] (x y : G),
     let k := x*y*x⁻¹*y⁻¹
     Commute x k → Commute y k → eval w x y (y^t*x^s*k^v)=1) →
+    (∀ (n : ℕ) (K : Type) [Field K] [IsAlgClosed K] (x y : Matrix.GeneralLinearGroup (Fin n) K), ∃ z, eval w x y z=1) →
     (eval w (1 : Multiplicative ℤ) 1 (Multiplicative.ofAdd 1)).toAdd = 0 →
     (∀ N : Subgroup F, ∀ [N.Normal] [Finite (F ⧸ N)], ∃ t : F, eval w a b t ∈ N) →
     ∃ t : F, eval w a b t = 1
@@ -316,6 +529,7 @@ def H2 : Prop :=
   ∀ w : FreeGroup (Fin 3), (∃ s t v : ℤ, ∀ (G : Type) [Group G] (x y : G),
     let k := x*y*x⁻¹*y⁻¹
     Commute x k → Commute y k → eval w x y (y^t*x^s*k^v)=1) →
+    (∀ (n : ℕ) (K : Type) [Field K] [IsAlgClosed K] (x y : Matrix.GeneralLinearGroup (Fin n) K), ∃ z, eval w x y z=1) →
     0 < (eval w (1 : Multiplicative ℤ) 1 (Multiplicative.ofAdd 1)).toAdd →
     (∀ N : Subgroup F, ∀ [N.Normal] [Finite (F ⧸ N)], ∃ t : F, eval w a b t ∈ N) →
     ∃ t : F, eval w a b t = 1
@@ -335,6 +549,7 @@ theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_mo_207887.main := by
     · obtain ⟨nil,e,he⟩ := power
       letI : Group.IsNilpotent G := nil
       exact ((hnil w e G he x y).2 1)
+    have linear := GroupLinear.linear_witness w hw
     have witness := hclass w hw
     by_cases central : Commute x (x*y*x⁻¹*y⁻¹) ∧ Commute y (x*y*x⁻¹*y⁻¹)
     · obtain ⟨s,t,v,valid⟩ := witness
@@ -366,12 +581,17 @@ theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_mo_207887.main := by
           refine ⟨s,t,v,?_⟩
           intro K inst a b c ac bc
           rw [hi,valid K a b ac bc,inv_one]
-        obtain ⟨t,ht⟩ := hp w⁻¹ inverseWitness pos' (fun N _ _ => by
+        have linInv : ∀ (n : ℕ) (K : Type) [Field K] [IsAlgClosed K] (x y : Matrix.GeneralLinearGroup (Fin n) K), ∃ z, eval w⁻¹ x y z=1 := by
+          intro n K _ _ a b
+          obtain ⟨z,eq⟩ := linear n K a b
+          change eval w a b z=1 at eq
+          exact ⟨z,by rw [hi,eq,inv_one]⟩
+        obtain ⟨t,ht⟩ := hp w⁻¹ inverseWitness linInv pos' (fun N _ _ => by
           obtain ⟨t,ht⟩ := localRoot N
           exact ⟨t,hi a b t ▸ N.inv_mem ht⟩)
         exact ⟨t,inv_eq_one.mp ((hi a b t) ▸ ht)⟩
-      · exact hz w witness zero localRoot
-      · exact hp w witness pos localRoot
+      · exact hz w witness linear zero localRoot
+      · exact hp w witness linear pos localRoot
     obtain ⟨t,ht⟩ := root
     let φ : F →* G := FreeGroup.lift ![x,y]
     refine ⟨φ t,?_⟩
