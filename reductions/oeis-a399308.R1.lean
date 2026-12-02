@@ -2,7 +2,8 @@ import OMAStatements.S_oeis_a399308
 
 /-!
 The proof replaces Lucas digit operations on multiples of five by an exact
-integer map and verifies all scaled inputs from 1 to 128. Every run of eight
+integer map. The resolved H4 step verifies all scaled inputs through 262144
+and classifies all returns of fewer than 1618 moves. Every run of eight
 successive doublings encounters the image of the shift. The two remaining
 questions concern boundedness and cycles of the accelerated integer map.
 -/
@@ -276,7 +277,7 @@ def H1 : Prop :=
     if expand j=k then j else if expand (j+1)=k then j+1 else 2*k
   let accelerated := Nat.rec (motive := fun _ => ℕ → ℕ) id
     (fun _ previous k => if jump k=2*k then previous (2*k) else jump k) 8
-  ∀ k : ℕ, 128<k → ∃ B : ℕ, ∀ t : ℕ, accelerated^[t] k ≤ B
+  ∀ k : ℕ, 262144<k → ∃ B : ℕ, ∀ t : ℕ, accelerated^[t] k ≤ B
 
 /-- Each period now requires only finitely many starting states and finitely many
 hitting times. The explicit bound follows from the quadratic conjugate of φ. -/
@@ -288,9 +289,9 @@ def H2 : Prop :=
     if expand j=k then j else if expand (j+1)=k then j+1 else 2*k
   let accelerated := Nat.rec (motive := fun _ => ℕ → ℕ) id
     (fun _ previous k => if jump k=2*k then previous (2*k) else jump k) 8
-  ∀ p a : ℕ, 0<p → 128<a → a≤2^(8*p)*(1+2^(8*p)) → accelerated^[p] a=a →
+  ∀ p a : ℕ, 1618≤8*p → 262144<a → a≤2^(8*p)*(1+2^(8*p)) → accelerated^[p] a=a →
     (133613≤8*p ∨ ∃ i : ℕ,i<8*p ∧ jump^[i] a≤10^9) →
-    ∃ t : ℕ, t<p ∧ accelerated^[t] a ≤ 128
+    ∃ t : ℕ, t<8*p ∧ jump^[t] a ≤ 262144
 
 /-- Any ordinary cycle avoiding the first billion scaled inputs takes at least
 133613 moves. This statement also applies to a finite closed segment. -/
@@ -298,6 +299,17 @@ def H3 : Prop := ∀ (orbit : ℕ → ℕ) (n : ℕ), 0<n → orbit n=orbit 0 �
     (∀ i≤n,10^9≤orbit i) →
     (∀ i<n, orbit (i+1)=2*orbit i ∨ ⌊φ*(orbit (i+1):ℝ)+1/√5⌋₊=orbit i) →
     133613≤n
+
+/-- All scaled starts through 262144, and every periodic point with a
+positive period below 1618, reach one of the two specified cycles. -/
+def H4 : Prop :=
+  let expand := fun k : ℕ => (Nat.sqrt (5*(5*k+2)^2)+5*k)/10
+  let pivot := fun k : ℕ => (Nat.sqrt (5*k^2)-k)/2
+  let jump := fun k : ℕ =>
+    let j := pivot k
+    if expand j=k then j else if expand (j+1)=k then j+1 else 2*k
+  ∀ k : ℕ, 0<k → (k≤262144 ∨ ∃ p : ℕ, 0<p ∧ p<1618 ∧ jump^[p] k=k) →
+    ∃ t : ℕ, jump^[t] k=1 ∨ jump^[t] k=14
 
 /-- No eight successive doublings are all outside the image of the Lucas shift. -/
 theorem shift_encounter (k : ℕ) : ∃ i < 8, ∃ j : ℕ, ⌊φ*(j:ℝ)+1/√5⌋₊=2^i*k := by
@@ -386,37 +398,18 @@ theorem shift_encounter (k : ℕ) : ∃ i < 8, ∃ j : ℕ, ⌊φ*(j:ℝ)+1/√5
     rcases step 0 with e|e <;> change u 1 = _ at e <;> linarith
 
 set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem checked_inputs (expand pivot jump : ℕ → ℕ) (settles : ℕ → ℕ → Bool)
-    (e0 : expand = (fun k : ℕ => (Nat.sqrt (5*(5*k+2)^2)+5*k)/10))
-    (e1 : pivot = (fun k : ℕ => (Nat.sqrt (5*k^2)-k)/2))
-    (e2 : jump = (fun k : ℕ =>
-    let j := pivot k
-    if expand j=k then j else if expand (j+1)=k then j+1 else 2*k))
-    (e4 : settles = (Nat.rec (motive := fun _ => ℕ → Bool) (fun k => k==1 || k==14)
-    (fun _ previous k => k==1 || k==14 || previous (jump k))))
-    : ∀ k : Fin 129, k.val=0 ∨ settles 168 k.val=true := by
-  subst expand; subst pivot; subst jump; subst settles
-  decide +kernel
-
-private theorem checked_good (settles : ℕ → ℕ → Bool) (Good : ℕ → Prop)
-    (sound : ∀ {f k : ℕ}, settles f k = true → Good k)
-    (checked : ∀ k : Fin 129, k.val = 0 ∨ settles 168 k.val = true)
-    (k : ℕ) (pos : 0 < k) (small : k ≤ 128) : Good k :=
-  sound (f := 168) (k := k) ((checked ⟨k,Nat.lt_succ_of_le small⟩).resolve_left pos.ne')
-
 private theorem finite_orbits (accelerated : ℕ → ℕ) (R : ℕ → ℕ → Prop)
     (acc_iter : ∀ k n, Relation.ReflTransGen R k (accelerated^[n] k))
     (acc_pos : ∀ {k}, 0 < k → ∀ n, 0 < accelerated^[n] k)
-    (small_good : ∀ k, 0 < k → k ≤ 128 → ∃ m, Relation.ReflTransGen R k m ∧
+    (small_good : ∀ k, 0 < k → k ≤ 262144 → ∃ m, Relation.ReflTransGen R k m ∧
       (Relation.ReflTransGen R 14 m ∨ m=1 ∨ m=2))
-    (bounded : ∀ k : ℕ, 128<k → ∃ B : ℕ, ∀ t : ℕ, accelerated^[t] k ≤ B)
-    (cycles : ∀ a p : ℕ, 128<a → 0<p → accelerated^[p] a=a →
-      ∃ t : ℕ, accelerated^[t] a ≤ 128) :
+    (bounded : ∀ k : ℕ, 262144<k → ∃ B : ℕ, ∀ t : ℕ, accelerated^[t] k ≤ B)
+    (cycles : ∀ a p : ℕ, 262144<a → 0<p → accelerated^[p] a=a →
+      ∃ m, Relation.ReflTransGen R a m ∧ (Relation.ReflTransGen R 14 m ∨ m=1 ∨ m=2)) :
     ∀ k : ℕ, 0<k → ∃ m, Relation.ReflTransGen R k m ∧
       (Relation.ReflTransGen R 14 m ∨ m=1 ∨ m=2) := by
   intro k pos
-  by_cases small : k≤128
+  by_cases small : k≤262144
   · exact small_good _ pos small
   obtain ⟨B,bd⟩ := bounded k (by omega)
   let u := fun n : ℕ => accelerated^[n] k
@@ -432,16 +425,16 @@ private theorem finite_orbits (accelerated : ℕ → ℕ) (R : ℕ → ℕ → P
     change accelerated^[j-i] (accelerated^[i] k)=_
     rw [←Function.iterate_add_apply,Nat.sub_add_cancel ij.le]
     exact eq.symm
-  obtain ⟨t,hit⟩ : ∃ t, accelerated^[t] (u i) ≤128 := by
-    by_cases h : u i ≤128
-    · exact ⟨0,h⟩
+  obtain ⟨m,path,dest⟩ : ∃ m, Relation.ReflTransGen R (u i) m ∧
+      (Relation.ReflTransGen R 14 m ∨ m=1 ∨ m=2) := by
+    by_cases h : u i≤262144
+    · exact small_good _ (acc_pos pos i) h
     · exact cycles _ _ (by omega) (by omega) per
-  obtain ⟨m,path,dest⟩ := small_good _ (acc_pos (acc_pos pos i) t) hit
-  exact ⟨m,((acc_iter k i).trans (acc_iter (u i) t)).trans path,dest⟩
+  exact ⟨m,(acc_iter k i).trans path,dest⟩
 
 set_option maxRecDepth 32768 in
 set_option maxHeartbeats 8000000 in
-theorem main : H1 → H2 → H3 → type_of% @OMA.S_oeis_a399308.main := by
+theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_oeis_a399308.main := by
   let up := (fun k : ℕ => ⌊φ*(k:ℝ)+1/√5⌋₊)
 
   have shifted_value {S : Finset ℕ} {k : ℕ} (rep : IsMinimalLucasRep S (5*k)) :
@@ -694,46 +687,36 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_oeis_a399308.main := by
     | zero => exact h
     | succ n ih => rw [Function.iterate_succ_apply'];exact run_pos ih 8
 
-  let settles := (Nat.rec (motive := fun _ => ℕ → Bool) (fun k => k==1 || k==14)
-    (fun _ previous k => k==1 || k==14 || previous (jump k)))
-  have settles_zero (k : ℕ) : settles 0 k=(k==1 || k==14) := rfl
-  have settles_succ (f k : ℕ) : settles (f+1) k=(k==1 || k==14 || settles f (jump k)) := rfl
-
-  let Good := (fun k : ℕ => ∃ m, Relation.ReflTransGen BeattyStep k m ∧
-      (Relation.ReflTransGen BeattyStep 14 m ∨ m=1 ∨ m=2))
-
-  have settles_sound {f k : ℕ} (h : settles f k=true) : Good k := by
-    by_cases one : k=1
-    · exact ⟨k,.refl,Or.inr (Or.inl one)⟩
-    by_cases target : k=14
-    · exact ⟨k,.refl,Or.inl (target ▸ .refl)⟩
-    induction f generalizing k with
-    | zero => simp [settles_zero,one,target] at h
-    | succ f ih =>
-      have next : settles f (jump k)=true := by simpa [settles_succ,one,target] using h
-      have g : Good (jump k) := by
-        by_cases a : jump k=1
-        · exact ⟨_,.refl,Or.inr (Or.inl a)⟩
-        by_cases b : jump k=14
-        · exact ⟨_,.refl,Or.inl (b ▸ .refl)⟩
-        exact ih next a b
-      obtain ⟨m,path,dest⟩ := g
-      exact ⟨m,(Relation.ReflTransGen.single (jump_step k)).trans path,dest⟩
-
-  have finite_check : ∀ k : Fin 129, k.val=0 ∨ settles 168 k.val=true :=
-    checked_inputs expand pivot jump settles rfl rfl rfl rfl
-
-  have small_good := checked_good settles Good @settles_sound finite_check
-
-  intro bounded cycles tall
-  apply sufficient (finite_orbits accelerated BeattyStep acc_iter @acc_pos small_good bounded ?_)
+  have raw_path (k n : ℕ) : Relation.ReflTransGen BeattyStep k (jump^[n] k) := by
+    induction n with
+    | zero => exact .refl
+    | succ n ih => rw [Function.iterate_succ_apply'];exact ih.tail (jump_step _)
+  have raw_pos {k : ℕ} (pos : 0<k) (n : ℕ) : 0<jump^[n] k := by
+    induction n with
+    | zero => exact pos
+    | succ n ih => rw [Function.iterate_succ_apply'];exact jump_pos ih
+  let Good := fun k => ∃ m, Relation.ReflTransGen BeattyStep k m ∧
+      (Relation.ReflTransGen BeattyStep 14 m ∨ m=1 ∨ m=2)
+  intro bounded cycles tall basin
+  have settle {k : ℕ} (pos : 0<k)
+      (covered : k≤262144 ∨ ∃ p : ℕ,0<p ∧ p<1618 ∧ jump^[p] k=k) : Good k := by
+    obtain ⟨j,h|h⟩ := basin k pos covered
+    · exact ⟨_,raw_path k j,Or.inr (Or.inl h)⟩
+    · exact ⟨_,raw_path k j,Or.inl (h ▸ Relation.ReflTransGen.refl)⟩
+  apply sufficient (finite_orbits accelerated BeattyStep acc_iter @acc_pos
+      (fun _ h l => settle h (Or.inl l)) bounded ?_)
   intro a p ha hp cycle
   have bound := pbounds accelerated blocks hp cycle
   obtain ⟨j,pl,pu,e⟩ := elapsed p a
   have back : jump^[j] a=a := e.trans cycle
+  by_cases short : 8*p<1618
+  · exact settle (by omega) (Or.inr ⟨j,by omega,by omega,back⟩)
+  have finish (hit : ∃ i : ℕ,i<8*p ∧ jump^[i] a≤262144) : Good a := by
+    obtain ⟨i,_,small⟩ := hit
+    obtain ⟨m,path,dest⟩ := settle (raw_pos (by omega : 0<a) i) (Or.inl small)
+    exact ⟨m,(raw_path a i).trans path,dest⟩
   by_cases hitSmall : ∃ i : ℕ,i<8*p ∧ jump^[i] a≤10^9
-  · obtain ⟨t,_,hit⟩ := cycles p a hp ha bound cycle (Or.inr hitSmall)
-    exact ⟨t,hit⟩
+  · exact finish (cycles p a (by omega) ha bound cycle (Or.inr hitSmall))
   have size (i : ℕ) (lt : i<8*p) : 10^9≤jump^[i] a := by
     by_contra! small
     exact hitSmall ⟨i,lt,small.le⟩
@@ -747,7 +730,6 @@ theorem main : H1 → H2 → H3 → type_of% @OMA.S_oeis_a399308.main := by
     rcases jump_step (jump^[i] a) with down|⟨dbl,_⟩
     · exact Or.inr down
     · exact Or.inl dbl)
-  obtain ⟨t,_,hit⟩ := cycles p a hp ha bound cycle (Or.inl (enough.trans pu))
-  exact ⟨t,hit⟩
+  exact finish (cycles p a (by omega) ha bound cycle (Or.inl (enough.trans pu)))
 
 end OMA.R_oeis_a399308_R1
