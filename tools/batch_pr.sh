@@ -30,35 +30,52 @@ REPO="${REPO:?}"; WS="${WS:?}"; BC="${BC:?}"
 LANES="${LANES:-2}"; BATCH_MAX="${BATCH_MAX:-200}"; DRY_RUN="${DRY_RUN:-0}"; CREDIT_ONLY="${CREDIT_ONLY:-0}"
 HOLD_HOURS="${HOLD_HOURS:-48}"; SWEEP="${SWEEP:-0}"
 # Every open batch's files, for the filing order between batches: "<path> <number> <author>" lines in $2, from the queue
-# file $1 ("<number> <author>" lines), with one git fetch of their heads. Fails when anything cannot be read.
+# file $1 ("<number> <author>" lines). Time-boxed (BATCH_MAP_SECONDS, 240): which heads exist comes from one ls-remote,
+# only heads not already in this checkout (from earlier passes) are fetched, in chunks, until the budget is spent; the
+# batches whose head could not be had are listed in $2.missing, and the map covers the others. Returns 1 only when
+# nothing could be read; then the batches go ahead without this check (logged), as they do for the batches not covered.
 build_open_paths() {
-  local queue=$1 out=$2 specs=() keep=() n a h mb err missing try
+  local queue=$1 out=$2 nums=() refs=() n a h mb sha ref chunk=() deadline left
   [[ -r $queue ]] || return 1
-  : > "$out" || return 1
-  while read -r n a; do [[ $n =~ ^[1-9][0-9]*$ ]] && specs+=("+refs/pull/$n/head:refs/batch/open/$n"); done < "$queue"
-  (( ${#specs[@]} )) || return 0
-  git -C "$WS" for-each-ref --format='%(refname)' refs/batch/open/ | while read -r x; do git -C "$WS" update-ref -d "$x"; done
-  # One fetch for all; a pull request whose head GitHub does not have (it fails to create some under load) is left out
-  # and the fetch made again: that batch cannot land anything either. Any other failure: the map is unreadable.
-  for try in 1 2 3 4 5 6; do
-    (( ${#specs[@]} )) || break
-    if err=$(timeout 300 git -C "$WS" fetch -q --no-tags origin "+refs/heads/main:refs/batch/main" "${specs[@]}" 2>&1); then break; fi
-    missing=$(grep -oE "couldn't find remote ref refs/pull/[0-9]+/head" <<< "$err" | grep -oE '[0-9]+' | sort -u)
-    [[ -n $missing ]] && (( try < 6 )) || { echo "$err" | tail -3 >&2; return 1; }
-    echo "open batches without a head on GitHub (left out of the map): $(paste -sd' ' - <<< "$missing")" >&2
-    keep=(); for x in "${specs[@]}"; do n=${x#+refs/pull/}; n=${n%%/*}; grep -qx "$n" <<< "$missing" || keep+=("$x"); done
-    specs=("${keep[@]}")
-  done
+  : > "$out" && : > "$out.missing" || return 1
+  deadline=$(( $(date +%s) + ${BATCH_MAP_SECONDS:-240} ))
+  while read -r n a; do [[ $n =~ ^[1-9][0-9]*$ ]] && { nums+=("$n"); refs+=("refs/pull/$n/head"); }; done < "$queue"
+  (( ${#nums[@]} )) || return 0
+  timeout 60 git -C "$WS" fetch -q --no-tags origin "+refs/heads/main:refs/batch/main" || return 1
+  timeout 120 git -C "$WS" ls-remote origin "${refs[@]}" > "$out.heads" || return 1
+  # Local checks only from here: in this partial clone a missing object is otherwise fetched on demand, one at a time.
+  local GIT_NO_LAZY_FETCH=1; export GIT_NO_LAZY_FETCH
+  # fetch what this checkout does not have yet, 50 heads at a time, while the budget lasts
+  while read -r sha ref; do
+    n=${ref#refs/pull/}; n=${n%/head}
+    # GIT_NO_LAZY_FETCH: $WS is a partial clone, where a missing object makes git fetch it from origin one by one, with
+    # no time limit (37 silent minutes on 1 Dec, ~950 heads); a head not here is fetched below, in chunks, under the budget
+    if GIT_NO_LAZY_FETCH=1 git -C "$WS" cat-file -e "$sha^{commit}" 2>/dev/null; then git -C "$WS" update-ref "refs/batch/open/$n" "$sha"; continue; fi
+    chunk+=("+$ref:refs/batch/open/$n")
+    if (( ${#chunk[@]} >= 50 )); then
+      left=$(( deadline - $(date +%s) )); (( left > 10 )) || break
+      timeout "$left" git -C "$WS" fetch -q --no-tags origin "${chunk[@]}" 2>/dev/null || true
+      chunk=()
+    fi
+  done < "$out.heads"
+  left=$(( deadline - $(date +%s) ))
+  (( ${#chunk[@]} == 0 || left <= 10 )) || timeout "$left" git -C "$WS" fetch -q --no-tags origin "${chunk[@]}" 2>/dev/null || true
+  # the commit graph makes each merge-base below quick on this long history (written once, then kept up to date)
+  git -C "$WS" config fetch.writeCommitGraph true
+  [[ -f $WS/.git/objects/info/commit-graph || -d $WS/.git/objects/info/commit-graphs ]] ||
+    timeout 300 git -C "$WS" commit-graph write --reachable --split 2>/dev/null || true
   while read -r n a; do
     [[ $n =~ ^[1-9][0-9]*$ ]] || continue
-    h=$(git -C "$WS" rev-parse -q --verify "refs/batch/open/$n^{commit}") || continue   # left out above
-    mb=$(git -C "$WS" merge-base refs/batch/main "$h") || { echo "open batch #$n shares no history with main: left out" >&2; continue; }
-    git -C "$WS" diff --name-only --no-renames "$mb" "$h" | awk -v n="$n" -v a="$a" '{ print $0 "\t" n "\t" a }' >> "$out" || return 1
+    if (( $(date +%s) > deadline + 120 )); then echo "$n" >> "$out.missing"; continue; fi   # out of time: not covered
+    sha=$(awk -v r="refs/pull/$n/head" '$2 == r { print $1; exit }' "$out.heads")
+    if [[ -z $sha ]] || ! GIT_NO_LAZY_FETCH=1 git -C "$WS" cat-file -e "$sha^{commit}" 2>/dev/null; then echo "$n" >> "$out.missing"; continue; fi
+    mb=$(GIT_NO_LAZY_FETCH=1 timeout 60 git -C "$WS" merge-base refs/batch/main "$sha") || { echo "$n" >> "$out.missing"; continue; }
+    GIT_NO_LAZY_FETCH=1 timeout 60 git -C "$WS" diff --name-only --no-renames "$mb" "$sha" | awk -v n="$n" -v a="$a" '{ print $0 "\t" n "\t" a }' >> "$out" || return 1
   done < "$queue"
+  [[ -s $out.missing ]] && echo "open batches not in the map this pass (no head on GitHub, or not fetched in time): $(wc -l < "$out.missing")" >&2
+  unset GIT_NO_LAZY_FETCH
+  return 0
 }
-# GitHub search returns at most 1,000 results (pages 1-10 of 100). With more open batches, this lists the 1,000 OLDEST
-# (sort=created asc) and the newer ones wait for a later pass. The filing-order map only needs the batches opened BEFORE
-# the one being checked (an earlier number, see b_pr below), and every batch of this list has all of those in it too.
 list_open_batches() {  # $1 file: "<number> <author>" of the (up to 1,000) oldest open batches, oldest first; fails unless complete
   local page got
   : > "$1" || return 1
@@ -95,7 +112,12 @@ case "${1:-}" in
            # BATCH_RETRY_MINUTES. Landings are at least BATCH_PUSH_GAP seconds apart, across jobs too (the last batch
            # commit on main): every push to main costs GitHub work on every open pull request. With BATCH_SHARDS jobs at
            # once, this one takes the batches whose number modulo BATCH_SHARDS is BATCH_SHARD; shard 0 also sweeps.
+           # A pass (the queue and the map read once, one batch per author) ends after BATCH_PASS_MINUTES (45) once it
+           # has taken a batch: the queue and the map are read again and every author gets another turn (a pass over
+           # the whole queue takes longer than a run, so otherwise an author got one batch per run).
     end=$(( $(date +%s) + ${BATCH_LOOP_SECONDS:-$(( ${BATCH_LOOP_MINUTES:-200} * 60 ))} ))
+    pass_len=${BATCH_PASS_SECONDS:-$(( ${BATCH_PASS_MINUTES:-45} * 60 ))}
+    [[ $pass_len =~ ^[0-9]+$ ]] || pass_len=2700
     export BATCH_PUSH_GAP="${BATCH_PUSH_GAP:-150}" BATCH_PUSH_STAMP="$BC.last-push" BATCH_MOVED_DIR="$BC.moved"
     # the sweep (credit still owed, see --sweep) at the start and then every BATCH_SWEEP_MINUTES, in shard 0
     last_sweep=0
@@ -117,11 +139,12 @@ case "${1:-}" in
     [[ $shards =~ ^[1-9][0-9]*$ && $shard =~ ^[0-9]+$ ]] && (( shard < shards )) || { echo "bad BATCH_SHARD/BATCH_SHARDS" >&2; exit 2; }
     while (( $(date +%s) < end )); do
       maybe_sweep
+      pass_start=$(date +%s)
       list_open_batches "$BC.queue" 2>/dev/null || : > "$BC.queue"
       # every open batch's files (one git fetch), for the filing order between batches: an earlier batch from someone
       # else with the same file goes first. Unreadable: the batches of this pass wait (BATCH_OPEN_PATHS=unavailable).
       export BATCH_OPEN_PATHS="$BC.open-paths"
-      build_open_paths "$BC.queue" "$BC.open-paths" || BATCH_OPEN_PATHS=unavailable
+      build_open_paths "$BC.queue" "$BC.open-paths" || { BATCH_OPEN_PATHS=unavailable; echo "the open batches could not be read this pass: the filing order between batches is not checked" >&2; }
       did=0; declare -A this_pass=()
       while read -r n author; do
         [[ $n =~ ^[1-9][0-9]*$ ]] && (( n % shards == shard )) || continue
@@ -130,6 +153,10 @@ case "${1:-}" in
         [[ -z ${author:-} || -z ${this_pass[${author,,}]:-} ]] || continue
         [[ -z ${author:-} ]] || this_pass[${author,,}]=1
         (( $(date +%s) < end )) || break
+        # the pass is over (BATCH_PASS_MINUTES, once a batch was taken): the group lands, the queue is read again
+        if (( did && $(date +%s) - pass_start >= pass_len )); then
+          echo "$(date -u +%H:%M:%S) pass ended after $(( $(date +%s) - pass_start ))s: the open batches are read again" >&2; break
+        fi
         maybe_sweep   # between batches too: a busy shard 0 still sweeps
         tried[$n]=$(date +%s); did=1
         rm -rf "$BC.$n"; rc=0; BC="$BC.$n" BATCH_DEFER=1 bash "$0" "$n" || rc=$?
@@ -192,19 +219,20 @@ case "${1:-}" in
     done
     exit 0 ;;
   --sweep)  # credit still owed: every batch of the last week (HOLD_HOURS + 7 days) without its "paid" marker
-            # (refs/batch-credit/paid/<PR>, written once all its credit went through). A batch marked
-            # refs/batch-credit/ok/<PR>/<due> (credited at merge but for held files) is visited once that time has come,
+            # (a tag, refs/tags/batch-credit/paid/<PR>: the workflow's token may push tags, not other refs; no
+            # workflow runs on them) written once all its credit went through. A batch marked
+            # refs/tags/batch-credit/ok/<PR>/<due> (credited at merge but for held files) is visited once that time has come,
             # for the held files only.
     git -C "$WS" fetch -q --no-tags origin "+refs/heads/main:refs/batch/main" || { echo "cannot fetch main" >&2; exit 1; }
-    markers=$(timeout 60 git -C "$WS" ls-remote origin 'refs/batch-credit/*') || { echo "cannot read the credit markers" >&2; exit 1; }
+    markers=$(timeout 60 git -C "$WS" ls-remote origin 'refs/tags/batch-credit/*') || { echo "cannot read the credit markers" >&2; exit 1; }
     now=$(date +%s)
     git -C "$WS" log --first-parent --since="$(( HOLD_HOURS + 168 )) hours ago" --format='%ct %s' refs/batch/main |
       while read -r ct subject; do
         n=$(sed -nE 's/^\[batch\] [0-9]+ files from @[^ ]+ \(#([0-9]+)\)$/\1/p' <<< "$subject")
         [[ $n =~ ^[1-9][0-9]*$ ]] || continue
-        grep -qE "[[:space:]]refs/batch-credit/paid/$n\$" <<< "$markers" && continue
+        grep -qE "[[:space:]]refs/tags/batch-credit/paid/$n\$" <<< "$markers" && continue
         # ok/<PR>/<due>: credited at merge but for held files, the earliest due then (the latest marker counts)
-        due=$(sed -nE "s#.*[[:space:]]refs/batch-credit/ok/$n/([0-9]+)\$#\1#p" <<< "$markers" | sort -n | tail -1)
+        due=$(sed -nE "s#.*[[:space:]]refs/tags/batch-credit/ok/$n/([0-9]+)\$#\1#p" <<< "$markers" | sort -n | tail -1)
         ok=0; [[ -n $due ]] && ok=1
         (( ok && due > now )) && continue   # nothing of it is due yet
         printf '%s %s\n' "$n" "$ok"
@@ -279,11 +307,14 @@ fi
 if (( ! TOO_MANY && ! CREDIT_ONLY )); then
   # the open batches: the loop's map, or built here (a maintainer's run of one batch)
   if [[ -z ${BATCH_OPEN_PATHS:-} ]]; then
-    list_open_batches "$BC/open-queue" && build_open_paths "$BC/open-queue" "$BC/open-paths" ||
-      die "cannot read the open batches (filing order): tried again later" 4
-    BATCH_OPEN_PATHS="$BC/open-paths"
+    if list_open_batches "$BC/open-queue" && build_open_paths "$BC/open-queue" "$BC/open-paths"; then BATCH_OPEN_PATHS="$BC/open-paths"
+    else BATCH_OPEN_PATHS=unavailable; fi
   fi
-  [[ $BATCH_OPEN_PATHS != unavailable && -r $BATCH_OPEN_PATHS ]] || die "cannot read the open batches (filing order): tried again later" 4
+  # the batches' map is time-boxed: without it (or for the batches it does not cover) the order between batches is not
+  # checked this time (logged); the order with single pull requests below always is
+  if [[ $BATCH_OPEN_PATHS == unavailable || ! -r $BATCH_OPEN_PATHS ]]; then
+    log "#$PR: the open batches could not be read: filing order between batches not checked"; BATCH_OPEN_PATHS=""
+  fi
   # the single pull requests: the site's list, taken after this batch was opened (a pull request opened before the batch
   # is then on it); older, and the batch waits for the next one (the merger publishes it every 15 minutes)
   : > "$BC/earliest.tsv"
@@ -300,7 +331,13 @@ if (( ! TOO_MANY && ! CREDIT_ONLY )); then
     fi
     t=$(jq -r '.asOf // empty' <<< "$json"); [[ -n $t ]] && as_of=$(date -u -d "$t" +%s 2>/dev/null) ||
       die "the site's list of open pull requests has no time (filing order): tried again later" 4
-    (( as_of >= opened + ${ORDER_MARGIN:-1800} )) || die "the site's list of open pull requests is not yet newer than #$PR: tried again later" 4
+    # listedFrom (when the merger says when its listing began): every pull request opened before then is listed
+    t=$(jq -r '.listedFrom // empty' <<< "$json")
+    if [[ -n $t ]] && from=$(date -u -d "$t" +%s 2>/dev/null) && (( from <= as_of )); then   # (never later than the list)
+      (( from > opened )) || die "the site's list of open pull requests began before #$PR was opened: tried again later" 4   # (seconds: strictly after)
+    else
+      (( as_of >= opened + ${ORDER_MARGIN:-1800} )) || die "the site's list of open pull requests is not yet newer than #$PR: tried again later" 4
+    fi
     jq -r '.earliest | to_entries[] | [.key, (.value.pr | tostring), .value.by] | @tsv' <<< "$json" >> "$BC/earliest.tsv" ||
       die "the site's list of open pull requests is unreadable (filing order): tried again later" 4
   }
@@ -321,7 +358,8 @@ if (( ! TOO_MANY && ! CREDIT_ONLY )); then
       VERDICT[$i]=rejected; REASON[$i]="an earlier open pull request from another author (#$e_pr) is waiting with this problem: it goes first. Send this file again if that one is not merged"
       continue
     fi
-    b_pr=$(awk -F'\t' -v p="$p" -v pr="$PR" -v me="$me" '$1 == p && $2 + 0 < pr + 0 && tolower($3) != me { print $2; exit }' "$BATCH_OPEN_PATHS") ||
+    b_pr=""
+    [[ -z $BATCH_OPEN_PATHS ]] || b_pr=$(awk -F'\t' -v p="$p" -v pr="$PR" -v me="$me" '$1 == p && $2 + 0 < pr + 0 && tolower($3) != me { print $2; exit }' "$BATCH_OPEN_PATHS") ||
       die "cannot read the open batches (filing order): tried again later" 4
     if [[ $b_pr =~ ^[0-9]+$ ]]; then
       VERDICT[$i]=rejected; REASON[$i]="an earlier open batch from another author (#$b_pr) has this file: it goes first. Send this file again if that one does not merge it"
@@ -655,9 +693,15 @@ if [[ -n $MERGED ]]; then
     if [[ -n $mark ]]; then
       auth=()
       [[ -n ${GH_TOKEN:-} ]] && auth=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)")
-      ref="refs/batch-credit/$mark/$PR"; [[ $mark == ok ]] && ref="$ref/$next_due"
-      timeout 60 "${G[@]}" "${auth[@]}" push -q origin "$MERGED:$ref" 2>/dev/null ||
-        log "#$PR: could not write its credit marker ($mark); the sweep sends its credit again"
+      ref="refs/tags/batch-credit/$mark/$PR"; [[ $mark == ok ]] && ref="$ref/$next_due"
+      # the tag points at an empty commit of its own: GitHub refuses the workflow's token a new ref to any commit that
+      # carries workflow files (every commit of main does); the sweep reads only the tags' names
+      empty=$("${G[@]}" hash-object -t tree -w /dev/null) &&
+        mk=$("${G[@]}" -c user.name=batch -c user.email=batch@localhost commit-tree "$empty" -m "credit marker: #$PR $mark ($MERGED)") ||
+        mk=""
+      if [[ -z $mk ]] || ! out=$(timeout 60 "${G[@]}" "${auth[@]}" push -q origin "$mk:$ref" 2>&1); then
+        log "#$PR: could not write its credit marker ($mark): $(printf '%s' "$out" | tail -2 | tr '\n' ' ' | cut -c1-200); the sweep sends its credit again"
+      fi
     fi
   fi
 fi
