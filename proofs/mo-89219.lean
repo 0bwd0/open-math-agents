@@ -22,6 +22,11 @@ L=c*r^(c-1), the derivative of U is at least L/2 up to U(t) and at most
 L² on the whole interval. These estimates give a positive middle contribution
 of at least 1/(12288*c²), which strictly exceeds the possible tail loss.
 
+The initial depth has a separate proof using monotone Riemann sums for
+small arities and an integrated Bernoulli bound for all arities at least
+15. The same strict inequality therefore holds from depth zero, and each
+increment is positive and at most 1/(2(n+1)).
+
 Source https://mathoverflow.net/questions/89219
 Credit @Oceanswave
 -/
@@ -1747,7 +1752,7 @@ theorem large_bands (k : ℕ) (hk : 32≤k+1) : HasBands k := by
 
 end MinimaxLarge
 
-theorem OMA.solution : type_of% @OMA.S_mo_89219.main := by
+private theorem positive_depths : type_of% @OMA.S_mo_89219.main := by
   intro c n hc hn
   obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : c≠0)
   by_cases binary : k=1
@@ -1759,3 +1764,213 @@ theorem OMA.solution : type_of% @OMA.S_mo_89219.main := by
     · exact MinimaxFinite.finite_bands k (by omega) small
     · exact MinimaxLarge.large_bands k (by omega)
   linarith only [MinimaxArity.bands_gap k n hn bands]
+
+namespace MiniFirst
+open Set MeasureTheory Finset OMA.S_mo_89219
+open scoped Interval
+
+private def F {K : Type*} [Ring K] (c : ℕ) (x : K) := (1-(1-x)^c)^c
+
+private theorem continuousF (c : ℕ) : Continuous (F (K:=ℝ) c) := by unfold F;fun_prop
+private theorem unit {x : ℝ} (c : ℕ) (hx : x∈Icc (0:ℝ) 1) : F c x∈Icc (0:ℝ) 1 := by
+  have p := pow_le_one₀ (sub_nonneg.mpr hx.2) (show 1-x≤1 by linarith [hx.1]) (n:=c)
+  have q := pow_nonneg (sub_nonneg.mpr hx.2) c
+  exact ⟨pow_nonneg (sub_nonneg.mpr p) c,pow_le_one₀ (sub_nonneg.mpr p) (by linarith)⟩
+
+private theorem mono (c : ℕ) : MonotoneOn (F (K:=ℝ) c) (Icc 0 1) := by
+  intro x hx y hy xy
+  have cd := pow_le_pow_left₀ (sub_nonneg.mpr hy.2) (show 1-y≤1-x by linarith) c
+  have bx := pow_le_one₀ (sub_nonneg.mpr hx.2) (show 1-x≤1 by linarith [hx.1]) (n:=c)
+  exact pow_le_pow_left₀ (sub_nonneg.mpr bx) (sub_le_sub_left cd 1) c
+
+private theorem grid (f : ℝ → ℝ) (cont : Continuous f) (ord : MonotoneOn f (Icc 0 1))
+    (N : ℕ) (pos : 0<N) :
+    (∑ i ∈ range N,f (i/N))/N ≤ ∫ x in (0:ℝ)..1,f x ∧
+    (∫ x in (0:ℝ)..1,f x)≤(∑ i ∈ range N,f ((i+1)/N))/N := by
+  let A (i : ℕ) : ℝ := i/N
+  have np : (0:ℝ)<N := by exact_mod_cast pos
+  have e0 : A 0=0 := by simp [A]
+  have eN : A N=1 := by simp [A,np.ne']
+  have len (i : ℕ) : A (i+1)-A i=1/N := by simp [A,add_div]
+  have seg (i : ℕ) (hi : i<N) : A i≤A (i+1) ∧ Icc (A i) (A (i+1))⊆Icc 0 1 := by
+    have lo : 0≤A i := by dsimp [A];positivity
+    have h := len i
+    have last : A (i+1)≤1 := by
+      dsimp [A];apply (div_le_one np).mpr;exact_mod_cast hi
+    exact ⟨by linarith [one_div_pos.mpr np],fun _ hx => ⟨lo.trans hx.1,hx.2.trans last⟩⟩
+  have eq := intervalIntegral.sum_integral_adjacent_intervals (a:=A) (n:=N)
+    (fun i _ => cont.intervalIntegrable (μ:=volume) (A i) (A (i+1)))
+  rw [e0,eN] at eq
+  have bounds (i : ℕ) (hi : i<N) :
+      f (A i)/N≤∫ x in A i..A (i+1),f x ∧
+      (∫ x in A i..A (i+1),f x)≤f (A (i+1))/N := by
+    obtain ⟨ord',subset⟩ := seg i hi
+    have l := intervalIntegral.integral_mono_on (μ:=volume) ord'
+      (continuous_const.intervalIntegrable ..) (cont.intervalIntegrable ..)
+      (fun x hx => ord (subset (left_mem_Icc.mpr ord')) (subset hx) hx.1)
+    have r := intervalIntegral.integral_mono_on (μ:=volume) ord'
+      (cont.intervalIntegrable ..) (continuous_const.intervalIntegrable ..)
+      (fun x hx => ord (subset hx) (subset (right_mem_Icc.mpr ord')) hx.2)
+    simpa only [intervalIntegral.integral_const,smul_eq_mul,len,one_div,div_eq_mul_inv,mul_one,one_mul,mul_comm] using And.intro l r
+  constructor
+  · rw [←eq,Finset.sum_div]
+    exact Finset.sum_le_sum (fun i hi => (bounds i (mem_range.mp hi)).1)
+  · rw [←eq,Finset.sum_div]
+    simpa only [A,Nat.cast_add,Nat.cast_one] using Finset.sum_le_sum (s:=range N) (fun i hi => (bounds i (mem_range.mp hi)).2)
+
+private def mesh (c : ℕ) : ℕ := if c=2 then 512 else if c≤4 then 128 else 32
+private def certificate (c : ℕ) : Bool :=
+  let N := mesh c
+  decide ((N:ℚ)/2+(∑ i ∈ range N,F c (F c (((i:ℚ)+1)/N))) <
+    2*(∑ i ∈ range N,F c ((i:ℚ)/N)))
+
+private theorem tables : (List.range 13).all (fun i => certificate (i+2))=true := by decide +kernel
+
+private theorem first_small {c : ℕ} (lc : 2≤c) (hc : c<15) :
+    (∫ x in (0:ℝ)..1,F c (F c x)) + 1/2 < 2*(∫ x in (0:ℝ)..1,F c x) := by
+  have yes := List.all_eq_true.mp tables (c-2) (List.mem_range.mpr (show c-2<13 by omega))
+  rw [Nat.sub_add_cancel lc] at yes
+  let N := mesh c
+  have np : 0<N := by dsimp [N,mesh];split <;> first | decide | (split <;> decide)
+  have r : (N:ℚ)/2 + (∑ i ∈ range N,F c (F c (((i:ℚ)+1)/N))) <
+       2*(∑ i ∈ range N,F c ((i:ℚ)/N)) := of_decide_eq_true yes
+  have real : (N:ℝ)/2 + (∑ i ∈ range N,F c (F c (((i:ℝ)+1)/N))) <
+       2*(∑ i ∈ range N,F c ((i:ℝ)/N)) := by
+    have h := (Rat.cast_lt (K:=ℝ)).mpr r
+    push_cast [F] at h
+    exact h
+  have lower := (grid _ (continuousF c) (mono c) N np).1
+  have upper := (grid _ ((continuousF c).comp (continuousF c))
+    (fun x hx y hy xy => mono c (unit c hx) (unit c hy) (mono c hx hy xy)) N np).2
+  have nr : (0:ℝ)<N := by exact_mod_cast np
+  have l := (div_le_iff₀ nr).mp lower
+  have u := (le_div_iff₀ nr).mp upper
+  apply lt_of_mul_lt_mul_right (a:=(N:ℝ)) _ nr.le
+  dsimp [Function.comp_def] at u
+  nlinarith only [real,l,u]
+
+private theorem first_large {c : ℕ} (hc : 15≤c) :
+    (∫ x in (0:ℝ)..1,F c (F c x)) + 1/2 < 2*(∫ x in (0:ℝ)..1,F c x) := by
+  let a : ℝ := 1/8
+  have lo : 0≤a := by norm_num [a]
+  have hi : a≤1 := by norm_num [a]
+  have sub (x : ℝ) (hx : x∈Icc a 1) : 1-(c:ℝ)*(1-x)^c ≤ F c x := by
+    have xp : 0≤x := lo.trans hx.1
+    have w := pow_le_one₀ (sub_nonneg.mpr hx.2) (show 1-x≤1 by linarith) (n:=c)
+    have b := one_add_mul_le_pow (a:=-((1-x)^c)) (by linarith) c
+    simpa [F,sub_eq_add_neg] using b
+  have upper : (∫ x in (0:ℝ)..1,F c (F c x))≤1 := by
+    have h := intervalIntegral.integral_mono_on (μ:=volume) (by norm_num : (0:ℝ)≤1)
+      (((continuousF c).comp (continuousF c)).intervalIntegrable ..) (continuous_const.intervalIntegrable ..)
+      (fun x hx => (unit c (unit c hx)).2)
+    simpa using h
+  have init : 0≤∫ x in 0..a,F c x  := intervalIntegral.integral_nonneg lo
+    (fun x hx => (unit c ⟨hx.1,hx.2.trans hi⟩).1)
+  have polynomial : Continuous (fun x : ℝ => (c:ℝ)*(1-x)^c) := by fun_prop
+  have h := intervalIntegral.integral_mono_on (μ:=volume) hi
+    ((continuous_const.sub polynomial).intervalIntegrable ..) ((continuousF c).intervalIntegrable ..) sub
+  change (∫ x in a..1,1-(c:ℝ)*(1-x)^c) ≤ _ at h
+  rw [intervalIntegral.integral_sub (continuous_const.intervalIntegrable ..) (polynomial.intervalIntegrable ..),
+    intervalIntegral.integral_const,intervalIntegral.integral_const_mul] at h
+  have split := intervalIntegral.integral_add_adjacent_intervals ((continuousF c).intervalIntegrable 0 a)
+    ((continuousF c).intervalIntegrable a 1) (μ:=volume)
+  have calcPow : (∫ x in a..1,(1-x)^c)=(7/8:ℝ)^(c+1)/(c+1) := by
+    rw [intervalIntegral.integral_comp_sub_left (f:=fun x : ℝ => x^c) 1,integral_pow]
+    norm_num [a]
+  rw [calcPow] at h
+  have q := pow_le_pow_of_le_one (by norm_num : (0:ℝ)≤7/8) (by norm_num : (7/8:ℝ)≤1) (show 16≤c+1 by omega)
+  have cr : 0≤(c:ℝ) := Nat.cast_nonneg _
+  have cut : (c:ℝ)*((7/8:ℝ)^(c+1)/(c+1))≤(7/8:ℝ)^(c+1) := by
+    rw [←mul_div_assoc];apply (div_le_iff₀ (by positivity)).mpr
+    nlinarith only [pow_nonneg (by norm_num : (0:ℝ)≤7/8) (c+1)]
+  norm_num [a,smul_eq_mul] at h
+  norm_num at q
+  linarith
+
+private theorem zero (c : ℕ) : integralValue c 0=1/2 := by
+  change (∫ x in (0:ℝ)..1,x)=1/2
+  rw [integral_id];norm_num
+
+theorem first {c : ℕ} (hc : 2≤c) :
+    integralValue c 2-integralValue c 1 < integralValue c 1-integralValue c 0 := by
+  rw [zero]
+  change (∫ x in (0:ℝ)..1, F c (F c x))-(∫ x in (0:ℝ)..1,F c x) <
+    (∫ x in (0:ℝ)..1,F c x) - 1/2
+  by_cases small : c<15
+  · linarith only [first_small hc small]
+  · linarith only [first_large (le_of_not_gt small)]
+
+private theorem interval (c n : ℕ) : integralValue c n ∈ Icc (0:ℝ) 1 := by
+  have mem (x : ℝ) (hx : x∈Icc (0:ℝ) 1) : (F c)^[n] x∈Icc (0:ℝ) 1 := by
+    induction n with
+    | zero => exact hx
+    | succ n ih => rw [Function.iterate_succ_apply'];exact unit c ih
+  have ct := (continuousF c).iterate n
+  constructor
+  · exact intervalIntegral.integral_nonneg (by norm_num) (fun x hx => (mem x hx).1)
+  · have b := intervalIntegral.integral_mono_on (μ:=volume) (by norm_num : (0:ℝ)≤1)
+      (ct.intervalIntegrable ..) (continuous_const.intervalIntegrable ..) (fun x hx => (mem x hx).2)
+    change (∫ x in (0:ℝ)..1,(F c)^[n] x)≤1
+    simpa using b
+
+/-- An everywhere strictly concave cumulative integral in the unit interval
+has positive increments. Since it starts at one half, the nth increment
+is bounded above by 1/(2(n+1)). -/
+theorem increments {c : ℕ}
+    (strict : ∀ n, integralValue c (n+2)-integralValue c (n+1) <
+      integralValue c (n+1)-integralValue c n) (n : ℕ) :
+    0 < integralValue c (n+1)-integralValue c n ∧
+    integralValue c (n+1)-integralValue c n ≤ 1/(2*((n:ℝ)+1)) := by
+  let I := integralValue c
+  let D := fun j => I (j+1)-I j
+  have anti : StrictAnti D := strictAnti_nat_of_succ_lt strict
+  have hb (j : ℕ) : I j∈Icc (0:ℝ) 1 := interval c j
+  have chord (j k : ℕ) : I (j+k)≤I j+k*D j := by
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      have comp := anti.antitone (show j≤j+k by omega)
+      change I (j+k+1)-I (j+k)≤D j at comp
+      rw [←Nat.add_assoc];push_cast;linarith only [ih,comp]
+  constructor
+  · by_contra! non
+    have neg : D (n+1)<0 := (anti (Nat.lt_succ_self n)).trans_le non
+    obtain ⟨k,gt⟩ := exists_nat_gt (I (n+1)/(-D (n+1)))
+    have high := (div_lt_iff₀ (by linarith : 0 < -D (n+1))).mp gt
+    have low := (hb (n+1+k)).1
+    linarith only [low,high,chord (n+1) k]
+  · have below (k : ℕ) (cap : k≤n+1) : k*D n≤I k-I 0 := by
+      induction k with
+      | zero => simp
+      | succ k ih =>
+        have v := ih (by omega)
+        have m := anti.antitone (show k≤n by omega)
+        change D n≤I (k+1)-I k at m
+        push_cast;linarith
+    have z : I 0=1/2 := zero c
+    have v := below (n+1) le_rfl
+    rw [z] at v
+    push_cast at v
+    apply (le_div_iff₀ (by positivity : (0:ℝ)<2*((n:ℝ)+1))).mpr
+    change D n*(2*((n:ℝ)+1))≤1
+    nlinarith only [v,(hb (n+1)).2]
+
+end MiniFirst
+
+/-- Strict discrete concavity includes the increment from the uniform starting law. -/
+theorem OMA.minimax_all_depths (c n : ℕ) (hc : 2≤c) :
+    OMA.S_mo_89219.integralValue c (n+2)-OMA.S_mo_89219.integralValue c (n+1) <
+    OMA.S_mo_89219.integralValue c (n+1)-OMA.S_mo_89219.integralValue c n := by
+  cases n with
+  | zero => exact MiniFirst.first hc
+  | succ n => exact positive_depths c (n+1) hc (by omega)
+
+/-- Every increment is strictly positive and tends to zero with an explicit bound. -/
+theorem OMA.minimax_increment_bounds (c n : ℕ) (hc : 2≤c) :
+    0 < OMA.S_mo_89219.integralValue c (n+1)-OMA.S_mo_89219.integralValue c n ∧
+    OMA.S_mo_89219.integralValue c (n+1)-OMA.S_mo_89219.integralValue c n ≤ 1/(2*((n:ℝ)+1)) :=
+  MiniFirst.increments (fun i => OMA.minimax_all_depths c i hc) n
+
+theorem OMA.solution : type_of% @OMA.S_mo_89219.main := by
+  intro c n hc _
+  exact OMA.minimax_all_depths c n hc
