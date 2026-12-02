@@ -46,20 +46,20 @@ private lemma even_admissible (a : ℕ → ℕ) {s t : ℕ} (hst : s ≤ t) :
     omega
 
 private lemma grid_step_ge (k : ℕ) :
-    Nat.rec 100663296 (fun _ x ↦ 4 * x / 3) k + 1 ≤
-      Nat.rec 100663296 (fun _ x ↦ 4 * x / 3) (k + 1) := by
-  have hge3 : ∀ m : ℕ, 3 ≤ Nat.rec 100663296 (fun _ x ↦ 4 * x / 3) m := by
+    Nat.rec (motive := fun _ ↦ ℕ) 100663296 (fun _ x ↦ 4 * x / 3) k + 1 ≤
+      Nat.rec (motive := fun _ ↦ ℕ) 100663296 (fun _ x ↦ 4 * x / 3) (k + 1) := by
+  have hge3 : ∀ m : ℕ, 3 ≤ Nat.rec (motive := fun _ ↦ ℕ) 100663296 (fun _ x ↦ 4 * x / 3) m := by
     intro m
     induction m with
     | zero => decide
     | succ m ih => change 3 ≤ 4 * _ / 3; omega
   have hm := hge3 k
-  change Nat.rec 100663296 (fun _ x ↦ 4 * x / 3) k + 1 ≤
-    4 * Nat.rec 100663296 (fun _ x ↦ 4 * x / 3) k / 3
+  change Nat.rec (motive := fun _ ↦ ℕ) 100663296 (fun _ x ↦ 4 * x / 3) k + 1 ≤
+    4 * Nat.rec (motive := fun _ ↦ ℕ) 100663296 (fun _ x ↦ 4 * x / 3) k / 3
   omega
 
 private lemma grid_unbounded (n : ℕ) :
-    n ≤ Nat.rec 100663296 (fun _ x ↦ 4 * x / 3) n := by
+    n ≤ Nat.rec (motive := fun _ ↦ ℕ) 100663296 (fun _ x ↦ 4 * x / 3) n := by
   induction n with
   | zero => decide
   | succ n ih =>
@@ -78,7 +78,7 @@ def H1 : Prop :=
 def H2 : Prop :=
   ∀ (a : ℕ → ℕ), a 0 = 8 → (∀ n, a (n + 1) = (3 * a n) / 2) →
     ∀ k : ℕ, 1 ≤ k →
-      let t := Nat.rec 100663296 (fun _ x ↦ 4 * x / 3) k
+      let t : ℕ := Nat.rec (motive := fun _ ↦ ℕ) 100663296 (fun _ x ↦ 4 * x / 3) k
       2 * t ≤ 5 * ((Finset.Ico 0 t).filter fun x ↦ Even (a x)).card
 
 theorem main : H1 → H2 → type_of% @BeaverMathOlympiad.beaver_math_olympiad_problem_2_antihydra.variants.set := by
@@ -86,14 +86,14 @@ theorem main : H1 → H2 → type_of% @BeaverMathOlympiad.beaver_math_olympiad_p
   have h1' := h1 a a_ini a_rec
   have h2' := h2 a a_ini a_rec
   have hall : ∀ k : ℕ,
-      let t := Nat.rec 100663296 (fun _ x ↦ 4 * x / 3) k
+      let t : ℕ := Nat.rec (motive := fun _ ↦ ℕ) 100663296 (fun _ x ↦ 4 * x / 3) k
       2 * t ≤ 5 * ((Finset.Ico 0 t).filter fun x ↦ Even (a x)).card := by
     intro k
     cases k with
     | zero => exact h1'.2
     | succ k => exact h2' (k + 1) (by omega)
   have hsafe : ∀ k m : ℕ,
-      m ≤ Nat.rec 100663296 (fun _ x ↦ 4 * x / 3) k →
+      m ≤ Nat.rec (motive := fun _ ↦ ℕ) 100663296 (fun _ x ↦ 4 * x / 3) k →
       m ≤ 3 * ((Finset.Ico 0 m).filter fun x ↦ Even (a x)).card := by
     intro k
     induction k with
@@ -104,16 +104,15 @@ theorem main : H1 → H2 → type_of% @BeaverMathOlympiad.beaver_math_olympiad_p
       omega
     | succ k ih =>
       intro m hm
-      let s := Nat.rec 100663296 (fun _ x ↦ 4 * x / 3) k
-      let t := Nat.rec 100663296 (fun _ x ↦ 4 * x / 3) (k + 1)
-      by_cases hlow : m ≤ s
+      let s : ℕ := Nat.rec (motive := fun _ ↦ ℕ) 100663296 (fun _ x ↦ 4 * x / 3) k
+      let t : ℕ := Nat.rec (motive := fun _ ↦ ℕ) 100663296 (fun _ x ↦ 4 * x / 3) (k + 1)
+      rcases Nat.le_total m s with hlow | hsm
       · exact ih m hlow
-      · have hsm : s ≤ m := by omega
-        have hmt : m ≤ t := hm
+      · have hmt : m ≤ t := hm
         have hl := (even_admissible a hsm).1
         have hr := (even_admissible a hmt).2
-        have hds := hall k
-        have hdt := hall (k + 1)
+        have hds : 2 * s ≤ 5 * ((Finset.Ico 0 s).filter fun x ↦ Even (a x)).card := hall k
+        have hdt : 2 * t ≤ 5 * ((Finset.Ico 0 t).filter fun x ↦ Even (a x)).card := hall (k + 1)
         have hratio : 3 * t ≤ 4 * s := by
           change 3 * (4 * s / 3) ≤ 4 * s
           omega
