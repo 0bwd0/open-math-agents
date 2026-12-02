@@ -1,5 +1,7 @@
 import OMAStatements.S_mo_504555
 
+/- Original proof: @connoranderson (PR34979). -/
+
 /-! The normalized Bernoulli antiderivative of a square is monotone on
 every unit-step progression. An intermediate level separating its value
 at m from its value in [0,1] would yield more roots than its degree allows. -/
@@ -22,24 +24,9 @@ lemma moment_step (k : ℕ) (x : ℝ) :
   ring
 
 lemma moment_integral (k : ℕ) : ∫ x in (0:ℝ)..1, (momentPoly k).eval x = 0 := by
-  let P := (Polynomial.bernoulli ((k+1)+1)).map (algebraMap ℚ ℝ)
-  have hd : P.derivative = C ((k:ℝ)+2) * (Polynomial.bernoulli (k+1)).map (algebraMap ℚ ℝ) := by
-    dsimp only [P]
-    rw [derivative_map, derivative_bernoulli_add_one]
-    rw [Polynomial.map_mul]
-    congr 1
-    simp only [Polynomial.map_add,Polynomial.map_one,Polynomial.map_natCast,Nat.cast_add,Nat.cast_one,map_add,map_ofNat,map_natCast]
-    ring
-  have hi : (∫ x in (0:ℝ)..1, P.derivative.eval x) = P.eval 1 - P.eval 0 :=
-    intervalIntegral.integral_eq_sub_of_hasDerivAt (fun x _ => P.hasDerivAt x)
-      (P.derivative.continuous.intervalIntegrable ..)
-  have he : P.eval 1 - P.eval 0 = 0 := by
-    apply sub_eq_zero.mpr
-    simpa [P] using step_raw (k+1) 0
-  rw [he, hd] at hi
-  simp only [eval_mul,eval_C,intervalIntegral.integral_const_mul] at hi
-  have h := (mul_eq_zero.mp hi).resolve_left (by positivity)
-  simp only [momentPoly,eval_mul,eval_C,intervalIntegral.integral_const_mul,h,mul_zero]
+  simp only [momentPoly, eval_mul, eval_C, intervalIntegral.integral_const_mul]
+  change _ * (∫ x in (0:ℝ)..1, bernoulliFun (k+1) x) = 0
+  rw [integral_bernoulliFun_eq_zero (Nat.succ_ne_zero k), mul_zero]
 
 lemma moment_degree (k : ℕ) : (momentPoly k).natDegree ≤ k+1 := by
   apply natDegree_le_iff_coeff_eq_zero.mpr

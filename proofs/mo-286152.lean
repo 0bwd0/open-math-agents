@@ -1,5 +1,8 @@
 import OMAStatements.S_mo_286152
 
+/- Previous proof by Paul Roulleau (commit 771943c59966fed684e1ab17b0c8b0f5a3fe86f6).
+Statement by @connoranderson. -/
+
 namespace OMA.S_mo_286152_Proof
 
 open Finset Submodule
@@ -322,24 +325,7 @@ lemma one_sub_mul_polyProd_add {T e : Op'} (he : e * e = e) (hc : Commute T e) :
           (1 - e) * (T - ((n + 1 : ℕ) : ℂ) • (1 : Op')) := by
         rw [add_sub_right_comm, mul_add,
           show (1 - e) * e = 0 by rw [sub_mul, one_mul, he, sub_self], add_zero]
-      calc
-        (1 - e) * (polyProd (T + e) n * (T + e - ((n + 1 : ℕ) : ℂ) • (1 : Op')))
-            = ((1 - e) * polyProd (T + e) n) * (T + e - ((n + 1 : ℕ) : ℂ) • (1 : Op')) := by
-                rw [mul_assoc]
-        _ = ((1 - e) * polyProd T n) * (T + e - ((n + 1 : ℕ) : ℂ) • (1 : Op')) := by
-                rw [ih]
-        _ = (polyProd T n * (1 - e)) * (T + e - ((n + 1 : ℕ) : ℂ) • (1 : Op')) := by
-                rw [hcomm.symm.eq]
-        _ = polyProd T n * ((1 - e) * (T + e - ((n + 1 : ℕ) : ℂ) • (1 : Op'))) := by
-                rw [mul_assoc]
-        _ = polyProd T n * ((1 - e) * (T - ((n + 1 : ℕ) : ℂ) • (1 : Op'))) := by
-                rw [hsub]
-        _ = (polyProd T n * (1 - e)) * (T - ((n + 1 : ℕ) : ℂ) • (1 : Op')) := by
-                rw [← mul_assoc]
-        _ = ((1 - e) * polyProd T n) * (T - ((n + 1 : ℕ) : ℂ) • (1 : Op')) := by
-                rw [hcomm.eq]
-        _ = (1 - e) * (polyProd T n * (T - ((n + 1 : ℕ) : ℂ) • (1 : Op'))) := by
-                rw [mul_assoc]
+      rw [← mul_assoc, ih, hcomm.symm.eq, mul_assoc, hsub, ← mul_assoc, hcomm.eq, mul_assoc]
 
 lemma mul_polyProd_add {T e : Op'} (he : e * e = e) (hc : Commute T e) :
     ∀ n : ℕ, e * polyProd (T + e) n = e * polyProd (T + 1) n
@@ -353,24 +339,7 @@ lemma mul_polyProd_add {T e : Op'} (he : e * e = e) (hc : Commute T e) :
       have hsub : e * (T + e - ((n + 1 : ℕ) : ℂ) • (1 : Op')) =
           e * (T + 1 - ((n + 1 : ℕ) : ℂ) • (1 : Op')) := by
         rw [add_sub_right_comm, add_sub_right_comm T 1, mul_add, mul_add, he, mul_one]
-      calc
-        e * (polyProd (T + e) n * (T + e - ((n + 1 : ℕ) : ℂ) • (1 : Op')))
-            = (e * polyProd (T + e) n) * (T + e - ((n + 1 : ℕ) : ℂ) • (1 : Op')) := by
-                rw [mul_assoc]
-        _ = (e * polyProd (T + 1) n) * (T + e - ((n + 1 : ℕ) : ℂ) • (1 : Op')) := by
-                rw [ih]
-        _ = (polyProd (T + 1) n * e) * (T + e - ((n + 1 : ℕ) : ℂ) • (1 : Op')) := by
-                rw [hcomm.symm.eq]
-        _ = polyProd (T + 1) n * (e * (T + e - ((n + 1 : ℕ) : ℂ) • (1 : Op'))) := by
-                rw [mul_assoc]
-        _ = polyProd (T + 1) n * (e * (T + 1 - ((n + 1 : ℕ) : ℂ) • (1 : Op'))) := by
-                rw [hsub]
-        _ = (polyProd (T + 1) n * e) * (T + 1 - ((n + 1 : ℕ) : ℂ) • (1 : Op')) := by
-                rw [← mul_assoc]
-        _ = (e * polyProd (T + 1) n) * (T + 1 - ((n + 1 : ℕ) : ℂ) • (1 : Op')) := by
-                rw [hcomm.eq]
-        _ = e * (polyProd (T + 1) n * (T + 1 - ((n + 1 : ℕ) : ℂ) • (1 : Op'))) := by
-                rw [mul_assoc]
+      rw [← mul_assoc, ih, hcomm.symm.eq, mul_assoc, hsub, ← mul_assoc, hcomm.eq, mul_assoc]
 
 lemma polyProd_add_idempotent {T e : Op'} {n : ℕ}
     (hT : polyProd T n = 0) (he : e * e = e) (hc : Commute T e) :

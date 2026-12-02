@@ -2,7 +2,8 @@ import OMAStatements.S_mo_486714
 
 /-! The two polynomial sequences differ by a monomial. Roots of unity
 index quadratic factors, and the imaginary parts of their root sums give
-a uniform separation of angular averages. -/
+a uniform separation of angular averages.
+Original proof by @connoranderson (PR #31899). -/
 
 namespace OMA.S_mo_486714
 open Polynomial
@@ -18,12 +19,9 @@ lemma roots_factor (m : ℕ) (hm : 0 < m) :
     simpa [p] using (natDegree_X_pow_sub_C (R:=ℂ) (r:=1) (n:=m))
   have hom (s : Multiset ℂ) (a x : ℂ) (hx : x ≠ 0) :
       (s.map (fun w => a-w*x)).prod = x^s.card * (s.map (fun w => a/x-w)).prod := by
-    induction s using Multiset.induction_on with
-    | empty => simp
-    | cons w t ih =>
-      simp only [Multiset.map_cons,Multiset.prod_cons,Multiset.card_cons,ih,pow_succ]
-      have h : x*(a/x-w)=a-w*x := by field_simp
-      rw [←h];ring
+    have h (w : ℂ) : a-w*x=x*(a/x-w) := by field_simp
+    simp_rw [h, Multiset.prod_map_mul]
+    simp
   have he : (X-C 3)^(2*m)-X^m = (p.roots.map q).prod := by
     apply Polynomial.funext
     intro x
@@ -103,11 +101,9 @@ lemma unity_im (m : ℕ) (hm : 2 < m) : (m:ℝ)/2 ≤
   have hnorm (j : ℕ) : ‖ζ^j‖=1 := by rw [norm_pow,hζ.norm'_eq_one hm0,one_pow]
   have hsq : ζ^2≠1 := hζ.pow_ne_one_of_pos_of_lt (by decide) hm
   have htotal : ∑ j ∈ range m, (ζ^j)^2 = 0 := by
-    have hh : (ζ^2)^m=1 := by rw [← pow_mul,Nat.mul_comm,pow_mul,hζ.pow_eq_one,one_pow]
-    have hg := geom_sum_mul (ζ^2) m
-    rw [hh,sub_self] at hg
-    have hzero := (mul_eq_zero.mp hg).resolve_right (sub_ne_zero.mpr hsq)
-    simpa only [← pow_mul,Nat.mul_comm] using hzero
+    simp_rw [← pow_mul, Nat.mul_comm _ 2, pow_mul]
+    rw [geom_sum_eq hsq, ← pow_mul, Nat.mul_comm, pow_mul, hζ.pow_eq_one,
+      one_pow, sub_self, zero_div]
   have hre : ∑ j ∈ range m, ((ζ^j)^2).re=0 := by
     simpa only [Complex.re_sum,Complex.zero_re] using congrArg Complex.re htotal
   have hit (j : ℕ) : 2*((ζ^j).im)^2 = 1-((ζ^j)^2).re := by
@@ -188,14 +184,8 @@ private lemma uniform_gap (r : ℝ) (hr : 0<r) (hr' : r<1) (ε : ℝ) (hε : 0<�
 private lemma sum_quad (s : Multiset ℂ) (hs : ∀ w ∈ s, ‖w‖=1) :
     (s.map (fun w : ℂ => |w.im|)).sum ≤
       6 * (((s.bind (fun w : ℂ => ((X-C 3)^2-C w*X).roots)).map angular).sum) := by
-  induction s using Multiset.induction_on with
-  | empty => simp
-  | cons w s ih =>
-    have hq := quad_angle w (hs w (Multiset.mem_cons_self ..))
-    have hi := ih (fun z hz => hs z (Multiset.mem_cons_of_mem hz))
-    simp only [Multiset.map_cons,Multiset.sum_cons,Multiset.cons_bind,Multiset.map_add,
-      Multiset.sum_add,mul_add]
-    exact add_le_add hq hi
+  simpa only [Multiset.map_bind, Multiset.sum_bind, Multiset.sum_map_mul_left] using
+    Multiset.sum_map_le_sum_map _ _ (fun w hw => quad_angle w (hs w hw))
 
 private lemma gap_even (m : ℕ) (hm : 2 < m) :
     (1:ℝ)/24 ≤ |angularMean (f (2*m))-angularMean (g (2*m))| := by

@@ -1,5 +1,7 @@
 import OMAStatements.S_mo_205907
 
+/- Original proof by @Genbox (PR #28448). -/
+
 open Polynomial Polynomial.Chebyshev
 
 private noncomputable def affine (a b : ℝ) : ℝ[X] := C b - C a * X
@@ -11,7 +13,7 @@ private theorem affine_comp_degree (f : ℝ[X]) (a b : ℝ) :
     (f.comp (affine a b)).natDegree ≤ f.natDegree := by
   have ha : (affine a b).natDegree ≤ 1 := by
     unfold affine
-    exact (natDegree_sub_le _ _).trans (max_le (by simp) ((natDegree_C_mul_le _ _).trans (by simp)))
+    compute_degree
   exact natDegree_comp_le.trans (by simpa using Nat.mul_le_mul_left f.natDegree ha)
 
 private theorem degree_criterion (a : ℝ) (ha : 0 < a) (ha₁ : a < 1) (d : ℕ) :
@@ -68,9 +70,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_205907.main := by
         le_of_mul_le_mul_left (by rw [ht]; linarith [hx.1]) ha⟩
       have hT := abs_eval_T_real_le_one (d:ℤ) ht1
       have hInv : D⁻¹ ≤ a/2 := by
-        rw [inv_eq_one_div, div_le_iff₀ hD]
-        linarith [mul_le_mul_of_nonneg_right hd (show 0 ≤ a/2 by positivity),
-          show (2/a)*(a/2) = 1 by field_simp]
+        simpa [D] using inv_anti₀ (by positivity) hd
       have hErr : |D⁻¹*(T ℝ d).eval t| ≤ a/2 := by
         rw [abs_mul, abs_of_pos (inv_pos.mpr hD)]
         exact (mul_le_of_le_one_right (by positivity) hT).trans hInv

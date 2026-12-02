@@ -3,6 +3,8 @@ import Mathlib
 /-!
 # Proof of Kurkov's vector algorithm
 
+Original proof by @connoranderson (PR #31875).
+
 For pass d, multiply the current polynomial-valued series by its d-th rational
 factor. Its coefficient recursion uses the prefix sums of strictly earlier
 new entries. Induction on the number of in-place updates identifies the
@@ -14,12 +16,7 @@ noncomputable section
 
 def ones : R⟦X⟧ := mk (fun _ => 1)
 
-lemma ones_cancel : ones * (1-X)=1 := by
-  ext k
-  rw [mul_sub,mul_one,map_sub]
-  cases k with
-  | zero => norm_num [ones,coeff_zero_eq_constantCoeff_apply]
-  | succ k => simp [ones,coeff_succ_mul_X,coeff_one]
+lemma ones_cancel : ones * (1-X)=1 := mk_one_mul_one_sub_eq_one R
 
 lemma coeff_prefix (P : R⟦X⟧) (n : ℕ) :
     coeff n (P*ones)=∑ k ∈ Finset.range (n+1), coeff k P := by
@@ -46,12 +43,6 @@ lemma coeff_pass (P : R⟦X⟧) (d j : ℕ) :
   conv_lhs => rw [pass_equation]
   simp only [map_add,coeff_X_pow_mul',coeff_C_mul,coeff_prefix]
 
-end
-end OMA.S_mo_491017
-
-namespace OMA.S_mo_491017
-open PowerSeries
-noncomputable section
 
 lemma sweep_correct (P : R⟦X⟧) (v : ℕ → R) (m d : ℕ)
     (hv : ∀ j < m, v j = coeff j P) (t : ℕ) (ht : t ≤ m) (j : ℕ) :
@@ -89,8 +80,9 @@ lemma partial_stable (j N : ℕ) (h : j ≤ N) : coeff j (initialProduct N)=coef
   induction N, h using Nat.le_induction with
   | base => rfl
   | succ N h ih =>
-    have hp : initialProduct (N+1)=initialProduct N*factor (N+1) := Finset.prod_range_succ _ _
-    rw [hp,coeff_pass,if_neg (by omega),add_zero,ih]
+    rw [initialProduct, Finset.prod_range_succ, coeff_pass, if_neg (by omega), add_zero]
+    exact ih
+
 
 lemma solution_all (m j N : ℕ) (hj : j < m) (hN : j ≤ N) :
     vector m (m-1) j = coeff j (∏ i ∈ Finset.range N, factor (i+1)) :=

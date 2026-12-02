@@ -82,9 +82,8 @@ lemma strict_count (P : Polynomial ℂ) (hd : 0 < P.natDegree) (c : ℂ)
     · rw [count_repeated_zero _ _ ha, zero_add]
       simpa using count_repeated_le (P+1) a
   have hcard := Multiset.card_le_card hle
-  have degQ : (P+1).natDegree = P.natDegree := by simpa only [C_1] using (natDegree_add_C (p:=P) (a:=1))
   rw [Multiset.card_cons, Multiset.card_add, card_repeated, card_repeated,
-    ← (IsAlgClosed.splits P.derivative).natDegree_eq_card_roots, natDegree_derivative, degQ] at hcard
+    ← (IsAlgClosed.splits P.derivative).natDegree_eq_card_roots, natDegree_derivative, ← C_1, natDegree_add_C, C_1] at hcard
   omega
 
 end OMA.S_mo_261687
@@ -103,15 +102,11 @@ private lemma abs_prod_factors (l : List ℕ) (t : ℝ) (h : ∀ p ∈ l, 1 ≤ 
   induction l with
   | nil => simp
   | cons a l ih =>
-    have ha := h a (List.mem_cons_self ..)
-    obtain ⟨hl,hs⟩ := ih (fun p hp => h p (List.mem_cons_of_mem _ hp))
-    change 1 ≤ |(t-(a:ℝ)) * (l.map (fun p : ℕ => t-(p:ℝ))).prod| ∧ _
-    rw [abs_mul]
-    change _ ∧ ((∃ p ∈ a::l, 1 < |t-(p:ℝ)|) → 1 < |(t-(a:ℝ)) * (l.map (fun p : ℕ => t-(p:ℝ))).prod|)
-    rw [abs_mul]
-    refine ⟨one_le_mul_of_one_le_of_one_le ha hl,?_⟩
-    rintro ⟨p,hp,hp'⟩
-    rcases List.mem_cons.mp hp with rfl | hp
+    simp only [List.map_cons, List.prod_cons, abs_mul, List.mem_cons] at *
+    have ha := h a (Or.inl rfl)
+    obtain ⟨hl,hs⟩ := ih (fun p hp => h p (Or.inr hp))
+    refine ⟨one_le_mul_of_one_le_of_one_le ha hl, ?_⟩
+    rintro ⟨p, rfl | hp, hp'⟩
     · exact one_lt_mul_of_lt_of_le hp' hl
     · exact one_lt_mul_of_le_of_lt ha (hs ⟨p,hp,hp'⟩)
 
@@ -148,11 +143,8 @@ private lemma prime_gap (n : ℕ) (hn : 3 ≤ n.primeFactors.card) :
   have hne (p : ℕ) (hp : p ∈ n.primeFactorsList) : m+1 ≠ p :=
     fun h => hnp (h ▸ Nat.prime_of_mem_primeFactorsList hp)
   have hunit (p : ℕ) (hp : p ∈ n.primeFactorsList) : 1 ≤ |((m+1 : ℕ) : ℝ)-(p:ℝ)| := by
-    rcases lt_or_gt_of_ne (hne p hp) with h|h
-    · rw [abs_of_nonpos (by exact_mod_cast (show (m+1:ℤ) - p ≤ 0 by omega))]
-      exact_mod_cast (show (1:ℤ) ≤ -((m+1:ℤ)-p) by omega)
-    · rw [abs_of_nonneg (by exact_mod_cast (show (0:ℤ) ≤ (m+1:ℤ)-p by omega))]
-      exact_mod_cast (show (1:ℤ) ≤ (m+1:ℤ)-p by omega)
+    exact_mod_cast (Int.one_le_abs (sub_ne_zero.mpr (by exact_mod_cast hne p hp)) :
+      (1:ℤ) ≤ |((m+1:ℕ):ℤ)-(p:ℤ)|)
   have hal : a ∈ n.primeFactorsList := Nat.mem_primeFactors_iff_mem_primeFactorsList.mp (hmem i)
   have hbl : b ∈ n.primeFactorsList := Nat.mem_primeFactors_iff_mem_primeFactorsList.mp (hmem k)
   have hr (x : ℕ) (hx : x ∈ n.primeFactorsList) : (primePoly ℝ n).eval (x:ℝ) = 0 := by
@@ -163,7 +155,7 @@ private lemma prime_gap (n : ℕ) (hn : 3 ≤ n.primeFactors.card) :
   rw [factor_eval]
   apply (abs_prod_factors _ _ hunit).2
   refine ⟨a,hal,?_⟩
-  rw [abs_of_nonneg (by exact_mod_cast (show (0:ℤ) ≤ (m+1:ℤ)-a by omega))]
+  apply lt_of_lt_of_le _ (le_abs_self _)
   exact_mod_cast (show (1:ℤ) < (m+1:ℤ)-a by omega)
 
 end OMA.S_mo_261687

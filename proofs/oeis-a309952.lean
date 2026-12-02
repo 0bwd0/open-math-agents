@@ -43,10 +43,10 @@ private theorem mdb_le (m : ℕ) : mdb (a m) ≤ m := by
     · decide
     · rw [mdb_rec, a_rec]
       obtain ⟨one, low⟩ := pair_bound (m % 4) (by omega)
-      rw [show (pairValue (m % 4) + 2 * a (m / 4)) % 2 = pairValue (m % 4) by omega,
-        show (pairValue (m % 4) + 2 * a (m / 4)) / 2 = a (m / 4) by omega]
       have := ih (m / 4) (by omega)
-      omega
+      clear ih
+      grind only
+
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a309952.main := by
   intro k

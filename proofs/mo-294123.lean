@@ -1,5 +1,7 @@
 import OMAStatements.S_mo_294123
 
+/- Original proof by @artnoage (PR #38969); statement by @connoranderson. -/
+
 open OMA.S_mo_294123
 open scoped Matrix
 
@@ -73,14 +75,7 @@ lemma det_ne_zero_of_injective {n : ℕ} (hn : 0 < n) (k : Fin n → ℂ)
       Fintype.sum_sum_type] at hi
     dsimp only [wronskian] at hi
     rw [hP_eval, hQ_eval, Finset.sum_mul, Finset.sum_mul, Finset.sum_mul]
-    have hL : ∑ a : Fin n, w (.inl a) * (k i ^ 2) ^ (a : ℕ) * Complex.cosh (k i * x) =
-        ∑ a : Fin n, (k i ^ 2) ^ (a : ℕ) * Complex.cosh (k i * x) * w (.inl a) :=
-      Finset.sum_congr rfl fun _ _ ↦ by ring
-    have hR : ∑ a : Fin n, w (.inr a) * (k i ^ 2) ^ (a : ℕ) * k i * Complex.sinh (k i * x) =
-        ∑ a : Fin n, (k i ^ 2) ^ (a : ℕ) * k i * Complex.sinh (k i * x) * w (.inr a) :=
-      Finset.sum_congr rfl fun _ _ ↦ by ring
-    rw [hL, hR]
-    exact hi
+    simpa only [mul_assoc, mul_comm, mul_left_comm] using hi
   have h2 : ∀ i : Fin n,
       P.eval (star (k i) ^ 2) * Complex.sinh (star (k i) * x) +
         Q.eval (star (k i) ^ 2) * star (k i) * Complex.cosh (star (k i) * x) = 0 := fun i ↦ by
@@ -89,16 +84,7 @@ lemma det_ne_zero_of_injective {n : ℕ} (hn : 0 < n) (k : Fin n → ℂ)
       Fintype.sum_sum_type] at hi
     dsimp only [wronskian] at hi
     rw [hP_eval, hQ_eval, Finset.sum_mul, Finset.sum_mul, Finset.sum_mul]
-    have hL : ∑ a : Fin n, w (.inl a) * (star (k i) ^ 2) ^ (a : ℕ) * Complex.sinh (star (k i) * x) =
-        ∑ a : Fin n, (star (k i) ^ 2) ^ (a : ℕ) * Complex.sinh (star (k i) * x) * w (.inl a) :=
-      Finset.sum_congr rfl fun _ _ ↦ by ring
-    have hR : ∑ a : Fin n, w (.inr a) * (star (k i) ^ 2) ^ (a : ℕ) * star (k i) *
-          Complex.cosh (star (k i) * x) =
-        ∑ a : Fin n, (star (k i) ^ 2) ^ (a : ℕ) * star (k i) *
-          Complex.cosh (star (k i) * x) * w (.inr a) :=
-      Finset.sum_congr rfl fun _ _ ↦ by ring
-    rw [hL, hR]
-    exact hi
+    simpa only [mul_assoc, mul_comm, mul_left_comm] using hi
   have h2c : ∀ i : Fin n,
       Pb.eval (k i ^ 2) * Complex.sinh (k i * x) +
         Qb.eval (k i ^ 2) * k i * Complex.cosh (k i * x) = 0 := fun i ↦ by

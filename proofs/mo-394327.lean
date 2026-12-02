@@ -1,6 +1,8 @@
 import OMAStatements.S_mo_394327
 import Mathlib
 
+/- Original proof by @connoranderson (PR #30195); previous revision by @AmitPinchasi. -/
+
 open Matrix OMA.S_mo_394327
 
 private def P : Fin 12 → ℕ × ℕ :=
@@ -36,13 +38,12 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_394327.main) := fun h => by
       (sq_le_sq₀ (by positivity) (Real.rpow_nonneg (by positivity) _)).mp (by rw [hrp]; exact_mod_cast hN i)
     have hs : (∑ i, ((P i).2 : ℝ)) < ∑ i, ((N i).2 : ℝ) := by exact_mod_cast hsum
     unfold D; linarith
-  have hD1 : 0 < D 1 := by
-    have : (∑ i, (N i).1) + 12 = ∑ i, (P i).1 := by decide
-    have hr : (∑ i, ((N i).1 : ℝ)) + 12 = ∑ i, ((P i).1 : ℝ) := by exact_mod_cast this
-    simp only [D, Real.rpow_one]; linarith
+  have hD1 : 0 < D 1 := by norm_num [D, P, N, Fin.sum_univ_succ]
+  have hnz : ∀ i, (P i).1 ≠ 0 ∧ (N i).1 ≠ 0 := by decide
   obtain ⟨t, ht, he⟩ := intermediate_value_Ioo' (f := D) (a := 1) (b := 3 / 2) (by norm_num)
-    ((continuous_finset_sum _ fun i _ => Real.continuous_const_rpow (Nat.cast_ne_zero.mpr ((by decide : ∀ i, (P i).1 ≠ 0) i))).sub
-      (continuous_finset_sum _ fun i _ => Real.continuous_const_rpow (Nat.cast_ne_zero.mpr ((by decide : ∀ i, (N i).1 ≠ 0) i)))).continuousOn
+    (by
+      unfold D
+      fun_prop (disch := (norm_cast; first | exact (hnz _).1 | exact (hnz _).2)))
     ⟨hD32, hD1⟩
   have hdet : (A t).det = D t := by
     rw [det_succ_row_zero]
