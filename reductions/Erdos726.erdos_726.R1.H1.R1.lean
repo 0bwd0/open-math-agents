@@ -80,7 +80,7 @@ theorem main : H1 → H2 → OMA.R_Erdos726_erdos_726_R1.H1 := by
     hL k (le_trans (le_max_right K L) hk) j hx
   have hset : (Finset.range (x+1)).filter (fun p : ℕ =>
       p.Prime ∧ (p:ℝ)/2 < ((x%p:ℕ):ℝ) ∧ B<p ∧ p≤T) =
-      P.filter (fun p => (p:ℝ)/2 < ((x%p:ℕ):ℝ)) := by
+      P.filter (fun p : ℕ => (p:ℝ)/2 < ((x%p:ℕ):ℝ)) := by
     ext p
     simp only [P, Finset.mem_filter]
     tauto
