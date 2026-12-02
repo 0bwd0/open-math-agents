@@ -946,18 +946,18 @@ private theorem balance (T : Type) [Group T] [Finite T] (n : ℕ) :
   have le := Fintype.card_subtype_le (fun x:T => x^n=1)
   omega
 
-private theorem local_bound {n p : ℕ} (prime : p.Prime) (size : Nat.card G=p*n)
+private theorem local_bound {n p : ℕ} (positive : 0<p) (size : Nat.card G=p*n)
     (T : Subgroup G) : p*Nat.card (Bad T n) ≤ (p-1)*Nat.card T := by
   have d : Nat.card T ∣ p*n := size ▸ T.card_subgroup_dvd_card
   have div := Nat.dvd_gcd d (dvd_mul_left (Nat.card T) p)
   rw [Nat.gcd_mul_left] at div
   have pos := Nat.gcd_pos_of_pos_right n (Nat.card_pos (α:=T))
-  have large := Nat.le_of_dvd (Nat.mul_pos prime.pos pos) div
+  have large := Nat.le_of_dvd (Nat.mul_pos positive pos) div
   letI : Nonempty {x:T // x^n=1} := ⟨⟨1,one_pow _⟩⟩
   have rootpos : 0 < {x:T | x^n=1}.ncard := Nat.card_pos (α:={x:T // x^n=1})
   have roots := Nat.le_of_dvd rootpos (FrobeniusCount.frobenius_gcd T n)
   have bal := balance T n
-  have pred : p-1+1=p := Nat.sub_add_cancel prime.pos
+  have pred : p-1+1=p := Nat.sub_add_cancel positive
   nlinarith only [large,Nat.mul_le_mul_left p roots,congrArg (fun a:ℕ => p*a) bal,
     congrArg (fun a:ℕ => a*Nat.card T) pred]
 
@@ -1002,7 +1002,7 @@ theorem prime_index_structure {n p : ℕ} (prime : p.Prime) (size : Nat.card G=p
   rw [Nat.card_sigma] at cover
   have point (Q : Sylow p G) : p*Nat.card (Bad (C Q) n) < (p-1)*Nat.card (N P) := by
     rw [←same Q]
-    exact (local_bound prime size (C Q)).trans_lt (Nat.mul_lt_mul_of_pos_left (strict Q) (by omega))
+    exact (local_bound prime.pos size (C Q)).trans_lt (Nat.mul_lt_mul_of_pos_left (strict Q) (by omega))
   have sum := Finset.sum_lt_sum_of_nonempty (s:=Finset.univ) Finset.univ_nonempty (fun Q _ => point Q)
   rw [←Finset.mul_sum,Finset.sum_const,Nat.nsmul_eq_mul,Finset.card_univ,←Nat.card_eq_fintype_card] at sum
   have full : Nat.card (Sylow p G)*((p-1)*Nat.card (N P))=(p-1)*Nat.card G := by
@@ -1280,6 +1280,147 @@ theorem sixty_extension_roots {G Q : Type} [Group G] [Group Q] [Finite G] [Finit
 
 end FrobeniusRadical
 
+namespace FrobeniusAction
+open MulAction
+private abbrev Bad (T : Type) [Group T] (n : ℕ) := {x : T // x^n≠1}
+
+private def forget {G X : Type} [Group G] [MulAction G X] {n : ℕ}
+    (z : Σ x : X,Bad (stabilizer G x) n) : Bad G n :=
+  ⟨z.2.val.val,fun h=>z.2.2 (Subtype.ext h)⟩
+
+private theorem forget_surjective {G X : Type} [Group G] [MulAction G X] {n : ℕ}
+    (cover : ∀ g : G, g^n≠1 → ∃ x : X,g • x=x) : Function.Surjective (forget (G:=G) (X:=X) (n:=n)) := by
+  intro g
+  obtain ⟨x,h⟩ := cover g.val g.2
+  exact ⟨⟨x,⟨⟨g.val,h⟩,fun eq=>g.2 (congrArg Subtype.val eq)⟩⟩,rfl⟩
+
+private theorem orbit_mass {G X : Type} [Group G] [Finite G] [Finite X] [MulAction G X]
+    [IsPretransitive G X] (x : X) :
+    Nat.card X*Nat.card (stabilizer G x)=Nat.card G := by
+  classical
+  letI := Fintype.ofFinite G
+  letI := Fintype.ofFinite X
+  have h := card_orbit_mul_card_stabilizer_eq_card_group G x
+  simp only [←Nat.card_eq_fintype_card] at h
+  rwa [orbit_eq_univ,Nat.card_coe_set_eq,Set.ncard_univ] at h
+
+private theorem bad_bound {G X : Type} [Group G] [Finite G] [Fintype X] [Nonempty X]
+    [MulAction G X] [IsPretransitive G X] {n r : ℕ} (rp : 0<r) (size : Nat.card G=r*n)
+    (count : {g : G | g^n=1}.ncard=n) :
+    Nat.card (Σ x : X,Bad (stabilizer G x) n) ≤ Nat.card (Bad G n) := by
+  classical
+  let x := Classical.arbitrary X
+  have mx := orbit_mass (G:=G) x
+  have same (y : X) : Nat.card (stabilizer G y)=Nat.card (stabilizer G x) :=
+    Nat.eq_of_mul_eq_mul_left Nat.card_pos ((orbit_mass (G:=G) y).trans mx.symm)
+  have bound (y : X) : r*Nat.card (Bad (stabilizer G y) n) ≤ (r-1)*Nat.card (stabilizer G x) := by
+    rw [←same y]
+    exact FrobeniusIndex.local_bound rp size (stabilizer G y)
+  have sum := Finset.sum_le_sum (s:=Finset.univ) (fun y _=>bound y)
+  rw [←Finset.mul_sum,Finset.sum_const,Finset.card_univ,Nat.nsmul_eq_mul,←Nat.card_eq_fintype_card] at sum
+  have product : Nat.card X*((r-1)*Nat.card (stabilizer G x))=(r-1)*Nat.card G := by rw [←mx];ring
+  rw [product] at sum
+  have bal := FrobeniusIndex.balance G n
+  rw [count] at bal
+  rw [Nat.card_sigma]
+  apply Nat.le_of_mul_le_mul_left (c:=r) _ rp
+  have pred : r-1+1=r := by omega
+  nlinarith only [sum,congrArg (fun z : ℕ=>r*z) bal,congrArg (fun z : ℕ=>z*Nat.card G) pred,size]
+
+/-- In a finite transitive action, if every element not killed by n has a
+fixed point and exactly n elements are killed by n, each such fixed point is unique. -/
+theorem unique_fixed {G X : Type} [Group G] [Finite G] [Finite X] [Nonempty X] [MulAction G X]
+    [IsPretransitive G X] {n : ℕ} (dv : n∣Nat.card G) (count : {g : G | g^n=1}.ncard=n)
+    (cover : ∀ g : G, g^n≠1 → ∃ x : X,g • x=x) :
+    ∀ g : G, g^n≠1 → ∃! x : X,g • x=x := by
+  classical
+  letI := Fintype.ofFinite X
+  let r := Nat.card G/n
+  have size : Nat.card G=r*n := (Nat.div_mul_cancel dv).symm
+  have rp : 0<r := by
+    apply Nat.pos_of_ne_zero
+    intro h
+    exact (Nat.card_pos (α:=G)).ne' (by simpa only [h,zero_mul] using size)
+  let f := forget (G:=G) (X:=X) (n:=n)
+  have onto := forget_surjective cover
+  have equal := le_antisymm (bad_bound (X:=X) rp size count) (Nat.card_le_card_of_surjective f onto)
+  letI := Fintype.ofFinite (Σ x : X,Bad (stabilizer G x) n)
+  letI := Fintype.ofFinite (Bad G n)
+  have inj := ((Fintype.bijective_iff_surjective_and_card f).2 ⟨onto,by
+    simpa only [←Nat.card_eq_fintype_card] using equal⟩).1
+  intro g bad
+  obtain ⟨x,hx⟩ := cover g bad
+  refine ⟨x,hx,?_⟩
+  intro y hy
+  let flag (a : X) (h : g • a=a) : Σ a : X,Bad (stabilizer G a) n :=
+    ⟨a,⟨⟨g,h⟩,fun eq=>bad (congrArg Subtype.val eq)⟩⟩
+  exact congrArg Sigma.fst (inj (show f (flag y hy)=f (flag x hx) from rfl))
+/-- If all elements not killed by n fix a point, the action degree divides n
+and is coprime to |G|/n. Every stabilizer contains precisely n/|X| roots. -/
+theorem stabilizer_count {G X : Type} [Group G] [Finite G] [Finite X] [Nonempty X]
+    [MulAction G X] [IsPretransitive G X] {n : ℕ} (dv : n∣Nat.card G)
+    (count : {g : G | g^n=1}.ncard=n) (cover : ∀ g : G, g^n≠1 → ∃ x : X,g • x=x) :
+    Nat.card X∣n ∧ (Nat.card X).Coprime (Nat.card G/n) ∧
+      ∀ x : X, {g : stabilizer G x | g^n=1}.ncard=n/Nat.card X := by
+  classical
+  letI := Fintype.ofFinite X
+  let r := Nat.card G/n
+  let d := Nat.card X
+  have dp : 0<d := Nat.card_pos
+  have size : Nat.card G=r*n := (Nat.div_mul_cancel dv).symm
+  have rp : 0<r := by
+    apply Nat.pos_of_ne_zero
+    intro h
+    exact (Nat.card_pos (α:=G)).ne' (by simpa only [h,zero_mul] using size)
+  let T := stabilizer G (Classical.arbitrary X)
+  let s := Nat.card T
+  have ms : d*s=Nat.card G := orbit_mass _
+  have same (x : X) : Nat.card (stabilizer G x)=s :=
+    Nat.eq_of_mul_eq_mul_left dp ((orbit_mass (G:=G) x).trans ms.symm)
+  let b (x : X) := Nat.card (Bad (stabilizer G x) n)
+  let R (x : X) := {g : stabilizer G x | g^n=1}.ncard
+  have balance (x : X) : b x+R x=s := (FrobeniusIndex.balance (stabilizer G x) n).trans (same x)
+  have localBound (x : X) : r*b x≤(r-1)*s :=
+    (FrobeniusIndex.local_bound rp size (stabilizer G x)).trans_eq (congrArg ((r-1)*·) (same x))
+  have total := Nat.card_le_card_of_surjective _ (forget_surjective cover)
+  rw [Nat.card_sigma] at total
+  have globalBalance := FrobeniusIndex.balance G n
+  rw [count] at globalBalance
+  have pred : r-1+1=r := Nat.sub_add_cancel rp
+  have localEq (x : X) : r*b x=(r-1)*s := by
+    by_contra neq
+    have less := Finset.sum_lt_sum (s:=Finset.univ) (fun y _=>localBound y)
+      ⟨x,Finset.mem_univ _,lt_of_le_of_ne (localBound x) neq⟩
+    rw [←Finset.mul_sum,Finset.sum_const,Finset.card_univ,Nat.nsmul_eq_mul,←Nat.card_eq_fintype_card] at less
+    change r*(∑ y,b y)<d*((r-1)*s) at less
+    change Nat.card (Bad G n)≤∑ y,b y at total
+    have cap := (Nat.mul_le_mul_left r total).trans_lt less
+    have rhs : d*((r-1)*s)=(r-1)*Nat.card G := by rw [←ms];ring
+    rw [rhs] at cap
+    nlinarith only [cap,size,congrArg (fun z:ℕ=>r*z) globalBalance,congrArg (fun z:ℕ=>z*Nat.card G) pred]
+  have sc (x : X) : s=r*R x := by
+    nlinarith only [localEq x,congrArg (fun z:ℕ=>r*z) (balance x),congrArg (fun z:ℕ=>z*s) pred]
+  have dc (x : X) : d*R x=n := by
+    apply Nat.eq_of_mul_eq_mul_left rp
+    calc r*(d*R x)=d*(r*R x) := by ring
+         _=r*n := by rw [←sc x,ms,size]
+  let a := Classical.arbitrary X
+  have ap : 0<R a := by
+    letI : Nonempty {g : stabilizer G a // g^n=1} := ⟨⟨1,one_pow _⟩⟩
+    exact Nat.card_pos (α:={g : stabilizer G a // g^n=1})
+  refine ⟨⟨R a,(dc a).symm⟩,?_,?_⟩
+  · have lower := Nat.le_of_dvd ap (FrobeniusCount.frobenius_gcd (stabilizer G a) n)
+    rw [same a,sc a,←dc a,Nat.gcd_mul_right] at lower
+    change d.Coprime r
+    change d.gcd r=1
+    have le : d.gcd r≤1 := Nat.le_of_mul_le_mul_right (c:=R a) (by simpa using lower) ap
+    exact le_antisymm le (Nat.gcd_pos_of_pos_left r dp)
+  · intro x
+    change R x=n/d
+    rw [←dc x,Nat.mul_div_cancel_left _ dp]
+
+end FrobeniusAction
+
 namespace OMA.R_opg_subgroup_formed_by_elements_of_order_dividing_n_R1_H2_R3
 
 /-- A squarefree exponent with at least three prime factors. Each cyclic subgroup
@@ -1292,6 +1433,11 @@ def H1 : Prop :=
     (∀ L : Subgroup G, n ∣ Nat.card L → ¬Group.IsSolvable L) →
     (∀ K : Subgroup G, K.Normal → K≠⊥ →
       ¬Group.IsSolvable K ∧ ¬(Nat.card K).Coprime n ∧ ∃ x : K,x^n≠1) →
+    (∀ (X : Type) [Fintype X] [Nonempty X] [MulAction G X] [MulAction.IsPretransitive G X],
+      (∀ g : G, g^n≠1 → ∃ x : X,g • x=x) →
+      Nat.card X∣n ∧ (Nat.card X).Coprime (Nat.card G/n) ∧
+      (∀ x : X,{g : MulAction.stabilizer G x | g^n=1}.ncard=n/Nat.card X) ∧
+      ∀ g : G, g^n≠1 → ∃! x : X,g • x=x) →
     (¬ ∃ H : Subgroup G, Nat.card H = n) →
     n < ∑ᶠ H : {H : Subgroup G // IsCyclic H ∧ Nat.card H ∣ n}, (Nat.card H.val).totient
 
@@ -1304,6 +1450,11 @@ def H2 : Prop :=
     (∀ L : Subgroup G, n ∣ Nat.card L → ¬Group.IsSolvable L) →
     (∀ K : Subgroup G, K.Normal → K≠⊥ →
       ¬Group.IsSolvable K ∧ ¬(Nat.card K).Coprime n ∧ ∃ x : K,x^n≠1) →
+    (∀ (X : Type) [Fintype X] [Nonempty X] [MulAction G X] [MulAction.IsPretransitive G X],
+      (∀ g : G, g^n≠1 → ∃ x : X,g • x=x) →
+      Nat.card X∣n ∧ (Nat.card X).Coprime (Nat.card G/n) ∧
+      (∀ x : X,{g : MulAction.stabilizer G x | g^n=1}.ncard=n/Nat.card X) ∧
+      ∀ g : G, g^n≠1 → ∃! x : X,g • x=x) →
     (¬ ∃ H : Subgroup G, Nat.card H = n) →
     n < ∑ᶠ H : {H : Subgroup G // IsCyclic H ∧ Nat.card H ∣ n}, (Nat.card H.val).totient
 
@@ -1344,6 +1495,13 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
       exact exclude D nd neq kind
     · by_contra! h
       exact exclude K normal ne (Or.inr h)
+  have actions (X : Type) [Fintype X] [Nonempty X] [MulAction G X] [MulAction.IsPretransitive G X]
+      (cover : ∀ g : G,g^n≠1 → ∃ x : X,g • x=x) :
+      Nat.card X∣n ∧ (Nat.card X).Coprime (Nat.card G/n) ∧
+      (∀ x : X,{g : MulAction.stabilizer G x | g^n=1}.ncard=n/Nat.card X) ∧
+      ∀ g : G,g^n≠1 → ∃! x : X,g • x=x := by
+    obtain ⟨div,cop,stab⟩ := FrobeniusAction.stabilizer_count dv count cover
+    exact ⟨div,cop,stab,FrobeniusAction.unique_fixed dv count cover⟩
   have cofactor : ¬(Nat.card G/n).Prime := by
     intro prime
     have size : Nat.card G=(Nat.card G/n)*n := (Nat.div_mul_cancel dv).symm
@@ -1372,10 +1530,10 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
       have pq : p*q = n := by simpa [hpq] using hnprod
       rw [← pq] at dv count ⊢
       exact SemiprimeRoots.frobenius_semiprime (G := G) hp hq hpq dv count
-    · have lt := squareCase G n square (by omega) dv cofactor minimal residual radical existsH
+    · have lt := squareCase G n square (by omega) dv cofactor minimal residual radical actions existsH
       rw [total] at lt
       exact (Nat.lt_irrefl _ lt).elim
-  · have lt := mixedCase G n two square pp dv cofactor minimal residual radical existsH
+  · have lt := mixedCase G n two square pp dv cofactor minimal residual radical actions existsH
     rw [total] at lt
     exact (Nat.lt_irrefl _ lt).elim
 
