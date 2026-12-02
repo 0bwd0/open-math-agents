@@ -262,6 +262,165 @@ theorem odd_smaller {e o z : ℕ} (he : 192<e) (ho : 1<o) (ev : Even e) (od : Od
     exact contradiction E le_rfl low (by omega)
 end LeylandUnitary
 
+
+namespace LeylandUnitary
+
+private theorem odd_factor (o : ℕ) (ho : Odd o) (j : ℕ) :
+    ∃ k : ℕ, Odd k ∧ o^(2*j+1)+1=(o+1)*k := by
+  have pos : 0<o := by obtain ⟨t,h⟩ := ho;omega
+  have ev : Even (o-1) := by obtain ⟨t,h⟩ := ho;exact ⟨t,by omega⟩
+  induction j with
+  | zero => exact ⟨1,by decide,by simp⟩
+  | succ j ih =>
+    obtain ⟨k,hk,eq⟩ := ih
+    let z := o^(2*j+1)
+    refine ⟨k+(o-1)*z,hk.add_even (ev.mul_right _),?_⟩
+    rw [show 2*(j+1)+1=(2*j+1)+2 by omega,pow_add]
+    change z*o^2+1=(o+1)*(k+(o-1)*z)
+    change z+1=(o+1)*k at eq
+    have sub : o-1+1=o := by omega
+    nlinarith only [eq,congrArg (fun v:ℕ=>v*(o+1)*z) sub]
+
+private theorem exceeds {o : ℕ} (h : 5≤o) : o+1<2^(o-2) := by
+  obtain ⟨j,rfl⟩ := Nat.exists_eq_add_of_le h
+  induction j with
+  | zero => decide
+  | succ j ih =>
+    rw [show 5+(j+1)-2=(5+j-2)+1 by omega,pow_succ]
+    omega
+
+/-- The unitary factor D cannot be one when the odd input is at least five. -/
+theorem odd_factor_nontrivial {e o : ℕ} (ep : 0<e) (ev : Even e) (od : Odd o) (hi : 5≤o)
+    (relation : e^o+4*o^(e/2)=4 ∨ 4+4*o^(e/2)=e^o) : False := by
+  have sp := pow_pos (by omega : 0<o) (e/2)
+  rcases relation with impossible|eq
+  · have := pow_pos ep o;omega
+  have dv := pow_dvd_pow_of_dvd (even_iff_two_dvd.mp ev) o
+  have split : 2^o=4*2^(o-2) := by
+    calc 2^o = 2^(o-2+2) := by congr 1;omega
+         _ = 4*2^(o-2) := by rw [pow_add];ring
+  have lift : 2^(o-2)∣o^(e/2)+1 := by
+    rw [split,←eq,show 4+4*o^(e/2)=4*(o^(e/2)+1) by ring] at dv
+    exact (Nat.mul_dvd_mul_iff_left (by decide : 0<4)).mp dv
+  rcases Nat.even_or_odd (e/2) with even|odd
+  · obtain ⟨k,hk⟩ := even
+    rw [hk,pow_add] at lift
+    have four : 4∣2^(o-2) := pow_dvd_pow 2 (by omega : 2≤o-2)
+    have bad := four.trans lift
+    obtain ⟨v,hv⟩ := (show Odd (o^k) from od.pow)
+    rw [hv] at bad
+    ring_nf at bad
+    omega
+  · obtain ⟨j,hj⟩ := odd
+    obtain ⟨k,ok,eqn⟩ := odd_factor o od j
+    rw [hj,eqn] at lift
+    have cop := (Nat.coprime_two_left.mpr ok).pow_left (o-2)
+    have small := Nat.le_of_dvd (by omega : 0<o+1) (cop.dvd_of_dvd_mul_right lift)
+    exact (Nat.not_le_of_lt (exceeds hi)) small
+
+private theorem swap_powers {a b : ℕ} (lo : 3≤a) (ab : a≤b) : b^a≤a^b := by
+  obtain ⟨j,rfl⟩ := Nat.exists_eq_add_of_le ab
+  induction j with
+  | zero => simp
+  | succ j ih =>
+    have step := growth_step (by omega : 0<a+j) (by omega : a≤a+j)
+    have bound := Nat.mul_le_mul lo (ih (by omega))
+    rw [show a+(j+1)=(a+j)+1 by omega,pow_succ a (a+j)]
+    exact step.trans (bound.trans_eq (Nat.mul_comm ..))
+
+private theorem separation {d o : ℕ} (hd : 3≤d) (dd : Odd d) (od : Odd o) (lt : d<o) :
+    4*o^d≤3*d^o := by
+  have start {a b : ℕ} (av : 3≤a) (ab : a≤b) (c : 4*b^a≤3*a^b) (j : ℕ) :
+      4*(b+j)^a≤3*a^(b+j) := by
+    induction j with
+    | zero => simpa using c
+    | succ j ih =>
+      have st := growth_step (by omega : 0<b+j) (by omega : a≤b+j)
+      have m := Nat.mul_le_mul_left 4 st
+      have k := Nat.mul_le_mul av ih
+      rw [show b+(j+1)=(b+j)+1 by omega,pow_succ a (b+j)]
+      nlinarith only [m,k]
+  by_cases three : d=3
+  · subst d
+    obtain ⟨v,hv⟩ := od
+    obtain ⟨j,hj⟩ := Nat.exists_eq_add_of_le (show 5≤o by omega)
+    rw [hj]
+    exact start (by decide) (by decide) (by decide : 4*5^3≤3*3^5) j
+  · obtain ⟨k,hk⟩ := dd
+    have d5 : 5≤d := by omega
+    obtain ⟨j,hj⟩ := Nat.exists_eq_add_of_le (show d+1≤o by omega)
+    have s := growth_step (show 0<d by omega) (le_refl d)
+    have r := Nat.mul_le_mul_right (d^d) (by omega : 12≤3*d)
+    have first : 4*(d+1)^d≤3*d^(d+1) := by rw [pow_succ];nlinarith only [s,r]
+    rw [hj];exact start hd (by omega) first j
+
+/-- The even factor two is impossible for any odd factor greater than one. -/
+theorem even_factor_nontrivial {d o : ℕ} (hd : 1<d) (ho : 1<o) (dd : Odd d) (od : Odd o)
+    (rel : 2^o+4*o^d=4*d^o ∨ 4*d^o+4*o^d=2^o) : False := by
+  have d3 : 3≤d := by obtain ⟨k,h⟩ := dd;omega
+  have o3 : 3≤o := by obtain ⟨k,h⟩ := od;omega
+  have two : 2^o<d^o := Nat.pow_lt_pow_left (by omega) (by omega)
+  rcases lt_or_ge d o with lt|ge
+  · have h := separation d3 dd od lt
+    rcases rel with r|r <;> nlinarith only [r,h,two,Nat.zero_le (o^d)]
+  · have h := swap_powers o3 ge
+    have p := pow_pos (by decide : 0<2) o
+    rcases rel with r|r <;> nlinarith only [r,h,two,p,Nat.zero_le (o^d)]
+
+private theorem single_odd_factor {d o : ℕ} (hd : 1<d) (ho : 1<o) (dd : Odd d) (od : Odd o)
+    (rel : (2*d)^o+4*o^d=4 ∨ 4+4*o^d=(2*d)^o) : False := by
+  by_cases hi : 5≤o
+  · apply odd_factor_nontrivial (e:=2*d) (by omega) ⟨d,by ring⟩ od hi
+    simpa using rel
+  obtain ⟨j,hj⟩ := od
+  have three : o=3 := by omega
+  rw [three] at rel
+  have pos := pow_pos (show 0<2*d by omega) 3
+  have pos' := pow_pos (by decide : 0<3) d
+  rcases rel with r|r
+  · omega
+  · have oddPow : Odd (d^3) := dd.pow
+    obtain ⟨k,hk⟩ := dd
+    obtain ⟨v,hv,e⟩ := odd_factor 3 (by decide) k
+    rw [←hk] at e
+    have h : 1+3^d=2*d^3 := by rw [mul_pow] at r; norm_num at r;nlinarith only [r]
+    have even : Even (d^3) := ⟨v,by nlinarith only [h,e]⟩
+    exact (Nat.not_even_iff_odd.mpr oddPow) even
+
+/-- Twice an odd prime power never supplies the even input of a square Leyland
+sum with coprime odd input, for every positive prime-power exponent. -/
+theorem twice_prime_power {p k o : ℕ} (hp : p.Prime) (op : Odd p) (hk : 0<k) (ho : 1<o)
+    (od : Odd o) (co : (2*p^k).Coprime o) (z : ℕ) : (2*p^k)^o+o^(2*p^k)≠z^2 := by
+  intro eq
+  let d := p^k
+  have dd : Odd d := op.pow
+  have hd : 1<d := Nat.one_lt_pow (by omega) hp.one_lt
+  obtain ⟨E,D,ed,cop,evenE,_,shape⟩ := factors (by omega : 1<2*d) ho ⟨d,by ring⟩ od co eq
+  have rel : E^o+4*o^d=4*D^o ∨ 4*D^o+4*o^d=E^o := by simpa using shape
+  obtain ⟨b,hb⟩ := evenE
+  have de : b*D=d := by rw [hb,add_mul] at ed;omega
+  by_cases one : D=1
+  · subst D
+    simp only [mul_one] at ed
+    rw [ed] at rel
+    exact single_odd_factor hd ho dd od (by simpa using rel)
+  · have db : b∣p^k := ⟨D,de.symm⟩
+    have dD : D∣p^k := ⟨b,de.symm.trans (mul_comm ..)⟩
+    obtain ⟨i,_,hi⟩ := (Nat.dvd_prime_pow hp).1 db
+    obtain ⟨j,_,hj⟩ := (Nat.dvd_prime_pow hp).1 dD
+    have jp : j≠0 := by rintro rfl;simp_all
+    have b1 : b=1 := by
+      by_contra off
+      have ip : i≠0 := by rintro rfl;simp_all
+      have d1 : p∣D := hj ▸ dvd_pow_self p jp
+      have d2 : p∣E := by rw [hb];exact dvd_add (hi ▸ dvd_pow_self p ip) (hi ▸ dvd_pow_self p ip)
+      exact hp.not_dvd_one (cop.gcd_eq_one ▸ Nat.dvd_gcd d2 d1)
+    have E2 : E=2 := by omega
+    have Dd : D=d := by simpa [b1] using de
+    exact even_factor_nontrivial hd ho dd od (by simpa [E2,Dd] using rel)
+
+end LeylandUnitary
+
 namespace OMA.R_oeis_a373867_R1_H2_R1
 
 
@@ -361,11 +520,41 @@ private theorem noCubes {e o z a b : ℕ} (ep : 0<e) (op : 0<o)
   have nz : z≠0 := by rintro rfl; have := pow_pos ep o; simp at eq; omega
   exact fermatLastTheoremThree a b z na nb nz ((left ▸ right ▸ eq))
 
+/-- The even argument of a coprime mixed-parity square is never twice a
+prime power, including powers of two. -/
+theorem not_twice_prime_power {e o z : ℕ} (ev : Even e) (ho : 1<o) (od : Odd o)
+    (co : e.Coprime o) (eq : e^o+o^e=z^2) : ¬ IsPrimePow (e/2) := by
+  intro pp
+  obtain ⟨p,k,hp,hk,pk⟩ := (isPrimePow_nat_iff _).mp pp
+  have size : e=2*p^k := by
+    have h := Nat.div_mul_cancel (even_iff_two_dvd.mp ev)
+    rw [←pk] at h
+    omega
+  by_cases two : p=2
+  · subst p
+    have shape : e=2^(k+1) := by rw [size,pow_succ];ring
+    exact noSquare (by omega : 0<k+1) ho od (shape ▸ eq)
+  · exact LeylandUnitary.twice_prime_power hp (hp.odd_of_ne_two two) hk ho od (size ▸ co) z (size ▸ eq)
+
+/-- Consequently the half of the even input has at least two different prime divisors. -/
+theorem two_primes_in_half {e o z : ℕ} (he : 1<e) (ev : Even e) (ho : 1<o) (od : Odd o)
+    (co : e.Coprime o) (eq : e^o+o^e=z^2) :
+    ∃ p q : ℕ, p.Prime ∧ q.Prime ∧ p≠q ∧ p∣e/2 ∧ q∣e/2 := by
+  have enough : 2≤e/2 := by
+    by_contra! tiny
+    obtain ⟨k,hk⟩ := ev
+    have two : e=2 := by omega
+    exact noSquare (t:=1) (by decide) ho od (two ▸ eq)
+  obtain ⟨p,pm,q,qm,ne⟩ := (Nat.not_isPrimePow_iff_nontrivial_of_two_le enough).mp
+    (not_twice_prime_power ev ho od co eq)
+  exact ⟨p,q,Nat.prime_of_mem_primeFactors pm,Nat.prime_of_mem_primeFactors qm,ne,
+    Nat.dvd_of_mem_primeFactors pm,Nat.dvd_of_mem_primeFactors qm⟩
+
 /-- The square case remaining after removing all powers of two as even arguments. -/
 def H1 : Prop := ∀ e o q z : ℕ, 1 < e → 1 < o → Even e → Odd o →
     q.Prime → Odd q → q ∣ e → ¬o∣e → 1025<o → (IsSquare e → 1025<e) →
     (e≤1025 → 4*e≤o) →
-    (e.Coprime o → 1025<e ∧ o<e ∧ ∃ E D : ℕ, E*D=e ∧ E.Coprime D ∧ Even E ∧ Odd D ∧
+    (e.Coprime o → 1025<e ∧ o<e ∧ ¬IsPrimePow (e/2) ∧ ∃ E D : ℕ, E*D=e ∧ E.Coprime D ∧ Even E ∧ Odd D ∧
       (E^o+4*o^(e/2)=4*D^o ∨ 4*D^o+4*o^(e/2)=E^o)) →
     ¬(∃ a b : ℕ, e^o=a^4 ∧ o^e=b^4) →
     (e<4*o ∧ ∀ h : ℕ, 0<h → 4^h≤o → h*e < (h+1)*2*o) →
@@ -535,7 +724,7 @@ theorem oriented (hs : H1) (hp : H2) (gap : H3) (strip : H4) {e o : ℕ} (he : 1
       have far (low : e≤1025) : 4*e≤o := by
         by_contra! near
         exact strip e o he ho ev od (Or.inr (Or.inr ⟨low,by omega,near⟩)) _ eq
-      have unitary (co : e.Coprime o) : 1025<e ∧ o<e ∧
+      have unitary (co : e.Coprime o) : 1025<e ∧ o<e ∧ ¬IsPrimePow (e/2) ∧
           ∃ E D : ℕ, E*D=e ∧ E.Coprime D ∧ Even E ∧ Odd D ∧
             (E^o+4*o^(e/2)=4*D^o ∨ 4*D^o+4*o^(e/2)=E^o) := by
         have qe : q∣e := div.trans (hm ▸ dvd_mul_left m (2^t))
@@ -545,7 +734,7 @@ theorem oriented (hs : H1) (hp : H2) (gap : H3) (strip : H4) {e o : ℕ} (he : 1
           interval_cases e <;> interval_cases q <;> norm_num at *
         have bound' := LeylandUnitary.odd_bound six ho ev od co eq
         have large : 1025<e := by by_contra! low;exact (Nat.not_le_of_lt bound') (far low)
-        exact ⟨large,LeylandUnitary.odd_smaller (by omega) ho ev od co eq,LeylandUnitary.factors he ho ev od co eq⟩
+        exact ⟨large,LeylandUnitary.odd_smaller (by omega) ho ev od co eq,not_twice_prime_power ev ho od co eq,LeylandUnitary.factors he ho ev od co eq⟩
       have nf : ¬∃ a b : ℕ,e^o=a^4 ∧ o^e=b^4 := by
         rintro ⟨x,y,l,r⟩
         exact noFourth (by omega) (by omega) l r eq
