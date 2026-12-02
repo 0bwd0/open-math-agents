@@ -2,7 +2,7 @@ import OMAStatements.S_oeis_a372212
 
 /- Copyright 2026 The Formal Conjectures Authors and Wentao Li.
 Adapted under the Apache License 2.0. See ATTRIBUTION_Li.txt and LICENSE_Li_Apache2.txt. -/
--- Shortening note (changes relative to the merged version of this file): the proof is specialised to r = s = 1 and to the coprime pair (2, 5), and the final step now identifies the statement's series directly.
+-- Shortening note (changes relative to the merged version of this file): the proof is specialised to r = s = 1 and to coprime pairs (applied to (2, 5)), and the final step now identifies the statement's series directly.
 -- Removed declarations: zpowSeries, f, u, fm, um, f372211, A372211, u372211, f372212, A372212,
 -- u372212, f372213, A372213, u372213, G3, A351859, a351859, theta_smul, theta_sum, theta_C, theta_X,
 -- coeff_eq_zero_of_X_pow_dvd, HasLD.zpow, Vof_add, Vof_C_mul, coeff_p_mul_expand_mul_Vof, PI.add,
