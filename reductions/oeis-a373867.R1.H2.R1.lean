@@ -141,9 +141,25 @@ theorem noSquare {t y z : ℕ} (ht : 0 < t) (hy : 1 < y) (odd : Odd y) :
       omega
 
 
+private theorem noFourth {e o z a b : ℕ} (ep : 0<e) (op : 0<o)
+    (left : e^o=a^4) (right : o^e=b^4) (eq : e^o+o^e=z^2) : False := by
+  have na : a≠0 := by rintro rfl; simp at left;omega
+  have nb : b≠0 := by rintro rfl; simp at right;omega
+  rw [left,right] at eq
+  exact not_fermat_42 (a:=(a:ℤ)) (b:=(b:ℤ)) (c:=(z:ℤ))
+    (by exact_mod_cast na) (by exact_mod_cast nb) (by exact_mod_cast eq)
+
+private theorem noCubes {e o z a b : ℕ} (ep : 0<e) (op : 0<o)
+    (left : e^o=a^3) (right : o^e=b^3) (eq : e^o+o^e=z^3) : False := by
+  have na : a≠0 := by rintro rfl; simp at left;omega
+  have nb : b≠0 := by rintro rfl; simp at right;omega
+  have nz : z≠0 := by rintro rfl; have := pow_pos ep o; simp at eq; omega
+  exact fermatLastTheoremThree a b z na nb nz ((left ▸ right ▸ eq))
+
 /-- The square case remaining after removing all powers of two as even arguments. -/
 def H1 : Prop := ∀ e o q z : ℕ, 1 < e → 1 < o → Even e → Odd o →
-    q.Prime → Odd q → q ∣ e →
+    q.Prime → Odd q → q ∣ e → 1025<o → (IsSquare e → 1025<e) →
+    ¬(∃ a b : ℕ, e^o=a^4 ∧ o^e=b^4) →
     (e<4*o ∧ ∀ h : ℕ, 0<h → 4^h≤o → h*e < (h+1)*2*o) →
     (∀ r : ℕ, r.Prime → o*padicValNat r e ≠ e*padicValNat r o →
       2 ∣ min (o*padicValNat r e) (e*padicValNat r o)) →
@@ -151,7 +167,7 @@ def H1 : Prop := ∀ e o q z : ℕ, 1 < e → 1 < o → Even e → Odd o →
 
 /-- For other perfect powers it suffices to exclude odd prime exponents. -/
 def H2 : Prop := ∀ e o p z : ℕ, 1 < e → 1 < o → Even e → Odd o →
-    p.Prime → Odd p →
+    p.Prime → Odd p → (p=3 → ¬∃ a b : ℕ,e^o=a^3 ∧ o^e=b^3) →
     ((∃ a : ℕ,o^e=a^p) → e<4*o ∧ ∀ h : ℕ, 0<h → 4^h≤o → h*(p-1)*e < (h+1)*p*o) →
     ((∃ a : ℕ,e^o=a^p) → o<4*e ∧ ∀ h : ℕ, 0<h → 4^h≤e → h*(p-1)*o < (h+1)*p*e) →
     (∀ r : ℕ, r.Prime → o*padicValNat r e ≠ e*padicValNat r o →
@@ -164,7 +180,12 @@ indicated range, including when the exponent does not divide either input. -/
 def H3 : Prop := ∀ e o p a z : ℕ, 1<e → 1<o → 2≤p → o^e=a^p → e^o+o^e=z^p →
     e<4*o ∧ ∀ h : ℕ, 0<h → 4^h≤o → h*(p-1)*e < (h+1)*p*o
 
-theorem oriented (hs : H1) (hp : H2) (gap : H3) {e o : ℕ} (he : 1 < e)
+/-- The finite square tests for a bounded odd base or a bounded even square
+base. H3 makes each resulting input strip unbounded in its other variable. -/
+def H4 : Prop := ∀ e o : ℕ, 1<e → 1<o → Even e → Odd o →
+    ((o≤1025 ∧ e<4*o) ∨ (IsSquare e ∧ e≤1025 ∧ o<4*e)) → ∀ z : ℕ,e^o+o^e≠z^2
+
+theorem oriented (hs : H1) (hp : H2) (gap : H3) (strip : H4) {e o : ℕ} (he : 1 < e)
     (ho : 1 < o) (ev : Even e) (od : Odd o) :
     ¬ OMA.S_oeis_a373867.IsPerfectPower (e^o + o^e) := by
   rintro ⟨_,a,b,hb,hab⟩
@@ -187,12 +208,26 @@ theorem oriented (hs : H1) (hp : H2) (gap : H3) {e o : ℕ} (he : 1 < e)
       have base : o^e=(o^(e/2))^2 := by
         rw [←pow_mul,Nat.div_mul_cancel (even_iff_two_dvd.mp ev)]
       obtain ⟨bound,narrow⟩ := gap e o 2 _ _ he ho (by decide) base eq
+      by_cases small : o≤1025
+      · exact strip e o he ho ev od (Or.inl ⟨small,bound⟩) _ eq
+      have squareBase : IsSquare e → 1025<e := by
+        rintro ⟨a,ha⟩
+        by_contra! low
+        have other : e^o=(a^o)^2 := by rw [ha,←pow_two,←pow_mul,←pow_mul,Nat.mul_comm]
+        have bound' := (gap o e 2 _ _ ho he (by decide) other (by rwa [add_comm])).1
+        exact strip e o he ho ev od (Or.inr ⟨⟨a,ha⟩,low,bound'⟩) _ eq
+      have nf : ¬∃ a b : ℕ,e^o=a^4 ∧ o^e=b^4 := by
+        rintro ⟨x,y,l,r⟩
+        exact noFourth (by omega) (by omega) l r eq
       apply hs e o q _ he ho ev od pr (pr.odd_of_ne_two nq)
-        (div.trans (hm ▸ dvd_mul_left m (2^t))) ⟨bound,by simpa using narrow⟩ _ _ eq
+        (div.trans (hm ▸ dvd_mul_left m (2^t))) (by omega) squareBase nf ⟨bound,by simpa using narrow⟩ _ _ eq
       · exact fun r hr diff => PowerGap.valuation (by omega) (by omega) hr eq diff
       · exact fun m dvd cop => PowerGap.unit_residue (by decide) eq dvd cop
           (Nat.coprime_two_right.mpr od)
-  · apply hp e o p _ he ho ev od prime (prime.odd_of_ne_two ne) _ _ _ _ _ eq
+  · have nc : p=3 → ¬∃ a b : ℕ,e^o=a^3 ∧ o^e=b^3 := by
+      rintro rfl ⟨x,y,l,r⟩
+      exact noCubes (by omega) (by omega) l r eq
+    apply hp e o p _ he ho ev od prime (prime.odd_of_ne_two ne) nc _ _ _ _ _ eq
     · rintro ⟨v,hv⟩
       exact gap e o p v _ he ho prime.two_le hv eq
     · rintro ⟨v,hv⟩
@@ -201,13 +236,13 @@ theorem oriented (hs : H1) (hp : H2) (gap : H3) {e o : ℕ} (he : 1 < e)
     · exact fun m dv cop co => PowerGap.unit_residue prime.pos eq dv cop co
     · exact fun m dv cop co => PowerGap.unit_residue prime.pos (show o^e+e^o=(a^k)^p by rwa [add_comm]) dv cop co
 
-theorem main : H1 → H2 → H3 → OMA.R_oeis_a373867_R1.H2 := by
-  intro hs hp gap x y hx hxy parity
+theorem main : H1 → H2 → H3 → H4 → OMA.R_oeis_a373867_R1.H2 := by
+  intro hs hp gap strip x y hx hxy parity
   have hy : 1 < y := by omega
   rcases Nat.even_or_odd x with ev | od
   · have oddY : Odd y := Nat.odd_iff.mpr (by have := Nat.even_iff.mp ev; omega)
-    exact oriented hs hp gap hx hy ev oddY
+    exact oriented hs hp gap strip hx hy ev oddY
   · have evenY : Even y := Nat.even_iff.mpr (by have := Nat.odd_iff.mp od; omega)
-    simpa only [add_comm] using oriented hs hp gap hy hx evenY od
+    simpa only [add_comm] using oriented hs hp gap strip hy hx evenY od
 
 end OMA.R_oeis_a373867_R1_H2_R1
