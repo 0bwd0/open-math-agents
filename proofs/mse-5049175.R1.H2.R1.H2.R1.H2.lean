@@ -2535,23 +2535,18 @@ private theorem denominator_two_le (P : ℤ[X]) : 2 ≤ separationDenominator P 
   rw [pow_succ]
   nlinarith [mul_le_mul' (mul_le_mul' hp hm) hr]
 
-theorem bernoulli_ne (err : BernoulliRootError) {P : ℤ[X]} (hP : P ≠ 0)
+theorem bernoulli_ne_with_bounds (err : BernoulliRootError) {P : ℤ[X]} (hP : P ≠ 0)
     (hh : ∀ a : ℤ, (P.map (algebraMap ℤ ℂ)).eval ((a : ℂ) / 2) ≠ 0)
-    {z : ℂ} (hz : (P.map (algebraMap ℤ ℂ)).eval z = 0) {k : ℕ} (hk : indexCutoff P ≤ k) :
+    {R U : ℕ} (hRn : 1 ≤ R) (hUn : 2 ≤ U)
+    (hr : ∀ x : ℂ, (P.map (algebraMap ℤ ℂ)).eval x = 0 → ‖x‖ ≤ (R : ℝ))
+    (hDU : 2 ^ (P.natDegree + 1) * max 1 P.leadingCoeff.natAbs * (2 * R + 1) ^ P.natDegree ≤ U)
+    {z : ℂ} (hz : (P.map (algebraMap ℤ ℂ)).eval z = 0) {k : ℕ} (hk : cutoff (R+1) U ≤ k) :
     ((Polynomial.bernoulli k).map (algebraMap ℚ ℂ)).eval (z + 1) ≠
       ((Polynomial.bernoulli k).map (algebraMap ℚ ℂ)).eval 0 := by
-  let R := radius P
-  let U := separationDenominator P
   let d : ℝ := 1 / (U : ℝ)
   let t := z + 1
   let w := 2 * (Real.pi : ℂ) * I * t
-  have hr : ∀ x : ℂ, (P.map (algebraMap ℤ ℂ)).eval x = 0 → ‖x‖ ≤ (R : ℝ) := by
-    intro x hx
-    exact norm_root_le P hP hx
-  have hR : (1 : ℝ) ≤ (R : ℝ) := by
-    have hRn : 1 ≤ R := by unfold R radius; exact (by decide : 1 ≤ (2 : ℕ)).trans (Nat.le_add_right _ _)
-    exact_mod_cast hRn
-  have hUn : 2 ≤ U := denominator_two_le P
+  have hR : (1 : ℝ) ≤ (R : ℝ) := by exact_mod_cast hRn
   have hU : (2 : ℝ) ≤ (U : ℝ) := by exact_mod_cast hUn
   have hd : 0 ≤ d := by unfold d; positivity
   have hdhalf : d ≤ 1 / 2 := by
@@ -2567,12 +2562,10 @@ theorem bernoulli_ne (err : BernoulliRootError) {P : ℤ[X]} (hP : P ≠ 0)
   have hDle : (2 : ℝ)^P.natDegree * ‖(P.leadingCoeff : ℂ)‖ *
       (2 * (R : ℝ) + 1)^P.natDegree ≤ (U : ℝ) := by
     rw [hcast]
-    unfold U separationDenominator
-    simp only [Nat.cast_mul, Nat.cast_pow, Nat.cast_add, Nat.cast_one, Nat.cast_ofNat, Nat.cast_max]
-    rw [pow_succ]
-    gcongr
-    · linarith [show 0 ≤ (2 : ℝ) ^ P.natDegree by positivity]
-    · exact le_max_right _ _
+    exact_mod_cast (show 2 ^ P.natDegree * P.leadingCoeff.natAbs * (2*R+1)^P.natDegree ≤ U from
+      (by rw [pow_succ] at hDU
+          exact (Nat.mul_le_mul_right _ (Nat.mul_le_mul (Nat.le_mul_of_pos_right _ (by decide : 0<2))
+            (le_max_right 1 _))).trans hDU))
   have hgrid : ∀ a : ℤ, d ≤ ‖t - (a : ℂ) / 2‖ := by
     intro a
     have hs := FaulhaberGridSeparation.half_grid_separation hP hR hr hh hz (a - 2)
@@ -2615,11 +2608,14 @@ theorem bernoulli_ne (err : BernoulliRootError) {P : ℤ[X]} (hP : P ≠ 0)
     _ ≤ _ := he
     _ ≤ _ := by linarith
 
-theorem power_sum_ne (err : BernoulliRootError) {P : ℤ[X]} (hP : P ≠ 0)
+theorem power_sum_ne_with_bounds (err : BernoulliRootError) {P : ℤ[X]} (hP : P ≠ 0)
     (hh : ∀ a : ℤ, (P.map (algebraMap ℤ ℂ)).eval ((a : ℂ) / 2) ≠ 0)
-    {z : ℂ} (hz : (P.map (algebraMap ℤ ℂ)).eval z = 0) {m : ℕ} (hm : indexCutoff P ≤ m + 1) :
+    {R U : ℕ} (hRn : 1 ≤ R) (hUn : 2 ≤ U)
+    (hr : ∀ x : ℂ, (P.map (algebraMap ℤ ℂ)).eval x = 0 → ‖x‖ ≤ (R : ℝ))
+    (hDU : 2 ^ (P.natDegree + 1) * max 1 P.leadingCoeff.natAbs * (2 * R + 1) ^ P.natDegree ≤ U)
+    {z : ℂ} (hz : (P.map (algebraMap ℤ ℂ)).eval z = 0) {m : ℕ} (hm : cutoff (R+1) U ≤ m + 1) :
     ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
-  have hnz := bernoulli_ne err hP hh hz hm
+  have hnz := bernoulli_ne_with_bounds err hP hh hRn hUn hr hDU hz hm
   simp only [f, Polynomial.smul_eq_C_mul, Polynomial.map_mul,
     Polynomial.map_C, Polynomial.map_sub, Polynomial.map_comp, Polynomial.map_add,
     Polynomial.map_X, Polynomial.map_one, Polynomial.eval_mul, Polynomial.eval_C,
@@ -2628,6 +2624,19 @@ theorem power_sum_ne (err : BernoulliRootError) {P : ℤ[X]} (hP : P ≠ 0)
   apply mul_ne_zero (one_div_ne_zero (by exact_mod_cast (show m + 1 ≠ 0 by omega)))
   apply sub_ne_zero.mpr
   simpa only [Polynomial.eval_zero_map] using hnz
+
+theorem power_sum_ne (err : BernoulliRootError) {P : ℤ[X]} (hP : P ≠ 0)
+    (hh : ∀ a : ℤ, (P.map (algebraMap ℤ ℂ)).eval ((a : ℂ) / 2) ≠ 0)
+    {z : ℂ} (hz : (P.map (algebraMap ℤ ℂ)).eval z = 0) {m : ℕ} (hm : indexCutoff P ≤ m + 1) :
+    ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  apply power_sum_ne_with_bounds err hP hh (R := radius P) (U := separationDenominator P)
+  · unfold radius
+    exact (by decide : 1 ≤ 2).trans (Nat.le_add_right _ _)
+  · exact denominator_two_le P
+  · exact fun x hx => norm_root_le P hP hx
+  · exact le_refl _
+  · exact hz
+  · exact hm
 
 end FaulhaberExplicitCriterion
 
@@ -2940,19 +2949,503 @@ theorem no_common_root_after (n m : ℕ) (hn : 0 < n) (hm : partnerCutoff n ≤ 
 
 end FaulhaberEffective
 
+namespace FaulhaberLinearRadius
+
+open Polynomial Finset OMA.S_mse_5049175
+open scoped Polynomial
+
+/-- Reversed normalized coefficients of the kth Bernoulli difference. -/
+noncomputable def row (k : ℕ) (y : ℂ) : ℂ :=
+  ∑ j ∈ range k, (k.choose j:ℂ)*(bernoulli' j:ℂ)*y^j
+
+theorem bernoulli_unshift_reflect (k : ℕ) (w : ℂ) :
+    aeval (1+w) (Polynomial.bernoulli k) = (-1:ℂ)^k * aeval (-w) (Polynomial.bernoulli k) := by
+  have e := congrArg (aeval (-w) : ℚ[X] → ℂ) (Polynomial.bernoulli_comp_one_sub_X k)
+  simpa [aeval_comp] using e
+
+/-- Reversal of the Bernoulli-power sum formula at a nonzero reciprocal. -/
+theorem row_bernoulli {k : ℕ} (y : ℂ) (hy : y≠0) (hk : 2≤k) :
+    y^k * (aeval (1+y⁻¹) (Polynomial.bernoulli k) - (bernoulli k:ℂ)) = row k y := by
+  rw [bernoulli_unshift_reflect]
+  have full : y^k*((-1:ℂ)^k*aeval (-y⁻¹) (Polynomial.bernoulli k)) =
+      ∑ j ∈ range (k+1), (k.choose j:ℂ)*(bernoulli' j:ℂ)*y^j := by
+    rw [Polynomial.bernoulli_def]
+    simp only [map_sum, aeval_monomial, map_mul, map_natCast]
+    rw [← mul_assoc, Finset.mul_sum, ← sum_range_reflect _ (k+1)]
+    apply sum_congr rfl
+    intro j hj
+    have inside := mem_range_succ_iff.mp hj
+    simp only [Nat.add_sub_cancel, Nat.sub_sub_self inside, Nat.choose_symm inside]
+    have e : y^k*(y⁻¹)^(k-j)=y^j := by
+      rw [show k = j+(k-j) by omega]; simp [hy,pow_add]
+    have signs : (-1:ℂ)^k * (-1)^(k-j) = (-1:ℂ)^j := by
+      nth_rw 1 [show k=(k-j)+j by omega]
+      rw [pow_add]; calc _ = ((-1:ℂ)^(k-j)*(-1)^(k-j))*(-1)^j := by ring
+                       _ = _ := by rw [← mul_pow]; simp
+    rw [neg_pow, bernoulli'_eq_bernoulli]
+    push_cast
+    simp only [eq_ratCast]
+    linear_combination ((bernoulli j:ℂ)*(k.choose j:ℂ)) *
+      (e * ((-1:ℂ)^k*(-1)^(k-j)) + y^j * signs)
+  rw [mul_sub,full,Finset.sum_range_succ, row]
+  simp [bernoulli_eq_bernoulli'_of_ne_one (by omega : k≠1),mul_comm]
+
+theorem faulhaber_root_row {k : ℕ} (y : ℂ) (hy : y≠0) (hk : 2≤k)
+    (zero : aeval y⁻¹ (f (k-1)) = 0) : row k y = 0 := by
+  have e := zero
+  simp only [f, Polynomial.smul_eq_C_mul, map_mul, map_sub, aeval_comp, aeval_C, aeval_X, map_add, map_one, eq_ratCast] at e
+  rw [Nat.sub_add_cancel (by omega : 1≤k), Polynomial.bernoulli_eval_zero] at e
+  have nz : (1 / (((k-1:ℕ):ℚ)+1) : ℚ) ≠ 0 := by positivity
+  have Z : aeval (1+y⁻¹) (Polynomial.bernoulli k) - (bernoulli k:ℂ) = 0 := by
+    have nzK : (((1 / (((k-1:ℕ):ℚ)+1) : ℚ):ℂ)) ≠ 0 := by exact_mod_cast nz
+    simpa only [mul_eq_zero, nzK, false_or, add_comm] using e
+  rw [← row_bernoulli y hy hk, Z, mul_zero]
+
+
+private theorem tail_factorial (n : ℕ) :
+    (∑ j ∈ range n, (1:ℚ) / (j+2).factorial) ≤ 1 - 1 / (n+1).factorial := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [sum_range_succ, show n.succ+1=n+2 by omega]
+    have h : (2:ℚ) / (n+2).factorial ≤ 1 / (n+1).factorial := by
+      rw [show n+2=(n+1)+1 by omega, Nat.factorial_succ (n+1)]
+      push_cast
+      have hp : (0:ℚ) < (n+1).factorial := by positivity
+      have hn : (0:ℚ) < (n:ℚ)+1+1 := by positivity
+      field_simp
+      nlinarith [mul_nonneg (by positivity : (0:ℚ) ≤ n) hp.le]
+    rw [show (2:ℚ)/(n+2).factorial = 1/(n+2).factorial + 1/(n+2).factorial by ring] at h
+    linarith
+
+/-- The normalized absolute Bernoulli numbers never exceed one. -/
+theorem abs_bernoulli_le_factorial (n : ℕ) : |(_root_.bernoulli n)| ≤ n.factorial := by
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    by_cases hn : n=0
+    · subst n; simp
+    have e := _root_.sum_bernoulli (n+1)
+    rw [Finset.sum_range_succ, if_neg (by omega), Nat.choose_succ_self_right] at e
+    let g (k:ℕ) : ℚ := (n+1).choose k * _root_.bernoulli k
+    have hrec : (n+1:ℕ) * _root_.bernoulli n = -(∑ k ∈ range n, g k) := by
+      dsimp [g]; linear_combination e
+    have part : |(n+1:ℕ) * (_root_.bernoulli n)| ≤
+        ((n+1).factorial : ℚ) * ∑ k ∈ range n, (1:ℚ)/(n+1-k).factorial := by
+      rw [hrec, abs_neg, mul_sum]
+      apply (Finset.abs_sum_le_sum_abs _ _).trans
+      apply sum_le_sum
+      intro k hk
+      have hkn := mem_range.mp hk
+      have hchoose : 0 ≤ ((n+1).choose k : ℚ) := by positivity
+      have id : ((n+1).choose k : ℚ) * k.factorial * (n+1-k).factorial = (n+1).factorial :=
+        by exact_mod_cast Nat.choose_mul_factorial_mul_factorial (by omega : k ≤ n+1)
+      dsimp [g]
+      rw [abs_mul, abs_of_nonneg hchoose]
+      apply (mul_le_mul_of_nonneg_left (ih k hkn) hchoose).trans
+      rw [← id]
+      field_simp
+      exact le_rfl
+    have reverse : (∑ k ∈ range n, (1:ℚ)/(n+1-k).factorial) =
+        ∑ k ∈ range n, (1:ℚ)/(k+2).factorial := by
+      rw [← sum_range_reflect (fun k => (1:ℚ)/(k+2).factorial) n]
+      apply sum_congr rfl
+      intro k hk
+      have hkn := mem_range.mp hk
+      rw [show n+1-k = n-1-k+2 by omega]
+    rw [reverse, abs_mul, abs_of_nonneg (by positivity : (0:ℚ) ≤ (n+1:ℕ))] at part
+    have val : (∑ j ∈ range n, (1:ℚ)/(j+2).factorial) ≤ 1 :=
+      (tail_factorial n).trans (by linarith [show (0:ℚ) ≤ 1/(n+1).factorial by positivity])
+    have last := part.trans (mul_le_mul_of_nonneg_left val (by positivity))
+    rw [mul_one, Nat.factorial_succ, Nat.cast_mul] at last
+    exact (mul_le_mul_iff_right₀ (by positivity : (0:ℚ)<(n+1:ℕ))).mp last
+
+private theorem norm_bernoulli_prime (j : ℕ) : ‖(bernoulli' j : ℂ)‖ ≤ j.factorial := by
+  rw [show (bernoulli' j : ℂ) = (((bernoulli' j : ℚ):ℝ):ℂ) by norm_cast,
+    Complex.norm_real, Real.norm_eq_abs]
+  have h : |bernoulli' j| ≤ (j.factorial : ℚ) := by
+    rw [bernoulli'_eq_bernoulli, abs_mul, abs_pow]; simpa using abs_bernoulli_le_factorial j
+  exact_mod_cast h
+
+private theorem half_geometric (n : ℕ) :
+    (∑ j ∈ range n, (1/2:ℝ)^(j+1)) = 1 - (1/2:ℝ)^n := by
+  induction n with
+  | zero => simp
+  | succ n ih => rw [sum_range_succ, ih, pow_succ]; ring
+
+private theorem coefficient_bound (k j : ℕ) :
+    (k.choose j : ℝ) * (j.factorial : ℝ) ≤ (k:ℝ)^j := by
+  rw [mul_comm]
+  exact_mod_cast ((Nat.descFactorial_eq_factorial_mul_choose k j).symm ▸
+    (Nat.descFactorial_le_pow k j) : _)
+
+/-- Every complex zero of the positive-exponent Faulhaber polynomial is
+inside the disk of radius twice its degree. -/
+theorem norm_root_le (n : ℕ) (hn : 0<n) {z : ℂ}
+    (hz : ((f n).map (algebraMap ℚ ℂ)).eval z = 0) : ‖z‖ ≤ 2 * ((n:ℝ)+1) := by
+  by_contra! hlarge
+  have zn : z ≠ 0 := by intro e; rw [e,norm_zero] at hlarge; linarith [Nat.cast_nonneg (α:=ℝ) n]
+  let y := z⁻¹
+  let k := n+1
+  have hy : (k:ℝ)*‖y‖ ≤ 1/2 := by
+    rw [show ‖y‖ = (‖z‖)⁻¹ by simp [y], ← div_eq_mul_inv]
+    apply (div_le_iff₀ (norm_pos_iff.mpr zn)).mpr
+    dsimp [k]; push_cast; linarith
+  have zero := faulhaber_root_row (k:=k) y (inv_ne_zero zn) (by dsimp [k]; omega)
+    (by simpa [k,y,Polynomial.aeval_def,Polynomial.eval_map] using hz)
+  let term (j : ℕ) : ℂ := (k.choose j:ℂ)*(bernoulli' j:ℂ)*y^j
+  have almost (j : ℕ) (hj : j ≤ k) : ‖term j‖ ≤ (1/2:ℝ)^j := by
+    simp only [term,norm_mul,norm_pow,Complex.norm_natCast]
+    calc (k.choose j : ℝ) * ‖(bernoulli' j : ℂ)‖ * ‖y‖ ^ j
+        ≤ (k.choose j : ℝ) * (j.factorial : ℝ) * ‖y‖^j := by gcongr; exact norm_bernoulli_prime j
+      _ ≤ (k:ℝ)^j * ‖y‖^j := by gcongr; exact coefficient_bound k j
+      _ = ((k:ℝ)*‖y‖)^j := (mul_pow _ _ _).symm
+      _ ≤ (1/2:ℝ)^j := pow_le_pow_left₀ (by positivity) hy _
+  change (∑ j ∈ range (n+1), term j) = 0 at zero
+  rw [sum_range_succ'] at zero
+  have one : term 0 = 1 := by simp [term]
+  rw [one] at zero
+  have minus : (∑ j ∈ range n, term (j+1)) = -1 := by linear_combination zero
+  have normed := norm_sum_le (range n) (fun j => term (j+1))
+  rw [minus] at normed
+  have bound := normed.trans <| sum_le_sum (fun j hj => almost (j+1) (by have := mem_range.mp hj; dsimp [k]; omega))
+  rw [half_geometric] at bound
+  simp only [norm_neg,norm_one] at bound
+  linarith [show (0:ℝ)<(1/2:ℝ)^n by positivity]
+
+end FaulhaberLinearRadius
+
+namespace FaulhaberIntegerModel
+
+open Polynomial Finset
+open OMA.S_mse_5049175 (f)
+
+private abbrev integers : Subring ℚ := (algebraMap ℤ ℚ).range
+
+private lemma factorial_div_mem {N p : ℕ} (hp : 0 < p) (h : p ≤ N) :
+    (N.factorial : ℚ) / p ∈ integers := by
+  obtain ⟨q, hq⟩ := Nat.dvd_factorial hp h
+  refine ⟨q, ?_⟩
+  change ((q : ℤ) : ℚ) = (N.factorial : ℚ) / p
+  rw [hq]
+  push_cast
+  field_simp
+
+private lemma scaled_bernoulli_mem {N i : ℕ} (hi : i + 1 ≤ N) :
+    (N.factorial : ℚ) * _root_.bernoulli i ∈ integers := by
+  rcases Nat.even_or_odd i with he | ho
+  · obtain ⟨k, hk⟩ := he
+    have hk' : i = 2 * k := by omega
+    subst i
+    let S := (range (2 * k + 2)).filter (fun p : ℕ => p.Prime ∧ (p - 1) ∣ 2 * k)
+    have hV : _root_.bernoulli (2 * k) + ∑ p ∈ S, (1 : ℚ) / p ∈ integers :=
+      Bernoulli.vonStaudt_clausen k
+    have hF : (N.factorial : ℚ) ∈ integers := ⟨N.factorial, by simp⟩
+    have hS : (∑ p ∈ S, ((N.factorial : ℚ) / p)) ∈ integers := by
+      apply Subring.sum_mem
+      intro p hp
+      obtain ⟨hp₁, hp₂⟩ := mem_filter.mp hp
+      exact factorial_div_mem hp₂.1.pos (by simp at hp₁; omega)
+    have h := integers.sub_mem (integers.mul_mem hF hV) hS
+    simpa [mul_add, Finset.mul_sum, div_eq_mul_inv, two_mul] using h
+  · by_cases h : i = 1
+    · subst i
+      simpa [_root_.bernoulli_one, div_eq_mul_inv] using
+        integers.neg_mem (factorial_div_mem (N := N) (p := 2) (by decide) hi)
+    · obtain ⟨j, hj⟩ := ho
+      have hodd : Odd i := ⟨j, hj⟩
+      simp [_root_.bernoulli_eq_zero_of_odd hodd (by omega)]
+
+private lemma bernoulli_degree (k : ℕ) : (Polynomial.bernoulli k).natDegree = k := by
+  apply natDegree_eq_of_le_of_coeff_ne_zero
+  · apply natDegree_le_iff_coeff_eq_zero.mpr
+    intro i hi
+    simp [coeff_bernoulli, Nat.not_le_of_gt hi]
+  · simp [coeff_bernoulli, _root_.bernoulli_zero]
+
+private lemma bernoulli_monic (k : ℕ) : (Polynomial.bernoulli k).Monic := by
+  rw [Monic, leadingCoeff, bernoulli_degree]
+  simp [coeff_bernoulli, _root_.bernoulli_zero]
+
+private lemma unscale (n : ℕ) :
+    C ((n+1 : ℕ) : ℚ) * f n =
+      (Polynomial.bernoulli (n + 1)).comp (X + 1) -
+        C ((Polynomial.bernoulli (n + 1)).eval 0) := by
+  rw [f, smul_eq_C_mul, ← mul_assoc, ← map_mul]
+  push_cast
+  have h : (n : ℚ) + 1 ≠ 0 := by positivity
+  simp [div_eq_mul_inv, h]
+
+/-- Clear the Bernoulli denominators with one factorial, preserving the exact degree. -/
+theorem exists_integer_model (n : ℕ) (_hn : 0 < n) :
+    ∃ G : ℤ[X],
+      G.map (algebraMap ℤ ℚ) = C (((n+2).factorial : ℕ) : ℚ) * (C ((n+1 : ℕ) : ℚ) * f n) ∧
+      G.natDegree = n + 1 ∧ G.leadingCoeff.natAbs = (n+2).factorial := by
+  let k := n + 1
+  let d := (n + 2).factorial
+  let B := Polynomial.bernoulli k
+  let Q := B.comp (X + 1) - C (B.eval 0)
+  have hd : (d : ℚ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero (n + 2)
+  have hB : C (d : ℚ) * B ∈ lifts (algebraMap ℤ ℚ) := by
+    rw [lifts_iff_coeff_lifts]
+    intro i
+    rw [coeff_C_mul, coeff_bernoulli]
+    split_ifs with hi
+    · rw [← mul_assoc]
+      exact integers.mul_mem
+        (scaled_bernoulli_mem (N := n + 2) (i := k - i) (by dsimp [k]; omega))
+        ⟨k.choose i, by simp⟩
+    · simp
+  obtain ⟨H, hH⟩ := (mem_lifts _).mp hB
+  let G := H.comp (X + 1) - C (H.eval 0)
+  have hG : G.map (algebraMap ℤ ℚ) = C (d : ℚ) * Q := by
+    have h : (H.map (algebraMap ℤ ℚ)).coeff 0 = (C (d : ℚ) * B).coeff 0 :=
+      congrArg (fun P : ℚ[X] => P.coeff 0) hH
+    rw [coeff_map, coeff_C_mul, coeff_zero_eq_eval_zero, coeff_zero_eq_eval_zero] at h
+    change (Int.castRingHom ℚ) (H.eval 0) = _ at h
+    change H.map (Int.castRingHom ℚ) = _ at hH
+    dsimp [G, Q]
+    rw [Polynomial.map_sub, Polynomial.map_comp, hH]
+    simp only [Polynomial.map_add, map_X, Polynomial.map_one, map_C, h, C_mul_comp, mul_sub, C_mul]
+  have hOne : (X + 1 : ℚ[X]).natDegree = 1 := by
+    simpa only [C_1] using natDegree_X_add_C (1 : ℚ)
+  have hcomp : (B.comp (X + 1)).natDegree = k := by
+    rw [natDegree_comp, hOne, mul_one, bernoulli_degree]
+  have hmComp : (B.comp (X + 1)).Monic := by
+    have hmonic : (X + 1 : ℚ[X]).Monic := by
+      simpa only [C_1] using monic_X_add_C (1 : ℚ)
+    exact (bernoulli_monic k).comp hmonic (by rw [hOne]; decide)
+  have hlt : (C (B.eval 0)).natDegree < (B.comp (X + 1)).natDegree := by
+    simp [hcomp, k]
+  have hqDeg : Q.natDegree = k := by
+    change (B.comp (X + 1) - C (B.eval 0)).natDegree = k
+    rw [natDegree_sub_eq_left_of_natDegree_lt hlt, hcomp]
+  have hqMonic : Q.Monic := by
+    exact (leadingCoeff_sub_of_degree_lt (degree_lt_degree hlt)).trans hmComp
+  have hinj : Function.Injective (algebraMap ℤ ℚ) := Int.cast_injective
+  refine ⟨G, ?_, ?_, ?_⟩
+  · rw [hG, unscale]
+  · rw [← natDegree_map_eq_of_injective hinj, hG, natDegree_C_mul hd, hqDeg]
+  · have h : ((G.leadingCoeff : ℤ) : ℚ) = (d : ℚ) := by
+      change (algebraMap ℤ ℚ) G.leadingCoeff = _
+      rw [← leadingCoeff_map_of_injective hinj, hG, leadingCoeff_mul, leadingCoeff_C,
+        hqMonic.leadingCoeff, mul_one]
+    have hc : G.leadingCoeff = (d : ℤ) := by exact_mod_cast h
+    simp [hc, d]
+
+end FaulhaberIntegerModel
+
+open Polynomial Finset OMA.S_mse_5049175
+open FaulhaberReducedPolynomial FaulhaberClearDenominators
+namespace FaulhaberDegreeBound
+
+private theorem strip_dvd (a : ℚ) (p : ℚ[X]) (hp : p ≠ 0) : strip a p ∣ p := by
+  let t := (X-C a)^vanishingOrder a p
+  have hle : vanishingOrder a p ≤ p.rootMultiplicity a := by
+    apply Finset.sup_le
+    intro k hk
+    exact (le_rootMultiplicity_iff hp).mpr
+      ((modByMonic_eq_zero_iff_dvd ((monic_X_sub_C a).pow k)).mp (Finset.mem_filter.mp hk).2)
+  have hd : t ∣ p := (le_rootMultiplicity_iff hp).mp hle
+  have hm : p %ₘ t = 0 := (modByMonic_eq_zero_iff_dvd ((monic_X_sub_C a).pow _)).mpr hd
+  have he := modByMonic_add_div p t
+  rw [hm,zero_add] at he
+  exact ⟨t, he.symm.trans (mul_comm _ _)⟩
+
+private theorem residual_dvd (n : ℕ) (hn : f n ≠ 0) : residual n ∣ f n :=
+  (strip_dvd _ _ (strip_ne_zero (strip_ne_zero hn _) _)).trans
+    ((strip_dvd _ _ (strip_ne_zero hn _)).trans (strip_dvd _ _ hn))
+
+/-- Clearing the residual and then removing the content preserves its roots.
+The primitive part divides every integral scalar multiple of the original power sum. -/
+theorem primitive_residual (n : ℕ) (fn : f n ≠ 0) (G : ℤ[X]) (s : ℚ)
+    (hg : G.map (algebraMap ℤ ℚ) = C s * f n) :
+    ∃ P : ℤ[X], P ≠ 0 ∧ P ∣ G ∧
+      ∀ z : ℂ, (P.map (algebraMap ℤ ℂ)).eval z = 0 ↔
+        ((f n).map (algebraMap ℚ ℂ)).IsRoot z ∧ z ≠ 0 ∧ z ≠ -1 ∧ z ≠ -1/2 := by
+  let q := residual n
+  let T := integralPolynomial q
+  have Tne : T ≠ 0 := integralPolynomial_ne_zero (residual_ne_zero n fn)
+  have cont : T.content ≠ 0 := fun h => Tne (content_eq_zero_iff.mp h)
+  have pdiv : T.primPart ∣ T :=
+    ⟨C T.content, T.eq_C_content_mul_primPart.trans (mul_comm _ _)⟩
+  have pnon : T.primPart ≠ 0 := fun h => by
+    have e := T.eq_C_content_mul_primPart
+    rw [h,mul_zero] at e
+    exact Tne e
+  refine ⟨T.primPart,pnon,?_,?_⟩
+  · apply (Polynomial.IsPrimitive.Int.dvd_iff_map_cast_dvd_map_cast _ _ T.isPrimitive_primPart).mpr
+    change T.primPart.map (algebraMap ℤ ℚ) ∣ G.map (algebraMap ℤ ℚ)
+    have hd : (commonDenominator q : ℚ) ≠ 0 := by exact_mod_cast (commonDenominator_pos q).ne'
+    have hq : q = C ((commonDenominator q : ℚ)⁻¹) * T.map (algebraMap ℤ ℚ) := by
+      rw [map_integralPolynomial, ← mul_assoc, ← C_mul, inv_mul_cancel₀ hd, C_1, one_mul]
+    have hpart : T.primPart.map (algebraMap ℤ ℚ) ∣ q := by
+      rw [hq]
+      exact dvd_mul_of_dvd_right ((mapRingHom _).map_dvd pdiv) _
+    rw [hg]
+    exact dvd_mul_of_dvd_right (hpart.trans (residual_dvd n fn)) _
+  · intro z
+    have hv := congrArg (fun a : ℤ[X] => (a.map (algebraMap ℤ ℂ)).eval z)
+      T.eq_C_content_mul_primPart
+    change (T.map (algebraMap ℤ ℂ)).eval z = _ at hv
+    simp only [Polynomial.map_mul, Polynomial.map_C, eval_mul, eval_C] at hv
+    have cn : algebraMap ℤ ℂ T.content ≠ 0 := (map_ne_zero_iff _ (Int.cast_injective)).2 cont
+    have hiff : (T.map (algebraMap ℤ ℂ)).eval z = 0 ↔
+        (T.primPart.map (algebraMap ℤ ℂ)).eval z = 0 := by rw [hv]; simp only [mul_eq_zero, cn, false_or]
+    exact hiff.symm.trans ((complex_root_iff q z).trans (residual_root_iff n fn z))
+
+end FaulhaberDegreeBound
+
+open FaulhaberExplicitRadius
+namespace FaulhaberDegreeBound
+
+def degreeCutoff (n : ℕ) : ℕ := 100 * (n+2) * (Nat.log 2 (n+2) + 1)
+
+private def bits (n : ℕ) : ℕ := Nat.log 2 (n+2) + 1
+def uniformDen (n : ℕ) : ℕ := 2 ^ ((4 + 2 * bits n) * (n+2))
+
+theorem two_le_uniformDen (n : ℕ) : 2 ≤ uniformDen n := by
+  change 2^1 ≤ 2^_
+  apply Nat.pow_le_pow_right (by decide)
+  have : 1 ≤ (4 + 2 * bits n) * (n+2) := by nlinarith
+  exact this
+
+theorem size_bound (n D A : ℕ) (hd : D ≤ n+1) (ha : A ≤ (n+2).factorial) :
+    2 ^ (D+1) * max 1 A * (2 * (2*(n+1)) + 1)^D ≤ uniformDen n := by
+  let K := n+2
+  let b := bits n
+  have Kpos : 0 < K := by dsimp [K]; omega
+  have hb : K ≤ 2^b := (Nat.lt_pow_succ_log_self (b:=2) (by decide) K).le
+  have hA : max 1 A ≤ (2^b)^K := by
+    refine (max_le (Nat.factorial_pos _ ) ha).trans ?_
+    exact (Nat.factorial_le_pow K).trans (Nat.pow_le_pow_left hb K)
+  have hbase : 2*(2*(n+1))+1 ≤ 2^(b+3) := by
+    rw [pow_add]
+    change _ ≤ 2^b * 8
+    dsimp [K] at hb
+    omega
+  have hdK : D ≤ K := by dsimp [K]; omega
+  have hR : (2*(2*(n+1))+1)^D ≤ (2^(b+3))^K :=
+    (Nat.pow_le_pow_left hbase D).trans (Nat.pow_le_pow_right (by positivity) hdK)
+  calc
+    _ ≤ 2^K * ((2^b)^K) * ((2^(b+3))^K) :=
+      Nat.mul_le_mul (Nat.mul_le_mul (Nat.pow_le_pow_right (by decide) (by dsimp [K]; omega)) hA) hR
+    _ = uniformDen n := by
+      rw [←pow_mul, ←pow_mul, ←pow_add, ←pow_add]
+      unfold uniformDen
+      congr 1
+      dsimp [K,b]
+      ring
+
+theorem cutoff_degree_le (n : ℕ) :
+    cutoff (2*(n+1)+1) (uniformDen n) ≤ degreeCutoff n := by
+  simp only [cutoff,uniformDen,Nat.log_pow (by decide : 1<2),degreeCutoff,bits]
+  nlinarith [Nat.zero_le (Nat.log 2 (n+2)*n)]
+
+end FaulhaberDegreeBound
+
+open Polynomial OMA.S_mse_5049175 FaulhaberExplicitCriterion
+namespace FaulhaberDegreeBound
+
+/-- All nonstandard intersections are in a single explicit strip of width O(n log n). -/
+theorem no_common_root_above_degree_bound {n m : ℕ} (hn : 0 < n)
+    (hm : degreeCutoff n ≤ m+1) {z : ℂ} (hz : ((f n).map (algebraMap ℚ ℂ)).IsRoot z)
+    (h0 : z ≠ 0) (h1 : z ≠ -1) (hhalf : z ≠ -1/2) :
+    ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  obtain ⟨G, hg, hd, hl⟩ := FaulhaberIntegerModel.exists_integer_model n hn
+  have hG : G ≠ 0 := by
+    rintro rfl
+    simp at hd
+  have fn : f n ≠ 0 := by
+    intro h
+    rw [h, mul_zero, mul_zero] at hg
+    exact hG ((Polynomial.map_injective _ (Int.cast_injective)).eq_iff.mp (hg.trans (Polynomial.map_zero _).symm))
+  rw [← mul_assoc, ← C_mul] at hg
+  obtain ⟨P, hp, hdiv, roots⟩ := primitive_residual n fn G _ hg
+  have hpD : P.natDegree ≤ n+1 := (Polynomial.natDegree_le_of_dvd hdiv hG).trans hd.le
+  have hpA : P.leadingCoeff.natAbs ≤ (n+2).factorial := by
+    rw [←hl]
+    apply Nat.le_of_dvd
+    · rw [hl]; exact Nat.factorial_pos _
+    · exact Int.natAbs_dvd_natAbs.mpr (Polynomial.leadingCoeff_dvd_leadingCoeff hdiv)
+  have grid (a : ℤ) : (P.map (algebraMap ℤ ℂ)).eval ((a:ℂ)/2) ≠ 0 := by
+    intro h
+    obtain ⟨fr,hz0,hz1,hzh⟩ := (roots _).mp h
+    rcases FaulhaberAsymptotics.standard_of_half_lattice_root n hn _ fr a (by ring) with h | h | h
+    · exact hz0 h
+    · exact hz1 h
+    · exact hzh h
+  have hrad (x : ℂ) (hx : (P.map (algebraMap ℤ ℂ)).eval x = 0) : ‖x‖ ≤ ((2*(n+1):ℕ):ℝ) := by
+    simpa only [Nat.cast_mul,Nat.cast_add,Nat.cast_one,Nat.cast_ofNat] using
+      FaulhaberLinearRadius.norm_root_le n hn ((roots x).mp hx).1
+  exact power_sum_ne_with_bounds FaulhaberAsymptotics.bernoulli_root_error hp grid
+    (by omega : 1 ≤ 2*(n+1)) (two_le_uniformDen n) hrad
+    (size_bound n _ _ hpD hpA) ((roots z).mpr ⟨hz,h0,h1,hhalf⟩) ((cutoff_degree_le n).trans hm)
+
+end FaulhaberDegreeBound
+
+open Polynomial OMA.S_mse_5049175
+open FaulhaberExplicitCriterion FaulhaberExplicitRadius FaulhaberClearDenominators FaulhaberReducedPolynomial
+namespace FaulhaberDegreeBound
+
+noncomputable def refinedCutoff (n : ℕ) : ℕ :=
+  let P := integralPolynomial (residual n)
+  let R := min (radius P) (2*(n+1))
+  cutoff (R+1) (2^(P.natDegree+1) * max 1 P.leadingCoeff.natAbs * (2*R+1)^P.natDegree)
+
+theorem no_common_root_after_refined (n m : ℕ) (hn : 0<n) (fn : f n ≠ 0) (hm : refinedCutoff n ≤ m+1)
+    {z : ℂ} (hz : ((f n).map (algebraMap ℚ ℂ)).IsRoot z)
+    (h0 : z ≠ 0) (h1 : z ≠ -1) (hhalf : z ≠ -1/2) :
+    ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  let q := residual n
+  let P := integralPolynomial q
+  let R := min (radius P) (2*(n+1))
+  have hP : P ≠ 0 := integralPolynomial_ne_zero (residual_ne_zero n fn)
+  have roots (x : ℂ) := (complex_root_iff q x).trans (residual_root_iff n fn x)
+  have hrad (x : ℂ) (hx : (P.map (algebraMap ℤ ℂ)).eval x = 0) : ‖x‖ ≤ (R:ℝ) := by
+    unfold R
+    rw [Nat.cast_min]
+    apply le_min (norm_root_le P hP hx)
+    simpa only [Nat.cast_mul,Nat.cast_add,Nat.cast_one,Nat.cast_ofNat] using
+      FaulhaberLinearRadius.norm_root_le n hn ((roots x).mp hx).1
+  have hR : 1 ≤ R := by
+    apply le_min
+    · unfold radius; exact (by decide : 1 ≤ 2).trans (Nat.le_add_right _ _)
+    · omega
+  have grid (a : ℤ) : (P.map (algebraMap ℤ ℂ)).eval ((a:ℂ)/2) ≠ 0 := by
+    intro h
+    obtain ⟨fr,hz0,hz1,hzh⟩ := (roots _).mp h
+    rcases FaulhaberAsymptotics.standard_of_half_lattice_root n hn _ fr a (by ring) with h | h | h
+    · exact hz0 h
+    · exact hz1 h
+    · exact hzh h
+  have hU : 2 ≤ 2^(P.natDegree+1) * max 1 P.leadingCoeff.natAbs * (2*R+1)^P.natDegree := by
+    rw [pow_succ]
+    have h1 : 0 < (2:ℕ)^P.natDegree := by positivity
+    have h2 : 0 < max 1 P.leadingCoeff.natAbs := (le_max_left 1 _)
+    have h3 : 0 < (2*R+1)^P.natDegree := by positivity
+    nlinarith [Nat.mul_le_mul (Nat.mul_le_mul (show 1 ≤ 2^P.natDegree from h1) (show 1 ≤ max 1 P.leadingCoeff.natAbs from h2)) (show 1 ≤ (2*R+1)^P.natDegree from h3)]
+  exact power_sum_ne_with_bounds FaulhaberAsymptotics.bernoulli_root_error hP grid hR hU hrad
+    (le_refl _) ((roots z).mpr ⟨hz,h0,h1,hhalf⟩) hm
+
+end FaulhaberDegreeBound
+
 theorem OMA.solution : OMA.R_mse_5049175_R1_H2_R1_H2_R1.H2 := by
   classical
   intro n hn
   let exceptional (k : ℕ) : Prop := ∃ z : ℂ, z ∉ ({0, -1, -1/2} : Set ℂ) ∧
     ((f n).map (algebraMap ℚ ℂ)).IsRoot z ∧ ((f k).map (algebraMap ℚ ℂ)).IsRoot z
-  let B := FaulhaberEffective.partnerCutoff n
+  let B := min (FaulhaberDegreeBound.refinedCutoff n) (FaulhaberDegreeBound.degreeCutoff n)
   have limit (m : ℕ) (hex : exceptional m) : m + 1 < B := by
-    by_contra! far
     obtain ⟨z,hz,hnz,hmz⟩ := hex
     have h0 : z ≠ 0 := fun e => hz (by simp [e])
     have h1 : z ≠ -1 := fun e => hz (by simp [e])
     have hhalf : z ≠ -(1:ℂ)/2 := fun e => hz (by simp [e])
-    exact FaulhaberEffective.no_common_root_after n m (by omega) far z hnz h0 h1 hhalf hmz
+    apply lt_min
+    · by_contra! far
+      exact FaulhaberDegreeBound.no_common_root_after_refined n m (by omega)
+        (FaulhaberComplexRootBridge.power_sum_ne_zero (by omega)) far hnz h0 h1 hhalf hmz
+    · by_contra! far
+      exact FaulhaberDegreeBound.no_common_root_above_degree_bound (by omega) far hnz h0 h1 hhalf hmz
   let S := (Finset.range B).filter exceptional
   have members (m : ℕ) : m ∈ S ↔ exceptional m := by
     constructor

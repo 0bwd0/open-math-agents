@@ -20,7 +20,7 @@ def H1 : Prop := ∀ n m : ℕ, (min n m = 4 ∨ min n m = 5) → n ≠ m →
     gcd (f n) (f m) ∣
       (if Odd n ∧ Odd m then f 3 else if Even n ∧ Even m then f 2 else f 1)
 
-/-- For each fixed exponent the list of partners sharing a nonstandard root is finite.
+/-- The list of partners sharing a nonstandard root is confined to an explicit O(n log n) interval.
 Every partner outside this list already has the required gcd upper bound. -/
 def H2 : Prop := ∀ n : ℕ, 1 < n →
     let order (a : ℚ) (p : ℚ[X]) := ((Finset.range (p.natDegree+1)).filter
@@ -31,9 +31,9 @@ def H2 : Prop := ∀ n : ℕ, 1 < n →
     let c (i : ℕ) : ℤ := (q.coeff i).num * (den / (q.coeff i).den : ℕ)
     let D := q.natDegree
     let A := max 1 (c D).natAbs
-    let R := 2 + (Finset.range D).sup (fun i => (c i).natAbs) / A
+    let R := min (2 + (Finset.range D).sup (fun i => (c i).natAbs) / A) (2*(n+1))
     let U := 2^(D+1) * A * (2*R+1)^D
-    let B := 32*(R+1) + 2*(Nat.log 2 U+1) + 2
+    let B := min (32*(R+1) + 2*(Nat.log 2 U+1) + 2) (100*(n+2)*(Nat.log 2 (n+2)+1))
     ∃ S : Finset ℕ,
     (∀ k : ℕ, k ∈ S ↔ ∃ z : ℂ, z ∉ ({0, -1, -1/2} : Set ℂ) ∧
         ((f n).map (algebraMap ℚ ℂ)).IsRoot z ∧ ((f k).map (algebraMap ℚ ℂ)).IsRoot z) ∧
@@ -53,9 +53,9 @@ def H3 : Prop := ∀ n : ℕ,
     let c (i : ℕ) : ℤ := (q.coeff i).num * (den / (q.coeff i).den : ℕ)
     let D := q.natDegree
     let A := max 1 (c D).natAbs
-    let R := 2 + (Finset.range D).sup (fun i => (c i).natAbs) / A
+    let R := min (2 + (Finset.range D).sup (fun i => (c i).natAbs) / A) (2*(n+1))
     let U := 2^(D+1) * A * (2*R+1)^D
-    let B := 32*(R+1) + 2*(Nat.log 2 U+1) + 2
+    let B := min (32*(R+1) + 2*(Nat.log 2 U+1) + 2) (100*(n+2)*(Nat.log 2 (n+2)+1))
     ∀ m : ℕ, 8 < n → 8 < m → m + 1 < B → n ≠ m →
     ¬ (n = 9 ∧ m = 10) → ¬ (n = 10 ∧ m = 9) →
     gcd (f n) (f m) ∣
