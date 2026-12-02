@@ -2179,35 +2179,53 @@ private theorem real_bounds {r : ℝ} (last : ‖(fun x : ℂ=>x^2+(r:ℂ))^[4] 
   have e : (2:ℝ)<(fun x:ℝ=>x^2+27/50)^[4] 0 := by norm_num [iterate_succ_apply']
   linarith
 
-/-- No algebraic integers other than 0, −1 and −2 have all conjugates
-in the real interval [−2, 27/50]. An integral auxiliary polynomial is
-strictly smaller than one there in absolute value. -/
-theorem interval_integers {c : ℂ} (ic : IsIntegral ℤ c)
-    (bound : ∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ∃ r : ℝ, z=(r:ℂ) ∧ -2≤r ∧ r≤27/50) :
-    c=0 ∨ c= -1 ∨ c= -2 := by
+/-- An integer polynomial that is strictly smaller than one in modulus at
+every conjugate of an algebraic integer must vanish there. -/
+theorem small_conjugates {c : ℂ} (ic : IsIntegral ℤ c) (F : ℤ[X])
+    (h : ∀ z : ℂ,aeval z (minpoly ℤ c)=0 → ‖aeval z F‖<1) : aeval c F=0 := by
   let K := ℚ⟮c⟯
   letI : FiniteDimensional ℚ K := adjoin.finiteDimensional (ic.tower_top (A:=ℚ))
   letI : NumberField K := {}
   let a : K := ⟨c,mem_adjoin_simple_self ℚ c⟩
   let inc := K.val.restrictScalars ℤ
   have ia : IsIntegral ℤ a := (isIntegral_algHom_iff inc inc.injective).mp ic
-  have aux : IsIntegral ℤ (certificate a) := ((ia.pow 3).mul ((ia.add isIntegral_one).pow 2)).mul (ia.add (isIntegral_natCast 2))
-  have zero : certificate a=0 := by
+  let aO : NumberField.RingOfIntegers K := ⟨a,ia⟩
+  let b := aeval aO F
+  have val : (b:K)=aeval a F := by
+    let incl := (integralClosure ℤ K).val
+    exact (aeval_algHom_apply incl aO F).symm
+  have zero : b=0 := by
     by_contra non
-    let b : NumberField.RingOfIntegers K := ⟨certificate a,aux⟩
-    have bn : b≠0 := fun h=>non (congrArg Subtype.val h)
-    obtain ⟨σ,big⟩ := NumberField.exists_conjugate_one_le_norm bn
+    obtain ⟨σ,big⟩ := NumberField.exists_conjugate_one_le_norm non
     let φ := σ.toRatAlgHom.restrictScalars ℤ
     have poly : minpoly ℤ c=minpoly ℤ a := minpoly.algHom_eq inc inc.injective a
     have root : aeval (σ a) (minpoly ℤ c)=0 := by
       rw [poly,show σ a=φ a from rfl,aeval_algHom_apply,minpoly.aeval,map_zero]
-    obtain ⟨r,hr,lo,hi⟩ := bound (σ a) root
-    change 1≤‖σ (a^3*(a+1)^2*(a+2))‖ at big
-    simp only [map_mul,map_pow,map_add,map_one,map_ofNat,hr] at big
-    have same : (r:ℂ)^3*((r:ℂ)+1)^2*((r:ℂ)+2)=((certificate r:ℝ):ℂ) := by push_cast;rfl
-    rw [same,Complex.norm_real,Real.norm_eq_abs] at big
-    exact (small_value lo hi).not_ge big
-  have z : certificate c=0 := congrArg Subtype.val zero
+    have small := h (σ a) root
+    change ‖aeval (φ a) F‖<1 at small
+    rw [aeval_algHom_apply] at small
+    rw [val] at big
+    exact small.not_ge big
+  have az : aeval a F=0 := val.symm.trans (congrArg Subtype.val zero)
+  change aeval (inc a) F=0
+  rw [aeval_algHom_apply,az,map_zero]
+
+/-- No algebraic integers other than 0, −1 and −2 have all conjugates
+in the real interval [−2, 27/50]. An integral auxiliary polynomial is
+strictly smaller than one there in absolute value. -/
+theorem interval_integers {c : ℂ} (ic : IsIntegral ℤ c)
+    (bound : ∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ∃ r : ℝ, z=(r:ℂ) ∧ -2≤r ∧ r≤27/50) :
+    c=0 ∨ c= -1 ∨ c= -2 := by
+  let F : ℤ[X] := X^3*(X+1)^2*(X+2)
+  have eval (z : ℂ) : aeval z F=certificate z := by simp only [F,certificate,map_mul,map_pow,map_add,aeval_X,map_one,map_ofNat]
+  have z : certificate c=0 := by
+    rw [←eval]
+    apply small_conjugates ic
+    intro z hz
+    obtain ⟨r,rfl,lo,hi⟩ := bound z hz
+    rw [eval,show certificate (r:ℂ)=((certificate r:ℝ):ℂ) by dsimp [certificate];push_cast;rfl,
+      Complex.norm_real,Real.norm_eq_abs]
+    exact small_value lo hi
   rcases mul_eq_zero.mp z with h|h
   · rcases mul_eq_zero.mp h with h|h
     · exact Or.inl (by simpa using h)
@@ -2299,6 +2317,164 @@ theorem three_steps_insufficient : ∃ c : ℂ, IsIntegral ℤ c ∧ realConjuga
     · have : a= -2 := by exact_mod_cast h
       linarith
 end MandelTotallyReal
+
+namespace MandelAxes
+open Polynomial Function Complex ComplexConjugate
+
+private abbrev imagConjugates (c : ℂ) := ∀ z : ℂ, aeval z (minpoly ℤ c)=0 → z.re=0
+private abbrev axes (c : ℂ) := ∀ z : ℂ, aeval z (minpoly ℤ c)=0 → z.re=0 ∨ z.im=0
+
+/-- The second disk test on the imaginary axis already makes the auxiliary
+polynomial X(X²+1) strictly smaller than one. -/
+private theorem imag_small {z : ℂ} (hz : z.re=0) (bound : ‖z^2+z‖≤2) : ‖z*(z^2+1)‖<1 := by
+  let a := z.im^2
+  have a0 : 0≤a := sq_nonneg _
+  have first : ‖z^2+z‖^2=a^2+a := by
+    rw [Complex.sq_norm,Complex.normSq_apply]
+    simp [pow_two,Complex.mul_re,Complex.mul_im,hz,a] <;> ring
+  have second : ‖z*(z^2+1)‖^2=a*(a-1)^2 := by
+    rw [Complex.sq_norm,Complex.normSq_apply]
+    simp [pow_two,Complex.mul_re,Complex.mul_im,hz,a] <;> ring
+  have upper : a<8/5 := by
+    by_contra! ge
+    have sq := mul_self_le_mul_self (by norm_num : (0:ℝ)≤8/5) ge
+    nlinarith [mul_self_le_mul_self (norm_nonneg _) bound]
+  have m : a*(a-1)^2<1 := by
+    rcases lt_or_ge a 1 with lt|ge
+    · have b : (a-1)^2≤1 := by nlinarith [mul_nonpos_of_nonneg_of_nonpos a0 (by linarith : a-2≤0)]
+      exact (mul_le_mul_of_nonneg_left b a0).trans_lt (by simpa using lt)
+    · have b := mul_self_le_mul_self (by linarith : 0≤a-1) (by linarith : a-1≤3/5)
+      have e := mul_le_mul b upper.le a0 (by norm_num)
+      nlinarith
+  nlinarith [norm_nonneg (z*(z^2+1)),sq_nonneg (‖z*(z^2+1)‖-1)]
+
+private theorem roots_of_small {c : ℂ} (ic : IsIntegral ℤ c)
+    (h : ∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ‖z*(z^2+1)‖<1) : c=0 ∨ c=I ∨ c= -I := by
+  let F : ℤ[X] := X*(X^2+1)
+  have v := MandelTotallyReal.small_conjugates ic F (by simpa [F] using h)
+  have eq : c*(c^2+1)=0 := by simpa [F] using v
+  rcases mul_eq_zero.mp eq with z|s
+  · exact Or.inl z
+  · right;apply sq_eq_sq_iff_eq_or_eq_neg.mp
+    rw [I_sq];linear_combination s
+
+private theorem repeat_of_imaginary {c : ℂ} (h : c=0 ∨ c=I ∨ c= -I) : MandelQuadratic.repeats c :=
+  MandelQuadratic.simple_repeat c (h.imp_right fun z=>Or.inr (Or.inr z))
+
+private theorem conjugate_disk {c z : ℂ} (ic : IsIntegral ℤ c) (rep : MandelQuadratic.repeats c)
+    (hz : aeval z (minpoly ℤ c)=0) (n : ℕ) : ‖(fun x : ℂ=>x^2+z)^[n] 0‖≤2 := by
+  have src : aeval z (X^(0-(minpoly ℤ c).natDegree)*minpoly ℤ c)=0 := by simp [hz]
+  exact (MandelEscape.disk_criterion z).mp
+    (MandelQuadratic.bounded_repeat (MandelQuadratic.other_repeat ic rep rfl src)) n
+
+/-- With purely imaginary conjugates, degree is unrestricted and the second
+iterate alone decides finiteness. The exact list is 0, i and −i. -/
+theorem two_step_test {c : ℂ} (ic : IsIntegral ℤ c) (imag : imagConjugates c) :
+    (∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ‖z^2+z‖≤2) ↔ c=0 ∨ c=I ∨ c= -I := by
+  refine ⟨fun h=>roots_of_small ic fun z hz=>imag_small (imag z hz) (h z hz),?_⟩
+  intro h z hz
+  simpa [iterate_succ_apply'] using conjugate_disk ic (repeat_of_imaginary h) hz 2
+
+private theorem conjugate_neg {c : ℂ} (ic : IsIntegral ℤ c) {u : ℂ}
+    (root : aeval u (minpoly ℤ c)=0) (im : u.re=0) :
+    ∀ z : ℂ,aeval z (minpoly ℤ c)=0 → aeval (-z) (minpoly ℤ c)=0 := by
+  have test (w : ℂ) : IsConjRoot ℚ c w ↔ aeval w (minpoly ℤ c)=0 := by
+    rw [isConjRoot_iff_aeval_eq_zero (ic.tower_top (A:=ℚ)),minpoly.isIntegrallyClosed_eq_field_fractions' ℚ ic,
+      aeval_map_algebraMap]
+  have neg : conj u= -u := by apply Complex.ext <;> simp [im]
+  have same : IsConjRoot ℚ u (-u) := neg ▸ isConjRoot_of_algEquiv u (Complex.conjAe.restrictScalars ℚ)
+  intro z hz
+  have uc := (test u).2 root
+  exact (test _).mp ((uc.trans same).trans ((uc.symm.trans ((test z).2 hz)).neg))
+
+private theorem terminal {z : ℂ} {j : ℕ} (le : j≤4) (bound : ‖(fun x : ℂ=>x^2+z)^[4] 0‖≤2) :
+    ‖(fun x : ℂ=>x^2+z)^[j] 0‖≤2 := by
+  have s := (MandelEscape.mem_slice_iff z 0 0 3).mpr (by simpa [MandelEscape.crit] using bound)
+  simpa [MandelEscape.crit] using s (⟨j,by omega⟩ : Fin 5)
+
+/-- If every conjugate lies on the real or imaginary axis, the fourth
+iterate detects exactly five parameters, even when both axes occur. -/
+theorem four_step_test {c : ℂ} (ic : IsIntegral ℤ c) (axis : axes c) :
+    (∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ‖(fun x : ℂ=>x^2+z)^[4] 0‖≤2) ↔
+    c=0 ∨ c= -1 ∨ c= -2 ∨ c=I ∨ c= -I := by
+  constructor
+  · intro bound
+    by_cases all : MandelTotallyReal.realConjugates c
+    · exact ((MandelTotallyReal.four_step_test ic all).mp bound).imp_right fun h=>h.imp_right Or.inl
+    · have imag : ∃ z : ℂ,aeval z (minpoly ℤ c)=0 ∧ z.re=0 := by
+        by_contra! h
+        apply all
+        intro z hz
+        exact ⟨z.re,by apply Complex.ext <;> simp [(axis z hz).resolve_left (h z hz)]⟩
+      obtain ⟨u,hu,ui⟩ := imag
+      have neg := conjugate_neg ic hu ui
+      apply Or.imp_right (fun h=>Or.inr (Or.inr h))
+      apply roots_of_small ic
+      intro z hz
+      rcases axis z hz with imag|real
+      · apply imag_small imag
+        simpa [iterate_succ_apply'] using terminal (j:=2) (by decide) (bound z hz)
+      · have rz : z=(z.re:ℂ) := by apply Complex.ext <;> simp [real]
+        let r := z.re
+        have pos := (MandelTotallyReal.real_bounds (rz ▸ bound z hz)).2
+        have v := bound (-z) (neg z hz)
+        rw [rz,←Complex.ofReal_neg] at v
+        have low := (MandelTotallyReal.real_bounds v).2
+        have small : |z.re|≤27/50 := abs_le.mpr ⟨by linarith,pos⟩
+        have mag : ‖z‖≤27/50 := by
+          calc
+            _ = ‖(z.re:ℂ)‖ := congrArg norm rz
+            _ ≤ _ := by simpa [Real.norm_eq_abs] using small
+        calc
+          ‖z*(z^2+1)‖ = ‖z‖*‖z^2+1‖ := norm_mul _ _
+          _ ≤ ‖z‖*(‖z^2‖+‖(1:ℂ)‖) := mul_le_mul_of_nonneg_left (norm_add_le _ _) (norm_nonneg _)
+          _ ≤ (27/50)*( (27/50)^2+1) := by rw [norm_pow,norm_one];gcongr
+          _ < 1 := by norm_num
+  · intro h z hz
+    exact conjugate_disk ic (MandelQuadratic.simple_repeat c h) hz 4
+
+theorem classification {c : ℂ} (axis : axes c) :
+    (∃ i j : ℕ,i<j ∧ (fun z : ℂ=>z^2+c)^[i] 0=(fun z : ℂ=>z^2+c)^[j] 0) ↔
+    c=0 ∨ c= -1 ∨ c= -2 ∨ c=I ∨ c= -I := by
+  constructor
+  · intro rep
+    have ic := MandelQuadratic.integral_repeat rep
+    exact (four_step_test ic axis).mp fun _ hz=>conjugate_disk ic rep hz 4
+  · exact MandelQuadratic.simple_repeat c
+/-- Both conjugates of i√2 pass the first disk test, but its critical
+orbit is infinite. Thus the two-step test on this axis is optimal. -/
+theorem one_step_insufficient : ∃ c : ℂ, IsIntegral ℤ c ∧ imagConjugates c ∧
+    (∀ z : ℂ,aeval z (minpoly ℤ c)=0 → ‖z‖≤2) ∧ ¬MandelQuadratic.repeats c := by
+  let c : ℂ := (Real.sqrt 2:ℂ)*I
+  have hc : c^2= -2 := by
+    have eq : (Real.sqrt 2:ℂ)^2=2 := by exact_mod_cast Real.sq_sqrt (by norm_num : (0:ℝ)≤2)
+    dsimp [c];rw [mul_pow,I_sq,eq];ring
+  let Q : ℤ[X] := X^2+2
+  have mono : Q.Monic := by
+    have hx : (X:ℤ[X]).IsMonicOfDegree 1 := ⟨natDegree_X,monic_X⟩
+    have h2 : (X^2:ℤ[X]).IsMonicOfDegree 2 := by simpa using hx.pow 2
+    exact (h2.add_right (by norm_num)).monic
+  have root : aeval c Q=0 := by simp [Q,hc,map_ofNat]
+  have ic : IsIntegral ℤ c := ⟨Q,mono,root⟩
+  obtain ⟨T,et⟩ := minpoly.isIntegrallyClosed_dvd ic root
+  have which (z : ℂ) (hz : aeval z (minpoly ℤ c)=0) : z=c ∨ z= -c := by
+    have v : aeval z Q=0 := by rw [et,map_mul,hz,zero_mul]
+    apply sq_eq_sq_iff_eq_or_eq_neg.mp
+    rw [hc];simp [Q,map_ofNat] at v;linear_combination v
+  have imag : imagConjugates c := by
+    intro z hz
+    rcases which z hz with h|h <;> simp [h,c]
+  refine ⟨c,ic,imag,?_,?_⟩
+  · intro z hz
+    have norm := congrArg norm hc
+    have nn : ‖c‖^2=2 := by simpa using norm
+    have small : ‖c‖≤2 := by nlinarith [norm_nonneg c]
+    rcases which z hz with h|h <;> simpa only [h,norm_neg] using small
+  · intro rep
+    have test (z : ℂ) (hz : aeval z (minpoly ℤ c)=0) : ‖z^2+z‖≤2 := by
+      simpa [iterate_succ_apply'] using conjugate_disk ic rep hz 2
+    rcases (two_step_test ic imag).mp test with h|h|h <;> rw [h] at hc <;> norm_num [I_sq] at hc
+end MandelAxes
 
 namespace OMA.R_mo_124216_R1
 open OMA.S_mo_124216
