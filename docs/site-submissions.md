@@ -173,6 +173,17 @@ Guards, all outside the database:
   `GET /api/submit` shows how the deployed Worker reads them: `receipts` has `open` (and `refused`, the error a
   submission would get), `closed`, `checkpoint` (`seq`, `hash`, `state`: `holds`, `behind` or `diverged`), `head` (the
   log's last receipt, `seq` and `hash`), and `malformed` or `unreadable` when that is why it is closed.
+- A high-water mark of receipt numbers, also in KV, kept by the Worker itself: after each submission that receipted
+  files it writes the submission's last receipt number to `submit:seqmark:v1` (a write reads the key first and writes
+  only a higher number), and refuses new receipts (`503 receipt_log_behind`, nothing received) while the log's last
+  number is below it, or below the highest number that isolate has seen. A restore is detected before anyone sets a
+  switch. The mark may lag by a few numbers: KV has no compare-and-set, takes up to a minute to reach every location,
+  and takes one write a second per key, so two writes close together, or one refused (logged in the Worker's logs,
+  made at the next submission), can leave it behind; those few numbers are left to the checkpoint and the batch job's
+  check below. `SUBMIT_SEQ_MARK_EVERY` (a Worker variable, 1 by default) writes at most once per that many receipts
+  instead, the mark rounded down to a multiple of it, should KV writes need to be fewer. A KV failure never refuses a
+  receipt here. `GET /api/submit` shows it as `receipts.mark`. Once the rolled-back receipts are put back (step 5
+  below) the log is past the mark again and nothing needs doing.
 - The batch job (`tools/site_batch.sh`) believes a landing on main only for the very receipt it claims: each landing
   commit's `Receipt:` line carries the receipt's entry hash, which binds its number, time, author, file and chain. A
   claimed receipt whose number landed on main under another entry hash (or, on a line without one, for another path,
@@ -252,7 +263,9 @@ The restore, in this order (nothing is restored while receipts are being issued)
 If the chain cannot be rebuilt up to the checkpoint (a mirror missing lines, a receipt line that does not check), the
 door stays shut by design: no receipt is issued while the log is behind or off its checkpoint. The way out is a
 deliberate decision by the operator: put a checkpoint the rebuilt log does hold (its last verified receipt), or delete
-the key. Either way the numbers between the rebuilt head and the old checkpoint will be issued again, to other files,
+the key; and, the rebuilt head being below it, delete the high-water mark `submit:seqmark:v1` too, then redeploy the
+Worker (each running isolate also remembers the highest number it has seen and would go on refusing; a deploy starts
+them afresh). Either way the numbers between the rebuilt head and the old checkpoint will be issued again, to other files,
 while the old receipts under those numbers are public and some may be on main: record those numbers and their entry
 hashes first, and publish that they are void. A landing on main under one of them stays bound to its old entry hash
 (its credit stays with its author), so once the batch job claims a new receipt under such a number, every run stops

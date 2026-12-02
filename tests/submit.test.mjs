@@ -11,6 +11,7 @@ import {
   CONSENT_V1, MANIFEST_HEADER, NAMESPACE, LIMITS, acceptSubmission, gitBlobId, parseKeys, parseManifest, parseSshSig,
   receiptLine, sha256hex, verifyChain, verifySshSig, parseResults, parseCredits, receiptAsPr, receiptUrl, githubKeyLookup, earliestView,
   readLimited, QUEUE_BODY_MAX, parseRestoreGuard, restoreGate, checkpointState, restoreGuardReader, GUARD_KEYS, GUARD_TTL_MS, GUARD_STALE_MS,
+  kvSeqMark, SEQ_MARK_KEY,
 } from "../lib/submitcore.ts";
 import { D1SubmitStore, KEEP_HOURS, KEEP_LONE_HOURS, KEEP_MAX, KEEP_MAX_HOURS, MAX_ATTEMPTS } from "../lib/submitstore.ts";
 
@@ -1442,4 +1443,80 @@ test("the earliest view without an author: per path the earliest receipt and the
   assert.equal((await earliestView(s, true, ["proofs/x.lean"], "")).earliest["proofs/x.lean"].other.seq, 4);
   assert.equal((await earliestView(s, true, ["proofs/x.lean"], "bob")).earliest["proofs/x.lean"].seq, 4);
   assert.deepEqual(await earliestView(s, false, ["proofs/x.lean"], ""), { enabled: true, live: false, earliest: {} });
+});
+
+test("the door: a high-water mark of receipt numbers outside D1 (KV) detects a restored database by itself", async () => {
+  const store = new Map(); let puts = 0, now = 1_000_000;
+  const kv = { async get(k) { return store.has(k) ? JSON.parse(store.get(k)) : null; }, async put(k, v) { puts++; store.set(k, v); } };
+  const clock = () => now;
+  const files = (tag, n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`proofs/${tag}${String(i).padStart(3, "0")}.lean`, `${tag} ${i}`]));
+  const s = new MemStore();
+  const mark = kvSeqMark(() => kv, 50, clock);
+  // 120 receipts in three submissions: the mark is written once per 50 (at 50, at 100), never more often
+  for (const [tag, n] of [["a", 40], ["b", 40], ["c", 40]]) {
+    const r = await acceptSubmission(s, lookup, await body("alice", files(tag, n)), new Date(), { seqMark: mark });
+    assert.equal(r.ok, true, JSON.stringify(r));
+  }
+  assert.equal((await s.head()).seq, 120);
+  assert.equal(puts, 2);
+  assert.equal(JSON.parse(store.get(SEQ_MARK_KEY)).seq, 100);
+  // D1 restored to receipt 80 (Time Travel): a new isolate (only the KV mark) refuses to issue numbers again
+  s.receipts = s.receipts.slice(0, 80);
+  now += 120_000;
+  const fresh = kvSeqMark(() => kv, 50, clock);
+  const behind = await acceptSubmission(s, lookup, await body("alice", { "proofs/zz1.lean": "zz1" }), new Date(), { seqMark: fresh });
+  assert.deepEqual([behind.status, behind.error], [503, "receipt_log_behind"]);
+  // the isolate that saw 120 refuses too, from what it saw itself
+  const seen = await acceptSubmission(s, lookup, await body("alice", { "proofs/zz2.lean": "zz2" }), new Date(), { seqMark: mark });
+  assert.deepEqual([seen.status, seen.error], [503, "receipt_log_behind"]);
+  assert.equal(s.receipts.length, 80, "a receipt was issued below the mark");
+  // the receipts since put back (here: the log at 100 again, the mark's own number): new receipts again, from 101
+  const ns = new MemStore();
+  ns.receipts = Array.from({ length: 100 }, (_, i) => ({ ...s.receipts[0], seq: i + 1, entryHash: (i + 1).toString(16).padStart(64, "0") }));
+  const back = await acceptSubmission(ns, lookup, await body("alice", { "proofs/zz3.lean": "zz3" }), new Date(), { seqMark: fresh });
+  assert.deepEqual([back.ok, back.receipts?.[0]?.seq], [true, 101]);
+  // a KV that fails never refuses a receipt
+  const broken = kvSeqMark(() => ({ async get() { throw new Error("kv down"); }, async put() { throw new Error("kv down"); } }), 50, clock, () => {});
+  const ok = await acceptSubmission(new MemStore(), lookup, await body("alice", { "proofs/zz4.lean": "zz4" }), new Date(), { seqMark: broken });
+  assert.equal(ok.ok, true);
+  // an isolate whose copy is a minute old does not write over a higher stored mark, and one that cannot read the key
+  // writes nothing (each refused write is logged)
+  const st2 = new Map(); let puts2 = 0, getFails = false;
+  const kv2 = { async get(k) { if (getFails) throw new Error("kv down"); return st2.has(k) ? JSON.parse(st2.get(k)) : null; }, async put(k, v) { puts2++; st2.set(k, v); } };
+  const stale = kvSeqMark(() => kv2, 50, clock);
+  assert.equal(await stale.floor(), 0);               // read now: no mark (kept for a minute)
+  st2.set(SEQ_MARK_KEY, JSON.stringify({ seq: 300 }));  // another isolate passes 300
+  await stale.seen(150);
+  assert.deepEqual([puts2, JSON.parse(st2.get(SEQ_MARK_KEY)).seq, await stale.floor()], [0, 300, 300]);
+  const logged = [];
+  const blind = kvSeqMark(() => kv2, 50, clock, (m) => logged.push(m));
+  getFails = true;
+  await blind.seen(200);
+  assert.deepEqual([puts2, JSON.parse(st2.get(SEQ_MARK_KEY)).seq], [0, 300]);
+  assert.equal(logged.length, 1);
+  assert.match(logged[0], /submit:seqmark:v1 not written \(200\): kv down/);
+  getFails = false;
+  await blind.seen(350);
+  assert.deepEqual([puts2, JSON.parse(st2.get(SEQ_MARK_KEY)).seq], [1, 350]);
+  // what an isolate saw itself counts above the KV mark: the log restored to 110 (above the mark, 100) is refused by
+  // the isolate that saw 120, and only by it
+  const s3 = new MemStore(), st3 = new Map();
+  const kv3 = { async get(k) { return st3.has(k) ? JSON.parse(st3.get(k)) : null; }, async put(k, v) { st3.set(k, v); } };
+  const saw = kvSeqMark(() => kv3, 50, clock);
+  for (const [tag, n] of [["d", 60], ["e", 60]]) assert.ok((await acceptSubmission(s3, lookup, await body("alice", files(tag, n)), new Date(), { seqMark: saw })).ok);
+  assert.deepEqual([(await s3.head()).seq, JSON.parse(st3.get(SEQ_MARK_KEY)).seq], [120, 100]);
+  s3.receipts = s3.receipts.slice(0, 110);
+  const r110 = await acceptSubmission(s3, lookup, await body("alice", { "proofs/zz5.lean": "zz5" }), new Date(), { seqMark: saw });
+  assert.deepEqual([r110.status, r110.error], [503, "receipt_log_behind"]);
+  const other = await acceptSubmission(s3, lookup, await body("alice", { "proofs/zz6.lean": "zz6" }), new Date(), { seqMark: kvSeqMark(() => kv3, 50, clock) });
+  assert.deepEqual([other.ok, other.receipts?.[0]?.seq], [true, 111]);
+  // by default the mark is written after every submission that receipted files: its last number
+  const st4 = new Map(); let puts4 = 0;
+  const kv4 = { async get(k) { return st4.has(k) ? JSON.parse(st4.get(k)) : null; }, async put(k, v) { puts4++; st4.set(k, v); } };
+  const each = kvSeqMark(() => kv4, undefined, clock), s4 = new MemStore();
+  for (const [tag, n] of [["f", 3], ["g", 2], ["h", 4]]) assert.ok((await acceptSubmission(s4, lookup, await body("alice", files(tag, n)), new Date(), { seqMark: each })).ok);
+  assert.deepEqual([puts4, JSON.parse(st4.get(SEQ_MARK_KEY)).seq], [3, 9]);
+  s4.receipts = s4.receipts.slice(0, 8);   // one receipt lost: seen
+  const lost1 = await acceptSubmission(s4, lookup, await body("alice", { "proofs/zz7.lean": "zz7" }), new Date(), { seqMark: kvSeqMark(() => kv4, undefined, clock) });
+  assert.deepEqual([lost1.status, lost1.error], [503, "receipt_log_behind"]);
 });

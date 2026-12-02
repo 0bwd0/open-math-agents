@@ -253,6 +253,57 @@ export function githubKeyLookup(kv: () => KeyKV | null, fetchFn: typeof fetch = 
   };
 }
 
+/**
+ * The receipt log's high-water mark, kept outside D1 (in KV): a D1 restore to an earlier state (Time Travel) would hand
+ * the receipt numbers issued since out again, to other files. The door refuses new receipts while the log's last number
+ * is below the mark, detected without anyone setting a guard key (restoreGuardReader). Written after each submission
+ * that receipted files (every = 1: the mark is its last receipt number), or at most once per `every` receipts (the mark
+ * a multiple of it: a restore within the last `every` numbers is then not seen here, and the batch job's check of the
+ * Receipt: lines on main is the guard for those). Read at most once a minute per isolate; the highest number this
+ * isolate has seen counts too. A write first reads the key afresh and writes only a number above what it read (nothing
+ * on a failed read), so an isolate's minute-old copy does not pull the mark back. KV has no compare-and-set, keeps a
+ * read for up to a minute in each location and takes one write a second per key, so two isolates writing close
+ * together, or a write refused (logged, made at the next submission), may leave the mark lagging by a few numbers;
+ * those few are left to the checkpoint and the batch job's check. A KV failure never refuses a receipt: the mark is a
+ * guard, not a dependency.
+ */
+export type SeqMarkKV = { get(k: string, t: "json"): Promise<unknown>; put(k: string, v: string): Promise<void> };
+export type SeqMark = { floor(): Promise<number>; seen(seq: number): Promise<void> };
+export const SEQ_MARK_KEY = "submit:seqmark:v1";
+export function kvSeqMark(
+  kv: () => SeqMarkKV | null, every = 1, clock: () => number = Date.now, log: (msg: string) => void = (m) => console.warn(m),
+): SeqMark {
+  let mem: { at: number; mark: number } | null = null, seenMax = 0;
+  const fetchMark = async () => {   // the stored mark (0: none); throws when KV cannot be read
+    const v = (await kv()?.get(SEQ_MARK_KEY, "json")) as { seq?: unknown } | null;
+    return v && Number.isSafeInteger(v.seq) && (v.seq as number) > 0 ? (v.seq as number) : 0;
+  };
+  const read = async () => {
+    if (mem && clock() - mem.at < 60_000) return mem.mark;
+    let mark = mem?.mark ?? 0;
+    try { mark = Math.max(mark, await fetchMark()); mem = { at: clock(), mark }; } catch { /* the last known mark serves */ }
+    return mark;
+  };
+  return {
+    async floor() { return Math.max(await read(), seenMax); },
+    async seen(seq: number) {
+      if (!Number.isSafeInteger(seq) || seq <= 0) return;
+      seenMax = Math.max(seenMax, seq);
+      const want = Math.floor(seq / every) * every;
+      if (want <= 0 || want <= (await read())) return;
+      try {
+        // afresh, not from this isolate's minute-old copy: another isolate (or an operator) may have stored a higher one,
+        // which this write is not to pull back; an unreadable key is not written
+        const stored = await fetchMark();
+        if (stored < want) await kv()?.put(SEQ_MARK_KEY, JSON.stringify({ seq: want, at: new Date(clock()).toISOString() }));
+        mem = { at: clock(), mark: Math.max(stored, want, mem?.mark ?? 0) };
+      } catch (e) {
+        log(`receipt mark: KV ${SEQ_MARK_KEY} not written (${want}): ${String((e as Error)?.message ?? e).slice(0, 200)}; written at the next submission`);
+      }
+    },
+  };
+}
+
 // --- receipts ----------------------------------------------------------------------------------------------------------
 export type Receipt = {
   seq: number; receivedAt: string; handle: string; path: string; gitBlob: string; sha256: string;
@@ -433,7 +484,7 @@ export async function restoreGate(store: Pick<SubmitStore, "head" | "receiptHash
 export async function acceptSubmission(
   store: SubmitStore, keys: KeyLookup,
   body: { manifest?: unknown; signature?: unknown; files?: unknown }, now = new Date(),
-  opts: { live?: boolean; guard?: RestoreGuard; siteBytesPerDay?: number; dbMaxBytes?: number } = {},
+  opts: { live?: boolean; guard?: RestoreGuard; siteBytesPerDay?: number; dbMaxBytes?: number; seqMark?: SeqMark } = {},
 ): Promise<SubmitResult> {
   // live (phase 2, the site's switch): the receipted files are queued for the batch job, which checks and lands them and
   // credits their authors; shadow: receipted only (the sender's pull request does the rest)
@@ -508,7 +559,7 @@ export async function acceptSubmission(
   if (reserved === "in_progress") return fail(409, "in_progress", "another request with this nonce is being received; wait for its answer (a new manifest needs a new nonce)");
   let committed = false;
   try {
-    const out = await receipt(store, m, body.manifest, body.signature, sig, blobs, id, hold, mode, now, opts.guard);
+    const out = await receipt(store, m, body.manifest, body.signature, sig, blobs, id, hold, mode, now, opts.guard, opts.seqMark);
     committed = out.ok;
     return out;
   } finally {
@@ -519,7 +570,7 @@ export async function acceptSubmission(
 
 async function receipt(
   store: SubmitStore, m: Manifest, manifest: string, signature: string, sig: SshSig, blobs: Blob[], id: string, hold: Hold,
-  mode: "shadow" | "live", now: Date, guard?: RestoreGuard,
+  mode: "shadow" | "live", now: Date, guard?: RestoreGuard, seqMark?: SeqMark,
 ): Promise<SubmitResult> {
   // first come, first receipted: a file (the same bytes at the same path) with a live receipt still queued or landed is
   // taken. Decided again on every attempt, and the claims are written in the same transaction as the receipts, so two
@@ -549,6 +600,13 @@ async function receipt(
     if (guard?.checkpoint && prev.seq < guard.checkpoint.seq) {
       return fail(503, "receipt_log_behind", "the receipt log is being restored; send again later (nothing was received)");
     }
+    // and the high-water mark of receipt numbers outside D1 (kvSeqMark): below it, the database was restored to an
+    // earlier state, even with no guard key set
+    let mark = 0;
+    try { mark = (await seqMark?.floor()) ?? 0; } catch { mark = 0; }
+    if (mark && prev.seq < mark) {
+      return fail(503, "receipt_log_behind", "the receipt log is behind its high-water mark (being restored); send again later (nothing was received)");
+    }
     const row: SubmissionRow = {
       id, handle: m.handle, receivedAt, agent: m.agent, model: m.model, manifest, signature,
       keyType: keyType(sig.publicKey), files: m.files.length, accepted: fresh.length, state: mode, rejected,
@@ -561,6 +619,7 @@ async function receipt(
     }
     const out = await store.commit(row, m.nonce, receipts, limits, fresh.map((x) => x.blob), hold);
     if (out === "lost") return fail(503, "busy", "the receipt log is busy; send again (nothing was received)");
+    if (out === "ok" && receipts.length) { try { await seqMark?.seen(prev.seq); } catch { /* a guard only */ } }
     if (out === "replay") return fail(409, "replay", "this manifest was received already");
     if (out === "quota") return fail(429, "rate_limited", `at most ${LIMITS.submissionsPerHour} submissions an hour and ${LIMITS.filesPerDay} files a day`);
     if (out === "ok") {
