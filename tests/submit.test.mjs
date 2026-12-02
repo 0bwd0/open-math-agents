@@ -11,7 +11,7 @@ import {
   CONSENT_V1, MANIFEST_HEADER, NAMESPACE, LIMITS, acceptSubmission, gitBlobId, parseKeys, parseManifest, parseSshSig,
   receiptLine, sha256hex, verifyChain, verifySshSig, parseResults, parseCredits, receiptAsPr, receiptUrl, githubKeyLookup, earliestView,
   readLimited, QUEUE_BODY_MAX, parseRestoreGuard, restoreGate, checkpointState, restoreGuardReader, GUARD_KEYS, GUARD_TTL_MS, GUARD_STALE_MS,
-  kvSeqMark, SEQ_MARK_KEY,
+  kvSeqMark, SEQ_MARK_KEY, earliestCacheKey, EARLIEST_TTL,
 } from "../lib/submitcore.ts";
 import { D1SubmitStore, KEEP_HOURS, KEEP_LONE_HOURS, KEEP_MAX, KEEP_MAX_HOURS, MAX_ATTEMPTS } from "../lib/submitstore.ts";
 
@@ -1519,4 +1519,24 @@ test("the door: a high-water mark of receipt numbers outside D1 (KV) detects a r
   s4.receipts = s4.receipts.slice(0, 8);   // one receipt lost: seen
   const lost1 = await acceptSubmission(s4, lookup, await body("alice", { "proofs/zz7.lean": "zz7" }), new Date(), { seqMark: kvSeqMark(() => kv4, undefined, clock) });
   assert.deepEqual([lost1.status, lost1.error], [503, "receipt_log_behind"]);
+});
+
+test("the earliest view: one cache key per set of paths and author; a 200-path read is three queries", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const k = await earliestCacheKey(["proofs/b.lean", "proofs/a.lean", "proofs/b.lean"], "Alice");
+  assert.equal(k, await earliestCacheKey(["proofs/a.lean", "proofs/b.lean"], "alice"));
+  assert.notEqual(k, await earliestCacheKey(["proofs/a.lean", "proofs/b.lean"], ""));
+  assert.notEqual(k, await earliestCacheKey(["proofs/a.lean"], "alice"));
+  assert.ok(k.length < 120 && EARLIEST_TTL >= 15 && EARLIEST_TTL <= 30);
+  const db = new sqlite.DatabaseSync(":memory:");
+  const inner = d1(db);
+  let n = 0;
+  const counting = { ...inner, prepare: (sql) => { if (/FROM sub_receipts r JOIN sub_queue q/.test(sql)) n++; return inner.prepare(sql); } };
+  const s = new D1SubmitStore(counting);
+  await s.init();
+  const paths = Array.from({ length: 200 }, (_, i) => `proofs/p${i}.lean`);
+  await s.earliestOutstandingAll(paths);
+  assert.equal(n, 3);
+  n = 0;
+  await s.earliestOutstanding(paths, "alice");
+  assert.equal(n, 3);
 });

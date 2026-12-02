@@ -729,6 +729,17 @@ export async function earliestView(store: Pick<QueueStore, "earliestOutstanding"
   if (!by) return { enabled: true, live: true, earliest: Object.fromEntries(await store.earliestOutstandingAll(paths)) };
   return { enabled: true, live: true, earliest: Object.fromEntries(await store.earliestOutstanding(paths, by)) };
 }
+/**
+ * The cache key of an earliest view (GET /api/queue?view=earliest): the same set of paths, in any order or repeated, and
+ * the same author (any case; none for the every-author form) is one key, so the view is computed once per key for
+ * EARLIEST_TTL seconds (app/api/queue: in the isolate, then the data centre's cache), whoever asks. The set is hashed:
+ * 200 paths would make a long key.
+ */
+export const EARLIEST_TTL = 20;
+export async function earliestCacheKey(paths: string[], by: string) {
+  const set = [...new Set(paths)].sort().join("\n");
+  return `queue-earliest:v1:${by ? by.toLowerCase() : "*"}:${await sha256hex(set)}`;
+}
 /** The largest body POST /api/queue reads (before its token is checked): a report of 500 results with their reasons. */
 export const QUEUE_BODY_MAX = 512_000;
 export const MAX_REASON = 300;

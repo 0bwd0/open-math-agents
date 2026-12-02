@@ -107,7 +107,8 @@ while the site is live a pull request it cannot ask about is held. So the rule m
 - In the rule's expression, add `and not any(http.request.headers["x-oma-merger"][*] eq "<that value>")`.
 
 (Cloudflare cannot check the merger's GitHub OIDC token in a WAF rule; a shared value in a header is what it can match.
-The reads it exempts are public and bounded: at most 200 paths a read, the counts computed once a minute.)
+The reads it exempts are public and bounded: at most 200 paths a read (three D1 queries), each set of paths answered
+from a cache for 20 seconds whoever asks, the counts computed once a minute.)
 
 What the merger does to stay well under any limit: the slots share one read. A slot that needs paths records them in the
 merger's shared directory and the first to take its lock asks for every wanted path at once (200 at most per request,
@@ -136,7 +137,9 @@ What the code does without the rule, so a burst stays cheap: the signature is ch
 request not signed by a key on the handle's GitHub account hashes nothing); an unknown handle costs one GitHub read per
 isolate a day (or ten minutes, for a key added since) and never a KV write; `POST /api/queue` reads at most 512 KB before
 it checks the batch job's token; the public counts on `GET /api/queue` are computed at most once a minute per isolate,
-one scan at a time (a burst of requests on a cold isolate waits for one scan).
+one scan at a time (a burst of requests on a cold isolate waits for one scan); and `GET /api/queue?view=earliest` once per
+20 seconds per set of paths and author (in the isolate, then the data centre's cache), at most 200 paths, read 90 at a
+time.
 
 ## Receipt numbers after a database restore
 

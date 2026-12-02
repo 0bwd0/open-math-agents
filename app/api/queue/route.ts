@@ -1,7 +1,8 @@
 import { guarded, json } from "@/lib/desk";
 import { verifyWorkflowToken } from "@/lib/ghoidc";
 import { getPrList } from "@/lib/submissions";
-import { PATH_RE, HANDLE_RE, QUEUE_BODY_MAX, earliestView, parseCredits, parseResults, readLimited, restoreGate } from "@/lib/submitcore";
+import { cachedJSON } from "@/lib/edgecache";
+import { EARLIEST_TTL, PATH_RE, HANDLE_RE, QUEUE_BODY_MAX, earliestCacheKey, earliestView, parseCredits, parseResults, readLimited, restoreGate } from "@/lib/submitcore";
 import { submitLive, submitRestoreGuard, submitStore } from "@/lib/submitenv";
 
 /** A receipt is claimed only once the merger's list of open pull requests is this much newer than it: the batch job then
@@ -16,7 +17,8 @@ const MAX_FILES = 200, MAX_BYTES = 8_000_000;
  * GET /api/queue?view=earliest&paths=<file>,...&by=<author>: for each file, the earliest receipt not yet landed or
  * rejected from another author (the batch job's filing order: an earlier receipt goes before a later pull request);
  * without by=, the earliest and ("other") the earliest from another handle, for any author (the merger asks for up to
- * 200 files at once); nothing while the site is not live (lib/submitcore.ts earliestView).
+ * 200 files at once); nothing while the site is not live (lib/submitcore.ts earliestView). Cached 20 s per set of files
+ * and author (lib/submitcore.ts earliestCacheKey).
  */
 async function get(req: Request) {
   const store = submitStore();
@@ -25,7 +27,13 @@ async function get(req: Request) {
     // by= omitted: one answer for every author (per path the earliest and the earliest from another handle)
     const paths = (sp.get("paths") ?? "").split(",").filter(Boolean), by = sp.get("by") ?? "";
     if (!paths.length || paths.length > 200 || !paths.every((p) => PATH_RE.test(p)) || (by !== "" && !HANDLE_RE.test(by))) return json({ error: "bad_request" }, 400);
-    return json(await earliestView(store, store ? await submitLive() : false, paths, by));
+    const live = store ? await submitLive() : false;
+    if (!store || !live) return json(await earliestView(store, live, paths, by));   // (no read at all)
+    // Public and unauthenticated: the same set of paths and author is answered from a cache for EARLIEST_TTL seconds
+    // (this isolate, then the data centre's), so repeating a request costs no D1 read; a request is at most 200 paths,
+    // read 90 at a time (3 queries). A receipt received or decided in the last 20 s may not show yet: the merger asks
+    // about pull requests whose checks took minutes, and asks again before it merges a held one.
+    return json(await cachedJSON(await earliestCacheKey(paths, by), EARLIEST_TTL, () => earliestView(store, true, paths, by)));
   }
   if (!store) return json({ enabled: false, live: false });
   return json({ enabled: true, live: await submitLive(), counts: await store.counts() });
