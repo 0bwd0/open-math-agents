@@ -367,6 +367,25 @@ site_files h i; : > "$GH_LOG"; echo live-partial > "$T/submit_mode"
 OUT="$(OMA_SUBMIT=site OMA_SSH_KEY="$T/sshkey" PR_NUMBER=102 tools/oma.sh send 2>&1)"; RC=$?
 check "OMA_SUBMIT=site: a file the live site did not account for goes by pull request, alone" \
   '[ $RC -eq 0 ] && [[ "$OUT" == *"1 files sent to the site"*"1 files the site did not take go by pull request"* ]] && grep -qx "\[batch\] 1 files: s-i" "$GH_LOG"'
+site_files j k; : > "$GH_LOG"; echo live-already > "$T/submit_mode"
+OUT="$(OMA_SUBMIT=site OMA_SSH_KEY="$T/sshkey" PR_NUMBER=103 tools/oma.sh send 2>&1)"; RC=$?
+check "OMA_SUBMIT=site: a file the live site already holds (your own receipt, still queued) needs no pull request" \
+  '[ $RC -eq 0 ] && [ ! -s "$GH_LOG" ] && [[ "$OUT" == *"proofs/s-j.lean already_received"* ]] && [ ! -e .oma/batch/sending.tsv ]'
+# another author's identical receipt only QUEUED: not taken yet (theirs may be rejected); kept here, not by pull request,
+# its lease released; sent again later and receipted once theirs is rejected; after OMA_SITE_WAIT_DAYS, by pull request
+site_files m n; : > "$MOCK_LOG"; : > "$GH_LOG"; echo live-queued > "$T/submit_mode"
+OUT="$(OMA_SUBMIT=site OMA_SSH_KEY="$T/sshkey" PR_NUMBER=104 tools/oma.sh send 2>&1)"; RC=$?
+check "OMA_SUBMIT=site: a copy of another author's queued receipt is kept and sent again later, not lost" \
+  '[ $RC -eq 0 ] && [ ! -s "$GH_LOG" ] && [[ "$OUT" == *"proofs/s-m.lean is identical to receipt 7 of another author, still queued"*"1 files wait"* ]] && awk -F"\t" "\$2 == \"proofs/s-m.lean\" && \$5 == \"none\"" .oma/batch/queue.tsv | grep -q . && ! grep -q s-n .oma/batch/queue.tsv && grep -q "proofs/s-m.lean" .oma/batch/site-wait.tsv && [ ! -e .oma/batch/sending.tsv ] && grep -q "/api/desk/release" "$MOCK_LOG"'
+: > "$GH_LOG"; echo live-all > "$T/submit_mode"
+OUT="$(OMA_SUBMIT=site OMA_SSH_KEY="$T/sshkey" PR_NUMBER=105 tools/oma.sh send 2>&1)"; RC=$?
+check "OMA_SUBMIT=site: the kept copy, sent again after that receipt was rejected, is receipted" \
+  '[ $RC -eq 0 ] && [ ! -s "$GH_LOG" ] && [[ "$OUT" == *"the site receipted 1 files"*"Batch: 1 files sent to the site"* ]] && ! grep -q s-m .oma/batch/queue.tsv 2>/dev/null && [ ! -e .oma/batch/site-wait.tsv ]'
+site_files o; : > "$GH_LOG"; echo live-queued > "$T/submit_mode"
+OMA_SUBMIT=site OMA_SSH_KEY="$T/sshkey" tools/oma.sh send > /dev/null 2>&1
+OUT="$(OMA_SUBMIT=site OMA_SITE_WAIT_DAYS=0 OMA_SSH_KEY="$T/sshkey" PR_NUMBER=106 tools/oma.sh send 2>&1)"; RC=$?
+check "OMA_SUBMIT=site: a copy kept past OMA_SITE_WAIT_DAYS goes by pull request" \
+  '[ $RC -eq 0 ] && [[ "$OUT" == *"proofs/s-o.lean has waited 0 days"*"/pull/106"* ]] && grep -qx "\[batch\] 1 files: s-o" "$GH_LOG" && [ ! -e .oma/batch/site-wait.tsv ]'
 site_files d; : > "$MOCK_LOG"; : > "$GH_LOG"; echo shadow > "$T/submit_mode"
 OUT="$(OMA_SUBMIT=site OMA_SSH_KEY="$T/sshkey" PR_NUMBER=98 tools/oma.sh send 2>&1)"; RC=$?
 check "OMA_SUBMIT=site while the site is in shadow mode: the pull request goes out too" '[ $RC -eq 0 ] && [ "$(site_calls)" = 1 ] && [[ "$OUT" == *"/pull/98"* ]]'

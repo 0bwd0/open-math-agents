@@ -31,11 +31,6 @@ export const SCHEMA = [
      accepted INTEGER NOT NULL, state TEXT NOT NULL, rejected TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS sub_submissions_handle ON sub_submissions (handle COLLATE NOCASE, received_at)`,
   `CREATE TABLE IF NOT EXISTS sub_nonces (handle TEXT NOT NULL COLLATE NOCASE, nonce TEXT NOT NULL, PRIMARY KEY (handle, nonce)) WITHOUT ROWID`,
-  // one claim per distinct file: the first receipt of those bytes (anti-copy); written with the receipt, in its transaction
-  `CREATE TABLE IF NOT EXISTS sub_claims (sha256 TEXT PRIMARY KEY, seq INTEGER NOT NULL, handle TEXT NOT NULL) WITHOUT ROWID`,
-  // receipts from before the claims table: their claims (a no-op once any claim exists)
-  `INSERT OR IGNORE INTO sub_claims (sha256, seq, handle) SELECT sha256, MIN(seq), handle FROM sub_receipts
-     WHERE NOT EXISTS (SELECT 1 FROM sub_claims) GROUP BY sha256`,
   // a one-row table whose CHECK fails the commit's transaction when the handle's limits are reached
   `CREATE TABLE IF NOT EXISTS sub_guard (id INTEGER PRIMARY KEY, ok INTEGER NOT NULL CHECK (ok = 1))`,
   // phase 2: the receipts of live submissions, until the batch job lands or rejects them, and their credit
@@ -62,6 +57,17 @@ export const SCHEMA = [
      kept INTEGER NOT NULL DEFAULT 0, lone_since TEXT, lone_at TEXT, first_at TEXT)`,
   // the claim's own state: when the starvation guard last gave a claim to a refused submission (claim)
   `CREATE TABLE IF NOT EXISTS sub_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID`,
+  // The claims (anti-copy): a file, its bytes AT its path, is taken while a LIVE receipt of it is queued, claimed or
+  // landed; written with the receipt, in its transaction, and given up when that receipt is rejected (report). A shadow
+  // receipt never claims: nothing lands from it, and it must not keep anyone's file out. (Phase 1's sub_claims, one
+  // claim per distinct bytes from every receipt, shadow ones included, is no longer read.)
+  `CREATE TABLE IF NOT EXISTS sub_taken (sha256 TEXT NOT NULL, path TEXT NOT NULL, seq INTEGER NOT NULL, handle TEXT NOT NULL,
+     PRIMARY KEY (sha256, path)) WITHOUT ROWID`,
+  `CREATE INDEX IF NOT EXISTS sub_taken_seq ON sub_taken (seq)`,
+  // live receipts from before this table: their claims (a no-op once any claim exists)
+  `INSERT OR IGNORE INTO sub_taken (sha256, path, seq, handle) SELECT r.sha256, r.path, MIN(r.seq), r.handle FROM sub_receipts r
+     JOIN sub_queue q ON q.seq = r.seq WHERE q.state IN ('queued', 'claimed', 'landed') AND NOT EXISTS (SELECT 1 FROM sub_taken)
+     GROUP BY r.sha256, r.path`,
 ];
 /** A job's checks fail this many times (faults), and the file is rejected rather than claimed again forever. */
 export const MAX_ATTEMPTS = 5;
@@ -121,6 +127,7 @@ const changes = (out: unknown) => {
   return Number(o?.meta?.changes ?? o?.changes ?? 0);
 };
 const ZERO = "0".repeat(64);
+const takenKey = (sha256: string, path: string) => `${sha256} ${path}`;
 
 type ReceiptRow = {
   seq: number; received_at: string; handle: string; path: string; git_blob: string; sha256: string; submission: string;
@@ -172,16 +179,31 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     const r = await this.db.prepare("SELECT seq, entry_hash FROM sub_receipts ORDER BY seq DESC LIMIT 1").first<{ seq: number; entry_hash: string }>();
     return r ? { seq: Number(r.seq), hash: r.entry_hash } : { seq: 0, hash: ZERO };
   }
-  async firstReceipts(sha256s: string[]) {
+  async firstReceipts(files: { sha256: string; path: string }[], by: { handle: string; live: boolean }) {
     await this.init();
-    const out = new Map<string, { seq: number; handle: string }>();
-    const uniq = [...new Set(sha256s)];
+    const out = new Map<string, { seq: number; handle: string; landed: boolean }>();
+    const want = new Set(files.map((f) => takenKey(f.sha256, f.path)));
+    const uniq = [...new Set(files.map((f) => f.sha256))];
     for (let i = 0; i < uniq.length; i += 90) {
-      const chunk = uniq.slice(i, i + 90);
+      const chunk = uniq.slice(i, i + 90), marks = chunk.map(() => "?").join(",");
       const r = await this.db.prepare(
-        `SELECT sha256, seq, handle FROM sub_claims WHERE sha256 IN (${chunk.map(() => "?").join(",")})`,
-      ).bind(...chunk).all<{ sha256: string; seq: number; handle: string }>();
-      for (const row of r.results) out.set(row.sha256, { seq: Number(row.seq), handle: row.handle });
+        `SELECT t.sha256, t.path, t.seq, t.handle, q.state FROM sub_taken t LEFT JOIN sub_queue q ON q.seq = t.seq WHERE t.sha256 IN (${marks})`,
+      ).bind(...chunk).all<{ sha256: string; path: string; seq: number; handle: string; state: string | null }>();
+      for (const row of r.results) {
+        const k = takenKey(row.sha256, row.path);
+        if (want.has(k)) out.set(k, { seq: Number(row.seq), handle: row.handle, landed: row.state === "landed" });
+      }
+      if (by.live) continue;
+      // shadow: the sender's own earlier receipt of the same file is "already received" (a resend adds nothing); it
+      // claims nothing, so no one else's file is kept out by it
+      const own = await this.db.prepare(
+        `SELECT sha256, path, MIN(seq) AS seq, handle FROM sub_receipts WHERE sha256 IN (${marks}) AND handle = ? COLLATE NOCASE
+         GROUP BY sha256, path`,
+      ).bind(...chunk, by.handle).all<{ sha256: string; path: string; seq: number; handle: string }>();
+      for (const row of own.results) {
+        const k = takenKey(row.sha256, row.path);
+        if (want.has(k) && !out.has(k)) out.set(k, { seq: Number(row.seq), handle: row.handle, landed: false });
+      }
     }
     return out;
   }
@@ -217,10 +239,11 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
         `INSERT INTO sub_receipts (seq, received_at, handle, path, git_blob, sha256, submission, sig_digest, prev_hash, entry_hash)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(r.seq, r.receivedAt, r.handle, r.path, r.gitBlob, r.sha256, r.submission, r.sigDigest, r.prevHash, r.entryHash)),
-      // the claims: a file another submission receipted meanwhile fails the whole transaction (decided again by the caller)
-      // (one claim per distinct file: two paths of this submission with the same bytes share the first one's)
-      ...receipts.filter((r, i) => receipts.findIndex((x) => x.sha256 === r.sha256) === i)
-        .map((r) => this.db.prepare("INSERT INTO sub_claims (sha256, seq, handle) VALUES (?, ?, ?)").bind(r.sha256, r.seq, r.handle)),
+      // live: the claims (a file another submission receipted meanwhile fails the whole transaction, decided again by
+      // the caller); a shadow receipt claims nothing
+      ...(sub.state === "live" ? receipts.map((r) => this.db.prepare(
+        "INSERT INTO sub_taken (sha256, path, seq, handle) VALUES (?, ?, ?, ?)",
+      ).bind(r.sha256, r.path, r.seq, r.handle)) : []),
       // live: each receipt joins the batch job's queue (phase 2), in the same transaction
       ...(sub.state === "live" ? receipts.map((r) => this.db.prepare(
         "INSERT INTO sub_queue (seq, submission, state, updated_at) VALUES (?, ?, 'queued', ?)",
@@ -524,7 +547,7 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
    */
   private release(seq: number) {
     return this.db.prepare(
-      "DELETE FROM sub_claims WHERE seq = ?1 AND EXISTS (SELECT 1 FROM sub_queue WHERE seq = ?1 AND state = 'rejected')",
+      "DELETE FROM sub_taken WHERE seq = ?1 AND EXISTS (SELECT 1 FROM sub_queue WHERE seq = ?1 AND state = 'rejected')",
     ).bind(seq);
   }
   async credit(results: CreditState[], now: Date) {
