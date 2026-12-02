@@ -320,10 +320,21 @@ def H2 : Prop :=
     (∀ N : Subgroup F, ∀ [N.Normal] [Finite (F ⧸ N)], ∃ t : F, eval w a b t ∈ N) →
     ∃ t : F, eval w a b t = 1
 
-theorem main : H1 → H2 → H3 → type_of% @OMA.S_mo_207887.main := by
-  intro hz hp hclass
+/-- The word map is invertible on any nilpotent group on which its last
+exponent admits a uniform inverse power. -/
+def H4 : Prop := ∀ (w : FreeGroup (Fin 3)) (e : ℤ) (G : Type) [Group G] [Group.IsNilpotent G],
+  let d := (eval w (1 : Multiplicative ℤ) 1 (Multiplicative.ofAdd 1)).toAdd
+  (∀ g : G, g^(d*e)=g) → ∀ x y : G, Function.Bijective (eval w x y)
+
+theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_mo_207887.main := by
+  intro hz hp hclass hnil
   constructor
   · intro w hw G _ x y
+    by_cases power : Group.IsNilpotent G ∧ ∃ e : ℤ, ∀ g : G,
+        g^((eval w (1 : Multiplicative ℤ) 1 (Multiplicative.ofAdd 1)).toAdd*e)=g
+    · obtain ⟨nil,e,he⟩ := power
+      letI : Group.IsNilpotent G := nil
+      exact ((hnil w e G he x y).2 1)
     have witness := hclass w hw
     by_cases central : Commute x (x*y*x⁻¹*y⁻¹) ∧ Commute y (x*y*x⁻¹*y⁻¹)
     · obtain ⟨s,t,v,valid⟩ := witness
