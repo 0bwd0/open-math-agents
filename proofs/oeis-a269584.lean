@@ -67,9 +67,11 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a269584.main := by
   · intro n
     simp [terms, count_eq]
     ring
-  · ring_nf
+  · have coeff_num (k a : ℕ) [Nat.AtLeastTwo a] (f : PowerSeries ℚ) :
+        coeff k (f * ofNat(a)) = coeff k f * ofNat(a) := coeff_mul_C _ _ _
+    ring_nf
     ext k
-    simp only [map_neg, map_add, map_sub, coeff_mul_ofNat, coeff_X_pow_mul', coeff_mk,
+    simp only [map_neg, map_add, map_sub, coeff_num, coeff_X_pow_mul', coeff_mk,
       coeff_X_pow, coeff_X]
     rcases lt_or_ge k 6 with hk | hk
     · interval_cases k <;> norm_num [terms, count_eq]
