@@ -48,6 +48,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: The Tau Ceti contributors
 -/
 
+
+
+
+
+
+
+
 /-!
 # Tensor-product naturality, contractions and trace identities
 
@@ -119,6 +126,7 @@ across `M ⊗[R] N` can also be moved across `M ⊗[R] (N ⊗[K] P)`.
 * L. Kadison, *New examples of Frobenius extensions*, University Lecture Series 14, AMS, 1999
   (dual bases of Frobenius algebras and extensions, and their Casimir elements).
 -/
+
 
 open TensorProduct
 open scoped TensorProduct
@@ -313,45 +321,8 @@ variable {P Q : Type*} [AddCommMonoid P] [Module R P] [AddCommMonoid Q] [Module 
 
 variable {O S : Type*} [AddCommMonoid O] [Module R O] [AddCommMonoid S] [Module R S]
 
-/-- **Reassociating both arguments of `tensorTensorTensorComm` reassociates its value.** The
-rearrangement `((m ⊗ n) ⊗ o) ⊗ ((p ⊗ q) ⊗ s) ↦ (m ⊗ p) ⊗ ((n ⊗ q) ⊗ (o ⊗ s))`, applying
-`tensorTensorTensorComm` to the outer factors, then to the first, and reassociating, agrees with
-reassociating both arguments, `(m ⊗ (n ⊗ o)) ⊗ (p ⊗ (q ⊗ s))`, and then applying
-`tensorTensorTensorComm` to the outer factors and to the second. -/
-theorem assoc_rTensor_tensorTensorTensorComm_tmul (x : (M ⊗[R] N) ⊗[R] O)
-    (y : (P ⊗[R] Q) ⊗[R] S) :
-    TensorProduct.assoc R _ _ _ ((tensorTensorTensorComm R M N P Q).toLinearMap.rTensor _
-        (tensorTensorTensorComm R _ O _ S (x ⊗ₜ y))) =
-      (tensorTensorTensorComm R N O Q S).toLinearMap.lTensor _
-        (tensorTensorTensorComm R M _ P _
-          (TensorProduct.assoc R M N O x ⊗ₜ TensorProduct.assoc R P Q S y)) := by
-  induction x using TensorProduct.induction_on with
-  | zero => simp
-  | add x x' h h' => simp only [map_add, add_tmul, h, h']
-  | tmul mn o =>
-    induction mn using TensorProduct.induction_on with
-    | zero => simp
-    | add z z' h h' => simp only [map_add, add_tmul, h, h']
-    | tmul m n =>
-      induction y using TensorProduct.induction_on with
-      | zero => simp
-      | add y y' h h' => simp only [map_add, tmul_add, h, h']
-      | tmul pq s =>
-        induction pq using TensorProduct.induction_on with
-        | zero => simp
-        | add z z' h h' => simp only [map_add, add_tmul, tmul_add, h, h']
-        | tmul p q => simp
-
 variable {X Y X' Y' : Type*} [AddCommMonoid X] [Module R X] [AddCommMonoid Y] [Module R Y]
   [AddCommMonoid X'] [Module R X'] [AddCommMonoid Y'] [Module R Y']
-
-variable (M) in
-/-- The map `M → A ⊗[R] M`, `m ↦ 1 ⊗ m`, is `(Algebra.linearMap R A).rTensor M` composed with the
-identification `M ≃ R ⊗[R] M`. -/
-theorem mk_one_eq_rTensor_comp_lid_symm (A : Type*) [Semiring A] [Algebra R A] :
-    mk R A M 1 = (Algebra.linearMap R A).rTensor M ∘ₗ (TensorProduct.lid R M).symm.toLinearMap := by
-  ext
-  simp
 
 section CompatibleSMul
 
@@ -381,17 +352,6 @@ namespace TensorProduct
 variable {R M N P Q : Type*} [CommSemiring R] [AddCommMonoid M] [Module R M] [AddCommMonoid N]
   [Module R N]
 
-/-- The tensor product of linear maps is subtractive in its left factor. -/
-theorem map_sub_left [AddCommGroup P] [Module R P] [AddCommMonoid Q] [Module R Q]
-    (f₁ f₂ : M →ₗ[R] P) (g : N →ₗ[R] Q) : map (f₁ - f₂) g = map f₁ g - map f₂ g := by
-  simp only [← mapBilinear_apply, map_sub, LinearMap.sub_apply]
-
-/-- The tensor product of linear maps is subtractive in its right factor.  The left target is an
-additive group too, since Mathlib's negation on `P ⊗[R] Q` comes from the left factor. -/
-theorem map_sub_right [AddCommGroup P] [Module R P] [AddCommGroup Q] [Module R Q]
-    (f : M →ₗ[R] P) (g₁ g₂ : N →ₗ[R] Q) : map f (g₁ - g₂) = map f g₁ - map f g₂ := by
-  simp only [← mapBilinear_apply, map_sub]
-
 end TensorProduct
 
 end
@@ -403,6 +363,12 @@ Copyright (c) 2026 The Tau Ceti contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: The Tau Ceti contributors
 -/
+
+
+
+
+
+
 
 /-!
 # Maps between tensor products of algebras
@@ -485,6 +451,7 @@ ones, so the public `LinearMap.baseChange` API applies.
 * `AlgHom.semilinearTwist y σ φ hφ`: the twist `(σ⁻¹ ⊗ T) ∘ y ∘ φ` of an algebra map
   `y : D →ₐ[C] C ⊗[A] T` by a ring homomorphism `φ` semilinear over an automorphism `σ` of `C`.
 -/
+
 
 open TensorProduct
 
@@ -715,21 +682,6 @@ theorem lmul'_map_self {R A C : Type*} [CommSemiring R] [CommSemiring A]
 
 section Product
 
-/-- If two algebra maps `f, g : S → T` agree after composing with `p : T → U`, then `p` kills
-`productMap f g e` (the map `s ⊗ t ↦ f s * g t` applied to `e`) for every element `e` of the
-kernel of multiplication `S ⊗[R] S → S`. -/
-theorem map_productMap_eq_zero_of_comp_eq {R S T U : Type*} [CommSemiring R] [CommSemiring S]
-    [CommSemiring T] [Semiring U] [Algebra R S] [Algebra R T] [Algebra R U]
-    {e : S ⊗[R] S} (he : lmul' R e = 0)
-    {f g : S →ₐ[R] T} (p : T →ₐ[R] U) (hfg : p.comp f = p.comp g) :
-    p (productMap f g e) = 0 := by
-  have hp : p.comp (productMap f g) =
-      (p.comp f).comp (lmul' R) := by
-    ext s
-    · simp
-    · simpa using DFunLike.congr_fun hfg.symm s
-  simpa only [AlgHom.comp_apply, he, map_zero] using DFunLike.congr_fun hp e
-
 end Product
 
 section MapRingHom
@@ -740,14 +692,6 @@ variable {R S S' T T' : Type*} [CommSemiring R] [CommSemiring S] [CommSemiring S
   [CommSemiring T] [CommSemiring T'] [Algebra R S] [Algebra R S'] [Algebra R T] [Algebra R T']
   {fS : S →+* S'} {fT : T →+* T'} (HS : fS.comp (algebraMap R S) = algebraMap R S')
   (HT : fT.comp (algebraMap R T) = algebraMap R T')
-
-/-- Over the identity of `R`, the ring homomorphism `mapRingHom` of ring homomorphisms commuting
-with the structure maps is `Algebra.TensorProduct.map` of the corresponding `R`-algebra maps. -/
-theorem mapRingHom_id_eq_map :
-    mapRingHom (RingHom.id R) fS fT HS HT =
-      (map ({ fS with commutes' := RingHom.congr_fun HS } : S →ₐ[R] S')
-        ({ fT with commutes' := RingHom.congr_fun HT } : T →ₐ[R] T') : S ⊗[R] T →+* S' ⊗[R] T') :=
-  ringHom_ext (by ext; simp) (by ext; simp)
 
 end CommSemiring
 
@@ -863,6 +807,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: The Tau Ceti contributors
 -/
 
+
+
+
+
 /-!
 # Comultiplication as a convolution product
 
@@ -926,6 +874,7 @@ this controls the binomial expansion of the powers of `x`.
   and powers of submodule-valued maps.
 -/
 
+
 open TensorProduct WithConv
 
 namespace LinearMap
@@ -939,15 +888,6 @@ when the counit laws hold, as for a `Coalgebra`. -/
 theorem ofConv_one_eq_counit :
     (1 : WithConv (Module.Dual R C)).ofConv = Coalgebra.counit := by
   simp [convOne_def]
-
-/-- Multiplication in the convolution dual is successive contraction of comultiplication. -/
-theorem convMul_eq_comp_tensorComponent (f g : WithConv (Module.Dual R C)) :
-    (f * g).ofConv = f.ofConv ∘ₗ tensorComponent g.ofConv ∘ₗ Coalgebra.comul := by
-  have hp : f.ofConv ∘ₗ tensorComponent g.ofConv =
-      LinearMap.mul' R R ∘ₗ TensorProduct.map f.ofConv g.ofConv := by
-    ext c d
-    simp [mul_comm]
-  rw [← comp_assoc, hp, convMul_def, comp_assoc]
 
 end LinearMap
 
@@ -1268,14 +1208,6 @@ namespace LinearMap
 variable {R C A : Type*} [CommSemiring R] [AddCommMonoid C] [Module R C] [Semiring A]
   [Algebra R A]
 
-/-- The convolution product of a linear map with values in a submodule `M` and one with values in
-a submodule `N` has values in `M * N`. -/
-theorem convMul_apply_mem_mul [CoalgebraStruct R C] {M N : Submodule R A}
-    {f g : WithConv (C →ₗ[R] A)} (hf : ∀ c, f c ∈ M) (hg : ∀ c, g c ∈ N) (c : C) :
-    (f * g) c ∈ M * N := by
-  rw [(Coalgebra.Repr.arbitrary R c).convMul_apply]
-  exact (M * N).sum_mem fun i _ => Submodule.mul_mem_mul (hf _) (hg _)
-
 end LinearMap
 
 end SubmoduleValued
@@ -1290,6 +1222,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Codex
 -/
 
+
+
+
 /-!
 # The tensor shear of a commutative Hopf algebra
 
@@ -1300,6 +1235,7 @@ in the canonical map for a quotient by a closed subgroup. The mirror shear along
 `(g, h) ↦ (g h, h⁻¹)` is also recorded; after comultiplication it contracts to
 `x ↦ x ⊗ 1`.
 -/
+
 
 open scoped TensorProduct
 open WithConv Algebra.TensorProduct
@@ -1477,6 +1413,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: The Tau Ceti contributors
 -/
 
+
+
+
 /-!
 # Convolution groups of algebra homomorphisms out of a Hopf algebra
 
@@ -1538,6 +1477,7 @@ The convolution monoid on algebra homomorphisms builds on Mathlib's convolution 
 Yaël Dillies and Michał Mrugała, and the Hopf convolution algebra developed by
 Yaël Dillies, Michał Mrugała, and Yunzhou Xie.
 -/
+
 
 open _root_.Coalgebra HopfAlgebra TensorProduct WithConv
 
@@ -1650,29 +1590,7 @@ lemma mapValue_id :
   ext f : 1
   simp
 
-/-- For an injective homomorphism `φ` of value algebras, a point comes from a point valued in the
-source of `φ` exactly when each of its values lies in the range of `φ`. -/
-lemma mem_mrange_mapValue_iff {φ : A →ₐ[R] B} (hφ : Function.Injective φ)
-    {f : WithConv (H →ₐ[R] B)} :
-    f ∈ MonoidHom.mrange (mapValue (H := H) φ) ↔ ∀ h, f.ofConv h ∈ φ.range := by
-  refine ⟨?_, fun hf => ?_⟩
-  · rintro ⟨g, rfl⟩ h
-    rw [mapValue_apply, ofConv_toConv]
-    exact φ.mem_range_self _
-  · -- The values lie in the range of `φ`; invert `φ` there.
-    refine ⟨toConv ((AlgEquiv.ofInjective φ hφ).symm.toAlgHom.comp (f.ofConv.codRestrict _ hf)),
-      WithConv.ofConv_injective (AlgHom.ext fun h => ?_)⟩
-    simp [← AlgEquiv.ofInjective_apply _ hφ]
-
 variable {C : Type*} [CommSemiring C] [Algebra R C]
-
-/-- **Points preserve equalizers.** When an injective `φ : A →ₐ[R] B` maps onto the equalizer of
-`ψ₁ ψ₂ : B →ₐ[R] C`, a point comes from a point valued in `A` exactly when its two images under
-`mapValue ψ₁` and `mapValue ψ₂` agree. -/
-lemma mem_mrange_mapValue_iff_mapValue_eq_mapValue {φ : A →ₐ[R] B} (hφ : Function.Injective φ)
-    {ψ₁ ψ₂ : B →ₐ[R] C} (hψ : {b | ψ₁ b = ψ₂ b} = Set.range φ) {f : WithConv (H →ₐ[R] B)} :
-    f ∈ MonoidHom.mrange (mapValue (H := H) φ) ↔ mapValue ψ₁ f = mapValue ψ₂ f := by
-  simp [mem_mrange_mapValue_iff hφ, AlgHom.ext_iff, ← SetLike.mem_coe, ← hψ]
 
 /-- `mapValue` preserves composition: `mapValue (ψ ∘ φ) = mapValue ψ ∘ mapValue φ`. -/
 lemma mapValue_comp (ψ : B →ₐ[R] C) (φ : A →ₐ[R] B) :
@@ -1753,6 +1671,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: The Tau Ceti contributors
 -/
 
+
+
+
+
 /-!
 # Base change of bialgebra points
 
@@ -1786,6 +1708,7 @@ The tensor-product bialgebra and Hopf-algebra structures and algebra base-change
 used here are from Mathlib, respectively `Mathlib.RingTheory.Bialgebra.TensorProduct`,
 `Mathlib.RingTheory.HopfAlgebra.TensorProduct`, and `AlgHom.liftEquiv`.
 -/
+
 
 open _root_.Coalgebra HopfAlgebra TensorProduct WithConv
 
@@ -1925,6 +1848,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: The Tau Ceti contributors
 -/
 
+
+
+
+
+
+
+
 /-!
 # Finite flat commutative Hopf algebras are killed by their rank
 
@@ -1964,6 +1894,7 @@ elements of `H` after localizing at every maximal ideal of `R`, where finite fla
   1997.
 -/
 
+
 open WithConv TensorProduct
 
 namespace TauCeti.AlgHom
@@ -1978,6 +1909,7 @@ algebra of linear maps `H → H`, through the left tensor factor. -/
 noncomputable local instance convTensorAlgebra :
     Algebra (WithConv (H →ₗ[R] H)) (WithConv (H →ₗ[R] H ⊗[R] H)) :=
   ((IsScalarTower.toAlgHom R H (H ⊗[R] H)).convPostcomp (C := H)).toRingHom.toAlgebra
+
 
 /-- The structure map of `convTensorAlgebra` is post-composition with the left inclusion. -/
 private theorem algebraMap_convTensor (f : WithConv (H →ₗ[R] H)) :
