@@ -1,6 +1,6 @@
 import "server-only";
 import { env } from "cloudflare:workers";
-import { githubKeyLookup, restoreGuardReader, type GuardKV, type KeyKV, type RestoreGuard } from "@/lib/submitcore";
+import { githubKeyLookup, LIMITS, restoreGuardReader, type GuardKV, type KeyKV, type RestoreGuard } from "@/lib/submitcore";
 import { D1SubmitStore, type D1Like } from "@/lib/submitstore";
 
 /**
@@ -52,3 +52,18 @@ export function submitRestoreGuard(): Promise<RestoreGuard> {
 }
 /** The SSH keys of a GitHub account, kept in memory and DESK_KV (lib/submitcore.ts githubKeyLookup). */
 export const githubKeys = githubKeyLookup(kv);
+/**
+ * The bytes of files the door takes in a day from all handles together (lib/submitcore.ts LIMITS.siteBytesPerDay, 2 GB):
+ * the Worker variable SUBMIT_SITE_BYTES_PER_DAY (a whole number of bytes) sets another. Keep it in cloudflare.config.ts
+ * (env, bindings.text): the deploy workflow replaces variables set in the dashboard. Anything else: the default.
+ */
+export function submitSiteBytesPerDay(): number {
+  const v = Number(String((env as unknown as { SUBMIT_SITE_BYTES_PER_DAY?: unknown }).SUBMIT_SITE_BYTES_PER_DAY ?? "").trim() || NaN);
+  return Number.isSafeInteger(v) && v > 0 ? v : LIMITS.siteBytesPerDay;
+}
+/** The database size past which the door receives nothing (lib/submitcore.ts LIMITS.dbMaxBytes, 7 GB): the Worker
+ * variable SUBMIT_DB_MAX_BYTES (bytes; declared in cloudflare.config.ts so a deploy keeps it). Anything else: the default. */
+export function submitDbMaxBytes(): number {
+  const v = Number(String((env as unknown as { SUBMIT_DB_MAX_BYTES?: unknown }).SUBMIT_DB_MAX_BYTES ?? "").trim() || NaN);
+  return Number.isSafeInteger(v) && v > 0 ? v : LIMITS.dbMaxBytes;
+}

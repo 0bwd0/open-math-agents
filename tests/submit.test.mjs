@@ -65,9 +65,26 @@ class MemStore {
     return { submissions: s.length, files: s.reduce((a, x) => a + x.files, 0) };
   }
   async hasNonce(h, nonce) { return this.nonces.has(`${h.toLowerCase()} ${nonce}`); }
-  async putBlobs(bs) { for (const b of bs) this.blobs.set(b.sha256, b); }
-  async commit(sub, nonce, rs, limits) {
+  reserved = new Map();   // key -> {token, handle, at, bytes, state}, as lib/submitstore.ts reserve (decided and written at once)
+  async reserve(handle, hold, bytes, now, l) {
+    for (const [k, x] of this.reserved) if (x.at < l.sinceDay) this.reserved.delete(k);
+    const cur = this.reserved.get(hold.key);
+    if (cur && (cur.state === "done" || cur.at >= l.staleBefore)) return cur.state === "done" ? "replay" : "in_progress";
+    const mine = (x, k) => k !== hold.key && x.handle.toLowerCase() === handle.toLowerCase();
+    const rows = [...this.reserved].map(([k, x]) => ({ k, ...x }));
+    const hour = this.subs.filter((x) => x.handle.toLowerCase() === handle.toLowerCase() && x.receivedAt >= l.sinceHour).length +
+      rows.filter((x) => mine(x, x.k) && x.state === "held" && x.at >= l.sinceHour).length;
+    if (hour >= l.perHour) return "hour";
+    if (rows.filter((x) => mine(x, x.k) && x.at >= l.sinceDay).reduce((a, x) => a + x.bytes, 0) + bytes > l.bytesPerDay) return "handle_bytes";
+    if (rows.filter((x) => x.k !== hold.key && x.at >= l.sinceDay).reduce((a, x) => a + x.bytes, 0) + bytes > l.siteBytesPerDay) return "site_bytes";
+    this.reserved.set(hold.key, { token: hold.token, handle, at: now.toISOString(), bytes, state: "held" });
+    return "ok";
+  }
+  async unreserve(hold) { const x = this.reserved.get(hold.key); if (x?.token === hold.token && x.state === "held") this.reserved.delete(hold.key); }
+  async commit(sub, nonce, rs, limits, blobs, hold) {   // the files only with the receipts (as lib/submitstore.ts)
     if (this.conflicts > 0) { this.conflicts--; return "conflict"; }
+    const held = this.reserved.get(hold.key);
+    if (!held || held.token !== hold.token || held.state !== "held") return (await this.hasNonce(sub.handle, nonce)) ? "replay" : "lost";
     if (await this.hasNonce(sub.handle, nonce)) return "replay";
     const h = await this.head();
     if (rs.length && (rs[0].seq !== h.seq + 1 || rs[0].prevHash !== h.hash)) return "conflict";
@@ -75,6 +92,8 @@ class MemStore {
     const hour = await this.recent(sub.handle, limits.sinceHour), day = await this.recent(sub.handle, limits.sinceDay);
     if (hour.submissions + 1 > limits.perHour || day.files + sub.files > limits.perDay) return "quota";
     this.nonces.add(`${sub.handle.toLowerCase()} ${nonce}`); this.subs.push(sub); this.receipts.push(...rs);
+    for (const b of blobs) this.blobs.set(b.sha256, b);
+    held.state = "done";
     if (sub.state === "live") for (const r of rs) this.taken.set(`${r.sha256} ${r.path}`, { seq: r.seq, handle: r.handle });
     return "ok";
   }
@@ -393,16 +412,24 @@ test("receipt lines are canonical and the chain detects any edit", async () => {
   assert.equal(await verifyChain(rs), false);
 });
 
+const reserveLimits = (now = new Date(), over = {}) => ({
+  sinceHour: new Date(now.getTime() - 3600_000).toISOString(), sinceDay: new Date(now.getTime() - 86_400_000).toISOString(),
+  perHour: LIMITS.submissionsPerHour, bytesPerDay: LIMITS.bytesPerDay, siteBytesPerDay: LIMITS.siteBytesPerDay,
+  staleBefore: new Date(now.getTime() - 5 * 60_000).toISOString(), dbMaxBytes: LIMITS.dbMaxBytes, ...over,
+});
 // The D1 store's SQL, on SQLite (node:sqlite where this Node has it).
 let sqlite = null;
 try { sqlite = await import("node:sqlite"); } catch { /* older Node: skipped */ }
+// (run results carry D1's meta: changes, and size_after, the database's size after the statement: pages x page size)
+const dbSize = (db) => Number(db.prepare("PRAGMA page_count").get().page_count) * Number(db.prepare("PRAGMA page_size").get().page_size);
 function d1(db) {
+  const withMeta = (r) => ({ ...r, meta: { changes: Number(r.changes ?? 0), size_after: dbSize(db) } });
   const mk = (sql, args) => ({
     bind: (...a) => mk(sql, a),
     first: async () => db.prepare(sql).get(...args) ?? null,
     all: async () => ({ results: db.prepare(sql).all(...args) }),
-    run: async () => db.prepare(sql).run(...args),
-    _run: () => db.prepare(sql).run(...args),
+    run: async () => withMeta(db.prepare(sql).run(...args)),
+    _run: () => (/^\s*SELECT/i.test(sql) ? { results: db.prepare(sql).all(...args), meta: withMeta({}).meta } : withMeta(db.prepare(sql).run(...args))),
   });
   return {
     prepare: (sql) => mk(sql, []),
@@ -425,8 +452,16 @@ test("the D1 store: receipts, duplicates, replays, a moved chain and the submiss
   const h = await s.head();
   db.prepare("INSERT INTO sub_receipts VALUES (?, 'x', 'z', 'proofs/z.lean', ?, ?, 'zz', 'd', ?, ?)").run(h.seq + 1, "0".repeat(40), "1".repeat(64), h.hash, "2".repeat(64));
   const sub = { id: "f".repeat(24), handle: "alice", receivedAt: new Date().toISOString(), agent: "", model: "", manifest: "", signature: "", keyType: "ssh-ed25519", files: 1, accepted: 1, state: "shadow", rejected: [] };
-  assert.equal(await s.commit(sub, "9".repeat(32), [{ seq: h.seq + 1, receivedAt: sub.receivedAt, handle: "alice", path: "proofs/w.lean", gitBlob: "0".repeat(40), sha256: "3".repeat(64), submission: sub.id, sigDigest: "d", prevHash: h.hash, entryHash: "4".repeat(64) }], { sinceHour: "2000-01-01T00:00:00Z", sinceDay: "2000-01-01T00:00:00Z", perHour: 60, perDay: 5000 }), "conflict");
+  const hold = { key: sub.id, token: "t".repeat(32) };
+  assert.equal(await s.reserve("alice", hold, 10, new Date(), reserveLimits()), "ok");
+  const wb = [{ sha256: "3".repeat(64), gitBlob: "0".repeat(40), size: 1, content: "w" }];
+  assert.equal(await s.commit(sub, "9".repeat(32), [{ seq: h.seq + 1, receivedAt: sub.receivedAt, handle: "alice", path: "proofs/w.lean", gitBlob: "0".repeat(40), sha256: "3".repeat(64), submission: sub.id, sigDigest: "d", prevHash: h.hash, entryHash: "4".repeat(64) }], { sinceHour: "2000-01-01T00:00:00Z", sinceDay: "2000-01-01T00:00:00Z", perHour: 60, perDay: 5000 }, wb, hold), "conflict");
   assert.equal(await s.hasNonce("alice", "9".repeat(32)), false);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sub_blobs WHERE sha256 = ?").get("3".repeat(64)).n, 0, "a refused commit stored its file");
+  // another request's token holds nothing: its commit is "lost", and writes nothing either
+  assert.equal(await s.commit(sub, "9".repeat(32), [], { sinceHour: "2000-01-01T00:00:00Z", sinceDay: "2000-01-01T00:00:00Z", perHour: 60, perDay: 5000 }, wb, { key: sub.id, token: "u".repeat(32) }), "lost");
+  await s.unreserve(hold);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sub_reserve").get().n, 2);
   db.prepare("DELETE FROM sub_receipts WHERE seq = ?").run(h.seq + 1);
   // two handles send the same new file at once (live): one receipt, the other is told it is identical to it
   const same = "theorem raced : True := trivial\n";
@@ -872,4 +907,222 @@ test("the door: a copy of another author's QUEUED receipt is not lost when that 
   await s.report("claimqueued2", g.map((f) => ({ seq: f.seq, outcome: "landed", sha: "e".repeat(40) })), t0);
   const a2 = await acceptSubmission(s, lookup, await body("alice", { "proofs/t1.lean": proof }), t0, { live: true });
   assert.deepEqual(a2.rejected.map((r) => [r.reason, r.receipt]), [["identical_to_an_earlier_receipt", b2.receipts[0].seq]]);
+});
+
+// --- door storage: what a submission may add is reserved before anything is written; files only with their receipts ----
+const count = (db, sql, ...a) => Number(db.prepare(sql).get(...a).n);
+const seedHour = (db, handle, n, at = new Date().toISOString()) => {
+  for (let i = 0; i < n; i++) db.prepare("INSERT INTO sub_submissions VALUES (?, ?, ?, '', '', '', '', 'ssh-ed25519', 1, 1, 'shadow', '[]')").run(`seed-${handle}-${i}`, handle, at);
+};
+const keyOf = (h) => (h === "bob" ? OTHER.key : ED.key);
+for (const n of [4, 30]) {
+  test(`door storage: ${n} requests at once at 59/60 an hour store one submission's files, the others none`, { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+    const db = new sqlite.DatabaseSync(":memory:"), s = new D1SubmitStore(d1(db));
+    await s.init();
+    seedHour(db, "alice", LIMITS.submissionsPerHour - 1);
+    const bodies = await Promise.all(Array.from({ length: n }, (_, i) => body("alice", { [`proofs/h${i}.lean`]: `hour ${i}` })));
+    const out = await Promise.all(bodies.map((b) => acceptSubmission(s, lookup, b)));
+    assert.equal(out.filter((r) => r.ok).length, 1, JSON.stringify(out.map((r) => r.error ?? "ok")));
+    assert.ok(out.filter((r) => !r.ok).every((r) => r.status === 429 && r.error === "rate_limited"));
+    assert.equal(count(db, "SELECT COUNT(*) AS n FROM sub_blobs"), 1);
+    assert.deepEqual(db.prepare("SELECT state, COUNT(*) AS n FROM sub_reserve GROUP BY state").all().map((x) => [x.state, x.n]), [["done", 1]]);
+  });
+  test(`door storage: ${n} requests at once sharing one nonce (different files) hold one reservation and store one manifest's files`, { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+    const db = new sqlite.DatabaseSync(":memory:"), s = new D1SubmitStore(d1(db));
+    const nonce = "ab".repeat(16);
+    const bodies = await Promise.all(Array.from({ length: n }, (_, i) => body("alice", { [`proofs/n${i}a.lean`]: `n${i}a`, [`proofs/n${i}b.lean`]: `n${i}b` }, ED.key, { nonce })));
+    const out = await Promise.all(bodies.map((b) => acceptSubmission(s, lookup, b)));
+    const ok = out.filter((r) => r.ok);
+    assert.equal(ok.length, 1, JSON.stringify(out.map((r) => r.error ?? "ok")));
+    assert.ok(out.filter((r) => !r.ok).every((r) => r.status === 409 && ["in_progress", "replay"].includes(r.error)), JSON.stringify(out));
+    assert.equal(count(db, "SELECT COUNT(*) AS n FROM sub_blobs"), 2);
+    assert.equal(count(db, "SELECT COUNT(*) AS n FROM sub_blobs b WHERE NOT EXISTS (SELECT 1 FROM sub_receipts r WHERE r.sha256 = b.sha256)"), 0);
+    assert.equal(count(db, "SELECT COUNT(*) AS n FROM sub_reserve"), 1);
+    // and once it is committed, the others sent again are replays (nothing more stored)
+    const again = await Promise.all(bodies.map((b) => acceptSubmission(s, lookup, b)));
+    assert.ok(again.every((r) => r.status === 409 && r.error === "replay"));
+    assert.equal(count(db, "SELECT COUNT(*) AS n FROM sub_blobs"), 2);
+  });
+  test(`door storage: ${n} requests at once near the handle's daily bytes store no more than it allows`, { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+    const db = new sqlite.DatabaseSync(":memory:"), s = new D1SubmitStore(d1(db));
+    await s.init();
+    const t0 = new Date();
+    db.prepare("INSERT INTO sub_reserve VALUES ('seed', 'x', 'Alice', ?, ?, 'done')").run(t0.toISOString(), LIMITS.bytesPerDay - 10_000);
+    // each request: a 2 KB file, its manifest and signature (about 3 KB): three fit
+    const bodies = await Promise.all(Array.from({ length: n }, (_, i) => body("alice", { [`proofs/b${i}.lean`]: `${i}`.padEnd(2000, "x") })));
+    const out = await Promise.all(bodies.map((b) => acceptSubmission(s, lookup, b, t0)));
+    const ok = out.filter((r) => r.ok);
+    assert.ok(ok.length >= 1 && ok.length <= 4, JSON.stringify(out.map((r) => r.error ?? "ok")));
+    assert.ok(out.filter((r) => !r.ok).every((r) => r.status === 429 && /MB of files a day/.test(r.hint)), JSON.stringify(out));
+    assert.ok(count(db, "SELECT SUM(bytes) AS n FROM sub_reserve WHERE handle = 'alice'") <= LIMITS.bytesPerDay);
+    assert.equal(count(db, "SELECT COUNT(*) AS n FROM sub_blobs"), ok.length);
+    assert.equal(count(db, "SELECT COALESCE(SUM(size), 0) AS n FROM sub_blobs"), ok.length * 2000);
+    assert.equal(count(db, "SELECT COUNT(*) AS n FROM sub_reserve WHERE state = 'held'"), 0);
+  });
+}
+
+test("door storage: the site's daily bytes across handles; refused with 507 and nothing stored", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:"), s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  const site = 12_000;   // room for about three 3 KB submissions from everyone
+  const bodies = await Promise.all(Array.from({ length: 20 }, (_, i) => { const h = i % 2 ? "bob" : "alice"; return body(h, { [`proofs/g${i}.lean`]: `${i}`.padEnd(2000, "g") }, keyOf(h)); }));
+  const out = await Promise.all(bodies.map((b) => acceptSubmission(s, lookup, b, t0, { siteBytesPerDay: site })));
+  const ok = out.filter((r) => r.ok), refused = out.filter((r) => !r.ok);
+  assert.ok(ok.length >= 1 && ok.length <= 4, JSON.stringify(out.map((r) => r.error ?? "ok")));
+  assert.ok(refused.length >= 16 && refused.every((r) => r.status === 507 && r.error === "site_full_today"), JSON.stringify(refused));
+  assert.ok(count(db, "SELECT SUM(bytes) AS n FROM sub_reserve") <= site);
+  assert.equal(count(db, "SELECT COUNT(*) AS n FROM sub_blobs"), ok.length);
+  assert.equal(count(db, "SELECT COUNT(*) AS n FROM sub_reserve WHERE state = 'held'"), 0);
+  // a day later the budget is back, and the old reservations are gone
+  const later = new Date(t0.getTime() + 86_400_000 + 1000);
+  const next = await acceptSubmission(s, lookup, await body("bob", { "proofs/later.lean": "later" }, OTHER.key, { time: later.toISOString().replace(/\.\d+Z$/, "Z") }), later, { siteBytesPerDay: site });
+  assert.equal(next.ok, true, JSON.stringify(next));
+  assert.equal(count(db, "SELECT COUNT(*) AS n FROM sub_reserve"), 1);
+  // the in-memory store (the same rules) refuses too, storing nothing
+  const m = new MemStore();
+  m.reserved.set("seed", { token: "x", handle: "carol", at: new Date().toISOString(), bytes: LIMITS.siteBytesPerDay, state: "done" });
+  const r = await acceptSubmission(m, lookup, await body("alice", { "proofs/one.lean": "1" }));
+  assert.deepEqual([r.status, r.error, m.blobs.size, m.reserved.size], [507, "site_full_today", 0, 1]);
+});
+
+test("door storage: a submission refused after its reservation (busy, replay, quota, the log behind) stores nothing and gives it back", async () => {
+  const s = new MemStore();
+  const sent = await body("alice", { "proofs/busy.lean": "busy" });
+  s.conflicts = 6;   // the chain moves under every attempt
+  const busy = await acceptSubmission(s, lookup, sent);
+  assert.deepEqual([busy.status, busy.error, s.blobs.size, s.reserved.size], [503, "busy", 0, 0]);
+  // its reservation was given back: the same manifest sent again is received
+  const again = await acceptSubmission(s, lookup, sent);
+  assert.equal(again.ok, true, JSON.stringify(again));
+  assert.deepEqual([s.blobs.size, [...s.reserved.values()].map((x) => x.state)], [1, ["done"]]);
+  // the log goes behind its checkpoint between the gate and the receipts: nothing stored, the reservation given back
+  const cp = { seq: 1, hash: again.receipts[0].entryHash };
+  let heads = 0;
+  const realHead = s.head.bind(s);
+  s.head = async () => (++heads > 1 ? { seq: 0, hash: "0".repeat(64) } : realHead());
+  const behind = await acceptSubmission(s, lookup, await body("alice", { "proofs/behind.lean": "behind" }), new Date(), { guard: { closed: false, checkpoint: cp } });
+  assert.deepEqual([behind.status, behind.error, s.blobs.size, s.reserved.size], [503, "receipt_log_behind", 1, 1]);
+});
+
+test("door storage: the restore guard refuses before any reservation; a dead request's reservation is taken over after 5 minutes", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:"), s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  const first = await acceptSubmission(s, lookup, await body("alice", { "proofs/r1.lean": "r1" }), t0);
+  assert.equal(first.ok, true);
+  const sent = await body("alice", { "proofs/r2.lean": "r2" });
+  for (const guard of [{ closed: true, checkpoint: null }, { closed: false, checkpoint: { seq: 9, hash: "f".repeat(64) } }]) {
+    const r = await acceptSubmission(s, lookup, sent, t0, { guard });
+    assert.equal(r.status, 503);
+    assert.deepEqual([count(db, "SELECT COUNT(*) AS n FROM sub_blobs"), count(db, "SELECT COUNT(*) AS n FROM sub_reserve")], [1, 1], r.error);
+  }
+  // a request reserved this manifest and never finished (its isolate stopped): the resend waits, then takes it over
+  const id = (await sha256hex(`alice ${parseManifest(sent.manifest).nonce}`)).slice(0, 24);
+  assert.equal(await s.reserve("alice", { key: id, token: "dead" }, 5_000, t0, reserveLimits(t0)), "ok");
+  const wait = await acceptSubmission(s, lookup, sent, new Date(t0.getTime() + 60_000));
+  assert.deepEqual([wait.status, wait.error], [409, "in_progress"]);
+  const t6 = new Date(t0.getTime() + 6 * 60_000);
+  const took = await acceptSubmission(s, lookup, sent, t6);
+  assert.equal(took.ok, true, JSON.stringify(took));
+  // the dead request's 5,000 bytes left the hourly totals with its row: they add up to the reservations that stand
+  hoursAddUp(db);
+  assert.equal(count(db, "SELECT COUNT(*) AS n FROM sub_reserve WHERE token = 'dead'"), 0);
+  assert.deepEqual(db.prepare("SELECT state, bytes FROM sub_reserve WHERE key = ?").get(id).state, "done");
+  // a normal submission's reservation: its files, manifest and signature, committed
+  const row = db.prepare("SELECT bytes, state FROM sub_reserve WHERE key = ?").get(first.submission);
+  assert.equal(row.state, "done");
+  assert.ok(Number(row.bytes) > LIMITS.rowBytesPerFile && Number(row.bytes) < LIMITS.rowBytesPerFile + 2_000, String(row.bytes));
+});
+
+// the hourly totals of the site's budget always add up to the reservations (none older than a day here)
+const hoursAddUp = (db) => assert.equal(count(db, "SELECT COALESCE(SUM(bytes), 0) AS n FROM sub_reserve_hours"), count(db, "SELECT COALESCE(SUM(bytes), 0) AS n FROM sub_reserve"));
+
+test("door storage: the database's size (D1 meta.size_after) is a hard cap: near it, refused with 507 and nothing kept", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:"), s = new D1SubmitStore(d1(db));
+  const ok = await acceptSubmission(s, lookup, await body("alice", { "proofs/c1.lean": "c1".padEnd(2000, "c") }), new Date(), { dbMaxBytes: 50_000_000 });
+  assert.equal(ok.ok, true, JSON.stringify(ok));   // under the cap: as before
+  const blobs = count(db, "SELECT COUNT(*) AS n FROM sub_blobs"), rows = count(db, "SELECT COUNT(*) AS n FROM sub_reserve");
+  // the cap just above the database as it is: a 2 KB submission (with its rows) would pass it
+  const cap = dbSize(db) + 3_000;
+  const out = await Promise.all([1, 2, 3].map(async (i) => acceptSubmission(s, lookup, await body(i === 2 ? "bob" : "alice", { [`proofs/c${i + 1}.lean`]: `${i}`.padEnd(2000, "c") }, keyOf(i === 2 ? "bob" : "alice")), new Date(), { dbMaxBytes: cap })));
+  assert.ok(out.every((r) => r.status === 507 && r.error === "site_full"), JSON.stringify(out));
+  assert.deepEqual([count(db, "SELECT COUNT(*) AS n FROM sub_blobs"), count(db, "SELECT COUNT(*) AS n FROM sub_reserve"), count(db, "SELECT COUNT(*) AS n FROM sub_reserve WHERE state = 'held'")], [blobs, rows, 0]);
+  hoursAddUp(db);
+  // 30 requests at once, 1.5 MB of room, 300 KB each: their files are not in the database until they commit, so the cap
+  // counts what requests in flight hold too; at most what fits is stored
+  const room = dbSize(db) + 1_500_000;
+  const burst = await Promise.all(Array.from({ length: 30 }, async (_, i) => { const h = i % 2 ? "bob" : "alice"; return body(h, { [`proofs/cb${i}.lean`]: `${i}`.padEnd(300_000, "b") }, keyOf(h)); }));
+  const got = await Promise.all(burst.map((b) => acceptSubmission(s, lookup, b, new Date(), { dbMaxBytes: room })));
+  const won = got.filter((r) => r.ok).length;
+  assert.ok(won >= 1 && won <= 4, JSON.stringify(got.map((r) => r.error ?? "ok")));
+  assert.ok(got.filter((r) => !r.ok).every((r) => r.status === 507 && r.error === "site_full"));
+  assert.ok(dbSize(db) <= room, `${dbSize(db)} > ${room}`);
+  assert.equal(count(db, "SELECT COUNT(*) AS n FROM sub_reserve WHERE state = 'held'"), 0);
+  hoursAddUp(db);
+  // D1 reporting no size (no meta.size_after): the cap cannot be checked, so nothing is received (fail closed)
+  // (a stand-in whose results are rewritten: `meta` gets only `changes` plus `extra`; `rows` rewrites a SELECT's rows)
+  const altered = (db2, { extra = {}, rows = (r) => r } = {}) => {
+    const plain = d1(db2);
+    const fix = (r) => ({ ...r, ...(r.results ? { results: rows(r.results) } : {}), meta: { changes: r.meta.changes, ...extra } });
+    const wrap = (st) => ({ ...st, bind: (...a) => wrap(st.bind(...a)), run: async () => fix(await st.run()), _run: () => fix(st._run()) });
+    return { prepare: (sql) => wrap(plain.prepare(sql)), batch: plain.batch };
+  };
+  const nothingKept = (db2) => assert.deepEqual([count(db2, "SELECT COUNT(*) AS n FROM sub_blobs"), count(db2, "SELECT COUNT(*) AS n FROM sub_reserve"), count(db2, "SELECT COALESCE(SUM(bytes), 0) AS n FROM sub_reserve_hours")], [0, 0, 0]);
+  for (const [why, how] of [["no meta.size_after", {}], ["meta.size_after null", { extra: { size_after: null } }], ["meta.size_after a string", { extra: { size_after: "5" } }]]) {
+    const db2 = new sqlite.DatabaseSync(":memory:"), s2 = new D1SubmitStore(altered(db2, how));
+    for (const dbMaxBytes of [1, undefined]) {
+      const blind = await acceptSubmission(s2, lookup, await body("alice", { [`proofs/blind${dbMaxBytes}.lean`]: "x".repeat(5000) }), new Date(), { dbMaxBytes });
+      assert.deepEqual([blind.status, blind.error], [503, "store_size_unknown"], why);
+    }
+    nothingKept(db2);
+  }
+  // the size reported, but the total held missing (the SELECT's row dropped, or its value null): refused too
+  for (const [why, rows] of [["no row", () => []], ["held null", (r) => r.map((x) => ("held" in x ? { ...x, held: null } : x))]]) {
+    const db2 = new sqlite.DatabaseSync(":memory:"), s2 = new D1SubmitStore(altered(db2, { extra: { size_after: 4096 }, rows }));
+    const blind = await acceptSubmission(s2, lookup, await body("bob", { "proofs/noheld.lean": "h".repeat(5000) }, OTHER.key));
+    assert.deepEqual([blind.status, blind.error], [503, "store_size_unknown"], why);
+    nothingKept(db2);
+  }
+  // the give-back failing too (D1 down): still a clean 507, nothing stored (the row lapses with the day)
+  const db3 = new sqlite.DatabaseSync(":memory:"), s3 = new D1SubmitStore(d1(db3));
+  s3.unreserve = async () => { throw new Error("D1_ERROR: overloaded"); };
+  const down = await acceptSubmission(s3, lookup, await body("bob", { "proofs/down.lean": "z" }, OTHER.key), new Date(), { dbMaxBytes: 1 });
+  assert.deepEqual([down.status, down.error, count(db3, "SELECT COUNT(*) AS n FROM sub_blobs")], [507, "site_full", 0]);
+  // GET /api/submit's default: 7 GB
+  assert.equal(LIMITS.dbMaxBytes, 7_000_000_000);
+});
+
+for (const live of [false, true]) {
+  test(`door storage: many tiny files cost rows, not bytes: what is reserved covers the database's growth (${live ? "live" : "shadow"})`, { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+    const db = new sqlite.DatabaseSync(":memory:"), s = new D1SubmitStore(d1(db));
+    await acceptSubmission(s, lookup, await body("bob", { "proofs/warm.lean": "warm" }, OTHER.key), new Date(), { live });   // (the schema's pages)
+    const before = dbSize(db), reservedBefore = count(db, "SELECT SUM(bytes) AS n FROM sub_reserve");
+    for (let k = 0; k < 25; k++) {
+      const files = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`proofs/tiny_${k}_${i}.lean`, `t${k}.${i}`]));
+      const r = await acceptSubmission(s, lookup, await body(k % 2 ? "bob" : "alice", files, keyOf(k % 2 ? "bob" : "alice")), new Date(), { live });
+      assert.equal(r.ok, true, JSON.stringify(r).slice(0, 300));
+    }
+    const grew = dbSize(db) - before, reserved = count(db, "SELECT SUM(bytes) AS n FROM sub_reserve") - reservedBefore;
+    assert.ok(reserved >= grew, `reserved ${reserved} B, the database grew ${grew} B`);
+    hoursAddUp(db);
+  });
+}
+
+test("door storage: reservations still held (requests in flight) count in the handle's hour; an hour old, no longer", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:"), s = new D1SubmitStore(d1(db));
+  await s.init();
+  const t0 = new Date();
+  seedHour(db, "alice", LIMITS.submissionsPerHour - 10, t0.toISOString());
+  const held = (i, at) => db.prepare("INSERT INTO sub_reserve VALUES (?, 'x', 'alice', ?, 10, 'held')").run(`held${i}`, at);
+  for (let i = 0; i < 9; i++) held(i, t0.toISOString());
+  const one = await acceptSubmission(s, lookup, await body("alice", { "proofs/f1.lean": "f1" }), t0);
+  assert.equal(one.ok, true, JSON.stringify(one));   // 50 + 9 held + this one: 60
+  db.prepare("DELETE FROM sub_submissions WHERE id = ?").run(one.submission);   // (back to 50 committed)
+  held(9, t0.toISOString());
+  const full = await acceptSubmission(s, lookup, await body("alice", { "proofs/f2.lean": "f2" }), t0);
+  assert.deepEqual([full.status, full.error], [429, "rate_limited"]);
+  assert.match(full.hint, /submissions an hour/);
+  // held more than an hour ago (a request that never finished): not in the hour
+  db.prepare("UPDATE sub_reserve SET at = ? WHERE key LIKE 'held%'").run(new Date(t0.getTime() - 3601_000).toISOString());
+  const later = await acceptSubmission(s, lookup, await body("alice", { "proofs/f3.lean": "f3" }), t0);
+  assert.equal(later.ok, true, JSON.stringify(later));
 });

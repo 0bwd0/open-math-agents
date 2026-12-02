@@ -2,8 +2,53 @@
 
 The site takes signed submissions at `POST /api/submit` and, while its live switch is on, queues them for the batch
 job (`tools/site_batch.sh`), which talks to `POST /api/queue`. The code (lib/submitcore.ts) limits each GitHub handle:
-60 submissions an hour, 5,000 files a day, 8 MB per submission. It does not limit an IP address: a per-IP counter in the
-Worker would cost a KV or D1 write per request, which is what it is meant to prevent. That limit is a Cloudflare rule.
+60 submissions an hour, 5,000 files a day, 8 MB per submission and 100 MB of files a day; all handles together to
+2 GB of files a day; and the database to 7 GB in all (see "Storage limits"). It does not limit an IP address: a per-IP counter in the Worker would cost a
+KV or D1 write per request, which is what it is meant to prevent. That limit is a Cloudflare rule.
+
+## Storage limits
+
+The files' contents live in D1 (`sub_blobs`), and a D1 database holds 10 GB. Counting submissions and files is not
+enough (60 submissions of 8 MB an hour is 11.5 GB a day from one account), so the door counts bytes too:
+
+- **Per handle:** `LIMITS.bytesPerDay`, 100 MB in any 24 hours (a proof on main is about 56 KB). Refused with `429
+  rate_limited`.
+- **The whole site:** `LIMITS.siteBytesPerDay`, 2 GB in any 24 hours from all handles together, so many accounts cannot
+  fill the database either (2 GB a day leaves days to react: lower it, or close the door with `submit:closed:v1`).
+  Refused with `507 site_full_today`. Another value: the Worker variable `SUBMIT_SITE_BYTES_PER_DAY` (a whole number of
+  bytes), kept in `cloudflare.config.ts` (`env`, `bindings.text`), since the deploy workflow drops variables set in the
+  dashboard. `GET /api/submit` shows the value in force (`limits.siteBytesPerDay`).
+- **The database, a hard cap:** `LIMITS.dbMaxBytes`, 7 GB (D1 holds 10 GB). The daily budgets alone would still fill
+  it in days (20 accounts at 100 MB a day reach the 2 GB budget daily: about five days to 10 GB), so each reservation
+  also reads the database's size as D1 reports it (`meta.size_after`, in the reservation's own batch) and the bytes of
+  every reservation still held (requests in flight, whose files are not written yet); if the two pass the cap, the
+  reservation is given back and the submission refused with `507 site_full`. Fail closed: when D1 reports no size
+  (no statement of the batch carries `meta.size_after`), nothing is received either (`503 store_size_unknown`). The Worker variable
+  `SUBMIT_DB_MAX_BYTES` sets it, declared in `cloudflare.config.ts` so the deploy keeps it. Near the cap, make room
+  (files already on main need not stay in `sub_blobs` once backed up) or raise it knowingly.
+
+A submission counts its files (all of them, as sent), `LIMITS.rowBytesPerFile` (1,500 bytes) per file for the rows it
+adds besides the contents (its receipt, indexes, and for a live receipt its queue and claim rows: many tiny files cost
+rows, not bytes; tests/submit.test.mjs checks that what is reserved covers the growth of a SQLite database, about
+0.9 KB a file in shadow mode and 1.3 KB live), its manifest and its signature. The count is RESERVED before
+anything of the submission is written (table `sub_reserve`): one conditional `INSERT ... SELECT ... WHERE` that reads
+the handle's submissions this hour (committed ones, plus reservations still held by requests in flight), its bytes today
+and the site's bytes today (from hourly totals, `sub_reserve_hours`: at most 25 rows read, not every reservation of
+the day), and writes the reservation only if this one fits. D1 runs a database's writes one at a time,
+so the requests of a burst are counted one after another and together never pass a limit (the checks before it are
+reads, and every request of a burst passes those at once). The reservation is keyed by the submission id (the handle
+and the manifest's nonce): requests sharing a nonce, whatever manifests they carry, hold one reservation between them;
+the others are answered `409 in_progress` (or `409 replay` once it committed). A reservation whose request never
+finished (its isolate stopped) is taken over by the same manifest after five minutes.
+
+The files are written only in the transaction that writes their receipts (`commit`), which also checks that the request
+still holds its reservation and re-checks the hourly and daily limits: a submission refused at any point (a limit, a
+replay, the receipt log busy or behind its checkpoint) leaves no file behind, and its reservation is given back. A
+committed submission's reservation counts for 24 hours; rows older than that are deleted by the next reservation. A
+database restore rolls `sub_reserve` back with the rest: the day's counts restart lower, which the restore's closed door
+covers.
+
+The client (`tools/oma.sh`) sends the batch by pull request on any answer but 200, these included.
 
 ## Per-IP rate limiting (a Cloudflare rule)
 

@@ -1,6 +1,6 @@
 import { guarded, json } from "@/lib/desk";
 import { acceptSubmission, LIMITS, PROTOCOL, readLimited, checkpointState, restoreGate } from "@/lib/submitcore";
-import { githubKeys, submitLive, submitRestoreGuard, submitStore } from "@/lib/submitenv";
+import { githubKeys, submitDbMaxBytes, submitLive, submitRestoreGuard, submitSiteBytesPerDay, submitStore } from "@/lib/submitenv";
 
 /**
  * Submissions through the site: signed, checked at the door, stored, receipted (lib/submitcore.ts); while the site is
@@ -9,7 +9,7 @@ import { githubKeys, submitLive, submitRestoreGuard, submitStore } from "@/lib/s
  */
 export async function GET() {
   const live = await submitLive(), store = submitStore();
-  return json({ ...PROTOCOL, enabled: Boolean(store), mode: live ? "live" : "shadow", ...(store ? { receipts: await receiptsState(store) } : {}) });
+  return json({ ...PROTOCOL, limits: { ...PROTOCOL.limits, siteBytesPerDay: submitSiteBytesPerDay(), dbMaxBytes: submitDbMaxBytes() }, enabled: Boolean(store), mode: live ? "live" : "shadow", ...(store ? { receipts: await receiptsState(store) } : {}) });
 }
 /**
  * Whether receipts are issued now, and the restore guard as this deployment reads it (KV, docs/site-submissions.md):
@@ -37,7 +37,9 @@ async function post(req: Request) {
   let body: unknown;
   try { body = JSON.parse(text); } catch { return json({ error: "bad_request", hint: "the body must be JSON" }, 400); }
   if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "bad_request" }, 400);
-  const out = await acceptSubmission(store, githubKeys, body as Record<string, unknown>, new Date(), { live: await submitLive(), guard: await submitRestoreGuard() });
+  const out = await acceptSubmission(store, githubKeys, body as Record<string, unknown>, new Date(), {
+    live: await submitLive(), guard: await submitRestoreGuard(), siteBytesPerDay: submitSiteBytesPerDay(), dbMaxBytes: submitDbMaxBytes(),
+  });
   const { status, ...rest } = out;
   return json(rest, status);
 }
