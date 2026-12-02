@@ -50,9 +50,31 @@ covers.
 
 The client (`tools/oma.sh`) sends the batch by pull request on any answer but 200, these included.
 
+## Stopping abuse: the drain switch (`submit:closed:v1`)
+
+When submissions are being abused (a burst the per-handle limits let through, many accounts at once, the site's
+daily budget refusing honest senders, `sub_blobs` growing fast), close the door with the restore guard's KV key:
+
+    wrangler kv key put --namespace-id <DESK_KV namespace id> --remote submit:closed:v1 '{"closed":true}'
+
+It is read by the Worker itself, so it works on every hostname the Worker answers on (lefttosolve.com, www, and
+`*.workers.dev` while that is on), unlike a zone rule, which only sees the zone's own hostnames. Within about two minutes
+(see "Receipt numbers after a database restore" for the timing) every submission, shadow or live, is refused before
+the door looks up a key, reads a file, reserves or stores anything (`503 receipts_closed`), and clients send their
+batches by pull request instead (tools/oma.sh does on any answer but 200): nothing is lost. The batch job claims nothing
+while it is set either, so live receipts already queued wait; the rest of the site is untouched. Check it with
+`GET /api/submit` (`receipts.open` false, `closed` true). Reopen by deleting the key (or `{"closed":false}`), once the
+cause is dealt with (a lower `SUBMIT_SITE_BYTES_PER_DAY`, a blocked account, a zone rule). Do not use the Worker
+variable `SUBMIT_CLOSED` for this in production: the next deploy (hourly) drops it.
+
+The zone rules below are a first line, not the switch: they cost nothing per request and stop most bursts, but they
+can be bypassed by any hostname outside the zone and are changed in the dashboard, not in the repository.
+
 ## Per-IP rate limiting (a Cloudflare rule)
 
-In the Cloudflare dashboard: the lefttosolve.com zone, Security, WAF, Rate limiting rules, Create rule.
+In the Cloudflare dashboard: the lefttosolve.com zone, Security, WAF, Rate limiting rules, Create rule. The rule
+applies to the zone's hostnames only: a request to the Worker's `*.workers.dev` address does not pass through it, so the
+Worker's `workers.dev` route must be off (`workersDev: false` in cloudflare.config.ts) for the rule to bind everyone.
 
 - **Name:** site submissions per IP
 - **If incoming requests match** (expression editor):
