@@ -21,6 +21,116 @@ private theorem binet (n : ℕ) : (lucas n : ℝ) = φ^n + ψ^n := by
     simp only [pow_succ] at *
     linarith only [a,b]
 
+namespace Period
+private theorem separation {d u : ℕ} (pos : 0<d+u) :
+    1≤|φ^d-(2:ℝ)^u| *(1+2^u) := by
+  have unit : |ψ|<1 := (abs_lt.mpr ⟨neg_one_lt_goldenConj,by linarith [goldenConj_neg]⟩)
+  have pow_le : |ψ^d|≤1 := by rw [abs_pow];exact pow_le_one₀ (abs_nonneg _) unit.le
+  have tp : (1:ℝ)≤2^u := one_le_pow₀ (by norm_num)
+  have nzp : φ^d≠(2:ℝ)^u := by
+    rcases d with _|d
+    · simp only [pow_zero]
+      exact ne_of_lt (one_lt_pow₀ (by norm_num) (by omega : u≠0))
+    · intro eq
+      let j : ℤ := (lucas (d+1):ℤ)-(2:ℤ)^u
+      have hj : (j:ℝ)=ψ^(d+1) := by push_cast [j]; linarith only [binet (d+1),eq]
+      have small : |(j:ℝ)|<1 := by rw [hj,abs_pow];exact pow_lt_one₀ (abs_nonneg _) unit (by omega)
+      have iz : |j|<1 := by exact_mod_cast small
+      have zero : j=0 := by have := abs_lt.mp iz;omega
+      rw [zero,Int.cast_zero] at hj
+      exact (pow_ne_zero _ goldenConj_ne_zero) hj.symm
+  have nzq : ψ^d≠(2:ℝ)^u := by
+    rcases d with _|d
+    · simpa using nzp
+    · have small : |ψ^(d+1)|<1 := by rw [abs_pow];exact pow_lt_one₀ (abs_nonneg _) unit (by omega)
+      linarith [le_abs_self (ψ^(d+1))]
+  let z : ℤ := (-1:ℤ)^d-(2:ℤ)^u*(lucas d:ℤ)+((2:ℤ)^u)^2
+  have hz : (z:ℝ)=(φ^d-2^u)*(ψ^d-2^u) := by
+    push_cast [z]
+    rw [binet,←goldenConj_mul_goldenRatio,mul_pow]
+    ring
+  have zn : z≠0 := by intro e;rw [e,Int.cast_zero] at hz;exact (mul_ne_zero (sub_ne_zero.mpr nzp) (sub_ne_zero.mpr nzq)) hz.symm
+  have zl : (1:ℤ)≤|z| := by have := abs_pos.mpr zn;omega
+  have real : (1:ℝ)≤|(z:ℝ)| := by exact_mod_cast zl
+  rw [hz,abs_mul] at real
+  apply real.trans
+  apply mul_le_mul_of_nonneg_left _ (abs_nonneg _)
+  have h := abs_sub_le (ψ^d) 0 ((2:ℝ)^u)
+  simpa [abs_of_nonneg (by positivity : 0≤(2:ℝ)^u)] using
+    (h.trans (by simpa [abs_of_nonneg (by positivity : 0≤(2:ℝ)^u)] using add_le_add_right pow_le ((2:ℝ)^u)))
+
+/-- Finite elementary paths can be composed, and every periodic path has an
+explicit upper bound on its starting value. -/
+theorem path_bounds : ∃ P : ℕ → ℕ → ℕ → Prop,
+    (∀ a, P 0 a a) ∧
+    (∀ {n a x}, P n a x → P (n+1) a (2*x)) ∧
+    (∀ {n a x y : ℕ}, P n a x → |φ*(y:ℝ)-x|≤1 → P (n+1) a y) ∧
+    (∀ {n m a b c}, P n a b → P m b c → P (n+m) a c) ∧
+    ∀ (F : ℕ → ℕ), (∀ x, ∃ n : ℕ, 0<n ∧ n≤8 ∧ P n x (F x)) →
+      ∀ {p a : ℕ}, 0<p → F^[p] a=a → a≤2^(8*p)*(1+2^(8*p)) := by
+  let P (n a b : ℕ) := ∀ Q : ℕ → ℕ → ℕ → Prop, (∀ x, Q 0 x x) →
+    (∀ {n a x}, Q n a x → Q (n+1) a (2*x)) →
+    (∀ {n a x y : ℕ}, Q n a x → |φ*(y:ℝ)-x|≤1 → Q (n+1) a y) → Q n a b
+  have refl (a : ℕ) : P 0 a a := fun Q h _ _ => h a
+  have double {n a x : ℕ} (h : P n a x) : P (n+1) a (2*x) :=
+    fun Q r d e => d (h Q r @d @e)
+  have down {n a x y : ℕ} (h : P n a x) (err : |φ*(y:ℝ)-x|≤1) : P (n+1) a y :=
+    fun Q r d e => e (h Q r @d @e) err
+  have append {n m a b c : ℕ} (h : P n a b) (g : P m b c) : P (n+m) a c := by
+    apply g (fun j x y => P n a x → P (n+j) a y) _ _ _ h
+    · intro x seed; exact seed
+    · intro j x y ih seed;exact double (ih seed)
+    · intro j x y z ih err seed;exact down (ih seed) err
+  have error {N a x : ℕ} (path : P N a x) :
+      ∃ d u : ℕ,d+u=N ∧ |φ^d*x-(2:ℝ)^u*a|≤2^N := by
+    apply path (fun n i j => ∃ d u : ℕ,d+u=n ∧ |φ^d*j-(2:ℝ)^u*i|≤2^n)
+    · intro a
+      exact ⟨0,0,rfl,by simp⟩
+    · intro n a x ih
+      obtain ⟨d,u,c,h⟩ := ih
+      refine ⟨d,u+1,by omega,?_⟩
+      push_cast
+      rw [pow_succ,show φ^d*(2*(x:ℝ))-(2:ℝ)^u*2*a=2*(φ^d*x-2^u*a) by ring,abs_mul]
+      rw [pow_succ];norm_num;linarith
+    · intro n a x y ih e
+      obtain ⟨d,u,c,h⟩ := ih
+      refine ⟨d+1,u,by omega,?_⟩
+      have le : φ^d≤(2:ℝ)^n := (pow_le_pow_left₀ goldenRatio_pos.le goldenRatio_lt_two.le d).trans
+        (pow_le_pow_right₀ (by norm_num) (by omega))
+      have w := mul_le_mul_of_nonneg_left e (pow_nonneg goldenRatio_pos.le d)
+      have v := abs_add_le (φ^d*(φ*y-x)) (φ^d*x-(2:ℝ)^u*a)
+      rw [abs_mul,abs_of_nonneg (pow_nonneg goldenRatio_pos.le d)] at v
+      rw [pow_succ,pow_succ (2:ℝ)]
+      rw [show φ^d*φ*y-(2:ℝ)^u*a=φ^d*(φ*y-x)+(φ^d*x-2^u*a) by ring]
+      linarith
+
+  have bound {n a : ℕ} (hn : 0<n) (path : P n a a) : a≤2^n*(1+2^n) := by
+    obtain ⟨d,u,c,h⟩ := error path
+    have sep := separation (d:=d) (u:=u) (by omega)
+    rw [←sub_mul,abs_mul,abs_of_nonneg (show (0:ℝ)≤a from Nat.cast_nonneg a)] at h
+    have l := mul_le_mul_of_nonneg_right sep (Nat.cast_nonneg a)
+    have r := mul_le_mul_of_nonneg_right h (by positivity : 0≤1+(2:ℝ)^u)
+    have ru := pow_le_pow_right₀ (by norm_num : (1:ℝ)≤2) (show u≤n by omega)
+    have endb := mul_le_mul_of_nonneg_left (add_le_add_left ru 1) (by positivity : 0≤(2:ℝ)^n)
+    have value : (a:ℝ)≤(2:ℝ)^n*(1+2^n) := by linarith only [l,r,endb, mul_right_comm |φ^d-2^u| ((a:ℝ)) (1+2^u)]
+    exact_mod_cast value
+  refine ⟨P,refl,@double,@down,@append,?_⟩
+  intro F block p a pp cycle
+  have walk (i : ℕ) : ∃ n : ℕ,i≤n ∧ n≤8*i ∧ P n a (F^[i] a) := by
+    induction i with
+    | zero => exact ⟨0,le_rfl,by decide,refl _⟩
+    | succ i ih =>
+      obtain ⟨n,lo,hi,path⟩ := ih
+      obtain ⟨m,mp,ml,q⟩ := block (F^[i] a)
+      rw [Function.iterate_succ_apply']
+      exact ⟨n+m,by omega,by omega,append path q⟩
+  obtain ⟨n,lo,hi,path⟩ := walk p
+  rw [cycle] at path
+  have le := Nat.pow_le_pow_right (by decide : 0<2) hi
+  exact (bound (by omega) path).trans (Nat.mul_le_mul le (Nat.add_le_add_left le 1))
+
+end Period
+
 private theorem shift_error (S : Finset ℕ) :
     (∑ i ∈ S,(lucas (i+1) : ℝ)) = φ*(∑ i ∈ S,(lucas i : ℝ))-
       √5*(∑ i ∈ S,ψ^i) := by
@@ -168,7 +278,8 @@ def H1 : Prop :=
     (fun _ previous k => if jump k=2*k then previous (2*k) else jump k) 8
   ∀ k : ℕ, 128<k → ∃ B : ℕ, ∀ t : ℕ, accelerated^[t] k ≤ B
 
-/-- Every positive accelerated cycle visits the checked range. -/
+/-- Each period now requires only finitely many starting states and finitely many
+hitting times. The explicit bound follows from the quadratic conjugate of φ. -/
 def H2 : Prop :=
   let expand := fun k : ℕ => (Nat.sqrt (5*(5*k+2)^2)+5*k)/10
   let pivot := fun k : ℕ => (Nat.sqrt (5*k^2)-k)/2
@@ -177,7 +288,8 @@ def H2 : Prop :=
     if expand j=k then j else if expand (j+1)=k then j+1 else 2*k
   let accelerated := Nat.rec (motive := fun _ => ℕ → ℕ) id
     (fun _ previous k => if jump k=2*k then previous (2*k) else jump k) 8
-  ∀ a p : ℕ, 128<a → 0<p → accelerated^[p] a=a → ∃ t : ℕ, accelerated^[t] a ≤ 128
+  ∀ p a : ℕ, 0<p → 128<a → a≤2^(8*p)*(1+2^(8*p)) → accelerated^[p] a=a →
+    ∃ t : ℕ, t<p ∧ accelerated^[t] a ≤ 128
 
 /-- No eight successive doublings are all outside the image of the Lucas shift. -/
 theorem shift_encounter (k : ℕ) : ∃ i < 8, ∃ j : ℕ, ⌊φ*(j:ℝ)+1/√5⌋₊=2^i*k := by
@@ -492,6 +604,31 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a399308.main := by
   have run_succ (f k : ℕ) : run (f+1) k =
       if jump k=2*k then run f (2*k) else jump k := rfl
 
+  obtain ⟨P,prefl,pdouble,pdown,pappend,pbounds⟩ := Period.path_bounds
+  have rounded {j k : ℕ} (e : up j=k) : |φ*(j:ℝ)-k|≤1 := by
+    have h := (Nat.floor_eq_iff (show 0≤φ*(j:ℝ)+1/√5 by unfold Real.goldenRatio;positivity)).mp e
+    have offset : (1:ℝ)/√5 ≤ 1 := by
+      apply (div_le_iff₀ (by positivity)).mpr
+      nlinarith [Real.sq_sqrt (show (0:ℝ)≤5 by norm_num),Real.sqrt_nonneg 5]
+    have pos : 0≤(1:ℝ)/√5 := by positivity
+    exact abs_le.mpr ⟨by linarith [h.1],by linarith [h.2]⟩
+  have run_length (f k : ℕ) : ∃ n : ℕ,n≤f ∧ (0<f → 0<n) ∧ P n k (run f k) := by
+    induction f generalizing k with
+    | zero => exact ⟨0,le_rfl,id,prefl k⟩
+    | succ f ih =>
+      rw [run_succ]
+      split
+      next eq =>
+        obtain ⟨n,le,_,path⟩ := ih (2*k)
+        exact ⟨1+n,by omega,by omega,pappend (pdouble (prefl k)) path⟩
+      next ne =>
+        rcases jump_step k with e|⟨e,_⟩
+        · exact ⟨1,by omega,by omega,pdown (prefl k) (rounded e)⟩
+        · exact False.elim (ne e)
+  have blocks (k : ℕ) : ∃ n : ℕ,0<n ∧ n≤8 ∧ P n k (accelerated k) := by
+    obtain ⟨n,le,pos,path⟩ := run_length 8 k
+    exact ⟨n,pos (by decide),le,path⟩
+
   have run_path (f k : ℕ) : Relation.ReflTransGen BeattyStep k (run f k) := by
     induction f generalizing k with
     | zero => exact .refl
@@ -562,6 +699,10 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a399308.main := by
   have small_good := checked_good settles Good @settles_sound finite_check
 
   intro bounded cycles
-  exact sufficient (finite_orbits accelerated BeattyStep acc_iter @acc_pos small_good bounded cycles)
+  apply sufficient (finite_orbits accelerated BeattyStep acc_iter @acc_pos small_good bounded ?_)
+  intro a p ha hp cycle
+  have bound := pbounds accelerated blocks hp cycle
+  obtain ⟨t,_,hit⟩ := cycles p a hp ha bound cycle
+  exact ⟨t,hit⟩
 
 end OMA.R_oeis_a399308_R1
