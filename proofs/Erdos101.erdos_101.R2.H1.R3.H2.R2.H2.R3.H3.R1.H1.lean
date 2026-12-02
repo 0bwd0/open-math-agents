@@ -509,6 +509,7 @@ variable {V E F : Type*} [Fintype V] [Fintype E] [Fintype F]
 omit [Fintype V] in
 /-- A nonzero circulation on a finite simple graph uses at least three edges. Both the
     ordinary oriented incidence matrix and the unsigned matrix over ZMod 2 satisfy this. -/
+-- Shortened: this lemma is now stated over ℚ only, so the ZMod 2 case in the docstring above is no longer covered.
 lemma circulation_support_card (edge : E → Finset V)
     (two : ∀ e, (edge e).card = 2) (simple : Function.Injective edge)
     (M : Matrix V E ℚ) (suppM : ∀ v e, M v e ≠ 0 ↔ v ∈ edge e)
