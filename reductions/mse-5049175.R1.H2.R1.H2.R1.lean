@@ -2,13 +2,13 @@ import OMAReductions.R_mse_5049175_R1_H2_R1
 
 -- Credit: @thesky1231
 /-!
-# Finite exceptional partners and the fourth through tenth powers
+# Finite exceptional partners and the fourth through twelfth powers
 
 For minima four and five the remaining irreducible quadratic factor has
 a positive root. A uniform zero-free interval for higher power sums
 excludes this factor. For every fixed larger degree the residual task is to
 check a finite list with an explicit upper bound depending only on the index.
-A 3-adic comparison settles the sixth power and an explicit complex estimate settles the seventh. The general cutoff and finite differences settle the eighth, ninth and tenth powers, with the known exception at (9,10).
+A 3-adic comparison settles the sixth power and an explicit complex estimate settles the seventh. Exact finite differences and residue-field certificates handle the eighth through twelfth powers, with the known exception at (9,10).
 -/
 
 namespace OMA.R_mse_5049175_R1_H2_R1_H2_R1
@@ -38,11 +38,11 @@ def H2 : Prop := ∀ n : ℕ, 1 < n →
     (∀ k : ℕ, k ∈ S ↔ ∃ z : ℂ, z ∉ ({0, -1, -1/2} : Set ℂ) ∧
         ((f n).map (algebraMap ℚ ℂ)).IsRoot z ∧ ((f k).map (algebraMap ℚ ℂ)).IsRoot z) ∧
     (∀ m ∈ S, m + 1 < B) ∧
-    (∀ m : ℕ, 5 < n → 5 < m → n ≠ m → min n m ≤ 10 → ¬ (n = 9 ∧ m = 10) → ¬ (n = 10 ∧ m = 9) → m ∉ S) ∧
+    (∀ m : ℕ, 5 < n → 5 < m → n ≠ m → min n m ≤ 12 → ¬ (n = 9 ∧ m = 10) → ¬ (n = 10 ∧ m = 9) → m ∉ S) ∧
     ∀ m : ℕ, 1 < m → m ∉ S → gcd (f n) (f m) ∣
       (if Odd n ∧ Odd m then f 3 else if Even n ∧ Even m then f 2 else f 1)
 
-/-- For any fixed n at least eleven, only the explicitly bounded partners
+/-- For any fixed n at least thirteen, only the explicitly bounded partners
 need to be checked. The diagonal is excluded. -/
 def H3 : Prop := ∀ n : ℕ,
     let order (a : ℚ) (p : ℚ[X]) := ((Finset.range (p.natDegree+1)).filter
@@ -56,7 +56,7 @@ def H3 : Prop := ∀ n : ℕ,
     let R := min (2 + (Finset.range D).sup (fun i => (c i).natAbs) / A) (2*(n+1))
     let U := 2^(D+1) * A * (2*R+1)^D
     let B := min (32*(R+1) + 2*(Nat.log 2 U+1) + 2) (100*(n+2)*(Nat.log 2 (n+2)+1))
-    ∀ m : ℕ, 10 < n → 10 < m → m + 1 < B → n ≠ m →
+    ∀ m : ℕ, 12 < n → 12 < m → m + 1 < B → n ≠ m →
     gcd (f n) (f m) ∣
       (if Odd n ∧ Odd m then f 3 else if Even n ∧ Even m then f 2 else f 1)
 
@@ -66,7 +66,7 @@ theorem main : H1 → H2 → H3 → OMA.R_mse_5049175_R1_H2_R1.H2 := by
   · exact low n m h hne
   · obtain ⟨S, _, bound, small, outside⟩ := finite n (by omega)
     by_cases hmem : m ∈ S
-    · have hbig : 10 < min n m := by
+    · have hbig : 12 < min n m := by
         by_contra! hsmall
         exact small m (by omega) (by omega) hne hsmall h9 h10 hmem
       exact lists n m (by omega) (by omega) (bound m hmem) hne

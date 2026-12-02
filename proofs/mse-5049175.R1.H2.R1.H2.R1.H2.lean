@@ -1,5 +1,16 @@
 import OMAReductions.R_mse_5049175_R1_H2_R1_H2_R1
 import Mathlib.NumberTheory.Padics.Complex
+import Mathlib.Tactic
+import Mathlib.Data.ZMod.Basic
+import Mathlib.FieldTheory.Finite.Basic
+import Mathlib.Data.Nat.Factorization.Basic
+import Mathlib.Algebra.Field.ZMod
+import Mathlib.Algebra.Polynomial.Taylor
+import Mathlib.Algebra.Polynomial.Lifts
+import Mathlib.RingTheory.Localization.FractionRing
+import Mathlib.RingTheory.Localization.Integer
+import Mathlib.RingTheory.Polynomial.GaussLemma
+import Mathlib.FieldTheory.Finite.Extension
 
 -- Credit: @thesky1231
 /-!
@@ -20,6 +31,8 @@ The explicit Fourier remainder excludes every partner of degree at least 90.
 Kernel-checked finite differences at integers handle the smaller degrees.
 For exponent eight the coefficient cutoff of its residual sextic is 256.
 The cases below 256 use the same finite-difference argument. The ninth and tenth sums share one exceptional quadratic factor. Finite differences and explicit tail bounds exclude that factor and their remaining quartic and sextic factors from all later indices.
+
+For exponents eleven and twelve, lifts of simple roots modulo small primes impose congruences on any partner index; finite-field irreducibility and an analytic root bound complete both rows.
 
 A fixed first polynomial has finitely many roots. Root multiplicities at zero,
 minus one and minus one half then recover the stated gcd bound over the rationals.
@@ -4447,6 +4460,1610 @@ theorem no_later_common (err : FaulhaberExplicitCriterion.BernoulliRootError)
 
 end FaulhaberNineTen
 
+open Polynomial
+namespace FaulhaberExact
+
+/-- Dense rational coefficients, with the leading coefficient first. -/
+noncomputable def decode : List ℚ → ℚ[X]
+  | [] => 0
+  | c :: t => C c * X ^ t.length + decode t
+
+def trim : List ℚ → List ℚ
+  | [] => []
+  | c :: t => if c = 0 then trim t else c :: t
+
+private theorem trim_spec (l : List ℚ) : decode (trim l) = decode l ∧
+    (trim l).length ≤ l.length ∧ (∀ c t, trim l = c :: t → c ≠ 0) := by
+  induction l with
+  | nil => simp [trim, decode]
+  | cons a l ih =>
+    by_cases h : a = 0
+    · subst a
+      simpa [trim,decode] using And.intro ih.1 (And.intro (Nat.le_succ_of_le ih.2.1) ih.2.2)
+    · simp [trim,h]
+
+private theorem appendZeros (v : List ℚ) (d : ℕ) :
+    decode (v ++ List.replicate d 0) = decode v * X^d := by
+  induction v with
+  | nil =>
+    simp only [List.nil_append, decode, zero_mul]
+    induction d with
+    | zero => rfl
+    | succ d ih => simp [List.replicate_succ, decode, ih]
+  | cons a v ih =>
+    simp [decode,ih,pow_add]
+    ring
+
+/-- Subtract a scalar multiple of a same-length coefficient vector. -/
+def subtractMultiple (q : ℚ) : List ℚ → List ℚ → List ℚ
+  | a :: s, b :: t => (a-q*b) :: subtractMultiple q s t
+  | _, _ => []
+
+private theorem sub_spec (q : ℚ) (s t : List ℚ) (h : s.length = t.length) :
+    (subtractMultiple q s t).length = s.length ∧
+    decode (subtractMultiple q s t) = decode s - C q * decode t := by
+  induction s generalizing t with
+  | nil => cases t <;> simp_all [subtractMultiple,decode]
+  | cons a s ih =>
+    cases t with
+    | nil => simp at h
+    | cons b t =>
+      have h' : s.length = t.length := by simpa using h
+      obtain ⟨hl,hd⟩ := ih t h'
+      simp [subtractMultiple,decode,hl,hd,h']
+      ring
+
+def reduceStep (a b : ℚ) (s t : List ℚ) : List ℚ :=
+  subtractMultiple (a/b) s (t ++ List.replicate (s.length-t.length) 0)
+
+private theorem step_spec {a b : ℚ} (hb : b ≠ 0) {s t : List ℚ} (ht : t.length ≤ s.length) :
+    (reduceStep a b s t).length = s.length ∧
+    decode (a::s) = decode (reduceStep a b s t) + (C (a/b) * X^(s.length-t.length)) * decode (b::t) := by
+  have hl : s.length = (t ++ List.replicate (s.length-t.length) (0:ℚ)).length := by simp; omega
+  obtain ⟨hlen,hd⟩ := sub_spec (a/b) s _ hl
+  refine ⟨hlen, ?_⟩
+  rw [reduceStep,hd,appendZeros,decode,decode]
+  have hx : (X : ℚ[X])^s.length = X^t.length * X^(s.length-t.length) := by
+    rw [← pow_add]; congr 1; omega
+  rw [hx]
+  have hc : C (a/b) * C b = (C a : ℚ[X]) := by rw [← map_mul, div_mul_cancel₀ _ hb]
+  linear_combination -(X^t.length * X^(s.length-t.length))*hc
+
+/-- Division with a nonzero leading coefficient, retaining any leading zeros of the remainder. -/
+def remainder (b : ℚ) (t : List ℚ) : ℕ → List ℚ → List ℚ
+  | 0, s => s
+  | _+1, [] => []
+  | k+1, a::s =>
+    if t.length ≤ s.length then remainder b t k (reduceStep a b s t) else a::s
+
+private theorem remainder_spec (b : ℚ) (hb : b ≠ 0) (t : List ℚ) (k : ℕ) (l : List ℚ) (hk : l.length ≤ k) :
+    (remainder b t k l).length ≤ t.length ∧
+    ∃ q : ℚ[X], decode l = decode (remainder b t k l) + q * decode (b::t) := by
+  induction k generalizing l with
+  | zero =>
+    have : l=[] := List.length_eq_zero_iff.mp (by omega)
+    subst l
+    exact ⟨Nat.zero_le _,0, by simp [remainder]⟩
+  | succ k ih =>
+    cases l with
+    | nil => exact ⟨Nat.zero_le _,0, by simp [remainder]⟩
+    | cons a s =>
+      by_cases h : t.length ≤ s.length
+      · have hs := step_spec (a:=a) hb h
+        have hk' : (reduceStep a b s t).length ≤ k := by simp only [List.length_cons] at hk; omega
+        obtain ⟨hl,q,he⟩ := ih (reduceStep a b s t) hk'
+        simp only [remainder, if_pos h]
+        refine ⟨hl, q + C (a/b)*X^(s.length-t.length), ?_⟩
+        rw [hs.2, he]; ring
+      · simp only [remainder, if_neg h, List.length_cons]
+        exact ⟨by omega,0,by simp⟩
+
+/-- Euclid's algorithm with fuel supplied by the smaller coefficient vector. -/
+def gcdList : ℕ → List ℚ → List ℚ → List ℚ
+  | 0, a, _ => trim a
+  | k+1, a, b =>
+    match trim b with
+    | [] => trim a
+    | h :: t => gcdList k (h::t) (remainder h t a.length a)
+
+set_option maxHeartbeats 800000 in
+private theorem associated_gcdList (k : ℕ) (a b : List ℚ) (hk : b.length ≤ k) :
+    Associated (decode (gcdList k a b)) (gcd (decode a) (decode b)) := by
+  induction k generalizing a b with
+  | zero =>
+    have e : b = [] := List.length_eq_zero_iff.mp (by omega)
+    subst b
+    simp only [gcdList, (trim_spec a).1, decode]
+    exact associated_gcd_left_iff.mpr (dvd_zero _)
+  | succ k ih =>
+    rw [gcdList]
+    split
+    next e =>
+      have hb : decode b = 0 := by rw [← (trim_spec b).1,e]; rfl
+      rw [(trim_spec a).1,hb]
+      exact associated_gcd_left_iff.mpr (dvd_zero _)
+    next h t e =>
+      have hlen := (trim_spec b).2.1
+      rw [e,List.length_cons] at hlen
+      have hb : decode (h::t) = decode b := by rw [← e,(trim_spec b).1]
+      obtain ⟨hr,q,eqr⟩ := remainder_spec h ((trim_spec b).2.2 h t e) t a.length a (by rfl)
+      apply (ih _ _ (hr.trans (by omega))).trans
+      rw [← dvd_dvd_iff_associated]
+      constructor
+      · apply GCDMonoid.dvd_gcd
+        · rw [eqr]
+          exact dvd_add (gcd_dvd_right _ _) (dvd_mul_of_dvd_right (gcd_dvd_left _ _) _)
+        · rw [← hb]; exact gcd_dvd_left _ _
+      · apply GCDMonoid.dvd_gcd
+        · rw [hb]; exact gcd_dvd_right _ _
+        · have hr' : decode (remainder h t a.length a) = decode a - q * decode b := by
+            rw [eqr, hb]; ring
+          rw [hr']
+          exact dvd_sub (gcd_dvd_left _ _) (dvd_mul_of_dvd_right (gcd_dvd_right _ _) _)
+
+theorem exactGCD (a b : List ℚ) :
+    Associated (decode (gcdList b.length a b)) (gcd (decode a) (decode b)) :=
+  associated_gcdList _ _ _ le_rfl
+
+private theorem coeff_above (l : List ℚ) (i : ℕ) (h : l.length ≤ i) : (decode l).coeff i = 0 := by
+  induction l with
+  | nil => simp [decode]
+  | cons a t ih =>
+    have hn : t.length ≠ i := by simp only [List.length_cons] at h; omega
+    have hi : t.length ≤ i := by simp only [List.length_cons] at h; omega
+    simp [decode,coeff_C_mul,coeff_X_pow,Ne.symm hn,ih hi]
+
+private theorem head_coeff (a : ℚ) (t : List ℚ) : (decode (a::t)).coeff t.length = a := by
+  simp [decode,coeff_C_mul,coeff_X_pow,coeff_above t t.length le_rfl]
+
+private theorem trim_nil_iff (l : List ℚ) : trim l = [] ↔ decode l = 0 := by
+  constructor
+  · intro h; rw [← (trim_spec l).1,h]; rfl
+  · intro h
+    cases e : trim l with
+    | nil => rfl
+    | cons a t =>
+      exfalso
+      have he : decode (a::t) = 0 := by rw [← e,(trim_spec l).1,h]
+      apply (trim_spec l).2.2 a t e
+      simpa [head_coeff] using congrArg (fun p : ℚ[X] => p.coeff t.length) he
+
+/-- Test divisibility by exact rational polynomial division. -/
+def dividesList (d l : List ℚ) : Bool :=
+  match trim d with
+  | [] => (trim l).isEmpty
+  | a::t => (trim (remainder a t l.length l)).isEmpty
+
+theorem dividesList_iff (d l : List ℚ) : dividesList d l = true ↔ decode d ∣ decode l := by
+  rw [dividesList]
+  split
+  next e =>
+    rw [(trim_nil_iff d).mp e,zero_dvd_iff]
+    simpa only [List.isEmpty_iff] using trim_nil_iff l
+  next a t e =>
+    have ha := (trim_spec d).2.2 a t e
+    have ed : decode d = decode (a::t) := by rw [← e,(trim_spec d).1]
+    let r := remainder a t l.length l
+    obtain ⟨hr,q,hq⟩ := remainder_spec a ha t _ l le_rfl
+    change r.length ≤ t.length at hr
+    change decode l = decode r + q * decode (a::t) at hq
+    change (trim r).isEmpty = true ↔ _
+    rw [List.isEmpty_iff, trim_nil_iff, ed]
+    constructor
+    · intro he
+      rw [hq,he,zero_add]
+      exact dvd_mul_left _ _
+    · intro hd
+      by_contra hn
+      have hrem : decode (a::t) ∣ decode r := by
+        have he : decode r = decode l - q * decode (a::t) := by rw [hq]; ring
+        rw [he]
+        exact dvd_sub hd (dvd_mul_left _ _)
+      have h1 := natDegree_le_of_dvd hrem hn
+      have hl : t.length ≤ (decode (a::t)).natDegree :=
+        le_natDegree_of_ne_zero (by rwa [head_coeff])
+      have hi : (decode r).natDegree < r.length := by
+        by_contra! h
+        have hz := coeff_above r (decode r).natDegree h
+        rw [coeff_natDegree] at hz
+        exact (leadingCoeff_ne_zero.mpr hn) hz
+      omega
+
+end FaulhaberExact
+
+open Polynomial Finset OMA.S_mse_5049175
+namespace FaulhaberExact
+
+/-- The positive-sign Bernoulli numbers up to a given index, retaining previous values. -/
+def bernoulliTable : ℕ → List ℚ
+  | 0 => []
+  | n+1 =>
+    let v := bernoulliTable n
+    v ++ [1 - ∑ j ∈ range n, ((Nat.fast_choose n j : ℚ) / (n-j+1)) * v.getD j 0]
+
+private theorem table_spec (n : ℕ) :
+    (bernoulliTable n).length = n ∧ ∀ j < n, (bernoulliTable n).getD j 0 = bernoulli' j := by
+  induction n with
+  | zero => simp [bernoulliTable]
+  | succ n ih =>
+    simp only [bernoulliTable, List.length_append, ih.1,List.length_cons,List.length_nil,zero_add]
+    refine ⟨trivial,?_⟩
+    intro j hj
+    by_cases h : j < n
+    · rw [List.getD_eq_getElem?_getD,List.getElem?_append_left (by omega : j < (bernoulliTable n).length)]
+      exact ih.2 j h
+    · have hjn : j = n := by omega
+      subst j
+      rw [List.getD_eq_getElem?_getD,List.getElem?_append_right (by omega : (bernoulliTable n).length ≤ n),ih.1,Nat.sub_self]
+      simp only [List.getElem?_cons_zero, Option.getD_some]
+      rw [bernoulli'_def]
+      congr 1
+      exact sum_congr rfl (fun i hi => by rw [ih.2 i (mem_range.mp hi)]; simp only [Nat.fast_choose, ← Nat.choose_eq_descFactorial_div_factorial])
+
+private def scalar (bs : List ℚ) (n j : ℕ) : ℚ :=
+  bs.getD j 0 * Nat.fast_choose (n+1) j / ((n:ℚ)+1)
+
+/-- Descending coefficients of the power sum, followed by its zero constant term. -/
+def row (n : ℕ) : List ℚ :=
+  let bs := bernoulliTable (n+1)
+  (List.range (n+1)).map (scalar bs n) ++ [0]
+
+private theorem decode_append (l : List ℚ) (v : ℚ) :
+    decode (l ++ [v]) = decode l * X + C v := by
+  induction l with
+  | nil => simp [decode]
+  | cons a l ih =>
+    simp [decode,ih,pow_succ]; ring
+
+private theorem natural_eval (n k : ℕ) (hn : 0 < n) :
+    (f n).eval (k:ℚ) = ∑ i ∈ Ico 1 (k+1), (i:ℚ)^n := by
+  have e := sum_range_pow_eq_bernoulli_sub (k+1) n
+  push_cast at e
+  have hn' : n ≠ 0 := by omega
+  rw [sum_Ico_eq_sub _ (by omega : 1 ≤ k+1)]
+  simp only [sum_range_one, Nat.cast_zero, zero_pow hn', sub_zero]
+  simp only [f,smul_eq_C_mul,eval_mul,eval_C,eval_sub,eval_comp,eval_add,eval_X,eval_one,bernoulli_eval_zero]
+  rw [← e]
+  field_simp
+
+private theorem eval_coeffs (coeffs : ℕ → ℚ) (k : ℕ) (x : ℚ) :
+    (decode (((List.range k).map coeffs) ++ [0])).eval x =
+      ∑ i ∈ range k, coeffs i * x^(k-i) := by
+  induction k with
+  | zero => simp [decode]
+  | succ k ih =>
+    have shift (i : ℕ) (hi : i ∈ range k) :
+        coeffs i * x ^ (k+1-i) = (coeffs i * x^(k-i)) * x := by
+      rw [show k+1-i=(k-i)+1 by have := mem_range.mp hi; omega, pow_succ]; ring
+    rw [List.range_succ,List.map_append,List.map_singleton,List.append_assoc]
+    rw [show ((List.range k).map coeffs ++ ([coeffs k] ++ [0])) =
+      (((List.range k).map coeffs ++ [coeffs k]) ++ [0]) by simp]
+    rw [decode_append,decode_append,eval_add,eval_mul,eval_add,eval_mul,eval_X,eval_C,eval_C]
+    have prev := ih
+    rw [decode_append,eval_add,eval_mul,eval_X,eval_C,add_zero] at prev
+    rw [sum_range_succ,sum_congr rfl shift,← sum_mul,← prev]
+    simp; ring
+
+theorem row_correct (n : ℕ) (hn : 0 < n) : decode (row n) = f n := by
+  apply Polynomial.eq_of_infinite_eval_eq
+  apply (Set.infinite_range_of_injective (Nat.cast_injective (R := ℚ))).mono
+  rintro _ ⟨k,rfl⟩
+  change (decode (row n)).eval (k : ℚ) = (f n).eval (k : ℚ)
+  rw [natural_eval n k hn, sum_Ico_pow, row,eval_coeffs]
+  apply sum_congr rfl
+  intro i hi
+  rw [scalar,(table_spec (n+1)).2 i (mem_range.mp hi),Nat.fast_choose, ← Nat.choose_eq_descFactorial_div_factorial]
+  ring
+
+end FaulhaberExact
+
+open Polynomial OMA.S_mse_5049175
+namespace FaulhaberExact
+
+def expectedIndex (n m : ℕ) : ℕ :=
+  if Odd n ∧ Odd m then 3 else if Even n ∧ Even m then 2 else 1
+
+/-- Checks the upper divisibility in the gcd conjecture by exact rational arithmetic. -/
+def pairPasses (n m : ℕ) : Bool :=
+  let a := row n
+  let b := row m
+  dividesList (gcdList a.length b a) (row (expectedIndex n m))
+
+theorem pairPasses_iff (n m : ℕ) (hn : 0 < n) (hm : 0 < m) :
+    pairPasses n m = true ↔ gcd (f n) (f m) ∣ f (expectedIndex n m) := by
+  have hp : 0 < expectedIndex n m := by
+    unfold expectedIndex
+    split_ifs <;> decide
+  rw [pairPasses,dividesList_iff,row_correct _ hp]
+  have same := exactGCD (row m) (row n)
+  rw [row_correct m hm,row_correct n hn,gcd_comm] at same
+  exact same.dvd_iff_dvd_left
+
+def eligiblePair (n m : ℕ) : Prop :=
+  1 < m ∧ n ≠ m ∧ ¬ (n = 9 ∧ m = 10) ∧ ¬ (n = 10 ∧ m = 9)
+
+instance (n m : ℕ) : Decidable (eligiblePair n m) := by unfold eligiblePair; infer_instance
+
+/-- Return the first exceptional partner, if one exists anywhere on this row. -/
+def firstException (n : ℕ) : Option ℕ :=
+  (List.range (FaulhaberDegreeBound.degreeCutoff n)).find? fun m =>
+    decide (eligiblePair n m) && !pairPasses n m
+
+private theorem tail_dvd (n m : ℕ) (hn : 1 < n) (hm : 1 < m)
+    (hfar : FaulhaberDegreeBound.degreeCutoff n ≤ m+1) :
+    gcd (f n) (f m) ∣ f (expectedIndex n m) := by
+  have h := FaulhaberComplexRootBridge.gcd_bound_of_complex_roots n m hn hm (by
+    intro z h1 h2
+    by_contra! hbad
+    exact FaulhaberDegreeBound.no_common_root_above_degree_bound (by omega) hfar h1 hbad.1 hbad.2.1 hbad.2.2 h2)
+  unfold expectedIndex
+  split_ifs at * <;> assumption
+
+/-- An empty answer certifies all infinitely many eligible partners of this exponent. -/
+theorem firstException_none_iff (n : ℕ) (hn : 1 < n) :
+    firstException n = none ↔ ∀ m, eligiblePair n m → gcd (f n) (f m) ∣ f (expectedIndex n m) := by
+  rw [firstException,List.find?_eq_none]
+  constructor
+  · intro h m hm
+    have hm' := hm.1
+    by_cases hsmall : m < FaulhaberDegreeBound.degreeCutoff n
+    · have e := h m (List.mem_range.mpr hsmall)
+      exact (pairPasses_iff n m (by omega) (by omega)).mp (by simpa [hm] using e)
+    · exact tail_dvd n m hn hm' (by omega)
+  · intro h m _
+    by_cases hm : eligiblePair n m
+    · have pass := (pairPasses_iff n m (by omega) (by have := hm.1; omega)).mpr (h m hm)
+      simp [pass]
+    · simp [hm]
+
+/-- A returned index is an actual counterexample. -/
+theorem firstException_some_sound {n m : ℕ} (hn : 1 < n) (h : firstException n = some m) :
+    eligiblePair n m ∧ ¬ gcd (f n) (f m) ∣ f (expectedIndex n m) := by
+  have pass := List.find?_some h
+  simp only [Bool.and_eq_true,decide_eq_true_eq,Bool.not_eq_true'] at pass
+  refine ⟨pass.1, ?_⟩
+  intro hg
+  have htrue := (pairPasses_iff n m (by omega) (by have := pass.1.1; omega)).mpr hg
+  simp [htrue] at pass
+end FaulhaberExact
+
+open Polynomial
+
+namespace FaulhaberModularList
+
+variable {K : Type*} [CommRing K]
+
+/-- Coefficients in ascending order. Trailing zeros are permitted. -/
+noncomputable def toPoly : List K → K[X]
+  | [] => 0
+  | a :: as => C a + X * toPoly as
+
+def plus : List K → List K → List K
+  | [], ys => ys
+  | xs, [] => xs
+  | a :: as, b :: bs => (a+b) :: plus as bs
+
+def scale (a : K) : List K → List K := List.map (a * ·)
+
+def times : List K → List K → List K
+  | [], _ => []
+  | a :: as, bs => plus (scale a bs) (0 :: times as bs)
+
+def evalAt (x : K) : List K → K
+  | [] => 0
+  | a :: as => a + x * evalAt x as
+
+/-- Equality of coefficient lists up to trailing zeros. -/
+def agrees [DecidableEq K] : List K → List K → Bool
+  | [], ys => ys.all (· == 0)
+  | xs, [] => xs.all (· == 0)
+  | a :: as, b :: bs => (a == b) && agrees as bs
+
+theorem toPoly_plus (xs ys : List K) :
+    toPoly (plus xs ys) = toPoly xs + toPoly ys := by
+  induction xs generalizing ys with
+  | nil => simp [plus, toPoly]
+  | cons a as ih =>
+    cases ys with
+    | nil => simp [plus, toPoly]
+    | cons b bs => simp only [plus, toPoly, map_add, ih]; ring
+
+theorem toPoly_scale (a : K) (xs : List K) :
+    toPoly (scale a xs) = C a * toPoly xs := by
+  induction xs with
+  | nil => simp [scale, toPoly]
+  | cons b bs ih =>
+    simp only [scale, List.map_cons, toPoly] at ih ⊢
+    rw [map_mul, ih]
+    ring
+
+theorem toPoly_times (xs ys : List K) :
+    toPoly (times xs ys) = toPoly xs * toPoly ys := by
+  induction xs with
+  | nil => simp [times, toPoly]
+  | cons a as ih =>
+    simp only [times, toPoly_plus, toPoly_scale, toPoly, map_zero, zero_add, ih]
+    ring
+
+theorem eval_toPoly (a : K) (xs : List K) :
+    (toPoly xs).eval a = evalAt a xs := by
+  induction xs with
+  | nil => simp [toPoly, evalAt]
+  | cons b bs ih => simp [toPoly, evalAt, ih]
+
+private theorem toPoly_all_zero [DecidableEq K] (xs : List K)
+    (h : xs.all (· == 0) = true) : toPoly xs = 0 := by
+  induction xs with
+  | nil => rfl
+  | cons a as ih =>
+    have hand : a = 0 ∧ as.all (· == 0) = true := by simpa using h
+    simp [toPoly, hand.1, ih hand.2]
+
+theorem toPoly_of_agrees [DecidableEq K] (xs ys : List K) (h : agrees xs ys = true) :
+    toPoly xs = toPoly ys := by
+  induction xs generalizing ys with
+  | nil => exact (toPoly_all_zero ys h).symm
+  | cons a as ih =>
+    cases ys with
+    | nil => exact toPoly_all_zero (a :: as) h
+    | cons b bs =>
+      have hand : a = b ∧ agrees as bs = true := by simpa [agrees] using h
+      simp only [toPoly, hand.1, ih bs hand.2]
+
+theorem degree_toPoly (xs : List K) : (toPoly xs).natDegree ≤ xs.length - 1 := by
+  induction xs with
+  | nil => simp [toPoly]
+  | cons a as ih =>
+    cases as with
+    | nil => simp [toPoly]
+    | cons b bs =>
+      apply (natDegree_add_le _ _).trans
+      rw [natDegree_C]
+      apply max_le (Nat.zero_le _)
+      have hX : (X : K[X]).natDegree ≤ 1 := natDegree_X_le
+      exact natDegree_mul_le.trans (by simp only [List.length_cons] at ih ⊢; omega)
+
+/-- Soundness of an explicit finite-field Bézout identity on coefficient lists. -/
+theorem coprime_of_bezout [DecidableEq K] (xs ys left right : List K)
+    (h : agrees (plus (times left xs) (times right ys)) [1] = true) :
+    IsCoprime (toPoly xs) (toPoly ys) := by
+  have e := toPoly_of_agrees _ _ h
+  simp only [toPoly_plus, toPoly_times, toPoly, mul_zero, add_zero, C_1] at e
+  exact ⟨toPoly left, toPoly right, e⟩
+
+/-- The Euclidean remainder can stand in for a long second polynomial. -/
+theorem coprime_of_remainder [DecidableEq K] (xs ys q r left right : List K)
+    (division : agrees ys (plus (times q xs) r) = true)
+    (bezout : agrees (plus (times left xs) (times right r)) [1] = true) :
+    IsCoprime (toPoly xs) (toPoly ys) := by
+  have he := toPoly_of_agrees _ _ division
+  rw [toPoly_plus, toPoly_times] at he
+  obtain ⟨s, t, h⟩ := coprime_of_bezout xs r left right bezout
+  refine ⟨s - t * toPoly q, t, ?_⟩
+  rw [he]
+  linear_combination h
+
+
+end FaulhaberModularList
+
+open Polynomial OMA.S_mse_5049175
+namespace FaulhaberEleven
+noncomputable def Q {R : Type*} [Ring R] : R[X] :=
+  2*X^8 + 8*X^7 + 4*X^6 - 16*X^5 - 5*X^4 + 26*X^3 - 3*X^2 - 20*X + 10
+
+theorem factor_eleven : f 11 =
+    C (1 / 24) * (X^2 * (X + 1)^2 * Q) := by
+  have h3 : _root_.bernoulli 3 = 0 := by decide +kernel
+  have h4 : _root_.bernoulli 4 = -1 / 30 := by decide +kernel
+  have h5 : _root_.bernoulli 5 = 0 := by decide +kernel
+  have h6 : _root_.bernoulli 6 = 1 / 42 := by decide +kernel
+  have h7 : _root_.bernoulli 7 = 0 := by decide +kernel
+  have h8 : _root_.bernoulli 8 = -1 / 30 := by decide +kernel
+  have h9 : _root_.bernoulli 9 = 0 := by decide +kernel
+  have h10 : _root_.bernoulli 10 = 5 / 66 := by decide +kernel
+  have h11 : _root_.bernoulli 11 = 0 := by decide +kernel
+  have h12 : _root_.bernoulli 12 = -691 / 2730 := by decide +kernel
+  apply Polynomial.funext
+  intro x
+  norm_num [f, Polynomial.eval_smul, Polynomial.eval_comp, Polynomial.eval_finsetSum,
+    Polynomial.eval_monomial, Polynomial.bernoulli_eval_zero, Polynomial.bernoulli,
+    Finset.sum_range_succ, h3, h4, h5, h6, h7, h8, h9, h10, h11,h12,Nat.choose,Q]
+  ring
+
+
+
+end FaulhaberEleven
+
+open Polynomial OMA.S_mse_5049175
+namespace FaulhaberTwelve
+noncomputable def Q {R : Type*} [Ring R] : R[X] :=
+  105*X^10 + 525*X^9 + 525*X^8 - 1050*X^7 - 1190*X^6 + 2310*X^5 +
+    1420*X^4 - 3285*X^3 - 287*X^2 + 2073*X - 691
+
+theorem factor_twelve : f 12 =
+    C (1 / 2730) * (X * (X + 1) * (2*X+1) * Q) := by
+  have h3 : _root_.bernoulli 3 = 0 := by decide +kernel
+  have h4 : _root_.bernoulli 4 = -1 / 30 := by decide +kernel
+  have h5 : _root_.bernoulli 5 = 0 := by decide +kernel
+  have h6 : _root_.bernoulli 6 = 1 / 42 := by decide +kernel
+  have h7 : _root_.bernoulli 7 = 0 := by decide +kernel
+  have h8 : _root_.bernoulli 8 = -1 / 30 := by decide +kernel
+  have h9 : _root_.bernoulli 9 = 0 := by decide +kernel
+  have h10 : _root_.bernoulli 10 = 5 / 66 := by decide +kernel
+  have h11 : _root_.bernoulli 11 = 0 := by decide +kernel
+  have h12 : _root_.bernoulli 12 = -691 / 2730 := by decide +kernel
+  have h13 : _root_.bernoulli 13 = 0 := by decide +kernel
+  apply Polynomial.funext
+  intro x
+  norm_num [f, Polynomial.eval_smul, Polynomial.eval_comp, Polynomial.eval_finsetSum,
+    Polynomial.eval_monomial, Polynomial.bernoulli_eval_zero, Polynomial.bernoulli,
+    Finset.sum_range_succ, h3, h4, h5, h6, h7, h8, h9, h10, h11,h12,h13,Nat.choose,Q]
+  ring
+
+
+
+end FaulhaberTwelve
+
+open Polynomial
+open scoped nonZeroDivisors
+namespace FaulhaberPadicSieve
+
+private theorem eval_cast (P : ℤ[X]) {n : ℕ} (x : ℤ) :
+    ((P.eval x : ℤ) : ZMod n) = (P.map (Int.castRingHom (ZMod n))).eval (x : ZMod n) := by
+  rw [Polynomial.eval_map]
+  exact (Polynomial.eval₂_at_apply (Int.castRingHom (ZMod n)) x (p := P)).symm
+
+theorem lift_step {p : ℕ} [Fact p.Prime] (Q : ℤ[X]) {j : ℕ} (hj : 0 < j)
+    {x : ℤ} (hx : (p : ℤ)^j ∣ Q.eval x)
+    (hd : ((Q.derivative.eval x : ℤ) : ZMod p) ≠ 0) :
+    ∃ y : ℤ, x ≤ y ∧ y ≡ x [ZMOD (p : ℤ)^j] ∧
+      (p : ℤ)^(j+1) ∣ Q.eval y ∧ ((Q.derivative.eval y : ℤ) : ZMod p) ≠ 0 := by
+  obtain ⟨b, hb⟩ := hx
+  let t : ZMod p := -(b : ZMod p) / ((Q.derivative.eval x : ℤ) : ZMod p)
+  let d : ℤ := t.val
+  have hcast : (d : ZMod p) = t := by simp [d]
+  have hsolve : (p : ℤ) ∣ b + Q.derivative.eval x * d := by
+    apply (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp
+    push_cast
+    rw [hcast, show t = -(b : ZMod p) / ((Q.derivative.eval x : ℤ) : ZMod p) from rfl]
+    field_simp [hd]
+    simp
+  have hjp : (p : ℤ) ∣ (p : ℤ)^j := dvd_pow_self _ (Nat.ne_of_gt hj)
+  refine ⟨x + d * (p : ℤ)^j, ?_, ?_, ?_, ?_⟩
+  · exact le_add_of_nonneg_right (by positivity)
+  · apply Int.modEq_iff_dvd.mpr
+    rw [show x - (x+d*(p : ℤ)^j) = (p : ℤ)^j * (-d) by ring]
+    exact dvd_mul_right _ _
+  · obtain ⟨c, hc⟩ := Q.exists_mul_sq_add_linear_part_eq_eval_add x (d * (p : ℤ)^j)
+    obtain ⟨a, ha⟩ := hsolve
+    obtain ⟨w, hw⟩ := hjp
+    rw [← hc, hb]
+    refine ⟨c * d^2 * w + a, ?_⟩
+    calc
+      _ = (p : ℤ)^j * (c * d^2 * (p : ℤ)^j + (b + Q.derivative.eval x * d)) := by ring
+      _ = (p : ℤ)^j * (c * d^2 * ((p : ℤ) * w) + (p : ℤ) * a) := by
+        rw [ha]
+        exact congrArg (fun v : ℤ => (p : ℤ)^j * (c*d^2*v + (p : ℤ)*a)) hw
+      _ = _ := by rw [pow_succ]; ring
+  · rw [eval_cast, Int.cast_add, Int.cast_mul]
+    have zero : (((p : ℤ)^j : ℤ) : ZMod p) = 0 :=
+      (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mpr hjp
+    rw [zero, mul_zero, add_zero, ← eval_cast]
+    exact hd
+
+theorem lift {p : ℕ} [Fact p.Prime] (Q : ℤ[X]) {j : ℕ} (hj : 0 < j)
+    {x : ℤ} (hx : (p : ℤ)^j ∣ Q.eval x)
+    (hd : ((Q.derivative.eval x : ℤ) : ZMod p) ≠ 0) (k : ℕ) :
+    ∃ y : ℤ, x ≤ y ∧ y ≡ x [ZMOD (p : ℤ)^j] ∧ (p : ℤ)^(j+k) ∣ Q.eval y := by
+  suffices ∃ y : ℤ, x ≤ y ∧ y ≡ x [ZMOD (p : ℤ)^j] ∧
+      (p : ℤ)^(j+k) ∣ Q.eval y ∧ ((Q.derivative.eval y : ℤ) : ZMod p) ≠ 0 by
+    obtain ⟨y, h1, h2, h3, _⟩ := this
+    exact ⟨y, h1, h2, h3⟩
+  induction k with
+  | zero => exact ⟨x, le_rfl, Int.ModEq.refl _, by simpa using hx, hd⟩
+  | succ k ih =>
+    obtain ⟨y, h1, h2, h3, h4⟩ := ih
+    obtain ⟨z, hz1, hz2, hz3, hz4⟩ := lift_step Q (j := j+k) (by omega) h3 h4
+    exact ⟨z, h1.trans hz1, (hz2.of_dvd (pow_dvd_pow _ (by omega))).trans h2, hz3, hz4⟩
+
+/-- Rejection using a natural-valued representative of a rational polynomial on natural inputs.
+The last hypothesis is satisfied by a denominator and its cleared quotient if Q divides F. -/
+theorem no_integer_model {p a : ℕ} [hp : Fact p.Prime] (Q : ℤ[X])
+    (ha : (p : ℤ)^2 ∣ Q.eval (a : ℤ))
+    (hd : ((Q.derivative.eval (a : ℤ) : ℤ) : ZMod p) ≠ 0)
+    (S : ℕ → ℕ) (hclass : ∀ b : ℕ, (b : ℤ) ≡ (a : ℤ) [ZMOD (p : ℤ)^2] → ¬ p ∣ S b)
+    (D : ℤ) (hD : D ≠ 0) (G : ℤ[X])
+    (he : ∀ b : ℕ, D * (S b : ℤ) = Q.eval (b : ℤ) * G.eval (b : ℤ)) : False := by
+  let k := D.natAbs.factorization p
+  obtain ⟨z, hz, hza, hQ⟩ := lift Q (by decide : 0 < 2) ha hd k
+  let b := z.toNat
+  have hz0 : 0 ≤ z := le_trans (Int.natCast_nonneg a) hz
+  have hb : (b : ℤ) = z := Int.toNat_of_nonneg hz0
+  have hc : ¬p ∣ S b := hclass b (by simpa [hb] using hza)
+  have hm : (p : ℤ)^(2+k) ∣ D * (S b : ℤ) := by
+    rw [he, hb]
+    exact hQ.trans (dvd_mul_right _ _)
+  have hnat := Int.natAbs_dvd_natAbs.mpr hm
+  simp only [Int.natAbs_pow, Int.natAbs_natCast, Int.natAbs_mul] at hnat
+  have hD0 : D.natAbs ≠ 0 := by simpa using hD
+  have hS0 : S b ≠ 0 := fun h => hc (h ▸ dvd_zero p)
+  have hle := (hp.out.pow_dvd_iff_le_factorization (mul_ne_zero hD0 hS0)).mp hnat
+  rw [Nat.factorization_mul hD0 hS0, Finsupp.add_apply] at hle
+  have hpos : 1 ≤ (S b).factorization p := by dsimp [k] at hle; omega
+  exact hc (by simpa using (hp.out.pow_dvd_iff_le_factorization hS0).mpr hpos)
+
+private theorem clear_denominators (F : ℚ[X]) :
+    ∃ (D : ℤ) (G : ℤ[X]), D ≠ 0 ∧ G.map (algebraMap ℤ ℚ) = C (D : ℚ) * F := by
+  obtain ⟨D, hD⟩ := IsLocalization.exist_integer_multiples ℤ⁰ F.support F.coeff
+  have hd0 : (D : ℤ) ≠ 0 := mem_nonZeroDivisors_iff_ne_zero.mp D.prop
+  suffices C ((D : ℤ) : ℚ) * F ∈ lifts (algebraMap ℤ ℚ) by
+    obtain ⟨G, hG⟩ := (mem_lifts _).mp this
+    exact ⟨D, G, hd0, hG⟩
+  rw [lifts_iff_coeff_lifts]
+  intro i
+  rw [coeff_C_mul]
+  by_cases hi : i ∈ F.support
+  · obtain ⟨a, ha⟩ := hD i hi
+    exact ⟨a, ha⟩
+  · rw [notMem_support_iff.mp hi, mul_zero]
+    exact ⟨0, map_zero _⟩
+
+/-- A simple lifted root where all natural evaluations are units excludes a rational divisor. -/
+theorem not_dvd {p a : ℕ} [Fact p.Prime] (Q : ℤ[X]) (F : ℚ[X])
+    (ha : (p : ℤ)^2 ∣ Q.eval (a : ℤ))
+    (hd : ((Q.derivative.eval (a : ℤ) : ℤ) : ZMod p) ≠ 0)
+    (S : ℕ → ℕ) (hclass : ∀ b : ℕ, (b : ℤ) ≡ (a : ℤ) [ZMOD (p : ℤ)^2] → ¬ p ∣ S b)
+    (hS : ∀ b : ℕ, F.eval (b : ℚ) = (S b : ℚ)) : ¬ Q.map (algebraMap ℤ ℚ) ∣ F := by
+  rintro ⟨R, hR⟩
+  obtain ⟨D, G, hD, hG⟩ := clear_denominators R
+  apply no_integer_model Q ha hd S hclass D hD G
+  intro b
+  have hval : (D : ℚ) * F.eval (b : ℚ) =
+      (Q.map (algebraMap ℤ ℚ)).eval (b : ℚ) * (G.map (algebraMap ℤ ℚ)).eval (b : ℚ) := by
+    rw [hR, hG, eval_mul, eval_mul, eval_C]
+    ring
+  rw [hS] at hval
+  have cast_eval (P : ℤ[X]) :
+      ((P.eval (b : ℤ) : ℤ) : ℚ) = (P.map (algebraMap ℤ ℚ)).eval (b : ℚ) := by
+    rw [eval_map]
+    exact (eval₂_at_apply (algebraMap ℤ ℚ) (b : ℤ) (p := P)).symm
+  rw [← cast_eval Q, ← cast_eval G] at hval
+  exact_mod_cast hval
+
+end FaulhaberPadicSieve
+
+open Finset
+namespace FaulhaberPadicSieve
+
+/-- Sum the powers from zero up to, but excluding, the endpoint. -/
+def residues (p m b : ℕ) : ZMod p := ∑ i ∈ range b, (i : ZMod p)^m
+
+private theorem split_blocks (p m q b : ℕ) : residues p m (p*q+b) =
+    residues p m (p*q) + residues p m b := by
+  unfold residues
+  rw [sum_range_add]
+  simp
+
+private theorem whole_blocks (p m q : ℕ) :
+    residues p m (p*q) = (q : ZMod p) * residues p m p := by
+  induction q with
+  | zero => simp [residues]
+  | succ q ih =>
+    rw [Nat.mul_succ, split_blocks, ih, Nat.cast_succ, add_mul, one_mul]
+
+theorem endpoints_periodic (p m b : ℕ) : residues p m b = residues p m (b % (p*p)) := by
+  let q := b / (p*p)
+  have he : (p*p)*q + b%(p*p) = b := Nat.div_add_mod b (p*p)
+  calc
+    residues p m b = residues p m (p*(p*q)+b%(p*p)) := by rw [← mul_assoc, he]
+    _ = _ := by rw [split_blocks, whole_blocks]; simp
+
+theorem short_exponent {p : ℕ} [hp : Fact p.Prime] (x : ZMod p) {m : ℕ} (hm : 0 < m) :
+    x^m = x^((m-1)%(p-1)+1) := by
+  by_cases hx : x = 0
+  · simp [hx, hm.ne']
+  · let q := (m-1)/(p-1)
+    let r := (m-1)%(p-1)
+    have h : (p-1)*q+r=m-1 := Nat.div_add_mod (m-1) (p-1)
+    have he : (p-1)*q+(r+1) = m := by omega
+    calc
+      x^m = x^((p-1)*q+(r+1)) := congrArg (x^·) he.symm
+      _ = x^(r+1) := by rw [pow_add, pow_mul, ZMod.pow_card_sub_one_eq_one hx, one_pow, one_mul]
+
+theorem certificate {p a m : ℕ} [Fact p.Prime] (hm : 0 < m)
+    (h : residues p ((m-1)%(p-1)+1) ((a+1)%(p*p)) ≠ 0) (b : ℕ)
+    (hb : (b : ℤ) ≡ (a : ℤ) [ZMOD (p : ℤ)^2]) :
+    ¬p ∣ ∑ i ∈ range (b+1), i^m := by
+  have hb' : b ≡ a [MOD p*p] := by
+    apply Int.natCast_modEq_iff.mp
+    simpa [pow_two] using hb
+  have he : (b+1)%(p*p) = (a+1)%(p*p) := hb'.add_right 1
+  intro hd
+  have hzero : residues p m (b+1) = 0 := by
+    have := (ZMod.natCast_eq_zero_iff _ _).mpr hd
+    simpa [residues] using this
+  apply h
+  rw [endpoints_periodic, he] at hzero
+  convert hzero using 1
+  apply sum_congr rfl
+  intro i _
+  exact (short_exponent (p:=p) (i:ZMod p) hm).symm
+
+theorem five_twelve {m : ℕ} (hm : 0 < m) (h4 : ¬4 ∣ m) (b : ℕ)
+    (hb : (b : ℤ) ≡ 6 [ZMOD (5:ℤ)^2]) : ¬5 ∣ ∑ i ∈ range (b+1), i^m := by
+  let : Fact (Nat.Prime 5) := ⟨by decide⟩
+  apply certificate (a:=6) hm _ b hb
+  have h : (m-1)%4 ≤ 2 := by omega
+  change residues 5 ((m-1)%4+1) 7 ≠ 0
+  generalize (m-1)%4 = r at *
+  interval_cases r <;> decide +kernel
+
+
+private theorem eval_small (p m a : ℕ) : residues p m a =
+    ((a/p : ℕ) : ZMod p) * residues p m p + residues p m (a%p) := by
+  calc
+    residues p m a = residues p m (p*(a/p)+a%p) := by rw [Nat.div_add_mod]
+    _ = _ := by rw [split_blocks, whole_blocks]
+
+def smallValue (p a e : ℕ) : ZMod p :=
+    ((a/p : ℕ) : ZMod p) * residues p e p + residues p e (a%p)
+
+theorem by_value {p a m : ℕ} [Fact p.Prime] (hm : 0 < m)
+    (ha : a+1 < p*p) (h : smallValue p (a+1) ((m-1)%(p-1)+1) ≠ 0) (b : ℕ)
+    (hb : (b : ℤ) ≡ (a : ℤ) [ZMOD (p : ℤ)^2]) :
+    ¬p ∣ ∑ i ∈ range (b+1), i^m := by
+  apply certificate hm _ b hb
+  rw [Nat.mod_eq_of_lt ha, eval_small]
+  exact h
+
+theorem eleven19 {m : ℕ} (h : m%18 ≠ 11) :
+    smallValue 19 84 ((m-1)%18+1) ≠ 0 ∨ smallValue 19 278 ((m-1)%18+1) ≠ 0 := by
+  have hn : (m-1)%18 ≠ 10 := by omega
+  have hl : (m-1)%18 < 18 := Nat.mod_lt _ (by decide)
+  generalize (m-1)%18 = r at *
+  interval_cases r <;> first | contradiction | decide +kernel
+
+theorem eleven29 {m : ℕ} (h1 : m%28 ≠ 11) (h2 : m%28 ≠ 12) (h3 : m%28 ≠ 22) :
+    smallValue 29 253 ((m-1)%28+1) ≠ 0 ∨ smallValue 29 589 ((m-1)%28+1) ≠ 0 := by
+  have hn1 : (m-1)%28 ≠ 10 := by omega
+  have hn2 : (m-1)%28 ≠ 11 := by omega
+  have hn3 : (m-1)%28 ≠ 21 := by omega
+  have hl : (m-1)%28 < 28 := Nat.mod_lt _ (by decide)
+  generalize (m-1)%28 = r at *
+  interval_cases r <;> first | contradiction | decide +kernel
+
+end FaulhaberPadicSieve
+
+open Polynomial FaulhaberModularList
+namespace FaulhaberEleven
+
+local instance : Fact (Nat.Prime 59) := ⟨by decide⟩
+
+private def coefficients : List (ZMod 59) := [5, 49, 28, 13, 27, 51, 2, 4, 1]
+private noncomputable def qmod : (ZMod 59)[X] := toPoly coefficients
+private noncomputable def mk :=
+  Ideal.Quotient.mk (Ideal.span ({qmod} : Set (ZMod 59)[X]))
+
+private theorem mk_mul {a b c : List (ZMod 59)} (q : List (ZMod 59))
+    (h : agrees (times a b) (plus (times q coefficients) c) = true) :
+    mk (toPoly a) * mk (toPoly b) = mk (toPoly c) := by
+  have he := toPoly_of_agrees _ _ h
+  rw [toPoly_times, toPoly_plus, toPoly_times] at he
+  have hzero : mk qmod = 0 := Ideal.Quotient.eq_zero_iff_mem.mpr (Ideal.mem_span_singleton_self _)
+  rw [← map_mul, he, map_add, map_mul]
+  change mk (toPoly q) * mk qmod + mk (toPoly c) = mk (toPoly c)
+  rw [hzero, mul_zero, zero_add]
+
+private theorem power1 : mk (toPoly ([0, 1] : List (ZMod 59))) ^ 59 =
+    mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) := by
+  have h2 : mk (toPoly ([0, 1] : List (ZMod 59))) ^ 2 = mk (toPoly ([0, 0, 1] : List (ZMod 59))) := by
+    change mk (toPoly ([0, 1] : List (ZMod 59))) ^ (1+1) = _
+    rw [pow_add, pow_one]
+    exact mk_mul [] (by decide +kernel)
+  have h3 : mk (toPoly ([0, 1] : List (ZMod 59))) ^ 3 = mk (toPoly ([0, 0, 0, 1] : List (ZMod 59))) := by
+    change mk (toPoly ([0, 1] : List (ZMod 59))) ^ (2+1) = _
+    rw [pow_add, h2, pow_one]
+    exact mk_mul [] (by decide +kernel)
+  have h6 : mk (toPoly ([0, 1] : List (ZMod 59))) ^ 6 = mk (toPoly ([0, 0, 0, 0, 0, 0, 1] : List (ZMod 59))) := by
+    change mk (toPoly ([0, 1] : List (ZMod 59))) ^ (3+3) = _
+    rw [pow_add, h3]
+    exact mk_mul [] (by decide +kernel)
+  have h7 : mk (toPoly ([0, 1] : List (ZMod 59))) ^ 7 = mk (toPoly ([0, 0, 0, 0, 0, 0, 0, 1] : List (ZMod 59))) := by
+    change mk (toPoly ([0, 1] : List (ZMod 59))) ^ (6+1) = _
+    rw [pow_add, h6, pow_one]
+    exact mk_mul [] (by decide +kernel)
+  have h14 : mk (toPoly ([0, 1] : List (ZMod 59))) ^ 14 = mk (toPoly ([47, 49, 37, 24, 35, 25, 26, 35] : List (ZMod 59))) := by
+    change mk (toPoly ([0, 1] : List (ZMod 59))) ^ (7+7) = _
+    rw [pow_add, h7]
+    exact mk_mul [26, 54, 14, 19, 14, 55, 1] (by decide +kernel)
+  have h28 : mk (toPoly ([0, 1] : List (ZMod 59))) ^ 28 = mk (toPoly ([57, 5, 27, 25, 41, 47, 32, 42] : List (ZMod 59))) := by
+    change mk (toPoly ([0, 1] : List (ZMod 59))) ^ (14+14) = _
+    rw [pow_add, h14]
+    exact mk_mul [41, 11, 7, 26, 24, 47, 45] (by decide +kernel)
+  have h29 : mk (toPoly ([0, 1] : List (ZMod 59))) ^ 29 = mk (toPoly ([26, 5, 9, 12, 12, 23, 22, 41] : List (ZMod 59))) := by
+    change mk (toPoly ([0, 1] : List (ZMod 59))) ^ (28+1) = _
+    rw [pow_add, h28, pow_one]
+    exact mk_mul [42] (by decide +kernel)
+  have h58 : mk (toPoly ([0, 1] : List (ZMod 59))) ^ 58 = mk (toPoly ([39, 30, 18, 37, 46, 45, 8, 33] : List (ZMod 59))) := by
+    change mk (toPoly ([0, 1] : List (ZMod 59))) ^ (29+29) = _
+    rw [pow_add, h29]
+    exact mk_mul [33, 53, 28, 33, 44, 36, 29] (by decide +kernel)
+  have h59 : mk (toPoly ([0, 1] : List (ZMod 59))) ^ 59 = mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) := by
+    change mk (toPoly ([0, 1] : List (ZMod 59))) ^ (58+1) = _
+    rw [pow_add, h58, pow_one]
+    exact mk_mul [33] (by decide +kernel)
+  exact h59
+
+private theorem power2 : mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ 59 =
+    mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) := by
+  have h2 : mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ 2 = mk (toPoly ([58, 46, 22, 32, 16, 21, 33, 6] : List (ZMod 59))) := by
+    change mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ (1+1) = _
+    rw [pow_add, pow_one]
+    exact mk_mul [29, 50, 53, 42, 52, 49, 36] (by decide +kernel)
+  have h3 : mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ 3 = mk (toPoly ([0, 4, 23, 10, 9, 27, 43, 9] : List (ZMod 59))) := by
+    change mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ (2+1) = _
+    rw [pow_add, h2, pow_one]
+    exact mk_mul [33, 31, 18, 23, 4, 56, 23] (by decide +kernel)
+  have h6 : mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ 6 = mk (toPoly ([57, 34, 33, 34, 57, 19, 14, 8] : List (ZMod 59))) := by
+    change mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ (3+3) = _
+    rw [pow_add, h3]
+    exact mk_mul [24, 53, 39, 32, 19, 37, 22] (by decide +kernel)
+  have h7 : mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ 7 = mk (toPoly ([52, 50, 21, 29, 30, 11, 36, 53] : List (ZMod 59))) := by
+    change mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ (6+1) = _
+    rw [pow_add, h6, pow_one]
+    exact mk_mul [32, 47, 1, 28, 48, 58, 11] (by decide +kernel)
+  have h14 : mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ 14 = mk (toPoly ([55, 40, 33, 42, 4, 4, 5, 16] : List (ZMod 59))) := by
+    change mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ (7+7) = _
+    rw [pow_add, h7]
+    exact mk_mul [46, 3, 6, 29, 33, 14, 36] (by decide +kernel)
+  have h28 : mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ 28 = mk (toPoly ([51, 8, 53, 54, 8, 6, 41, 42] : List (ZMod 59))) := by
+    change mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ (14+14) = _
+    rw [pow_add, h14]
+    exact mk_mul [52, 3, 54, 52, 29, 21, 20] (by decide +kernel)
+  have h29 : mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ 29 = mk (toPoly ([1, 2, 6, 55, 7, 14, 5, 58] : List (ZMod 59))) := by
+    change mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ (28+1) = _
+    rw [pow_add, h28, pow_one]
+    exact mk_mul [16, 15, 34, 49, 9, 57, 43] (by decide +kernel)
+  have h58 : mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ 58 = mk (toPoly ([34, 15, 33, 39, 33, 45, 33, 25] : List (ZMod 59))) := by
+    change mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ (29+29) = _
+    rw [pow_add, h29]
+    exact mk_mul [17, 20, 24, 17, 51, 45, 1] (by decide +kernel)
+  have h59 : mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ 59 = mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) := by
+    change mk (toPoly ([12, 15, 50, 2, 31, 15, 38, 53] : List (ZMod 59))) ^ (58+1) = _
+    rw [pow_add, h58, pow_one]
+    exact mk_mul [46, 22, 21, 9, 27, 54, 27] (by decide +kernel)
+  exact h59
+
+private theorem power3 : mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ 59 =
+    mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) := by
+  have h2 : mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ 2 = mk (toPoly ([37, 43, 7, 22, 53, 30, 57, 19] : List (ZMod 59))) := by
+    change mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ (1+1) = _
+    rw [pow_add, pow_one]
+    exact mk_mul [40, 39, 31, 50, 13, 21, 7] (by decide +kernel)
+  have h3 : mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ 3 = mk (toPoly ([31, 56, 25, 12, 35, 36, 50, 6] : List (ZMod 59))) := by
+    change mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ (2+1) = _
+    rw [pow_add, h2, pow_one]
+    exact mk_mul [13, 14, 33, 28, 40, 12, 52] (by decide +kernel)
+  have h6 : mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ 6 = mk (toPoly ([31, 9, 12, 13, 6, 23, 54, 13] : List (ZMod 59))) := by
+    change mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ (3+3) = _
+    rw [pow_add, h3]
+    exact mk_mul [9, 38, 40, 19, 33, 43, 36] (by decide +kernel)
+  have h7 : mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ 7 = mk (toPoly ([9, 53, 56, 30, 14, 32, 51, 50] : List (ZMod 59))) := by
+    change mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ (6+1) = _
+    rw [pow_add, h6, pow_one]
+    exact mk_mul [28, 17, 8, 1, 53, 12, 48] (by decide +kernel)
+  have h14 : mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ 14 = mk (toPoly ([50, 50, 22, 28, 38, 6, 24, 41] : List (ZMod 59))) := by
+    change mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ (7+7) = _
+    rw [pow_add, h7]
+    exact mk_mul [18, 28, 18, 1, 46, 56, 22] (by decide +kernel)
+  have h28 : mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ 28 = mk (toPoly ([17, 22, 37, 31, 53, 56, 40, 42] : List (ZMod 59))) := by
+    change mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ (14+14) = _
+    rw [pow_add, h14]
+    exact mk_mul [1, 30, 43, 36, 33, 23, 29] (by decide +kernel)
+  have h29 : mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ 29 = mk (toPoly ([35, 30, 56, 6, 38, 55, 56, 44] : List (ZMod 59))) := by
+    change mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ (28+1) = _
+    rw [pow_add, h28, pow_one]
+    exact mk_mul [20, 58, 7, 22, 45, 52, 28] (by decide +kernel)
+  have h58 : mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ 58 = mk (toPoly ([48, 42, 20, 16, 20, 54, 33, 16] : List (ZMod 59))) := by
+    change mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ (29+29) = _
+    rw [pow_add, h29]
+    exact mk_mul [23, 21, 0, 9, 28, 16, 48] (by decide +kernel)
+  have h59 : mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ 59 = mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) := by
+    change mk (toPoly ([1, 37, 27, 24, 20, 30, 22, 40] : List (ZMod 59))) ^ (58+1) = _
+    rw [pow_add, h58, pow_one]
+    exact mk_mul [29, 57, 52, 32, 33, 56, 50] (by decide +kernel)
+  exact h59
+
+private theorem bezout3 : IsCoprime qmod (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59)) - X) := by
+  have h := coprime_of_bezout coefficients [21, 52, 8, 13, 0, 36, 36, 44] [34, 7, 6, 10, 35, 36, 12] [6, 39, 1, 53, 15, 56, 50, 48] (by decide +kernel)
+  have e := toPoly_of_agrees (plus ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59)) [0,-1]) [21, 52, 8, 13, 0, 36, 36, 44] (by decide +kernel)
+  rw [toPoly_plus] at e
+  have he : toPoly ([0,-1] : List (ZMod 59)) = -X := by simp [toPoly]
+  rw [he, ← sub_eq_add_neg] at e
+  simpa only [qmod, e] using h
+
+private theorem power4 : mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ 59 =
+    mk (toPoly ([58, 58] : List (ZMod 59))) := by
+  have h2 : mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ 2 = mk (toPoly ([52, 41, 3, 25, 57, 45, 50, 15] : List (ZMod 59))) := by
+    change mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ (1+1) = _
+    rw [pow_add, pow_one]
+    exact mk_mul [7, 38, 28, 28, 16, 26, 48] (by decide +kernel)
+  have h3 : mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ 3 = mk (toPoly ([1, 4, 27, 55, 18, 49, 6, 47] : List (ZMod 59))) := by
+    change mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ (2+1) = _
+    rw [pow_add, h2, pow_one]
+    exact mk_mul [53, 38, 21, 18, 4, 41, 11] (by decide +kernel)
+  have h6 : mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ 6 = mk (toPoly ([43, 14, 50, 23, 52, 37, 23, 39] : List (ZMod 59))) := by
+    change mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ (3+3) = _
+    rw [pow_add, h3]
+    exact mk_mul [27, 41, 41, 8, 36, 47, 26] (by decide +kernel)
+  have h7 : mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ 7 = mk (toPoly ([27, 25, 0, 36, 47, 9, 23, 37] : List (ZMod 59))) := by
+    change mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ (6+1) = _
+    rw [pow_add, h6, pow_one]
+    exact mk_mul [10, 34, 38, 35, 48, 36, 5] (by decide +kernel)
+  have h14 : mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ 14 = mk (toPoly ([53, 8, 5, 12, 34, 13, 43, 54] : List (ZMod 59))) := by
+    change mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ (7+7) = _
+    rw [pow_add, h7]
+    exact mk_mul [29, 55, 48, 40, 42, 2, 12] (by decide +kernel)
+  have h28 : mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ 28 = mk (toPoly ([18, 28, 34, 10, 6, 45, 45, 54] : List (ZMod 59))) := by
+    change mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ (14+14) = _
+    rw [pow_add, h14]
+    exact mk_mul [39, 6, 0, 39, 13, 1, 25] (by decide +kernel)
+  have h29 : mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ 29 = mk (toPoly ([49, 7, 54, 1, 54, 49, 49, 38] : List (ZMod 59))) := by
+    change mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ (28+1) = _
+    rw [pow_add, h28, pow_one]
+    exact mk_mul [54, 2, 53, 47, 43, 25, 16] (by decide +kernel)
+  have h58 : mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ 58 = mk (toPoly ([42, 24, 44, 18, 49, 5, 4, 41] : List (ZMod 59))) := by
+    change mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ (29+29) = _
+    rw [pow_add, h29]
+    exact mk_mul [47, 14, 10, 22, 58, 13, 28] (by decide +kernel)
+  have h59 : mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ 59 = mk (toPoly ([58, 58] : List (ZMod 59))) := by
+    change mk (toPoly ([21, 53, 8, 13, 0, 36, 36, 44] : List (ZMod 59))) ^ (58+1) = _
+    rw [pow_add, h58, pow_one]
+    exact mk_mul [35, 38, 56, 14, 15, 41, 34] (by decide +kernel)
+  exact h59
+
+private theorem bezout4 : IsCoprime qmod (toPoly ([58, 58] : List (ZMod 59)) - X) := by
+  have h := coprime_of_bezout coefficients [58, 57] [32] [41, 11, 48, 25, 47, 4, 56, 16] (by decide +kernel)
+  have e := toPoly_of_agrees (plus ([58, 58] : List (ZMod 59)) [0,-1]) [58, 57] (by decide +kernel)
+  rw [toPoly_plus] at e
+  have he : toPoly ([0,-1] : List (ZMod 59)) = -X := by simp [toPoly]
+  rw [he, ← sub_eq_add_neg] at e
+  simpa only [qmod, e] using h
+private theorem reduced_coprime {d : ℕ} {R : (ZMod 59)[X]}
+    (hee : mk X ^ (59^d) = mk R) (hc : IsCoprime qmod (R-X)) :
+    IsCoprime qmod (X^(59^d)-X) := by
+  have e : qmod ∣ (X^(59^d)-X) - (R-X) := by
+    apply Ideal.mem_span_singleton.mp
+    apply Ideal.Quotient.eq_zero_iff_mem.mp
+    change mk ((X^(59^d)-X) - (R-X)) = 0
+    rw [map_sub, map_sub, map_sub, map_pow, hee, sub_self]
+  obtain ⟨H, hH⟩ := e
+  obtain ⟨A, B, hB⟩ := hc
+  refine ⟨A-B*H, B, ?_⟩
+  linear_combination hB + B*hH
+
+private theorem coprime3 : IsCoprime qmod (X^(59^3)-X) := by
+  apply reduced_coprime _ bezout3
+  have hx : toPoly ([0,1] : List (ZMod 59)) = X := by simp [toPoly]
+  simp only [← hx, show 59^3 = (59:ℕ)*59*59 from rfl, pow_mul, power1, power2, power3]
+
+private theorem coprime4 : IsCoprime qmod (X^(59^4)-X) := by
+  apply reduced_coprime _ bezout4
+  have hx : toPoly ([0,1] : List (ZMod 59)) = X := by simp [toPoly]
+  simp only [← hx, show 59^4 = (59:ℕ)*59*59*59 from rfl, pow_mul,
+    power1, power2, power3, power4]
+
+private theorem qmod_eq :
+    qmod = X^8 + 4*X^7 + 2*X^6 + 51*X^5 + 27*X^4 + 13*X^3 + 28*X^2 + 49*X + 5 := by
+  simp [qmod, coefficients, toPoly, C_ofNat]
+  ring
+
+private theorem qmod_irreducible : Irreducible qmod := by
+  have hm : qmod.Monic := by rw [qmod_eq]; monicity!
+  have hn : qmod.natDegree = 8 := by rw [qmod_eq]; compute_degree!
+  have h1 : qmod ≠ 1 := by intro h; rw [h, natDegree_one] at hn; omega
+  rw [hm.irreducible_iff_lt_natDegree_lt h1]
+  intro f hf hd hdiv
+  rw [hn, Finset.mem_Ioc] at hd
+  obtain ⟨g, hg⟩ := hdiv
+  have hgm := hf.of_mul_monic_left (hg ▸ hm)
+  have hdeg : 8 = f.natDegree + g.natDegree := by
+    rw [← hn, hg, natDegree_mul hf.ne_zero hgm.ne_zero]
+  have exclude (P : (ZMod 59)[X]) (hP : P ≠ 0) (hp : 0 < P.natDegree)
+      (hq : P.natDegree ≤ 4) (hdiv : P ∣ qmod) : False := by
+    have hpu : ¬ IsUnit P := fun h => (Nat.ne_of_gt hp) (natDegree_eq_zero_of_isUnit h)
+    obtain ⟨D, hD, hDP⟩ := WfDvdMonoid.exists_irreducible_factor hpu hP
+    have hdl := hD.natDegree_pos
+    have hdu := (natDegree_le_of_dvd hDP hP).trans hq
+    have hcard : Nat.card (ZMod 59) = 59 := by simp [Nat.card_eq_fintype_card]
+    by_cases hs : D.natDegree = 3
+    · have hx := hD.natDegree_dvd_iff_dvd_X_pow_card_pow_sub_X.mp (show D.natDegree ∣ 3 by simp [hs])
+      rw [hcard] at hx
+      exact hD.not_isUnit (coprime3.isUnit_of_dvd' (hDP.trans hdiv) hx)
+    · have h4 : D.natDegree ∣ 4 := by
+        have hh : D.natDegree = 1 ∨ D.natDegree = 2 ∨ D.natDegree = 4 := by omega
+        rcases hh with hh | hh | hh <;> rw [hh] <;> decide
+      have hx := hD.natDegree_dvd_iff_dvd_X_pow_card_pow_sub_X.mp h4
+      rw [hcard] at hx
+      exact hD.not_isUnit (coprime4.isUnit_of_dvd' (hDP.trans hdiv) hx)
+  by_cases hsmall : f.natDegree ≤ 4
+  · exact exclude f hf.ne_zero hd.1 hsmall ⟨g, hg⟩
+  · exact exclude g hgm.ne_zero (by omega) (by omega) ⟨f, hg.trans (mul_comm _ _)⟩
+
+private theorem q_int_primitive : (Q : ℤ[X]).IsPrimitive := by
+  rw [isPrimitive_iff_isUnit_of_C_dvd]
+  intro r hr
+  have ha := (C_dvd_iff_dvd_coeff r (Q : ℤ[X])).mp hr 8
+  have hb := (C_dvd_iff_dvd_coeff r (Q : ℤ[X])).mp hr 4
+  have ha' : (Q : ℤ[X]).coeff 8 = 2 := by
+    norm_num [Q, coeff_add, coeff_sub, coeff_natCast_mul, coeff_X_pow, coeff_X]
+  have hb' : (Q : ℤ[X]).coeff 4 = -5 := by
+    norm_num [Q, coeff_add, coeff_sub, coeff_natCast_mul, coeff_X_pow, coeff_X]
+  rw [ha'] at ha
+  rw [hb'] at hb
+  have hone : r ∣ (1 : ℤ) := by
+    have h := dvd_add (dvd_mul_of_dvd_left ha 3) hb
+    norm_num at h
+    exact h
+  exact isUnit_of_dvd_unit hone isUnit_one
+
+private theorem q_int_irreducible : Irreducible (Q : ℤ[X]) := by
+  let φ : ℤ →+* ZMod 59 := Int.castRingHom _
+  have hm : (Q : ℤ[X]).map φ = (2 : (ZMod 59)[X]) * qmod := by
+    have hz : (59 : (ZMod 59)[X]) = 0 := by
+      rw [← C_ofNat 59, show (59 : ZMod 59) = 0 by decide, map_zero]
+    rw [qmod_eq]
+    simp [Q, φ]
+    linear_combination hz * (-2*X - X^2 - X^4 - 2*X^5)
+  have hirr : Irreducible ((Q : ℤ[X]).map φ) := by
+    rw [hm, mul_comm, irreducible_mul_isUnit]
+    · exact qmod_irreducible
+    · rw [← C_ofNat 2]
+      exact isUnit_C.mpr (isUnit_iff_ne_zero.mpr (by decide))
+  have hlc : (Q : ℤ[X]).leadingCoeff = 2 := by
+    have hn : (Q : ℤ[X]).natDegree = 8 := by unfold Q; compute_degree!
+    rw [← coeff_natDegree, hn]
+    norm_num [Q, coeff_add, coeff_sub, coeff_natCast_mul, coeff_X_pow, coeff_X]
+  have hlead : φ ((Q : ℤ[X]).leadingCoeff) ≠ 0 := by rw [hlc]; decide
+  refine ⟨hirr.not_isUnit ∘ IsUnit.map (mapRingHom φ), fun a b hab => ?_⟩
+  have hmul : (Q : ℤ[X]).map φ = a.map φ * b.map φ := by rw [hab, Polynomial.map_mul]
+  have hcoeff : φ a.leadingCoeff * φ b.leadingCoeff ≠ 0 := by
+    rwa [← map_mul, ← leadingCoeff_mul, ← hab]
+  have unit_of_map (p : ℤ[X]) (hd : p ∣ (Q : ℤ[X]))
+      (hl : φ p.leadingCoeff ≠ 0) (hu : IsUnit (p.map φ)) : IsUnit p := by
+    have hdeg := natDegree_eq_zero_of_isUnit hu
+    rw [natDegree_map_eq_iff.mpr (Or.inl hl)] at hdeg
+    rw [eq_C_of_natDegree_eq_zero hdeg] at hd ⊢
+    exact isUnit_C.mpr (isPrimitive_iff_isUnit_of_C_dvd.mp q_int_primitive _ hd)
+  obtain ha | hb := hirr.isUnit_or_isUnit hmul
+  · exact Or.inl (unit_of_map a ⟨b, hab⟩ (left_ne_zero_of_mul hcoeff) ha)
+  · exact Or.inr (unit_of_map b ⟨a, hab.trans (mul_comm a b)⟩ (right_ne_zero_of_mul hcoeff) hb)
+
+theorem q_irreducible : Irreducible (Q : ℚ[X]) := by
+  have h := (IsPrimitive.Int.irreducible_iff_irreducible_map_cast q_int_primitive).mp
+    q_int_irreducible
+  simpa [Q] using h
+
+end FaulhaberEleven
+
+open Polynomial
+
+namespace FaulhaberTwelve
+
+private noncomputable def qmod : (ZMod 2)[X] := X^10 + X^9 + X^8 + X^3 + X^2 + X + 1
+
+private theorem two_zero : (2 : (ZMod 2)[X]) = 0 := by
+  rw [← C_ofNat 2, show (2 : ZMod 2) = 0 by decide, map_zero]
+
+private theorem certificates (d : ℕ) (hl : 1 ≤ d) (hu : d ≤ 5) :
+    IsCoprime qmod (X^(2^d) - X) := by
+  interval_cases d
+  · refine ⟨1, X^8 + X^6 + X^5 + X^4 + X^3 + X^2 + 1, ?_⟩
+    norm_num [qmod]
+    linear_combination two_zero * (X^10 + X^8 + X^2)
+  · refine ⟨1, X^6 + X^5 + X^4 + X^3 + X^2 + X + 1, ?_⟩
+    norm_num [qmod]
+    linear_combination two_zero * (X^10 + X^9 + X^8)
+  · refine ⟨1, X^2 + X + 1, ?_⟩
+    norm_num [qmod]
+    linear_combination two_zero * (X^10 + X^9 + X^8)
+  · refine ⟨X^14 + X^13 + X^12 + X^11 + X^10 + X^9 + X^7 + X^6 + X^5 + X^3 + X^2 + X + 1, X^8 + X^6 + X^5 + X^4 + X^3 + X, ?_⟩
+    norm_num [qmod]
+    linear_combination two_zero * (X^24 + X^23 + 2*X^22 + 2*X^21 + 2*X^20 + 2*X^19 + X^18 + 2*X^17 + 2*X^16 + 3*X^15 + 3*X^14 + 3*X^13 + 3*X^12 + 3*X^11 + 3*X^10 + 2*X^9 + 2*X^8 + X^7 + X^6 + X^5 + X^4 + 2*X^3 + X^2 + X)
+  · refine ⟨X^22 + X^21 + X^19 + X^18 + X^16 + X^14 + X^13 + X^12 + X^11 + X^6 + X^4 + X^2 + 1, 1, ?_⟩
+    norm_num [qmod]
+    linear_combination two_zero * (X^32 + X^31 + X^30 + X^29 + X^28 + X^27 + X^26 + X^25 + 2*X^24 + 2*X^23 + 3*X^22 + 3*X^21 + 2*X^20 + 2*X^19 + X^18 + X^17 + 2*X^16 + 2*X^15 + 3*X^14 + 2*X^13 + 2*X^12 + X^11 + X^10 + X^9 + X^8 + X^7 + X^6 + X^5 + X^4 + X^3 + X^2)
+
+private theorem qmod_irreducible : Irreducible qmod := by
+  have hm : qmod.Monic := by unfold qmod; monicity!
+  have hn : qmod.natDegree = 10 := by unfold qmod; compute_degree!
+  have h1 : qmod ≠ 1 := by intro h; rw [h, natDegree_one] at hn; omega
+  rw [hm.irreducible_iff_lt_natDegree_lt h1]
+  intro f hf hd hdiv
+  rw [hn, Finset.mem_Ioc] at hd
+  obtain ⟨g, hg⟩ := hdiv
+  have hgm := hf.of_mul_monic_left (hg ▸ hm)
+  have hdeg : 10 = f.natDegree + g.natDegree := by
+    rw [← hn, hg, natDegree_mul hf.ne_zero hgm.ne_zero]
+  have exclude (P : (ZMod 2)[X]) (hP : P ≠ 0) (hp : 0 < P.natDegree)
+      (hq : P.natDegree ≤ 5) (hdiv : P ∣ qmod) : False := by
+    have hpu : ¬ IsUnit P := fun h => (Nat.ne_of_gt hp) (natDegree_eq_zero_of_isUnit h)
+    obtain ⟨D, hD, hDP⟩ := WfDvdMonoid.exists_irreducible_factor hpu hP
+    have hdl := hD.natDegree_pos
+    have hdu := (natDegree_le_of_dvd hDP hP).trans hq
+    have hname : Nat.card (ZMod 2) = 2 := by simp [Nat.card_eq_fintype_card]
+    have hx := hD.natDegree_dvd_iff_dvd_X_pow_card_pow_sub_X.mp (dvd_refl D.natDegree)
+    rw [hname] at hx
+    exact hD.not_isUnit ((certificates D.natDegree hdl hdu).isUnit_of_dvd'
+      (hDP.trans hdiv) hx)
+  by_cases hsmall : f.natDegree ≤ 5
+  · exact exclude f hf.ne_zero hd.1 hsmall ⟨g, hg⟩
+  · exact exclude g hgm.ne_zero (by omega) (by omega) ⟨f, hg.trans (mul_comm _ _)⟩
+
+private theorem q_int_primitive : (Q : ℤ[X]).IsPrimitive := by
+  rw [isPrimitive_iff_isUnit_of_C_dvd]
+  intro r hr
+  have ha := (C_dvd_iff_dvd_coeff r (Q : ℤ[X])).mp hr 10
+  have hb := (C_dvd_iff_dvd_coeff r (Q : ℤ[X])).mp hr 0
+  have ha' : (Q : ℤ[X]).coeff 10 = 105 := by
+    norm_num [Q, coeff_add, coeff_sub, coeff_natCast_mul, coeff_X_pow, coeff_X]
+  have hb' : (Q : ℤ[X]).coeff 0 = -691 := by
+    norm_num [Q, coeff_add, coeff_sub, coeff_natCast_mul, coeff_X_pow, coeff_X]
+  rw [ha'] at ha
+  rw [hb'] at hb
+  have hone : r ∣ (1 : ℤ) := by
+    have h := dvd_add (dvd_mul_of_dvd_left ha (-204)) (dvd_mul_of_dvd_left hb (-31))
+    norm_num at h
+    exact h
+  exact isUnit_of_dvd_unit hone isUnit_one
+
+private theorem q_int_irreducible : Irreducible (Q : ℤ[X]) := by
+  let φ : ℤ →+* ZMod 2 := Int.castRingHom _
+  have hm : (Q : ℤ[X]).map φ = qmod := by
+    simp [Q, qmod, φ]
+    linear_combination two_zero *
+      (52*X^10 + 262*X^9 + 262*X^8 - 525*X^7 - 595*X^6 + 1155*X^5 +
+        710*X^4 - 1643*X^3 - 144*X^2 + 1036*X - 346)
+  have hirr : Irreducible ((Q : ℤ[X]).map φ) := hm ▸ qmod_irreducible
+  have hlc : (Q : ℤ[X]).leadingCoeff = 105 := by
+    have hn : (Q : ℤ[X]).natDegree = 10 := by unfold Q; compute_degree!
+    rw [← coeff_natDegree, hn]
+    norm_num [Q, coeff_add, coeff_sub, coeff_natCast_mul, coeff_X_pow, coeff_X]
+  have hlead : φ ((Q : ℤ[X]).leadingCoeff) ≠ 0 := by rw [hlc]; decide
+  refine ⟨hirr.not_isUnit ∘ IsUnit.map (mapRingHom φ), fun a b hab => ?_⟩
+  have hmul : (Q : ℤ[X]).map φ = a.map φ * b.map φ := by rw [hab, Polynomial.map_mul]
+  have hcoeff : φ a.leadingCoeff * φ b.leadingCoeff ≠ 0 := by
+    rwa [← map_mul, ← leadingCoeff_mul, ← hab]
+  have unit_of_map (p : ℤ[X]) (hd : p ∣ (Q : ℤ[X]))
+      (hl : φ p.leadingCoeff ≠ 0) (hu : IsUnit (p.map φ)) : IsUnit p := by
+    have hdeg := natDegree_eq_zero_of_isUnit hu
+    rw [natDegree_map_eq_iff.mpr (Or.inl hl)] at hdeg
+    rw [eq_C_of_natDegree_eq_zero hdeg] at hd ⊢
+    exact isUnit_C.mpr (isPrimitive_iff_isUnit_of_C_dvd.mp q_int_primitive _ hd)
+  obtain ha | hb := hirr.isUnit_or_isUnit hmul
+  · exact Or.inl (unit_of_map a ⟨b, hab⟩ (left_ne_zero_of_mul hcoeff) ha)
+  · exact Or.inr (unit_of_map b ⟨a, hab.trans (mul_comm a b)⟩ (right_ne_zero_of_mul hcoeff) hb)
+
+theorem q_irreducible : Irreducible (Q : ℚ[X]) := by
+  have h := (IsPrimitive.Int.irreducible_iff_irreducible_map_cast q_int_primitive).mp
+    q_int_irreducible
+  simpa [Q] using h
+
+end FaulhaberTwelve
+
+open Complex Polynomial OMA.S_mse_5049175
+open FaulhaberExplicitRadius FaulhaberExplicitCriterion
+
+namespace FaulhaberEleven
+
+private theorem degree_Q : (Q : ℤ[X]).natDegree = 8 := by
+  unfold Q
+  compute_degree!
+
+private theorem lead_Q : (Q : ℤ[X]).leadingCoeff.natAbs = 2 := by
+  rw [← coeff_natDegree, degree_Q]
+  norm_num [Q, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+
+private theorem ne_Q : (Q : ℤ[X]) ≠ 0 := by
+  intro h
+  have d := degree_Q
+  rw [h, natDegree_zero] at d
+  omega
+
+private theorem Qeval (z : ℂ) :
+    ((Q : ℤ[X]).map (algebraMap ℤ ℂ)).eval z =
+      2*(z^2+z)^4 - 8*(z^2+z)^3 + 17*(z^2+z)^2 - 20*(z^2+z) + 10 := by
+  simp [Q]
+  ring
+
+private theorem half_nonzero (a : ℤ) : ((Q : ℤ[X]).map (algebraMap ℤ ℂ)).eval ((a : ℂ)/2) ≠ 0 := by
+  rw [Qeval]
+  let t : ℝ := ((a : ℝ)/2)^2 + (a : ℝ)/2
+  have hpos : 0 < 2*t^4 - 8*t^3 + 17*t^2 - 20*t + 10 := by
+    have he : 2*(t-1)^4 + 4*(t-1)^2 + (t-2)^2 = 2*t^4 - 8*t^3 + 17*t^2 - 20*t + 10 := by ring
+    rw [← he]
+    nlinarith [sq_nonneg ((t-1)^2), sq_nonneg (5*t-6)]
+  have he : 2*(((a:ℂ)/2)^2 + (a:ℂ)/2)^4 - 8*(((a:ℂ)/2)^2 + (a:ℂ)/2)^3 +
+       17*(((a:ℂ)/2)^2 + (a:ℂ)/2)^2 - 20*(((a:ℂ)/2)^2 + (a:ℂ)/2) + 10 =
+       ((2*t^4 - 8*t^3 + 17*t^2 - 20*t + 10 : ℝ) : ℂ) := by
+    simp [t]
+  rw [he]
+  exact_mod_cast hpos.ne'
+
+private theorem norm_root_Q (z : ℂ) (hz : ((Q : ℤ[X]).map (algebraMap ℤ ℂ)).eval z = 0) :
+    ‖z‖ ≤ (3 : ℝ) := by
+  let t := z^2 + z
+  have ht : 2*t^4 = 8*t^3 - 17*t^2 + 20*t - 10 := by
+    rw [Qeval] at hz
+    dsimp [t]
+    linear_combination hz
+  have hnorm : 2 * ‖t‖^4 ≤ 8 * ‖t‖^3 + 17 * ‖t‖^2 + 20 * ‖t‖ + 10 := by
+    calc
+      2 * ‖t‖^4 = ‖2*t^4‖ := by simp
+      _ = ‖8*t^3 - 17*t^2 + 20*t - 10‖ := by rw [ht]
+      _ ≤ ‖8*t^3 - 17*t^2 + 20*t‖ + ‖(10:ℂ)‖ := norm_sub_le _ _
+      _ ≤ (‖8*t^3 - 17*t^2‖ + ‖20*t‖) + ‖(10:ℂ)‖ :=
+        add_le_add_left (norm_add_le _ _) _
+      _ ≤ (‖8*t^3‖ + ‖17*t^2‖ + ‖20*t‖) + ‖(10:ℂ)‖ :=
+        add_le_add_left (add_le_add_left (norm_sub_le _ _) _) _
+      _ = _ := by simp
+  have hlt : ‖t‖ < 6 := by
+    by_contra! hl
+    let u := ‖t‖ - 6
+    have hu : 0 ≤ u := sub_nonneg.mpr hl
+    have h : 0 < 2*u^4 + 40*u^3 + 271*u^2 + 640*u + 122 := by positivity
+    have e : 2 * ‖t‖^4 - (8 * ‖t‖^3 + 17 * ‖t‖^2 + 20 * ‖t‖ + 10) =
+        2*u^4 + 40*u^3 + 271*u^2 + 640*u + 122 := by dsimp [u]; ring
+    linarith
+  have hsq : ‖z‖^2 ≤ ‖t‖ + ‖z‖ := by
+    rw [← norm_pow, show z^2 = t-z by dsimp [t]; ring]
+    exact norm_sub_le _ _
+  by_contra! h
+  nlinarith [mul_pos (sub_pos.mpr h) (show 0 < ‖z‖ + 2 by positivity)]
+
+theorem no_root_tail (err : BernoulliRootError) {m : ℕ} (hm : 195 ≤ m)
+    {z : ℂ} (hz : ((f 11).map (algebraMap ℚ ℂ)).IsRoot z)
+    (h0 : z ≠ 0) (h1 : z ≠ -1) : ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  have hz1 : z + 1 ≠ 0 := by simpa [add_eq_zero_iff_eq_neg] using h1
+  have hf : (aeval z) (f 11) = 0 := by
+    rw [Polynomial.aeval_def, ← Polynomial.eval_map]
+    exact hz
+  rw [factor_eleven] at hf
+  have hQ : (aeval z) (Q : ℚ[X]) = 0 := by
+    simpa [h0, hz1] using hf
+  have hQ' : ((Q : ℤ[X]).map (algebraMap ℤ ℂ)).eval z = 0 := by
+    simp only [Q, Polynomial.eval_map, Polynomial.eval₂_add, Polynomial.eval₂_mul,
+      Polynomial.eval₂_sub, Polynomial.eval₂_pow, Polynomial.eval₂_ofNat, Polynomial.eval₂_X,
+      map_add, map_sub, map_mul, map_pow, map_ofNat, Polynomial.aeval_X] at hQ ⊢
+    exact hQ
+  let U : ℕ := 2^9 * 2 * 7^8
+  apply FaulhaberExplicitCriterion.power_sum_ne_with_bounds err ne_Q half_nonzero
+    (R := 3) (U := U) (by decide) (by decide) (fun x hx => norm_root_Q x hx) _ hQ'
+  · have hcut : cutoff 4 U = 196 := by decide +kernel
+    change cutoff 4 U ≤ m + 1
+    rw [hcut]
+    omega
+  · rw [degree_Q, lead_Q]; decide +kernel
+
+end FaulhaberEleven
+
+open Complex Polynomial OMA.S_mse_5049175
+open FaulhaberExplicitRadius FaulhaberExplicitCriterion
+namespace FaulhaberTwelve
+
+private theorem degree_Q : (Q : ℤ[X]).natDegree = 10 := by unfold Q; compute_degree!
+
+private theorem lead_Q : (Q : ℤ[X]).leadingCoeff.natAbs = 105 := by
+  rw [← coeff_natDegree, degree_Q]
+  norm_num [Q, coeff_add, coeff_sub, coeff_X_pow, coeff_natCast_mul, coeff_X]
+
+private theorem ne_Q : (Q : ℤ[X]) ≠ 0 := by
+  intro h
+  have d := degree_Q
+  rw [h,natDegree_zero] at d
+  omega
+
+private def residualValue {R : Type*} [Ring R] (t : R) : R :=
+  105*t^5 - 525*t^4 + 1435*t^3 - 2360*t^2 + 2073*t - 691
+
+private theorem Qeval (z : ℂ) : ((Q : ℤ[X]).map (algebraMap ℤ ℂ)).eval z = residualValue (z^2+z) := by
+  simp [Q,residualValue]; ring
+
+private theorem half_nonzero (a : ℤ) : ((Q : ℤ[X]).map (algebraMap ℤ ℂ)).eval ((a : ℂ)/2) ≠ 0 := by
+  rw [Qeval]
+  by_cases mid : -3 ≤ a ∧ a ≤ 1
+  · obtain ⟨lo,hi⟩ := mid
+    interval_cases a <;> norm_num [residualValue]
+  let x : ℝ := a
+  let t := (x/2)^2 + x/2
+  have ht : 2 ≤ t := by
+    have ends : a ≤ -4 ∨ 2 ≤ a := by omega
+    rcases ends with l|r
+    · have hl : x ≤ -4 := by dsimp [x]; exact_mod_cast l
+      dsimp [t]; nlinarith [mul_nonneg_of_nonpos_of_nonpos (show x-2≤0 by linarith) (show x+4≤0 by linarith)]
+    · have hr : 2 ≤ x := by dsimp [x]; exact_mod_cast r
+      dsimp [t]; nlinarith [mul_nonneg (show 0≤x-2 by linarith) (show 0≤x+4 by linarith)]
+  have hpos : 0 < residualValue t := by
+    have hu : 0 ≤ t - 2 := by linarith
+    have he : residualValue t = 105*(t-2)^5+525*(t-2)^4+1435*(t-2)^3+
+        2050*(t-2)^2+1453*(t-2)+455 := by unfold residualValue; ring
+    rw [he]; positivity
+  have he : residualValue (((a:ℂ)/2)^2+(a:ℂ)/2) = ((residualValue t : ℝ):ℂ) := by
+    simp [t,x,residualValue]
+  rw [he]
+  exact_mod_cast hpos.ne'
+
+private theorem norm_root_Q (z : ℂ) (hz : ((Q : ℤ[X]).map (algebraMap ℤ ℂ)).eval z = 0) : ‖z‖ ≤ (4:ℝ) := by
+  let t := z^2+z
+  have ht : 105*t^5 = 525*t^4-1435*t^3+2360*t^2-2073*t+691 := by
+    rw [Qeval] at hz
+    dsimp [t,residualValue] at *
+    linear_combination hz
+  have lower : 105*‖t‖^5 ≤ 525*‖t‖^4+1435*‖t‖^3+2360*‖t‖^2+2073*‖t‖+691 := by
+    calc
+      105*‖t‖^5 = ‖105*t^5‖ := by simp
+      _ = ‖525*t^4-1435*t^3+2360*t^2-2073*t+691‖ := by rw [ht]
+      _ ≤ ‖525*t^4-1435*t^3+2360*t^2-2073*t‖+‖(691:ℂ)‖ := norm_add_le _ _
+      _ ≤ ‖525*t^4-1435*t^3+2360*t^2‖+‖2073*t‖+‖(691:ℂ)‖ := by gcongr; exact norm_sub_le _ _
+      _ ≤ ‖525*t^4-1435*t^3‖+‖2360*t^2‖+‖2073*t‖+‖(691:ℂ)‖ := by gcongr; exact norm_add_le _ _
+      _ ≤ ‖525*t^4‖+‖1435*t^3‖+‖2360*t^2‖+‖2073*t‖+‖(691:ℂ)‖ := by gcongr; exact norm_sub_le _ _
+      _ = _ := by simp
+  have hsmall : ‖t‖ < 8 := by
+    by_contra! h
+    let u := ‖t‖-8
+    have hu : 0 ≤ u := sub_nonneg.mpr h
+    have pos : 0 < 105*u^5+3675*u^4+48965*u^3+299200*u^2+759847*u+387205 := by positivity
+    have eq : 105*‖t‖^5 - (525*‖t‖^4+1435*‖t‖^3+2360*‖t‖^2+2073*‖t‖+691) =
+        105*u^5+3675*u^4+48965*u^3+299200*u^2+759847*u+387205 := by dsimp [u]; ring
+    linarith
+  have hsq : ‖z‖^2 ≤ ‖t‖ + ‖z‖ := by
+    rw [← norm_pow, show z^2 = t-z by dsimp [t]; ring]
+    exact norm_sub_le _ _
+  by_contra! h
+  nlinarith [mul_pos (sub_pos.mpr h) (show 0 < ‖z‖+3 by positivity)]
+
+theorem no_root_tail (err : BernoulliRootError) {m : ℕ} (hm : 261 ≤ m)
+    {z : ℂ} (hz : ((f 12).map (algebraMap ℚ ℂ)).IsRoot z)
+    (h0 : z ≠ 0) (h1 : z ≠ -1) (hh : z ≠ -(1:ℂ)/2) :
+    ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  have hz1 : z + 1 ≠ 0 := fun e => h1 (by linear_combination e)
+  have hz2 : 2*z + 1 ≠ 0 := fun e => hh (by linear_combination e / 2)
+  have hf : (aeval z) (f 12) = 0 := by rw [Polynomial.aeval_def, ← Polynomial.eval_map]; exact hz
+  rw [factor_twelve] at hf
+  have hQ : (aeval z) (Q : ℚ[X]) = 0 := by simpa [map_ofNat,h0,hz1,hz2] using hf
+  have hQ' : ((Q : ℤ[X]).map (algebraMap ℤ ℂ)).eval z = 0 := by
+    simpa [Q, map_ofNat] using hQ
+  let U : ℕ := 2^11 * 105 * 9^10
+  apply FaulhaberExplicitCriterion.power_sum_ne_with_bounds err ne_Q half_nonzero
+    (R:=4) (U:=U) (by decide) (by decide) (fun x hx => norm_root_Q x hx) _ hQ'
+  · have bound : cutoff 5 U = 262 := by decide +kernel
+    change cutoff 5 U ≤ m+1
+    rw [bound]; omega
+  · rw [degree_Q,lead_Q]; decide +kernel
+
+end FaulhaberTwelve
+
+open Polynomial OMA.S_mse_5049175 FaulhaberPadicSieve
+
+namespace FaulhaberEleven
+
+private theorem eval_nat_sum (m a : ℕ) :
+    (f m).eval (a : ℚ) = ((∑ i ∈ Finset.range (a+1), i^m : ℕ) : ℚ) := by
+  have h := sum_range_pow_eq_bernoulli_sub (a + 1) m
+  push_cast at h
+  simp only [f, smul_eq_C_mul, eval_mul, eval_C, eval_sub, eval_comp, eval_add, eval_X,
+    eval_one, bernoulli_eval_zero]
+  rw [← h]
+  push_cast
+  field_simp
+
+private theorem reject {p a m : ℕ} [Fact p.Prime] (hm : 0 < m)
+    (ha : (p : ℤ)^2 ∣ (Q : ℤ[X]).eval (a : ℤ))
+    (hd : ((((Q : ℤ[X]).derivative.eval (a : ℤ)) : ℤ) : ZMod p) ≠ 0)
+    (hrange : a + 1 < p*p)
+    (hv : smallValue p (a+1) ((m-1)%(p-1)+1) ≠ 0) : ¬ (Q : ℚ[X]) ∣ f m := by
+  have hmap : (Q : ℤ[X]).map (algebraMap ℤ ℚ) = (Q : ℚ[X]) := by simp [Q]
+  rw [← hmap]
+  exact FaulhaberPadicSieve.not_dvd Q (f m) ha hd _ (by_value hm hrange hv) (eval_nat_sum m)
+
+private theorem finite_not_dvd {m : ℕ} (hm : 11 < m) (hu : m < 195) :
+    ¬ (Q : ℚ[X]) ∣ f m := by
+  by_cases h : m%18 = 11
+  · have hf : m%28 ≠ 11 ∧ m%28 ≠ 12 ∧ m%28 ≠ 22 := by omega
+    let : Fact (Nat.Prime 29) := ⟨by decide⟩
+    rcases eleven29 hf.1 hf.2.1 hf.2.2 with hv | hv
+    · apply reject (p := 29) (a := 252) (by omega) _ _ (by decide) hv
+      · norm_num [Q]
+      · norm_num [Q, derivative_mul, derivative_add, derivative_sub, derivative_pow]
+        decide +kernel
+    · apply reject (p := 29) (a := 588) (by omega) _ _ (by decide) hv
+      · norm_num [Q]
+      · norm_num [Q, derivative_mul, derivative_add, derivative_sub, derivative_pow]
+        decide +kernel
+  · let : Fact (Nat.Prime 19) := ⟨by decide⟩
+    rcases eleven19 h with hv | hv
+    · apply reject (p := 19) (a := 83) (by omega) _ _ (by decide) hv
+      · norm_num [Q]
+      · norm_num [Q, derivative_mul, derivative_add, derivative_sub, derivative_pow]
+        decide +kernel
+    · apply reject (p := 19) (a := 277) (by omega) _ _ (by decide) hv
+      · norm_num [Q]
+      · norm_num [Q, derivative_mul, derivative_add, derivative_sub, derivative_pow]
+        decide +kernel
+
+/-- The eleventh Faulhaber polynomial has no nonstandard common root with any later row.
+Small-prime certificates handle the finite interval before the analytic tail. -/
+theorem no_later_common (err : FaulhaberExplicitCriterion.BernoulliRootError)
+    {m : ℕ} (hm : 11 < m) {z : ℂ} (hz : ((f 11).map (algebraMap ℚ ℂ)).IsRoot z)
+    (h0 : z ≠ 0) (h1 : z ≠ -1) : ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  by_cases ht : 195 ≤ m
+  · exact no_root_tail err ht hz h0 h1
+  · intro hf
+    apply finite_not_dvd hm (Nat.lt_of_not_ge ht)
+    have hz1 : z + 1 ≠ 0 := by simpa [add_eq_zero_iff_eq_neg] using h1
+    have h11 : (aeval z) (f 11) = 0 := by
+      rw [Polynomial.aeval_def, ← Polynomial.eval_map]
+      exact hz
+    rw [factor_eleven] at h11
+    have hQ : (aeval z) (Q : ℚ[X]) = 0 := by simpa [h0, hz1] using h11
+    exact (q_irreducible.dvd_iff_aeval_eq_zero hQ).mp
+      (by simpa only [Polynomial.aeval_def, ← Polynomial.eval_map] using hf)
+
+end FaulhaberEleven
+
+open Polynomial Finset OMA.S_mse_5049175
+namespace FaulhaberPadicSieve
+
+theorem rat_values (m b : ℕ) : (f m).eval (b : ℚ) = (↑(∑ i ∈ range (b+1), i^m) : ℚ) := by
+  have h := sum_range_pow_eq_bernoulli_sub (b+1) m
+  push_cast at h
+  simp only [f, smul_eq_C_mul, eval_mul, eval_C, eval_sub, eval_comp, eval_add, eval_X,
+    eval_one, bernoulli_eval_zero]
+  rw [← h]
+  push_cast
+  field_simp
+
+theorem exclude {p a m : ℕ} [Fact p.Prime] (hm : 0 < m) (Q : ℤ[X])
+    (ha : (p:ℤ)^2 ∣ Q.eval (a:ℤ)) (hd : ((Q.derivative.eval (a:ℤ):ℤ) : ZMod p) ≠ 0)
+    (hlt : a+1 < p*p) (hv : smallValue p (a+1) ((m-1)%(p-1)+1) ≠ 0) :
+    ¬Q.map (algebraMap ℤ ℚ) ∣ f m :=
+  not_dvd Q (f m) ha hd _ (by_value hm hlt hv) (rat_values m)
+
+theorem twelve_nondiv {m : ℕ} (hm : 0 < m) (h4 : ¬4 ∣ m) : ¬(FaulhaberTwelve.Q : ℚ[X]) ∣ f m := by
+  let : Fact (Nat.Prime 5) := ⟨by decide⟩
+  have hc := not_dvd (p:=5) (a:=6) (FaulhaberTwelve.Q : ℤ[X]) (f m) (by norm_num [FaulhaberTwelve.Q])
+    (by norm_num [FaulhaberTwelve.Q, derivative_mul, derivative_pow]; decide +kernel)
+    _ (five_twelve hm h4) (rat_values m)
+  simpa [FaulhaberTwelve.Q, Polynomial.map_ofNat] using hc
+
+theorem coprime_eval {Q F : ℚ[X]} (hirr : Irreducible Q) (hd : ¬Q ∣ F) {z : ℂ}
+    (hz : (Q.map (algebraMap ℚ ℂ)).eval z = 0) : (F.map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  obtain ⟨A,B,h⟩ := hirr.coprime_iff_not_dvd.mpr hd
+  intro hf
+  have ev := congrArg (fun U : ℚ[X] => (U.map (algebraMap ℚ ℂ)).eval z) h
+  simp [hz,hf] at ev
+
+theorem twelve_excludes {m : ℕ} (hm : 0 < m) (h4 : ¬4 ∣ m) {z : ℂ}
+    (hz : ((f 12).map (algebraMap ℚ ℂ)).IsRoot z) (h0 : z ≠ 0) (h1 : z ≠ -1)
+    (hh : z ≠ -1/2) : ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  apply coprime_eval FaulhaberTwelve.q_irreducible (twelve_nondiv hm h4)
+  have hza : z+1 ≠ 0 := fun e => h1 (by linear_combination e)
+  have hzb : (2:ℂ)*z+1 ≠ 0 := fun e => hh (by linear_combination e/2)
+  simpa [FaulhaberTwelve.factor_twelve, Polynomial.IsRoot.def, h0, hza, hzb] using hz
+
+
+namespace TwelveSmall
+open FaulhaberTwelve
+
+private theorem qlift {p a m : ℕ} [Fact p.Prime] (hm : 0 < m)
+    (ha : (p:ℤ)^2 ∣ (Q : ℤ[X]).eval (a:ℤ)) (hd : (((Q:ℤ[X]).derivative.eval (a:ℤ):ℤ) : ZMod p) ≠ 0)
+    (hlt : a+1 < p*p) (hv : smallValue p (a+1) ((m-1)%(p-1)+1) ≠ 0) : ¬(Q:ℚ[X]) ∣ f m := by
+  simpa [Q, Polynomial.map_ofNat] using exclude hm (Q : ℤ[X]) ha hd hlt hv
+
+private theorem rule7 {m : ℕ} (hm : 0 < m) (hx : m%6 ≠ 0) : ¬(Q:ℚ[X]) ∣ f m := by
+  let : Fact (Nat.Prime 7) := ⟨by decide⟩
+  have tab : smallValue 7 9 ((m-1)%6+1) ≠ 0 ∨ smallValue 7 17 ((m-1)%6+1) ≠ 0 ∨ smallValue 7 33 ((m-1)%6+1) ≠ 0 ∨ smallValue 7 41 ((m-1)%6+1) ≠ 0 := by
+    have hn0 : (m-1)%6 ≠ 5 := by omega
+    have hl : (m-1)%6 < 6 := Nat.mod_lt _ (by decide)
+    generalize (m-1)%6 = r at *
+    interval_cases r <;> first | contradiction | decide +kernel
+  rcases tab with h0 | h1 | h2 | h3
+  · exact qlift (p:=7) (a:=8) hm (by norm_num [Q]) (by norm_num [Q, derivative_mul, derivative_pow]; decide +kernel) (by decide) h0
+  · exact qlift (p:=7) (a:=16) hm (by norm_num [Q]) (by norm_num [Q, derivative_mul, derivative_pow]; decide +kernel) (by decide) h1
+  · exact qlift (p:=7) (a:=32) hm (by norm_num [Q]) (by norm_num [Q, derivative_mul, derivative_pow]; decide +kernel) (by decide) h2
+  · exact qlift (p:=7) (a:=40) hm (by norm_num [Q]) (by norm_num [Q, derivative_mul, derivative_pow]; decide +kernel) (by decide) h3
+
+private theorem rule17 {m : ℕ} (hm : 0 < m) (hx : m%16 ≠ 4 ∧ m%16 ≠ 12) : ¬(Q:ℚ[X]) ∣ f m := by
+  let : Fact (Nat.Prime 17) := ⟨by decide⟩
+  have tab : smallValue 17 32 ((m-1)%16+1) ≠ 0 ∨ smallValue 17 258 ((m-1)%16+1) ≠ 0 := by
+    have hn0 : (m-1)%16 ≠ 3 := by omega
+    have hn1 : (m-1)%16 ≠ 11 := by omega
+    have hl : (m-1)%16 < 16 := Nat.mod_lt _ (by decide)
+    generalize (m-1)%16 = r at *
+    interval_cases r <;> first | contradiction | decide +kernel
+  rcases tab with h0 | h1
+  · exact qlift (p:=17) (a:=31) hm (by norm_num [Q]) (by norm_num [Q, derivative_mul, derivative_pow]; decide +kernel) (by decide) h0
+  · exact qlift (p:=17) (a:=257) hm (by norm_num [Q]) (by norm_num [Q, derivative_mul, derivative_pow]; decide +kernel) (by decide) h1
+
+private theorem rule29 {m : ℕ} (hm : 0 < m) (hx : m%28 ≠ 11 ∧ m%28 ≠ 12 ∧ m%28 ≠ 22) : ¬(Q:ℚ[X]) ∣ f m := by
+  let : Fact (Nat.Prime 29) := ⟨by decide⟩
+  have tab : smallValue 29 398 ((m-1)%28+1) ≠ 0 ∨ smallValue 29 444 ((m-1)%28+1) ≠ 0 := by
+    have hn0 : (m-1)%28 ≠ 10 := by omega
+    have hn1 : (m-1)%28 ≠ 11 := by omega
+    have hn2 : (m-1)%28 ≠ 21 := by omega
+    have hl : (m-1)%28 < 28 := Nat.mod_lt _ (by decide)
+    generalize (m-1)%28 = r at *
+    interval_cases r <;> first | contradiction | decide +kernel
+  rcases tab with h0 | h1
+  · exact qlift (p:=29) (a:=397) hm (by norm_num [Q]) (by norm_num [Q, derivative_mul, derivative_pow]; decide +kernel) (by decide) h0
+  · exact qlift (p:=29) (a:=443) hm (by norm_num [Q]) (by norm_num [Q, derivative_mul, derivative_pow]; decide +kernel) (by decide) h1
+
+private theorem rule37 {m : ℕ} (hm : 0 < m) (hx : m%36 ≠ 12 ∧ m%36 ≠ 24) : ¬(Q:ℚ[X]) ∣ f m := by
+  let : Fact (Nat.Prime 37) := ⟨by decide⟩
+  have tab : smallValue 37 374 ((m-1)%36+1) ≠ 0 ∨ smallValue 37 996 ((m-1)%36+1) ≠ 0 := by
+    have hn0 : (m-1)%36 ≠ 11 := by omega
+    have hn1 : (m-1)%36 ≠ 23 := by omega
+    have hl : (m-1)%36 < 36 := Nat.mod_lt _ (by decide)
+    generalize (m-1)%36 = r at *
+    interval_cases r <;> first | contradiction | decide +kernel
+  rcases tab with h0 | h1
+  · exact qlift (p:=37) (a:=373) hm (by norm_num [Q]) (by norm_num [Q, derivative_mul, derivative_pow]; decide +kernel) (by decide) h0
+  · exact qlift (p:=37) (a:=995) hm (by norm_num [Q]) (by norm_num [Q, derivative_mul, derivative_pow]; decide +kernel) (by decide) h1
+
+theorem finite {m : ℕ} (hlo : 13 ≤ m) (hhi : m ≤ 260) : ¬(Q:ℚ[X]) ∣ f m := by
+  have hor : ¬4 ∣ m ∨ (m%6 ≠ 0) ∨ (m%16 ≠ 4 ∧ m%16 ≠ 12) ∨ (m%28 ≠ 11 ∧ m%28 ≠ 12 ∧ m%28 ≠ 22) ∨ (m%36 ≠ 12 ∧ m%36 ≠ 24) := by
+    interval_cases m <;> decide +kernel
+  rcases hor with h | h | h | h | h
+  · exact twelve_nondiv (by omega) h
+  · exact rule7 (by omega) h
+  · exact rule17 (by omega) h
+  · exact rule29 (by omega) h
+  · exact rule37 (by omega) h
+end TwelveSmall
+
+end FaulhaberPadicSieve
+
+
+namespace FaulhaberTwelve
+open Polynomial OMA.S_mse_5049175 FaulhaberPadicSieve
+theorem no_later_common (err : FaulhaberExplicitCriterion.BernoulliRootError) {m : ℕ} (hm : 12 < m)
+    {z : ℂ} (hz : ((f 12).map (algebraMap ℚ ℂ)).IsRoot z)
+    (h0 : z ≠ 0) (h1 : z ≠ -1) (hh : z ≠ -(1:ℂ)/2) : ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  by_cases h : 261 ≤ m
+  · exact no_root_tail err h hz h0 h1 hh
+  · apply coprime_eval q_irreducible (TwelveSmall.finite (by omega) (by omega))
+    have hza : z+1 ≠ 0 := fun e => h1 (by linear_combination e)
+    have hzb : (2:ℂ)*z+1 ≠ 0 := fun e => hh (by linear_combination e/2)
+    simpa [factor_twelve, Polynomial.IsRoot.def, h0, hza, hzb] using hz
+end FaulhaberTwelve
+
+
+open Polynomial OMA.S_mse_5049175
+namespace FaulhaberExact
+
+/-- The complete executable test has no exception on either newly certified row. -/
+theorem no_exception_eleven_twelve (n : ℕ) (hn : n = 11 ∨ n = 12) : firstException n = none := by
+  apply (firstException_none_iff n (by omega)).mpr
+  intro m hm
+  have hmpos := hm.1
+  have hne := hm.2.1
+  by_cases hsmall : m ≤ 12
+  · apply (pairPasses_iff n m (by omega) (by omega)).mp
+    rcases hn with rfl | rfl <;> interval_cases m <;> first | omega | decide +kernel
+  · have hroot : ∀ z : ℂ, ((f n).map (algebraMap ℚ ℂ)).eval z = 0 →
+        ((f m).map (algebraMap ℚ ℂ)).eval z = 0 → z = 0 ∨ z = -1 ∨ z = -1/2 := by
+      intro z hz hz'
+      by_contra! hbad
+      rcases hn with rfl | rfl
+      · exact FaulhaberEleven.no_later_common FaulhaberAsymptotics.bernoulli_root_error (by omega) hz hbad.1 hbad.2.1 hz'
+      · exact FaulhaberTwelve.no_later_common FaulhaberAsymptotics.bernoulli_root_error (by omega) hz hbad.1 hbad.2.1 hbad.2.2 hz'
+    have h := FaulhaberComplexRootBridge.gcd_bound_of_complex_roots n m (by omega) hmpos hroot
+    unfold expectedIndex
+    split_ifs at * <;> assumption
+
+end FaulhaberExact
+
+
 theorem OMA.solution : OMA.R_mse_5049175_R1_H2_R1_H2_R1.H2 := by
   classical
   intro n hn
@@ -4471,14 +6088,14 @@ theorem OMA.solution : OMA.R_mse_5049175_R1_H2_R1_H2_R1.H2 := by
     · intro hex
       exact Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by have := limit m hex; omega), hex⟩
   have small (m : ℕ) (hnBig : 5 < n) (hmBig : 5 < m) (hne : n ≠ m)
-      (hle : min n m ≤ 10) (h9 : ¬ (n = 9 ∧ m = 10)) (h10 : ¬ (n = 10 ∧ m = 9)) : m ∉ S := by
+      (hle : min n m ≤ 12) (h9 : ¬ (n = 9 ∧ m = 10)) (h10 : ¬ (n = 10 ∧ m = 9)) : m ∉ S := by
     intro hmS
     obtain ⟨z, hz, hnz, hmz⟩ := (members m).mp hmS
     have h0 : z ≠ 0 := fun e => hz (by simp [e])
     have h1 : z ≠ -1 := fun e => hz (by simp [e])
     have hhalf : z ≠ -(1:ℂ)/2 := fun e => hz (by simp [e])
-    have he : n = 6 ∨ n = 7 ∨ m = 6 ∨ m = 7 ∨ (n = 8 ∧ 8 < m) ∨ (m = 8 ∧ 8 < n) ∨ (n = 9 ∨ n = 10) ∧ 10 < m ∨ (m = 9 ∨ m = 10) ∧ 10 < n := by omega
-    rcases he with rfl | rfl | rfl | rfl | ⟨rfl, hm8⟩ | ⟨rfl, hn8⟩ | ⟨h, hm⟩ | ⟨h, hn⟩
+    have he : n = 6 ∨ n = 7 ∨ m = 6 ∨ m = 7 ∨ (n = 8 ∧ 8 < m) ∨ (m = 8 ∧ 8 < n) ∨ (n = 9 ∨ n = 10) ∧ 10 < m ∨ (m = 9 ∨ m = 10) ∧ 10 < n ∨ (n = 11 ∧ 11 < m) ∨ (m = 11 ∧ 11 < n) ∨ (n = 12 ∧ 12 < m) ∨ (m = 12 ∧ 12 < n) := by omega
+    rcases he with rfl | rfl | rfl | rfl | ⟨rfl, hm8⟩ | ⟨rfl, hn8⟩ | ⟨h, hm⟩ | ⟨h, hn⟩ | ⟨rfl, hm⟩ | ⟨rfl, hn⟩ | ⟨rfl, hm⟩ | ⟨rfl, hn⟩
     · exact FaulhaberSix.sixth_root_separation m (by omega) hne.symm z hnz h0 h1 hhalf hmz
     · exact FaulhaberSeven.seven_nonstandard_excluded m hmBig hne.symm hnz h0 h1 hmz
     · exact FaulhaberSix.sixth_root_separation n (by omega) hne z hmz h0 h1 hhalf hnz
@@ -4489,6 +6106,10 @@ theorem OMA.solution : OMA.R_mse_5049175_R1_H2_R1_H2_R1.H2 := by
       exact hz (by simpa [neg_div] using loc)
     · exact FaulhaberNineTen.no_later_common FaulhaberAsymptotics.bernoulli_root_error h hm hnz h0 h1 hhalf hmz
     · exact FaulhaberNineTen.no_later_common FaulhaberAsymptotics.bernoulli_root_error h hn hmz h0 h1 hhalf hnz
+    · exact FaulhaberEleven.no_later_common FaulhaberAsymptotics.bernoulli_root_error hm hnz h0 h1 hmz
+    · exact FaulhaberEleven.no_later_common FaulhaberAsymptotics.bernoulli_root_error hn hmz h0 h1 hnz
+    · exact FaulhaberTwelve.no_later_common FaulhaberAsymptotics.bernoulli_root_error hm hnz h0 h1 hhalf hmz
+    · exact FaulhaberTwelve.no_later_common FaulhaberAsymptotics.bernoulli_root_error hn hmz h0 h1 hhalf hnz
   refine ⟨S, members, fun m hm => limit m ((members m).mp hm), small, ?_⟩
   intro m hm outside
   apply FaulhaberComplexRootBridge.gcd_bound_of_complex_roots n m hn hm
