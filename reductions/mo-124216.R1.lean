@@ -847,6 +847,104 @@ theorem radii_arithmetic {a u : ℂ} (ha : IsAlgebraic ℚ a) (hu : IsAlgebraic 
 
 end MandelArithmetic
 
+namespace MandelTip
+open Function Set Filter OMA.S_mo_124216
+open scoped Topology
+
+private noncomputable def orbit (a u : ℂ) (t : ℝ) (n : ℕ) :=
+  (fun z : ℂ => z^2+(a+(t:ℂ)*u))^[n] 0
+
+private theorem step (a u : ℂ) (t : ℝ) (n : ℕ) :
+    orbit a u t (n+1) = (orbit a u t n)^2+(a+(t:ℂ)*u) := iterate_succ_apply' _ _ _
+
+private theorem linear (a u : ℂ) (b : ℝ) :
+    HasDerivAt (fun t : ℝ => a+(t:ℂ)*u) u b := by
+  simpa using (((hasDerivAt_id b).ofReal_comp.mul_const u).const_add a)
+
+private theorem tip_deriv (a u : ℂ) (b : ℝ) (hit : a+(b:ℂ)*u=-2) (n : ℕ) :
+    orbit a u b (n+2) = 2 ∧ ∃ d : ℝ, d ≤ -1 ∧
+      HasDerivAt (fun t : ℝ => orbit a u t (n+2)) ((d:ℂ)*u) b := by
+  induction n with
+  | zero =>
+    have one (t : ℝ) : orbit a u t 1 = a+(t:ℂ)*u := by simp [orbit]
+    constructor
+    · rw [Nat.zero_add,show 2=1+1 by rfl,step,one,hit];norm_num
+    · refine ⟨-3,by norm_num,?_⟩
+      have h := ((linear a u b).pow 2).add (linear a u b)
+      simp only [hit] at h
+      convert h using 1 <;> try rfl
+      · funext t; change orbit a u t 2 = (a+(t:ℂ)*u)^2+(a+(t:ℂ)*u);rw [show 2=1+1 by rfl,step,one]
+      · push_cast;ring
+  | succ n ih =>
+    obtain ⟨hv,d,hd,h⟩ := ih
+    constructor
+    · rw [show n+1+2=n+2+1 by omega,step,hv,hit];norm_num
+    · refine ⟨4*d+1,by linarith,?_⟩
+      have h' := (h.pow 2).add (linear a u b)
+      simp only [hv] at h'
+      convert h' using 1 <;> try rfl
+      · funext t; rw [show n+1+2=n+2+1 by omega,step];rfl
+      · push_cast;ring
+
+private theorem negative_radius_deriv (a u : ℂ) (b : ℝ) (hit : a+(b:ℂ)*u=-2)
+    (pos : 0 < u.re) (n : ℕ) : ∃ v : ℝ, v<0 ∧
+    HasDerivAt (fun t : ℝ => Complex.normSq (orbit a u t (n+1))) v b := by
+  have normDer {f : ℝ → ℂ} {w : ℂ} (h : HasDerivAt f w b) :
+      HasDerivAt (fun t => Complex.normSq (f t))
+        (2*(f b).re*w.re+2*(f b).im*w.im) b := by
+    have r := Complex.reCLM.hasFDerivAt.comp_hasDerivAt b h
+    have i := Complex.imCLM.hasFDerivAt.comp_hasDerivAt b h
+    convert (r.pow 2).add (i.pow 2) using 1 <;> try rfl
+    · funext t; change Complex.normSq (f t) = (f t).re^2 + (f t).im^2; simp [Complex.normSq_apply,pow_two]
+    · simp [Function.comp_def]
+  cases n with
+  | zero =>
+    have h := normDer (linear a u b)
+    rw [hit] at h
+    refine ⟨2*(-2:ℂ).re*u.re+2*(-2:ℂ).im*u.im,?_,?_⟩
+    · exact (show 2*(-2:ℂ).re*u.re+2*(-2:ℂ).im*u.im<0 by norm_num;linarith)
+    · simpa [orbit] using h
+  | succ n =>
+    obtain ⟨hv,d,hd,h⟩ := tip_deriv a u b hit n
+    have h' := normDer h
+    rw [hv] at h'
+    exact ⟨_,by simp; nlinarith [mul_neg_of_neg_of_pos (show d < 0 by linarith) pos],h'⟩
+
+/-- In every direction with positive real part, the finite escape sets have
+points strictly beyond the left tip at every depth. -/
+theorem beyond_tip {a u : ℂ} {b : ℝ} (hit : a+(b:ℂ)*u=-2) (pos : 0 < u.re) (n : ℕ) :
+    ∃ t : ℝ, b<t ∧ ‖orbit a u t (n+1)‖<2 := by
+  obtain ⟨v,hv,h⟩ := negative_radius_deriv a u b hit pos n
+  have right := (hasDerivAt_iff_tendsto_slope_left_right.mp h).2
+  have ev := right.eventually_lt_const hv
+  obtain ⟨t,ht,lt⟩ := (ev.and (self_mem_nhdsWithin : Ioi b ∈ 𝓝[>] b)).exists
+  have dec : Complex.normSq (orbit a u t (n+1)) < Complex.normSq (orbit a u b (n+1)) := by
+    rw [slope_def_field] at ht
+    exact sub_neg.mp ((div_neg_iff.mp ht).resolve_left (fun h => (sub_pos.mpr lt).not_gt h.2) |>.1)
+  have atTip : Complex.normSq (orbit a u b (n+1))=4 := by
+    cases n with
+    | zero => norm_num [orbit,hit,Complex.normSq_apply]
+    | succ n => rw [(tip_deriv a u b hit n).1];norm_num [Complex.normSq_apply]
+  refine ⟨t,lt,?_⟩
+  rw [atTip,←Complex.sq_norm] at dec
+  nlinarith [norm_nonneg (orbit a u t (n+1))]
+
+private theorem exterior {a u : ℂ} {b t : ℝ} (nu : u≠0) (hit : a+(b:ℂ)*u=-2)
+    (left : u.re ≤ 0) (ht : b<t) : 2<‖a+(t:ℂ)*u‖ := by
+  let v := (((t-b:ℝ):ℂ)*u)
+  have id : a+(t:ℂ)*u = -2+v := by rw [←hit];dsimp [v];push_cast;ring
+  have neg : v.re ≤ 0 := by
+    simpa [v] using mul_nonpos_of_nonneg_of_nonpos (sub_nonneg.mpr ht.le) left
+  have nv : v≠0 := mul_ne_zero (by exact_mod_cast (sub_ne_zero.mpr ht.ne')) nu
+  have pos := Complex.normSq_pos.mpr nv
+  have norm := Complex.sq_norm (-2+v)
+  norm_num [Complex.normSq_apply] at pos norm
+  rw [id]
+  by_contra! small
+  nlinarith [mul_nonneg (sub_nonneg.mpr small) (show 0 ≤ 2+‖-2+v‖ by positivity)]
+
+end MandelTip
+
 namespace OMA.R_mo_124216_R1
 open OMA.S_mo_124216
 private def orbit (c : ℝ) : ℕ → ℝ
@@ -1034,11 +1132,131 @@ theorem bounded_degree_tip {a u : ℂ} (aa : IsAlgebraic ℚ a) (au : IsAlgebrai
   rw [tip]
   exact MandelEscape.tip_mem
 
+/-- All finite escape tests agree immediately when the line contains the
+left tip and points outwards there. -/
+private theorem all_tip_slices {a u : ℂ} {b : ℝ} (hm : a∈mandelbrot) (nu : u≠0)
+    (outward : u.re ≤ 0) (tip : a+(b:ℂ)*u=-2) (n : ℕ) :
+    sSup (MandelEscape.slice a u n)=b := by
+  have m := MandelEscape.slice_max hm nu n
+  apply le_antisymm
+  · by_contra! past
+    have h := m.1 (⟨1,by omega⟩ : Fin (n+2))
+    change ‖(fun z : ℂ => z^2+(a+((sSup (MandelEscape.slice a u n):ℝ):ℂ)*u))^[1] 0‖ ≤ 2 at h
+    exact (MandelTip.exterior nu tip outward past).not_ge (by simpa using h)
+  · apply m.2 (MandelEscape.in_slice _ n)
+    rw [tip]
+    exact MandelEscape.tip_mem
+
+private theorem outer_tip_faces_left {a u : ℂ} (hm : a∈mandelbrot) (nu : u≠0) (n : ℕ)
+    (tip : a+((sSup (MandelEscape.slice a u n):ℝ):ℂ)*u=-2) : u.re ≤ 0 := by
+  by_contra! inward
+  obtain ⟨t,past,fit⟩ := MandelTip.beyond_tip tip inward n
+  exact past.not_ge ((MandelEscape.slice_max hm nu n).2
+    ((MandelEscape.mem_slice_iff a u t n).mpr fit.le))
+
+/-- The direction of the line at -2 completely determines the two possible
+behaviors. A single equality at any depth forces equality from the first test. -/
+theorem escape_slice_dichotomy {a u : ℂ} (hm : a∈mandelbrot) (nu : u≠0) :
+    let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+(a+(t:ℂ)*u))^[n+1] 0‖=2}
+    (u.re ≤ 0 ∧ ∃ b : ℝ, a+(b:ℂ)*u=-2) ↔ ¬ StrictAnti B := by
+  intro B
+  have eqB (n : ℕ) : B n=sSup (MandelEscape.slice a u n) :=
+    (MandelEscape.greatest_root hm nu n).csSup_eq
+  constructor
+  · rintro ⟨out,b,hit⟩ h
+    have h1 := h (Nat.zero_lt_succ 0)
+    exact (lt_irrefl b) (by simpa only [eqB,all_tip_slices hm nu out hit] using h1)
+  · intro fail
+    obtain ⟨anti,_⟩ := MandelEscape.outer_limit hm nu
+    have same : ∃ n, B (n+1)=B n := by
+      by_contra! never
+      apply fail
+      apply strictAnti_nat_of_succ_lt
+      intro n
+      exact lt_of_le_of_ne (by simpa only [eqB] using anti (Nat.le_succ n)) (never n)
+    obtain ⟨n,h⟩ := same
+    rw [eqB,eqB] at h
+    have tip := (MandelEscape.stalled hm nu n h).1
+    exact ⟨outer_tip_faces_left hm nu n tip,_,tip⟩
+
+/-- For algebraic input the divergent-degree alternative is determined by the
+first, quadratic disk test alone. In the other case all outer roots coincide. -/
+theorem first_circle_degree_test {a u : ℂ} (aa : IsAlgebraic ℚ a) (au : IsAlgebraic ℚ u)
+    (nu : u≠0) (hm : a∈mandelbrot) :
+    let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+(a+(t:ℂ)*u))^[n+1] 0‖=2}
+    (a+(B 0:ℂ)*u=-2 → ∀ n, B n=B 0) ∧
+    (Filter.Tendsto (fun n => (minpoly ℚ (B n)).natDegree) Filter.atTop Filter.atTop ↔
+      a+(B 0:ℂ)*u≠-2) := by
+  intro B
+  have eqB (n : ℕ) : B n=sSup (MandelEscape.slice a u n) :=
+    (MandelEscape.greatest_root hm nu n).csSup_eq
+  have constant (tip : a+(B 0:ℂ)*u=-2) (n : ℕ) : B n=B 0 := by
+    have out := outer_tip_faces_left hm nu 0 (by rwa [←eqB])
+    exact (eqB n).trans (all_tip_slices hm nu out tip n)
+  refine ⟨constant,?_,?_⟩
+  · intro big tip
+    obtain ⟨m,h⟩ := Filter.eventually_atTop.mp
+      ((Filter.tendsto_atTop.mp big) ((minpoly ℚ (B 0)).natDegree+1))
+    have bad := h m le_rfl
+    rw [constant tip m] at bad
+    omega
+  · intro miss
+    by_contra fail
+    obtain ⟨k,tip,_,_⟩ := bounded_degree_tip aa au nu hm fail
+    change a+(B k:ℂ)*u=-2 at tip
+    have out := outer_tip_faces_left hm nu k (by rwa [←eqB])
+    have eq := (eqB 0).trans (all_tip_slices hm nu out tip 0)
+    exact miss (eq.symm ▸ tip)
+
+private theorem tip_incidence_iff (a u : ℂ) (nu : u≠0) :
+    (∃ b : ℝ, a+(b:ℂ)*u=-2) ↔ (a.re+2)*u.im=a.im*u.re := by
+  constructor
+  · rintro ⟨b,h⟩
+    have hr := congrArg Complex.re h
+    have hi := congrArg Complex.im h
+    simp at hr hi
+    linear_combination u.im*hr-u.re*hi
+  · intro det
+    by_cases hr : u.re=0
+    · have hi : u.im≠0 := fun h => nu (Complex.ext (by simpa using hr) (by simpa using h))
+      refine ⟨-a.im/u.im,Complex.ext ?_ ?_⟩
+      · rw [hr,mul_zero] at det
+        have := (mul_eq_zero.mp det).resolve_right hi
+        simp [hr];linarith
+      · simp [hi]
+    · refine ⟨-(a.re+2)/u.re,Complex.ext ?_ ?_⟩
+      · simp [hr]
+      · simp;field_simp;linear_combination -det
+
+/-- A sign and determinant of the input coordinates decide whether the degrees
+of the successive outer roots diverge. Both tests are exact over rational input. -/
+theorem coordinate_degree_test {a u : ℂ} (aa : IsAlgebraic ℚ a) (au : IsAlgebraic ℚ u)
+    (nu : u≠0) (hm : a∈mandelbrot) :
+    let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+(a+(t:ℂ)*u))^[n+1] 0‖=2}
+    Filter.Tendsto (fun n => (minpoly ℚ (B n)).natDegree) Filter.atTop Filter.atTop ↔
+      0<u.re ∨ (a.re+2)*u.im ≠ a.im*u.re := by
+  intro B
+  have eqB (n : ℕ) : B n=sSup (MandelEscape.slice a u n) :=
+    (MandelEscape.greatest_root hm nu n).csSup_eq
+  rw [(first_circle_degree_test aa au nu hm).2]
+  constructor
+  · intro miss
+    by_contra! h
+    obtain ⟨b,tip⟩ := (tip_incidence_iff a u nu).2 h.2
+    have e := (eqB 0).trans (all_tip_slices hm nu h.1 tip 0)
+    apply miss
+    change a+(B 0:ℂ)*u=-2
+    rwa [e]
+  · intro alt tip
+    have out := outer_tip_faces_left hm nu 0 (by rwa [←eqB])
+    exact alt.elim (fun h => h.not_ge out) (fun h => h ((tip_incidence_iff a u nu).1 ⟨_,tip⟩))
+
 private theorem reduce_ray {a u : ℂ} (aa : IsAlgebraic ℚ a) (au : IsAlgebraic ℚ u)
     (nu : u≠0) (hm : a∈mandelbrot) (solve : let param (t : ℝ) := a+(t:ℂ)*u
   let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+param t)^[n+1] 0‖=2}
   let t := ⨅ n,B n
   let c := param t
+  param (B 0) ≠ -2 →
   StrictAnti B → (∀ n : ℕ, IsAlgebraic ℚ (B n) ∧ t<B n) →
   (∃ m : ℤ, m≠0 ∧ ∀ n : ℕ, IsIntegral ℤ ((m:ℂ)*(B n:ℂ))) →
   Filter.Tendsto (fun n => (minpoly ℚ (B n)).natDegree) Filter.atTop Filter.atTop →
@@ -1082,7 +1300,8 @@ private theorem reduce_ray {a u : ℂ} (aa : IsAlgebraic ℚ a) (au : IsAlgebrai
     rw [eqB]
     exact (MandelEscape.greatest_root hm nu n).1
   obtain ⟨den,deg⟩ := MandelArithmetic.radii_arithmetic aa au nu B allAlg hit strict.injective
-  apply solve strict
+  have first := (first_circle_degree_test aa au nu hm).2.mp deg
+  apply solve first strict
   · intro n
     refine ⟨allAlg n,lt_of_le_of_ne (ciInf_le low n) (fun eq => ht (eq.symm ▸ allAlg n))⟩
   · exact den
@@ -1106,6 +1325,7 @@ def H1 : Prop := ∀ a : ℂ, IsAlgebraic ℚ a → a ∈ mandelbrot → 0 < a.i
   let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+param t)^[n+1] 0‖=2}
   let t := ⨅ n,B n
   let c := param t
+  param (B 0) ≠ -2 →
   StrictAnti B → (∀ n : ℕ, IsAlgebraic ℚ (B n) ∧ t<B n) →
   (∃ m : ℤ, m≠0 ∧ ∀ n : ℕ, IsIntegral ℤ ((m:ℂ)*(B n:ℂ))) →
   Filter.Tendsto (fun n => (minpoly ℚ (B n)).natDegree) Filter.atTop Filter.atTop →
@@ -1121,6 +1341,7 @@ def H2 : Prop := ∀ a u : ℂ, IsAlgebraic ℚ a → IsAlgebraic ℚ u → a �
   let B (n : ℕ) := sSup {t : ℝ | ‖(fun z : ℂ => z^2+param t)^[n+1] 0‖=2}
   let t := ⨅ n,B n
   let c := param t
+  param (B 0) ≠ -2 →
   StrictAnti B → (∀ n : ℕ, IsAlgebraic ℚ (B n) ∧ t<B n) →
   (∃ m : ℤ, m≠0 ∧ ∀ n : ℕ, IsIntegral ℤ ((m:ℂ)*(B n:ℂ))) →
   Filter.Tendsto (fun n => (minpoly ℚ (B n)).natDegree) Filter.atTop Filter.atTop →
