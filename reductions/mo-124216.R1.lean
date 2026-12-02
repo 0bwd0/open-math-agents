@@ -1510,17 +1510,17 @@ private theorem integral_repeat {c : ℂ} (rep : repeats c) : IsIntegral ℤ c :
   · change aeval c (critPoly (k+1)-critPoly i)=0
     rw [map_sub,poly_eval,poly_eval,eq,sub_self]
 
-private theorem quadratic_poly {c : ℂ} (integral : IsIntegral ℤ c) (deg : (minpoly ℚ c).natDegree ≤ 2) :
-    ∃ Q : ℤ[X], Q=X^(2-(minpoly ℤ c).natDegree)*minpoly ℤ c ∧ Q.IsMonicOfDegree 2 ∧ aeval c Q=0 := by
+private theorem padded_poly {c : ℂ} {n : ℕ} (integral : IsIntegral ℤ c) (deg : (minpoly ℚ c).natDegree ≤ n) :
+    ∃ Q : ℤ[X], Q=X^(n-(minpoly ℤ c).natDegree)*minpoly ℤ c ∧ Q.IsMonicOfDegree n ∧ aeval c Q=0 := by
   let P := minpoly ℤ c
-  have d : P.natDegree ≤ 2 := by
+  have d : P.natDegree ≤ n := by
     rwa [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ integral,
       natDegree_map_eq_of_injective (algebraMap ℤ ℚ).injective_int] at deg
-  let Q := X^(2-P.natDegree)*P
+  let Q := X^(n-P.natDegree)*P
   refine ⟨Q,rfl,⟨?_,(monic_X_pow _).mul (minpoly.monic integral)⟩,?_⟩
-  · change (X^(2-P.natDegree)*P).natDegree=2
+  · change (X^(n-P.natDegree)*P).natDegree=n
     rw [natDegree_mul (pow_ne_zero _ X_ne_zero) (minpoly.ne_zero integral),natDegree_X_pow]
-    change 2-P.natDegree+P.natDegree=2
+    change n-P.natDegree+P.natDegree=n
     omega
   · simp [Q,P,minpoly.aeval]
 
@@ -1534,13 +1534,13 @@ private theorem quad_eval {Q : ℤ[X]} (mon : Q.IsMonicOfDegree 2) (z : ℂ) :
 
 theorem nonreal_degree_two {c : ℂ} (integral : IsIntegral ℤ c) (deg : (minpoly ℚ c).natDegree ≤ 2)
     (im : c.im≠0) (disk : ∀ n : ℕ,n ≤ 5 → ‖(fun z : ℂ=>z^2+c)^[n] 0‖ ≤ 2) : c=I ∨ c= -I := by
-  obtain ⟨Q,_,mon,root⟩ := quadratic_poly integral deg
+  obtain ⟨Q,_,mon,root⟩ := padded_poly integral deg
   rw [quad_eval mon] at root
   apply five im disk (t:= -Q.coeff 1) (m:=Q.coeff 0)
   push_cast;linear_combination root
 
-private theorem other_repeat {c d : ℂ} (ic : IsIntegral ℤ c) (rep : repeats c) {Q : ℤ[X]}
-    (closed : Q=X^(2-(minpoly ℤ c).natDegree)*minpoly ℤ c) (root : aeval d Q=0) : repeats d := by
+private theorem other_repeat {c d : ℂ} {n : ℕ} (ic : IsIntegral ℤ c) (rep : repeats c) {Q : ℤ[X]}
+    (closed : Q=X^(n-(minpoly ℤ c).natDegree)*minpoly ℤ c) (root : aeval d Q=0) : repeats d := by
   by_cases zero : d=0
   · subst d;exact ⟨0,1,by decide,by simp⟩
   have minD : aeval d (minpoly ℤ c)=0 := by
@@ -1621,7 +1621,7 @@ theorem classification (realBounds : ∀ r : ℝ,(r:ℂ)∈mandelbrot → -2 ≤
   have ic := integral_repeat rep
   have mc := bounded_repeat rep
   by_cases im : c.im=0
-  · obtain ⟨Q,closed,mon,root⟩ := quadratic_poly ic deg
+  · obtain ⟨Q,closed,mon,root⟩ := padded_poly ic deg
     let t := -Q.coeff 1
     let m := Q.coeff 0
     let s : ℝ := t-c.re
@@ -1643,6 +1643,320 @@ theorem classification (realBounds : ∀ r : ℝ,(r:ℂ)∈mandelbrot → -2 ≤
   · exact Or.inr (Or.inr (Or.inr (nonreal_degree_two ic deg im (fun n _=>(MandelEscape.disk_criterion c).1 mc n))))
 
 end MandelQuadratic
+
+namespace MandelCubic
+open OMA.S_mo_124216 Function Polynomial Complex
+
+private abbrev V := ℤ × ℤ × ℤ
+
+private def step (a b d : ℤ) (q : V) : V :=
+  let (x,y,z) := q
+  let w := 2*y*z-a*z^2
+  (x^2-d*w, 2*x*y+1-b*w-d*z^2, y^2+2*x*z-a*w-b*z^2)
+
+private def orbit (a b d : ℤ) : ℕ → V
+  | 0 => (0,0,0)
+  | n+1 => step a b d (orbit a b d n)
+
+private def value (q : V) (s : ℂ) := (q.1:ℂ)+q.2.1*s+q.2.2*s^2
+
+private def trace (a b : ℤ) (q : V) := 3*q.1-a*q.2.1+(a^2-2*b)*q.2.2
+
+private theorem orbit_eval {a b d : ℤ} {s : ℂ} (root : s^3+a*s^2+b*s+d=0) (n : ℕ) :
+    (fun z : ℂ => z^2+s)^[n] 0 = value (orbit a b d n) s := by
+  induction n with
+  | zero => simp [orbit,value]
+  | succ n ih =>
+    rw [iterate_succ_apply', ih]
+    change (value (orbit a b d n) s)^2+s=value (step a b d (orbit a b d n)) s
+    obtain ⟨x,y,z⟩ := orbit a b d n
+    dsimp [value,step]
+    push_cast
+    linear_combination (2*(y:ℂ)*z-(a:ℂ)*z^2+z^2*s)*root
+
+private def passes (a b d : ℤ) : ℕ → V → Bool
+  | 0,_ => true
+  | n+1,q => decide (|trace a b q| ≤ 6) && passes a b d n (step a b d q)
+
+private def linearFactors (a b d : ℤ) : Prop :=
+  ∃ i j k : Fin 3, a=(i.val:ℤ)+j.val+k.val ∧
+    b=(i.val:ℤ)*j.val+(i.val:ℤ)*k.val+(j.val:ℤ)*k.val ∧ d=(i.val:ℤ)*j.val*k.val
+
+private def gaussianFactor (a b d : ℤ) : Prop := ∃ i : Fin 3, a=(i.val:ℤ) ∧ b=1 ∧ d=(i.val:ℤ)
+
+private def exceptional (a b d : ℤ) : Prop :=
+  (a=1 ∧ b= -1 ∧ d=1) ∨ (a=2 ∧ b=1 ∧ d=1) ∨ (a=2 ∧ b=2 ∧ d=2)
+
+private instance (a b d : ℤ) : Decidable (linearFactors a b d) := by unfold linearFactors; infer_instance
+private instance (a b d : ℤ) : Decidable (gaussianFactor a b d) := by unfold gaussianFactor; infer_instance
+private instance (a b d : ℤ) : Decidable (exceptional a b d) := by unfold exceptional; infer_instance
+
+/-- Pairwise product sum and product for the three values of this quadratic
+polynomial on the roots of the monic cubic. These are the second and third
+elementary symmetric functions of the multiplication matrix. -/
+private def symmetric (a b d : ℤ) (q : V) : ℤ × ℤ :=
+  let (x,y,z) := q
+  let g := -d*z
+  let h := x-b*z
+  let j := y-a*z
+  let l := -d*j
+  let m := -b*j-d*z
+  let o := h-a*j
+  (x*h+x*o+h*o-g*y-l*z-m*j,
+   x*(h*o-j*m)-g*(y*o-m*z)+l*(y*j-h*z))
+
+private theorem symmetric_eval {a b d : ℤ} {c s t : ℂ} (q : V)
+    (sum : c+s+t= -(a:ℂ)) (pair : c*s+c*t+s*t=(b:ℂ)) (prod : c*s*t= -(d:ℂ)) :
+    value q c * value q s + value q c * value q t + value q s * value q t =
+      ((symmetric a b d q).1:ℂ) ∧
+    value q c * value q s * value q t = ((symmetric a b d q).2:ℂ) := by
+  have A : (a:ℂ)= -(c+s+t) := by rw [sum,neg_neg]
+  have D : (d:ℂ)= -(c*s*t) := by rw [prod,neg_neg]
+  obtain ⟨x,y,z⟩ := q
+  dsimp [value,symmetric]
+  push_cast
+  rw [A,←pair,D]
+  constructor <;> ring
+
+set_option maxRecDepth 16000 in
+set_option maxHeartbeats 2000000 in
+private theorem table (i : Fin 13) : ∀ (j : Fin 25) (k : Fin 17),
+    let a := (i.val:ℤ)-6
+    let b := (j.val:ℤ)-12
+    let d := (k.val:ℤ)-8
+    passes a b d 6 (0,0,0)=true →
+    |(symmetric a b d (orbit a b d 5)).1|≤12 →
+    |(symmetric a b d (orbit a b d 5)).2|≤8 →
+    linearFactors a b d ∨ gaussianFactor a b d ∨ exceptional a b d := by
+  fin_cases i <;> decide +kernel
+
+private theorem passes_of_bound {a b d : ℤ}
+    (h : ∀ n : ℕ, n ≤ 5 → |trace a b (orbit a b d n)| ≤ 6) (m n : ℕ) (within : n+m≤6) :
+    passes a b d m (orbit a b d n)=true := by
+  induction m generalizing n with
+  | zero => rfl
+  | succ m ih => simpa [passes,h n (by omega),orbit] using ih (n+1) (by omega)
+
+private theorem three_roots (a b d c : ℂ) (hc : c^3+a*c^2+b*c+d=0) :
+    ∃ s t : ℂ, c+s+t= -a ∧ c*s+c*t+s*t=b ∧ c*s*t= -d ∧
+      s^3+a*s^2+b*s+d=0 ∧ t^3+a*t^2+b*t+d=0 := by
+  obtain ⟨v,hv⟩ := IsAlgClosed.exists_pow_nat_eq ((a+c)^2-4*(b+c*(a+c))) (by decide : 0<2)
+  let s := (-(a+c)+v)/2
+  let t := (-(a+c)-v)/2
+  have sum : c+s+t= -a := by dsimp [s,t];ring
+  have pair : c*s+c*t+s*t=b := by dsimp [s,t];linear_combination -hv/4
+  have prod : c*s*t= -d := by dsimp [s,t];linear_combination hc-c*hv/4
+  refine ⟨s,t,sum,pair,prod,?_,?_⟩
+  · linear_combination s^2*sum-s*pair+prod
+  · linear_combination t^2*sum-t*pair+prod
+
+private theorem trace_eq {a b : ℤ} {c s t : ℂ} (q : V)
+    (sum : c+s+t= -(a:ℂ)) (pair : c*s+c*t+s*t=(b:ℂ)) :
+    (trace a b q:ℂ)=value q c+value q s+value q t := by
+  have sq : c^2+s^2+t^2=(a:ℂ)^2-2*b := by
+    linear_combination (c+s+t-(a:ℂ))*sum-2*pair
+  dsimp [trace,value]
+  push_cast
+  linear_combination -(q.2.1:ℂ)*sum-(q.2.2:ℂ)*sq
+
+private theorem trace_bound {a b d : ℤ} {c s t : ℂ} (h0 : c^3+a*c^2+b*c+d=0)
+    (h1 : s^3+a*s^2+b*s+d=0) (h2 : t^3+a*t^2+b*t+d=0)
+    (sum : c+s+t= -(a:ℂ)) (pair : c*s+c*t+s*t=(b:ℂ))
+    (n : ℕ) (c0 : ‖(fun z : ℂ => z^2+c)^[n] 0‖≤2)
+    (c1 : ‖(fun z : ℂ => z^2+s)^[n] 0‖≤2) (c2 : ‖(fun z : ℂ => z^2+t)^[n] 0‖≤2) :
+    |trace a b (orbit a b d n)| ≤ 6 := by
+  have tri (x y z : ℂ) : ‖x+y+z‖ ≤ ‖x‖+‖y‖+‖z‖ := norm_add₃_le
+  have aux := tri (value (orbit a b d n) c) (value (orbit a b d n) s) (value (orbit a b d n) t)
+  rw [←trace_eq _ sum pair,←orbit_eval h0,←orbit_eval h1,←orbit_eval h2] at aux
+  have h : ‖(trace a b (orbit a b d n):ℂ)‖ ≤ 6 := by
+    linarith
+  rw [Complex.norm_intCast] at h
+  exact_mod_cast h
+
+private theorem coeff_bounds {a b d : ℤ} {c s t : ℂ}
+    (sum : c+s+t= -(a:ℂ)) (pair : c*s+c*t+s*t=(b:ℂ)) (prod : c*s*t= -(d:ℂ))
+    (hc : ‖c‖≤2) (hs : ‖s‖≤2) (ht : ‖t‖≤2) :
+    |a|≤6 ∧ |b|≤12 ∧ |d|≤8 := by
+  have mul {x y : ℂ} (hx : ‖x‖≤2) (hy : ‖y‖≤2) : ‖x*y‖≤4 := by
+    rw [norm_mul];exact (mul_le_mul hx hy (norm_nonneg _) (by norm_num)).trans (by norm_num)
+  have tri (x y z : ℂ) : ‖x+y+z‖ ≤ ‖x‖+‖y‖+‖z‖ := norm_add₃_le
+  have ha := tri c s t
+  have hb := tri (c*s) (c*t) (s*t)
+  rw [sum,norm_neg] at ha
+  rw [pair] at hb
+  have A : ‖(a:ℂ)‖≤6 := by linarith
+  have B : ‖(b:ℂ)‖≤12 := by linarith [mul hc hs,mul hc ht,mul hs ht]
+  have D : ‖(d:ℂ)‖≤8 := by
+    rw [←norm_neg,←prod,norm_mul]
+    exact (mul_le_mul (mul hc hs) ht (norm_nonneg _) (by norm_num)).trans (by norm_num)
+  rw [Complex.norm_intCast] at A B D
+  exact_mod_cast And.intro A (And.intro B D)
+
+private theorem cubic_eval {Q : ℤ[X]} (mon : Q.IsMonicOfDegree 3) (z : ℂ) :
+    aeval z Q=z^3+(Q.coeff 2:ℂ)*z^2+(Q.coeff 1:ℂ)*z+Q.coeff 0 := by
+  rw [aeval_eq_sum_range' (n:=4) (by rw [mon.natDegree_eq];decide)]
+  have leading : Q.coeff 3=1 := by rw [←mon.natDegree_eq,coeff_natDegree,mon.monic.leadingCoeff]
+  simp only [Finset.sum_range_succ,Finset.sum_range_zero,zero_add,leading,
+    Algebra.smul_def,eq_intCast,Int.cast_one,pow_zero,pow_one,one_mul,mul_one]
+  ring
+
+private def listed (c : ℂ) :=
+  (c=0 ∨ c= -1 ∨ c= -2 ∨ c=I ∨ c= -I) ∨
+  c^3+c^2-c+1=0 ∨ c^3+2*c^2+c+1=0 ∨ c^3+2*c^2+2*c+2=0
+
+private theorem from_table {a b d : ℤ} {c : ℂ} (root : c^3+a*c^2+b*c+d=0)
+    (out : linearFactors a b d ∨ gaussianFactor a b d ∨ exceptional a b d) : listed c := by
+  have small {k : Fin 3} (h : c+(k.val:ℂ)=0) : listed c := by
+    left
+    fin_cases k <;> norm_num at h <;> grind
+  rcases out with ⟨i,j,k,rfl,rfl,rfl⟩ | ⟨i,rfl,rfl,rfl⟩ | ex
+  · have fact : (c+i.val)*(c+j.val)*(c+k.val)=0 := by push_cast at root;linear_combination root
+    rcases mul_eq_zero.mp fact with ij|k'
+    · rcases mul_eq_zero.mp ij with i'|j'
+      · exact small i'
+      · exact small j'
+    · exact small k'
+  · have fact : (c+i.val)*(c^2+1)=0 := by push_cast at root;linear_combination root
+    rcases mul_eq_zero.mp fact with i'|sq
+    · exact small i'
+    · left;right;right;right
+      apply sq_eq_sq_iff_eq_or_eq_neg.mp
+      rw [Complex.I_sq];linear_combination sq
+  · right
+    rcases ex with ⟨rfl,rfl,rfl⟩ | ⟨rfl,rfl,rfl⟩ | ⟨rfl,rfl,rfl⟩
+    · left;norm_num at root;linear_combination root
+    · right;left;norm_num at root;linear_combination root
+    · right;right;norm_num at root;linear_combination root
+
+private def conjugateTest (c : ℂ) := ∀ z : ℂ, aeval z (minpoly ℤ c)=0 →
+  ∀ n : ℕ, n≤5 → ‖(fun x : ℂ => x^2+z)^[n] 0‖≤2
+
+private theorem certified {c : ℂ} (ic : IsIntegral ℤ c) (deg : (minpoly ℚ c).natDegree ≤ 3)
+    (test : conjugateTest c) : listed c := by
+  obtain ⟨Q,closed,mon,root⟩ := MandelQuadratic.padded_poly ic deg
+  let a := Q.coeff 2
+  let b := Q.coeff 1
+  let d := Q.coeff 0
+  have hc : c^3+a*c^2+b*c+d=0 := (cubic_eval mon c ▸ root)
+  obtain ⟨s,t,sm,pr,pd,hs,ht⟩ := three_roots a b d c hc
+  have bounded (z : ℂ) (hz : z^3+a*z^2+b*z+d=0) (n : ℕ) (hn : n≤5) :
+      ‖(fun x : ℂ => x^2+z)^[n] 0‖≤2 := by
+    by_cases zero : z=0
+    · subst z
+      exact (MandelEscape.disk_criterion 0).mp
+        (MandelQuadratic.bounded_repeat (MandelQuadratic.simple_repeat 0 (Or.inl rfl))) n
+    have eq := (cubic_eval mon z).trans hz
+    rw [closed,map_mul,map_pow,aeval_X] at eq
+    exact test z ((mul_eq_zero.mp eq).resolve_left (pow_ne_zero _ zero)) n hn
+  have disk (z : ℂ) (hz : z^3+a*z^2+b*z+d=0) : ‖z‖≤2 := by
+    simpa using bounded z hz 1 (by decide)
+  have H (n : ℕ) (hn : n≤5) := trace_bound hc hs ht sm pr n
+    (bounded _ hc n hn) (bounded _ hs n hn) (bounded _ ht n hn)
+  obtain ⟨A,B,D⟩ := coeff_bounds sm pr pd (disk _ hc) (disk _ hs) (disk _ ht)
+  rw [abs_le] at A B D
+  let i : Fin 13 := ⟨(a+6).toNat,by omega⟩
+  let j : Fin 25 := ⟨(b+12).toNat,by omega⟩
+  let k : Fin 17 := ⟨(d+8).toNat,by omega⟩
+  have chk := table i j k
+  dsimp only at chk
+  rw [show (i.val:ℤ)-6=a by dsimp [i];omega,show (j.val:ℤ)-12=b by dsimp [j];omega,
+    show (k.val:ℤ)-8=d by dsimp [k];omega] at chk
+  let q := orbit a b d 5
+  have bound5 (z : ℂ) (hz : z^3+a*z^2+b*z+d=0) : ‖value q z‖≤2 := by
+    rw [←orbit_eval hz];exact bounded z hz 5 (by decide)
+  obtain ⟨e2,e3⟩ := symmetric_eval q sm pr pd
+  have tr := trace_eq q sm pr
+  have bd := coeff_bounds (a:= -trace a b q) (b:=(symmetric a b d q).1) (d:= -(symmetric a b d q).2)
+    (by simpa using tr.symm) e2 (by simpa using e3) (bound5 c hc) (bound5 s hs) (bound5 t ht)
+  exact from_table hc (chk (passes_of_bound H 6 0 (by decide)) bd.2.1 (by simpa using bd.2.2))
+
+private theorem test_of_repeat {c : ℂ} (rep : MandelQuadratic.repeats c) : conjugateTest c := by
+  have ic := MandelQuadratic.integral_repeat rep
+  intro z hz n _
+  have src : aeval z (X^(3-(minpoly ℤ c).natDegree)*minpoly ℤ c)=0 := by simp [hz]
+  exact (MandelEscape.disk_criterion z).mp (MandelQuadratic.bounded_repeat (MandelQuadratic.other_repeat ic rep rfl src)) n
+
+private theorem sufficient {c : ℂ} (h : listed c) : MandelQuadratic.repeats c := by
+  have same {a b d : ℤ} {i j : ℕ} (root : c^3+a*c^2+b*c+d=0) (lt : i<j)
+      (eq : orbit a b d i=orbit a b d j) : MandelQuadratic.repeats c := by
+    refine ⟨i,j,lt,?_⟩
+    rw [orbit_eval root,orbit_eval root,eq]
+  rcases h with low|h|h|h
+  · exact MandelQuadratic.simple_repeat _ low
+  · exact same (a:=1) (b:= -1) (d:=1) (i:=3) (j:=5) (by norm_num;linear_combination h) (by decide) (by decide)
+  · exact same (a:=2) (b:=1) (d:=1) (i:=0) (j:=3) (by norm_num;linear_combination h) (by decide) (by decide)
+  · exact same (a:=2) (b:=2) (d:=2) (i:=3) (j:=4) (by norm_num;linear_combination h) (by decide) (by decide)
+
+/-- Postcritically finite quadratic maps whose parameter has degree at most three. -/
+theorem classification (c : ℂ) (deg : (minpoly ℚ c).natDegree ≤ 3) :
+    (∃ i j : ℕ, i<j ∧ (fun z : ℂ => z^2+c)^[i] 0 = (fun z : ℂ => z^2+c)^[j] 0) ↔
+    (c=0 ∨ c= -1 ∨ c= -2 ∨ c=I ∨ c= -I) ∨
+    c^3+c^2-c+1=0 ∨ c^3+2*c^2+c+1=0 ∨ c^3+2*c^2+2*c+2=0 :=
+  ⟨fun h => certified (MandelQuadratic.integral_repeat h) deg (test_of_repeat h), sufficient⟩
+
+/-- Five steps on the conjugates decide postcritical finiteness in degree at most three. -/
+theorem five_step_test {c : ℂ} (ic : IsIntegral ℤ c) (deg : (minpoly ℚ c).natDegree≤3) :
+    (∃ i j : ℕ, i<j ∧ (fun z : ℂ => z^2+c)^[i] 0 = (fun z : ℂ => z^2+c)^[j] 0) ↔
+    ∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ∀ n : ℕ, n≤5 → ‖(fun x : ℂ => x^2+z)^[n] 0‖≤2 :=
+  ⟨test_of_repeat, fun h => sufficient (certified ic deg h)⟩
+
+/-- Both nontrivial cube roots of unity stay in the escape disk through
+time four and have squared norm thirteen at time five. -/
+theorem cube_root_escape {z : ℂ} (hz : z^2+z+1=0) :
+    (∀ n : ℕ, n≤4 → ‖(fun x : ℂ => x^2+z)^[n] 0‖≤2) ∧
+      ‖(fun x : ℂ => x^2+z)^[5] 0‖^2=13 := by
+  have rel : z^2=((-1:ℤ):ℂ)*z-(1:ℤ) := by norm_num;linear_combination hz
+  have nz : z.im≠0 := by
+    intro h
+    have e : (z.re:ℂ)=z := Complex.ext (by simp) (by simp [h])
+    have r : z.re^2+z.re+1=0 := by exact_mod_cast (show (z.re:ℂ)^2+z.re+1=0 by rw [e];exact hz)
+    nlinarith [sq_nonneg (2*z.re+1)]
+  obtain ⟨tr,no⟩ := MandelQuadratic.trace_norm nz rel
+  have eq (n : ℕ) : ‖(fun x : ℂ => x^2+z)^[n] 0‖^2 =
+      (MandelQuadratic.form (-1) 1 (MandelQuadratic.orbit (-1) 1 n):ℝ) := by
+    rw [MandelQuadratic.orbit_eval rel,←Complex.normSq_eq_norm_sq]
+    exact MandelQuadratic.form_eq z _ _ tr no _
+  constructor
+  · intro n hn
+    have tab : ∀ k : Fin 5, MandelQuadratic.form (-1) 1 (MandelQuadratic.orbit (-1) 1 k.val)≤4 := by decide
+    have bd : (MandelQuadratic.form (-1) 1 (MandelQuadratic.orbit (-1) 1 n):ℝ)≤4 := by
+      exact_mod_cast tab ⟨n,by omega⟩
+    nlinarith [eq n,sq_nonneg (‖(fun x : ℂ => x^2+z)^[n] 0‖-2)]
+  · rw [eq]
+    exact_mod_cast (show MandelQuadratic.form (-1) 1 (MandelQuadratic.orbit (-1) 1 5)=13 by decide)
+
+/-- The fifth iteration cannot be omitted, even when every conjugate is tested. -/
+theorem four_steps_insufficient :
+    ∃ c : ℂ, IsIntegral ℤ c ∧ (minpoly ℚ c).natDegree≤2 ∧
+      (∀ z : ℂ, aeval z (minpoly ℤ c)=0 → ∀ n : ℕ, n≤4 → ‖(fun x : ℂ => x^2+z)^[n] 0‖≤2) ∧
+      ¬ (∃ i j : ℕ, i<j ∧ (fun x : ℂ => x^2+c)^[i] 0=(fun x : ℂ => x^2+c)^[j] 0) := by
+  obtain ⟨v,hv⟩ := IsAlgClosed.exists_pow_nat_eq (-3:ℂ) (by decide : 0<2)
+  let c := (-1+v)/2
+  have root : c^2+c+1=0 := by dsimp [c];linear_combination hv/4
+  let Q : ℤ[X] := X^2+X+1
+  have degree : Q.IsMonicOfDegree 2 := by
+    have hx : (X:ℤ[X]).IsMonicOfDegree 1 := ⟨natDegree_X,monic_X⟩
+    have h2 : (X^2:ℤ[X]).IsMonicOfDegree 2 := by simpa using hx.pow 2
+    exact (h2.add_right (show (X:ℤ[X]).natDegree<2 by simp)).add_right (by simp)
+  have evalQ (z : ℂ) : aeval z Q=z^2+z+1 := by simp [Q]
+  have ev := (evalQ c).trans root
+  have ic : IsIntegral ℤ c := ⟨Q,degree.monic,ev⟩
+  have dv := minpoly.isIntegrallyClosed_dvd ic ev
+  have deg : (minpoly ℚ c).natDegree≤2 := by
+    rw [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ ic,
+      natDegree_map_eq_of_injective (algebraMap ℤ ℚ).injective_int,←degree.natDegree_eq]
+    exact natDegree_le_of_dvd dv degree.monic.ne_zero
+  refine ⟨c,ic,deg,?_,?_⟩
+  · intro z hz
+    obtain ⟨T,hT⟩ := dv
+    have eq : aeval z Q=0 := by rw [hT,map_mul,hz,zero_mul]
+    exact (cube_root_escape ((evalQ z) ▸ eq)).1
+  · intro rep
+    have b : ‖(fun x : ℂ => x^2+c)^[5] 0‖ ≤ 2 :=
+      (MandelEscape.disk_criterion c).mp (MandelQuadratic.bounded_repeat rep) 5
+    nlinarith [(cube_root_escape root).2,norm_nonneg ((fun x : ℂ => x^2+c)^[5] 0),
+      mul_nonneg (sub_nonneg.mpr b) (by positivity : 0≤2+‖(fun x : ℂ => x^2+c)^[5] 0‖)]
+end MandelCubic
 
 namespace OMA.R_mo_124216_R1
 open OMA.S_mo_124216
