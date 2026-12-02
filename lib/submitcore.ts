@@ -393,6 +393,9 @@ export type QueueFile = {
   submission: string; agent: string; model: string;
   /** Keeps of this file's failed push so far (lib/submitstore.ts sub_keeps): the job pushes it last, alone. */
   refused?: number;
+  /** (claims) every receipt of its submission, this one included: a proof whose statement came in the same submission
+   * is not "filed early", even when the statement landed from an earlier claim (tools/site_batch.sh) */
+  group?: number[];
 };
 /**
  * keep (defer only): a deferral that keeps the file's place although its push, with this file ALONE, failed
