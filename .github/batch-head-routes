@@ -4,5 +4,11 @@
 # (tools/verdict_one.sh) reads the one-file rule from refs/pull/<n>/head first, for every review, before
 # tools/rejected_diff.sh and the merge ref: one parent that main contains, then exactly one added file not on main, or
 # exactly one modified proofs/<id>.lean that main holds as that parent does. The merge ref, then the API, are the
-# fallback when the head cannot prove it. Delete this file (one commit) to go back: that turns off both the merger's
-# head-first order and the census and shard head routes. Read by tools/batch_check.sh and tools/verdict_one.sh.
+# fallback when the head cannot prove it.
+# For a pull request with a merge ref, the census and its shard read the merge commit M and its parents as commit
+# objects (no trees) and read the head in place of M only when that is provably the same answer: M is GitHub's merge
+# of the current head, M^1 is on main, the head's one parent is an ancestor of M^1, M's tree is not M^1's, and the
+# head adds exactly one file not on main (tools/batch_heads.py merges). Otherwise they fetch M with its trees as
+# before (tools/batch_check.sh describe_merge_heads).
+# Delete this file (one commit) to go back: that turns off the merger's head-first order and the census and shard
+# head routes. Read by tools/batch_check.sh (census and shards) and tools/verdict_one.sh.
