@@ -6,7 +6,8 @@ import OMAReductions.R_wpc_hilbert_13_algebraic_R1
 A splitting field realizes the first four trace constraints by Lagrange
 interpolation to the seventh roots of unity. The companion proof excludes
 degrees at most three, even over the algebraic closure. From any such change over
-a tower field, a single further two-input call constructs an original root. The remaining locus
+a tower field, a single further two-input call constructs an original root. A proper factorization or even a single sum of two roots
+also suffices for one further call. The remaining locus
 has changes of degree four, five or six over fields reached by the tower.
 -/
 
@@ -31,7 +32,17 @@ def H1 : Prop :=
   (∀ (E : IntermediateField ℂ L) (T : Polynomial E), Normalization E T → 4 ≤ T.natDegree) ∧
   (∀ (E : IntermediateField ℂ L) (T : Polynomial E), (∀ i, var i ∈ E) → Normalization E T →
     ∃ (G : IntermediateField ℂ L) (x : L), TwoVariableStep E G ∧ x ∈ G ∧
-      x^7 + var 0*x^3 + var 1*x^2 + var 2*x + 1 = 0)
+      x^7 + var 0*x^3 + var 1*x^2 + var 2*x + 1 = 0) ∧
+  (∀ (E : IntermediateField ℂ L) (hv : ∀ i, var i ∈ E),
+    ¬ Irreducible (X^7+C (⟨var 0,hv 0⟩ : E)*X^3+C (⟨var 1,hv 1⟩ : E)*X^2+
+      C (⟨var 2,hv 2⟩ : E)*X+1 : E[X]) →
+    ∃ (G : IntermediateField ℂ L) (x : L), TwoVariableStep E G ∧ x ∈ G ∧
+      x^7+var 0*x^3+var 1*x^2+var 2*x+1=0) ∧
+  (∀ (E : IntermediateField ℂ L), (∀ i, var i ∈ E) → ∀ x y : L,
+    x^7+var 0*x^3+var 1*x^2+var 2*x+1=0 →
+    y^7+var 0*y^3+var 1*y^2+var 2*y+1=0 → x+y ∈ E →
+    ∃ (G : IntermediateField ℂ L) (z : L), TwoVariableStep E G ∧ z ∈ G ∧
+      z^7+var 0*z^3+var 1*z^2+var 2*z+1=0)
 
 /-- It remains to exclude changes on this explicit complete intersection
 with degrees four through six and coefficients available in a two-input tower. -/

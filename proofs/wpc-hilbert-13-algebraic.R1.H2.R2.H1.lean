@@ -919,7 +919,141 @@ theorem no_locus_of_hilbert (hilbert : type_of% @OMA.S_wpc_hilbert_13_algebraic.
 end HilbertSimpleImages
 
 
+/-! A two-root resolvent for the reduced septic. -/
+
+open Polynomial OMA.S_wpc_hilbert_13_algebraic
+
+namespace HilbertPairResolvent
+
+noncomputable def septic (E : IntermediateField ℂ L) (hv : ∀ i, var i ∈ E) : E[X] :=
+  X^7+C ⟨var 0,hv 0⟩*X^3+C ⟨var 1,hv 1⟩*X^2+C ⟨var 2,hv 2⟩*X+1
+
+private theorem cubic_step (E : IntermediateField ℂ L) (a b c d : E) (x : L)
+    (ha : a ≠ 0) (hx : (a:L)*x^3+(b:L)*x^2+(c:L)*x+(d:L)=0) :
+    ∃ G : IntermediateField ℂ L, TwoVariableStep E G ∧ x ∈ G := by
+  let u : E := 3*(3*a*c-b^2)
+  let v : E := 27*a^2*d-9*a*b*c+2*b^3
+  let z := 3*(a:L)*x+(b:L)
+  let D := IntermediateField.adjoin ℂ ({(u:L),(v:L)} : Set L)
+  have hu : (u:L) ∈ D := IntermediateField.subset_adjoin ℂ _ (Set.mem_insert _ _)
+  have hv : (v:L) ∈ D := IntermediateField.subset_adjoin ℂ _ (by simp)
+  have eqn : z^3+(u:L)*z+(v:L)=0 := by
+    dsimp [z,u,v]
+    simp only [show ((2:E):L) = 2 by rfl, show ((3:E):L) = 3 by rfl, show ((9:E):L) = 9 by rfl, show ((27:E):L) = 27 by rfl]
+    linear_combination 27*(a:L)^2*hx
+  have alg : IsAlgebraic D z := by
+    apply IsIntegral.isAlgebraic
+    refine ⟨X^3+C (⟨(u:L),hu⟩ : D)*X+C (⟨(v:L),hv⟩ : D), by monicity!, ?_⟩
+    simpa [IntermediateField.algebraMap_apply] using eqn
+  let G := E ⊔ IntermediateField.adjoin ℂ ({z} : Set L)
+  have le : E ≤ G := le_sup_left
+  have hg : z ∈ G := (show IntermediateField.adjoin ℂ ({z} : Set L) ≤ G from le_sup_right)
+    (IntermediateField.subset_adjoin ℂ _ (Set.mem_singleton z))
+  refine ⟨G, ⟨u,u.property,v,v.property,z,alg,rfl⟩,?_⟩
+  have an : (a:L) ≠ 0 := by exact_mod_cast ha
+  have eq : (z-(b:L))/(3*(a:L))=x := by dsimp [z]; field_simp; ring
+  rw [← eq]
+  exact G.div_mem (G.sub_mem hg (le b.property)) (G.mul_mem (by norm_num) (le a.property))
+
+theorem small_factor (E : IntermediateField ℂ L) (P : E[X]) (hn : P ≠ 0)
+    (low : P.natDegree ≤ 3) (x : L) (hx : aeval x P = 0) :
+    ∃ G : IntermediateField ℂ L, TwoVariableStep E G ∧ x ∈ G := by
+  let Q := P*X^(3-P.natDegree)
+  have deg : Q.natDegree=3 := by
+    dsimp [Q]
+    rw [natDegree_mul hn (pow_ne_zero _ X_ne_zero),natDegree_X_pow]
+    omega
+  have lc : Q.coeff 3 ≠ 0 := by
+    have hh := leadingCoeff_ne_zero.mpr (show Q ≠ 0 by intro e; simp [e] at deg)
+    simpa only [← coeff_natDegree,deg] using hh
+  have qroot : aeval x Q=0 := by simp [Q,hx]
+  have rep := Q.as_sum_range_C_mul_X_pow' (show Q.natDegree < 4 by omega)
+  have eq := congrArg (aeval x) rep
+  rw [qroot] at eq
+  simp only [Finset.sum_range_succ,Finset.sum_range_zero,zero_add,map_add,map_mul,map_pow,
+    aeval_X,aeval_C,pow_one,pow_zero,mul_one] at eq
+  apply cubic_step E (Q.coeff 3) (Q.coeff 2) (Q.coeff 1) (Q.coeff 0) x lc
+  simp only [IntermediateField.algebraMap_apply] at eq
+  linear_combination -eq
+
+private theorem divisor_root (E : IntermediateField ℂ L) (P Q : E[X]) (hPQ : P ∣ Q)
+    (hp : ¬IsUnit P) (hn : P ≠ 0) (hd : P.natDegree ≤ 3) :
+    ∃ (G : IntermediateField ℂ L) (x : L), TwoVariableStep E G ∧ x ∈ G ∧ aeval x Q = 0 := by
+  obtain ⟨x,hx⟩ := IsAlgClosed.exists_aeval_eq_zero L P (fun e => hp (isUnit_iff_degree_eq_zero.mpr e))
+  obtain ⟨G,step,mem⟩ := small_factor E P hn hd x hx
+  obtain ⟨R,rfl⟩ := hPQ
+  exact ⟨G,x,step,mem,by simp [hx]⟩
+
+theorem reducible_septic_one_step (E : IntermediateField ℂ L) (hv : ∀ i, var i ∈ E)
+    (hr : ¬ Irreducible (septic E hv)) :
+    ∃ (G : IntermediateField ℂ L) (x : L), TwoVariableStep E G ∧ x ∈ G ∧
+      x^7+var 0*x^3+var 1*x^2+var 2*x+1=0 := by
+  let P := septic E hv
+  have deg : P.natDegree = 7 := by dsimp [P,septic]; compute_degree!
+  have pn : P ≠ 0 := by rintro e; simp [e] at deg
+  have unit : ¬IsUnit P := not_isUnit_of_natDegree_pos P (by omega)
+  obtain ⟨A,B,fact,nA,nB⟩ : ∃ A B, P=A*B ∧ ¬IsUnit A ∧ ¬IsUnit B := by
+    by_contra! none
+    apply hr
+    exact irreducible_iff.mpr ⟨unit,fun {a b} e => or_iff_not_imp_left.mpr (none a b e)⟩
+  have aN : A ≠ 0 := fun h => pn (by simp [fact,h])
+  have bN : B ≠ 0 := fun h => pn (by simp [fact,h])
+  have sum : A.natDegree+B.natDegree=7 := by rwa [fact,natDegree_mul aN bN] at deg
+  have result : ∃ (G : IntermediateField ℂ L) (x : L), TwoVariableStep E G ∧ x ∈ G ∧ aeval x P=0 := by
+    by_cases h : A.natDegree ≤ 3
+    · exact divisor_root E A P ⟨B,fact⟩ nA aN h
+    · exact divisor_root E B P ⟨A,by rwa [mul_comm]⟩ nB bN (by omega)
+  simpa [P,septic,IntermediateField.algebraMap_apply] using result
+
+/-- A known sum of any two roots forces a factorization of the exact septic
+over the field containing that sum. Distinctness of the roots is unnecessary. -/
+theorem reducible_of_pair_sum (E : IntermediateField ℂ L) (hv : ∀ i, var i ∈ E)
+    (x y : L) (hx : x^7+var 0*x^3+var 1*x^2+var 2*x+1=0)
+    (hy : y^7+var 0*y^3+var 1*y^2+var 2*y+1=0) (hs : x+y ∈ E) :
+    ¬ Irreducible (septic E hv) := by
+  let s : E := ⟨x+y,hs⟩
+  let a : E := ⟨var 0,hv 0⟩
+  let b : E := ⟨var 1,hv 1⟩
+  let c : E := ⟨var 2,hv 2⟩
+  let Q : E[X] := C (7*s)*X^6-C (21*s^2)*X^5+C (35*s^3)*X^4-C (35*s^4)*X^3
+    +C (21*s^5+3*a*s+2*b)*X^2+C (-7*s^6-3*a*s^2-2*b*s)*X
+    +C (s^7+a*s^3+b*s^2+c*s+2)
+  have q6 : Q.coeff 6=7*s := by
+    simp only [Q,coeff_add,coeff_sub,coeff_C_mul_X_pow,coeff_C_mul_X,coeff_C]; norm_num
+  have q0 : Q.coeff 0=s^7+a*s^3+b*s^2+c*s+2 := by
+    simp only [Q,coeff_add,coeff_sub,coeff_C_mul_X_pow,coeff_C_mul_X,coeff_C]; norm_num
+  have qn : Q ≠ 0 := by
+    intro eq
+    rw [eq,coeff_zero] at q6 q0
+    have sz : s=0 := (mul_eq_zero.mp q6.symm).resolve_left (by norm_num)
+    norm_num [sz] at q0
+  have dr : Q.natDegree ≤ 6 := by dsimp [Q]; compute_degree!
+  have evalQ : aeval x Q=0 := by
+    simp [Q,IntermediateField.algebraMap_apply,s,a,b,c]
+    simp only [show ((2:E):L) = 2 by rfl, show ((3:E):L) = 3 by rfl, show ((7:E):L) = 7 by rfl, show ((21:E):L) = 21 by rfl, show ((35:E):L) = 35 by rfl]
+    linear_combination hx+hy
+  intro irr
+  have atx : aeval x (septic E hv)=0 := by simpa [septic,IntermediateField.algebraMap_apply] using hx
+  have minimal := minpoly.eq_of_irreducible_of_monic irr atx (by dsimp [septic]; monicity!)
+  have divides : septic E hv ∣ Q := minimal ▸ minpoly.dvd E x evalQ
+  have ge := natDegree_le_of_dvd divides qn
+  have d7 : (septic E hv).natDegree=7 := by dsimp [septic]; compute_degree!
+  omega
+
+/-- Reaching the scalar sum of a pair suffices for an original root in a
+single further two-variable call, even without their product or any labeling. -/
+theorem pair_sum_one_step (E : IntermediateField ℂ L) (hv : ∀ i, var i ∈ E)
+    (x y : L) (hx : x^7+var 0*x^3+var 1*x^2+var 2*x+1=0)
+    (hy : y^7+var 0*y^3+var 1*y^2+var 2*y+1=0) (hs : x+y ∈ E) :
+    ∃ (G : IntermediateField ℂ L) (z : L), TwoVariableStep E G ∧ z ∈ G ∧
+      z^7+var 0*z^3+var 1*z^2+var 2*z+1=0 :=
+  reducible_septic_one_step E hv (reducible_of_pair_sum E hv x y hx hy hs)
+
+end HilbertPairResolvent
+
+
 theorem OMA.solution : OMA.R_wpc_hilbert_13_algebraic_R1_H2_R2.H1 := by
-  refine ⟨HilbertLocus.interpolate, HilbertLocus.lower, ?_⟩
+  refine ⟨HilbertLocus.interpolate, HilbertLocus.lower, ?_, HilbertPairResolvent.reducible_septic_one_step,
+    HilbertPairResolvent.pair_sum_one_step⟩
   rintro E T hv ⟨hn,hd,r,hr,mom⟩
   exact HilbertSimpleImages.normalization_one_more_call E hv T hn hd r hr mom
