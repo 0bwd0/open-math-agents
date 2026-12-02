@@ -302,6 +302,11 @@ state_save() {
   # below saw only its provisional run marker. Release the lock before Git I/O.
   (
     flock -x -w 30 9 && ls "$ROOT/done" > "$D/done.list" || exit 1
+    # An unresolved hold may have left the live queue before its archive arrived.
+    # Carry the exact recovery target before matching saved writer turns to queued rows.
+    if [[ -s "$ROOT/restored-queue.tsv" && -s "$ROOT/base/.github/merger-batch-recovery" ]]; then
+      python3 -I "$ROOT/base/tools/batch_handover.py" "$D" --repo "$REPO" --carry-from "$ROOT" || exit 1
+    fi
     if [[ -d "$ROOT/writer-turns" ]] || compgen -G "$ORDER_ROWS/[!.]*" >/dev/null; then
       python3 -I "$ROOT/base/tools/merger_turn.py" checkpoint "$ORDER_ROWS" "$D" || exit 1
     fi
@@ -539,6 +544,7 @@ refresh() {  # main moved on (merges): pull it; each verdict slot's copy is sync
   TOOLS_REV=$(review_tools_rev "$ROOT/base" || git -C "$ROOT/base" rev-parse HEAD:tools 2>/dev/null || echo "$BASE_REV")
   use_reviewed_checkout_revision
   load_held_batch_rows
+  load_manual_pr_holds
 }
 declare -A SYNCED=() SYNCED_AT=() SYNC_RETRY=() SYNC_PIDS=() SYNC_REVS=()
 COLD_SYNC=""
@@ -1337,6 +1343,10 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
       i=$(( i - 1 )); continue
     fi
     if ! can_admit_review_slot "$i"; then QI=$(( QI - 1 )); break; fi
+    if defer_manually_held_batch "$ID" "$SHA" "$ATT" "$URL" "$TITLE" "$MODE" "$i"; then
+      # Like a held worker, leave the run eligible for the next batch scan.
+      i=$(( i - 1 )); continue
+    fi
     if ! reserve_merger_turn "$ROW" "$ID.$ATT"; then
       # A worker without a saved row could disappear on failure or handover.
       QI=$((QI - 1)); ORDER_ADMIT_AFTER=$((NOW + 30))
