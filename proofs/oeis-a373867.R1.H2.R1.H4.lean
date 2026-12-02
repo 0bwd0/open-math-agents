@@ -192,13 +192,110 @@ private theorem row_data {o : ℕ} (ho : 1<o) (odd : Odd o) (le : o≤1025) : ro
   · exact List.all_eq_true.mp block30 _ k
   · exact List.all_eq_true.mp block31 _ k
 private theorem smallSquares : ((List.range 16).all (fun i => squareRow (i+1)))=true := by decide +kernel
+private def evenRow (e : ℕ) : Bool :=
+  (List.range (2*e-513)).all (fun j => tables.any (veto e (2*j+1027)))
+
+private def evenBlock (b : ℕ) : Bool :=
+  (List.range 16).all (fun k => evenRow (2*(16*b+k+1)))
+
+private theorem evenBlock0 : evenBlock 0=true := by decide +kernel
+private theorem evenBlock1 : evenBlock 1=true := by decide +kernel
+private theorem evenBlock2 : evenBlock 2=true := by decide +kernel
+private theorem evenBlock3 : evenBlock 3=true := by decide +kernel
+private theorem evenBlock4 : evenBlock 4=true := by decide +kernel
+private theorem evenBlock5 : evenBlock 5=true := by decide +kernel
+private theorem evenBlock6 : evenBlock 6=true := by decide +kernel
+private theorem evenBlock7 : evenBlock 7=true := by decide +kernel
+private theorem evenBlock8 : evenBlock 8=true := by decide +kernel
+private theorem evenBlock9 : evenBlock 9=true := by decide +kernel
+private theorem evenBlock10 : evenBlock 10=true := by decide +kernel
+private theorem evenBlock11 : evenBlock 11=true := by decide +kernel
+private theorem evenBlock12 : evenBlock 12=true := by decide +kernel
+private theorem evenBlock13 : evenBlock 13=true := by decide +kernel
+private theorem evenBlock14 : evenBlock 14=true := by decide +kernel
+private theorem evenBlock15 : evenBlock 15=true := by decide +kernel
+private theorem evenBlock16 : evenBlock 16=true := by decide +kernel
+private theorem evenBlock17 : evenBlock 17=true := by decide +kernel
+private theorem evenBlock18 : evenBlock 18=true := by decide +kernel
+private theorem evenBlock19 : evenBlock 19=true := by decide +kernel
+private theorem evenBlock20 : evenBlock 20=true := by decide +kernel
+private theorem evenBlock21 : evenBlock 21=true := by decide +kernel
+private theorem evenBlock22 : evenBlock 22=true := by decide +kernel
+private theorem evenBlock23 : evenBlock 23=true := by decide +kernel
+private theorem evenBlock24 : evenBlock 24=true := by decide +kernel
+private theorem evenBlock25 : evenBlock 25=true := by decide +kernel
+private theorem evenBlock26 : evenBlock 26=true := by decide +kernel
+private theorem evenBlock27 : evenBlock 27=true := by decide +kernel
+private theorem evenBlock28 : evenBlock 28=true := by decide +kernel
+private theorem evenBlock29 : evenBlock 29=true := by decide +kernel
+private theorem evenBlock30 : evenBlock 30=true := by decide +kernel
+private theorem evenBlock31 : evenBlock 31=true := by decide +kernel
+private theorem even_checked {e o : ℕ} (he : 1<e) (ev : Even e) (odd : Odd o) (le : e≤1025)
+    (hi : 1025<o) (within : o<4*e) (z : ℕ) : e^o+o^e≠z^2 := by
+  obtain ⟨r,hr⟩ := ev
+  obtain ⟨t,ht⟩ := odd
+  let j := r-1
+  have index : j<512 := by dsimp [j];omega
+  have bound : j/16<32 := by omega
+  have table : evenBlock (j/16)=true := by
+    interval_cases j/16
+    · exact evenBlock0
+    · exact evenBlock1
+    · exact evenBlock2
+    · exact evenBlock3
+    · exact evenBlock4
+    · exact evenBlock5
+    · exact evenBlock6
+    · exact evenBlock7
+    · exact evenBlock8
+    · exact evenBlock9
+    · exact evenBlock10
+    · exact evenBlock11
+    · exact evenBlock12
+    · exact evenBlock13
+    · exact evenBlock14
+    · exact evenBlock15
+    · exact evenBlock16
+    · exact evenBlock17
+    · exact evenBlock18
+    · exact evenBlock19
+    · exact evenBlock20
+    · exact evenBlock21
+    · exact evenBlock22
+    · exact evenBlock23
+    · exact evenBlock24
+    · exact evenBlock25
+    · exact evenBlock26
+    · exact evenBlock27
+    · exact evenBlock28
+    · exact evenBlock29
+    · exact evenBlock30
+    · exact evenBlock31
+  have row := List.all_eq_true.mp table (j%16) (List.mem_range.mpr (Nat.mod_lt _ (by decide)))
+  change evenRow (2*(16*(j/16)+j%16+1))=true at row
+  rw [show 2*(16*(j/16)+j%16+1)=e by dsimp [j];omega] at row
+  have hit := List.all_eq_true.mp row (t-513) (List.mem_range.mpr (by omega))
+  change tables.any (veto e (2*(t-513)+1027))=true at hit
+  rw [show 2*(t-513)+1027=o by omega] at hit
+  obtain ⟨c,hc,v⟩ := List.any_eq_true.mp hit
+  exact veto_sound (by omega) (by omega) (tables_valid c hc) v z
+
 end LeylandSieve
 
-theorem OMA.solution : OMA.R_oeis_a373867_R1_H2_R1.H4 := by
+private theorem LeylandSieve.finite_tests : OMA.R_oeis_a373867_R1_H2_R1.H4 := by
   intro e o he ho ev od test z
-  rcases test with ⟨small,within⟩|⟨s,es,within⟩
+  rcases test with ⟨small,within⟩|⟨s,es,within⟩|⟨es,hi,within⟩
   · exact LeylandSieve.sound (by omega) he ev within (LeylandSieve.row_data ho od small) z
   · apply LeylandSieve.square_sound he ho ev od s within _ es z
     intro r hr le
     have en := List.all_eq_true.mp LeylandSieve.smallSquares (r-1) (List.mem_range.mpr (by omega))
     simpa only [Nat.sub_add_cancel (by omega : 1≤r)] using en
+  · exact LeylandSieve.even_checked he ev od es hi within z
+
+/-- No coprime Leyland pair with smaller even input gives a square. -/
+theorem LeylandSieve.no_square_even_smaller {e o : ℕ} (he : 1<e) (ho : 1<o) (ev : Even e)
+    (od : Odd o) (co : e.Coprime o) (le : e≤o) (z : ℕ) : e^o+o^e≠z^2 :=
+  fun eq => (Nat.not_lt_of_ge le)
+    (OMA.R_oeis_a373867_R1_H2_R1.coprime_order LeylandSieve.finite_tests he ho ev od co eq)
+
+theorem OMA.solution : OMA.R_oeis_a373867_R1_H2_R1.H4 := LeylandSieve.finite_tests

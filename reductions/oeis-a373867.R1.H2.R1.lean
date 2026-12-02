@@ -57,6 +57,211 @@ theorem unit_residue {e o p z m : ℕ} (pp : 0<p) (eq : e^o+o^e=z^p)
 
 end PowerGap
 
+namespace LeylandUnitary
+
+private theorem split_powers {X Y e o : ℕ} (odd : Odd X) (cop : X.Coprime Y)
+    (mul : X*(4*Y)=e^o) (pos : o≠0) :
+    ∃ E D : ℕ, E*D=e ∧ E.Coprime D ∧ Odd D ∧ D^o=X ∧ E^o=4*Y := by
+  have two : X.Coprime 2 := Nat.coprime_two_right.mpr odd
+  have four : X.Coprime 4 := by simpa using two.pow_right 2
+  have co := four.mul_right cop
+  obtain ⟨D,hD⟩ := exists_eq_pow_of_mul_eq_pow (a:=X) (b:=4*Y)
+    (by change IsUnit (X.gcd (4*Y));rw [co.gcd_eq_one];exact isUnit_one) mul
+  obtain ⟨E,hE⟩ := exists_eq_pow_of_mul_eq_pow (a:=4*Y) (b:=X)
+    (by change IsUnit ((4*Y).gcd X);rw [co.symm.gcd_eq_one];exact isUnit_one) ((Nat.mul_comm ..).trans mul)
+  have prod : E*D=e := Nat.pow_left_injective pos (by change (E*D)^o=e^o;rw [mul_pow,←hE,←hD,mul_comm,mul])
+  have cD : D∣X := hD ▸ dvd_pow_self D pos
+  have cE : E∣4*Y := hE ▸ dvd_pow_self E pos
+  exact ⟨E,D,prod,(co.symm.of_dvd_left cE).of_dvd_right cD,
+    (Nat.odd_pow_iff pos).1 (hD ▸ odd),hD.symm,hE.symm⟩
+
+/-- The square equation for coprime inputs forces a coprime factorization
+of the even input. Either orientation of the two factors is possible. -/
+theorem factors {e o z : ℕ} (he : 1<e) (ho : 1<o) (ev : Even e) (od : Odd o) (cop : e.Coprime o)
+    (eq : e^o+o^e=z^2) :
+    ∃ E D : ℕ, E*D=e ∧ E.Coprime D ∧ Even E ∧ Odd D ∧
+    (E^o+4*o^(e/2)=4*D^o ∨ 4*D^o+4*o^(e/2)=E^o) := by
+  let s := o^(e/2)
+  have sq : s^2=o^e := by dsimp [s];rw [←pow_mul,Nat.div_mul_cancel (even_iff_two_dvd.mp ev)]
+  have os : Odd s := od.pow
+  have oz : Odd z := by
+    have h : Odd (z^2) := eq ▸ (ev.pow_of_ne_zero (by omega : o≠0)).add_odd (od.pow)
+    exact (Nat.odd_pow_iff (by decide)).1 h
+  obtain ⟨j,hj⟩ := oz
+  obtain ⟨k,hk⟩ := os
+  have lt : s<z := by
+    have h := pow_pos (by omega : 0<e) o
+    by_contra! le
+    have c := Nat.pow_le_pow_left le 2
+    omega
+  let A := j-k
+  let B := A+s
+  have za : z=2*A+s := by dsimp [A];omega
+  have mul : A*(4*B)=e^o := by dsimp [B];rw [←sq,za] at eq;nlinarith only [eq]
+  have da : A∣e^o := ⟨4*B,mul.symm⟩
+  have cs : A.Coprime s := ((cop.pow_left o).pow_right (e/2)).of_dvd_left da
+  have cab : A.Coprime B := Nat.coprime_self_add_right.mpr cs
+  have different : Odd A ∨ Odd B := by unfold B;rcases Nat.even_or_odd A with h|h;exact Or.inr (h.add_odd (hk ▸ (by exact ⟨k,rfl⟩)));exact Or.inl h
+  rcases different with oa|ob
+  · obtain ⟨E,D,ed,co,dd,dx,ey⟩ := split_powers oa cab mul (by omega)
+    have even : Even E := (Nat.even_pow.mp (show Even (E^o) by rw [ey];exact ⟨2*B,by ring⟩)).1
+    exact ⟨E,D,ed,co,even,dd,Or.inr (by change 4*D^o+4*s=E^o;rw [dx,ey];dsimp [B];ring)⟩
+  · have rev : B*(4*A)=e^o := by rw [←mul];ring
+    obtain ⟨E,D,ed,co,dd,dx,ey⟩ := split_powers ob cab.symm rev (by omega)
+    have even : Even E := (Nat.even_pow.mp (show Even (E^o) by rw [ey];exact ⟨2*A,by ring⟩)).1
+    exact ⟨E,D,ed,co,even,dd,Or.inl (by change E^o+4*s=4*D^o;rw [dx,ey];dsimp [B];ring)⟩
+
+/-- Conversely the factorization reconstructs the square root. -/
+theorem reconstruct {e o E D : ℕ} (ev : Even e) (prod : E*D=e)
+    (diff : E^o+4*o^(e/2)=4*D^o ∨ 4*D^o+4*o^(e/2)=E^o) :
+    e^o+o^e=(E^o/4+D^o)^2 := by
+  let s := o^(e/2)
+  have sq : s^2=o^e := by dsimp [s];rw [←pow_mul,Nat.div_mul_cancel (even_iff_two_dvd.mp ev)]
+  have four : 4∣E^o := by rcases diff with h|h <;> omega
+  have cut := Nat.div_mul_cancel four
+  rw [←prod,mul_pow,prod,←sq]
+  rcases diff with h|h
+  · change E^o+4*s=4*D^o at h
+    have val : E^o/4+s=D^o := by omega
+    conv_lhs => rw [←cut]
+    rw [←val];ring
+  · change 4*D^o+4*s=E^o at h
+    have val : D^o+s=E^o/4 := by omega
+    conv_lhs => rw [←cut]
+    rw [←val];ring
+private theorem geom {y : ℕ} (hy : 6≤y) (j : ℕ) : 2*(j+3)≤y^(j+1) := by
+  induction j with
+  | zero => simpa using hy
+  | succ j h =>
+    rw [pow_succ]
+    nlinarith only [h, Nat.mul_le_mul h hy]
+
+theorem coarse {o d : ℕ} (ho : 6≤o) (hd : 2*o≤d) : (2*d+1)^o≤o^d := by
+  have op : 0<o := by omega
+  have min : 2≤d/o := (Nat.le_div_iff_mul_le op).2 hd
+  obtain ⟨j,hj⟩ := Nat.exists_eq_add_of_le' min
+  have ceil := Nat.lt_mul_div_succ d op
+  have geo := geom ho j
+  have size : 2*d+1≤o^(d/o) := by
+    rw [hj,show j+2=j+1+1 by omega,pow_succ]
+    have h := Nat.mul_le_mul_right o geo
+    rw [hj] at ceil
+    nlinarith only [ceil,h]
+  have h := Nat.pow_le_pow_left size o
+  rw [←pow_mul] at h
+  exact h.trans (Nat.pow_le_pow_right op (Nat.div_mul_le_self d o))
+
+private theorem eight_powers {D E o : ℕ} (more : D+1≤E) (ho : 1<o) (coef : 8*D≤o) :
+    8*D^o≤E^o := by
+  have jump := pow_add_mul_le_add_pow (a:=D) (b:=1) (by omega) (by omega) o
+  simp only [Nat.cast_id,mul_one] at jump
+  have power : D^(o-1)*D=D^o := by rw [←pow_succ];congr 1;omega
+  have eight := Nat.mul_le_mul_right (D^(o-1)) coef
+  have cmp := Nat.pow_le_pow_left more o
+  nlinarith only [eight,power,jump,cmp,Nat.zero_le (D^o)]
+
+/-- For coprime inputs and even input at least six, the odd input of a
+square Leyland sum is strictly less than four times the even input. -/
+theorem odd_bound {e o z : ℕ} (he : 6≤e) (ho : 1<o) (ev : Even e) (od : Odd o)
+    (cop : e.Coprime o) (eq : e^o+o^e=z^2) : o<4*e := by
+  obtain ⟨E,D,ed,_,evenE,oddD,shape⟩ := factors (by omega) ho ev od cop eq
+  by_contra! wide
+  obtain ⟨j,hj⟩ := od
+  have h : 2*e≤j := by omega
+  have slow : o^e≤e^j := by rw [hj];exact coarse he h
+  let s := o^(e/2)
+  have sq : s^2=o^e := by dsimp [s];rw [←pow_mul,Nat.div_mul_cancel (even_iff_two_dvd.mp ev)]
+  have big : 8<s := by
+    have h := Nat.le_self_pow (by omega : e/2≠0) o
+    change 8<o^(e/2);omega
+  have region (M : ℕ) (Em : E≤M) (Dm : D≤M) (Mp : 0<M) : 8*s<M^o := by
+    have base : e≤M^2 := ed ▸ (by simpa [pow_two] using Nat.mul_le_mul Em Dm)
+    have c := Nat.pow_le_pow_left base j
+    rw [←pow_mul] at c
+    have h' := Nat.pow_le_pow_right Mp (show 2*j≤o by omega)
+    have lead : s^2≤M^o := sq.le.trans ((slow.trans c).trans h')
+    nlinarith only [lead,Nat.mul_lt_mul_of_pos_right big (show 0<s by omega)]
+  have ep : 2≤E := by
+    obtain ⟨x,hx⟩ := evenE
+    by_contra! small
+    have zero : E=0 := by omega
+    rw [zero,zero_mul] at ed;omega
+  rcases le_total E D with low|low
+  · have strict := region D low le_rfl (by omega)
+    have c := Nat.pow_le_pow_left low o
+    change E^o+4*s=4*D^o ∨ 4*D^o+4*s=E^o at shape
+    omega
+  · have ne : D≠E := fun same=> (Nat.not_even_iff_odd.mpr oddD) (same ▸ evenE)
+    have more : D+1≤E := by omega
+    have strict := region E le_rfl low (by omega)
+    have coef : 8*D≤o := by nlinarith only [wide,ed,Nat.mul_le_mul_right D ep]
+    have large := eight_powers more ho coef
+    change E^o+4*s=4*D^o ∨ 4*D^o+4*s=E^o at shape
+    omega
+
+
+
+private theorem growth_step {e x : ℕ} (xp : 0<x) (ex : e≤x) : (x+1)^e ≤ 3*x^e := by
+  have pos : (0:ℝ)<x := by exact_mod_cast xp
+  have r : (e:ℝ)/x≤1 := (div_le_one pos).2 (by exact_mod_cast ex)
+  have ch : 1+(1:ℝ)/x ≤ Real.exp (1/(x:ℝ)) := by linarith [Real.add_one_le_exp (1/(x:ℝ))]
+  have v := pow_le_pow_left₀ (by positivity : 0≤1+(1:ℝ)/x) ch e
+  rw [←Real.exp_nat_mul,←div_eq_mul_one_div] at v
+  have three : Real.exp 1≤3 := Real.exp_one_lt_d9.le.trans (by norm_num)
+  have c := v.trans ((Real.exp_le_exp.mpr r).trans three)
+  have id : (x:ℝ)+1=(1+1/(x:ℝ))*x := by field_simp
+  exact_mod_cast (show ((x:ℝ)+1)^e≤3*(x:ℝ)^e by rw [id,mul_pow];gcongr)
+
+private theorem growth {e o : ℕ} (big : 192<e) (eo : e<o) : 64*o^e<e^o := by
+  obtain ⟨j,hj⟩ := Nat.exists_eq_add_of_le (Nat.succ_le_of_lt eo)
+  subst o
+  induction j with
+  | zero =>
+    simp only [Nat.add_zero]
+    have c := Nat.mul_le_mul_left 64 (growth_step (show 0<e by omega) (le_refl e))
+    have p := Nat.mul_lt_mul_of_pos_right big (pow_pos (by omega : 0<e) e)
+    rw [pow_succ]
+    nlinarith only [c,p]
+  | succ j ih =>
+    have step := Nat.mul_le_mul_left 64 (growth_step (show 0<e+1+j by omega) (by omega : e≤e+1+j))
+    have h := Nat.mul_lt_mul_of_pos_left (ih (by omega)) (by decide : 0<3)
+    have m := Nat.mul_le_mul_right (e^(e+1+j)) (show 3≤e by omega)
+    rw [show e+1+(j+1)=(e+1+j)+1 by omega,pow_succ e (e+1+j)]
+    calc _ ≤ 64*(3*(e+1+j)^e) := step
+         _ = 3*(64*(e+1+j)^e) := by ring
+         _ < 3*e^(e+1+j) := h
+         _ ≤ e^(e+1+j)*e := m.trans_eq (Nat.mul_comm ..)
+
+/-- Above 192, the even input must be the larger one in any coprime square. -/
+theorem odd_smaller {e o z : ℕ} (he : 192<e) (ho : 1<o) (ev : Even e) (od : Odd o)
+    (cop : e.Coprime o) (eq : e^o+o^e=z^2) : o<e := by
+  obtain ⟨E,D,ed,_,evenE,oddD,shape⟩ := factors (by omega) ho ev od cop eq
+  by_contra! le
+  have eo : e<o := lt_of_le_of_ne le (fun h=>(Nat.not_even_iff_odd.mpr od) (h ▸ ev))
+  let s := o^(e/2)
+  have sq : s^2=o^e := by dsimp [s];rw [←pow_mul,Nat.div_mul_cancel (even_iff_two_dvd.mp ev)]
+  have contradiction (M : ℕ) (Em : E≤M) (Dm : D≤M) (small : M^o≤8*s) : False := by
+    have base : e≤M^2 := ed ▸ (by simpa [pow_two] using Nat.mul_le_mul Em Dm)
+    have bnd := Nat.pow_le_pow_left base o
+    rw [pow_right_comm] at bnd
+    have upper := bnd.trans (Nat.pow_le_pow_left small 2)
+    rw [mul_pow,sq] at upper
+    exact (Nat.not_le_of_lt (growth he eo)) (by simpa using upper)
+  change E^o+4*s=4*D^o ∨ 4*D^o+4*s=E^o at shape
+  rcases le_total E D with low|low
+  · have c := Nat.pow_le_pow_left low o
+    exact contradiction D low le_rfl (by omega)
+  · have ne : D≠E := fun h=>(Nat.not_even_iff_odd.mpr oddD) (h ▸ evenE)
+    have more : D+1≤E := by omega
+    have bigE : 8≤E := by
+      by_contra! bad
+      have b := Nat.mul_le_mul (show E≤7 by omega) (show D≤7 by omega)
+      omega
+    have coef : 8*D≤o := (Nat.mul_le_mul_right D bigE).trans (ed ▸ le)
+    have large := eight_powers more ho coef
+    exact contradiction E le_rfl low (by omega)
+end LeylandUnitary
+
 namespace OMA.R_oeis_a373867_R1_H2_R1
 
 
@@ -159,6 +364,9 @@ private theorem noCubes {e o z a b : ℕ} (ep : 0<e) (op : 0<o)
 /-- The square case remaining after removing all powers of two as even arguments. -/
 def H1 : Prop := ∀ e o q z : ℕ, 1 < e → 1 < o → Even e → Odd o →
     q.Prime → Odd q → q ∣ e → ¬o∣e → 1025<o → (IsSquare e → 1025<e) →
+    (e≤1025 → 4*e≤o) →
+    (e.Coprime o → 1025<e ∧ o<e ∧ ∃ E D : ℕ, E*D=e ∧ E.Coprime D ∧ Even E ∧ Odd D ∧
+      (E^o+4*o^(e/2)=4*D^o ∨ 4*D^o+4*o^(e/2)=E^o)) →
     ¬(∃ a b : ℕ, e^o=a^4 ∧ o^e=b^4) →
     (e<4*o ∧ ∀ h : ℕ, 0<h → 4^h≤o → h*e < (h+1)*2*o) →
     (∀ r : ℕ, r.Prime → o*padicValNat r e ≠ e*padicValNat r o →
@@ -183,7 +391,22 @@ def H3 : Prop := ∀ e o p a z : ℕ, 1<e → 1<o → 2≤p → o^e=a^p → e^o+
 /-- The finite square tests for a bounded odd base or a bounded even square
 base. H3 makes each resulting input strip unbounded in its other variable. -/
 def H4 : Prop := ∀ e o : ℕ, 1<e → 1<o → Even e → Odd o →
-    ((o≤1025 ∧ e<4*o) ∨ (IsSquare e ∧ e≤1025 ∧ o<4*e)) → ∀ z : ℕ,e^o+o^e≠z^2
+    ((o≤1025 ∧ e<4*o) ∨ (IsSquare e ∧ e≤1025 ∧ o<4*e) ∨ (e≤1025 ∧ 1025<o ∧ o<4*e)) → ∀ z : ℕ,e^o+o^e≠z^2
+
+/-- For coprime mixed-parity inputs, a square forces the even input to
+be larger. The finite strip is certified by the H4 proof. -/
+theorem coprime_order (strip : H4) {e o z : ℕ} (he : 1<e) (ho : 1<o) (ev : Even e)
+    (od : Odd o) (co : e.Coprime o) (eq : e^o+o^e=z^2) : o<e := by
+  by_cases large : 192<e
+  · exact LeylandUnitary.odd_smaller large ho ev od co eq
+  by_contra! le
+  by_cases six : 6≤e
+  · have b := LeylandUnitary.odd_bound six ho ev od co eq
+    exact strip e o he ho ev od (Or.inl ⟨by omega,by omega⟩) _ eq
+  · have small : e=2 ∨ e=4 := by obtain ⟨k,h⟩ := ev;omega
+    rcases small with rfl|rfl
+    · exact noSquare (t:=1) (by decide) ho od eq
+    · exact noSquare (t:=2) (by decide) ho od eq
 
 namespace LeylandMultiple
 
@@ -308,12 +531,26 @@ theorem oriented (hs : H1) (hp : H2) (gap : H3) (strip : H4) {e o : ℕ} (he : 1
         by_contra! low
         have other : e^o=(a^o)^2 := by rw [ha,←pow_two,←pow_mul,←pow_mul,Nat.mul_comm]
         have bound' := (gap o e 2 _ _ ho he (by decide) other (by rwa [add_comm])).1
-        exact strip e o he ho ev od (Or.inr ⟨⟨a,ha⟩,low,bound'⟩) _ eq
+        exact strip e o he ho ev od (Or.inr (Or.inl ⟨⟨a,ha⟩,low,bound'⟩)) _ eq
+      have far (low : e≤1025) : 4*e≤o := by
+        by_contra! near
+        exact strip e o he ho ev od (Or.inr (Or.inr ⟨low,by omega,near⟩)) _ eq
+      have unitary (co : e.Coprime o) : 1025<e ∧ o<e ∧
+          ∃ E D : ℕ, E*D=e ∧ E.Coprime D ∧ Even E ∧ Odd D ∧
+            (E^o+4*o^(e/2)=4*D^o ∨ 4*D^o+4*o^(e/2)=E^o) := by
+        have qe : q∣e := div.trans (hm ▸ dvd_mul_left m (2^t))
+        have six : 6≤e := by
+          by_contra! low
+          have qle := Nat.le_of_dvd (by omega : 0<e) qe
+          interval_cases e <;> interval_cases q <;> norm_num at *
+        have bound' := LeylandUnitary.odd_bound six ho ev od co eq
+        have large : 1025<e := by by_contra! low;exact (Nat.not_le_of_lt bound') (far low)
+        exact ⟨large,LeylandUnitary.odd_smaller (by omega) ho ev od co eq,LeylandUnitary.factors he ho ev od co eq⟩
       have nf : ¬∃ a b : ℕ,e^o=a^4 ∧ o^e=b^4 := by
         rintro ⟨x,y,l,r⟩
         exact noFourth (by omega) (by omega) l r eq
       apply hs e o q _ he ho ev od pr (pr.odd_of_ne_two nq)
-        (div.trans (hm ▸ dvd_mul_left m (2^t))) nd (by omega) squareBase nf ⟨bound,by simpa using narrow⟩ _ _ eq
+        (div.trans (hm ▸ dvd_mul_left m (2^t))) nd (by omega) squareBase far unitary nf ⟨bound,by simpa using narrow⟩ _ _ eq
       · exact fun r hr diff => PowerGap.valuation (by omega) (by omega) hr eq diff
       · exact fun m dvd cop => PowerGap.unit_residue (by decide) eq dvd cop
           (Nat.coprime_two_right.mpr od)

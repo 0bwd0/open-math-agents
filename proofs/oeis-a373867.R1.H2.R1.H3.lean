@@ -45,28 +45,6 @@ theorem necessary {e o p d z : ℕ} (hp : 2≤p) (oe : e=p*d) (pos : 0<e) (oPos 
   rw [←eq] at compare
   omega
 
-private theorem geom {y : ℕ} (hy : 6≤y) (j : ℕ) : 2*(j+3)≤y^(j+1) := by
-  induction j with
-  | zero => simpa using hy
-  | succ j h =>
-    rw [pow_succ]
-    nlinarith only [h, Nat.mul_le_mul h hy]
-
-private theorem coarse {o d : ℕ} (ho : 6≤o) (hd : 2*o≤d) : (2*d+1)^o≤o^d := by
-  have op : 0<o := by omega
-  have min : 2≤d/o := (Nat.le_div_iff_mul_le op).2 hd
-  obtain ⟨j,hj⟩ := Nat.exists_eq_add_of_le' min
-  have ceil := Nat.lt_mul_div_succ d op
-  have geo := geom ho j
-  have size : 2*d+1≤o^(d/o) := by
-    rw [hj,show j+2=j+1+1 by omega,pow_succ]
-    have h := Nat.mul_le_mul_right o geo
-    rw [hj] at ceil
-    nlinarith only [ceil,h]
-  have h := Nat.pow_le_pow_left size o
-  rw [←pow_mul] at h
-  exact h.trans (Nat.pow_le_pow_right op (Nat.div_mul_le_self d o))
-
 private theorem geom_small {o : ℕ} (ho : 2≤o) (j : ℕ) : 2*(j+6)≤o^(j+4) := by
   induction j with
   | zero => have := Nat.pow_le_pow_left ho 4; norm_num at *;omega
@@ -134,7 +112,7 @@ theorem common_bound {e o p a z : ℕ} (ho : 2≤o) (ep : 0<e) (hp : 2≤p)
     have b := (Nat.pow_le_pow_left (show e≤2*(e/2)+1 by omega) o).trans (h.trans half)
     omega
   by_cases high : 6≤o
-  · exact excl (coarse high (by omega))
+  · exact excl (LeylandUnitary.coarse high (by omega))
   by_cases far : 10*o≤e
   · exact excl (coarse_small ho (by omega))
   have cert := small_gap ⟨o,by omega⟩ ⟨e,by omega⟩ ho large
