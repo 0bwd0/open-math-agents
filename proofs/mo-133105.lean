@@ -1,6 +1,8 @@
 import OMAStatements.S_mo_133105
 import Mathlib
 
+/- Original proof by @Genbox (PR #33008); statement by @connoranderson. -/
+
 namespace OMA.S_mo_133105
 
 open scoped BigOperators
@@ -43,30 +45,13 @@ private theorem translate_sum (d r : ℕ) (hr : r < d) :
   change ev _ = 1
   rw [map_sum]
   change (∑ j ∈ Finset.range d, if (n + j) % d = r then (1 : ℝ) else 0) = 1
-  let j := (r + d - n % d) % d
   have hd : 0 < d := by omega
-  have hj : j < d := Nat.mod_lt _ hd
-  have hn : n % d < d := Nat.mod_lt _ hd
-  have htarget : (n + j) % d = r := by
-    dsimp [j]
-    rw [Nat.add_mod n]
-    simp only [Nat.mod_mod]
-    have hsum : n % d + (r + d - n % d) = r + d := by omega
-    calc
-      (n % d + (r + d - n % d) % d) % d = (n % d + (r + d - n % d)) % d := by
-        simpa only [Nat.mod_mod] using (Nat.add_mod (n % d) (r + d - n % d) d).symm
-      _ = r := by rw [hsum]; simp [Nat.mod_eq_of_lt hr]
-  rw [Finset.sum_eq_single j]
-  · simp [htarget]
-  · intro k hk hkj
-    have hk' : k < d := Finset.mem_range.mp hk
-    have hne : (n + k) % d ≠ r := by
-      intro hkval
-      have heq : n + k ≡ n + j [MOD d] := hkval.trans htarget.symm
-      have hkj' : k ≡ j [MOD d] := Nat.ModEq.add_left_cancel' n heq
-      exact hkj (by simpa [Nat.ModEq, Nat.mod_eq_of_lt hk', Nat.mod_eq_of_lt hj] using hkj')
-    simp [hne]
-  · exact fun h => (h (Finset.mem_range.mpr hj)).elim
+  let : NeZero d := ⟨hd.ne'⟩
+  rw [← Fin.sum_univ_eq_sum_range]
+  have he := Equiv.sum_comp (Equiv.addLeft (⟨n % d, Nat.mod_lt _ hd⟩ : Fin d))
+    (fun j : Fin d => if j = ⟨r, hr⟩ then (1 : ℝ) else 0)
+  simp only [Finset.sum_ite_eq', Finset.mem_univ, if_true] at he
+  simpa [Fin.ext_iff, Fin.val_add, Nat.mod_add_mod] using he
 
 /-- The translates of each residue class partition the indices. -/
 private theorem residue_pos (p : Seminorm ℝ Seq) (hp : admissible p) (hp0 : p ≠ 0)

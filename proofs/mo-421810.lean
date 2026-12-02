@@ -13,13 +13,11 @@ private lemma adj_id {ι : Type*} [Fintype ι] [DecidableEq ι] (A : Matrix ι �
       A.charpoly.derivative • A.charmatrix.adjugate := by
   let P := A.charmatrix; let Q := P.adjugate
   have hd : D (P * Q) = Q + P * D Q := by
-    have hmul : D (P * Q) = D P * Q + P * D Q := by
-      ext i j; simp [D, Matrix.mul_apply, derivative_mul, Finset.sum_add_distrib]
-    have hP : D P = 1 := by ext i j; rcases eq_or_ne i j with rfl | h <;> simp [D, P, *]
-    rw [hmul, hP, Matrix.one_mul]
+    ext i j
+    simp [D, Matrix.mul_apply, derivative_mul, Finset.sum_add_distrib,
+      P, Matrix.charmatrix, Matrix.diagonal, apply_ite]
   have hs : D (P * Q) = A.charpoly.derivative • 1 := by
-    have hPQ : P * Q = A.charpoly • 1 := P.mul_adjugate
-    rw [hPQ]; ext i j; rcases eq_or_ne i j with rfl | h <;> simp [D, *]
+    rw [P.mul_adjugate]; ext i j; simp [D, Matrix.one_apply, apply_ite, P, Matrix.charpoly]
   have e := congrArg (Q * ·) (hd.symm.trans hs)
   have hQP : Q * P = A.charpoly • 1 := P.adjugate_mul
   simpa only [Matrix.mul_add, ← Matrix.mul_assoc, hQP, Matrix.smul_mul, Matrix.one_mul,
@@ -32,9 +30,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_421810.main := by
   have hs : A.IsHermitian := G.isHermitian_adjMatrix ℝ
   have hsp : A.charpoly.derivative.Splits := by
     refine splits_iff_card_roots.mpr ((card_roots' _).antisymm ?_)
-    have hc := card_roots_le_derivative A.charpoly
-    rw [← hs.splits_charpoly.natDegree_eq_card_roots] at hc
-    rw [natDegree_derivative]; omega
+    rw [natDegree_derivative, hs.splits_charpoly.natDegree_eq_card_roots]
+    have := card_roots_le_derivative A.charpoly; omega
   obtain ⟨t, ht⟩ := hsp.mem_range_of_isRoot (derivative_ne_zero.mpr (by simp))
     (by simpa [IsRoot, eval_map, aeval_def] using hf)
   subst ht
@@ -54,14 +51,11 @@ theorem OMA.solution : type_of% @OMA.S_mo_421810.main := by
     change A.charmatrix.adjugate i i = _
     rw [Matrix.adjugate_fin_succ_eq_det_submatrix, Even.neg_one_pow ⟨i, rfl⟩, one_mul, Matrix.charpoly]
     congr 1; ext j k
-    rcases eq_or_ne j k with rfl | h
-    · simp
-    · simp [h, i.succAbove_right_injective.ne h, Matrix.submatrix_apply]
-  have hd0 : (D Q i i).eval t = 0 := by change (Q i i).derivative.eval t = 0; rwa [hdel]
+    simp [charmatrix_apply, diagonal, submatrix_apply]
   have hid := congrArg (fun M : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ[X] => (M i i).eval t) (adj_id A)
   change ((Q * Q) i i + A.charpoly * D Q i i).eval t = (A.charpoly.derivative * Q i i).eval t at hid
   have hss : (∑ j, (Q i j).eval t ^ 2) = 0 := by
-    simpa only [Matrix.mul_apply, eval_add, eval_finsetSum, eval_mul, hf', hd0, mul_zero,
+    simpa only [Matrix.mul_apply, eval_add, eval_finsetSum, eval_mul, hf', D, Matrix.map_apply, hdel, hg', mul_zero,
       zero_mul, add_zero, hsym, ← sq, eval_pow] using hid
   change P.det.eval t = 0
   rw [Matrix.det_eq_sum_mul_adjugate_row P i, eval_finsetSum]

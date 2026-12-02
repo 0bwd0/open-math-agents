@@ -1,5 +1,7 @@
 import OMAStatements.S_mo_339727
 
+/- Original proof by @connoranderson (PR #35027). -/
+
 namespace OMA.S_mo_339727
 open Matrix Finset
 open scoped Matrix.Norms.L2Operator MatrixOrder
@@ -18,9 +20,8 @@ private lemma window_near_scalar {n : ℕ} [Nonempty (Fin n)] (E : Mat n) {R : �
       Matrix.mul_smul,one_mul,mul_one,smul_smul,sq]
     abel
   have hz' : z-t^2 ∈ spectrum ℝ (Mᵀ*M-t^2 • (1:Mat n)) := by
-    rw [spectrum.mem_iff,Algebra.algebraMap_eq_smul_one,sub_smul]
-    rw [show z • (1:Mat n)-t^2 • 1-(Mᵀ*M-t^2 • 1)=z • 1-Mᵀ*M by abel]
-    simpa only [spectrum.mem_iff,Algebra.algebraMap_eq_smul_one] using hz
+    rw [← Algebra.algebraMap_eq_smul_one, ← spectrum.sub_singleton_eq]
+    exact Set.sub_mem_sub hz (Set.mem_singleton _)
   have ht : 0 ≤ t := by dsimp [t]; positivity
   have hnorm : ‖Eᵀ‖ = ‖E‖ := Matrix.l2_opNorm_conjTranspose E
   have herr : |z-t^2| ≤ t*‖E‖ + t*‖E‖ + ‖E‖*‖E‖ := calc
@@ -40,18 +41,10 @@ private lemma window_norm {n : ℕ} [Nonempty (Fin n)] (M : Mat n) {R : ℝ} (hr
   let G := Mᴴ*M
   have hp : G.PosSemidef := Matrix.posSemidef_conjTranspose_mul_self _
   have hg : ‖G‖ ≤ (2*R)^2 := by
-    calc ‖G‖ = ‖Unitary.conjStarAlgAut ℝ _ hp.1.eigenvectorUnitary (diagonal (RCLike.ofReal ∘ hp.1.eigenvalues))‖ :=
-           congrArg norm hp.1.spectral_theorem
-         _ = ‖hp.1.eigenvalues‖ := by
-           simp only [Unitary.conjStarAlgAut_apply,← Unitary.coe_star,CStarRing.norm_mul_coe_unitary,
-             CStarRing.norm_coe_unitary_mul,l2_opNorm_diagonal]
-           rfl
-         _ ≤ _ := by
-           apply (pi_norm_le_iff_of_nonneg (sq_nonneg _)).mpr
-           intro i
-           rw [Real.norm_eq_abs,abs_of_nonneg (hp.eigenvalues_nonneg i)]
-           apply (hM _ _).2
-           exact hp.1.eigenvalues_mem_spectrum_real i
+    rw [← cfc_id ℝ G (isHermitian_iff_isSelfAdjoint.mp hp.1)]
+    apply norm_cfc_le (sq_nonneg _)
+    intro z hz
+    simpa [abs_of_nonneg ((sq_nonneg R).trans (hM z hz).1.le)] using (hM z hz).2
   change ‖Mᴴ*M‖ ≤ _ at hg
   rw [Matrix.l2_opNorm_conjTranspose_mul_self] at hg
   exact le_of_sq_le_sq (by simpa only [sq] using hg) (by positivity)
