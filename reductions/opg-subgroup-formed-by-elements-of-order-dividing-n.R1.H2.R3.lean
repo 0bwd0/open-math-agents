@@ -2188,6 +2188,211 @@ theorem prime_index_count {p n : ℕ} [hp : Fact p.Prime] (P : Sylow p G) (size 
 
 end FrobeniusExact
 
+namespace FrobeniusSquare
+open Subgroup
+open scoped Classical
+variable {G : Type} [Group G] [Finite G]
+
+/-- A central kernel of order coprime to n preserves the exact n-root count. -/
+theorem central_quotient (K : Subgroup G) [K.Normal] (central : K≤center G)
+    {n : ℕ} (cop : (Nat.card K).Coprime n) :
+    {x:G | x^n=1}.ncard={x:G ⧸ K | x^n=1}.ncard := by
+  apply le_antisymm _ (FrobeniusHall.coprime_lifts K n cop)
+  let f := QuotientGroup.mk' K
+  let F : {x:G // x^n=1} → {x:G ⧸ K // x^n=1} :=
+    fun x=>⟨f x.val,by rw [←map_pow,x.2,map_one]⟩
+  apply Nat.card_le_card_of_injective F
+  intro x y eq
+  have image : f x.val=f y.val := congrArg Subtype.val eq
+  let a := x.val⁻¹*y.val
+  have mem : a∈K := (QuotientGroup.eq_one_iff a).mp (by
+    change f (x.val⁻¹*y.val)=1
+    rw [map_mul,map_inv,image,inv_mul_cancel])
+  have com : Commute x.val a := (Subgroup.mem_center_iff.mp (central mem) x.val)
+  have prod : x.val*a=y.val := by simp [a]
+  have pow : a^n=1 := by
+    have e := y.2
+    rwa [←prod,com.mul_pow,x.2,one_mul] at e
+  have oa := Nat.eq_one_of_dvd_coprimes cop (K.orderOf_dvd_natCard mem) (orderOf_dvd_of_pow_eq_one pow)
+  rw [orderOf_eq_one_iff.mp oa,mul_one] at prod
+  exact Subtype.ext prod
+
+private abbrev C (x : G) := centralizer ({x}:Set G)
+private def generator (x : G) : C x := ⟨x,mem_centralizer_singleton_iff.mpr rfl⟩
+private abbrev K (x : G) := zpowers (generator x)
+private theorem central_gen (x : G) : K x≤center (C x) := by
+  apply zpowers_le_of_mem
+  rw [mem_center_iff]
+  intro y
+  exact Subtype.ext (mem_centralizer_singleton_iff.mp y.2)
+private instance (x : G) : (K x).Normal := by
+  constructor
+  intro a ha u
+  rw [(mem_center_iff.mp (central_gen x ha) u),mul_assoc,mul_inv_cancel, mul_one]
+  exact ha
+private abbrev Q (x : G) := C x ⧸ K x
+
+private theorem filtered_count [Fintype G] {a m : ℕ} (cop : a.Coprime m) :
+    {x:G | x^(a*m)=1}.ncard=
+      ∑ x:G, if x^a=1 then {y:C x | y^m=1}.ncard else 0 := by
+  classical
+  have h := FrobeniusCount.root_count (G:=G) a m cop
+  rw [finsum_eq_sum_of_fintype] at h
+  rw [←Finset.sum_filter]
+  rw [h]
+  exact (Finset.sum_subtype (Finset.univ.filter (fun x:G=>x^a=1)) (by simp) (fun x=>{y:C x | y^m=1}.ncard)).symm
+
+private theorem layer [Fintype G] {p k m : ℕ} [hp : Fact p.Prime] (cop : p.Coprime m) :
+    {x:G | x^(p^(k+1)*m)=1}.ncard={x:G | x^(p^k*m)=1}.ncard+
+      ∑ x:G, if orderOf x=p^(k+1) then {y:Q x | y^m=1}.ncard else 0 := by
+  classical
+  rw [filtered_count (cop.pow_left _),filtered_count (cop.pow_left _),←Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl
+  intro x _
+  by_cases top : orderOf x=p^(k+1)
+  · have low : x^(p^k)≠1 := by
+      intro h
+      have d := orderOf_dvd_of_pow_eq_one h
+      rw [top] at d
+      exact (pow_lt_pow_right₀ hp.out.one_lt (Nat.lt_succ_self k)).not_ge
+        (Nat.le_of_dvd (Nat.pow_pos hp.out.pos) d)
+    have high : x^(p^(k+1))=1 := top ▸ pow_orderOf_eq_one x
+    have card : Nat.card (K x)=p^(k+1) := by
+      rw [Nat.card_zpowers,←Subgroup.orderOf_coe];exact top
+    simp only [if_pos high,if_neg low,if_pos top,zero_add]
+    exact central_quotient (K x) (central_gen x) (card ▸ cop.pow_left _)
+  · rw [if_neg top,add_zero]
+    by_cases h : x^(p^(k+1))=1
+    · obtain ⟨j,le,d⟩ := (Nat.dvd_prime_pow hp.out).mp (orderOf_dvd_of_pow_eq_one h)
+      have lt : j≤k := by by_contra! no;exact top (by rw [d,show j=k+1 by omega])
+      have sm : x^(p^k)=1 := orderOf_dvd_iff_pow_eq_one.mp (d ▸ pow_dvd_pow p lt)
+      simp only [if_pos h,if_pos sm]
+    · have sm : x^(p^k)≠1 := fun e=>h (by rw [pow_succ,pow_mul,e,one_pow])
+      simp only [if_neg h,if_neg sm]
+/-- When the group order divides p*m with p coprime to m, its m-root
+count can be read from the order and the number of order-p classes. -/
+private noncomputable def weight (H : Type) [Group H] (p : ℕ) : ℕ :=
+  if p∣Nat.card H then Nat.card H - (FrobeniusExact.classes H p).ncard*(Nat.card H/p) else Nat.card H
+
+private theorem local_weight (H : Type) [Group H] [Finite H] {m p : ℕ} [hp : Fact p.Prime]
+    (dv : Nat.card H∣p*m) (cop : p.Coprime m) :
+    {x:H | x^m=1}.ncard=weight H p := by
+  classical
+  unfold weight
+  split_ifs with div
+  · obtain ⟨t,size⟩ := div
+    have dt : t∣m := (Nat.mul_dvd_mul_iff_left hp.out.pos).mp (size ▸ dv)
+    have pos : t≠0 := by intro e;rw [e,mul_zero] at size;exact Nat.card_pos.ne' size
+    have npt : ¬p∣t := fun h=>hp.out.coprime_iff_not_dvd.mp cop (h.trans dt)
+    let P : Sylow p H := default
+    have pcard : Nat.card P=p := by
+      rw [P.card_eq_multiplicity,size,Nat.factorization_mul hp.out.ne_zero pos,
+        Finsupp.add_apply,hp.out.factorization_self,Nat.factorization_eq_zero_of_not_dvd npt]
+      simp
+    letI : IsCyclic P := isCyclic_of_prime_card pcard
+    have eq := (FrobeniusExact.prime_index_count P size).1 inferInstance
+    have same : {x:H | x^m=1}={x:H | x^t=1} := by
+      ext x
+      change x^m=1 ↔ x^t=1
+      rw [←orderOf_dvd_iff_pow_eq_one,←orderOf_dvd_iff_pow_eq_one]
+      constructor
+      · intro dm
+        exact ((cop.symm.coprime_dvd_left dm).dvd_of_dvd_mul_left (size ▸ orderOf_dvd_natCard x))
+      · exact fun h=>h.trans dt
+    rw [same,show Nat.card H/p=t by rw [size,Nat.mul_div_cancel_left _ hp.out.pos]]
+    omega
+  · have dl : Nat.card H∣m := (hp.out.coprime_iff_not_dvd.mpr div).symm.dvd_of_dvd_mul_left dv
+    have all : {x:H | x^m=1}=Set.univ := Set.eq_univ_of_forall fun x=>
+      orderOf_dvd_iff_pow_eq_one.mp ((orderOf_dvd_natCard x).trans dl)
+    rw [all,Set.ncard_univ]
+
+/-- Full formula for a p²-index exponent in any finite group. The local
+weights involve only conjugacy-class counts in centralizer quotients of
+elements of order p^(k+1), and are free of power-equation counts. -/
+theorem square_index_count [Fintype G] {m p k : ℕ} [hp : Fact p.Prime]
+    (size : Nat.card G=p^(k+2)*m) (cop : p.Coprime m) (P : Sylow p G) :
+    {x:G | x^(p^k*m)=1}.ncard +
+      (∑ x:G, if orderOf x=p^(k+1) then weight (Q x) p else 0) +
+      (if IsCyclic P then (FrobeniusExact.classes G p).ncard*(p^(k+1)*m) else 0)=Nat.card G := by
+  classical
+  have w (x : G) (ord : orderOf x=p^(k+1)) : {y:Q x | y^m=1}.ncard=weight (Q x) p := by
+    apply local_weight _ _ cop
+    have card : Nat.card (K x)=p^(k+1) := by
+      rw [Nat.card_zpowers,←Subgroup.orderOf_coe];exact ord
+    have order := Subgroup.card_eq_card_quotient_mul_card_subgroup (K x)
+    have dv := (C x).card_subgroup_dvd_card
+    apply (Nat.mul_dvd_mul_iff_right (Nat.pow_pos hp.out.pos : 0<p^(k+1))).mp
+    change Nat.card (Q x)*p^(k+1)∣p*m*p^(k+1)
+    rw [←card,←order]
+    convert dv using 1 <;> rw [size,card,pow_succ p (k+1)] <;> ring
+  have lay := layer (G:=G) (k:=k) cop
+  have sums : (∑ x:G, if orderOf x=p^(k+1) then {y:Q x | y^m=1}.ncard else 0)=
+      ∑ x:G, if orderOf x=p^(k+1) then weight (Q x) p else 0 := by
+    apply Finset.sum_congr rfl
+    intro x _
+    split_ifs with h
+    · exact w x h
+    · rfl
+  rw [sums] at lay
+  rw [←lay]
+  have top := FrobeniusExact.prime_index_count (n:=p^(k+1)*m) P (by rw [size,pow_succ p (k+1)];ring)
+  split_ifs with cy
+  · exact top.1 cy
+  · rw [top.2 cy,Set.ncard_univ,add_zero]
+
+/-- At square index and with a noncyclic Sylow subgroup, each conjugacy
+class of order p^(k+1) accounts for at most p*m missing roots. -/
+theorem class_bound [Fintype G] {m p k : ℕ} [hp : Fact p.Prime]
+    (size : Nat.card G=p^(k+2)*m) (cop : p.Coprime m) (P : Sylow p G) (nc : ¬IsCyclic P) :
+    Nat.card G ≤ {x:G | x^(p^k*m)=1}.ncard+
+      (FrobeniusExact.classes G (p^(k+1))).ncard*(p*m) := by
+  classical
+  let d := p^(k+1)
+  let W (x:G) := weight (Q x) p
+  let S := Finset.univ.filter (fun x:G=>orderOf x=d)
+  have bound (x:G) (h : x∈S) : W x*d≤Nat.card (C x) := by
+    have dcard : Nat.card (K x)=d := by
+      rw [Nat.card_zpowers,←Subgroup.orderOf_coe];exact (Finset.mem_filter.mp h).2
+    rw [Subgroup.card_eq_card_quotient_mul_card_subgroup (K x),dcard]
+    apply Nat.mul_le_mul_right
+    change weight (Q x) p ≤ Nat.card (Q x)
+    dsimp only [weight]
+    split_ifs <;> omega
+  have mass : ∑ x∈S,Nat.card (C x)=(FrobeniusExact.classes G d).ncard*Nat.card G := by
+    have v := FrobeniusExact.centralizer_sum (G:=G) d
+    rw [finsum_eq_sum_of_fintype] at v
+    exact (Finset.sum_subtype S (by simp [S]) (fun x:G=>Nat.card (C x))).trans v
+  have total : (∑ x∈S,W x) ≤ (FrobeniusExact.classes G d).ncard*(p*m) := by
+    apply (Nat.mul_le_mul_right_iff (Nat.pow_pos hp.out.pos : 0<p^(k+1))).mp
+    rw [Finset.sum_mul]
+    calc
+      _ ≤ ∑ x∈S,Nat.card (C x) := Finset.sum_le_sum bound
+      _ = _ := by rw [mass,size,pow_succ p (k+1)];dsimp only [d];ring
+  have formula := square_index_count size cop P
+  rw [if_neg nc,add_zero,←Finset.sum_filter] at formula
+  change _+(∑ x∈S,W x)=_ at formula
+  rw [←formula]
+  exact Nat.add_le_add_left total _
+
+/-- In the extremal case there must be enough distinct conjugacy classes
+of elements generating cyclic subgroups of index p in Sylow subgroups. -/
+theorem extremal_classes [Fintype G] {m p k : ℕ} [hp : Fact p.Prime]
+    (size : Nat.card G=p^(k+2)*m) (cop : p.Coprime m) (P : Sylow p G) (nc : ¬IsCyclic P)
+    (count : {x:G | x^(p^k*m)=1}.ncard=p^k*m) :
+    p^k*(p^2-1)≤(FrobeniusExact.classes G (p^(k+1))).ncard*p := by
+  have h := class_bound size cop P nc
+  have mp : 0 < m := by by_contra! e;rw [show m=0 by omega,mul_zero] at size;exact Nat.card_pos.ne' size
+  rw [count,size] at h
+  have bound : p^k*p^2≤p^k+(FrobeniusExact.classes G (p^(k+1))).ncard*p := by
+    apply (Nat.mul_le_mul_right_iff mp).mp
+    simpa only [pow_add,Nat.add_mul,Nat.mul_assoc] using h
+  have cut := Nat.sub_add_cancel (Nat.pow_pos hp.out.pos : 0<p^2)
+  have decomp : p^k*(p^2-1)+p^k=p^k*p^2 := by
+    simpa only [Nat.succ_eq_add_one,zero_add,Nat.mul_add,mul_one] using congrArg (fun x:ℕ=>p^k*x) cut
+  omega
+
+end FrobeniusSquare
+
 namespace OMA.R_opg_subgroup_formed_by_elements_of_order_dividing_n_R1_H2_R3
 
 /-- A squarefree exponent with at least three prime factors. Each cyclic subgroup
@@ -2197,6 +2402,8 @@ def H1 : Prop :=
     3 ≤ n.primeFactors.card → n ∣ Nat.card G →
     ¬(Nat.card G/n).Prime →
     (∀ (p k : ℕ), p.Prime → Nat.card G=p^k*n → ∀ P : Sylow p G, ¬IsCyclic P) →
+    (∀ (p k m : ℕ), p.Prime → p.Coprime m → n=p^k*m → Nat.card G=p^(k+2)*m →
+      p^k*(p^2-1)≤{q:ConjClasses G | ∃ x:G,orderOf x=p^(k+1) ∧ ConjClasses.mk x=q}.ncard*p) →
     (∀ (p k : ℕ), p.Prime → 0<k → Nat.card G=p^k*n →
       (∀ x y : G,orderOf x=p → orderOf y=p → ∃ u : G,u*x*u⁻¹∈Subgroup.zpowers y) →
       (∀ P : Sylow p G, ¬IsMulCommutative P) ∧
@@ -2219,6 +2426,8 @@ def H2 : Prop :=
     ¬ IsPrimePow n → n ∣ Nat.card G →
     ¬(Nat.card G/n).Prime →
     (∀ (p k : ℕ), p.Prime → Nat.card G=p^k*n → ∀ P : Sylow p G, ¬IsCyclic P) →
+    (∀ (p k m : ℕ), p.Prime → p.Coprime m → n=p^k*m → Nat.card G=p^(k+2)*m →
+      p^k*(p^2-1)≤{q:ConjClasses G | ∃ x:G,orderOf x=p^(k+1) ∧ ConjClasses.mk x=q}.ncard*p) →
     (∀ (p k : ℕ), p.Prime → 0<k → Nat.card G=p^k*n →
       (∀ x y : G,orderOf x=p → orderOf y=p → ∃ u : G,u*x*u⁻¹∈Subgroup.zpowers y) →
       (∀ P : Sylow p G, ¬IsMulCommutative P) ∧
@@ -2285,6 +2494,13 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
     letI := cy
     obtain ⟨H,_,mem⟩ := FrobeniusFusion.prime_power_index size count P
     exact existsH ⟨H,FrobeniusRadical.card_of_roots count mem⟩
+  have squareIndex (p k m : ℕ) (prime : p.Prime) (cop : p.Coprime m)
+      (factor : n=p^k*m) (size : Nat.card G=p^(k+2)*m) :
+      p^k*(p^2-1)≤(FrobeniusExact.classes G (p^(k+1))).ncard*p := by
+    letI : Fact p.Prime := ⟨prime⟩
+    let P : Sylow p G := default
+    have nc := powers p 2 prime (by rw [size,factor,pow_add];ring) P
+    exact FrobeniusSquare.extremal_classes size cop P nc (factor ▸ count)
   have lines (p k : ℕ) (prime : p.Prime) (pos : 0<k) (size : Nat.card G=p^k*n) (cl : FrobeniusLines.oneClass G p) :
       (∀ P : Sylow p G, ¬IsMulCommutative P) ∧
       ∀ y : G,orderOf y=p → Subgroup.normalizer (Subgroup.zpowers y:Set G)≤Subgroup.centralizer (Subgroup.zpowers y:Set G) := by
@@ -2321,10 +2537,10 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
       have pq : p*q = n := by simpa [hpq] using hnprod
       rw [← pq] at dv count ⊢
       exact SemiprimeRoots.frobenius_semiprime (G := G) hp hq hpq dv count
-    · have lt := squareCase G n square (by omega) dv cofactor powers lines minimal residual radical actions existsH
+    · have lt := squareCase G n square (by omega) dv cofactor powers squareIndex lines minimal residual radical actions existsH
       rw [total] at lt
       exact (Nat.lt_irrefl _ lt).elim
-  · have lt := mixedCase G n two square pp dv cofactor powers lines minimal residual radical actions existsH
+  · have lt := mixedCase G n two square pp dv cofactor powers squareIndex lines minimal residual radical actions existsH
     rw [total] at lt
     exact (Nat.lt_irrefl _ lt).elim
 
