@@ -12,7 +12,9 @@ edges give directed implications. The extension to an induced vertex subset is
 possible exactly when no directed path leads from a forced positive sign to a
 forced negative sign. The five cyclic cuts also give a quantitative bound on
 the number of unsatisfied constraints, including multiplicity from distinct
-neighbors.
+neighbors. The final repair inequality generalizes @YOHSUKE-TAKAHASHI's
+opposed-pair construction in upstream PR #20722 to phase assignments with
+nonzero error after an adjacent-pair deletion.
 -/
 namespace OMA.R_Erdos23_erdos_23_variants_n5_R2_H1_R1_H1_R2_H2_R1_H2_R1
 open Finset SimpleGraph
@@ -218,6 +220,131 @@ theorem two_or_three {V : Type*} (G : SimpleGraph V) (v : Fin 5 → V)
     · right
       simpa only [w,z] using (show G.Adj x (v (b+j)) from hj)
 
+open Finset SimpleGraph
+private theorem damaged_pair_masks :
+    let bit (s : Fin 4) (a k : Fin 5) : Bool :=
+      if s=2 then false else if s=3 then true else if s=1 then decide (k≠a+1)
+      else decide (k=a ∨ k=a+2)
+    ∀ (s t : Fin 4) (a b : Fin 5),
+      ((s<2 ∧ t<2 ∧ (s=0 ∨ t=0)) ∨
+       (s=2 ∧ t=1) ∨ (s=1 ∧ t=2) ∨ (s=3 ∧ t=0) ∨ (s=0 ∧ t=3) ∨
+       (s=2 ∧ t=3) ∨ (s=3 ∧ t=2)) →
+      (∑ k, if bit s a k=bit t b k then (1:ℕ) else 0) +
+        (if s=2 ∧ t=3 then 2 else 0) + (if s=3 ∧ t=2 then 2 else 0) ≤
+      1+(if s=3 then 1 else 0)+(if t=3 then 1 else 0) +
+        2*(if s<2 ∧ t<2 then (if a=b then 2 else if b=a+1 ∨ a=b+1 then 0 else 1) else 0) := by decide +kernel
+
+
+set_option maxHeartbeats 800000 in
+open scoped Classical in
+theorem deletion_capacity (G : SimpleGraph (Fin 25)) (tri : G.CliqueFree 3)
+    (bad : ∀ f : Fin 25 → Bool, 50 < ∑ x,∑ y,if G.Adj x y ∧ f x=f y then (1:ℕ) else 0)
+    (p q : Fin 25) (pq : G.Adj p q) (g : Fin 25 → Fin 5) :
+    let w (x y : Fin 25) : ℕ := if G.Adj x y then 1 else 0
+    let loss (x y : Fin 25) := if G.Adj x y then
+      (if (x≠p ∧ x≠q) ∧ (y≠p ∧ y≠q) then
+        (if g x=g y then (2:ℕ) else if g y=g x+1 ∨ g x=g y+1 then 0 else 1) else 0)
+      else 0
+    264 ≤ (∑ x,∑ y,w x y)+2*(∑ y,w q y)+2*(∑ x,∑ y,loss x y) := by
+  classical
+  intro w loss
+  let kind (i : Fin 25) : Fin 4 :=
+    if i=p then 2 else if i=q then 3 else if G.Adj p i then 1 else 0
+  let bit (s : Fin 4) (a k : Fin 5) : Bool :=
+    if s=2 then false else if s=3 then true else if s=1 then decide (k≠a+1)
+    else decide (k=a ∨ k=a+2)
+  let color (k : Fin 5) (i : Fin 25) := bit (kind i) (g i) k
+  have ne := pq.ne
+  have kp : kind p=2 := by simp [kind]
+  have kq : kind q=3 := by simp [kind,ne.symm]
+  have two (i) : kind i=2 ↔ i=p := by
+    by_cases hp : i=p <;> by_cases hq : i=q <;> by_cases h : G.Adj p i <;> simp [kind,hp,hq,h]
+  have three (i) : kind i=3 ↔ i=q := by
+    by_cases hp : i=p
+    · subst i; simp [kp,ne]
+    · by_cases hq : i=q <;> by_cases h : G.Adj p i <;> simp [kind,hp,hq,h,ne.symm]
+  have shadow {i} (h : G.Adj p i) (hq : i≠q) : kind i=1 := by simp [kind,h.ne.symm,hq,h]
+  have ordinary {i} (h : G.Adj q i) (hp : i≠p) : kind i=0 := by
+    have no : ¬G.Adj p i := fun pi => tri _ (is3Clique_triple_iff.mpr ⟨pq,pi,h⟩)
+    simp [kind,h.ne.symm,hp,no]
+  have core {i} (hp : i≠p) (hq : i≠q) : kind i<2 := by
+    by_cases h : G.Adj p i <;> simp [kind,hp,hq,h]
+  have retained (i : Fin 25) : kind i<2 ↔ i≠p ∧ i≠q := by
+    constructor
+    · intro h
+      constructor <;> rintro rfl
+      · rw [kp] at h; exact (lt_irrefl _ h)
+      · rw [kq] at h; exact (by decide : ¬ (3:Fin 4)<2) h
+    · exact fun h => core h.1 h.2
+  have edge (i j : Fin 25) :
+      (∑ k, if G.Adj i j ∧ color k i=color k j then (1:ℕ) else 0) +
+      (if i=p then if j=q then 2 else 0 else 0) +
+      (if i=q then if j=p then 2 else 0 else 0) ≤
+      w i j + (if i=q then w i j else 0) + (if j=q then w i j else 0) + 2*loss i j := by
+    by_cases h : G.Adj i j
+    · have typed :
+          ((kind i<2 ∧ kind j<2 ∧ (kind i=0 ∨ kind j=0)) ∨
+          (kind i=2 ∧ kind j=1) ∨ (kind i=1 ∧ kind j=2) ∨ (kind i=3 ∧ kind j=0) ∨
+          (kind i=0 ∧ kind j=3) ∨ (kind i=2 ∧ kind j=3) ∨ (kind i=3 ∧ kind j=2)) := by
+        by_cases ip : i=p
+        · subst i
+          by_cases jq : j=q
+          · subst j; simp [kp,kq]
+          · simp [kp,shadow h jq]
+        by_cases iq : i=q
+        · subst i
+          by_cases jp : j=p
+          · subst j; simp [kp,kq]
+          · simp [kq,ordinary h jp]
+        by_cases jp : j=p
+        · subst j; simp [kp,shadow h.symm iq]
+        by_cases jq : j=q
+        · subst j; simp [kq,ordinary h.symm ip]
+        apply Or.inl
+        refine ⟨core ip iq,core jp jq,?_⟩
+        by_cases pi : G.Adj p i
+        · have pj : ¬G.Adj p j := fun z => tri _ (is3Clique_triple_iff.mpr ⟨pi,z,h⟩)
+          exact Or.inr (by simp [kind,jp,jq,pj])
+        · exact Or.inl (by simp [kind,ip,iq,pi])
+      have eq := damaged_pair_masks (kind i) (kind j) (g i) (g j) typed
+      change (∑ k, if color k i=color k j then (1:ℕ) else 0) +
+        (if kind i=2 ∧ kind j=3 then 2 else 0) +
+        (if kind i=3 ∧ kind j=2 then 2 else 0) ≤
+        1+(if kind i=3 then 1 else 0)+(if kind j=3 then 1 else 0) +
+          2*(if kind i<2 ∧ kind j<2 then
+            (if g i=g j then 2 else if g j=g i+1 ∨ g i=g j+1 then 0 else 1) else 0) at eq
+      simpa only [loss,h,true_and,w,if_true,two,three,retained,ite_and] using eq
+    · have npq : ¬(i=p ∧ j=q) := fun ⟨a,b⟩ => h (a ▸ b ▸ pq)
+      have nqp : ¬(i=q ∧ j=p) := fun ⟨a,b⟩ => h (a ▸ b ▸ pq.symm)
+      simp [loss,h,w,← ite_and,npq,nqp]
+  let cost (k : Fin 5) := ∑ i,∑ j, if G.Adj i j ∧ color k i=color k j then (1:ℕ) else 0
+  have eq := sum_le_sum (s:=univ) (fun i _ => sum_le_sum (s:=univ) (fun j _ => edge i j))
+  simp only [sum_add_distrib] at eq
+  have point (a b : Fin 25) :
+      (∑ i : Fin 25, ∑ j : Fin 25, if i=a then if j=b then (2:ℕ) else 0 else 0) = 2 := by
+    simp_rw [← Finset.ite_sum_zero]
+    simp
+  have row : (∑ i : Fin 25,∑ j : Fin 25, if i=q then w i j else 0)=∑ j,w q j := by
+    simp_rw [← Finset.ite_sum_zero]
+    simp
+  have col : (∑ i : Fin 25,∑ j : Fin 25, if j=q then w i j else 0)=∑ j,w q j := by
+    simp only [sum_ite_eq',mem_univ,if_true]
+    exact sum_congr rfl (fun i _ => by simp only [w,G.adj_comm i q])
+  have swap : (∑ k,cost k) = ∑ i,∑ j,∑ k,if G.Adj i j ∧ color k i=color k j then (1:ℕ) else 0 := by
+    dsimp only [cost]
+    rw [sum_comm]
+    simp_rw [sum_comm (s:= (univ : Finset (Fin 5))) (t:= (univ : Finset (Fin 25)))]
+  rw [← swap,point,point,col,row] at eq
+  have each (k : Fin 5) : 52≤cost k := by
+    have even := OMA.R_Erdos23_erdos_23_variants_n5_R2_H1_R1_H1_R2.even_cost G (color k)
+    have h := bad (color k)
+    change 2 ∣ cost k at even
+    change 50 < cost k at h
+    omega
+  have total : 260≤∑ k,cost k := by simpa using (sum_le_sum (s:=univ) fun k _ => each k)
+  simp only [←Finset.mul_sum] at eq
+  omega
+
 open scoped Classical
 
 /-- A dominating pentagon whose exceptional vertices attach to two roots at
@@ -249,26 +376,32 @@ def H2 : Prop := ∀ (G : SimpleGraph (Fin 25)), G.CliqueFree 3 →
       (∑ i ∈ W, ∑ j ∈ W, w i j)+102 ≤ S) →
     (∀ p q, G.Adj p q → ¬∃ g : Fin 25 → Fin 5,
       ∀ i, i≠p → i≠q → ∀ j, j≠p → j≠q → G.Adj i j → g j=g i+1 ∨ g i=g j+1) →
-    (∀ u : Fin 5 → Fin 25, (∀ i : Fin 5, G.Adj (u i) (u (i+1))) → (∀ x : Fin 25, ∃ i : Fin 5, G.Adj x (u i)) →
-      3 ≤ (univ.filter fun j : Fin 5 => ∃ x : Fin 25, (∃! i : Fin 5, G.Adj x (u i)) ∧ G.Adj x (u j)).card) →
-    ∀ v : Fin 5 → Fin 25, (∀ i : Fin 5, G.Adj (v i) (v (i+1))) → (∀ x : Fin 25, ∃ i : Fin 5, G.Adj x (v i)) →
-    let exc (x : Fin 25) := decide (∃! i : Fin 5, G.Adj x (v i))
-    (∃ p q : Fin 25, exc p=true ∧ exc q=true ∧ G.Adj p q) →
+    (∀ u : Fin 5 → Fin 25, (∀ i, G.Adj (u i) (u (i+1))) → (∀ x, ∃ i, G.Adj x (u i)) →
+      3 ≤ (univ.filter fun j => ∃ x, (∃! i , G.Adj x (u i)) ∧ G.Adj x (u j)).card) →
+    ∀ v : Fin 5 → Fin 25, (∀ i, G.Adj (v i) (v (i+1))) → (∀ x, ∃ i, G.Adj x (v i)) →
+    let exc (x : Fin 25) := decide (∃! i , G.Adj x (v i))
+    (∃ p q, exc p=true ∧ exc q=true ∧ G.Adj p q) →
     ∀ a : Fin 25 → Fin 5,
     (∀ x j, G.Adj x (v j) ↔ if exc x then j=a x else j=a x+1 ∨ a x=j+1) →
-    (∀ p q : Fin 25, G.Adj p q →
-      let keep (x : Fin 25) := x≠p ∧ x≠q
+    (∀ p q, G.Adj p q →
+      let keep x := x≠p ∧ x≠q
       let pin (sign : Bool) (x : Fin 25) := keep x ∧ ∃ y,
         keep y ∧ G.Adj x y ∧ exc x=true ∧ a y=a x+(if exc y=sign then -2 else 2)
-      let step (x y : Fin 25) := keep x ∧ keep y ∧ G.Adj x y ∧
+      let step x y := keep x ∧ keep y ∧ G.Adj x y ∧
         exc x=true ∧ exc y=true ∧ a x=a y+1
       ∃ x y, pin true x ∧ Relation.ReflTransGen step x y ∧ pin false y) →
     (∀ sign : Fin 25 → Bool,
-      let fee (x y : Fin 25) := if G.Adj x y then
+      let fee x y := if G.Adj x y then
         (if exc x=true ∧ a y=a x+(if exc y=(!sign x) then -2 else 2) then (1:ℕ) else 0) +
         (if exc x=true ∧ exc y=true ∧ a x=a y+1 ∧ sign x=true ∧ sign y=false then 1 else 0)
         else 0
       260 ≤ S+4*(∑ x,∑ y,fee x y)) →
+    (∀ p q, G.Adj p q → ∀ g : Fin 25 → Fin 5,
+      let loss x y := if G.Adj x y then
+        (if (x≠p ∧ x≠q) ∧ (y≠p ∧ y≠q) then
+          (if g x=g y then (2:ℕ) else if g y=g x+1 ∨ g x=g y+1 then 0 else 1) else 0)
+        else 0
+      264 ≤ S+2*d q+2*(∑ x,∑ y,loss x y)) →
     ∃ f : Fin 25 → Bool, (∑ x, ∑ y, if G.Adj x y ∧ f x=f y then 1 else 0) ≤ (50:ℕ)
 
 theorem main : H1 → H2 → OMA.R_Erdos23_erdos_23_variants_n5_R2_H1_R1_H1_R2_H2_R1.H2 := by
@@ -309,5 +442,6 @@ theorem main : H1 → H2 → OMA.R_Erdos23_erdos_23_variants_n5_R2_H1_R1_H1_R2_H
     intro x xp xq y yp yq xy
     exact maps x y ⟨xp,xq⟩ ⟨yp,yq⟩ xy
   · exact cut_capacity G tri v a exc label bad
+  · exact deletion_capacity G tri bad
 
 end OMA.R_Erdos23_erdos_23_variants_n5_R2_H1_R1_H1_R2_H2_R1_H2_R1
