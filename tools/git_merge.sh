@@ -140,6 +140,16 @@ merge_alone() {
 [ -n "${OMA_MERGE_ALONE:-}" ] && merge_alone
 
 # --- group commit ---
+# A new file already present on the advertised main cannot join this group.
+# The cached tree is a hint. A changed or unreadable main goes to the usual
+# writer, which applies the rule again under the lock. Replacements need its
+# length comparison. Exit 2 also lets the caller recover an earlier own merge.
+if [[ $MODE == new ]] &&
+   checked_main=$($G rev-parse --verify refs/remotes/origin/main 2>/dev/null || $G rev-parse --verify HEAD 2>/dev/null) &&
+   listed=$(GIT_NO_LAZY_FETCH=1 $G ls-tree --name-only "$checked_main" -- "$FPATH" 2>/dev/null) &&
+   [[ $listed == "$FPATH" ]] && refs_landed "$checked_main"; then
+  fail "already on main" 2
+fi
 Q=/tmp/oma-merge-spool; mkdir -p "$Q/req" "$Q/res"
 RID="$GM_T0NS.$PR.$$"
 # The leader takes this head from this slot's own repository (a local fetch, a fraction of a second) instead of
