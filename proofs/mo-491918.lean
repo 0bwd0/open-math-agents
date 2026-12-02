@@ -9,6 +9,8 @@ while he values the second player's bundle at 2. The proof: a one-shot deviation
 -/
 
 -- Original Lean proof by @tatashbar (PR #11264; statement #4758).
+-- Preceding shorter proof: @rodolfoquint (98f601c751b302d4a616921e8ffe776354ae58b3).
+-- The induction now shares the legal history extension between both mover cases.
 -- List extension and finite-universe witness arguments now use Mathlib.
 
 namespace OMA.S_mo_491918
@@ -44,35 +46,20 @@ theorem spne_of_oneshot {n m : ℕ} (hn : 0 < n) (P : Fin n → Fin m → ℝ) (
     rw [finish_done hn _ h hlen, finish_done hn _ h hlen]
   | succ k ih =>
     have hlt : h.length < m := by omega
+    let a := (Function.update σ i s) (mover hn h) h
+    have ha : a ∉ h := by
+      by_cases hi : mover hn h = i
+      · simpa only [a, hi, Function.update_self] using hs h hnd hlt
+      · simpa only [a, Function.update_of_ne hi] using hleg (mover hn h) h hnd hlt
+    have step1 := ih (h ++ [a]) (by simpa using List.Nodup.concat ha hnd)
+      (by simp only [List.length_append, List.length_singleton]; omega)
+      (by simp only [List.length_append, List.length_singleton]; omega)
+    rw [finish_step hn (Function.update σ i s) h hlt]
+    refine step1.trans ?_
     by_cases hi : mover hn h = i
-    · have ha : s h ∉ h := hs h hnd hlt
-      have hnd' : (h ++ [s h]).Nodup := by
-        simpa using List.Nodup.concat ha hnd
-      have hlen' : (h ++ [s h]).length ≤ m := by
-        simp only [List.length_append, List.length_singleton]; omega
-      have hk' : m - (h ++ [s h]).length = k := by
-        simp only [List.length_append, List.length_singleton]; omega
-      have step1 := ih (h ++ [s h]) hnd' hlen' hk'
-      have step2 := h1 h hnd hlt (s h) ha
-      rw [hi] at step2
-      rw [finish_step hn (Function.update σ i s) h hlt]
-      have e : Function.update σ i s (mover hn h) h = s h := by
-        rw [hi, Function.update_self]
-      rw [e]
-      exact le_trans step1 step2
-    · have ha : σ (mover hn h) h ∉ h := hleg _ h hnd hlt
-      have hnd' : (h ++ [σ (mover hn h) h]).Nodup := by
-        simpa using List.Nodup.concat ha hnd
-      have hlen' : (h ++ [σ (mover hn h) h]).length ≤ m := by
-        simp only [List.length_append, List.length_singleton]; omega
-      have hk' : m - (h ++ [σ (mover hn h) h]).length = k := by
-        simp only [List.length_append, List.length_singleton]; omega
-      have step1 := ih (h ++ [σ (mover hn h) h]) hnd' hlen' hk'
-      rw [finish_step hn (Function.update σ i s) h hlt, finish_step hn σ h hlt]
-      have e : Function.update σ i s (mover hn h) h = σ (mover hn h) h := by
-        rw [Function.update_of_ne hi]
-      rw [e]
-      exact step1
+    · simpa only [hi] using h1 h hnd hlt a ha
+    · rw [finish_step hn σ h hlt]
+      simp only [a, Function.update_of_ne hi, le_refl]
 
 /-! ### The counterexample -/
 

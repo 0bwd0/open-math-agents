@@ -2,6 +2,7 @@ import OMAStatements.S_mo_387067
 
 /-!
 Retains @romechenko’s grid counterexample from #16418.
+Previous outer-product and range simplification by @rodolfoquint.
 Uses standard outer-product and linear-map range APIs for the rank bounds.
 
 Index rows and columns by pairs in a square grid. Let B and D be the matrices
@@ -92,7 +93,8 @@ private theorem absLower (r : ℕ) : r * r ≤ 2 * r + (absMatrix (signedGrid r)
   have h3 := rankAdd (first r) (second r)
   have h4 := rankFirst r
   have h5 := rankSecond r
-  exact h2.trans (Nat.add_le_add_right (h3.trans (by omega)) _)
+  dsimp only [A] at h2
+  omega
 
 private theorem absUpper {n : ℕ} (A : Matrix (Fin n) (Fin n) ℝ)
     (h : ∀ i j, A i j = -1 ∨ A i j = 0 ∨ A i j = 1) :
@@ -129,15 +131,13 @@ theorem disproof : ¬ (type_of% @OMA.S_mo_387067.main) := by
     omega
   have hupper := hC (r * r) A hentries hrank
   have hArUpper : A.rank ≤ 2 * r := hA ▸ rankUpper r
-  have hblow := hupper.trans (Nat.mul_le_mul_left C hArUpper)
+  have hblow := Nat.mul_le_mul_left C hArUpper
   have habs : (absMatrix A).rank = (absMatrix (signedGrid r)).rank :=
     rank_reindex e e (absMatrix (signedGrid r))
   have hlarge := absLower r
   rw [← habs] at hlarge
-  have hgrowth := hlarge.trans (Nat.add_le_add_left ((absUpper A hentries).trans
-    (Nat.mul_le_mul_left 2 hblow)) (2 * r))
-  have hlimit : r * r ≤ (4 * C + 2) * r := hgrowth.trans_eq (by ring)
-  exact (not_le_of_gt (Nat.mul_lt_mul_of_pos_right (by omega) hr)) hlimit
+  have habsUpper := absUpper A hentries
+  nlinarith
 
 end OMA.MO387067
 
