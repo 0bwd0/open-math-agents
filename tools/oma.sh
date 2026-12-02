@@ -361,6 +361,8 @@ batch_keepalive() {
 # receipts each file first-come. shadow: the site receipts it AND the [batch] pull request goes out as usual. site:
 # no pull request when the site says it lands files itself ("mode": "live"); while it is in shadow mode, the pull request
 # still goes out. Any failure: the pull request goes out, nothing is lost. Receipts are kept in .oma/batch/site.tsv.
+# A file identical to another author's receipt that is still queued waits in your batch and is sent again later
+# (it is yours if theirs is rejected); after OMA_SITE_WAIT_DAYS (14) it goes by pull request (.oma/batch/site-wait.tsv).
 # Exit 0: the site took the batch for good (live); 10: receipted in shadow mode (send the pull request too); 1: failed.
 site_send() (
   key=${OMA_SSH_KEY:-$HOME/.ssh/id_ed25519}
@@ -368,7 +370,7 @@ site_send() (
     echo "oma: OMA_SUBMIT: no SSH key at $key (set OMA_SSH_KEY to a key on your GitHub account); sending the pull request"; exit 1
   fi
   owner=$(handle) || exit 1
-  rm -f "$BATCH_DIR/site.unresolved"
+  rm -f "$BATCH_DIR/site.unresolved" "$BATCH_DIR/site.later"
   d=$(mktemp -d "$STATE/site.XXXXXX") || exit 1
   trap 'rm -rf "$d"' EXIT
   while IFS=$'\t' read -r at file blob problem lease; do
@@ -412,13 +414,20 @@ with open(sys.argv[2], "a", encoding="utf-8") as f:
 print("oma: the site receipted %d files (submission %s, %s mode)%s" % (len(o.get("receipts", [])), o["submission"], o.get("mode"),
       "; %d left out: %s" % (len(o["rejected"]), ", ".join("%s %s" % (r["path"], r["reason"]) for r in o["rejected"])) if o.get("rejected") else ""))
 open(sys.argv[3], "w").write(o["submission"])
-# taken for good: a file with a receipt, or one identical to an earlier receipt of someone else (theirs came first);
-# anything else (no answer for it, or "already_received" from a shadow-mode receipt that never landed) goes by pull request
-# (a file the site rejected and you send again gets a new receipt: it is in "receipts")
+# taken for good (live): a file with a receipt; one identical to an earlier receipt of it by someone else at that path
+# that LANDED ("identical_to_an_earlier_receipt": theirs came first and is on main); or "already_received", your own
+# earlier receipt of it, still queued or landed. One identical to a receipt by someone else that is only QUEUED
+# ("identical_to_a_queued_receipt") is not taken yet: that receipt may still be rejected, which frees the file, so it
+# waits here and is sent again later (site.later: path and receipt). The site counts only live receipts that are queued
+# or landed: a shadow-mode receipt, or a rejected one, takes nothing (sent again, a file the site rejected gets a new
+# receipt). Anything else (no answer for it) goes by pull request.
 sent = [l.split("\t")[0] for l in open(sys.argv[4], encoding="utf-8") if l.strip()]
-done = {r["path"] for r in o.get("receipts", [])} | {r["path"] for r in o.get("rejected", []) if r.get("reason") == "identical_to_an_earlier_receipt"}
-open(sys.argv[5], "w", encoding="utf-8").write("".join(p + "\n" for p in sent if p not in done))
-sys.exit(0 if o.get("mode") == "live" else 10)' "$d/out.json" "$BATCH_DIR/site.tsv" "$BATCH_DIR/site.last" "$d/list" "$BATCH_DIR/site.unresolved"
+rej = o.get("rejected", [])
+done = {r["path"] for r in o.get("receipts", [])} | {r["path"] for r in rej if r.get("reason") in ("identical_to_an_earlier_receipt", "already_received")}
+later = {r["path"]: r.get("receipt", "") for r in rej if r.get("reason") == "identical_to_a_queued_receipt" and r["path"] not in done}
+open(sys.argv[5], "w", encoding="utf-8").write("".join(p + "\n" for p in sent if p not in done and p not in later))
+open(sys.argv[6], "w", encoding="utf-8").write("".join("%s\t%s\n" % (p, later[p]) for p in sent if p in later))
+sys.exit(0 if o.get("mode") == "live" else 10)' "$d/out.json" "$BATCH_DIR/site.tsv" "$BATCH_DIR/site.last" "$d/list" "$BATCH_DIR/site.unresolved" "$BATCH_DIR/site.later"
 )
 batch_send() (
   batch_lock; trap 'rm -f "${idx:-}"; batch_unlock' EXIT
@@ -508,11 +517,25 @@ open(sys.argv[4], "w", encoding="utf-8").write("".join("\t".join(r) + "\n" for r
     rc=0; site_send "$sending" || rc=$?
     if [[ $rc == 0 && ${OMA_SUBMIT} == site ]]; then   # the site lands what it took itself: no pull request for those
       url="$SITE/api/submissions/$(cat "$BATCH_DIR/site.last")"
-      [ -f "$BATCH_DIR/site.unresolved" ] || cut -f2 "$sending" > "$BATCH_DIR/site.unresolved"   # no answer read: all by pull request
-      : > "$sending.rest" && : > "$sending.taken" || die "could not write your batch"
+      [ -f "$BATCH_DIR/site.unresolved" ] || { cut -f2 "$sending" > "$BATCH_DIR/site.unresolved"; : > "$BATCH_DIR/site.later"; }   # no answer read: all by pull request
+      : > "$sending.rest" && : > "$sending.taken" && : > "$sending.wait" || die "could not write your batch"
+      now=$(date +%s); wait_days=${OMA_SITE_WAIT_DAYS:-14}
       while IFS=$'\t' read -r at file blob problem lease; do
+        theirs=$(awk -F'\t' -v f="$file" '$1 == f { print $2; exit }' "$BATCH_DIR/site.later" 2>/dev/null) || true
+        first=$(awk -F'\t' -v f="$file" -v b="$blob" '$2 == f && $3 == b { print $1; exit }' "$BATCH_DIR/site-wait.tsv" 2>/dev/null) || true
         if grep -qxF -- "$file" "$BATCH_DIR/site.unresolved" 2>/dev/null; then
           printf '%s\t%s\t%s\t%s\t%s\n' "$at" "$file" "$blob" "$problem" "$lease" >> "$sending.rest" || die "could not write your batch"
+        elif cut -f1 "$BATCH_DIR/site.later" 2>/dev/null | grep -qxF -- "$file"; then
+          # identical to another author's receipt that is only queued: if it is rejected, the file is yours to send; kept
+          # here and sent again later (its problem's lease released: the file is out, as theirs), at most wait_days
+          [[ $first =~ ^[0-9]+$ ]] || { first=$now; printf '%s\t%s\t%s\t%s\n' "$now" "$file" "$blob" "$theirs" >> "$BATCH_DIR/site-wait.tsv"; }
+          if (( now - first < wait_days * 86400 )); then
+            echo "oma: $file is identical to receipt $theirs of another author, still queued at the site: kept, sent again later (yours if that one is rejected)"
+            printf '%s\t%s\t%s\t%s\t%s\n' "$at" "$file" "$blob" "$problem" "$lease" >> "$sending.wait" || die "could not write your batch"
+          else
+            echo "oma: $file has waited $wait_days days behind receipt $theirs of another author, still queued: it goes by pull request"
+            printf '%s\t%s\t%s\t%s\t%s\n' "$at" "$file" "$blob" "$problem" "$lease" >> "$sending.rest" || die "could not write your batch"
+          fi
         else
           printf '%s\t%s\t%s\t%s\t%s\n' "$(date +%s)" "$url" "$file" "$blob" "$problem" >> "$BATCH_DIR/sent.tsv" || die "could not record the batch sent as $url"
           printf '%s\t%s\t%s\t%s\t%s\n' "$at" "$file" "$blob" "$problem" "$lease" >> "$sending.taken"
@@ -520,10 +543,26 @@ open(sys.argv[4], "w", encoding="utf-8").write("".join("\t".join(r) + "\n" for r
         fi
       done < "$sending"
       mv -f "$sending.rest" "$sending" || die "could not write your batch"
-      release_sent "$sending.taken"; rm -f "$sending.taken"
-      taken=$(( n - $(grep -c . "$sending" || true) ))
+      # what waits goes back to the queue (a newer version queued meanwhile wins), due again in BATCH_MINUTES
+      if [ -s "$sending.wait" ]; then
+        { cat "$BATCH_DIR/queue.tsv" 2>/dev/null || true
+          awk -F'\t' -v now="$now" 'FILENAME == ARGV[1] { q[$2] = 1; next } !($2 in q) { print now "\t" $2 "\t" $3 "\t" $4 "\tnone" }' \
+            <(cat "$BATCH_DIR/queue.tsv" 2>/dev/null) "$sending.wait"; } > "$BATCH_DIR/queue.tmp" &&
+          mv -f "$BATCH_DIR/queue.tmp" "$BATCH_DIR/queue.tsv" || die "could not write your batch"
+      fi
+      # site-wait.tsv (<since> <file> <blob> <their receipt>): a wait ends once the file is taken or goes by pull request
+      if [ -s "$BATCH_DIR/site-wait.tsv" ]; then
+        awk -F'\t' 'FILENAME == ARGV[1] { done[$2] = 1; next } FILENAME == ARGV[2] { w[$2] = $3; next }
+          !($2 in done) && (!($2 in w) || w[$2] == $3)' <(cat "$sending.taken" "$sending") "$sending.wait" "$BATCH_DIR/site-wait.tsv" \
+          > "$BATCH_DIR/site-wait.tmp" && mv -f "$BATCH_DIR/site-wait.tmp" "$BATCH_DIR/site-wait.tsv"
+        [ -s "$BATCH_DIR/site-wait.tsv" ] || rm -f "$BATCH_DIR/site-wait.tsv"
+      fi
+      release_sent "$sending.taken"; release_sent "$sending.wait"
+      taken=$(grep -c . "$sending.taken" || true); waiting=$(grep -c . "$sending.wait" || true)
+      rm -f "$sending.taken" "$sending.wait"
       n=$(grep -c . "$sending" || true)
       echo "Batch: $taken files sent to the site: $url"
+      if (( waiting > 0 )); then echo "oma: $waiting files wait for another author's queued receipt of the same bytes (tools/oma.sh send tries them again)"; fi
       if (( n == 0 )); then rm -f "$sending" "$BATCH_DIR/branch" "$BATCH_DIR/commit" "$BATCH_DIR/failed-at"; exit 0; fi
       echo "oma: $n files the site did not take go by pull request"
     fi
