@@ -46,18 +46,30 @@ canonical_batch_identity() {
 # Only an ordinary check-proof row or a batch row of that exact PR and head is skipped; a remerge or redo row is not.
 # Any failure here keeps every row (the rows then get their hold in a slot, as before).
 skip_flagged_holds() {  # $1 the ordered rows, filtered in place; FLAG_SKIPPED is the number dropped
+  local dir entry
   FLAG_SKIPPED=0
   declare -F flaghold_skip_set >/dev/null || return 0
   flaghold_skip_set "$ROOT" "${NOW:-$(date -u +%s)}" > flagskip.txt 2>/dev/null && [[ -s flagskip.txt ]] || return 0
-  awk -F'\t' -v S=flagskip.txt -v C=flagskip.count '
-    BEGIN { while ((getline k < S) > 0) skip[k] = 1; close(S) }
+  # A saved review or writer turn still needs its worker to retire it.
+  for dir in "${ORDER_ROWS:-$ROOT/review-rows}" "$ROOT/writer-turns"; do
+    [[ -e $dir ]] || continue
+    [[ -d $dir && -r $dir && -x $dir ]] || return 0
+    for entry in "$dir"/[!.]*; do
+      [[ ! -f $entry ]] || printf '%s\n' "${entry##*/}" || return 0
+    done
+  done > flagskip.claimed || return 0
+  awk -F'\t' -v S=flagskip.txt -v A=flagskip.claimed -v C=flagskip.count '
+    BEGIN { while ((getline k < S) > 0) skip[k] = 1; close(S)
+            while ((read_claim = (getline k < A)) > 0) claimed[k] = 1; close(A)
+            if (read_claim < 0) exit 1 }
     { id = $1; sha = $2; title = $7; mode = $8; n = ""
       if (mode == "" && id ~ /^[0-9]+$/ && title ~ /^check-proof #[1-9][0-9]*$/) n = substr(title, 14)
       else if (mode == "batch" && title ~ /^batch #[1-9][0-9]*$/) {
         n = substr(title, 8); p = "b" n "-" substr(sha, 1, 12)
         if (id != p && !(index(id, p "-r") == 1 && substr(id, length(p) + 3) ~ /^[1-9][0-9]*$/)) n = ""
       }
-      if (n != "" && length(sha) == 40 && sha ~ /^[0-9a-f]+$/ && ((n "." sha) in skip)) { c++; next }
+      if (n != "" && length(sha) == 40 && sha ~ /^[0-9a-f]+$/ &&
+          ((n "." sha) in skip) && !((id "." $3) in claimed)) { c++; next }
       print }
     END { print c + 0 > C }' "$1" > "$1.flag" && read -r FLAG_SKIPPED < flagskip.count &&
     [[ $FLAG_SKIPPED =~ ^[0-9]+$ ]] && mv -f -- "$1.flag" "$1" || { FLAG_SKIPPED=0; rm -f -- "$1.flag"; }
