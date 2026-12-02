@@ -27,3 +27,123 @@ request not signed by a key on the handle's GitHub account hashes nothing); an u
 isolate a day (or ten minutes, for a key added since) and never a KV write; `POST /api/queue` reads at most 512 KB before
 it checks the batch job's token; the public counts on `GET /api/queue` are computed at most once a minute per isolate,
 one scan at a time (a burst of requests on a cold isolate waits for one scan).
+
+## Receipt numbers after a database restore
+
+Receipt numbers are assigned by the Worker (the last number plus one, each receipt naming the hash of the one before),
+not by SQLite: `AUTOINCREMENT` would not apply, and a D1 Time Travel restore rolls back its counter too. So a restore
+to an earlier state would hand the numbers issued since out again, to other files or to another author of the same
+file, while the old receipts are already public (`/api/receipts`, `/r/<seq>`, mirrors) and some may be on main under
+`Receipt:` lines.
+
+Guards, all outside the database:
+
+- Two switches in KV (the `DESK_KV` namespace, the one the live switch `submit:live:v1` is in). KV is not rolled back by
+  a D1 restore, and it is not part of the Worker's configuration: the deploy workflow
+  (`.github/workflows/deploy-cloudflare.yml`, on every push to main that touches the site and hourly) replaces the
+  Worker's plain variables, so a guard kept there could vanish in the middle of a restore. Deploys during a restore are
+  harmless now; the workflow need not be paused.
+  - `submit:closed:v1`, `{"closed": true}`: no receipt at all, shadow or live, and the batch job claims nothing. The door
+    refuses before it looks up a key, reads a file or stores anything (`503 receipts_closed`). `{"closed": false}` or no
+    key: open.
+  - `submit:checkpoint:v1`, `{"seq": <n>, "hash": "<entryHash>"}`: no receipt unless the log holds that very receipt, its
+    number and its hash (`503 receipt_log_behind` while the log ends before it, `503 receipt_log_diverged` when another
+    receipt has its number), and the batch job claims nothing. A checkpoint that holds means the next number is past
+    every one issued before the restore, on the same chain. It can stay afterwards: should the log ever fall behind it
+    again, the door closes by itself.
+
+  Either key with anything else in it (a typo, `1`, `<seq>:<hash>`) closes the door. Each Worker isolate reads both keys
+  at most once a minute, and KV takes up to a minute to reach every location, so a change takes effect within about two
+  minutes. When KV cannot be read, the last value read serves (as for the live switch: a passing error does not change
+  the door), but for at most five minutes after that read; past that, or in an isolate that has not read it yet, the
+  door closes (`503 restore_guard_unreadable`, nothing received; clients send again), since a guard key may be set and
+  cannot be seen. Only receipts and claims stop: the rest of the site does not read these keys.
+  The Worker variable `SUBMIT_CLOSED=1` also closes (for a local or staging Worker: in production the next deploy drops
+  it). A variable `SUBMIT_CHECKPOINT` is not read as a checkpoint (it belongs in KV) and closes the door while it is set.
+  `GET /api/submit` shows how the deployed Worker reads them: `receipts` has `open` (and `refused`, the error a
+  submission would get), `closed`, `checkpoint` (`seq`, `hash`, `state`: `holds`, `behind` or `diverged`), `head` (the
+  log's last receipt, `seq` and `hash`), and `malformed` or `unreadable` when that is why it is closed.
+- The batch job (`tools/site_batch.sh`) believes a landing on main only for the very receipt it claims: each landing
+  commit's `Receipt:` line carries the receipt's entry hash, which binds its number, time, author, file and chain. A
+  claimed receipt whose number landed on main under another entry hash (or, on a line without one, for another path,
+  bytes or author) stops the job (exit 5, nothing landed, nothing reported, nothing credited).
+
+Setting a switch (placeholders in angle brackets; the namespace is the `DESK_KV` binding's):
+
+    wrangler kv key put --namespace-id <DESK_KV namespace id> --remote submit:closed:v1 '{"closed":true}'
+    wrangler kv key put --namespace-id <DESK_KV namespace id> --remote submit:checkpoint:v1 '{"seq":<seq>,"hash":"<entryHash>"}'
+    wrangler kv key get --namespace-id <DESK_KV namespace id> --remote submit:checkpoint:v1
+    wrangler kv key delete --namespace-id <DESK_KV namespace id> --remote submit:closed:v1
+
+(`--binding DESK_KV` in place of `--namespace-id` works from a checkout whose wrangler configuration names the binding.)
+
+A precondition, before the site goes live: an independent backup of the files' contents. The receipt log and its
+mirrors, and the published submissions (`/api/submissions/<id>`: manifest and signature), name each file by its hashes
+but do not hold it, so a file received and not yet on main cannot be rebuilt from them. Keep the contents outside D1 and
+outside its Time Travel window: for instance a daily `wrangler d1 export oma-submissions --remote --table sub_blobs`
+(and `sub_submissions`, `sub_nonces`) kept off Cloudflare. A blob is checked against its receipt's `sha256` and
+`gitBlob` before it is put back.
+
+The restore, in this order (nothing is restored while receipts are being issued):
+
+1. **Close issuance.** Put `submit:closed:v1` = `{"closed":true}`. Wait five minutes: KV reaches every location within a
+   minute, each isolate re-reads the switch within a minute (or, if KV fails it, keeps the last value up to five), and a
+   request already past the door when the switch flipped finishes its commit. Then check `GET /api/submit` (a few
+   times: requests land on different isolates): `receipts.open` is false and `closed` true; a submission (shadow or
+   live) answers `503 receipts_closed`. Wait until the batch job holds no claim (its current run ends, or its lease
+   lapses: an hour at most), so nothing lands while the log is rewritten.
+2. **Record the checkpoint**: the last receipt issued, now frozen. If the database can still be read, its head
+   (`receipts.head` on `GET /api/submit`, or the last line of `GET /api/receipts`); in any case the highest of that, of a
+   mirror of `/api/receipts` and of the `Receipt:` lines on main, and its entry hash (the SHA-256 of its receipt line).
+   If it can still be read, export the database as it is now (`wrangler d1 export`): it holds the contents received
+   since the last backup, and the queue states, claims and credit as they were.
+3. **Install and verify the checkpoint, before restoring.** Put `submit:checkpoint:v1` =
+   `{"seq":<seq>,"hash":"<entryHash>"}`, with `submit:closed:v1` still set, and wait two minutes. Check
+   `GET /api/submit`: `checkpoint` shows that number and that hash, and (while the old database is still in place)
+   `state: holds` with `checkpoint.seq` equal to `head.seq`, which proves the hash was copied right and that it is the
+   last receipt (a checkpoint below the head would let the numbers above it be handed out again).
+4. **Restore** (D1 Time Travel). `GET /api/submit` now shows `state: behind` and the restored `head`.
+5. **Rebuild what the restore rolled back.** Two parts: the receipts issued after the restored head, and the state of
+   every live receipt the restore put back as it was.
+   a. For every receipt after the restored head up to the checkpoint, in order:
+      - `sub_receipts`, from the mirror: each line is canonical, its hash is its entry hash, and the chain must check
+        from the restored head to the checkpoint's hash (`verifyChain` in lib/submitcore.ts);
+      - `sub_submissions`, from the published submissions (`/api/submissions/<id>`, mirrored: manifest, signature,
+        handle, time; the receipt lines name each submission and its signature's digest);
+      - `sub_nonces`, the `(handle, nonce)` of each of those manifests, else a replayed manifest would be receipted
+        again;
+      - `sub_blobs`, from the payload backup or the export of step 2, each content checked against its receipt's
+        hashes.
+   b. For EVERY live receipt, the ones of part a and the ones the restored database already holds, compare its state
+      in the restored database with the last published one (the mirror of `/api/submissions/<id>`: `state` queued,
+      landed with its commit, or rejected with its reason; the export of step 2 where it can be read) and with main.
+      A receipt received before the restore point whose state changed after it (rejected, landed, its credit or its
+      claim changed) comes back wrong otherwise: back to `queued`, holding a `sub_taken` claim it gave up, and the
+      batch job would claim it again, ahead of its author's resend. Wherever they differ, rewrite its rows:
+      - `sub_queue`: `landed` (with the commit) when a `Receipt:` line on main, in one of the batch job's own landing
+        commits, is this receipt: by its entry hash; on a line without an entry hash, by the same path, the same bytes
+        at that path in that commit and the same author (the rule `tools/site_batch.sh` applies). Else `rejected` (with
+        the reason) when its published state says so. Else `queued`, with no claim (`claim`, `claim_until` empty: the
+        batch job had none when issuance was closed). A landed receipt's credit: as the export of step 2 has it; without
+        it, `owed` (the batch job's sweep sends the credit again);
+      - `sub_taken`, the active claims, rebuilt from the `sub_queue` just written: one row `(sha256, path, seq, handle)`
+        per live receipt queued, claimed or landed, the earliest such receipt of those bytes at that path; no row for a
+        rejected receipt (delete the one the restore brought back).
+      A `Receipt:` line on main that names a number under another entry hash (or another path, bytes or author) than
+      the rebuilt log is not this receipt: stop and find out how before reopening (the batch job stops on it too).
+   A live receipt whose content is in no backup cannot be checked or landed: mark it rejected ("its content was lost
+   in a database restore: send it again") with no claim; its author's client still has the file and sends it again,
+   under a new number.
+6. **Verify, then reopen.** `GET /api/submit` shows `state: holds` AND `checkpoint.seq` equal to `head.seq` (the log
+   holds the checkpoint receipt again, number and hash, and nothing was added past it). Spot-check a few rebuilt
+   receipts' `/api/submissions/<id>` against the mirror. Then delete `submit:closed:v1` (or put `{"closed":false}`);
+   keep `submit:checkpoint:v1`.
+
+If the chain cannot be rebuilt up to the checkpoint (a mirror missing lines, a receipt line that does not check), the
+door stays shut by design: no receipt is issued while the log is behind or off its checkpoint. The way out is a
+deliberate decision by the operator: put a checkpoint the rebuilt log does hold (its last verified receipt), or delete
+the key. Either way the numbers between the rebuilt head and the old checkpoint will be issued again, to other files,
+while the old receipts under those numbers are public and some may be on main: record those numbers and their entry
+hashes first, and publish that they are void. A landing on main under one of them stays bound to its old entry hash
+(its credit stays with its author), so once the batch job claims a new receipt under such a number, every run stops
+(exit 5) until that receipt is rejected by hand; a number that never landed is not protected at all.

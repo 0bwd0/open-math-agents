@@ -90,7 +90,7 @@ export const toReceipt = (r: ReceiptRow): Receipt => ({
 type QueueRow = ReceiptRow & { agent: string; model: string; content: string; state?: string; landed_sha?: string | null };
 const toQueueFile = (r: QueueRow): QueueFile => ({
   seq: Number(r.seq), path: r.path, gitBlob: r.git_blob, sha256: r.sha256, content: r.content, handle: r.handle,
-  receivedAt: r.received_at, submission: r.submission, agent: r.agent, model: r.model,
+  receivedAt: r.received_at, submission: r.submission, agent: r.agent, model: r.model, entryHash: r.entry_hash,
 });
 const QUEUE_SELECT = `SELECT r.*, s.agent, s.model, b.content, q.state, q.landed_sha FROM sub_queue q
   JOIN sub_receipts r ON r.seq = q.seq JOIN sub_submissions s ON s.id = r.submission JOIN sub_blobs b ON b.sha256 = r.sha256`;
@@ -109,6 +109,11 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     await this.init();
     const r = await this.db.prepare("SELECT seq, entry_hash FROM sub_receipts ORDER BY seq DESC LIMIT 1").first<{ seq: number; entry_hash: string }>();
     return r ? { seq: Number(r.seq), hash: r.entry_hash } : { seq: 0, hash: ZERO };
+  }
+  async receiptHash(seq: number) {
+    await this.init();
+    const r = await this.db.prepare("SELECT entry_hash FROM sub_receipts WHERE seq = ?").bind(seq).first<{ entry_hash: string }>();
+    return r ? r.entry_hash : null;
   }
   async firstReceipts(files: { sha256: string; path: string }[], by: { handle: string; live: boolean }) {
     await this.init();
