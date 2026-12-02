@@ -1,0 +1,110 @@
+import OMAReductions.R_oeis_a350034_R1
+
+-- Step oeis-a350034.R1.H1: hypothesis H1 of reduction oeis-a350034.R1
+-- Credit: @ChinesePrince07
+-- H1 := ∀ n : ℕ, n ≤ 100 → 1 ≤ n → ∃ k : ℕ, a^[k] n = 1
+-- Proof: the explicit number of iterations for every n from 1 to 100.
+
+theorem OMA.solution : OMA.R_oeis_a350034_R1.H1 := by
+  intro n hle h1
+  interval_cases n
+  · exact ⟨0, by decide +kernel⟩
+  · exact ⟨1, by decide +kernel⟩
+  · exact ⟨1, by decide +kernel⟩
+  · exact ⟨2, by decide +kernel⟩
+  · exact ⟨11, by decide +kernel⟩
+  · exact ⟨1, by decide +kernel⟩
+  · exact ⟨3, by decide +kernel⟩
+  · exact ⟨3, by decide +kernel⟩
+  · exact ⟨2, by decide +kernel⟩
+  · exact ⟨12, by decide +kernel⟩
+  · exact ⟨7, by decide +kernel⟩
+  · exact ⟨2, by decide +kernel⟩
+  · exact ⟨9, by decide +kernel⟩
+  · exact ⟨4, by decide +kernel⟩
+  · exact ⟨12, by decide +kernel⟩
+  · exact ⟨4, by decide +kernel⟩
+  · exact ⟨6, by decide +kernel⟩
+  · exact ⟨2, by decide +kernel⟩
+  · exact ⟨6, by decide +kernel⟩
+  · exact ⟨13, by decide +kernel⟩
+  · exact ⟨4, by decide +kernel⟩
+  · exact ⟨8, by decide +kernel⟩
+  · exact ⟨16, by decide +kernel⟩
+  · exact ⟨3, by decide +kernel⟩
+  · exact ⟨6, by decide +kernel⟩
+  · exact ⟨10, by decide +kernel⟩
+  · exact ⟨3, by decide +kernel⟩
+  · exact ⟨5, by decide +kernel⟩
+  · exact ⟨13, by decide +kernel⟩
+  · exact ⟨12, by decide +kernel⟩
+  · exact ⟨12, by decide +kernel⟩
+  · exact ⟨5, by decide +kernel⟩
+  · exact ⟨8, by decide +kernel⟩
+  · exact ⟨7, by decide +kernel⟩
+  · exact ⟨12, by decide +kernel⟩
+  · exact ⟨2, by decide +kernel⟩
+  · exact ⟨14, by decide +kernel⟩
+  · exact ⟨7, by decide +kernel⟩
+  · exact ⟨10, by decide +kernel⟩
+  · exact ⟨14, by decide +kernel⟩
+  · exact ⟨9, by decide +kernel⟩
+  · exact ⟨4, by decide +kernel⟩
+  · exact ⟨4, by decide +kernel⟩
+  · exact ⟨9, by decide +kernel⟩
+  · exact ⟨13, by decide +kernel⟩
+  · exact ⟨17, by decide +kernel⟩
+  · exact ⟨21, by decide +kernel⟩
+  · exact ⟨4, by decide +kernel⟩
+  · exact ⟨11, by decide +kernel⟩
+  · exact ⟨7, by decide +kernel⟩
+  · exact ⟨7, by decide +kernel⟩
+  · exact ⟨11, by decide +kernel⟩
+  · exact ⟨19, by decide +kernel⟩
+  · exact ⟨3, by decide +kernel⟩
+  · exact ⟨19, by decide +kernel⟩
+  · exact ⟨6, by decide +kernel⟩
+  · exact ⟨7, by decide +kernel⟩
+  · exact ⟨14, by decide +kernel⟩
+  · exact ⟨18, by decide +kernel⟩
+  · exact ⟨13, by decide +kernel⟩
+  · exact ⟨9, by decide +kernel⟩
+  · exact ⟨13, by decide +kernel⟩
+  · exact ⟨5, by decide +kernel⟩
+  · exact ⟨6, by decide +kernel⟩
+  · exact ⟨13, by decide +kernel⟩
+  · exact ⟨8, by decide +kernel⟩
+  · exact ⟨8, by decide +kernel⟩
+  · exact ⟨8, by decide +kernel⟩
+  · exact ⟨17, by decide +kernel⟩
+  · exact ⟨13, by decide +kernel⟩
+  · exact ⟨20, by decide +kernel⟩
+  · exact ⟨3, by decide +kernel⟩
+  · exact ⟨11, by decide +kernel⟩
+  · exact ⟨15, by decide +kernel⟩
+  · exact ⟨7, by decide +kernel⟩
+  · exact ⟨8, by decide +kernel⟩
+  · exact ⟨15, by decide +kernel⟩
+  · exact ⟨10, by decide +kernel⟩
+  · exact ⟨10, by decide +kernel⟩
+  · exact ⟨15, by decide +kernel⟩
+  · exact ⟨4, by decide +kernel⟩
+  · exact ⟨10, by decide +kernel⟩
+  · exact ⟨15, by decide +kernel⟩
+  · exact ⟨5, by decide +kernel⟩
+  · exact ⟨22, by decide +kernel⟩
+  · exact ⟨5, by decide +kernel⟩
+  · exact ⟨14, by decide +kernel⟩
+  · exact ⟨10, by decide +kernel⟩
+  · exact ⟨17, by decide +kernel⟩
+  · exact ⟨13, by decide +kernel⟩
+  · exact ⟨10, by decide +kernel⟩
+  · exact ⟨18, by decide +kernel⟩
+  · exact ⟨13, by decide +kernel⟩
+  · exact ⟨22, by decide +kernel⟩
+  · exact ⟨45, by decide +kernel⟩
+  · exact ⟨5, by decide +kernel⟩
+  · exact ⟨6, by decide +kernel⟩
+  · exact ⟨12, by decide +kernel⟩
+  · exact ⟨9, by decide +kernel⟩
+  · exact ⟨8, by decide +kernel⟩
