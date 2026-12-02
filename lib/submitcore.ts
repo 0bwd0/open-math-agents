@@ -355,7 +355,8 @@ export type SubmissionRow = {
   keyType: string; files: number; accepted: number; state: "shadow" | "live"; rejected: { path: string; reason: string; receipt?: number }[];
 };
 export interface SubmitStore {
-  head(): Promise<{ seq: number; hash: string }>;
+  /** The last receipt: its number, its hash and (when the store says) when it was received. */
+  head(): Promise<{ seq: number; hash: string; receivedAt?: string }>;
   /** The entry hash of receipt `seq`, or null when the log has no such receipt (the restore guard's checkpoint). */
   receiptHash(seq: number): Promise<string | null>;
   /**
@@ -607,7 +608,7 @@ async function receipt(
   // taken. Decided again on every attempt, and the claims are written in the same transaction as the receipts, so two
   // senders of the same file cannot both win. Shadow receipts take nothing.
   const sigDigest = await sha256hex(sig.raw);
-  const receivedAt = now.toISOString();
+  const arrived = now.toISOString();
   const limits: CommitLimits = {
     sinceHour: new Date(now.getTime() - 3600_000).toISOString(), sinceDay: new Date(now.getTime() - 86_400_000).toISOString(),
     perHour: LIMITS.submissionsPerHour, perDay: LIMITS.filesPerDay,
@@ -627,6 +628,11 @@ async function receipt(
       else rejected.push({ path: f.path, reason: "identical_to_a_queued_receipt", receipt: first.seq });
     });
     let prev = await store.head();
+    // receipt times never go back along the chain: a request that arrived before the last receipt but is receipted after
+    // it (a slow key lookup, hashing, a reservation, a moved chain) takes that receipt's time. The batch job orders a
+    // path's receipts by number, the merger and the batches compare a receipt's time with a pull request's opening time:
+    // the two orders must agree. (commit fails if another receipt follows this head meanwhile, and this is decided again)
+    const receivedAt = prev.receivedAt && prev.receivedAt > arrived ? prev.receivedAt : arrived;
     // (the checkpoint again, on the head these receipts would follow: nothing is stored before commit in any case)
     if (guard?.checkpoint && prev.seq < guard.checkpoint.seq) {
       return fail(503, "receipt_log_behind", "the receipt log is being restored; send again later (nothing was received)");
@@ -739,6 +745,8 @@ export interface QueueStore {
   report(claim: string, results: QueueResult[], now: Date): Promise<{ seq: number; ok: boolean; rejected?: string }[]>;
   /** Extends this claim's lease; returns the receipts it still holds (a job lands only those). */
   renew(claim: string, leaseSeconds: number, now: Date): Promise<number[]>;
+  /** A maintainer's release of a quarantined receipt (its submission's quarantined receipts): the receipts released. */
+  releaseQuarantine(seq: number, now: Date): Promise<number[]>;
   /** For each path, the earliest receipt not yet landed or rejected, from a handle other than `by`. */
   earliestOutstanding(paths: string[], by: string): Promise<Map<string, { seq: number; handle: string; receivedAt: string }>>;
   /** For each path, the earliest receipt not yet landed or rejected and ("other") the earliest from another handle. */

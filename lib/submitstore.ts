@@ -48,7 +48,8 @@ export const SCHEMA = [
   // longer holds its reservation (row 2)
   `CREATE TABLE IF NOT EXISTS sub_guard (id INTEGER PRIMARY KEY, ok INTEGER NOT NULL CHECK (ok = 1))`,
   // phase 2: the receipts of live submissions, until the batch job lands or rejects them, and their credit
-  // state: queued | claimed (claim, claim_until) | landed (landed_sha) | rejected (reason)
+  // state: queued | claimed (claim, claim_until) | landed (landed_sha) | rejected (reason) | quarantined (reason: its
+  // claims lapsed too often, below; parked for a maintainer, who releases it: releaseQuarantine)
   // credit (landed only): owed | held (credit_due) | withheld | ok
   // (retry_at: a deferred file is claimable again from then; credit_due: held credit's due time, or when owed or withheld
   // credit is tried again)
@@ -86,12 +87,29 @@ export const SCHEMA = [
   // commit on main for a receipt ("landed earlier", tools/site_batch.sh) only when the claim it names held that receipt,
   // so a commit that merely looks like a landing cannot mark a receipt landed or credit it.
   `CREATE TABLE IF NOT EXISTS sub_claim_files (claim TEXT NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (seq, claim)) WITHOUT ROWID`,
+  // The lapsed leases of each receipt (a claim that held it ran out with no report: its job died, e.g. a runner lost,
+  // killed or timed out), counted by the claim that finds them (claim, sweepLapsed): n, and the latest. Not attempts.
+  `CREATE TABLE IF NOT EXISTS sub_lapses (seq INTEGER PRIMARY KEY, n INTEGER NOT NULL, last_at TEXT NOT NULL)`,
   // the claims held before this table (a no-op once any is recorded)
   `INSERT OR IGNORE INTO sub_claim_files (claim, seq) SELECT claim, seq FROM sub_queue WHERE claim IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM sub_claim_files)`,
 ];
 /** A job's checks fail this many times (faults), and the file is rejected rather than claimed again forever. */
 export const MAX_ATTEMPTS = 5;
+/**
+ * Lapsed leases (a job that took the files and never reported). The first is usually an outage (a runner lost): the
+ * file is claimed again as before, and a lapse is never an attempt. From LAPSES_ALONE lapses on (of any of its receipts),
+ * a submission is claimed ALONE, nothing else in that claim, so a submission that stops the runner (a Lean memory
+ * blow-up...) costs no other file its claim. After LAPSES_ALONE_MAX more lapses (so while claimed alone) it is
+ * QUARANTINED: never claimed again by itself, its path claim (sub_taken) released and out of the filing order, so other
+ * receipts at its path, a copy of its file included, go ahead; shown as "quarantined" at /r/<seq> and
+ * /api/submissions/<id>; only a maintainer releases it (POST /api/queue {action: "release", seq}: releaseQuarantine).
+ */
+export const LAPSES_ALONE = 2;
+export const LAPSES_ALONE_MAX = 2;
+const QUARANTINE_REASON = "quarantined: the batch job's claims of it lapsed with no report " +
+  `${LAPSES_ALONE + LAPSES_ALONE_MAX} times, ${LAPSES_ALONE_MAX} of them while it was claimed alone (it may stop the job's runner); ` +
+  "parked until a maintainer releases it";
 /**
  * A file whose push to main is refused keeps its receipt's place (a deferral: not the author's doing, as far as anyone
  * knows) at most KEEP_MAX refusals with it alone, or KEEP_HOURS of such deferrals; then it is rejected (sent again, it
@@ -201,8 +219,9 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
   }
   async head() {
     await this.init();
-    const r = await this.db.prepare("SELECT seq, entry_hash FROM sub_receipts ORDER BY seq DESC LIMIT 1").first<{ seq: number; entry_hash: string }>();
-    return r ? { seq: Number(r.seq), hash: r.entry_hash } : { seq: 0, hash: ZERO };
+    const r = await this.db.prepare("SELECT seq, entry_hash, received_at FROM sub_receipts ORDER BY seq DESC LIMIT 1")
+      .first<{ seq: number; entry_hash: string; received_at: string }>();
+    return r ? { seq: Number(r.seq), hash: r.entry_hash, receivedAt: r.received_at } : { seq: 0, hash: ZERO };
   }
   async receiptHash(seq: number) {
     await this.init();
@@ -395,7 +414,7 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
       ...s, rejected: JSON.parse(String(s.rejected ?? "[]")),
       receipts: r.results.map((x) => ({
         ...toReceipt(x),
-        ...(x.q_state ? { state: x.q_state === "claimed" ? "queued" : x.q_state, ...(x.q_sha ? { landed: x.q_sha } : {}), ...(x.q_state === "rejected" ? { reason: x.q_reason ?? "" } : {}) } : {}),
+        ...(x.q_state ? { state: x.q_state === "claimed" ? "queued" : x.q_state, ...(x.q_sha ? { landed: x.q_sha } : {}), ...(x.q_state === "rejected" || x.q_state === "quarantined" ? { reason: x.q_reason ?? "" } : {}) } : {}),
       })),
     };
   }
@@ -428,9 +447,10 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
             (qa.state = 'queued' AND qa.retry_at > ?1) OR (qa.state = 'claimed' AND qa.claim_until >= ?1)
             OR (qa.state IN ('queued', 'claimed') AND EXISTS (SELECT 1 FROM sub_receipts r2 JOIN sub_queue q2 ON q2.seq = r2.seq
                   WHERE r2.path = ra.path AND r2.seq < ra.seq AND q2.submission != qa.submission AND q2.state IN ('queued', 'claimed')))))`;
+    await this.sweepLapsed(now);
     await this.expireLone(now);
     await this.expireKept(now);
-    let got = 0, bytes = 0;
+    let got = 0, bytes = 0, solo = false;
     const per = new Map<string, number>(), cap = Math.max(Math.floor(n * CLAIM_SHARE), Math.min(n, CLAIM_SHARE_MIN));
     const waited = now.getTime() - CLAIM_SHARE_WAIT_HOURS * 3600_000;
     const starve = new Date(now.getTime() - CLAIM_STARVE_HOURS * 3600_000).toISOString();
@@ -442,14 +462,14 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     // jobs never split one.
     for (let round = 0; round < 3 && got < n; round++) {
       const cand = await this.db.prepare(
-        `SELECT submission, first, files, size, handle, received, failed, ever, last_keep, CASE WHEN ever = 1 AND last_keep < ?3 THEN 1 ELSE 0 END AS starved
+        `SELECT submission, first, files, size, handle, received, failed, ever, last_keep, lapses, CASE WHEN ever = 1 AND last_keep < ?3 THEN 1 ELSE 0 END AS starved
          FROM (SELECT q.submission, MIN(q.seq) AS first, COUNT(*) AS files, SUM(b.size) AS size, MIN(r.handle) AS handle,
            MIN(r.received_at) AS received, MAX(CASE WHEN k.last_at >= ?4 THEN 1 ELSE 0 END) AS failed,
-           MAX(CASE WHEN k.seq IS NOT NULL THEN 1 ELSE 0 END) AS ever, MAX(k.last_at) AS last_keep
+           MAX(CASE WHEN k.seq IS NOT NULL THEN 1 ELSE 0 END) AS ever, MAX(k.last_at) AS last_keep, MAX(COALESCE(l.n, 0)) AS lapses
          FROM sub_queue q JOIN sub_receipts r ON r.seq = q.seq JOIN sub_blobs b ON b.sha256 = r.sha256
-         LEFT JOIN sub_keeps k ON k.seq = q.seq
+         LEFT JOIN sub_keeps k ON k.seq = q.seq LEFT JOIN sub_lapses l ON l.seq = q.seq
          WHERE ${claimable} GROUP BY q.submission) ORDER BY failed, first LIMIT 200`,
-      ).bind(nowIso, receivedBefore, starve, recent).all<{ submission: string; first: number; files: number; size: number; handle: string; received: string; failed: number; ever: number; starved: number; last_keep: string }>();
+      ).bind(nowIso, receivedBefore, starve, recent).all<{ submission: string; first: number; files: number; size: number; handle: string; received: string; failed: number; ever: number; starved: number; last_keep: string; lapses: number }>();
       const authors = new Set(cand.results.map((g) => String(g.handle).toLowerCase()));
       const cleanWaits = cand.results.some((g) => !Number(g.failed));
       const freshSince = Math.min(...cand.results.filter((g) => !Number(g.ever)).map((g) => Date.parse(g.received)), Infinity);
@@ -463,21 +483,95 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
       for (const g of order) {
         const h = String(g.handle).toLowerCase(), mine = (per.get(h) ?? 0) + Number(g.files);
         const failed = Number(g.failed) > 0, starved = g.submission === starvedSub;
-        const first = (got === 0 && !Number(g.ever) && Date.parse(g.received) <= waited) || (starved && got === 0);
+        // lapsed LAPSES_ALONE times or more: claimed alone, as a claim's only submission (skipped once anything is taken)
+        const alone = Number(g.lapses) >= LAPSES_ALONE;
+        if (alone && got > 0) continue;
+        const first = (got === 0 && !Number(g.ever) && Date.parse(g.received) <= waited) || (starved && got === 0) || alone;
         if (failed && cleanWaits && refusedTaken + Number(g.files) > cap && !first) continue;   // the refused, together
         if (authors.size > 1 && mine > cap && !first) continue;   // one author
         if (got > 0 && (got + Number(g.files) > n || bytes + Number(g.size) > maxBytes)) { if (failed) continue; break; }
         const took = changes(await this.db.prepare(
-          `UPDATE sub_queue SET state = 'claimed', claim = ?3, claim_until = ?4, attempts = attempts + 1, updated_at = ?1
+          // (an attempt is counted when a QUEUED file is claimed; one taken again after its lease ran out was held by a job
+          // that died or lost it: not the author's doing, so not another attempt. attempts = fault reports + this claim)
+          `UPDATE sub_queue SET state = 'claimed', claim = ?3, claim_until = ?4,
+             attempts = attempts + (CASE WHEN state = 'queued' THEN 1 ELSE 0 END), updated_at = ?1
            WHERE submission = ?5 AND seq IN (SELECT q.seq FROM sub_queue q JOIN sub_receipts r ON r.seq = q.seq WHERE q.submission = ?5 AND ${claimable})`,
         ).bind(nowIso, receivedBefore, claim, until, g.submission).run());
         if (took) { got += took; bytes += Number(g.size); progressed = true; per.set(h, (per.get(h) ?? 0) + took); if (failed) refusedTaken += took; }
         if (starved && !took && slot !== null) await this.starveRefund(slot);   // the slot is spent only on a claim that took it
+        if (alone && took) { solo = true; break; }   // nothing else in this claim
       }
-      if (!progressed) break;
+      if (!progressed || solo) break;
     }
     if (got) await record();
     return this.withGroups((await held()).results.map(toQueueFile));
+  }
+  /**
+   * Lapsed leases (claimed, the lease run out, no report), found by a claim: back to the queue with the claim's attempt
+   * given back (a lapse is not the author's doing: attempts = fault reports + the current claim), each receipt's lapse
+   * counted (sub_lapses) and kept as a "mark" keep (sub_keeps, as report's keep "mark": no count, no clock, but its
+   * first_at), so the claim takes it after clean submissions and the backstop (KEEP_MAX_HOURS) ends it if it never lands,
+   * whatever happens to the lapse count; a submission that reached LAPSES_ALONE + LAPSES_ALONE_MAX lapses (so LAPSES_ALONE_MAX of them
+   * while claimed alone) is quarantined instead, its receipts' path claims released (sub_taken: the same bytes at that
+   * path from anyone are receivable again). One transaction, so two claims never count one lapse twice. Only the
+   * lapsed receipts change: nothing else is released or quarantined.
+   */
+  private async sweepLapsed(now: Date) {
+    const nowIso = now.toISOString(), gap = new Date(now.getTime() - KEEP_GAP_HOURS * 3600_000).toISOString();
+    await this.db.batch([
+      this.db.prepare(
+        `INSERT INTO sub_keeps (seq, n, since, last_at, kept, first_at) SELECT seq, 0, ?1, ?1, 1, ?1 FROM sub_queue
+           WHERE state = 'claimed' AND claim_until < ?1
+         ON CONFLICT (seq) DO UPDATE SET n = CASE WHEN last_at < ?2 THEN 0 ELSE n END,
+           since = CASE WHEN last_at < ?2 THEN excluded.since ELSE since END,
+           kept = CASE WHEN last_at < ?2 THEN 0 ELSE kept END + 1, last_at = excluded.last_at,
+           first_at = COALESCE(first_at, since, excluded.first_at)`,
+      ).bind(nowIso, gap),
+      this.db.prepare(
+        `INSERT INTO sub_lapses (seq, n, last_at) SELECT seq, 1, ?1 FROM sub_queue WHERE state = 'claimed' AND claim_until < ?1
+         ON CONFLICT (seq) DO UPDATE SET n = n + 1, last_at = excluded.last_at`,
+      ).bind(nowIso),
+      this.db.prepare(
+        `UPDATE sub_queue SET
+           state = CASE WHEN (SELECT MAX(l.n) FROM sub_lapses l JOIN sub_queue q2 ON q2.seq = l.seq WHERE q2.submission = sub_queue.submission) >= ?2
+             THEN 'quarantined' ELSE 'queued' END,
+           reason = CASE WHEN (SELECT MAX(l.n) FROM sub_lapses l JOIN sub_queue q2 ON q2.seq = l.seq WHERE q2.submission = sub_queue.submission) >= ?2
+             THEN ?3 ELSE reason END,
+           claim = NULL, claim_until = NULL, attempts = MAX(attempts - 1, 0), updated_at = ?1
+         WHERE state = 'claimed' AND claim_until < ?1`,
+      ).bind(nowIso, LAPSES_ALONE + LAPSES_ALONE_MAX, QUARANTINE_REASON),
+      this.db.prepare("DELETE FROM sub_taken WHERE seq IN (SELECT seq FROM sub_queue WHERE state = 'quarantined')"),
+    ]);
+  }
+  /**
+   * A maintainer's release of a quarantined receipt (POST /api/queue {action: "release", seq}): every quarantined
+   * receipt of its submission goes back to the queue, with its number (its place in the filing order), its lapses
+   * forgotten (claimed with others again; it is quarantined again only after LAPSES_ALONE + LAPSES_ALONE_MAX more), its
+   * keeps too (sub_keeps: else the backstop, counted from its first lapse, would reject it at once), and its
+   * path claim taken again where no other receipt holds those bytes at that path meanwhile. The receipts released.
+   */
+  async releaseQuarantine(seq: number, now: Date): Promise<number[]> {
+    await this.init();
+    const sub = await this.db.prepare("SELECT submission FROM sub_queue WHERE seq = ? AND state = 'quarantined'").bind(seq).first<{ submission: string }>();
+    if (!sub) return [];
+    const rows = (await this.db.prepare("SELECT seq FROM sub_queue WHERE submission = ? AND state = 'quarantined' ORDER BY seq")
+      .bind(sub.submission).all<{ seq: number }>()).results.map((x) => Number(x.seq));
+    if (!rows.length) return [];
+    const stmts = [];
+    for (let i = 0; i < rows.length; i += 90) {   // (D1 binds at most 100 parameters a statement)
+      const chunk = rows.slice(i, i + 90), marks = chunk.map(() => "?").join(",");
+      stmts.push(
+        this.db.prepare(`INSERT OR IGNORE INTO sub_taken (sha256, path, seq, handle) SELECT sha256, path, seq, handle FROM sub_receipts WHERE seq IN (${marks})`).bind(...chunk),
+        this.db.prepare(`DELETE FROM sub_lapses WHERE seq IN (${marks})`).bind(...chunk),
+        this.db.prepare(`DELETE FROM sub_keeps WHERE seq IN (${marks})`).bind(...chunk),
+        this.db.prepare(
+          `UPDATE sub_queue SET state = 'queued', reason = 'released from quarantine by a maintainer', retry_at = NULL, claim = NULL,
+             claim_until = NULL, updated_at = ? WHERE state = 'quarantined' AND seq IN (${marks})`,
+        ).bind(now.toISOString(), ...chunk),
+      );
+    }
+    await this.db.batch(stmts);   // one transaction
+    return rows;
   }
   /** Each file with the receipts of its submission (group): what was sent together, landed in whichever claim. */
   private async withGroups(files: QueueFile[]) {

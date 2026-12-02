@@ -9,6 +9,8 @@
 # reached main less than 48 hours earlier, by any path, is credited once the statement is 48 hours old and unflagged).
 # Nothing happens while the site is not live.
 #   site_batch.sh           one claim: check, land, report, credit
+#   site_batch.sh --release <seq>   a maintainer's action (batch-pr.yml's site_release input): a receipt quarantined
+#                           for lapsed claims (lib/submitstore.ts LAPSES_*) back to the queue, with its submission's
 #   site_batch.sh --sweep   credit still owed (refused, held and now due, or withheld by a review flag)
 # Needs: REPO, WS (the batch job's checkout of main, with history; this script moves its HEAD), BC (work dir), GH_TOKEN
 # (the push), a GitHub OIDC token (GitHub Actions' id-token, or SITE_OIDC), and for the Lean check OMA_FC and ELAN_HOME
@@ -53,6 +55,12 @@ queue_api() {  # $1: a JSON object (the action and its fields); prints the answe
   done
   log "the site's queue answered HTTP $code: $(head -c 200 "$BC/api.out" 2>/dev/null)"; return 1
 }
+if [[ ${1:-} == --release ]]; then
+  [[ ${2:-} =~ ^[1-9][0-9]*$ ]] || die "usage: site_batch.sh --release <receipt number>"
+  ans=$(queue_api "$(jq -nc --argjson s "$2" '{action: "release", seq: $s}')") || die "the site refused or failed the release"
+  log "receipt $2: released from quarantine: $(jq -c '.released' <<< "$ans") $(jq -r '.note // ""' <<< "$ans")"
+  exit 0
+fi
 auth=()
 [[ -n ${GH_TOKEN:-} ]] && auth=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)")
 "${G[@]}" fetch -q --no-tags origin "+refs/heads/main:refs/batch/main" || die "cannot fetch main"
@@ -315,13 +323,15 @@ for h in $(for (( i = 0; i < N; i++ )); do [[ -z ${VERDICT[$i]} ]] && printf '%s
     e=$(jq -r --arg p "${PATHS[$i]}" '.earliest[$p] // empty | "\(.pr) \(.since)"' <<< "$json")
     if [[ -n $e ]]; then
       e_pr=${e%% *}; e_since=$(date -u -d "${e#* }" +%s 2>/dev/null || echo 0)
-      if (( e_since > 0 && e_since < AT[i] )); then
+      if (( e_since > 0 && e_since <= AT[i] )); then   # (a tie, the same second: the pull request first, as the merger)
         block "$i" "an earlier open pull request from another author (#$e_pr) is waiting with this problem: it goes first" 7200; continue
       fi
     fi
-    # (GitHub's opening times and the receipt's, both YYYY-MM-DDTHH:MM:SSZ, compare as text)
+    # (GitHub's opening times and the receipt's, both YYYY-MM-DDTHH:MM:SSZ, compare as text; a tie, the same second: the
+    # batch first, as tools/batch_pr.sh decides it. AT_ISO is the receipt's time cut to whole seconds, so with "<" a
+    # receipt at 12:00:00.400 and a batch opened at 12:00:00 would each go ahead, both thinking they were first)
     b_pr=$(awk -F'\t' -v p="${PATHS[$i]}" -v me="${HANDLE[$i],,}" -v at="${AT_ISO[$i]}" \
-      '$1 == p && tolower($3) != me && $4 ~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$/ && $4 < at { print $2; exit }' "$BC/open-paths")
+      '$1 == p && tolower($3) != me && $4 ~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$/ && $4 <= at { print $2; exit }' "$BC/open-paths")
     if [[ $b_pr =~ ^[0-9]+$ ]]; then
       block "$i" "an earlier open batch from another author (#$b_pr) has this file: it goes first" 7200
     fi

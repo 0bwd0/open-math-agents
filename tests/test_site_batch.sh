@@ -130,6 +130,26 @@ run || fail "filing order: $(tail -5 "$fx/err")"
 jq -e 'select(.seq == 11 and (.retryAt | length > 0))' "$MOCK_SITE/reports.log" > /dev/null || fail "a deferral without its time"
 [[ $(reported 13) == landed* ]] || fail "a later pull request held a receipt back: $(reported 13)"
 
+# 3a. A tie (a pull request or batch opened in the second the file was received): the pull request or batch goes first,
+# as the merger (tools/site_receipt.sh: "a tie goes to the pull request") and tools/batch_pr.sh decide it; else both
+# would go ahead, each thinking it was first (review of the queue, B3).
+setup
+tie=$(date -u -d "@$(( $(date +%s) - 3600 ))" +%Y-%m-%dT%H:%M:%S)
+mkdir -p "$fx/b61"; git clone -q "file://$fx/origin.git" "$fx/b61/c"
+echo "batch statement" > "$fx/b61/c/statements/t9.lean"
+git -C "$fx/b61/c" add -A && git -C "$fx/b61/c" commit -qm b61 && git -C "$fx/b61/c" push -q origin "HEAD:refs/pull/61/head"
+jq -n --arg at "${tie}Z" \
+  '{total_count: 1, incomplete_results: false, items: [{number: 61, title: "[batch] t9", user: {login: "frank"}, created_at: $at}]}' > "$fx/search.json"
+jq -n --arg t "${tie}Z" '{asOf: "2099-01-01T00:00:00Z", earliest: {"statements/t8.lean": {pr: 51, by: "eve", since: $t}}}' > "$MOCK_SITE/earliest.json"
+AT="${tie}.400Z" claim <<'EOF'
+21 statements/t8.lean gina t8
+22 statements/t9.lean gina t9
+EOF
+run || fail "tie: $(tail -5 "$fx/err")"
+[[ $(reported 21) == "defer an earlier open pull request from another author (#51)"* ]] || fail "tie with a pull request: $(reported 21)"
+[[ $(reported 22) == "defer an earlier open batch from another author (#61)"* ]] || fail "tie with a batch: $(reported 22)"
+rm -rf "$fx/b61"
+
 # 3b. Filed early (the pull requests' rule): a proof received before its statement reached main is rejected, whether
 # the statement landed since (late) or comes in this claim from another submission (n7); a proof of a statement long on
 # main (s2), or one in its own submission (n1 above), is not.

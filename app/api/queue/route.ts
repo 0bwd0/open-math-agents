@@ -48,6 +48,8 @@ async function get(req: Request) {
  *   report {claim, results: [{seq, outcome: landed|rejected|fault|defer, sha?, reason?, retryAt?}]}
  *   credit {results: [{seq, credit: ok|held|withheld|owed, due?}]}
  *   owed   {limit}: landed files whose credit is still owed (the sweep)
+ *   release {seq}: a MAINTAINER's action (tools/site_batch.sh --release, run by batch-pr.yml's site_release input):
+ *          the quarantined receipt (its submission's quarantined receipts) back to the queue; the receipts released
  */
 async function post(req: Request) {
   const store = submitStore();
@@ -90,10 +92,15 @@ async function post(req: Request) {
     }
     case "credit":
       return json({ ok: true, updated: await store.credit(parseCredits(b.results), now) });
+    case "release": {
+      if (!Number.isSafeInteger(b.seq) || (b.seq as number) <= 0) return json({ error: "bad_request", hint: "seq: a receipt number" }, 400);
+      const released = await store.releaseQuarantine(b.seq as number, now);
+      return json({ ok: true, released, ...(released.length ? {} : { note: "that receipt is not quarantined" }) });
+    }
     case "owed":
       return json({ ok: true, files: await store.owed(now, Math.min(200, Math.max(1, Math.floor(Number(b.limit) || 100)))) });
     default:
-      return json({ error: "bad_request", hint: "action: claim | report | credit | owed" }, 400);
+      return json({ error: "bad_request", hint: "action: claim | renew | report | credit | owed | release" }, 400);
   }
 }
 export const GET = guarded(get);

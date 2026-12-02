@@ -13,7 +13,7 @@ import {
   readLimited, QUEUE_BODY_MAX, parseRestoreGuard, restoreGate, checkpointState, restoreGuardReader, GUARD_KEYS, GUARD_TTL_MS, GUARD_STALE_MS,
   kvSeqMark, SEQ_MARK_KEY, earliestCacheKey, EARLIEST_TTL,
 } from "../lib/submitcore.ts";
-import { D1SubmitStore, KEEP_HOURS, KEEP_LONE_HOURS, KEEP_MAX, KEEP_MAX_HOURS, MAX_ATTEMPTS } from "../lib/submitstore.ts";
+import { D1SubmitStore, KEEP_HOURS, KEEP_LONE_HOURS, KEEP_MAX, KEEP_MAX_HOURS, MAX_ATTEMPTS, LAPSES_ALONE, LAPSES_ALONE_MAX } from "../lib/submitstore.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "oma-submit-"));
 test.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -1644,4 +1644,115 @@ test("door review F6: a file name over 200 characters is refused at the door; re
   assert.throws(() => parseManifest(lm), /bad_path/);
   const { PATH_SHAPE_RE } = await import("../lib/submitcore.ts");
   assert.ok(PATH_SHAPE_RE.test(long));
+});
+
+// --- review of the queue (sitemax/review-queue, B1 and B2; B3 is in tests/test_site_batch.sh, 3c) --------------------
+
+test("queue review B1: a lease that lapses is not a failed attempt; a lapsing submission is claimed alone, then quarantined until a maintainer releases it", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  assert.deepEqual([LAPSES_ALONE, LAPSES_ALONE_MAX], [2, 2]);
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  // x: a submission that kills the runner; y and z: honest ones, claimed with it at first
+  const x = await acceptSubmission(s, lookup, await body("alice", { "proofs/lapse.lean": "lapse" }), t0, { live: true });
+  const y = await acceptSubmission(s, lookup, await body("bob", { "proofs/y.lean": "y" }, OTHER.key), t0, { live: true });
+  const z = await acceptSubmission(s, lookup, await body("bob", { "proofs/z.lean": "z" }, OTHER.key), t0, { live: true });
+  const [sx, sy, sz] = [x, y, z].map((r) => r.receipts[0].seq);
+  const st = (q) => ({ ...db.prepare("SELECT state, attempts, reason FROM sub_queue WHERE seq = ?").get(q) });
+  let at = t0, k = 0;
+  const claim = async (later = true) => { if (later) at = new Date(at.getTime() + 2 * 3600_000); const c = `claimlapse${k++}`; return [c, (await s.claim(10, 8e6, c, 3600, at, FAR)).map((f) => f.seq)]; };
+  // 1 lapse: claimed again as before, with the others, and not an attempt
+  let [c, got] = await claim();
+  assert.deepEqual(got, [sx, sy, sz]);
+  [c, got] = await claim();   // (the first claim's lease ran out: its job died)
+  assert.deepEqual(got, [sx, sy, sz], "after one lapse the files are claimed again together");
+  assert.equal(st(sx).attempts, 1, "a lapsed lease counted as an attempt");
+  // each lapse is a "mark" keep, from its first: the claim's order and the 96 h backstop see it
+  assert.deepEqual({ ...db.prepare("SELECT n, kept, first_at FROM sub_keeps WHERE seq = ?").get(sx) }, { n: 0, kept: 1, first_at: new Date(t0.getTime() + 4 * 3600_000).toISOString() });
+  // a checker fault after it: back in the queue (one fault, not a lapse plus a fault)
+  assert.deepEqual(await s.report(c, [{ seq: sz, outcome: "fault", reason: "sandbox unavailable" }], at), [{ seq: sz, ok: true }]);
+  assert.equal(st(sz).state, "queued");
+  // the second lapse (x and y were in the lapsed claim): each claimed ALONE from now on, nothing else in its claim
+  [c, got] = await claim();
+  assert.deepEqual(got, [sx], "a submission lapsed twice is claimed alone");
+  const [cy, gy] = await claim(false);   // (at the same time: x's claim still runs)
+  assert.deepEqual(gy, [sy], "and so is every other one that lapsed twice, each in its own claim");
+  assert.deepEqual(await s.report(cy, [{ seq: sy, outcome: "landed", sha: "e".repeat(40) }], at), [{ seq: sy, ok: true }]);
+  const [cz, gz] = await claim(false);
+  assert.deepEqual(gz, [sz], "a submission that lapsed once is claimed as before");
+  assert.deepEqual(await s.report(cz, [{ seq: sz, outcome: "landed", sha: "e".repeat(40) }], at), [{ seq: sz, ok: true }]);
+  // x's alone claims lapse twice: quarantined, never claimed again, its path claim released
+  [c, got] = await claim();
+  assert.deepEqual(got, [sx], "claimed alone again after its first lapse alone");
+  [c, got] = await claim();
+  assert.deepEqual(got, [], "a submission whose claims lapsed twice while alone was claimed again");
+  assert.equal(st(sx).state, "quarantined");
+  assert.match(st(sx).reason, /quarantined/);
+  [c, got] = await claim();
+  assert.deepEqual(got, []);
+  // visible as such (the view /r/<seq> and /api/submissions/<id> show); y and z unaffected
+  const view = (await s.submission(x.submission)).receipts.find((r) => r.seq === sx);
+  assert.equal(view.state, "quarantined");
+  assert.match(view.reason, /maintainer/);
+  assert.deepEqual([st(sy).state, st(sz).state], ["landed", "landed"]);
+  // parked, not holding anyone back: out of the filing order, and its file receivable from another author
+  assert.equal((await s.earliestOutstanding(["proofs/lapse.lean"], "carol")).get("proofs/lapse.lean"), undefined);
+  const copy = await acceptSubmission(s, lookup, await body("bob", { "proofs/lapse.lean": "lapse" }, OTHER.key, { time: at.toISOString().replace(/\.\d+Z$/, "Z") }), at, { live: true });
+  assert.deepEqual([copy.receipts?.length, copy.rejected], [1, []], `a quarantined receipt still holds its path claim: ${JSON.stringify(copy)}`);
+  [c, got] = await claim();
+  assert.deepEqual(got, [copy.receipts[0].seq], "a later receipt at the quarantined receipt's path is held back by it");
+  assert.deepEqual(await s.report(c, [{ seq: copy.receipts[0].seq, outcome: "rejected", reason: "x" }], at), [{ seq: copy.receipts[0].seq, ok: true }]);
+  // the backstops leave it parked
+  at = new Date(at.getTime() + 30 * 86_400_000);
+  [c, got] = await claim();
+  assert.equal(st(sx).state, "quarantined");
+  // a maintainer's release (POST /api/queue {action: "release", seq}): claimable again, with others (lapses forgotten)
+  assert.deepEqual(await s.releaseQuarantine(sy, at), [], "only a quarantined receipt is released");
+  assert.deepEqual(await s.releaseQuarantine(sx, at), [sx]);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sub_keeps WHERE seq = ?").get(sx).n, 0, "a release left the lapses' keeps (the backstop would end it at once)");
+  assert.equal(st(sx).state, "queued");
+  const w = await acceptSubmission(s, lookup, await body("bob", { "proofs/w.lean": "w" }, OTHER.key, { time: at.toISOString().replace(/\.\d+Z$/, "Z") }), at, { live: true });
+  [c, got] = await claim();
+  assert.deepEqual(got, [sx, w.receipts[0].seq], "a released receipt is claimed again, with others");
+  assert.equal((await s.submission(x.submission)).receipts[0].state, "queued");
+});
+
+test("queue review N2: a lapse is a keep: a receipt whose claims keep lapsing, never landed, ends at the 96 h backstop", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  const x = await acceptSubmission(s, lookup, await body("alice", { "proofs/n2.lean": "n2" }), t0, { live: true });
+  const sx = x.receipts[0].seq;
+  assert.deepEqual((await s.claim(10, 8e6, "claimn2aaaa", 3600, t0, FAR)).map((f) => f.seq), [sx]);
+  // its job dies; the next claim (2 h later) finds the lapse: a keep from then
+  const t1 = new Date(t0.getTime() + 2 * 3600_000);
+  assert.deepEqual((await s.claim(10, 8e6, "claimn2bbbb", 3600, t1, FAR)).map((f) => f.seq), [sx]);
+  assert.equal(db.prepare("SELECT first_at FROM sub_keeps WHERE seq = ?").get(sx).first_at, t1.toISOString());
+  // deferred since (an earlier pull request, say), never landed: KEEP_MAX_HOURS after the lapse, rejected
+  await s.report("claimn2bbbb", [{ seq: sx, outcome: "defer", reason: "an earlier pull request", retryAt: t1.toISOString() }], t1);
+  assert.deepEqual(await s.claim(10, 8e6, "claimn2cccc", 3600, new Date(t1.getTime() + (KEEP_MAX_HOURS - 1) * 3600_000), "2000-01-01T00:00:00Z"), []);
+  assert.equal(db.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(sx).state, "queued");
+  assert.deepEqual(await s.claim(10, 8e6, "claimn2dddd", 3600, new Date(t1.getTime() + (KEEP_MAX_HOURS + 1) * 3600_000), FAR), []);
+  const row = db.prepare("SELECT state, reason FROM sub_queue WHERE seq = ?").get(sx);
+  assert.equal(row.state, "rejected");
+  assert.match(row.reason, /not landed within 96 hours/);
+});
+
+test("queue review B2: receipt times never go back along the chain (a slow request committed after a faster one)", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t12 = new Date(), t10 = new Date(t12.getTime() - 2000);
+  // bob's request arrived at t12 and was receipted first; alice's arrived at t10 but was slower (GitHub's key list,
+  // hashing, a moved chain) and is receipted after it
+  const b = await acceptSubmission(s, lookup, await body("bob", { "proofs/m.lean": "bob" }, OTHER.key), t12, { live: true });
+  const a = await acceptSubmission(s, lookup, await body("alice", { "proofs/m.lean": "alice" }), t10, { live: true });
+  assert.ok(a.ok && b.ok, JSON.stringify([a, b]));
+  const rs = await s.receiptsAfter(0, 10);
+  assert.deepEqual(rs.map((r) => r.handle), ["bob", "alice"]);
+  assert.ok(rs[1].receivedAt >= rs[0].receivedAt, `receipt ${rs[1].seq} at ${rs[1].receivedAt} before receipt ${rs[0].seq} at ${rs[0].receivedAt}`);
+  // so the earliest outstanding receipt of a path (by number: the batch job's order) is also the earliest by time (the
+  // order the merger and the batches compare with a pull request's opening time)
+  const e = (await s.earliestOutstanding(["proofs/m.lean"], "carol")).get("proofs/m.lean");
+  assert.equal(e.receivedAt, rs.map((r) => r.receivedAt).sort()[0]);
+  assert.equal(await verifyChain(rs), true);
 });

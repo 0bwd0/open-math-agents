@@ -305,3 +305,32 @@ github-actions[bot] too, so it never merges a pull request titled `[site] ...` (
 request's title into its commit as one line only (tools/git_merge.sh). Deploy the site before the batch job relies on
 `claims`: a file whose claim answer lists no claims is never taken as landed earlier (it is rejected as already on
 main).
+
+## Lapsed claims: claimed alone, then quarantined
+
+A claim whose lease runs out with no report (the job died: a runner lost, killed or timed out) is found by the next
+claim: its receipts go back to the queue, and the lapse is counted per receipt (`sub_lapses`), never as a failed attempt
+(attempts count the checks' faults only). Each lapse is also a "mark" keep (`sub_keeps`, as a refused push's file not
+pushed alone): the claim takes such a submission after clean ones, and the 96-hour backstop (`KEEP_MAX_HOURS`, from the
+first keep) rejects it if it never lands, whatever its lapse count. The first lapse is usually an outage, so nothing
+else changes. From the
+second lapse on (`LAPSES_ALONE`, lib/submitstore.ts), the submission is claimed ALONE, nothing else in that claim, so a
+submission that stops the runner (a Lean memory blow-up, say) costs no other file its claim. After two more lapses
+while claimed alone (`LAPSES_ALONE_MAX`), it is **quarantined**: never claimed again by itself, shown as
+`"state": "quarantined"` with the reason at `/r/<seq>` and `/api/submissions/<id>`, and counted under `quarantined` in
+the public counts. Only its own lapsed receipts are quarantined; nothing else is released or held.
+
+A quarantined receipt is parked for a person, not holding anyone back: its path claim (`sub_taken`) is released, so the
+same bytes at that path from anyone are receivable again, and it is out of the filing order (the earliest view, and the
+rule that a path's receipts go in number order), so other receipts at its path proceed. The 96-hour backstop and the
+keeps' limits do not touch it.
+
+**Releasing it (a maintainer):** run the batch-pr workflow by hand with `site_release` set to the receipt's number
+(`gh workflow run batch-pr.yml -f site_release=<seq>`). It runs `tools/site_batch.sh --release <seq>`, which sends
+`POST /api/queue {"action": "release", "seq": <seq>}` with the workflow's OIDC token, the same authentication as the
+job's other queue actions (nothing else can send it), and does nothing else. The run waits behind a running loop
+(concurrency group `batch-pr`), and the site must be live. Every quarantined receipt of that submission goes back to
+the queue with its number (its place in the filing order), its lapses and keeps forgotten; its path claim is taken again unless
+another receipt took those bytes at that path meanwhile (then the earlier landing decides, as for any copy). Release it
+once the cause is understood: if it still stops the runner it is claimed alone again after two lapses, and quarantined
+after two more.
