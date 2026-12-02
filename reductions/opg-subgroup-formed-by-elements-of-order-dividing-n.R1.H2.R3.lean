@@ -239,8 +239,8 @@ theorem lift_order (N : Subgroup G) [N.Normal] (H : Subgroup (G ⧸ N)) :
 
 /-- The last nontrivial derived subgroup contains a nontrivial normal
 subgroup of prime-power order. -/
-theorem normal_prime_power [Group.IsSolvable G] [Nontrivial G] :
-    ∃ (K : Subgroup G) (p e : ℕ), K.Normal ∧ p.Prime ∧ 1<Nat.card K ∧ Nat.card K=p^e ∧ ∀ x : K,x^p=1 := by
+theorem characteristic_prime_power [Group.IsSolvable G] [Nontrivial G] :
+    ∃ (K : Subgroup G) (p e : ℕ), K.Characteristic ∧ p.Prime ∧ 1<Nat.card K ∧ Nat.card K=p^e ∧ ∀ x : K,x^p=1 := by
   classical
   have ex := Group.IsSolvable.solvable (G:=G)
   let k := Nat.find ex
@@ -267,9 +267,14 @@ theorem normal_prime_power [Group.IsSolvable G] [Nontrivial G] :
       have c : Commute x y := congrArg Subtype.val (mul_comm' (⟨x,hx.1⟩:A) (⟨y,hy.1⟩:A))
       rw [c.mul_pow,hx.2,hy.2,one_mul]⟩
     inv_mem' := fun {x} hx => ⟨A.inv_mem hx.1,by rw [inv_pow,hx.2,inv_one]⟩ }
-  have normal : K.Normal := ⟨fun x hx g => ⟨(derivedSeries_normal G _).conj_mem x hx.1 g,by
-    change (MulAut.conj g x)^p=1
-    rw [←map_pow,hx.2,map_one]⟩⟩
+  have normal : K.Characteristic := by
+    constructor
+    intro φ
+    ext x
+    change (φ x∈A ∧ (φ x)^p=1) ↔ x∈A ∧ x^p=1
+    have mem : φ x∈A ↔ x∈A :=
+      SetLike.ext_iff.mp ((derivedSeries_characteristic G (k-1)).fixed φ) x
+    rw [mem,←map_pow,φ.map_eq_one_iff]
   have pg : IsPGroup p K := isPGroup_iff_pow_pow_eq_one.mpr (fun x =>
     ⟨1,by rw [pow_one];exact Subtype.ext x.2.2⟩)
   have kn : K≠⊥ := by
@@ -280,6 +285,12 @@ theorem normal_prime_power [Group.IsSolvable G] [Nontrivial G] :
     exact hp.ne_one (ha.symm.trans (by rw [ao,orderOf_one]))
   obtain ⟨e,he⟩ := pg.exists_card_eq
   exact ⟨K,p,e,normal,hp,(Subgroup.one_lt_card_iff_ne_bot K).2 kn,he,fun x => Subtype.ext x.2.2⟩
+
+theorem normal_prime_power [Group.IsSolvable G] [Nontrivial G] :
+    ∃ (K : Subgroup G) (p e : ℕ), K.Normal ∧ p.Prime ∧ 1<Nat.card K ∧ Nat.card K=p^e ∧ ∀ x : K,x^p=1 := by
+  obtain ⟨K,p,e,ch,h⟩ := characteristic_prime_power (G:=G)
+  letI := ch
+  exact ⟨K,p,e,inferInstance,h⟩
 
 /-- Hall's existence theorem for finite solvable groups, for each coprime
 factorization of their order. -/
@@ -794,12 +805,16 @@ private theorem subgroup_bound {G : Type} [Group G] [Finite G] (M : Subgroup G) 
 theorem minimal_descent (leaf : ∀ (L : Type) [Group L] [Fintype L] (n : ℕ),
     n∣Nat.card L → {x : L | x^n=1}.ncard=n →
     (∀ M : Subgroup L, n∣Nat.card M → M=⊤) →
+    (∀ (D : Type) [Group D] [Fintype D] (m : ℕ), Nat.card D < Nat.card L →
+      m∣Nat.card D → {x : D | x^m=1}.ncard=m → ∃ H : Subgroup D, ∀ x : D, x∈H ↔ x^m=1) →
     ∃ H : Subgroup L, ∀ x : L, x∈H ↔ x^n=1)
     (G : Type) [Group G] [Fintype G] (n : ℕ) (dv : n∣Nat.card G)
     (count : {x : G | x^n=1}.ncard=n) : ∃ H : Subgroup G, ∀ x : G, x∈H ↔ x^n=1 := by
   classical
   by_cases min : ∀ M : Subgroup G,n∣Nat.card M → M=⊤
-  · exact leaf G n dv count min
+  · apply leaf G n dv count min
+    intro D _ _ m small div ct
+    exact minimal_descent leaf D m div ct
   push_neg at min
   obtain ⟨M,dvM,properM⟩ := min
   have small : Nat.card M<Nat.card G := lt_of_not_ge (fun h => properM (M.eq_top_of_le_card h))
@@ -818,7 +833,7 @@ theorem minimal_descent (leaf : ∀ (L : Type) [Group L] [Fintype L] (n : ℕ),
     rw [count,←Nat.card_coe_set_eq];exact order.symm.le)
   exact ⟨K,fun g => Set.ext_iff.mp ee g⟩
 termination_by Nat.card G
-decreasing_by simpa only [Nat.card_eq_fintype_card] using small
+decreasing_by all_goals simpa only [Nat.card_eq_fintype_card] using small
 
 end FrobeniusCount
 
@@ -1009,6 +1024,262 @@ theorem prime_index {n p : ℕ} (prime : p.Prime) (size : Nat.card G=p*n)
 
 end FrobeniusIndex
 
+namespace FrobeniusRadical
+variable {G : Type} [Group G] [Finite G]
+
+private theorem elementary_inside (N : Subgroup G) [N.Normal] [Group.IsSolvable N] (ne : N≠⊥) :
+    ∃ (K : Subgroup G) (p e : ℕ), K.Normal ∧ K≤N ∧ p.Prime ∧ 1<Nat.card K ∧
+      Nat.card K=p^e ∧ ∀ x : K,x^p=1 := by
+  classical
+  letI : Nontrivial N := Finite.one_lt_card_iff_nontrivial.mp ((Subgroup.one_lt_card_iff_ne_bot N).2 ne)
+  obtain ⟨D,p,e,characteristic,prime,large,ord,exp⟩ := FrobeniusHall.characteristic_prime_power (G:=N)
+  letI := characteristic
+  let K := D.map N.subtype
+  have card : Nat.card K=Nat.card D := Subgroup.card_map_of_injective N.subtype_injective
+  refine ⟨K,p,e,inferInstance,fun _ ⟨y,_,ey⟩ => ey ▸ y.property,prime,card ▸ large,card.trans ord,?_⟩
+  intro x
+  obtain ⟨y,hy,ey⟩ := x.property
+  apply Subtype.ext
+  change x.val^p=1
+  rw [←ey,←map_pow]
+  have kill : y^p=1 := congrArg Subtype.val (exp (⟨y,hy⟩ : D))
+  rw [kill,map_one]
+
+/-- A normal subgroup killed by n has order dividing n under extremal
+root count. Its quotient again has extremal count at n/|K|. -/
+theorem quotient_killed {n : ℕ} (dv : n∣Nat.card G) (count : {x : G | x^n=1}.ncard=n)
+    (K : Subgroup G) [K.Normal] (kill : ∀ x : K,x^n=1) :
+    Nat.card K∣n ∧ n/Nat.card K∣Nat.card (G ⧸ K) ∧
+    {x : G ⧸ K | x^(n/Nat.card K)=1}.ncard=n/Nat.card K := by
+  let r := Nat.card K
+  let s := n.gcd r
+  let t := n/s
+  have size := Subgroup.card_eq_card_quotient_mul_card_subgroup K
+  rw [size] at dv
+  have ts : t*s=n := Nat.div_mul_cancel (Nat.gcd_dvd_left ..)
+  have np : 0<n := Nat.pos_of_dvd_of_pos dv (Nat.mul_pos Nat.card_pos Nat.card_pos)
+  have tp : 0<t := by by_contra! z;rw [Nat.eq_zero_of_le_zero z,zero_mul] at ts;omega
+  have rd : s∣r := Nat.gcd_dvd_right ..
+  have sr : s≤r := Nat.le_of_dvd Nat.card_pos rd
+  have exp (x : K) : x^s=1 :=
+    orderOf_dvd_iff_pow_eq_one.mp (Nat.dvd_gcd (orderOf_dvd_of_pow_eq_one (kill x)) (orderOf_dvd_natCard x))
+  have td : t∣Nat.card (G ⧸ K) := FrobeniusHall.cancel_gcd dv Nat.card_pos
+  have low := FrobeniusCount.lower_bound (G ⧸ K) t td
+  have upper := FrobeniusHall.all_lifts K exp t
+  rw [ts] at upper
+  change r*{x : G ⧸ K | x^t=1}.ncard≤{x : G | x^n=1}.ncard at upper
+  rw [count] at upper
+  have eq : s=r := by
+    have cmp := (Nat.mul_le_mul_left r low).trans upper
+    rw [←ts,mul_comm t s] at cmp
+    exact le_antisymm sr (Nat.le_of_mul_le_mul_right cmp tp)
+  have qt : {x : G ⧸ K | x^t=1}.ncard=t := by
+    apply le_antisymm _ low
+    apply Nat.le_of_mul_le_mul_left (c:=r) _ Nat.card_pos
+    rwa [←ts,eq,mul_comm t r] at upper
+  have tr : n/r=t := by dsimp [t];rw [eq]
+  refine ⟨?_,?_,?_⟩
+  · change r∣n
+    exact eq ▸ (show s∣n from Nat.gcd_dvd_left ..)
+  · change n/r ∣ Nat.card (G ⧸ K)
+    rwa [tr]
+  · change {x : G ⧸ K | x^(n/r)=1}.ncard=n/r
+    rwa [tr]
+
+/-- A normal subgroup coprime to the exponent preserves the extremal
+count at the same exponent in the quotient. -/
+theorem quotient_coprime {n : ℕ} (dv : n∣Nat.card G) (count : {x : G | x^n=1}.ncard=n)
+    (K : Subgroup G) [K.Normal] (cop : (Nat.card K).Coprime n) :
+    n∣Nat.card (G ⧸ K) ∧ {x : G ⧸ K | x^n=1}.ncard=n := by
+  rw [Subgroup.card_eq_card_quotient_mul_card_subgroup K] at dv
+  have hd := cop.symm.dvd_of_dvd_mul_right dv
+  exact ⟨hd,le_antisymm ((FrobeniusHall.coprime_lifts K n cop).trans_eq count)
+    (FrobeniusCount.lower_bound (G ⧸ K) n hd)⟩
+
+private theorem can_descend_of_solvable {n : ℕ} (N : Subgroup G) [N.Normal] [Group.IsSolvable N]
+    (ne : N≠⊥) : ∃ K : Subgroup G, K.Normal ∧ K≠⊥ ∧ K≤N ∧
+    ((Nat.card K).Coprime n ∨ ∀ x : K,x^n=1) := by
+  obtain ⟨K,p,e,normal,sub,prime,large,ord,exp⟩ := elementary_inside N ne
+  refine ⟨K,normal,(Subgroup.one_lt_card_iff_ne_bot K).1 large,sub,?_⟩
+  by_cases h : p∣n
+  · exact Or.inr (fun x=>orderOf_dvd_iff_pow_eq_one.mp ((orderOf_dvd_of_pow_eq_one (exp x)).trans h))
+  · exact Or.inl (ord ▸ (prime.coprime_iff_not_dvd.mpr h).pow_left e)
+
+private theorem quotient_step {n : ℕ} (dv : n∣Nat.card G) (count : {x : G | x^n=1}.ncard=n)
+    (K : Subgroup G) [K.Normal] (non : K≠⊥)
+    (kind : (Nat.card K).Coprime n ∨ ∀ x : K,x^n=1)
+    (solve : ∀ m : ℕ, Nat.card (G ⧸ K)<Nat.card G → m∣Nat.card (G ⧸ K) →
+        {x : G ⧸ K | x^m=1}.ncard=m → ∃ H : Subgroup (G ⧸ K), Nat.card H=m) :
+    ∃ H : Subgroup G, Nat.card H=n := by
+  have large := (Subgroup.one_lt_card_iff_ne_bot K).mpr non
+  have pos := Nat.card_pos (α:=G ⧸ K)
+  have small : Nat.card (G ⧸ K)<Nat.card G := by
+    rw [Subgroup.card_eq_card_quotient_mul_card_subgroup K];nlinarith
+  rcases kind with cop|kill
+  · obtain ⟨d,c⟩ := quotient_coprime dv count K cop
+    obtain ⟨H,h⟩ := solve n small d c
+    obtain ⟨L,hl⟩ := (FrobeniusHall.lift_order K H).2 (h.symm ▸ cop)
+    exact ⟨L,hl.trans h⟩
+  · obtain ⟨d,quot,ct⟩ := quotient_killed dv count K kill
+    obtain ⟨H,h⟩ := solve _ small quot ct
+    obtain ⟨L,l⟩ := (FrobeniusHall.lift_order K H).1
+    exact ⟨L,by rw [l,h,Nat.div_mul_cancel d]⟩
+
+end FrobeniusRadical
+
+namespace FrobeniusRadical
+/-- The extremal Frobenius property, expressed by the existence of a subgroup
+of the required order. Its elements exhaust the roots by Lagrange's theorem. -/
+private abbrev Extremal (G : Type) [Group G] := ∀ n : ℕ, n∣Nat.card G →
+  {x : G | x^n=1}.ncard=n → ∃ H : Subgroup G, Nat.card H=n
+
+private theorem card_of_roots {G : Type} [Group G] {n : ℕ} (count : {g : G | g^n=1}.ncard=n)
+    {D : Subgroup G} (h : ∀ g, g∈D ↔ g^n=1) : Nat.card D=n := by
+  have ds : (D:Set G)={x:G|x^n=1} := Set.ext h
+  change Nat.card (D:Set G)=n
+  rw [Nat.card_coe_set_eq,ds,count]
+
+private theorem equiv_transfer {G Q : Type} [Group G] [Group Q] (e : G ≃* Q) (good : Extremal Q) :
+    Extremal G := by
+  intro n div count
+  have eq := Nat.card_congr e.toEquiv
+  have same : {x:G | x^n=1}.ncard={x:Q | x^n=1}.ncard := FrobeniusCount.count_iso e n
+  obtain ⟨H,h⟩ := good n (eq ▸ div) (same ▸ count)
+  exact ⟨H.map e.symm.toMonoidHom,(Subgroup.card_map_of_injective e.symm.injective).trans h⟩
+
+/-- The extremal Frobenius property lifts along every surjection with
+solvable kernel, irrespective of the primes shared by kernel and quotient. -/
+theorem solvable_extension (G Q : Type) [Group G] [Group Q] [Finite G] [Finite Q]
+    (f : G →* Q) (onto : Function.Surjective f) [Group.IsSolvable f.ker]
+    (good : Extremal Q) : Extremal G := by
+  classical
+  by_cases faithful : f.ker=⊥
+  · exact equiv_transfer (MulEquiv.ofBijective f ⟨(MonoidHom.ker_eq_bot_iff f).mp faithful,onto⟩) good
+  intro n dv ct
+  obtain ⟨K,normal,non,sub,kind⟩ := can_descend_of_solvable (n:=n) f.ker faithful
+  letI := normal
+  let g := QuotientGroup.lift K f sub
+  have onto' : Function.Surjective g := QuotientGroup.lift_surjective_of_surjective K f onto sub
+  haveI : Group.IsSolvable g.ker := by
+    dsimp only [g]
+    rw [QuotientGroup.ker_lift]
+    exact Group.isSolvable_of_surjective ((QuotientGroup.mk' K).subgroupMap_surjective f.ker)
+  have small : Nat.card (G ⧸ K)<Nat.card G := by
+    have := (Subgroup.one_lt_card_iff_ne_bot K).2 non
+    have := Nat.card_pos (α:=G ⧸ K)
+    rw [Subgroup.card_eq_card_quotient_mul_card_subgroup K];nlinarith
+  apply quotient_step dv ct K non kind
+  intro m _ div count
+  exact solvable_extension (G ⧸ K) Q g onto' good m div count
+termination_by Nat.card G
+
+private theorem divisors_sixty : ∀ k : Fin 61, k.val∣60 →
+    k.val=1 ∨ k.val=60 ∨ (60/k.val).Prime ∨
+    (∃ p e : Fin 6, p.val.Prime ∧ k.val=p.val^e.val) ∨
+    (∃ p q : Fin 6, p.val.Prime ∧ q.val.Prime ∧ p≠q ∧ k.val=p.val*q.val) := by decide +kernel
+
+/-- Every group of order sixty satisfies the extremal Frobenius property. -/
+theorem order_sixty (G : Type) [Group G] [Finite G] (card : Nat.card G=60) : Extremal G := by
+  classical
+  intro n dv ct
+  have dvd : n∣60 := card ▸ dv
+  have le := Nat.le_of_dvd (by decide : 0<60) dvd
+  rcases divisors_sixty ⟨n,by omega⟩ dvd with one|all|idx|power|semi
+  · exact ⟨⊥,by simpa using one.symm⟩
+  · exact ⟨⊤,by simpa using card.trans all.symm⟩
+  · obtain ⟨H,_,h⟩ := FrobeniusIndex.prime_index idx (by rw [card,Nat.div_mul_cancel dvd]) ct
+    exact ⟨H,card_of_roots ct h⟩
+  · obtain ⟨p,e,hp,eq⟩ := power
+    letI : Fact p.val.Prime := ⟨hp⟩
+    change n=p.val^e.val at eq
+    rw [eq] at dv ⊢
+    exact Sylow.exists_subgroup_card_pow_prime p.val dv
+  · obtain ⟨p,q,hp,hq,ne,eq⟩ := semi
+    change n=p.val*q.val at eq
+    rw [eq] at dv ct ⊢
+    obtain ⟨H,h⟩ := SemiprimeRoots.frobenius_semiprime hp hq (fun h=>ne (Fin.ext h)) dv ct
+    exact ⟨H,card_of_roots ct h⟩
+end FrobeniusRadical
+
+namespace FrobeniusRadical
+private theorem roots_gcd (G : Type) [Group G] [Finite G] (n : ℕ) :
+    {x : G | x^n=1} = {x : G | x^(n.gcd (Nat.card G))=1} := by
+  ext x
+  change x^n=1 ↔ x^_=1
+  simp only [←orderOf_dvd_iff_pow_eq_one,Nat.dvd_gcd_iff,orderOf_dvd_natCard,and_true]
+
+/-- If both factors satisfy the extremal Frobenius property, so does their
+direct product, even when their orders share primes. -/
+theorem direct_product (G Q : Type) [Group G] [Group Q] [Finite G] [Finite Q]
+    (left : Extremal G) (right : Extremal Q) : Extremal (G × Q) := by
+  intro n dv ct
+  let a := n.gcd (Nat.card G)
+  let b := n.gcd (Nat.card Q)
+  let S := {x : G | x^a=1}
+  let T := {x : Q | x^b=1}
+  have eq : {z : G×Q | z^n=1}=S ×ˢ T := by
+    dsimp only [S,T,a,b]
+    rw [←roots_gcd G n,←roots_gcd Q n]
+    ext z
+    exact Prod.ext_iff
+  have ad : a∣Nat.card G := Nat.gcd_dvd_right .. 
+  have bd : b∣Nat.card Q := Nat.gcd_dvd_right ..
+  have u : a≤S.ncard := FrobeniusCount.lower_bound G a ad
+  have v : b≤T.ncard := FrobeniusCount.lower_bound Q b bd
+  have ap : 0<a := Nat.gcd_pos_of_pos_right n Nat.card_pos
+  have bp : 0<b := Nat.gcd_pos_of_pos_right n Nat.card_pos
+  rw [Nat.card_prod] at dv
+  have div : n∣a*b := Nat.dvd_gcd_mul_gcd_iff_dvd_mul.mpr dv
+  rw [eq,Set.ncard_prod] at ct
+  have ab : a*b=n := le_antisymm ((Nat.mul_le_mul u v).trans_eq ct)
+    (Nat.le_of_dvd (Nat.mul_pos ap bp) div)
+  have hS : S.ncard=a := by
+    apply le_antisymm _ u
+    apply Nat.le_of_mul_le_mul_right (c:=b) _ bp
+    exact (Nat.mul_le_mul_left S.ncard v).trans (ct.trans ab.symm).le
+  have hT : T.ncard=b := by
+    rw [hS,←ab] at ct
+    exact Nat.eq_of_mul_eq_mul_left ap ct
+  obtain ⟨A,ha⟩ := left a ad hS
+  obtain ⟨B,hb⟩ := right b bd hT
+  refine ⟨A.prod B,?_⟩
+  rw [Nat.card_congr (A.prodEquiv B).toEquiv,Nat.card_prod,ha,hb,ab]
+
+/-- Every finite direct power of a group of order sixty has the property. -/
+theorem powers_of_sixty (Q : Type) [Group Q] [Finite Q] (card : Nat.card Q=60) (r : ℕ) :
+    Extremal (Fin r → Q) := by
+  induction r with
+  | zero =>
+    intro n d _
+    have one : Nat.card (Fin 0 → Q)=1 := Nat.card_unique
+    rw [one] at d
+    exact ⟨⊥,by simp [Nat.dvd_one.mp d]⟩
+  | succ r ih =>
+    let e : (Fin (r+1) → Q) ≃* Q × (Fin r → Q) :=
+      { (Fin.consEquiv (fun _ : Fin (r+1) => Q)).symm with map_mul' := fun _ _ => rfl }
+    exact equiv_transfer e
+      (direct_product Q (Fin r → Q) (order_sixty Q card) ih)
+
+/-- For any solvable extension of a finite power of a group of order sixty,
+exactly n roots of xⁿ=1 form a characteristic subgroup of order n. -/
+theorem sixty_extension_roots {G Q : Type} [Group G] [Group Q] [Finite G] [Finite Q]
+    (card : Nat.card Q=60) (r : ℕ) (f : G →* (Fin r → Q)) (onto : Function.Surjective f)
+    [Group.IsSolvable f.ker] (n : ℕ) (dv : n∣Nat.card G) (ct : {g : G | g^n=1}.ncard=n) :
+    ∃ H : Subgroup G, H.Characteristic ∧ Nat.card H=n ∧ ∀ x : G,x∈H ↔ x^n=1 := by
+  obtain ⟨H,h⟩ := solvable_extension G _ f onto (powers_of_sixty Q card r) n dv ct
+  have sub : (H : Set G) ⊆ {x : G | x^n=1} := fun _ hx =>
+    orderOf_dvd_iff_pow_eq_one.mp (h ▸ H.orderOf_dvd_natCard hx)
+  have eq := Set.eq_of_subset_of_ncard_le sub (by rw [ct,←Nat.card_coe_set_eq];exact h.ge)
+  have mem (x : G) : x∈H ↔ x^n=1 := Set.ext_iff.mp eq x
+  refine ⟨H,?_,h,mem⟩
+  constructor
+  intro φ
+  ext x
+  change φ x∈H ↔ x∈H
+  rw [mem,mem,←map_pow,φ.map_eq_one_iff]
+
+end FrobeniusRadical
+
 namespace OMA.R_opg_subgroup_formed_by_elements_of_order_dividing_n_R1_H2_R3
 
 /-- A squarefree exponent with at least three prime factors. Each cyclic subgroup
@@ -1019,6 +1290,8 @@ def H1 : Prop :=
     ¬(Nat.card G/n).Prime →
     (∀ M : Subgroup G, n ∣ Nat.card M → M=⊤) →
     (∀ L : Subgroup G, n ∣ Nat.card L → ¬Group.IsSolvable L) →
+    (∀ K : Subgroup G, K.Normal → K≠⊥ →
+      ¬Group.IsSolvable K ∧ ¬(Nat.card K).Coprime n ∧ ∃ x : K,x^n≠1) →
     (¬ ∃ H : Subgroup G, Nat.card H = n) →
     n < ∑ᶠ H : {H : Subgroup G // IsCyclic H ∧ Nat.card H ∣ n}, (Nat.card H.val).totient
 
@@ -1029,6 +1302,8 @@ def H2 : Prop :=
     ¬(Nat.card G/n).Prime →
     (∀ M : Subgroup G, n ∣ Nat.card M → M=⊤) →
     (∀ L : Subgroup G, n ∣ Nat.card L → ¬Group.IsSolvable L) →
+    (∀ K : Subgroup G, K.Normal → K≠⊥ →
+      ¬Group.IsSolvable K ∧ ¬(Nat.card K).Coprime n ∧ ∃ x : K,x^n≠1) →
     (¬ ∃ H : Subgroup G, Nat.card H = n) →
     n < ∑ᶠ H : {H : Subgroup G // IsCyclic H ∧ Nat.card H ∣ n}, (Nat.card H.val).totient
 
@@ -1036,7 +1311,7 @@ set_option maxHeartbeats 800000 in
 theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_dividing_n_R1.H2 := by
   intro squareCase mixedCase G _ _ n _ hd _ count
   apply FrobeniusCount.minimal_descent _ G n (by simpa [Nat.card_eq_fintype_card] using hd) count
-  intro G _ _ n dv count minimal
+  intro G _ _ n dv count minimal smaller
   classical
   have hn := Nat.pos_of_dvd_of_pos dv (Nat.card_pos (α:=G))
   by_cases existsH : ∃ H : Subgroup G, Nat.card H = n
@@ -1049,6 +1324,26 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
     exact ⟨H,fun g => Set.ext_iff.mp eqn g⟩
   have residual (L : Subgroup G) (h : n ∣ Nat.card L) (sol : Group.IsSolvable L) : False :=
     existsH (FrobeniusHall.solvable_subgroup L h count)
+  have exclude (K : Subgroup G) (normal : K.Normal) (ne : K≠⊥)
+      (kind : (Nat.card K).Coprime n ∨ ∀ x : K,x^n=1) : False := by
+    letI := normal
+    apply existsH
+    apply FrobeniusRadical.quotient_step dv count K ne kind
+    intro m sm d c
+    letI := Fintype.ofFinite (G ⧸ K)
+    obtain ⟨H,h⟩ := smaller (G ⧸ K) m sm d c
+    have eq : (H:Set (G ⧸ K))={x | x^m=1} := Set.ext h
+    exact ⟨H,by change Nat.card (H:Set (G ⧸ K))=m;rw [Nat.card_coe_set_eq,eq,c]⟩
+  have radical (K : Subgroup G) (normal : K.Normal) (ne : K≠⊥) :
+      ¬Group.IsSolvable K ∧ ¬(Nat.card K).Coprime n ∧ ∃ x : K,x^n≠1 := by
+    refine ⟨?_,fun h => exclude K normal ne (Or.inl h),?_⟩
+    · intro sol
+      letI := normal
+      letI := sol
+      obtain ⟨D,nd,neq,_,kind⟩ := FrobeniusRadical.can_descend_of_solvable (n:=n) K ne
+      exact exclude D nd neq kind
+    · by_contra! h
+      exact exclude K normal ne (Or.inr h)
   have cofactor : ¬(Nat.card G/n).Prime := by
     intro prime
     have size : Nat.card G=(Nat.card G/n)*n := (Nat.div_mul_cancel dv).symm
@@ -1077,10 +1372,10 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
       have pq : p*q = n := by simpa [hpq] using hnprod
       rw [← pq] at dv count ⊢
       exact SemiprimeRoots.frobenius_semiprime (G := G) hp hq hpq dv count
-    · have lt := squareCase G n square (by omega) dv cofactor minimal residual existsH
+    · have lt := squareCase G n square (by omega) dv cofactor minimal residual radical existsH
       rw [total] at lt
       exact (Nat.lt_irrefl _ lt).elim
-  · have lt := mixedCase G n two square pp dv cofactor minimal residual existsH
+  · have lt := mixedCase G n two square pp dv cofactor minimal residual radical existsH
     rw [total] at lt
     exact (Nat.lt_irrefl _ lt).elim
 
