@@ -2736,6 +2736,300 @@ theorem closed_disk_classification {c : ℂ}
 
 end MandelUnity
 
+namespace MandelQuartic
+open OMA.S_mo_124216 Function Polynomial Complex
+private abbrev V := ℤ×ℤ×ℤ×ℤ
+
+/-- Square the residue class modulo the parameter polynomial, then add X. -/
+private def step (a b c d:ℤ) (q:V) : V :=
+  let (u,v,w,s) := q
+  let h := s*s
+  let j := 2*w*s-a*h
+  let k := w*w+2*v*s-a*j-b*h
+  (u*u-d*k,2*u*v+1-c*k-d*j,v*v+2*u*w-b*k-c*j-d*h,2*u*s+2*v*w-a*k-b*j-c*h)
+
+private def orbit (a b c d:ℤ) : ℕ→V
+  | 0 => (0,0,0,0)
+  | n+1 => step a b c d (orbit a b c d n)
+
+private def value (q:V) (x:ℂ) := (q.1:ℂ)+q.2.1*x+q.2.2.1*x^2+q.2.2.2*x^3
+private def tr (a b c:ℤ) (q:V) :=
+  4*q.1-a*q.2.1+(a^2-2*b)*q.2.2.1+(-a^3+3*a*b-3*c)*q.2.2.2
+
+private def passes (a b c d:ℤ) : ℕ→V→Bool
+  | 0,_ => true
+  | n+1,q => decide (|tr a b c q|≤8) && passes a b c d n (step a b c d q)
+
+private def prod (a b c d:ℤ) (q r:V) : V :=
+  let (u,v,w,s) := q
+  let (U,Vv,W,S) := r
+  let h := s*S
+  let j := w*S+s*W-a*h
+  let k := v*S+w*W+s*Vv-a*j-b*h
+  (u*U-d*k,u*Vv+v*U-c*k-d*j,u*W+v*Vv+w*U-b*k-c*j-d*h,u*S+v*W+w*Vv+s*U-a*k-b*j-c*h)
+
+private def cube (a b c d:ℤ) (q:V) := prod a b c d (prod a b c d q q) q
+
+private theorem prod_eval {a b c d:ℤ} {x:ℂ} (hx:x^4+a*x^3+b*x^2+c*x+d=0) (q r:V) :
+    value q x*value r x=value (prod a b c d q r) x := by
+  obtain ⟨u,v,w,s⟩ := q
+  obtain ⟨U,Vv,W,S⟩ := r
+  dsimp [value,prod];push_cast
+  linear_combination ((s:ℂ)*S*x^2+(w*S+s*W-a*(s*S))*x+
+    (v*S+w*W+s*Vv-a*(w*S+s*W-a*(s*S))-b*(s*S)))*hx
+
+private def shiftB (a:ℤ) := a^2-a
+private def shiftC (a b:ℤ) := -a^3+3*a*b
+private def shiftD (a b c:ℤ) := (2-a)*(-a^3+3*a*b-3*c)+(1-b)*(a^2-2*b)-(1-c)*a
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 8192 in
+/-- Every surviving polynomial has a root at 0, −1, −2 or i. -/
+private theorem table (i:Fin 17) : ∀j:Fin 9,
+    let a := (i.val:ℤ)-8
+    let b := shiftB a/2+(j.val:ℤ)-4
+    |b|≤24 → |a^2-2*b|≤16 → ∀k:Fin 23, let c := shiftC a b/3+(k.val:ℤ)-11
+    |c|≤32 → |-a^3+3*a*b-3*c|≤32 → ∀l:Fin 5, let d := shiftD a b c/4+(l.val:ℤ)-2
+    |d|≤16 → passes a b c d 6 (0,0,0,0)=true →
+    |tr a b c (cube a b c d (orbit a b c d 4))|≤32 →
+    |tr a b c (cube a b c d (orbit a b c d 5))|≤32 →
+    d=0 ∨ 1-a+b-c+d=0 ∨ 16-8*a+4*b-2*c+d=0 ∨ (1-b+d=0 ∧ c=a) := by
+  fin_cases i <;> decide +kernel
+
+private theorem orbit_eval {a b c d:ℤ} {x:ℂ} (hx:x^4+a*x^3+b*x^2+c*x+d=0) (n:ℕ) :
+    (fun z:ℂ=>z^2+x)^[n] 0=value (orbit a b c d n) x := by
+  induction n with
+  | zero => simp [orbit,value]
+  | succ n ih =>
+    rw [iterate_succ_apply',ih]
+    change (value (orbit a b c d n) x)^2+x=value (step a b c d (orbit a b c d n)) x
+    obtain ⟨u,v,w,s⟩ := orbit a b c d n
+    dsimp [step,value]
+    push_cast
+    linear_combination ((s:ℂ)^2*x^2+(2*w*s-a*s^2)*x+(w^2+2*v*s-a*(2*w*s-a*s^2)-b*s^2))*hx
+
+private theorem four_roots (a b c d x:ℂ) (hx:x^4+a*x^3+b*x^2+c*x+d=0) :
+    ∃ y z w:ℂ, x+y+z+w= -a ∧ x*y+x*z+x*w+y*z+y*w+z*w=b ∧
+      x*y*z+x*y*w+x*z*w+y*z*w= -c ∧ x*y*z*w=d ∧
+      (∀ v∈({y,z,w}:Set ℂ),v^4+a*v^3+b*v^2+c*v+d=0) := by
+  let A := a+x
+  let B := b+x*A
+  let Cc := c+x*B
+  let f:ℂ[X] := X^3+Polynomial.C A*X^2+Polynomial.C B*X+Polynomial.C Cc
+  have df : f.degree=3 := by dsimp [f];compute_degree!
+  obtain ⟨y,hy⟩ := IsAlgClosed.exists_root f (by rw [df];decide)
+  have ry : y^3+A*y^2+B*y+Cc=0 := by simpa [Polynomial.IsRoot,f] using hy
+  obtain ⟨z,w,sm,pa,mu,rz,rw'⟩ := MandelCubic.three_roots A B Cc y ry
+  dsimp [A,B,Cc] at sm pa mu ry rz rw'
+  refine ⟨y,z,w,?_,?_,?_,?_,?_⟩
+  · linear_combination sm
+  · linear_combination x*sm+pa
+  · linear_combination x*pa+mu
+  · linear_combination x*mu-hx
+  · have root (v:ℂ) (h:v^3+(a+x)*v^2+(b+x*(a+x))*v+(c+x*(b+x*(a+x)))=0) :
+        v^4+a*v^3+b*v^2+c*v+d=0 := by linear_combination (v-x)*h+hx
+    intro v hv
+    rcases hv with rfl|rfl|rfl
+    · exact root _ ry
+    · exact root _ rz
+    · exact root _ rw'
+
+private theorem observed {a b c d:ℤ} {x y z w:ℂ}
+    (sm:x+y+z+w= -(a:ℂ)) (pa:x*y+x*z+x*w+y*z+y*w+z*w=(b:ℂ))
+    (th:x*y*z+x*y*w+x*z*w+y*z*w= -(c:ℂ)) (pd:x*y*z*w=(d:ℂ))
+    (hx:‖x‖≤2) (hy:‖y‖≤2) (hz:‖z‖≤2) (hw:‖w‖≤2) :
+    |a|≤8 ∧ |b|≤24 ∧ |c|≤32 ∧ |d|≤16 ∧ |a^2-2*b|≤16 ∧ |-a^3+3*a*b-3*c|≤32 ∧
+    ∀ (q:V) (R:ℕ), ‖value q x‖≤R → ‖value q y‖≤R → ‖value q z‖≤R → ‖value q w‖≤R → |tr a b c q|≤4*R := by
+  have aa : (a:ℂ)= -(x+y+z+w) := by linear_combination sm
+  have cc : (c:ℂ)= -(x*y*z+x*y*w+x*z*w+y*z*w) := by linear_combination th
+  have ss : ((a^2-2*b:ℤ):ℂ)=x^2+y^2+z^2+w^2 := by push_cast;rw [aa,←pa];ring
+  have tt : ((-a^3+3*a*b-3*c:ℤ):ℂ)=x^3+y^3+z^3+w^3 := by push_cast;rw [aa,←pa,cc];ring
+  have castBound (i:ℤ) (n:ℕ) (h:‖(i:ℂ)‖≤(n:ℝ)) : |i|≤(n:ℤ) := by
+    rw [Complex.norm_intCast] at h;exact_mod_cast h
+  refine ⟨castBound a 8 ?_,castBound b 24 ?_,castBound c 32 ?_,castBound d 16 ?_,
+    castBound _ 16 ?_,castBound _ 32 ?_,?_⟩
+  · rw [aa,norm_neg]
+    calc
+      _ ≤ ‖x‖+‖y‖+‖z‖+‖w‖ := (norm_add_le _ _).trans (add_le_add_left ((norm_add_le _ _).trans (add_le_add_left (norm_add_le _ _) _)) _)
+      _ ≤ ((2:ℝ))+((2:ℝ))+((2:ℝ))+((2:ℝ)) := by
+        try simp only [norm_mul,norm_pow]
+        gcongr
+      _ = _ := by norm_num
+  · rw [←pa]
+    calc
+      _ ≤ ‖x*y‖+‖x*z‖+‖x*w‖+‖y*z‖+‖y*w‖+‖z*w‖ := (norm_add_le _ _).trans (add_le_add_left ((norm_add_le _ _).trans (add_le_add_left ((norm_add_le _ _).trans (add_le_add_left ((norm_add_le _ _).trans (add_le_add_left (norm_add_le _ _) _)) _)) _)) _)
+      _ ≤ ((2:ℝ)*(2:ℝ))+((2:ℝ)*(2:ℝ))+((2:ℝ)*(2:ℝ))+((2:ℝ)*(2:ℝ))+((2:ℝ)*(2:ℝ))+((2:ℝ)*(2:ℝ)) := by
+        try simp only [norm_mul,norm_pow]
+        gcongr
+      _ = _ := by norm_num
+  · rw [cc,norm_neg]
+    calc
+      _ ≤ ‖x*y*z‖+‖x*y*w‖+‖x*z*w‖+‖y*z*w‖ := (norm_add_le _ _).trans (add_le_add_left ((norm_add_le _ _).trans (add_le_add_left (norm_add_le _ _) _)) _)
+      _ ≤ ((2:ℝ)*(2:ℝ)*(2:ℝ))+((2:ℝ)*(2:ℝ)*(2:ℝ))+((2:ℝ)*(2:ℝ)*(2:ℝ))+((2:ℝ)*(2:ℝ)*(2:ℝ)) := by
+        try simp only [norm_mul,norm_pow]
+        gcongr
+      _ = _ := by norm_num
+  · rw [←pd]
+    calc
+      _ ≤ ‖x*y*z*w‖ := le_rfl
+      _ ≤ ((2:ℝ)*(2:ℝ)*(2:ℝ)*(2:ℝ)) := by
+        try simp only [norm_mul,norm_pow]
+        gcongr
+      _ = _ := by norm_num
+  · rw [ss]
+    calc
+      _ ≤ ‖x^2‖+‖y^2‖+‖z^2‖+‖w^2‖ := (norm_add_le _ _).trans (add_le_add_left ((norm_add_le _ _).trans (add_le_add_left (norm_add_le _ _) _)) _)
+      _ ≤ (2:ℝ)^2+(2:ℝ)^2+(2:ℝ)^2+(2:ℝ)^2 := by
+        try simp only [norm_mul,norm_pow]
+        gcongr
+      _ = _ := by norm_num
+  · rw [tt]
+    calc
+      _ ≤ ‖x^3‖+‖y^3‖+‖z^3‖+‖w^3‖ := (norm_add_le _ _).trans (add_le_add_left ((norm_add_le _ _).trans (add_le_add_left (norm_add_le _ _) _)) _)
+      _ ≤ (2:ℝ)^3+(2:ℝ)^3+(2:ℝ)^3+(2:ℝ)^3 := by
+        try simp only [norm_mul,norm_pow]
+        gcongr
+      _ = _ := by norm_num
+
+  · intro q R qx qy qz qw
+    have id : (tr a b c q:ℂ)=value q x+value q y+value q z+value q w := by
+      unfold tr value
+      push_cast at ss tt ⊢
+      rw [ss,tt,aa]
+      ring
+    apply castBound _ (4*R)
+    rw [id,Nat.cast_mul,Nat.cast_ofNat]
+    have le : ‖value q x+value q y+value q z+value q w‖≤‖value q x‖+‖value q y‖+‖value q z‖+‖value q w‖ := norm_add₄_le
+    linarith only [le,qx,qy,qz,qw]
+
+private theorem quartic_eval {Q:ℤ[X]} (mon:Q.IsMonicOfDegree 4) (v:ℂ) :
+    aeval v Q=v^4+(Q.coeff 3:ℂ)*v^3+(Q.coeff 2:ℂ)*v^2+(Q.coeff 1:ℂ)*v+Q.coeff 0 := by
+  rw [aeval_eq_sum_range' (n:=5) (by rw [mon.natDegree_eq];decide)]
+  have lead : Q.coeff 4=1 := by rw [←mon.natDegree_eq,coeff_natDegree,mon.monic.leadingCoeff]
+  simp only [Finset.sum_range_succ,Finset.sum_range_zero,zero_add,lead,Algebra.smul_def,eq_intCast,
+    Int.cast_one,pow_zero,pow_one,one_mul,mul_one]
+  ring
+
+/-- A parameter of exact degree four has a conjugate that escapes by step
+five, if the parameter is integral. -/
+theorem escapes {x:ℂ} (ic:IsIntegral ℤ x) (deg:(minpoly ℚ x).natDegree=4) :
+    ∃v:ℂ,aeval v (minpoly ℤ x)=0 ∧ ∃n:ℕ,n≤5 ∧ 2<‖(fun z:ℂ=>z^2+v)^[n] 0‖ := by
+  classical
+  by_contra! bound
+  let Q := minpoly ℤ x
+  have mon : Q.IsMonicOfDegree 4 := ⟨by
+    rwa [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ ic,
+      natDegree_map_eq_of_injective (algebraMap ℤ ℚ).injective_int] at deg,minpoly.monic ic⟩
+  let a := Q.coeff 3
+  let b := Q.coeff 2
+  let c := Q.coeff 1
+  let d := Q.coeff 0
+  let f (v:ℂ) := v^4+a*v^3+b*v^2+c*v+d
+  have ev (v:ℂ) : aeval v Q=f v := quartic_eval mon v
+  have root : f x=0 := (ev x).symm.trans (minpoly.aeval ℤ x)
+  obtain ⟨y,z,w,sm,pa,th,pd,other⟩ := four_roots a b c d x root
+  have ry : f y=0 := other y (by simp)
+  have rz : f z=0 := other z (by simp)
+  have rw' : f w=0 := other w (by simp)
+  have disk (v:ℂ) (hv:f v=0) : ‖v‖≤2 := by simpa using bound v ((ev v).trans hv) 1 (by decide)
+  obtain ⟨ha,hb,hc,hd,h2,h3,htr⟩ := observed sm pa th pd (disk _ root) (disk _ ry) (disk _ rz) (disk _ rw')
+  let q := orbit a b c d
+  have measured (n:ℕ) (hn:n≤5) (v:ℂ) (hv:f v=0) : ‖value (q n) v‖≤2 :=
+    orbit_eval hv n ▸ bound v ((ev v).trans hv) n hn
+  have pass (m n:ℕ) (lim:n+m≤6) : passes a b c d m (q n)=true := by
+    induction m generalizing n with
+    | zero => rfl
+    | succ m ih =>
+      have meas := measured n (by omega)
+      have t : |tr a b c (q n)|≤8 := htr (q n) 2 (meas x root) (meas y ry) (meas z rz) (meas w rw')
+      change (decide (|tr a b c (q n)|≤8) && passes a b c d m (q (n+1)))=true
+      simp only [decide_eq_true t,Bool.true_and];exact ih _ (by omega)
+  have mt (n:ℕ) (hn:n≤5) : |tr a b c (q n)|≤8 := htr (q n) 2 (measured n hn x root)
+    (measured n hn y ry) (measured n hn z rz) (measured n hn w rw')
+  have tb : |shiftB a-2*b|≤8 := by
+    have et : tr a b c (q 2)=shiftB a-2*b := by dsimp [q,orbit,tr,step,shiftB];ring
+    exact et ▸ mt 2 (by decide)
+  have tc : |shiftC a b-3*c|≤32 := h3
+  have td : |shiftD a b c-4*d|≤8 := by
+    have et : tr a b c (q 3)=shiftD a b c-4*d := by dsimp [q,orbit,tr,step,shiftD];ring
+    exact et ▸ mt 3 (by decide)
+  rw [abs_le] at ha tb tc td
+  let i:Fin 17 := ⟨(a+8).toNat,by omega⟩
+  let j:Fin 9 := ⟨(b-shiftB a/2+4).toNat,by omega⟩
+  let k:Fin 23 := ⟨(c-shiftC a b/3+11).toNat,by omega⟩
+  let l:Fin 5 := ⟨(d-shiftD a b c/4+2).toNat,by omega⟩
+  have ai : (i.val:ℤ)-8=a := by dsimp [i];omega
+  have bj : shiftB a/2+(j.val:ℤ)-4=b := by dsimp [j];omega
+  have ck : shiftC a b/3+(k.val:ℤ)-11=c := by dsimp [k];omega
+  have dl : shiftD a b c/4+(l.val:ℤ)-2=d := by dsimp [l];omega
+  have tab := table i j
+  simp only [ai,bj] at tab
+  have tab' := tab hb h2 k
+  simp only [ck] at tab'
+  have tab'' := tab' hc h3 l
+  simp only [dl] at tab''
+  have cubeBound (n:ℕ) (hn:n≤5) : |tr a b c (cube a b c d (q n))|≤32 := by
+    have val (v:ℂ) (hv:f v=0) : ‖value (cube a b c d (q n)) v‖≤(8:ℕ) := by
+      rw [cube,←prod_eval hv,←prod_eval hv,←pow_two,←pow_succ,norm_pow]
+      exact (pow_le_pow_left₀ (norm_nonneg _) (measured n hn v hv) 3).trans (by norm_num)
+    exact htr _ 8 (val x root) (val y ry) (val z rz) (val w rw')
+  have out := tab'' hd (pass 6 0 (by decide)) (cubeBound 4 (by decide)) (cubeBound 5 (by decide))
+  have low (v:ℂ) (hv:f v=0) (R:ℚ[X]) (nz:R≠0) (rd:R.natDegree<4) (kills:aeval v R=0) : False := by
+    have vx : aeval v (minpoly ℚ x)=0 := by
+      rw [minpoly.isIntegrallyClosed_eq_field_fractions' ℚ ic,aeval_map_algebraMap]
+      exact (ev v).trans hv
+    have same := minpoly.eq_of_irreducible_of_monic (minpoly.irreducible (ic.tower_top (A:=ℚ))) vx
+      (minpoly.monic (ic.tower_top (A:=ℚ)))
+    have le := natDegree_le_of_dvd (minpoly.dvd ℚ v kills) nz
+    rw [←same,deg] at le
+    omega
+  have rat (v:ℤ) (hv:f v=0) : False :=
+    low (v:ℂ) hv (X-C (v:ℚ)) (X_sub_C_ne_zero _) (by rw [natDegree_X_sub_C];decide) (by simp)
+  rcases out with h|h|h|⟨h,g⟩
+  · apply rat 0
+    simp [f,h]
+  · apply rat (-1)
+    dsimp [f];push_cast;exact_mod_cast (by linear_combination h : (-1:ℤ)^4+a*(-1)^3+b*(-1)^2+c*(-1)+d=0)
+  · apply rat (-2)
+    dsimp [f];push_cast;exact_mod_cast (by linear_combination h : (-2:ℤ)^4+a*(-2)^3+b*(-2)^2+c*(-2)+d=0)
+  · apply low I _ (X^2+1) (by intro eq;have := congrArg (fun P:ℚ[X]=>P.coeff 2) eq;norm_num [Polynomial.coeff_one] at this)
+      (by compute_degree!) (by simp)
+    dsimp [f]
+    have h' : (1:ℂ)-b+d=0 := by exact_mod_cast h
+    rw [g,show I^4=1 by rw [show (4:ℕ)=2*2 by decide,pow_mul,Complex.I_sq];norm_num,
+      show I^3= -I by rw [pow_succ,Complex.I_sq,neg_one_mul],Complex.I_sq]
+    linear_combination h'
+
+/-- There are no degree-four postcritically finite parameters. -/
+theorem no_degree_four {x:ℂ} (deg:(minpoly ℚ x).natDegree=4) : ¬MandelQuadratic.repeats x := by
+  intro rep
+  have ic := MandelQuadratic.integral_repeat rep
+  obtain ⟨v,hv,n,_,bad⟩ := escapes ic deg
+  exact bad.not_ge (MandelAxes.conjugate_disk ic rep hv n)
+
+/-- In degree at most four the complete list is the degree-three list. -/
+theorem classification (x:ℂ) (deg:(minpoly ℚ x).natDegree≤4) :
+    MandelQuadratic.repeats x ↔ MandelCubic.listed x := by
+  by_cases low:(minpoly ℚ x).natDegree≤3
+  · exact MandelCubic.classification x low
+  exact ⟨fun rep=>(no_degree_four (by omega) rep).elim,MandelCubic.sufficient⟩
+
+/-- Checking the first five iterates of all algebraic conjugates is enough
+through degree four. The order-three unity example makes five optimal. -/
+theorem five_step_test {x:ℂ} (ic:IsIntegral ℤ x) (deg:(minpoly ℚ x).natDegree≤4) :
+    MandelQuadratic.repeats x ↔
+      ∀ v:ℂ,aeval v (minpoly ℤ x)=0 → ∀ n:ℕ,n≤5 → ‖(fun z:ℂ=>z^2+v)^[n] 0‖≤2 := by
+  constructor
+  · intro h v hv n _
+    exact MandelAxes.conjugate_disk ic h hv n
+  · intro test
+    by_cases low:(minpoly ℚ x).natDegree≤3
+    · exact (MandelCubic.five_step_test ic low).mpr test
+    obtain ⟨v,hv,n,hn,bad⟩ := escapes ic (by omega)
+    exact (bad.not_ge (test v hv n hn)).elim
+
+end MandelQuartic
+
 namespace OMA.R_mo_124216_R1
 open OMA.S_mo_124216
 private def orbit (c : ℝ) : ℕ → ℝ
@@ -3165,7 +3459,10 @@ private def leastOrigin (a u : ℂ) := ∀ v : ℝ, finiteOrbit (a+(v:ℂ)*u) �
 open scoped Classical
 
 private noncomputable def recognizedOrbit (z : ℂ) : Prop :=
-  if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → ‖w‖≤1 then
+  if (minpoly ℚ z).natDegree≤4 then
+      (z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I) ∨
+      z^3+z^2-z+1=0 ∨ z^3+2*z^2+z+1=0 ∨ z^3+2*z^2+2*z+2=0
+    else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → ‖w‖≤1 then
     z=0 ∨ z= -1 ∨ z=Complex.I ∨ z= -Complex.I
   else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → w.re=0 ∨ w.im=0 then
     z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I
@@ -3175,7 +3472,8 @@ private noncomputable def recognizedOrbit (z : ℂ) : Prop :=
 
 private theorem recognize (z : ℂ) : finiteOrbit z ↔ recognizedOrbit z := by
   unfold recognizedOrbit
-  split_ifs with disk axes
+  split_ifs with deg disk axes
+  · exact MandelQuartic.classification z deg
   · exact MandelUnity.closed_disk_classification disk
   · exact MandelAxes.classification axes
   · exact MandelUniform.single_equation le_rfl
@@ -3243,7 +3541,10 @@ def H1 : Prop := ∀ a : ℂ, IsAlgebraic ℚ a → a ∈ mandelbrot → 0 < a.i
   ∀ u : ℂ, u = 1 ∨ u = -1 →
     let param (t : ℝ) := a+(t:ℂ)*u
   let finiteOrbit (z : ℂ) :=
-    if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → ‖w‖≤1 then
+    if (minpoly ℚ z).natDegree≤4 then
+      (z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I) ∨
+      z^3+z^2-z+1=0 ∨ z^3+2*z^2+z+1=0 ∨ z^3+2*z^2+2*z+2=0
+    else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → ‖w‖≤1 then
       z=0 ∨ z= -1 ∨ z=Complex.I ∨ z= -Complex.I
     else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → w.re=0 ∨ w.im=0 then
       z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I
@@ -3274,7 +3575,10 @@ def H1 : Prop := ∀ a : ℂ, IsAlgebraic ℚ a → a ∈ mandelbrot → 0 < a.i
 def H2 : Prop := ∀ a u : ℂ, IsAlgebraic ℚ a → IsAlgebraic ℚ u → a ∈ mandelbrot →
   u.im = 1 → let param (t : ℝ) := a+(t:ℂ)*u
   let finiteOrbit (z : ℂ) :=
-    if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → ‖w‖≤1 then
+    if (minpoly ℚ z).natDegree≤4 then
+      (z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I) ∨
+      z^3+z^2-z+1=0 ∨ z^3+2*z^2+z+1=0 ∨ z^3+2*z^2+2*z+2=0
+    else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → ‖w‖≤1 then
       z=0 ∨ z= -1 ∨ z=Complex.I ∨ z= -Complex.I
     else if ∀ w : ℂ, Polynomial.aeval w (minpoly ℤ z)=0 → w.re=0 ∨ w.im=0 then
       z=0 ∨ z= -1 ∨ z= -2 ∨ z=Complex.I ∨ z= -Complex.I
