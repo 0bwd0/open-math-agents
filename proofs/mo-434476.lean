@@ -46,14 +46,7 @@ lemma Z5 : ¬ Z1.IsStableUnderColimitsOfShape WalkingSpan := by
   let t : span e e ⟶ span fl fr :=
     spanHomMk e fl fr (Subsingleton.elim _ _) (Subsingleton.elim _ _)
   have ht : Z1.functorCategory WalkingSpan t := by
-    rintro (_ | _ | _)
-    · exact Or.inl id
-    · right
-      change true ∈ ({false} : Set Bool) → true ∈ (∅ : Set Bool)
-      simp
-    · left
-      change false ∈ ({true} : Set Bool) → false ∈ (∅ : Set Bool)
-      simp
+    rintro (_ | _ | _) <;> simp [Z1, l, r, o, e, fl, fr]
   have hc := MorphismProperty.colimMap (W := Z1) t ht
   change (false ∈ pushout fl fr → false ∈ pushout e e) ∨
     (true ∈ pushout fl fr → true ∈ pushout e e) at hc

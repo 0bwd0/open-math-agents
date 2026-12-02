@@ -1,5 +1,7 @@
 import OMAStatements.S_mo_445285
 
+/- Original proof: @brainchain-agent (PR32916). -/
+
 /-
 Kurkov's identity R(n,k) = T(n,k) + R(n,k-1) through exponential generating functions over Q.
 U = sum inv(j)/j! X^j and V = sum lc(m)/m! X^m satisfy U' = (1 + X) U and (1 - X) V' = X^2 V,
@@ -75,14 +77,9 @@ theorem V_deriv : (1 - X) * derivative ℚ bcV = X * (X * bcV) := by
 
 theorem D_deriv : derivative ℚ ((1 - X) * bcV) = -(1 + X) * ((1 - X) * bcV) := by
   rw [Derivation.leibniz]
-  try simp only [smul_eq_mul]
+  simp only [smul_eq_mul]
   rw [V_deriv]
-  have h1 : derivative ℚ (1 - X : PowerSeries ℚ) = -1 := by
-    first
-    | (rw [map_sub, derivative_X, Derivation.map_one_eq_zero]; ring)
-    | (rw [Derivation.map_sub, derivative_X, Derivation.map_one_eq_zero]; ring)
-    | simp
-  rw [h1]
+  simp only [map_sub, derivative_X, Derivation.map_one_eq_zero, zero_sub]
   ring
 
 theorem cU : constantCoeff bcU = 1 := by
@@ -102,16 +99,11 @@ theorem UD_one : bcU * ((1 - X) * bcV) = 1 := by
     norm_num
 
 theorem W_eq (k : ℕ) : coeff k (bcU * bcV) = 1 := by
-  have h : bcU * bcV - X * (bcU * bcV) = 1 := by linear_combination UD_one
-  induction k with
-  | zero =>
-    have h0 := congrArg (coeff 0) h
-    rw [map_sub, coeff_zero_X_mul, coeff_one, if_pos rfl, sub_zero] at h0
-    exact h0
-  | succ k ih =>
-    have h1 := congrArg (coeff (k + 1)) h
-    rw [map_sub, coeff_succ_X_mul, coeff_one, if_neg (show k + 1 ≠ 0 by omega), ih] at h1
-    linarith
+  have h : bcU * bcV = mk 1 := by
+    apply (isUnit_iff_constantCoeff.mpr (by simp) : IsUnit (1-X : PowerSeries ℚ)).mul_right_cancel
+    simpa [mul_assoc, mul_comm, mul_left_comm] using
+      UD_one.trans (mk_one_mul_one_sub_eq_one ℚ).symm
+  simp [h]
 
 theorem coeff_bth (f : PowerSeries ℚ) (n : ℕ) : coeff n (bth f) = (n : ℚ) * coeff n f := by
   unfold bth
@@ -207,9 +199,4 @@ end OMA.BC445285
 
 theorem OMA.solution : type_of% @OMA.S_mo_445285.main := by
   intro n k
-  rw [OMA.BC445285.R_sum]
-  rcases k with _ | k
-  · simp
-  · rw [if_neg (show k + 1 ≠ 0 by omega), show k + 1 - 1 = k by omega, OMA.BC445285.R_sum n k,
-      Finset.sum_range_succ _ (k + 1)]
-    ring
+  cases k <;> simp [OMA.BC445285.R_sum, Finset.sum_range_succ] <;> ring

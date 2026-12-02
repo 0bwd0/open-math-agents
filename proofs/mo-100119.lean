@@ -22,17 +22,8 @@ theorem smoothA : ContDiff ℝ (⊤ : ℕ∞) A := by
   unfold A; fun_prop
 
 theorem smoothB : ContDiff ℝ (⊤ : ℕ∞) B := by
-  have h1 : ContDiff ℝ (⊤ : ℕ∞) (fun p : (Fin 1 → ℝ) × (Fin 1 → ℝ) => p.1 0) := by fun_prop
-  have h2 : ContDiff ℝ (⊤ : ℕ∞) (fun p : (Fin 1 → ℝ) × (Fin 1 → ℝ) => 1 + (p.2 0) ^ 2) := by
-    fun_prop
-  have h3 : ContDiff ℝ (⊤ : ℕ∞)
-      (fun p : (Fin 1 → ℝ) × (Fin 1 → ℝ) => (p.1 0) ^ 2 / (1 + (p.2 0) ^ 2)) :=
-    (h1.pow 2).div h2 (fun p => den_ne _)
-  have h4 : ContDiff ℝ (⊤ : ℕ∞)
-      (fun p : (Fin 1 → ℝ) × (Fin 1 → ℝ) =>
-        expNegInvGlue ((p.1 0) ^ 2 / (1 + (p.2 0) ^ 2))) :=
-    expNegInvGlue.contDiff.comp h3
-  exact (contDiff_const.sub h4).div h2 (fun p => den_ne _)
+  unfold B
+  fun_prop (disch := (intros; positivity))
 
 theorem smooth : ContDiff ℝ (⊤ : ℕ∞) fC := smoothA.mul smoothB
 

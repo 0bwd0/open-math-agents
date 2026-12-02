@@ -1,5 +1,7 @@
 import OMAStatements.S_mo_336709
 
+/- Original proof: @connoranderson (PR35037). -/
+
 namespace OMA.S_mo_336709
 open Matrix Finset Unitary
 private lemma pow_entry {n : ℕ} (A : Mat n) (U : unitary (Mat n)) (a : Fin n → ℝ)
@@ -69,17 +71,17 @@ lemma active_of_tendsto {n : ℕ} (A B : Mat n) (U V : unitary (Mat n)) (a b : F
   have hn (k p q) : 0≤f k p q := mul_nonneg (pow_nonneg (sq_nonneg _) _) (Complex.normSq_nonneg _)
   have hb (k) : Complex.normSq (vec U V p q i) ≤ (term A B (2*k) i i).re := by
     rw [he]
-    have hsq : 1≤(a p*b q)^2 := by nlinarith [sq_abs (a p*b q),mul_nonneg (sub_nonneg.mpr hbad) (add_nonneg (abs_nonneg (a p*b q)) zero_le_one)]
+    have hsq : 1≤(a p*b q)^2 := (one_le_sq_iff_one_le_abs _).2 hbad
     have hle : Complex.normSq (vec U V p q i)≤f k p q :=
       le_mul_of_one_le_left (Complex.normSq_nonneg _) (one_le_pow₀ hsq)
     exact hle.trans ((Finset.single_le_sum (s:=univ) (fun r _ => hn k p r) (mem_univ q)).trans
       (Finset.single_le_sum (s:=univ) (fun s _ => Finset.sum_nonneg (fun r _ => hn k s r)) (mem_univ p)))
   have htime : Tendsto (fun k : ℕ => 2*k) atTop atTop :=
-    tendsto_atTop_mono (fun k => show k ≤ 2*k by omega) tendsto_id
+    tendsto_id.const_mul_atTop' (by norm_num)
   have hcont : Continuous (fun M : Mat n => (M i i).re) := by fun_prop
   have hlim : Tendsto (fun k => (term A B (2*k) i i).re) atTop (𝓝 0) := by
     simpa [Function.comp_def] using (hcont.continuousAt (x:=(0:Mat n))).tendsto.comp (ht.comp htime)
-  exact (Complex.normSq_pos.mpr hi).not_ge (le_of_tendsto_of_tendsto' tendsto_const_nhds hlim hb)
+  exact (Complex.normSq_pos.mpr hi).not_ge (ge_of_tendsto' hlim hb)
 
 end OMA.S_mo_336709
 
@@ -102,12 +104,8 @@ lemma inverse_even {n : ℕ} (A B : Mat n) (ha : A.IsHermitian) (hu : IsUnit A)
   let D := (A⁻¹)^t
   have hC : C.IsHermitian := ha.pow t
   have hD : D.IsHermitian := ha.inv.pow t
-  have hu' := A.isUnit_iff_isUnit_det.mp hu
-  have hcomm : Commute A A⁻¹ := by
-    show A*A⁻¹=A⁻¹*A
-    rw [mul_nonsing_inv _ hu',nonsing_inv_mul _ hu']
-  have heq : C*D=1 := by
-    rw [show C*D=A^t*(A⁻¹)^t from rfl,←hcomm.mul_pow,mul_nonsing_inv _ hu',one_pow]
+  have heq : C*D=1 :=
+    pow_mul_pow_eq_one t (mul_nonsing_inv _ (A.isUnit_iff_isUnit_det.mp hu))
   have hsum : (∑ j,C i j*D j i)=1 := by simp only [←Matrix.mul_apply,heq,Matrix.one_apply_eq]
   have ht : 1 ≤ ∑ j,‖C i j‖*‖D i j‖ := by
     have h := norm_sum_le (s:=univ) (f:=fun j => C i j*D j i)
@@ -117,7 +115,7 @@ lemma inverse_even {n : ℕ} (A B : Mat n) (ha : A.IsHermitian) (hu : IsUnit A)
     intro j _
     rw [norm_mul,←hD.apply j i,norm_star]
   have hcs := sum_mul_sq_le_sq_mul_sq univ (fun j => ‖C i j‖) (fun j => ‖D i j‖)
-  have h1 : 1 ≤ (∑ j,‖C i j‖^2)*(∑ j,‖D i j‖^2) := by nlinarith only [hcs,ht,sq_nonneg ((∑ j,‖C i j‖*‖D i j‖)-1)]
+  have h1 : 1 ≤ (∑ j,‖C i j‖^2)*(∑ j,‖D i j‖^2) := (one_le_pow₀ ht).trans hcs
   have hb : B^(2*t)=(D*D)ᵀ := by
     rw [show D*D=(A⁻¹)^(2*t) by rw [two_mul,pow_add],he,←Matrix.transpose_pow,Matrix.transpose_transpose]
   simpa only [term,Matrix.hadamard_apply,hb,Matrix.transpose_apply,
@@ -130,11 +128,10 @@ lemma inverse_diverges {n : ℕ} (hn : 0 < n) (A B : Mat n) (ha : A.IsHermitian)
   let i : Fin n := ⟨0,hn⟩
   have heval : Continuous (fun M : Mat n => (M i i).re) := by fun_prop
   have hsub : Tendsto (fun t : ℕ => 2*t) atTop atTop :=
-    tendsto_atTop_atTop.mpr (fun b => ⟨b,fun t ht => by omega⟩)
+    tendsto_id.const_mul_atTop' (by norm_num)
   have hlim : Tendsto (fun t : ℕ => ((term A B (2*t)) i i).re) atTop (𝓝 0) := by
     simpa [Function.comp_def] using (heval.continuousAt.tendsto.comp (h.comp hsub))
-  have hh := le_of_tendsto_of_tendsto tendsto_const_nhds hlim
-    (Filter.Eventually.of_forall (fun t => inverse_even A B ha hu he t i))
+  have hh := ge_of_tendsto' hlim (fun t => inverse_even A B ha hu he t i)
   norm_num at hh
 end OMA.S_mo_336709
 

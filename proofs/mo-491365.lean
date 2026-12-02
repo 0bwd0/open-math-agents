@@ -1,5 +1,9 @@
 import OMAStatements.S_mo_491365
 
+/- Original proof: @carl2sheriff, PR #32004. Statement: @connoranderson.
+A common bound for sums of squared norms handles the deformations and their
+inverses; the eigenvalue comparison and counterexamples are unchanged. -/
+
 section
 open OMA.S_mo_491365
 
@@ -113,27 +117,20 @@ lemma part1 (n m : ℕ) (T : Fin (m+1) → E n ≃L[ℝ] E n) : ∃ c : ℝ, 0<c
         largest x ≤ C*largest (fun i => T i (x i)) := by
   set M : ℝ := ∑ i, ‖((T i : E n →L[ℝ] E n))‖ with hM
   set N : ℝ := ∑ i, ‖(((T i).symm : E n →L[ℝ] E n))‖ with hN
-  have hMi : ∀ i, ‖((T i : E n →L[ℝ] E n))‖ ≤ M := fun i =>
-    Finset.single_le_sum (f := fun i => ‖((T i : E n →L[ℝ] E n))‖) (fun k _ => norm_nonneg _) (Finset.mem_univ i)
-  have hNi : ∀ i, ‖(((T i).symm : E n →L[ℝ] E n))‖ ≤ N := fun i =>
-    Finset.single_le_sum (f := fun i => ‖(((T i).symm : E n →L[ℝ] E n))‖) (fun k _ => norm_nonneg _) (Finset.mem_univ i)
+  have bound (S : Fin (m+1) → E n →L[ℝ] E n) (y : Fin (m+1) → E n) :
+      ∑ i, ‖S i (y i)‖^2 ≤ (∑ i, ‖S i‖)^2 * ∑ i, ‖y i‖^2 := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_le_sum fun i _ => ?_
+    rw [← mul_pow]
+    gcongr
+    exact ((S i).le_opNorm (y i)).trans
+      (mul_le_mul_of_nonneg_right
+        (Finset.single_le_sum (fun j _ => norm_nonneg (S j)) (Finset.mem_univ i))
+        (norm_nonneg (y i)))
   refine ⟨1 / (((m:ℝ)+1) * (M^2+1)), by positivity, ((m:ℝ)+1) * (N^2+1), by positivity, fun x => ?_⟩
-  have hfw : ∀ i, ‖T i (x i)‖ ≤ M * ‖x i‖ := fun i =>
-    ((T i : E n →L[ℝ] E n).le_opNorm (x i)).trans (by gcongr; exact hMi i)
-  have hbw : ∀ i, ‖x i‖ ≤ N * ‖T i (x i)‖ := fun i => by
-    have := ((T i).symm : E n →L[ℝ] E n).le_opNorm (T i (x i))
-    simp only [ContinuousLinearEquiv.coe_coe, ContinuousLinearEquiv.symm_apply_apply] at this
-    exact this.trans (by gcongr; exact hNi i)
-  have h1 : ∑ i, ‖T i (x i)‖^2 ≤ M^2 * ∑ i, ‖x i‖^2 := by
-    rw [Finset.mul_sum]
-    refine Finset.sum_le_sum fun i _ => ?_
-    calc ‖T i (x i)‖^2 ≤ (M * ‖x i‖)^2 := by gcongr; exact hfw i
-      _ = M^2 * ‖x i‖^2 := by ring
+  have h1 := bound (fun i => (T i : E n →L[ℝ] E n)) x
   have h2 : ∑ i, ‖x i‖^2 ≤ N^2 * ∑ i, ‖T i (x i)‖^2 := by
-    rw [Finset.mul_sum]
-    refine Finset.sum_le_sum fun i _ => ?_
-    calc ‖x i‖^2 ≤ (N * ‖T i (x i)‖)^2 := by gcongr; exact hbw i
-      _ = N^2 * ‖T i (x i)‖^2 := by ring
+    simpa using bound (fun i => ((T i).symm : E n →L[ℝ] E n)) (fun i => T i (x i))
   exact abs_part1 m M N _ _ _ _ (largest_le x) (largest_le (fun i => T i (x i)))
     (le_largest x) (le_largest (fun i => T i (x i))) h1 h2
     (Finset.sum_nonneg fun i _ => by positivity) (Finset.sum_nonneg fun i _ => by positivity)

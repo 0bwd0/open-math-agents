@@ -129,25 +129,14 @@ private lemma size_bound {K : Type*} [Group K] [DecidableEq K] (a t : K) :
   let s : Finset K := {1,t,t^2,t^3,t^4,t^5}
   have sub : u.coeff.support ⊆ s := by
     intro g hg
-    by_contra hn
-    have nh : g ≠ 1 ∧ g ≠ t ∧ g ≠ t^2 ∧ g ≠ t^3 ∧ g ≠ t^4 ∧ g ≠ t^5 := by
-      simpa [s, not_or] using hn
-    rcases nh with ⟨n₀,n₁,n₂,n₃,n₄,n₅⟩
-    apply (Finsupp.mem_support_iff.mp hg)
+    contrapose! hg
+    rw [Finsupp.notMem_support_iff]
     dsimp only [u]
     rw [alternating_coeff]
-    simp [n₀.symm,n₁.symm,n₂.symm,n₃.symm,n₄.symm,n₅.symm]
+    simp only [s, mem_insert, mem_singleton, not_or] at hg
+    simp_all [eq_comm]
   have sc : s.card ≤ 6 := by
-    dsimp [s]
-    calc
-      _ ≤ _ := Finset.card_insert_le ..
-      _ ≤ _ := by
-        have h := Finset.card_insert_le  t ({t^2,t^3,t^4,t^5} : Finset K)
-        have h' := Finset.card_insert_le (t^2) ({t^3,t^4,t^5} : Finset K)
-        have h'' := Finset.card_insert_le (t^3) ({t^4,t^5} : Finset K)
-        have h''' := Finset.card_insert_le (t^4) ({t^5} : Finset K)
-        simp only [card_singleton] at h'''
-        omega
+    simpa [s] using List.toFinset_card_le (l := [1,t,t^2,t^3,t^4,t^5])
   have cu := (card_le_card sub).trans sc
   have cm := card_le_card (support_coeff_single_mul_subset u (1:ℂ) a)
   have cb := Finsupp.support_sub (f := u.coeff) (g := ((of ℂ K a)*u).coeff)

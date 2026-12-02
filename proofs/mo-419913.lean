@@ -1,31 +1,32 @@
 import OMAStatements.S_mo_419913
 
+/- Original proof: @connoranderson (PR37051). -/
+
 namespace OMA.S_mo_419913
 open scoped ENNReal
 
-private theorem slice_mem {p : ℝ≥0∞} [Fact (1 ≤ p)] {f : Seq}
-    (hf : Memℓp f p) (b : Bool) : Memℓp (fun i : ℕ => f (b,i)) p := by
+private theorem comp_mem {α β : Type*} {p : ℝ≥0∞} [Fact (1 ≤ p)]
+    {f : α → ℝ} (hf : Memℓp f p) {g : β → α} (hg : Function.Injective g) :
+    Memℓp (fun i => f (g i)) p := by
   by_cases ht : p = ⊤
   · subst p
-    obtain ⟨C,hC⟩ := hf.bddAbove
-    exact memℓp_infty ⟨C, by rintro _ ⟨i,rfl⟩; exact hC ⟨(b,i),rfl⟩⟩
+    exact memℓp_infty (hf.bddAbove.range_comp_right g)
   have hp := ENNReal.toReal_pos (zero_lt_one.trans_le (Fact.out : 1 ≤ p)).ne' ht
-  apply memℓp_gen
-  exact (summable_prod_of_nonneg (f := fun i : I => ‖f i‖ ^ p.toReal)
-    (by intro i; positivity)).1 (hf.summable hp) |>.1 b
+  exact memℓp_gen ((hf.summable hp).comp_injective hg)
+
+private theorem slice_mem {p : ℝ≥0∞} [Fact (1 ≤ p)] {f : Seq}
+    (hf : Memℓp f p) (b : Bool) : Memℓp (fun i : ℕ => f (b,i)) p :=
+  comp_mem hf (fun _ _ h => (Prod.mk.inj h).2)
 
 private theorem join_mem {p : ℝ≥0∞} [Fact (1 ≤ p)] {f : Seq}
     (hf : ∀ b : Bool, Memℓp (fun n : ℕ => f (b,n)) p) : Memℓp f p := by
   by_cases ht : p = ⊤
   · subst p
-    obtain ⟨C,hC⟩ := (hf false).bddAbove
-    obtain ⟨D,hD⟩ := (hf true).bddAbove
     apply memℓp_infty
-    refine ⟨max C D, ?_⟩
-    rintro _ ⟨⟨b,n⟩,rfl⟩
-    cases b
-    · exact (hC ⟨n,rfl⟩).trans (le_max_left ..)
-    · exact (hD ⟨n,rfl⟩).trans (le_max_right ..)
+    have hb := (Set.finite_univ.bddAbove_biUnion).2 (fun b _ => (hf b).bddAbove)
+    apply hb.mono
+    rintro z ⟨⟨b,n⟩,rfl⟩
+    exact Set.mem_iUnion.2 ⟨b, Set.mem_iUnion.2 ⟨Set.mem_univ _, ⟨n,rfl⟩⟩⟩
   have hp := ENNReal.toReal_pos (zero_lt_one.trans_le (Fact.out : 1 ≤ p)).ne' ht
   exact memℓp_gen ((summable_prod_of_nonneg (f := fun i : I => ‖f i‖ ^ p.toReal)
     (by intro i; positivity)).2 ⟨fun b => (hf b).summable hp, (hasSum_fintype _).summable⟩)
@@ -34,8 +35,7 @@ private theorem parent_mem {p : ℝ≥0∞} [Fact (1 ≤ p)] {f : ℕ → ℝ}
     (hf : Memℓp f p) : Memℓp (fun n : ℕ => f (n/5)) p := by
   by_cases ht : p = ⊤
   · subst p
-    obtain ⟨C,hC⟩ := hf.bddAbove
-    exact memℓp_infty ⟨C,by rintro _ ⟨n,rfl⟩; exact hC ⟨n/5,rfl⟩⟩
+    exact memℓp_infty (hf.bddAbove.range_comp_right (· / 5))
   have hp := ENNReal.toReal_pos (zero_lt_one.trans_le (Fact.out : 1 ≤ p)).ne' ht
   apply memℓp_gen
   have hs : Summable (fun i : ℕ × Fin 5 => ‖f i.1‖ ^ p.toReal) := by
@@ -43,17 +43,6 @@ private theorem parent_mem {p : ℝ≥0∞} [Fact (1 ≤ p)] {f : ℕ → ℝ}
     refine ⟨fun _ => (hasSum_fintype _).summable, ?_⟩
     simpa [tsum_fintype] using (hf.summable hp).mul_left 5
   exact (Nat.divModEquiv 5).summable_iff.mpr hs
-
-private theorem child_mem {p : ℝ≥0∞} [Fact (1 ≤ p)] {f : ℕ → ℝ}
-    (hf : Memℓp f p) (j : Fin 5) : Memℓp (fun n => f (child n j)) p := by
-  by_cases ht : p = ⊤
-  · subst p
-    obtain ⟨C,hC⟩ := hf.bddAbove
-    exact memℓp_infty ⟨C,by rintro _ ⟨n,rfl⟩; exact hC ⟨child n j,rfl⟩⟩
-  have hp := ENNReal.toReal_pos (zero_lt_one.trans_le (Fact.out : 1 ≤ p)).ne' ht
-  apply memℓp_gen
-  exact (hf.summable hp).comp_injective (i := fun n => child n j) (by
-    intro n m h; change 5*n+j.val=5*m+j.val at h; omega)
 
 private theorem mem_b {p : ℝ≥0∞} [Fact (1 ≤ p)] (f : Space p) :
     Memℓp (bAct (fun i => f i)) p := by
@@ -72,7 +61,8 @@ private theorem mem_bt {p : ℝ≥0∞} [Fact (1 ≤ p)] (f : Space p) :
   cases b
   · have hs : Memℓp (fun n : ℕ => ∑ j : Fin 5, f (true,child n j)) p :=
       Memℓp.finsetSum (f := fun (j : Fin 5) (n : ℕ) => f (true,child n j))
-        Finset.univ (fun j _ => child_mem (slice_mem f.property true) j)
+        Finset.univ (fun j _ => comp_mem (slice_mem f.property true)
+          (by intro n m h; change 5*n+j.val=5*m+j.val at h; omega))
     change Memℓp (fun n : ℕ => f (false,n) + ((∑ j : Fin 5, f (true,child n j))-3*f (true,n))) p
     exact (slice_mem f.property false).add (hs.sub ((slice_mem f.property true).const_smul (3:ℝ)))
   · simpa [btAct] using slice_mem f.property true
@@ -139,10 +129,9 @@ private lemma sum_child (m n : ℕ) :
   · subst m
     let k : Fin 5 := ⟨n%5,by omega⟩
     have iff' (j : Fin 5) : child (n/5) j=n ↔ j=k := by
-      unfold child
-      constructor
-      · intro hh; apply Fin.ext; change j.val=n%5; omega
-      · rintro rfl; change 5*(n/5)+n%5=n; omega
+      simp only [child, Fin.ext_iff]
+      dsimp [k]
+      omega
     simp [iff']
   · have ne (j : Fin 5) : child m j ≠ n := by unfold child; omega
     simp [h,ne]

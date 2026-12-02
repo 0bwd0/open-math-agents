@@ -1,6 +1,8 @@
 import OMAStatements.S_mo_335694
 import Mathlib
 
+/- Original proof: @physbuzz (PR10157). Earlier shortening: @alexandredelaitre. -/
+
 /-! The final two derivative orders force an affine first-order relation. Its
 highest coefficient, first for f and then for its difference from a shifted
 power, gives the classification. -/
@@ -51,24 +53,18 @@ lemma monomial_shape {a b z : K} {f : K[X]} {m : ℕ}
   let g := C f.leadingCoeff * (X-C a)^f.natDegree
   let r := f-g
   have lc := leadingCoeff_ne_zero.mpr fn
-  have dg : g.natDegree = f.natDegree := by simp [g, natDegree_C_mul lc, natDegree_pow]
   have cg : g.leadingCoeff = f.leadingCoeff := by simp [g,leadingCoeff_mul,leadingCoeff_pow]
   have dr : r.natDegree < f.natDegree := by
-    have bound : r.natDegree ≤ f.natDegree := (natDegree_sub_le _ _).trans (by simp [dg])
-    apply lt_of_le_of_ne bound
-    intro eqd
-    have rz : r ≠ 0 := by intro h; simp [h] at eqd; omega
-    apply (leadingCoeff_ne_zero.mpr rz)
-    rw [← coeff_natDegree,eqd]
-    change (f-g).coeff f.natDegree = 0
-    rw [coeff_sub,coeff_natDegree,← dg,coeff_natDegree,cg,sub_self]
+    by_cases hr0 : r = 0
+    · simp [hr0]; omega
+    apply natDegree_lt_natDegree hr0
+    exact degree_sub_lt_left
+      (by simp [g, degree_C_mul lc, degree_pow, degree_eq_natDegree fn]) fn cg.symm
   have oper : op a b (b*f.natDegree) r = op a b (b*f.natDegree) f := by
-    have zero := power_op a b f.leadingCoeff f.natDegree
-    change op a b (b*f.natDegree) g = 0 at zero
-    calc
-      _ = op a b (b*f.natDegree) f - op a b (b*f.natDegree) g := by
-        simp only [r,op,map_sub]; ring
-      _ = _ := by rw [zero,sub_zero]
+    have h := power_op a b f.leadingCoeff f.natDegree
+    simp only [op, r, map_sub] at h ⊢
+    dsimp [g]
+    linear_combination -h
   refine ⟨_,r,lc,?_,by simp [r,g]⟩
   by_contra! bad
   have same := high_root hm bad (oper ▸ hr)
@@ -179,14 +175,6 @@ lemma result (f : K[X]) (m : ℕ) (hm : 2 ≤ m) (hd : 2*m ≤ f.natDegree) :
     exact ⟨a,monomial_shape (a:=a) (b:=b) (z:=z) (f:=f) (by omega) (by omega) hb hr⟩
   · rintro ⟨a,c,r,_,hr,hf⟩
     exact converse a c _ hm hr hf
-
-end
-end PolynomialRemainders
-
-open Polynomial
-namespace PolynomialRemainders
-variable {K : Type*} [Field K] [CharZero K]
-noncomputable section
 
 end
 end PolynomialRemainders
