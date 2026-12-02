@@ -454,6 +454,374 @@ theorem solvable_subgroup {n : ℕ} (L : Subgroup G) [Group.IsSolvable L]
 
 end FrobeniusHall
 
+namespace FrobeniusCount
+private abbrev R (G : Type) [Group G] (n : ℕ) := {x : G // x^n=1}
+private abbrev C {G : Type} [Group G] (x : G) := Subgroup.centralizer ({x}:Set G)
+private theorem congr_pow {G : Type} [Group G] {x : G} {m i j : ℕ} (h : x^m=1)
+    (e : i ≡ j [MOD m]) : x^i=x^j :=
+  pow_eq_pow_iff_modEq.mpr (Nat.ModEq.of_dvd (orderOf_dvd_of_pow_eq_one h) e)
+private theorem kills {G : Type} [Group G] {x : G} {m i : ℕ} (h : x^m=1) (e : m∣i) :
+    x^i=1 := orderOf_dvd_iff_pow_eq_one.mp ((orderOf_dvd_of_pow_eq_one h).trans e)
+
+/-- The coprime components of a root via the Chinese remainder theorem. -/
+private noncomputable def split {G : Type} [Group G] {m n : ℕ} (cop : m.Coprime n) :
+    R G (m*n) ≃ (Σ y : R G m, R (C y.val) n) := by
+  let i := (Nat.chineseRemainder cop 1 0).val
+  let j := (Nat.chineseRemainder cop 0 1).val
+  have im : i ≡ 1 [MOD m] := (Nat.chineseRemainder cop 1 0).2.1
+  have inn : i ≡ 0 [MOD n] := (Nat.chineseRemainder cop 1 0).2.2
+  have jm : j ≡ 0 [MOD m] := (Nat.chineseRemainder cop 0 1).2.1
+  have jn : j ≡ 1 [MOD n] := (Nat.chineseRemainder cop 0 1).2.2
+  have one : i+j ≡ 1 [MOD m*n] := (Nat.modEq_and_modEq_iff_modEq_mul cop).mp
+    ⟨by simpa using im.add jm,by simpa using inn.add jn⟩
+  let forward (x : R G (m*n)) : Σ y : R G m, R (C y.val) n :=
+    ⟨⟨x.val^i,by rw [←pow_mul,mul_comm i];exact kills x.2 (Nat.mul_dvd_mul_left _ (Nat.modEq_zero_iff_dvd.mp inn))⟩,
+      ⟨⟨x.val^j,Subgroup.mem_centralizer_singleton_iff.mpr ((Commute.refl x.val).pow_left j |>.pow_right i).eq⟩,
+        Subtype.ext (by change (x.val^j)^n=1;rw [←pow_mul];exact kills x.2 (Nat.mul_dvd_mul_right (Nat.modEq_zero_iff_dvd.mp jm) _))⟩⟩
+  let backward (q : Σ y : R G m, R (C y.val) n) : R G (m*n) :=
+    ⟨q.1.val*q.2.val.val,by
+      have co : Commute q.1.val q.2.val.val := (Subgroup.mem_centralizer_singleton_iff.mp q.2.val.2).symm
+      have nz : q.2.val.val^n=1 := congrArg Subtype.val q.2.2
+      rw [co.mul_pow,kills q.1.2 (dvd_mul_right ..),kills nz (dvd_mul_left ..),one_mul]⟩
+  refine ⟨forward,backward,?_,?_⟩
+  · intro x
+    apply Subtype.ext
+    change x.val^i*x.val^j=x.val
+    rw [←pow_add,congr_pow x.2 one,pow_one]
+  · rintro ⟨⟨a,ha⟩,⟨⟨b,hba⟩,hb⟩⟩
+    have co : Commute a b := (Subgroup.mem_centralizer_singleton_iff.mp hba).symm
+    have bn : b^n=1 := congrArg Subtype.val hb
+    have first : (a*b)^i=a := by rw [co.mul_pow,congr_pow ha im,congr_pow bn inn,pow_one,pow_zero,mul_one]
+    have second : (a*b)^j=b := by rw [co.mul_pow,congr_pow ha jm,congr_pow bn jn,pow_zero,pow_one,one_mul]
+    have ext {v w : Σ y : R G m, R (C y.val) n}
+        (h : v.1.val=w.1.val) (k : v.2.val.val=w.2.val.val) : v=w := by
+      obtain ⟨⟨c,hc⟩,⟨⟨d,hd⟩,hdn⟩⟩ := v
+      obtain ⟨⟨c',hc'⟩,⟨⟨d',hd'⟩,hdn'⟩⟩ := w
+      change c=c' at h
+      change d=d' at k
+      subst c';subst d';rfl
+    exact ext first second
+
+/-- Count roots of a product of coprime exponents by roots in centralizers. -/
+theorem root_count {G : Type} [Group G] [Finite G] (m n : ℕ) (cop : m.Coprime n) :
+    {g : G | g^(m*n)=1}.ncard = ∑ᶠ y : {g : G // g^m=1},
+      {z : Subgroup.centralizer ({y.val}:Set G) | z^n=1}.ncard := by
+  classical
+  letI := Fintype.ofFinite (R G m)
+  rw [finsum_eq_sum_of_fintype]
+  exact (Nat.card_congr (split (G:=G) cop)).trans Nat.card_sigma
+
+private noncomputable abbrev count (G : Type) [Group G] (n : ℕ) : ℕ := Nat.card (R G n)
+
+private theorem count_iso {G H : Type} [Group G] [Group H] (e : G ≃* H) (n : ℕ) :
+    count G n=count H n := by
+  apply Nat.card_congr
+  apply Equiv.subtypeEquiv e.toEquiv
+  intro x
+  change x^n=1 ↔ (e x)^n=1
+  rw [←map_pow,←map_one e,e.injective.eq_iff]
+
+private noncomputable def central_conj {G : Type} [Group G] (e : G ≃* G) (x : G) :
+    C x ≃* C (e x) := by
+  refine (e.subgroupMap _).trans (MulEquiv.subgroupCongr ?_)
+  ext z
+  constructor
+  · rintro ⟨w,hw,rfl⟩
+    apply Subgroup.mem_centralizer_singleton_iff.mpr
+    change e w*e x=e x*e w
+    simpa only [map_mul] using congrArg e (Subgroup.mem_centralizer_singleton_iff.mp hw)
+  · intro hz
+    refine ⟨e.symm z,Subgroup.mem_centralizer_singleton_iff.mpr ?_,e.apply_symm_apply _⟩
+    apply e.injective
+    simpa only [map_mul,e.apply_symm_apply] using Subgroup.mem_centralizer_singleton_iff.mp hz
+
+private theorem class_index {G : Type} [Group G] [Finite G] (x : G) :
+    (ConjClasses.mk x).carrier.ncard=(C x).index := by
+  have h := Nat.card_congr (MulAction.orbitEquivQuotientStabilizer (ConjAct G) x)
+  rw [ConjAct.orbit_eq_carrier_conjClasses,ConjAct.stabilizer_eq_centralizer] at h
+  exact h
+
+private theorem proper {G : Type} [Group G] {x : G} :
+    C x=⊤ ↔ x∈Subgroup.center G := by
+  rw [Subgroup.eq_top_iff',Subgroup.mem_center_iff]
+  exact forall_congr' fun _ => Subgroup.mem_centralizer_singleton_iff
+
+private theorem class_sum {G : Type} [Group G] [Fintype G] (f : G → ℕ)
+    (invar : ∀ a b, IsConj a b → f a=f b) (N : ℕ)
+    (div : ∀ a, N ∣ (C a).index*f a) : N ∣ ∑ a, f a := by
+  classical
+  letI := Fintype.ofFinite (ConjClasses G)
+  rw [←Finset.sum_fiberwise_of_maps_to (s:=Finset.univ) (t:=Finset.univ) (g:=ConjClasses.mk)
+    (by simp) f]
+  apply Finset.dvd_sum
+  intro c _
+  obtain ⟨a,rfl⟩ := c.exists_rep
+  let S := Finset.univ.filter (fun g : G => ConjClasses.mk g = ConjClasses.mk a)
+  have hcard : S.card=(C a).index := by
+    rw [←class_index]
+    change S.card=Nat.card (ConjClasses.mk a).carrier
+    rw [Nat.card_eq_fintype_card,Fintype.card_subtype]
+    congr 1
+    exact Finset.filter_congr (fun _ _ => ConjClasses.mem_carrier_iff_mk_eq.symm)
+  change N ∣ ∑ g ∈ S,f g
+  have eq : (∑ g ∈ S,f g)=∑ _g ∈ S,f a := by
+    apply Finset.sum_congr rfl
+    intro g hg
+    exact invar _ _ (ConjClasses.mk_eq_mk_iff_isConj.mp (Finset.mem_filter.mp hg).2)
+  rw [eq,Finset.sum_const,nsmul_eq_mul,Nat.cast_id,hcard]
+  exact div a
+
+private theorem conjugate_properties {G : Type} [Group G] {x y : G} (h : IsConj x y) (m n : ℕ) :
+    (x^m=1 ↔ y^m=1) ∧ (x∈Subgroup.center G ↔ y∈Subgroup.center G) ∧
+    count (C x) n=count (C y) n := by
+  obtain ⟨g,hg⟩ := isConj_iff.mp h
+  let e := MulAut.conj g
+  change e x=y at hg
+  subst y
+  constructor
+  · rw [←map_pow,map_eq_one_iff _ e.injective]
+  constructor
+  · constructor
+    · intro hx;exact (inferInstance : (Subgroup.center G).Normal).conj_mem _ hx g
+    · intro hx
+      have h := (inferInstance : (Subgroup.center G).Normal).conj_mem _ hx g⁻¹
+      simpa [e,MulAut.conj_apply,mul_assoc] using h
+  · exact count_iso (central_conj e x) n
+
+/-- Split central roots from noncentral conjugacy classes, whose contributions
+are multiples of the indicated prime power. -/
+private theorem weight_mod {G : Type} [Group G] [Fintype G] (m n P : ℕ) (co : m.Coprime n)
+    (properDiv : ∀ x : G, x∉Subgroup.center G → P ∣ (C x).index * count (C x) n) :
+    ∃ A : ℕ, P ∣ A ∧ count G (m*n) = count (Subgroup.center G) m * count G n + A := by
+  classical
+  let U := Finset.univ.filter (fun x : G => x^m=1)
+  let Z := Finset.univ.filter (fun x : G => x^m=1 ∧ x∈Subgroup.center G)
+  let f (x : G) := if x^m=1 ∧ x∉Subgroup.center G then count (C x) n else 0
+  refine ⟨∑ x,f x,class_sum f ?_ P ?_,?_⟩
+  · intro a b h
+    obtain ⟨t,u,v⟩ := conjugate_properties h m n
+    dsimp only [f];simp only [t,u,v]
+  · intro a
+    dsimp only [f]
+    split_ifs with h
+    · exact properDiv a h.2
+    · simp
+  have ze : Nat.card {x : G // x^m=1 ∧ x∈Subgroup.center G} = count (Subgroup.center G) m := by
+    apply Nat.card_congr
+    exact ⟨fun x => ⟨⟨x.val,x.2.2⟩,Subtype.ext x.2.1⟩,
+      fun x => ⟨x.val.val,congrArg Subtype.val x.2,x.val.2⟩,fun _ => rfl,fun _ => rfl⟩
+  have cz : Z.card=count (Subgroup.center G) m := by
+    rwa [Nat.card_eq_fintype_card,Fintype.card_subtype] at ze
+  have eq := root_count (G:=G) m n co
+  rw [finsum_eq_sum_of_fintype] at eq
+  change count G (m*n)=∑ y : R G m,count (C y.val) n at eq
+  rw [←Finset.sum_subtype U (by simp [U]) (fun x => count (C x) n)] at eq
+  change count G (m*n)=_ at eq
+  rw [eq,←cz]
+  have sumz : Z.card*count G n=∑ x, if x^m=1 ∧ x∈Subgroup.center G then count G n else 0 := by
+    rw [←Finset.sum_filter];simp [Z]
+  dsimp only [U]
+  rw [sumz,←Finset.sum_add_distrib,Finset.sum_filter]
+  apply Finset.sum_congr rfl
+  intro x _
+  by_cases h : x∈Subgroup.center G
+  · have c : count (C x) n=count G n := (count_iso ((MulEquiv.subgroupCongr (proper.mpr h)).trans Subgroup.topEquiv) n)
+    by_cases hx : x^m=1 <;> simp [f,h,hx] <;> simpa only [count,Nat.card_eq_fintype_card] using c
+  · by_cases hx : x^m=1 <;> simp [f,h,hx]
+
+private theorem abelian_coprime (A : Type) [CommGroup A] [Finite A] {p m : ℕ}
+    (prime : p.Prime) (co : p.Coprime m) : p.Coprime (count A m) := by
+  let K := (powMonoidHom (α:=A) m).ker
+  have eq : Nat.card K=count A m := rfl
+  rw [←eq]
+  apply prime.coprime_iff_not_dvd.mpr
+  intro dv
+  letI : Fact p.Prime := ⟨prime⟩
+  obtain ⟨x,hx⟩ := exists_prime_orderOf_dvd_card' (G:=K) p dv
+  have hxm : x^m=1 := Subtype.ext x.2
+  exact prime.coprime_iff_not_dvd.mp co (hx ▸ orderOf_dvd_of_pow_eq_one hxm)
+
+private theorem saturate (G : Type) [Group G] [Finite G] (p k : ℕ) (prime : p.Prime)
+    (dv : (ordProj[p] (Nat.card G)) ∣ p^k) : count G (p^k)=count G (ordProj[p] (Nat.card G)) := by
+  apply Nat.card_congr
+  apply Equiv.subtypeEquivRight
+  intro x
+  constructor
+  · intro hx
+    obtain ⟨a,_,ha⟩ := (Nat.dvd_prime_pow prime).1 (orderOf_dvd_of_pow_eq_one hx)
+    apply orderOf_dvd_iff_pow_eq_one.mp
+    rw [ha]
+    exact (prime.pow_dvd_iff_dvd_ordProj Nat.card_pos.ne').1 (ha ▸ orderOf_dvd_natCard x)
+  · exact fun hx => kills hx dv
+
+private theorem saturated (G : Type) [Group G] [Finite G] (p : ℕ) (prime : p.Prime) :
+    (ordProj[p] (Nat.card G)) ∣ count G (ordProj[p] (Nat.card G)) := by
+  classical
+  letI := Fintype.ofFinite G
+  let P := ordProj[p] (Nat.card G)
+  let m := ordCompl[p] (Nat.card G)
+  have localDiv (x : G) (nc : x∉Subgroup.center G) : P ∣ (C x).index*count (C x) P := by
+    have small : Nat.card (C x)<Nat.card G := lt_of_not_ge (fun h => nc (proper.mp ((C x).eq_top_of_le_card h)))
+    have prev := saturated (C x) p prime
+    have norm := saturate (C x) p ((Nat.card G).factorization p) prime
+      (Nat.ordProj_dvd_ordProj_of_dvd Nat.card_pos.ne' (C x).card_subgroup_dvd_card p)
+    change count (C x) P=_ at norm
+    rw [norm]
+    change ordProj[p] (Nat.card G) ∣ _
+    rw [←(C x).index_mul_card,Nat.ordProj_mul p (Subgroup.index_ne_zero_of_finite (H:=C x)) Nat.card_pos.ne']
+    exact Nat.mul_dvd_mul (Nat.ordProj_dvd ..) prev
+  have cop : p.Coprime m := Nat.coprime_ordCompl prime Nat.card_pos.ne'
+  obtain ⟨A,hA,eq⟩ := weight_mod (G:=G) m P P (cop.symm.pow_right _) localDiv
+  have full : m*P=Nat.card G := (mul_comm ..).trans (Nat.ordProj_mul_ordCompl_eq_self _ _)
+  have all : count G (m*P)=Nat.card G := by
+    rw [full]
+    exact Nat.card_congr (Equiv.subtypeUnivEquiv (fun x : G => (pow_card_eq_one' : x^(Nat.card G)=1)))
+  have divides : P ∣ count (Subgroup.center G) m * count G P := by
+    have dv : P ∣ count (Subgroup.center G) m * count G P + A :=
+      eq ▸ (all.symm ▸ Nat.ordProj_dvd (Nat.card G) p)
+    exact (Nat.dvd_add_iff_left hA).mpr dv
+  letI : CommGroup (Subgroup.center G) := { (inferInstance : Group (Subgroup.center G)) with mul_comm := mul_comm' }
+  exact ((abelian_coprime (Subgroup.center G) prime cop).pow_left _).dvd_of_dvd_mul_left divides
+termination_by Nat.card G
+
+private theorem saturated_product (G : Type) [Group G] [Finite G] (p m : ℕ) (prime : p.Prime)
+    (co : p.Coprime m) : (ordProj[p] (Nat.card G)) ∣ count G (m*(ordProj[p] (Nat.card G))) := by
+  classical
+  letI := Fintype.ofFinite G
+  let P := ordProj[p] (Nat.card G)
+  have localDiv (x : G) (_nc : x∉Subgroup.center G) : P ∣ (C x).index*count (C x) P := by
+    have norm := saturate (C x) p ((Nat.card G).factorization p) prime
+      (Nat.ordProj_dvd_ordProj_of_dvd Nat.card_pos.ne' (C x).card_subgroup_dvd_card p)
+    change count (C x) P=_ at norm
+    rw [norm]
+    change ordProj[p] (Nat.card G) ∣ _
+    rw [←(C x).index_mul_card,Nat.ordProj_mul p (Subgroup.index_ne_zero_of_finite (H:=C x)) Nat.card_pos.ne']
+    exact Nat.mul_dvd_mul (Nat.ordProj_dvd ..) (saturated (C x) p prime)
+  obtain ⟨A,hA,eq⟩ := weight_mod (G:=G) m P P (co.symm.pow_right _) localDiv
+  rw [eq]
+  exact dvd_add (dvd_mul_of_dvd_right (saturated G p prime) _) hA
+
+private theorem pure_compare (G : Type) [Group G] [Finite G] (p a b : ℕ) (prime : p.Prime)
+    (ab : a≤b) : count G (p^a) ≡ count G (p^b) [MOD p^a] := by
+  classical
+  letI := Fintype.ofFinite G
+  let val (j : ℕ) (H : Subgroup G) := if IsCyclic H ∧ Nat.card H ∣ p^j then (Nat.card H).totient else 0
+  have sum (j : ℕ) : count G (p^j)=∑ H,val j H := by
+    let good := Finset.univ.filter (fun H : Subgroup G => IsCyclic H ∧ Nat.card H∣p^j)
+    have e := SemiprimeRoots.totient_count (G:=G) (p^j)
+    rw [finsum_eq_sum_of_fintype] at e
+    change count G (p^j)=_ at e
+    rw [←Finset.sum_subtype good (by simp [good]) (fun H : Subgroup G => (Nat.card H).totient)] at e
+    simpa only [good,Finset.sum_filter,val] using e
+  rw [sum,sum]
+  apply Nat.ModEq.sum
+  intro H _
+  by_cases small : IsCyclic H ∧ Nat.card H ∣ p^a
+  · have big : IsCyclic H ∧ Nat.card H ∣ p^b := ⟨small.1,small.2.trans (pow_dvd_pow _ ab)⟩
+    simp only [val,if_pos small,if_pos big,Nat.ModEq.refl]
+  by_cases big : IsCyclic H ∧ Nat.card H ∣ p^b
+  · obtain ⟨j,_,order⟩ := (Nat.dvd_prime_pow prime).1 big.2
+    have high : a<j := by
+      by_contra! low
+      exact small ⟨big.1,order ▸ pow_dvd_pow p low⟩
+    have dv : p^a ∣ (Nat.card H).totient := by
+      rw [order,Nat.totient_prime_pow prime (by omega)]
+      exact dvd_mul_of_dvd_left (pow_dvd_pow p (by omega)) _
+    simpa only [val,if_pos big,if_neg small] using (Nat.modEq_zero_iff_dvd.mpr dv).symm
+  · simp only [val,if_neg big,if_neg small,Nat.ModEq.refl]
+
+/-- Frobenius's divisibility theorem for the roots of unity of a finite
+group. Every divisor of its order divides the number of roots. -/
+theorem frobenius (G : Type) [Group G] [Finite G] (n : ℕ) (div : n ∣ Nat.card G) :
+    n ∣ {x : G | x^n=1}.ncard := by
+  classical
+  letI := Fintype.ofFinite G
+  change n ∣ count G n
+  apply (Nat.dvd_iff_prime_pow_dvd_dvd _ _).mpr
+  intro p k prime pk
+  let m := ordCompl[p] n
+  let a := n.factorization p
+  let b := (Nat.card G).factorization p
+  have nz : n≠0 := (Nat.pos_of_dvd_of_pos div Nat.card_pos).ne'
+  have cop : p.Coprime m := Nat.coprime_ordCompl prime nz
+  have ab : a≤b := (Nat.factorization_le_iff_dvd nz Nat.card_pos.ne').mpr div p
+  have eq : m*p^a=n := (mul_comm ..).trans (Nat.ordProj_mul_ordCompl_eq_self ..)
+  have both (j : ℕ) :
+      count G (m*p^j) = ∑ y : R G m, count (C y.val) (p^j) := by
+    have lim := root_count (G:=G) m (p^j) (cop.symm.pow_right _)
+    rwa [finsum_eq_sum_of_fintype] at lim
+  have congr : count G (m*p^a) ≡ count G (m*p^b) [MOD p^a] := by
+    rw [both,both]
+    exact Nat.ModEq.sum (fun y _ => pure_compare (C y.val) p a b prime ab)
+  have large := saturated_product G p m prime cop
+  have low : p^a ∣ count G n := by
+    rw [←eq,←Nat.modEq_zero_iff_dvd]
+    exact congr.trans (Nat.modEq_zero_iff_dvd.mpr ((pow_dvd_pow p ab).trans large))
+  exact ((prime.pow_dvd_iff_dvd_ordProj nz).1 pk).trans low
+
+/-- The gcd formulation also handles exponents which do not divide the order. -/
+theorem frobenius_gcd (G : Type) [Group G] [Finite G] (n : ℕ) :
+    n.gcd (Nat.card G) ∣ {x : G | x^n=1}.ncard := by
+  have eq : {x : G | x^n=1}={x : G | x^(n.gcd (Nat.card G))=1} := by
+    ext x
+    simp only [Set.mem_setOf_eq,←orderOf_dvd_iff_pow_eq_one]
+    exact ⟨fun h => Nat.dvd_gcd h (orderOf_dvd_natCard x),fun h => h.trans (Nat.gcd_dvd_left ..)⟩
+  rw [eq]
+  exact frobenius _ _ (Nat.gcd_dvd_right ..)
+
+/-- For a divisor of the order, at least n elements are n-th roots.
+The identity ensures that the multiple in Frobenius's theorem is positive. -/
+theorem lower_bound (G : Type) [Group G] [Finite G] (n : ℕ) (h : n∣Nat.card G) :
+    n≤{x : G | x^n=1}.ncard := by
+  letI : Nonempty (R G n) := ⟨1,one_pow _⟩
+  exact Nat.le_of_dvd (Nat.card_pos (α:=R G n)) (frobenius G n h)
+
+/-- If the root count is greater than n, it is already at least 2n. -/
+theorem gap (G : Type) [Group G] [Finite G] (n : ℕ) (h : n∣Nat.card G)
+    (strict : n<{x : G | x^n=1}.ncard) : 2*n≤{x : G | x^n=1}.ncard := by
+  obtain ⟨k,e⟩ := frobenius G n h
+  have two : 2≤k := by
+    by_contra! small
+    interval_cases k <;> simp_all
+  rw [e,mul_comm n k]
+  exact Nat.mul_le_mul_right n two
+
+private theorem subgroup_bound {G : Type} [Group G] [Finite G] (M : Subgroup G) (n : ℕ) :
+    {x : M | x^n=1}.ncard≤{x : G | x^n=1}.ncard := by
+  let f : R M n → R G n := fun x => ⟨x.val.val,congrArg Subtype.val x.2⟩
+  exact Nat.card_le_card_of_injective f (fun _ _ h => Subtype.ext (Subtype.ext (congrArg (fun z : R G n => z.val) h)))
+
+theorem minimal_descent (leaf : ∀ (L : Type) [Group L] [Fintype L] (n : ℕ),
+    n∣Nat.card L → {x : L | x^n=1}.ncard=n →
+    (∀ M : Subgroup L, n∣Nat.card M → M=⊤) →
+    ∃ H : Subgroup L, ∀ x : L, x∈H ↔ x^n=1)
+    (G : Type) [Group G] [Fintype G] (n : ℕ) (dv : n∣Nat.card G)
+    (count : {x : G | x^n=1}.ncard=n) : ∃ H : Subgroup G, ∀ x : G, x∈H ↔ x^n=1 := by
+  classical
+  by_cases min : ∀ M : Subgroup G,n∣Nat.card M → M=⊤
+  · exact leaf G n dv count min
+  push_neg at min
+  obtain ⟨M,dvM,properM⟩ := min
+  have small : Nat.card M<Nat.card G := lt_of_not_ge (fun h => properM (M.eq_top_of_le_card h))
+  have eq : {x : M | x^n=1}.ncard=n :=
+    le_antisymm ((subgroup_bound M n).trans_eq count) (lower_bound M n dvM)
+  obtain ⟨D,hd⟩ := minimal_descent leaf M n dvM eq
+  have ds : (D : Set M)={x : M | x^n=1} := Set.ext hd
+  have order : Nat.card (D.map M.subtype)=n := by
+    rw [Subgroup.card_map_of_injective M.subtype_injective]
+    change Nat.card (D : Set M)=n
+    rw [Nat.card_coe_set_eq,ds,eq]
+  let K := D.map M.subtype
+  have incl : (K : Set G) ⊆ {x : G | x^n=1} := fun x hx =>
+    orderOf_dvd_iff_pow_eq_one.mp (order ▸ K.orderOf_dvd_natCard hx)
+  have ee := Set.eq_of_subset_of_ncard_le incl (show {x : G | x^n=1}.ncard≤(K : Set G).ncard by
+    rw [count,←Nat.card_coe_set_eq];exact order.symm.le)
+  exact ⟨K,fun g => Set.ext_iff.mp ee g⟩
+termination_by Nat.card G
+decreasing_by simpa only [Nat.card_eq_fintype_card] using small
+
+end FrobeniusCount
+
 namespace OMA.R_opg_subgroup_formed_by_elements_of_order_dividing_n_R1_H2_R3
 
 /-- A squarefree exponent with at least three prime factors. Each cyclic subgroup
@@ -461,6 +829,7 @@ contributes its number of generators. -/
 def H1 : Prop :=
   ∀ (G : Type) [Group G] [Fintype G] (n : ℕ), Squarefree n →
     3 ≤ n.primeFactors.card → n ∣ Nat.card G →
+    (∀ M : Subgroup G, n ∣ Nat.card M → M=⊤) →
     (∀ L : Subgroup G, n ∣ Nat.card L → ¬Group.IsSolvable L) →
     (¬ ∃ H : Subgroup G, Nat.card H = n) →
     n < ∑ᶠ H : {H : Subgroup G // IsCyclic H ∧ Nat.card H ∣ n}, (Nat.card H.val).totient
@@ -469,15 +838,18 @@ def H1 : Prop :=
 def H2 : Prop :=
   ∀ (G : Type) [Group G] [Fintype G] (n : ℕ), 1 < n → ¬ Squarefree n →
     ¬ IsPrimePow n → n ∣ Nat.card G →
+    (∀ M : Subgroup G, n ∣ Nat.card M → M=⊤) →
     (∀ L : Subgroup G, n ∣ Nat.card L → ¬Group.IsSolvable L) →
     (¬ ∃ H : Subgroup G, Nat.card H = n) →
     n < ∑ᶠ H : {H : Subgroup G // IsCyclic H ∧ Nat.card H ∣ n}, (Nat.card H.val).totient
 
 set_option maxHeartbeats 800000 in
 theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_dividing_n_R1.H2 := by
-  intro squareCase mixedCase G _ _ n hn hd _ count
+  intro squareCase mixedCase G _ _ n _ hd _ count
+  apply FrobeniusCount.minimal_descent _ G n (by simpa [Nat.card_eq_fintype_card] using hd) count
+  intro G _ _ n dv count minimal
   classical
-  have dv : n ∣ Nat.card G := by simpa [Nat.card_eq_fintype_card] using hd
+  have hn := Nat.pos_of_dvd_of_pos dv (Nat.card_pos (α:=G))
   by_cases existsH : ∃ H : Subgroup G, Nat.card H = n
   · obtain ⟨H,hH⟩ := existsH
     have sub : (H : Set G) ⊆ {g : G | g^n=1} := fun _ hg =>
@@ -509,10 +881,10 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
       have pq : p*q = n := by simpa [hpq] using hnprod
       rw [← pq] at dv count ⊢
       exact SemiprimeRoots.frobenius_semiprime (G := G) hp hq hpq dv count
-    · have lt := squareCase G n square (by omega) dv residual existsH
+    · have lt := squareCase G n square (by omega) dv minimal residual existsH
       rw [total] at lt
       exact (Nat.lt_irrefl _ lt).elim
-  · have lt := mixedCase G n two square pp dv residual existsH
+  · have lt := mixedCase G n two square pp dv minimal residual existsH
     rw [total] at lt
     exact (Nat.lt_irrefl _ lt).elim
 
