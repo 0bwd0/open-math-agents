@@ -3153,6 +3153,464 @@ theorem index_four {n : ℕ} (size : Nat.card G=4*n) (ct : {x:G | x^n=1}.ncard=n
 
 end FrobeniusNonabelianSquare
 
+namespace FrobeniusLocalFusion
+open Subgroup
+open scoped Classical
+variable {G : Type} [Group G] [Finite G]
+
+private theorem representative {p j : ℕ} [Fact p.Prime] (P:Sylow p G) (x:G) (ox:orderOf x=p^j) :
+    ∃ a:P,IsConj (a:G) x := by
+  obtain ⟨S,hx⟩ := FrobeniusAbelianFour.contained ox
+  obtain ⟨u,rfl⟩ := MulAction.exists_smul_eq G P S
+  let e := P.equivSMul u
+  let z : (u • P : Sylow p G) := ⟨x,hx⟩
+  exact ⟨e.symm z,isConj_iff.mpr ⟨u,congrArg Subtype.val (e.apply_symm_apply z)⟩⟩
+
+private def mapClass {t:ℕ} (L:Subgroup G) (c:FrobeniusExact.classes L t) :
+    FrobeniusExact.classes G t :=
+  ⟨ConjClasses.map L.subtype c.val,by
+    obtain ⟨y,oy,hy⟩ := c.2
+    exact ⟨y,(Subgroup.orderOf_coe y).trans oy,hy ▸ rfl⟩⟩
+
+/-- An overgroup of the normalizer of an abelian Sylow subgroup has
+exactly the same fusion of elements of p-power order. -/
+theorem normalizer_classes {p j : ℕ} [Fact p.Prime] (P:Sylow p G) [IsMulCommutative P]
+    (L:Subgroup G) (hOver : normalizer (P:Set G)≤L) :
+    Function.Bijective (mapClass (t:=p^j) L) := by
+  have PL : (P:Subgroup G)≤L := (P:Subgroup G).le_normalizer.trans hOver
+  let S := P.subtype PL
+  have localRep (x:L) (ox:orderOf x=p^j) : ∃ y:S,IsConj (y:L) x :=
+    representative S x ox
+  constructor
+  · rintro ⟨_,a,oa,rfl⟩ ⟨_,b,ob,rfl⟩ h
+    obtain ⟨u,hu⟩ := localRep a oa
+    obtain ⟨v,hv⟩ := localRep b ob
+    have hab : IsConj (a:G) (b:G) := ConjClasses.mk_eq_mk_iff_isConj.mp (congrArg Subtype.val h)
+    have uv := ((L.subtype.map_isConj hu).trans hab).trans (L.subtype.map_isConj hv).symm
+    obtain ⟨g,hg⟩ := isConj_iff.mp uv
+    change g*(u.val:G)*g⁻¹=(v.val:G) at hg
+    have inside : g⁻¹⁻¹*(u.val:G)*g⁻¹∈P := by rw [inv_inv,hg];exact v.2
+    obtain ⟨n,hn,eq⟩ := P.conj_eq_normalizer_conj_of_mem (u.val:G) g⁻¹ u.2 inside
+    have eq' : n⁻¹*(u.val:G)*n=(v.val:G) := by simpa only [inv_inv,hg] using eq.symm
+    have near : IsConj u.val v.val := isConj_iff.mpr ⟨(⟨n,hOver hn⟩:L)⁻¹,Subtype.ext (by simpa using eq')⟩
+    exact Subtype.ext (ConjClasses.mk_eq_mk_iff_isConj.mpr ((hu.symm.trans near).trans hv))
+  · rintro ⟨_,x,ox,rfl⟩
+    obtain ⟨a,ha⟩ := representative P x ox
+    let y:L := ⟨a,PL a.2⟩
+    have oy : orderOf y=p^j := (Subgroup.orderOf_coe y).symm.trans ((FrobeniusExact.order_conj ha).trans ox)
+    exact ⟨⟨ConjClasses.mk y,y,oy,rfl⟩,Subtype.ext (ConjClasses.mk_eq_mk_iff_isConj.mpr ha)⟩
+
+private theorem prime_to_part (T:Type) [Group T] [Finite T] {p t m:ℕ} [hp:Fact p.Prime]
+    (co:p.Coprime m) (size:Nat.card T=p*t) (dt:t∣m) :
+    {x:T|x^m=1}.ncard+(FrobeniusExact.classes T p).ncard*t=Nat.card T := by
+  have cot := co.coprime_dvd_right dt
+  let S:Sylow p T := default
+  have card : Nat.card S=p := by
+    simpa using FrobeniusAbelianFour.card_sylow (t:=1) cot (by simpa using size) S
+  letI : IsCyclic S := isCyclic_of_prime_card card
+  have same : {x:T | x^m=1}={x:T | x^t=1} := by
+    ext x
+    change x^m=1 ↔ x^t=1
+    rw [←orderOf_dvd_iff_pow_eq_one,←orderOf_dvd_iff_pow_eq_one]
+    exact ⟨fun dm=>(co.symm.coprime_dvd_left dm).dvd_of_dvd_mul_left (size ▸ orderOf_dvd_natCard x),
+      fun h=>h.trans dt⟩
+  rw [same]
+  exact (FrobeniusExact.prime_index_count S size).1 inferInstance
+
+/-- At p-adic valuation one, the proportion of p-regular elements in
+any overgroup of a Sylow normalizer equals the proportion in the group. -/
+theorem density_one {p t m : ℕ} [hp:Fact p.Prime] (co:p.Coprime m) (size:Nat.card G=p*t)
+    (dt:t∣m) (P:Sylow p G) (L:Subgroup G) (hOver:normalizer (P:Set G)≤L) :
+    {x:G | x^m=1}.ncard*Nat.card L={y:L | y^m=1}.ncard*Nat.card G := by
+  have pc : Nat.card P=p := by
+    simpa using FrobeniusAbelianFour.card_sylow (t:=1)
+      (co.coprime_dvd_right dt) (by simpa using size) P
+  letI : IsCyclic P := isCyclic_of_prime_card pc
+  have pl := (P:Subgroup G).le_normalizer.trans hOver
+  obtain ⟨s,sl⟩ := pc ▸ Subgroup.card_dvd_of_le pl
+  have ds : s∣t := (Nat.mul_dvd_mul_iff_left hp.out.pos).mp (sl ▸ size ▸ L.card_subgroup_dvd_card)
+  have classes : (FrobeniusExact.classes L p).ncard=(FrobeniusExact.classes G p).ncard := by
+    simpa only [pow_one,Nat.card_coe_set_eq] using Nat.card_congr (Equiv.ofBijective _ (normalizer_classes (j:=1) P L hOver))
+  have glob := prime_to_part G co size dt
+  have sub := prime_to_part L co sl (ds.trans dt)
+  rw [classes,sl] at sub
+  rw [size] at glob
+  rw [sl,size]
+  nlinarith only [congrArg (fun z:ℕ=>z*(p*s)) glob,congrArg (fun z:ℕ=>z*(p*t)) sub]
+
+/-- The roots in a normal abelian subgroup give a lower bound in the
+whole group after multiplying the exponent by the subgroup index. -/
+theorem normal_abelian_bound (A:Subgroup G) [A.Normal] [IsMulCommutative A] (s:ℕ) :
+    {x:A | x^s=1}.ncard*A.index≤{x:G | x^(s*A.index)=1}.ncard := by
+  letI : CommGroup A := { (inferInstance : Group A) with mul_comm := mul_comm' }
+  let T := (powMonoidHom (α:=A) s).ker
+  let K := T.map A.subtype
+  have memK (x:G) : x∈K ↔ x∈A ∧ x^s=1 := by
+    constructor
+    · rintro ⟨a,ha,rfl⟩
+      exact ⟨a.2,congrArg Subtype.val (show a^s=1 from ha)⟩
+    · rintro ⟨ha,hx⟩
+      exact ⟨⟨x,ha⟩,Subtype.ext hx,rfl⟩
+  letI : K.Normal := ⟨fun x hx g=>(memK _).mpr
+    ⟨Subgroup.Normal.conj_mem inferInstance x ((memK x).mp hx).1 g,
+     by rw [conj_pow,((memK x).mp hx).2];simp⟩⟩
+  have d : A.index∣Nat.card (G ⧸ K) := Subgroup.index_dvd_of_le (fun x hx=>(memK x).mp hx |>.1)
+  have bound := FrobeniusHall.all_lifts K (s:=s)
+    (fun x=>Subtype.ext ((memK x).mp x.2).2) A.index
+  have ck : Nat.card K={x:A | x^s=1}.ncard := by
+    rw [show Nat.card K=Nat.card T from Subgroup.card_map_of_injective A.subtype_injective]
+    exact Nat.card_coe_set_eq _
+  calc
+    _ = Nat.card K*A.index := by rw [ck]
+    _ ≤ Nat.card K*{x:G ⧸ K | x^A.index=1}.ncard :=
+      Nat.mul_le_mul_left _ (FrobeniusCount.lower_bound _ _ d)
+    _ ≤ _ := by simpa only [mul_comm A.index s] using bound
+
+private theorem central_image_count (K D:Subgroup G) [K.Normal] (sub:K≤D) (cen:K≤center G)
+    {m:ℕ} (co:(Nat.card K).Coprime m) :
+    {x:D | x^m=1}.ncard={z:D.map (QuotientGroup.mk' K) | z^m=1}.ncard := by
+  let q := QuotientGroup.mk' K
+  let f : D →* D.map q := (q.comp D.subtype).codRestrict _ (fun x=>⟨x.val,x.2,rfl⟩)
+  have onto : Function.Surjective f := by
+    rintro ⟨_,x,hx,rfl⟩
+    exact ⟨⟨x,hx⟩,rfl⟩
+  have ker : f.ker=K.subgroupOf D := by
+    ext x
+    change f x=1 ↔ x.val∈K
+    rw [←QuotientGroup.eq_one_iff x.val]
+    exact ⟨fun h=>congrArg Subtype.val h,fun h=>Subtype.ext h⟩
+  have central : f.ker≤center D := by
+    rw [ker]
+    intro a ha
+    exact mem_center_iff.mpr (fun b=>Subtype.ext (mem_center_iff.mp (cen ha) b.val))
+  have kc : Nat.card f.ker=Nat.card K := ker ▸ Nat.card_congr (subgroupOfEquivOfLe sub).toEquiv
+  exact (FrobeniusSquare.central_quotient _ central (kc ▸ co)).trans
+    (FrobeniusCount.count_iso (QuotientGroup.quotientKerEquivOfSurjective f onto) _)
+
+/-- Quotienting by a central p-subgroup leaves the p-regular root counts
+unchanged. If the quotient has a Sylow subgroup of order p, its
+normalizer already determines the proportion of those roots. -/
+theorem central_density (K:Subgroup G) [K.Normal] (cen:K≤center G) {p t m:ℕ} [hp:Fact p.Prime]
+    (co:p.Coprime m) (cop:(Nat.card K).Coprime m) (size:Nat.card (G ⧸ K)=p*t)
+    (dt:t∣m) (S:Sylow p G) (inside:K≤(S:Subgroup G))
+    (D:Subgroup G) (hOver:normalizer (S:Set G)≤D) :
+    {x:G | x^m=1}.ncard={x:D | x^m=1}.ncard*D.index := by
+  let q := QuotientGroup.mk' K
+  let T := S.mapSurjective (QuotientGroup.mk'_surjective K)
+  have ks : q.ker≤(S:Subgroup G) := by rwa [QuotientGroup.ker_mk']
+  have sd := (S:Subgroup G).le_normalizer.trans hOver
+  have kd := inside.trans sd
+  have ov : normalizer (T:Set (G ⧸ K))≤D.map q := by
+    have pre : (T:Subgroup (G ⧸ K)).comap q=S := Subgroup.comap_map_eq_self ks
+    have eq := Subgroup.comap_normalizer_eq_of_surjective (T:Subgroup (G ⧸ K)) (QuotientGroup.mk'_surjective K)
+    rw [pre] at eq
+    intro w hw
+    obtain ⟨g,rfl⟩ := QuotientGroup.mk'_surjective K w
+    exact ⟨g,hOver (eq ▸ (show g∈(normalizer (T:Set (G ⧸ K))).comap q from hw)),rfl⟩
+  have h := density_one co size dt T (D.map q) ov
+  have eq : {x:G ⧸ K | x^m=1}.ncard={x:D.map q | x^m=1}.ncard*(D.map q).index := by
+    apply Nat.eq_of_mul_eq_mul_right (Nat.card_pos (α:=D.map q))
+    rw [mul_assoc,Subgroup.index_mul_card,h]
+  rw [FrobeniusSquare.central_quotient K cen cop,central_image_count K D kd cen cop,eq,
+    Subgroup.index_map_eq _ (QuotientGroup.mk'_surjective K) (ks.trans sd)]
+
+open FrobeniusSquare
+
+private theorem local_mass {m p k:ℕ} [hp:Fact p.Prime] (co:p.Coprime m)
+    (size:Nat.card G=p^(k+2)*m) (P:Sylow p G) [IsMulCommutative P]
+    (L:Subgroup G) (hOver:normalizer (P:Set G)≤L)
+    (z:L) (hz:(z:G)∈P) (ord:orderOf (z:G)=p^(k+1)) :
+    {a:C (z:G) | a^m=1}.ncard*(C (z:G)).index=
+    {a:C z | a^m=1}.ncard*(C z).index*L.index := by
+  let x:G := z
+  let D := L.subgroupOf (C x)
+  have pc : (P:Subgroup G)≤C x := fun g hg=>mem_centralizer_singleton_iff.mpr
+    (congrArg Subtype.val (mul_comm' (⟨g,hg⟩:P) ⟨x,hz⟩))
+  let S := P.subtype pc
+  have ki : K x≤(S:Subgroup (C x)) := zpowers_le_of_mem hz
+  have kc : Nat.card (K x)=p^(k+1) := by rw [Nat.card_zpowers,←Subgroup.orderOf_coe];exact ord
+  have sc := FrobeniusAbelianFour.card_sylow co size P
+  obtain ⟨t,ct⟩ := sc ▸ Subgroup.card_dvd_of_le pc
+  have dt : t∣m := (Nat.mul_dvd_mul_iff_left (Nat.pow_pos hp.out.pos : 0<p^(k+2))).mp
+    (ct ▸ size ▸ (C x).card_subgroup_dvd_card)
+  have qc : Nat.card (Q x)=p*t := by
+    apply Nat.eq_of_mul_eq_mul_right (Nat.pow_pos hp.out.pos : 0<p^(k+1))
+    rw [←kc,←Subgroup.card_eq_card_quotient_mul_card_subgroup,ct,kc,pow_succ p (k+1)];ring
+  have ov : normalizer (S:Set (C x))≤D := by
+    change normalizer (P.subgroupOf (C x):Set (C x))≤D
+    rw [←Subgroup.subgroupOf_normalizer_eq pc]
+    exact fun a ha=>hOver ha
+  have mass := central_density (K x) (central_gen x) co (kc ▸ co.pow_left _) qc dt S ki D ov
+  let e : C z ≃* D := {
+    toFun := fun a=>⟨⟨a.val.val,mem_centralizer_singleton_iff.mpr
+      (congrArg Subtype.val (mem_centralizer_singleton_iff.mp a.2))⟩,a.val.2⟩
+    invFun := fun a=>⟨⟨a.val.val,a.2⟩,mem_centralizer_singleton_iff.mpr
+      (Subtype.ext (mem_centralizer_singleton_iff.mp a.val.2))⟩
+    left_inv := fun _=>rfl
+    right_inv := fun _=>rfl
+    map_mul' := fun _ _=>rfl }
+  have images : D.map (C x).subtype=(C z).map L.subtype := by
+    ext a
+    constructor
+    · rintro ⟨u,hu,rfl⟩
+      exact ⟨(e.symm ⟨u,hu⟩).val,(e.symm ⟨u,hu⟩).2,rfl⟩
+    · rintro ⟨u,hu,rfl⟩
+      exact ⟨(e ⟨u,hu⟩).val,(e ⟨u,hu⟩).2,rfl⟩
+  have idx := congrArg Subgroup.index images
+  rw [Subgroup.index_map_subtype,Subgroup.index_map_subtype] at idx
+  change {a:C x | a^m=1}.ncard*(C x).index=_
+  rw [mass,←show {a:C z | a^m=1}.ncard={a:D | a^m=1}.ncard from FrobeniusCount.count_iso e m,
+    mul_assoc,idx,mul_assoc]
+
+private noncomputable def classMass {d:ℕ} (m:ℕ) (c:FrobeniusExact.classes G d) : ℕ :=
+  let a := c.2.choose
+  {g:C a | g^m=1}.ncard*(C a).index
+
+private theorem classMass_eq {d:ℕ} (m:ℕ) (c:FrobeniusExact.classes G d) (a:G)
+    (eq:ConjClasses.mk a=c.val) : classMass m c={g:C a | g^m=1}.ncard*(C a).index := by
+  let b := c.2.choose
+  have bb : ConjClasses.mk b=c.val := c.2.choose_spec.2
+  have conj := ConjClasses.mk_eq_mk_iff_isConj.mp (bb.trans eq.symm)
+  have ix : (C b).index=(C a).index := by rw [←FrobeniusCount.class_index,←FrobeniusCount.class_index,bb,eq]
+  change {g:C b | g^m=1}.ncard*_=_
+  rw [ix,show {g:C b | g^m=1}.ncard={g:C a | g^m=1}.ncard from
+    (FrobeniusCount.conjugate_properties conj 1 m).2.2]
+
+private theorem mass_sum [Fintype G] (m d:ℕ) :
+    (∑ x:G, if orderOf x=d then {a:C x | a^m=1}.ncard else 0)=
+    ∑ᶠ c:FrobeniusExact.classes G d,classMass m c := by
+  classical
+  let T := {x:G // orderOf x=d}
+  let B := FrobeniusExact.classes G d
+  letI := Fintype.ofFinite T
+  letI := Fintype.ofFinite B
+  let h (x:T) : B := ⟨ConjClasses.mk x.val,x.val,x.2,rfl⟩
+  let f (x:G) := {a:C x | a^m=1}.ncard
+  let S := Finset.univ.filter (fun x:G=>orderOf x=d)
+  rw [←Finset.sum_filter]
+  change ∑ x∈S,f x=∑ᶠ c:B,classMass m c
+  rw [Finset.sum_subtype S (show ∀ x:G,x∈S ↔ orderOf x=d by simp [S]) f,finsum_eq_sum_of_fintype]
+  rw [←Finset.sum_fiberwise_of_maps_to (s:=Finset.univ) (t:=Finset.univ)
+    (g:=h) (by simp) (fun x:T=>f x.val)]
+  apply Finset.sum_congr rfl
+  intro c _
+  obtain ⟨a,oa,ha⟩ := c.2
+  rw [classMass_eq m c a ha]
+  let V := Finset.univ.filter (fun x:T=>h x=c)
+  let e : {z:T // h z=c} ≃ (ConjClasses.mk a).carrier := {
+    toFun := fun z=>⟨z.val.val,ConjClasses.mem_carrier_iff_mk_eq.mpr
+      ((congrArg Subtype.val z.2).trans ha.symm)⟩
+    invFun := fun z=>⟨⟨z.val,(FrobeniusExact.order_conj (ConjClasses.mk_eq_mk_iff_isConj.mp
+      (ConjClasses.mem_carrier_iff_mk_eq.mp z.2))).trans oa⟩,
+      Subtype.ext ((ConjClasses.mem_carrier_iff_mk_eq.mp z.2).trans ha)⟩
+    left_inv := fun _=>rfl
+    right_inv := fun _=>rfl }
+  have sc : V.card=(C a).index := by
+    rw [←FrobeniusCount.class_index a,←Nat.card_coe_set_eq]
+    calc
+      _ = Nat.card {z:T // h z=c} := by rw [Nat.card_eq_fintype_card,Fintype.card_subtype]
+      _ = _ := Nat.card_congr e
+  calc
+    _ = ∑ _z ∈ V,f a := by
+      apply Finset.sum_congr rfl
+      intro z hz
+      have eq := congrArg Subtype.val ((Finset.mem_filter.mp hz).2 : h z=c)
+      exact (FrobeniusCount.conjugate_properties (ConjClasses.mk_eq_mk_iff_isConj.mp (eq.trans ha.symm)) 1 m).2.2
+    _ = _ := by rw [Finset.sum_const,nsmul_eq_mul,Nat.cast_id,sc,mul_comm]
+
+private theorem class_balance [Fintype G] {m t p k:ℕ} [hp:Fact p.Prime]
+    (co:p.Coprime m) (dt:t∣m) (size:Nat.card G=p^(k+2)*t) (P:Sylow p G) (nc:¬IsCyclic P) :
+    {g:G | g^(p^k*m)=1}.ncard + (∑ᶠ c:FrobeniusExact.classes G (p^(k+1)),classMass m c)=Nat.card G := by
+  classical
+  have hi := (FrobeniusExact.prime_index_count (n:=p^(k+1)*t) P (by rw [size,pow_succ p (k+1)];ring)).2 nc
+  have full : {x:G | x^(p^(k+1)*m)=1}=Set.univ := Set.eq_univ_of_forall (fun x=>
+    FrobeniusCount.kills (show x^(p^(k+1)*t)=1 from Set.eq_univ_iff_forall.mp hi x)
+      (Nat.mul_dvd_mul_left _ dt))
+  have lay := FrobeniusSquare.layer (G:=G) (k:=k) co
+  rw [full,Set.ncard_univ] at lay
+  rw [lay,←mass_sum]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro x _
+  split_ifs with ox
+  · have card : Nat.card (K x)=p^(k+1) := by rw [Nat.card_zpowers,←Subgroup.orderOf_coe];exact ox
+    exact FrobeniusSquare.central_quotient (K x) (central_gen x) (card ▸ co.pow_left _)
+  · rfl
+
+/-- For prime-square index with abelian noncyclic Sylow subgroup, every
+overgroup of the Sylow normalizer has the same proportion of roots. -/
+theorem square_density {m p k:ℕ} [hp:Fact p.Prime] (co:p.Coprime m)
+    (size:Nat.card G=p^(k+2)*m) (P:Sylow p G) [IsMulCommutative P] (nc:¬IsCyclic P)
+    (L:Subgroup G) (hOver:normalizer (P:Set G)≤L) :
+    {x:G | x^(p^k*m)=1}.ncard={z:L | z^(p^k*m)=1}.ncard*L.index := by
+  classical
+  letI := Fintype.ofFinite G
+  letI := Fintype.ofFinite L
+  let d := p^(k+1)
+  have pl := (P:Subgroup G).le_normalizer.trans hOver
+  let S := P.subtype pl
+  have ns : ¬IsCyclic S := by
+    intro cy
+    letI : IsCyclic ((P:Subgroup G).subgroupOf L) := cy
+    let e := Subgroup.subgroupOfEquivOfLe pl
+    exact nc (isCyclic_of_surjective e.toMonoidHom e.surjective)
+  have sc := FrobeniusAbelianFour.card_sylow co size P
+  obtain ⟨t,sz⟩ := sc ▸ Subgroup.card_dvd_of_le pl
+  have dt : t∣m := (Nat.mul_dvd_mul_iff_left (Nat.pow_pos hp.out.pos : 0<p^(k+2))).mp
+    (sz ▸ size ▸ L.card_subgroup_dvd_card)
+  let e := Equiv.ofBijective _ (normalizer_classes (j:=k+1) P L hOver)
+  have terms (c:FrobeniusExact.classes L d) : classMass m (e c)=classMass m c*L.index := by
+    obtain ⟨a,oa,ha⟩ := c.2
+    obtain ⟨b,hb⟩ := representative S a oa
+    let z:L := b.val
+    have eq : ConjClasses.mk z=c.val := (ConjClasses.mk_eq_mk_iff_isConj.mpr hb).trans ha
+    have eqg : ConjClasses.mk (z:G)=(e c).val := congrArg (ConjClasses.map L.subtype) eq
+    rw [classMass_eq m _ (z:G) eqg,classMass_eq m _ z eq]
+    exact local_mass co size P L hOver z b.2
+      ((Subgroup.orderOf_coe z).trans ((FrobeniusExact.order_conj hb).trans oa))
+  have sums : (∑ᶠ c:FrobeniusExact.classes G d,classMass m c)=
+      (∑ᶠ c:FrobeniusExact.classes L d,classMass m c)*L.index := by
+    letI := Fintype.ofFinite (FrobeniusExact.classes G d)
+    letI := Fintype.ofFinite (FrobeniusExact.classes L d)
+    rw [finsum_eq_sum_of_fintype,finsum_eq_sum_of_fintype,←Equiv.sum_comp e,Finset.sum_mul]
+    exact Finset.sum_congr rfl fun c _=>terms c
+  have glob := class_balance co (dvd_refl m) size P nc
+  have sub := class_balance co dt sz S ns
+  change _+(∑ᶠ c:FrobeniusExact.classes G d,classMass m c)=_ at glob
+  rw [sums,←L.card_mul_index] at glob
+  exact Nat.add_right_cancel (glob.trans (by rw [←sub,Nat.add_mul]))
+
+private theorem subgroup_eq_roots (D:Subgroup G) {m:ℕ} (size:Nat.card D=m)
+    (count:{x:G | x^m=1}.ncard=m) : (D:Set G)={x:G | x^m=1} := by
+  have sub : (D:Set G)⊆{x:G | x^m=1} := fun x hx=>orderOf_dvd_iff_pow_eq_one.mp
+    (size ▸ D.orderOf_dvd_natCard hx)
+  exact Set.eq_of_subset_of_ncard_le sub (by rw [count,←Nat.card_coe_set_eq];exact size.symm.le)
+
+private theorem hall_centralizer (A:Subgroup G) [A.Normal] [IsMulCommutative A]
+    (co:(Nat.card A).Coprime A.index) (count:{x:G | x^A.index=1}.ncard=A.index) :
+    centralizer (A:Set G)=⊤ := by
+  obtain ⟨D,comp⟩ := Subgroup.exists_right_complement'_of_coprime (N:=A) co
+  have eq := subgroup_eq_roots D comp.symm.index_eq_card.symm count
+  letI : D.Normal := ⟨fun x hx g=>by
+    change g*x*g⁻¹∈(D:Set G)
+    rw [eq]
+    have h : x^A.index=1 := (Set.ext_iff.mp eq x).mp hx
+    change (g*x*g⁻¹)^A.index=1
+    simp [conj_pow,h]⟩
+  have dcent : D≤centralizer (A:Set G) :=
+    commutator_eq_bot_iff_le_centralizer.mp (le_antisymm ((commutator_le_inf D A).trans comp.symm.disjoint.eq_bot.le) bot_le)
+  apply top_unique
+  rw [←comp.sup_eq_top]
+  exact sup_le (le_centralizer_iff_isMulCommutative.mpr inferInstance) dcent
+
+private theorem torsion_lower {p k:ℕ} [hp:Fact p.Prime] (pos:0<k)
+    (P:Sylow p G) [IsMulCommutative P] (nc:¬IsCyclic P) (sc:Nat.card P=p^(k+2)) :
+    p^(k+1)≤{a:P | a^(p^k)=1}.ncard := by
+  letI : CommGroup P := { (inferInstance : Group P) with mul_comm := mul_comm' }
+  by_cases ex : ∃ x:P,orderOf x=p^(k+1)
+  · obtain ⟨x,ox⟩ := ex
+    have h := FrobeniusAbelianFour.kernel_lower P.2 nc pos ox
+    exact h.trans_eq (Nat.card_coe_set_eq {a:P | a^(p^k)=1})
+  · have full : {a:P | a^(p^k)=1}=Set.univ := Set.eq_univ_of_forall (by
+      intro a
+      obtain ⟨j,_,oj⟩ := (Nat.dvd_prime_pow hp.out).mp (sc ▸ orderOf_dvd_natCard a)
+      by_cases small : j≤k
+      · exact orderOf_dvd_iff_pow_eq_one.mp (oj ▸ pow_dvd_pow p small)
+      have d : p^(k+1)∣orderOf a := oj ▸ pow_dvd_pow p (by omega)
+      exact (ex ⟨_,orderOf_pow_orderOf_div (orderOf_pos a).ne' d⟩).elim)
+    rw [full,Set.ncard_univ]
+    exact (Nat.pow_le_pow_right hp.out.pos (show k+1≤k+2 by omega)).trans_eq sc.symm
+
+private theorem sylow_index {m p j:ℕ} [hp:Fact p.Prime] (co:p.Coprime m)
+    (size:Nat.card G=p^j*m) (P:Sylow p G) : (P:Subgroup G).index=m := by
+  have sc := FrobeniusAbelianFour.card_sylow co size P
+  apply Nat.eq_of_mul_eq_mul_left (Nat.pow_pos hp.out.pos : 0<p^j)
+  rw [←sc,Subgroup.card_mul_index,size,sc]
+
+/-- With abelian noncyclic Sylow subgroup and positive p-adic valuation
+of the exponent, the root count at square index is at least p times
+the exponent. -/
+theorem square_lower {m p k:ℕ} [hp:Fact p.Prime] (pos:0<k) (co:p.Coprime m)
+    (size:Nat.card G=p^(k+2)*m) (P:Sylow p G) [IsMulCommutative P] (nc:¬IsCyclic P) :
+    p^(k+1)*m≤{g:G | g^(p^k*m)=1}.ncard := by
+  let N := normalizer (P:Set G)
+  let A := (P:Subgroup G).subgroupOf N
+  let e : A ≃* P := Subgroup.subgroupOfEquivOfLe (P:Subgroup G).le_normalizer
+  letI : IsMulCommutative A := ⟨⟨fun a b=>e.injective (by simp only [map_mul,mul_comm' (e a) (e b)])⟩⟩
+  letI : A.Normal := Subgroup.normal_in_normalizer
+  have mi : A.index*N.index=m :=
+    (Subgroup.relIndex_mul_index (P:Subgroup G).le_normalizer).trans (sylow_index co size P)
+  have div : A.index∣m := ⟨N.index,mi.symm⟩
+  have inc : {g:N | g^(p^k*A.index)=1}⊆{g:N | g^(p^k*m)=1} :=
+    fun _ h=>FrobeniusCount.kills h (Nat.mul_dvd_mul_left _ div)
+  have low := torsion_lower pos P nc (FrobeniusAbelianFour.card_sylow co size P)
+  have localCount : {a:A | a^(p^k)=1}.ncard={a:P | a^(p^k)=1}.ncard := FrobeniusCount.count_iso e _
+  rw [square_density co size P nc N le_rfl]
+  calc
+    _ = (p^(k+1)*A.index)*N.index := by rw [mul_assoc,mi]
+    _ ≤ _ := Nat.mul_le_mul_right _ ?_
+  exact ((Nat.mul_le_mul_right A.index (low.trans_eq localCount.symm)).trans
+    (normal_abelian_bound A _)).trans (Set.ncard_le_ncard inc)
+
+private theorem coprime_square {m p:ℕ} [hp:Fact p.Prime] (co:p.Coprime m)
+    (size:Nat.card G=p^2*m) (P:Sylow p G) [IsMulCommutative P] (nc:¬IsCyclic P)
+    (count:{g:G | g^m=1}.ncard=m) : ∃ H:Subgroup G,H.Normal ∧ ∀ g:G,g∈H ↔ g^m=1 := by
+  let N := normalizer (P:Set G)
+  let A := (P:Subgroup G).subgroupOf N
+  let e : A ≃* P := Subgroup.subgroupOfEquivOfLe (P:Subgroup G).le_normalizer
+  letI : IsMulCommutative A := ⟨⟨fun a b=>e.injective (by simp only [map_mul,mul_comm' (e a) (e b)])⟩⟩
+  letI : A.Normal := Subgroup.normal_in_normalizer
+  have pi := sylow_index co size P
+  have mi : A.index*N.index=m := (Subgroup.relIndex_mul_index (P:Subgroup G).le_normalizer).trans pi
+  have div : A.index∣m := ⟨N.index,mi.symm⟩
+  have den := square_density (k:=0) co (by simpa using size) P nc N le_rfl
+  simp only [pow_zero,one_mul,count] at den
+  have roots : {g:N | g^m=1}.ncard=A.index := Nat.eq_of_mul_eq_mul_right
+    (Nat.pos_of_ne_zero (Subgroup.index_ne_zero_of_finite (H:=N))) (den.symm.trans mi.symm)
+  have ct : {g:N | g^A.index=1}.ncard=A.index := le_antisymm
+    ((Set.ncard_le_ncard (show {g:N | g^A.index=1}⊆{g:N | g^m=1} from fun _ h=>FrobeniusCount.kills h div)).trans_eq roots)
+    (FrobeniusCount.lower_bound N A.index A.index_dvd_card)
+  have ca : Nat.card A=p^2 := (Nat.card_congr e.toEquiv).trans (FrobeniusAbelianFour.card_sylow co size P)
+  have central := hall_centralizer A (ca ▸ (co.coprime_dvd_right div).pow_left 2) ct
+  have norm : N≤centralizer (P:Set G) := by
+    intro g hg y hy
+    let n:N := ⟨g,hg⟩
+    have hn : n∈centralizer (A:Set N) := central ▸ Subgroup.mem_top n
+    exact congrArg Subtype.val (hn (e.symm ⟨y,hy⟩).val (e.symm ⟨y,hy⟩).2)
+  let H := (MonoidHom.transferSylow P norm).ker
+  have hc : Nat.card H=m := (MonoidHom.ker_transferSylow_isComplement' P norm).index_eq_card.symm.trans pi
+  exact ⟨H,inferInstance,Set.ext_iff.mp (subgroup_eq_roots H hc count)⟩
+
+/-- The extremal Frobenius theorem at every prime-square index:
+if exactly n elements solve x^n=1 in a group of order p²n, those
+elements constitute a normal subgroup. -/
+theorem prime_square_index {p n:ℕ} [hp:Fact p.Prime] (size:Nat.card G=p^2*n)
+    (count:{x:G | x^n=1}.ncard=n) : ∃ H:Subgroup G,H.Normal ∧ ∀ x:G,x∈H ↔ x^n=1 := by
+  classical
+  letI := Fintype.ofFinite G
+  let P:Sylow p G := default
+  by_cases cy : IsCyclic P
+  · letI := cy
+    exact FrobeniusFusion.prime_power_index size count P
+  have pos : 0<n := Nat.pos_of_dvd_of_pos (size ▸ dvd_mul_left n (p^2)) (Nat.card_pos (α:=G))
+  let k := n.factorization p
+  let m := ordCompl[p] n
+  have eq : p^k*m=n := Nat.ordProj_mul_ordCompl_eq_self n p
+  have sz : Nat.card G=p^(k+2)*m := by rw [size,←eq,pow_add];ring
+  have co : p.Coprime m := Nat.coprime_ordCompl hp.out pos.ne'
+  by_cases comm : IsMulCommutative P
+  · letI := comm
+    rcases Nat.eq_zero_or_pos k with zero|kp
+    · have mn : m=n := by simpa [zero] using eq
+      exact mn ▸ coprime_square co (mn.symm ▸ size) P cy (mn.symm ▸ count)
+    · have low := square_lower kp co sz P cy
+      rw [eq,count,←eq] at low
+      have mp : 0 < m := Nat.pos_of_dvd_of_pos (eq ▸ dvd_mul_left m (p^k)) pos
+      exact ((Nat.mul_le_mul_right_iff mp).mp low).not_gt
+        (pow_lt_pow_right₀ hp.out.one_lt (Nat.lt_succ_self k)) |>.elim
+  · exact eq ▸ FrobeniusNonabelianSquare.subgroup co sz P comm (eq.symm ▸ count)
+end FrobeniusLocalFusion
+
 namespace OMA.R_opg_subgroup_formed_by_elements_of_order_dividing_n_R1_H2_R3
 
 /-- A squarefree exponent with at least three prime factors. Each cyclic subgroup
@@ -3161,11 +3619,8 @@ def H1 : Prop :=
   ∀ (G : Type) [Group G] [Fintype G] (n : ℕ), Squarefree n →
     3 ≤ n.primeFactors.card → n ∣ Nat.card G →
     ¬(Nat.card G/n).Prime →
-    Nat.card G≠4*n →
-    (∀ p : ℕ, p.Prime → Nat.card G=p^2*n → ∀ P : Sylow p G, IsMulCommutative P) →
+    (∀ p : ℕ, p.Prime → Nat.card G≠p^2*n) →
     (∀ (p k : ℕ), p.Prime → Nat.card G=p^k*n → ∀ P : Sylow p G, ¬IsCyclic P) →
-    (∀ (p k m : ℕ), p.Prime → p.Coprime m → n=p^k*m → Nat.card G=p^(k+2)*m →
-      p^k*(p^2-1)≤{q:ConjClasses G | ∃ x:G,orderOf x=p^(k+1) ∧ ConjClasses.mk x=q}.ncard*p) →
     (∀ (p k : ℕ), p.Prime → 0<k → Nat.card G=p^k*n →
       (∀ x y : G,orderOf x=p → orderOf y=p → ∃ u : G,u*x*u⁻¹∈Subgroup.zpowers y) →
       (∀ P : Sylow p G, ¬IsMulCommutative P) ∧
@@ -3187,11 +3642,8 @@ def H2 : Prop :=
   ∀ (G : Type) [Group G] [Fintype G] (n : ℕ), 1 < n → ¬ Squarefree n →
     ¬ IsPrimePow n → n ∣ Nat.card G →
     ¬(Nat.card G/n).Prime →
-    Nat.card G≠4*n →
-    (∀ p : ℕ, p.Prime → Nat.card G=p^2*n → ∀ P : Sylow p G, IsMulCommutative P) →
+    (∀ p : ℕ, p.Prime → Nat.card G≠p^2*n) →
     (∀ (p k : ℕ), p.Prime → Nat.card G=p^k*n → ∀ P : Sylow p G, ¬IsCyclic P) →
-    (∀ (p k m : ℕ), p.Prime → p.Coprime m → n=p^k*m → Nat.card G=p^(k+2)*m →
-      p^k*(p^2-1)≤{q:ConjClasses G | ∃ x:G,orderOf x=p^(k+1) ∧ ConjClasses.mk x=q}.ncard*p) →
     (∀ (p k : ℕ), p.Prime → 0<k → Nat.card G=p^k*n →
       (∀ x y : G,orderOf x=p → orderOf y=p → ∃ u : G,u*x*u⁻¹∈Subgroup.zpowers y) →
       (∀ P : Sylow p G, ¬IsMulCommutative P) ∧
@@ -3258,13 +3710,6 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
     letI := cy
     obtain ⟨H,_,mem⟩ := FrobeniusFusion.prime_power_index size count P
     exact existsH ⟨H,FrobeniusRadical.card_of_roots count mem⟩
-  have squareIndex (p k m : ℕ) (prime : p.Prime) (cop : p.Coprime m)
-      (factor : n=p^k*m) (size : Nat.card G=p^(k+2)*m) :
-      p^k*(p^2-1)≤(FrobeniusExact.classes G (p^(k+1))).ncard*p := by
-    letI : Fact p.Prime := ⟨prime⟩
-    let P : Sylow p G := default
-    have nc := powers p 2 prime (by rw [size,factor,pow_add];ring) P
-    exact FrobeniusSquare.extremal_classes size cop P nc (factor ▸ count)
   have lines (p k : ℕ) (prime : p.Prime) (pos : 0<k) (size : Nat.card G=p^k*n) (cl : FrobeniusLines.oneClass G p) :
       (∀ P : Sylow p G, ¬IsMulCommutative P) ∧
       ∀ y : G,orderOf y=p → Subgroup.normalizer (Subgroup.zpowers y:Set G)≤Subgroup.centralizer (Subgroup.zpowers y:Set G) := by
@@ -3273,19 +3718,10 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
     intro P comm
     letI := comm
     exact powers p k prime size P (FrobeniusLines.abelian_rigidity pos size count cl P)
-  have fourIndex (size : Nat.card G=4*n) : False := by
-    obtain ⟨H,_,mem⟩ := FrobeniusNonabelianSquare.index_four size count
-    exact existsH ⟨H,FrobeniusRadical.card_of_roots count mem⟩
-  have squareSylow (p : ℕ) (prime : p.Prime) (size : Nat.card G=p^2*n) (P : Sylow p G) :
-      IsMulCommutative P := by
-    by_contra non
+  have squareIndex (p : ℕ) (prime : p.Prime) (size : Nat.card G=p^2*n) : False := by
     letI : Fact p.Prime := ⟨prime⟩
-    let k := n.factorization p
-    let m := ordCompl[p] n
-    have eq : p^k*m=n := Nat.ordProj_mul_ordCompl_eq_self n p
-    have sz : Nat.card G=p^(k+2)*m := by rw [size,←eq,pow_add];ring
-    obtain ⟨H,_,mem⟩ := FrobeniusNonabelianSquare.subgroup (Nat.coprime_ordCompl prime hn.ne') sz P non (eq.symm ▸ count)
-    exact existsH ⟨H,FrobeniusRadical.card_of_roots count (eq ▸ mem)⟩
+    obtain ⟨H,_,mem⟩ := FrobeniusLocalFusion.prime_square_index size count
+    exact existsH ⟨H,FrobeniusRadical.card_of_roots count mem⟩
   have cofactor : ¬(Nat.card G/n).Prime := by
     intro prime
     have size : Nat.card G=(Nat.card G/n)*n := (Nat.div_mul_cancel dv).symm
@@ -3314,10 +3750,10 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
       have pq : p*q = n := by simpa [hpq] using hnprod
       rw [← pq] at dv count ⊢
       exact SemiprimeRoots.frobenius_semiprime (G := G) hp hq hpq dv count
-    · have lt := squareCase G n square (by omega) dv cofactor fourIndex squareSylow powers squareIndex lines minimal residual radical actions existsH
+    · have lt := squareCase G n square (by omega) dv cofactor squareIndex powers lines minimal residual radical actions existsH
       rw [total] at lt
       exact (Nat.lt_irrefl _ lt).elim
-  · have lt := mixedCase G n two square pp dv cofactor fourIndex squareSylow powers squareIndex lines minimal residual radical actions existsH
+  · have lt := mixedCase G n two square pp dv cofactor squareIndex powers lines minimal residual radical actions existsH
     rw [total] at lt
     exact (Nat.lt_irrefl _ lt).elim
 
