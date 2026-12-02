@@ -25,7 +25,9 @@ of at least 1/(12288*c²), which strictly exceeds the possible tail loss.
 The initial depth has a separate proof using monotone Riemann sums for
 small arities and an integrated Bernoulli bound for all arities at least
 15. The same strict inequality therefore holds from depth zero, and each
-increment is positive and at most 1/(2(n+1)).
+increment is positive and at most 1/(2(n+1)). The integrals converge to
+the unique root r in [0,1] of r+r^c=1. The distribution functions converge
+to zero or one on opposite sides of 1-r, and equal 1-r there at every depth.
 
 Source https://mathoverflow.net/questions/89219
 Credit @Oceanswave
@@ -1970,6 +1972,133 @@ theorem OMA.minimax_increment_bounds (c n : ℕ) (hc : 2≤c) :
     0 < OMA.S_mo_89219.integralValue c (n+1)-OMA.S_mo_89219.integralValue c n ∧
     OMA.S_mo_89219.integralValue c (n+1)-OMA.S_mo_89219.integralValue c n ≤ 1/(2*((n:ℝ)+1)) :=
   MiniFirst.increments (fun i => OMA.minimax_all_depths c i hc) n
+
+namespace MiniLimit
+open MinimaxArity Set Real MeasureTheory Filter OMA.S_mo_89219
+open scoped Topology
+
+private theorem above {k : ℕ} (hk : 0<k) {x r : ℝ} (hr₀ : 0≤r) (hr : r^(k+1)=1-r)
+    (rx : r<x) (x1 : x<1) : x<U k x := by
+  by_contra! bad
+  have eq := le_antisymm bad (U_above k hr₀ hr rx.le x1.le)
+  have identity (z : ℝ) (hz : z∈Icc x 1) : U k z=z := by
+    have zbig := rx.trans_le hz.1
+    have h := (U_concave k hr₀ hr).antitoneOn_slope_gt
+      (show r∈Icc r 1 from ⟨le_rfl,(rx.trans x1).le⟩)
+      (show x∈{y∈Icc r 1 | r<y} from ⟨⟨rx.le,x1.le⟩,rx⟩)
+      (show z∈{y∈Icc r 1 | r<y} from ⟨⟨zbig.le,hz.2⟩,zbig⟩) hz.1
+    simp only [slope_def_field,U_r hr,eq,div_self (sub_ne_zero.mpr rx.ne')] at h
+    have le := (div_le_iff₀ (sub_pos.mpr zbig)).mp h
+    exact le_antisymm (by linarith) (U_above k hr₀ hr zbig.le hz.2)
+  have ud := uniqueDiffOn_Icc x1 1 (right_mem_Icc.mpr x1.le)
+  have slope := ((hasDerivWithinAt_id (1:ℝ) (Icc x 1)).congr identity (U_one k)).derivWithin ud
+  have actual := (U_deriv k 1).hasDerivWithinAt.derivWithin ud
+  rw [slope] at actual
+  simp [speed,show k≠0 by omega] at actual
+
+private theorem iterate_limit {k : ℕ} (hk : 0<k) {r z : ℝ} (r₀ : 0≤r)
+    (root : r^(k+1)=1-r) (rz : r<z) (z1 : z≤1) : Tendsto (fun n => B k n z) atTop (𝓝 1) := by
+  let b := fun n => B k n z
+  have mem (n : ℕ) : b n∈Icc r 1 := B_mem k n r₀ root ⟨rz.le,z1⟩
+  have inc : Monotone b := monotone_nat_of_le_succ (fun n => by
+    change B k n z≤B k (n+1) z
+    rw [U_step]
+    exact U_above k r₀ root (mem n).1 (mem n).2)
+  have bd : BddAbove (range b) := ⟨1,by rintro x ⟨n,rfl⟩;exact (mem n).2⟩
+  let t := ⨆ n,b n
+  have lim : Tendsto b atTop (𝓝 t) := tendsto_atTop_ciSup inc bd
+  have fixed : U k t=t := isFixedPt_of_tendsto_iterate (f:=U k) (x:=z) lim (U_cont k).continuousAt
+  have lo : r<t := rz.trans_le (le_ciSup bd 0 : b 0≤t)
+  have hi : t≤1 := ciSup_le (fun n => (mem n).2)
+  obtain eq|lt := eq_or_lt_of_le hi
+  · rwa [eq] at lim
+  · exact False.elim ((above hk r₀ root lo lt).ne fixed.symm)
+
+theorem limit_integral {k : ℕ} (hk : 0<k) {r : ℝ} (r₀ : 0≤r) (r1 : r<1)
+    (root : r^(k+1)=1-r) : Tendsto (integralValue (k+1)) atTop (𝓝 r) := by
+  let μ := volume.restrict (Ioc r 1)
+  have typ : ∀ᵐ x ∂μ, x∈Ioc r 1 := ae_restrict_mem measurableSet_Ioc
+  have major (n : ℕ) : ∀ᵐ x ∂μ, ‖density k n x‖≤(k+2:ℕ) := by
+    filter_upwards [typ] with x hx
+    have h := B_mem k n r₀ root ⟨hx.1.le,hx.2⟩
+    have bx := pow_le_one₀ (r₀.trans h.1) h.2 (n:=k+1)
+    have vx := pow_le_one₀ (r₀.trans hx.1.le) hx.2 (n:=k)
+    have nn := pow_nonneg (r₀.trans h.1) (k+1)
+    have nx := pow_nonneg (r₀.trans hx.1.le) k
+    have prod := mul_le_mul vx bx nn (by norm_num : (0:ℝ)≤1)
+    have low : 0≤v k x*(B k n x)^(k+1) := by dsimp [v];positivity
+    have vhi := mul_le_mul_of_nonneg_left prod (by positivity : (0:ℝ)≤(k+1:ℕ))
+    rw [Real.norm_eq_abs,abs_of_nonneg (show 0≤density k n x by dsimp [density];linarith [h.2])]
+    dsimp [density,v] at *
+    push_cast at *
+    nlinarith only [vhi,h.1,r₀]
+  have point : ∀ᵐ x ∂μ, Tendsto (fun n => density k n x) atTop (𝓝 (v k x)) := by
+    filter_upwards [typ] with x hx
+    have converge := iterate_limit hk r₀ root hx.1 hx.2
+    simpa only [density,one_pow,mul_one,add_sub_cancel_right] using
+      (((tendsto_const_nhds (x:=v k x)).mul (converge.pow (k+1))).add (tendsto_const_nhds (x:=(1:ℝ)))).sub converge
+  have limit := tendsto_integral_of_dominated_convergence (μ:=μ) (fun _ => ((k+2:ℕ):ℝ))
+    (fun n => (density_cont k n).aestronglyMeasurable) (integrableOn_const (s:=Ioc r 1) (by rw [Real.volume_Ioc];exact ENNReal.ofReal_ne_top)) major point
+  have value : (∫ x in r..1, v k x)=r := by
+    unfold v
+    rw [intervalIntegral.integral_const_mul,integral_pow,one_pow,root]
+    push_cast
+    field_simp
+    ring
+  dsimp only [μ] at limit
+  simp_rw [←intervalIntegral.integral_of_le r1.le] at limit
+  rw [value] at limit
+  have e : integralValue (k+1) = (fun n => ∫ x in r..1,density k n x) := funext (fun n => folded k n root)
+  rwa [e]
+
+theorem laws {k : ℕ} (hk : 0<k) {r : ℝ} (r₀ : 0≤r) (r1 : r<1) (hr : r^(k+1)=1-r) :
+    (∀ x∈Ico (0:ℝ) (1-r), Tendsto (fun n => distribution (k+1) n x) atTop (𝓝 0)) ∧
+    (∀ x∈Ioc (1-r) (1:ℝ), Tendsto (fun n => distribution (k+1) n x) atTop (𝓝 1)) ∧
+    (∀ n, distribution (k+1) n (1-r)=1-r) := by
+  refine ⟨?_,?_,fun n => by rw [(two_coords k n r).2,B_r k n hr]⟩
+  · intro x hx
+    obtain ⟨x₀,xr⟩ := hx
+    have lim := iterate_limit hk r₀ hr (show r<1-x by linarith) (show 1-x≤1 by linarith)
+    have exact' (n : ℕ) : distribution (k+1) n x=1-B k n (1-x) := by
+      convert (two_coords k n (1-x)).2 using 2 <;> ring
+    simp_rw [exact']
+    simpa using (tendsto_const_nhds (x:=(1:ℝ))).sub lim
+  · intro x hx
+    have target : x∈Icc (r^(k+1)) ((1:ℝ)^(k+1)) := by rw [hr,one_pow];exact ⟨hx.1.le,hx.2⟩
+    obtain ⟨z,mem,eq⟩ := intermediate_value_Icc r1.le
+      (show ContinuousOn (fun z : ℝ => z^(k+1)) _ from (continuous_id.pow _).continuousOn) target
+    have rz : r<z := lt_of_le_of_ne mem.1 (by
+      rintro rfl
+      change r^(k+1)=x at eq
+      linarith [hr,hx.1])
+    change z^(k+1)=x at eq
+    rw [←eq]
+    simp_rw [(two_coords k _ z).1]
+    simpa using (iterate_limit hk r₀ hr rz mem.2).pow (k+1)
+
+/-- The limiting minimax integral and the threshold in the distribution
+function are determined by the unique unit-interval root of r+r^c=1. -/
+theorem law_limit (c : ℕ) (hc : 2≤c) :
+    ∃ r : ℝ, r∈Icc (0:ℝ) 1 ∧ r^c=1-r ∧
+    (∀ z∈Icc (0:ℝ) 1, z^c=1-z → z=r) ∧
+    Tendsto (integralValue c) atTop (𝓝 r) ∧
+    (∀ x∈Ico (0:ℝ) (1-r), Tendsto (fun n => distribution c n x) atTop (𝓝 0)) ∧
+    (∀ x∈Ioc (1-r) (1:ℝ), Tendsto (fun n => distribution c n x) atTop (𝓝 1)) ∧
+    (∀ n, distribution c n (1-r)=1-r) := by
+  obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : c≠0)
+  obtain ⟨r,half,one,hr⟩ := MinimaxLarge.fixed_exists k
+  have r₀ : 0≤r := by linarith
+  refine ⟨r,⟨r₀,one.le⟩,hr,?_,limit_integral (by omega) r₀ one hr,laws (by omega) r₀ one hr⟩
+  intro z hz h
+  change z^(k+1)=1-z at h
+  rcases lt_trichotomy z r with small|same|big
+  · have := pow_le_pow_left₀ hz.1 small.le (k+1)
+    linarith
+  · exact same
+  · have := pow_le_pow_left₀ r₀ big.le (k+1)
+    linarith
+
+end MiniLimit
 
 theorem OMA.solution : type_of% @OMA.S_mo_89219.main := by
   intro c n hc _
