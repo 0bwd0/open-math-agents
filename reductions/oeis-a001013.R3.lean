@@ -2,8 +2,9 @@ import OMAStatements.S_oeis_a001013
 import Mathlib
 
 /-! Reduction to the completeness of the 33 prime-complete products of
-consecutive composite integers listed in A392163, together with the finite
-Jordan–Polya filter on that list. The block-representation step is proved
+consecutive composite integers listed in A392163 among products whose prime
+valuations are nonincreasing, together with the finite Jordan–Polya filter on
+that list. The block-representation and valuation-monotonicity steps are proved
 below. The OEIS finiteness comment itself is not assumed as a theorem. -/
 namespace OMA.R_oeis_a001013_R3
 
@@ -13,6 +14,8 @@ def H1 : Prop :=
   ∀ k g : ℕ, 2 ≤ g → g ≤ k - 2 →
     (∀ p : ℕ, k - g < p → p ≤ k → ¬p.Prime) →
     (∃ A : ℕ, ∀ p : ℕ, p.Prime → (p ∣ k.descFactorial g ↔ p ≤ A)) →
+    (∀ p q : ℕ, p.Prime → q.Prime → p ≤ q →
+      padicValNat q (k.descFactorial g) ≤ padicValNat p (k.descFactorial g)) →
     k.descFactorial g ∈
       ([72, 90, 210, 240, 420, 600, 720, 1260, 3360, 6480, 9240, 15750,
         50400, 117600, 147840, 166320, 194040, 291060, 510510, 970200,
@@ -28,6 +31,33 @@ def H2 : Prop :=
       85765680, 96049800, 153153000, 15178363200, 37822664880,
       401392571580] : List ℕ) →
     IsJordanPolya n → n = 72 ∨ n = 240 ∨ n = 720
+
+lemma factorial_valuation_le {p q n : ℕ}
+    (hp : p.Prime) (hq : q.Prime) (hpq : p ≤ q) :
+    padicValNat q n.factorial ≤ padicValNat p n.factorial := by
+  let _ : Fact p.Prime := ⟨hp⟩
+  let _ : Fact q.Prime := ⟨hq⟩
+  rw [padicValNat_factorial (p := q) (b := n + 1)
+      (Nat.lt_succ_of_le (Nat.log_le_self q n)),
+    padicValNat_factorial (p := p) (b := n + 1)
+      (Nat.lt_succ_of_le (Nat.log_le_self p n))]
+  apply Finset.sum_le_sum
+  intro i hi
+  exact Nat.div_le_div_left (Nat.pow_le_pow_left hpq i) (Nat.pow_pos hp.pos)
+
+lemma factorial_product_valuation_le (s : Multiset ℕ) {p q : ℕ}
+    (hp : p.Prime) (hq : q.Prime) (hpq : p ≤ q) :
+    padicValNat q (s.map Nat.factorial).prod ≤
+      padicValNat p (s.map Nat.factorial).prod := by
+  let _ : Fact p.Prime := ⟨hp⟩
+  let _ : Fact q.Prime := ⟨hq⟩
+  induction s using Multiset.induction_on with
+  | empty => simp
+  | @cons a s ih =>
+    simp only [Multiset.map_cons, Multiset.prod_cons]
+    rw [padicValNat.mul (Nat.factorial_ne_zero _) (by simp [Nat.factorial_ne_zero]),
+      padicValNat.mul (Nat.factorial_ne_zero _) (by simp [Nat.factorial_ne_zero])]
+    exact Nat.add_le_add (factorial_valuation_le hp hq hpq) ih
 
 lemma block_endpoints (k g : ℕ) (hg : 2 ≤ g) (hgk : g ≤ k - 2)
     (h : k.descFactorial g = 72 ∨ k.descFactorial g = 240 ∨
@@ -182,7 +212,12 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a001013.main := by
         · intro hpA
           exact (Nat.dvd_factorial hp.pos hpA).trans
             (Multiset.dvd_prod (Multiset.mem_map.mpr ⟨r.sup, sup_mem hr0, rfl⟩))
-      have hL := h1 k g hg2 hgle hnoprime hsupport
+      have hmono : ∀ p q : ℕ, p.Prime → q.Prime → p ≤ q →
+          padicValNat q (k.descFactorial g) ≤ padicValNat p (k.descFactorial g) := by
+        intro p q hp hq hpq
+        rw [← hdesc]
+        exact factorial_product_valuation_le r hp hq hpq
+      have hL := h1 k g hg2 hgle hnoprime hsupport hmono
       have hjp : IsJordanPolya (k.descFactorial g) := by
         rw [← hdesc]
         refine ⟨r, ?_, rfl⟩
