@@ -34,7 +34,7 @@ private lemma inv_two_pow_rpow_mul (d : ℝ) (n : ℕ) :
 theorem OMA.solution :
     OMA.R_Bugeaud08_problem_10_8_variants_exceptional_set_dimH_zero_R1_H1_R1.H2 := by
   intro A hA
-  refine le_antisymm (dimH_le fun d hd => ?_) (zero_le _)
+  refine le_antisymm (dimH_le fun d hd => ?_) zero_le
   by_contra hpos
   have hd_pos : (0 : ℝ) < (d : ℝ) := by
     have h0 : d ≠ 0 := by
