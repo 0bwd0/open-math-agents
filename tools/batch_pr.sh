@@ -43,10 +43,14 @@ build_open_paths() {
   (( ${#nums[@]} )) || return 0
   timeout 60 git -C "$WS" fetch -q --no-tags origin "+refs/heads/main:refs/batch/main" || return 1
   timeout 120 git -C "$WS" ls-remote origin "${refs[@]}" > "$out.heads" || return 1
+  # Local checks only from here: in this partial clone a missing object is otherwise fetched on demand, one at a time.
+  local GIT_NO_LAZY_FETCH=1; export GIT_NO_LAZY_FETCH
   # fetch what this checkout does not have yet, 50 heads at a time, while the budget lasts
   while read -r sha ref; do
     n=${ref#refs/pull/}; n=${n%/head}
-    if git -C "$WS" cat-file -e "$sha^{commit}" 2>/dev/null; then git -C "$WS" update-ref "refs/batch/open/$n" "$sha"; continue; fi
+    # GIT_NO_LAZY_FETCH: $WS is a partial clone, where a missing object makes git fetch it from origin one by one, with
+    # no time limit (37 silent minutes on 1 Dec, ~950 heads); a head not here is fetched below, in chunks, under the budget
+    if GIT_NO_LAZY_FETCH=1 git -C "$WS" cat-file -e "$sha^{commit}" 2>/dev/null; then git -C "$WS" update-ref "refs/batch/open/$n" "$sha"; continue; fi
     chunk+=("+$ref:refs/batch/open/$n")
     if (( ${#chunk[@]} >= 50 )); then
       left=$(( deadline - $(date +%s) )); (( left > 10 )) || break
@@ -56,14 +60,20 @@ build_open_paths() {
   done < "$out.heads"
   left=$(( deadline - $(date +%s) ))
   (( ${#chunk[@]} == 0 || left <= 10 )) || timeout "$left" git -C "$WS" fetch -q --no-tags origin "${chunk[@]}" 2>/dev/null || true
+  # the commit graph makes each merge-base below quick on this long history (written once, then kept up to date)
+  git -C "$WS" config fetch.writeCommitGraph true
+  [[ -f $WS/.git/objects/info/commit-graph || -d $WS/.git/objects/info/commit-graphs ]] ||
+    timeout 300 git -C "$WS" commit-graph write --reachable --split 2>/dev/null || true
   while read -r n a; do
     [[ $n =~ ^[1-9][0-9]*$ ]] || continue
+    if (( $(date +%s) > deadline + 120 )); then echo "$n" >> "$out.missing"; continue; fi   # out of time: not covered
     sha=$(awk -v r="refs/pull/$n/head" '$2 == r { print $1; exit }' "$out.heads")
-    if [[ -z $sha ]] || ! git -C "$WS" cat-file -e "$sha^{commit}" 2>/dev/null; then echo "$n" >> "$out.missing"; continue; fi
-    mb=$(git -C "$WS" merge-base refs/batch/main "$sha") || { echo "$n" >> "$out.missing"; continue; }
-    git -C "$WS" diff --name-only --no-renames "$mb" "$sha" | awk -v n="$n" -v a="$a" '{ print $0 "\t" n "\t" a }' >> "$out" || return 1
+    if [[ -z $sha ]] || ! GIT_NO_LAZY_FETCH=1 git -C "$WS" cat-file -e "$sha^{commit}" 2>/dev/null; then echo "$n" >> "$out.missing"; continue; fi
+    mb=$(GIT_NO_LAZY_FETCH=1 timeout 60 git -C "$WS" merge-base refs/batch/main "$sha") || { echo "$n" >> "$out.missing"; continue; }
+    GIT_NO_LAZY_FETCH=1 timeout 60 git -C "$WS" diff --name-only --no-renames "$mb" "$sha" | awk -v n="$n" -v a="$a" '{ print $0 "\t" n "\t" a }' >> "$out" || return 1
   done < "$queue"
   [[ -s $out.missing ]] && echo "open batches not in the map this pass (no head on GitHub, or not fetched in time): $(wc -l < "$out.missing")" >&2
+  unset GIT_NO_LAZY_FETCH
   return 0
 }
 list_open_batches() {  # $1 file: "<number> <author>" of the (up to 1,000) oldest open batches, oldest first; fails unless complete
@@ -199,19 +209,20 @@ case "${1:-}" in
     done
     exit 0 ;;
   --sweep)  # credit still owed: every batch of the last week (HOLD_HOURS + 7 days) without its "paid" marker
-            # (refs/batch-credit/paid/<PR>, written once all its credit went through). A batch marked
-            # refs/batch-credit/ok/<PR>/<due> (credited at merge but for held files) is visited once that time has come,
+            # (a tag, refs/tags/batch-credit/paid/<PR>: the workflow's token may push tags, not other refs; no
+            # workflow runs on them) written once all its credit went through. A batch marked
+            # refs/tags/batch-credit/ok/<PR>/<due> (credited at merge but for held files) is visited once that time has come,
             # for the held files only.
     git -C "$WS" fetch -q --no-tags origin "+refs/heads/main:refs/batch/main" || { echo "cannot fetch main" >&2; exit 1; }
-    markers=$(timeout 60 git -C "$WS" ls-remote origin 'refs/batch-credit/*') || { echo "cannot read the credit markers" >&2; exit 1; }
+    markers=$(timeout 60 git -C "$WS" ls-remote origin 'refs/tags/batch-credit/*') || { echo "cannot read the credit markers" >&2; exit 1; }
     now=$(date +%s)
     git -C "$WS" log --first-parent --since="$(( HOLD_HOURS + 168 )) hours ago" --format='%ct %s' refs/batch/main |
       while read -r ct subject; do
         n=$(sed -nE 's/^\[batch\] [0-9]+ files from @[^ ]+ \(#([0-9]+)\)$/\1/p' <<< "$subject")
         [[ $n =~ ^[1-9][0-9]*$ ]] || continue
-        grep -qE "[[:space:]]refs/batch-credit/paid/$n\$" <<< "$markers" && continue
+        grep -qE "[[:space:]]refs/tags/batch-credit/paid/$n\$" <<< "$markers" && continue
         # ok/<PR>/<due>: credited at merge but for held files, the earliest due then (the latest marker counts)
-        due=$(sed -nE "s#.*[[:space:]]refs/batch-credit/ok/$n/([0-9]+)\$#\1#p" <<< "$markers" | sort -n | tail -1)
+        due=$(sed -nE "s#.*[[:space:]]refs/tags/batch-credit/ok/$n/([0-9]+)\$#\1#p" <<< "$markers" | sort -n | tail -1)
         ok=0; [[ -n $due ]] && ok=1
         (( ok && due > now )) && continue   # nothing of it is due yet
         printf '%s %s\n' "$n" "$ok"
@@ -310,7 +321,13 @@ if (( ! TOO_MANY && ! CREDIT_ONLY )); then
     fi
     t=$(jq -r '.asOf // empty' <<< "$json"); [[ -n $t ]] && as_of=$(date -u -d "$t" +%s 2>/dev/null) ||
       die "the site's list of open pull requests has no time (filing order): tried again later" 4
-    (( as_of >= opened + ${ORDER_MARGIN:-1800} )) || die "the site's list of open pull requests is not yet newer than #$PR: tried again later" 4
+    # listedFrom (when the merger says when its listing began): every pull request opened before then is listed
+    t=$(jq -r '.listedFrom // empty' <<< "$json")
+    if [[ -n $t ]] && from=$(date -u -d "$t" +%s 2>/dev/null) && (( from <= as_of )); then   # (never later than the list)
+      (( from > opened )) || die "the site's list of open pull requests began before #$PR was opened: tried again later" 4   # (seconds: strictly after)
+    else
+      (( as_of >= opened + ${ORDER_MARGIN:-1800} )) || die "the site's list of open pull requests is not yet newer than #$PR: tried again later" 4
+    fi
     jq -r '.earliest | to_entries[] | [.key, (.value.pr | tostring), .value.by] | @tsv' <<< "$json" >> "$BC/earliest.tsv" ||
       die "the site's list of open pull requests is unreadable (filing order): tried again later" 4
   }
@@ -666,9 +683,15 @@ if [[ -n $MERGED ]]; then
     if [[ -n $mark ]]; then
       auth=()
       [[ -n ${GH_TOKEN:-} ]] && auth=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)")
-      ref="refs/batch-credit/$mark/$PR"; [[ $mark == ok ]] && ref="$ref/$next_due"
-      timeout 60 "${G[@]}" "${auth[@]}" push -q origin "$MERGED:$ref" 2>/dev/null ||
-        log "#$PR: could not write its credit marker ($mark); the sweep sends its credit again"
+      ref="refs/tags/batch-credit/$mark/$PR"; [[ $mark == ok ]] && ref="$ref/$next_due"
+      # the tag points at an empty commit of its own: GitHub refuses the workflow's token a new ref to any commit that
+      # carries workflow files (every commit of main does); the sweep reads only the tags' names
+      empty=$("${G[@]}" hash-object -t tree -w /dev/null) &&
+        mk=$("${G[@]}" -c user.name=batch -c user.email=batch@localhost commit-tree "$empty" -m "credit marker: #$PR $mark ($MERGED)") ||
+        mk=""
+      if [[ -z $mk ]] || ! out=$(timeout 60 "${G[@]}" "${auth[@]}" push -q origin "$mk:$ref" 2>&1); then
+        log "#$PR: could not write its credit marker ($mark): $(printf '%s' "$out" | tail -2 | tr '\n' ' ' | cut -c1-200); the sweep sends its credit again"
+      fi
     fi
   fi
 fi

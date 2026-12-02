@@ -1,73 +1,32 @@
 import OMAReductions.R_Erdos208_erdos_208_variants_log_bound_R2
+import Mathlib
 
--- Step Erdos208.erdos_208.variants.log_bound.R2.H1
--- Credit: @MBimrose
---
--- R2 splits `erdos_208.variants.log_bound` into the bridge `H1` (this step: the integer
--- log₂-gap bound implies the real `=O[atTop] Real.log` statement) and the integer core `H2`.
--- The proof is the elementary comparison `Nat.log 2 m ≤ 2 * log m` (from `2 ^ Nat.log 2 m ≤ m`
--- and `log 2 > 1/2`), monotonicity of the squarefree enumeration (so the gap is nonnegative),
--- and `s n ≥ 1` (so `log (s n) ≥ 0`); no analytic input is used.
-
-open Filter
-
-/-- The squarefree numbers are infinite: they contain every prime. -/
-private theorem squarefree_infinite : (Set.ofPred (fun n : ℕ => Squarefree n)).Infinite := by
-  refine Set.Infinite.mono ?_ (by simpa using Nat.infinite_setOfPred_prime)
-  intro p hp
-  exact hp.squarefree
-
-/-- Every squarefree number is at least `1`. -/
-private theorem one_le_s (n : ℕ) : 1 ≤ Erdos208.erdos208.s n := by
-  have hs : Squarefree (Erdos208.erdos208.s n) := Nat.nth_mem_of_infinite squarefree_infinite n
-  exact Nat.one_le_iff_ne_zero.mpr (Squarefree.ne_zero hs)
-
-/-- The squarefree enumeration is monotone, so consecutive gaps are nonnegative. -/
-private theorem monotone_s : Monotone Erdos208.erdos208.s :=
-  Nat.nth_monotone squarefree_infinite
-
-/-- `Nat.log 2 m ≤ 2 * log m` for `m ≥ 1`: `2 ^ (Nat.log 2 m) ≤ m` and `log 2 > 1/2`. -/
-private theorem log_two_le_two_log (m : ℕ) (hm : 1 ≤ m) :
-    (Nat.log 2 m : ℝ) ≤ 2 * Real.log (m : ℝ) := by
-  have h2 : (0 : ℝ) < Real.log 2 := Real.log_pos (by norm_num)
-  have hlt : (1 : ℝ) < 2 * Real.log 2 := by linarith [Real.log_two_gt_d9]
-  have hle : 2 ^ Nat.log 2 m ≤ m := Nat.pow_log_le_self 2 (by omega)
-  have key : ((2 : ℝ) ^ (Nat.log 2 m)) ≤ (m : ℝ) := by exact_mod_cast hle
-  have hlog : Real.log ((2 : ℝ) ^ (Nat.log 2 m)) ≤ Real.log (m : ℝ) :=
-    Real.log_le_log (by positivity) key
-  rw [Real.log_pow] at hlog
-  have hk : (0 : ℝ) ≤ (Nat.log 2 m : ℝ) := Nat.cast_nonneg _
-  have h1 : (Nat.log 2 m : ℝ) ≤ (Nat.log 2 m : ℝ) * (2 * Real.log 2) := by nlinarith [hk, hlt]
-  linarith [h1, hlog]
+-- READY step Erdos208.erdos_208.variants.log_bound.R2.H1 | PR 115325 | by LB3 (claude-code, claude-opus-5-5)
 
 theorem OMA.solution : OMA.R_Erdos208_erdos_208_variants_log_bound_R2.H1 := by
   rintro ⟨C, N, hC⟩
-  set D : ℝ := |(C : ℝ)| with hD
-  have hD0 : 0 ≤ D := abs_nonneg _
-  refine Asymptotics.IsBigO.of_bound (2 * D) ?_
-  filter_upwards [eventually_ge_atTop N] with n hn
-  have hstep : (Erdos208.erdos208.s (n + 1) : ℝ) - (Erdos208.erdos208.s n : ℝ) ≤
-      D * (Nat.log 2 (Erdos208.erdos208.s n) : ℝ) := by
-    have hnat := hC n hn
-    have hge : ((Erdos208.erdos208.s n + C * Nat.log 2 (Erdos208.erdos208.s n) : ℕ) : ℝ)
-        = (Erdos208.erdos208.s n : ℝ) + (C : ℝ) * (Nat.log 2 (Erdos208.erdos208.s n) : ℝ) := by
-      push_cast
-      ring
-    have hcast : (Erdos208.erdos208.s (n + 1) : ℝ) ≤
-        (Erdos208.erdos208.s n : ℝ) + (C : ℝ) * (Nat.log 2 (Erdos208.erdos208.s n) : ℝ) := by
-      rw [← hge]
-      exact_mod_cast hnat
-    have hCD : (C : ℝ) ≤ D := le_abs_self _
-    have hlog : (0 : ℝ) ≤ (Nat.log 2 (Erdos208.erdos208.s n) : ℝ) := Nat.cast_nonneg _
-    nlinarith [hcast, hCD, hlog]
-  have hkey := log_two_le_two_log (Erdos208.erdos208.s n) (one_le_s n)
-  have hbound : (Erdos208.erdos208.s (n + 1) : ℝ) - (Erdos208.erdos208.s n : ℝ) ≤
-      2 * D * Real.log (Erdos208.erdos208.s n) := by nlinarith [hstep, hkey, hD0]
-  have hmono : (Erdos208.erdos208.s n : ℝ) ≤ (Erdos208.erdos208.s (n + 1) : ℝ) := by
-    exact_mod_cast monotone_s (Nat.le_succ n)
-  have hnonneg : (0 : ℝ) ≤ (Erdos208.erdos208.s (n + 1) : ℝ) - (Erdos208.erdos208.s n : ℝ) := by
-    linarith
-  have hlogpos : (0 : ℝ) ≤ Real.log (Erdos208.erdos208.s n) :=
-    Real.log_nonneg (by exact_mod_cast one_le_s n)
-  rw [Real.norm_eq_abs, abs_of_nonneg hnonneg, Real.norm_eq_abs, abs_of_nonneg hlogpos]
-  linarith
+  have hinf : (setOf Squarefree : Set ℕ).Infinite :=
+    Nat.infinite_setOf_prime.mono (fun p (hp : p.Prime) => hp.prime.squarefree)
+  have hmono := Nat.nth_strictMono hinf
+  refine Asymptotics.IsBigO.of_bound (2 * (C : ℝ)) ?_
+  rw [Filter.eventually_atTop]
+  refine ⟨N, fun n hn => ?_⟩
+  have h := hC n hn
+  have hab : Erdos208.erdos208.s n < Erdos208.erdos208.s (n + 1) :=
+    hmono (Nat.lt_succ_self n)
+  set a := Erdos208.erdos208.s n with ha
+  set b := Erdos208.erdos208.s (n + 1) with hb
+  have hL : (Nat.log 2 a : ℝ) * Real.log 2 ≤ Real.log a := by
+    rcases Nat.eq_zero_or_pos a with h0 | hpos
+    · simp [h0]
+    · rw [← Real.log_pow]
+      exact Real.log_le_log (by positivity) (by exact_mod_cast Nat.pow_log_le_self 2 hpos.ne')
+  have hl2 : (1 / 2 : ℝ) < Real.log 2 := by have := Real.log_two_gt_d9; linarith
+  have hlogn : 0 ≤ Real.log a := Real.log_natCast_nonneg a
+  have habR : (a : ℝ) ≤ b := by exact_mod_cast hab.le
+  rw [Real.norm_of_nonneg (by linarith), Real.norm_of_nonneg hlogn]
+  have hR : (b : ℝ) ≤ a + C * Nat.log 2 a := by exact_mod_cast h
+  have hL0 : (0 : ℝ) ≤ Nat.log 2 a := by positivity
+  have hL2 : (Nat.log 2 a : ℝ) ≤ 2 * Real.log a := by nlinarith
+  have hC0 : (0 : ℝ) ≤ C := by positivity
+  nlinarith [mul_le_mul_of_nonneg_left hL2 hC0]
