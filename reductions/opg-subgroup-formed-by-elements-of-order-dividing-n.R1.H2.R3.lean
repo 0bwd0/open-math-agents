@@ -3932,6 +3932,325 @@ theorem twice_odd_semiprime {p q n:ℕ} (hp:p.Prime) (hq:q.Prime) (odd:Odd (p*q)
   exact semiprime_index hp hq card
 end FrobeniusSemiprime
 
+namespace FrobeniusAutomizer
+open Subgroup Finset
+open scoped Classical
+variable {G:Type} [Group G] [Finite G]
+
+private theorem centralizer_eq {p:ℕ} [hp:Fact p.Prime] (P:Sylow p G) [IsCyclic P]
+    (x:P) (ox:orderOf x=p) :
+    centralizer ({(⟨x,(P:Subgroup G).le_normalizer x.2⟩:normalizer (P:Set G))}:Set _) =
+      (P:Subgroup G).normalizerMonoidHom.ker := by
+  let S : Subgroup G := P
+  let f := S.normalizerMonoidHom
+  let m := f.ker.index
+  have sub : S≤centralizer (S:Set G) := le_centralizer_iff_isMulCommutative.mpr inferInstance
+  have md : m∣P.index := by
+    change S.normalizerMonoidHom.ker.index∣S.index
+    rw [normalizerMonoidHom_ker]
+    exact (relIndex_dvd_of_le_left (normalizer (S:Set G)) sub).trans (relIndex_dvd_index_of_le S.le_normalizer)
+  have cop := (hp.out.coprime_iff_not_dvd.mpr (fun d=>P.not_dvd_index (d.trans md))).symm
+  ext a
+  constructor
+  · intro h
+    have commute : Commute (a:G) (x:G) := congrArg Subtype.val (mem_centralizer_singleton_iff.mp h)
+    have per : (f a)^m=1 := by rw [←map_pow]; exact f.ker.pow_index_mem a
+    have tors (y:P) (kill:y^p=1) : f a y=y := by
+      obtain ⟨i,hi⟩ := mem_zpowers_iff.mp (FrobeniusFusion.cyclic_torsion hp.out ox kill)
+      apply Subtype.ext
+      have com : Commute (a:G) (y:G) := (congrArg Subtype.val hi) ▸ commute.zpow_right i
+      exact mul_inv_eq_iff_eq_mul.mpr com.eq
+    letI : CommGroup P := { (inferInstance : Group P) with mul_comm := mul_comm' }
+    exact FrobeniusFusion.rigid P.2 cop (f a) per tors
+  · intro h
+    rw [normalizerMonoidHom_ker] at h
+    apply mem_centralizer_singleton_iff.mpr
+    exact Subtype.ext ((Subgroup.mem_centralizer_iff.mp h x.val x.2).symm)
+
+/-- All order-p classes meet a cyclic Sylow subgroup in the same
+number of elements, the index of its centralizer in its normalizer. -/
+theorem class_count {p:ℕ} [hp:Fact p.Prime] (P:Sylow p G) [IsCyclic P] (dv:p∣Nat.card G) :
+    (P:Subgroup G).normalizerMonoidHom.ker.index*(FrobeniusExact.classes G p).ncard=p-1 := by
+  classical
+  let S:Subgroup G := P
+  let N := normalizer (S:Set G)
+  let A := S.subgroupOf N
+  letI : A.Normal := normal_in_normalizer
+  let Q := P.subtype S.le_normalizer
+  let T := {y:N // orderOf y=p}
+  have mem (y:T) : y.val∈A := by
+    obtain ⟨a,ha⟩ := FrobeniusLocalFusion.representative (j:=1) Q y.val (by simpa using y.2)
+    obtain ⟨g,hg⟩ := isConj_iff.mp ha
+    rw [←hg]
+    exact (inferInstance : A.Normal).conj_mem a.val a.2 g
+  let e : T ≃ {x:P // orderOf x=p} := {
+    toFun y := ⟨⟨y.val.val,mem y⟩,(orderOf_coe _).symm.trans ((orderOf_coe y.val).trans y.2)⟩
+    invFun x := ⟨⟨x.val.val,S.le_normalizer x.val.2⟩,(orderOf_coe _).symm.trans ((orderOf_coe x.val).trans x.2)⟩
+    left_inv := fun _=>rfl
+    right_inv := fun _=>rfl }
+  letI := Fintype.ofFinite P
+  have ct : Nat.card T=p-1 := by
+    rw [Nat.card_congr e,Nat.card_eq_fintype_card,Fintype.card_subtype,IsCyclic.card_orderOf_eq_totient,
+      Nat.totient_prime hp.out]
+    rw [←Nat.card_eq_fintype_card];exact P.dvd_card_of_dvd_card dv
+  let K := S.normalizerMonoidHom.ker
+  have cen (y:T) : centralizer ({y.val}:Set N)=K := centralizer_eq P (e y).val (e y).2
+  letI := Fintype.ofFinite N
+  letI := Fintype.ofFinite T
+  have sum := FrobeniusExact.centralizer_sum (G:=N) p
+  change (∑ᶠ y:T,Nat.card (centralizer ({y.val}:Set N)))=_ at sum
+  rw [finsum_eq_sum_of_fintype] at sum
+  simp_rw [cen] at sum
+  rw [Finset.sum_const,Finset.card_univ,nsmul_eq_mul,←Nat.card_eq_fintype_card,ct] at sum
+  have bij := FrobeniusLocalFusion.normalizer_classes (j:=1) P N le_rfl
+  have nc : (FrobeniusExact.classes N p).ncard=(FrobeniusExact.classes G p).ncard := by
+    simpa only [pow_one,Nat.card_coe_set_eq] using Nat.card_congr (Equiv.ofBijective _ bij)
+  rw [nc,←K.index_mul_card] at sum
+  apply Nat.eq_of_mul_eq_mul_right (Nat.card_pos (α:=K))
+  change K.index*(FrobeniusExact.classes G p).ncard*Nat.card K=_
+  simpa only [Nat.cast_id,mul_assoc,mul_left_comm,mul_comm] using sum.symm
+
+/-- The fraction of elements missing from the roots at a p-power index
+is exactly the fraction missing from a subgroup of that index divided
+by the Sylow automizer order. -/
+theorem root_count {p k n:ℕ} [hp:Fact p.Prime] (P:Sylow p G) [IsCyclic P]
+    (pos:0<k) (size:Nat.card G=p^k*n) :
+    (P:Subgroup G).normalizerMonoidHom.ker.index*(Nat.card G-{x:G|x^n=1}.ncard)=Nat.card G-n := by
+  have dv : p∣Nat.card G := size ▸ (dvd_pow_self p pos.ne').trans (dvd_mul_right _ _)
+  have eq := FrobeniusExact.exact_count P size
+  have cl := class_count P dv
+  apply Nat.eq_of_mul_eq_mul_left (by have := hp.out.two_le;omega : 0<p-1)
+  calc
+    _ = (P:Subgroup G).normalizerMonoidHom.ker.index*((p-1)*(Nat.card G-{x:G|x^n=1}.ncard)) := by ring
+    _ = _ := by rw [eq,←mul_assoc,cl]
+
+end FrobeniusAutomizer
+
+namespace FrobeniusMixed
+open Subgroup Finset
+open scoped Classical
+variable {G:Type} [Group G] [Finite G]
+
+private theorem gap {p k t r w:ℕ} [hp:Fact p.Prime] (P:Sylow p G)
+    (pos:0<k) (size:Nat.card G=p^k*t) (lev:k=1 ∨ IsCyclic P)
+    (least:∀ q:ℕ,q.Prime → q∣Nat.card G → q∣p-1 → r≤w*q) :
+    (∃ H:Subgroup G,H.Normal ∧ Nat.card H=t ∧ ∀ x:G,x∈H ↔ x^t=1) ∨
+      r*(Nat.card G-{x:G|x^t=1}.ncard)≤w*(Nat.card G-t) := by
+  by_cases cy:IsCyclic P
+  · letI := cy
+    by_cases ct:{x:G|x^t=1}.ncard=t
+    · obtain ⟨H,h,all⟩ := FrobeniusFusion.prime_power_index size ct P
+      exact Or.inl ⟨H,h,FrobeniusRadical.card_of_roots ct all,all⟩
+    right
+    have eq := FrobeniusAutomizer.root_count P pos size
+    let K := (P:Subgroup G).normalizerMonoidHom.ker
+    have dvd : K.index∣Nat.card G := K.index_dvd_card.trans (normalizer (P:Set G)).card_subgroup_dvd_card
+    have pd : p∣Nat.card G := size ▸ (dvd_pow_self p pos.ne').trans (dvd_mul_right _ _)
+    have divides : K.index∣p-1 := ⟨_,(FrobeniusAutomizer.class_count P pd).symm⟩
+    have ge : r≤w*K.index := by
+      apply le_trans (least K.index.minFac (Nat.minFac_prime ?_) ((Nat.minFac_dvd _).trans dvd)
+        ((Nat.minFac_dvd _).trans divides)) (Nat.mul_le_mul_left w
+        (Nat.le_of_dvd (Nat.pos_of_ne_zero K.index_ne_zero_of_finite) (Nat.minFac_dvd _)))
+      intro one
+      change K.index*_=_ at eq
+      rw [one,one_mul] at eq
+      have h₁ := Set.ncard_le_ncard (Set.subset_univ {x:G|x^t=1})
+      rw [Set.ncard_univ] at h₁
+      have h₂ := Nat.le_of_dvd (Nat.card_pos (α:=G)) (size ▸ dvd_mul_left t (p^k))
+      omega
+    calc
+      _ ≤ w*K.index*(Nat.card G-{x:G|x^t=1}.ncard) := Nat.mul_le_mul_right _ ge
+      _ = _ := by rw [mul_assoc];exact congrArg (w*·) eq
+  · obtain rfl := lev.resolve_right cy
+    rw [pow_one] at size
+    right
+    rw [(FrobeniusExact.prime_index_count P size).2 cy,Set.ncard_univ,Nat.sub_self,mul_zero]
+    exact Nat.zero_le _
+
+private theorem intersect {n d:ℕ} (S:Finset ℕ) (e:ℕ→ℕ)
+    (pr:∀ p∈S,p.Prime) (nd:n≠0) (dd:d≠0)
+    (all:d∣(∏ q∈S,q^(e q))*n)
+    (each:∀p∈S,d∣(∏ q∈S.erase p,q^(e q))*n) : d∣n := by
+  apply (Nat.factorization_le_iff_dvd dd nd).mp
+  intro p
+  by_cases pp:p.Prime
+  · have cut (T:Finset ℕ) (sub:T⊆S) (out:p∉T) (div:d∣(∏ q∈T,q^(e q))*n) :
+        d.factorization p≤n.factorization p := by
+      let v := ∏ q∈T,q^(e q)
+      have cop : p.Coprime v := Nat.coprime_prod_right_iff.mpr (fun q hq=>
+        ((Nat.coprime_primes pp (pr q (sub hq))).mpr (fun eq=>out (eq ▸ hq))).pow_right _)
+      have nz : v≠0 := Finset.prod_ne_zero_iff.mpr (fun q hq=>pow_ne_zero _ (pr q (sub hq)).ne_zero)
+      have ineq := (Nat.factorization_le_iff_dvd dd (mul_ne_zero nz nd)).mpr div p
+      simpa only [Nat.factorization_mul nz nd,Finsupp.add_apply,Nat.factorization_eq_zero_of_not_dvd
+        (pp.coprime_iff_not_dvd.mp cop),zero_add] using ineq
+    by_cases ps:p∈S
+    · exact cut (S.erase p) (Finset.erase_subset _ _) (Finset.notMem_erase _ _) (each p ps)
+    · exact cut S (fun _ h=>h) ps all
+  · simp [Nat.factorization_eq_zero_of_not_prime _ pp]
+
+/-- A weighted union bound for mixed indices. A prime p may be assigned
+weight w(p)/r if every prime divisor of gcd(|G|,p−1) is at least
+r/w(p). The weights may depend on p and their sum may be at most one. -/
+theorem weighted_support {G:Type} [Group G] [Finite G] (S:Finset ℕ) (e w:ℕ→ℕ) {r n:ℕ} (pr:∀p∈S,p.Prime)
+    (pos:∀p∈S,0<e p) (lev:∀p∈S,e p=1 ∨ ∃P:Sylow p G,IsCyclic P)
+    (rp:0<r) (bound:(∑p∈S,w p)≤r)
+    (least:∀p∈S,∀q:ℕ,q.Prime → q∣Nat.card G → q∣p-1 → r≤w p*q)
+    (size:Nat.card G=(∏q∈S,q^(e q))*n) (ct:{x:G|x^n=1}.ncard=n) :
+    ∃H:Subgroup G,H.Normal ∧ ∀x:G,x∈H ↔ x^n=1 := by
+  classical
+  by_cases empty:S=∅
+  · subst S
+    simp only [Finset.prod_empty,one_mul] at size
+    exact ⟨⊤,inferInstance,fun x=>⟨fun _=>size ▸ pow_card_eq_one' (x:=x),fun _=>Subgroup.mem_top _⟩⟩
+  let t (p:ℕ) := (∏q∈S.erase p,q^(e q))*n
+  have split (p:ℕ) (ps:p∈S) : Nat.card G=p^(e p)*t p := by
+    rw [size,←Finset.mul_prod_erase S (fun q=>q^(e q)) ps];exact mul_assoc _ _ _
+  have loc (p:ℕ) (ps:p∈S) : (∃H:Subgroup G,H.Normal ∧ Nat.card H=t p ∧ ∀x:G,x∈H ↔ x^(t p)=1) ∨
+        r*(Nat.card G-{x:G|x^(t p)=1}.ncard)≤w p*(Nat.card G-t p) := by
+    letI : Fact p.Prime := ⟨pr p ps⟩
+    rcases lev p ps with one|⟨P,cy⟩
+    · exact gap (default:Sylow p G) (pos p ps) (split p ps) (Or.inl one) (least p ps)
+    · exact gap P (pos p ps) (split p ps) (Or.inr cy) (least p ps)
+  have dn : n∣Nat.card G := size ▸ dvd_mul_left n _
+  have hn := Nat.pos_of_dvd_of_pos dn (Nat.card_pos (α:=G))
+  have next : ∃p∈S,∃H:Subgroup G,H.Normal ∧ Nat.card H=t p ∧ ∀x:G,x∈H ↔ x^(t p)=1 := by
+    by_contra none
+    let B (u:ℕ) := {x:G|x^u=1}ᶜ
+    have cover : B n⊆⋃p∈S,B (t p) := by
+      intro x hx
+      by_contra fail
+      apply hx
+      apply orderOf_dvd_iff_pow_eq_one.mp
+      apply intersect S e pr hn.ne' (orderOf_pos x).ne' (size ▸ orderOf_dvd_natCard x)
+      intro p ps
+      apply orderOf_dvd_of_pow_eq_one
+      by_contra miss
+      exact fail (Set.mem_iUnion.mpr ⟨p,Set.mem_iUnion.mpr ⟨ps,miss⟩⟩)
+    have sum := (Set.ncard_le_ncard cover).trans (S.set_ncard_biUnion_le (fun p=>B (t p)))
+    have bcard (u:ℕ) : (B u).ncard=Nat.card G-{x:G|x^u=1}.ncard := Set.ncard_compl _
+    have strict (p:ℕ) (ps:p∈S) (wp:0<w p) : r*(B (t p)).ncard<w p*(Nat.card G-n) := by
+      have bad := (loc p ps).resolve_left (fun h=>none ⟨p,ps,h⟩)
+      have dt : n∣t p := dvd_mul_left _ _
+      have tp := Nat.pos_of_dvd_of_pos (split p ps ▸ dvd_mul_left (t p) _) (Nat.card_pos (α:=G))
+      have nt := Nat.le_of_dvd tp dt
+      have cap := Nat.le_of_dvd (Nat.card_pos (α:=G)) (split p ps ▸ dvd_mul_left (t p) _)
+      by_cases equal:t p=n
+      · exfalso
+        apply none
+        refine ⟨p,ps,?_⟩
+        rw [equal]
+        letI : Fact p.Prime := ⟨pr p ps⟩
+        rcases lev p ps with one|⟨P,cy⟩
+        · have sz := split p ps
+          rw [one,pow_one,equal] at sz
+          obtain ⟨H,hH,hm⟩ := FrobeniusIndex.prime_index (pr p ps) sz ct
+          exact ⟨H,hH,FrobeniusRadical.card_of_roots ct hm,hm⟩
+        · letI := cy
+          obtain ⟨H,hH,hm⟩ := FrobeniusFusion.prime_power_index (equal ▸ split p ps) ct P
+          exact ⟨H,hH,FrobeniusRadical.card_of_roots ct hm,hm⟩
+      · rw [bcard]
+        exact bad.trans_lt (Nat.mul_lt_mul_of_pos_left (by omega) wp)
+    obtain ⟨a,ha⟩ := Finset.nonempty_iff_ne_empty.mpr empty
+    have ta := Nat.pos_of_dvd_of_pos (split a ha ▸ dvd_mul_left (t a) _) (Nat.card_pos (α:=G))
+    have large := Nat.mul_lt_mul_of_pos_right (Nat.one_lt_pow (pos a ha).ne' (pr a ha).one_lt) ta
+    rw [one_mul,←split a ha] at large
+    have nlt := (Nat.le_of_dvd ta (show n∣t a from dvd_mul_left n _)).trans_lt large
+    have total : 0<∑p∈S,(B (t p)).ncard := by rw [bcard,ct] at sum;omega
+    obtain ⟨p,ps,miss⟩ := Finset.sum_pos_iff_of_nonneg (fun _ _=>Nat.zero_le _)|>.mp total
+    have weak (q:ℕ) (qs:q∈S) : r*(B (t q)).ncard≤w q*(Nat.card G-n) := by
+      rw [bcard]
+      apply ((loc q qs).resolve_left (fun h=>none ⟨q,qs,h⟩)).trans
+      apply Nat.mul_le_mul_left
+      exact Nat.sub_le_sub_left (Nat.le_of_dvd
+        (Nat.pos_of_dvd_of_pos (split q qs ▸ dvd_mul_left (t q) _) (Nat.card_pos (α:=G))) (dvd_mul_left _ _)) _
+    have wp : 0<w p := by
+      by_contra! zero
+      have h := weak p ps
+      rw [Nat.eq_zero_of_le_zero zero,zero_mul] at h
+      exact (Nat.mul_pos rp miss).not_ge h
+    have lt := Finset.sum_lt_sum weak ⟨p,ps,strict p ps wp⟩
+    rw [←Finset.mul_sum,←Finset.sum_mul] at lt
+    rw [bcard,ct] at sum
+    exact (lt_irrefl _ ((Nat.mul_le_mul_left r sum).trans_lt (lt.trans_le (Nat.mul_le_mul_right _ bound))))
+  obtain ⟨p,ps,H,_,card,mem⟩ := next
+  apply FrobeniusSemiprime.lift_roots ct H (fun x hx=>(mem x).mpr (FrobeniusCount.kills hx (dvd_mul_left _ _)))
+  intro small
+  apply weighted_support (G:=H) (S.erase p) e w (r:=r) (fun q h=>pr q (Finset.mem_of_mem_erase h))
+    (fun q h=>pos q (Finset.mem_of_mem_erase h)) _ rp
+    ((Finset.sum_le_sum_of_subset_of_nonneg (Finset.erase_subset _ _) (by intros;omega)).trans bound)
+    (fun q h a prime dv=>least q (Finset.mem_of_mem_erase h) a prime (dv.trans H.card_subgroup_dvd_card)) card small
+  intro q h
+  rcases lev q (Finset.mem_of_mem_erase h) with one|⟨Q,cy⟩
+  · exact Or.inl one
+  · letI : Fact q.Prime := ⟨pr q (Finset.mem_of_mem_erase h)⟩
+    letI := cy
+    exact Or.inr ⟨default,FrobeniusSemiprime.inside_cyclic Q H default⟩
+termination_by S.card
+decreasing_by exact Finset.card_erase_lt_of_mem ps
+/-- The subgroup conclusion holds for any squarefree index having at most
+as many prime factors as the least prime divisor of the group order.
+A repeated index prime is allowed if its Sylow subgroup is cyclic. -/
+theorem bounded_support (S:Finset ℕ) (e:ℕ→ℕ) {r n:ℕ} (pr:∀p∈S,p.Prime)
+    (pos:∀p∈S,0<e p) (lev:∀p∈S,e p=1 ∨ ∃P:Sylow p G,IsCyclic P)
+    (bound:S.card≤r) (least:∀q:ℕ,q.Prime → q∣Nat.card G → r≤q)
+    (size:Nat.card G=(∏q∈S,q^(e q))*n) (ct:{x:G|x^n=1}.ncard=n) :
+    ∃H:Subgroup G,H.Normal ∧ ∀x:G,x∈H ↔ x^n=1 := by
+  by_cases zero:r=0
+  · have empty:S=∅ := Finset.card_eq_zero.mp (by omega)
+    subst S
+    simp only [prod_empty,one_mul] at size
+    exact ⟨⊤,inferInstance,fun x=>iff_of_true (Subgroup.mem_top _) (size ▸ pow_card_eq_one' (x:=x))⟩
+  apply weighted_support S e (fun _=>1) pr pos lev (Nat.pos_of_ne_zero zero)
+    (by simpa using bound) _ size ct
+  intro p _ q hq dvd _
+  simpa using least q hq dvd
+/-- An explicit arithmetic test: for each index prime p take the least
+prime factor of gcd(|G|,p−1), omitting gcd one. If the sum of their
+reciprocals is at most one, the extremal root set is a normal subgroup. -/
+theorem reciprocal_support (S:Finset ℕ) (e:ℕ→ℕ) {n:ℕ} (pr:∀p∈S,p.Prime)
+    (pos:∀p∈S,0<e p) (lev:∀p∈S,e p=1 ∨ ∃P:Sylow p G,IsCyclic P)
+    (budget:(∑p∈S,if (Nat.card G).gcd (p-1)=1 then (0:ℚ) else
+        1/(((Nat.card G).gcd (p-1)).minFac:ℚ))≤1)
+    (size:Nat.card G=(∏p∈S,p^e p)*n) (ct:{x:G|x^n=1}.ncard=n) :
+    ∃H:Subgroup G,H.Normal ∧ ∀x:G,x∈H ↔ x^n=1 := by
+  classical
+  let g (p:ℕ) := (Nat.card G).gcd (p-1)
+  let h (p:ℕ) := (g p).minFac
+  let r := ∏p∈S,h p
+  let w (p:ℕ) := if g p=1 then 0 else r/h p
+  have hr : 0<r := Finset.prod_pos (fun p _=>Nat.minFac_pos _)
+  have d (p:ℕ) (ps:p∈S) : h p∣r := Finset.dvd_prod_of_mem h ps
+  have sum : (∑p∈S,w p)≤r := by
+    have term (p:ℕ) (ps:p∈S) : (w p:ℚ)=(r:ℚ)*(if g p=1 then 0 else 1/(h p:ℚ)) := by
+      by_cases one:g p=1
+      · simp [w,one]
+      · simp only [w,if_neg one,Nat.cast_div (d p ps) (by exact_mod_cast (Nat.minFac_pos (g p)).ne' : (h p:ℚ)≠0),mul_one_div]
+    have eq : ((∑p∈S,w p:ℕ):ℚ)=(r:ℚ)*∑p∈S,(if g p=1 then 0 else 1/(h p:ℚ)) := by
+      rw [Nat.cast_sum,Finset.mul_sum]
+      exact Finset.sum_congr rfl term
+    have le := mul_le_mul_of_nonneg_left budget (Nat.cast_nonneg (α:=ℚ) r)
+    change (r:ℚ)*(∑p∈S,if g p=1 then 0 else 1/(h p:ℚ))≤(r:ℚ)*1 at le
+    rw [←eq,mul_one] at le
+    exact_mod_cast le
+  apply weighted_support S e w pr pos lev hr sum _ size ct
+  intro p ps q hq dg dp
+  have dq : q∣g p := Nat.dvd_gcd dg dp
+  have ne : g p≠1 := fun one=>hq.not_dvd_one (one ▸ dq)
+  have le : h p≤q := Nat.minFac_le_of_dvd hq.two_le dq
+  calc
+    r = w p*h p := by rw [show w p=r/h p from if_neg ne,Nat.div_mul_cancel (d p ps)]
+    _ ≤ _ := Nat.mul_le_mul_left _ le
+
+/-- A squarefree index needs no assumptions on Sylow subgroups. -/
+theorem squarefree_index {m n:ℕ} (sf:Squarefree m) (size:Nat.card G=m*n)
+    (bounds:m.primeFactors.card≤(Nat.card G).minFac) (ct:{x:G|x^n=1}.ncard=n) :
+    ∃H:Subgroup G,H.Normal ∧ ∀x:G,x∈H ↔ x^n=1 := by
+  apply bounded_support m.primeFactors (fun _=>1) (fun p hp=>Nat.prime_of_mem_primeFactors hp)
+    (by simp) (fun _ _=>Or.inl rfl) bounds (fun q hq dv=>Nat.minFac_le_of_dvd hq.two_le dv) _ ct
+  simpa [Nat.prod_primeFactors_of_squarefree sf] using size
+
+end FrobeniusMixed
+
 namespace OMA.R_opg_subgroup_formed_by_elements_of_order_dividing_n_R1_H2_R3
 
 /-- A squarefree exponent with at least three prime factors. Each cyclic subgroup
@@ -3942,9 +4261,9 @@ def H1 : Prop :=
     ¬(Nat.card G/n).Prime →
     ((Nat.card G).minFac ∣ Nat.card G/n → (Nat.card G).minFac^2 ∣ Nat.card G/n) →
     (∀ p q : ℕ, p.Prime → q.Prime → Nat.card G≠p*q*n) →
-    (∀ p q i j : ℕ, p.Prime → q.Prime → p≠q → 0 < i → 0 < j →
-      Nat.card G=p^i*q^j*n → ∀ (P:Sylow p G) (Q:Sylow q G),
-      (i=1 ∨ IsCyclic P) → (j=1 ∨ IsCyclic Q) → False) →
+    (¬∃(S:Finset ℕ) (e w:ℕ→ℕ) (r:ℕ), (∀p∈S,p.Prime) ∧ (∀p∈S,0<e p) ∧
+      (∀p∈S,e p=1 ∨ ∃P:Sylow p G,IsCyclic P) ∧ 0<r ∧ (∑p∈S,w p)≤r ∧
+      (∀p∈S,∀q:ℕ,q.Prime → q∣Nat.card G → q∣p-1 → r≤w p*q) ∧ Nat.card G=(∏p∈S,p^e p)*n) →
     (∀ (p k : ℕ), p.Prime → Nat.card G=p^k*n → ∀ P : Sylow p G, ¬IsMulCommutative P) →
     (∀ (p k : ℕ), p.Prime → 0<k → Nat.card G=p^k*n →
       (∀ x y : G,orderOf x=p → orderOf y=p → ∃ u : G,u*x*u⁻¹∈Subgroup.zpowers y) →
@@ -3968,9 +4287,9 @@ def H2 : Prop :=
     ¬(Nat.card G/n).Prime →
     ((Nat.card G).minFac ∣ Nat.card G/n → (Nat.card G).minFac^2 ∣ Nat.card G/n) →
     (∀ p q : ℕ, p.Prime → q.Prime → Nat.card G≠p*q*n) →
-    (∀ p q i j : ℕ, p.Prime → q.Prime → p≠q → 0 < i → 0 < j →
-      Nat.card G=p^i*q^j*n → ∀ (P:Sylow p G) (Q:Sylow q G),
-      (i=1 ∨ IsCyclic P) → (j=1 ∨ IsCyclic Q) → False) →
+    (¬∃(S:Finset ℕ) (e w:ℕ→ℕ) (r:ℕ), (∀p∈S,p.Prime) ∧ (∀p∈S,0<e p) ∧
+      (∀p∈S,e p=1 ∨ ∃P:Sylow p G,IsCyclic P) ∧ 0<r ∧ (∑p∈S,w p)≤r ∧
+      (∀p∈S,∀q:ℕ,q.Prime → q∣Nat.card G → q∣p-1 → r≤w p*q) ∧ Nat.card G=(∏p∈S,p^e p)*n) →
     (∀ (p k : ℕ), p.Prime → Nat.card G=p^k*n → ∀ P : Sylow p G, ¬IsMulCommutative P) →
     (∀ (p k : ℕ), p.Prime → 0<k → Nat.card G=p^k*n →
       (∀ x y : G,orderOf x=p → orderOf y=p → ∃ u : G,u*x*u⁻¹∈Subgroup.zpowers y) →
@@ -4044,12 +4363,11 @@ theorem main : H1 → H2 → OMA.R_opg_subgroup_formed_by_elements_of_order_divi
   have semi (p q : ℕ) (hp:p.Prime) (hq:q.Prime) (sz:Nat.card G=p*q*n) : False := by
     obtain ⟨H,_,mem⟩ := FrobeniusSemiprime.semiprime_index hp hq sz count
     exact existsH ⟨H,FrobeniusRadical.card_of_roots count mem⟩
-  have mixed (p q i j:ℕ) (hp:p.Prime) (hq:q.Prime) (ne:p≠q) (hi:0 < i) (hj:0 < j)
-      (sz:Nat.card G=p^i*q^j*n) (P:Sylow p G) (Q:Sylow q G)
-      (pc:i=1 ∨ IsCyclic P) (qc:j=1 ∨ IsCyclic Q) : False := by
-    letI : Fact p.Prime := ⟨hp⟩
-    letI : Fact q.Prime := ⟨hq⟩
-    obtain ⟨H,_,mem⟩ := FrobeniusSemiprime.two_prime_powers ne hi hj sz count P Q pc qc
+  have mixed : ¬(∃(S:Finset ℕ) (e w:ℕ→ℕ) (r:ℕ), (∀p∈S,p.Prime) ∧ (∀p∈S,0<e p) ∧
+      (∀p∈S,e p=1 ∨ ∃P:Sylow p G,IsCyclic P) ∧ 0<r ∧ (∑p∈S,w p)≤r ∧
+      (∀p∈S,∀q:ℕ,q.Prime → q∣Nat.card G → q∣p-1 → r≤w p*q) ∧ Nat.card G=(∏p∈S,p^e p)*n) := by
+    rintro ⟨S,e,w,r,pr,pos,lev,hr,bound,localBound,sz⟩
+    obtain ⟨H,_,mem⟩ := FrobeniusMixed.weighted_support S e w pr pos lev hr bound localBound sz count
     exact existsH ⟨H,FrobeniusRadical.card_of_roots count mem⟩
   have leastSquare : (Nat.card G).minFac ∣ Nat.card G/n → (Nat.card G).minFac^2 ∣ Nat.card G/n := by
     let p := (Nat.card G).minFac
