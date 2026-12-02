@@ -10,15 +10,18 @@
 # Nothing happens while the site is not live.
 #   site_batch.sh           one claim: check, land, report, credit
 #   site_batch.sh --release <seq>   a maintainer's action (batch-pr.yml's site_release input): a receipt quarantined
-#                           for lapsed claims (lib/submitstore.ts LAPSES_*) back to the queue, with its submission's
-#   site_batch.sh --sweep   credit still owed (refused, held and now due, or withheld by a review flag)
+#                           for lapsed claims (lib/submitstore.ts LAPSES_*) back to the queue, with the other
+#                           quarantined receipts of its submission
+#   site_batch.sh --sweep   credit still owed (not recorded yet, held and now due, or withheld by a review flag); credit
+#                           the ledger refuses for good (unknown problem, bad reduction...) is "refused", never sent again
 # Needs: REPO, WS (the batch job's checkout of main, with history; this script moves its HEAD), BC (work dir), GH_TOKEN
 # (the push), a GitHub OIDC token (GitHub Actions' id-token, or SITE_OIDC), and for the Lean check OMA_FC and ELAN_HOME
 # (as tools/batch_pr.sh). Optional: OMA_SITE (https://lefttosolve.com), SITE_BATCH_MAX (files per claim, 100), LANES
 # (2), HOLD_HOURS (48), ORDER_MARGIN (1800 s), CHECK (default tools/batch_check.sh), BATCH_PUSH_GAP/BATCH_PUSH_STAMP,
 # SITE_PUSH_MAX (push attempts per run, 60), SITE_TRANSIENT_TRIES (tries of a push failing with a server or network
 # error, 3), SITE_PROBE_REF (prefix of the probe's refs, refs/heads/site-batch-probe; "none": no probe), SITE_PROBES
-# (probes per run, 8). Run it more often than every 6 hours (KEEP_GAP_HOURS, lib/submitstore.ts).
+# (probes per run, 8), SITE_RENEW_SECONDS (the claim's lease renewed this often while the run lasts, 600). Run it more
+# often than every 6 hours (KEEP_GAP_HOURS, lib/submitstore.ts).
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 source "$ROOT/tools/batch_lib.sh" || { echo "cannot load tools/batch_lib.sh" >&2; exit 1; }
@@ -32,6 +35,11 @@ SUB_RE="^(proofs|reductions|statements)/[A-Za-z0-9_.'-]+\.lean$"
 BOT_NAME="github-actions[bot]"; BOT_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
 mkdir -p "$BC" || exit 1
 log() { echo "$(date -u +%H:%M:%S) $*" >&2; }
+# on_tree <commit> <path>: 0 when <path> is in <commit>'s tree, 1 when it is not, 2 when that tree cannot be read; from
+# the trees alone (git ls-tree). Never `cat-file -e <commit>:<path>` here: in the batch job's blob-less clone that
+# fetches the blob from GitHub, and a failed fetch would read as "not there" (a replaced proof credited as a new solve,
+# a filed-early proof let through, a prerequisite taken as missing); an unreadable tree is "unknown", never "absent".
+on_tree() { local o; o=$("${G[@]}" ls-tree "$1" -- "$2" 2>/dev/null) || return 2; [[ -n $o ]]; }
 die() { log "$1"; exit "${2:-1}"; }
 
 # --- the site --------------------------------------------------------------------------------------------------------
@@ -45,15 +53,15 @@ token() {
 token > /dev/null || die "no OIDC token: the site would refuse the job"
 # A fresh token for every call: GitHub's tokens last minutes, and a claim's checks can take an hour.
 queue_api() {  # $1: a JSON object (the action and its fields); prints the answer; fails unless HTTP 200
-  local body out code t oidc
+  local body out code t oidc ao="$BC/api.$BASHPID.out"   # (one file per process: the lease renewal calls it meanwhile)
   for t in 1 2 3; do
     oidc=$(token) || { sleep 5; continue; }
     body=$(jq -c --arg o "$oidc" '. + {oidc: $o}' <<< "$1") || return 1
-    out=$(curl -sS -m 60 -o "$BC/api.out" -w '%{http_code}' -H 'Content-Type: application/json' --data-binary "$body" "$SITE/api/queue" 2>/dev/null) && code=$out || code=000
-    [[ $code == 200 ]] && { cat "$BC/api.out"; return 0; }
+    out=$(curl -sS -m 60 -o "$ao" -w '%{http_code}' -H 'Content-Type: application/json' --data-binary "$body" "$SITE/api/queue" 2>/dev/null) && code=$out || code=000
+    [[ $code == 200 ]] && { cat "$ao"; rm -f "$ao"; return 0; }
     sleep $(( 5 * t ))
   done
-  log "the site's queue answered HTTP $code: $(head -c 200 "$BC/api.out" 2>/dev/null)"; return 1
+  log "the site's queue answered HTTP $code: $(head -c 200 "$ao" 2>/dev/null)"; rm -f "$ao"; return 1
 }
 if [[ ${1:-} == --release ]]; then
   [[ ${2:-} =~ ^[1-9][0-9]*$ ]] || die "usage: site_batch.sh --release <receipt number>"
@@ -89,7 +97,9 @@ held_due() {
   printf '%s\n' "$due"
 }
 # credit_one <seq> <path> <landed commit> <status: added|modified>: prints the credit state (ok | owed | held <due> |
-# withheld) after sending the file's credit to the ledger when it is due and unflagged
+# withheld | refused) after sending the file's credit to the ledger when it is due and unflagged. refused: the ledger's
+# answer is final (the errors tools/credit.sh treats as final: unknown problem, bad reduction...), never sent again; any
+# other failure is owed, sent again by the sweep
 credit_one() {
   local seq=$1 p=$2 c=$3 st=$4 due rc fr out
   due=$(held_due "$c" "$p"); rc=$?
@@ -103,7 +113,11 @@ credit_one() {
   out=$(curl -sS -m 30 -H 'Content-Type: application/json' --data-binary \
     "$(jq -nc --arg o "$(token)" --argjson r "$seq" --arg c "$c" --arg s "$st" '{oidc: $o, receipt: $r, mergeSha: $c, status: $s}')" \
     "$SITE/api/verdict" 2>/dev/null) || out=""
-  if jq -e '.ok == true' <<< "$out" > /dev/null 2>&1; then echo ok; else log "receipt $seq ($p): credit not recorded: ${out:0:160}"; echo owed; fi
+  if jq -e '.ok == true' <<< "$out" > /dev/null 2>&1; then echo ok
+  elif jq -e '.error | IN("unknown_problem", "unknown_step", "unknown_target", "bad_reduction", "too_many_reductions",
+       "not_a_single_new_file", "not_a_proof", "not_formalized_yet", "hyps_out_of_range", "bad_request")' <<< "$out" > /dev/null 2>&1; then
+    log "receipt $seq ($p): credit refused for good: ${out:0:160}"; echo refused
+  else log "receipt $seq ($p): credit not recorded: ${out:0:160}"; echo owed; fi
 }
 credit_json() {  # stdin: "<seq> <state> [<due epoch>]" lines -> the credit action's results
   jq -Rsc 'split("\n") | map(select(length > 0) | split(" ")) |
@@ -115,8 +129,13 @@ if [[ ${1:-} == --sweep ]]; then
   : > "$BC/credits"
   while IFS=$'\t' read -r seq p c; do
     [[ $seq =~ ^[0-9]+$ && $c =~ ^[0-9a-f]{40}$ ]] || continue
-    "${G[@]}" merge-base --is-ancestor "$c" refs/batch/main 2>/dev/null || { log "receipt $seq: $c is not on main"; continue; }
-    st=added; "${G[@]}" cat-file -e "$c^1:$p" 2>/dev/null && st=modified
+    # (a landing commit not on main: put back two hours as owed, else it stays first in line for every sweep)
+    if ! "${G[@]}" merge-base --is-ancestor "$c" refs/batch/main 2>/dev/null; then
+      log "receipt $seq: $c is not on main"; printf '%s owed\n' "$seq" >> "$BC/credits"; continue
+    fi
+    on_tree "$c^1" "$p"; ot=$?
+    if (( ot == 2 )); then log "receipt $seq: whether $p replaced a file could not be read"; printf '%s owed\n' "$seq" >> "$BC/credits"; continue; fi
+    st=added; (( ot == 0 )) && st=modified
     printf '%s %s\n' "$seq" "$(credit_one "$seq" "$p" "$c" "$st")" >> "$BC/credits"
   done < <(jq -r '.files[] | [.seq, .path, .landedSha] | @tsv' <<< "$ans")
   [[ -s $BC/credits ]] || { log "no credit owed"; exit 0; }
@@ -128,6 +147,41 @@ fi
 
 # --- one claim -------------------------------------------------------------------------------------------------------
 CLAIM="c$(date -u +%Y%m%d%H%M%S)$RANDOM$RANDOM"
+# SITE_DEADLINE (epoch seconds; tools/batch_pr.sh passes its loop's end plus SITE_DEADLINE_AFTER_LOOP): the run reports
+# before it, so the job is never killed with a claim unreported. Nothing is claimed, and no check started, unless a
+# check (SITE_CHECK_MAX, 3600 s: tools/batch_check.sh's 3400 s limit and the rest) can end before it; nothing is pushed
+# after it. The files not done go back to the queue, keeping their place, with no keep (not their doing).
+deadline=${SITE_DEADLINE:-0}; [[ $deadline =~ ^[0-9]+$ ]] || deadline=0
+check_max=${SITE_CHECK_MAX:-3600}; [[ $check_max =~ ^[0-9]+$ ]] || check_max=3600
+time_left() { (( deadline == 0 || $(date +%s) + ${1:-0} <= deadline )); }   # $1 seconds still to be had before it
+# The lease (an hour) is renewed every SITE_RENEW_SECONDS (600) while this run lasts, not only between phases and before
+# each push: one Lean check may take most of an hour (LANES at a time, up to SITE_BATCH_MAX files), and a lapsed lease
+# hands the files to another job, which checks them all again. Not a child of this shell (the checks' `wait` must not
+# wait for it); it stops with the run (EXIT: it and anything it runs, a request in flight included, are killed and
+# waited for, so no renewal outlives the run), or by itself once this shell is gone. SITE_RENEW_SECONDS is clamped to
+# 60..1800 (not a whole number: 600): a renewal loop with no pause would hammer the site, and one rarer than half the
+# lease would let it lapse. The site renews only a lease that has not run out (lib/submitstore.ts renew): a renewal
+# never revives a lapsed claim.
+renew_every=${SITE_RENEW_SECONDS:-600}; [[ $renew_every =~ ^[0-9]{1,6}$ ]] || renew_every=600
+renew_every=$(( 10#$renew_every < 60 ? 60 : 10#$renew_every > 1800 ? 1800 : 10#$renew_every ))
+kill_tree() { local c; for c in $(ps -o pid= --ppid "$1" 2>/dev/null); do kill_tree "$c"; done; kill "$1" 2>/dev/null; }
+renewal_stop() {
+  local p k
+  : > "$BC/renewal.stop" 2>/dev/null
+  [[ -s $BC/renewal.pid ]] || return 0
+  p=$(cat "$BC/renewal.pid"); kill_tree "$p"
+  for (( k = 0; k < 100; k++ )); do kill -0 "$p" 2>/dev/null || break; command sleep 0.1; done
+  rm -f "$BC/renewal.pid"
+}
+time_left "$check_max" || { log "the run's deadline is too near for a claim's checks: nothing claimed"; exit 0; }
+rm -f "$BC/renewal.stop"
+trap renewal_stop EXIT
+( main_pid=$$; ( trap 'kill "$s" 2>/dev/null; exit 0' TERM
+    while kill -0 "$main_pid" 2>/dev/null; do
+      command sleep "$renew_every" & s=$!; wait "$s"   # (the program: never a shell function named sleep)
+      kill -0 "$main_pid" 2>/dev/null && [[ ! -e $BC/renewal.stop ]] || break
+      queue_api "$(jq -nc --arg c "$CLAIM" '{action: "renew", claim: $c}')" > /dev/null 2>&1 || true
+    done ) > /dev/null 2>&1 & echo $! > "$BC/renewal.pid" )
 ans=$(queue_api "$(jq -nc --arg c "$CLAIM" --argjson n "${SITE_BATCH_MAX:-100}" '{action: "claim", claim: $c, n: $n}')") || die "cannot claim from the site's queue"
 jq -e '.files | length > 0' <<< "$ans" > /dev/null || { log "the site's queue is empty"; exit 0; }
 declare -a SEQ=() ENTRY=() PATHS=() BLOB=() HANDLE=() AT=() AT_ISO=() AGENT=() MODEL=() KIND=() STATUS=() VERDICT=() REASON=() WAIT=() RETRY=() KEEP=() SUBM=() GROUP=() REFUSED=() CLAIMS=()
@@ -239,7 +293,7 @@ for (( i = 0; i < N; i++ )); do
     continue
   fi
   LANDED_AT[$i]=$c; VERDICT[$i]=accepted; REASON[$i]="landed earlier"; KIND[$i]=${PATHS[$i]%%/*}
-  STATUS[$i]=A; "${G[@]}" cat-file -e "$c^1:${PATHS[$i]}" 2>/dev/null && STATUS[$i]=M
+  on_tree "$c^1" "${PATHS[$i]}"; case $? in 0) STATUS[$i]=M ;; 1) STATUS[$i]=A ;; *) STATUS[$i]=U ;; esac   # U: credited later (owed)
 done
 
 # --- before the checks: on main already, the same path twice, filed early, filing order ------------------------------
@@ -281,7 +335,9 @@ for (( i = 0; i < N; i++ )); do
       if [[ -n ${SUBM[$j]} && ${SUBM[$j]} == "${SUBM[$i]}" ]]; then same=1; else other=1; fi
     done
     if (( ! same )); then
-      if "${G[@]}" cat-file -e "$START:$pre" 2>/dev/null; then
+      on_tree "$START" "$pre"; ot=$?
+      if (( ot == 2 )); then keep_place "$i" "whether $pre is on main could not be read (filing order)"; continue; fi
+      if (( ot == 0 )); then
         tc=$(reached_main "$pre"); rc=$?
         if (( rc == 2 )); then keep_place "$i" "when $pre reached main could not be read (filing order)"; continue; fi
         read -r t c <<< "$tc"
@@ -372,7 +428,7 @@ check_one() {  # $1 index, $2 phase tip; writes $BC/v.<index>.json
   [[ -n $out ]] || out='{"verdict":"fault","reason":"the checker printed no verdict"}'
   printf '%s\n' "$out" > "$BC/v.$i.json"; rm -rf "$BC/w.$i"
 }
-TIP=$START
+TIP=$START; declare -A LATE=()
 for kind in statements reductions proofs; do
   todo=()
   for (( i = 0; i < N; i++ )); do [[ ${KIND[$i]} == "$kind" && -z ${VERDICT[$i]} && -z ${WAIT[$i]:-} ]] && todo+=("$i"); done
@@ -381,17 +437,20 @@ for kind in statements reductions proofs; do
   log "$kind: ${#todo[@]} files on $TIP"
   running=0
   for i in "${todo[@]}"; do
+    if ! time_left "$check_max"; then LATE[$i]=1; continue; fi   # it could not end before the deadline: not started
     check_one "$i" "$TIP" &
     running=$(( running + 1 )); if (( running >= LANES )); then wait -n; running=$(( running - 1 )); fi
   done
   wait
   for i in "${todo[@]}"; do   # a fault or a resource failure may come from sharing the runner: once more, alone
+    [[ -z ${LATE[$i]:-} ]] && time_left "$check_max" || continue
     if jq -e '.verdict == "fault" or ((.reason // "") | test("timed? ?out|time limit|memory|resources|killed"; "i"))' "$BC/v.$i.json" >/dev/null 2>&1; then
       log "${PATHS[$i]}: again, alone"; check_one "$i" "$TIP"
     fi
   done
   accepted=()
   for i in "${todo[@]}"; do
+    if [[ -n ${LATE[$i]:-} ]]; then keep_place "$i" "the run's deadline came before this file was checked: tried again"; continue; fi
     VERDICT[$i]=$(jq -r '.verdict // "fault"' "$BC/v.$i.json" 2>/dev/null || echo fault)
     REASON[$i]=$(jq -r '.reason // ""' "$BC/v.$i.json" 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' | cut -c1-300)
     [[ ${VERDICT[$i]} == accepted ]] && accepted+=("$i")
@@ -406,15 +465,16 @@ done
 
 # --- land the accepted files (as tools/batch_pr.sh: in phase order, on main as it is at the push) ---------------------
 index_of() { local q=$1 j; for (( j = 0; j < N; j++ )); do [[ ${PATHS[$j]} == "$q" ]] && { echo "$j"; return 0; }; done; return 1; }
-declare -A LAND=()
+declare -A LAND=() UNK=()
 plan() {  # $1 main as fetched: LANDED (indexes; only those in ONLY when it is set) and POSTPONED, or FLAGS_UNKNOWN=1
   local live=$1 changed kind i p pre fr
   # (what this run landed itself is not a change under its checks)
-  changed=$("${G[@]}" diff --name-only "$START" "$live" | grep -vxF -f "$BC/own-landed"); LANDED=(); LAND=(); FLAGS_UNKNOWN=0; POSTPONED=(); POSTPONE_S=0
+  changed=$("${G[@]}" diff --name-only "$START" "$live" | grep -vxF -f "$BC/own-landed"); LANDED=(); LAND=(); UNK=(); FLAGS_UNKNOWN=0; POSTPONED=(); POSTPONE_S=0
   # recovered (landed by an earlier run): counts as landed for its proofs while main still holds it, unchanged since START
   for (( i = 0; i < N; i++ )); do
     [[ -n ${LANDED_AT[$i]:-} ]] || continue
-    if ! grep -qxF -- "${PATHS[$i]}" <<< "$changed" && "${G[@]}" cat-file -e "$live:${PATHS[$i]}" 2>/dev/null; then LAND[${PATHS[$i]}]=1; fi
+    grep -qxF -- "${PATHS[$i]}" <<< "$changed" && continue
+    on_tree "$live" "${PATHS[$i]}"; case $? in 0) LAND[${PATHS[$i]}]=1 ;; 2) UNK[${PATHS[$i]}]=1 ;; esac
   done
   for kind in statements reductions proofs; do
     for (( i = 0; i < N; i++ )); do
@@ -430,6 +490,7 @@ plan() {  # $1 main as fetched: LANDED (indexes; only those in ONLY when it is s
       fi
       if pre=$(prerequisite_of "$p"); then
         if [[ -n ${LAND[$pre]:-} ]]; then :
+        elif [[ -n ${UNK[$pre]:-} ]]; then keep_place "$i" "whether $pre is on main could not be read: tried again"; continue
         elif j=$(index_of "$pre"); then
           # still to be pushed, in another group (a split): this file goes after it
           if [[ ${VERDICT[$j]} == accepted && -z ${LANDED_AT[$j]:-} && -n ${PENDING[$j]:-} ]]; then
@@ -437,9 +498,14 @@ plan() {  # $1 main as fetched: LANDED (indexes; only those in ONLY when it is s
           fi
           if [[ ${VERDICT[$j]} == defer ]]; then block "$i" "its $pre waits" 7200; else VERDICT[$i]=rejected; REASON[$i]="its prerequisite $pre in this claim was not merged"; fi
           continue
-        elif "${G[@]}" cat-file -e "$START:$pre" 2>/dev/null; then
-          if grep -qxF -- "$pre" <<< "$changed" || ! "${G[@]}" cat-file -e "$live:$pre" 2>/dev/null; then
-            keep_place "$i" "$pre changed on main while this file was checked: checked again"; continue
+        else
+          on_tree "$START" "$pre"; ot=$?
+          if (( ot == 2 )); then keep_place "$i" "whether $pre is on main could not be read: tried again"; continue; fi
+          if (( ot == 0 )); then
+            if grep -qxF -- "$pre" <<< "$changed"; then keep_place "$i" "$pre changed on main while this file was checked: checked again"; continue; fi
+            on_tree "$live" "$pre"; ot=$?
+            if (( ot == 1 )); then keep_place "$i" "$pre changed on main while this file was checked: checked again"; continue; fi
+            if (( ot == 2 )); then keep_place "$i" "whether $pre is on main could not be read: tried again"; continue; fi
           fi
         fi
       fi
@@ -553,6 +619,38 @@ probe() {  # 0: GitHub took a push with no new file (to a ref of its own, then d
   timeout -k 5 60 "${G[@]}" "${auth[@]}" push -q origin ":$ref" > /dev/null 2>&1 || log "the probe ref $ref could not be deleted"
   return 0
 }
+# A push GitHub took although its answer was lost (the reply cut off, and ls-remote failing too): each push not known to
+# have landed is remembered (its commit and files, TRIED_C/TRIED_I), and found on main at a later fetch (or once more
+# after the last push) it counts as landed, as a push that answered: its files are reported landed and credited, and
+# taken out of the groups still to push. Else the next attempt would see them "changed on main" and send them back to
+# be checked again, and credited only by a later run.
+declare -a TRIED_C=() TRIED_I=()
+took_late() {  # $1 the main just fetched: every remembered push that is on it, landed
+  local k c i g g2 j n; local -a nq=() ns=(); local -A got=()
+  for k in "${!TRIED_C[@]}"; do
+    c=${TRIED_C[$k]}
+    "${G[@]}" merge-base --is-ancestor "$c" "$1" 2>/dev/null || continue
+    n=0
+    for i in ${TRIED_I[$k]}; do
+      [[ -z ${LANDED_AT[$i]:-} ]] || continue
+      got[$i]=1; n=$(( n + 1 )); LANDED_AT[$i]=$c; VERDICT[$i]=accepted; REASON[$i]=""
+      printf '%s\n' "${PATHS[$i]}" >> "$BC/own-landed"
+      unset "ALONE[$i]" "ALONE_KIND[$i]" "NAMED[$i]" "KEEP[$i]" "RETRY[$i]" "PENDING[$i]"
+    done
+    unset "TRIED_C[$k]" "TRIED_I[$k]"
+    (( n )) || continue
+    MERGED=$c; any_landed=1; github_up=1
+    [[ -z ${BATCH_PUSH_STAMP:-} ]] || date +%s > "$BATCH_PUSH_STAMP"
+    log "landed $n files in $c (found on main: the push's answer was lost)"
+  done
+  (( ${#got[@]} )) || return 1
+  for g in "${Q[@]}"; do g2=""; for j in $g; do [[ -n ${got[$j]:-} ]] || g2+="${g2:+ }$j"; done; [[ -n $g2 ]] && nq+=("$g2"); done
+  [[ ${nq[0]:-} == "${Q[0]:-}" ]] || { ttries=0; races=0; }
+  Q=("${nq[@]}")
+  for g in "${S[@]}"; do g2=""; for j in $g; do [[ -n ${got[$j]:-} ]] || g2+="${g2:+ }$j"; done; [[ -n $g2 ]] && ns+=("$g2"); done
+  S=("${ns[@]}")
+  return 0
+}
 has_accepted=0; for (( i = 0; i < N; i++ )); do [[ ${VERDICT[$i]} == accepted && -z ${LANDED_AT[$i]:-} ]] && has_accepted=1; done
 if (( has_accepted )); then
   gap_waits=0; pushes=0; iters=0; any_landed=0; github_up=0; ttries=0; races=0; probes=0; lapsed=0; stop=""; last_refusal=""
@@ -572,9 +670,11 @@ if (( has_accepted )); then
       enqueue q "${S[0]}"; S=("${S[@]:1}"); ttries=0; races=0
     fi
     iters=$(( iters + 1 ))
+    if ! time_left 0; then stop=deadline; log "the run's deadline: no more pushes"; break; fi
     ONLY=(); for i in ${Q[0]}; do ONLY[$i]=1; done
     "${G[@]}" fetch -q --no-tags origin "+refs/heads/main:refs/batch/main" || { pushes=$(( pushes + 1 )); sleep 5; continue; }
     LIVE=$("${G[@]}" rev-parse refs/batch/main)
+    if (( ${#TRIED_C[@]} )) && took_late "$LIVE"; then continue; fi   # a push whose answer was lost, on main after all
     w=$(gap_wait_for "$LIVE")
     if (( w > 0 && gap_waits < 40 )); then log "push gap: landing in ${w}s"; gap_waits=$(( gap_waits + 1 )); sleep "$w"; continue; fi
     # only what this claim still holds may land (a lapsed lease: another job may have it now)
@@ -602,6 +702,9 @@ if (( has_accepted )); then
       continue
     fi
     kind=$(refusal_kind "$out" "$rc" "${LANDED[@]}")
+    # (a server or network error, or an answer not recognised, may hide a push that landed: looked for on main at the next
+    # fetch. A race, a decline or a closed main is the server's refusal: that push did not land)
+    [[ $kind == transient ]] && { TRIED_C+=("$C"); TRIED_I+=("${LANDED[*]}"); }
     if [[ $kind == race ]]; then races=$(( races + 1 )); (( races < 5 )) || kind=transient; else races=0; fi
     msg=$(printf '%s' "$out" | grep -E 'rejected|error|remote:|fatal' | head -2 | tr '\n' ' ' | tr -s ' ' | cut -c1-160)
     [[ -n $msg ]] || msg="exit $rc"
@@ -650,6 +753,10 @@ if (( has_accepted )); then
     while IFS= read -r h; do enqueue q "$h"; done <<< "$halves"
     requeue_postponed
   done
+  # the last pushes may have landed with their answers lost, and no fetch since: main once more
+  if (( ${#TRIED_C[@]} )) && "${G[@]}" fetch -q --no-tags origin "+refs/heads/main:refs/batch/main" 2>/dev/null; then
+    took_late "$("${G[@]}" rev-parse refs/batch/main)" || true
+  fi
   # failed ALONE: the keep, now that the run shows whether main took other files' pushes
   for i in "${!ALONE[@]}"; do
     [[ ${VERDICT[$i]} == defer && -z ${LANDED_AT[$i]:-} ]] || continue
@@ -666,6 +773,7 @@ if (( has_accepted )); then
   for (( i = 0; i < N; i++ )); do   # never pushed alone: back to the queue, in its place, with no count and no clock
     if [[ ${VERDICT[$i]} == accepted && -z ${LANDED_AT[$i]:-} ]]; then
       if (( lapsed )); then keep_place "$i" "the claim lapsed before this file was pushed: tried again"
+      elif [[ $stop == deadline ]]; then keep_place "$i" "the run's deadline came before this file was pushed: tried again"
       elif [[ $stop == outage ]]; then keep_place "$i" "the push to main failed (${last_refusal}), a push with no file too: GitHub, not a file; tried again"
       elif [[ $stop == closed ]]; then keep_place "$i" "main refuses every push for a reason no file controls (${last_refusal}): tried again"
       elif [[ ${ONEAUTH[$i]:-0} == 1 ]]; then   # one of its author's files is refused: at least "lone" (an end in time)
@@ -687,6 +795,7 @@ report
 : > "$BC/credits"
 for (( i = 0; i < N; i++ )); do
   [[ -n ${LANDED_AT[$i]:-} ]] || continue
+  if [[ ${STATUS[$i]} == U ]]; then printf '%s owed\n' "${SEQ[$i]}" >> "$BC/credits"; continue; fi   # the sweep tries again
   st=added; [[ ${STATUS[$i]} == M ]] && st=modified
   printf '%s %s\n' "${SEQ[$i]}" "$(credit_one "${SEQ[$i]}" "${PATHS[$i]}" "${LANDED_AT[$i]}" "$st")" >> "$BC/credits"
 done

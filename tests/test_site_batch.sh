@@ -856,5 +856,145 @@ jq -e 'select(.seq == 43 and .credit == "ok")' "$MOCK_SITE/credits.log" > /dev/n
 HOLD_HOURS=0 run --sweep || fail "sweep due: $(tail -5 "$fx/err")"
 jq -e 'select(.receipt == 42)' "$MOCK_SITE/verdicts.log" > /dev/null || fail "held credit not sent once due"
 
+# 8. The job's clone is blob-less and GitHub cannot serve a blob (GIT_NO_LAZY_FETCH=1 stands for the lazy fetch failing):
+# whether a landed file replaced one on main is read from the trees, never from a blob, so a recovered replacement
+# (main path and sweep) is still credited as "modified", not as a new solve (review of landing, 1).
+setup
+git --git-dir="$fx/origin.git" config uploadpack.allowFilter true
+rm -rf "$fx/ws"; GIT_NO_LAZY_FETCH=0 git clone -q --filter=blob:none --no-checkout "file://$fx/origin.git" "$fx/ws" 2>/dev/null
+d=$(mktemp -d); git clone -q "file://$fx/origin.git" "$d/c"; mkdir -p "$d/c/proofs"; printf '%s' "long proof of s2" > "$d/c/proofs/s2.lean"
+git -C "$d/c" add -A && git -C "$d/c" commit -qm "s2 proof" && git -C "$d/c" push -q origin main
+printf '%s' "short" > "$d/c/proofs/s2.lean"
+git -C "$d/c" add -A && bot -C "$d/c" commit -qm "$(printf '[site] 1 files (claim c2)\n\nReceipt: 8 proofs/s2.lean alice')" && git -C "$d/c" push -q origin main
+shorter=$(git -C "$d/c" rev-parse HEAD); rm -rf "$d"
+GIT_NO_LAZY_FETCH=0 git -C "$fx/ws" fetch -q origin && GIT_NO_LAZY_FETCH=0 git -C "$fx/ws" checkout -q -B main origin/main
+echo "8 proofs/s2.lean alice short" | PAST=c2 claim
+GIT_NO_LAZY_FETCH=1 run || fail "partial clone recovery: $(tail -5 "$fx/err")"
+[[ $(reported 8) == "landed $shorter" ]] || fail "partial clone recovery: $(reported 8)"
+jq -e 'select(.receipt == 8 and .status == "modified")' "$MOCK_SITE/verdicts.log" > /dev/null || fail "partial clone: a recovered replacement credited as new: $(cat "$MOCK_SITE/verdicts.log" 2>/dev/null)"
+rm -f "$MOCK_SITE/verdicts.log"
+jq -n --arg c "$shorter" '[{seq: 8, path: "proofs/s2.lean", landedSha: $c}]' > "$MOCK_SITE/owed.json"
+GIT_NO_LAZY_FETCH=1 run --sweep || fail "partial clone sweep: $(tail -5 "$fx/err")"
+jq -e 'select(.receipt == 8 and .status == "modified")' "$MOCK_SITE/verdicts.log" > /dev/null || fail "partial clone: the sweep credited a replacement as new: $(cat "$MOCK_SITE/verdicts.log" 2>/dev/null)"
+
+# 9. Checks longer than the lease: the claim is renewed while they run (SITE_RENEW_SECONDS), not only between phases,
+# so another job does not take the files back and check them again; the renewal ends with the run (review of landing, 2).
+# (`command sleep`: section 6 made `sleep` a no-op function for this file)
+setup
+cat > "$fx/check-slow.sh" <<EOF
+#!/usr/bin/env bash
+command sleep 65; echo '{"check": "done"}' >> "$MOCK_SITE/requests.log"
+exec bash "$fx/check.sh" "\$@"
+EOF
+echo "101 statements/slow.lean alice slow" | claim
+CHECK="$fx/check-slow.sh" SITE_RENEW_SECONDS=1 run || fail "slow checks: $(tail -5 "$fx/err")"   # (clamped to 60 s)
+[[ ! -e $fx/bc/renewal.pid ]] || fail "the renewal was not stopped and waited for at the run's end"
+awk '/"action": "claim"/ { c = 1 } c && /"action": "renew"/ { r = 1 } /"check": "done"/ { exit } END { exit !r }' "$MOCK_SITE/requests.log" ||
+  fail "no renewal while the checks ran: $(grep -o '"action": "[a-z]*"\|"check": "done"' "$MOCK_SITE/requests.log" | tr '\n' ' ')"
+[[ $(reported 101) == landed* ]] || fail "slow checks: $(reported 101)"
+command sleep 2; n=$(grep -c '"action": "renew"' "$MOCK_SITE/requests.log"); command sleep 2
+[[ $(grep -c '"action": "renew"' "$MOCK_SITE/requests.log") == "$n" ]] || fail "the renewal outlived the run"
+(( n <= 4 )) || fail "renewed $n times in a 65 s check: SITE_RENEW_SECONDS=1 was not clamped to 60"
+# a value that is not a whole number of seconds is not taken (else a renewal loop with no pause)
+echo "102 statements/slow2.lean alice slow2" | claim
+SITE_RENEW_SECONDS=0.0 run || fail "bad SITE_RENEW_SECONDS: $(tail -5 "$fx/err")"
+(( $(grep -c '"action": "renew"' "$MOCK_SITE/requests.log") < n + 10 )) || fail "a non-numeric SITE_RENEW_SECONDS hammered the site"
+# each process's answer from the site in a file of its own (the renewal calls the site while the run does)
+grep -qF 'ao="$BC/api.$BASHPID.out"' "$here/tools/site_batch.sh" || fail "queue_api's answer file is shared between the run and its renewal"
+
+# 9b. The run's deadline (SITE_DEADLINE, from tools/batch_pr.sh): no check is started that could not end before it
+# (SITE_CHECK_MAX), the files checked are still pushed and reported, the others go back in their place (no keep); and
+# with no time for a claim's checks, nothing is claimed.
+setup
+cat > "$fx/check-15.sh" <<EOF
+#!/usr/bin/env bash
+c=\$4; [[ \$(git -C "\$WS" diff --name-only "\$c^" "\$c") == statements/* ]] && command sleep 15
+exec bash "$fx/check.sh" "\$@"
+EOF
+claim <<'EOF'
+141 statements/dl.lean alice dl
+142 proofs/s2.lean bob proof-of-s2
+EOF
+CHECK="$fx/check-15.sh" SITE_DEADLINE=$(( $(date +%s) + 40 )) SITE_CHECK_MAX=30 run || fail "deadline: $(tail -5 "$fx/err")"
+[[ $(reported 141) == landed* ]] || fail "deadline: a file checked in time was not landed: $(reported 141)"
+[[ $(reported 142) == "defer the run's deadline came before this file was checked"* ]] || fail "deadline: $(reported 142)"
+jq -e 'select(.seq == 142 and (has("keep") | not))' "$MOCK_SITE/reports.log" > /dev/null || fail "deadline: a keep for a file never checked"
+echo "143 statements/dl2.lean alice dl2" | claim
+SITE_DEADLINE=$(( $(date +%s) + 60 )) run || fail "deadline, no claim: $(tail -5 "$fx/err")"
+! grep -q '"action": "claim".*' <(tail -n +1 "$MOCK_SITE/requests.log" | grep -c claim | grep -qx 2 && echo ok) 2>/dev/null
+[[ -e $MOCK_SITE/claim.json ]] || fail "deadline: a claim was taken with no time for its checks"
+
+# 10. GitHub takes the push but the answer is lost (and ls-remote fails too): the next attempt finds the landing on main
+# and reports and credits it, instead of sending the files back to be checked again (review of landing, 3) -- alone,
+# and in a group of several files.
+setup
+mkdir -p "$fx/lostbin"
+cat > "$fx/lostbin/timeout" <<'EOF'
+#!/usr/bin/env bash
+while [[ $1 == -* ]]; do [[ $1 == -k ]] && shift; shift; done; shift
+if [[ " $* " == *" push "* && " $* " == *"refs/heads/main"* ]]; then "$@" > /dev/null 2>&1; echo "error: RPC failed; HTTP 502 curl 22" >&2; exit 1; fi
+if [[ " $* " == *" ls-remote "* ]]; then exit 128; fi
+exec "$@"
+EOF
+chmod +x "$fx/lostbin/timeout"
+echo "111 statements/ack.lean alice ack" | claim
+PATH="$fx/lostbin:$PATH" run || fail "lost push answer: $(tail -5 "$fx/err")"
+tip=$(git --git-dir="$fx/origin.git" rev-parse main)
+[[ $tip != "$main0" && $(reported 111) == "landed $tip" ]] || fail "lost push answer: $(reported 111)"
+jq -e 'select(.receipt == 111)' "$MOCK_SITE/verdicts.log" > /dev/null || fail "lost push answer: not credited"
+(( $(git --git-dir="$fx/origin.git" rev-list --count "$main0..main") == 1 )) || fail "lost push answer: pushed again"
+setup
+claim <<'EOF'
+112 statements/ack2.lean alice ack2
+113/s112 proofs/ack2.lean alice proof-of-ack2
+114 statements/ack3.lean bob ack3
+EOF
+PATH="$fx/lostbin:$PATH" run || fail "lost push answer (group): $(tail -5 "$fx/err")"
+tip=$(git --git-dir="$fx/origin.git" rev-parse main)
+[[ $(reported 112) == "landed $tip" && $(reported 113) == "landed $tip" && $(reported 114) == "landed $tip" ]] ||
+  fail "lost push answer (group): $(reported 112) / $(reported 113) / $(reported 114)"
+grep -q 'found on main: the push.s answer was lost' "$fx/err" || fail "lost push answer (group): not logged"
+
+# 10c. The same with the push budget spent by that push (SITE_PUSH_MAX=1): no attempt follows, so the landing is found by
+# the one more fetch of main after the loop.
+setup
+echo "115 statements/ack5.lean alice ack5" | claim
+PATH="$fx/lostbin:$PATH" SITE_PUSH_MAX=1 run || fail "lost push answer, last push: $(tail -5 "$fx/err")"
+tip=$(git --git-dir="$fx/origin.git" rev-parse main)
+[[ $tip != "$main0" && $(reported 115) == "landed $tip" ]] || fail "lost push answer, last push: $(reported 115)"
+
+# 11. The ledger refuses a credit for good (unknown problem, bad reduction...): recorded as refused, not owed (owed is
+# sent again every two hours, forever) (review of landing, 4). Any other failure stays owed.
+setup; echo unknown_problem > "$MOCK_SITE/verdict_error"
+echo "121 statements/unknown.lean alice unknown" | claim
+run || fail "refused credit: $(tail -5 "$fx/err")"
+jq -e 'select(.seq == 121 and .credit == "refused")' "$MOCK_SITE/credits.log" > /dev/null || fail "refused credit: $(cat "$MOCK_SITE/credits.log" 2>/dev/null)"
+setup; echo busy > "$MOCK_SITE/verdict_error"
+echo "122 statements/busy.lean alice busy" | claim
+run || fail "credit not recorded: $(tail -5 "$fx/err")"
+jq -e 'select(.seq == 122 and .credit == "owed")' "$MOCK_SITE/credits.log" > /dev/null || fail "credit not recorded: $(cat "$MOCK_SITE/credits.log" 2>/dev/null)"
+rm -f "$MOCK_SITE/verdict_error"
+
+# 8b. The sweep in a clone whose trees cannot be had either (tree-less, GIT_NO_LAZY_FETCH=1): whether the landing
+# replaced a file is unknown, so its credit stays owed (sent again later), never sent as a new solve.
+setup
+git --git-dir="$fx/origin.git" config uploadpack.allowFilter true
+d=$(mktemp -d); git clone -q "file://$fx/origin.git" "$d/c"; mkdir -p "$d/c/proofs"; printf '%s' "long" > "$d/c/proofs/s2.lean"
+git -C "$d/c" add -A && git -C "$d/c" commit -qm "s2 proof" && git -C "$d/c" push -q origin main
+printf '%s' "short" > "$d/c/proofs/s2.lean"; git -C "$d/c" commit -qam "[site]" && git -C "$d/c" push -q origin main
+c8=$(git -C "$d/c" rev-parse HEAD); rm -rf "$d"
+rm -rf "$fx/ws"; GIT_NO_LAZY_FETCH=0 git clone -q --filter=tree:0 --no-checkout "file://$fx/origin.git" "$fx/ws" 2>/dev/null
+jq -n --arg c "$c8" '[{seq: 9, path: "proofs/s2.lean", landedSha: $c}]' > "$MOCK_SITE/owed.json"
+GIT_NO_LAZY_FETCH=1 run --sweep || fail "tree-less sweep: $(tail -5 "$fx/err")"
+jq -e 'select(.seq == 9 and .credit == "owed")' "$MOCK_SITE/credits.log" > /dev/null && ! jq -e 'select(.receipt == 9)' "$MOCK_SITE/verdicts.log" > /dev/null 2>&1 ||
+  fail "tree-less sweep: the credit was sent although whether it replaced a file is unknown: $(cat "$MOCK_SITE/credits.log" "$MOCK_SITE/verdicts.log" 2>/dev/null)"
+
+# 12. The sweep: a landing commit not on main is put back two hours (owed), not left first in line for every sweep
+# (review of landing, 5).
+setup
+jq -n '[{seq: 131, path: "proofs/s2.lean", landedSha: "1111111111111111111111111111111111111111"}]' > "$MOCK_SITE/owed.json"
+run --sweep || fail "sweep not on main: $(tail -5 "$fx/err")"
+jq -e 'select(.seq == 131 and .credit == "owed")' "$MOCK_SITE/credits.log" > /dev/null || fail "sweep not on main: no state recorded: $(cat "$MOCK_SITE/credits.log" 2>/dev/null)"
+
 echo
 if (( FAILS == 0 )); then echo "site batch: all checks passed"; else echo "site batch: $FAILS FAILED"; exit 1; fi

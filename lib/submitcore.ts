@@ -727,7 +727,9 @@ export type QueueFile = {
 export type QueueResult = {
   seq: number; outcome: "landed" | "rejected" | "fault" | "defer"; sha?: string; reason?: string; retryAt?: string; keep?: "count" | "time" | "lone" | "mark";
 };
-export type CreditState = { seq: number; credit: "ok" | "held" | "withheld" | "owed"; due?: string };
+/** refused: the ledger refused the credit for good (unknown problem, bad reduction...: the errors tools/credit.sh treats
+ * as final, tools/site_batch.sh credit_one): never sent again. owed: not recorded yet, sent again by the sweep. */
+export type CreditState = { seq: number; credit: "ok" | "held" | "withheld" | "owed" | "refused"; due?: string };
 /** A landed receipt as the ledger credits it. */
 export type CreditReceipt = QueueFile & { state: string; landedSha: string | null };
 export interface QueueStore {
@@ -743,7 +745,8 @@ export interface QueueStore {
    * next. A repeated report of the same outcome is a no-op that succeeds.
    */
   report(claim: string, results: QueueResult[], now: Date): Promise<{ seq: number; ok: boolean; rejected?: string }[]>;
-  /** Extends this claim's lease; returns the receipts it still holds (a job lands only those). */
+  /** Extends this claim's lease, unless it ran out (a lapsed claim is not revived); returns the receipts it still holds
+   * (a job lands only those). */
   renew(claim: string, leaseSeconds: number, now: Date): Promise<number[]>;
   /** A maintainer's release of a quarantined receipt (its submission's quarantined receipts): the receipts released. */
   releaseQuarantine(seq: number, now: Date): Promise<number[]>;
@@ -753,7 +756,8 @@ export interface QueueStore {
   earliestOutstandingAll(paths: string[]): Promise<Map<string, { seq: number; handle: string; receivedAt: string; other?: { seq: number; handle: string; receivedAt: string } }>>;
   /** Credit states of landed files. */
   credit(results: CreditState[], now: Date): Promise<number>;
-  /** Landed files whose credit is still owed: never sent or refused, withheld (flags change), or held and now due. */
+  /** Landed files whose credit is still owed: never sent or not recorded, withheld (flags change), or held and now due
+   * (never one the ledger refused for good). */
   owed(now: Date, limit: number): Promise<CreditReceipt[]>;
   receiptForCredit(seq: number): Promise<CreditReceipt | null>;
   counts(): Promise<Record<string, number>>;
@@ -810,7 +814,7 @@ export function parseCredits(x: unknown): CreditState[] {
   const out: CreditState[] = [];
   for (const r of x.slice(0, 500)) {
     const o = r as Record<string, unknown>;
-    if (!o || !Number.isSafeInteger(o.seq) || (o.seq as number) <= 0 || !["ok", "held", "withheld", "owed"].includes(String(o.credit))) continue;
+    if (!o || !Number.isSafeInteger(o.seq) || (o.seq as number) <= 0 || !["ok", "held", "withheld", "owed", "refused"].includes(String(o.credit))) continue;
     const due = typeof o.due === "string" && !Number.isNaN(Date.parse(o.due)) ? new Date(o.due).toISOString() : undefined;
     out.push({ seq: o.seq as number, credit: o.credit as CreditState["credit"], ...(due ? { due } : {}) });
   }

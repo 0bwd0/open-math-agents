@@ -46,7 +46,7 @@ async function get(req: Request) {
  *          the receipt log is closed or behind its checkpoint (lib/submitcore.ts restoreGate)
  *   renew  {claim}: the claim's lease extended; the receipts it still holds (only those may be landed)
  *   report {claim, results: [{seq, outcome: landed|rejected|fault|defer, sha?, reason?, retryAt?}]}
- *   credit {results: [{seq, credit: ok|held|withheld|owed, due?}]}
+ *   credit {results: [{seq, credit: ok|held|withheld|owed|refused, due?}]}
  *   owed   {limit}: landed files whose credit is still owed (the sweep)
  *   release {seq}: a MAINTAINER's action (tools/site_batch.sh --release, run by batch-pr.yml's site_release input):
  *          the quarantined receipt (its submission's quarantined receipts) back to the queue; the receipts released

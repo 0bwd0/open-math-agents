@@ -110,8 +110,8 @@ dashboard has.
 - **Then take action:** Block, for 10 seconds (longer where the plan allows: 10 minutes is a good value)
 
 Why these numbers: a contributor's client sends one submission per batch, minutes apart; the batch job makes a few calls
-per claim (claim, renew per phase, report, credit) from one GitHub Actions runner. Twenty requests in ten seconds is far
-above both and far below what it takes to make the site hash and store gigabytes. The Free plan allows one rate limiting
+per claim (claim, a renewal every 10 minutes while it runs and before each push, report, credit) from one GitHub
+Actions runner. Twenty requests in ten seconds is far above both and far below what it takes to make the site hash and store gigabytes. The Free plan allows one rate limiting
 rule, with a 10-second period and a 10-second block; paid plans allow longer periods, longer blocks and more rules (then
 split it: `/api/submit` at 10 per minute, `/api/queue` at 60 per minute).
 
@@ -305,6 +305,24 @@ github-actions[bot] too, so it never merges a pull request titled `[site] ...` (
 request's title into its commit as one line only (tools/git_merge.sh). Deploy the site before the batch job relies on
 `claims`: a file whose claim answer lists no claims is never taken as landed earlier (it is rejected as already on
 main).
+
+Within one run, a push whose answer was lost (GitHub took it, but the reply was cut off and `ls-remote` failed too) is
+found on main at the next fetch of main, or at one more fetch after the last push: its files are reported landed and
+credited by that run. The lease of the claim is renewed every `SITE_RENEW_SECONDS` (600, clamped to 60..1800) while
+the run lasts, so long Lean checks do not let it lapse; the site renews only a lease that has not run out (a renewal
+never revives a lapsed claim), and the renewal is killed and waited for when the run ends. `tools/batch_pr.sh` gives
+the run a deadline (`SITE_DEADLINE`: its loop's end plus `SITE_DEADLINE_AFTER_LOOP`, 70 minutes, inside the workflow
+step's 280): no claim is taken and no check started unless a check (`SITE_CHECK_MAX`, 3600 s) can end before it, and
+nothing is pushed after it, so the run always reports before the job is killed; the files not done go back in their
+place, with no keep. Whether a file is on main is read from the trees only (`git ls-tree`: present, absent, or
+unknown; the job's clone is blob-less, and fetching a blob can fail). Unknown is never "absent": the file waits (filing
+order, prerequisites), or its credit stays owed. A proof on main whose text cannot be read (the shortest-proof rule)
+gives the checker's verdict `defer`, tried again and not the author's doing (`tools/batch_pr.sh` keeps such a batch
+open, as for a fault; the merger's pipeline records it as a fault). A credit the ledger
+refuses for good (the errors `tools/credit.sh` treats as final: unknown problem, bad reduction...) is recorded as
+`refused` and never sent again; any other failure is `owed`, sent again by the sweep every two hours, as is a landing
+whose commit the sweep does not find on main. When receipt numbers are reused (exit 5), `tools/batch_pr.sh` puts an
+error annotation on the run.
 
 ## Lapsed claims: claimed alone, then quarantined
 

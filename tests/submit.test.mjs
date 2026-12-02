@@ -1756,3 +1756,21 @@ test("queue review B2: receipt times never go back along the chain (a slow reque
   assert.equal(e.receivedAt, rs.map((r) => r.receivedAt).sort()[0]);
   assert.equal(await verifyChain(rs), true);
 });
+
+// --- review of landing and credit (sitemax/review-landing, 4) --------------------------------------------------------
+
+test("landing review 4: a credit the ledger refused for good is recorded as such and never owed again", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  assert.deepEqual(parseCredits([{ seq: 4, credit: "refused" }, { seq: 5, credit: "paid" }]), [{ seq: 4, credit: "refused" }]);
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  const a = await acceptSubmission(s, lookup, await body("alice", { "statements/r1.lean": "sr1", "statements/r2.lean": "sr2" }), t0, { live: true });
+  assert.ok(a.ok);
+  assert.equal((await s.claim(10, 8e6, "claimrefuse", 3600, t0, FAR)).length, 2);
+  await s.report("claimrefuse", a.receipts.map((r) => ({ seq: r.seq, outcome: "landed", sha: "c".repeat(40) })), t0);
+  const [r1, r2] = a.receipts.map((r) => r.seq);
+  assert.equal(await s.credit(parseCredits([{ seq: r1, credit: "refused" }, { seq: r2, credit: "owed" }]), t0), 2);
+  // owed comes back in two hours; refused never
+  assert.deepEqual((await s.owed(new Date(t0.getTime() + 30 * 86400_000), 100)).map((f) => f.seq), [r2]);
+  assert.deepEqual({ ...db.prepare("SELECT credit, credit_due FROM sub_queue WHERE seq = ?").get(r1) }, { credit: "refused", credit_due: null });
+});

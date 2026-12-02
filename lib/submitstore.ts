@@ -50,7 +50,7 @@ export const SCHEMA = [
   // phase 2: the receipts of live submissions, until the batch job lands or rejects them, and their credit
   // state: queued | claimed (claim, claim_until) | landed (landed_sha) | rejected (reason) | quarantined (reason: its
   // claims lapsed too often, below; parked for a maintainer, who releases it: releaseQuarantine)
-  // credit (landed only): owed | held (credit_due) | withheld | ok
+  // credit (landed only): owed | held (credit_due) | withheld | ok | refused (the ledger refused it for good)
   // (retry_at: a deferred file is claimable again from then; credit_due: held credit's due time, or when owed or withheld
   // credit is tried again)
   `CREATE TABLE IF NOT EXISTS sub_queue (seq INTEGER PRIMARY KEY, submission TEXT NOT NULL, state TEXT NOT NULL,
@@ -586,9 +586,13 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
   }
   async renew(claim: string, leaseSeconds: number, now: Date): Promise<number[]> {
     await this.init();
-    await this.db.prepare("UPDATE sub_queue SET claim_until = ?, updated_at = ? WHERE claim = ? AND state = 'claimed'")
-      .bind(new Date(now.getTime() + leaseSeconds * 1000).toISOString(), now.toISOString(), claim).run();
-    const r = await this.db.prepare("SELECT seq FROM sub_queue WHERE claim = ? AND state = 'claimed' ORDER BY seq").bind(claim).all<{ seq: number }>();
+    // only a lease that has not run out: a lapsed claim is not revived (its job died, or lost it; the next claim takes the
+    // files back and counts the lapse), even by a renewal sent before it ran out and arriving after
+    const nowIso = now.toISOString();
+    await this.db.prepare("UPDATE sub_queue SET claim_until = ?, updated_at = ? WHERE claim = ? AND state = 'claimed' AND claim_until >= ?")
+      .bind(new Date(now.getTime() + leaseSeconds * 1000).toISOString(), nowIso, claim, nowIso).run();
+    const r = await this.db.prepare("SELECT seq FROM sub_queue WHERE claim = ? AND state = 'claimed' AND claim_until >= ? ORDER BY seq")
+      .bind(claim, nowIso).all<{ seq: number }>();
     return r.results.map((x) => Number(x.seq));
   }
   async earliestOutstanding(paths: string[], by: string) {
@@ -798,8 +802,9 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     await this.init();
     let n = 0;
     for (const r of results) {
-      // held: its due time; owed or withheld: tried again in two hours (so entries that keep failing yield to others)
-      const due = r.credit === "held" ? (r.due ?? null) : r.credit === "ok" ? null : (r.due ?? new Date(now.getTime() + 2 * 3600_000).toISOString());
+      // held: its due time; owed or withheld: tried again in two hours (so entries that keep failing yield to others);
+      // ok, or refused (the ledger's answer is final): none, and owed() never selects them
+      const due = r.credit === "held" ? (r.due ?? null) : r.credit === "ok" || r.credit === "refused" ? null : (r.due ?? new Date(now.getTime() + 2 * 3600_000).toISOString());
       n += changes(await this.db.prepare(
         "UPDATE sub_queue SET credit = ?, credit_due = ?, updated_at = ? WHERE seq = ? AND state = 'landed' AND (credit IS NULL OR credit != 'ok')",
       ).bind(r.credit, due, now.toISOString(), r.seq).run());
