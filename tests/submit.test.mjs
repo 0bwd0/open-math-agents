@@ -1540,3 +1540,108 @@ test("the earliest view: one cache key per set of paths and author; a 200-path r
   await s.earliestOutstanding(paths, "alice");
   assert.equal(n, 3);
 });
+
+// --- review of the door (sitemax/review-door, F2-F6; F1 is covered by the storage reservations above) ---------------
+
+test("door review F2: a key removed from GitHub stops signing within minutes; an emptied list reaches KV", async () => {
+  let t = Date.now(), served = ED.pub;
+  const store = new Map(), puts = [];
+  const kv = { async get(k) { return store.has(k) ? JSON.parse(store.get(k)) : null; }, async put(k, v) { puts.push(JSON.parse(v).keys.length); store.set(k, v); } };
+  const keys = githubKeyLookup(() => kv, async () => new Response(served, { status: 200 }), () => t);
+  const s = new MemStore();
+  assert.equal((await acceptSubmission(s, keys, await body("alice", { "proofs/r1.lean": "1" }), new Date(t))).ok, true);
+  served = OTHER.pub;   // the owner swaps the key on GitHub
+  t += 11 * 60_000;
+  const time = () => new Date(t).toISOString().replace(/\.\d+Z$/, "Z");
+  const r = await acceptSubmission(s, keys, await body("alice", { "proofs/r2.lean": "2" }, ED.key, { time: time() }), new Date(t));
+  assert.equal(r.error, "key_not_on_github", "a key removed from the account 11 minutes ago still signs");
+  // every key removed: the empty list is written to KV, so another isolate (reading KV) refuses it too
+  served = "";
+  t += 11 * 60_000;
+  assert.deepEqual(await keys("alice", true), []);
+  assert.equal(puts.at(-1), 0, "an emptied key list was not written to KV");
+  const other = githubKeyLookup(() => kv, async () => { throw new Error("GitHub down"); }, () => t + 60_000);
+  assert.deepEqual(await other("alice", true), [], "another isolate still serves the removed key from KV");
+  // GitHub unreadable: the last copy serves up to 48 hours (documented), then nothing
+  const later = githubKeyLookup(() => kv, async () => { throw new Error("GitHub down"); }, () => t + 49 * 3600_000);
+  assert.equal(await later("alice", true), null);
+  // a handle that never had keys still costs no KV write
+  const n0 = puts.length;
+  const none = githubKeyLookup(() => kv, async () => new Response("", { status: 404 }), () => t);
+  assert.deepEqual(await none("nobody-here", true), []);
+  assert.equal(puts.length, n0);
+});
+
+test("door review F3: a submission within the limits, as tools/oma.sh sends it, fits the body cap; the cap keeps two requests in memory", async () => {
+  const { SUBMIT_BODY_MAX } = await import("../lib/submitcore.ts");
+  // ~4 copies of the body per request (bytes, text, parsed strings): two at once must stay under ~80 MB of a 128 MB isolate
+  assert.ok(SUBMIT_BODY_MAX * 4 * 2 <= 82_000_000, `a ${SUBMIT_BODY_MAX}-byte cap lets two requests take more than ~80 MB`);
+  const lean = "  exact ⟨fun ⟨x, hx⟩ ↦ ⟨x, hx⟩, fun ⟨x, hx⟩ ↦ ⟨x, hx⟩⟩\n  · simp only [← mul_assoc] at h ⊢\n";
+  const files = {};
+  let total = 0;
+  for (let i = 0; total + 1_800_000 <= LIMITS.totalBytes; i++) {
+    const c = lean.repeat(Math.floor(1_800_000 / enc.encode(lean).length)); files[`proofs/u${i}.lean`] = c; total += enc.encode(c).length;
+  }
+  // as tools/oma.sh writes it: json.dump(..., ensure_ascii=False), UTF-8 as is
+  const fj = join(dir, "files.json");
+  writeFileSync(fj, JSON.stringify(files));
+  const py = execFileSync("python3", ["-I", "-c", 'import json,sys; sys.stdout.write(json.dumps({"manifest": "m" * 64000, "signature": "s" * 400, "files": json.load(open(sys.argv[1], encoding="utf-8"))}, ensure_ascii=False))', fj], { encoding: "utf8", maxBuffer: 64e6 });
+  const req = new Request("https://x/api/submit", { method: "POST", body: py });
+  const got = await readLimited(req, SUBMIT_BODY_MAX);
+  assert.notEqual(got, null, `a ${total}-byte submission is ${enc.encode(py).length} bytes of JSON, over the ${SUBMIT_BODY_MAX}-byte cap`);
+  assert.deepEqual(JSON.parse(got).files, files);
+  // a body read without Content-Length, in small chunks, comes back whole
+  const chunks = enc.encode(py), stream = new ReadableStream({ start(c) { for (let o = 0; o < chunks.length; o += 70_001) c.enqueue(chunks.subarray(o, o + 70_001)); c.close(); } });
+  assert.equal(await readLimited(new Request("https://x", { method: "POST", body: stream, duplex: "half" }), SUBMIT_BODY_MAX), py);
+  // tools/oma.sh keeps UTF-8 in both json.dump calls, and checks the body against the cap before sending
+  const oma = readFileSync(new URL("../tools/oma.sh", import.meta.url), "utf8");
+  assert.equal((oma.match(/json\.dump\(.*\n?.*ensure_ascii=False\)/g) ?? []).length, 2, "tools/oma.sh's two json.dump calls keep UTF-8 as is");
+  assert.match(oma, new RegExp(`OMA_SITE_BODY_MAX:-${SUBMIT_BODY_MAX}\\}`), "tools/oma.sh checks the body against SUBMIT_BODY_MAX");
+});
+
+test("door review F4: a security-key (FIDO) signature gets 400 unsupported_key_type with a hint", async () => {
+  const u32 = (v) => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, v); return b; };
+  const str = (b) => { b = typeof b === "string" ? enc.encode(b) : b; return Uint8Array.from([...u32(b.length), ...b]); };
+  const cat = (...p) => Uint8Array.from(p.flatMap((x) => [...x]));
+  const pk = cat(str("sk-ssh-ed25519@openssh.com"), str(new Uint8Array(32).fill(7)), str("ssh:"));
+  const sigBlob = cat(str("sk-ssh-ed25519@openssh.com"), str(new Uint8Array(64)), Uint8Array.of(1), u32(5));   // flags and counter after it
+  const raw = cat(enc.encode("SSHSIG"), u32(1), str(pk), str(NAMESPACE), str(""), str("sha512"), str(sigBlob));
+  const armored = `-----BEGIN SSH SIGNATURE-----\n${btoa(String.fromCharCode(...raw))}\n-----END SSH SIGNATURE-----\n`;
+  const m = await manifest("alice", { "proofs/sk.lean": "sk" });
+  let read = 0;
+  const r = await acceptSubmission(new MemStore(), async () => { read++; return []; }, { manifest: m, signature: armored, files: { "proofs/sk.lean": "sk" } });
+  assert.deepEqual([r.status, r.error, read], [400, "unsupported_key_type", 0], JSON.stringify(r));
+  assert.match(r.hint, /Ed25519/);
+  // trailing bytes after any other signature format are still malformed
+  const bad = cat(str("ssh-ed25519"), str(new Uint8Array(64)), Uint8Array.of(1));
+  const raw2 = cat(enc.encode("SSHSIG"), u32(1), str(pk), str(NAMESPACE), str(""), str("sha512"), str(bad));
+  assert.throws(() => parseSshSig(`-----BEGIN SSH SIGNATURE-----\n${btoa(String.fromCharCode(...raw2))}\n-----END SSH SIGNATURE-----\n`), /bad_signature/);
+});
+
+test("door review F5: the signature is checked against the key it carries before GitHub is read", async () => {
+  let fetched = 0;
+  const keys = githubKeyLookup(() => null, async () => { fetched++; return new Response(ED.pub, { status: 200 }); });
+  const a = await body("someone-else", { "proofs/g.lean": "g" }), b = await body("someone-else", { "proofs/h.lean": "h" });
+  const r = await acceptSubmission(new MemStore(), keys, { ...a, signature: b.signature });
+  assert.equal(r.error, "bad_signature");
+  assert.equal(fetched, 0, "GitHub was read for a request whose signature does not verify");
+  // a valid signature by a key not on the account: read, then refused for the key
+  const c = await body("someone-else", { "proofs/i.lean": "i" }, OTHER.key);
+  assert.equal((await acceptSubmission(new MemStore(), keys, c)).error, "key_not_on_github");
+  assert.equal(fetched, 1);
+});
+
+test("door review F6b: GET /api/queue?view=earliest accepts any path length (PATH_SHAPE_RE), the door 200 characters", () => {
+  const route = readFileSync(new URL("../app/api/queue/route.ts", import.meta.url), "utf8");
+  assert.match(route, /paths\.every\(\(p\) => PATH_SHAPE_RE\.test\(p\)\)/, "the queue's read validates paths with PATH_SHAPE_RE");
+  assert.doesNotMatch(route, /[^_]PATH_RE\b/, "the queue's read uses the door's PATH_RE (200 characters)");
+});
+
+test("door review F6: a file name over 200 characters is refused at the door; reads accept any length", async () => {
+  const ok = `proofs/${"a".repeat(200)}.lean`, long = `proofs/${"a".repeat(201)}.lean`;
+  assert.equal(parseManifest(await manifest("alice", { [ok]: "x" })).files[0].path, ok);
+  const lm = await manifest("alice", { [long]: "x" });
+  assert.throws(() => parseManifest(lm), /bad_path/);
+  const { PATH_SHAPE_RE } = await import("../lib/submitcore.ts");
+  assert.ok(PATH_SHAPE_RE.test(long));
+});

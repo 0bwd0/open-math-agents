@@ -2,7 +2,7 @@ import { guarded, json } from "@/lib/desk";
 import { verifyWorkflowToken } from "@/lib/ghoidc";
 import { getPrList } from "@/lib/submissions";
 import { cachedJSON } from "@/lib/edgecache";
-import { EARLIEST_TTL, PATH_RE, HANDLE_RE, QUEUE_BODY_MAX, earliestCacheKey, earliestView, parseCredits, parseResults, readLimited, restoreGate } from "@/lib/submitcore";
+import { EARLIEST_TTL, PATH_SHAPE_RE, HANDLE_RE, QUEUE_BODY_MAX, earliestCacheKey, earliestView, parseCredits, parseResults, readLimited, restoreGate } from "@/lib/submitcore";
 import { submitLive, submitRestoreGuard, submitStore } from "@/lib/submitenv";
 
 /** A receipt is claimed only once the merger's list of open pull requests is this much newer than it: the batch job then
@@ -26,7 +26,7 @@ async function get(req: Request) {
   if (sp.get("view") === "earliest") {
     // by= omitted: one answer for every author (per path the earliest and the earliest from another handle)
     const paths = (sp.get("paths") ?? "").split(",").filter(Boolean), by = sp.get("by") ?? "";
-    if (!paths.length || paths.length > 200 || !paths.every((p) => PATH_RE.test(p)) || (by !== "" && !HANDLE_RE.test(by))) return json({ error: "bad_request" }, 400);
+    if (!paths.length || paths.length > 200 || !paths.every((p) => PATH_SHAPE_RE.test(p)) || (by !== "" && !HANDLE_RE.test(by))) return json({ error: "bad_request" }, 400);
     const live = store ? await submitLive() : false;
     if (!store || !live) return json(await earliestView(store, live, paths, by));   // (no read at all)
     // Public and unauthenticated: the same set of paths and author is answered from a cache for EARLIEST_TTL seconds

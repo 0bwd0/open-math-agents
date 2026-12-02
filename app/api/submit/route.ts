@@ -1,5 +1,5 @@
 import { guarded, json } from "@/lib/desk";
-import { acceptSubmission, LIMITS, PROTOCOL, readLimited, checkpointState, restoreGate } from "@/lib/submitcore";
+import { acceptSubmission, PROTOCOL, readLimited, checkpointState, restoreGate, SUBMIT_BODY_MAX } from "@/lib/submitcore";
 import { githubKeys, submitDbMaxBytes, submitLive, submitRestoreGuard, submitSeqMark, submitSiteBytesPerDay, submitStore } from "@/lib/submitenv";
 
 /**
@@ -36,11 +36,13 @@ async function receiptsState(store: NonNullable<ReturnType<typeof submitStore>>)
 async function post(req: Request) {
   const store = submitStore();
   if (!store) return json({ error: "submissions_not_enabled", hint: "send a [batch] pull request instead (tools/oma.sh does)" }, 503);
-  const max = LIMITS.totalBytes + 2_000_000; // the files, their JSON escaping and the manifest
-  const text = await readLimited(req, max);
-  if (text === null) return json({ error: "submission_too_large", hint: "send fewer files at once" }, 413);
+  // the files as UTF-8, the manifest and signature (lib/submitcore.ts SUBMIT_BODY_MAX: bounded so two requests at once
+  // fit an isolate's memory); the text is parsed and dropped before the files are checked
+  let text: string | null = await readLimited(req, SUBMIT_BODY_MAX);
+  if (text === null) return json({ error: "submission_too_large", hint: `send fewer files at once (the body may be ${SUBMIT_BODY_MAX} bytes; send UTF-8 as is, not \\u escapes)` }, 413);
   let body: unknown;
   try { body = JSON.parse(text); } catch { return json({ error: "bad_request", hint: "the body must be JSON" }, 400); }
+  text = null;
   if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "bad_request" }, 400);
   const out = await acceptSubmission(store, githubKeys, body as Record<string, unknown>, new Date(), {
     live: await submitLive(), guard: await submitRestoreGuard(), siteBytesPerDay: submitSiteBytesPerDay(), dbMaxBytes: submitDbMaxBytes(), seqMark: submitSeqMark,

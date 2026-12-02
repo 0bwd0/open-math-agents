@@ -6,6 +6,27 @@ job (`tools/site_batch.sh`), which talks to `POST /api/queue`. The code (lib/sub
 2 GB of files a day; and the database to 7 GB in all (see "Storage limits"). It does not limit an IP address: a per-IP counter in the Worker would cost a
 KV or D1 write per request, which is what it is meant to prevent. That limit is a Cloudflare rule.
 
+## Keys, body and paths at the door
+
+- **Signing keys** are read from `https://github.com/<handle>.keys`, from a copy at most 10 minutes old: a key added
+  works at once, and a key removed from the account (lost, compromised) stops signing within about 10 minutes. While
+  GitHub cannot be read, the last copy still serves for up to 48 hours (with no copy: `503 keys_unavailable`), so a key
+  removed during a GitHub outage can sign until GitHub is read again or the copy is two days old. A list that changed
+  (even to empty) is written to KV for the other isolates. The signature is checked against the key it carries before
+  GitHub is read (a signature that does not verify costs no read; a valid one by any key still costs one per handle and
+  10 minutes). Security-key SSH keys (`sk-ssh-ed25519@openssh.com`, `sk-ecdsa-sha2-nistp256@openssh.com`), which GitHub
+  accepts, are refused with `400 unsupported_key_type` and a hint naming the supported types.
+- **The body** of `POST /api/submit` may be up to `8 MB + 64 KB + 2 MB` (`SUBMIT_BODY_MAX`, shown as
+  `limits.bodyBytes`): the files as UTF-8, the manifest, and room for the signature and JSON's escaping of newlines,
+  quotes and backslashes. Not twice the files: a request holds its body several times while it is read and parsed (the
+  bytes, the decoded text at up to two bytes a character, the parsed strings), so a 16 MB cap could take ~64 MB per
+  request and two at once more than an isolate's 128 MB; at ~10 MB two stay under ~80 MB. The body is read into one
+  buffer and its text dropped once parsed. `tools/oma.sh` writes UTF-8 as is (`ensure_ascii=False`) and sends a body
+  over the cap by pull request instead; a client escaping every non-ASCII character as `\uXXXX` must send fewer files
+  at once. Larger bodies get `413 submission_too_large`.
+- **Paths** are `proofs|reductions|statements/<name>.lean` with a name of 1 to 200 characters `[A-Za-z0-9_.'-]` (as
+  `tools/pending_index.py`); a longer one is refused with `400 bad_path`.
+
 ## Storage limits
 
 The files' contents live in D1 (`sub_blobs`), and a D1 database holds 10 GB. Counting submissions and files is not

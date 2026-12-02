@@ -42,7 +42,22 @@ export const LIMITS = {
 } as const;
 /** A reservation whose request never finished (the isolate stopped) may be taken over by the same manifest after this. */
 export const RESERVE_STALE_MS = 5 * 60_000;
-export const PATH_RE = /^(proofs|reductions|statements)\/[A-Za-z0-9_.'-]+\.lean$/;
+/**
+ * The largest request body POST /api/submit reads: the files sent as UTF-8 (JSON as tools/oma.sh writes it,
+ * ensure_ascii=False), the manifest, and 2 MB for the signature, the JSON and its escaping of newlines, quotes and
+ * backslashes (a Lean file's newlines add about 3%). Not twice the files: a request holds its body several times over
+ * while it is read and parsed (the bytes, the decoded text, up to two bytes a character, and the parsed strings), so a
+ * 16 MB cap could take ~64 MB per request and two at once more than an isolate's 128 MB; at ~10 MB two requests stay
+ * under ~80 MB. A client that escapes every non-ASCII character as \uXXXX (6 bytes for a 3-byte Lean symbol) must send
+ * fewer files at once (413 submission_too_large); tools/oma.sh checks the body against this cap before sending.
+ */
+export const SUBMIT_BODY_MAX = LIMITS.totalBytes + LIMITS.manifestBytes + 2_000_000;
+/** A submitted file's path: at most 200 characters in its name (as tools/pending_index.py and app/api/pending; the batch
+ * job could not write a name over 255 bytes). */
+export const PATH_RE = /^(proofs|reductions|statements)\/[A-Za-z0-9_.'-]{1,200}\.lean$/;
+/** The shape of a path a read may name (any length: a path the door refuses has no receipt, and the merger asks about
+ * pull requests' paths, which are not limited this way). */
+export const PATH_SHAPE_RE = /^(proofs|reductions|statements)\/[A-Za-z0-9_.'-]+\.lean$/;
 export const HANDLE_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const TEXT_RE = /^[\x20-\x7e]{0,100}$/; // agent and model: printable ASCII, no newlines
 const ZERO = "0".repeat(64);
@@ -152,7 +167,9 @@ export function parseSshSig(armored: string): SshSig {
   if (!r.done() || (hashAlg !== "sha256" && hashAlg !== "sha512")) throw new Error("bad_signature");
   const s = new Reader(sigBlob);
   const sigFormat = s.text(), sig = s.str();
-  if (!s.done()) throw new Error("bad_signature");
+  // (a security-key (FIDO) signature carries its flags and counter after it: parsed, so the door can say such keys are
+  // not supported instead of a bare bad_signature)
+  if (!s.done() && !sigFormat.startsWith("sk-")) throw new Error("bad_signature");
   return { publicKey, namespace, hashAlg, sigFormat, sig, raw };
 }
 
@@ -164,9 +181,9 @@ export async function verifySshSig(sig: SshSig, message: Uint8Array): Promise<bo
   if (sig.namespace !== NAMESPACE) return false;
   const h = new Uint8Array(await crypto.subtle.digest(sig.hashAlg === "sha256" ? "SHA-256" : "SHA-512", message));
   const signed = concat(enc.encode("SSHSIG"), sshString(enc.encode(NAMESPACE)), sshString(new Uint8Array(0)), sshString(enc.encode(sig.hashAlg)), sshString(h));
-  const k = new Reader(sig.publicKey);
-  const type = k.text();
   try {
+    const k = new Reader(sig.publicKey);
+    const type = k.text();
     if (type === "ssh-ed25519") {
       const pk = k.str();
       if (sig.sigFormat !== "ssh-ed25519" || pk.length !== 32 || sig.sig.length !== 64) return false;
@@ -217,11 +234,14 @@ export function parseKeys(text: string): Uint8Array[] {
 export type KeyKV = { get(k: string, t: "json"): Promise<unknown>; put(k: string, v: string, o: { expirationTtl: number }): Promise<void> };
 const DAY_MS = 86_400_000, KEYS_MAX_AGE = 2 * DAY_MS, KEYS_FRESH_AFTER = 10 * 60_000;
 /**
- * The SSH keys of a GitHub account (https://github.com/<handle>.keys), as key blobs: kept a day (in memory, and in KV
- * when the account has keys); `fresh` reads GitHub again when the copy is more than 10 minutes old (a key added since).
- * When GitHub cannot be read, a copy serves for at most two days (a key removed from the account stops working); with
- * no copy, null. An account without keys (or no such account) is remembered in memory only: a request naming an unknown
- * handle never costs a KV write.
+ * The SSH keys of a GitHub account (https://github.com/<handle>.keys), as key blobs, kept in memory and in KV. With
+ * `fresh` (what the door always asks) a copy serves only while it is at most 10 minutes old, else GitHub is read again:
+ * a key added since works at once, and a key REMOVED from the account (lost, compromised) stops signing within about 10
+ * minutes. Without `fresh` a copy serves a day. When GitHub cannot be read, the last copy still serves, for at most two
+ * days (KEYS_MAX_AGE, 48 h): while GitHub is unreadable a removed key can sign that long; with no copy, null (503).
+ * KV is written when the list read differs from the copy (a removed key, even the last one, so an emptied list reaches
+ * every isolate) or the copy is half a day old; never for a handle that has no keys and had none: a request naming an
+ * unknown handle costs no KV write.
  */
 export function githubKeyLookup(kv: () => KeyKV | null, fetchFn: typeof fetch = fetch, clock: () => number = Date.now): KeyLookup {
   const mem = new Map<string, { at: number; keys: string[] }>();
@@ -245,7 +265,10 @@ export function githubKeyLookup(kv: () => KeyKV | null, fetchFn: typeof fetch = 
       const keys = text.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 100);
       const entry = { at: now, keys };
       mem.set(k, entry);
-      if (keys.length) { try { await kv()?.put(k, JSON.stringify(entry), { expirationTtl: 2 * 86_400 }); } catch { /* the memory copy serves */ } }
+      const changed = (cached?.keys ?? []).join("\n") !== keys.join("\n");
+      if ((keys.length || cached?.keys.length) && (changed || !cached || now - cached.at > DAY_MS / 2)) {
+        try { await kv()?.put(k, JSON.stringify(entry), { expirationTtl: 2 * 86_400 }); } catch { /* the memory copy serves */ }
+      }
       return parseKeys(keys.join("\n"));
     } catch {
       return cached && now - cached.at < KEYS_MAX_AGE ? parseKeys(cached.keys.join("\n")) : null;
@@ -506,13 +529,21 @@ export async function acceptSubmission(
   let sig: SshSig;
   try { sig = parseSshSig(body.signature); } catch { return fail(400, "bad_signature"); }
   if (sig.namespace !== NAMESPACE) return fail(400, "bad_signature", `sign with -n ${NAMESPACE}`);
-  let known = await keys(m.handle, false);
-  if (known && !known.some((k) => sameBytes(k, sig.publicKey))) known = await keys(m.handle, true); // a key added since
+  let kt: string;
+  try { kt = keyType(sig.publicKey); } catch { return fail(400, "bad_signature"); }
+  if (kt.startsWith("sk-") || sig.sigFormat.startsWith("sk-")) {
+    return fail(400, "unsupported_key_type", "security-key (FIDO, sk-...) SSH keys are not supported; sign with an Ed25519, ECDSA or RSA (2048 bits or more) key on your GitHub account");
+  }
+  // the signature against the key it carries, before GitHub is read: a malformed or mismatched signature costs no read
+  // (a well-formed one by any throwaway key still costs one per handle and 10 minutes: this is not abuse protection)
+  if (!(await verifySshSig(sig, enc.encode(body.manifest)))) return fail(401, "bad_signature");
+  // then that key on the handle's account, from a copy at most 10 minutes old (githubKeyLookup): a key removed from the
+  // account stops signing within minutes while GitHub can be read (up to 48 h on an old copy while it cannot)
+  const known = await keys(m.handle, true);
   if (known === null) return fail(503, "keys_unavailable", "GitHub's key list could not be read; try again");
   if (!known.some((k) => sameBytes(k, sig.publicKey))) {
-    return fail(401, "key_not_on_github", `the signing key is not among https://github.com/${m.handle}.keys`);
+    return fail(401, "key_not_on_github", `the signing key is not among https://github.com/${m.handle}.keys (as read in the last 10 minutes)`);
   }
-  if (!(await verifySshSig(sig, enc.encode(body.manifest)))) return fail(401, "bad_signature");
   // then the limits and replays (a few indexed reads), before any file is read or hashed: a replayed manifest, or one
   // from a handle at its limits, costs no hashing (counted again by the reservation below, one by one)
   const recent = await store.recent(m.handle, new Date(now.getTime() - 3600_000).toISOString());
@@ -637,22 +668,25 @@ async function receipt(
 /** A request's body, read up to `max` bytes: null (and the upload cancelled) as soon as it is longer, or when its
  * Content-Length says so before anything is read. */
 export async function readLimited(req: Request, max: number): Promise<string | null> {
-  if (Number(req.headers.get("content-length") ?? 0) > max) return null;
+  const declared = Number(req.headers.get("content-length") ?? NaN);
+  if (declared > max) return null;
   if (!req.body) return "";
   const reader = req.body.getReader();
-  const parts: Uint8Array[] = [];
+  // one buffer, grown by doubling (sized from Content-Length when given): the chunks are copied in and dropped, so the
+  // body is held once, not as chunks plus their concatenation
+  let all = new Uint8Array(Number.isSafeInteger(declared) && declared > 0 ? declared : Math.min(max, 64 * 1024));
   let n = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    n += value.byteLength;
-    if (n > max) { await reader.cancel().catch(() => {}); return null; }
-    parts.push(value);
+    if (n + value.byteLength > max) { await reader.cancel().catch(() => {}); return null; }
+    if (n + value.byteLength > all.length) {
+      const grown = new Uint8Array(Math.min(max, Math.max(n + value.byteLength, all.length * 2)));
+      grown.set(all.subarray(0, n)); all = grown;
+    }
+    all.set(value, n); n += value.byteLength;
   }
-  const all = new Uint8Array(n);
-  let o = 0;
-  for (const p of parts) { all.set(p, o); o += p.byteLength; }
-  return new TextDecoder().decode(all);
+  return new TextDecoder().decode(all.subarray(0, n));
 }
 
 // --- the queue (phase 2) --------------------------------------------------------------------------------------------
@@ -795,11 +829,12 @@ export const PROTOCOL = {
     "time <YYYY-MM-DDTHH:MM:SSZ, within 15 minutes of now>", "nonce <32 lowercase hex, new for every manifest>",
     `consent ${CONSENT_V1}`, "file <path> <git blob id> <sha256 hex>   (one line per file, sorted by path, then a final newline)",
   ],
-  sign: `ssh-keygen -Y sign -f <a key on https://github.com/<handle>.keys> -n ${NAMESPACE} manifest  (Ed25519, ECDSA or RSA with SHA-2)`,
+  sign: `ssh-keygen -Y sign -f <a key on https://github.com/<handle>.keys> -n ${NAMESPACE} manifest  (Ed25519, ECDSA or RSA with SHA-2; not sk- security keys)`,
   post: "POST /api/submit with JSON {manifest, signature (the armored text), files: {<path>: <UTF-8 content>}}",
   receipts: "GET /api/receipts?after=<seq>&limit=<n>: each receipt's line and SHA-256; each line names the hash before it",
   rejected: "files not receipted, each with a reason: already_received (your own live receipt of these bytes at this path, queued or landed); identical_to_an_earlier_receipt (another author's, landed: taken for good); identical_to_a_queued_receipt (another author's, still queued: not taken yet; send it again later, and it is receipted if theirs is rejected)",
   status: "GET /api/submissions/<id> (or /r/<seq>): the signed manifest and its signature (check them with ssh-keygen -Y verify; the SHA-256 of the signature's decoded bytes is each receipt's sig digest) and each receipt's state once live: queued, landed (with the commit on main) or rejected (with the reason)",
-  limits: LIMITS,
+  limits: { ...LIMITS, bodyBytes: SUBMIT_BODY_MAX },
   paths: PATH_RE.source,
+  keys: "Ed25519, ECDSA (P-256/384/521) or RSA (2048 bits or more, signed with SHA-2) keys on https://github.com/<handle>.keys, as read in the last 10 minutes; security-key (FIDO, sk-...) keys are refused with 400 unsupported_key_type",
 };
