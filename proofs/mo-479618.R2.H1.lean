@@ -2004,6 +2004,333 @@ theorem moment_diverges (hpos:0<p) (hlt:p<1) (d:ℕ) (growth:1<(2:ℝ)^d*p^3) :
 
 end PascalAmplification
 
+namespace PascalFirstMoment
+open PascalBlock PascalParityWindow PascalCoinSpectrum
+open scoped Classical
+
+private def mix (p:ℝ) (f:Bool→Bool→ℝ) :=
+  (1-p)^2*f false false+p*(1-p)*(f true false+f false true)+p^2*f true true
+
+private theorem two_coins (p:ℝ) (f:Bool→Bool→ℝ) :
+    (∑ v:Fin 2→Bool,(∏ i,law p (v i))*f (v 0) (v 1))=mix p f := by
+  rw [←Equiv.sum_comp (finTwoArrowEquiv Bool).symm]
+  simp only [Fintype.sum_prod_type,Fintype.sum_bool,Fin.prod_univ_two,finTwoArrowEquiv_symm_apply,
+    Matrix.cons_val_zero,Matrix.cons_val_one,law,Bool.false_eq_true,if_false,if_true,mix]
+  ring
+
+variable {Ω:Type} [MeasurableSpace Ω] (μ:Measure Ω) [IsProbabilityMeasure μ]
+    (p:ℝ) (hp:0≤p) (hp':p≤1) (C:ℕ×ℕ→Ω→Bool) (hm:∀ i,Measurable (C i))
+    (ind:iIndepFun C μ) (bias:∀ i,μ {ω | C i ω=true}=ENNReal.ofReal p)
+
+include hp hp' hm ind bias
+
+/-- Integrate the two fresh coins underneath a triple of parents, keeping the
+entire row above them fixed. -/
+private theorem average_pair (n j:ℕ) (f:List ℕ→Bool→Bool→ℝ) :
+    (∫ ω,f (row (fun i=>C i ω) n) (C (n+1,j+1) ω) (C (n+1,j+2) ω) ∂μ)=
+    ∫ ω,mix p (f (row (fun i=>C i ω) n)) ∂μ := by
+  classical
+  let J := Fin (n+1) × Fin (n+1)
+  let past (x:J) : ℕ×ℕ := (x.1.val,x.2.val)
+  let next (t:Fin 2) : ℕ×ℕ := (n+1,j+1+t.val)
+  let idx : J ⊕ Fin 2 → ℕ×ℕ := Sum.elim past next
+  have ip : Function.Injective past := fun a b h=>Prod.ext (Fin.ext (congrArg Prod.fst h)) (Fin.ext (congrArg Prod.snd h))
+  have inj : Function.Injective idx := by
+    rintro (a|a) (b|b) eq
+    · exact congrArg Sum.inl (ip eq)
+    · have h : a.1.val=n+1 := congrArg Prod.fst eq
+      have := a.1.isLt
+      omega
+    · have h : n+1=b.1.val := congrArg Prod.fst eq
+      have := b.1.isLt
+      omega
+    · have h : j+1+a.val=j+1+b.val := congrArg Prod.snd eq
+      exact congrArg Sum.inr (Fin.ext (by omega))
+  let ext (a:J→Bool) (x:ℕ×ℕ) := if h:x.1<n+1 ∧ x.2<n+1 then a (⟨x.1,h.1⟩,⟨x.2,h.2⟩) else false
+  let F (a:J→Bool) := f (row (ext a) n)
+  have rep (ω:Ω) : f (row (fun i=>C i ω) n)=F (fun a=>C (past a) ω) := by
+    apply congrArg f
+    apply PascalFiniteLaw.row_agrees
+    intro i k hi _ hk
+    simp only [ext,past,dif_pos (show i<n+1 ∧ k<n+1 by omega)]
+  simp_rw [rep]
+  have eq := PascalFiniteLaw.finite_coin_formula μ p hp hp' (fun t=>C (idx t)) (fun _=>hm _) (ind.precomp inj)
+    (fun _=>bias _) (fun e=>F (fun a=>e (.inl a)) (e (.inr 0)) (e (.inr 1)))
+  change (∫ ω,F (fun a=>C (past a) ω) (C (n+1,j+1) ω) (C (n+1,j+2) ω) ∂μ)=_ at eq
+  rw [eq,PascalFiniteLaw.finite_coin_formula μ p hp hp' (fun a=>C (past a)) (fun _=>hm _) (ind.precomp ip)
+    (fun _=>bias _) (fun a=>mix p (F a))]
+  exact (PascalWindowBias.mixed_sum p (fun (a:J→Bool) (v:Fin 2→Bool)=>F a (v 0) (v 1))).trans
+    (sum_congr rfl (fun a _=>congrArg (_*·) (two_coins p (F a))))
+
+omit hp hp' hm ind bias
+
+private def distance (a b:ℕ) : ℝ := Nat.dist a b
+private def payoff (p:ℝ) (s:Fin 3→Bool) : ℝ :=
+  if s 0≠s 2 then 2 else if s 0 && s 1 && s 2 then 8*p*(1-p) else 0
+
+private def discrepancy (p:ℝ) (a b c:ℕ) :=
+  mix p (fun u v=>distance (combine u a b) (combine v b c))
+
+private theorem discrepancy_nonneg (p:ℝ) (hp:0≤p) (hq:p≤1) (a b c:ℕ) :
+    0≤discrepancy p a b c := by
+  unfold discrepancy mix distance
+  have : 0≤1-p := sub_nonneg.mpr hq
+  positivity
+
+private theorem paid (p:ℝ) (hp:0≤p) (hq:p≤1) (s:Fin 3→Bool) (a b c:ℕ)
+    (ha:a%4=residue (s 0)) (hb:b%4=residue (s 1)) (hc:c%4=residue (s 2)) :
+    payoff p s≤discrepancy p a b c := by
+  have hq' := sub_nonneg.mpr hq
+  unfold payoff
+  split_ifs with ne allbits
+  · have gap (u v:Bool) : 2≤distance (combine u a b) (combine v b c) := by
+      have h {w z:Bool} {x y:ℕ} (hw:x%4=residue w) (hz:y%4=residue z) (coin:Bool) :
+          combine coin x y%4=residue (xor w z) := (PascalDiagonal.read_right _ _ _ _ _ hw).mpr (by simpa using hz)
+      have first := h ha hb u
+      have second := h hb hc v
+      have natBound : 2≤Nat.dist (combine u a b) (combine v b c) := by
+        generalize combine u a b=x at first ⊢
+        generalize combine v b c=y at second ⊢
+        generalize s 0=A at first ne
+        generalize s 1=B at first second
+        generalize s 2=D at second ne
+        cases A <;> cases B <;> cases D <;> simp_all [residue,Nat.dist] <;> omega
+      unfold distance; exact_mod_cast natBound
+    have q0 := mul_le_mul_of_nonneg_left (gap false false) (sq_nonneg (1-p))
+    have q1 := mul_le_mul_of_nonneg_left (add_le_add (gap true false) (gap false true)) (mul_nonneg hp hq')
+    have q2 := mul_le_mul_of_nonneg_left (gap true true) (sq_nonneg p)
+    unfold discrepancy mix
+    linarith only [q0,q1,q2]
+  · have ht : s 0=true ∧ s 1=true ∧ s 2=true := by simpa [and_assoc] using allbits
+    simp only [ht.1,ht.2.1,ht.2.2,residue,if_true] at ha hb hc
+    have widths : 8 ≤ Nat.dist (combine true a b) (combine false b c)+
+        Nat.dist (combine false a b) (combine true b c) := by
+      simp only [combine,if_true,Bool.false_eq_true,if_false,Nat.dist]
+      omega
+    have ds : 8 ≤ distance (combine true a b) (combine false b c)+
+        distance (combine false a b) (combine true b c) := by unfold distance; exact_mod_cast widths
+    have h := mul_le_mul_of_nonneg_left ds (mul_nonneg hp hq')
+    unfold discrepancy mix
+    linarith [show 0≤(1-p)^2*distance (combine false a b) (combine false b c) by unfold distance;positivity,
+      show 0≤p^2*distance (combine true a b) (combine true b c) by unfold distance;positivity]
+  · exact discrepancy_nonneg p hp hq _ _ _
+
+private def bit (s:Fin 3→Bool) (i:ℕ) := if h:i<3 then s ⟨i,h⟩ else false
+private theorem pay_sum (p:ℝ) :
+    (∑ s:Fin 3→Bool,payoff p s)=8*(1+p*(1-p)) := by
+  let e : (Fin 3→Bool) ≃ Bool×Bool×Bool := {
+    toFun := fun s=>(s 0,s 1,s 2)
+    invFun := fun v=>![v.1,v.2.1,v.2.2]
+    left_inv := fun s=>funext fun i=>by fin_cases i <;> rfl
+    right_inv := fun _=>rfl }
+  rw [←Equiv.sum_comp e.symm]
+  have app (v:Bool×Bool×Bool) : e.symm v=![v.1,v.2.1,v.2.2] := rfl
+  simp [Fintype.sum_prod_type,Fintype.sum_bool,payoff,app]
+  <;> ring
+
+private theorem total_paid (p:ℝ) (hp:0≤p) (hq:p≤1) (a:ℕ→ℕ) :
+    (∑ s:Fin 3→Bool,payoff p s*wordIndicator (range 3) (bit s) a)≤discrepancy p (a 0) (a 1) (a 2) := by
+  classical
+  let fits (s:Fin 3→Bool) := ∀ i:Fin 3,a i%4=residue (s i)
+  have atom (s:Fin 3→Bool) : wordIndicator (range 3) (bit s) a=if fits s then 1 else 0 := by
+    unfold wordIndicator
+    congr 1
+    apply propext
+    exact ⟨fun h i=>by simpa [bit,i.isLt] using h i (mem_range.mpr i.isLt),
+      fun h i hi=>by simpa [bit,mem_range.mp hi] using h ⟨i,mem_range.mp hi⟩⟩
+  simp only [atom,mul_ite,mul_one,mul_zero]
+  by_cases ex:∃ s,fits s
+  · obtain ⟨s,hs⟩ := ex
+    have unique (t:Fin 3→Bool) : fits t ↔ t=s := by
+      refine ⟨fun ht=>funext fun i=>?_,fun e=>e ▸ hs⟩
+      exact (show Function.Injective residue from fun a b h=>by cases a <;> cases b <;> simp_all [residue])
+        ((ht i).symm.trans (hs i))
+    simp only [unique,sum_ite_eq',mem_univ,if_true]
+    exact paid p hp hq s _ _ _ (hs 0) (hs 1) (hs 2)
+  · simpa only [if_neg (fun h=>ex ⟨_,h⟩),sum_const_zero] using
+      (discrepancy_nonneg p hp hq (a 0) (a 1) (a 2))
+
+private noncomputable def valAt (n j:ℕ) := ∫ ω,(entry (fun i=>C i ω) n j:ℝ) ∂μ
+private noncomputable def varAt (n j:ℕ) := ∫ ω,distance (entry (fun i=>C i ω) n j) (entry (fun i=>C i ω) n (j+1)) ∂μ
+private noncomputable def reward (n j:ℕ) := ∑ s:Fin 3→Bool,payoff p s*wordProb μ C (range 3) (bit s) n j
+
+include hp hp' hm ind bias
+private theorem variation_step (n j:ℕ) : reward μ p C n j≤varAt μ C (n+1) (j+1) := by
+  let f (l:List ℕ) (u v:Bool) := distance (combine u (l.getD j 0) (l.getD (j+1) 0))
+    (combine v (l.getD (j+1) 0) (l.getD (j+2) 0))
+  have v : varAt μ C (n+1) (j+1) = ∫ ω,discrepancy p (entry (fun i=>C i ω) n j)
+      (entry (fun i=>C i ω) n (j+1)) (entry (fun i=>C i ω) n (j+2)) ∂μ := by
+    unfold varAt
+    simp only [PascalDiagonal.step_everywhere]
+    simpa only [discrepancy,f,entry] using
+      average_pair μ p hp hp' C hm ind bias n j f
+  rw [v]
+  let atom (s:Fin 3→Bool) (l:List ℕ) := wordIndicator (range 3) (bit s) (fun i=>l.getD (j+i) 0)
+  have it (s:Fin 3→Bool) := (PascalResidues.integrable_row μ C hm n (atom s)).const_mul (payoff p s)
+  unfold reward
+  simp only [wordProb,←integral_const_mul]
+  change (∑ s, ∫ ω,payoff p s*atom s (row (fun i=>C i ω) n) ∂μ)≤_
+  rw [←integral_finsetSum _ (fun s _=>it s)]
+  apply integral_mono (integrable_finsetSum univ (fun s _=>it s))
+    (PascalResidues.integrable_row μ C hm n (fun l=>discrepancy p (l.getD j 0) (l.getD (j+1) 0) (l.getD (j+2) 0)))
+  intro ω
+  simpa only [atom,entry,Nat.add_zero] using total_paid p hp hp' (fun i=>entry (fun h=>C h ω) n (j+i))
+
+private theorem value_step (n j:ℕ) : valAt μ C (n+1) (j+1)=
+    p*valAt μ C n j+p*valAt μ C n (j+1)+(1-p)*varAt μ C n j := by
+  let f (l:List ℕ) (u _v:Bool) : ℝ := combine u (l.getD j 0) (l.getD (j+1) 0)
+  have mixEq (l:List ℕ) : mix p (f l)=p*(l.getD j 0:ℝ)+p*(l.getD (j+1) 0:ℝ)+(1-p)*distance (l.getD j 0) (l.getD (j+1) 0) := by
+    simp only [mix,f,combine,if_true,Bool.false_eq_true,if_false,distance,Nat.cast_add]
+    ring
+  have step := average_pair μ p hp hp' C hm ind bias n j f
+  simp_rw [mixEq] at step
+  let I := PascalResidues.integrable_row μ C hm n
+  have i₁ := (I (fun l=>(l.getD j 0:ℝ))).const_mul p
+  have i₂ := (I (fun l=>(l.getD (j+1) 0:ℝ))).const_mul p
+  have i₃ := (I (fun l=>distance (l.getD j 0) (l.getD (j+1) 0))).const_mul (1-p)
+  unfold valAt varAt
+  simp only [PascalDiagonal.step_everywhere]
+  rw [integral_add,integral_add] at step
+  · simpa only [entry,f,integral_const_mul] using step
+  all_goals first | exact i₁ | exact i₂ | exact i₃ | exact i₁.add i₂
+
+private theorem triangle_step (N:ℕ) :
+    2*p*block (valAt μ C) 0 0 N+(1-p)*block (varAt μ C) 0 0 N ≤ block (valAt μ C) 0 0 (N+1) := by
+  let F := valAt μ C
+  let D := varAt μ C
+  have first (n:ℕ) : F n 0=1 := by simp only [F,valAt,entry,left_edge,Nat.cast_one,integral_const,probReal_univ,one_smul]
+  have last (n:ℕ) : F n (n+1)=0 := by simp only [F,valAt,PascalDiagonal.past _ (Nat.lt_succ_self n),Nat.cast_zero,integral_zero]
+  have rowStep (n:ℕ) : 2*p*(∑ j∈range (n+1),F n j)+(1-p)*(∑ j∈range (n+1),D n j) ≤ ∑ j∈range (n+2),F (n+1) j := by
+    have shift := sum_range_succ' (F n) (n+1)
+    rw [sum_range_succ,last,first,add_zero] at shift
+    rw [sum_range_succ' (F (n+1)) (n+1),first]
+    change _ ≤ (∑ j∈range (n+1),valAt μ C (n+1) (j+1))+1
+    simp only [value_step μ p hp hp' C hm ind bias,sum_add_distrib,←mul_sum]
+    change _ ≤ p*(∑ j∈range (n+1),F n j)+p*(∑ j∈range (n+1),F n (j+1))+(1-p)*(∑ j∈range (n+1),D n j)+1
+    linarith only [congrArg (p*·) shift,hp']
+  have allRows := sum_le_sum (s:=range N) (fun n _=>rowStep n)
+  simp only [block,Nat.zero_add,←sum_add_distrib,mul_sum]
+  rw [sum_range_succ']
+  have non : 0≤∑ j∈range (0+1),F 0 j := by simp [first]
+  simpa only [F,D,mul_sum,←sum_add_distrib] using allRows.trans (le_add_of_nonneg_right non)
+
+private theorem triangle_variation (N:ℕ) :
+    block (reward μ p C) 0 0 N ≤ block (varAt μ C) 0 0 (N+1) := by
+  have bound := block_mono (variation_step μ p hp hp' C hm ind bias) N
+  let D := varAt μ C
+  have non (n j:ℕ) : 0≤D n j := integral_nonneg (fun _=>Nat.cast_nonneg _)
+  apply bound.trans
+  unfold block
+  simp only [Nat.zero_add]
+  calc
+    _ ≤ ∑ n∈range N,∑ j∈range (n+1+1),D (n+1) j :=
+      sum_le_sum (fun n _=>PascalAmplification.shifted_sum _ (non _) _ _ _ (le_refl _))
+    _ ≤ _ := PascalAmplification.shifted_sum (fun n=>∑ j∈range (n+1),D n j)
+      (fun n=>sum_nonneg (fun j _=>non n j)) _ _ _ (le_refl _)
+
+omit hp hp' in
+private theorem reward_limit (hpos:0<p) (hlt:p<1) :
+    Tendsto (fun N=>block (reward μ p C) 0 0 N/area N) atTop (𝓝 (1+p*(1-p))) := by
+  have each (s:Fin 3→Bool) (_:s∈univ) := (word_frequency μ p hpos hlt C hm ind bias (range 3) (bit s)).const_mul (payoff p s)
+  have h := tendsto_finsetSum univ each
+  simp only [card_range,←mul_div_assoc,mul_one,←sum_div,pay_sum] at h
+  convert h using 1
+  · funext N
+    unfold reward
+    rw [block_sum univ (fun s n j=>payoff p s*wordProb μ C (range 3) (bit s) n j)]
+    simp only [block,mul_sum]
+  · congr 1; ring
+private def Lower (u:ℕ→ℝ) (x:ℝ) := ∀ b<x,∀ᶠ N in atTop,b<u N
+
+omit hp hp' hm ind bias in
+private theorem bootstrap (M R:ℕ→ℝ) (t q x v:ℝ) (ht:0≤t)
+    (step:∀ n,t*M (n+1)+q*R n≤M (n+2))
+    (lim:Tendsto (fun n=>R n/area n) atTop (𝓝 v)) (lo:Lower (fun n=>M n/area n) x) :
+    Lower (fun n=>M n/area n) (t*x+q*v) := by
+  intro b hb
+  let e := (t*x+q*v-b)/(2*(t+1))
+  have he : 0<e := div_pos (sub_pos.mpr hb) (by positivity)
+  have margin : b<t*(x-e)+q*v := by
+    have id : e*(2*(t+1))=t*x+q*v-b := by dsimp [e];field_simp
+    nlinarith [mul_nonneg ht he.le]
+  have low := (tendsto_add_atTop_nat 1).eventually (lo (x-e) (by linarith))
+  have first := (tendsto_add_atTop_iff_nat 1).mpr (PascalAmplification.area_ratio 1)
+  have approx := (first.const_mul (t*(x-e))).add
+    ((lim.const_mul q).mul (PascalAmplification.area_ratio 2))
+  simp only [mul_one] at approx
+  have high := approx.eventually_const_lt margin
+  obtain ⟨K,hK⟩ := eventually_atTop.mp (low.and high)
+  filter_upwards [eventually_ge_atTop (K+3)] with N hN
+  let n := N-2
+  have h := hK n (by dsimp [n];omega)
+  have h1 : 0<n := by dsimp [n];omega
+  have den (s:ℕ) (hs:0<s) : 0<area s := by unfold area;positivity
+  have low' : (x-e)*area (n+1) ≤ M (n+1) :=
+    (le_div_iff₀ (den _ (by omega))).mp h.1.le
+  rw [←show n+2=N by dsimp [n];omega]
+  apply h.2.trans_le
+  change t*(x-e)*(area (n+1)/area (n+2)) + (q*(R n/area n))*(area n/area (n+2)) ≤ _
+  apply (le_div_iff₀ (den _ (by omega))).mpr
+  calc
+    _ = t*((x-e)*area (n+1))+q*R n := by
+      field_simp [(den n h1).ne',(den (n+2) (by omega)).ne']
+    _ ≤ _ := (add_le_add (mul_le_mul_of_nonneg_left low' ht) (le_refl _)).trans (step n)
+
+omit hp hp' ind bias in
+private theorem mean_eq (N:ℕ) : (∫ ω,mean (fun i=>C i ω) N ∂μ) =
+    block (valAt μ C) 0 0 N/area N := by
+  have rowSum (l:List ℕ) : (l.sum:ℝ)=∑ j∈range l.length,(l.getD j 0:ℝ) := by
+    have e : l.sum=∑ j:Fin l.length,l.get j := by
+      conv_lhs => rw [←l.ofFn_get,List.sum_ofFn]
+    rw [e,Nat.cast_sum,←Fin.sum_univ_eq_sum_range]
+    exact sum_congr rfl (fun j _=>by rw [List.getD_eq_getElem _ _ j.isLt];rfl)
+  simp only [mean,block,Nat.zero_add,area,integral_div,integral_finsetSum _ (fun n _=>
+    PascalResidues.integrable_row μ C hm n (fun l=>(l.sum:ℝ)))]
+  simp_rw [rowSum,row_length]
+  simp only [valAt,entry,integral_finsetSum _ (fun j _=>PascalResidues.integrable_row μ C hm _ (fun l=>(l.getD j 0:ℝ)))]
+
+omit hp hp' in
+/-- At every bias 0 < p < 1/2, the expected arithmetic mean of the first N
+rows eventually exceeds each real number below this bound. -/
+theorem expected_mean_lower (hpos:0<p) (half:p<1/2) (b:ℝ)
+    (hb:b<(1-p)*(1+p*(1-p))/(1-2*p)) :
+    ∀ᶠ N in atTop,b<∫ ω,mean (fun i=>C i ω) N ∂μ := by
+  have hp := hpos.le
+  have hp' : p≤1 := by linarith
+  let M := block (valAt μ C) 0 0
+  let R := block (reward μ p C) 0 0
+  let t := 2*p
+  let q := 1-p
+  let v := 1+p*(1-p)
+  let L := q*v/(1-t)
+  have ht : t<1 := by dsimp [t];linarith
+  have hq : 0≤q := sub_nonneg.mpr hp'
+  have fixed : L*(1-t)=q*v := by dsimp [L];field_simp [(sub_pos.mpr ht).ne']
+  have step (n:ℕ) : t*M (n+1)+q*R n ≤ M (n+2) :=
+    (add_le_add (le_refl _) (mul_le_mul_of_nonneg_left (triangle_variation μ p hp hp' C hm ind bias n) hq)).trans
+      (triangle_step μ p hp hp' C hm ind bias (n+1))
+  have lower (k:ℕ) : Lower (fun n=>M n/area n) (L*(1-t^k)) := by
+    induction k with
+    | zero =>
+      simp only [pow_zero,sub_self,mul_zero]
+      intro a ha
+      refine .of_forall fun n=>ha.trans_le (div_nonneg ?_ (area_nonneg n))
+      exact sum_nonneg (fun _ _=>sum_nonneg (fun _ _=>integral_nonneg (fun _=>Nat.cast_nonneg _)))
+    | succ k ih =>
+      have h := bootstrap M R t q _ v (by dsimp [t];positivity) step
+        (reward_limit μ p C hm ind bias hpos (by linarith)) ih
+      convert h using 1
+      rw [pow_succ]
+      linarith only [fixed]
+  have asym := (tendsto_const_nhds (x:=(1:ℝ))).sub (tendsto_pow_atTop_nhds_zero_of_lt_one
+    (show 0≤t by dsimp [t];positivity) ht)
+  have limit := asym.const_mul L
+  simp only [sub_zero,mul_one] at limit
+  obtain ⟨k,hk⟩ := (limit.eventually_const_lt (show b<L from hb)).exists
+  filter_upwards [lower k b hk] with N hN
+  rwa [mean_eq μ C hm]
+end PascalFirstMoment
+
 theorem OMA.solution : OMA.R_mo_479618_R2.H1 := by
   intro Ω _ μ _ p C hp hp' hm hi h T v
   have hd := PascalBlock.word_frequency μ p hp hp' C hm hi h T v
