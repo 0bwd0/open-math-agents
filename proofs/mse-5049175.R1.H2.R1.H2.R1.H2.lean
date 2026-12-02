@@ -1,4 +1,5 @@
 import OMAReductions.R_mse_5049175_R1_H2_R1_H2_R1
+import Mathlib.NumberTheory.Padics.Complex
 
 -- Credit: @thesky1231
 /-!
@@ -10,6 +11,8 @@ polynomials (K. Dilcher, J. Approx. Theory 49 (1987), 321–330). We use it to
 exclude every fixed non-half-integer point from sufficiently high power sums.
 The integer and half-integer cases are handled by the exact unit-step recurrence.
 
+For exponent six a 3-adic comparison of Bernoulli differences proves the quartic
+cofactor coprime to every other power sum of exponent greater than one.
 For exponent seven the nonstandard factor is a quartic irreducible modulo five.
 Its complex roots have nonzero imaginary part of absolute value at least 1/8.
 The explicit Fourier remainder excludes every partner of degree at least 90.
@@ -1284,6 +1287,633 @@ theorem seven_nonstandard_excluded (m : ℕ) (hm : 5 < m) (hne : m ≠ 7)
 
 end FaulhaberSeven
 
+/-!
+# The common roots of the sixth power sum and another power sum
+
+Write t = X(X + 1). The nonclassical factor of the sixth power sum is
+3t² − 3t + 1. For every reciprocal root y of this factor in the algebraic
+closure of the 3-adic numbers, the reciprocal equation gives ‖y‖⁴ = 1/3.
+The Bernoulli polynomial identity expresses a common root as the vanishing
+of a finite row with terms binom(k,j) B′(j) yʲ, where k = m + 1.
+
+A first norm comparison leaves k ≡ 1 modulo 3. For k = 7 + h > 7 in
+this residue class, subtract the vanishing seventh row. The order-four
+term has norm 3 ‖h‖ and each other term has strictly smaller norm.
+The estimate for all higher terms follows from von Staudt–Clausen and
+the binomial translation divisibility bound below. Direct computations
+handle the shorter rows. Rational coprimality then transfers the result
+to the complex numbers.
+
+The source problem is https://math.stackexchange.com/questions/5049175 .
+-/
+
+local instance : Fact (Nat.Prime 3) := ⟨by decide⟩
+
+namespace FaulhaberSix
+
+open Finset
+
+/-- Every Mahler coefficient of a translation by a multiple of 3^l
+loses at most the base-three logarithm of its order. -/
+theorem choose_translation_dvd {h l j : ℕ} (div : 3^l ∣ h)
+    {r : ℕ} (pos : 0 < r) (small : r ≤ j) :
+    3^(l - Nat.log 3 j) ∣ h.choose r := by
+  by_cases zero : h.choose r = 0
+  · simp [zero]
+  have rh : r ≤ h := by by_contra! contra; exact zero (Nat.choose_eq_zero_of_lt contra)
+  have hpos : 0 < h := by omega
+  obtain ⟨h',rfl⟩ := Nat.exists_eq_succ_of_ne_zero hpos.ne'
+  obtain ⟨r',rfl⟩ := Nat.exists_eq_succ_of_ne_zero pos.ne'
+  have eq := Nat.add_one_mul_choose_eq h' r'
+  have v := congrArg (padicValNat 3) eq
+  rw [padicValNat.mul (by omega) (Nat.choose_pos (by omega)).ne',
+      padicValNat.mul zero (by omega)] at v
+  have logle := (padicValNat_le_nat_log (p:=3) (r'+1)).trans (Nat.log_mono_right (b:=3) small)
+  have hd := (padicValNat_dvd_iff_le (by omega : h'+1≠0)).mp div
+  apply (padicValNat_dvd_iff_le zero).mpr
+  omega
+
+/-- A finite-difference version of the Lipschitz estimate, valid also
+when the bottom binomial entry exceeds the top one. -/
+theorem choose_translate {h l : ℕ} (div : 3^l ∣ h) (a j : ℕ) :
+    (3:ℤ)^(l-Nat.log 3 j) ∣ ((h+a).choose j:ℤ) - (a.choose j:ℤ) := by
+  rw [Nat.add_choose_eq, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk,
+    Finset.sum_range_succ']
+  simp only [Nat.choose_zero_right, Nat.sub_zero, one_mul, Nat.cast_add, add_sub_cancel_right]
+  push_cast
+  apply Finset.dvd_sum
+  intro i hi
+  have D := choose_translation_dvd div (r:=i+1) (by omega)
+    (by have := Finset.mem_range.mp hi; omega : i+1 ≤ j)
+  have DD : (3:ℤ)^(l-Nat.log 3 j) ∣ (h.choose (i+1):ℤ) := by exact_mod_cast D
+  exact dvd_mul_of_dvd_left DD _
+
+/-- This strict inequality gives the unique leading 3-adic term
+in the Bernoulli comparison at every index greater than four. -/
+theorem four_log_lt {j : ℕ} (hj : 5 ≤ j) : 4 * Nat.log 3 j < j := by
+  have power (l : ℕ) (hl : 2 ≤ l) : 4*l < 3^l := by
+    induction l, hl using Nat.le_induction with
+    | base => decide
+    | succ l hl ih => rw [pow_succ]; omega
+  by_cases small : Nat.log 3 j < 2
+  · omega
+  · exact (power _ (by omega)).trans_le (Nat.pow_log_le_self 3 (by omega))
+
+end FaulhaberSix
+
+namespace FaulhaberSix
+
+abbrev K := PadicAlgCl 3
+open Finset IsUltrametricDist
+
+theorem norm_nat (n : ℕ) : ‖(n:K)‖ = ‖(n:ℚ_[3])‖ := by
+  rw [← PadicAlgCl.norm_extends 3 (n:ℚ_[3])]
+  congr 1
+
+theorem norm_int (n : ℤ) : ‖(n:K)‖ = ‖(n:ℚ_[3])‖ := by
+  rw [← PadicAlgCl.norm_extends 3 (n:ℚ_[3])]
+  congr 1
+
+theorem norm_nat_le (n : ℕ) : ‖(n:K)‖ ≤ 1 := by
+  rw [norm_nat]
+  exact_mod_cast Padic.norm_int_le_one (p:=3) (n:ℤ)
+
+theorem norm_three : ‖(3:K)‖ = 1/3 := by
+  simpa [norm_nat, one_div] using (norm_nat 3).trans (Padic.norm_p (p:=3))
+
+theorem norm_two : ‖(2:K)‖ = 1 := (norm_nat 2).trans
+  ((Padic.norm_natCast_eq_one_iff (p:=3)).mpr (by decide))
+
+theorem sub_le_max (a b : K) : ‖a-b‖ ≤ max ‖a‖ ‖b‖ := by
+  simpa [sub_eq_add_neg] using norm_add_le_max a (-b)
+
+theorem sub_dominant (a b : K) (h : ‖a‖<‖b‖) : ‖a-b‖ = ‖b‖ := by
+  have hab := sub_le_max a b
+  have rev := sub_le_max a (a-b)
+  rw [sub_sub_cancel] at rev
+  rcases le_max_iff.mp rev with low | high
+  · exact False.elim (h.not_ge low)
+  · exact le_antisymm (hab.trans (max_le h.le le_rfl)) high
+
+/-- The reciprocal of every nontrivial root of the sixth power sum has
+3-adic norm whose fourth power is one third. -/
+theorem sixth_root_norm {y : K} (eq : y^4-3*y^3+6*y+3 = 0) :
+    ‖y‖ < 1 ∧ ‖y‖^4 = 1/3 := by
+  have pol : y^4 = (3:K)*(y^3-2*y-1) := by linear_combination eq
+  have norms := congrArg norm pol
+  rw [norm_pow, norm_mul, norm_three] at norms
+  have top : ‖y^3-2*y-1‖ ≤ max (max (‖y‖^3) ‖y‖) 1 := by
+    refine (sub_le_max _ _).trans (max_le_max ?_ (by simp))
+    have h := sub_le_max (y^(3:ℕ)) (2*y)
+    rw [norm_pow,norm_mul,norm_two,one_mul] at h
+    exact h
+  have ly : ‖y‖ < 1 := by
+    by_contra! ge
+    have ub : ‖y‖ ≤ ‖y‖^3 := by simpa using pow_le_pow_right₀ ge (show 1≤3 by decide)
+    rw [max_eq_left ub,max_eq_left (ge.trans ub)] at top
+    have pp : 0 < ‖y‖^3 := by positivity
+    have lower := mul_le_mul_of_nonneg_left ge pp.le
+    nlinarith only [norms, top, lower,pp]
+  have tail : ‖y^3-2*y‖ < 1 := by
+    have small := sub_le_max (y^3) (2*y)
+    simp only [norm_mul,norm_pow,norm_two,one_mul] at small
+    exact small.trans_lt (max_lt (pow_lt_one₀ (norm_nonneg _) ly (by decide)) ly)
+  have one := sub_dominant (y^3-2*y) 1 (by simpa using tail)
+  simp only [norm_one] at one
+  exact ⟨ly, by linarith⟩
+
+/-- The von Staudt–Clausen denominator bound at 3, in the norm on the
+algebraic closure, controls every Bernoulli coefficient at once. -/
+theorem norm_bernoulli_even (k : ℕ) : ‖(bernoulli (2*k):K)‖ ≤ 3 := by
+  obtain ⟨z,hz⟩ := Bernoulli.vonStaudt_clausen k
+  have eq := congrArg (fun t : ℚ => (t:K)) hz
+  push_cast at eq
+  rw [eq_comm, ← eq_sub_iff_add_eq] at eq
+  rw [eq]
+  apply (sub_le_max _ _).trans
+  apply max_le
+  · exact (by rw [norm_int]; exact Padic.norm_int_le_one z : ‖(z:K)‖≤1).trans (by norm_num)
+  · apply norm_sum_le_of_forall_le_of_nonneg (by norm_num)
+    intro p hp
+    have prime := (mem_filter.mp hp).2.1
+    rw [one_div, norm_inv]
+    by_cases same : p=3
+    · subst p; norm_num [norm_three]
+    · have unit : ‖(p:K)‖ = 1 := (norm_nat p).trans
+        ((Padic.norm_natCast_eq_one_iff (p:=3)).mpr ((Nat.coprime_primes (by decide) prime).mpr (Ne.symm same)))
+      norm_num [unit]
+
+end FaulhaberSix
+
+namespace FaulhaberSix
+
+open Finset
+
+theorem bernoulli_prime_norm (j : ℕ) : ‖(bernoulli' j : K)‖ ≤ 3 := by
+  rcases Nat.even_or_odd j with ⟨a,rfl⟩ | odd
+  · rw [← two_mul, ← bernoulli_eq_bernoulli'_of_ne_one (by omega : 2*a ≠ 1)]
+    exact norm_bernoulli_even a
+  · by_cases eq : j=1
+    · subst j; rw [bernoulli'_one]; push_cast; norm_num [norm_two]
+    · rw [← bernoulli_eq_bernoulli'_of_ne_one eq, bernoulli_eq_zero_of_odd odd
+          (by obtain ⟨a,ha⟩ := odd; omega)]
+      norm_num
+
+theorem three_pow_dvd_norm {z : ℤ} {t : ℕ} (ht : (3:ℤ)^t ∣ z) :
+    ‖(z:K)‖ ≤ (3:ℝ) ^ (-(t:ℤ)) := by
+  rw [norm_int]
+  exact (Padic.norm_int_le_pow_iff_dvd z t).mpr ht
+
+theorem norm_nat_exact (h : ℕ) (hp : 0<h) :
+    ‖(h:K)‖ = (3:ℝ)^(-(padicValNat 3 h : ℤ)) := by
+  rw [norm_nat, Padic.norm_eq_zpow_neg_valuation (by exact_mod_cast hp.ne'), Padic.valuation_natCast]
+  norm_num
+
+theorem choose_diff_norm (h a j : ℕ) (hp : 0<h) :
+    ‖(((h+a).choose j:ℤ) - (a.choose j:ℤ) : K)‖ ≤ ‖(h:K)‖ * 3^(Nat.log 3 j) := by
+  let l := padicValNat 3 h
+  have trans := choose_translate (h:=h) (l:=l) pow_padicValNat_dvd a j
+  have H := three_pow_dvd_norm trans
+  rw [norm_nat_exact h hp]
+  simp only [Int.cast_sub, Int.cast_natCast] at H ⊢
+  refine H.trans ?_
+  rw [← zpow_natCast (3:ℝ) (Nat.log 3 j), ← zpow_add₀ (by norm_num)]
+  apply zpow_le_zpow_right₀ (by norm_num)
+  change -((l-Nat.log 3 j : ℕ):ℤ) ≤ -(l:ℤ) + (Nat.log 3 j:ℤ)
+  omega
+
+theorem bernoulli_four_norm : ‖(bernoulli' 4:K)‖ = 3 := by
+  rw [bernoulli'_four]
+  push_cast
+  have ten : ‖(10:K)‖=1 := (norm_nat 10).trans
+    ((Padic.norm_natCast_eq_one_iff (p:=3)).mpr (by decide))
+  rw [show (30:K)=3*10 by norm_num,norm_div,norm_mul,norm_neg,norm_one,norm_three,ten]
+  norm_num
+
+theorem choose_four_difference (h : ℕ) :
+    24*((h+7).choose 4) = h*(h^3+22*h^2+179*h+638)+840 := by
+  have he := Nat.descFactorial_eq_factorial_mul_choose (h+7) 4
+  norm_num [Nat.descFactorial,Nat.factorial] at he
+
+  rw [show h+7-3=h+4 by omega, show h+7-2=h+5 by omega] at he
+  nlinarith [he]
+
+theorem four_difference_norm {h : ℕ} (div : 3 ∣ h) :
+    ‖(((h+7).choose 4:ℤ) - ((7:ℕ).choose 4:ℤ) : K)‖ = 3*‖(h:K)‖ := by
+  let z := h^3+22*h^2+179*h+638
+  have unit : ‖(z:K)‖=1 := (norm_nat z).trans ((Padic.norm_natCast_eq_one_iff (p:=3)).mpr
+    ((Nat.Prime.coprime_iff_not_dvd (by decide : Nat.Prime 3)).mpr (by
+      obtain ⟨t,rfl⟩ := div
+      have zEq : z = 3*(9*t^3+66*t^2+179*t+212)+2 := by dsimp [z]; ring
+      omega)))
+  have n8 : ‖(8:K)‖=1 := (norm_nat 8).trans ((Padic.norm_natCast_eq_one_iff (p:=3)).mpr (by decide))
+  have n24 : ‖(24:K)‖ = 1/3 := by
+    rw [show (24:K)=3*8 by norm_num,norm_mul,norm_three,n8,mul_one]
+  have he : (24:K)*(((h+7).choose 4:ℤ) - ((7:ℕ).choose 4:ℤ)) = (h:K)*(z:K) := by
+    have e := congrArg (fun n : ℕ => (n:K)) (choose_four_difference h)
+    push_cast at e ⊢
+    dsimp [z]; push_cast
+    norm_num only [show (7:ℕ).choose 4 = 35 by decide, Nat.cast_ofNat]
+    linear_combination e
+  have H := congrArg norm he
+  rw [norm_mul,norm_mul,n24,unit,mul_one] at H
+  linarith
+
+/-- The term of binomial order four has strictly larger 3-adic norm
+than every term of binomial order greater than four in the comparison
+with the sixth power sum. -/
+theorem higher_term_strict {y : K} (root : y^4-3*y^3+6*y+3=0)
+    {h j : ℕ} (hp : 0<h) (hj : 5≤j) :
+    ‖(((h+7).choose j:K) - ((7:ℕ).choose j:K)) * (bernoulli' j:K) * y^j‖ < 3*‖(h:K)‖ := by
+  obtain ⟨lt1,four⟩ := sixth_root_norm root
+  have pos : 0 < ‖y‖ := by by_contra! z; have zero := le_antisymm z (norm_nonneg y); rw [zero] at four; norm_num at four
+  have gap := four_log_lt hj
+  have compare : ‖y‖^j < ‖y‖^(4*Nat.log 3 j) := pow_lt_pow_right_of_lt_one₀ pos lt1 gap
+  rw [pow_mul,four] at compare
+  have weight : (3:ℝ)^(Nat.log 3 j)*‖y‖^j < 1 := by
+    have := mul_lt_mul_of_pos_left compare (show 0<(3:ℝ)^Nat.log 3 j by positivity)
+    simpa [← mul_pow] using this
+  have ph : 0 < ‖(h:K)‖ := norm_pos_iff.mpr (by exact_mod_cast hp.ne')
+  rw [norm_mul,norm_mul,norm_pow]
+  calc
+    _ ≤ (‖(h:K)‖ * 3^(Nat.log 3 j)) * 3 * ‖y‖^j := by
+      gcongr
+      · exact choose_diff_norm h 7 j hp
+      · exact bernoulli_prime_norm j
+    _ = (3*‖(h:K)‖) * (3^Nat.log 3 j * ‖y‖^j) := by ring
+    _ < _ := mul_lt_of_lt_one_right (by positivity) weight
+
+end FaulhaberSix
+
+namespace FaulhaberSix
+
+open Finset IsUltrametricDist
+
+theorem strict_sum {ι : Type} [DecidableEq ι] (S : Finset ι) (f : ι → K)
+    (v : ℝ) (vp : 0 < v) (hb : ∀ i ∈ S, ‖f i‖ < v) :
+    ‖∑ i ∈ S, f i‖ < v := by
+  induction S using Finset.induction_on with
+  | empty => simpa using vp
+  | insert i S hi ih =>
+    rw [sum_insert hi]
+    exact (norm_add_le_max _ _).trans_lt (max_lt (hb i (mem_insert_self ..))
+      (ih (fun j hj => hb j (mem_insert_of_mem hj))))
+
+theorem nonzero_of_unique {S : Finset ℕ} (f : ℕ → K) {r : ℕ} (hr : r ∈ S)
+    (positive : 0 < ‖f r‖) (better : ∀ j ∈ S, j ≠ r → ‖f j‖ < ‖f r‖) :
+    ∑ i ∈ S, f i ≠ 0 := by
+  intro zero
+  have bound := strict_sum (S.erase r) f ‖f r‖ positive (by
+    intro j hj; exact better j (mem_erase.mp hj).2 (mem_erase.mp hj).1)
+  have eq := Finset.sum_erase_add S f hr
+  rw [zero] at eq
+  have hz : ∑ j ∈ S.erase r, f j = -f r := eq_neg_of_add_eq_zero_left eq
+  rw [hz,norm_neg] at bound
+  exact lt_irrefl _ bound
+
+/-- Exact fourth-root scale of the positive characteristic-zero eigenvalue. -/
+theorem y_square_inequalities {y : K} (root : y^4-3*y^3+6*y+3=0) :
+    0<‖y‖ ∧ ‖y‖^2 < 1 ∧ 1 < 3*‖y‖^2 := by
+  obtain ⟨lt1,four⟩ := sixth_root_norm root
+  have pos : 0 < ‖y‖ := by
+    apply lt_of_le_of_ne (norm_nonneg _)
+    intro zero; rw [←zero] at four; norm_num at four
+  have lt2 : ‖y‖^2<1 := pow_lt_one₀ pos.le lt1 (by decide)
+  have diff := pow_lt_pow_right_of_lt_one₀ pos lt1 (show 2<4 by decide)
+  exact ⟨pos,lt2, by linarith⟩
+
+theorem norm_ne_one_nat {n : ℕ} (hd : ¬ 3∣n) : ‖(n:K)‖ = 1 :=
+  (norm_nat n).trans ((Padic.norm_natCast_eq_one_iff (p:=3)).mpr
+    ((Nat.Prime.coprime_iff_not_dvd (by decide : Nat.Prime 3)).mpr hd))
+
+theorem norm_of_three_divides {n : ℕ} (hd : 3∣n) : ‖(n:K)‖ ≤ 1/3 := by
+  obtain ⟨t,rfl⟩ := hd
+  rw [Nat.cast_mul,norm_mul,show ((3:ℕ):K)=3 by norm_num,norm_three]
+  nlinarith [norm_nat_le t]
+
+theorem choose_two_identity (n : ℕ) : 2*(n.choose 2) = n*(n-1) := by
+  have eq := Nat.descFactorial_eq_factorial_mul_choose n 2
+  norm_num [Nat.descFactorial,Nat.factorial] at eq
+  nlinarith [eq]
+
+theorem choose_two_residue {n : ℕ} (hn : 1≤n) : 3 ∣ n.choose 2 ↔ n%3 ≠ 2 := by
+  have eq := choose_two_identity n
+  have mod := congrArg (·%3) eq
+  rw [Nat.mul_mod (2:ℕ), Nat.mul_mod n] at mod
+  have em := Nat.mod_lt n (by decide : 0<3)
+  have nm := Nat.mod_lt (n-1) (by decide : 0<3)
+  have cm := Nat.mod_lt (n.choose 2) (by decide : 0<3)
+  have shift : ((n-1)%3+1)%3 = n%3 := by omega
+  rw [Nat.dvd_iff_mod_eq_zero]
+  interval_cases h : n % 3 <;> interval_cases hh : (n-1)%3 <;> omega
+
+theorem choose_four_div_six {n : ℕ} (hd : 3∣n) : 3 ∣ n.choose 4 := by
+  obtain ⟨t,rfl⟩ := hd
+  cases t with
+  | zero => decide
+  | succ a =>
+    let n := 3*(a+1)
+    have h := Nat.descFactorial_eq_factorial_mul_choose n 4
+    norm_num [Nat.descFactorial,Nat.factorial] at h
+    have e : 24*n.choose 4 = 9*(a*(n-2)*(n-1)*(a+1)) := by
+      rw [←h, show n-3=3*a by dsimp [n]; omega]
+      dsimp [n]; ring
+
+    change 3∣n.choose 4
+    omega
+
+end FaulhaberSix
+
+namespace FaulhaberSix
+
+open Polynomial Finset OMA.S_mse_5049175
+open scoped Polynomial
+
+/-- Reversed normalized coefficients of the kth Bernoulli difference. -/
+noncomputable def row (k : ℕ) (y : K) : K :=
+  ∑ j ∈ range k, (k.choose j:K)*(bernoulli' j:K)*y^j
+
+theorem bernoulli_unshift_reflect (k : ℕ) (w : K) :
+    aeval (1+w) (Polynomial.bernoulli k) = (-1:K)^k * aeval (-w) (Polynomial.bernoulli k) := by
+  have e := congrArg (aeval (-w) : ℚ[X] → K) (Polynomial.bernoulli_comp_one_sub_X k)
+  simpa [aeval_comp] using e
+
+/-- Reversal of the Bernoulli-power sum formula at a nonzero reciprocal. -/
+theorem row_bernoulli {k : ℕ} (y : K) (hy : y≠0) (hk : 2≤k) :
+    y^k * (aeval (1+y⁻¹) (Polynomial.bernoulli k) - (bernoulli k:K)) = row k y := by
+  rw [bernoulli_unshift_reflect]
+  have full : y^k*((-1:K)^k*aeval (-y⁻¹) (Polynomial.bernoulli k)) =
+      ∑ j ∈ range (k+1), (k.choose j:K)*(bernoulli' j:K)*y^j := by
+    rw [Polynomial.bernoulli_def]
+    simp only [map_sum, aeval_monomial, map_mul, map_natCast]
+    rw [← mul_assoc, Finset.mul_sum, ← sum_range_reflect _ (k+1)]
+    apply sum_congr rfl
+    intro j hj
+    have inside := mem_range_succ_iff.mp hj
+    simp only [Nat.add_sub_cancel, Nat.sub_sub_self inside, Nat.choose_symm inside]
+    have e : y^k*(y⁻¹)^(k-j)=y^j := by
+      rw [show k = j+(k-j) by omega]; simp [hy,pow_add]
+    have signs : (-1:K)^k * (-1)^(k-j) = (-1:K)^j := by
+      nth_rw 1 [show k=(k-j)+j by omega]
+      rw [pow_add]; calc _ = ((-1:K)^(k-j)*(-1)^(k-j))*(-1)^j := by ring
+                       _ = _ := by rw [← mul_pow]; simp
+    rw [neg_pow, bernoulli'_eq_bernoulli]
+    push_cast
+    simp only [eq_ratCast]
+    linear_combination ((bernoulli j:K)*(k.choose j:K)) *
+      (e * ((-1:K)^k*(-1)^(k-j)) + y^j * signs)
+  rw [mul_sub,full,Finset.sum_range_succ, row]
+  simp [bernoulli_eq_bernoulli'_of_ne_one (by omega : k≠1),mul_comm]
+
+theorem faulhaber_root_row {k : ℕ} (y : K) (hy : y≠0) (hk : 2≤k)
+    (zero : aeval y⁻¹ (f (k-1)) = 0) : row k y = 0 := by
+  have e := zero
+  simp only [f, Polynomial.smul_eq_C_mul, map_mul, map_sub, aeval_comp, aeval_C, aeval_X, map_add, map_one, eq_ratCast] at e
+  rw [Nat.sub_add_cancel (by omega : 1≤k), Polynomial.bernoulli_eval_zero] at e
+  have nz : (1 / (((k-1:ℕ):ℚ)+1) : ℚ) ≠ 0 := by positivity
+  have Z : aeval (1+y⁻¹) (Polynomial.bernoulli k) - (bernoulli k:K) = 0 := by
+    have nzK : (((1 / (((k-1:ℕ):ℚ)+1) : ℚ):K)) ≠ 0 := by exact_mod_cast nz
+    simpa only [mul_eq_zero, nzK, false_or, add_comm] using e
+  rw [← row_bernoulli y hy hk, Z, mul_zero]
+
+end FaulhaberSix
+
+namespace FaulhaberSix
+open Finset
+
+noncomputable def term (n j : ℕ) (y : K) := (n.choose j:K)*(bernoulli' j:K)*y^j
+
+private theorem b_one : ‖(bernoulli' 1:K)‖ = 1 := by
+  rw [bernoulli'_one]; push_cast; simp [norm_two]
+
+private theorem b_two : ‖(bernoulli' 2:K)‖ = 3 := by
+  rw [bernoulli'_two]; push_cast
+  rw [show (6:K)=3*2 by norm_num,norm_div,norm_one,norm_mul,norm_three,norm_two]
+  norm_num
+
+private theorem term_four {y : K} (root : y^4-3*y^3+6*y+3=0) (n : ℕ) :
+    ‖term n 4 y‖ = ‖(n.choose 4:K)‖ := by
+  rw [term,norm_mul,norm_mul,norm_pow,bernoulli_four_norm,(sixth_root_norm root).2]
+  ring
+
+private theorem term_two (n : ℕ) (y : K) :
+    ‖term n 2 y‖ = ‖(n.choose 2:K)‖*3*‖y‖^2 := by
+  rw [term,norm_mul,norm_mul,norm_pow,b_two]
+
+private theorem term_one_lt {y : K} (root : y^4-3*y^3+6*y+3=0) (n : ℕ) :
+    ‖term n 1 y‖ < 1 := by
+  rw [term,norm_mul,norm_mul,pow_one,b_one,mul_one]
+  exact (mul_le_of_le_one_left (norm_nonneg _) (norm_nat_le _)).trans_lt (sixth_root_norm root).1
+
+private theorem high_small {y : K} (root : y^4-3*y^3+6*y+3=0) (n j : ℕ) (hj : 5≤j) :
+    ‖term n j y‖ < 1 := by
+  have lo := pow_lt_pow_right_of_lt_one₀ (y_square_inequalities root).1 (sixth_root_norm root).1
+    (show 4<j by omega)
+  rw [(sixth_root_norm root).2] at lo
+  rw [term,norm_mul,norm_mul,norm_pow]
+  calc
+    _ ≤ (1:ℝ)*3*‖y‖^j := by
+      gcongr
+      · exact norm_nat_le _
+      · exact bernoulli_prime_norm _
+    _ < _ := by linarith
+
+private theorem row_nonzero_zero {k : ℕ} {y : K} (root : y^4-3*y^3+6*y+3=0)
+    (hk : 0<k) (h2 : 3 ∣ k.choose 2) (h4 : 4<k → 3∣k.choose 4) :
+    row k y ≠ 0 := by
+  change ∑ j ∈ range k, term k j y ≠ 0
+  have zero : ‖term k 0 y‖=1 := by simp [term]
+  apply nonzero_of_unique _ (mem_range.mpr hk) (by rw [zero]; norm_num)
+  intro j inrange j0
+  rw [zero]
+  have idx := mem_range.mp inrange
+  by_cases hi : 5≤j
+  · exact high_small root k j hi
+  interval_cases j
+  · contradiction
+  · exact term_one_lt root k
+  · rw [term_two]
+    have small := norm_of_three_divides h2
+    have y2 := (y_square_inequalities root).2.1
+    nlinarith [mul_le_mul_of_nonneg_right small (sq_nonneg ‖y‖)]
+  · simp [term]
+  · rw [term_four root]
+    exact (norm_of_three_divides (h4 idx)).trans_lt (by norm_num)
+
+private theorem row_nonzero_two {k : ℕ} {y : K} (root : y^4-3*y^3+6*y+3=0)
+    (hk : 2 < k) (h2 : ¬3 ∣ k.choose 2) : row k y ≠ 0 := by
+  change ∑ j ∈ range k, term k j y ≠ 0
+  have large : 1 < ‖term k 2 y‖ := by
+    rw [term_two,norm_ne_one_nat h2,one_mul]
+    exact (y_square_inequalities root).2.2
+  apply nonzero_of_unique _ (mem_range.mpr hk) (by linarith)
+  intro j inrange neq
+  apply lt_of_le_of_lt _ large
+  by_cases hi : 5≤j
+  · exact (high_small root k j hi).le
+  interval_cases j
+  · simp [term]
+  · exact (term_one_lt root k).le
+  · contradiction
+  · simp [term]
+  · rw [term_four root]; exact norm_nat_le _
+
+/-- Uniform initial congruence restriction: a root of the sixth cofactor
+can only be a root of a power sum of degree index k−1 with k≡1 mod 3. -/
+theorem first_sieve {k : ℕ} (hk : 2<k) {y : K} (root : y^4-3*y^3+6*y+3=0)
+    (zero : row k y = 0) : k%3=1 := by
+  have small := Nat.mod_lt k (by decide : 0<3)
+  have char2 := choose_two_residue (n:=k) (by omega)
+  rcases (show k%3=0 ∨ k%3=1 ∨ k%3=2 by omega) with eq | eq | eq
+  · have div : 3∣k := Nat.dvd_iff_mod_eq_zero.mpr eq
+    exact False.elim <| row_nonzero_zero root (by omega) (char2.mpr (by omega))
+      (fun _ => choose_four_div_six div) zero
+  · exact eq
+  · exact False.elim <| row_nonzero_two root hk (by intro D; exact char2.mp D eq) zero
+
+theorem fourth_row_nonzero {y : K} (root : y^4-3*y^3+6*y+3=0) : row 4 y ≠ 0 :=
+  row_nonzero_zero root (by decide) (by decide) (by omega)
+
+end FaulhaberSix
+
+namespace FaulhaberSix
+open Finset
+
+noncomputable def deltaTerm (h j : ℕ) (y : K) : K :=
+  (((h+7).choose j:K)-((7:ℕ).choose j:K))*(bernoulli' j:K)*y^j
+
+theorem row_difference (h : ℕ) (y : K) :
+    row (h+7) y - row 7 y = ∑ j ∈ range (h+7), deltaTerm h j y := by
+  have extend : (∑ j ∈ range 7, ((7:ℕ).choose j:K)*(bernoulli' j:K)*y^j) =
+      ∑ j ∈ range (h+7), ((7:ℕ).choose j:K)*(bernoulli' j:K)*y^j := by
+    apply sum_subset (range_mono (by omega))
+    intro j Hj notmem
+    have low : 7≤j := by simpa using notmem
+    rcases low.eq_or_lt with rfl | lt
+    · simp [bernoulli'_eq_zero_of_odd (by decide : Odd 7) (by decide)]
+    · simp [Nat.choose_eq_zero_of_lt lt]
+  rw [row,row,extend,←sum_sub_distrib]
+  exact sum_congr rfl (by intro j hj; unfold deltaTerm; ring)
+
+theorem row_seven_zero {y : K} (root : y^4-3*y^3+6*y+3=0) : row 7 y = 0 := by
+  have five : bernoulli' 5=0 := bernoulli'_eq_zero_of_odd (by decide) (by decide)
+  have six : bernoulli' 6 = 1/42 := by
+    rw [bernoulli'_def]
+    norm_num [Finset.sum_range_succ,Nat.choose,five]
+  rw [row]
+  norm_num [Finset.sum_range_succ,Nat.choose,five,six]
+  linear_combination ((y^2+3*y+2)/6)*root
+
+theorem row_comparison {h : ℕ} (hp : 0<h) (div : 3∣h) {y : K} (root : y^4-3*y^3+6*y+3=0) :
+    row (h+7) y ≠ row 7 y := by
+  have ph : 0 < ‖(h:K)‖ := norm_pos_iff.mpr (by exact_mod_cast hp.ne')
+  have maxterm : ‖deltaTerm h 4 y‖ = 3*‖(h:K)‖ := by
+    have q := four_difference_norm div
+    simp only [Int.cast_natCast] at q
+    rw [deltaTerm,norm_mul,norm_mul,norm_pow,q,bernoulli_four_norm,(sixth_root_norm root).2]
+    ring
+  apply sub_ne_zero.mp
+  rw [row_difference]
+  apply nonzero_of_unique _ (r:=4) (mem_range.mpr (by omega)) (by rw [maxterm]; positivity)
+  intro j hj unequal
+  rw [maxterm]
+  by_cases hi : 5≤j
+  · exact higher_term_strict root hp hi
+  have low (t : ℕ) (tlt : t<3) :
+      ‖(((h+7).choose t:K)-((7:ℕ).choose t:K))‖ ≤ ‖(h:K)‖ := by
+    have b := choose_diff_norm h 7 t hp
+    have flat : Nat.log 3 t = 0 := by interval_cases t <;> decide
+    simpa only [Int.cast_natCast,flat,pow_zero,mul_one] using b
+  interval_cases j
+  · simp [deltaTerm]; positivity
+  · have b := low 1 (by decide)
+    have one : ‖(bernoulli' 1:K)‖ = 1 := by rw [bernoulli'_one]; push_cast; simp [norm_two]
+    rw [deltaTerm,norm_mul,norm_mul,pow_one,one,mul_one]
+    have q := (sixth_root_norm root).1
+    exact (mul_le_mul_of_nonneg_right b (norm_nonneg _)).trans_lt
+      (by nlinarith [mul_lt_mul_of_pos_left q ph])
+  · have b := low 2 (by decide)
+    rw [deltaTerm,norm_mul,norm_mul,norm_pow]
+    calc _ ≤ ‖(h:K)‖*3*‖y‖^2 := by
+            gcongr
+            exact bernoulli_prime_norm 2
+         _ < _ := by
+           have q := (y_square_inequalities root).2.1
+           nlinarith [mul_lt_mul_of_pos_left q ph]
+  · simp [deltaTerm]; positivity
+  · contradiction
+
+end FaulhaberSix
+
+namespace FaulhaberSix
+
+open Polynomial OMA.S_mse_5049175
+
+/-- A root of the reciprocal sixth cofactor cannot annihilate any other
+Bernoulli difference with index at least three. -/
+theorem row_ne_zero {k : ℕ} (hk : 2<k) (hne : k≠7) {y : K}
+    (root : y^4-3*y^3+6*y+3=0) : row k y ≠ 0 := by
+  intro zero
+  have res := first_sieve hk root zero
+  by_cases small : k≤7
+  · have : k=4 := by omega
+    subst k
+    exact fourth_row_nonzero root zero
+  · let h := k-7
+    have hp : 0<h := by dsimp [h]; omega
+    have div : 3∣h := by rw [Nat.dvd_iff_mod_eq_zero]; dsimp [h]; omega
+    exact row_comparison hp div root (by rw [show h+7=k by dsimp [h]; omega,zero,row_seven_zero root])
+
+noncomputable def sixthFactor : ℚ[X] :=
+  C 3 * (X*(X+1))^2 - C 3 * (X*(X+1)) + 1
+
+/-- Working in the algebraic closure of the 3-adic numbers excludes every
+possible common factor over the rationals. -/
+theorem sixth_coprime (m : ℕ) (hm : 1 < m) (hne : m ≠ 6) : IsCoprime sixthFactor (f m) := by
+  apply (Polynomial.isCoprime_iff_aeval_ne_zero_of_isAlgClosed ℚ K sixthFactor (f m)).mpr
+  intro x
+  by_cases root : aeval x sixthFactor=0
+  · right
+    have h : 3*(x*(x+1))^2 - 3*(x*(x+1))+1 = 0 := by simpa [sixthFactor] using root
+    have nz : x≠0 := by rintro rfl; norm_num at h
+    have inv : (x⁻¹)^4-3*(x⁻¹)^3+6*x⁻¹+3=0 := by field_simp [nz]; linear_combination h
+    intro zero
+    have vanish := faulhaber_root_row (k:=m+1) x⁻¹ (inv_ne_zero nz) (by omega)
+      (by simpa using zero)
+    exact row_ne_zero (by omega) (by omega) inv vanish
+  · exact Or.inl root
+
+end FaulhaberSix
+
+namespace FaulhaberSix
+open Polynomial OMA.S_mse_5049175
+
+theorem six_form : f 6 = C (1 / 42) * (X * (X + 1)) * (C 2 * X + 1) * sixthFactor := by
+  apply Polynomial.funext
+  intro x
+  have hb4 : _root_.bernoulli 4 = -1 / 30 := by decide +kernel
+  have hb6 : _root_.bernoulli 6 = 1 / 42 := by decide +kernel
+  norm_num [f, sixthFactor, Polynomial.bernoulli, Finset.sum_range_succ,
+    Polynomial.eval_comp, Nat.choose, hb4, hb6]
+  ring
+
+/-- For every other exponent greater than one, only the three classical
+rational roots can be shared with the sum of sixth powers. -/
+theorem sixth_root_separation (m : ℕ) (hm : 1 < m) (hne : m ≠ 6) (z : ℂ)
+    (root : ((f 6).map (algebraMap ℚ ℂ)).IsRoot z)
+    (h₀ : z ≠ 0) (h₁ : z ≠ -1) (h₂ : z ≠ -1 / 2) :
+    ((f m).map (algebraMap ℚ ℂ)).eval z ≠ 0 := by
+  rw [Polynomial.IsRoot, Polynomial.eval_map_algebraMap, six_form] at root
+  rw [Polynomial.eval_map_algebraMap]
+  have hz : z + 1 ≠ 0 := by intro e; apply h₁; linear_combination e
+  have hd : 2 * z + 1 ≠ 0 := by intro e; apply h₂; linear_combination e / 2
+  have hc : aeval z sixthFactor = 0 := by
+    simpa [mul_eq_zero, h₀, hz, hd] using root
+  exact ((Polynomial.isCoprime_iff_aeval_ne_zero_of_isAlgClosed ℚ ℂ _ _).mp
+    (sixth_coprime m hm hne) z).resolve_left (not_ne_iff.mpr hc)
+
+end FaulhaberSix
+
 theorem OMA.solution : OMA.R_mse_5049175_R1_H2_R1_H2_R1.H2 := by
   classical
   intro n hn
@@ -1301,16 +1931,19 @@ theorem OMA.solution : OMA.R_mse_5049175_R1_H2_R1_H2_R1.H2 := by
       by_contra! h
       obtain ⟨z,hz,hnz,hkz⟩ := hex
       exact hz (by simpa using tail k h z hnz hkz)
-  have seven (m : ℕ) (hnBig : 5 < n) (hmBig : 5 < m) (hne : n ≠ m)
-      (he : n = 7 ∨ m = 7) : m ∉ S := by
+  have small (m : ℕ) (hnBig : 5 < n) (hmBig : 5 < m) (hne : n ≠ m)
+      (he : n = 6 ∨ n = 7 ∨ m = 6 ∨ m = 7) : m ∉ S := by
     intro hmS
     obtain ⟨z, hz, hnz, hmz⟩ := (members m).mp hmS
     have h0 : z ≠ 0 := fun e => hz (by simp [e])
     have h1 : z ≠ -1 := fun e => hz (by simp [e])
-    rcases he with rfl | rfl
+    have hhalf : z ≠ -(1:ℂ)/2 := fun e => hz (by simp [e])
+    rcases he with rfl | rfl | rfl | rfl
+    · exact FaulhaberSix.sixth_root_separation m (by omega) hne.symm z hnz h0 h1 hhalf hmz
     · exact FaulhaberSeven.seven_nonstandard_excluded m hmBig hne.symm hnz h0 h1 hmz
+    · exact FaulhaberSix.sixth_root_separation n (by omega) hne z hmz h0 h1 hhalf hnz
     · exact FaulhaberSeven.seven_nonstandard_excluded n hnBig hne hmz h0 h1 hnz
-  refine ⟨S, members, seven, ?_⟩
+  refine ⟨S, members, small, ?_⟩
   intro m hm outside
   apply FaulhaberComplexRootBridge.gcd_bound_of_complex_roots n m hn hm
   intro z hnz hmz
