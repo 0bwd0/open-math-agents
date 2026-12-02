@@ -25,8 +25,8 @@ Proof of the OEIS A361552 conjectures (Paul D. Hanna).
 -- `buildListA_length`, `buildListA_getD_of_lt`, `buildSeqA`, `buildListB`, `buildListB_length`,
 -- `buildListB_getD_of_lt` and `buildSeqB` were removed, and existence now comes from the added
 -- lemma `exists_fix` (well-founded recursion via `WellFounded.fix_eq`), whose use rewrote the proofs
--- of `exists_A359914` and `exists_A361552`. In step 5, `Nat.Partition.hasProd_genFun` is no longer
--- used: `pentagonal_mul_partitionGenFun` was rewritten (statement now uses
+-- of `exists_A359914` and `exists_A361552`. In step 5, neither `Nat.Partition.hasProd_genFun` nor `PowerSeries.coeff_prod_one_sub_X_pow_eventually_eq` is
+-- used any more: `pentagonal_mul_partitionGenFun` was rewritten (statement now uses
 -- `PowerSeries.mk fun n => (A000041 n : ZMod 2)` as `P`) and is proved by
 -- `PowerSeries.WithPiTopology.hasProd_one_sub_X_pow`, `Nat.Partition.hasProd_powerSeriesMk_card_restricted`
 -- and `PowerSeries.WithPiTopology.one_sub_mul_tsum_pow_of_constantCoeff_eq_zero`; `coeff_partitionGenFun`
