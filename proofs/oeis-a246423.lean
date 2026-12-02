@@ -797,10 +797,10 @@ private lemma S1_eq_F : S1_ser = F_ser := by
     _ = F_ser * 1 := by rw [R_mul_S1_eq_one]
     _ = F_ser := mul_one _
 
--- Part A: S2 mod 2 equals X^2
+-- Part A (removed in this shortened version): S2 mod 2 equals X^2
 -- Note: Part A was removed: `termS2`, `S2_ser`, `S2_mod2_eq` and `two_mul_S2_mod4` no longer
 -- exist. The `S2` contribution is now computed directly in `ZMod 4` inside
--- `a246423_mod4_decomp` (statement and proof rewritten), which sums `2 * n * (X * u) ^ (n + 1)`
+-- `a246423_mod4_decomp` (statement and proof rewritten), which sums `2 * n * (X * u) ^ (n + 1)` (u the mod-4 image of 1/(1+X))
 -- in closed form. Other changes in this file: the unused `inv1m3X_mul` was removed;
 -- `choose_two_mul_succ` has a rewritten proof (via `Nat.succ_mul_centralBinom_succ`);
 -- `main_proved` has a changed proof (it no longer uses `two_mul_S2_mod4`).
