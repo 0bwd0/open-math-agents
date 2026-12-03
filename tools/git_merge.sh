@@ -269,14 +269,11 @@ transport_retry_mode() {
   printf '%s\n' "$mode"
 }
 
-# The private slot stays a complete repository. Only this disposable group
-# repository may fetch filtered objects. The group's verified receipts and the
-# ordinary non-forced push share one writer lock on either path.
-try_filtered_group() {
+# The caller owns mode and minimum. The ordinary leader uses the same rollout
+# decision so it does not prefetch a group intended for the filtered builder.
+filtered_group_enabled() {
   local policy="${GITHUB_WORKSPACE:-}/base/.github/merger-filtered-groups"
-  local slot="${PWD##*/work_}" mode limit until slot_limit extra r pr head path change pid title src blob source_slot
-  local -a wants=("+refs/heads/main:refs/oma/main") pins=()
-  local minimum slot_objects="$MYREPO/objects"
+  local slot="${PWD##*/work_}" limit until slot_limit extra
   [[ ${#REQS[@]} -ge 3 && -n ${GITHUB_WORKSPACE:-} && $slot =~ ^[1-9][0-9]*$ && -r $policy ]] || return 1
   read -r mode limit until slot_limit extra < "$policy" || return 1
   case "$mode" in
@@ -298,6 +295,12 @@ try_filtered_group() {
   esac
   [[ ${#REQS[@]} -ge $minimum && -z $extra && $limit =~ ^[1-9][0-9]?$ &&
       $until =~ ^[1-9][0-9]{9}$ ]] && (( slot <= limit && ${EPOCHSECONDS:-$(date -u +%s)} < until )) || return 1
+}
+
+try_filtered_group() {
+  local mode minimum r pr head path change pid title src blob source_slot slot_objects="$MYREPO/objects"
+  local -a wants=("+refs/heads/main:refs/oma/main") pins=()
+  filtered_group_enabled || return 1
   transfer_note=" filtered-fallback"
   local free
   free=$(df -Pm "$PWD" | awk 'NR == 2 {print $4}') || return 1
@@ -364,14 +367,23 @@ fetch_small_group() {
   transfer_note=" small-fetch"
 }
 
-prepare_group() {
+fetch_group() {
+  local verified_main=${1:-}
+  local -a wants=()
+  if [[ -z $verified_main ]] || ! $G --no-lazy-fetch cat-file -e "$verified_main^{commit}" 2>/dev/null; then
+    wants+=("+refs/heads/main:refs/oma/main")
+  fi
   HEADS=(); LOCAL=()
   for R in "${REQS[@]}"; do
     IFS=$'\t' read -r P H F M PID B64 SRC < "$Q/req/$R"
     $G cat-file -e "$H^{commit}" 2>/dev/null && continue
     HEADS+=("refs/pull/$P/head"); LOCAL+=("$P"$'\t'"${SRC:--}")
   done
-  if ! fetch_small_group; then
+  if [[ -n $verified_main && -z $transfer_note ]]; then
+    if (( ${#wants[@]} + ${#HEADS[@]} == 0 )); then transfer_note=" prefetched"
+    else transfer_note=" prefetch-delta"; fi
+  fi
+  if (( ${#wants[@]} == 0 )) || ! fetch_small_group; then
     # One or two missing heads: take them from the requesting slots' repositories (local, under a second each). More:
     # one batched fetch from GitHub with main below (one round trip, a few seconds), since each local fetch packs out
     # of a 400 MB repository and they run one after another (measured: ~1 s per head, 10-21 s per chain).
@@ -382,12 +394,61 @@ prepare_group() {
         { [ "$SRC" != - ] && [ -d "$SRC" ] && $G fetch -q --no-tags --depth 1 "file://$SRC" "refs/oma/req/$P" 2>/dev/null; } || HEADS+=("refs/pull/$P/head")
       done
     fi
-    timeout -k 5 "$FETCH_TIMEOUT" $G fetch -q --no-tags --depth 1 origin "+refs/heads/main:refs/oma/main" "${HEADS[@]}" 2>/dev/null \
-      || timeout -k 5 "$FETCH_TIMEOUT" $G fetch -q --no-tags --depth 1 origin "+refs/heads/main:refs/oma/main" || return 1
+    if (( ${#wants[@]} == 0 )); then
+      # Main is already the confirmed live commit. Fetch only late heads that
+      # the submitting slots could not provide. Never overwrite the pinned SHA.
+      (( ${#HEADS[@]} == 0 )) || timeout -k 5 "$FETCH_TIMEOUT" $G fetch -q --no-tags --depth 1 origin "${HEADS[@]}" || return 1
+      return 0
+    fi
+    timeout -k 5 "$FETCH_TIMEOUT" $G fetch -q --no-tags --depth 1 origin "${wants[@]}" "${HEADS[@]}" 2>/dev/null \
+      || timeout -k 5 "$FETCH_TIMEOUT" $G fetch -q --no-tags --depth 1 origin "${wants[@]}" || return 1
   fi
-  MAIN=$($G rev-parse refs/oma/main); TIP=$MAIN; T1=$(date +%s.%N)
-  BUILDER=index
-  if try_group_build 4; then BUILDER=group; else TIP=$MAIN; build_group; fi
+  MAIN=$($G rev-parse --verify refs/oma/main)
+}
+
+# Write only private, bounded ref slots. Their old contents never count as a
+# live answer. In particular, fetching objects does not approve a moving head.
+fetch_paced_refs() {
+  local seconds=$1 i
+  local -a specs=()
+  for i in "${!group_refs[@]}"; do
+    specs+=("+${group_refs[i]}:refs/oma/paced/$i")
+  done
+  timeout -k 1 "$seconds" $G fetch -q --atomic --no-tags --no-write-fetch-head --refmap= --depth=1 origin "${specs[@]}"
+}
+
+# Reconcile the final spool with live refs, including arrivals after prefetch.
+# If the advertisement is unavailable, a successful atomic fetch supplies the
+# same evidence. A failed read cannot turn cached objects into merge decisions.
+confirm_paced_refs() {
+  local sha ref i request pr head rest
+  local -A live=()
+  local -a eligible=() moved=()
+  if { python3 -I base/tools/verify_writer_head.py --group "${group_refs[@]}" > gm_live_refs && [[ -s gm_live_refs ]]; } ||
+      timeout -k 1 12 $G ls-remote --refs origin "${group_refs[@]}" > gm_live_refs; then
+    while read -r sha ref; do
+      [[ $sha =~ ^[0-9a-f]{40}$ && $ref =~ ^(refs/heads/main|refs/pull/[0-9]+/head)$ ]] && live[$ref]=$sha
+    done < gm_live_refs
+  else
+    fetch_paced_refs "$FETCH_TIMEOUT" || return 1
+    transfer_note=" refetched"
+    for i in "${!group_refs[@]}"; do
+      sha=$($G rev-parse --verify "refs/oma/paced/$i") || return 1
+      live[${group_refs[i]}]=$sha
+    done
+  fi
+  MAIN=${live[refs/heads/main]:-}
+  [[ $MAIN =~ ^[0-9a-f]{40}$ ]] || return 1
+  for request in "${REQS[@]}"; do
+    IFS=$'\t' read -r pr head rest < "$Q/req/$request" || return 1
+    if [[ ${live[refs/pull/$pr/head]:-} == "$head" ]]; then
+      eligible+=("$request")
+    else
+      moved+=("$request")
+    fi
+  done
+  if (( ${#moved[@]} )); then finish_group DEFER "${moved[@]}"; fi
+  REQS=("${eligible[@]}")
 }
 
 # Retain one bounded diagnostic when a group hands requests back to individual
@@ -559,14 +620,16 @@ lead() {
   local TRY REQS R P H F M PID B64 SRC MAIN TIP C TREE CHANGES RES OUT HEADS INDEX_TIP BUILDER N=0 IDX="$PWD/gm_index_lead"
   local stage="$PWD/gm-filtered.git" transfer_note="" complete_objects=0 individual kept reason push_refused
   local handoff_request request_is_handoff gap last wait_s refs_retries=0
+  local paced=0 verified_main mode minimum
+  local -a group_refs
   local leader_slot="${PWD##*/work_}" publish_status
   [[ $leader_slot =~ ^[1-9][0-9]*$ ]] || leader_slot=unknown
   BUILDER=unprepared
   local -a push_context=() push_env=()
   find "$Q/res" -type f -mmin +30 -delete 2>/dev/null   # results nobody came back for
   find "$Q/req" -maxdepth 1 -name '.*' -type f -mmin +30 -delete 2>/dev/null
-  for TRY in 1 2 3 4 5 6 7 8 9 10; do
-    REQS=(); handoff_request=0
+  for (( TRY=1; TRY<=10; TRY++ )); do
+    REQS=(); group_refs=(refs/heads/main); handoff_request=0
     for R in $(ls "$Q/req" 2>/dev/null | grep -v '^\.' | sort | head -n "$MAXCHAIN"); do
       IFS=$'\t' read -r P H F M PID B64 SRC < "$Q/req/$R" 2>/dev/null || { rm -f "$Q/req/$R"; continue; }
       kill -0 "$PID" 2>/dev/null || { rm -f "$Q/req/$R"; continue; }   # its slot gave up (timeout): not merged for it
@@ -577,6 +640,7 @@ lead() {
       # never fall back individually because a guarded sibling failed.
       (( request_is_handoff == handoff_request )) || break
       REQS+=("$R")
+      group_refs+=("refs/pull/$P/head")
       if (( handoff_request && ${#REQS[@]} == 32 )); then break; fi
     done
     [ "${#REQS[@]}" -gt 0 ] || return 0
@@ -597,7 +661,19 @@ lead() {
       if (( handoff_request && gap < 90 )); then gap=90; fi
       wait_s=$(( last + gap - $(date +%s) ))
       if (( wait_s > 0 )); then
-        sleep "$wait_s"
+        if (( ! handoff_request && ! paced && wait_s >= 5 )); then
+          # Let the spool grow before using at most one fetch timeout of this gap.
+          if (( wait_s > FETCH_TIMEOUT + 2 )); then
+            sleep "$(( wait_s - FETCH_TIMEOUT - 2 ))"
+            (( TRY-- )); continue
+          fi
+          if ! filtered_group_enabled; then
+            paced=1
+            fetch_paced_refs "$(( wait_s - 2 ))" 2>/dev/null || :
+          fi
+        fi
+        wait_s=$(( last + gap - $(date +%s) ))
+        (( wait_s <= 0 )) || sleep "$wait_s"
         continue   # re-read the spool: the chain has grown while we waited
       fi
     fi
@@ -605,7 +681,15 @@ lead() {
     T0=$(date +%s.%N)
     push_context=(); push_env=(); transfer_note=""
     if (( complete_objects || handoff_request )) || ! try_filtered_group; then
-      prepare_group || { sleep 5; continue; }
+      verified_main=""
+      if (( paced && ! handoff_request )); then
+        confirm_paced_refs || { finish_group DEFER; return 0; }
+        (( ${#REQS[@]} )) || return 0
+        verified_main=$MAIN
+      fi
+      fetch_group "$verified_main" || { sleep 5; continue; }
+      TIP=$MAIN; T1=$(date +%s.%N); BUILDER=index
+      if try_group_build 4; then BUILDER=group; else TIP=$MAIN; build_group; fi
       if (( complete_objects )); then transfer_note=" pack-retry"; fi
     fi
     T2=$(date +%s.%N)
@@ -699,9 +783,11 @@ lead() {
 }
 
 finish_group() {
-  local request
-  for request in "${REQS[@]}"; do
-    printf '%s\t-\n' "$1" > "$Q/res/.$request" && mv "$Q/res/.$request" "$Q/res/$request"
+  local status=$1 request
+  shift
+  (( $# )) || set -- "${REQS[@]}"
+  for request in "$@"; do
+    printf '%s\t-\n' "$status" > "$Q/res/.$request" && mv "$Q/res/.$request" "$Q/res/$request"
     rm -f "$Q/req/$request"
   done
 }

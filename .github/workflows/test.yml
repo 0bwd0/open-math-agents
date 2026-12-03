@@ -44,6 +44,8 @@ jobs:
         run: bash tests/test_merger_restart.sh
       - name: Group merge survives GitHub's failed ref update (fatal error in commit_refs)
         run: bash tests/test_git_merge_commit_refs.sh && bash tests/test_git_merge_result_wait.sh
+      - name: Ordinary group prefetch and live ref checks
+        run: bash tests/test_git_merge_prefetch.sh
       - name: Backlog checkout reuse
         run: bash tests/test_backlog_checkout.sh
       - name: Dedicated writer admission

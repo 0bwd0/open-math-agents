@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# Exercise the ordinary writer against a real local origin. Only the clock,
+# transport latency, and private spool location are replaced.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+fixture=$(mktemp -d)
+trap 'rm -rf -- "$fixture"' EXIT
+export REAL_GIT=$(command -v git) REAL_DATE=$(command -v date)
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=t@example.test GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=t@example.test
+unset GITHUB_WORKSPACE OMA_WRITER_SPACING OMA_MERGE_ALONE OMA_ORDER_MODE
+export REMOTE="$fixture/origin.git"
+git init -q --bare -b main "$REMOTE"
+git init -q -b main "$fixture/seed"
+cd "$fixture/seed"
+mkdir -p proofs
+echo base > proofs/base.lean
+git add .; git commit -qm base
+first=$(git rev-parse HEAD)
+git push -q "$REMOTE" main
+for i in 1 2 3 4; do
+  git checkout -q --detach "$first"
+  echo "proof $i" > "proofs/p$i.lean"
+  git add .; git commit -qm "proof $i"
+  heads[$i]=$(git rev-parse HEAD)
+  git update-ref "refs/oma/req/$i" "${heads[i]}"
+  git push -q "$REMOTE" "HEAD:refs/pull/$i/head"
+done
+git checkout -q main
+echo simultaneous > proofs/concurrent.lean
+git add .; git commit -qm concurrent
+git push -q "$REMOTE" HEAD:refs/heads/concurrent
+export CONCURRENT=$(git rev-parse HEAD) OTHER_HEAD=${heads[4]}
+mkdir "$fixture/bin"
+cat > "$fixture/bin/date" <<'SH'
+#!/bin/sh
+t=$(cat "$STATE/clock")
+case "$*" in
+  +%s) echo "$t" ;;
+  +%s%N) echo "${t}000000000" ;;
+  +%s.%N) echo "${t}.000000000" ;;
+  *) exec "$REAL_DATE" "$@" ;;
+esac
+SH
+cat > "$fixture/bin/sleep" <<'SH'
+#!/bin/sh
+now=$(($(cat "$STATE/clock") + $1))
+echo "$now" > "$STATE/clock"
+if [ "$now" -ge "$DUE" ] && [ -f "$STATE/late" ]; then
+  if [ "$CASE" = changed ]; then
+    "$REAL_GIT" --git-dir="$REMOTE" update-ref refs/heads/main "$CONCURRENT" &&
+    "$REAL_GIT" --git-dir="$REMOTE" update-ref refs/pull/2/head "$OTHER_HEAD" &&
+    "$REAL_GIT" --git-dir="$REMOTE" update-ref -d refs/pull/3/head || exit 1
+  fi
+  case "$CASE" in late|changed) mv "$STATE/late" "$STATE/oma-merge-spool/req/1900000001000000004.4.1" ;; esac
+fi
+SH
+cat > "$fixture/bin/git" <<'SH'
+#!/bin/sh
+now=$(cat "$STATE/clock")
+case " $* " in
+  *" fetch "*":refs/oma/paced/"*|*" fetch "*"refs/heads/main:refs/oma/main"*)
+    echo "fetch $now" >> "$STATE/events"
+    if { [ "$CASE" = cold ] && [ "$now" -lt "$DUE" ]; } ||
+       { [ "$CASE" = unreadable ] && [ "$now" -ge "$DUE" ]; }; then exit 1; fi
+    echo $((now + 60)) > "$STATE/clock" ;;
+  *" ls-remote --refs "*)
+    echo "read $now" >> "$STATE/events"
+    echo $((now + 3)) > "$STATE/clock"
+    case "$CASE" in read-fallback|unreadable) exit 1 ;; esac ;;
+  *" push "*)
+    echo "push $now" >> "$STATE/events"
+    if [ "$CASE" = push-race ] && [ ! -e "$STATE/raced" ]; then
+      "$REAL_GIT" --git-dir="$REMOTE" update-ref refs/heads/main "$CONCURRENT" || exit 1
+      touch "$STATE/raced"
+    fi
+    echo $((now + 50)) > "$STATE/clock" ;;
+esac
+exec "$REAL_GIT" "$@"
+SH
+chmod +x "$fixture"/bin/*
+export DUE=1900000180
+request() {
+  printf '%s\t%s\tproofs/p%s.lean\tnew\t%s\t%s\t%s\n' "$1" "${heads[$1]}" "$1" "$$" \
+    "$(printf 'proof %s' "$1" | base64 -w0)" "$fixture/seed/.git"
+}
+for CASE in steady late changed cold read-fallback unreadable push-race; do
+  export CASE STATE="$fixture/$CASE"
+  work="$STATE/work_1"; q="$STATE/oma-merge-spool"
+  mkdir -p "$work" "$q/req" "$q/res"
+  git --git-dir="$REMOTE" update-ref refs/heads/main "$first"
+  for i in 2 3; do
+    git --git-dir="$REMOTE" update-ref "refs/pull/$i/head" "${heads[i]}"
+    request "$i" > "$q/req/190000000100000000$i.$i.1"
+  done
+  request 4 > "$STATE/late"
+  git clone -q --depth=1 --single-branch "file://$REMOTE" "$work/base"
+  mkdir -p "$work/base/tools" "$work/base/.github"
+  cp "$root"/tools/{merger_spacing.sh,verify_writer_head.py,prooflen.py} "$work/base/tools/"
+  echo 180 > "$work/base/.github/merger-push-gap"
+  sed 's|/tmp/oma-|"$STATE"/oma-|g' "$root/tools/git_merge.sh" > "$work/writer.sh"
+  echo 1900000000 > "$STATE/clock"; cp "$STATE/clock" "$STATE/oma-last-group-push"
+  rc=0
+  (cd "$work" && PATH="$fixture/bin:$PATH" REPO=fixture/repo PR=1 HEAD_SHA=${heads[1]} \
+    FPATH=proofs/p1.lean MODE=new TITLE=one bash writer.sh) > "$STATE/out" 2> "$STATE/log" || rc=$?
+  if [[ $CASE == unreadable ]]; then
+    [[ $rc == 3 && $(git --git-dir="$REMOTE" rev-parse main) == "$first" ]]
+    if grep -q '^push ' "$STATE/events"; then exit 1; fi
+    continue
+  fi
+  if (( rc )); then cat "$STATE/log" >&2; exit "$rc"; fi
+  expected_pushes=1
+  [[ $CASE != push-race ]] || expected_pushes=2
+  [[ $(grep -c '^push ' "$STATE/events") == "$expected_pushes" ]]
+  push_at=$(awk '$1=="push" {print $2; exit}' "$STATE/events")
+  (( push_at >= DUE ))
+  if [[ $CASE == changed ]]; then
+    base=$CONCURRENT; accepted=(1 4)
+    for i in 2 3; do grep -qx $'DEFER\t-' "$q/res/190000000100000000$i.$i.1"; done
+    grep -q 'prefetch-delta' "$STATE/log"
+  elif [[ $CASE == late ]]; then
+    base=$first; accepted=(1 2 3 4)
+    [[ $(grep -c '^fetch ' "$STATE/events") == 1 ]]
+    grep -q 'prefetch-delta' "$STATE/log"
+  elif [[ $CASE == push-race ]]; then
+    base=$CONCURRENT; accepted=(1 2 3)
+  else
+    base=$first; accepted=(1 2 3)
+  fi
+  for ((i=${#accepted[@]}-1; i>=0; i--)); do
+    pr=${accepted[i]}; previous=$(( ${#accepted[@]} - 1 - i )); tip="main~$previous"
+    [[ $(git --git-dir="$REMOTE" rev-parse "$tip^2") == "${heads[pr]}" ]]
+    [[ $(git --git-dir="$REMOTE" diff --name-only "$tip^1" "$tip") == "proofs/p$pr.lean" ]]
+  done
+  [[ $(git --git-dir="$REMOTE" rev-parse "main~${#accepted[@]}") == "$base" ]]
+  case "$CASE" in
+    steady) [[ $(grep -c '^fetch ' "$STATE/events") == 1 && $push_at == $((DUE + 3)) ]]; grep -q 'prefetched' "$STATE/log" ;;
+    cold) grep -q 'prefetch-delta' "$STATE/log" ;;
+    read-fallback) grep -q 'refetched' "$STATE/log" ;;
+  esac
+done
+echo "ordinary group prefetch passed"
