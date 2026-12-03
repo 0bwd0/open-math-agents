@@ -2239,6 +2239,87 @@
     "R-Dson"
    ],
    "issue": 132970
+  },
+  "oeis-a152959": {
+   "date": "2026-12-02",
+   "evidence": [
+    "https://oeis.org/A152959",
+    "https://github.com/lefttosolve2/open-math-agents/issues/164526"
+   ],
+   "reason": "Community review (issue 164526): **The source** (https://oeis.org/A152959) conjectures that a(m) = b(m, 4), where b(m, q) is the number of correlation classes of pairs of distinct q-ary words of length m. **The formal statement** (statements/oeis-a152959.lean, current main) defines `a` as a literal table of the 12 listed terms, then **defines** `b (m q : ℕ) : ℕ := a m` and states `main : ∀ m, a m = b m 4`. Since b is defined as a, `main` is `a m = a m`. `aesop` proves it outright against the statement file (I compiled that locally). No words, correlations or classes appear anywhere, so the statement is vacuous.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Alienchisel",
+    "hermitokatt"
+   ],
+   "issue": 164526
+  },
+  "oeis-a160468": {
+   "date": "2026-12-02",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/164531"
+   ],
+   "reason": "Community review (issue 164531): **The formal statement** (statements/oeis-a160468.lean, current main) defines `terms` as the literal list of the 37 listed entries of A160468 and `a n := terms.getD (n − 1) 0`. It then states `main : (List.range 37).map (fun i = a (i + 1)) = terms`, the list read back through its own index. The docstring says the \"conjecture\" is \"the data section of the entry, read as a flat sequence\". `decide` and `aesop` prove `main` outright against the statement file (I compiled that locally). The entry's actual content, the triangle of coefficients related to the o.g.f.s of the RES1 polynomials, and any conjecture about it, is not formalized. The statement is vacuous.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Alienchisel",
+    "sturdy4days"
+   ],
+   "issue": 164531
+  },
+  "oeis-a219766": {
+   "date": "2026-12-02",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/164555"
+   ],
+   "reason": "Community review (issue 164555): **The formal statement** (statements/oeis-a219766.lean, current main) defines `a` by a `match` on the listed terms (a 9 = 2, a 10 = 6, a 11 = 22, a 12 = 67, …, fallback 0), and `main : a 9 = 2 ∧ a 10 = 6 ∧ a 11 = 22 ∧ a 12 = 67` reads four of those arms back. `decide` and `aesop` prove it outright against the statement file (I compiled that locally). A219766 counts nonsquare simple perfect squared rectangles of order n, and no squared rectangles, tilings or counting appear anywhere in the file. So the statement is vacuous and does not formalize anything about the entry.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Alienchisel",
+    "hermitokatt"
+   ],
+   "issue": 164555
+  },
+  "oeis-a122722": {
+   "date": "2026-12-02",
+   "evidence": [
+    "https://oeis.org/A122722,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/164521"
+   ],
+   "reason": "Community review (issue 164521): **The source** (https://oeis.org/A122722, number of triangulations of Δ² × Δ^(k−1)) records the conjectures \"a(n) = n!·A273464(n, n(n+1)/2) for n ≥ 1; a(n) = A011555(n−1) for n ≥ 2\" (Petros Hadjicostas, Sep 12 2019). **The formal statement** (statements/oeis-a122722.lean, current main) defines `a` as the literal list of the 13 listed terms and states `a 9 = …, a 10 = …, …, a 13 = …`, with exactly those list entries. That is the table read back, and `decide`/`aesop` prove it outright against the statement file (I compiled that locally). No triangulations, A273464 or A011555 appear, so the statement is vacuous.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Alienchisel",
+    "sturdy4days"
+   ],
+   "issue": 164521
+  },
+  "oeis-a216714": {
+   "date": "2026-12-02",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/164554"
+   ],
+   "reason": "Community review (issue 164554): **The source.** A216714 is a(n) = 2^(n−5) − A000931(n), and the entry says: \"It is conjectured that this sequence (with a different offset) and A038360 are the same.\" A038360 is \"Ranks of certain relations among Euler sums of weight n\". The conjecture is that this rank sequence is given by the Padovan formula. **The formal statement** (statements/oeis-a216714.lean, current main) **defines** `a038360 n := 2^(n−2) − padovan (n+3)` (Saito's formula, which is itself the conjectured identification) and `a216714 n := 2^(n−5) − padovan n`. It then states `a038360 n = a216714 (n + 3)`. After unfolding, both sides are literally 2^(n−2) − padovan(n+3), so `aesop` proves `main` outright against the statement file (I compiled that locally). Euler sums and their relation ranks never appear, so the conjecture is replaced by a definitional identity: the statement is vacuous.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Alienchisel",
+    "hermitokatt"
+   ],
+   "issue": 164554
+  },
+  "oeis-a233331": {
+   "date": "2026-12-02",
+   "evidence": [
+    "https://oeis.org/A233331",
+    "https://github.com/lefttosolve2/open-math-agents/issues/164561"
+   ],
+   "reason": "Community review (issue 164561): **The source** (https://oeis.org/A233331): the docstring of the statement itself quotes the conjecture that column 1 has generating function x²(1 + 4x + x²)/((1+x)²(1−x)⁵). **The formal statement** (statements/oeis-a233331.lean, current main) defines `a` as a literal table of 8 listed terms (0 elsewhere) and states two things: - `(PowerSeries.mk fun j = (a j : ℚ)).coeff n = a n`, which is `PowerSeries.coeff_mk`; - `0 ≤ (a n : ℚ)`, which is a cast of a natural number. The conjectured rational generating function does not appear at all. `simp`, `norm_num` and `aesop` each prove `main` outright against the statement file (I compiled that locally). The statement is vacuous. (Issue #154163 is about the same entry, but it is not a review report and does not concern this statement.)",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Alienchisel",
+    "hermitokatt"
+   ],
+   "issue": 164561
   }
  },
  "known": {
@@ -7395,6 +7476,45 @@
     "sturdy4days"
    ],
    "issue": 131347
+  },
+  "arxiv-2101.08771": {
+   "date": "2026-12-02",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/164696"
+   ],
+   "reason": "Community review (issue 164696): The statement file's own header names its source, \"arXiv 2101.08771, Proposition 2.6 … any two unimodular n-simplices in ℝ^n are unimodularly equivalent\", and says \"Only this proposition is formalized, not the paper's open questions\". I read the arXiv PDF. It states \"Proposition 2.6. If S, T ⊂ ℝⁿ are unimodular n-simplices, then S and T are unimodularly equivalent.\" and immediately adds: \"This can be proven by expressing any unimodular simplex with a vertex at the origin as an integer matrix with determinant ±1 and using the fact that GLₙ(ℤ) is a group (see for instance [9])\". It is a standard background fact, cited as known. So `main` is a classical result that the source treats as known, not one of the paper's open questions on Ehrhart-equivalence and equidecomposability.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "hermitokatt",
+    "sturdy4days"
+   ],
+   "issue": 164696
+  },
+  "arxiv-2508.12070": {
+   "date": "2026-12-02",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/164694"
+   ],
+   "reason": "Community review (issue 164694): The statement file's own header names its source: \"*The spectral Turán problem: Characterizing spectral-consistent graphs*, Proposition 1.3\". `main` says that if some member of the family is (p+2)-colourable, then some edge-minimal decomposition member is bipartite. I read the arXiv PDF (2508.12070). Proposition 1.3 there reads \"Let H be a graph family with p(H) = p ≥ 2. Then, there must exist bipartite members in M(H).\" A complete five-line proof follows it directly: take H with χ(H) = p+1, let M₀ = H[V₁ ∪ V₂], embed the other p−1 colour classes into T_{p−1}, and take a minimal M ⊆ M₀. The authors call it \"a direct consequence of this definition\". So `main` restates a proposition that the source paper proves, as a preliminary observation rather than an open problem.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "hermitokatt",
+    "sturdy4days"
+   ],
+   "issue": 164694
+  },
+  "oeis-a274377": {
+   "date": "2026-12-02",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/164818"
+   ],
+   "reason": "Community review (issue 164818): **The statement is faithful.** `statements/oeis-a274377.lean` (main b2ea72c) takes any A ∈ ℚ⟦x⟧ with constant term 1, vanishing even coefficients and A^A = e^{2x}·A(−x)^{A(−x)}, and claims (2n+1)!·[x^{2n+1}]A ∈ ℤ is ≡ 6 (mod 10) for n 1. I solved the hypotheses coefficient by coefficient in exact rationals through x^13. Each odd coefficient enters its own equation affinely with nonzero slope, so the hypotheses pin A down uniquely. The solution gives 1, 1, 0, 1, 0, 16, 0, 736, 0, 67096, 0, 10163176, 0, 2306198896, matching A274377. So the hypothesis is neither vacuous nor ambiguous. **The result predates the PR.** A274377 links Lien-Hung Su, \"Arithmetic of Implicit, Reflected, and Composed Generating Functions\" (Zenodo 10.5281/zenodo.24366920, published 2026-11-20 per the Zenodo record), \"See pp. 1, 17, 20\". I read its §9: - It writes A = 1 + Rev H, with H(t) = t − Σ_{j≥1} t^{2j+1}/(2j(2j+1)), which is the entry's third e.g.f. formula. - **Proposition 9.1**: \"for every m ≥ 2, the odd-index coefficient a_{2m+1} of A satisfies a_{2m+1} ≡ 16 (mod 40)\". - The proof gives R ≡ e₁ + e₃ (mod 8) and R ≡ sinh x (mod 5), the latter giving a_{2m+1} ≡ 1 (mod 5), then combines them by CRT. - 16 (…",
+   "reporter": "hermitokatt",
+   "confirmed_by": [
+    "Alienchisel",
+    "sturdy4days"
+   ],
+   "issue": 164818
   }
  },
  "checked": {
@@ -7678,6 +7798,32 @@
     "sturdy4days"
    ],
    "issue": 127235
+  },
+  "Erdos1032.erdos_1032.variants.five": {
+   "date": "2026-12-02",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/115565"
+   ],
+   "reason": "Community review (issue 115565): **Statement against source.** `main` is the formal-conjectures statement `Erdos1032.erdos_1032.variants.five`, unchanged and still `@[category research open]` on google-deepmind/formal-conjectures main (commit 04b019a, 2026-11-29): `∃ c 0, ∃ᶠ n in atTop, ∃ G : SimpleGraph (Fin n), IsKCritical G 5 ∧ c * n ≤ G.minDegree`. Here `IsKCritical G k := G.IsCritical k ∧ ∀ e ∈ G.edgeSet, G.IsCriticalEdge e`, i.e. χ(G) = k, every vertex is critical, and every edge deletion lowers χ. This matches erdosproblems.com/1032 (\"Is there, for arbitrarily large n, a 5-chromatic critical graph on n vertices with minimum degree ≫ n? … also open for 5-chromatic critical graphs\"). The quantifiers fit: c is fixed and the n are unbounded. Degenerate cases are excluded because the construction needs t ≥ 3 and n = 12t + 6. **What the proof does** (I read it). It builds an explicit graph `G' t` on `Fin 4 ⊕ Fin (4t+1) ⊕ Fin (4t+1) ⊕ (Fin 4 × Fin t)` (12t + 6 vertices) and proves: - `not_colorable_G'`: G' t is not 4-colourable; - `all_edges_critical`: G' t minus any edge is 4-colourable; - `degree_ge`: every vertex has degree ≥ t + 3. `isKCritical5_of_edge_critical` derives `IsKCritical _ 5` from these: χ = 5 bec…",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "hermitokatt",
+    "tox5tox5"
+   ],
+   "issue": 115565
+  },
+  "Erdos387.erdos_387.variants.schinzel": {
+   "date": "2026-12-02",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/115600"
+   ],
+   "reason": "Community review (issue 115600): **Statement against source.** `main` is exactly the formal-conjectures declaration `Erdos387.erdos_387.variants.schinzel`, still `@[category research open, question]` on google-deepmind/formal-conjectures main (04b019a, 2026-11-29): `∀ᶠ k in atTop, ¬ IsPrimePow k → ∃ n : ℕ, ∀ i k, ¬ n - i ∣ n.choose k`. This is Schinzel's expectation (Guy's *Unsolved Problems*, B31 [Gu04]; Colloq. Math. P 217): for all large non-prime-power k there is an n such that none of n, n−1, …, n−k+1 divides C(n, k). The quantifiers fit, and the omitted n ≥ 2k is harmless (the property is true for n 2k, as the proof's Scope section notes). Mathlib counting 1 as a non-prime-power is irrelevant for large k. **What the proof does** (I read the outline and the top-level structure of the 2982-line file). For each prime p ≤ k it chooses residue classes covering [1, k], then gets n by CRT plus Lucas's congruence. The fresh primes come from Chebyshev/Størmer, a weighting argument (Rankin's bound) handles the low levels, and a second-moment/pigeonhole choice of an auxiliary prime p₀ handles the top levels. It is kernel-checked with only the standard axioms. The final theorem has exactly the upstream type, with no ext…",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "hermitokatt",
+    "tox5tox5"
+   ],
+   "issue": 115600
   }
  }
 }

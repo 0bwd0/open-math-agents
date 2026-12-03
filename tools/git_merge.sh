@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Merge an accepted pull request with git, when GitHub's merge API refuses this workflow's token ("Resource not
 # accessible by integration": #7514, #7562, #7031, ... were accepted on 27 November and never merged).
-# Called by tools/verdict_one.sh after every one of its checks passed (one-file rule from the merge ref, head pinned,
+# Called by tools/verdict_one.sh after every one of its checks passed (one-file rule from the head or merge ref, head pinned,
 # trusted re-lint, shortest-proof rule); trusted: it never runs pull request code. Each merge is one commit on top of
 # main whose tree is main's plus exactly the checked file (the blob at HEAD_SHA), with the pull request's head as second
 # parent, so GitHub marks the pull request merged (its head becomes part of main); the commit is checked to change that
@@ -63,6 +63,12 @@ verify_current_head() {
 verify_current_head || fail "the pull request's head moved"
 $G cat-file -e "$HEAD_SHA^{commit}" 2>/dev/null || $G fetch -q --no-tags --depth 1 origin "refs/pull/$PR/head" || fail "cannot fetch the head"
 BLOB=$($G rev-parse "$HEAD_SHA:$FPATH" 2>/dev/null) || fail "the file is not in the head"
+# The title goes into a commit on main written by github-actions[bot], the identity tools/site_batch.sh's landings carry
+# too (and the single-parent fallback below has their shape). So it is one line: CR, LF and every other control
+# character become spaces (a title cannot add a body, a "Receipt:" line or a subject of its own), and a title that
+# reads like a site landing ("[site] ...", which tools/verdict_one.sh never merges) gives way to the file's path.
+TITLE=$(printf '%s' "${TITLE:-}" | LC_ALL=C tr '\001-\037\177' ' ' | LC_ALL=C sed -E 's/ +/ /g; s/^ //; s/ $//')
+shopt -s nocasematch; [[ $TITLE == '[site]'* ]] && TITLE=""; shopt -u nocasematch
 MSG="${TITLE:-$FPATH} (#$PR)"
 ID=(-c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
 # one merge of a given file at a time on this runner (the merger works several pull requests at once, oldest first):
@@ -140,6 +146,16 @@ merge_alone() {
 [ -n "${OMA_MERGE_ALONE:-}" ] && merge_alone
 
 # --- group commit ---
+# A new file already present on the advertised main cannot join this group.
+# The cached tree is a hint. A changed or unreadable main goes to the usual
+# writer, which applies the rule again under the lock. Replacements need its
+# length comparison. Exit 2 also lets the caller recover an earlier own merge.
+if [[ $MODE == new ]] &&
+   checked_main=$($G rev-parse --verify refs/remotes/origin/main 2>/dev/null || $G rev-parse --verify HEAD 2>/dev/null) &&
+   listed=$(GIT_NO_LAZY_FETCH=1 $G ls-tree --name-only "$checked_main" -- "$FPATH" 2>/dev/null) &&
+   [[ $listed == "$FPATH" ]] && refs_landed "$checked_main"; then
+  fail "already on main" 2
+fi
 Q=/tmp/oma-merge-spool; mkdir -p "$Q/req" "$Q/res"
 RID="$GM_T0NS.$PR.$$"
 # The leader takes this head from this slot's own repository (a local fetch, a fraction of a second) instead of
