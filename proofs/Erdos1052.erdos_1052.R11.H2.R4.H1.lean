@@ -1,56 +1,43 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R11_H2_R4
 
-/-!
-# Mod-5 prime-count cap and 2-adic exponent congruence (`Erdos1052.erdos_1052.R11.H2.R4.H1`)
+namespace FiveAdicCount
 
-For a unitary perfect number `n` divisible by `5`, `5 ∣ 2 ^ a + 1 ↔ a % 4 = 2`, and each odd
-prime `p ∉ {2, 5}` with `p ^ v_p(n) % 5 = 4` (as well as `2 ^ a` when `a % 4 = 2`) contributes
-at least `1` to the `5`-adic valuation balance, bounding their total count by `n.factorization 5`.
--/
+private theorem residue (a : ℕ) : a % 4 = 2 ↔ 5 ∣ 2 ^ a + 1 := by
+  have period : (2 : ℕ) ^ a ≡ 2 ^ (a % 4) [MOD 5] := calc
+    2 ^ a = 2 ^ (a % 4) * (2 ^ 4) ^ (a / 4) := by
+      rw [← pow_mul, ← pow_add, Nat.mod_add_div]
+    _ ≡ 2 ^ (a % 4) * 1 ^ (a / 4) [MOD 5] :=
+      ((by decide : (2 : ℕ) ^ 4 ≡ 1 [MOD 5]).pow _).mul_left _
+    _ = _ := by simp
+  rw [Nat.dvd_iff_mod_eq_zero, Nat.add_mod, show 2 ^ a % 5 = 2 ^ (a % 4) % 5 from period]
+  have h := Nat.mod_lt a (by decide : 0 < 4)
+  interval_cases a % 4 <;> decide
 
+end FiveAdicCount
+
+open FiveAdicCount in
 theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R11_H2_R4.H1 := by
-  intro n hn h5n hbal
-  have h5p : Nat.Prime 5 := by decide
-  have hn_ne : n ≠ 0 := hn.2.ne'
-  have hfac5 : 1 ≤ n.factorization 5 := Nat.Prime.factorization_pos_of_dvd h5p hn_ne h5n
+  classical
+  intro n hn h₅ balance
   let a := padicValNat 2 n
-  have ha_mod5 : 5 ∣ 2 ^ a + 1 ↔ a % 4 = 2 := by
-    have ht : (2 : ℕ) ^ a = 16 ^ (a / 4) * 2 ^ (a % 4) := by
-      have h4 : 4 * (a / 4) + a % 4 = a := Nat.div_add_mod a 4
-      conv_lhs => rw [← h4, pow_add, pow_mul]
-      rfl
-    have h16 : 16 ^ (a / 4) % 5 = 1 := by
-      rw [Nat.pow_mod]
-      norm_num
-    have h2a : (2 : ℕ) ^ a % 5 = 2 ^ (a % 4) % 5 := by
-      rw [ht, Nat.mul_mod, h16, one_mul, Nat.mod_mod]
-    rw [Nat.dvd_iff_mod_eq_zero, Nat.add_mod, h2a]
-    have hlt : a % 4 < 4 := Nat.mod_lt a (by decide)
-    interval_cases a % 4 <;> norm_num
-  refine ⟨hfac5, ha_mod5.symm, ?_⟩
   let S := (n.primeFactors.erase 2).erase 5
-  let F := S.filter (fun p => p ^ n.factorization p % 5 = 4)
-  have hF_le : F.card ≤ ∑ p ∈ S, (1 + p ^ n.factorization p).factorization 5 := by
-    calc
-      F.card = ∑ _p ∈ F, 1 := by simp
-      _ ≤ ∑ p ∈ F, (1 + p ^ n.factorization p).factorization 5 := by
-        apply Finset.sum_le_sum
-        intro p hp
-        have hmod : p ^ n.factorization p % 5 = 4 := (Finset.mem_filter.mp hp).2
-        have hdvd : 5 ∣ 1 + p ^ n.factorization p := by
-          rw [Nat.dvd_iff_mod_eq_zero]
-          omega
-        exact Nat.Prime.factorization_pos_of_dvd h5p (by positivity) hdvd
-      _ ≤ ∑ p ∈ S, (1 + p ^ n.factorization p).factorization 5 :=
-        Finset.sum_le_sum_of_subset (Finset.filter_subset _ _)
-  have ha_le : (if a % 4 = 2 then 1 else 0) ≤ (1 + 2 ^ a).factorization 5 := by
-    split_ifs with ha2
-    · have hdvd : 5 ∣ 1 + 2 ^ a := by
-        rw [add_comm]
-        exact ha_mod5.mpr ha2
-      exact Nat.Prime.factorization_pos_of_dvd h5p (by positivity) hdvd
+  let T := S.filter (fun p => p ^ n.factorization p % 5 = 4)
+  let v (p : ℕ) := (1 + p ^ n.factorization p).factorization 5
+  have prime : Nat.Prime 5 := by decide
+  refine ⟨prime.factorization_pos_of_dvd hn.2.ne' h₅, residue a, ?_⟩
+  have counted : T.card ≤ ∑ p ∈ S, v p := calc
+    T.card = ∑ _p ∈ T, 1 := by simp
+    _ ≤ ∑ p ∈ T, v p := Finset.sum_le_sum (by
+      intro p hp
+      have h := (Finset.mem_filter.mp hp).2
+      apply prime.factorization_pos_of_dvd (by positivity)
+      apply Nat.dvd_of_mod_eq_zero
+      omega)
+    _ ≤ _ := Finset.sum_le_sum_of_subset (Finset.filter_subset _ _)
+  have extra : (if a % 4 = 2 then 1 else 0) ≤ (1 + 2 ^ a).factorization 5 := by
+    split_ifs with h
+    · exact prime.factorization_pos_of_dvd (by positivity) (by simpa [add_comm] using (residue a).mp h)
     · exact Nat.zero_le _
-  change F.card + (if a % 4 = 2 then 1 else 0) ≤ n.factorization 5
-  change n.factorization 5 = (1 + 2 ^ a).factorization 5 +
-    ∑ p ∈ S, (1 + p ^ n.factorization p).factorization 5 at hbal
+  change n.factorization 5 = (1 + 2 ^ a).factorization 5 + ∑ p ∈ S, v p at balance
+  change T.card + (if a % 4 = 2 then 1 else 0) ≤ n.factorization 5
   omega
