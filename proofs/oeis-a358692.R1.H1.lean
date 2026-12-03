@@ -1,9 +1,11 @@
 import OMAReductions.R_oeis_a358692_R1
+import Mathlib
 
--- Step oeis-a358692.R1.H1: hypothesis H1 of reduction oeis-a358692.R1
-
-/-! Unfold the Gilbreath table: g 1 0 = |p(2) - 2| = |3 - 2| = 1 (Nat.nth_prime_one_eq_three). -/
+open OMA.S_oeis_a358692
 
 theorem OMA.solution : OMA.R_oeis_a358692_R1.H1 := by
-  show OMA.S_oeis_a358692.g 1 0 = 1
-  simp [OMA.S_oeis_a358692.g, OMA.S_oeis_a358692.s, Nat.nth_prime_one_eq_three]
+  have hp1 : Nat.nth Nat.Prime 1 = 3 := by
+    have hc3 : Nat.count Nat.Prime 3 = 1 := by decide
+    rw [← Nat.nth_count (show Nat.Prime 3 by norm_num), hc3]
+  unfold OMA.R_oeis_a358692_R1.H1
+  simp [g, s, hp1]

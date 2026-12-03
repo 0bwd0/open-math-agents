@@ -1,10 +1,14 @@
 import OMAReductions.R_oeis_a358692_R1
+import Mathlib
 
--- Step oeis-a358692.R1.H2: hypothesis H2 of reduction oeis-a358692.R1
-
-/-! Unfold the Gilbreath table: g 1 0 = 1, g 1 1 = |7 - 3| = 4, so g 2 0 = |4 - 1| = 3. -/
+open OMA.S_oeis_a358692
 
 theorem OMA.solution : OMA.R_oeis_a358692_R1.H2 := by
-  show OMA.S_oeis_a358692.g 2 0 = 3
-  simp [OMA.S_oeis_a358692.g, OMA.S_oeis_a358692.s, Nat.nth_prime_one_eq_three,
-    Nat.nth_prime_three_eq_seven]
+  have hp1 : Nat.nth Nat.Prime 1 = 3 := by
+    have hc3 : Nat.count Nat.Prime 3 = 1 := by decide
+    rw [← Nat.nth_count (show Nat.Prime 3 by norm_num), hc3]
+  have hp3 : Nat.nth Nat.Prime 3 = 7 := by
+    have hc7 : Nat.count Nat.Prime 7 = 3 := by decide
+    rw [← Nat.nth_count (show Nat.Prime 7 by norm_num), hc7]
+  unfold OMA.R_oeis_a358692_R1.H2
+  simp [g, s, hp1, hp3]
