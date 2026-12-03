@@ -21,8 +21,9 @@
 # SITE_PUSH_MAX (push attempts per run, 60), SITE_TRANSIENT_TRIES (tries of a push failing with a server or network
 # error, 3), SITE_PROBE_REF (prefix of the probe's refs, refs/heads/site-batch-probe; "none": no probe), SITE_PROBES
 # (probes per run, 8), SITE_MISSING_HOLD (1, the default: a receipt waits for an earlier open batch the map lists as
-# unread, <map>.missing; 0: that is only logged, "would hold"; a batch that cannot land, <map>.nohead, is always only
-# logged), SITE_MISSING_HOLD_HOURS (120: a receipt received longer ago than that is no longer held by an unread batch,
+# unread, <map>.missing, when the map is complete this pass; 0: that is only logged, "would hold"; while the map is
+# partial, <map>.partial, an unread batch is only logged too, as a batch the loop's own map does not cover; a batch
+# that cannot land, <map>.nohead, is always only logged), SITE_MISSING_HOLD_HOURS (120: a receipt received longer ago than that is no longer held by an unread batch,
 # unless the map is partial this pass),
 # SITE_RENEW_SECONDS (the claim's lease renewed this often while the run lasts, 600). Run it more often than every 6
 # hours (KEEP_GAP_HOURS, lib/submitstore.ts).
@@ -425,10 +426,11 @@ for kind in missing nohead; do
     hold_hours=${SITE_MISSING_HOLD_HOURS:-120}; [[ $hold_hours =~ ^[0-9]+$ ]] || hold_hours=120
     if [[ $kind == missing && ${SITE_MISSING_HOLD:-1} != 0 && ! -e $BC/open-paths.partial ]] && (( $(date +%s) - AT[i] > hold_hours * 3600 )); then
       log "error: receipt ${SEQ[$i]} (${PATHS[$i]}) has waited over ${hold_hours} h; batch #$m_pr is still not read: no longer held by it (would hold)"
-    elif [[ $kind == missing && ${SITE_MISSING_HOLD:-1} != 0 ]]; then
+    elif [[ $kind == missing && ${SITE_MISSING_HOLD:-1} != 0 && ! -e $BC/open-paths.partial ]]; then
       REASON[$i]="an open batch from another author opened before this file was received (#$m_pr) could not be read yet (filing order)"; WAIT[$i]=1
-    elif [[ $kind == missing ]]; then
-      log "would hold: ${SEQ[$i]} ${PATHS[$i]} behind batch #$m_pr (not read in time)"
+    elif [[ $kind == missing ]]; then   # (a partial map: the time budget left heads unfetched, as on every pass of a run
+      # while ~3,000 batches are open; the batches themselves go ahead past unread ones, tools/batch_pr.sh)
+      log "would hold: ${SEQ[$i]} ${PATHS[$i]} behind batch #$m_pr (not read in time$([[ -e $BC/open-paths.partial ]] && echo ', map partial'))"
     else
       log "would hold: ${SEQ[$i]} ${PATHS[$i]} behind batch #$m_pr (head missing or unrelated to main: it cannot land)"
     fi
@@ -469,11 +471,12 @@ check_one() {  # $1 index, $2 phase tip; writes $BC/v.<index>.json
   [[ -n $out ]] || out='{"verdict":"fault","reason":"the checker printed no verdict"}'
   printf '%s\n' "$out" > "$BC/v.$i.json"; rm -rf "$BC/w.$i"
 }
-TIP=$START; declare -A LATE=()
+TIP=$START; declare -A LATE=(); checked=0
 for kind in statements reductions proofs; do
   todo=()
   for (( i = 0; i < N; i++ )); do [[ ${KIND[$i]} == "$kind" && -z ${VERDICT[$i]} && -z ${WAIT[$i]:-} ]] && todo+=("$i"); done
   (( ${#todo[@]} )) || continue
+  checked=1
   "${G[@]}" checkout -q -f --detach "$TIP" || die "cannot check out $TIP in $WS"
   log "$kind: ${#todo[@]} files on $TIP"
   running=0
@@ -856,4 +859,8 @@ if [[ -s $BC/credits ]]; then
 fi
 landed=0; for (( i = 0; i < N; i++ )); do [[ -n ${LANDED_AT[$i]:-} ]] && landed=$(( landed + 1 )); done
 log "claim $CLAIM: $N files, $landed landed"
+# nothing in this claim reached a check (every file decided or deferred by filing order first): exit 6, so the loop
+# claims again in the same pass (tools/batch_pr.sh site_pass); the files just deferred are not claimable until their
+# retry time, so the next claim takes the submissions behind them
+(( checked )) || exit 6
 exit 0

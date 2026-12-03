@@ -70,7 +70,8 @@ claim() {   # "<seq>[/<submission>] <path> <handle> <content>" lines on stdin ->
   done
   jq -sc '.' <<< "$out" > "$MOCK_SITE/claim.json"
 }
-run() { WS="$fx/ws" BC="$fx/bc" LANES=2 bash "$fx/repo/tools/site_batch.sh" "$@" > "$fx/out" 2> "$fx/err"; }
+# (exit 6: no file of the claim reached a check, the loop claims again at once; a run as good as exit 0 here, kept in RC)
+run() { RC=0; WS="$fx/ws" BC="$fx/bc" LANES=2 bash "$fx/repo/tools/site_batch.sh" "$@" > "$fx/out" 2> "$fx/err" || RC=$?; return $(( RC == 6 ? 0 : RC )); }
 bot() {   # git as the batch job's landing identity (author and committer)
   GIT_AUTHOR_NAME="github-actions[bot]" GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com" \
   GIT_COMMITTER_NAME="github-actions[bot]" GIT_COMMITTER_EMAIL="41898282+github-actions[bot]@users.noreply.github.com" git "$@"
@@ -211,12 +212,17 @@ EOF
 MISSING_BATCHES="62" SITE_MISSING_HOLD_HOURS=1 run || fail "missing batch, bound: $(tail -5 "$fx/err")"
 [[ $(reported 28) == landed* ]] || fail "an unread batch held a receipt past SITE_MISSING_HOLD_HOURS: $(reported 28)"
 grep -q 'error: receipt 28 (statements/x6.lean) has waited over 1 h; batch #62 is still not read' "$fx/err" || fail "missing batch, bound: no error logged"
-# ... but never while the map is partial (heads left unfetched by the time budget): it still waits
-AT=$(ago 7200) claim <<'EOF'
+# a partial map (heads left unfetched by the time budget): an unread batch is only logged, as the loop does for batches
+AT=$(ago 600) claim <<'EOF'
 32 statements/x10.lean gina x10
 EOF
-PARTIAL_MAP=1 MISSING_BATCHES="62" SITE_MISSING_HOLD_HOURS=1 run || fail "missing batch, partial map: $(tail -5 "$fx/err")"
-[[ $(reported 32) == "defer an open batch from another author opened before this file was received (#62)"* ]] || fail "a partial map let the bound release a receipt: $(reported 32)"
+PARTIAL_MAP=1 MISSING_BATCHES="62" run || fail "missing batch, partial map: $(tail -5 "$fx/err")"
+[[ $(reported 32) == landed* ]] || fail "a partial map held a receipt: $(reported 32)"
+grep -qx '[0-9:]* would hold: 32 statements/x10.lean behind batch #62 (not read in time, map partial)' "$fx/err" || fail "missing batch, partial map: not logged: $(grep -i hold "$fx/err")"
+# a claim whose every file waits before any check: exit 6 (the loop claims again)
+echo "98 statements/x12.lean gina x12" | claim
+MISSING_BATCHES="62" run || fail "all waiting: $(tail -5 "$fx/err")"
+(( RC == 6 )) || fail "a claim with nothing checked did not exit 6: $RC"
 # an opening time that cannot be read counts as earlier
 jq '.items[0].created_at = "not a time"' "$fx/search.json" > "$fx/search.t" && mv -f "$fx/search.t" "$fx/search.json"
 AT=$(ago 600) claim <<'EOF'

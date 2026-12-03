@@ -72,7 +72,11 @@ case "${1:-}" in
     # its map is built, before its batches (a pass can take BATCH_PASS_MINUTES and more): the site's queue does not wait
     # the whole first pass of every run.
     site_pass() {
-      if (( $(date +%s) < end )) && [[ -f $ROOT/tools/site_batch.sh ]]; then
+      # (a claim where no file reached a check, every one decided or deferred by filing order first, exits 6: claimed
+      # again at once, up to SITE_CLAIMS_PER_PASS claims, so submissions deferred at the head do not take every claim)
+      local k=0
+      while (( $(date +%s) < end )) && [[ -f $ROOT/tools/site_batch.sh ]]; do
+        k=$(( k + 1 ))
         # (its deadline: the loop's end plus SITE_DEADLINE_AFTER_LOOP, 70 minutes, which batch-pr.yml's 280-minute step
         # leaves after its 200-minute loop, less 10 to report: site_batch.sh starts no check it cannot finish by then)
         rm -rf "$BC.site"; BC="$BC.site" SITE_DEADLINE=$(( end + ${SITE_DEADLINE_AFTER_LOOP:-4200} )) bash "$ROOT/tools/site_batch.sh" 2> "$BC.site.log"; src=$?
@@ -81,7 +85,8 @@ case "${1:-}" in
         # receipt numbers reused (the site's database restored, docs/site-submissions.md): every claim stops there until
         # it is put right, so say it where the owner sees it (an annotation on the run), not only in the log
         (( src != 5 )) || echo "::error title=Site queue halted::site_batch.sh: $(grep -m1 'receipt numbers are reused' "$BC.site.log" | cut -c1-300)"
-      fi
+        (( src == 6 && k < ${SITE_CLAIMS_PER_PASS:-6} )) || break
+      done
     }
     first_pass=1
     shards=${BATCH_SHARDS:-1} shard=${BATCH_SHARD:-0}
@@ -95,7 +100,7 @@ case "${1:-}" in
       export BATCH_OPEN_PATHS="$BC.open-paths"
       build_open_paths "$BC.queue" "$BC.open-paths" || { BATCH_OPEN_PATHS=unavailable; echo "the open batches could not be read this pass: the filing order between batches is not checked" >&2; }
       did=0; declare -A this_pass=()
-      if (( first_pass )); then first_pass=0; site_pass; fi
+      if (( first_pass )); then first_pass=0; site_pass; pass_start=$(date +%s); fi   # (the batches still get their pass)
       while read -r n author _opened; do
         [[ $n =~ ^[1-9][0-9]*$ ]] && (( n % shards == shard )) || continue
         (( $(date +%s) - ${tried[$n]:-0} >= ${BATCH_RETRY_MINUTES:-20} * 60 )) || continue
