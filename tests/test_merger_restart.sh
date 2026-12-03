@@ -149,4 +149,36 @@ awk '
   /exec bash/ { restart = NR }
   END { exit !(stop && stop < drain && drain < waited && waited < restart) }
 ' <<< "$block"
+
+# Run the dispatcher's real cross-run exit with a slow review and a pending
+# poller. Check what a cold successor would receive in its checkpoint.
+(
+  cd "$ROOT"
+  source <(sed -n '/^wait_slots() {/,/^}/p; /^stop_pollers() {/p' "$repo/tools/merger_loop.sh")
+  sed -n '/^mapfile -t QL /,$p' "$repo/tools/merger_loop.sh" | sed '1,/^done$/d' > handover.sh
+  QL=(admitted remaining); QI=1
+  WRITER_PID=""; WRITER_CREDIT_PID=""
+  verdict() { sleep 12; touch "$ROOT/done/pr.85.$SHA2"; }
+  admit 1 9100 'check-proof #85' "$SHA2"
+  sleep 30 & FPID=$!
+  sleep 30 & SPPID=$!
+  ( sleep 1; touch published; sleep 30 ) & PNPID=$!
+  sleep 30 & LLOOP=$!
+  mkdir -p base/tools final
+  printf 'touch "$ROOT/ledger-flushed"\n' > base/tools/ledger_post.sh
+  state_save() {
+    cp queue.tsv final/queue.tsv && ls done > final/done.list &&
+      python3 -I "$repo/tools/merger_turn.py" checkpoint "$ORDER_ROWS" final
+  }
+  MERGER_RESTART_DRAIN=2
+  t0=$SECONDS
+  set +e   # production reaps signalled children without errexit
+  source handover.sh
+  set -e
+  (( SECONDS - t0 < 10 )) || { echo "handover waited for the slow worker" >&2; exit 1; }
+  [[ -f published && -f ledger-flushed && ! -e done/pr.85.$SHA2 ]]
+  grep -Fxq remaining final/queue.tsv
+  grep -Fxq "$(cat "$ORDER_ROWS/9100.1")" final/queue.tsv
+  if grep -Fxq 9100.1 final/done.list; then exit 1; fi
+)
 echo "restart drain: bounded slots and durable writer shutdown, stubborn process groups stopped, rows kept and requeued: passed."

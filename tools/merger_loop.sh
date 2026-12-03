@@ -143,19 +143,9 @@ ORDER_DIR=""; ORDER_ROWS="$ROOT/review-rows"
 ORDER_SEQ=0; ORDER_ADMIT_AFTER=0; LAST_ORDER_RETRY=0
 prepare_merger_order || echo "merger: review journal unavailable, will retry before admitting work" >&2
 declare -A SLOT_HEADS=() SLOT_TICKET=() SLOT_ROW=() SLOT_FAST=()
-wait_slots() {
-  local i
-  for i in "${!SPID[@]}"; do
-    [ -n "${SPID[$i]:-}" ] && wait "${SPID[$i]}" 2>/dev/null
-    SPID[$i]=""
-  done
-  finish_slot_sync wait
-}
-# Restart in place: the slots drain for at most MERGER_RESTART_DRAIN seconds (20 minutes, never past the job's END).
-# wait_slots has no limit: on 30 Nov a restart waited over 2 hours for its workers, with the pollers and the
-# checkpoints stopped and nothing merged. The pollers (and their checkpoints) now keep running during the drain and
-# stop just before the exec. A worker still running at the deadline is stopped with its process tree and the process
-# groups in it (timeout makes its own): TERM, then KILL after MERGER_RESTART_KILL_GRACE seconds. The worker's own
+# Both an in-place restart and a cross-run handover bound the time spent draining slots.
+# The pending poller stays up during the drain. A worker still running at the deadline is stopped with its process
+# tree and groups (timeout makes its own): TERM, then KILL after MERGER_RESTART_KILL_GRACE seconds. The worker's own
 # shell gets KILL at once: on TERM, bash runs its EXIT trap (finish_ordered_review) with status 0, which deletes the
 # saved row of a review that never decided. Killed, the worker leaves its row (review-rows/<run>.<attempt>) and writes
 # no verdict marker (done/pr.<n>.<head>); the new version's recovery sweep (merger_turn.py recover) drops the run's
@@ -220,11 +210,11 @@ restart_kill() {  # Optionally give the root processes TERM before KILL too.
   return 1
 }
 restart_drain() {
-  local i n=0 r=0 c=0 now deadline pr row title pids=() t
+  local i n=0 r=0 c=0 now deadline limit=${1:-$END} pr row title pids=() t
   for i in "${!SPID[@]}"; do [[ -n ${SPID[$i]:-} ]] && kill -0 "${SPID[$i]}" 2>/dev/null && r=$(( r + 1 )); done
   for i in "${!SYNC_PIDS[@]}"; do kill -0 "${SYNC_PIDS[$i]}" 2>/dev/null && c=$(( c + 1 )); done
   n=$(( r + c )); now=$(date -u +%s)
-  deadline=$(( now + ${MERGER_RESTART_DRAIN:-1200} )); (( deadline <= END )) || deadline=$END
+  deadline=$(( now + ${MERGER_RESTART_DRAIN:-1200} )); (( deadline <= limit )) || deadline=$limit
   restart_log "restart: draining $n slots ($r reviews, $c checkout copies), at most $(( deadline > now ? deadline - now : 0 )) s"
   while :; do
     n=0
@@ -1219,7 +1209,7 @@ pending_poll() {
 pending_poll & PNPID=$!
 fast_poll & FPID=$!
 slow_poll & SPPID=$!
-stop_pollers() { kill "$FPID" "$SPPID" "$PNPID" 2>/dev/null; wait "$FPID" "$SPPID" "$PNPID" 2>/dev/null; }
+stop_pollers() { kill "$@" 2>/dev/null; wait "$@" 2>/dev/null; }
 mapfile -t QL < <(awk 'NF' queue.tsv); QI=0; LAST_MERGE=0; LAST_QSAVE=0
 while [ "$(date -u +%s)" -lt "$END" ]; do
   NOW=$(date -u +%s)
@@ -1256,7 +1246,7 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
         restart_log "restart: could not request durable writer stop"
         continue
       fi
-      restart_drain; stop_pollers
+      restart_drain; stop_pollers "$FPID" "$SPPID" "$PNPID"
       wait_durable_writer || exit 1
       export MERGER_RESUME=1 MERGER_START=$START MERGER_END=$END MERGER_BPID="" MERGER_LAST_BACKLOG=$NOW MERGER_INITIAL_BACK=$INITIAL_BACK
       restart_log "restart: exec new version"
@@ -1384,10 +1374,15 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
   if [ $(( NOW - LAST_QSAVE )) -ge 30 ]; then LAST_QSAVE=$NOW; printf '%s\n' "${QL[@]:$QI}" | awk 'NF' > queue.tmp && mv queue.tmp queue.tsv; fi
   sleep 1
 done
-stop_pollers
+# Stop discovering new rows while the dispatcher is retiring. The pending list
+# can still publish while reviews finish. At ordinary expiry give them five
+# minutes of the workflow's fifteen-minute reserve before the final checkpoint.
 request_durable_writer_stop || restart_log "merger: could not request durable writer stop"
+stop_pollers "$FPID" "$SPPID"
+restart_drain "$(( END + 300 ))"
+stop_pollers "$PNPID"
 wait_durable_writer || exit 1
-wait_slots; printf '%s\n' "${QL[@]:$QI}" | awk 'NF' > queue.tsv; state_save
+printf '%s\n' "${QL[@]:$QI}" | awk 'NF' > queue.tmp && mv queue.tmp queue.tsv && state_save || exit 1
 echo stop > "$ROOT/ledger_loop.id"; kill "$LLOOP" 2>/dev/null; bash "$ROOT/base/tools/ledger_post.sh" once   # last lines
-wait
+wait "$LLOOP" 2>/dev/null || :
 echo "merger: time is up; the next scheduled run takes over"
