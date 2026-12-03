@@ -62,18 +62,50 @@ build_open_paths() {
   return 0
 }
 
-list_open_batches() {  # $1 file: "<number> <author> <opened>" of the (up to 1,000) oldest open batches, oldest first; fails unless complete
-  local page got
-  : > "$1" || return 1
-  for (( page = 1; page <= 10; page++ )); do
-    # one line per result ("-" for a pull request whose title is not a batch), so a short page is the last one
-    got=$(timeout 60 gh api -X GET search/issues -f q="repo:$REPO is:pr is:open base:main in:title \"[batch]\"" -f sort=created \
-      -f order=asc -f per_page=100 -f page="$page" --jq 'if .incomplete_results then error("incomplete search")
-        else (.items[] | if (.title | test("^\\s*\\[batch\\]"; "i")) then "\(.number) \(.user.login) \(.created_at)" else "-" end) end') || return 1
-    grep -v '^-$' <<< "$got" | grep . >> "$1"
-    (( $(grep -c . <<< "$got") == 100 )) || break
+# $1 file: "<number> <author> <opened>" of EVERY open batch, oldest first; fails (1) unless the list is complete.
+# GitHub's search gives at most 1,000 results per query (10 pages of 100; an 11th page is an error), and there are more
+# open batches than that: after a full 10th page the listing goes on with a new query from the opening time of the last
+# result read (created:>=, so the results opened in that same second come again: each pull request is kept once), until
+# a short page. A page is tried BATCH_LIST_TRIES (3) times, BATCH_LIST_RETRY_SECONDS (20) times the try apart (the
+# search allows 30 calls a minute). Fails when a page cannot be read, the search says its results are incomplete, a
+# window brings nothing new or ends where it began (over 1,000 results opened in one second), or the list needs more
+# than BATCH_LIST_PAGES (60) pages: a partial list must never pass for every open batch (tools/site_batch.sh would land
+# a copy of a batch it does not see, and take its credit).
+list_open_batches() {
+  local out=$1 page got line a b c n last since="" new pages=0 try lines
+  local max=${BATCH_LIST_PAGES:-60} tries=${BATCH_LIST_TRIES:-3} gap=${BATCH_LIST_RETRY_SECONDS:-20}
+  local -A seen=()
+  [[ $max =~ ^[1-9][0-9]*$ ]] || max=60; [[ $tries =~ ^[1-9][0-9]*$ ]] || tries=3; [[ $gap =~ ^[0-9]+$ ]] || gap=20
+  : > "$out" || return 1
+  while :; do
+    new=0; last=""
+    for (( page = 1; page <= 10; page++ )); do
+      (( ++pages <= max )) || { echo "open batches: over $max pages of search results: the list is not complete" >&2; return 1; }
+      # one line per result ("- <number> <opened>" for a pull request whose title is not a batch), so a short page is
+      # the last one; the opening time is the third field of both
+      for (( try = 1; ; try++ )); do
+        got=$(timeout 60 gh api -X GET search/issues -f q="repo:$REPO is:pr is:open base:main in:title \"[batch]\"${since:+ created:>=$since}" \
+          -f sort=created -f order=asc -f per_page=100 -f page="$page" --jq 'if .incomplete_results then error("incomplete search")
+            else (.items[] | if (.title | test("^\\s*\\[batch\\]"; "i")) then "\(.number) \(.user.login) \(.created_at)" else "- \(.number) \(.created_at)" end) end') && break
+        (( try < tries )) || { echo "open batches: a page of search results could not be read (${since:-first window}, page $page)" >&2; return 1; }
+        sleep $(( gap * try ))
+      done
+      lines=0
+      while IFS= read -r line; do
+        read -r a b c _ <<< "$line"; [[ -n $a ]] || continue
+        lines=$(( lines + 1 )); last=$c
+        if [[ $a == - ]]; then n=$b; else n=$a; fi
+        [[ -z ${seen[$n]:-} ]] || continue   # (already read in the window before: opened in its last second)
+        seen[$n]=1; new=1
+        [[ $a == - ]] || printf '%s\n' "$line" >> "$out"
+      done <<< "$got"
+      (( lines == 100 )) || return 0
+    done
+    # a full 10th page: GitHub gives no 11th, so the next window starts at the last result's opening time
+    [[ $last =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$ ]] || { echo "open batches: no opening time to go on from ('$last')" >&2; return 1; }
+    if (( ! new )) || [[ $last == "$since" ]]; then echo "open batches: the search does not go past $last: the list is not complete" >&2; return 1; fi
+    since=$last
   done
-  return 0
 }
 
 gap_wait_for() {  # $1 main as fetched: seconds before a landing may push (BATCH_PUSH_GAP after the last batch landing,

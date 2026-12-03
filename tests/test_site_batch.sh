@@ -222,6 +222,17 @@ SITE_MISSING_HOLD_HOURS=6 run || fail "stale missing list: $(tail -5 "$fx/err")"
 [[ $(reported 31) == landed* ]] || fail "a stale open-paths.missing held a receipt: $(reported 31)"
 rm -rf "$fx/b62" "$fx/b64" "$fx/b66"
 
+# 3e2. The open batches cannot all be listed (here the search says its results are incomplete; tools/batch_lib.sh
+# list_open_batches also fails past GitHub's 1,000 results when a window does not go further, tests/test_open_batches.sh):
+# nothing lands, every file keeps its place (exit 4), never "no earlier batch".
+setup
+jq -n '{total_count: 1, incomplete_results: true, items: [{number: 69, title: "[batch] y1", user: {login: "frank"}, created_at: "2026-11-01T00:00:00Z"}]}' > "$fx/search.json"
+echo "32 statements/y1.lean gina y1" | claim
+rc=0; BATCH_LIST_RETRY_SECONDS=0 run || rc=$?
+(( rc == 4 )) || fail "open batches not listed: exit $rc, not 4: $(tail -3 "$fx/err")"
+[[ $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" ]] || fail "open batches not listed: something landed"
+[[ $(reported 32) == "defer the open batches could not be read (filing order)"* ]] || fail "open batches not listed: $(reported 32)"
+
 # 3f. The real map (tools/batch_lib.sh build_open_paths): a batch whose head shares no history with main (an orphan
 # commit force-pushed to it) can never land, so it is listed as one that cannot land and holds nothing back (logged);
 # merge-base failing otherwise (another exit status), or exiting 1 in a shallow clone (the shared history may be cut
