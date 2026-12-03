@@ -29,10 +29,14 @@ request_batch_check() {  # $1: now (epoch seconds)
   local -a queued
   st=$(batch_check_state "$now" "$read_deadline") || return 0
   [[ $st != busy ]] || return 0
-  if [[ -f $stamp ]]; then
+  if [[ -s $stamp ]]; then
     # Older versions recorded only the time. Keep that cooldown across upgrades.
-    { read -r last && { read -r previous || :; }; } < "$stamp" || return 0
-    [[ $last =~ ^[0-9]+$ ]] && (( now - last >= BATCH_DISPATCH_GAP )) || return 0
+    { IFS= read -r last || :; IFS= read -r previous || :; } < "$stamp" || return 0
+    if [[ $last =~ ^[1-9][0-9]{0,9}$ ]] && (( last <= now + BATCH_DISPATCH_GAP )); then
+      (( now - last >= BATCH_DISPATCH_GAP )) || return 0
+    else
+      last=0; previous=
+    fi
   fi
   if [[ $st == "queued "* ]]; then
     read -r -a queued <<< "${st#queued }"

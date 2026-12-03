@@ -25,6 +25,7 @@ printf '104 %040d %040d\n' 3 4 >> "$CREDIT_RETRY_FILE"
 printf 'try 101\ntry 101\ntry 999\n' > "$ROOT/credit_attempts.log"   # 999 is not waiting: not carried
 printf "%040d\n" 2 > "$ROOT/writer-receipt.cursor"
 printf 'id test-backfill\n105 done 0 ok\n106 pending 3 github_unavailable\n' > "$ROOT/credit_backfill.state"
+printf '%s\n' "$(date +%s)" repository_dispatch > "$ROOT/batch-check-recovery-at"
 state_save
 saved=$(git -C "$tmp/remote" rev-parse refs/heads/merger-state)
 
@@ -36,6 +37,7 @@ timeout() {
 sleep() { :; }
 state_load
 cmp "$tmp/first/queue.tsv" "$ROOT/queue.tsv"
+cmp "$tmp/first/batch-check-recovery-at" "$ROOT/batch-check-recovery-at"
 cmp "$tmp/first/rejected.txt" "$ROOT/rejected.txt"
 cmp <(sort "$tmp/first/credit_retry.txt") <(sort "$CREDIT_RETRY_FILE")   # the same records, in retry order
 test -f "$ROOT/done/pr.101.head" && test "$(cat "$ROOT/remerge/102")" = 2
@@ -75,6 +77,7 @@ git -C "$tmp/remote" update-ref refs/heads/merger-state "$legacy" "$saved"
 state_load
 cmp "$tmp/first/queue.tsv" "$ROOT/queue.tsv"; test -f "$ROOT/done/pr.101.head"
 test ! -s "$CREDIT_RETRY_FILE"; test ! -e "$ROOT/writer-receipt.cursor"
+test ! -e "$ROOT/batch-check-recovery-at"
 test -f "$ROOT/credit_backfill.state"; test ! -s "$ROOT/credit_backfill.state"   # restored as an empty file
 test -f "$ROOT/credit_tries.txt"; test ! -s "$ROOT/credit_tries.txt"   # no carried tries: lowest numbers first
 echo 'Checkpoint failure, retry and legacy recovery tests passed.'

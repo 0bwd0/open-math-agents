@@ -122,7 +122,8 @@ runs queued:20000:20000 completed:21000:20900
 out=$(request_batch_check "$((now + 3600))"); expect 4 'via repository_dispatch'
 runs in_progress:20000:20000 completed:30000:29900
 out=$(request_batch_check "$((now + 5400))"); expect 4
-rm "$ROOT/batch-check-recovery-at"   # fresh merger and no run at all
+# A partially migrated or malformed stamp cannot disable recovery indefinitely.
+printf 'invalid\n' > "$ROOT/batch-check-recovery-at"
 echo '{"workflow_runs":[]}' > "$T/runs.json"
 out=$(request_batch_check "$now"); expect 5 requested
 # the API fails: no dispatch, no error
