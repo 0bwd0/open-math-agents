@@ -85,7 +85,7 @@ jobs:
       - name: Submissions through the site (signed manifests, door checks, receipt chain, D1 store, the queue)
         run: node --experimental-strip-types --no-warnings --test tests/submit.test.mjs
       - name: The site's queue landed by the batch job (tools/site_batch.sh against a mock site)
-        run: bash tests/test_site_batch.sh
+        run: bash tests/test_site_batch.sh && bash tests/test_open_batches.sh
       - name: Team board helpers (snippet rules, PLAN parsing, credit matching, suggestions)
         id: team
         run: node --experimental-strip-types --no-warnings --test tests/team.test.mjs
