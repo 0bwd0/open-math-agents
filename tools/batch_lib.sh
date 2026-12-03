@@ -8,12 +8,13 @@
 # one ls-remote, only heads not already in this checkout (from earlier passes) are fetched, in chunks, until the budget is
 # spent. Batches that cannot land are listed in $2.nohead: no head on GitHub, or a head that shares no history with
 # main (an orphan commit: tools/batch_pr.sh never lands it); batches with a head that could not be read in time (not
-# fetched, a git timeout or error) in $2.missing; the map covers the others. Returns 1 only when nothing could be read; then the batches go
-# ahead without this check (logged), as they do for the batches not covered.
+# fetched, a git timeout or error) in $2.missing; the map covers the others. $2.partial exists when the time budget or a
+# failed fetch left heads unfetched (the map is partial this pass, not just one batch unreadable). Returns 1 only when
+# nothing could be read; then the batches go ahead without this check (logged), as they do for the batches not covered.
 build_open_paths() {
   local queue=$1 out=$2 nums=() refs=() n a c mb sha ref chunk=() deadline left rc
   [[ -r $queue ]] || return 1
-  : > "$out" && : > "$out.missing" && : > "$out.nohead" || return 1
+  : > "$out" && : > "$out.missing" && : > "$out.nohead" && rm -f "$out.partial" || return 1
   deadline=$(( $(date +%s) + ${BATCH_MAP_SECONDS:-240} ))
   while read -r n a c; do [[ $n =~ ^[1-9][0-9]*$ ]] && { nums+=("$n"); refs+=("refs/pull/$n/head"); }; done < "$queue"
   (( ${#nums[@]} )) || return 0
@@ -29,13 +30,16 @@ build_open_paths() {
     if GIT_NO_LAZY_FETCH=1 git -C "$WS" cat-file -e "$sha^{commit}" 2>/dev/null; then git -C "$WS" update-ref "refs/batch/open/$n" "$sha"; continue; fi
     chunk+=("+$ref:refs/batch/open/$n")
     if (( ${#chunk[@]} >= 50 )); then
-      left=$(( deadline - $(date +%s) )); (( left > 10 )) || break
-      timeout "$left" git -C "$WS" fetch -q --no-tags origin "${chunk[@]}" 2>/dev/null || true
+      left=$(( deadline - $(date +%s) )); (( left > 10 )) || { : > "$out.partial"; break; }
+      timeout "$left" git -C "$WS" fetch -q --no-tags origin "${chunk[@]}" 2>/dev/null || : > "$out.partial"
       chunk=()
     fi
   done < "$out.heads"
   left=$(( deadline - $(date +%s) ))
-  (( ${#chunk[@]} == 0 || left <= 10 )) || timeout "$left" git -C "$WS" fetch -q --no-tags origin "${chunk[@]}" 2>/dev/null || true
+  if (( ${#chunk[@]} )); then
+    if (( left > 10 )); then timeout "$left" git -C "$WS" fetch -q --no-tags origin "${chunk[@]}" 2>/dev/null || : > "$out.partial"
+    else : > "$out.partial"; fi
+  fi
   # the commit graph makes each merge-base below quick on this long history (written once, then kept up to date)
   git -C "$WS" config fetch.writeCommitGraph true
   [[ -f $WS/.git/objects/info/commit-graph || -d $WS/.git/objects/info/commit-graphs ]] ||
@@ -44,7 +48,7 @@ build_open_paths() {
     [[ $n =~ ^[1-9][0-9]*$ ]] || continue
     sha=$(awk -v r="refs/pull/$n/head" '$2 == r { print $1; exit }' "$out.heads")
     if [[ -z $sha ]]; then echo "$n" >> "$out.nohead"; continue; fi   # no head on GitHub: it cannot land
-    if (( $(date +%s) > deadline + 120 )); then echo "$n" >> "$out.missing"; continue; fi   # out of time: not covered
+    if (( $(date +%s) > deadline + 120 )); then echo "$n" >> "$out.missing"; : > "$out.partial"; continue; fi   # out of time: not covered
     if ! GIT_NO_LAZY_FETCH=1 git -C "$WS" cat-file -e "$sha^{commit}" 2>/dev/null; then echo "$n" >> "$out.missing"; continue; fi
     # (merge-base exits 1 when the head shares no history with main: such a batch can never land, so it holds nothing;
     # a timeout or another error is "not read")
@@ -62,18 +66,86 @@ build_open_paths() {
   return 0
 }
 
-list_open_batches() {  # $1 file: "<number> <author> <opened>" of the (up to 1,000) oldest open batches, oldest first; fails unless complete
-  local page got
-  : > "$1" || return 1
-  for (( page = 1; page <= 10; page++ )); do
-    # one line per result ("-" for a pull request whose title is not a batch), so a short page is the last one
-    got=$(timeout 60 gh api -X GET search/issues -f q="repo:$REPO is:pr is:open base:main in:title \"[batch]\"" -f sort=created \
-      -f order=asc -f per_page=100 -f page="$page" --jq 'if .incomplete_results then error("incomplete search")
-        else (.items[] | if (.title | test("^\\s*\\[batch\\]"; "i")) then "\(.number) \(.user.login) \(.created_at)" else "-" end) end') || return 1
-    grep -v '^-$' <<< "$got" | grep . >> "$1"
-    (( $(grep -c . <<< "$got") == 100 )) || break
+# $1 file: "<number> <author> <opened>" of EVERY open batch, oldest first. Returns 1, the file empty, when the list is
+# not complete (a search failed after its retries, BATCH_LIST_SECONDS ran out, a window made no progress): no part of
+# it can be trusted then (a batch reopened behind the windows is only found at the end).
+# GitHub's search returns at most 1,000 results per query (page 11 is an error), and offset pages over a set that changes
+# while it is read skip items. So each request is its own window, opened at the last opening time seen
+# (created:>=<that time>, sorted by opening, oldest first, page 1): a batch opened in that same second comes again and
+# is skipped. A batch reopened, retitled or retargeted to main behind the window while the list is read would be
+# missed: each of those changes its update time, so at the end the batches updated since the list began are read (in
+# windows of their update time, as above: updated:>=<last update time seen>) and the ones not yet listed are added.
+# Search allows 30 requests a minute: requests are spaced by BATCH_LIST_GAP
+# (2 s), and a failed one is retried after 1, 2, 3 minutes (BATCH_LIST_RETRY_SLEEP, 60 s), GitHub's advice for a
+# rate limit with no reset time given.
+list_open_batches() {
+  local out=$1 since="" got q last count n a c u rest deadline windows=0 began ulast fail=""
+  local -A seen=()
+  : > "$out" || return 1
+  deadline=$(( $(date +%s) + ${BATCH_LIST_SECONDS:-900} ))
+  began=$(date -u -d "@$(( $(date +%s) - 120 ))" +%Y-%m-%dT%H:%M:%SZ) || return 1
+  _lob_search() {  # $1 query, $2 sort -> got: "<number> <author> <opened>" (a batch) or "- <opened>" lines; sort
+                   # updated: each line starts with the update time
+    local tries=0 pre=""
+    [[ $2 == updated ]] && pre='\(.updated_at) '
+    until got=$(timeout 60 gh api -X GET search/issues -f q="$1" -f sort="$2" -f order=asc -f per_page=100 -f page=1 \
+        --jq 'if .incomplete_results then error("incomplete search")
+          else (.items[] | if (.title | test("^\\s*\\[batch\\]"; "i")) then "'"$pre"'\(.number) \(.user.login) \(.created_at)" else "'"$pre"'- \(.created_at)" end) end'); do
+      (( ++tries < 4 )) && (( $(date +%s) + tries * ${BATCH_LIST_RETRY_SLEEP:-60} < deadline )) || return 1
+      sleep $(( tries * ${BATCH_LIST_RETRY_SLEEP:-60} ))
+    done
+  }
+  _lob_take() {  # got -> new batches appended to $out; count, last (the last opening time on the page)
+    count=0; last=""
+    while read -r n a c rest; do
+      [[ -n $n ]] || continue
+      count=$(( count + 1 ))
+      if [[ $n == - ]]; then last=$a; continue; fi
+      last=$c
+      [[ $n =~ ^[1-9][0-9]*$ && -z ${seen[$n]:-} ]] || continue
+      seen[$n]=1; printf '%s %s %s\n' "$n" "$a" "$c${rest:+ $rest}" >> "$out" || return 1
+    done <<< "$got"
+  }
+  while :; do
+    if (( ++windows > ${BATCH_LIST_WINDOWS:-500} )); then fail="over ${BATCH_LIST_WINDOWS:-500} search windows"; break; fi
+    q="repo:$REPO is:pr is:open base:main in:title \"[batch]\""; [[ -z $since ]] || q="$q created:>=$since"
+    _lob_search "$q" created || { fail="the search failed 4 times"; break; }
+    _lob_take || return 1
+    (( count >= 100 )) || break   # a short page: the end
+    # a full page: the next window starts at its last opening time, which must have moved on (else over 100 pull
+    # requests opened in one second would keep it in place)
+    if [[ ! $last =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then fail="unreadable opening time '$last'"; break; fi
+    if [[ $last == "$since" ]]; then fail="over 100 pull requests opened at $last"; break; fi
+    if (( $(date +%s) >= deadline )); then fail="out of time (BATCH_LIST_SECONDS)"; break; fi
+    since=$last
+    sleep "${BATCH_LIST_GAP:-2}"
   done
-  return 0
+  if [[ -z $fail ]]; then
+    # the batches updated since the list began (reopened, retitled, retargeted behind the window): any not listed yet.
+    # In windows of their update time, which only moves forward: one updated again while this is read comes later.
+    ulast=$began
+    while :; do
+      if (( ++windows > ${BATCH_LIST_WINDOWS:-500} )); then fail="over ${BATCH_LIST_WINDOWS:-500} search windows"; break; fi
+      sleep "${BATCH_LIST_GAP:-2}"
+      _lob_search "repo:$REPO is:pr is:open base:main in:title \"[batch]\" updated:>=$ulast" updated ||
+        { fail="the search of updated batches failed 4 times"; break; }
+      count=0; last=""
+      while read -r u n a c rest; do
+        [[ -n $u ]] || continue
+        count=$(( count + 1 )); last=$u
+        [[ $n =~ ^[1-9][0-9]*$ && -z ${seen[$n]:-} ]] || continue
+        seen[$n]=1; printf '%s %s %s\n' "$n" "$a" "$c${rest:+ $rest}" >> "$out" || return 1
+      done <<< "$got"
+      (( count >= 100 )) || break
+      if [[ ! $last =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ || $last == "$ulast" ]]; then
+        fail="the updated batches could not be read past $last"; break
+      fi
+      if (( $(date +%s) >= deadline )); then fail="out of time (BATCH_LIST_SECONDS)"; break; fi
+      ulast=$last
+    done
+  fi
+  if [[ -n $fail ]]; then : > "$out"; echo "open batches: $fail: list not complete" >&2; return 1; fi
+  sort -s -k3,3 "$out" > "$out.t" && mv -f "$out.t" "$out"   # oldest first (a batch added at the end in its place)
 }
 
 gap_wait_for() {  # $1 main as fetched: seconds before a landing may push (BATCH_PUSH_GAP after the last batch landing,

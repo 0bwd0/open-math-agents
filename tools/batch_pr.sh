@@ -72,7 +72,7 @@ case "${1:-}" in
     while (( $(date +%s) < end )); do
       maybe_sweep
       pass_start=$(date +%s)
-      list_open_batches "$BC.queue" 2>/dev/null || : > "$BC.queue"
+      list_open_batches "$BC.queue" || echo "the open batches could not all be listed: none this pass" >&2
       # every open batch's files (one git fetch), for the filing order between batches: an earlier batch from someone
       # else with the same file goes first. Unreadable: the batches of this pass wait (BATCH_OPEN_PATHS=unavailable).
       export BATCH_OPEN_PATHS="$BC.open-paths"
