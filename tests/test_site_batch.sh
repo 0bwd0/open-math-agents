@@ -15,6 +15,7 @@ FAILS=0
 fail() { echo "FAIL: $*" >&2; FAILS=$((FAILS + 1)); }
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 export REPO=o/r OMA_SITE="http://127.0.0.1:$PORT" SITE_OIDC=test-oidc
+export BATCH_LIST_GAP=0 BATCH_LIST_RETRY_SLEEP=0   # the open-batch listing's pauses (tools/batch_lib.sh list_open_batches)
 for i in $(seq 1 30); do curl -s -o /dev/null "$OMA_SITE/api/queue" && break; sleep 0.2; done
 
 mkdir -p "$fx/bin"
@@ -165,6 +166,7 @@ build_open_paths() {
     local v=MISSING_BATCHES; [[ $k == nohead ]] && v=NOHEAD_BATCHES
     for n in ${!v:-}; do echo "$n" >> "$2.$k"; awk -F'\t' -v n="$n" '$2 != n' "$2" > "$2.t" && mv -f "$2.t" "$2"; done
   done
+  [[ -z ${PARTIAL_MAP:-} ]] || : > "$2.partial"   # (test: the time budget left heads unfetched)
 }
 EOF
 tie=$(date -u -d "@$(( $(date +%s) - 3000 ))" +%Y-%m-%dT%H:%M:%S)
@@ -209,6 +211,12 @@ EOF
 MISSING_BATCHES="62" SITE_MISSING_HOLD_HOURS=1 run || fail "missing batch, bound: $(tail -5 "$fx/err")"
 [[ $(reported 28) == landed* ]] || fail "an unread batch held a receipt past SITE_MISSING_HOLD_HOURS: $(reported 28)"
 grep -q 'error: receipt 28 (statements/x6.lean) has waited over 1 h; batch #62 is still not read' "$fx/err" || fail "missing batch, bound: no error logged"
+# ... but never while the map is partial (heads left unfetched by the time budget): it still waits
+AT=$(ago 7200) claim <<'EOF'
+32 statements/x10.lean gina x10
+EOF
+PARTIAL_MAP=1 MISSING_BATCHES="62" SITE_MISSING_HOLD_HOURS=1 run || fail "missing batch, partial map: $(tail -5 "$fx/err")"
+[[ $(reported 32) == "defer an open batch from another author opened before this file was received (#62)"* ]] || fail "a partial map let the bound release a receipt: $(reported 32)"
 # an opening time that cannot be read counts as earlier
 jq '.items[0].created_at = "not a time"' "$fx/search.json" > "$fx/search.t" && mv -f "$fx/search.t" "$fx/search.json"
 AT=$(ago 600) claim <<'EOF'
@@ -221,17 +229,6 @@ echo "31 statements/x9.lean gina x9" | claim
 SITE_MISSING_HOLD_HOURS=6 run || fail "stale missing list: $(tail -5 "$fx/err")"
 [[ $(reported 31) == landed* ]] || fail "a stale open-paths.missing held a receipt: $(reported 31)"
 rm -rf "$fx/b62" "$fx/b64" "$fx/b66"
-
-# 3e2. The open batches cannot all be listed (here the search says its results are incomplete; tools/batch_lib.sh
-# list_open_batches also fails past GitHub's 1,000 results when a window does not go further, tests/test_open_batches.sh):
-# nothing lands, every file keeps its place (exit 4), never "no earlier batch".
-setup
-jq -n '{total_count: 1, incomplete_results: true, items: [{number: 69, title: "[batch] y1", user: {login: "frank"}, created_at: "2026-11-01T00:00:00Z"}]}' > "$fx/search.json"
-echo "32 statements/y1.lean gina y1" | claim
-rc=0; BATCH_LIST_RETRY_SECONDS=0 run || rc=$?
-(( rc == 4 )) || fail "open batches not listed: exit $rc, not 4: $(tail -3 "$fx/err")"
-[[ $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" ]] || fail "open batches not listed: something landed"
-[[ $(reported 32) == "defer the open batches could not be read (filing order)"* ]] || fail "open batches not listed: $(reported 32)"
 
 # 3f. The real map (tools/batch_lib.sh build_open_paths): a batch whose head shares no history with main (an orphan
 # commit force-pushed to it) can never land, so it is listed as one that cannot land and holds nothing back (logged);

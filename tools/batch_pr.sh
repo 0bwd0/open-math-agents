@@ -72,8 +72,7 @@ case "${1:-}" in
     while (( $(date +%s) < end )); do
       maybe_sweep
       pass_start=$(date +%s)
-      # (not complete: no batch is taken this pass, and the next pass lists them again)
-      list_open_batches "$BC.queue" || { : > "$BC.queue"; echo "$(date -u +%H:%M:%S) the open batches could not all be listed: none is taken this pass" >&2; }
+      list_open_batches "$BC.queue" || echo "the open batches could not all be listed: none this pass" >&2
       # every open batch's files (one git fetch), for the filing order between batches: an earlier batch from someone
       # else with the same file goes first. Unreadable: the batches of this pass wait (BATCH_OPEN_PATHS=unavailable).
       export BATCH_OPEN_PATHS="$BC.open-paths"
@@ -252,9 +251,7 @@ fi
 if (( ! TOO_MANY && ! CREDIT_ONLY )); then
   # the open batches: the loop's map, or built here (a maintainer's run of one batch)
   if [[ -z ${BATCH_OPEN_PATHS:-} ]]; then
-    # (an incomplete list of open batches would pass for "no earlier batch": the batch waits, as for the site's list)
-    list_open_batches "$BC/open-queue" || die "cannot list the open batches (filing order): tried again later" 4
-    if build_open_paths "$BC/open-queue" "$BC/open-paths"; then BATCH_OPEN_PATHS="$BC/open-paths"
+    if list_open_batches "$BC/open-queue" && build_open_paths "$BC/open-queue" "$BC/open-paths"; then BATCH_OPEN_PATHS="$BC/open-paths"
     else BATCH_OPEN_PATHS=unavailable; fi
   fi
   # the batches' map is time-boxed: without it (or for the batches it does not cover) the order between batches is not

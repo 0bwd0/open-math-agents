@@ -357,7 +357,10 @@ after two more.
 
 ## Filing order against open batches the map does not cover
 
-The batch job's map of open batches (`tools/batch_lib.sh` `build_open_paths`) may cover only some of them: main's
+The open batches are listed in full (`tools/batch_lib.sh` `list_open_batches`: GitHub's search returns at most 1,000
+results a query, so the listing reads one window of 100 at a time from the last opening time seen); a listing that
+cannot be completed holds the whole claim (its files keep their places). The batch job's map of those batches
+(`build_open_paths`) may cover only some of them: main's
 time-boxed version lists in `open-paths.missing` the batches with a head on GitHub it could not read in time, and in
 `open-paths.nohead` those that cannot land (no head on GitHub, or a head sharing no history with main). Their files are
 unknown, so a receipt received after (or in the same second as: whole seconds, a same-second opening counts as earlier)
@@ -366,8 +369,9 @@ earlier.
 
 - Behind a `.missing` batch, which can still land first, the receipt waits, in its place, tried again in a quarter of an
   hour, until the map covers that batch (the maintainer's decision). Bounded: a receipt received more than
-  `SITE_MISSING_HOLD_HOURS` (6) ago is no longer held by an unread batch, and an error is logged (a batch that stays
-  unreadable for hours needs a person). `SITE_MISSING_HOLD=0` makes the check a log line only (`would hold: <seq>
+  `SITE_MISSING_HOLD_HOURS` (120, past the 96-hour keep limit) ago is no longer held by an unread batch, and an error
+  is logged (a batch that stays unreadable for days needs a person); never while the map is partial
+  (`open-paths.partial`: heads left unfetched by the time budget or a failed fetch). `SITE_MISSING_HOLD=0` makes the check a log line only (`would hold: <seq>
   <path> behind batch #<n> (not read in time)`).
 - Behind a `.nohead` batch, which cannot land, the receipt goes ahead, logged (`would hold: ... (head missing or
   unrelated to main: it cannot land)`).

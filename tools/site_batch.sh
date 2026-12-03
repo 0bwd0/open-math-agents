@@ -22,7 +22,8 @@
 # error, 3), SITE_PROBE_REF (prefix of the probe's refs, refs/heads/site-batch-probe; "none": no probe), SITE_PROBES
 # (probes per run, 8), SITE_MISSING_HOLD (1, the default: a receipt waits for an earlier open batch the map lists as
 # unread, <map>.missing; 0: that is only logged, "would hold"; a batch that cannot land, <map>.nohead, is always only
-# logged), SITE_MISSING_HOLD_HOURS (6: a receipt received longer ago than that is no longer held by an unread batch),
+# logged), SITE_MISSING_HOLD_HOURS (120: a receipt received longer ago than that is no longer held by an unread batch,
+# unless the map is partial this pass),
 # SITE_RENEW_SECONDS (the claim's lease renewed this often while the run lasts, 600). Run it more often than every 6
 # hours (KEEP_GAP_HOURS, lib/submitstore.ts).
 set -uo pipefail
@@ -360,7 +361,7 @@ done
 # Filing order: an earlier open pull request or batch from another author, opened before this file was received, goes
 # first. Batches: the map of every open batch's files; single pull requests: the site's list, which must be ORDER_MARGIN
 # newer than the receipt (the claim only gives such receipts; checked again here). Unreadable: everything waits.
-rm -f "$BC/open-paths.missing" "$BC/open-paths.nohead"
+rm -f "$BC/open-paths.missing" "$BC/open-paths.nohead" "$BC/open-paths.partial"
 list_open_batches "$BC/open-queue" && build_open_paths "$BC/open-queue" "$BC/open-paths" || {
   for (( i = 0; i < N; i++ )); do [[ -n ${VERDICT[$i]} ]] || keep_place "$i" "the open batches could not be read (filing order)"; done
   report; die "cannot read the open batches (filing order): the claim's files return to the queue" 4
@@ -405,11 +406,12 @@ done
 # (whole seconds compared with <=: a same-second opening counts as earlier, the batch first), by another author; an
 # opening time that cannot be read counts as earlier.
 # - .missing: such a batch can still land first, so the receipt waits (fail closed: kept in its place, tried again in
-#   a quarter of an hour) until the map covers it. Bounded: a receipt received more than SITE_MISSING_HOLD_HOURS (6)
-#   ago is no longer held by an unread batch (logged as an error: a batch that stays unreadable for hours needs a
-#   person), so a batch that never becomes readable cannot hold receipts forever. (The bound is on the receipt's wait,
-#   not on how long the batch has been unread: the job keeps no state between runs.) SITE_MISSING_HOLD=0 makes the
-#   whole check a log line only.
+#   a quarter of an hour) until the map covers it. Bounded: a receipt received more than SITE_MISSING_HOLD_HOURS (120,
+#   past the site's 96-hour keep limit) ago is no longer held by an unread batch (logged as an error: a batch that stays
+#   unreadable for days needs a person), so a batch that never becomes readable cannot hold receipts forever; but never
+#   while the map is partial (<map>.partial: heads left unfetched by the time budget or a failed fetch), when the batch
+#   may only be unread for want of time. (The bound is on the receipt's wait, not on how long the batch has been
+#   unread: the job keeps no state between runs.) SITE_MISSING_HOLD=0 makes the whole check a log line only.
 # - .nohead: a batch that cannot land; the receipt goes ahead, and the case is logged ("would hold").
 for kind in missing nohead; do
   [[ -s $BC/open-paths.$kind ]] || continue
@@ -420,8 +422,8 @@ for kind in missing nohead; do
     m_pr=$(awk -F'\t' -v me="${HANDLE[$i],,}" -v at="${AT_ISO[$i]}" \
       '$1 != me && ($2 !~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$/ || $2 <= at) { print $3; exit }' "$BC/open-$kind")
     [[ -n $m_pr ]] || continue
-    hold_hours=${SITE_MISSING_HOLD_HOURS:-6}; [[ $hold_hours =~ ^[0-9]+$ ]] || hold_hours=6
-    if [[ $kind == missing && ${SITE_MISSING_HOLD:-1} != 0 ]] && (( $(date +%s) - AT[i] > hold_hours * 3600 )); then
+    hold_hours=${SITE_MISSING_HOLD_HOURS:-120}; [[ $hold_hours =~ ^[0-9]+$ ]] || hold_hours=120
+    if [[ $kind == missing && ${SITE_MISSING_HOLD:-1} != 0 && ! -e $BC/open-paths.partial ]] && (( $(date +%s) - AT[i] > hold_hours * 3600 )); then
       log "error: receipt ${SEQ[$i]} (${PATHS[$i]}) has waited over ${hold_hours} h; batch #$m_pr is still not read: no longer held by it (would hold)"
     elif [[ $kind == missing && ${SITE_MISSING_HOLD:-1} != 0 ]]; then
       REASON[$i]="an open batch from another author opened before this file was received (#$m_pr) could not be read yet (filing order)"; WAIT[$i]=1
