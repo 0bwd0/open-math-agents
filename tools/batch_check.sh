@@ -674,11 +674,20 @@ done.update((r[0], r[1]) for r in rows("rej.tsv", 2))
 running = {r[0] for r in rows("running.txt", 1)}
 deferred = {tuple(r[:2]) for r in rows("deferred.tsv", 2)}
 now = int(time.time())
+other_lane = set()
+for pr, head, route, until in rows("individual-holds.tsv", 4):
+    if until.isdigit() and int(until) > now:
+        if route in ("batch", "closed"):
+            other_lane.add((pr, head))
+        elif route == "unknown":
+            deferred.add((pr, head))  # keep the earlier filing's place while metadata is unavailable
 recent = {(p, h, path) for p, h, ts, path, *_ in rows("recent-accepts.tsv", 4)
           if len(ts) == 10 and ts.isascii() and ts.isdecimal() and 0 <= now - int(ts) < 600}
 groups = {}
 waiting = {}
 for p, h, m in rows("open.txt", 3):
+    if (p, h) in other_lane:
+        continue
     d = meta.get(m)
     if not d or d[1] != h or d[5] != "1":
         continue   # not described yet, merge ref older than the head, or no submission
@@ -793,6 +802,31 @@ extra_lane_ready() {
     df -Pk "$BC" | awk 'NR==2 {free=$4} END {exit !(free >= 2*1024*1024)}'
 }
 
+# Read GitHub's current PR title and state only for an actual candidate. A Git merge ref alone
+# does not distinguish a one-file [batch] PR or even prove that a PR is still open.
+individual_candidate() {  # PR number, selected head; offline callers do not enable remote routing
+  [[ -n ${BATCH_ROUTE_REPOSITORY:-} ]] || return 0
+  local pr=$1 head=$2 route=unknown now=${EPOCHSECONDS:-$(date -u +%s)} until
+  [[ $pr =~ ^[1-9][0-9]*$ && $head =~ ^[0-9a-f]{40}$ ]] || return 1
+  (( now >= ${route_retry_at:-0} )) || return 1
+  route=$(timeout -k 2 10 gh api "repos/$BATCH_ROUTE_REPOSITORY/issues/$pr" 2>/dev/null |
+    jq -er --argjson pr "$pr" '
+      select(.number == $pr and (.pull_request | type) == "object" and (.title | type) == "string")
+      | if .state == "closed" then "closed"
+        elif .state != "open" then "unknown"
+        elif (.title | test("^\\s*\\[batch\\]"; "i")) then "batch"
+        else "individual" end' 2>/dev/null) || route=unknown
+  case "$route" in
+    individual) return 0 ;;
+    closed|batch) until=$(( now + 600 )) ;;
+    *) route=unknown; until=$(( now + 180 )); route_retry_at=$(( now + 30 + SHARD % 15 )) ;;
+  esac
+  # This is routing state for this worker only. A retitle or a reopened PR needs no new commit.
+  printf '%s\t%s\t%s\t%s\n' "$pr" "$head" "$route" "$until" >> "$BC/individual-holds.tsv"
+  log "#$pr ${head:0:10}: individual check skipped ($route)"
+  return 1
+}
+
 gap_head_eligible() {  # PR number, exact head
   # During a history gap, use a complete exact-head read. A single page is
   # enough for ordinary heads. Defer errors, oversized results and active
@@ -820,7 +854,7 @@ early_inputs() {  # Accepted standalone proofs only. Merged library inputs can c
 }
 
 early_check() {  # seed directory, provisional output directory
-  local seed="$1" output="$2" W="$BC/provisional" P H M F key
+  local seed="$1" output="$2" W="$BC/provisional" P H M F key route_retry_at=0
   [[ $SHARD == 0 ]] || return 1
   mkdir -p "$output" || return 1
   touch "$BC/meta.tsv" || return 1
@@ -836,6 +870,7 @@ early_check() {  # seed directory, provisional output directory
     # complete local diff must agree before any check is started.
     awk -F '\t' -v m="$M" -v h="$H" -v f="$F" \
       '$1 == m && $2 == h && $4 == 1 && $5 == f && $6 == 1 {found=1} END {exit !found}' "$BC/meta.tsv" || continue
+    individual_candidate "$P" "$H" || continue
     if prepare "$W" "$P" "$M"; then continue; fi
     key=$(early_inputs "$W") || continue
     log "early shard 0: starting #$P ${H:0:10}"
@@ -865,7 +900,7 @@ reuse_early_check() {  # work dir, PR, head, merge, whether census history is pa
 worker() {
   declare -A LANE_ITEM=() LANE_PID=() LANE_T0=()
   local LAST_MAIN=0 LAST_MAIN_ATTEMPT=0 LAST_REFS=0 EXTRA_UNTIL=0 L PICKS=0 active occupied
-  local receipt_refresh_at=0 degraded=0 probes_left=0
+  local receipt_refresh_at=0 degraded=0 probes_left=0 route_retry_at=0
   if [[ -e "${BATCH_CENSUS:-/mnt/oma/census}/rejection-gaps.tsv" ]]; then
     degraded=1
     # Four lookups per shard per wave bound the extra load on GitHub. After them the shard goes on checking without a
@@ -935,14 +970,18 @@ worker() {
       LAST_REFS=$NOW
       if read_open_refs; then describe; fi
     fi
+    if (( NOW < route_retry_at )); then sleep 2; continue; fi
     local PICK P H M
     PICK=$(pick "$PICKS")
     if [ -z "$PICK" ]; then
-      if (( degraded )) && [ "$(busy)" = 0 ]; then break; fi
+      if (( degraded )) && [ "$(busy)" = 0 ] &&
+         ! awk -v now="$NOW" '$3 == "unknown" && $4 > now {found=1} END {exit !found}' "$BC/individual-holds.tsv" 2>/dev/null; then break; fi
       sleep 5; continue
     fi
     PICKS=$(( PICKS + 1 ))
     read -r P H M <<< "$PICK"
+    individual_candidate "$P" "$H" || continue
+    if past_deadline || [[ -e "$BC/stop" ]]; then continue; fi
     if (( degraded && probes_left == 0 )); then
       if (( degraded == 1 )); then degraded=2; log "batch: exact-head lookups used up; checking without them"; fi
     elif (( degraded )); then

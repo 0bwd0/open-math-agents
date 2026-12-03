@@ -58,6 +58,21 @@ sandbox() {
 early_check "$seed" "$BATCH_EARLY_RESULTS"
 [[ $(ls "$BATCH_EARLY_RESULTS") == 11.json && ! -s "$BC/verdicts.jsonl" && ! -s "$BC/done.tsv" ]]
 
+# A retitled one-file batch with the exact same commits must also be ignored by provisional shard 0.
+(
+  export BATCH_ROUTE_REPOSITORY=test/repo PATH="$T/bin:$PATH"
+  mkdir -p "$T/bin"
+  cat > "$T/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+jq -n --argjson n "${2##*/}" '{number:$n, state:"open", title:" [BATCH] one proof", pull_request:{}}'
+EOF
+  chmod +x "$T/bin/gh"
+  prepare() { echo attempted >> "$T/batch-prepared"; return 0; }
+  early_check "$seed" "$T/batch-provisional"
+  [[ ! -e "$T/batch-prepared" && -z $(ls "$T/batch-provisional") ]]
+  rm -f "$BC/individual-holds.tsv"
+)
+
 # The ordinary shard uses its own complete discovery and selects the older PR.
 declare -a LANE_ITEM=()
 describe

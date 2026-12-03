@@ -38,7 +38,7 @@ on:
         default: true
   push:
     branches: [main]
-    paths: [".github/workflows/batch-check.yml"]
+    paths: [".github/workflows/batch-check.yml", ".github/batch-check-restart"]
 permissions:
   contents: read
   actions: read   # the census: the previous run's artifacts and check-proof's rejections
@@ -178,9 +178,9 @@ START = f"""\
           echo "$(wc -l < "$BC/done.tsv") heads answered, $(wc -l < "$BC/rej.tsv") rejected by check-proof, $(wc -l < "$BC/verdicts.jsonl") verdicts to publish again"
       - name: Start the worker
         env:
+          BATCH_ROUTE_REPOSITORY: ${{{{ github.repository }}}}
           GH_TOKEN: ${{{{ github.token }}}}
         run: |
-          if [ ! -f /mnt/oma/census/rejection-gaps.tsv ]; then unset GH_TOKEN; fi
           export WS="$GITHUB_WORKSPACE"
           export BATCH_DEADLINE=$(( $(date -u +%s) + {JOB_MINUTES} * 60 ))
           nohup setsid bash "$BC/batch_check.sh" worker > "$BC/worker.log" 2>&1 < /dev/null &
@@ -240,6 +240,9 @@ TRIAL = f"""  early:
           fi
       - name: Check provisional proofs
         if: steps.seed.outputs.ready == 'yes'
+        env:
+          BATCH_ROUTE_REPOSITORY: ${{{{ github.repository }}}}
+          GH_TOKEN: ${{{{ github.token }}}}
         run: |
           export WS="$GITHUB_WORKSPACE"
           export BATCH_DEADLINE=$(( $(date -u +%s) + 420 ))
