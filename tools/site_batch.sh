@@ -363,7 +363,20 @@ done
 # first. Batches: the map of every open batch's files; single pull requests: the site's list, which must be ORDER_MARGIN
 # newer than the receipt (the claim only gives such receipts; checked again here). Unreadable: everything waits.
 rm -f "$BC/open-paths.missing" "$BC/open-paths.nohead" "$BC/open-paths.partial"
-list_open_batches "$BC/open-queue" && build_open_paths "$BC/open-queue" "$BC/open-paths" || {
+# The list of open batches: the loop's list of this pass (SITE_OPEN_QUEUE, from tools/batch_pr.sh) when it began after
+# every receipt here was received and is under 2 hours old (every batch opened before a receipt is on it; one closed
+# since only holds more), else listed again here, once more after SITE_LIST_RETRY_SECONDS (60) if GitHub refused it.
+latest=0; for (( i = 0; i < N; i++ )); do [[ -n ${VERDICT[$i]} ]] || (( AT[i] <= latest )) || latest=${AT[i]}; done
+open_listed() {
+  if [[ -n ${SITE_OPEN_QUEUE:-} && -r ${SITE_OPEN_QUEUE:-} && ${SITE_OPEN_QUEUE_AT:-x} =~ ^[0-9]+$ ]] &&
+     (( SITE_OPEN_QUEUE_AT >= latest && $(date +%s) - SITE_OPEN_QUEUE_AT < 7200 )) && cp -f "$SITE_OPEN_QUEUE" "$BC/open-queue"; then
+    log "the open batches: the loop's list from $(date -u -d "@$SITE_OPEN_QUEUE_AT" +%H:%M:%S) ($(wc -l < "$BC/open-queue") batches)"; return 0
+  fi
+  list_open_batches "$BC/open-queue" && return 0
+  log "the open batches could not be listed: again in ${SITE_LIST_RETRY_SECONDS:-60} s"; sleep "${SITE_LIST_RETRY_SECONDS:-60}"
+  list_open_batches "$BC/open-queue"
+}
+open_listed && build_open_paths "$BC/open-queue" "$BC/open-paths" || {
   for (( i = 0; i < N; i++ )); do [[ -n ${VERDICT[$i]} ]] || keep_place "$i" "the open batches could not be read (filing order)"; done
   report; die "cannot read the open batches (filing order): the claim's files return to the queue" 4
 }

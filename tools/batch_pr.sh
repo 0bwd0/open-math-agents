@@ -94,7 +94,11 @@ case "${1:-}" in
     while (( $(date +%s) < end )); do
       maybe_sweep
       pass_start=$(date +%s)
-      list_open_batches "$BC.queue" || echo "the open batches could not all be listed: none this pass" >&2
+      # (the list is handed to the site's lane of this pass with its start time, tools/site_batch.sh: GitHub's search
+      # limits refuse 6 shards listing twice at once)
+      q_at=$(date +%s); unset SITE_OPEN_QUEUE SITE_OPEN_QUEUE_AT
+      if list_open_batches "$BC.queue"; then export SITE_OPEN_QUEUE="$BC.queue" SITE_OPEN_QUEUE_AT=$q_at
+      else echo "the open batches could not all be listed: none this pass" >&2; fi
       # every open batch's files (one git fetch), for the filing order between batches: an earlier batch from someone
       # else with the same file goes first. Unreadable: the batches of this pass wait (BATCH_OPEN_PATHS=unavailable).
       export BATCH_OPEN_PATHS="$BC.open-paths"
