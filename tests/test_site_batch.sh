@@ -217,6 +217,16 @@ AT=$(ago 7200) claim <<'EOF'
 EOF
 PARTIAL_MAP=1 MISSING_BATCHES="62" SITE_MISSING_HOLD_HOURS=1 run || fail "missing batch, partial map: $(tail -5 "$fx/err")"
 [[ $(reported 32) == "defer an open batch from another author opened before this file was received (#62)"* ]] || fail "a partial map let the bound release a receipt: $(reported 32)"
+# an unread batch whose description lists its files holds only the receipts of those files (the map still partial)
+jq '.items[0].body = "| File | Problem |\n|---|---|\n| `statements/x12.lean` | p | none |"' "$fx/search.json" > "$fx/search.t" && mv -f "$fx/search.t" "$fx/search.json"
+AT=$(ago 600) claim <<'EOF'
+33 statements/x11.lean gina x11
+34 statements/x12.lean gina x12
+EOF
+PARTIAL_MAP=1 MISSING_BATCHES="62" run || fail "missing batch with listed files: $(tail -5 "$fx/err")"
+[[ $(reported 33) == landed* ]] || fail "an unread batch held a receipt of a file it does not list: $(reported 33)"
+[[ $(reported 34) == "defer an open batch from another author opened before this file was received (#62)"* ]] || fail "an unread batch did not hold a receipt of a file it lists: $(reported 34)"
+jq 'del(.items[0].body)' "$fx/search.json" > "$fx/search.t" && mv -f "$fx/search.t" "$fx/search.json"
 # an opening time that cannot be read counts as earlier
 jq '.items[0].created_at = "not a time"' "$fx/search.json" > "$fx/search.t" && mv -f "$fx/search.t" "$fx/search.json"
 AT=$(ago 600) claim <<'EOF'

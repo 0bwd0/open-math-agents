@@ -373,5 +373,10 @@ earlier.
   is logged (a batch that stays unreadable for days needs a person); never while the map is partial
   (`open-paths.partial`: heads left unfetched by the time budget or a failed fetch). `SITE_MISSING_HOLD=0` makes the check a log line only (`would hold: <seq>
   <path> behind batch #<n> (not read in time)`).
+- Which receipts an unread batch holds: a batch whose description lists its files (the table `tools/oma.sh` writes,
+  `| \`proofs/x.lean\` | ... |`; `list_open_batches` keeps them in `open-queue.paths`) holds only the receipts of those
+  files; one that lists none holds every receipt received after it was opened, and is fetched and read first. The list
+  is the batch author's word: a file it leaves out can be taken by a site copy while the batch is unread, and a file it
+  lists without holding holds that receipt only until the batch is read (the map, from its head, then decides).
 - Behind a `.nohead` batch, which cannot land, the receipt goes ahead, logged (`would hold: ... (head missing or
   unrelated to main: it cannot land)`).
