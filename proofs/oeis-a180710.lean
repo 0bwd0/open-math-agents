@@ -1209,8 +1209,19 @@ private def certificates : List (List (ℕ × List (ℕ × ℕ))) := [
     (13, [(0,1), (2,1), (460,1), (1060,1), (1106,1), (1239,1)]),
     (3, [(0,1), (1,2), (5,1), (23,1), (61,1), (67,1), (1249,1)])]]
 
+/-- Check only the possible divisors up to the square root of a small prime candidate. -/
+private def smallPrimeOK (p : ℕ) : Bool :=
+  decide (2 ≤ p) && (List.range (p.sqrt - 1)).all fun i => p % (i + 2) != 0
+
+private theorem smallPrimeOK_sound {p : ℕ} (ok : smallPrimeOK p = true) : p.Prime := by
+  simp only [smallPrimeOK, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at ok
+  refine Nat.prime_def_le_sqrt.mpr ⟨ok.1, ?_⟩
+  intro d hd hsq hdiv
+  have h := ok.2 (d - 2) (List.mem_range.mpr (by omega))
+  simp [Nat.sub_add_cancel hd, Nat.mod_eq_zero_of_dvd hdiv] at h
+
 private def checkAt (i : ℕ) : Bool :=
-  if i < 245 then decide (number i).Prime else
+  if i < 245 then smallPrimeOK (number i) else
   let (g, factors) := lookup certificates (i-245) (0,[])
   factors.all (fun e => decide (e.1 < i)) &&
     lucasOK (number i) g (factors.map fun e => (number e.1,e.2))
@@ -1307,7 +1318,8 @@ private theorem number_prime (i : ℕ) : (number i).Prime := by
     by_cases valid : i < 1251
     · have h := checked valid
       by_cases small : i < 245
-      · simpa [checkAt,small] using h
+      · apply smallPrimeOK_sound
+        simpa only [checkAt, if_pos small] using h
       · let row := lookup certificates (i-245) (0,[])
         change (if i < 245 then _ else row.2.all (fun e => decide (e.1 < i)) && _) = true at h
         rw [if_neg small, Bool.and_eq_true] at h
