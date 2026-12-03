@@ -36,7 +36,7 @@ sort -t$'\t' -k1,1nr "$D/list.tsv" | awk -F'\t' 'NF >= 3 && !seen[$2]++' > "$D/n
 while IFS=$'\t' read -r AID NAME RID; do
   case "$AID$RID" in *[!0-9]*|'') continue ;; esac
   if [ ! -e "$D/runs/$RID" ]; then
-    gh api "repos/$REPO/actions/runs/$RID" --jq 'select(.path == ".github/workflows/batch-check.yml" and .head_branch == "main" and (.event == "schedule" or .event == "workflow_dispatch" or .event == "push") and .repository.full_name == .head_repository.full_name) | .html_url' > "$D/runs/$RID.tmp" 2>/dev/null \
+    gh api "repos/$REPO/actions/runs/$RID" --jq 'select(.path == ".github/workflows/batch-check.yml" and .head_branch == "main" and (.event == "schedule" or .event == "workflow_dispatch" or .event == "repository_dispatch" or .event == "push") and .repository.full_name == .head_repository.full_name) | .html_url' > "$D/runs/$RID.tmp" 2>/dev/null \
       && mv "$D/runs/$RID.tmp" "$D/runs/$RID"   # an empty file: not a trusted run (kept, so it is asked once)
   fi
   [ -s "$D/runs/$RID" ] || continue

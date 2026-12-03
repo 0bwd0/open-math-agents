@@ -135,7 +135,6 @@ source "$ROOT/base/tools/merger_handoff.sh" || exit 1
 source "$ROOT/base/tools/merger_step_read.sh" || exit 1
 source "$ROOT/base/tools/merger_order.sh" || exit 1
 source "$ROOT/base/tools/merger_pick.sh" || exit 1
-source "$ROOT/base/tools/merger_batch_dispatch.sh" || exit 1
 source "$ROOT/base/tools/merger_backoff.sh" || exit 1
 source "$ROOT/base/tools/flagged_hold.sh" || exit 1   # flagged statements: proofs held (verdict_one.sh)
 source "$ROOT/base/tools/site_receipt.sh" || exit 1   # site submissions, step 3: yield to earlier site receipts
@@ -1117,11 +1116,11 @@ slow_poll() {
           && echo "merger: deploy requested (catalogue changed since $DEP)" || echo "merger: deploy request refused"; }
       fi
     fi
-    # The batch checker: its schedule is dropped under load (no run 02:53-07:45 UTC on 30 Nov), and it alone answers
-    # PRs whose check-proof run never happened. Every 5 minutes, one read; a dispatch only when none is queued or
-    # running and the last one started over 30 minutes ago (tools/merger_batch_dispatch.sh).
+    # Read the dispatcher from the refreshed main checkout at each poll so a long-running merger
+    # can recover with the current policy. The subshell keeps the poller's environment untouched.
     if [ -n "${GITHUB_RUN_ID:-}" ] && [ $(( NOW - LAST_BCHK )) -ge 300 ]; then
-      LAST_BCHK=$NOW; request_batch_check "$NOW" | tee -a "$ROOT/vlog.txt"
+      LAST_BCHK=$NOW
+      (source "$ROOT/base/tools/merger_batch_dispatch.sh" && request_batch_check "$NOW") | tee -a "$ROOT/vlog.txt"
     fi
     if [ -f base/tools/batch_verdicts.sh ] && [ $(( NOW - LAST_BATCH )) -ge 300 ]; then
       # three hours back even after a hand-over: a queue lost with the previous merger is found again (cheaply: verdicts

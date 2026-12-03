@@ -16,6 +16,7 @@ JOB_MINUTES = 45    # no new check starts after this; the job then publishes and
                     # Short runs: a dead shard loses less and the next run (same concurrency group) starts sooner
 EARLY = (
     "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule'"
+    " || github.event_name == 'repository_dispatch'"
     " || (github.event_name == 'workflow_dispatch' && inputs.early_shard))"
 )
 
@@ -30,6 +31,8 @@ name: batch-check
 on:
   schedule:
     - cron: "*/30 * * * *"
+  repository_dispatch:
+    types: [batch-check-recovery]
   workflow_dispatch:
     inputs:
       early_shard:
@@ -38,7 +41,7 @@ on:
         default: true
   push:
     branches: [main]
-    paths: [".github/workflows/batch-check.yml"]
+    paths: [".github/workflows/batch-check.yml", ".github/batch-check-restart"]
 permissions:
   contents: read
   actions: read   # the census: the previous run's artifacts and check-proof's rejections

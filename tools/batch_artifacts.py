@@ -32,7 +32,7 @@ def all_rows(read, route, field):
 def discover(repo, shards, read):
     runs = all_rows(read, "workflows/batch-check.yml/runs", "workflow_runs")
     eligible = [r for r in runs if r["path"] == ".github/workflows/batch-check.yml" and r["head_branch"] == "main"
-                and r["event"] in ("workflow_dispatch", "push", "schedule") and r["repository"]["full_name"] == repo
+                and r["event"] in ("workflow_dispatch", "repository_dispatch", "push", "schedule") and r["repository"]["full_name"] == repo
                 and (r["head_repository"] or {}).get("full_name") == repo]
     # A rerun can have an old run ID. Inspect every unfinished run first, then
     # completed runs by their last update, including cancelled and failed runs.

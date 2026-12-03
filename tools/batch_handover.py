@@ -17,7 +17,7 @@ HISTORICAL_RESERVE = 4
 def inventory(repo, run, read):
     meta = read(f"runs/{run}")
     if not (str(meta["id"]) == run and meta["path"] == ".github/workflows/batch-check.yml"
-            and meta["head_branch"] == "main" and meta["event"] in {"push", "schedule", "workflow_dispatch"}
+            and meta["head_branch"] == "main" and meta["event"] in {"push", "schedule", "workflow_dispatch", "repository_dispatch"}
             and meta["repository"]["full_name"] == repo == (meta["head_repository"] or {}).get("full_name")
             and meta["status"] == "completed"):
         return []

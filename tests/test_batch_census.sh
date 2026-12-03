@@ -45,7 +45,7 @@ case $url in
     if [[ ${EARLY_FIXTURE:-} == yes ]]; then body='{"artifacts":[{"id":2,"expired":false,"workflow_run":{"id":7}}]}'
     else body='{"artifacts":[]}'; fi ;;
   *actions/artifacts\?name=*) body='{"artifacts":[]}' ;;
-  */actions/runs/7) body='{"id":7,"path":".github/workflows/batch-check.yml","head_branch":"main","event":"schedule","repository":{"full_name":"o/r"},"head_repository":{"full_name":"o/r"}}' ;;
+  */actions/runs/7) body='{"id":7,"path":".github/workflows/batch-check.yml","head_branch":"main","event":"repository_dispatch","repository":{"full_name":"o/r"},"head_repository":{"full_name":"o/r"}}' ;;
   */actions/runs/8) body='{"id":8,"path":".github/workflows/batch-check.yml","head_branch":"main","event":"pull_request","repository":{"full_name":"o/r"},"head_repository":{"full_name":"o/r"}}' ;;
   */actions/artifacts/1/zip) cat "${CHECKPOINT_ZIP:-$FAKE/prev/prev.zip}"; exit 0 ;;
   */actions/artifacts/2/zip) cat "$FAKE/prev/prev.zip"; exit 0 ;;

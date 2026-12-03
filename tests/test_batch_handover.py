@@ -105,7 +105,7 @@ esac
             git.chmod(0o755)
             when = int(time.time()) - 15000
             start = when + 15000
-            run = dict(id=42, status="completed", event="push", path=".github/workflows/batch-check.yml",
+            run = dict(id=42, status="completed", event="repository_dispatch", path=".github/workflows/batch-check.yml",
                        head_branch="main", repository={"full_name": "test/repo"}, head_repository={"full_name": "test/repo"})
             (root / "run").write_text(json.dumps(run))
             artifact = dict(id=24, name="bv-0", expired=False, workflow_run={"id": 42})

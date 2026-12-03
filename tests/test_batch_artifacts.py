@@ -26,8 +26,9 @@ def artifact(n, rid, shard, minute, **overrides):
 
 class DiscoveryTest(unittest.TestCase):
     def test_partial_wave_older_rerun_and_expired_artifact(self):
-        runs = [run(20,30,"queued"), run(19,24), run(2,25), run(1,2),
-                run(18,33,event="pull_request"), run(14,33,head_repository={"full_name":"other/repo"})]
+        runs = [run(20,30,"queued",event="repository_dispatch"), run(19,24), run(2,25), run(1,2),
+                run(18,33,event="pull_request"), run(14,33,event="repository_dispatch",head_repository={"full_name":"other/repo"}),
+                run(13,33,event="repository_dispatch",head_branch="topic")]
         pages = {"workflows/batch-check.yml/runs":{"workflow_runs":runs},
                  "runs/20/artifacts":{"artifacts":[artifact(60,20,0,29)]},
                  "runs/2/artifacts":{"artifacts":[artifact(55,2,1,25), artifact(56,2,2,25,expired=True)]},

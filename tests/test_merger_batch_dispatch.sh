@@ -7,7 +7,15 @@ cat > "$T/gh" <<'EOF'
 #!/usr/bin/env bash
 # GET serves the requested fixture, POST records the dispatch (also on an ambiguous 502).
 [[ $1 == api ]] || exit 9; shift
-if [[ $1 == -X ]]; then echo "$*" >> "$FAKE_DIR/posts"; exit "${FAKE_POST_RC:-0}"; fi
+if [[ $1 == -X ]]; then
+  echo "$*" >> "$FAKE_DIR/posts"
+  if [[ ${FAKE_POST_RC:-0} != 0 ]]; then
+    printf 'HTTP/2.0 502 Bad Gateway\r\nx-github-request-id: 0B06:3F02:AAAA\r\n\r\nprivate body\n'
+    exit "$FAKE_POST_RC"
+  fi
+  printf 'HTTP/2.0 204 No Content\r\n\r\n'
+  exit 0
+fi
 [[ -e $FAKE_DIR/fail ]] && exit 1
 url=$1; shift
 case "$url" in
@@ -58,6 +66,7 @@ echo '{"total_count":0,"jobs":[]}' > "$T/jobs-100.json"
 runs completed:2500:2400 completed:5000:4900
 out=$(request_batch_check "$now"); expect 1 "batch-check requested (last run started 40 min ago)"
 grep -q 'batch-check.yml/dispatches -f ref=main' "$T/posts"
+rm "$ROOT/batch-check-recovery-at"   # begin independent busy/queued cases
 # started 20 min ago: nothing
 runs completed:1300:1200
 out=$(request_batch_check "$now"); expect 1
@@ -71,6 +80,10 @@ out=$(request_batch_check "$now"); expect 1
 # behind its predecessor, so an older active run (even outside the list) must veto.
 runs queued:4080:4080 in_progress:25000:24900
 out=$(request_batch_check "$now"); expect 1
+runs completed:5000:4900
+echo '{"total_count":1,"workflow_runs":[{"id":42}]}' > "$T/active.json"
+out=$(request_batch_check "$now"); expect 1
+echo '{"total_count":0,"workflow_runs":[]}' > "$T/active.json"
 # Once the predecessor finishes, GitHub gets time to assign the waiting run.
 runs queued:4080:4080 completed:30000:29900:60
 out=$(request_batch_check "$now"); expect 1
@@ -93,21 +106,35 @@ runs queued:4080:4080 pending:6000:6000
 echo '{"total_count":1,"jobs":[{"status":"in_progress"}]}' > "$T/jobs-101.json"
 out=$(request_batch_check "$now"); expect 1
 echo '{"total_count":0,"jobs":[]}' > "$T/jobs-101.json"
-out=$(FAKE_POST_RC=1 request_batch_check "$now"); expect 2 "request refused"
+# A previous release may have left a one-line stamp.
+echo "$((now - 1799))" > "$ROOT/batch-check-recovery-at"
+out=$(request_batch_check "$now"); expect 1
+echo "$((now - 1800))" > "$ROOT/batch-check-recovery-at"
+out=$(FAKE_POST_RC=1 request_batch_check "$now"); expect 2 "repository_dispatch (exit 1, HTTP 502 request 0B06:3F02:AAAA)"
+[[ $out != *"private body"* ]]
+[[ $(tail -1 "$T/posts") == '-X POST repos/owner/repo/dispatches -f event_type=batch-check-recovery --include' ]]
 # The slow poll invokes this function through a pipe. A 502 may have enqueued the run.
 out=$(request_batch_check "$((now + 300))" | cat); expect 2
-out=$(request_batch_check "$((now + 1800))"); expect 3 requested
+out=$(request_batch_check "$((now + 1800))"); expect 3 'via workflow_dispatch'
+[[ $(tail -1 "$T/posts") == *'workflows/batch-check.yml/dispatches -f ref=main --include' ]]
 # A run that was already stale under the original four-hour rule still recovers.
 runs queued:20000:20000 completed:21000:20900
-out=$(request_batch_check "$((now + 3600))"); expect 4 requested
+out=$(request_batch_check "$((now + 3600))"); expect 4 'via repository_dispatch'
 runs in_progress:20000:20000 completed:30000:29900
 out=$(request_batch_check "$((now + 5400))"); expect 4
-# no run at all: dispatch
+rm "$ROOT/batch-check-recovery-at"   # fresh merger and no run at all
 echo '{"workflow_runs":[]}' > "$T/runs.json"
 out=$(request_batch_check "$now"); expect 5 requested
 # the API fails: no dispatch, no error
 runs completed:9000:8900; touch "$T/fail"
 out=$(request_batch_check "$now"); expect 5; rm "$T/fail"
-# a refused dispatch is reported, and the function still succeeds
-out=$(FAKE_POST_RC=1 request_batch_check "$now"); expect 6 "request refused"
+# A 204 with no run and an ambiguous 502 both get a full grace interval, even for an empty run list.
+echo '{"workflow_runs":[]}' > "$T/runs.json"
+out=$(request_batch_check "$((now + 1799))"); expect 5
+out=$(FAKE_POST_RC=1 request_batch_check "$((now + 1800))"); expect 6 'refused via repository_dispatch'
+out=$(request_batch_check "$((now + 2100))"); expect 6
+out=$(request_batch_check "$((now + 3600))"); expect 7 'via workflow_dispatch'
+# A new completed run clears the previous route for a later, independent idle spell.
+runs completed:-3950:-4000
+out=$(request_batch_check "$((now + 6000))"); expect 8 'via workflow_dispatch'
 echo "batch-check dispatch: idle, busy, jobless runs, rerun grace, uncertain responses and cooldown passed."
