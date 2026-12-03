@@ -1,75 +1,61 @@
 import OMAStatements.S_mo_397071
-import Mathlib
 
-namespace OMA.P397071
+open OMA.S_mo_397071
 
-lemma artQuot {A : Type*} [CommRing A] [IsLocalRing A] [IsNoetherianRing A] (e : ℕ) :
-    IsArtinianRing (A ⧸ (IsLocalRing.maximalIdeal A) ^ e) := by
-  rw [isArtinianRing_iff_krullDimLE_zero, Ring.krullDimLE_zero_iff]
-  intro P hP
-  have hs : Function.Surjective (Ideal.Quotient.mk ((IsLocalRing.maximalIdeal A) ^ e)) :=
-    Ideal.Quotient.mk_surjective
-  have hcp : (P.comap (Ideal.Quotient.mk ((IsLocalRing.maximalIdeal A) ^ e))).IsPrime :=
-    Ideal.comap_isPrime _ P
-  have h1 : (IsLocalRing.maximalIdeal A) ^ e ≤
-      P.comap (Ideal.Quotient.mk ((IsLocalRing.maximalIdeal A) ^ e)) := by
-    intro x hx
-    rw [Ideal.mem_comap]
-    have h0 : Ideal.Quotient.mk ((IsLocalRing.maximalIdeal A) ^ e) x = 0 :=
-      Ideal.Quotient.eq_zero_iff_mem.2 hx
-    rw [h0]
-    exact P.zero_mem
-  have h2 : IsLocalRing.maximalIdeal A ≤
-      P.comap (Ideal.Quotient.mk ((IsLocalRing.maximalIdeal A) ^ e)) := hcp.le_of_pow_le h1
-  have h3 : P.comap (Ideal.Quotient.mk ((IsLocalRing.maximalIdeal A) ^ e)) =
-      IsLocalRing.maximalIdeal A :=
-    le_antisymm (IsLocalRing.le_maximalIdeal hcp.ne_top) h2
-  have hmax : (P.comap (Ideal.Quotient.mk ((IsLocalRing.maximalIdeal A) ^ e))).IsMaximal := by
-    rw [h3]
-    infer_instance
-  have hk : RingHom.ker (Ideal.Quotient.mk ((IsLocalRing.maximalIdeal A) ^ e)) ≤
-      P.comap (Ideal.Quotient.mk ((IsLocalRing.maximalIdeal A) ^ e)) := by
-    intro x hx
-    rw [Ideal.mem_comap, RingHom.mem_ker.1 hx]
-    exact P.zero_mem
-  have h4 := Ideal.IsMaximal.map_of_surjective_of_ker_le hs hk
-  rwa [Ideal.map_comap_of_surjective _ hs] at h4
-
-lemma artMod {A M : Type*} [CommRing A] [IsLocalRing A] [IsNoetherianRing A]
-    [AddCommGroup M] [Module A M] [Module.Finite A M] (e : ℕ)
-    (he : ∀ r ∈ (IsLocalRing.maximalIdeal A) ^ e, ∀ m : M, r • m = 0) : IsArtinian A M := by
-  have hT : Module.IsTorsionBySet A M ((IsLocalRing.maximalIdeal A) ^ e : Ideal A) := by
-    intro x a
-    exact he a.1 a.2 x
-  letI := hT.module
-  haveI : IsArtinianRing (A ⧸ (IsLocalRing.maximalIdeal A) ^ e) := artQuot e
-  haveI : IsScalarTower A (A ⧸ (IsLocalRing.maximalIdeal A) ^ e) M := hT.isScalarTower
-  haveI : Module.Finite (A ⧸ (IsLocalRing.maximalIdeal A) ^ e) M :=
-    Module.Finite.of_restrictScalars_finite A _ M
-  haveI : IsArtinian (A ⧸ (IsLocalRing.maximalIdeal A) ^ e) M := inferInstance
-  exact isArtinian_of_surjective_algebraMap (R := A ⧸ (IsLocalRing.maximalIdeal A) ^ e)
-    Ideal.Quotient.mk_surjective
-
-end OMA.P397071
+private lemma isFiniteLength_of_nilpotent_smul {A M : Type*} [CommRing A] [IsLocalRing A]
+    [IsNoetherianRing A] [AddCommGroup M] [Module A M] [Module.Finite A M]
+    (hnil : ∃ e : ℕ, ∀ r ∈ (IsLocalRing.maximalIdeal A) ^ e, ∀ m : M, r • m = 0) :
+    IsFiniteLength A M := by
+  obtain ⟨e, he⟩ := hnil
+  set I : Ideal A := (IsLocalRing.maximalIdeal A) ^ e
+  by_cases hI : I = ⊤
+  · have h1 : (1 : A) ∈ I := hI ▸ Submodule.mem_top
+    have : Subsingleton M := ⟨fun x y => by
+      have hx := he 1 h1 x
+      have hy := he 1 h1 y
+      simp only [one_smul] at hx hy
+      rw [hx, hy]⟩
+    exact .of_subsingleton
+  · have : Nontrivial (A ⧸ I) := Ideal.Quotient.nontrivial_iff.mpr hI
+    have : IsLocalRing (A ⧸ I) :=
+      IsLocalRing.of_surjective' (Ideal.Quotient.mk I) Ideal.Quotient.mk_surjective
+    have : IsLocalHom (Ideal.Quotient.mk I) :=
+      IsLocalHom.of_surjective (Ideal.Quotient.mk I) Ideal.Quotient.mk_surjective
+    have : IsNoetherianRing (A ⧸ I) := Ideal.Quotient.isNoetherianRing I
+    have hmax : IsLocalRing.maximalIdeal (A ⧸ I) =
+        (IsLocalRing.maximalIdeal A).map (Ideal.Quotient.mk I) := by
+      ext x
+      obtain ⟨x, rfl⟩ := Ideal.Quotient.mk_surjective x
+      simp [sup_eq_left.mpr (IsLocalRing.le_maximalIdeal hI)]
+    have hnil_max : IsNilpotent (IsLocalRing.maximalIdeal (A ⧸ I)) := by
+      refine ⟨e, ?_⟩
+      rw [hmax, ← Ideal.map_pow, Ideal.zero_eq_bot, Ideal.map_eq_bot_iff_le_ker, Ideal.mk_ker]
+    have : IsArtinianRing (A ⧸ I) :=
+      (isArtinianRing_iff_isNilpotent_maximalIdeal (A ⧸ I)).mpr hnil_max
+    have hTorsion : Module.IsTorsionBySet A M I := fun m ⟨r, hr⟩ => he r hr m
+    let _ := hTorsion.module
+    have : Module.Finite (A ⧸ I) M :=
+      (hTorsion.semilinearMap.finite_iff_of_bijective Function.bijective_id).mp inferInstance
+    have hArtB : IsArtinian (A ⧸ I) M := inferInstance
+    have hArtA : IsArtinian A M :=
+      (hTorsion.semilinearMap.isArtinian_iff_of_bijective Function.bijective_id).mpr hArtB
+    exact isFiniteLength_iff_isNoetherian_isArtinian.mpr ⟨inferInstance, hArtA⟩
 
 theorem OMA.solution : type_of% @OMA.S_mo_397071.main := by
   intro S A R M _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hnil
-  obtain ⟨e, he⟩ := hnil
-  have hNoeth : IsNoetherian A M := inferInstance
-  have hArt : IsArtinian A M := OMA.P397071.artMod e he
-  obtain ⟨s, hs⟩ := (Algebra.FiniteType.out : (⊤ : Subalgebra S R).FG)
-  let f : Derivation S R M →ₗ[A] (s → M) :=
-    { toFun := fun D i => D i.1
-      map_add' := by
-        intros
-        rfl
-      map_smul' := by
-        intros
-        rfl }
-  have hf : Function.Injective f := by
-    intro D1 D2 h
-    apply Derivation.ext_of_adjoin_eq_top (s : Set R) hs
-    intro x hx
-    exact congrFun h ⟨x, hx⟩
-  rw [isFiniteLength_iff_isNoetherian_isArtinian]
-  exact ⟨isNoetherian_of_injective f hf, isArtinian_of_injective f hf⟩
+  have hM : IsFiniteLength A M := isFiniteLength_of_nilpotent_smul hnil
+  rw [isFiniteLength_iff_isNoetherian_isArtinian] at hM
+  have : IsNoetherian A M := hM.1
+  have : IsArtinian A M := hM.2
+  obtain ⟨s, hs⟩ := Algebra.FiniteType.out (R := S) (A := R)
+  let ev : Derivation S R M →ₗ[A] (s → M) :=
+    { toFun := fun D x => D x.1
+      map_add' := fun _ _ => rfl
+      map_smul' := fun _ _ => rfl }
+  have hev_inj : Function.Injective ev := by
+    intro D₁ D₂ hD
+    refine Derivation.ext_of_adjoin_eq_top (s : Set R) hs fun x hx => ?_
+    exact congrFun hD ⟨x, hx⟩
+  have hprod : IsFiniteLength A (s → M) :=
+    isFiniteLength_iff_isNoetherian_isArtinian.mpr ⟨inferInstance, inferInstance⟩
+  exact hprod.of_injective hev_inj
