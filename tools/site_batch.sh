@@ -102,7 +102,8 @@ held_due() {
 # credit_one <seq> <path> <landed commit> <status: added|modified>: prints the credit state (ok | owed | held <due> |
 # withheld | refused) after sending the file's credit to the ledger when it is due and unflagged. refused: the ledger's
 # answer is final (the errors tools/credit.sh treats as final: unknown problem, bad reduction...), never sent again; any
-# other failure is owed, sent again by the sweep
+# other failure is owed, sent again by the sweep. not_formalized_yet is owed, not refused: the Worker answers it from its
+# build-time catalogue, so a statement formalized after the last deploy is credited once a later deploy has it
 credit_one() {
   local seq=$1 p=$2 c=$3 st=$4 due rc fr out
   due=$(held_due "$c" "$p"); rc=$?
@@ -118,7 +119,7 @@ credit_one() {
     "$SITE/api/verdict" 2>/dev/null) || out=""
   if jq -e '.ok == true' <<< "$out" > /dev/null 2>&1; then echo ok
   elif jq -e '.error | IN("unknown_problem", "unknown_step", "unknown_target", "bad_reduction", "too_many_reductions",
-       "not_a_single_new_file", "not_a_proof", "not_formalized_yet", "hyps_out_of_range", "bad_request")' <<< "$out" > /dev/null 2>&1; then
+       "not_a_single_new_file", "not_a_proof", "hyps_out_of_range", "bad_request")' <<< "$out" > /dev/null 2>&1; then
     log "receipt $seq ($p): credit refused for good: ${out:0:160}"; echo refused
   else log "receipt $seq ($p): credit not recorded: ${out:0:160}"; echo owed; fi
 }

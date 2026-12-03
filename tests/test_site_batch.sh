@@ -1120,6 +1120,14 @@ setup; echo busy > "$MOCK_SITE/verdict_error"
 echo "122 statements/busy.lean alice busy" | claim
 run || fail "credit not recorded: $(tail -5 "$fx/err")"
 jq -e 'select(.seq == 122 and .credit == "owed")' "$MOCK_SITE/credits.log" > /dev/null || fail "credit not recorded: $(cat "$MOCK_SITE/credits.log" 2>/dev/null)"
+# not_formalized_yet comes from the Worker's build-time catalogue (app/api/verdict/route.ts): a statement formalized
+# after the last deploy is known at a later one, so the credit stays owed (the sweep sends it again), never refused
+setup; echo not_formalized_yet > "$MOCK_SITE/verdict_error"
+echo "123 statements/later.lean alice later" | claim
+run || fail "not formalized yet: $(tail -5 "$fx/err")"
+jq -e 'select(.seq == 123 and .credit == "owed")' "$MOCK_SITE/credits.log" > /dev/null &&
+  ! jq -e 'select(.seq == 123 and .credit == "refused")' "$MOCK_SITE/credits.log" > /dev/null ||
+  fail "not formalized yet: not owed: $(cat "$MOCK_SITE/credits.log" 2>/dev/null)"
 rm -f "$MOCK_SITE/verdict_error"
 
 # 8b. The sweep in a clone whose trees cannot be had either (tree-less, GIT_NO_LAZY_FETCH=1): whether the landing
