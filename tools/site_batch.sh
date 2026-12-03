@@ -368,9 +368,20 @@ rm -f "$BC/open-paths.missing" "$BC/open-paths.nohead" "$BC/open-paths.partial"
 # since only holds more), else listed again here, once more after SITE_LIST_RETRY_SECONDS (60) if GitHub refused it.
 latest=0; for (( i = 0; i < N; i++ )); do [[ -n ${VERDICT[$i]} ]] || (( AT[i] <= latest )) || latest=${AT[i]}; done
 open_listed() {
+  local i late=0
   if [[ -n ${SITE_OPEN_QUEUE:-} && -r ${SITE_OPEN_QUEUE:-} && ${SITE_OPEN_QUEUE_AT:-x} =~ ^[0-9]+$ ]] &&
-     (( SITE_OPEN_QUEUE_AT >= latest && $(date +%s) - SITE_OPEN_QUEUE_AT < 7200 )) && cp -f "$SITE_OPEN_QUEUE" "$BC/open-queue"; then
-    log "the open batches: the loop's list from $(date -u -d "@$SITE_OPEN_QUEUE_AT" +%H:%M:%S) ($(wc -l < "$BC/open-queue") batches)"; return 0
+     (( $(date +%s) - SITE_OPEN_QUEUE_AT < 7200 )) && cp -f "$SITE_OPEN_QUEUE" "$BC/open-queue"; then
+    [[ -f $SITE_OPEN_QUEUE.paths ]] && cp -f "$SITE_OPEN_QUEUE.paths" "$BC/open-queue.paths"
+    # a receipt received after the loop's list began waits for the next list (a batch opened between the two may not
+    # be on it), and is not listed again here: six shards listing ~3,400 batches at once exhaust GitHub's search limit,
+    # and a claim with one new receipt then waited whole (3 Dec)
+    if (( SITE_OPEN_QUEUE_AT < latest )); then
+      for (( i = 0; i < N; i++ )); do
+        [[ -z ${VERDICT[$i]} ]] && (( AT[i] > SITE_OPEN_QUEUE_AT )) || continue
+        keep_place "$i" "received after the open batches were last listed (filing order): tried again after the next list"; late=$(( late + 1 ))
+      done
+    fi
+    log "the open batches: the loop's list from $(date -u -d "@$SITE_OPEN_QUEUE_AT" +%H:%M:%S) ($(wc -l < "$BC/open-queue") batches; $late receipts received since wait for the next)"; return 0
   fi
   list_open_batches "$BC/open-queue" && return 0
   log "the open batches could not be listed: again in ${SITE_LIST_RETRY_SECONDS:-60} s"; sleep "${SITE_LIST_RETRY_SECONDS:-60}"

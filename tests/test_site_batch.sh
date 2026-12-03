@@ -239,6 +239,22 @@ AT=$(ago 600) claim <<'EOF'
 EOF
 MISSING_BATCHES="62" run || fail "missing batch, unreadable time: $(tail -5 "$fx/err")"
 [[ $(reported 29) == "defer an open batch from another author opened before this file was received (#62)"* ]] || fail "an unread batch with an unreadable opening time did not hold: $(reported 29)"
+# the loop's list (SITE_OPEN_QUEUE), begun before one receipt: that receipt waits for the next list, the older one goes
+# ahead, and nothing is listed again here (the search fails: a listing would have deferred both)
+cp -f "$fx/search.json" "$fx/search.keep"; echo '{"incomplete_results": true, "items": []}' > "$fx/search.json"
+: > "$fx/loopq"
+AT=$(ago 3600) claim <<'EOF'
+140 statements/x20.lean gina x20
+EOF
+cp -f "$MOCK_SITE/claim.json" "$fx/c140"
+AT=$(ago 600) claim <<'EOF'
+141 statements/x21.lean gina x21
+EOF
+jq -sc 'add' "$fx/c140" "$MOCK_SITE/claim.json" > "$fx/c.t" && mv -f "$fx/c.t" "$MOCK_SITE/claim.json"
+SITE_OPEN_QUEUE="$fx/loopq" SITE_OPEN_QUEUE_AT=$(( $(date +%s) - 1800 )) run || fail "loop list: $(tail -5 "$fx/err")"
+[[ $(reported 140) == landed* ]] || fail "the loop's list did not serve an older receipt: $(reported 140) $(tail -3 "$fx/err")"
+[[ $(reported 141) == "defer received after the open batches were last listed"* ]] || fail "a receipt newer than the loop's list did not wait: $(reported 141)"
+mv -f "$fx/search.keep" "$fx/search.json"
 # a .missing list from an earlier run is not read again (removed before the map is built; this branch's map writes none)
 echo "31 statements/x9.lean gina x9" | claim
 SITE_MISSING_HOLD_HOURS=6 run || fail "stale missing list: $(tail -5 "$fx/err")"
