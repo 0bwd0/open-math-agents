@@ -131,21 +131,6 @@ lemma apFree_iff_nat {A : Set ℕ} {k : ℕ} (hk : 1 < k) :
       rw [hs] at hcard; exact hk'.ne (by simpa using hcard)
     exact (hno ⟨a, d, hd, fun i hi => hsub (hmem i hi)⟩).elim
 
-lemma exists_maximizer_r {k : ℕ} (hk : 2 ≤ k) (N : ℕ) :
-    ∃ S : Finset ℕ, S ⊆ Finset.Icc 1 N ∧
-      (¬ ∃ a d : ℕ, 0 < d ∧ ∀ i < k, a + i * d ∈ S) ∧
-      Erdos142.r k N = S.card := by
-  have hk1 : 1 < k := by omega
-  let C : Set ℕ := {m | ∃ S : Finset ℕ, ∃ _ : S ⊆ Finset.Icc 1 N,
-    ∃ _ : (S : Set ℕ).IsAPOfLengthFree k, S.card = m}
-  have hz : 0 ∈ C := by
-    refine ⟨∅, Finset.empty_subset _, (apFree_iff_nat hk1).mpr ?_, rfl⟩
-    rintro ⟨a, d, -, h⟩; simpa using h 0 (by omega)
-  have hb : BddAbove C := by
-    refine ⟨N, ?_⟩; rintro _ ⟨S, hS, -, rfl⟩; simpa using Finset.card_le_card hS
-  obtain ⟨S, hS, hf, he⟩ := Nat.sSup_mem ⟨0, hz⟩ hb
-  exact ⟨S, hS, (apFree_iff_nat hk1).mp hf, he.symm⟩
-
 end CyclicEmbed
 
 namespace CombEngine
@@ -183,7 +168,8 @@ lemma apFree_iff_nat {A : Set ℕ} {k : ℕ} (hk : 1 < k) :
       rw [hs] at hcard; exact hk'.ne (by simpa using hcard)
     exact (hno ⟨a, d, hd, fun i hi => hsub (hmem i hi)⟩).elim
 
-/-- Tao–Vu Lemma 2.9: Cauchy–Schwarz lower bound on additive energy `|A|^4 ≤ |A + A| * E(A)`. -/
+/-- Block-partition Erdős–Turán bound: any `k`-AP-free `S ⊆ Icc 1 N` (`k ≥ 2`) satisfies
+`k * |S| ≤ (k - 1) * (N + k - 1)`. -/
 lemma k_ap_free_block_bound (k N : ℕ) (hk : 2 ≤ k) (S : Finset ℕ) (hS : S ⊆ Finset.Icc 1 N)
     (hfree : (S : Set ℕ).IsAPOfLengthFree k) :
     k * S.card ≤ (k - 1) * (N + k - 1) := by
@@ -229,59 +215,6 @@ lemma k_ap_free_block_bound (k N : ℕ) (hk : 2 ≤ k) (S : Finset ℕ) (hS : S 
       _ ≤ ∑ _j ∈ Finset.range m, (k - 1) := Finset.sum_le_sum hblk
       _ = m * (k - 1) := by simp
   nlinarith
-
-/-- Subadditivity of the Erdős–Turán function `r k (m + n) ≤ r k m + r k n` (`k ≥ 2`). -/
-lemma r_subadd (k m n : ℕ) (hk : 2 ≤ k) :
-    Erdos142.r k (m + n) ≤ Erdos142.r k m + Erdos142.r k n := by
-  have hk1 : 1 < k := by omega
-  let C (N : ℕ) : Set ℕ := {c | ∃ S : Finset ℕ, ∃ _ : S ⊆ Finset.Icc 1 N,
-    ∃ _ : (S : Set ℕ).IsAPOfLengthFree k, S.card = c}
-  have hbdd : ∀ N, BddAbove (C N) := fun N => by
-    refine ⟨N, ?_⟩; rintro _ ⟨S, hS, -, rfl⟩; simpa using Finset.card_le_card hS
-  have hmem0 : ∀ N, 0 ∈ C N := fun N => by
-    refine ⟨∅, Finset.empty_subset _, (apFree_iff_nat hk1).mpr ?_, rfl⟩
-    rintro ⟨a, d, -, h⟩; simpa using h 0 (by omega)
-  have hr_ge : ∀ (N : ℕ) (T : Finset ℕ), T ⊆ Finset.Icc 1 N →
-      (T : Set ℕ).IsAPOfLengthFree k → T.card ≤ Erdos142.r k N := fun N T hT hf =>
-    le_csSup (hbdd N) ⟨T, hT, hf, rfl⟩
-  obtain ⟨S, hS, hfree, hScard⟩ := Nat.sSup_mem ⟨0, hmem0 (m + n)⟩ (hbdd (m + n))
-  have hno := (apFree_iff_nat hk1).mp hfree
-  let S₁ : Finset ℕ := S.filter (fun x => x ≤ m)
-  let S₂ : Finset ℕ := (S.filter (fun x => ¬ x ≤ m)).image (fun x => x - m)
-  have hS₁_sub : S₁ ⊆ Finset.Icc 1 m := fun x hx => by
-    have ⟨hxS, hxm⟩ := Finset.mem_filter.mp hx
-    have hxI := Finset.mem_Icc.mp (hS hxS)
-    exact Finset.mem_Icc.mpr ⟨hxI.1, hxm⟩
-  have hS₁_free : (S₁ : Set ℕ).IsAPOfLengthFree k := (apFree_iff_nat hk1).mpr <| by
-    rintro ⟨a, d, hd, ht⟩
-    exact hno ⟨a, d, hd, fun i hi => (Finset.mem_filter.mp (ht i hi)).1⟩
-  have hS₂_sub : S₂ ⊆ Finset.Icc 1 n := fun y hy => by
-    obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp hy
-    have ⟨hxS, hxm⟩ := Finset.mem_filter.mp hx
-    have hxI := Finset.mem_Icc.mp (hS hxS)
-    exact Finset.mem_Icc.mpr ⟨by omega, by omega⟩
-  have hS₂_free : (S₂ : Set ℕ).IsAPOfLengthFree k := (apFree_iff_nat hk1).mpr <| by
-    rintro ⟨a, d, hd, ht⟩
-    refine hno ⟨a + m, d, hd, fun i hi => ?_⟩
-    obtain ⟨x, hx, hxm⟩ := Finset.mem_image.mp (ht i hi)
-    have ⟨hxS, hxgt⟩ := Finset.mem_filter.mp hx
-    have hx_eq : x = a + m + i * d := by omega
-    rwa [← hx_eq]
-  have hinj : Set.InjOn (fun x => x - m) ((S.filter (fun x => ¬ x ≤ m) : Finset ℕ) : Set ℕ) := by
-    intro x hx y hy hxy
-    have hx' := (Finset.mem_filter.mp (Finset.mem_coe.mp hx)).2
-    have hy' := (Finset.mem_filter.mp (Finset.mem_coe.mp hy)).2
-    dsimp only at hxy
-    omega
-  have hcard_split : S.card = S₁.card + S₂.card := by
-    have h1 := Finset.card_filter_add_card_filter_not (s := S) (p := fun x => x ≤ m)
-    have h2 : S₂.card = (S.filter (fun x => ¬ x ≤ m)).card := Finset.card_image_of_injOn hinj
-    dsimp only [S₁]
-    omega
-  have hle1 : S₁.card ≤ Erdos142.r k m := hr_ge m S₁ hS₁_sub hS₁_free
-  have hle2 : S₂.card ≤ Erdos142.r k n := hr_ge n S₂ hS₂_sub hS₂_free
-  change sSup (C (m + n)) ≤ _
-  omega
 
 end CombEngine
 
