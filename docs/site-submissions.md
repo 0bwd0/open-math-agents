@@ -370,13 +370,19 @@ earlier.
 - Behind a `.missing` batch, which can still land first, the receipt waits, in its place, tried again in a quarter of an
   hour, until the map covers that batch (the maintainer's decision). Bounded: a receipt received more than
   `SITE_MISSING_HOLD_HOURS` (120, past the 96-hour keep limit) ago is no longer held by an unread batch, and an error
-  is logged (a batch that stays unreadable for days needs a person). While the map is partial (`open-paths.partial`:
-  heads left unfetched by the time budget or a failed fetch, as on every pass while ~3,000 batches are open, 3 Dec) an
-  unread batch holds nothing and is only logged (`would hold: <seq> <path> behind batch #<n> (not read in time, map
-  partial)`), as the loop's own batches go ahead past batches its map does not cover. `SITE_MISSING_HOLD=0` makes the
-  check a log line only (`would hold: <seq> <path> behind batch #<n> (not read in time)`).
+  is logged (a batch that stays unreadable for days needs a person); never while the map is partial
+  (`open-paths.partial`: heads left unfetched by the time budget or a failed fetch). `SITE_MISSING_HOLD=0` makes the check a log line only (`would hold: <seq>
+  <path> behind batch #<n> (not read in time)`).
+- Which receipts an unread batch holds: a batch whose description lists its files (the table `tools/oma.sh` writes,
+  `| \`proofs/x.lean\` | ... |`; `list_open_batches` keeps them in `open-queue.paths`) holds only the receipts of those
+  files; one that lists none holds every receipt received after it was opened, and is fetched and read first. The list
+  is the batch author's word: a file it leaves out can be taken by a site copy while the batch is unread, and a file it
+  lists without holding holds that receipt only until the batch is read (the map, from its head, then decides).
 - A claim in which no file reached a check (all decided or deferred by filing order first) exits 6, and the loop claims
   again at once, up to `SITE_CLAIMS_PER_PASS` (6) claims a pass: files just deferred are not claimable until their retry
   time, so submissions deferred at the head of the queue do not take every claim.
+- The map's heads are listed in parts (`BATCH_MAP_LS_CHUNK`, 400 refs, each tried twice) and main is fetched up to 3
+  times: one slow `ls-remote` of ~3,000 refs used to void the whole map, and every claim then waited (3 Dec). A part not
+  listed leaves its batches unread (`.missing`, the map partial); the rest of the map stands.
 - Behind a `.nohead` batch, which cannot land, the receipt goes ahead, logged (`would hold: ... (head missing or
   unrelated to main: it cannot land)`).
