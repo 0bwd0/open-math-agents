@@ -99,7 +99,7 @@ if [ -z "${MERGER_RESUME:-}" ] && [ -n "${GITHUB_RUN_ID:-}" ]; then
     TKO=$(cat base/tools/merger_takeover 2>/dev/null | tr -cd '0-9'); TKO=${TKO:-0}
     OSTART=$(printf '%s' "$OLDEST" | cut -f2)
     [[ "$OSTART" > "$MINE" ]] && break                          # the others started after this one: this one works
-    LEFT=$(( $(date -u -d "$OSTART" +%s) + ${MERGER_SECONDS:-20400} + 300 - $(date -u +%s) ))
+    LEFT=$(( $(date -u -d "$OSTART" +%s) + ${MERGER_SECONDS:-20100} + 300 - $(date -u +%s) ))
     OTHERS=$(awk -F'\t' -v me="$GITHUB_RUN_ID" -v o="$OSTART" -v m="$MINE" '$1 != me && $2 > o && $2 < m' mergers.tsv | wc -l)
     # a takeover asked on main (tools/merger_takeover, a unix time): a merger started before it stops at its next
     # pass, and a job started after it waits on standby for that instead of leaving
@@ -120,12 +120,14 @@ if [ -n "${MERGER_RESUME:-}" ]; then
   echo "merger: resumed on version $SELF_SHA"
 else
   : > "$ROOT/watch.txt"; : > "$ROOT/prev_inprog.tsv"
-  START=$(date -u +%s); END=$(( START + ${MERGER_SECONDS:-20400} ))   # 5 h 40 min, under the 6 h job limit
+  # 5 h 35 min: the job limit (355 min) less one worker limit (1200 s, the verdict_one.sh timeout below), so the last
+  # worker started before END still ends, and the final checkpoint is still saved, before GitHub stops the job.
+  START=$(date -u +%s); END=$(( START + ${MERGER_SECONDS:-20100} ))
   BPID=""; LAST_BACKLOG=0; LAST_SCAN=0
 fi
 # START stays the actual takeover time for the discovery window. Cap only the
 # shutdown deadline, including one inherited from an older dispatcher.
-JOB_END=$(( MERGER_JOB_START + ${MERGER_SECONDS:-20400} ))
+JOB_END=$(( MERGER_JOB_START + ${MERGER_SECONDS:-20100} ))
 if (( END > JOB_END )); then END=$JOB_END; fi
 echo "merger: job deadline $(date -u -d "@$END" +%FT%TZ)"
 touch "$ROOT/queue.tsv"
@@ -851,7 +853,7 @@ verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot
   fi
   local VT0; VT0=$(date +%s)
   ( cd "$W" && VERDICT_MODE="$MODE" OMA_GONE_DIR="$ROOT/gone-prs" RELINT="$W/relint.json" RUN_ID="$ID" RUN_ATTEMPT="$ATT" HEAD_SHA="$SHA" RUN_URL="$URL" REMERGE="$RM" \
-      OMA_SITE_YIELD_DIR="$ROOT/siteyield" timeout 900 bash "$B/tools/verdict_one.sh" ) > "$W/log.txt" 2>&1
+      OMA_SITE_YIELD_DIR="$ROOT/siteyield" timeout 1200 bash "$B/tools/verdict_one.sh" ) > "$W/log.txt" 2>&1
   local RC=$? SUM VT; VT=$(( $(date +%s) - VT0 ))
   # GitHub health for the dispatcher's back-off (tools/merger_backoff.sh)
   if declare -F github_backoff_record >/dev/null; then github_backoff_record "$RC" "$W/log.txt" || true; fi
