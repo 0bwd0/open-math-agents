@@ -17,6 +17,10 @@
 # cannot be read (a git timeout or error) is "not read" ($2.missing), never a failure of the whole map.
 # Order: the batches whose description lists no files ($1.paths, from list_open_batches) are fetched and read first:
 # while unread, such a batch holds every later site receipt (tools/site_batch.sh), one that lists its files only those.
+# $3 (optional, the site's claim): a file of paths ("<path>" lines) the caller needs: a batch whose description lists
+# one of them is read first too, with those that list none (the only batches that can hold the caller's files while
+# unread), so a claim's own batches are not left unread behind ~4,000 others when the budget runs out. The others
+# follow, in their listed order, as before; without $3, the order is as before.
 build_open_paths() {
   local queue=$1 out=$2 nums=() refs=() n a c mb sha ref chunk=() deadline left rc kept files diff_deadline i t step order
   local -A unread=()
@@ -49,12 +53,15 @@ build_open_paths() {
   done
   deadline=$(( $(date +%s) + ${BATCH_MAP_SECONDS:-240} ))
   order=$queue
-  if [[ -s $queue.paths ]]; then   # the batches that list no files first, each group in its listed order
+  if [[ -s $queue.paths ]]; then   # the batches that list no files (or a file in $3) first, each group in its listed order
+    # (the batches read later: those that list files, none of them one the caller needs)
+    awk -F'\t' 'FILENAME == ARGV[1] { if (NF) need[$0] = 1; next } { t[$1] = 1; if ($2 in need) first[$1] = 1 }
+      END { for (n in t) if (!(n in first)) print n }' "${3:-/dev/null}" "$queue.paths" > "$out.later" || return 1
     awk -F'\t' 'FILENAME == ARGV[1] { t[$1] = 1; next }
       { n = $2; sub(/^refs\/pull\//, "", n); sub(/\/head$/, "", n); print ((n in t) ? 1 : 0) "\t" FNR "\t" $0 }' \
-      "$queue.paths" "$out.heads" | sort -t$'\t' -k1,1n -k2,2n | cut -f3- > "$out.heads.t" && mv -f "$out.heads.t" "$out.heads" || return 1
+      "$out.later" "$out.heads" | sort -t$'\t' -k1,1n -k2,2n | cut -f3- > "$out.heads.t" && mv -f "$out.heads.t" "$out.heads" || return 1
     awk 'FILENAME == ARGV[1] { split($0, f, "\t"); t[f[1]] = 1; next } { print (($1 in t) ? 1 : 0) "\t" FNR "\t" $0 }' \
-      "$queue.paths" "$queue" | sort -t$'\t' -k1,1n -k2,2n | cut -f3- > "$out.order" || return 1
+      "$out.later" "$queue" | sort -t$'\t' -k1,1n -k2,2n | cut -f3- > "$out.order" || return 1
     order=$out.order
   fi
   # Local checks only from here: in this partial clone a missing object is otherwise fetched on demand, one at a time.
