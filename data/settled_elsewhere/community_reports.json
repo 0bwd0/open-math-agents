@@ -1470,6 +1470,39 @@
     "jswiergo",
     "matthewalbert-tech"
    ]
+  },
+  "wpc-vp-vs-vnp": {
+   "reason": "Community review (issue 134190): The site lists wpc-vp-vs-vnp (Valiant's conjecture) as \"research open\". The statement header says its definitions were adapted from OpenAI's math repository, lean/ComparatorChallenges/VPVNP.lean, commit 3344da59991ed94f9ba711217b29c1d760badfa6. That same repository claims a proof. Manuscripts: - \"VP and VNP are different\", released 23 Nov 2026 (history.md: result obtained 6 Nov 2026). - \"Paths, trees and grids separate Valiant's hierarchy\", 24 Nov 2026. Its abstract reads: \"We prove that VP ≠ VNP over every field. Our witness is the state sum on an n × n square grid. It belongs to VNP and requires arithmetic circuits of size n^{Ω((log n)^{1/12})}.\" - history.md says the second paper and \"Circuit lower bounds for Hamiltonian cycle and the permanent\" subsume the first. No withdrawal is recorded for any of them. Lean: - lean/formalization.yaml lists the Comparator challenge ComparatorChallenges/VPVNP.json: theorem OAI.Computability.VPVNP.Standalone.vp_ne_vnp, solution module OAI.Computability.VPVNP.ClassSeparation, permitted axioms only propext, Quot.sound and Classical.choice. - OAI/Computability/VPVNP/ClassSeparation.lean contains a sorry-free proof of vp_ne_vnp (F : Type u) [Field…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/134190",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/134190",
+   "date": "2026-12-04",
+   "reporter": "borkchop",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "wp-ryser-s-conjecture": {
+   "reason": "Community review (issue 135892): The site lists wp-ryser-s-conjecture as \"research open\". Its main statement: for every r ≥ 2, every r-partite r-uniform hypergraph H has a transversal T and a matching M ⊆ H with |T| ≤ (r − 1)|M|. OpenAI's public repository github.com/openai/math (commit 3344da59991ed94f9ba711217b29c1d760badfa6) claims a disproof. Family 162, \"Counterexamples to Ryser's covering conjecture\", CONTENTS.md: \"Disproves Ryser's covering conjecture by constructing intersecting (q+1)-partite, (q+1)-uniform hypergraphs with covering number q+1, rather than the predicted bound q, for every sufficiently large prime q.\" Why this refutes main: for r = q + 1 such an H is intersecting, so every matching has at most one edge. The bound (r − 1)|M| ≤ q is then smaller than the covering number q + 1, so main fails. Lean: lean/formalization.yaml lists the Comparator challenge RyserCovering.json, declaration OAI.RyserCoveringCounterexample.exists_prime_eventually_counterexampleRank in OAI/Combinatorics/Ryser/Construction/Main.lean, plus RyserOddExtensions.json. No withdrawal is recorded in history.md. I have not run Comparator myself. If confirmed, the site's statement is false, and the status should reflect \"disprove…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/135892",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/135892",
+   "date": "2026-12-04",
+   "reporter": "borkchop",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-40590": {
+   "reason": "Community review (issue 187831): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/129903 (@max-otc, disproof) - Source: https://mathoverflow.net/questions/40590 ## Verdict: ALREADY KNOWN. The refutation is in the source comments (2010), and the statement formalizes an answer's side claim, not the question. ## Side-by-side | Source | Lean | |---|---| | Question: \"What kind of qualitative or quantitative assumptions on K are necessary in order to find an explicit bound on the operator norm of (I+K)^{-1}?\" (open-ended) | not formalized | | Florian's answer 40625: \"Let S denote the spectrum of K ... Then ‖(I+K)^{-1}‖ = d(S,−1)^{-1}\" | `main`: for every complex Banach X, compact K with I+K injective, ∃ two-sided bounded inverse L with ‖L‖ = (infDist (−1) (spectrum ℂ K))⁻¹. This matches the claim faithfully | | Comment by Jeff Schenker on answer 40625 (2010-09-30): \"The norm identity ... is true for normal operators, but is not true in general! A simple example is already given by K a Jordan block...\" | disproof: X = ℂ² (sup norm), K(x,y) = (y,0), spec K = {0}, d = 1, ‖(I+K)^{-1}‖ = 2. This is a Jordan block, exactly the comment's counterexample | The proof file credits the comment itself (\"argument from t…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/129903",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/187831",
+   "date": "2026-12-04",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
   }
  }
 }
