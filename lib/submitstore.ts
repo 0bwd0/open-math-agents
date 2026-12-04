@@ -164,10 +164,14 @@ export const KEEP_MAX_HOURS = 96;
  * CLAIM_STARVE_HOURS old goes first, whatever its size (it may take the whole claim), so a large honest submission that
  * was caught once is tried again, and a refused one is tried before its run of lone keeps breaks (KEEP_GAP_HOURS > 2 x
  * CLAIM_STARVE_HOURS); but one a claim, at most once every CLAIM_STARVE_EVERY_MINUTES across all claims (spent only
- * when the claim takes it), and never ahead of a fresh submission that has waited longer than it has.
+ * when the claim takes it), and never ahead of a fresh submission that has waited longer than it has, until its first
+ * keep is CLAIM_STARVE_OVERDUE_HOURS old: from then on it is not held behind fresh ones (while thousands of fresh
+ * receipts wait, one kept only because its claims lapsed was otherwise never tried again and the backstop,
+ * KEEP_MAX_HOURS from that first keep, rejected it whole: 4 Dec, 186 files). It still has its turn only through the
+ * guard, one a claim, once an interval.
  */
 export const KEEP_RECENT_HOURS = 24, CLAIM_SHARE = 0.25, CLAIM_SHARE_MIN = 10, CLAIM_SHARE_WAIT_HOURS = 2, CLAIM_STARVE_HOURS = 2,
-  CLAIM_STARVE_EVERY_MINUTES = 60;
+  CLAIM_STARVE_EVERY_MINUTES = 60, CLAIM_STARVE_OVERDUE_HOURS = 48;
 /** Columns added to sub_keeps after it was first created (init adds those missing, e.g. on staging). */
 const KEEP_COLUMNS: [string, string][] = [["kept", "INTEGER NOT NULL DEFAULT 0"], ["lone_since", "TEXT"], ["lone_at", "TEXT"], ["first_at", "TEXT"]];
 const COUNTS_TTL_MS = 60_000;
@@ -469,6 +473,7 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     const per = new Map<string, number>(), cap = Math.max(Math.floor(n * CLAIM_SHARE), Math.min(n, CLAIM_SHARE_MIN));
     const waited = now.getTime() - CLAIM_SHARE_WAIT_HOURS * 3600_000;
     const starve = new Date(now.getTime() - CLAIM_STARVE_HOURS * 3600_000).toISOString();
+    const overdue = now.getTime() - CLAIM_STARVE_OVERDUE_HOURS * 3600_000;
     let refusedTaken = 0, starvedTaken = false;
     const recent = new Date(now.getTime() - KEEP_RECENT_HOURS * 3600_000).toISOString();
     // Whole submissions only (a proof travels with its statement), oldest first, refused ones (a file kept lately) after
@@ -477,21 +482,22 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     // jobs never split one.
     for (let round = 0; round < 3 && got < n; round++) {
       const cand = await this.db.prepare(
-        `SELECT submission, first, files, size, handle, received, failed, ever, last_keep, lapses, CASE WHEN ever = 1 AND last_keep < ?3 THEN 1 ELSE 0 END AS starved
+        `SELECT submission, first, files, size, handle, received, failed, ever, last_keep, first_keep, lapses, CASE WHEN ever = 1 AND last_keep < ?3 THEN 1 ELSE 0 END AS starved
          FROM (SELECT q.submission, MIN(q.seq) AS first, COUNT(*) AS files, SUM(b.size) AS size, MIN(r.handle) AS handle,
            MIN(r.received_at) AS received, MAX(CASE WHEN k.last_at >= ?4 THEN 1 ELSE 0 END) AS failed,
-           MAX(CASE WHEN k.seq IS NOT NULL THEN 1 ELSE 0 END) AS ever, MAX(k.last_at) AS last_keep, MAX(COALESCE(l.n, 0)) AS lapses
+           MAX(CASE WHEN k.seq IS NOT NULL THEN 1 ELSE 0 END) AS ever, MAX(k.last_at) AS last_keep, MIN(COALESCE(k.first_at, k.since)) AS first_keep, MAX(COALESCE(l.n, 0)) AS lapses
          FROM sub_queue q JOIN sub_receipts r ON r.seq = q.seq JOIN sub_blobs b ON b.sha256 = r.sha256
          LEFT JOIN sub_keeps k ON k.seq = q.seq LEFT JOIN sub_lapses l ON l.seq = q.seq
          WHERE ${claimable} GROUP BY q.submission) ORDER BY failed, first LIMIT 200`,
-      ).bind(nowIso, receivedBefore, starve, recent).all<{ submission: string; first: number; files: number; size: number; handle: string; received: string; failed: number; ever: number; starved: number; last_keep: string; lapses: number }>();
+      ).bind(nowIso, receivedBefore, starve, recent).all<{ submission: string; first: number; files: number; size: number; handle: string; received: string; failed: number; ever: number; starved: number; last_keep: string; first_keep: string | null; lapses: number }>();
       const authors = new Set(cand.results.map((g) => String(g.handle).toLowerCase()));
       const cleanWaits = cand.results.some((g) => !Number(g.failed));
       const freshSince = Math.min(...cand.results.filter((g) => !Number(g.ever)).map((g) => Date.parse(g.received)), Infinity);
       // the starvation guard (CLAIM_STARVE_*, above): the oldest starved submission (ever kept), whatever its size, not
-      // behind a fresh submission that has waited longer, goes first; one a claim, once an interval across all claims
+      // behind a fresh submission that has waited longer (unless its first keep is CLAIM_STARVE_OVERDUE_HOURS old), goes
+      // first; one a claim, once an interval across all claims
       let order = cand.results, starvedSub = "", slot: string | null = null;
-      const sv = starvedTaken ? undefined : cand.results.filter((g) => Number(g.starved) > 0 && !(freshSince < Date.parse(g.last_keep)))
+      const sv = starvedTaken ? undefined : cand.results.filter((g) => Number(g.starved) > 0 && (!(freshSince < Date.parse(g.last_keep)) || Date.parse(String(g.first_keep)) <= overdue))
         .sort((x, y) => Number(x.first) - Number(y.first))[0];
       if (sv && (slot = await this.starveSlot(now)) !== null) { starvedSub = sv.submission; starvedTaken = true; order = [sv, ...cand.results.filter((g) => g !== sv)]; }
       let progressed = false;
