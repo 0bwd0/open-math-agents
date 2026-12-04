@@ -53,9 +53,15 @@ together form the current frontier of the Yang-Mills open core:
    kernel-provable reassembly `R5.main`. The three R5 leaves are left open;
    `R5.H3` reassembles the full Wilson convergence `R4.wilsonField`.
 
+6. **The R6 split** of the mass-gap leaf `R3.H3` into two open pillars along
+   the two conjuncts of the discrete spectral gap: `R6.H1` (the positive
+   energy-momentum projection vanishes below the gap `1/(k+1)`), and `R6.H2`
+   (the projection is non-zero at a finite energy `m+1`, completing
+   `R3.FullHierarchyTarget g`), with a kernel-provable reassembly `R6.main`.
+
 Kernel-verified under the Lean 4.33.1 toolchain: this module builds clean
 (no sorry, no warnings). The constructive `H1` proof and all reassembly
-theorems are closed by the kernel; only the R3, R4, and R5 leaf
+theorems are closed by the kernel; only the R3, R4, R5, and R6 leaf
 definitions remain open.
 -/
 
@@ -415,5 +421,56 @@ theorem main : H1 → H2 → H3 →
   exact h3 g hn hg A2
 
 end R5
+
+--
+-- 6. The R6 split: the mass-gap leaf R3.H3 into two open pillars.
+--
+
+namespace R6
+
+/-- Spectral-vanishing part of the discrete mass gap: below the gap `1/(k+1)`
+    the positive energy-momentum projection vanishes. -/
+def H1 : Prop :=
+  ∀ g : GaugeGroup, 1 ≤ g.n → g.IsSimple →
+    (∃ C : WilsonFamily g, WilsonRegularity C ∧
+      ∃ order : ℕ → ℕ, StrictMono order ∧
+      ∃ T : Hierarchy C, T.Properties order ∧ HasCurvatureFieldContent T ∧
+        HasTranslationStressTensor T) →
+    ∃ C : WilsonFamily g, WilsonRegularity C ∧
+    ∃ order : ℕ → ℕ, StrictMono order ∧
+      ∃ T : Hierarchy C, T.Properties order ∧ HasCurvatureFieldContent T ∧
+        HasTranslationStressTensor T ∧
+        ∃ k : ℕ,
+          T.theory.energyMomentum.projection {p | 0 < time p ∧ time p < 1 / ((k : ℝ) + 1)} = 0
+
+/-- Spectral-presence part of the discrete mass gap: at a finite energy `m+1`
+    the positive energy-momentum projection is non-zero, completing the full
+    target `R3.FullHierarchyTarget g`. -/
+def H2 : Prop :=
+  ∀ g : GaugeGroup, 1 ≤ g.n → g.IsSimple →
+    (∃ C : WilsonFamily g, WilsonRegularity C ∧
+      ∃ order : ℕ → ℕ, StrictMono order ∧
+      ∃ T : Hierarchy C, T.Properties order ∧ HasCurvatureFieldContent T ∧
+        HasTranslationStressTensor T ∧
+      ∃ k : ℕ,
+        T.theory.energyMomentum.projection {p | 0 < time p ∧ time p < 1 / ((k : ℝ) + 1)} = 0) →
+    R3.FullHierarchyTarget g
+
+/-- The two leaves reassemble the R3 mass-gap leaf `R3.H3` by pure
+    composition. Provable by the kernel; no `sorry`. -/
+theorem main : H1 → H2 → OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2.R3.H3 := by
+  intro h1 h2 g hn hg hProps
+  have A1 : ∃ C : WilsonFamily g, WilsonRegularity C ∧
+        ∃ order : ℕ → ℕ, StrictMono order ∧
+        ∃ T : Hierarchy C, T.Properties order ∧ HasCurvatureFieldContent T ∧
+          HasTranslationStressTensor T ∧
+        ∃ k : ℕ,
+          T.theory.energyMomentum.projection {p | 0 < time p ∧ time p < 1 / ((k : ℝ) + 1)} = 0 :=
+    h1 g hn hg hProps
+  -- `h2 g hn hg A1` is exactly `R3.FullHierarchyTarget g`, the target of
+  -- `R3.H3`.
+  exact h2 g hn hg A1
+
+end R6
 
 end OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2
