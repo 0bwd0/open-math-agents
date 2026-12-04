@@ -131,6 +131,25 @@ run || fail "filing order: $(tail -5 "$fx/err")"
 [[ $(reported 12) == "defer an earlier open batch from another author (#60)"* ]] || fail "earlier batch: $(reported 12)"
 jq -e 'select(.seq == 11 and (.retryAt | length > 0))' "$MOCK_SITE/reports.log" > /dev/null || fail "a deferral without its time"
 [[ $(reported 13) == landed* ]] || fail "a later pull request held a receipt back: $(reported 13)"
+retry_in() { local t; t=$(jq -r --argjson s "$1" 'select(.seq == $s) | .retryAt' "$MOCK_SITE/reports.log" | tail -1); echo $(( $(date -u -d "$t" +%s) - $(date +%s) )); }
+r=$(retry_in 11); (( r > 7000 && r <= 7200 )) || fail "behind an earlier pull request: tried again in $r s (want 2 hours)"
+# 3-retry. SITE_ORDER_RETRY_SECONDS: how soon a file behind an earlier pull request or batch is tried again (the same
+# rule: it still waits); under 900 or not a number: the default
+for want in "21600 21600" "60 7200" "x 7200"; do
+  read -r set exp <<< "$want"
+  setup; rm -rf "$fx/b60s"; git clone -q "file://$fx/origin.git" "$fx/b60s"
+  echo "batch statement" > "$fx/b60s/statements/n9.lean"
+  git -C "$fx/b60s" add -A && git -C "$fx/b60s" commit -qm b60 && git -C "$fx/b60s" push -q origin "HEAD:refs/pull/60/head"
+  jq -n --arg at "$(date -u -d "@$(( $(date +%s) - 7200 ))" +%Y-%m-%dT%H:%M:%SZ)" \
+    '{total_count: 1, incomplete_results: false, items: [{number: 60, title: "[batch] n9", user: {login: "frank"}, created_at: $at}]}' > "$fx/search.json"
+  jq -n --arg early "$(ago 7200)" '{asOf: "2099-01-01T00:00:00Z", earliest: {"proofs/s2.lean": {pr: 50, by: "eve", since: $early}}}' > "$MOCK_SITE/earliest.json"
+  printf '11 proofs/s2.lean bob proof-of-s2\n12 statements/n9.lean gina n9\n' | claim
+  SITE_ORDER_RETRY_SECONDS=$set run || fail "order retry $set: $(tail -5 "$fx/err")"
+  for s in 11 12; do
+    r=$(retry_in $s); (( r > exp - 200 && r <= exp )) || fail "SITE_ORDER_RETRY_SECONDS=$set: receipt $s tried again in $r s (want $exp)"
+  done
+done
+rm -rf "$fx/b60s"
 
 # 3a. A tie (a pull request or batch opened in the second the file was received): the pull request or batch goes first,
 # as the merger (tools/site_receipt.sh: "a tie goes to the pull request") and tools/batch_pr.sh decide it; else both
