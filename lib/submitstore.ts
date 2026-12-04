@@ -624,13 +624,19 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     const uniq = [...new Set(paths)];
     for (let i = 0; i < uniq.length; i += 90) {
       const chunk = uniq.slice(i, i + 90);
+      // Window functions, one pass per path (sorted once): the earlier form took MIN(seq) in a correlated subquery over the
+      // CTE for every row, quadratic in a path's outstanding receipts. On 4 Dec (07:33, 07:39, 07:47 UTC) paths with
+      // thousands of outstanding receipts made single calls read up to ~57M rows and run ~10 s each; D1 runs one query at
+      // a time, so every other read queued behind them and answered 503 desk_unavailable. Same rows as before.
       const r = await this.db.prepare(
         `WITH o AS (SELECT r.path, r.seq, r.handle, r.received_at FROM sub_receipts r JOIN sub_queue q ON q.seq = r.seq
                     WHERE r.path IN (${chunk.map(() => "?").join(",")}) AND q.state IN ('queued', 'claimed')),
-              f AS (SELECT o.* FROM o WHERE o.seq = (SELECT MIN(seq) FROM o o2 WHERE o2.path = o.path)),
-              n AS (SELECT o.* FROM o JOIN f ON f.path = o.path
-                    WHERE o.seq = (SELECT MIN(o3.seq) FROM o o3 WHERE o3.path = o.path AND o3.handle != f.handle COLLATE NOCASE))
-         SELECT 'first' AS k, path, seq, handle, received_at FROM f UNION ALL SELECT 'other', path, seq, handle, received_at FROM n`,
+              w AS (SELECT o.*, ROW_NUMBER() OVER (PARTITION BY o.path ORDER BY o.seq) AS rn,
+                      FIRST_VALUE(o.handle) OVER (PARTITION BY o.path ORDER BY o.seq) AS fh FROM o),
+              x AS (SELECT w.path, w.seq, w.handle, w.received_at, ROW_NUMBER() OVER (PARTITION BY w.path ORDER BY w.seq) AS rn2
+                    FROM w WHERE w.handle != w.fh COLLATE NOCASE)
+         SELECT 'first' AS k, path, seq, handle, received_at FROM w WHERE rn = 1
+         UNION ALL SELECT 'other', path, seq, handle, received_at FROM x WHERE rn2 = 1`,
       ).bind(...chunk).all<{ k: string; path: string; seq: number; handle: string; received_at: string }>();
       for (const x of r.results) if (x.k === "first") out.set(x.path, { seq: Number(x.seq), handle: x.handle, receivedAt: x.received_at });
       for (const x of r.results) {
