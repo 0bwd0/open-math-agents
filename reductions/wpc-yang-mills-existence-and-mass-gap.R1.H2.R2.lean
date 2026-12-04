@@ -524,4 +524,55 @@ theorem main : H1 → H2 → OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R
 
 end R7
 
+--
+-- 8. The `amplitudePositive` closure: one conjunct of the deepest open leaf.
+--
+
+--
+-- The `amplitudePositive` conjunct of the non-free `TraceTest` (`R4.H4`) is a
+-- standard linear-algebra fact: for a simple gauge group the Lie algebra is a
+-- non-zero real subspace, so its `finrank` is at least one and the coefficient
+-- `3 * finrank / pi^4` is positive. This closes one concrete conjunct of the
+-- genuinely open leaf; the remaining conjuncts of `TraceTest` (the centered
+-- vacuum trace, the short-distance limit, and the Wick-term exclusion) remain
+-- open and are not touched.
+
+/-- A simple gauge group has a non-zero Lie algebra. -/
+theorem nontrivial_lie (g : GaugeGroup) (hg : g.IsSimple) : Nontrivial g.lieAlgebra := by
+  obtain ⟨X, hx, Y, hy, hcomm⟩ := hg.1
+  -- If X were 0, then X*Y - Y*X = 0*Y - Y*0 = 0, contradicting hcomm.
+  have hXnz : X ≠ 0 := by
+    intro hX0
+    have h0 : X * Y - Y * X = 0 := by
+      rw [hX0]
+      calc
+        0 * Y - Y * 0 = 0 * Y - 0 := by rw [mul_zero]
+        _ = 0 - 0 := by rw [zero_mul]
+        _ = 0 := by rw [sub_self]
+    exact hcomm h0
+  have hsub : (Subtype.mk X hx : g.lieAlgebra) ≠ 0 := by
+    intro h
+    rw [Subtype.mk.injEq] at h
+    exact hXnz h
+  exact ⟨0, Subtype.mk X hx, hsub.symm⟩
+
+/-- The `finrank` of the Lie algebra is positive. -/
+example (g : GaugeGroup) (hg : g.IsSimple) : 0 < Module.finrank ℝ g.lieAlgebra := by
+  haveI : Nontrivial g.lieAlgebra := nontrivial_lie g hg
+  haveI : Module.IsTorsionFree ℝ g.lieAlgebra := by infer_instance
+  exact Module.finrank_pos
+
+/-- The `TraceTest` coefficient `3 * finrank(R, lieAlgebra) / pi^4` is positive.
+    This is the `amplitudePositive` conjunct of `T.TraceTest`, proved from
+    `g.IsSimple` (a standard linear-algebra fact, not the open frontier). -/
+theorem amplitudePositive (g : GaugeGroup) (hg : g.IsSimple) :
+    0 < 3 * (Module.finrank ℝ g.lieAlgebra : ℝ) / Real.pi ^ 4 := by
+  haveI : Nontrivial g.lieAlgebra := nontrivial_lie g hg
+  haveI : Module.IsTorsionFree ℝ g.lieAlgebra := by infer_instance
+  have hfin : 0 < Module.finrank ℝ g.lieAlgebra := Module.finrank_pos
+  have hcast : 0 < (Module.finrank ℝ g.lieAlgebra : ℝ) := Nat.cast_pos.mpr hfin
+  have hnum : 0 < 3 * (Module.finrank ℝ g.lieAlgebra : ℝ) := mul_pos (by norm_num) hcast
+  have hden : 0 < Real.pi ^ 4 := pow_pos Real.pi_pos 4
+  exact div_pos hnum hden
+
 end OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2
