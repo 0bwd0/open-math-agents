@@ -1015,6 +1015,17 @@
     "CydeWeys",
     "jwiedeman"
    ]
+  },
+  "mo-436279": {
+   "reason": "Community review (issue 180004): The statement `statements/mo-436279.lean` is Z.-W. Sun's Conjecture 1 from MathOverflow 436279: the conjunction of three hypergeometric series, stated as `HasSum` identities with values `-8 ζ(5)`, `-124 ζ(5)` and `-31 ζ(5)`. All three are theorems in the literature; two of them are printed as theorems in a paper whose introduction says they were exactly Sun's conjectures. **(4) and (5) — Wei, arXiv:2303.07887**, \"Some fast convergent series for the mathematical constants ζ(4) and ζ(5)\". Its introduction states (LaTeX source, `main.tex` line 150): \"[Sun, Equations (4.1), (4.3), (4.6), and (4.8)] proposed the following four surprising conjectures.\" and then proves them. The two relevant ones are (same file, `thm-b` and `thm-d`): `Σ_{k≥0} (−1/1024)^k (1)_k^5/(3/2)_k^5 { (77+250k+205k²)[4H^{(2)}_{1+2k} − 12H^{(2)}_k] − 43 } = 256 ζ(5)` `Σ_{k≥0} (−1/4)^k (1)_k^5/(3/2)_k^5 { (5+14k+10k²)[4H^{(2)}_{1+2k} − 3H^{(2)}_k] − 2 } = 31/2 ζ(5)` Mapping to the formal terms with `k = n − 1` (the statement reindexes by `k = n+1`, `n ≥ 0`): `77+250k+205k² → 205n²−160n+32` and `5+14k+10k² → 10n²−6n+1` are exactly the polynomial prefactors of `t4` and `t5`, and using `(k+1)·C(2k+2,k+1) = 2(2k+1)!/(k!)²…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/180004",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/180004",
+   "date": "2026-12-04",
+   "reporter": "crapimge",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
