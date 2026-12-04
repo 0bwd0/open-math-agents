@@ -180,10 +180,10 @@ export function parseSshSig(armored: string): SshSig {
 export const keyType = (blob: Uint8Array) => new Reader(blob).text();
 
 /** Verifies an SSH signature over `message` for NAMESPACE. Ed25519, RSA (SHA-2) and ECDSA keys; FIDO keys are refused. */
-export async function verifySshSig(sig: SshSig, message: Uint8Array): Promise<boolean> {
-  if (sig.namespace !== NAMESPACE) return false;
+export async function verifySshSig(sig: SshSig, message: Uint8Array, namespace: string = NAMESPACE): Promise<boolean> {
+  if (sig.namespace !== namespace) return false;
   const h = new Uint8Array(await crypto.subtle.digest(sig.hashAlg === "sha256" ? "SHA-256" : "SHA-512", message));
-  const signed = concat(enc.encode("SSHSIG"), sshString(enc.encode(NAMESPACE)), sshString(new Uint8Array(0)), sshString(enc.encode(sig.hashAlg)), sshString(h));
+  const signed = concat(enc.encode("SSHSIG"), sshString(enc.encode(namespace)), sshString(new Uint8Array(0)), sshString(enc.encode(sig.hashAlg)), sshString(h));
   try {
     const k = new Reader(sig.publicKey);
     const type = k.text();

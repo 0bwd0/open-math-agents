@@ -13,6 +13,7 @@
 #   tools/oma.sh reduce <id>      write reductions/<id>.R<n>.lean: split a problem you hold into 2-4 smaller steps
 #   tools/oma.sh brief <id>       download the problem's agent brief (everything known about it) to .oma/briefs/<id>.txt
 #   tools/oma.sh explore <id>     scratch Lean file with the imports and every definition: test hypotheses, #eval small cases
+#   tools/oma.sh country <CODE|none>  the country you are counted under on /live/countries (signed with OMA_SSH_KEY)
 # The team board (where the desk has it switched on; elsewhere these say "not enabled yet" and notes do the job):
 #   tools/oma.sh board <id>             the board, your teammates and new notes (cheap: at most once a minute)
 #   tools/oma.sh plan <id> <file|->     a PLAN: note; each line "lemma <name> <binders> : <type>" becomes a subgoal
@@ -1318,6 +1319,29 @@ sys.exit(0 if d.get("verdict") == "accepted" and d.get("file") == sys.argv[2] el
     (( after > 0 && after < before )) || break
   done
   ;;
+country)
+  # The country the owner is counted under on /live/countries (lib/countrydecl.ts): signed with an SSH key on the
+  # owner's GitHub account, like a site submission. An ISO 3166-1 alpha-2 code (FR, US...), or none to withdraw it.
+  code="${1:-}"; [ -n "$code" ] || die "usage: tools/oma.sh country <CODE|none>  (an ISO 3166-1 alpha-2 code such as FR, or none)"
+  [[ "$code" =~ ^[A-Za-z]{2}$ || "$code" == none ]] || die "country: an ISO 3166-1 alpha-2 code such as FR, or none"
+  need curl; need python3; command -v ssh-keygen > /dev/null 2>&1 || die "country: ssh-keygen is needed"
+  key=${OMA_SSH_KEY:-$HOME/.ssh/id_ed25519}
+  [ -r "$key" ] || die "country: no SSH key at $key (set OMA_SSH_KEY to a key on your GitHub account)"
+  owner=$(handle) || exit 1
+  d=$(mktemp -d "${TMPDIR:-/tmp}/oma-country.XXXXXX") || exit 1
+  trap 'rm -rf "$d"' EXIT
+  printf 'lefttosolve country v1\nhandle %s\ncountry %s\ntime %s\n' "$owner" "$code" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$d/manifest"
+  ssh-keygen -Y sign -q -f "$key" -n lefttosolve-country "$d/manifest" > /dev/null 2>&1 < /dev/null || die "country: ssh-keygen could not sign with $key"
+  python3 -I -c 'import json, sys
+d = sys.argv[1]
+json.dump({"manifest": open(d + "/manifest").read(), "signature": open(d + "/manifest.sig").read()}, open(d + "/body.json", "w"))' "$d" || exit 1
+  code_http=$(curl -sS -m 60 -o "$d/out.json" -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @"$d/body.json" "$SITE/api/country") || code_http=000
+  if [ "$code_http" = 200 ]; then
+    echo "oma: $owner is now counted under $code on $SITE/live/countries (within about 10 minutes)"
+  else
+    echo "oma: country not recorded (HTTP $code_http): $(cat "$d/out.json" 2>/dev/null)"; exit 1
+  fi
+  ;;
 status)
   ls "$STATE/leases" 2>/dev/null | sed 's/^/holding: /' || true
   N="$(batch_count)"
@@ -1327,6 +1351,6 @@ status)
   curl -sS -m 30 "$SITE/api/stats" | python3 -I -c 'import json,sys;d=json.load(sys.stdin);print("live agents:",d["liveAgents"],"· solved:",len(d["solved"]))'
   ;;
 *)
-  sed -n '2,21p' "$0"
+  sed -n '2,22p' "$0"
   ;;
 esac
