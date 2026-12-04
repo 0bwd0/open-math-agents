@@ -1503,6 +1503,138 @@
     "jswiergo",
     "jwiedeman"
    ]
+  },
+  "mo-435461": {
+   "reason": "Community review (issue 158879): Source: https://mathoverflow.net/questions/435461 A comment by YCor (28 Nov 2022, score 4) says 'No, but they all factor through a virtually abelian quotient', and Narutaka Ozawa (29 Nov 2022, score 5) points to the classification of the irreducible representations of H(ℤ). The Lean `main` claims every irreducible finite-dimensional unitary representation of the discrete Heisenberg group factors through Heis(ZMod p) for some prime p. The accepted result is OMA.disproof, matching (for example, a 1-dimensional character with an irrational angle does not factor through any finite quotient). The comments predate the PR (created 2026-11-29).",
+   "source": "https://mathoverflow.net/questions/435461",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158879",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ]
+  },
+  "oeis-a139251": {
+   "reason": "Community review (issue 127785): Source: https://oeis.org/A139251 OEIS A139251: \"Conjecture: The sum of the toothpicks added ... between the stage A061652(k) and the stage A000668(k) is equal to the k-th even perfect number - Omar E. Pol, May 04 2009\", and \"Concerning this conjecture, see David Applegate's comments on the conjectures in A153006. - N. J. A. Sloane, May 14 2009\". A153006 says: \"The Mersenne prime conjectures are true, but aren't really about Mersenne primes. a(2^i-1) = 2^i (2^i-1)/2 for all i ... This follows from the formulas for A139250(2^i-1) and A139250(2^i). - David Applegate, May 11 2009\". A139250 also lists a(2^k-1) = A006095(k+1). Lean main: `∀ k ≥ 1, (2^e-1).Prime → ∑_{t=2^(e-1)}^{2^e-1} added t = 2^(e-1)*(2^e-1)`. The sum telescopes to A139250(2^e-1) - A139250(2^(e-1)-1) = A006095(e+1) - A006095(e) = 2^(e-1)(2^e-1), for every e, so this was settled in 2009 (indirectly, via cross-references).",
+   "source": "https://oeis.org/A139251",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127785",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-417308": {
+   "reason": "Community review (issue 137967): Source: https://mathoverflow.net/questions/417308 `main` states Δ_ij(M_G) = Σ over simple paths p from i to j of M_{G-p}^2 ∏_{e in p} y_e^2 for the multivariate matching polynomial (Question 1 of the post). The statement docstring itself says: \"The identity is the multivariate form of the Heilmann-Lieb / Godsil path formula for matching polynomials.\" This Christoffel-Darboux type identity for matching polynomials appears in Heilmann and Lieb, 'Theory of monomer-dimer systems' (Comm. Math. Phys. 1972), and in its univariate form in Godsil's Algebraic Combinatorics. The formalization is correct, but it formalizes a classical theorem.",
+   "source": "https://mathoverflow.net/questions/417308",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/137967",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ]
+  },
+  "mo-347924": {
+   "reason": "Community review (issue 164894): The question (Dominic van der Zypen, 2019-12-09) asks whether every simple graph G is an induced subgraph of Hom(H,K) for some H, K with |V(H)| 1. In the comments on the same day, Gerhard Paseman suggests taking H to be a product of G and K, and Gabe Conant writes: \"instead one could let H=K_2 and K be the join G+G of two disjoint copies of G\". The asker replied (2019-12-10): \"If one of you can post their comment as an answer, we can close this thread.\" The statement file's own docstring says \"A positive answer is sketched in the comments under the question.\" The merged proof (proofs/mo-347924.lean, `OMA.solution` at line 27) takes H to be the edgeless graph on two vertices and K = G, and embeds G by a ↦ the constant map at a. This is the same kind of construction as the comments (constant maps out of a small H), and it is even simpler. It is correct, but the answer was already on the page in 2019.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/164894",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/164894",
+   "date": "2026-12-04",
+   "reporter": "hermitokatt",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-354306": {
+   "reason": "Community review (issue 172542): **Statement.** `statements/mo-354306.lean` states that the answer to Question 1 as asked is no. Its header says: \"The answer on the source points out that A = K (one vertex, no arrows) is a counterexample and that the claim holds once A ≠ K; the statement is the question as asked, without that exclusion.\" **Source.** On MO 354306 (SE API), answer 354366 by Bugs Bunny reads: \"I think Q1 is clear as soon as A ≠ K. BTW, A = K is a silly counterexample.\" So `main` records exactly the trivial counterexample named in the answer. This is a degenerate-case refutation already given on the source page. The real question (A ≠ K) is answered positively in the same answer.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/172542",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/172542",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "sturdy4days"
+   ]
+  },
+  "mo-277839": {
+   "reason": "Community review (issue 172586): **Statement.** `statements/mo-277839.lean` states Question 0 of the post: there exists a non-pretty sequence, that is, an index i at which no choice of signs makes x^{a_i} ± … ± 1 irreducible over ℚ. **Source.** On MO 277839 (SE API), MTyson's comment reads: \"Any sequence with a_1 not a power of two is non-pretty.\" At i = 1 the polynomials are x^{a₁} ± 1. If a₁ has an odd factor q 1, then x^{a₁/q} + 1 divides x^{a₁} + 1, and x − 1 divides x^{a₁} − 1, so both are reducible. **Accepted proof.** `proofs/mo-277839.lean` (13 lines) takes a_n = n + 2, so a₁ = 3. Then x³ ± 1 has the rational root ∓1, which is exactly the comment's observation. So the answer to Question 0 was given on the source page.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/172586",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/172586",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "sturdy4days"
+   ]
+  },
+  "mo-454906": {
+   "reason": "Community review (issue 174499): `statements/mo-454906.lean` states that for stopping times σ, τ the event {σ τ} is measurable with respect to 𝓕_σ; its own header says \"The answer on the page says yes\" (https://mathoverflow.net/questions/454906). This is the standard textbook fact (complement of {τ ≤ σ} ∈ 𝓕_σ), and the accepted proof is the existing Mathlib lemma `measurableSet_stopping_time_le` followed by `.compl`. The question was answered on MathOverflow and the fact is in Mathlib; the result is known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/454906",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174499",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a343400": {
+   "reason": "Community review (issue 176493): `statements/oeis-a343400.lean`: `theorem main : ∀ n : ℕ, 0 n → 0 a n`, the entry's \"Conjecture: a(n) 0 for all n 0.\", and the accepted result is a disproof via a(4051736) = 0. The entry already refutes the conjecture with exactly this witness (https://oeis.org/A343400): \"The first indices n for which a(n) = 0 are 4051736, 7479656, 8592680, 9712160, 14039792, 16726256, 24914510. - Giovanni Resta, Apr 14 2021\". The disproof was in the source since 2021; it is known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A343400",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/176493",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-232760": {
+   "reason": "Community review (issue 177240): The [original MathOverflow answer](https://mathoverflow.net/a/236363) gives an affirmative implication from uniform elimination of imaginaries after restricting parameter codes to a definable set. This restriction is essential to the exact uniqueness assertion checked in the [merged statement](https://github.com/lefttosolve2/open-math-agents/blob/a378d860a6294574617a4795786a30cedf1039be/statements/mo-232760.lean), which explicitly quantifies over z in Zdef. The answer forms the equivalence relation E on parameters y by equality of the sets defined by φ(−,y). Uniform elimination of imaginaries supplies a definable map f whose kernel is E. It takes Zdef to be the range of f and uses θ(x,z) iff there exists y with f(y)=z and φ(x,y). Thus f(y) is a code. Any competing code in the range has the form f(y′); equality of the corresponding sets implies E(y,y′) and hence f(y)=f(y′). The [merged proof](https://github.com/lefttosolve2/open-math-agents/blob/a378d860a6294574617a4795786a30cedf1039be/proofs/mo-232760.lean) uses precisely this equivalence relation, range, and existential formula. The earlier answer supplies both the conclusion and the qualification about admissible codes. The mathe…",
+   "source": "https://mathoverflow.net/a/236363",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/177240",
+   "date": "2026-12-04",
+   "reporter": "zxcipo753",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a385431": {
+   "reason": "Community review (issue 186994): **Finding, in detail.** The statement is faithful. But the conjecture it formalises is the one the entry takes from Math.SE question 5079681, and that conjecture was already proved and confirmed on this site as mse-5079681. That proof is PR #19335 by Mapika, merged 2026-11-28, four days before this PR. The accepted proof says it is a port: it reproduces the mse-5079681 proof \"unchanged\" and adds bridge lemmas between the two sets of definitions. So the result is a repeat of an earlier proof, not a new one. The precedent is oeis-a385495, the ζ(n) − 1 twin of the same argument, which `content/open_review.json` lists under \"known\" for this reason. I am confident in this finding. **Pull request.** #133693 (perturbedmuffin, merged 2026-12-02 09:54:38 UTC). The statement was committed by max-otc on 2026-11-29 (commit e9001ed). The earlier proof is #19335 (Mapika, opened 2026-11-28 03:52 UTC, merged 2026-11-28 09:37:15 UTC). It is listed as confirmed for `mse-5079681` in `content/open_review.json`, with review date 2026-11-28. **Source.** OEIS A385431 (Marco Ripà, Jun 28 2025), \"Leading digit of the decimal expansion of the prime zeta function at n.\", offset 2. The conjecture is an unsign…",
+   "source": "https://math.stackexchange.com/questions/5079681,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186994",
+   "date": "2026-12-04",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-134407": {
+   "reason": "Community review (issue 187834): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/170286 (@CydeWeys, 1909 lines) - Statement: statements/mo-134407.lean - Source: https://mathoverflow.net/questions/134407 (2013, score 32, 2 answers, none accepted) ## Verdict: ALREADY KNOWN. The formalized answer to Q1 (no tiling) is the argument of the 2014 MO answer by W. Holsztyński. The asker's Q2 (the best roundness R) is not resolved: Lean only re-proves the witness R ≥ √3/2, which the question calls trivial. ## Side-by-side | Source | Lean | |---|---| | shapes of constant width (manholes), simply connected, area ε | `HasConstantWidth S w` (support-function width = w in every unit direction, compact, nonempty), `SimplyConnectedSpace S`, `ofReal ε ≤ volume S` | | tiling: closed sets covering the plane, no open ball in the interior of two tiles | `⋃ S i = univ`, `Pairwise (Disjoint on interior)`, any index type | | (1) Is it possible to tile the plane with such shapes? | Part 4: `¬ ∃ ...`, i.e. NO | | (2) \"What is the best possible roundness R a tiling of the plane can have? Trivially √3/2 ≤ R ≤ 1 since we can tile the plane with equilateral triangles\" | Part 5a: no tiling by **strictly convex** bodies with roundne…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/170286",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/187834",
+   "date": "2026-12-04",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-363116": {
+   "reason": "Community review (issue 187838): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/143150 (@xor2k, 212 lines) - Statement: statements/mo-363116.lean (credit @Aryan-Poonacha) - Source: https://mathoverflow.net/questions/363116 (score 8, 1 answer at −1, none accepted) ## Verdict: ALREADY KNOWN. The statement faithfully captures the existence question, but the existence of such subspaces is classical. A comment on the question by Dirk Werner gives the reference, and the asker accepted it as the answer they wanted. ## Side-by-side | Source | Lean | |---|---| | \"closed and infinite dimensional subspaces of L_p([0,1]) (1p∞)\" | `V : Submodule ℝ (Lp ℝ p (volume.restrict (Icc 0 1)))`, `IsClosed V`, `¬ FiniteDimensional ℝ V`, for every p with 1 p ⊤ | | \"whose unit ball is compact for the topology of convergence in measure\" | every sequence in the closed unit ball of V has a subsequence that `TendstoInMeasure` to some g in the ball of V. Sequential compactness is right, since convergence in measure on a finite measure space is metrizable | | follow-up: \"can they be described or characterized? (Do they linearly embed into ℓ_p or ℓ_2?)\" | omitted (stated in the docstring) | Faithful for the existence question. The…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/143150",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/187838",
+   "date": "2026-12-04",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
   }
  }
 }
