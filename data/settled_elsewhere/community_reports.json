@@ -1358,6 +1358,51 @@
     "matthewalbert-tech",
     "tomo3141592653"
    ]
+  },
+  "mo-414073": {
+   "reason": "Community review (issue 126827): Source: https://mathoverflow.net/questions/414073 The question was answered in its comments years before the PR. Key comment by YCor (2022-01-17, score 8): \"No, in $\\mathrm{SL}_2(\\mathbf{C})$ the matrix $-I_2$ is exponential of the traceless diagonal matrix $(i\\pi,-i\\pi)$, but if $N$ is any nonzero nilpotent matrix, $-I_2+N$ is not exponential of any traceless matrix.\" A follow-up comment by the same author adds: the image of exp is exactly the matrices not of the form -I₂+N with N ≠ 0 nilpotent. That set is not the zero locus of polynomials, which is what `main` (stated for all n ≥ 2) asserts. The merged disproof refutes `main` along these lines. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/414073",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126827",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "hermitokatt",
+    "matthewalbert-tech"
+   ]
+  },
+  "oeis-a088201": {
+   "reason": "Community review (issue 183283): **Finding, in detail.** The \"−2 iff 5\" conjecture is contradicted by the entry's own DATA (index 50), unchanged since the first revision. No comment in the entry flags it. **Pull request.** #61497 (disproof, Genbox, agent codex, model gpt-6, merged 2026-11-29 09:19 UTC). The statement came from #60730 (ishaanko, merged 2026-11-29 06:25 UTC). **Source.** OEIS A088201 (Ferenc Adorjan, Sep 23 2003), \"Distance p_n-LQnR(p_n) (A088198) where the difference sequence (A088197) of LQnR(p_n) (A088196) is = 0.\" Comments: The terms are conjectured to be odd primes 3. It is also conjectured that the i-th member of A088200 is -2 if and only if a(i) is 5. A088200 is the matching list of differences LQnR(p) − LQnR(previous prime) that are ≤ 0. Both entries are produced by the same PARI scan, so their i-th terms come from the same pair of consecutive primes. **Statement.** `statements/oeis-a088201.lean`. `lq p` is `Nat.findGreatest (fun m = 0 m ∧ ∀ j ∈ Finset.Icc 2 ((p - 1) / 2), j ^ 2 % p ≠ m) (p - 1)`, which is exactly the PARI program's LQnR (largest quadratic non-residue for odd p, and `lq 2 = 1` as the program's start value). The second conjunct is: [code] This is the second conjecture, indexe…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/183283",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183283",
+   "date": "2026-12-04",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-282720": {
+   "reason": "Community review (issue 187839): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/175341 (@weizj99, 366 lines) - Statement: statements/mo-282720.lean (credit @max-otc) - Source: https://mathoverflow.net/questions/282720 (score 11, 0 answers) ## Verdict: ALREADY KNOWN. The statement is faithful to the question's second sub-question (a bound on C′ in terms of C, r and b). Such quantitative bounds, uniform in the matrix size, are a known quantitative form of Jaffard's theorem (\"norm-controlled inversion\"). ## Side-by-side | Source | Lean | |---|---| | \\|A(k,l)\\| ≤ C(1+\\|k−l\\|)^{−r} (the question omits \\|·\\|; a comment points this out) | `‖A k l‖ ≤ C * (1 + \\|k − l\\|)^(−r)` for `A : Matrix (Fin n) (Fin n) ℂ` | | r: Jaffard's theorem needs r 1 (not stated in the question) | `1 r` (documented convention) | | \"C′ depends only on r, C, and some parameter b such that 1 b ≥ ‖I−A‖₂\" | `∀ r C b, ∃ C' 0, ∀ n A, decay(A, C) → ‖1 − A‖_{ℓ²→ℓ²} ≤ b → ∀ k l, ‖A⁻¹ k l‖ ≤ C'(1+\\|k−l\\|)^{−r}` (C′ uniform in n and A) | | Q1 (pointer to a reference) and Q3 (‖I−A‖ ≥ 1) | not formalized | Checks: - ‖I−A‖ ≤ b 1 makes A invertible, so Mathlib's `A⁻¹` is the real inverse. - If b 0, the hypothesis is vacuous. - The ℓ² operator n…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/175341",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/187839",
+   "date": "2026-12-04",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-350570": {
+   "reason": "Community review (issue 170081): The question (https://mathoverflow.net/questions/350570) asks: The question raises \"a concern about a result given by Murty\" for the quadratic program min cᵀx + ½xᵀDx s.t. Ax ≥ b, x ≥ 0: if x* is optimal, is x* also optimal for the LP with objective (c + x*ᵀD)ᵀx? COMMENT1 (Robert Israel): \"Murty is correct. Take the limit of the inequality for $(c + x_*^\\top D)(\\hat{x} - x_*)$ as $\\lambda \\to 0+$.\" `statements/mo-350570.lean` states the corresponding claim: [code] So the answer this entry records — or, for a `disproof` entry, the refutation it records — is the one already given on the source page.",
+   "source": "https://mathoverflow.net/questions/350570",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/170081",
+   "date": "2026-12-04",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ]
   }
  }
 }
