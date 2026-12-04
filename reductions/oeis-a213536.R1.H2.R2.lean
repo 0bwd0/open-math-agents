@@ -207,18 +207,18 @@ private theorem period_data {N P : ℕ} (pos : 0<P) (per : ∀ n, N≤n → d (n
 /-- At each eligible modulus, every orbit of the one-block map reaches a fixed
 point within the finite state count. Both the input and the tested horizon
 are bounded for each modulus. -/
-def H1 : Prop := ∀ m : ℕ, 0<m → 30∣m → ∀ x : ℕ → ℕ, x 0%2=0 →
-  (∀ i, i≤(m+1)*m → x i<m) →
-  (∀ i, i<(m+1)*m → x (i+1) =
+def H1 : Prop := ∀ m : ℕ, 0 < m → 30 ∣ m → ∀ x : ℕ → ℕ, x 0 % 2 = 0 →
+  (∀ i, i ≤ (m+1)*m → x i < m) →
+  (∀ i, i < (m+1)*m → x (i+1) =
     (x i + Nat.gcd m (Nat.gcd (if i%2=0 then i+7 else i+3) (x i))) % m) →
-  ∃ k, k≤m ∧ x ((k+1)*m) = x (k*m)
+  ∃ k, k ≤ m ∧ x ((k+1)*m) = x (k*m)
 
 /-- Any fixed block of the modular map has average increment below two. -/
-def H2 : Prop := ∀ m : ℕ, 0<m → 30∣m → ∀ x : ℕ → ℕ, x 0%2=0 →
-  (∀ i, i≤m → x i<m) →
-  (∀ i, i<m → x (i+1) =
+def H2 : Prop := ∀ m : ℕ, 0 < m → 30 ∣ m → ∀ x : ℕ → ℕ, x 0 % 2 = 0 →
+  (∀ i, i ≤ m → x i < m) →
+  (∀ i, i < m → x (i+1) =
     (x i + Nat.gcd m (Nat.gcd (if i%2=0 then i+7 else i+3) (x i))) % m) →
-  x m=x 0 →
+  x m = x 0 →
   (∑ i ∈ Finset.range m, Nat.gcd m (Nat.gcd (if i%2=0 then i+7 else i+3) (x i))) < 2*m
 
 private theorem gcd_shift_reduce {m b u v : ℕ} (mb : m∣b) (h : Nat.gcd (u+b) v ∣ m) :
@@ -263,7 +263,7 @@ theorem main : H1 → H2 → OMA.R_oeis_a213536_R1.H2 := by
     rw [show b+(i+1)+1=b+i+2 by omega,step, Nat.mod_add_mod]
   let start := m*(N+1)
   have mstart : m∣start := dvd_mul_right _ _
-  have ns : N≤start := by
+  have ns : N ≤ start := by
     have := Nat.le_mul_of_pos_left (N+1) hm
     dsimp [start];omega
   have parity0 (b : ℕ) (hb : m∣b) : x b 0%2=0 := by
