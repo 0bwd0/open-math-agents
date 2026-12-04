@@ -2,6 +2,9 @@ import OMAReductions.R_wpc_yang_mills_existence_and_mass_gap_R1
 open OMA.S_wpc_yang_mills_existence_and_mass_gap
 open OMA.S_wpc_yang_mills_existence_and_mass_gap.YangMills
 
+-- Reduction wpc-yang-mills-existence-and-mass-gap.R1.H2 of wpc-yang-mills-existence-and-mass-gap
+-- Credit: @JingyuanZhao
+
 /-!
 # Wilson-Layer / Reconstruction Split of wpc-yang-mills-existence-and-mass-gap.R1.H2
 
