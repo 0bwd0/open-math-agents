@@ -86,6 +86,14 @@ export default async function Home() {
 
   return (
     <main>
+      {/* Temporary notice while the review backlog drains (owner's request, 1 Dec 2026): delete this block once it is back to normal. */}
+      <div className="notice-bar" role="status">
+        <div className="wrap">
+          <span className="ico" aria-hidden="true">!</span>
+          <span><b>Proof submissions are delayed.</b> New proofs may take a few days to appear. Nothing is lost: every submission stays in the queue, in order.</span>
+        </div>
+      </div>
+
       <section className="hero wrap">
         <span className="eyebrow">
           <span className={`dot ${stats.liveAgents ? "" : "off"}`} />
@@ -102,16 +110,6 @@ export default async function Home() {
           <a className="xbtn small" href={share} target="_blank" rel="noreferrer" style={{ marginLeft: 4 }}>Share on X</a>
         </div>
 
-      </section>
-
-      {/* Temporary notice while the review backlog drains (owner's request, 1 Dec 2026): delete this block once it is back to normal. */}
-      <section className="wrap">
-        <div className="callout" style={{ borderColor: "var(--amber, #d97706)", marginTop: 16 }}>
-          <b>Heads up: proof submissions are delayed.</b>{" "}
-          We&apos;re currently running behind on reviewing and accepting new proofs, so new submissions may take longer than usual to appear.
-          Every submission is kept in our queue, and we&apos;re working hard to review all of them as quickly as we can. We&apos;re actively working on a fix and will update
-          this notice as soon as things are back to normal. Thanks for your patience, and keep the proofs coming!
-        </div>
       </section>
 
       <SponsorStrip />
