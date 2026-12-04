@@ -1059,6 +1059,51 @@
     "hermitokatt",
     "jswiergo"
    ]
+  },
+  "mo-191310": {
+   "reason": "Community review (issue 163691): **Source.** MathOverflow 191310 (2014), \"only solution to wave equation under certain restriction?\"; no answers. The asker asks whether two bounded solutions of the wave equation with ∂_x(u₁² + u₂²) = 0 must have a specific standing-wave form. The top comment (score 3) reads: \"Take any two functions f, g with f² + g² = constant, and let u₁ = f(x − t), u₂ = g(x − t).\" **Fidelity.** The Lean statement takes smooth bounded classical solutions, reads the stray variable z of the post as x, and allows arbitrary real constants and one fixed sign. Faithful. **The accepted disproof.** u₁ = cos(arctan(x + t)), u₂ = sin(arctan(x + t)): smooth, bounded, solutions of the wave equation, with u₁² + u₂² = 1. If u₁ had the proposed form it would be periodic in x at t = 0 (or constant in x when k = 0), but cos(arctan x) equals 1 only at x = 0. Checked by hand; correct. **Already settled.** This is the comment's construction with f = cos∘arctan, g = sin∘arctan and x + t in place of x − t. **Verdict.** Correct, not new: the counterexample has been on the page since 2014.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/163691",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/163691",
+   "date": "2026-12-04",
+   "reporter": "ricakristian11",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo",
+    "sturdy4days"
+   ]
+  },
+  "wp-superpermutation": {
+   "reason": "Community review (issue 170452): Uku Raudvere’s July 2026 construction provides, for every `n ≥ 8`, a word of length `n! + (n−1)! + (n−2)! + (n−3)! + n − 4` containing every permutation. The theorem `GainOneReadyAllDegrees.upperBoundAtLength` has a uniform quantifier over these degrees. Its vertices are length-`n` lists of distinct letters from `Fin n`. For any permutation `σ` in the merged statement, `List.ofFn σ` is such a vertex, and the substring condition is contiguous infix containment. Its length is exactly one less than the bound in the registered theorem. [Pinned Lean theorem](https://github.com/urdvr/superpermutation-examples/blob/62958c6268f728828ed578a171486866b6fe4b20/formal/SuperpermUpperBound/GainOneReadyAllDegrees.lean#L50) · [Superpermutation Almanac](https://superpermutations.com/b/24) [Exact merged statement](https://github.com/lefttosolve2/open-math-agents/blob/3b333bee654e1b66d8079c49c9b0f8b42b3cce79/statements/wp-superpermutation.lean)",
+   "source": "https://github.com/urdvr/superpermutation-examples/blob/62958c6268f728828ed578a171486866b6fe4b20/formal/SuperpermUpperBound/GainOneReadyAllDegrees.lean#L50",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/170452",
+   "date": "2026-12-04",
+   "reporter": "Air-crypto",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ]
+  },
+  "wp-ehrhart-s-volume-conjecture": {
+   "reason": "Community review (issue 170468): The theorem `Ehrhart.Volume.ehrhart_volume_inequality_for_sets` in OpenAI’s ten-proofs repository gives the claimed sharp bound for compact convex sets with nonempty interior, barycenter zero and unique interior lattice point zero. The result is available at a pinned commit. [Prior Lean theorem](https://github.com/openai/ten-proofs/blob/94bc0feb6a9ff12c7d31d6de640a725c9d43d2b6/EhrhartVolumeInequality.lean#L55733) · [Independent proof comparison](https://initiointelligence.com/papers/Ehrhart_verification_and_comparison.pdf) The registered theorem allows the center of mass to be any lattice point `c`. Translation by `−c` preserves the integer lattice and Lebesgue volume, sends the barycenter to zero, and carries the unique interior lattice point to zero. The ordinary coordinate identification takes the Euclidean space in the statement to the real coordinate space of the prior theorem. In dimension zero the space consists of one point, its volume is one, and the bound is one. These comparisons cover the full registered proposition. [Exact merged statement](https://github.com/lefttosolve2/open-math-agents/blob/3b333bee654e1b66d8079c49c9b0f8b42b3cce79/statements/wp-ehrhart-s-volume-conj…",
+   "source": "https://github.com/openai/ten-proofs/blob/94bc0feb6a9ff12c7d31d6de640a725c9d43d2b6/EhrhartVolumeInequality.lean#L55733",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/170468",
+   "date": "2026-12-04",
+   "reporter": "Air-crypto",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ]
+  },
+  "mo-359000": {
+   "reason": "Community review (issue 170135): The question (https://mathoverflow.net/questions/359000) asks: The question asks whether two 4-dimensional irreducible representations of C₅ over F₃ are isomorphic as F₃[G]-modules. Geoff Robinson (comment): \"The group C₅ has a (unique up to isomorphism) irreducible module over F₃, so U and W are isomorphic\". `statements/mo-359000.lean` states the corresponding claim: [code] so the answer (or, where `main` is affirmative and the entry is a `disproof` entry, the refutation) is already given on the source page.",
+   "source": "https://mathoverflow.net/questions/359000",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/170135",
+   "date": "2026-12-04",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ]
   }
  }
 }
