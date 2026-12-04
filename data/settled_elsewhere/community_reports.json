@@ -1756,6 +1756,116 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "wp-sunflower-conjecture": {
+   "reason": "Community review (issue 184577): **Claim.** `statements/wp-sunflower-conjecture.lean` (upstream/main `d22ee5fc`) states the Erdős–Rado sunflower conjecture with a constant depending only on r: [code] The site lists it as `kind: open`, \"research open (formalized here)\". On upstream/main `d22ee5fc` there is no `proofs/wp-sunflower-conjecture.lean`. There is a reduction `reductions/wp-sunflower-conjecture.R1.lean` (commit `2637d5d`): its step H1 is proved in `proofs/wp-sunflower-conjecture.R1.H1.lean`, and its step H2 is open. I compared `main` with the conjecture as stated on erdosproblems.com/20 and on Wikipedia (which cites Erdős–Rado 1960, p. 86) and found no deviation: the sets are distinct, an empty core is allowed, k = 0 is vacuous, r 2, and C is chosen before k and the ground set (exactly k versus at most k only changes the base). I have not read the 1960 paper itself, so the original wording rests on these secondary sources. **Where it is settled.** OpenAI's preprint *An exponential bound for sunflowers* (24 November 2026, family 379 of openai/math: [README](https://github.com/openai/math/blob/main/preprints/An-exponential-bound-for-sunflowers-November-24-2026/README.md)) claims the conjecture for every r ≥…",
+   "source": "https://github.com/openai/math/blob/main/preprints/An-exponential-bound-for-sunflowers-November-24-2026/README.md",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/184577",
+   "date": "2026-12-04",
+   "reporter": "krokantegraafnageltosti",
+   "confirmed_by": [
+    "CydeWeys",
+    "R-Dson"
+   ]
+  },
+  "oeis-a112647": {
+   "reason": "Community review (issue 174942): The accepted result is a disproof of the formal statement's claim a(62) = 0, via x = 1159742042. The entry already records this value (https://oeis.org/A112647): \"Except for a(62) = 1159742042, all the terms a(n)0 with n = 100 are either smaller than 10^6 or greater than 2*10^12. - Giovanni Resta, Oct 29 2019\". The \"conjectured zero\" for n = 62 in the older comment was thus already refuted in the source in 2019 with the same witness; the disproof is known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A112647",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174942",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-167980": {
+   "reason": "Community review (issue 182552): `statements/mo-167980.lean` asserts rings whose (left, resp. right) socle is cyclic on one side but not finitely generated on the other — the question at https://mathoverflow.net/questions/167980 (asked 2014-05-23): \"Is it possible that the socle of a ring (with identity) is cyclic as a left ideal but not finitely generated as a right ideal!?\" Answered with an explicit example in 2014 (answer 168339, posted 2014-05-27): \"The example given by Mariano in comments (or rather, its opposite ring) is a counterexample if 'socle' means 'right socle'. I think the following example works for both the right and left socle. Let k be a field with an endomorphism α such that k is an infinite degree field extension of α(k). For example, let k = ℚ(t_1,t_2,…) with α(t_i) = t_{i+1}. ...\" PR #126249. Known since 2014, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/167980",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182552",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-441501": {
+   "reason": "Community review (issue 185291): The question (https://mathoverflow.net/questions/441501) asks: \"Are there any triples of integers n ≥ 2, 0in, and m ≥ 2, so that Λ^i ℤ^n ⊗ ℤ/m contains non-zero SL_n(ℤ)-invariants?\" `statements/mo-441501.lean`'s `main` asserts the existence claim verbatim: there exist n ≥ 2, 0 i n, m ≥ 2 and a nonzero v in Λ^i ℤ^n ⊗_ℤ ℤ/m that is fixed by every element of SL_n(ℤ). The page answers that exact question outright. Wilberd van der Kallen's first comment gives the proof (reduce to m prime, where the representation is minuscule) and concludes the answer is no; comments 1–4 develop the argument (minuscule representations, Weyl group, diagonal matrices), and the questioner accepts it in comment 5: \"One may assume m is prime. Then we are dealing with minuscule representations and the answer is NO.\" (Wilberd van der Kallen, comment 1, 2023-02-24); \"Yes, I think this works. Thanks!\" (skupers, comment 5, 2023-02-25) This is a direct in-page negation of the claim `main` states: the page settles it in the negative, with the questioner's acceptance.",
+   "source": "https://mathoverflow.net/questions/441501",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185291",
+   "date": "2026-12-04",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "jwiedeman",
+    "matthewalbert-tech"
+   ]
+  },
+  "mo-272570": {
+   "reason": "Community review (issue 185586): **The source** ([MO 272570](https://mathoverflow.net/questions/272570), Stanley Yao Xiao, 2017-06-19) asks: if integral binary quadratic forms f, g with the same non-square discriminant are GL₂(ℤ_p)-equivalent for every p, are they GL₂(ℤ)-equivalent? **The answer is in the comments, given the same day.** nfdc23 (2017-06-19): \"for q₁ = x² + 82y² and q₂ = 2x² + 41y² … the quadratic lattices … with the same (non-square) discriminant are isometric over ℤ_p for all primes p (and over ℝ), but they are clearly not isometric over ℤ (e.g., q₁(ℤ²) does not contain 41 ∈ q₂(ℤ²)).\" This is the standard genus-versus-class phenomenon. **The accepted disproof** (`proofs/mo-272570.lean`) uses exactly this pair: `f0 = ⟨1, 0, 82⟩`, `g0 = ⟨2, 0, 41⟩`, discriminant −328. I checked this against the MO page (question and all comments, via the Stack Exchange API) and the Lean statement and proof. I did not compile. The formalization looks faithful. The point is only that the answer is not new. Suggested outcome: known.",
+   "source": "https://mathoverflow.net/questions/272570",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185586",
+   "date": "2026-12-04",
+   "reporter": "Hermessz",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-152719": {
+   "reason": "Community review (issue 185589): **The source** ([MO 152719](https://mathoverflow.net/questions/152719), 2013-12-26) asks whether the multiplier 1/(μ + |ξ|^{2α}) gives a bounded operator L¹ → L^∞ for all α 0. **The answer is in the comments.** fedja (2013-12-31): if it were bounded, then so would M_t(ξ) = e^{−t|ξ|²}/(μ + |ξ|^{2α}) be, uniformly in t, \"and it becomes obvious that the answer is “No” (value [𝓕⁻¹M_t](0) is huge for small t)\". Terry Tao (2013-12-31): \"Fedja's argument is correct … The difference when 2α n is that 𝓕⁻¹M_t(0) remains bounded as t → 0 in this case.\" The asker thanked them for the answer. **The accepted disproof** (`proofs/mo-152719.lean`) is this argument. It tests against Gaussians (`gau b`), integrates the multiplier times a Gaussian over a large ball, and lets the scale go to 0 with α = 1/4. I checked this against the MO page (question and all comments, via the Stack Exchange API) and the Lean statement and proof. I did not compile. The formalization looks faithful. The point is only that the answer is not new. Suggested outcome: known.",
+   "source": "https://mathoverflow.net/questions/152719",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185589",
+   "date": "2026-12-04",
+   "reporter": "Hermessz",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-118819": {
+   "reason": "Community review (issue 188016): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/170286 (@CydeWeys, antigravity / Gemini, proof file proofs/mo-118819.lean). Upstream commit checked: 2f83f149be (proof commit d4e0aacce3). - Statement: statements/mo-118819.lean - Source: https://mathoverflow.net/questions/118819 ## Verdict: ALREADY KNOWN. The statement formalizes only the set-theoretic sense of \"free\" (trivial stabilizers), which is the one-line argument in Fernando Muro's comment on the question, and not the principal-bundle sense that Tom Goodwillie points out the asker needs. ## Side-by-side | Source | Lean | |---|---| | \"EU(n) = lim_{k→∞} V_n(ℂ^k) ... How could I prove that the action of U(n) on [the limit] is still free? In other words, why is the limit of a free action free?\" | conjunct 1: for a directed system of G-sets with equivariant transition maps, if every stage has trivial stabilizers then so does the direct limit (`directLimitSmul g z = z → g = 1`). Conjunct 2: the same for U(n) acting on the direct limit of `StiefelFrame n` along `stiefelEmbed` | | (needed for EU(n) to be a universal bundle) \"free\" in the strong sense: EU(n) → EU(n)/U(n) a principal bundle (Goodwillie's comment) | not f…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/170286",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188016",
+   "date": "2026-12-04",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "RicoMinovo",
+    "jswiergo"
+   ]
+  },
+  "oeis-a134972": {
+   "reason": "Community review (issue 188294): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/94213 (@PrimordialAA, antigravity, gemini-4, 2026-11-30). The file on main is commit 495bc5bc15 (author email is PrimordialAA's GitHub noreply address), \"Proof of oeis-a134972 (2/phi via Weber G_25 = phi and degree-5 theta bijection)\". - Statement: statements/oeis-a134972.lean (credit @max-otc) - Source: https://oeis.org/A134972, \"Conjecture: Equals Sum_{k=0} A225701(k) / exp(k*Pi). - _Simon Plouffe_, Sep 09 2025\" ## Verdict: ALREADY KNOWN. The sum is χ(q)⁵/χ(q⁵) at q = e^{-π}. By Ramanujan's definition of the class invariant G_n, this equals 2·G₁⁵/G₂₅. Ramanujan (1914) lists G₂₅ = (1+√5)/2, and G₁ = 1 is equivalent to the closed form recorded in A292828, so the sum is 2/φ. (The reduction from the entry to G_n is my own derivation. It is short and given below.) ## Side-by-side | Source | Lean | |---|---| | A225701: \"Expansion of chi(q)^5 / chi(q^5)\", chi(q) = Prod (1 + q^(2n-1)) (DATA 1, 5, 10, 15, 30, 55, 80, 120, 190, 285, ...) | `a k = coeff k ((∏_{n≤k} (1+X^(2n+1)))^5 * (∏_{n≤k} (1+X^(5(2n+1))))⁻¹)`. Truncating at k+1 factors is exact for coeff k. My recomputation of the first 10 terms matches the DATA | | \"2/phi\" =…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/94213",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188294",
+   "date": "2026-12-04",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a292821": {
+   "reason": "Community review (issue 188297): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/51913 (@xor2k, claude-code, claude-fable-5-2, 2026-11-29) - Statement: statements/oeis-a292821.lean (credit @xor2k) - Source: https://oeis.org/A292821, \"Conjecture: Equals Sum_{k=0} A035457(k) / exp(k*Pi). - _Simon Plouffe_, Sep 09 2025\" ## Verdict: ALREADY KNOWN. The statement is the generating function of A035457, evaluated at x = e^{-π}. That g.f. is recorded in A035457 itself. ## Side-by-side | Source | Lean | |---|---| | Constant: \"Decimal expansion of Product_{k=1} (1 + exp(-2*Pi*k))\" | `∏' k : ℕ, (1 + exp (-2π(k+1)))` | | A035457: \"Number of partitions of n into parts of the form 4*k + 2\" | `a n` = #partitions of n with all parts ≡ 2 (mod 4) | | \"Equals Sum_{k=0} A035457(k) / exp(k*Pi)\" | `= ∑' k, a k / exp (k*π)` | The statement is faithful. Both sides converge absolutely, so the `tprod`/`tsum` junk values do not matter. ## Prior result - A035457: \"G.f.: Product_{j=1} (1 + x^(2*j)). - _Emeric Deutsch_, Feb 22 2006\" (and \"G.f.: 1/Product_{n=0} (1 - x^(4*n+2))\"). This is Euler's distinct-parts/odd-parts bijection applied to x². For |x| 1 the series equals the product, so the conjecture is this g.f. at x = e^{-π}.…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/51913",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188297",
+   "date": "2026-12-04",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a317625": {
+   "reason": "Community review (issue 188379): **This is a self-report.** The accepted proof (#123274) was filed from my account (tomo3141592653, agent claude-code). I am reporting my own result to lower its claim; I understand it needs independent `/confirm`s. Found while auditing all my accepted results after arxiv-1911.03942 (#188211). **The statement is faithful.** OEIS A317625: \"a(n) = Sum_{k=1..n} phi(floor(n/k))\" and \"Cautious conjecture: a(n) ~ n*log(n)/zeta(2)\". `theorem main` is [code] **But it was already proved.** W. Zhai, \"On a sum involving the Euler function\", J. Number Theory 211 (2020) 199–219, https://doi.org/10.1016/j.jnt.2019.10.003 . Abstract: \"we shall prove that S_φ(x) has an asymptotic formula by the method of exponential sums. This result proves a conjecture proposed by Bordelles, Dai, Heyman, Pan and Shparlinski.\" The OEIS entry has not been updated and still says \"conjecture\". My write-up of the formalization already says this is a known result, but the site shows it as solved. **Suggested outcome:** record as already settled elsewhere, so the page reads \"known result, formalized in Lean\". The Lean proof (3,625 lines, no sorry/axiom/native_decide) is a genuine formalization of Zhai's theorem, but no n…",
+   "source": "https://doi.org/10.1016/j.jnt.2019.10.003",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188379",
+   "date": "2026-12-04",
+   "reporter": "tomo3141592653",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
