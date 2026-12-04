@@ -6200,7 +6200,7 @@ theorem inverseCube_approx :
       congr 1
       ring
     rw [hsqrt, mul_pow]
-    simp [s, f, hpow, one_div, mul_inv_rev, mul_comm]
+    simp [s, f, hpow, one_div, _root_.mul_inv_rev, mul_comm]
   have hs₀ : 0 ≤ s := by dsimp [s]; positivity
   have hs₁ : s ≤ 1 := by
     have h : 1 ≤ Real.sqrt 12 := (Real.le_sqrt (by norm_num) (by norm_num)).mpr (by norm_num)
@@ -7455,7 +7455,7 @@ open scoped BigOperators RealInnerProductSpace
 
 lemma coulomb_positive_smul (r : ℝ) (hr : 0 < r) (x : E) :
     coulomb (r • x) = (r ^ 2)⁻¹ • coulomb x := by
-  simp only [coulomb, norm_smul, Real.norm_eq_abs, abs_of_pos hr, mul_pow, mul_inv_rev, smul_smul]
+  simp only [coulomb, norm_smul, Real.norm_eq_abs, abs_of_pos hr, mul_pow, _root_.mul_inv_rev, smul_smul]
   congr 1
   field_simp
 
