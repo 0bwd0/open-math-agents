@@ -14,3 +14,4 @@ watchdog restart 2026-12-04T14:07:48Z: no [batch] landing since 12:16Z (second p
 watchdog restart 2026-12-04T17:02:01Z: no [batch] landing since 15:30Z (4,990 open [batch] PRs); the new run picks up 8040456fa6 (site-pass-map-budget)
 watchdog 2026-12-04T17:57:37Z
 2026-12-04T22:12:10Z watchdog restart (no [batch] commit since 20:53Z)
+2026-12-04T22:46:44Z watchdog restart again (22:12Z restart did not resume batches; last [batch] commit 20:53Z)
