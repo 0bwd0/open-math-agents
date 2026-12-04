@@ -131,6 +131,52 @@ run || fail "filing order: $(tail -5 "$fx/err")"
 [[ $(reported 12) == "defer an earlier open batch from another author (#60)"* ]] || fail "earlier batch: $(reported 12)"
 jq -e 'select(.seq == 11 and (.retryAt | length > 0))' "$MOCK_SITE/reports.log" > /dev/null || fail "a deferral without its time"
 [[ $(reported 13) == landed* ]] || fail "a later pull request held a receipt back: $(reported 13)"
+retry_in() { local t; t=$(jq -r --argjson s "$1" 'select(.seq == $s) | .retryAt' "$MOCK_SITE/reports.log" | tail -1); echo $(( $(date -u -d "$t" +%s) - $(date +%s) )); }
+r=$(retry_in 11); (( r > 7000 && r <= 7200 )) || fail "behind an earlier pull request: tried again in $r s (want 2 hours)"
+# 3-retry. SITE_ORDER_RETRY_SECONDS: how soon a file behind an earlier pull request or batch is tried again (the same
+# rule: it still waits); under 900 or not a number: the default
+for want in "21600 21600" "60 7200" "x 7200"; do
+  read -r set exp <<< "$want"
+  setup; rm -rf "$fx/b60s"; git clone -q "file://$fx/origin.git" "$fx/b60s"
+  echo "batch statement" > "$fx/b60s/statements/n9.lean"
+  git -C "$fx/b60s" add -A && git -C "$fx/b60s" commit -qm b60 && git -C "$fx/b60s" push -q origin "HEAD:refs/pull/60/head"
+  jq -n --arg at "$(date -u -d "@$(( $(date +%s) - 7200 ))" +%Y-%m-%dT%H:%M:%SZ)" \
+    '{total_count: 1, incomplete_results: false, items: [{number: 60, title: "[batch] n9", user: {login: "frank"}, created_at: $at}]}' > "$fx/search.json"
+  jq -n --arg early "$(ago 7200)" '{asOf: "2099-01-01T00:00:00Z", earliest: {"proofs/s2.lean": {pr: 50, by: "eve", since: $early}}}' > "$MOCK_SITE/earliest.json"
+  printf '11 proofs/s2.lean bob proof-of-s2\n12 statements/n9.lean gina n9\n' | claim
+  SITE_ORDER_RETRY_SECONDS=$set run || fail "order retry $set: $(tail -5 "$fx/err")"
+  for s in 11 12; do
+    r=$(retry_in $s); (( r > exp - 200 && r <= exp )) || fail "SITE_ORDER_RETRY_SECONDS=$set: receipt $s tried again in $r s (want $exp)"
+  done
+done
+rm -rf "$fx/b60s"
+
+# 3w. A blocked file waits a week from its FIRST CLAIM, not from its receipt: one received 8 days ago (it sat unclaimed in
+# a backlog) is deferred at its first claim, and when it was first claimed a day ago; first claimed 8 days ago: rejected.
+setup
+jq -n --arg early "$(ago $(( 9 * 86400 )))" \
+  '{asOf: "2099-01-01T00:00:00Z", earliest: {"proofs/s2.lean": {pr: 50, by: "eve", since: $early}}}' > "$MOCK_SITE/earliest.json"
+old=$(( $(date +%s) - 8 * 86400 ))
+AT=$(ago $(( 8 * 86400 ))) claim <<'EOF'
+31 proofs/s2.lean bob proof-of-s2
+EOF
+run || fail "week, never claimed: $(tail -5 "$fx/err")"
+[[ $(reported 31) == "defer an earlier open pull request from another author (#50)"* ]] || fail "rejected at its first claim: $(reported 31)"
+AT=$(ago $(( 8 * 86400 ))) PAST="c$(date -u -d "@$(( $(date +%s) - 86400 ))" +%Y%m%d%H%M%S)12345" claim <<'EOF'
+32 proofs/s2.lean bob proof-of-s2
+EOF
+run || fail "week, claimed a day ago: $(tail -5 "$fx/err")"
+[[ $(reported 32) == "defer an earlier open pull request from another author (#50)"* ]] || fail "rejected a day after its first claim: $(reported 32)"
+AT=$(ago $(( 8 * 86400 ))) PAST="c$(date -u -d "@$old" +%Y%m%d%H%M%S)12345 c$(date -u -d "@$(( $(date +%s) - 3600 ))" +%Y%m%d%H%M%S)1" claim <<'EOF'
+33 proofs/s2.lean bob proof-of-s2
+EOF
+run || fail "week, claimed 8 days ago: $(tail -5 "$fx/err")"
+[[ $(reported 33) == "rejected an earlier open pull request from another author (#50)"*"(waited a week)" ]] || fail "not rejected a week after its first claim: $(reported 33)"
+AT=$(ago $(( 8 * 86400 ))) PAST="unreadable-claim" claim <<'EOF'
+34 proofs/s2.lean bob proof-of-s2
+EOF
+run || fail "week, unreadable claims: $(tail -5 "$fx/err")"
+[[ $(reported 34) == "rejected"*"(waited a week)" ]] || fail "unreadable earlier claims: not from the receipt as before: $(reported 34)"
 
 # 3a. A tie (a pull request or batch opened in the second the file was received): the pull request or batch goes first,
 # as the merger (tools/site_receipt.sh: "a tie goes to the pull request") and tools/batch_pr.sh decide it; else both
@@ -239,6 +285,22 @@ AT=$(ago 600) claim <<'EOF'
 EOF
 MISSING_BATCHES="62" run || fail "missing batch, unreadable time: $(tail -5 "$fx/err")"
 [[ $(reported 29) == "defer an open batch from another author opened before this file was received (#62)"* ]] || fail "an unread batch with an unreadable opening time did not hold: $(reported 29)"
+# the loop's list (SITE_OPEN_QUEUE), begun before one receipt: that receipt waits for the next list, the older one goes
+# ahead, and nothing is listed again here (the search fails: a listing would have deferred both)
+cp -f "$fx/search.json" "$fx/search.keep"; echo '{"incomplete_results": true, "items": []}' > "$fx/search.json"
+: > "$fx/loopq"
+AT=$(ago 3600) claim <<'EOF'
+140 statements/x20.lean gina x20
+EOF
+cp -f "$MOCK_SITE/claim.json" "$fx/c140"
+AT=$(ago 600) claim <<'EOF'
+141 statements/x21.lean gina x21
+EOF
+jq -sc 'add' "$fx/c140" "$MOCK_SITE/claim.json" > "$fx/c.t" && mv -f "$fx/c.t" "$MOCK_SITE/claim.json"
+SITE_OPEN_QUEUE="$fx/loopq" SITE_OPEN_QUEUE_AT=$(( $(date +%s) - 1800 )) run || fail "loop list: $(tail -5 "$fx/err")"
+[[ $(reported 140) == landed* ]] || fail "the loop's list did not serve an older receipt: $(reported 140) $(tail -3 "$fx/err")"
+[[ $(reported 141) == "defer received after the open batches were last listed"* ]] || fail "a receipt newer than the loop's list did not wait: $(reported 141)"
+mv -f "$fx/search.keep" "$fx/search.json"
 # a .missing list from an earlier run is not read again (removed before the map is built; this branch's map writes none)
 echo "31 statements/x9.lean gina x9" | claim
 SITE_MISSING_HOLD_HOURS=6 run || fail "stale missing list: $(tail -5 "$fx/err")"
@@ -282,6 +344,36 @@ echo "34 statements/y3.lean gina y3" | claim
 PATH="$fx/mbwrap:$PATH" FAKE_MB_RC=1 FAKE_SHALLOW=false run || fail "merge-base 1, full clone: $(tail -5 "$fx/err")"
 [[ $(reported 34) == landed* ]] || fail "merge-base 1 in a full clone (unrelated histories) held a receipt: $(reported 34)"
 
+# 3g. The batches that may hold the claim's files are read first (tools/batch_lib.sh build_open_paths, $3): a batch whose
+# description lists one of the claim's files is read before older batches that list only other files (the order the
+# heads are read in: the merge-base calls), so the time budget is not spent on the others first; its verdict as before.
+setup
+for n in 80 81 82; do
+  rm -rf "$fx/b$n"; git clone -q "file://$fx/origin.git" "$fx/b$n"
+  f=statements/a$n.lean; [[ $n == 82 ]] && f=statements/z1.lean
+  echo "batch $n" > "$fx/b$n/$f"; git -C "$fx/b$n" add -A && git -C "$fx/b$n" commit -qm "b$n" && git -C "$fx/b$n" push -q origin "HEAD:refs/pull/$n/head"
+done
+jq -n --arg t0 "$(date -u -d "@$(( $(date +%s) - 9000 ))" +%Y-%m-%dT%H:%M:%SZ)" --arg t1 "$(date -u -d "@$(( $(date +%s) - 8000 ))" +%Y-%m-%dT%H:%M:%SZ)" \
+  --arg t2 "$(date -u -d "@$(( $(date +%s) - 7000 ))" +%Y-%m-%dT%H:%M:%SZ)" \
+  '{total_count: 3, incomplete_results: false, items: [
+    {number: 80, title: "[batch] a80", user: {login: "frank"}, created_at: $t0, body: "| `statements/a80.lean` | new |"},
+    {number: 81, title: "[batch] a81", user: {login: "frank"}, created_at: $t1, body: "| `statements/a81.lean` | new |"},
+    {number: 82, title: "[batch] z1", user: {login: "frank"}, created_at: $t2, body: "| `statements/z1.lean` | new |"}]}' > "$fx/search.json"
+mkdir -p "$fx/mbog"; : > "$fx/mb-order"
+cat > "$fx/mbog/git" <<EOF
+#!/usr/bin/env bash
+# (test: the heads, in the order the map reads them)
+if [[ " \$* " == *" merge-base refs/batch/main "* ]]; then echo "\${!#}" >> "$fx/mb-order"; fi
+exec "$realgit" "\$@"
+EOF
+chmod +x "$fx/mbog/git"
+echo "40 statements/z1.lean gina z1" | claim
+PATH="$fx/mbog:$PATH" run || fail "needed first: $(tail -5 "$fx/err")"
+got=""; while read -r sha; do got+="$(git --git-dir="$fx/origin.git" for-each-ref --points-at "$sha" --format='%(refname)' refs/pull | sed 's#refs/pull/##; s#/head##') "; done < "$fx/mb-order"
+[[ $got == "82 80 81 " ]] || fail "needed first: the heads were read in the order $got(want 82 80 81)"
+[[ $(reported 40) == "defer an earlier open batch from another author (#82)"* ]] || fail "needed first: the verdict changed: $(reported 40)"
+rm -rf "$fx/b80" "$fx/b81" "$fx/b82" "$fx/mbog"
+
 # 3b. Filed early (the pull requests' rule): a proof received before its statement reached main is rejected, whether
 # the statement landed since (late) or comes in this claim from another submission (n7); a proof of a statement long on
 # main (s2), or one in its own submission (n1 above), is not.
@@ -304,6 +396,43 @@ AT=$(ago 0) claim <<'EOF'
 EOF
 run || fail "sent again: $(tail -5 "$fx/err")"
 [[ $(reported 95) == landed* ]] || fail "sent again after the statement: $(reported 95)"
+
+# 3d. When a prerequisite reached main (filed early) is read from ONE scan of main's history per claim, not one per file
+# (each took ~16 s on main's real history), and a later claim on the same checkout scans only the commits since; the
+# verdicts are the same: proofs of statements long on main land, a proof of a statement that reached main after the
+# file was received is filed early. A git shim counts the history scans (a "%H %ct" format with --diff-filter=A).
+setup
+real_git=$(command -v git); mkdir -p "$fx/shim"
+printf '#!/usr/bin/env bash\ncase " $* " in *" --diff-filter=A "*"%%H %%ct"*) printf "%%s\\n" "$*" >> "%s" ;; esac\nexec "%s" "$@"\n' "$fx/scans" "$real_git" > "$fx/shim/git"
+chmod +x "$fx/shim/git"
+d=$(mktemp -d); git clone -q "file://$fx/origin.git" "$d/c"
+for x in x1 x2 x3; do echo "$x" > "$d/c/statements/$x.lean"; git -C "$d/c" add -A; GIT_COMMITTER_DATE="2026-11-02T00:00:00Z" git -C "$d/c" commit -qm "$x"; done
+echo x4 > "$d/c/statements/x4.lean"; git -C "$d/c" add -A && git -C "$d/c" commit -qm "x4 now" && git -C "$d/c" push -q origin main
+rm -f "$fx/scans"
+claim <<'EOF'
+401 proofs/x1.lean alice proof-of-x1
+402 proofs/x2.lean bob proof-of-x2
+403 proofs/x3.lean carol proof-of-x3
+404 proofs/x4.lean dave proof-of-x4
+EOF
+PATH="$fx/shim:$PATH" run || fail "one scan: $(tail -5 "$fx/err")"
+[[ $(reported 401) == landed* && $(reported 402) == landed* && $(reported 403) == landed* ]] || fail "one scan: $(reported 401) / $(reported 402) / $(reported 403)"
+[[ $(reported 404) == "rejected filed early: received before its prerequisite statements/x4.lean was on main"* ]] || fail "one scan, filed early: $(reported 404)"
+(( $(wc -l < "$fx/scans" 2>/dev/null || echo 0) == 1 )) || fail "4 new proofs: $(wc -l < "$fx/scans" 2>/dev/null || echo 0) history scans (want 1): $(cat "$fx/scans" 2>/dev/null)"
+# main moves: x5 (long ago, by its commit time) and x7 (now); the next claim scans only the commits since the last
+git -C "$d/c" pull -q --rebase=false origin main 2>/dev/null
+echo x5 > "$d/c/statements/x5.lean"; git -C "$d/c" add -A; GIT_COMMITTER_DATE="2026-11-03T00:00:00Z" git -C "$d/c" commit -qm x5
+echo x7 > "$d/c/statements/x7.lean"; git -C "$d/c" add -A && git -C "$d/c" commit -qm "x7 now" && git -C "$d/c" push -q origin main; rm -rf "$d"
+rm -f "$fx/scans"
+claim <<'EOF'
+405 proofs/x5.lean erin proof-of-x5
+406 proofs/x7.lean frank proof-of-x7
+407 proofs/s2.lean gina proof-of-s2
+EOF
+PATH="$fx/shim:$PATH" run || fail "incremental scan: $(tail -5 "$fx/err")"
+[[ $(reported 405) == landed* && $(reported 407) == landed* ]] || fail "incremental scan: $(reported 405) / $(reported 407)"
+[[ $(reported 406) == "rejected filed early: received before its prerequisite statements/x7.lean was on main"* ]] || fail "incremental scan, filed early: $(reported 406)"
+(( $(wc -l < "$fx/scans" 2>/dev/null || echo 0) == 1 )) && grep -q ' \^[0-9a-f]\{40\} ' "$fx/scans" || fail "the second claim: not one scan since the kept one: $(cat "$fx/scans" 2>/dev/null)"
 
 # 3c. A statement and its proof sent together (one submission): the statement lands while the proof waits (an earlier
 # pull request on its path); claimed again alone, the proof is not filed early (its statement came in its own

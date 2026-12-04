@@ -355,6 +355,25 @@ another receipt took those bytes at that path meanwhile (then the earlier landin
 once the cause is understood: if it still stops the runner it is claimed alone again after two lapses, and quarantined
 after two more.
 
+## The site's own lane (claims back to back while the queue is long)
+
+The batch loop claims from the site once per pass in each of its six shards (`tools/batch_pr.sh` `site_pass`), after
+that pass's batches; a pass can take the whole run, so the queue got about two claims an hour (4 Dec: ~12,000 receipts
+queued, ~480 received and ~56 landed an hour). batch-pr.yml's loop therefore also runs the jobs `site-0` and `site-1`
+(`tools/site_lane.sh`): each claims again as soon as a claim ends, for the loop's 200 minutes, while the public count
+`counts.queued` is at least `SITE_LANE_MIN_QUEUED` (500); under it, the lane looks again every
+`SITE_LANE_IDLE_SECONDS` (300) and stops after `SITE_LANE_IDLE_EXIT_MINUTES` (30). Every claim is `tools/site_batch.sh`
+itself: the same claim order on the site, the same filing order against pull requests and batches, the same checks,
+landing gap, report and credit; the lane only claims more often. It lists the open batches itself at most every
+`SITE_LANE_LIST_MINUTES` (45) and hands the list to its claims as the loop does (`SITE_OPEN_QUEUE`). The lanes never
+start the next run (the shards do). To run fewer or more lanes, edit the `"site-<n>"` entries of the matrix; with none,
+the loop is as before.
+
+`SITE_ORDER_RETRY_SECONDS` (7200, at least 900): how soon a receipt deferred behind an earlier open pull request or
+batch from another author is claimed again. The rule is unchanged (that one goes first, and the receipt is rejected
+once it has waited a week); a longer interval only stops such receipts, which are the oldest and so first in every
+claim, from filling claims every two hours while their pull requests wait in the merger's queue.
+
 ## Filing order against open batches the map does not cover
 
 The open batches are listed in full (`tools/batch_lib.sh` `list_open_batches`: GitHub's search returns at most 1,000

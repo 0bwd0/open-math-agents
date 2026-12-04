@@ -25,7 +25,8 @@
 # partial, <map>.partial, an unread batch is only logged too, as a batch the loop's own map does not cover; a batch
 # that cannot land, <map>.nohead, is always only logged), SITE_MISSING_HOLD_HOURS (120: a receipt received longer ago than that is no longer held by an unread batch,
 # unless the map is partial this pass),
-# SITE_RENEW_SECONDS (the claim's lease renewed this often while the run lasts, 600). Run it more often than every 6
+# SITE_RENEW_SECONDS (the claim's lease renewed this often while the run lasts, 600), SITE_ORDER_RETRY_SECONDS (a file
+# behind an earlier open pull request or batch is tried again after this long, 7200; at least 900). Run it more often than every 6
 # hours (KEEP_GAP_HOURS, lib/submitstore.ts).
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -192,9 +193,26 @@ ans=$(queue_api "$(jq -nc --arg c "$CLAIM" --argjson n "${SITE_BATCH_MAX:-100}" 
 jq -e '.files | length > 0' <<< "$ans" > /dev/null || { log "the site's queue is empty"; exit 0; }
 declare -a SEQ=() ENTRY=() PATHS=() BLOB=() HANDLE=() AT=() AT_ISO=() AGENT=() MODEL=() KIND=() STATUS=() VERDICT=() REASON=() WAIT=() RETRY=() KEEP=() SUBM=() GROUP=() REFUSED=() CLAIMS=()
 # a blocker that may clear (an earlier pull request or batch, a review flag): the file waits and is tried again, for a
-# week from when it was received; after that it is rejected (and can be sent again)
+# week from its first try; after that it is rejected (and can be sent again)
+# The week counts from the receipt's first claim, not from when it was received: a receipt that sat unclaimed in a backlog
+# for over a week has had no week of tries, and is never rejected at its first claim for waiting. Its first claim is the
+# earliest of the claims the site lists as having held it (ids c<YYYYmmddHHMMSS>..., made below), this one aside: none,
+# this is its first try (now); some, none of them readable, from when it was received (as before).
+first_try() {  # $1 index -> epoch seconds the week counts from
+  local c t first="" others=0 now; now=$(date +%s)
+  for c in ${CLAIMS[$1]}; do
+    [[ $c != "$CLAIM" ]] || continue
+    others=1
+    [[ $c =~ ^c([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2}) ]] || continue
+    t=$(date -u -d "${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]} ${BASH_REMATCH[4]}:${BASH_REMATCH[5]}:${BASH_REMATCH[6]}" +%s 2>/dev/null) || continue
+    if [[ -z $first ]] || (( t < first )); then first=$t; fi
+  done
+  if (( ! others )); then echo "$now"
+  elif [[ -z $first ]]; then echo "${AT[$1]}"
+  else (( first < AT[$1] )) && first=${AT[$1]}; (( first > now )) && first=$now; echo "$first"; fi
+}
 block() {  # $1 index, $2 reason, $3 seconds until it is tried again
-  if (( $(date +%s) - AT[$1] > 7 * 86400 )); then VERDICT[$1]=rejected; REASON[$1]="$2 (waited a week)"
+  if (( $(date +%s) - $(first_try "$1") > 7 * 86400 )); then VERDICT[$1]=rejected; REASON[$1]="$2 (waited a week)"
   else VERDICT[$1]=defer; REASON[$1]=$2; RETRY[$1]=$(( $(date +%s) + $3 )); fi
 }
 # Not the author's doing (main moved under the check, a refused push, state that could not be read): the file keeps its
@@ -306,9 +324,45 @@ done
 # reached_main <path>: when <path> first reached main (as of START), from main's own history: the time of the
 # first-parent commit that added it (a merge's or a landing's time on main, not a contributor's commit date). 0 and the
 # epoch and that commit; 2 when that cannot be known (no history, or a shallow history that may begin after it was added).
+# A file under statements/ or reductions/ (every prerequisite: tools/batch_lib.sh prerequisite_of) is looked up in ONE
+# scan of main's first-parent history for every file added there (added_index), not one scan per file: on main's ~90,000
+# first-parent commits each scan took ~16 s, so a claim with many new proofs spent most of its time here, before its
+# filing-order checks, even when every file was then deferred (4 Dec). Same answer: the oldest first-parent commit
+# that added the file. Any other path, or an index that cannot be built: one scan of that file, as before.
+# added_index: prints the index for START ("<path>\t<commit>\t<epoch>", the first addition of each file), kept in the
+# checkout ($WS/.git/oma-added/<START>) for later claims on the same runner: one of them scans only the first-parent
+# commits since a kept index whose commit is on START's first-parent chain (main's earlier tips are). Fails when it
+# cannot be built (then $BC/added.failed: not tried again in this run).
+added_index() {
+  local dir out base k tmp
+  [[ -e $BC/added.failed ]] && return 1
+  dir=$("${G[@]}" rev-parse --git-path oma-added 2>/dev/null) || return 1
+  [[ $dir == /* ]] || dir="$WS/$dir"
+  out="$dir/$START"
+  [[ -s $out ]] && { printf '%s\n' "$out"; return 0; }
+  mkdir -p "$dir" && "${G[@]}" rev-list --first-parent "$START" > "$BC/added.chain" 2>/dev/null || { : > "$BC/added.failed"; return 1; }
+  base=""
+  for k in $(ls -t "$dir" 2>/dev/null | grep -xE '[0-9a-f]{40}' | head -20); do
+    grep -qxF "$k" "$BC/added.chain" && [[ -s $dir/$k ]] && { base=$k; break; }
+  done
+  tmp=$(mktemp "$dir/.scan.XXXXXX") || { : > "$BC/added.failed"; return 1; }
+  # newest first, then the kept index (older): the last line for a path is its oldest addition
+  if { "${G[@]}" log --first-parent --no-renames --diff-filter=A --name-only --format='@%H %ct' "$START" ${base:+"^$base"} -- statements reductions |
+         awk '/^@/ { c = substr($1, 2); t = $2; next } NF { print $0 "\t" c "\t" t }' &&
+       { [[ -z $base ]] || cat "$dir/$base"; }; } | awk -F'\t' 'NF == 3 { l[$1] = $0 } END { for (p in l) print l[p] }' > "$tmp" &&
+     [[ -s $tmp ]] && mv -f "$tmp" "$out"; then
+    ls -t "$dir" | grep -xE '[0-9a-f]{40}' | tail -n +6 | while read -r k; do rm -f "$dir/$k"; done   # the 5 newest kept
+    printf '%s\n' "$out"; return 0
+  fi
+  rm -f "$tmp"; : > "$BC/added.failed"; return 1
+}
 reached_main() {
-  local line c t shallow
-  line=$("${G[@]}" log --first-parent --no-renames --diff-filter=A --format='%H %ct' "$START" -- "$1" 2>/dev/null | tail -1) || return 2
+  local line c t shallow idx
+  if [[ $1 == statements/* || $1 == reductions/* ]] && idx=$(added_index); then
+    line=$(awk -F'\t' -v p="$1" '$1 == p { print $2 " " $3; exit }' "$idx") || return 2
+  else
+    line=$("${G[@]}" log --first-parent --no-renames --diff-filter=A --format='%H %ct' "$START" -- "$1" 2>/dev/null | tail -1) || return 2
+  fi
   read -r c t <<< "$line"
   [[ $c =~ ^[0-9a-f]{40}$ && $t =~ ^[0-9]+$ ]] || return 2
   shallow=$("${G[@]}" rev-parse --git-path shallow)
@@ -368,18 +422,35 @@ rm -f "$BC/open-paths.missing" "$BC/open-paths.nohead" "$BC/open-paths.partial"
 # since only holds more), else listed again here, once more after SITE_LIST_RETRY_SECONDS (60) if GitHub refused it.
 latest=0; for (( i = 0; i < N; i++ )); do [[ -n ${VERDICT[$i]} ]] || (( AT[i] <= latest )) || latest=${AT[i]}; done
 open_listed() {
+  local i late=0
   if [[ -n ${SITE_OPEN_QUEUE:-} && -r ${SITE_OPEN_QUEUE:-} && ${SITE_OPEN_QUEUE_AT:-x} =~ ^[0-9]+$ ]] &&
-     (( SITE_OPEN_QUEUE_AT >= latest && $(date +%s) - SITE_OPEN_QUEUE_AT < 7200 )) && cp -f "$SITE_OPEN_QUEUE" "$BC/open-queue"; then
-    log "the open batches: the loop's list from $(date -u -d "@$SITE_OPEN_QUEUE_AT" +%H:%M:%S) ($(wc -l < "$BC/open-queue") batches)"; return 0
+     (( $(date +%s) - SITE_OPEN_QUEUE_AT < 7200 )) && cp -f "$SITE_OPEN_QUEUE" "$BC/open-queue"; then
+    [[ -f $SITE_OPEN_QUEUE.paths ]] && cp -f "$SITE_OPEN_QUEUE.paths" "$BC/open-queue.paths"
+    # a receipt received after the loop's list began waits for the next list (a batch opened between the two may not
+    # be on it), and is not listed again here: six shards listing ~3,400 batches at once exhaust GitHub's search limit,
+    # and a claim with one new receipt then waited whole (3 Dec)
+    if (( SITE_OPEN_QUEUE_AT < latest )); then
+      for (( i = 0; i < N; i++ )); do
+        [[ -z ${VERDICT[$i]} ]] && (( AT[i] > SITE_OPEN_QUEUE_AT )) || continue
+        keep_place "$i" "received after the open batches were last listed (filing order): tried again after the next list"; late=$(( late + 1 ))
+      done
+    fi
+    log "the open batches: the loop's list from $(date -u -d "@$SITE_OPEN_QUEUE_AT" +%H:%M:%S) ($(wc -l < "$BC/open-queue") batches; $late receipts received since wait for the next)"; return 0
   fi
   list_open_batches "$BC/open-queue" && return 0
   log "the open batches could not be listed: again in ${SITE_LIST_RETRY_SECONDS:-60} s"; sleep "${SITE_LIST_RETRY_SECONDS:-60}"
   list_open_batches "$BC/open-queue"
 }
-open_listed && build_open_paths "$BC/open-queue" "$BC/open-paths" || {
+# (the batches that may hold this claim's files are read first: tools/batch_lib.sh build_open_paths, $3)
+for (( i = 0; i < N; i++ )); do [[ -n ${VERDICT[$i]} ]] || printf '%s\n' "${PATHS[$i]}"; done | sort -u > "$BC/needed-paths"
+open_listed && build_open_paths "$BC/open-queue" "$BC/open-paths" "$BC/needed-paths" || {
   for (( i = 0; i < N; i++ )); do [[ -n ${VERDICT[$i]} ]] || keep_place "$i" "the open batches could not be read (filing order)"; done
   report; die "cannot read the open batches (filing order): the claim's files return to the queue" 4
 }
+# a file behind an earlier open pull request or batch is tried again after SITE_ORDER_RETRY_SECONDS (7200): the same rule
+# (that one goes first), only how often the claim asks again; the week's bound (block) is unchanged
+order_retry=${SITE_ORDER_RETRY_SECONDS:-7200}; [[ $order_retry =~ ^[0-9]{1,6}$ ]] && (( 10#$order_retry >= 900 )) || order_retry=7200
+order_retry=$(( 10#$order_retry ))
 : > "$BC/earliest.tsv"
 for h in $(for (( i = 0; i < N; i++ )); do [[ -z ${VERDICT[$i]} ]] && printf '%s\n' "${HANDLE[$i]}"; done | sort -fu); do
   q=""
@@ -400,7 +471,7 @@ for h in $(for (( i = 0; i < N; i++ )); do [[ -z ${VERDICT[$i]} ]] && printf '%s
     if [[ -n $e ]]; then
       e_pr=${e%% *}; e_since=$(date -u -d "${e#* }" +%s 2>/dev/null || echo 0)
       if (( e_since > 0 && e_since <= AT[i] )); then   # (a tie, the same second: the pull request first, as the merger)
-        block "$i" "an earlier open pull request from another author (#$e_pr) is waiting with this problem: it goes first" 7200; continue
+        block "$i" "an earlier open pull request from another author (#$e_pr) is waiting with this problem: it goes first" "$order_retry"; continue
       fi
     fi
     # (GitHub's opening times and the receipt's, both YYYY-MM-DDTHH:MM:SSZ, compare as text; a tie, the same second: the
@@ -409,7 +480,7 @@ for h in $(for (( i = 0; i < N; i++ )); do [[ -z ${VERDICT[$i]} ]] && printf '%s
     b_pr=$(awk -F'\t' -v p="${PATHS[$i]}" -v me="${HANDLE[$i],,}" -v at="${AT_ISO[$i]}" \
       '$1 == p && tolower($3) != me && $4 ~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$/ && $4 <= at { print $2; exit }' "$BC/open-paths")
     if [[ $b_pr =~ ^[0-9]+$ ]]; then
-      block "$i" "an earlier open batch from another author (#$b_pr) has this file: it goes first" 7200
+      block "$i" "an earlier open batch from another author (#$b_pr) has this file: it goes first" "$order_retry"
     fi
   done
 done

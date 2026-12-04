@@ -79,10 +79,7 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS sub_taken (sha256 TEXT NOT NULL, path TEXT NOT NULL, seq INTEGER NOT NULL, handle TEXT NOT NULL,
      PRIMARY KEY (sha256, path)) WITHOUT ROWID`,
   `CREATE INDEX IF NOT EXISTS sub_taken_seq ON sub_taken (seq)`,
-  // live receipts from before this table: their claims (a no-op once any claim exists)
-  `INSERT OR IGNORE INTO sub_taken (sha256, path, seq, handle) SELECT r.sha256, r.path, MIN(r.seq), r.handle FROM sub_receipts r
-     JOIN sub_queue q ON q.seq = r.seq WHERE q.state IN ('queued', 'claimed', 'landed') AND NOT EXISTS (SELECT 1 FROM sub_taken)
-     GROUP BY r.sha256, r.path`,
+  // (live receipts from before this table get their claims in init: BACKFILLS)
   // Every claim that ever held a receipt (sub_queue.claim keeps the current one only): the batch job believes a landing
   // commit on main for a receipt ("landed earlier", tools/site_batch.sh) only when the claim it names held that receipt,
   // so a commit that merely looks like a landing cannot mark a receipt landed or credit it.
@@ -90,9 +87,21 @@ export const SCHEMA = [
   // The lapsed leases of each receipt (a claim that held it ran out with no report: its job died, e.g. a runner lost,
   // killed or timed out), counted by the claim that finds them (claim, sweepLapsed): n, and the latest. Not attempts.
   `CREATE TABLE IF NOT EXISTS sub_lapses (seq INTEGER PRIMARY KEY, n INTEGER NOT NULL, last_at TEXT NOT NULL)`,
-  // the claims held before this table (a no-op once any is recorded)
-  `INSERT OR IGNORE INTO sub_claim_files (claim, seq) SELECT claim, seq FROM sub_queue WHERE claim IS NOT NULL
-     AND NOT EXISTS (SELECT 1 FROM sub_claim_files)`,
+];
+/**
+ * One-time fills of tables added after the queue had rows, run by init only while the table is empty. They used to be
+ * part of SCHEMA with the guard NOT EXISTS (SELECT 1 FROM <table>) alone, which D1 still billed as a scan of the joined
+ * tables on every isolate start (4 Dec: about 2,000 runs an hour, 55M rows read an hour between the two). The guard
+ * stays in each statement, so two isolates starting at once still fill a table once.
+ */
+const BACKFILLS: [string, string][] = [
+  // live receipts from before sub_taken: their claims (a no-op once any claim exists)
+  ["sub_taken", `INSERT OR IGNORE INTO sub_taken (sha256, path, seq, handle) SELECT r.sha256, r.path, MIN(r.seq), r.handle FROM sub_receipts r
+     JOIN sub_queue q ON q.seq = r.seq WHERE q.state IN ('queued', 'claimed', 'landed') AND NOT EXISTS (SELECT 1 FROM sub_taken)
+     GROUP BY r.sha256, r.path`],
+  // the claims held before sub_claim_files (a no-op once any is recorded)
+  ["sub_claim_files", `INSERT OR IGNORE INTO sub_claim_files (claim, seq) SELECT claim, seq FROM sub_queue WHERE claim IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM sub_claim_files)`],
 ];
 /** A job's checks fail this many times (faults), and the file is rejected rather than claimed again forever. */
 export const MAX_ATTEMPTS = 5;
@@ -155,10 +164,14 @@ export const KEEP_MAX_HOURS = 96;
  * CLAIM_STARVE_HOURS old goes first, whatever its size (it may take the whole claim), so a large honest submission that
  * was caught once is tried again, and a refused one is tried before its run of lone keeps breaks (KEEP_GAP_HOURS > 2 x
  * CLAIM_STARVE_HOURS); but one a claim, at most once every CLAIM_STARVE_EVERY_MINUTES across all claims (spent only
- * when the claim takes it), and never ahead of a fresh submission that has waited longer than it has.
+ * when the claim takes it), and never ahead of a fresh submission that has waited longer than it has, until its first
+ * keep is CLAIM_STARVE_OVERDUE_HOURS old: from then on it is not held behind fresh ones (while thousands of fresh
+ * receipts wait, one kept only because its claims lapsed was otherwise never tried again and the backstop,
+ * KEEP_MAX_HOURS from that first keep, rejected it whole: 4 Dec, 186 files). It still has its turn only through the
+ * guard, one a claim, once an interval.
  */
 export const KEEP_RECENT_HOURS = 24, CLAIM_SHARE = 0.25, CLAIM_SHARE_MIN = 10, CLAIM_SHARE_WAIT_HOURS = 2, CLAIM_STARVE_HOURS = 2,
-  CLAIM_STARVE_EVERY_MINUTES = 60;
+  CLAIM_STARVE_EVERY_MINUTES = 60, CLAIM_STARVE_OVERDUE_HOURS = 48;
 /** Columns added to sub_keeps after it was first created (init adds those missing, e.g. on staging). */
 const KEEP_COLUMNS: [string, string][] = [["kept", "INTEGER NOT NULL DEFAULT 0"], ["lone_since", "TEXT"], ["lone_at", "TEXT"], ["first_at", "TEXT"]];
 const COUNTS_TTL_MS = 60_000;
@@ -206,6 +219,10 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
   init() {
     this.ready ??= (async () => {
       await this.db.batch(SCHEMA.map((s) => this.db.prepare(s)));
+      for (const [table, fill] of BACKFILLS) {
+        if (await this.db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).first()) continue;
+        await this.db.prepare(fill).run();
+      }
       // a sub_keeps from before its later columns (CREATE TABLE IF NOT EXISTS leaves it as it was): add them
       const cols = new Set(((await this.db.prepare("PRAGMA table_info(sub_keeps)").all<{ name: string }>()).results ?? []).map((c) => c.name));
       for (const [c, def] of KEEP_COLUMNS) {
@@ -456,6 +473,7 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     const per = new Map<string, number>(), cap = Math.max(Math.floor(n * CLAIM_SHARE), Math.min(n, CLAIM_SHARE_MIN));
     const waited = now.getTime() - CLAIM_SHARE_WAIT_HOURS * 3600_000;
     const starve = new Date(now.getTime() - CLAIM_STARVE_HOURS * 3600_000).toISOString();
+    const overdue = now.getTime() - CLAIM_STARVE_OVERDUE_HOURS * 3600_000;
     let refusedTaken = 0, starvedTaken = false;
     const recent = new Date(now.getTime() - KEEP_RECENT_HOURS * 3600_000).toISOString();
     // Whole submissions only (a proof travels with its statement), oldest first, refused ones (a file kept lately) after
@@ -464,21 +482,22 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     // jobs never split one.
     for (let round = 0; round < 3 && got < n; round++) {
       const cand = await this.db.prepare(
-        `SELECT submission, first, files, size, handle, received, failed, ever, last_keep, lapses, CASE WHEN ever = 1 AND last_keep < ?3 THEN 1 ELSE 0 END AS starved
+        `SELECT submission, first, files, size, handle, received, failed, ever, last_keep, first_keep, lapses, CASE WHEN ever = 1 AND last_keep < ?3 THEN 1 ELSE 0 END AS starved
          FROM (SELECT q.submission, MIN(q.seq) AS first, COUNT(*) AS files, SUM(b.size) AS size, MIN(r.handle) AS handle,
            MIN(r.received_at) AS received, MAX(CASE WHEN k.last_at >= ?4 THEN 1 ELSE 0 END) AS failed,
-           MAX(CASE WHEN k.seq IS NOT NULL THEN 1 ELSE 0 END) AS ever, MAX(k.last_at) AS last_keep, MAX(COALESCE(l.n, 0)) AS lapses
+           MAX(CASE WHEN k.seq IS NOT NULL THEN 1 ELSE 0 END) AS ever, MAX(k.last_at) AS last_keep, MIN(COALESCE(k.first_at, k.since)) AS first_keep, MAX(COALESCE(l.n, 0)) AS lapses
          FROM sub_queue q JOIN sub_receipts r ON r.seq = q.seq JOIN sub_blobs b ON b.sha256 = r.sha256
          LEFT JOIN sub_keeps k ON k.seq = q.seq LEFT JOIN sub_lapses l ON l.seq = q.seq
          WHERE ${claimable} GROUP BY q.submission) ORDER BY failed, first LIMIT 200`,
-      ).bind(nowIso, receivedBefore, starve, recent).all<{ submission: string; first: number; files: number; size: number; handle: string; received: string; failed: number; ever: number; starved: number; last_keep: string; lapses: number }>();
+      ).bind(nowIso, receivedBefore, starve, recent).all<{ submission: string; first: number; files: number; size: number; handle: string; received: string; failed: number; ever: number; starved: number; last_keep: string; first_keep: string | null; lapses: number }>();
       const authors = new Set(cand.results.map((g) => String(g.handle).toLowerCase()));
       const cleanWaits = cand.results.some((g) => !Number(g.failed));
       const freshSince = Math.min(...cand.results.filter((g) => !Number(g.ever)).map((g) => Date.parse(g.received)), Infinity);
       // the starvation guard (CLAIM_STARVE_*, above): the oldest starved submission (ever kept), whatever its size, not
-      // behind a fresh submission that has waited longer, goes first; one a claim, once an interval across all claims
+      // behind a fresh submission that has waited longer (unless its first keep is CLAIM_STARVE_OVERDUE_HOURS old), goes
+      // first; one a claim, once an interval across all claims
       let order = cand.results, starvedSub = "", slot: string | null = null;
-      const sv = starvedTaken ? undefined : cand.results.filter((g) => Number(g.starved) > 0 && !(freshSince < Date.parse(g.last_keep)))
+      const sv = starvedTaken ? undefined : cand.results.filter((g) => Number(g.starved) > 0 && (!(freshSince < Date.parse(g.last_keep)) || Date.parse(String(g.first_keep)) <= overdue))
         .sort((x, y) => Number(x.first) - Number(y.first))[0];
       if (sv && (slot = await this.starveSlot(now)) !== null) { starvedSub = sv.submission; starvedTaken = true; order = [sv, ...cand.results.filter((g) => g !== sv)]; }
       let progressed = false;
@@ -624,13 +643,19 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     const uniq = [...new Set(paths)];
     for (let i = 0; i < uniq.length; i += 90) {
       const chunk = uniq.slice(i, i + 90);
+      // Window functions, one pass per path (sorted once): the earlier form took MIN(seq) in a correlated subquery over the
+      // CTE for every row, quadratic in a path's outstanding receipts. On 4 Dec (07:33, 07:39, 07:47 UTC) paths with
+      // thousands of outstanding receipts made single calls read up to ~57M rows and run ~10 s each; D1 runs one query at
+      // a time, so every other read queued behind them and answered 503 desk_unavailable. Same rows as before.
       const r = await this.db.prepare(
         `WITH o AS (SELECT r.path, r.seq, r.handle, r.received_at FROM sub_receipts r JOIN sub_queue q ON q.seq = r.seq
                     WHERE r.path IN (${chunk.map(() => "?").join(",")}) AND q.state IN ('queued', 'claimed')),
-              f AS (SELECT o.* FROM o WHERE o.seq = (SELECT MIN(seq) FROM o o2 WHERE o2.path = o.path)),
-              n AS (SELECT o.* FROM o JOIN f ON f.path = o.path
-                    WHERE o.seq = (SELECT MIN(o3.seq) FROM o o3 WHERE o3.path = o.path AND o3.handle != f.handle COLLATE NOCASE))
-         SELECT 'first' AS k, path, seq, handle, received_at FROM f UNION ALL SELECT 'other', path, seq, handle, received_at FROM n`,
+              w AS (SELECT o.*, ROW_NUMBER() OVER (PARTITION BY o.path ORDER BY o.seq) AS rn,
+                      FIRST_VALUE(o.handle) OVER (PARTITION BY o.path ORDER BY o.seq) AS fh FROM o),
+              x AS (SELECT w.path, w.seq, w.handle, w.received_at, ROW_NUMBER() OVER (PARTITION BY w.path ORDER BY w.seq) AS rn2
+                    FROM w WHERE w.handle != w.fh COLLATE NOCASE)
+         SELECT 'first' AS k, path, seq, handle, received_at FROM w WHERE rn = 1
+         UNION ALL SELECT 'other', path, seq, handle, received_at FROM x WHERE rn2 = 1`,
       ).bind(...chunk).all<{ k: string; path: string; seq: number; handle: string; received_at: string }>();
       for (const x of r.results) if (x.k === "first") out.set(x.path, { seq: Number(x.seq), handle: x.handle, receivedAt: x.received_at });
       for (const x of r.results) {

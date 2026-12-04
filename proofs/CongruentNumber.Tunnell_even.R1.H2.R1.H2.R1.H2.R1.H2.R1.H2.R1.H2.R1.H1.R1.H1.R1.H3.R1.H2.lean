@@ -236,40 +236,40 @@ noncomputable section
 variable (K : Type*) [Field K] [NumberField K]
  
 
-abbrev FiniteIdeleGroupOf
+abbrev dk
     (R : Type*) [CommRing R] [IsDedekindDomain R]
     (F : Type*) [Field F] [Algebra R F] [IsFractionRing R F] :=
   Πʳ v : HeightOneSpectrum R,
     [(v.adicCompletion F)ˣ, (v.adicCompletionIntegers F).units]
  
-abbrev FiniteIdeleGroup :=
-  FiniteIdeleGroupOf (𝓞 K) K
+abbrev ab :=
+  dk (𝓞 K) K
  
-abbrev InfiniteIdeleGroup :=
+abbrev ar :=
   (NumberField.InfiniteAdeleRing K)ˣ
  
-abbrev IdeleGroup :=
-  InfiniteIdeleGroup K × FiniteIdeleGroup K
-namespace FiniteIdeleGroup
+abbrev ac :=
+  ar K × ab K
+namespace ab
 variable {K}
  
 def component (v : HeightOneSpectrum (𝓞 K)) :
-    FiniteIdeleGroup K →* (v.adicCompletion K)ˣ where
+    ab K →* (v.adicCompletion K)ˣ where
   toFun a := a v
   map_one' := rfl
   map_mul' _ _ := rfl
-end FiniteIdeleGroup
-namespace InfiniteIdeleGroup
+end ab
+namespace ar
 variable {K}
-end InfiniteIdeleGroup
-namespace IdeleGroup
+end ar
+namespace ac
 variable {K}
  
 
-def finiteEquivFiniteAdeleUnitsOf
+def db
   (R : Type*) [CommRing R] [IsDedekindDomain R]
     (F : Type*) [Field F] [Algebra R F] [IsFractionRing R F] :
-    FiniteIdeleGroupOf R F ≃*
+    dk R F ≃*
     (IsDedekindDomain.FiniteAdeleRing R F)ˣ :=
   (RestrictedProduct.unitsEquiv
     (ι := HeightOneSpectrum R)
@@ -279,22 +279,22 @@ def finiteEquivFiniteAdeleUnitsOf
     (fun v : HeightOneSpectrum R ↦ v.adicCompletion F)).symm
  
 def finiteComponent (v : HeightOneSpectrum (𝓞 K)) :
-    IdeleGroup K →* (v.adicCompletion K)ˣ :=
-  (FiniteIdeleGroup.component v).comp (MonoidHom.snd _ _)
+    ac K →* (v.adicCompletion K)ˣ :=
+  (ab.component v).comp (MonoidHom.snd _ _)
  
 
-def finiteEquivFiniteAdeleUnits :
-    FiniteIdeleGroup K ≃*
+def di :
+    ab K ≃*
       (IsDedekindDomain.FiniteAdeleRing (𝓞 K) K)ˣ :=
-  finiteEquivFiniteAdeleUnitsOf (𝓞 K) K
+  db (𝓞 K) K
  
 
-def equivAdeleRingUnits :
-    IdeleGroup K ≃* (NumberField.AdeleRing (𝓞 K) K)ˣ :=
-  ((MulEquiv.refl (InfiniteIdeleGroup K)).prodCongr
-      (finiteEquivFiniteAdeleUnits (K := K))).trans
+def dd :
+    ac K ≃* (NumberField.AdeleRing (𝓞 K) K)ˣ :=
+  ((MulEquiv.refl (ar K)).prodCongr
+      (di (K := K))).trans
     MulEquiv.prodUnits.symm
-end IdeleGroup
+end ac
 end
 end
 
@@ -304,10 +304,10 @@ open scoped NumberField RestrictedProduct WithZero
 open NumberField IsDedekindDomain
 noncomputable section
 variable {K : Type*} [Field K] [NumberField K]
-namespace FiniteIdeleGroup
+namespace ab
  
 
-def localOrder (v : HeightOneSpectrum (𝓞 K)) :
+def ce (v : HeightOneSpectrum (𝓞 K)) :
     (v.adicCompletion K)ˣ →* Multiplicative ℤ :=
   MonoidHom.mk'
     (fun x => Multiplicative.ofAdd (-WithZero.log (Valued.v (x : v.adicCompletion K))))
@@ -315,17 +315,17 @@ def localOrder (v : HeightOneSpectrum (𝓞 K)) :
       apply Multiplicative.ext
       simp [WithZero.log_mul, add_comm]
 @[simp]
-theorem localOrder_apply (v : HeightOneSpectrum (𝓞 K))
+theorem du (v : HeightOneSpectrum (𝓞 K))
     (x : (v.adicCompletion K)ˣ) :
-    (localOrder v x).toAdd =
+    (ce v x).toAdd =
       -WithZero.log (Valued.v (x : v.adicCompletion K)) :=
   rfl
 @[simp]
-theorem localOrder_eq_zero_iff (v : HeightOneSpectrum (𝓞 K))
+theorem bg (v : HeightOneSpectrum (𝓞 K))
     (x : (v.adicCompletion K)ˣ) :
-    (localOrder v x).toAdd = 0 ↔
+    (ce v x).toAdd = 0 ↔
       x ∈ (v.adicCompletionIntegers K).units := by
-  rw [localOrder_apply]
+  rw [du]
   rw [HeightOneSpectrum.adicCompletionIntegers.mem_units_iff_valued_eq_one]
   change -WithZero.log (Valued.v (x : v.adicCompletion K)) = 0 ↔
     Valued.v (x : v.adicCompletion K) = 1
@@ -347,38 +347,38 @@ theorem localOrder_eq_zero_iff (v : HeightOneSpectrum (𝓞 K))
     rfl
  
 
-theorem finite_nonLocalUnits (a : FiniteIdeleGroup K) :
+theorem finite_nonLocalUnits (a : ab K) :
     {v : HeightOneSpectrum (𝓞 K) |
       a v ∉ (v.adicCompletionIntegers K).units}.Finite :=
   Filter.eventually_cofinite.mp a.2
  
 
-def valuationVectorAdd (a : FiniteIdeleGroup K) :
+def valuationVectorAdd (a : ab K) :
     HeightOneSpectrum (𝓞 K) →₀ ℤ :=
   Finsupp.onFinset (finite_nonLocalUnits a).toFinset
-    (fun v => (localOrder v (a v)).toAdd) (fun v hv => by
+    (fun v => (ce v (a v)).toAdd) (fun v hv => by
       rw [Set.Finite.mem_toFinset]
       intro hmem
-      exact hv ((localOrder_eq_zero_iff v (a v)).2 hmem))
+      exact hv ((bg v (a v)).2 hmem))
  
 
 def valuationVector :
-    FiniteIdeleGroup K →* Multiplicative
+    ab K →* Multiplicative
       (HeightOneSpectrum (𝓞 K) →₀ ℤ) :=
   MonoidHom.mk' (fun a => Multiplicative.ofAdd (valuationVectorAdd a))
     fun a b => by
       apply Multiplicative.ext
       ext v
       exact congrArg Multiplicative.toAdd
-        (map_mul (localOrder v) (a v) (b v))
+        (map_mul (ce v) (a v) (b v))
 @[simp]
-theorem valuationVector_apply (a : FiniteIdeleGroup K)
+theorem bw (a : ab K)
     (v : HeightOneSpectrum (𝓞 K)) :
     (valuationVector a).toAdd v =
-      (localOrder v (a v)).toAdd :=
+      (ce v (a v)).toAdd :=
   rfl
  
-def chosenLocalOrderSection (v : HeightOneSpectrum (𝓞 K)) (n : ℤ) :
+def bp (v : HeightOneSpectrum (𝓞 K)) (n : ℤ) :
     (v.adicCompletion K)ˣ :=
   let x := Classical.choose
     (HeightOneSpectrum.valuedAdicCompletion_surjective K v
@@ -392,10 +392,10 @@ def chosenLocalOrderSection (v : HeightOneSpectrum (𝓞 K)) (n : ℤ) :
     rw [hx, map_zero] at hval
     exact WithZero.exp_ne_zero hval.symm)
 @[simp]
-theorem localOrder_chosenLocalOrderSection
+theorem bm
     (v : HeightOneSpectrum (𝓞 K)) (n : ℤ) :
-    (localOrder v (chosenLocalOrderSection v n)).toAdd = n := by
-  rw [localOrder_apply]
+    (ce v (bp v n)).toAdd = n := by
+  rw [du]
   change -WithZero.log
     (Valued.v (Classical.choose
       (HeightOneSpectrum.valuedAdicCompletion_surjective K v
@@ -405,63 +405,63 @@ theorem localOrder_chosenLocalOrderSection
       (WithZero.exp (-n)))]
   simp
  
-def valuationVectorSection
+def cm
     (e : HeightOneSpectrum (𝓞 K) →₀ ℤ) :
-    FiniteIdeleGroup K :=
-  ⟨fun v => chosenLocalOrderSection v (e v), by
+    ab K :=
+  ⟨fun v => bp v (e v), by
     filter_upwards [e.support.eventually_cofinite_notMem] with v hv
-    apply (localOrder_eq_zero_iff v _).1
-    rw [localOrder_chosenLocalOrderSection, Finsupp.notMem_support_iff.mp hv]⟩
+    apply (bg v _).1
+    rw [bm, Finsupp.notMem_support_iff.mp hv]⟩
 @[simp]
-theorem valuationVector_valuationVectorSection
+theorem cf
     (e : HeightOneSpectrum (𝓞 K) →₀ ℤ) :
-    valuationVector (valuationVectorSection e) =
+    valuationVector (cm e) =
       Multiplicative.ofAdd e := by
   apply Multiplicative.ext
   ext v
-  rw [valuationVector_apply]
-  change (localOrder v (chosenLocalOrderSection v (e v))).toAdd = e v
-  rw [localOrder_chosenLocalOrderSection]
-theorem valuationVector_surjective :
+  rw [bw]
+  change (ce v (bp v (e v))).toAdd = e v
+  rw [bm]
+theorem dm :
     Function.Surjective (valuationVector (K := K)) := by
   intro e
-  refine ⟨valuationVectorSection e.toAdd, ?_⟩
-  exact valuationVector_valuationVectorSection e.toAdd
-end FiniteIdeleGroup
+  refine ⟨cm e.toAdd, ?_⟩
+  exact cf e.toAdd
+end ab
  
-abbrev FractionalIdealGroup (K : Type*) [Field K] [NumberField K] :=
+abbrev ae (K : Type*) [Field K] [NumberField K] :=
   (FractionalIdeal (nonZeroDivisors (𝓞 K)) K)ˣ
-namespace FractionalIdealGroup
+namespace ae
  
 def prime (v : HeightOneSpectrum (𝓞 K)) :
-    FractionalIdealGroup K :=
+    ae K :=
   Units.mk0 (v.asIdeal : FractionalIdeal (nonZeroDivisors (𝓞 K)) K)
     (FractionalIdeal.coeIdeal_ne_zero.mpr v.ne_bot)
  
 
-def primePowerHom (v : HeightOneSpectrum (𝓞 K)) :
-    Multiplicative ℤ →* FractionalIdealGroup K :=
+def dp (v : HeightOneSpectrum (𝓞 K)) :
+    Multiplicative ℤ →* ae K :=
   MonoidHom.mk' (fun n => prime v ^ n.toAdd) fun m n => by
     simp [zpow_add]
  
 
 def factorization :
     Multiplicative (HeightOneSpectrum (𝓞 K) →₀ ℤ) →*
-      FractionalIdealGroup K :=
+      ae K :=
   MonoidHom.mk' (fun exps =>
-      exps.toAdd.prod fun v n => primePowerHom v (Multiplicative.ofAdd n))
+      exps.toAdd.prod fun v n => dp v (Multiplicative.ofAdd n))
     fun a b => by
-      exact Finsupp.prod_hom_add_index (fun v => primePowerHom v)
+      exact Finsupp.prod_hom_add_index (fun v => dp v)
 @[simp]
 theorem factorization_val (exps :
     Multiplicative (HeightOneSpectrum (𝓞 K) →₀ ℤ)) :
-    ((factorization exps : FractionalIdealGroup K) :
+    ((factorization exps : ae K) :
       FractionalIdeal (nonZeroDivisors (𝓞 K)) K) =
       exps.toAdd.prod fun v n =>
         (v.asIdeal : FractionalIdeal (nonZeroDivisors (𝓞 K)) K) ^ n := by
   classical
-  simp [factorization, primePowerHom, prime, Finsupp.prod]
-theorem finite_count_support (I : FractionalIdealGroup K) :
+  simp [factorization, dp, prime, Finsupp.prod]
+theorem finite_count_support (I : ae K) :
     {v : HeightOneSpectrum (𝓞 K) |
       FractionalIdeal.count K v
         (I : FractionalIdeal (nonZeroDivisors (𝓞 K)) K) ≠ 0}.Finite :=
@@ -470,7 +470,7 @@ theorem finite_count_support (I : FractionalIdealGroup K) :
       (I : FractionalIdeal (nonZeroDivisors (𝓞 K)) K))
  
 
-def countVector (I : FractionalIdealGroup K) :
+def countVector (I : ae K) :
     HeightOneSpectrum (𝓞 K) →₀ ℤ :=
   Finsupp.onFinset (finite_count_support I).toFinset
     (fun v => FractionalIdeal.count K v
@@ -479,7 +479,7 @@ def countVector (I : FractionalIdealGroup K) :
       rw [Set.Finite.mem_toFinset]
       exact hv)
 @[simp]
-theorem countVector_apply (I : FractionalIdealGroup K)
+theorem countVector_apply (I : ae K)
     (v : HeightOneSpectrum (𝓞 K)) :
     countVector I v =
       FractionalIdeal.count K v
@@ -490,12 +490,12 @@ theorem count_factorization (exps :
     Multiplicative (HeightOneSpectrum (𝓞 K) →₀ ℤ))
     (v : HeightOneSpectrum (𝓞 K)) :
     FractionalIdeal.count K v
-      ((factorization exps : FractionalIdealGroup K) :
+      ((factorization exps : ae K) :
         FractionalIdeal (nonZeroDivisors (𝓞 K)) K) =
       exps.toAdd v := by
   rw [factorization_val]
   exact FractionalIdeal.count_finsuppProd K v exps.toAdd
-theorem ext_count {I J : FractionalIdealGroup K}
+theorem ext_count {I J : ae K}
     (h : ∀ v : HeightOneSpectrum (𝓞 K),
       FractionalIdeal.count K v
         (I : FractionalIdeal (nonZeroDivisors (𝓞 K)) K) =
@@ -510,13 +510,13 @@ theorem ext_count {I J : FractionalIdealGroup K}
   exact finprod_congr fun v => congrArg
     (fun n : ℤ =>
       (v.asIdeal : FractionalIdeal (nonZeroDivisors (𝓞 K)) K) ^ n) (h v)
-theorem factorization_injective :
+theorem ea :
     Function.Injective (factorization (K := K)) := by
   intro a b hab
   apply Multiplicative.ext
   ext v
   rw [← count_factorization a v, ← count_factorization b v, hab]
-theorem factorization_surjective :
+theorem dw :
     Function.Surjective (factorization (K := K)) := by
   intro I
   refine ⟨Multiplicative.ofAdd (countVector I), ?_⟩
@@ -531,22 +531,22 @@ theorem factorization_surjective :
 
 def factorizationEquiv :
     Multiplicative (HeightOneSpectrum (𝓞 K) →₀ ℤ) ≃*
-      FractionalIdealGroup K :=
+      ae K :=
   MulEquiv.ofBijective (factorization (K := K))
-    ⟨factorization_injective, factorization_surjective⟩
-end FractionalIdealGroup
-namespace FiniteIdeleGroup
+    ⟨ea, dw⟩
+end ae
+namespace ab
  
 def fractionalIdeal :
-    FiniteIdeleGroup K →* FractionalIdealGroup K :=
-  (FractionalIdealGroup.factorizationEquiv (K := K)).toMonoidHom.comp
+    ab K →* ae K :=
+  (ae.factorizationEquiv (K := K)).toMonoidHom.comp
     (valuationVector (K := K))
 theorem fractionalIdeal_surjective :
     Function.Surjective (fractionalIdeal (K := K)) :=
-  (FractionalIdealGroup.factorizationEquiv (K := K)).surjective.comp
-    valuationVector_surjective
+  (ae.factorizationEquiv (K := K)).surjective.comp
+    dm
  
-def integralSubgroup : Subgroup (FiniteIdeleGroup K) where
+def integralSubgroup : Subgroup (ab K) where
   carrier := {a | ∀ v : HeightOneSpectrum (𝓞 K),
     a v ∈ (v.adicCompletionIntegers K).units}
   one_mem' v := (v.adicCompletionIntegers K).units.one_mem
@@ -563,11 +563,11 @@ theorem fractionalIdeal_ker :
         valuationVector a =
           (1 : Multiplicative
             (HeightOneSpectrum (𝓞 K) →₀ ℤ)) := by
-      apply (FractionalIdealGroup.factorizationEquiv
+      apply (ae.factorizationEquiv
         (K := K)).injective
       simpa [fractionalIdeal] using ha
-    apply (localOrder_eq_zero_iff v (a v)).1
-    rw [← valuationVector_apply a v, hv]
+    apply (bg v (a v)).1
+    rw [← bw a v, hv]
     rfl
   · intro ha
     have hv :
@@ -576,48 +576,48 @@ theorem fractionalIdeal_ker :
             (HeightOneSpectrum (𝓞 K) →₀ ℤ)) := by
       apply Multiplicative.ext
       ext v
-      rw [valuationVector_apply]
-      exact (localOrder_eq_zero_iff v (a v)).2 (ha v)
+      rw [bw]
+      exact (bg v (a v)).2 (ha v)
     simp [fractionalIdeal, hv]
-end FiniteIdeleGroup
-namespace IdeleGroup
+end ab
+namespace ac
  
 
 def fractionalIdeal :
-    IdeleGroup K →* FractionalIdealGroup K :=
-  (FiniteIdeleGroup.fractionalIdeal (K := K)).comp
+    ac K →* ae K :=
+  (ab.fractionalIdeal (K := K)).comp
     (MonoidHom.snd _ _)
 theorem fractionalIdeal_surjective :
     Function.Surjective (fractionalIdeal (K := K)) := by
   intro I
   obtain ⟨a, rfl⟩ :=
-    FiniteIdeleGroup.fractionalIdeal_surjective (K := K) I
+    ab.fractionalIdeal_surjective (K := K) I
   exact ⟨(1, a), rfl⟩
  
 
-def integralAtFinitePlaces : Subgroup (IdeleGroup K) :=
+def av : Subgroup (ac K) :=
   Subgroup.comap (MonoidHom.snd _ _)
-    (FiniteIdeleGroup.integralSubgroup (K := K))
+    (ab.integralSubgroup (K := K))
 theorem fractionalIdeal_ker :
-    (fractionalIdeal (K := K)).ker = integralAtFinitePlaces := by
+    (fractionalIdeal (K := K)).ker = av := by
   ext a
-  change FiniteIdeleGroup.fractionalIdeal a.2 = 1 ↔
-    a.2 ∈ FiniteIdeleGroup.integralSubgroup
+  change ab.fractionalIdeal a.2 = 1 ↔
+    a.2 ∈ ab.integralSubgroup
   rw [← MonoidHom.mem_ker,
-    FiniteIdeleGroup.fractionalIdeal_ker]
+    ab.fractionalIdeal_ker]
  
 
-def idealClass :
-    IdeleGroup K →* ClassGroup (𝓞 K) :=
+def bh :
+    ac K →* ClassGroup (𝓞 K) :=
   (ClassGroup.mk K).comp (fractionalIdeal (K := K))
-theorem idealClass_surjective :
-    Function.Surjective (idealClass (K := K)) := by
+theorem cs :
+    Function.Surjective (bh (K := K)) := by
   intro c
   induction c using ClassGroup.induction (R := 𝓞 K) K with
   | h I =>
       obtain ⟨a, ha⟩ := fractionalIdeal_surjective (K := K) I
-      exact ⟨a, by simp [idealClass, ha]⟩
-end IdeleGroup
+      exact ⟨a, by simp [bh, ha]⟩
+end ac
 end
 end
 
@@ -627,17 +627,17 @@ open scoped NumberField
 open NumberField IsDedekindDomain
 noncomputable section
 variable (K : Type*) [Field K] [NumberField K]
-namespace IdeleGroup
+namespace ac
  
-def principalIdele : Kˣ →* IdeleGroup K :=
-  (equivAdeleRingUnits (K := K)).symm.toMonoidHom.comp
+def principalIdele : Kˣ →* ac K :=
+  (dd (K := K)).symm.toMonoidHom.comp
     (Units.map (algebraMap K (NumberField.AdeleRing (𝓞 K) K)))
 variable {K}
 variable (K)
  
-def principalSubgroup : Subgroup (IdeleGroup K) :=
+def ba : Subgroup (ac K) :=
   (principalIdele K).range
-end IdeleGroup
+end ac
 end
 end
 
@@ -647,13 +647,13 @@ open scoped NumberField RestrictedProduct WithZero
 open NumberField IsDedekindDomain
 noncomputable section
 variable {K : Type*} [Field K] [NumberField K]
-namespace IdeleGroup
+namespace ac
  
 
-theorem count_toPrincipalIdeal (x : Kˣ)
+theorem ed (x : Kˣ)
     (v : HeightOneSpectrum (𝓞 K)) :
     FractionalIdeal.count K v
-        ((toPrincipalIdeal (𝓞 K) K x : FractionalIdealGroup K) :
+        ((toPrincipalIdeal (𝓞 K) K x : ae K) :
           FractionalIdeal (nonZeroDivisors (𝓞 K)) K) =
       -WithZero.log (v.valuation K (x : K)) := by
   obtain ⟨⟨n, d, hd⟩, hnd⟩ :=
@@ -687,19 +687,19 @@ theorem count_toPrincipalIdeal (x : Kˣ)
  
 
 @[simp]
-theorem fractionalIdeal_principalIdele (x : Kˣ) :
+theorem br (x : Kˣ) :
     fractionalIdeal (principalIdele K x) =
       toPrincipalIdeal (𝓞 K) K x := by
-  apply FractionalIdealGroup.ext_count
+  apply ae.ext_count
   intro v
-  rw [count_toPrincipalIdeal]
+  rw [ed]
   change FractionalIdeal.count K v
-      (((FractionalIdealGroup.factorization (K := K))
-        (FiniteIdeleGroup.valuationVector
-          (principalIdele K x).2) : FractionalIdealGroup K) :
+      (((ae.factorization (K := K))
+        (ab.valuationVector
+          (principalIdele K x).2) : ae K) :
         FractionalIdeal (nonZeroDivisors (𝓞 K)) K) =
       -WithZero.log (v.valuation K (x : K))
-  rw [FractionalIdealGroup.count_factorization]
+  rw [ae.count_factorization]
   change -WithZero.log
       (Valued.v (((principalIdele K x).2 v :
         (v.adicCompletion K)ˣ) : v.adicCompletion K)) =
@@ -707,8 +707,8 @@ theorem fractionalIdeal_principalIdele (x : Kˣ) :
   rw [show ((((principalIdele K x).2 v :
       (v.adicCompletion K)ˣ) : v.adicCompletion K)) = (x : K) from rfl,
     HeightOneSpectrum.valuedAdicCompletion_eq_valuation']
-theorem classGroup_mk_eq_one_iff
-    (I : FractionalIdealGroup K) :
+theorem ck
+    (I : ae K) :
     ClassGroup.mk K I = 1 ↔
       I ∈ (toPrincipalIdeal (𝓞 K) K).range := by
   constructor
@@ -719,51 +719,51 @@ theorem classGroup_mk_eq_one_iff
     apply (ClassGroup.equiv K).injective
     simpa using h
 @[simp]
-theorem idealClass_principalIdele (x : Kˣ) :
-    idealClass (principalIdele K x) = 1 := by
+theorem ds (x : Kˣ) :
+    bh (principalIdele K x) = 1 := by
   change ClassGroup.mk K
       (fractionalIdeal (principalIdele K x)) = 1
-  rw [fractionalIdeal_principalIdele,
-    classGroup_mk_eq_one_iff]
+  rw [br,
+    ck]
   exact ⟨x, rfl⟩
  
-def ordinaryIdealClassSubgroup : Subgroup (IdeleGroup K) :=
-  integralAtFinitePlaces (K := K) ⊔ principalSubgroup K
+def bi : Subgroup (ac K) :=
+  av (K := K) ⊔ ba K
  
 
-theorem ordinaryIdealClassSubgroup_eq_ker :
-    ordinaryIdealClassSubgroup (K := K) =
-      (idealClass (K := K)).ker := by
+theorem cn :
+    bi (K := K) =
+      (bh (K := K)).ker := by
   ext a
   constructor
   · intro ha
-    rw [ordinaryIdealClassSubgroup, Subgroup.mem_sup] at ha
+    rw [bi, Subgroup.mem_sup] at ha
     obtain ⟨u, hu, p, hp, rfl⟩ := ha
     obtain ⟨x, rfl⟩ := hp
     have hu' : fractionalIdeal u = 1 := by
       rw [← MonoidHom.mem_ker,
         fractionalIdeal_ker]
       exact hu
-    change idealClass (u * principalIdele K x) = 1
-    rw [map_mul, idealClass_principalIdele, mul_one]
+    change bh (u * principalIdele K x) = 1
+    rw [map_mul, ds, mul_one]
     change ClassGroup.mk K (fractionalIdeal u) = 1
     rw [hu', map_one]
   · intro ha
     change ClassGroup.mk K (fractionalIdeal a) = 1 at ha
-    rw [classGroup_mk_eq_one_iff] at ha
+    rw [ck] at ha
     obtain ⟨x, hx⟩ := ha
-    let u : IdeleGroup K := a * (principalIdele K x)⁻¹
-    have hu : u ∈ integralAtFinitePlaces (K := K) := by
+    let u : ac K := a * (principalIdele K x)⁻¹
+    have hu : u ∈ av (K := K) := by
       rw [← fractionalIdeal_ker, MonoidHom.mem_ker]
       change fractionalIdeal
           (a * (principalIdele K x)⁻¹) = 1
-      rw [map_mul, map_inv, fractionalIdeal_principalIdele,
+      rw [map_mul, map_inv, br,
         ← hx, mul_inv_cancel]
-    rw [ordinaryIdealClassSubgroup, Subgroup.mem_sup]
+    rw [bi, Subgroup.mem_sup]
     refine ⟨u, hu, principalIdele K x, ⟨x, rfl⟩, ?_⟩
     dsimp [u]
     group
-end IdeleGroup
+end ac
 end
 end
 
@@ -773,10 +773,10 @@ open scoped NumberField RestrictedProduct
 open NumberField IsDedekindDomain
 noncomputable section
 variable {K : Type*} [Field K] [NumberField K]
-namespace FiniteIdeleGroup
+namespace ab
  
 def supportedAt (S : Set (HeightOneSpectrum (𝓞 K))) :
-    Subgroup (FiniteIdeleGroup K) where
+    Subgroup (ab K) where
   carrier := {a | ∀ v, v ∉ S →
     a v ∈ (v.adicCompletionIntegers K).units}
   one_mem' _ _ := Submonoid.one_mem _
@@ -789,14 +789,14 @@ theorem supportedAt_mono {S T : Set (HeightOneSpectrum (𝓞 K))}
     supportedAt (K := K) S ≤ supportedAt (K := K) T := by
   intro a ha v hv
   exact ha v (fun h => hv (hST h))
-theorem mem_supportedAt_nonLocalUnits
-    (a : FiniteIdeleGroup K) :
+theorem da
+    (a : ab K) :
     a ∈ supportedAt (K := K)
       {v | a v ∉ (v.adicCompletionIntegers K).units} := by
   intro v hv
   simpa using hv
  
-theorem exists_finset_supportedAt (a : FiniteIdeleGroup K) :
+theorem exists_finset_supportedAt (a : ab K) :
     ∃ S : Finset (HeightOneSpectrum (𝓞 K)),
       a ∈ supportedAt (K := K) (S : Set _) := by
   let T : Set (HeightOneSpectrum (𝓞 K)) :=
@@ -804,19 +804,19 @@ theorem exists_finset_supportedAt (a : FiniteIdeleGroup K) :
   have hT : T.Finite := Filter.eventually_cofinite.mp a.2
   exact ⟨hT.toFinset, by
     rw [Set.Finite.coe_toFinset]
-    exact mem_supportedAt_nonLocalUnits a⟩
-end FiniteIdeleGroup
-namespace IdeleGroup
+    exact da a⟩
+end ab
+namespace ac
  
 
 def supportedAt (S : Set (HeightOneSpectrum (𝓞 K))) :
-    Subgroup (IdeleGroup K) :=
+    Subgroup (ac K) :=
   Subgroup.comap (MonoidHom.snd _ _)
-    (FiniteIdeleGroup.supportedAt S)
+    (ab.supportedAt S)
 @[simp]
 theorem mem_supportedAt_iff
     (S : Set (HeightOneSpectrum (𝓞 K)))
-    (a : IdeleGroup K) :
+    (a : ac K) :
     a ∈ supportedAt (K := K) S ↔
       ∀ v, v ∉ S →
         a.2 v ∈ (v.adicCompletionIntegers K).units :=
@@ -825,22 +825,22 @@ theorem supportedAt_mono {S T : Set (HeightOneSpectrum (𝓞 K))}
     (hST : S ⊆ T) :
     supportedAt (K := K) S ≤ supportedAt (K := K) T :=
   Subgroup.comap_mono
-    (FiniteIdeleGroup.supportedAt_mono hST)
+    (ab.supportedAt_mono hST)
  
-theorem exists_finset_supportedAt (a : IdeleGroup K) :
+theorem exists_finset_supportedAt (a : ac K) :
     ∃ S : Finset (HeightOneSpectrum (𝓞 K)),
       a ∈ supportedAt (K := K) (S : Set _) :=
-  FiniteIdeleGroup.exists_finset_supportedAt a.2
+  ab.exists_finset_supportedAt a.2
 theorem supportedAt_empty :
     supportedAt (K := K)
       (∅ : Set (HeightOneSpectrum (𝓞 K))) =
-      integralAtFinitePlaces (K := K) :=
+      av (K := K) :=
   by
     ext a
     simp only [mem_supportedAt_iff, Set.mem_empty_iff_false,
       not_false_eq_true, forall_const]
     rfl
-end IdeleGroup
+end ac
 end
 end
 
@@ -850,96 +850,96 @@ open scoped NumberField
 open NumberField IsDedekindDomain
 noncomputable section
 variable {K : Type*} [Field K] [NumberField K]
-namespace IdeleGroup
+namespace ac
  
-private def classRepresentative (c : ClassGroup (𝓞 K)) :
-    IdeleGroup K :=
-  Classical.choose (idealClass_surjective (K := K) c)
+private def au (c : ClassGroup (𝓞 K)) :
+    ac K :=
+  Classical.choose (cs (K := K) c)
 @[simp]
-private theorem idealClass_classRepresentative
+private theorem cy
     (c : ClassGroup (𝓞 K)) :
-    idealClass (classRepresentative (K := K) c) = c :=
-  Classical.choose_spec (idealClass_surjective (K := K) c)
+    bh (au (K := K) c) = c :=
+  Classical.choose_spec (cs (K := K) c)
  
 
-private def classRepresentativeSupport (c : ClassGroup (𝓞 K)) :
+private def bk (c : ClassGroup (𝓞 K)) :
     Finset (HeightOneSpectrum (𝓞 K)) :=
   Classical.choose
     (exists_finset_supportedAt
-      (classRepresentative (K := K) c))
-private theorem classRepresentative_mem_support
+      (au (K := K) c))
+private theorem cu
     (c : ClassGroup (𝓞 K)) :
-    classRepresentative (K := K) c ∈
+    au (K := K) c ∈
       supportedAt (K := K)
-        (classRepresentativeSupport (K := K) c : Set _) :=
+        (bk (K := K) c : Set _) :=
   Classical.choose_spec
     (exists_finset_supportedAt
-      (classRepresentative (K := K) c))
+      (au (K := K) c))
  
 
-def sufficientlyLargeFiniteSet :
+def ao :
     Finset (HeightOneSpectrum (𝓞 K)) := by
   classical
-  exact Finset.univ.biUnion (classRepresentativeSupport (K := K))
-private theorem classRepresentative_mem_sufficientlyLarge
+  exact Finset.univ.biUnion (bk (K := K))
+private theorem bz
     (c : ClassGroup (𝓞 K)) :
-    classRepresentative (K := K) c ∈
+    au (K := K) c ∈
       supportedAt (K := K)
-        (sufficientlyLargeFiniteSet (K := K) : Set _) := by
+        (ao (K := K) : Set _) := by
   classical
   apply supportedAt_mono
-    (S := (classRepresentativeSupport (K := K) c : Set _))
+    (S := (bk (K := K) c : Set _))
   · intro v hv
     exact Finset.mem_biUnion.mpr
       ⟨c, Finset.mem_univ c, hv⟩
-  · exact classRepresentative_mem_support (K := K) c
+  · exact cu (K := K) c
  
 
-theorem idealClass_surjective_on_sufficientlyLarge :
+theorem bx :
     ∀ c : ClassGroup (𝓞 K),
       ∃ a ∈ supportedAt (K := K)
-          (sufficientlyLargeFiniteSet (K := K) : Set _),
-        idealClass a = c := by
+          (ao (K := K) : Set _),
+        bh a = c := by
   intro c
-  exact ⟨classRepresentative (K := K) c,
-    classRepresentative_mem_sufficientlyLarge (K := K) c,
-    idealClass_classRepresentative (K := K) c⟩
+  exact ⟨au (K := K) c,
+    bz (K := K) c,
+    cy (K := K) c⟩
  
 
-theorem supportedAt_sup_principalSubgroup_eq_top :
+theorem cc :
     supportedAt (K := K)
-        (sufficientlyLargeFiniteSet (K := K) : Set _) ⊔
-      principalSubgroup K = ⊤ := by
+        (ao (K := K) : Set _) ⊔
+      ba K = ⊤ := by
   let S : Set (HeightOneSpectrum (𝓞 K)) :=
-    (sufficientlyLargeFiniteSet (K := K) : Set _)
+    (ao (K := K) : Set _)
   have hintegral :
-      integralAtFinitePlaces (K := K) ≤ supportedAt (K := K) S := by
+      av (K := K) ≤ supportedAt (K := K) S := by
     rw [← supportedAt_empty (K := K)]
     exact supportedAt_mono (K := K) (Set.empty_subset S)
   have hkernel :
-      (idealClass (K := K)).ker ≤
-        supportedAt (K := K) S ⊔ principalSubgroup K := by
-    rw [← ordinaryIdealClassSubgroup_eq_ker (K := K)]
+      (bh (K := K)).ker ≤
+        supportedAt (K := K) S ⊔ ba K := by
+    rw [← cn (K := K)]
     exact sup_le
       (hintegral.trans le_sup_left)
       le_sup_right
   apply top_unique
   intro a _
   obtain ⟨r, hrS, hr⟩ :=
-    idealClass_surjective_on_sufficientlyLarge
-      (K := K) (idealClass a)
-  have hquot : a * r⁻¹ ∈ (idealClass (K := K)).ker := by
+    bx
+      (K := K) (bh a)
+  have hquot : a * r⁻¹ ∈ (bh (K := K)).ker := by
     rw [MonoidHom.mem_ker, map_mul, map_inv, hr]
     simp
   have hquot' :
-      a * r⁻¹ ∈ supportedAt (K := K) S ⊔ principalSubgroup K :=
+      a * r⁻¹ ∈ supportedAt (K := K) S ⊔ ba K :=
     hkernel hquot
   have hr' :
-      r ∈ supportedAt (K := K) S ⊔ principalSubgroup K :=
+      r ∈ supportedAt (K := K) S ⊔ ba K :=
     Subgroup.mem_sup_left hrS
   convert Subgroup.mul_mem _ hquot' hr' using 1
   group
-end IdeleGroup
+end ac
 end
 end
 
@@ -959,7 +959,7 @@ variable [Algebra.IsSeparable (FractionRing A) (FractionRing B)]
 variable {A B}
  
 
-def heightOnePrimeBelow (w : IsDedekindDomain.HeightOneSpectrum B) :
+def dc (w : IsDedekindDomain.HeightOneSpectrum B) :
     IsDedekindDomain.HeightOneSpectrum A where
   asIdeal := w.asIdeal.under A
   isPrime := inferInstance
@@ -969,7 +969,7 @@ def heightOnePrimeBelow (w : IsDedekindDomain.HeightOneSpectrum B) :
 variable (A B)
  
 
-theorem finite_ramified_heightOne_primes :
+theorem cr :
     {v : IsDedekindDomain.HeightOneSpectrum B |
         ¬ Algebra.IsUnramifiedAt A v.asIdeal}.Finite := by
   exact
@@ -985,13 +985,13 @@ theorem finite_ramified_base_heightOne_primes :
           w.asIdeal.LiesOver v.asIdeal ∧ ¬ Algebra.IsUnramifiedAt A w.asIdeal}.Finite := by
   let f : IsDedekindDomain.HeightOneSpectrum B →
       IsDedekindDomain.HeightOneSpectrum A :=
-    heightOnePrimeBelow (A := A) (B := B)
-  refine (finite_ramified_heightOne_primes A B).image f |>.subset ?_
+    dc (A := A) (B := B)
+  refine (cr A B).image f |>.subset ?_
   intro v hv
   rcases hv with ⟨w, hlie, hram⟩
   refine ⟨w, hram, ?_⟩
   apply IsDedekindDomain.HeightOneSpectrum.ext
-  dsimp [f, heightOnePrimeBelow]
+  dsimp [f, dc]
   let : w.asIdeal.LiesOver v.asIdeal := hlie
   exact (Ideal.over_def w.asIdeal v.asIdeal).symm
 end AlgebraicNumberTheory.Ramification
@@ -999,7 +999,7 @@ end
 end
 
 namespace TunnellKummerSupportGroups
-open NumberField IsDedekindDomain IdeleGroup
+open NumberField IsDedekindDomain ac
 open scoped NumberField Classical
 noncomputable section
 variable (K:Type) [Field K] [NumberField K]
@@ -1010,7 +1010,7 @@ def U (n:ℕ) (S T : Finset (V K)):Subgroup (A K)ˣ:=Subgroup.closure {a:(A K)ˣ
     (∀ v∈S,∃ y:v.adicCompletion K,y^n=a.val.2 v) ∧
     ∀ v:V K,v∉S∪T → a.val.2 v∈v.adicCompletionIntegers K ∧ (a⁻¹).val.2 v∈v.adicCompletionIntegers K}
 def J(F:Finset (V K)):Subgroup (A K)ˣ:=Subgroup.closure {a:(A K)ˣ | ∀ v:V K,v∉F → a.val.2 v∈v.adicCompletionIntegers K ∧ (a⁻¹).val.2 v∈v.adicCompletionIntegers K}
-abbrev e:=equivAdeleRingUnits (K:=K)
+abbrev e:=dd (K:=K)
 theorem units_mem {W:Type} [Field W] (O:ValuationSubring W) (x:Wˣ):
      x∈O.units ↔ x.val∈O ∧ (x⁻¹).val∈O:=by
    exact Submonoid.mem_units_iff _ _
@@ -1039,7 +1039,7 @@ end
 end TunnellKummerSupportGroups
 
 namespace TunnellAuxiliarySeed
-open NumberField IsDedekindDomain IdeleGroup TunnellKummerSupportGroups
+open NumberField IsDedekindDomain ac TunnellKummerSupportGroups
 open scoped NumberField TensorProduct Classical
 noncomputable section
 theorem seed : TunnellGroupedPart1.Statement := by
@@ -1052,7 +1052,7 @@ theorem seed : TunnellGroupedPart1.Statement := by
   let ram:=AlgebraicNumberTheory.Ramification.finite_ramified_base_heightOne_primes (𝓞 D) (𝓞 E)
   have hn : Ideal.span {(p:𝓞 D)} ≠ ⊥ := by simp [p, hp.ne_zero]
   let divis:=Ideal.finite_factors (R:=𝓞 D) (I:=Ideal.span {(p:𝓞 D)}) hn
-  let initial:=sufficientlyLargeFiniteSet (K:=D)
+  let initial:=ao (K:=D)
   let B:=ram.toFinset ∪ divis.toFinset ∪ initial
   refine ⟨B,?_,?_,?_⟩
   · intro v hv t ht
@@ -1063,8 +1063,8 @@ theorem seed : TunnellGroupedPart1.Statement := by
   · change j.range ⊔ J D B = ⊤
     apply top_unique
     intro a _
-    have ha : (e D).symm a ∈ supportedAt (K:=D) (initial:Set _) ⊔ principalSubgroup D := by
-      rw [supportedAt_sup_principalSubgroup_eq_top]
+    have ha : (e D).symm a ∈ supportedAt (K:=D) (initial:Set _) ⊔ ba D := by
+      rw [cc]
       exact Subgroup.mem_top _
     obtain ⟨b,hb,c,⟨x,rfl⟩,he⟩:=Subgroup.mem_sup.mp ha
     have hB: (e D) b ∈ J D B := by
@@ -1278,7 +1278,7 @@ section
 namespace LocalFieldTheory.DiscreteValuationField
  
 
-def integerMultipleSubgroup (d : ℤ) : Subgroup (Multiplicative ℤ) where
+def dz (d : ℤ) : Subgroup (Multiplicative ℤ) where
   carrier := {n | d ∣ Multiplicative.toAdd n}
   one_mem' := by
     change d ∣ (0 : ℤ)
@@ -1296,7 +1296,7 @@ def integerMultipleSubgroup (d : ℤ) : Subgroup (Multiplicative ℤ) where
  
 @[simp] theorem mem_integerMultipleSubgroup_iff
     (d : ℤ) (n : Multiplicative ℤ) :
-    n ∈ integerMultipleSubgroup d ↔ d ∣ Multiplicative.toAdd n :=
+    n ∈ dz d ↔ d ∣ Multiplicative.toAdd n :=
   Iff.rfl
  
 
@@ -1315,12 +1315,12 @@ variable (G : Type uG) (H : Type uH) (U : Type uU)
 variable [CommGroup G] [CommGroup H] [CommGroup U]
  
 
-theorem powMonoidHom_range_map (n : ℕ) (e : G ≃* H) :
+theorem ec (n : ℕ) (e : G ≃* H) :
     ((powMonoidHom n : G →* G).range).map e.toMonoidHom = (powMonoidHom n : H →* H).range := by
   exact e.map_range_powMonoidHom n
  
 
-theorem powMonoidHom_ker_units_eq_rootsOfUnity
+theorem cg
     (R : Type*) [CommRing R] (n : ℕ) :
     (powMonoidHom n : Rˣ →* Rˣ).ker = rootsOfUnity n R := by
   ext x
@@ -1329,10 +1329,10 @@ theorem powMonoidHom_ker_units_eq_rootsOfUnity
 def nthPowerQuotientEquivOfMulEquiv (n : ℕ) (e : G ≃* H) :
     G ⧸ (powMonoidHom n : G →* G).range ≃* H ⧸ (powMonoidHom n : H →* H).range :=
   QuotientGroup.congr ((powMonoidHom n : G →* G).range) ((powMonoidHom n : H →* H).range) e
-    (powMonoidHom_range_map G H n e)
+    (ec G H n e)
  
 
-def nthPowerProductQuotientHom (n : ℕ) :
+def bj (n : ℕ) :
     G × H →* (G ⧸ (powMonoidHom n : G →* G).range) × (H ⧸ (powMonoidHom n : H →* H).range) where
   toFun x :=
     (QuotientGroup.mk' ((powMonoidHom n : G →* G).range) x.1,
@@ -1340,8 +1340,8 @@ def nthPowerProductQuotientHom (n : ℕ) :
   map_one' := rfl
   map_mul' _ _ := rfl
  
-theorem nthPowerProductQuotientHom_surjective (n : ℕ) :
-    Function.Surjective (nthPowerProductQuotientHom G H n) := by
+theorem ch (n : ℕ) :
+    Function.Surjective (bj G H n) := by
   intro q
   rcases q with ⟨qG, qH⟩
   refine Quotient.inductionOn' qG ?_
@@ -1350,8 +1350,8 @@ theorem nthPowerProductQuotientHom_surjective (n : ℕ) :
   intro h
   exact ⟨(g, h), rfl⟩
  
-theorem nthPowerProductQuotientHom_ker (n : ℕ) :
-    (nthPowerProductQuotientHom G H n).ker =
+theorem cw (n : ℕ) :
+    (bj G H n).ker =
       (powMonoidHom n : (G × H) →* (G × H)).range := by
   ext x
   constructor
@@ -1394,10 +1394,10 @@ def nthPowerProductQuotientEquiv (n : ℕ) :
     (G × H) ⧸ (powMonoidHom n : (G × H) →* (G × H)).range ≃*
       (G ⧸ (powMonoidHom n : G →* G).range) × (H ⧸ (powMonoidHom n : H →* H).range) :=
   (QuotientGroup.quotientMulEquivOfEq
-      (nthPowerProductQuotientHom_ker G H n).symm).trans
+      (cw G H n).symm).trans
     (QuotientGroup.quotientKerEquivOfSurjective
-      (nthPowerProductQuotientHom G H n)
-      (nthPowerProductQuotientHom_surjective G H n))
+      (bj G H n)
+      (ch G H n))
  
 
 noncomputable instance finite_powMonoidHom_rangeQuotient_prod (n : ℕ)
@@ -1882,24 +1882,24 @@ variable (K : Type*) [Field K] [NumberField K]
  
  
  
-namespace FiniteIdeleGroup
+namespace ab
 variable {K}
  
-end FiniteIdeleGroup
-namespace InfiniteIdeleGroup
+end ab
+namespace ar
 variable {K}
  
 def component (v : InfinitePlace K) :
-    InfiniteIdeleGroup K →* v.Completionˣ :=
+    ar K →* v.Completionˣ :=
   (Pi.evalMonoidHom (fun w : InfinitePlace K ↦ w.Completionˣ) v).comp
     ContinuousMulEquiv.piUnits.toMonoidHom
-end InfiniteIdeleGroup
-namespace IdeleGroup
+end ar
+namespace ac
 variable {K}
  
 
  
-end IdeleGroup
+end ac
 end
 end
 
@@ -1909,7 +1909,7 @@ open scoped NumberField
 open NumberField IsDedekindDomain
 noncomputable section
 variable (K : Type*) [Field K] [NumberField K]
-namespace IdeleGroup
+namespace ac
  
 variable {K}
  
@@ -1921,7 +1921,7 @@ theorem finiteComponent_principalIdele
       (v.adicCompletion K)ˣ) : v.adicCompletion K) = (x : K) :=
   rfl
 variable (K)
-end IdeleGroup
+end ac
 end
 end
 
@@ -1931,22 +1931,22 @@ open scoped NumberField RestrictedProduct
 open NumberField IsDedekindDomain
 noncomputable section
 variable {K : Type*} [Field K] [NumberField K]
-namespace FiniteIdeleGroup
+namespace ab
  
-end FiniteIdeleGroup
-namespace IdeleGroup
- 
-
-end IdeleGroup
+end ab
+namespace ac
  
 
-abbrev SUnitGroup
+end ac
+ 
+
+abbrev aa
     (S : Finset (HeightOneSpectrum (𝓞 K))) :=
   (S : Set (HeightOneSpectrum (𝓞 K))).unit K
 @[simp]
-theorem mem_SUnitGroup_iff
+theorem bq
     (S : Finset (HeightOneSpectrum (𝓞 K))) (x : Kˣ) :
-    x ∈ SUnitGroup (K := K) S ↔
+    x ∈ aa (K := K) S ↔
       ∀ v : HeightOneSpectrum (𝓞 K), v ∉ S →
         v.valuation K x = 1 :=
   Iff.rfl
@@ -2009,7 +2009,7 @@ open scoped NumberField Classical
 open NumberField IsDedekindDomain
 noncomputable section
 variable {K : Type*} [Field K] [NumberField K]
-namespace IdeleGroup
+namespace ac
  
 
 def principalLocalQuotientMap
@@ -2019,7 +2019,7 @@ def principalLocalQuotientMap
   MonoidHom.pi fun v =>
     (QuotientGroup.mk' (U v)).comp
       ((finiteComponent v.1).comp (principalIdele K))
-end IdeleGroup
+end ac
 end
 end
 
@@ -2029,9 +2029,9 @@ noncomputable section
 open IsDedekindDomain
 open scoped NumberField nonZeroDivisors
 variable {K : Type*} [Field K] [NumberField K]
-namespace SUnitGroup
+namespace aa
  
-noncomputable def emptyEquivNumberFieldUnits :
+noncomputable def af :
     ((∅ : Set (HeightOneSpectrum (𝓞 K))).unit K) ≃* (𝓞 K)ˣ :=
   let eInteger :
       ((∅ : Set (HeightOneSpectrum (𝓞 K))).integer K)ˣ ≃*
@@ -2050,44 +2050,44 @@ noncomputable def emptyEquivNumberFieldUnits :
     (∅ : Set (HeightOneSpectrum (𝓞 K))) K).trans
       (eInteger.trans eBot)
  
-noncomputable def fromNumberFieldUnits
+noncomputable def am
     (S : Finset (HeightOneSpectrum (𝓞 K))) :
-    (𝓞 K)ˣ →* SUnitGroup (K := K) S where
+    (𝓞 K)ˣ →* aa (K := K) S where
   toFun u :=
-    ⟨((emptyEquivNumberFieldUnits (K := K)).symm u : Kˣ),
+    ⟨((af (K := K)).symm u : Kˣ),
       fun v _ =>
         Set.unit_valuation_eq_one
           (∅ : Set (HeightOneSpectrum (𝓞 K))) K
-          ((emptyEquivNumberFieldUnits (K := K)).symm u) (by simp)⟩
+          ((af (K := K)).symm u) (by simp)⟩
   map_one' := by
     ext
     simp
   map_mul' u v := by
     ext
     simp
-theorem fromNumberFieldUnits_injective
+theorem cz
     (S : Finset (HeightOneSpectrum (𝓞 K))) :
-    Function.Injective (fromNumberFieldUnits (K := K) S) := by
+    Function.Injective (am (K := K) S) := by
   intro u v huv
-  apply (emptyEquivNumberFieldUnits (K := K)).symm.injective
+  apply (af (K := K)).symm.injective
   ext
-  exact congrArg (fun x : SUnitGroup (K := K) S => ((x : Kˣ) : K)) huv
+  exact congrArg (fun x : aa (K := K) S => ((x : Kˣ) : K)) huv
  
 
-theorem torsion_eq_rootsOfUnity_range
+theorem bt
     (S : Finset (HeightOneSpectrum (𝓞 K))) :
-    CommGroup.torsion (SUnitGroup (K := K) S) =
-      Subgroup.map (fromNumberFieldUnits (K := K) S)
+    CommGroup.torsion (aa (K := K) S) =
+      Subgroup.map (am (K := K) S)
         (NumberField.Units.torsion K) := by
   ext x
   constructor
   · intro hx
     have hxfin : IsOfFinOrder x :=
-      (CommGroup.mem_torsion (G := SUnitGroup (K := K) S) x).mp hx
+      (CommGroup.mem_torsion (G := aa (K := K) S) x).mp hx
     obtain ⟨n, hnpos, hxpow⟩ := hxfin.exists_pow_eq_one
     have hxK : (((x : Kˣ) : K) ^ n) = 1 := by
       simpa using congrArg
-        (fun y : SUnitGroup (K := K) S => ((y : Kˣ) : K)) hxpow
+        (fun y : aa (K := K) S => ((y : Kˣ) : K)) hxpow
     let y : ((∅ : Set (HeightOneSpectrum (𝓞 K))).unit K) :=
       ⟨(x : Kˣ), fun v _ => by
         have hvpow :
@@ -2096,9 +2096,9 @@ theorem torsion_eq_rootsOfUnity_range
         exact (pow_eq_one_iff_left
           (a := v.valuation K ((x : Kˣ) : K))
           (Nat.ne_of_gt hnpos)).mp hvpow⟩
-    let u : (𝓞 K)ˣ := emptyEquivNumberFieldUnits y
+    let u : (𝓞 K)ˣ := af y
     have hufin : IsOfFinOrder u := by
-      exact (emptyEquivNumberFieldUnits (K := K)).toMonoidHom.isOfFinOrder
+      exact (af (K := K)).toMonoidHom.isOfFinOrder
         ((show IsOfFinOrder y from by
           refine isOfFinOrder_iff_pow_eq_one.mpr ⟨n, hnpos, ?_⟩
           ext
@@ -2107,27 +2107,27 @@ theorem torsion_eq_rootsOfUnity_range
     · exact (CommGroup.mem_torsion (G := (𝓞 K)ˣ) u).2 hufin
     · ext
       change
-        (((emptyEquivNumberFieldUnits (K := K)).symm
-          (emptyEquivNumberFieldUnits (K := K) y) : Kˣ) : K) =
+        (((af (K := K)).symm
+          (af (K := K) y) : Kˣ) : K) =
             ((x : Kˣ) : K)
       rw [MulEquiv.symm_apply_apply]
   · rintro ⟨u, hu, rfl⟩
     exact (CommGroup.mem_torsion
-      (G := SUnitGroup (K := K) S)
-      (fromNumberFieldUnits (K := K) S u)).2
-        ((fromNumberFieldUnits (K := K) S).isOfFinOrder
+      (G := aa (K := K) S)
+      (am (K := K) S u)).2
+        ((am (K := K) S).isOfFinOrder
           ((CommGroup.mem_torsion (G := (𝓞 K)ˣ) u).1 hu))
 section DivisorMap
 variable (S : Finset (HeightOneSpectrum (𝓞 K)))
  
 
-noncomputable def divisorCoordinate
-    (x : SUnitGroup (K := K) S) (v : S) : ℤ :=
+noncomputable def ap
+    (x : aa (K := K) S) (v : S) : ℤ :=
   FractionalIdeal.count K (v : HeightOneSpectrum (𝓞 K))
     (FractionalIdeal.spanSingleton (𝓞 K)⁰ ((x : Kˣ) : K))
  
 
-theorem valuation_mk'_eq_exp_neg_count
+theorem cv
     (v : HeightOneSpectrum (𝓞 K)) {n : 𝓞 K} (hn : n ≠ 0)
     (d : (𝓞 K)⁰) :
     v.valuation K (IsLocalization.mk' K n d) =
@@ -2172,7 +2172,7 @@ theorem valuation_mk'_eq_exp_neg_count
   simp [sub_eq_add_neg, add_comm]
  
 
-theorem valuation_eq_exp_neg_count
+theorem dl
     (x : Kˣ) (v : HeightOneSpectrum (𝓞 K)) :
     v.valuation K (x : K) =
       WithZero.exp
@@ -2185,31 +2185,31 @@ theorem valuation_eq_exp_neg_count
     apply Units.ne_zero x
     rw [← hnd, hn0, IsFractionRing.mk'_eq_div, map_zero, zero_div]
   rw [← hnd]
-  exact valuation_mk'_eq_exp_neg_count (K := K) v hn d
+  exact cv (K := K) v hn d
  
 
-theorem valuation_eq_one_iff_count_eq_zero
+theorem bl
     (x : Kˣ) (v : HeightOneSpectrum (𝓞 K)) :
     v.valuation K (x : K) = 1 ↔
       FractionalIdeal.count K v
         (FractionalIdeal.spanSingleton (𝓞 K)⁰ (x : K)) = 0 := by
-  rw [valuation_eq_exp_neg_count (K := K) x v]
+  rw [dl (K := K) x v]
   constructor
   · intro h
     exact neg_eq_zero.mp (WithZero.exp_eq_one.mp h)
   · intro h
     simp [h]
-theorem divisorCoordinate_eq_zero_iff
-    (x : SUnitGroup (K := K) S) (v : S) :
-    divisorCoordinate (K := K) S x v = 0 ↔
+theorem bu
+    (x : aa (K := K) S) (v : S) :
+    ap (K := K) S x v = 0 ↔
       (v : HeightOneSpectrum (𝓞 K)).valuation K ((x : Kˣ) : K) = 1 := by
-  exact (valuation_eq_one_iff_count_eq_zero
+  exact (bl
     (K := K) (x : Kˣ) (v : HeightOneSpectrum (𝓞 K))).symm
 theorem divisorCoordinate_mul
-    (x y : SUnitGroup (K := K) S) (v : S) :
-    divisorCoordinate (K := K) S (x * y) v =
-      divisorCoordinate (K := K) S x v +
-        divisorCoordinate (K := K) S y v := by
+    (x y : aa (K := K) S) (v : S) :
+    ap (K := K) S (x * y) v =
+      ap (K := K) S x v +
+        ap (K := K) S y v := by
   change
     FractionalIdeal.count K (v : HeightOneSpectrum (𝓞 K))
         (FractionalIdeal.spanSingleton (𝓞 K)⁰
@@ -2225,13 +2225,13 @@ theorem divisorCoordinate_mul
   · exact FractionalIdeal.spanSingleton_ne_zero_iff.mpr
       (Units.ne_zero (y : Kˣ))
 theorem divisorCoordinate_one (v : S) :
-    divisorCoordinate (K := K) S 1 v = 0 := by
-  simp [divisorCoordinate, FractionalIdeal.count_one]
+    ap (K := K) S 1 v = 0 := by
+  simp [ap, FractionalIdeal.count_one]
  
 noncomputable def divisor :
-    Additive (SUnitGroup (K := K) S) →+
+    Additive (aa (K := K) S) →+
       (S → ℤ) where
-  toFun x v := divisorCoordinate (K := K) S (Additive.toMul x) v
+  toFun x v := ap (K := K) S (Additive.toMul x) v
   map_zero' := by
     ext v
     exact divisorCoordinate_one (K := K) S v
@@ -2240,76 +2240,76 @@ noncomputable def divisor :
     exact divisorCoordinate_mul (K := K) S
       (Additive.toMul x) (Additive.toMul y) v
  
-noncomputable def divisorLinearMap :
-    Additive (SUnitGroup (K := K) S) →ₗ[ℤ] (S → ℤ) :=
+noncomputable def ad :
+    Additive (aa (K := K) S) →ₗ[ℤ] (S → ℤ) :=
   (divisor (K := K) S).toIntLinearMap
  
-noncomputable def fromNumberFieldUnitsLinearMap :
+noncomputable def ah :
     Additive (𝓞 K)ˣ →ₗ[ℤ]
-      Additive (SUnitGroup (K := K) S) :=
+      Additive (aa (K := K) S) :=
   (MonoidHom.toAdditive
-    (fromNumberFieldUnits (K := K) S)).toIntLinearMap
-theorem fromNumberFieldUnitsLinearMap_injective :
-    Function.Injective (fromNumberFieldUnitsLinearMap (K := K) S) := by
+    (am (K := K) S)).toIntLinearMap
+theorem bc :
+    Function.Injective (ah (K := K) S) := by
   intro x y hxy
   apply Additive.toMul.injective
-  exact fromNumberFieldUnits_injective (K := K) S
+  exact cz (K := K) S
     (congrArg Additive.toMul hxy)
  
 
-theorem valuation_eq_one_of_mem_ker_divisorLinearMap
-    {x : Additive (SUnitGroup (K := K) S)}
-    (hx : x ∈ LinearMap.ker (divisorLinearMap (K := K) S))
+theorem bs
+    {x : Additive (aa (K := K) S)}
+    (hx : x ∈ LinearMap.ker (ad (K := K) S))
     (v : HeightOneSpectrum (𝓞 K)) :
     v.valuation K
       ((((Additive.toMul x :
-        SUnitGroup (K := K) S) : Kˣ) : K)) = 1 := by
+        aa (K := K) S) : Kˣ) : K)) = 1 := by
   by_cases hv : v ∈ S
   · let vv : S := ⟨v, hv⟩
-    apply (divisorCoordinate_eq_zero_iff (K := K) S
+    apply (bu (K := K) S
       (Additive.toMul x) vv).1
     have hxzero :
-        divisorLinearMap (K := K) S x = 0 :=
+        ad (K := K) S x = 0 :=
       LinearMap.mem_ker.mp hx
-    simpa [divisorLinearMap, divisor] using congrFun hxzero vv
+    simpa [ad, divisor] using congrFun hxzero vv
   · exact (Additive.toMul x :
-      SUnitGroup (K := K) S).property v hv
+      aa (K := K) S).property v hv
  
 
-noncomputable def kerDivisorToEmptySUnits
-    (x : LinearMap.ker (divisorLinearMap (K := K) S)) :
+noncomputable def dy
+    (x : LinearMap.ker (ad (K := K) S)) :
     ((∅ : Set (HeightOneSpectrum (𝓞 K))).unit K) :=
-  ⟨((Additive.toMul (x : Additive (SUnitGroup (K := K) S)) :
-      SUnitGroup (K := K) S) : Kˣ),
+  ⟨((Additive.toMul (x : Additive (aa (K := K) S)) :
+      aa (K := K) S) : Kˣ),
     fun v _ =>
-      valuation_eq_one_of_mem_ker_divisorLinearMap
+      bs
         (K := K) S x.property v⟩
  
-theorem range_fromNumberFieldUnitsLinearMap_eq_ker_divisorLinearMap :
-    LinearMap.range (fromNumberFieldUnitsLinearMap (K := K) S) =
-      LinearMap.ker (divisorLinearMap (K := K) S) := by
+theorem ak :
+    LinearMap.range (ah (K := K) S) =
+      LinearMap.ker (ad (K := K) S) := by
   ext x
   constructor
   · rintro ⟨u, rfl⟩
     apply LinearMap.mem_ker.mpr
     ext v
-    apply (divisorCoordinate_eq_zero_iff (K := K) S
-      (fromNumberFieldUnits (K := K) S (Additive.toMul u)) v).2
+    apply (bu (K := K) S
+      (am (K := K) S (Additive.toMul u)) v).2
     exact Set.unit_valuation_eq_one
       (∅ : Set (HeightOneSpectrum (𝓞 K))) K
-      ((emptyEquivNumberFieldUnits (K := K)).symm (Additive.toMul u))
+      ((af (K := K)).symm (Additive.toMul u))
       (by simp)
   · intro hx
-    let y := kerDivisorToEmptySUnits (K := K) S ⟨x, hx⟩
-    let u : (𝓞 K)ˣ := emptyEquivNumberFieldUnits y
+    let y := dy (K := K) S ⟨x, hx⟩
+    let u : (𝓞 K)ˣ := af y
     refine ⟨Additive.ofMul u, ?_⟩
     apply Additive.toMul.injective
     change
-      fromNumberFieldUnits (K := K) S u = Additive.toMul x
+      am (K := K) S u = Additive.toMul x
     apply Subtype.ext
     change
-      ((emptyEquivNumberFieldUnits (K := K)).symm u : Kˣ) =
-        ((Additive.toMul x : SUnitGroup (K := K) S) : Kˣ)
+      ((af (K := K)).symm u : Kˣ) =
+        ((Additive.toMul x : aa (K := K) S) : Kˣ)
     dsimp [u]
     rw [MulEquiv.symm_apply_apply]
     rfl
@@ -2317,7 +2317,7 @@ end DivisorMap
 section PrimePowerSources
 variable (S : Finset (HeightOneSpectrum (𝓞 K)))
  
-theorem primeIdealPower_classNumber_isPrincipal (v : S) :
+theorem bb (v : S) :
     ((v : HeightOneSpectrum (𝓞 K)).asIdeal ^
       NumberField.classNumber K).IsPrincipal := by
   have hv0 :
@@ -2351,63 +2351,63 @@ theorem primeIdealPower_classNumber_isPrincipal (v : S) :
   rw [hsub, map_pow]
   exact hpow
  
-private noncomputable def primePowerGenerator (v : S) : 𝓞 K :=
+private noncomputable def al (v : S) : 𝓞 K :=
   let I :=
     (v : HeightOneSpectrum (𝓞 K)).asIdeal ^
       NumberField.classNumber K
   letI : I.IsPrincipal :=
-    primeIdealPower_classNumber_isPrincipal (K := K) S v
+    bb (K := K) S v
   Submodule.IsPrincipal.generator I
-private theorem span_primePowerGenerator (v : S) :
-    Ideal.span {primePowerGenerator (K := K) S v} =
+private theorem ci (v : S) :
+    Ideal.span {al (K := K) S v} =
       (v : HeightOneSpectrum (𝓞 K)).asIdeal ^
         NumberField.classNumber K := by
   let I :=
     (v : HeightOneSpectrum (𝓞 K)).asIdeal ^
       NumberField.classNumber K
   let : I.IsPrincipal :=
-    primeIdealPower_classNumber_isPrincipal (K := K) S v
-  simp [primePowerGenerator]
-private theorem primePowerGenerator_ne_zero (v : S) :
-    primePowerGenerator (K := K) S v ≠ 0 := by
+    bb (K := K) S v
+  simp [al]
+private theorem cb (v : S) :
+    al (K := K) S v ≠ 0 := by
   intro hzero
   have hv0 :
       (v : HeightOneSpectrum (𝓞 K)).asIdeal ^
           NumberField.classNumber K ≠ 0 :=
     pow_ne_zero _ (v : HeightOneSpectrum (𝓞 K)).ne_bot
   apply hv0
-  rw [← span_primePowerGenerator (K := K) S v, hzero]
+  rw [← ci (K := K) S v, hzero]
   simp
-private theorem spanSingleton_primePowerGenerator (v : S) :
+private theorem bn (v : S) :
     FractionalIdeal.spanSingleton (𝓞 K)⁰
-        (algebraMap (𝓞 K) K (primePowerGenerator (K := K) S v)) =
+        (algebraMap (𝓞 K) K (al (K := K) S v)) =
       ((v : HeightOneSpectrum (𝓞 K)).asIdeal :
         FractionalIdeal (𝓞 K)⁰ K) ^ NumberField.classNumber K := by
   rw [← FractionalIdeal.coeIdeal_span_singleton,
-    span_primePowerGenerator (K := K) S v,
+    ci (K := K) S v,
     FractionalIdeal.coeIdeal_pow]
  
 
 private noncomputable def primePowerSUnit (v : S) :
-    SUnitGroup (K := K) S :=
+    aa (K := K) S :=
   ⟨Units.mk0
-      (algebraMap (𝓞 K) K (primePowerGenerator (K := K) S v))
+      (algebraMap (𝓞 K) K (al (K := K) S v))
       ((map_ne_zero_iff (algebraMap (𝓞 K) K)
         (IsFractionRing.injective (𝓞 K) K)).mpr
-          (primePowerGenerator_ne_zero (K := K) S v)),
+          (cb (K := K) S v)),
     fun w hw => by
-      apply (valuation_eq_one_iff_count_eq_zero (K := K)
+      apply (bl (K := K)
         (Units.mk0
-          (algebraMap (𝓞 K) K (primePowerGenerator (K := K) S v))
+          (algebraMap (𝓞 K) K (al (K := K) S v))
           ((map_ne_zero_iff (algebraMap (𝓞 K) K)
             (IsFractionRing.injective (𝓞 K) K)).mpr
-              (primePowerGenerator_ne_zero (K := K) S v))) w).2
+              (cb (K := K) S v))) w).2
       change
         FractionalIdeal.count K w
           (FractionalIdeal.spanSingleton (𝓞 K)⁰
             (algebraMap (𝓞 K) K
-              (primePowerGenerator (K := K) S v))) = 0
-      rw [spanSingleton_primePowerGenerator (K := K) S v,
+              (al (K := K) S v))) = 0
+      rw [bn (K := K) S v,
         FractionalIdeal.count_pow]
       have hwv :
           (v : HeightOneSpectrum (𝓞 K)) ≠ w := by
@@ -2415,23 +2415,23 @@ private noncomputable def primePowerSUnit (v : S) :
         exact hw (hvw ▸ v.property)
       rw [FractionalIdeal.count_maximal_coprime K w hwv]
       simp⟩
-private noncomputable def classNumberBasisVector (v : S) : S → ℤ := by
+private noncomputable def aw (v : S) : S → ℤ := by
   classical
   exact fun w =>
     if w = v then (NumberField.classNumber K : ℤ) else 0
-private theorem divisorCoordinate_primePowerSUnit
+private theorem cp
     (v w : S) :
-    divisorCoordinate (K := K) S (primePowerSUnit (K := K) S v) w =
-      classNumberBasisVector (K := K) S v w := by
+    ap (K := K) S (primePowerSUnit (K := K) S v) w =
+      aw (K := K) S v w := by
   classical
   change
     FractionalIdeal.count K (w : HeightOneSpectrum (𝓞 K))
         (FractionalIdeal.spanSingleton (𝓞 K)⁰
           (algebraMap (𝓞 K) K
-            (primePowerGenerator (K := K) S v))) =
-      classNumberBasisVector (K := K) S v w
-  simp only [classNumberBasisVector]
-  rw [spanSingleton_primePowerGenerator (K := K) S v]
+            (al (K := K) S v))) =
+      aw (K := K) S v w
+  simp only [aw]
+  rw [bn (K := K) S v]
   split_ifs with hwv
   · subst w
     simpa using
@@ -2450,133 +2450,133 @@ private theorem divisorCoordinate_primePowerSUnit
 end PrimePowerSources
 section Rank
 variable (S : Finset (HeightOneSpectrum (𝓞 K)))
-private noncomputable def divisorRangeVector (v : S) :
-    LinearMap.range (divisorLinearMap (K := K) S) :=
-  ⟨classNumberBasisVector (K := K) S v,
+private noncomputable def dj (v : S) :
+    LinearMap.range (ad (K := K) S) :=
+  ⟨aw (K := K) S v,
     ⟨Additive.ofMul (primePowerSUnit (K := K) S v), by
       ext w
-      exact divisorCoordinate_primePowerSUnit (K := K) S v w⟩⟩
-private theorem divisorRangeVector_linearIndependent :
-    LinearIndependent ℤ (divisorRangeVector (K := K) S) := by
+      exact cp (K := K) S v w⟩⟩
+private theorem cj :
+    LinearIndependent ℤ (dj (K := K) S) := by
   classical
   rw [Fintype.linearIndependent_iff]
   intro g hg v
   have hv := congrArg
-    (fun z : LinearMap.range (divisorLinearMap (K := K) S) =>
+    (fun z : LinearMap.range (ad (K := K) S) =>
       ((z : S → ℤ) v)) hg
-  simp [divisorRangeVector, classNumberBasisVector] at hv
+  simp [dj, aw] at hv
   exact hv.resolve_right (NumberField.classNumber_ne_zero K)
  
 
 theorem finrank_divisor_range :
     Module.finrank ℤ
-        (LinearMap.range (divisorLinearMap (K := K) S)) =
+        (LinearMap.range (ad (K := K) S)) =
       S.card := by
   let : Module.Finite ℤ (S → ℤ) := inferInstance
   let : Module.Finite ℤ
-      (LinearMap.range (divisorLinearMap (K := K) S)) :=
+      (LinearMap.range (ad (K := K) S)) :=
     Module.Finite.of_fg
       (IsNoetherian.noetherian
-        (LinearMap.range (divisorLinearMap (K := K) S)))
+        (LinearMap.range (ad (K := K) S)))
   apply le_antisymm
   · calc
       Module.finrank ℤ
-          (LinearMap.range (divisorLinearMap (K := K) S)) ≤
+          (LinearMap.range (ad (K := K) S)) ≤
           Module.finrank ℤ (S → ℤ) :=
         Submodule.finrank_le
-          (LinearMap.range (divisorLinearMap (K := K) S))
+          (LinearMap.range (ad (K := K) S))
       _ = S.card := by simp
   · simpa using
-      (divisorRangeVector_linearIndependent (K := K) S).fintype_card_le_finrank
+      (cj (K := K) S).fintype_card_le_finrank
  
 theorem moduleFinite :
-    Module.Finite ℤ (Additive (SUnitGroup (K := K) S)) := by
+    Module.Finite ℤ (Additive (aa (K := K) S)) := by
   let : Module.Finite ℤ (S → ℤ) := inferInstance
   have : Module.Finite ℤ
-      (LinearMap.range (divisorLinearMap (K := K) S)) :=
+      (LinearMap.range (ad (K := K) S)) :=
     Module.Finite.of_fg
       (IsNoetherian.noetherian
-        (LinearMap.range (divisorLinearMap (K := K) S)))
+        (LinearMap.range (ad (K := K) S)))
   rw [Module.finite_def]
   refine Submodule.fg_of_fg_map_of_fg_inf_ker
-    (divisorLinearMap (K := K) S) ?_ ?_
+    (ad (K := K) S) ?_ ?_
   · rw [Submodule.map_top]
     exact IsNoetherian.noetherian
-      (LinearMap.range (divisorLinearMap (K := K) S))
+      (LinearMap.range (ad (K := K) S))
   · rw [inf_of_le_right le_top,
-      ← range_fromNumberFieldUnitsLinearMap_eq_ker_divisorLinearMap
+      ← ak
         (K := K) S]
     exact Submodule.fg_range
-      (fromNumberFieldUnitsLinearMap (K := K) S)
+      (ah (K := K) S)
  
 theorem finrank_divisor_ker :
     Module.finrank ℤ
-        (LinearMap.ker (divisorLinearMap (K := K) S)) =
+        (LinearMap.ker (ad (K := K) S)) =
       NumberField.Units.rank K := by
   calc
     Module.finrank ℤ
-        (LinearMap.ker (divisorLinearMap (K := K) S)) =
+        (LinearMap.ker (ad (K := K) S)) =
         Module.finrank ℤ
           (LinearMap.range
-            (fromNumberFieldUnitsLinearMap (K := K) S)) :=
+            (ah (K := K) S)) :=
       (LinearEquiv.ofEq _ _
-        (range_fromNumberFieldUnitsLinearMap_eq_ker_divisorLinearMap
+        (ak
           (K := K) S).symm).finrank_eq
     _ = Module.finrank ℤ (Additive (𝓞 K)ˣ) :=
       (LinearEquiv.ofInjective
-        (fromNumberFieldUnitsLinearMap (K := K) S)
-        (fromNumberFieldUnitsLinearMap_injective (K := K) S)).symm.finrank_eq
+        (ah (K := K) S)
+        (bc (K := K) S)).symm.finrank_eq
     _ = NumberField.Units.rank K :=
       NumberField.Units.finrank_eq K
  
 
 theorem finrank :
-    Module.finrank ℤ (Additive (SUnitGroup (K := K) S)) =
+    Module.finrank ℤ (Additive (aa (K := K) S)) =
       NumberField.Units.rank K + S.card := by
   let : Module.Finite ℤ
-      (Additive (SUnitGroup (K := K) S)) :=
+      (Additive (aa (K := K) S)) :=
     moduleFinite (K := K) S
   let : Module.Finite ℤ (S → ℤ) := inferInstance
   let : Module.Finite ℤ
-      (LinearMap.range (divisorLinearMap (K := K) S)) :=
+      (LinearMap.range (ad (K := K) S)) :=
     Module.Finite.of_fg
       (IsNoetherian.noetherian
-        (LinearMap.range (divisorLinearMap (K := K) S)))
+        (LinearMap.range (ad (K := K) S)))
   let : Module.Finite ℤ
-      (LinearMap.ker (divisorLinearMap (K := K) S)) :=
+      (LinearMap.ker (ad (K := K) S)) :=
     Module.Finite.of_fg
       (IsNoetherian.noetherian
-        (LinearMap.ker (divisorLinearMap (K := K) S)))
+        (LinearMap.ker (ad (K := K) S)))
   have hrank :
-      Module.rank ℤ (Additive (SUnitGroup (K := K) S)) =
+      Module.rank ℤ (Additive (aa (K := K) S)) =
         Module.rank ℤ
-            (LinearMap.range (divisorLinearMap (K := K) S)) +
+            (LinearMap.range (ad (K := K) S)) +
           Module.rank ℤ
-            (LinearMap.ker (divisorLinearMap (K := K) S)) := by
+            (LinearMap.ker (ad (K := K) S)) := by
     have h :=
       LinearMap.rank_eq_of_surjective
-        (f := (divisorLinearMap (K := K) S).rangeRestrict)
-        (divisorLinearMap (K := K) S).surjective_rangeRestrict
+        (f := (ad (K := K) S).rangeRestrict)
+        (ad (K := K) S).surjective_rangeRestrict
     rw [LinearMap.ker_rangeRestrict] at h
     exact h
   have hcard :
       (Module.finrank ℤ
-          (Additive (SUnitGroup (K := K) S)) : Cardinal) =
+          (Additive (aa (K := K) S)) : Cardinal) =
         (Module.finrank ℤ
-            (LinearMap.range (divisorLinearMap (K := K) S)) : Cardinal) +
+            (LinearMap.range (ad (K := K) S)) : Cardinal) +
           (Module.finrank ℤ
-            (LinearMap.ker (divisorLinearMap (K := K) S)) : Cardinal) := by
+            (LinearMap.ker (ad (K := K) S)) : Cardinal) := by
     rw [Module.finrank_eq_rank, Module.finrank_eq_rank,
-      (LinearMap.ker (divisorLinearMap (K := K) S)).finrank_eq_rank]
+      (LinearMap.ker (ad (K := K) S)).finrank_eq_rank]
     exact hrank
   rw [← Nat.cast_inj (R := Cardinal), Nat.cast_add]
   calc
     (Module.finrank ℤ
-        (Additive (SUnitGroup (K := K) S)) : Cardinal) =
+        (Additive (aa (K := K) S)) : Cardinal) =
       (Module.finrank ℤ
-          (LinearMap.range (divisorLinearMap (K := K) S)) : Cardinal) +
+          (LinearMap.range (ad (K := K) S)) : Cardinal) +
         (Module.finrank ℤ
-          (LinearMap.ker (divisorLinearMap (K := K) S)) : Cardinal) :=
+          (LinearMap.ker (ad (K := K) S)) : Cardinal) :=
       hcard
     _ = (S.card : Cardinal) +
         (NumberField.Units.rank K : Cardinal) := by
@@ -2585,7 +2585,7 @@ theorem finrank :
     _ = (NumberField.Units.rank K : Cardinal) +
         (S.card : Cardinal) := by rw [add_comm]
 end Rank
-end SUnitGroup
+end aa
 end
 end
 
@@ -2595,7 +2595,7 @@ noncomputable section
 open IsDedekindDomain Module
 open scoped Classical NumberField nonZeroDivisors
 variable {K : Type*} [Field K] [NumberField K]
-namespace SUnitGroup
+namespace aa
 variable (S : Finset (HeightOneSpectrum (𝓞 K)))
  
 
@@ -2607,47 +2607,47 @@ section Decomposition
 def logRank : ℕ :=
   Fintype.card (NumberField.InfinitePlace K) + S.card - 1
  
-abbrev RootsOfUnityAdditive :=
+abbrev ag :=
   (NumberField.Units.torsion K).toAddSubgroup.toIntSubmodule
  
-abbrev TorsionAdditive :=
+abbrev ai :=
   Submodule.torsion ℤ
-    (Additive (SUnitGroup (K := K) S))
-theorem torsionAdditive_eq :
-    TorsionAdditive (K := K) S =
+    (Additive (aa (K := K) S))
+theorem dh :
+    ai (K := K) S =
       (AddCommGroup.torsion
         (Additive
-          (SUnitGroup (K := K) S))).toIntSubmodule := by
+          (aa (K := K) S))).toIntSubmodule := by
   apply Submodule.toAddSubgroup_injective
   rw [Submodule.torsion_int,
     AddSubgroup.toIntSubmodule_toAddSubgroup]
  
-abbrev FreeQuotient :=
-  Additive (SUnitGroup (K := K) S) ⧸
-    TorsionAdditive (K := K) S
+abbrev az :=
+  Additive (aa (K := K) S) ⧸
+    ai (K := K) S
 local instance instModuleFinite_additiveSUnit :
-    Module.Finite ℤ (Additive (SUnitGroup (K := K) S)) :=
+    Module.Finite ℤ (Additive (aa (K := K) S)) :=
   moduleFinite (K := K) S
 local instance instModule_freeQuotient :
-    Module ℤ (FreeQuotient (K := K) S) :=
+    Module ℤ (az (K := K) S) :=
   Submodule.Quotient.module
-    (TorsionAdditive (K := K) S)
+    (ai (K := K) S)
 local instance instModuleFinite_freeQuotient :
-    Module.Finite ℤ (FreeQuotient (K := K) S) :=
+    Module.Finite ℤ (az (K := K) S) :=
   Module.Finite.quotient ℤ
-    (TorsionAdditive (K := K) S)
+    (ai (K := K) S)
 local instance instModuleFree_freeQuotient :
-    Module.Free ℤ (FreeQuotient (K := K) S) :=
+    Module.Free ℤ (az (K := K) S) :=
   Module.free_of_finite_type_torsion_free'
  
 
 theorem finrank_freeQuotient :
-    Module.finrank ℤ (FreeQuotient (K := K) S) =
+    Module.finrank ℤ (az (K := K) S) =
       logRank (K := K) S := by
   calc
-    Module.finrank ℤ (FreeQuotient (K := K) S) =
+    Module.finrank ℤ (az (K := K) S) =
         Module.finrank ℤ
-          (Additive (SUnitGroup (K := K) S)) := by
+          (Additive (aa (K := K) S)) := by
       exact finrank_quotient_eq_of_le_torsion le_rfl
     _ = NumberField.Units.rank K + S.card :=
       finrank (K := K) S
@@ -2663,34 +2663,34 @@ theorem finrank_freeQuotient :
  
 noncomputable def basisFreeQuotient :
     Basis (Fin (logRank (K := K) S)) ℤ
-      (FreeQuotient (K := K) S) :=
+      (az (K := K) S) :=
   Basis.reindex
     (Module.Free.chooseBasis ℤ
-      (FreeQuotient (K := K) S))
+      (az (K := K) S))
     (Fintype.equivOfCardEq <| by
       rw [← Module.finrank_eq_card_chooseBasisIndex,
         finrank_freeQuotient (K := K) S,
         Fintype.card_fin])
  
 
-noncomputable def rootsOfUnityEquivTorsion :
-    RootsOfUnityAdditive (K := K) ≃ₗ[ℤ]
-      TorsionAdditive (K := K) S := by
+noncomputable def dt :
+    ag (K := K) ≃ₗ[ℤ]
+      ai (K := K) S := by
   let f :
-      RootsOfUnityAdditive (K := K) →ₗ[ℤ]
-        TorsionAdditive (K := K) S :=
-    ((fromNumberFieldUnitsLinearMap (K := K) S).domRestrict
-      (RootsOfUnityAdditive (K := K))).codRestrict
-        (TorsionAdditive (K := K) S) fun u => by
-          rw [torsionAdditive_eq (K := K) S]
+      ag (K := K) →ₗ[ℤ]
+        ai (K := K) S :=
+    ((ah (K := K) S).domRestrict
+      (ag (K := K))).codRestrict
+        (ai (K := K) S) fun u => by
+          rw [dh (K := K) S]
           change
             Additive.toMul
-                (fromNumberFieldUnitsLinearMap (K := K) S
+                (ah (K := K) S
                   (u :
                     Additive (𝓞 K)ˣ)) ∈
               CommGroup.torsion
-                (SUnitGroup (K := K) S)
-          rw [torsion_eq_rootsOfUnity_range (K := K) S]
+                (aa (K := K) S)
+          rw [bt (K := K) S]
           refine
             ⟨Additive.toMul
                 (u : Additive (𝓞 K)ˣ), ?_, rfl⟩
@@ -2699,34 +2699,34 @@ noncomputable def rootsOfUnityEquivTorsion :
   constructor
   · intro x y hxy
     apply Subtype.ext
-    apply fromNumberFieldUnitsLinearMap_injective
+    apply bc
       (K := K) S
     exact congrArg Subtype.val hxy
   · intro y
     have hyadd :
         (y :
-          Additive (SUnitGroup (K := K) S)) ∈
+          Additive (aa (K := K) S)) ∈
           AddCommGroup.torsion
-            (Additive (SUnitGroup (K := K) S)) := by
+            (Additive (aa (K := K) S)) := by
       have hy' :
           (y :
-            Additive (SUnitGroup (K := K) S)) ∈
+            Additive (aa (K := K) S)) ∈
             (AddCommGroup.torsion
               (Additive
-                (SUnitGroup (K := K) S))).toIntSubmodule := by
-        rw [← torsionAdditive_eq (K := K) S]
+                (aa (K := K) S))).toIntSubmodule := by
+        rw [← dh (K := K) S]
         exact y.property
       exact hy'
     have hy :
         Additive.toMul
             (y :
-              Additive (SUnitGroup (K := K) S)) ∈
+              Additive (aa (K := K) S)) ∈
           CommGroup.torsion
-            (SUnitGroup (K := K) S) :=
+            (aa (K := K) S) :=
       hyadd
-    rw [torsion_eq_rootsOfUnity_range (K := K) S] at hy
+    rw [bt (K := K) S] at hy
     obtain ⟨u, hu, huy⟩ := hy
-    let x : RootsOfUnityAdditive (K := K) :=
+    let x : ag (K := K) :=
       ⟨Additive.ofMul u, hu⟩
     refine ⟨x, ?_⟩
     apply Subtype.ext
@@ -2734,57 +2734,57 @@ noncomputable def rootsOfUnityEquivTorsion :
     exact huy
  
 
-private noncomputable def torsionQuotientSection :
-    FreeQuotient (K := K) S →ₗ[ℤ]
-      Additive (SUnitGroup (K := K) S) :=
+private noncomputable def eb :
+    az (K := K) S →ₗ[ℤ]
+      Additive (aa (K := K) S) :=
   (Module.projective_lifting_property
-    (TorsionAdditive (K := K) S).mkQ
+    (ai (K := K) S).mkQ
     LinearMap.id
-    (TorsionAdditive (K := K) S).mkQ_surjective).choose
-private theorem torsionQuotientSection_spec :
-    (TorsionAdditive (K := K) S).mkQ.comp
-        (torsionQuotientSection (K := K) S) =
+    (ai (K := K) S).mkQ_surjective).choose
+private theorem dg :
+    (ai (K := K) S).mkQ.comp
+        (eb (K := K) S) =
       LinearMap.id :=
   (Module.projective_lifting_property
-    (TorsionAdditive (K := K) S).mkQ
+    (ai (K := K) S).mkQ
     LinearMap.id
-    (TorsionAdditive (K := K) S).mkQ_surjective).choose_spec
+    (ai (K := K) S).mkQ_surjective).choose_spec
  
 
-private noncomputable def torsionProdFreeQuotientEquiv :
-    Additive (SUnitGroup (K := K) S) ≃ₗ[ℤ]
-      TorsionAdditive (K := K) S ×
-        FreeQuotient (K := K) S :=
+private noncomputable def de :
+    Additive (aa (K := K) S) ≃ₗ[ℤ]
+      ai (K := K) S ×
+        az (K := K) S :=
   (lequivProdOfRightSplitExact
-    (TorsionAdditive (K := K) S).injective_subtype
+    (ai (K := K) S).injective_subtype
     (by
       rw [Submodule.range_subtype, Submodule.ker_mkQ])
-    (torsionQuotientSection_spec (K := K) S)).symm
+    (dg (K := K) S)).symm
  
 
-noncomputable def decompositionLinearEquiv :
-    Additive (SUnitGroup (K := K) S) ≃ₗ[ℤ]
-      RootsOfUnityAdditive (K := K) ×
+noncomputable def dx :
+    Additive (aa (K := K) S) ≃ₗ[ℤ]
+      ag (K := K) ×
         (Fin (logRank (K := K) S) →₀ ℤ) :=
-  (torsionProdFreeQuotientEquiv (K := K) S).trans
-    ((rootsOfUnityEquivTorsion (K := K) S).symm.prodCongr
+  (de (K := K) S).trans
+    ((dt (K := K) S).symm.prodCongr
       (basisFreeQuotient (K := K) S).repr)
  
 
-noncomputable def multiplicativeRootsOfUnityEquiv :
-    Multiplicative (RootsOfUnityAdditive (K := K)) ≃*
+noncomputable def ct :
+    Multiplicative (ag (K := K)) ≃*
       NumberField.Units.torsion K where
   toFun x :=
     ⟨Additive.toMul
       ((Multiplicative.toAdd x :
-        RootsOfUnityAdditive (K := K)) :
+        ag (K := K)) :
         Additive (𝓞 K)ˣ),
       (Multiplicative.toAdd x :
-        RootsOfUnityAdditive (K := K)).property⟩
+        ag (K := K)).property⟩
   invFun u :=
     Multiplicative.ofAdd
       (⟨Additive.ofMul (u : (𝓞 K)ˣ), u.property⟩ :
-        RootsOfUnityAdditive (K := K))
+        ag (K := K))
   left_inv x := by
     rfl
   right_inv u := by
@@ -2794,29 +2794,29 @@ noncomputable def multiplicativeRootsOfUnityEquiv :
  
 
 noncomputable def decomposition :
-    SUnitGroup (K := K) S ≃*
+    aa (K := K) S ≃*
       NumberField.Units.torsion K ×
         Multiplicative
           (Fin (logRank (K := K) S) →₀ ℤ) :=
   (AddEquiv.toMultiplicativeRight
-      (decompositionLinearEquiv
+      (dx
         (K := K) S).toAddEquiv).trans
     (((MulEquiv.prodMultiplicative
-        (RootsOfUnityAdditive (K := K))
+        (ag (K := K))
         (Fin (logRank (K := K) S) →₀ ℤ)) :
         Multiplicative
-            (RootsOfUnityAdditive (K := K) ×
+            (ag (K := K) ×
               (Fin (logRank (K := K) S) →₀ ℤ)) ≃*
-          Multiplicative (RootsOfUnityAdditive (K := K)) ×
+          Multiplicative (ag (K := K)) ×
             Multiplicative
               (Fin (logRank (K := K) S) →₀ ℤ)).trans
-      ((multiplicativeRootsOfUnityEquiv
+      ((ct
         (K := K)).prodCongr
           (MulEquiv.refl
             (Multiplicative
               (Fin (logRank (K := K) S) →₀ ℤ)))))
 end Decomposition
-end SUnitGroup
+end aa
 end
 end
 
@@ -2832,13 +2832,13 @@ variable
     [FiniteDimensional K L] [IsGalois K L]
  
 
-theorem principalIdele_mem_supportedAt_iff_sUnit
+theorem cd
     (T : Finset (HeightOneSpectrum (𝓞 L)))
     (x : Lˣ) :
-    IdeleGroup.principalIdele L x ∈
-        IdeleGroup.supportedAt (K := L) (T : Set _) ↔
-      x ∈ SUnitGroup (K := L) T := by
-  rw [IdeleGroup.mem_supportedAt_iff, mem_SUnitGroup_iff]
+    ac.principalIdele L x ∈
+        ac.supportedAt (K := L) (T : Set _) ↔
+      x ∈ aa (K := L) T := by
+  rw [ac.mem_supportedAt_iff, bq]
   constructor
   · intro hx W hW
     have hunit := hx W (by simpa using hW)
@@ -2847,11 +2847,11 @@ theorem principalIdele_mem_supportedAt_iff_sUnit
         at hunit
     change
       Valued.v
-          (((IdeleGroup.finiteComponent W
-            (IdeleGroup.principalIdele L x) :
+          (((ac.finiteComponent W
+            (ac.principalIdele L x) :
               (W.adicCompletion L)ˣ) :
             W.adicCompletion L)) = 1 at hunit
-    rw [IdeleGroup.finiteComponent_principalIdele,
+    rw [ac.finiteComponent_principalIdele,
       HeightOneSpectrum.valuedAdicCompletion_eq_valuation'] at hunit
     exact hunit
   · intro hx W hW
@@ -2859,11 +2859,11 @@ theorem principalIdele_mem_supportedAt_iff_sUnit
       HeightOneSpectrum.adicCompletionIntegers.mem_units_iff_valued_eq_one]
     change
       Valued.v
-          (((IdeleGroup.finiteComponent W
-            (IdeleGroup.principalIdele L x) :
+          (((ac.finiteComponent W
+            (ac.principalIdele L x) :
               (W.adicCompletion L)ˣ) :
             W.adicCompletion L)) = 1
-    rw [IdeleGroup.finiteComponent_principalIdele,
+    rw [ac.finiteComponent_principalIdele,
       HeightOneSpectrum.valuedAdicCompletion_eq_valuation']
     exact hx W (by simpa using hW)
 end
@@ -2889,7 +2889,7 @@ theorem mem_nsmulAddSubgroup_iff {n : ℕ} {x : A} :
   simp [nsmulAddSubgroup, AddMonoidHom.mem_range]
  
 
-theorem powMonoidHom_range_multiplicative_eq_nsmulAddSubgroup_toSubgroup
+theorem aj
     (n : ℕ) :
     (powMonoidHom n : (Multiplicative A) →* (Multiplicative A)).range =
       AddSubgroup.toSubgroup (nsmulAddSubgroup A n) := by
@@ -2910,10 +2910,10 @@ theorem powMonoidHom_range_multiplicative_eq_nsmulAddSubgroup_toSubgroup
     simp [hy]
  
 
-def multiplicativeNthPowerQuotientEquivAdditive (n : ℕ) :
+def bv (n : ℕ) :
     (Multiplicative A ⧸ (powMonoidHom n : (Multiplicative A) →* (Multiplicative A)).range) ≃
       (A ⧸ nsmulAddSubgroup A n) := by
-  rw [powMonoidHom_range_multiplicative_eq_nsmulAddSubgroup_toSubgroup]
+  rw [aj]
   exact Equiv.refl _
  
 
@@ -2922,17 +2922,17 @@ noncomputable instance finite_multiplicative_nthPowerQuotient
     Finite
       (Multiplicative A ⧸ (powMonoidHom n : (Multiplicative A) →* (Multiplicative A)).range) :=
   Finite.of_equiv (A ⧸ nsmulAddSubgroup A n)
-    (multiplicativeNthPowerQuotientEquivAdditive A n).symm
+    (bv A n).symm
  
 
-theorem card_multiplicative_nthPowerQuotient_eq_nsmulAddSubgroup_index
+theorem ay
     (n : ℕ)
     [Finite (Multiplicative A ⧸ (powMonoidHom n : (Multiplicative A) →* (Multiplicative A)).range)] :
     Nat.card (Multiplicative A ⧸ (powMonoidHom n : (Multiplicative A) →* (Multiplicative A)).range) =
       (nsmulAddSubgroup A n).index := by
   rw [← Subgroup.index_eq_card
     (H := (powMonoidHom n : (Multiplicative A) →* (Multiplicative A)).range)]
-  rw [powMonoidHom_range_multiplicative_eq_nsmulAddSubgroup_toSubgroup]
+  rw [aj]
   simp
  
 
@@ -2942,7 +2942,7 @@ theorem card_multiplicative_nthPowerQuotient_eq_additive_nsmulQuotient
     [Finite (A ⧸ nsmulAddSubgroup A n)] :
     Nat.card (Multiplicative A ⧸ (powMonoidHom n : (Multiplicative A) →* (Multiplicative A)).range) =
       Nat.card (A ⧸ nsmulAddSubgroup A n) := by
-  rw [card_multiplicative_nthPowerQuotient_eq_nsmulAddSubgroup_index]
+  rw [ay]
   rw [AddSubgroup.index_eq_card]
 section AdditiveProducts
 variable (B : Type uB) [AddCommGroup B]
@@ -2963,11 +2963,11 @@ namespace KummerTheory
 variable {K : Type*} [Field K]
     [numberFieldK : NumberField K]
  
-def totalPlaceCard
+def cl
     (S : Finset (HeightOneSpectrum (𝓞 K))) : ℕ :=
   Fintype.card (InfinitePlace K) + S.card
  
-def finsuppModHom (d n : ℕ) :
+def cq (d n : ℕ) :
     (Fin d →₀ ℤ) →+ (Fin d → ZMod n) where
   toFun x i := x i
   map_zero' := by
@@ -2977,8 +2977,8 @@ def finsuppModHom (d n : ℕ) :
     ext i
     simp
  
-theorem finsuppModHom_surjective (d n : ℕ) :
-    Function.Surjective (finsuppModHom d n) := by
+theorem dv (d n : ℕ) :
+    Function.Surjective (cq d n) := by
   intro y
   choose x hx using fun i => ZMod.intCast_surjective (y i)
   let x' : Fin d →₀ ℤ :=
@@ -2989,7 +2989,7 @@ theorem finsuppModHom_surjective (d n : ℕ) :
  
 
 theorem finsuppModHom_ker (d n : ℕ) :
-    (finsuppModHom d n).ker =
+    (cq d n).ker =
       LocalFieldTheory.nsmulAddSubgroup (Fin d →₀ ℤ) n := by
   ext x
   constructor
@@ -3012,17 +3012,17 @@ theorem finsuppModHom_ker (d n : ℕ) :
     obtain ⟨y, rfl⟩ := hx
     rw [AddMonoidHom.mem_ker]
     ext i
-    simp [finsuppModHom]
+    simp [cq]
  
-noncomputable def finsuppNsmulQuotientEquivPiZMod
+noncomputable def bo
     (d n : ℕ) :
     (Fin d →₀ ℤ) ⧸
         LocalFieldTheory.nsmulAddSubgroup (Fin d →₀ ℤ) n ≃+
       (Fin d → ZMod n) := by
   rw [← finsuppModHom_ker d n]
   exact QuotientAddGroup.quotientKerEquivOfSurjective
-    (finsuppModHom d n)
-    (finsuppModHom_surjective d n)
+    (cq d n)
+    (dv d n)
  
 
 noncomputable instance finite_finsupp_nsmulQuotient
@@ -3034,9 +3034,9 @@ noncomputable instance finite_finsupp_nsmulQuotient
   let _ : NeZero (n : ℕ) := ⟨n.ne_zero⟩
   exact Finite.of_equiv
     (Fin d → ZMod (n : ℕ))
-    (finsuppNsmulQuotientEquivPiZMod d n).symm
+    (bo d n).symm
  
-theorem card_finsupp_nsmulQuotient
+theorem dq
     (d : ℕ) (n : ℕ+) :
     Nat.card
         ((Fin d →₀ ℤ) ⧸
@@ -3045,13 +3045,13 @@ theorem card_finsupp_nsmulQuotient
       (n : ℕ) ^ d := by
   let _ : NeZero (n : ℕ) := ⟨n.ne_zero⟩
   rw [Nat.card_congr
-    (finsuppNsmulQuotientEquivPiZMod d n).toEquiv,
+    (bo d n).toEquiv,
     Nat.card_pi]
   simp
 omit [NumberField K] in
  
 
-theorem n_dvd_numberField_torsionOrder
+theorem cx
     (n : ℕ+)
     (hmu : (primitiveRoots (n : ℕ) K).Nonempty) :
     (n : ℕ) ∣ NumberField.Units.torsionOrder K := by
@@ -3085,7 +3085,7 @@ theorem n_dvd_numberField_torsionOrder
 include numberFieldK in
  
 
-theorem card_numberField_torsion_nthPowerQuotient
+theorem ca
     (n : ℕ+)
     (hmu : (primitiveRoots (n : ℕ) K).Nonempty) :
     Nat.card
@@ -3128,7 +3128,7 @@ theorem card_numberField_torsion_nthPowerQuotient
   change Nat.card (T ⧸ P) = (n : ℕ)
   rw [hcard, Nat.gcd_eq_right]
   simpa [T, NumberField.Units.torsionOrder] using
-    n_dvd_numberField_torsionOrder (K := K) n hmu
+    cx (K := K) n hmu
  
 
 theorem card_sUnit_nthPowerQuotient
@@ -3136,40 +3136,40 @@ theorem card_sUnit_nthPowerQuotient
     (n : ℕ+)
     (hmu : (primitiveRoots (n : ℕ) K).Nonempty) :
     Nat.card
-        (SUnitGroup (K := K) S ⧸
+        (aa (K := K) S ⧸
           (powMonoidHom (n : ℕ) :
-            SUnitGroup (K := K) S →*
-              SUnitGroup (K := K) S).range) =
-      (n : ℕ) ^ totalPlaceCard (K := K) S := by
+            aa (K := K) S →*
+              aa (K := K) S).range) =
+      (n : ℕ) ^ cl (K := K) S := by
   let F :=
-    Fin (SUnitGroup.logRank (K := K) S) →₀ ℤ
+    Fin (aa.logRank (K := K) S) →₀ ℤ
   let _ : NeZero (n : ℕ) := ⟨n.ne_zero⟩
   have hfree :
       Nat.card
           (Multiplicative F ⧸
             (powMonoidHom (n : ℕ) :
               Multiplicative F →* Multiplicative F).range) =
-        (n : ℕ) ^ SUnitGroup.logRank (K := K) S := by
+        (n : ℕ) ^ aa.logRank (K := K) S := by
     have htransport :=
       LocalFieldTheory.card_multiplicative_nthPowerQuotient_eq_additive_nsmulQuotient
         F (n : ℕ)
     rw [htransport]
-    exact card_finsupp_nsmulQuotient
-      (SUnitGroup.logRank (K := K) S) n
+    exact dq
+      (aa.logRank (K := K) S) n
   have hplace :
-      totalPlaceCard (K := K) S =
-        SUnitGroup.logRank (K := K) S + 1 := by
-    unfold totalPlaceCard SUnitGroup.logRank
+      cl (K := K) S =
+        aa.logRank (K := K) S + 1 := by
+    unfold cl aa.logRank
     have hinfinite :
         0 < Fintype.card (InfinitePlace K) :=
       Fintype.card_pos
     omega
   calc
     Nat.card
-        (SUnitGroup (K := K) S ⧸
+        (aa (K := K) S ⧸
           (powMonoidHom (n : ℕ) :
-            SUnitGroup (K := K) S →*
-              SUnitGroup (K := K) S).range) =
+            aa (K := K) S →*
+              aa (K := K) S).range) =
         Nat.card
           ((NumberField.Units.torsion K × Multiplicative F) ⧸
             (powMonoidHom (n : ℕ) :
@@ -3178,10 +3178,10 @@ theorem card_sUnit_nthPowerQuotient
                   Multiplicative F).range) := by
       exact Nat.card_congr
         (LocalFieldTheory.nthPowerQuotientEquivOfMulEquiv
-          (SUnitGroup (K := K) S)
+          (aa (K := K) S)
           (NumberField.Units.torsion K × Multiplicative F)
           (n : ℕ)
-          (SUnitGroup.decomposition (K := K) S)).toEquiv
+          (aa.decomposition (K := K) S)).toEquiv
     _ =
         Nat.card
           ((NumberField.Units.torsion K ⧸
@@ -3197,20 +3197,20 @@ theorem card_sUnit_nthPowerQuotient
           (n : ℕ)).toEquiv
     _ =
         (n : ℕ) *
-          (n : ℕ) ^ SUnitGroup.logRank (K := K) S := by
+          (n : ℕ) ^ aa.logRank (K := K) S := by
       rw [Nat.card_prod,
-        card_numberField_torsion_nthPowerQuotient (K := K) n hmu,
+        ca (K := K) n hmu,
         hfree]
-    _ = (n : ℕ) ^ totalPlaceCard (K := K) S := by
+    _ = (n : ℕ) ^ cl (K := K) S := by
       rw [hplace, pow_succ']
  
 
-theorem mem_sUnitGroup_of_pow_mem
+theorem dr
     (S : Finset (HeightOneSpectrum (𝓞 K)))
     (n : ℕ+) (x : Kˣ)
-    (hx : x ^ (n : ℕ) ∈ SUnitGroup (K := K) S) :
-    x ∈ SUnitGroup (K := K) S := by
-  rw [mem_SUnitGroup_iff] at hx ⊢
+    (hx : x ^ (n : ℕ) ∈ aa (K := K) S) :
+    x ∈ aa (K := K) S := by
+  rw [bq] at hx ⊢
   intro v hv
   have hpow := hx v hv
   change
@@ -3238,32 +3238,32 @@ variable {K : Type*} [Field K]
 noncomputable def sUnitLocalPowerMap
     (n : ℕ+)
     (S T : Finset (HeightOneSpectrum (𝓞 K))) :
-    SUnitGroup (K := K) S →*
+    aa (K := K) S →*
       ∀ v : T,
         ((v : HeightOneSpectrum (𝓞 K)).adicCompletion K)ˣ ⧸
           (powMonoidHom (n : ℕ) :
             ((v : HeightOneSpectrum (𝓞 K)).adicCompletion K)ˣ →*
               ((v : HeightOneSpectrum (𝓞 K)).adicCompletion K)ˣ).range :=
-  (IdeleGroup.principalLocalQuotientMap
+  (ac.principalLocalQuotientMap
       (K := K) T
       (fun v =>
         (powMonoidHom (n : ℕ) :
           (v.1.adicCompletion K)ˣ →*
             (v.1.adicCompletion K)ˣ).range)).comp
-    (SUnitGroup (K := K) S).subtype
+    (aa (K := K) S).subtype
  
 
-def sUnitLocalPowerKernel
+def ax
     (n : ℕ+)
     (S T : Finset (HeightOneSpectrum (𝓞 K))) :
-    Subgroup (SUnitGroup (K := K) S) :=
+    Subgroup (aa (K := K) S) :=
   MonoidHom.ker (sUnitLocalPowerMap (K := K) n S T)
  
-theorem mem_sUnitLocalPowerKernel_iff
+theorem bd
     (n : ℕ+)
     (S T : Finset (HeightOneSpectrum (𝓞 K)))
-    (x : SUnitGroup (K := K) S) :
-    x ∈ sUnitLocalPowerKernel (K := K) n S T ↔
+    (x : aa (K := K) S) :
+    x ∈ ax (K := K) n S T ↔
       ∀ v : T,
         Units.map
             (algebraMap K
@@ -3272,7 +3272,7 @@ theorem mem_sUnitLocalPowerKernel_iff
           (powMonoidHom (n : ℕ) :
             ((v : HeightOneSpectrum (𝓞 K)).adicCompletion K)ˣ →*
               ((v : HeightOneSpectrum (𝓞 K)).adicCompletion K)ˣ).range := by
-  rw [sUnitLocalPowerKernel, MonoidHom.mem_ker]
+  rw [ax, MonoidHom.mem_ker]
   constructor
   · intro hx v
     have hv := congrFun hx v
@@ -3296,11 +3296,11 @@ namespace GlobalClassFieldTheory.ClassFieldAxiom
 variable {K : Type} [Field K] [NumberField K]
  
 
-def sUnitLocalUnitPowerMap
+def bf
     (n : ℕ+)
     (S T : Finset (HeightOneSpectrum (𝓞 K)))
     (hST : Disjoint S T) :
-    SUnitGroup (K := K) S →*
+    aa (K := K) S →*
       ∀ v : T,
         (v.1.adicCompletionIntegers K)ˣ ⧸
           (powMonoidHom (n : ℕ) :
@@ -3308,12 +3308,12 @@ def sUnitLocalUnitPowerMap
               (v.1.adicCompletionIntegers K)ˣ).range :=
   MonoidHom.pi fun v =>
     let localPrincipal :
-        SUnitGroup (K := K) S →* (v.1.adicCompletion K)ˣ :=
-      ((IdeleGroup.finiteComponent v.1).comp
-        (IdeleGroup.principalIdele K)).comp
-          (SUnitGroup (K := K) S).subtype
+        aa (K := K) S →* (v.1.adicCompletion K)ˣ :=
+      ((ac.finiteComponent v.1).comp
+        (ac.principalIdele K)).comp
+          (aa (K := K) S).subtype
     let localPrincipalUnit :
-        SUnitGroup (K := K) S →*
+        aa (K := K) S →*
           (v.1.adicCompletionIntegers K).units :=
       localPrincipal.codRestrict
         (v.1.adicCompletionIntegers K).units
@@ -3325,15 +3325,15 @@ def sUnitLocalUnitPowerMap
             HeightOneSpectrum.adicCompletionIntegers.mem_units_iff_valued_eq_one]
           change
             Valued.v
-                (((IdeleGroup.finiteComponent v.1
-                    (IdeleGroup.principalIdele K (x : Kˣ)) :
+                (((ac.finiteComponent v.1
+                    (ac.principalIdele K (x : Kˣ)) :
                       (v.1.adicCompletion K)ˣ) :
                   v.1.adicCompletion K)) =
               1
-          rw [IdeleGroup.finiteComponent_principalIdele,
+          rw [ac.finiteComponent_principalIdele,
             HeightOneSpectrum.valuedAdicCompletion_eq_valuation']
           exact
-            (mem_SUnitGroup_iff (K := K) S x).mp
+            (bq (K := K) S x).mp
               x.2 v.1 hvS)
     (QuotientGroup.mk'
         (powMonoidHom (n : ℕ) :
@@ -3343,7 +3343,7 @@ def sUnitLocalUnitPowerMap
         localPrincipalUnit)
  
 
-theorem mem_powMonoidHom_range_adicCompletionIntegers_iff
+theorem aq
     (v : HeightOneSpectrum (𝓞 K))
     (n : ℕ+)
     (x : (v.adicCompletionIntegers K)ˣ) :
@@ -3435,27 +3435,27 @@ theorem mem_powMonoidHom_range_adicCompletionIntegers_iff
     rw [map_pow, hzField, hy]
  
 
-theorem sUnitLocalUnitPowerMap_ker
+theorem dn
     (n : ℕ+)
     (S T : Finset (HeightOneSpectrum (𝓞 K)))
     (hST : Disjoint S T) :
-    (sUnitLocalUnitPowerMap (K := K) n S T hST).ker =
-      sUnitLocalPowerKernel (K := K) n S T := by
+    (bf (K := K) n S T hST).ker =
+      ax (K := K) n S T := by
   ext x
   let localUnit (v : T) :
       (v.1.adicCompletionIntegers K)ˣ :=
     (v.1.adicCompletionIntegers K).toSubmonoid.unitsEquivUnitsType
-      ⟨IdeleGroup.finiteComponent v.1
-          (IdeleGroup.principalIdele K (x : Kˣ)), by
+      ⟨ac.finiteComponent v.1
+          (ac.principalIdele K (x : Kˣ)), by
         have hvS : v.1 ∉ S := by
           intro hvS
           exact (Finset.disjoint_left.mp hST) hvS v.2
         rw [
           HeightOneSpectrum.adicCompletionIntegers.mem_units_iff_valued_eq_one]
-        rw [IdeleGroup.finiteComponent_principalIdele,
+        rw [ac.finiteComponent_principalIdele,
           HeightOneSpectrum.valuedAdicCompletion_eq_valuation']
         exact
-          (mem_SUnitGroup_iff (K := K) S x).mp
+          (bq (K := K) S x).mp
             x.2 v.1 hvS⟩
   have localUnit_toField (v : T) :
       Units.map
@@ -3466,7 +3466,7 @@ theorem sUnitLocalUnitPowerMap_ker
           (x : Kˣ) := by
     apply Units.ext
     rfl
-  rw [mem_sUnitLocalPowerKernel_iff, MonoidHom.mem_ker]
+  rw [bd, MonoidHom.mem_ker]
   constructor
   · intro hx v
     have hv := congrFun hx v
@@ -3475,7 +3475,7 @@ theorem sUnitLocalUnitPowerMap_ker
     have hvInteger :=
       (QuotientGroup.eq_one_iff (localUnit v)).mp hv
     have hvField :=
-      (mem_powMonoidHom_range_adicCompletionIntegers_iff
+      (aq
         v.1 n (localUnit v)).mp hvInteger
     rw [localUnit_toField v] at hvField
     exact hvField
@@ -3485,7 +3485,7 @@ theorem sUnitLocalUnitPowerMap_ker
     change QuotientGroup.mk' _ (localUnit v) = 1
     apply (QuotientGroup.eq_one_iff (localUnit v)).mpr
     apply
-      (mem_powMonoidHom_range_adicCompletionIntegers_iff
+      (aq
         v.1 n (localUnit v)).mpr
     rw [localUnit_toField v]
     exact hx v
@@ -3524,7 +3524,7 @@ theorem card (n:ℕ) (hn:n.Prime) (hmu:(primitiveRoots n K).Nonempty) (v:HeightO
   have ht:IsPrimitiveRoot t n:=by
     exact IsPrimitiveRoot.of_map_of_injective (f:=(O v).subtype) (ζ:=t) hroot (O v).subtype_injective
   have hk:Nat.card (powMonoidHom n:(O v)ˣ→*(O v)ˣ).ker=n:=by
-    rw [powMonoidHom_ker_units_eq_rootsOfUnity]
+    rw [cg]
     exact ht.card_rootsOfUnity
   have co:=TunnellUnitPowerIndex.calculate (O v) ball n (Nat.cast_ne_zero.mpr hn.ne_zero) (finiteQuot v)
   have hval : v.valuation K ((n:𝓞 K):K)=1 := by
@@ -3595,7 +3595,7 @@ end
 end TunnellCyclicRadicalCard
 
 namespace TunnellAuxiliaryResidues
-open NumberField IsDedekindDomain IdeleGroup TunnellKummerSupportGroups
+open NumberField IsDedekindDomain ac TunnellKummerSupportGroups
 open GlobalClassFieldTheory.ClassFieldAxiom
 open scoped NumberField Classical
 noncomputable section
@@ -3604,16 +3604,16 @@ variable {D:Type} [Field D] [NumberField D]
 def residueUnit (x:(S:Set (V D)).unit D) (v:T) : (v.val.adicCompletionIntegers D)ˣ :=
   (v.val.adicCompletionIntegers D).toSubmonoid.unitsEquivUnitsType
     ⟨finiteComponent v.val (principalIdele D x.val), by
-      have hs := (principalIdele_mem_supportedAt_iff_sUnit S x.val).mpr x.property
-      exact (IdeleGroup.mem_supportedAt_iff (K:=D) (S:Set (V D)) _).mp hs v.val (fun h=>(Finset.disjoint_left.mp hd h v.property).elim)⟩
+      have hs := (cd S x.val).mpr x.property
+      exact (ac.mem_supportedAt_iff (K:=D) (S:Set (V D)) _).mp hs v.val (fun h=>(Finset.disjoint_left.mp hd h v.property).elim)⟩
 def Approx (p:ℕ) (S T:Finset (V D)) : Prop :=
   ∀ u:(∀ v:T,(v.val.adicCompletionIntegers D)ˣ),∃ x:(S:Set (V D)).unit D,∀ v:T,
     ∃ y:(v.val.adicCompletionIntegers D)ˣ, ((y.val.val:v.val.adicCompletion D)^p)*(x.val.val:v.val.adicCompletion D)=(u v).val.val
 
-theorem quotient (n:ℕ+) : Function.Surjective (sUnitLocalUnitPowerMap (K:=D) n S T hd) ↔ Approx (D:=D) n S T := by
+theorem quotient (n:ℕ+) : Function.Surjective (bf (K:=D) n S T hd) ↔ Approx (D:=D) n S T := by
   let P (v:T):=(powMonoidHom (n:ℕ):(v.val.adicCompletionIntegers D)ˣ→*(v.val.adicCompletionIntegers D)ˣ).range
   have eval (x:(S:Set (V D)).unit D) (v:T) :
-      sUnitLocalUnitPowerMap n S T hd x v = QuotientGroup.mk' (P v) (residueUnit hd x v) := rfl
+      bf n S T hd x v = QuotientGroup.mk' (P v) (residueUnit hd x v) := rfl
   constructor
   · intro sur u
     obtain ⟨x,hx⟩:=sur (fun v=>QuotientGroup.mk' (P v) (u v))
@@ -3636,7 +3636,7 @@ end
 end TunnellAuxiliaryResidues
 
 namespace TunnellAuxiliaryKernelCount
-open NumberField IsDedekindDomain IdeleGroup TunnellKummerSupportGroups
+open NumberField IsDedekindDomain ac TunnellKummerSupportGroups
 open KummerTheory GlobalClassFieldTheory.ClassFieldAxiom
 open scoped NumberField Classical IsMulCommutative
 noncomputable section
@@ -3674,21 +3674,21 @@ theorem count : TunnellGroupedPart2.Statement := by
   let P:=(powMonoidHom p:U→*U).range
   let Target:=∀v:T,(v.val.adicCompletionIntegers D)ˣ ⧸ (powMonoidHom p:(v.val.adicCompletionIntegers D)ˣ→*(v.val.adicCompletionIntegers D)ˣ).range
   let X(v:T):=(v.val.adicCompletionIntegers D)ˣ ⧸ (powMonoidHom p:(v.val.adicCompletionIntegers D)ˣ→*(v.val.adicCompletionIntegers D)ˣ).range
-  let f:U→*Target:=sUnitLocalUnitPowerMap n S T hd
-  have kern:f.ker=sUnitLocalPowerKernel (K:=D) n S T:=sUnitLocalUnitPowerMap_ker n S T hd
-  have sat (a:Dˣ) : a^p∈U → a∈U := mem_sUnitGroup_of_pow_mem (K:=D) S n a
+  let f:U→*Target:=bf n S T hd
+  have kern:f.ker=ax (K:=D) n S T:=dn n S T hd
+  have sat (a:Dˣ) : a^p∈U → a∈U := dr (K:=D) S n a
   have hP:P≤f.ker:=by
     rintro x ⟨y,rfl⟩
     rw [kern]
-    apply (mem_sUnitLocalPowerKernel_iff n S T _).mpr
+    apply (bd n S T _).mpr
     intro v
     refine ⟨Units.map (algebraMap D (v.val.adicCompletion D)).toMonoidHom y.val,?_⟩
     exact (map_pow _ _ _).symm
   have bound:P.relIndex f.ker≤p:=by
     apply TunnellCyclicRadicalCard.bound D E p hp.pos U sat f.ker
     intro x
-    have hx:x.val∈sUnitLocalPowerKernel (K:=D) n S T:=kern ▸ x.property
-    have hl:=(mem_sUnitLocalPowerKernel_iff n S T x.val).mp hx
+    have hx:x.val∈ax (K:=D) n S T:=kern ▸ x.property
+    have hl:=(bd n S T x.val).mp hx
     obtain ⟨z,hz⟩:=roots x.val fun v=>(powers_mem n _).mp (hl v)
     have hnz:z≠0:=by
       rintro rfl

@@ -56,13 +56,18 @@ if [ "$now" -ge "$DUE" ] && [ -f "$STATE/late" ]; then
     "$REAL_GIT" --git-dir="$REMOTE" update-ref refs/pull/2/head "$OTHER_HEAD" &&
     "$REAL_GIT" --git-dir="$REMOTE" update-ref -d refs/pull/3/head || exit 1
   fi
-  case "$CASE" in late|changed) mv "$STATE/late" "$STATE/oma-merge-spool/req/1900000001000000004.4.1" ;; esac
+  case "$CASE" in late|late-unavailable|changed) mv "$STATE/late" "$STATE/oma-merge-spool/req/1900000001000000004.4.1" ;; esac
 fi
 SH
 cat > "$fixture/bin/git" <<'SH'
 #!/bin/sh
 now=$(cat "$STATE/clock")
 case " $* " in
+  *" fetch "*" origin refs/pull/4/head ")
+    if [ "$CASE" = late-unavailable ]; then
+      echo "unavailable $now" >> "$STATE/events"
+      exit 1
+    fi ;;
   *" fetch "*":refs/oma/paced/"*|*" fetch "*"refs/heads/main:refs/oma/main"*)
     echo "fetch $now" >> "$STATE/events"
     if { [ "$CASE" = cold ] && [ "$now" -lt "$DUE" ]; } ||
@@ -86,9 +91,9 @@ chmod +x "$fixture"/bin/*
 export DUE=1900000180
 request() {
   printf '%s\t%s\tproofs/p%s.lean\tnew\t%s\t%s\t%s\n' "$1" "${heads[$1]}" "$1" "$$" \
-    "$(printf 'proof %s' "$1" | base64 -w0)" "$fixture/seed/.git"
+    "$(printf 'proof %s' "$1" | base64 -w0)" "${2:-$fixture/seed/.git}"
 }
-for CASE in steady late changed cold read-fallback unreadable push-race; do
+for CASE in steady late late-unavailable changed cold read-fallback unreadable push-race; do
   export CASE STATE="$fixture/$CASE"
   work="$STATE/work_1"; q="$STATE/oma-merge-spool"
   mkdir -p "$work" "$q/req" "$q/res"
@@ -97,7 +102,7 @@ for CASE in steady late changed cold read-fallback unreadable push-race; do
     git --git-dir="$REMOTE" update-ref "refs/pull/$i/head" "${heads[i]}"
     request "$i" > "$q/req/190000000100000000$i.$i.1"
   done
-  request 4 > "$STATE/late"
+  if [[ $CASE == late-unavailable ]]; then request 4 - > "$STATE/late"; else request 4 > "$STATE/late"; fi
   git clone -q --depth=1 --single-branch "file://$REMOTE" "$work/base"
   mkdir -p "$work/base/tools" "$work/base/.github"
   cp "$root"/tools/{merger_spacing.sh,verify_writer_head.py,prooflen.py} "$work/base/tools/"
@@ -127,6 +132,10 @@ for CASE in steady late changed cold read-fallback unreadable push-race; do
     base=$first; accepted=(1 2 3 4)
     [[ $(grep -c '^fetch ' "$STATE/events") == 1 ]]
     grep -q 'prefetch-delta' "$STATE/log"
+  elif [[ $CASE == late-unavailable ]]; then
+    base=$first; accepted=(1 2 3)
+    [[ $(grep -c '^unavailable ' "$STATE/events") == 1 ]]
+    grep -qx $'ALONE\t-' "$q/res/1900000001000000004.4.1"
   elif [[ $CASE == push-race ]]; then
     base=$CONCURRENT; accepted=(1 2 3)
   else

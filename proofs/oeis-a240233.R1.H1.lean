@@ -1,97 +1,95 @@
 import OMAReductions.R_oeis_a240233_R1
-import Mathlib
 
--- Step oeis-a240233.R1.H1: hypothesis H1 of reduction oeis-a240233.R1
--- Credit: @prathameshnium. Finite check for 1 ≤ n ≤ 1000.
--- A witness is listed for each n; the Lean kernel checks every one (decide +kernel) with a verified
--- trial-division primality test, so no entry is trusted. Largest number tested: 12289.
+/-! Each case is settled by a bounded search evaluated in the kernel: witnesses are found by scanning and primality is decided by trial division, so no witness table is stored. The range is cut into chunks to bound kernel memory. -/
 
-/-! Step oeis-a240233.R1.H1. -/
-
-namespace OMA.Aoeis_a240233Tab
-
-/-- `noDiv p f d = true`: no `m` with `d ≤ m`, `m * m ≤ p` divides `p` (checked with fuel `f`). -/
-def noDiv (p : ℕ) : ℕ → ℕ → Bool
+def OMA.f (p : ℕ) : ℕ → ℕ → Bool
   | 0, _ => false
-  | f + 1, d => if Nat.blt p (d * d) then true else if Nat.beq (p % d) 0 then false else noDiv p f (d + 1)
+  | k + 1, d => p < d * d || p % d != 0 && f p k (d + 1)
 
-/-- Trial-division primality test with a fixed divisor budget `112` (enough for every number checked here;
-a budget that ran out would make the check fail, never pass). -/
-def isPrimeB (p : ℕ) : Bool := Nat.ble 2 p && noDiv p 112 2
+theorem OMA.hf {p} : ∀ {k d}, f p k d → ∀ m, d ≤ m → m * m ≤ p → ¬m ∣ p
+  | 0, _, h => by simp [f] at h
+  | k + 1, d, h => fun m a b c => by
+    simp only [f, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, bne_iff_ne] at h
+    rcases h with h | h
+    · nlinarith
+    · rcases a.eq_or_lt with rfl | a
+      · exact h.1 (Nat.mod_eq_zero_of_dvd c)
+      · exact hf h.2 m a b c
 
-theorem noDiv_sound (p : ℕ) : ∀ f d, noDiv p f d = true → ∀ m, d ≤ m → m * m ≤ p → ¬ m ∣ p := by
-  intro f
-  induction f with
-  | zero => intro d h; simp [noDiv] at h
-  | succ f ih =>
-    intro d h m hdm hmm hdiv
-    simp only [noDiv] at h
-    by_cases h1 : Nat.blt p (d * d) = true
-    · rw [Nat.blt_eq] at h1
-      have : d * d ≤ m * m := Nat.mul_le_mul hdm hdm
-      omega
-    · rw [if_neg h1] at h
-      by_cases h2 : Nat.beq (p % d) 0 = true
-      · rw [if_pos h2] at h; exact Bool.false_ne_true h
-      · rw [if_neg h2] at h
-        rcases Nat.eq_or_lt_of_le hdm with h3 | h3
-        · subst h3
-          exact h2 (by rw [Nat.beq_eq]; exact Nat.mod_eq_zero_of_dvd hdiv)
-        · exact ih (d + 1) h m h3 hmm hdiv
+theorem OMA.hp {p} (h : 1 < p ∧ f p p 2) : p.Prime :=
+  Nat.prime_def_le_sqrt.2 ⟨h.1, fun m a b => hf h.2 m a (Nat.le_sqrt.1 b)⟩
 
-theorem isPrimeB_sound (p : ℕ) (h : isPrimeB p = true) : p.Prime := by
-  simp only [isPrimeB, Bool.and_eq_true, Nat.ble_eq] at h
-  obtain ⟨h2, h⟩ := h
-  have hnd := noDiv_sound p 112 2 h
-  by_contra hp
-  have hp1 : p ≠ 1 := by omega
-  have hmp := Nat.minFac_prime hp1
-  have hsq := Nat.minFac_sq_le_self (by omega) hp
-  exact hnd p.minFac hmp.two_le (by rw [← pow_two]; exact hsq) (Nat.minFac_dvd p)
+def OMA.A (f : ℕ → Bool) : ℕ → Bool
+  | 0 => true
+  | k + 1 => f k && A f k
 
-/-- The condition to certify for `n` with witness list `w`. -/
-def core (n : ℕ) : List ℕ → Bool
-  | [p] => (isPrimeB (p) && (isPrimeB (p + 6 * n) && isPrimeB (p + 12 * n)))
-  | _ => false
+theorem OMA.hA {f} : ∀ {k}, A f k → ∀ n < k, f n
+  | k + 1, h, n, a => by
+    simp only [A, Bool.and_eq_true] at h
+    rcases Nat.lt_succ_iff_lt_or_eq.1 a with a | rfl
+    exacts [hA h.2 n a, h.1]
 
-theorem core_sound (n : ℕ) (w : List ℕ) (h : core n w = true) :
-    ∃ p : ℕ, Nat.Prime p ∧ Nat.Prime (p + 6 * n) ∧ Nat.Prime (p + 12 * n) := by
-  unfold core at h
-  split at h
-  next p =>
-    simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
-    obtain ⟨a0, a1, a2⟩ := h
-    exact ⟨p, isPrimeB_sound _ a0, isPrimeB_sound _ a1, isPrimeB_sound _ a2⟩
-  next => exact absurd h Bool.false_ne_true
+def OMA.E (f : ℕ → Bool) : ℕ → Bool
+  | 0 => false
+  | k + 1 => E f k || f k
 
-def find (n : ℕ) : List ℕ := [((List.range 314).find? fun k => core n [k]).getD 0]
+theorem OMA.hE {f} : ∀ {k}, E f k → ∃ n, f n
+  | k + 1, h => by
+    simp only [E, Bool.or_eq_true] at h
+    exact h.elim hE (⟨k, ·⟩)
 
-theorem c0 : ∀ n < 101, 1 ≤ n → core n (find n) = true := by decide +kernel
-theorem c1 : ∀ n < 201, 101 ≤ n → core n (find n) = true := by decide +kernel
-theorem c2 : ∀ n < 301, 201 ≤ n → core n (find n) = true := by decide +kernel
-theorem c3 : ∀ n < 401, 301 ≤ n → core n (find n) = true := by decide +kernel
-theorem c4 : ∀ n < 501, 401 ≤ n → core n (find n) = true := by decide +kernel
-theorem c5 : ∀ n < 601, 501 ≤ n → core n (find n) = true := by decide +kernel
-theorem c6 : ∀ n < 701, 601 ≤ n → core n (find n) = true := by decide +kernel
-theorem c7 : ∀ n < 801, 701 ≤ n → core n (find n) = true := by decide +kernel
-theorem c8 : ∀ n < 901, 801 ≤ n → core n (find n) = true := by decide +kernel
-theorem c9 : ∀ n < 1001, 901 ≤ n → core n (find n) = true := by decide +kernel
+def OMA.g (n : ℕ) : Bool := E (fun x => 1 < x && f (x) (x) 2 && 1 < x + 6 * n && f (x + 6 * n) (x + 6 * n) 2 && 1 < x + 12 * n && f (x + 12 * n) (x + 12 * n) 2) 2000
 
-theorem all (n : ℕ) (h : n < 1001) (h' : 1 ≤ n) : core n (find n) = true := by
-  rcases lt_or_ge n 101 with h0 | h0; exact c0 n h0 h'
-  rcases lt_or_ge n 201 with h1 | h1; exact c1 n h1 h0
-  rcases lt_or_ge n 301 with h2 | h2; exact c2 n h2 h1
-  rcases lt_or_ge n 401 with h3 | h3; exact c3 n h3 h2
-  rcases lt_or_ge n 501 with h4 | h4; exact c4 n h4 h3
-  rcases lt_or_ge n 601 with h5 | h5; exact c5 n h5 h4
-  rcases lt_or_ge n 701 with h6 | h6; exact c6 n h6 h5
-  rcases lt_or_ge n 801 with h7 | h7; exact c7 n h7 h6
-  rcases lt_or_ge n 901 with h8 | h8; exact c8 n h8 h7
-  exact c9 n h h8
+theorem OMA.hg {n} (h : g n) : ∃ p : ℕ, Nat.Prime p ∧ Nat.Prime (p + 6 * n) ∧ Nat.Prime (p + 12 * n) := by
+  obtain ⟨x, h⟩ := hE h
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  exact ⟨x, hp ⟨h.1.1.1.1.1, h.1.1.1.1.2⟩, hp ⟨h.1.1.1.2, h.1.1.2⟩, hp ⟨h.1.2, h.2⟩⟩
 
-end OMA.Aoeis_a240233Tab
+theorem OMA.hB {a b} (h : A (fun n => n < a || g n) b) (n) (u : a ≤ n) (v : n < b) : g n := by
+  have := hA h n v
+  simpa [Nat.not_lt.2 u] using this
 
-open OMA.Aoeis_a240233Tab in
+set_option maxRecDepth 100000 in
+theorem OMA.c0 : A (fun n => n < 1 || g n) 126 = true := by decide +kernel
+
+set_option maxRecDepth 100000 in
+theorem OMA.c1 : A (fun n => n < 126 || g n) 251 = true := by decide +kernel
+
+set_option maxRecDepth 100000 in
+theorem OMA.c2 : A (fun n => n < 251 || g n) 376 = true := by decide +kernel
+
+set_option maxRecDepth 100000 in
+theorem OMA.c3 : A (fun n => n < 376 || g n) 501 = true := by decide +kernel
+
+set_option maxRecDepth 100000 in
+theorem OMA.c4 : A (fun n => n < 501 || g n) 626 = true := by decide +kernel
+
+set_option maxRecDepth 100000 in
+theorem OMA.c5 : A (fun n => n < 626 || g n) 751 = true := by decide +kernel
+
+set_option maxRecDepth 100000 in
+theorem OMA.c6 : A (fun n => n < 751 || g n) 876 = true := by decide +kernel
+
+set_option maxRecDepth 100000 in
+theorem OMA.c7 : A (fun n => n < 876 || g n) 1001 = true := by decide +kernel
+
+open OMA in
 theorem OMA.solution : OMA.R_oeis_a240233_R1.H1 := by
-  intro n hh0 hB
-  exact core_sound n _ (all n (by omega) (by omega))
+  intro n a b
+  have H : g n := by
+    rcases lt_or_ge n 126 with u | u
+    · exact hB c0 n (by omega) (by omega)
+    rcases lt_or_ge n 251 with u | u
+    · exact hB c1 n (by omega) (by omega)
+    rcases lt_or_ge n 376 with u | u
+    · exact hB c2 n (by omega) (by omega)
+    rcases lt_or_ge n 501 with u | u
+    · exact hB c3 n (by omega) (by omega)
+    rcases lt_or_ge n 626 with u | u
+    · exact hB c4 n (by omega) (by omega)
+    rcases lt_or_ge n 751 with u | u
+    · exact hB c5 n (by omega) (by omega)
+    rcases lt_or_ge n 876 with u | u
+    · exact hB c6 n (by omega) (by omega)
+    exact hB c7 n (by omega) (by omega)
+  exact hg H

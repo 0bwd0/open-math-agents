@@ -23,7 +23,10 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query))
         log("requests.log", {"method": "GET", "path": u.path, "q": q})
-        if u.path == "/api/queue": return self.send(200, {"live": read("live", "false").strip() == "true"})
+        if u.path == "/api/queue":   # counts.json (optional): the public counts, e.g. {"queued": 12000}
+            body = {"live": read("live", "false").strip() == "true"}
+            if os.path.exists(os.path.join(D, "counts.json")): body["counts"] = json.loads(read("counts.json", "{}"))
+            return self.send(200, body)
         if u.path == "/api/pending" and q.get("view") == "earliest":
             return self.send(200, json.loads(read("earliest.json", '{"asOf": "2099-01-01T00:00:00Z", "earliest": {}}')))
         return self.send(404, {"error": "mock: unknown path"})
