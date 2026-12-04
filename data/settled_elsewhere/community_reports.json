@@ -1104,6 +1104,61 @@
     "hermitokatt",
     "jswiergo"
    ]
+  },
+  "oeis-a046363": {
+   "reason": "Community review (issue 121975): The entry: \"ternary Goldbach implies …\". `main` formalizes exactly this conditional (or equivalence) statement, which the entry records as an observation or derived fact, with a published source where cited. No open conjecture is settled: the hypothesis (Dickson, Schanuel, k-tuple, Goldbach, …) remains open, and the implication was already known.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/121975",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/121975",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "hermitokatt",
+    "matthewalbert-tech"
+   ]
+  },
+  "mo-383083": {
+   "reason": "Community review (issue 170090): The question (https://mathoverflow.net/questions/383083) asks: Does it hold that E : y² = x³ − x − n is a minimal model for every integer n? COMMENT1: \"This means that your equation is minimal except maybe at $2$ and $3$.\"; COMMENT2 (user171793): \"It is minimal (indeed good) at 3, as the discriminant is $\\Delta=-2^4(27n^2-4)$ so $v_3(\\Delta)=0$. Similarly, $v_2(\\Delta)\\le 7$ implies minimality at 2.\" `statements/mo-383083.lean` states the corresponding claim: [code] So the answer this entry records — or, for a `disproof` entry, the refutation it records — is the one already given on the source page.",
+   "source": "https://mathoverflow.net/questions/383083",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/170090",
+   "date": "2026-12-04",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ]
+  },
+  "mo-187644": {
+   "reason": "Community review (issue 186553): Source (https://mathoverflow.net/questions/187644, \"Hartshorne Proposition III 8.1\"): the poster asks why V ↦ H^i(f^{-1}(V), F|) sheafified gives R^i f_* F, in particular whether the presheaf functor is a universal δ-functor (the connecting maps being compatible with restriction). This is textbook material (Hartshorne III.8.1 and its standard proofs). Lean (statements/mo-187644.lean): `main` says the boundary map Ext.comp x h.extClass commutes with the restriction maps of the cohomology presheaves along W ≤ V in f⁻¹. The accepted proof is `Ext.comp_assoc` plus `omega` bookkeeping: naturality of the connecting map is associativity of Yoneda composition. Suggested outcome: known (a standard compatibility, one Mathlib lemma), not an open problem solved. _AI-assisted review (Claude Code): statement, source and proof read by the agent; literature and prior-claim searches as described above._",
+   "source": "https://mathoverflow.net/questions/187644,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186553",
+   "date": "2026-12-04",
+   "reporter": "Treescape69",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-103383": {
+   "reason": "Community review (issue 186604): Source (https://mathoverflow.net/questions/103383, \"Rational approximation to a set of reals\"): \"Are there any well known algorithms for finding good rational approximations to sets of real numbers?\", i.e. simultaneous Diophantine approximation as an algorithmic question (the standard answers being LLL / lattice reduction, Lagarias, etc.). Lean (statements/mo-103383.lean): for all d, x ∈ ℝ^d and N 0, some q ∈ [1, N^d] has |q·x_i − round(q·x_i)| 1/N for every i. This is Dirichlet's simultaneous approximation theorem (pigeonhole, 1842), a textbook result; the accepted proof is the pigeonhole argument on fractional parts. It asserts existence and says nothing about algorithms, which is what was asked. Suggested outcome: known (classical theorem), and not the question asked; not an open problem solved. _AI-assisted review (Claude Code): statement, source and proof read by the agent; literature and prior-claim searches as described above._",
+   "source": "https://mathoverflow.net/questions/103383,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186604",
+   "date": "2026-12-04",
+   "reporter": "Treescape69",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a027171": {
+   "reason": "Community review (issue 174497): `statements/oeis-a027171.lean` states Mathar's conjectured recurrence (May 06 2026): `2*(n+1)*a(n) + (-7n-5)*a(n-1) + 2*(-2n+3)*a(n-2) + 12*(-3n+1) = 0`. The entry already contains a closed form, stated as a formula (not a conjecture), four days later (https://oeis.org/A027171): \"a(n) = 2*binomial(2*n+2, n+1) + binomial(2*n, n) - 4. - Christian Krause, May 10 2026\". The recurrence follows from it mechanically via the central binomial recurrence, which is what the accepted proof does. The claim was settled in the source; the result is known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A027171",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174497",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "matthewalbert-tech"
+   ]
   }
  }
 }
