@@ -1292,6 +1292,50 @@
     "RicoMinovo",
     "jswiergo"
    ]
+  },
+  "mo-258712": {
+   "reason": "Community review (issue 126845): Source: https://mathoverflow.net/questions/258712 The question was answered in its comments years before the PR. Key comment by nguyen0610 (2017-01-09, score 0): \"@fedja: Thanks for your comments. After posting this question, I realized that it does not hold in general. The argument is simple as follows. If there exists $C$, then for any $w$, applying the inequality for $w_a(x) = w(x-a)$, and letting $a\\to \\infty$ then the integral involving to $w_a^2$ tends to zero. Hence we get $$\\int |\\nabla w|^2 dx \\geq C \\left(\\int w^6 dx\\right)^{\\frac 13},$$ for any $w\\in C_0^\\infty(\\mat...\" fedja had commented (2017-01-08) that the LHS grows like 1+log R while the RHS grows like R^{2/3}, and the asker then confirmed the inequality fails by a translation argument. `main` is that inequality. The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/258712",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126845",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "hermitokatt",
+    "matthewalbert-tech"
+   ]
+  },
+  "oeis-a249807": {
+   "reason": "Community review (issue 174625): `statements/oeis-a249807.lean`: `theorem main : hardyLittlewoodF → ∀ n : ℕ, ∃ s : ℕ, a n = some s`. The open Hardy–Littlewood Conjecture F is the hypothesis, and the conclusion is the entry's own conditional comment (https://oeis.org/A249807): \"a(n) exists for all n under the Hardy-Littlewood Conjecture F. - Charles R Greathouse IV, Nov 06 2014\". The accepted proof is the one-line deduction (apply F to x² + total and take one prime value). The conditional observation was already recorded in the source; nothing open is proved. Same pattern as #128404, #172449 and #174382. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A249807",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174625",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "matthewalbert-tech"
+   ]
+  },
+  "oeis-a338799": {
+   "reason": "Community review (issue 174933): `statements/oeis-a338799.lean`: `LanderParkinSelfridge → ∀ n : ℕ, 5 ≤ n → (∀ value : ℕ, {p | Represents n value p}.Subsingleton) ∧ a n = none`. The open Lander–Parkin–Selfridge conjecture is the hypothesis, and the conclusion is the entry's own comment (https://oeis.org/A338799): \"The Lander, Parkin, and Selfridge conjecture implies that for n = 5 a number can be the sum of two n-th powers of positive integers in at most one way, and in particular that a(n) does not exist for n = 5. - Robert Israel, Nov 13 2020\". Already in the source; nothing open is proved. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A338799",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174933",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "matthewalbert-tech"
+   ]
+  },
+  "oeis-a198512": {
+   "reason": "Community review (issue 175029): `statements/oeis-a198512.lean`: `theorem main : DePolignac → ∀ m : ℕ, 1 ≤ m → Set.Infinite {n : ℕ | 1 ≤ n ∧ a n = m}`. De Polignac's conjecture is the hypothesis, and the conclusion is the entry's own comment (https://oeis.org/A198512): \"If de Polignac's conjecture is true then every positive integer occurs infinitely many times in this sequence ... - Clark Kimberling, Jan 21 2026\". The accepted proof is the one-line implication. Already in the source; nothing open is proved. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A198512",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175029",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "matthewalbert-tech"
+   ]
   }
  }
 }
