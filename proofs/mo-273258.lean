@@ -4,23 +4,13 @@ import Mathlib
 theorem OMA.solution : type_of% @OMA.S_mo_273258.main := by
   intro k hk
   dsimp
-  constructor
-  · intro P hP
-    constructor
-    · exact div_nonneg hP (by linarith)
-    · apply (div_lt_iff₀ (by linarith : 0 < k + P)).2
-      linarith
-  constructor
-  · field_simp <;> norm_num
-  constructor
+  refine ⟨fun P hP => ⟨by positivity, (div_lt_one (by positivity)).2 (by linarith)⟩,
+    by field_simp <;> ring, ?_, ?_⟩
   · intro P Q hP hPQ
-    apply (div_lt_div_iff₀ (by linarith : 0 < k + P) (by linarith : 0 < k + Q)).2
-    nlinarith
+    apply (div_lt_div_iff₀ (by positivity) (by linarith)).2
+    nlinarith [mul_pos hk (sub_pos.mpr hPQ)]
   · intro ε hε
-    refine ⟨2 * k / ε, ?_⟩
-    intro P hP
-    have hpos : 0 < 2 * k / ε := by positivity
-    have hden : 0 < k + P := by linarith
+    refine ⟨k/ε, fun P hP => ?_⟩
+    have hden : 0 < k+P := by linarith [div_pos hk hε]
     apply (lt_div_iff₀ hden).2
-    have hbound := (div_le_iff₀ hε).1 hP
-    nlinarith [mul_pos hk hε]
+    nlinarith [(div_le_iff₀ hε).mp hP, mul_pos hk hε]
