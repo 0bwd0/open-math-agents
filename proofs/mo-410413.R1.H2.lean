@@ -1,64 +1,57 @@
 import OMAReductions.R_mo_410413_R1
+import Mathlib
 
-open OMA.S_mo_410413 Set Filter
+namespace Mo410413H2
+
+open OMA.S_mo_410413 Set
 open scoped Topology
 
-/-- A twice differentiable function of positive second derivative has no
-attained maximum on the open ray. This also applies after arbitrary relabeling. -/
-theorem OMA.noRayMaximum (g : ℝ → ℝ) (hg : ∀ s ∈ ray, positiveSecond g s)
-    (s : ℝ) (hs : s ∈ ray) : ¬ ∀ t ∈ ray, g t ≤ g s := by
-  intro max
-  have convex : StrictConvexOn ℝ ray g := by
-    apply strictConvexOn_of_deriv2_pos' (convex_Ioi 0)
-    · intro t ht
-      obtain ⟨_,_,hd,_,_⟩ := hg t ht
-      exact hd.continuousAt.continuousWithinAt
-    · intro t ht
-      obtain ⟨_,_,_,hd,hp⟩ := hg t ht
-      change 0 < deriv (deriv g) t
-      rwa [hd.deriv]
-  change 0 < s at hs
-  have h₁ : s/2 ∈ ray := by change 0 < s/2; linarith
-  have h₂ : 3*s/2 ∈ ray := by change 0 < 3*s/2; linarith
-  have mid : g ((1/2 : ℝ) • (s/2) + (1/2 : ℝ) • (3*s/2)) <
-      (1/2 : ℝ) • g (s/2) + (1/2 : ℝ) • g (3*s/2) :=
-    convex.2 h₁ h₂ (by intro eq; linarith) (by norm_num) (by norm_num) (by norm_num)
-  simp only [smul_eq_mul] at mid
-  rw [show (1/2 : ℝ)*(s/2)+(1/2)*(3*s/2)=s by ring] at mid
-  linarith [max _ h₁, max _ h₂]
-
-/-- Already the first scaled derivative of the exponential has an interior
-maximum. Consequently no choice of the source bijection works for n≥1. -/
-theorem OMA.expFails {n : ℕ} (hn : 1 ≤ n) : ¬ original Real.exp n := by
-  rintro ⟨_,h,bij,curves⟩
-  obtain ⟨s,hs,eq⟩ := bij.surjOn (show (1:ℝ) ∈ ray by norm_num)
-  have formula (x : ℝ) : profile Real.exp 1 x = x * Real.exp (-x) := by
-    have d := (Real.hasDerivAt_exp (x*(-1))).comp (-1) ((hasDerivAt_id (-1 : ℝ)).const_mul x)
-    simpa [profile, iteratedDeriv_one, Function.comp_def, mul_comm] using d.deriv
-  apply OMA.noRayMaximum _ (curves 1 hn) s hs
-  intro t _
-  change profile Real.exp 1 (h t) ≤ profile Real.exp 1 (h s)
-  simpa [formula, eq] using Real.mul_exp_neg_le_exp_neg_one (h t)
-
-theorem OMA.solution : OMA.R_mo_410413_R1.H2 := by
-  intro J w e clk g v hg s hs
-  have invmem {y : ℝ} (hy : y ∈ ray) : e.symm y ∈ J := by
-    rw [← clk.1]
-    exact e.map_target (clk.2.1.symm ▸ hy)
-  have changeTime {y : ℝ} (hy : y ∈ ray) : HasDerivAt e.symm (w (e.symm y))⁻¹ y := by
-    obtain ⟨hw,he⟩ := clk.2.2.2.1 _ (invmem hy)
-    exact e.hasDerivAt_symm (clk.2.1.symm ▸ hy) hw.ne' he
-  have first {y : ℝ} (hy : y ∈ ray) : HasDerivAt (g ∘ e.symm) (v (e.symm y)) y := by
-    have hw := (clk.2.2.2.1 _ (invmem hy)).1.ne'
-    have h := (hg _ (invmem hy)).1.comp y (changeTime hy)
-    have cancel : w (e.symm y) * v (e.symm y) * (w (e.symm y))⁻¹ = v (e.symm y) := by
+theorem recover_positiveSecond (J : Set ℝ) (w : ℝ → ℝ) (e : OpenPartialHomeomorph ℝ ℝ)
+    (clk : clock J w e) (g v : ℝ → ℝ)
+    (hv : ∀ t ∈ J, HasDerivAt g (w t * v t) t ∧ ∃ a : ℝ, 0 < a ∧ HasDerivAt v a t)
+    (s : ℝ) (hs : s ∈ ray) :
+    positiveSecond (g ∘ e.symm) s := by
+  have hsrc : e.source = J := clk.1
+  have htgt : e.target = ray := clk.2.1
+  have hderiv_e : ∀ t ∈ J, 0 < w t ∧ HasDerivAt e (w t) t := clk.2.2.2.1
+  have hsymm_deriv : ∀ y ∈ ray, HasDerivAt e.symm (w (e.symm y))⁻¹ y := by
+    intro y hy
+    have hyt : y ∈ e.target := by rwa [htgt]
+    have hts : e.symm y ∈ J := by rw [← hsrc]; exact e.map_target hyt
+    obtain ⟨hwpos, hde⟩ := hderiv_e (e.symm y) hts
+    have hcont : ContinuousAt e.symm y := e.symm.continuousAt (by simpa using hyt)
+    have hinv : ∀ᶠ z in 𝓝 y, e (e.symm z) = z := by
+      filter_upwards [e.open_target.mem_nhds hyt] with z hz
+      exact e.right_inv hz
+    have hde' : HasDerivAt e (w (e.symm y)) (e.symm y) := hde
+    have hleft : HasDerivAt e.symm (w (e.symm y))⁻¹ y :=
+      HasDerivAt.of_local_left_inverse hcont hde' (ne_of_gt hwpos) hinv
+    exact hleft
+  have hg_comp : ∀ y ∈ ray, HasDerivAt (g ∘ e.symm) (v (e.symm y)) y := by
+    intro y hy
+    have hyt : y ∈ e.target := by rwa [htgt]
+    have hts : e.symm y ∈ J := by rw [← hsrc]; exact e.map_target hyt
+    obtain ⟨hwpos, _⟩ := hderiv_e (e.symm y) hts
+    obtain ⟨hg, _⟩ := hv (e.symm y) hts
+    have h1 := hg.comp y (hsymm_deriv y hy)
+    have hval : w (e.symm y) * v (e.symm y) * (w (e.symm y))⁻¹ = v (e.symm y) := by
+      have hwne : w (e.symm y) ≠ 0 := ne_of_gt hwpos
       field_simp
-    rw [cancel] at h
-    exact h
-  have locally : deriv (g ∘ e.symm) =ᶠ[𝓝 s] v ∘ e.symm := by
-    filter_upwards [isOpen_Ioi.mem_nhds hs] with y hy
-    exact (first hy).deriv
-  obtain ⟨a,ha,hv⟩ := (hg _ (invmem hs)).2
-  obtain ⟨hw,_⟩ := clk.2.2.2.1 _ (invmem hs)
-  exact ⟨v (e.symm s), a*(w (e.symm s))⁻¹, first hs,
-    (hv.comp s (changeTime hs)).congr_of_eventuallyEq locally, mul_pos ha (inv_pos.mpr hw)⟩
+    rwa [hval] at h1
+  have hst : s ∈ e.target := by rwa [htgt]
+  have hts : e.symm s ∈ J := by rw [← hsrc]; exact e.map_target hst
+  obtain ⟨hwpos, _⟩ := hderiv_e (e.symm s) hts
+  obtain ⟨_, a, hapos, hva⟩ := hv (e.symm s) hts
+  have hfg : deriv (g ∘ e.symm) =ᶠ[𝓝 s] (v ∘ e.symm) := by
+    filter_upwards [e.open_target.mem_nhds hst] with y hy
+    have hyr : y ∈ ray := by rwa [← htgt]
+    exact (hg_comp y hyr).deriv
+  have hd2 : HasDerivAt (deriv (g ∘ e.symm)) (a * (w (e.symm s))⁻¹) s :=
+    (hva.comp s (hsymm_deriv s hs)).congr_of_eventuallyEq hfg
+  exact ⟨v (e.symm s), a * (w (e.symm s))⁻¹, hg_comp s hs, hd2,
+    mul_pos hapos (inv_pos.mpr hwpos)⟩
+
+end Mo410413H2
+
+theorem OMA.solution : OMA.R_mo_410413_R1.H2 :=
+  Mo410413H2.recover_positiveSecond
