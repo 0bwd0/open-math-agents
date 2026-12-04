@@ -75,10 +75,21 @@ together form the current frontier of the Yang-Mills open core:
    (the centered-vacuum trace, the short-distance limit, and the Wick-term
    exclusion) remain open and are not touched.
 
+9. **The R8 split** of the non-free leaf `R4.H4` (`T.TraceTest`) into its
+   three open conjuncts: with the `amplitudePositive` conjunct already closed
+   above, the full `T.TraceTest` is restated as the conjunction of the three
+   genuinely open conjuncts (`centered`, `shortDistance`, `excludes`) plus the
+   closed coefficient, with a kernel-provable reassembly `R8.main`.
+
+10. **The R9 split** of the OPE leaf `R4.H3` (`T.OperatorProductExpansion`)
+    into its two fields: `R9.H1` the OPE `coefficients` bound and `R9.H2` the
+    truncated-expansion `remainder` bound, with a kernel-provable reassembly
+    `R9.main`.
+
 Kernel-verified under the Lean 4.33.1 toolchain: this module builds clean
 (no sorry, no warnings). The constructive `H1` proof, all reassembly
 theorems, and the `amplitudePositive` closure are closed by the kernel;
-only the R3, R4, R5, R6, and R7 leaf definitions remain open.
+only the R3, R4, R5, R6, R7, R8, and R9 leaf definitions remain open.
 -/
 
 namespace OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2
@@ -583,5 +594,87 @@ theorem amplitudePositive (g : GaugeGroup) (hg : g.IsSimple) :
   have hnum : 0 < 3 * (Module.finrank ℝ g.lieAlgebra : ℝ) := mul_pos (by norm_num) hcast
   have hden : 0 < Real.pi ^ 4 := pow_pos Real.pi_pos 4
   exact div_pos hnum hden
+
+--
+-- 9. The R8 split: the non-free leaf R4.H4 (T.TraceTest) into its three open conjuncts.
+--
+
+namespace R8
+
+variable (g : GaugeGroup) (C : WilsonFamily g) (T : Hierarchy C)
+
+/-
+   `T.TraceTest` has four conjuncts. One of them, `amplitudePositive`
+   (`0 < 3 * finrank(R, lieAlgebra) / pi^4`), is a standard linear-algebra fact
+   already closed above. The other three are genuinely open and are restated
+   here as the single target of this leaf. Because the `amplitudePositive`
+   conjunct is discharged by the closed `amplitudePositive`, assembling the
+   full `T.TraceTest` from the three open conjuncts is a kernel-provable
+   conjunction.
+-/ 
+
+/-- The three open conjuncts of `T.TraceTest` restated as one proposition:
+    `centered` (vacuum-centeredness of the `Field 4` trace), `shortDistance`
+    (the OPE short-distance limit), and `excludes` (no Wick-profile
+    degeneracy of the two-point trace). -/
+def H1 : Prop :=
+  (∀ f : TestFunction,
+     inner ℂ T.theory.fields.vacuum.1
+       (T.theory.fields.field (T.toLabel 4 T.centeredTrace) f T.theory.fields.vacuum).1 = 0) ∧
+  Filter.Tendsto (fun r : ℝ => (r^8 * (Real.log r⁻¹)^2) • T.traceTwo r)
+    (𝓝[>] 0) (𝓝 ((3 * (Module.finrank ℝ g.lieAlgebra : ℝ) / Real.pi^4 : ℝ) : ℂ)) ∧
+  (∀ (terms : List (ℂ × Hierarchy.Track)),
+     ¬ T.traceTwo =ᶠ[𝓝[>] 0] Hierarchy.wickProfile terms)
+
+/-- The three open conjuncts, together with the closed `amplitudePositive`,
+    reassemble the full `T.TraceTest` (the non-free leaf `R4.H4`).
+    Provable by the kernel; no `sorry`. -/
+theorem main (hg : g.IsSimple) : H1 g C T → T.TraceTest := by
+  rintro ⟨hcentered, hshort, hexc⟩
+  refine ⟨hcentered, ?_, hshort, hexc⟩
+  exact amplitudePositive g hg
+
+end R8
+
+--
+-- 10. The R9 split: the OPE leaf R4.H3 (T.OperatorProductExpansion) into its two fields.
+--
+
+namespace R9
+
+variable (g : GaugeGroup) (C : WilsonFamily g) (T : Hierarchy C)
+
+/-
+   `T.OperatorProductExpansion` is a structure with exactly two fields: the
+   OPE `coefficients` bound and the truncated-expansion `remainder` bound.
+   Restating them as two propositions and reassembling the structure is a
+   kernel-provable conjunction; the two leaves keep the OPE estimate open in
+   its two independent parts.
+-/ 
+
+/-- The OPE `coefficients` field, restated. -/
+def coeffC : Prop :=
+  ∀ {I : Type} [Fintype I] (a : I → T.Tag) (M η ε : ℝ),
+    0 ≤ M → 0 < η → 0 < ε → ∀ j (i : T.Channel j), ∀ᶠ r : ℝ in 𝓝[>] 0,
+    ∀ x o, Hierarchy.Within r M η x o → ‖T.coefficient a j i x o‖ ≤ r ^ ((j:ℝ) - T.weight a - ε)
+
+/-- The OPE `remainder` field, restated. -/
+def remC : Prop :=
+  ∀ {I J : Type} [Fintype I] [Fintype J] (a : I → T.Tag) (b : J → T.Tag)
+      (M η c ε : ℝ),
+    0 ≤ M → 0 < η → 0 < c → 0 < ε → ∀ D : ℕ,
+      ∀ᶠ r : ℝ in 𝓝[>] 0, ∀ x o y, Hierarchy.Within r M η x o → Hierarchy.Clear o y c → ∀ s,
+      ‖T.grouped s a x b y -
+        ∑ j : Fin (D+1), ∑ i : T.Channel j.val, T.coefficient a j.val i x o *
+          T.grouped s (fun _ : Unit => ⟨j.val,T.actor j.val i⟩) (fun _ => o) b y‖
+        ≤ r ^ ((D:ℝ) + 1 - T.weight a - ε)
+
+/-- The two restated fields reassemble `T.OperatorProductExpansion` (the OPE
+    leaf `R4.H3`). Provable by the kernel; no `sorry`. -/
+theorem main : coeffC g C T ∧ remC g C T → T.OperatorProductExpansion := by
+  rintro ⟨hc, hr⟩
+  exact ⟨hc, hr⟩
+
+end R9
 
 end OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2
