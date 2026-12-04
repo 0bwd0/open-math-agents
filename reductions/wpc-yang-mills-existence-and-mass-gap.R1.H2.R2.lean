@@ -40,9 +40,16 @@ together form the current frontier of the Yang-Mills open core:
    matching the genuinely open content of the Clay problem; the reduction
    reorganizes the frontier into three independently attackable pillars.
 
+4. **The R4 split** of the deepest R3 leaf `R3.H1` (the Wightman
+   reconstruction, i.e. `T.Properties order`) along its four fields into
+   four smaller open pillars (`R4.H1` Wilson convergence, `R4.H2` Wightman
+   reconstruction, `R4.H3` operator-product expansion, `R4.H4` non-free
+   short-distance test) with a kernel-provable reassembly `R4.main`.
+
 Kernel-verified under the Lean 4.33.1 toolchain: this module builds clean
-(no sorry, no warnings). The constructive `H1` proof and both reassembly
-theorems are closed by the kernel; only the R3 leaf definitions remain open.
+(no sorry, no warnings). The constructive `H1` proof and all reassembly
+theorems are closed by the kernel; only the R3 and R4 leaf definitions
+remain open.
 -/
 
 namespace OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2
@@ -249,5 +256,86 @@ theorem main : H1 → H2 → H3 → OMA.R_wpc_yang_mills_existence_and_mass_gap_
   exact h3 g hn hg A2
 
 end R3
+
+--
+-- 4. The R4 split: the reconstruction leaf R3.H1 into four open pillars.
+--
+
+namespace R4
+
+/-- The Wilson field of `T.Properties order`, stated as its raw type so the
+    leaf can be handled before the full `Properties` structure is assembled. -/
+def wilsonField (g : GaugeGroup) (C : WilsonFamily g) (order : ℕ → ℕ) (T : Hierarchy C) : Prop :=
+  C.Converges order (fun v => T.correlation none (T.project ∘ v))
+
+/-- Wilson-leaf: from a regular Wilson family, obtain a `Hierarchy` whose
+    Wilson convergence holds (`T.Properties order`'s `wilson` field). -/
+def H1 : Prop :=
+  ∀ g : GaugeGroup, 1 ≤ g.n → g.IsSimple →
+    (∃ C : WilsonFamily g, WilsonRegularity C) →
+    ∃ C : WilsonFamily g, WilsonRegularity C ∧
+    ∃ order : ℕ → ℕ, StrictMono order ∧
+      ∃ T : Hierarchy C, wilsonField g C order T
+
+/-- Reconstruction-leaf: on a `T` with Wilson convergence, add the full
+    Wightman reconstruction (`T.Reconstructed`). -/
+def H2 : Prop :=
+  ∀ g : GaugeGroup, 1 ≤ g.n → g.IsSimple →
+    (∃ C : WilsonFamily g, WilsonRegularity C ∧
+      ∃ order : ℕ → ℕ, StrictMono order ∧
+        ∃ T : Hierarchy C, wilsonField g C order T) →
+    ∃ C : WilsonFamily g, WilsonRegularity C ∧
+    ∃ order : ℕ → ℕ, StrictMono order ∧
+      ∃ T : Hierarchy C, wilsonField g C order T ∧ T.Reconstructed
+
+/-- OPE-leaf: on a `T` with Wilson convergence and the Wightman
+    reconstruction, add the operator-product expansion
+    (`T.OperatorProductExpansion`). -/
+def H3 : Prop :=
+  ∀ g : GaugeGroup, 1 ≤ g.n → g.IsSimple →
+    (∃ C : WilsonFamily g, WilsonRegularity C ∧
+      ∃ order : ℕ → ℕ, StrictMono order ∧
+      ∃ T : Hierarchy C, wilsonField g C order T ∧ T.Reconstructed) →
+    ∃ C : WilsonFamily g, WilsonRegularity C ∧
+    ∃ order : ℕ → ℕ, StrictMono order ∧
+      ∃ T : Hierarchy C, wilsonField g C order T ∧ T.Reconstructed ∧
+        T.OperatorProductExpansion
+
+/-- Non-free-leaf: on a `T` with Wilson convergence, the Wightman
+    reconstruction, and the OPE, add the non-free short-distance test
+    (`T.TraceTest`), reassembling the full `T.Properties order`. -/
+def H4 : Prop :=
+  ∀ g : GaugeGroup, 1 ≤ g.n → g.IsSimple →
+    (∃ C : WilsonFamily g, WilsonRegularity C ∧
+      ∃ order : ℕ → ℕ, StrictMono order ∧
+      ∃ T : Hierarchy C, wilsonField g C order T ∧ T.Reconstructed ∧
+        T.OperatorProductExpansion) →
+    ∃ C : WilsonFamily g, WilsonRegularity C ∧
+    ∃ order : ℕ → ℕ, StrictMono order ∧
+      ∃ T : Hierarchy C, T.Properties order
+
+/-- The four leaves reassemble the R3 reconstruction leaf `R3.H1` by pure
+    composition. Provable by the kernel; no `sorry`. -/
+theorem main : H1 → H2 → H3 → H4 →
+    OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2.R3.H1 := by
+  intro h1 h2 h3 h4 g hn hg hreg
+  have A1 : ∃ C : WilsonFamily g, WilsonRegularity C ∧
+        ∃ order : ℕ → ℕ, StrictMono order ∧
+        ∃ T : Hierarchy C, wilsonField g C order T :=
+    h1 g hn hg hreg
+  have A2 : ∃ C : WilsonFamily g, WilsonRegularity C ∧
+        ∃ order : ℕ → ℕ, StrictMono order ∧
+        ∃ T : Hierarchy C, wilsonField g C order T ∧ T.Reconstructed :=
+    h2 g hn hg A1
+  have A3 : ∃ C : WilsonFamily g, WilsonRegularity C ∧
+        ∃ order : ℕ → ℕ, StrictMono order ∧
+        ∃ T : Hierarchy C, wilsonField g C order T ∧ T.Reconstructed ∧
+          T.OperatorProductExpansion :=
+    h3 g hn hg A2
+  -- `h4 g hn hg A3` is exactly `R3.H1`'s target: a `T` with the full
+  -- `T.Properties order`.
+  exact h4 g hn hg A3
+
+end R4
 
 end OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2
