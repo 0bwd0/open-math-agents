@@ -448,6 +448,12 @@ html, body { overflow-x: clip; }
 }
 @media (prefers-reduced-motion: reduce) { .backed .marks.moving .track { animation: none; } .backed .marks { overflow-x: auto; } }
 
+/* Temporary notice (submissions delayed): short, amber, right under the header */
+.notice-bar { background: #fef3c7; border-bottom: 1px solid #f59e0b; color: #78350f; }
+.notice-bar .wrap { display: flex; align-items: center; gap: 10px; padding-top: 10px; padding-bottom: 10px; font-size: 0.95rem; line-height: 1.4; }
+.notice-bar .ico { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #d97706; color: #fff; font-weight: 800; font-size: 0.85rem; }
+.notice-bar b { color: #78350f; }
+
 .hero-stats { padding-top: 12px; }
 .hero-stats .stats { margin-top: 0; }
 

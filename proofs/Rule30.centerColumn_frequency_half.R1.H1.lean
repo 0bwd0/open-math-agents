@@ -1,33 +1,34 @@
 import OMAReductions.R_Rule30_centerColumn_frequency_half_R1
+open Finset
 
 -- Credit: @Oceanswave
 
 /-!
 Proves `Rule30.centerColumn_frequency_half.R1.H1`: proves the integer identity
 `∑ t < N, (±1) = 2 * count(N) - N` by induction on `N`, rewrites `Set.partialDensity` using
-`Set.ncard_coe_finset` on `Finset.range N`, and converts the integer discrepancy bound
+`Set.ncard_coe_finset` on `range N`, and converts the integer discrepancy bound
 `k * |D(N)| ≤ N` into `Tendsto ... atTop (𝓝 (1 / 2))` via `Metric.tendsto_atTop`.
 -/
 
 open Filter Topology
 
 private lemma rademacher_eq_two_mul_count_sub (N : ℕ) :
-    (∑ t ∈ Finset.range N, if Rule30.centerColumn t then (1 : ℤ) else -1) =
-      2 * (((Finset.range N).filter (fun t => Rule30.centerColumn t = true)).card : ℤ) -
+    (∑ t ∈ range N, if Rule30.centerColumn t then (1 : ℤ) else -1) =
+      2 * (((range N).filter (fun t => Rule30.centerColumn t = true)).card : ℤ) -
         (N : ℤ) := by
   induction N with
   | zero => simp
   | succ n ih =>
-    rw [Finset.sum_range_succ, ih, Finset.range_add_one, Finset.filter_insert]
+    rw [sum_range_succ, ih, range_add_one, filter_insert]
     cases hb : Rule30.centerColumn n with
     | false =>
       simp only [Bool.false_eq_true, ↓reduceIte]
       push_cast
       ring
     | true =>
-      have hnotmem : n ∉ (Finset.range n).filter (fun t => Rule30.centerColumn t = true) :=
-        fun hm => Finset.notMem_range_self (Finset.mem_filter.mp hm).1
-      simp only [↓reduceIte, Finset.card_insert_of_notMem hnotmem]
+      have hnotmem : n ∉ (range n).filter (fun t => Rule30.centerColumn t = true) :=
+        fun hm => notMem_range_self (mem_filter.mp hm).1
+      simp only [↓reduceIte, card_insert_of_notMem hnotmem]
       push_cast
       ring
 
@@ -44,19 +45,19 @@ theorem OMA.solution : OMA.R_Rule30_centerColumn_frequency_half_R1.H1 := by
   have hN1 : 1 ≤ N := le_trans (le_max_right N₀ 1) hN
   have hN0 : N₀ ≤ N := le_trans (le_max_left N₀ 1) hN
   have hnum_set : (({t : ℕ | Rule30.centerColumn t} ∩ Set.univ) ∩ Set.Iio N) =
-      (((Finset.range N).filter (fun t => Rule30.centerColumn t = true) : Finset ℕ) : Set ℕ) := by
+      (((range N).filter (fun t => Rule30.centerColumn t = true) : Finset ℕ) : Set ℕ) := by
     ext t
     simp only [Set.mem_inter_iff, Set.mem_ofPred_eq, Set.mem_univ, and_true, Set.mem_Iio,
-      Finset.mem_coe, Finset.mem_filter, Finset.mem_range]
+      mem_coe, mem_filter, mem_range]
     exact and_comm
-  have hden_set : (Set.univ ∩ Set.Iio N : Set ℕ) = ((Finset.range N : Finset ℕ) : Set ℕ) := by
+  have hden_set : (Set.univ ∩ Set.Iio N : Set ℕ) = ((range N : Finset ℕ) : Set ℕ) := by
     ext t
-    simp only [Set.mem_inter_iff, Set.mem_univ, true_and, Set.mem_Iio, Finset.mem_coe,
-      Finset.mem_range]
-  rw [hnum_set, hden_set, Set.ncard_coe_finset, Set.ncard_coe_finset, Finset.card_range,
+    simp only [Set.mem_inter_iff, Set.mem_univ, true_and, Set.mem_Iio, mem_coe,
+      mem_range]
+  rw [hnum_set, hden_set, Set.ncard_coe_finset, Set.ncard_coe_finset, card_range,
     Real.dist_eq]
-  set c : ℕ := ((Finset.range N).filter (fun t => Rule30.centerColumn t = true)).card
-  set D : ℤ := ∑ t ∈ Finset.range N, if Rule30.centerColumn t then (1 : ℤ) else -1
+  set c : ℕ := ((range N).filter (fun t => Rule30.centerColumn t = true)).card
+  set D : ℤ := ∑ t ∈ range N, if Rule30.centerColumn t then (1 : ℤ) else -1
   have hD_real : (D : ℝ) = 2 * (c : ℝ) - (N : ℝ) := by
     exact_mod_cast rademacher_eq_two_mul_count_sub N
   have hNpos : (0 : ℝ) < (N : ℝ) := Nat.cast_pos.mpr (by omega)

@@ -355,6 +355,25 @@ another receipt took those bytes at that path meanwhile (then the earlier landin
 once the cause is understood: if it still stops the runner it is claimed alone again after two lapses, and quarantined
 after two more.
 
+## The site's own lane (claims back to back while the queue is long)
+
+The batch loop claims from the site once per pass in each of its six shards (`tools/batch_pr.sh` `site_pass`), after
+that pass's batches; a pass can take the whole run, so the queue got about two claims an hour (4 Dec: ~12,000 receipts
+queued, ~480 received and ~56 landed an hour). batch-pr.yml's loop therefore also runs the jobs `site-0` and `site-1`
+(`tools/site_lane.sh`): each claims again as soon as a claim ends, for the loop's 200 minutes, while the public count
+`counts.queued` is at least `SITE_LANE_MIN_QUEUED` (500); under it, the lane looks again every
+`SITE_LANE_IDLE_SECONDS` (300) and stops after `SITE_LANE_IDLE_EXIT_MINUTES` (30). Every claim is `tools/site_batch.sh`
+itself: the same claim order on the site, the same filing order against pull requests and batches, the same checks,
+landing gap, report and credit; the lane only claims more often. It lists the open batches itself at most every
+`SITE_LANE_LIST_MINUTES` (45) and hands the list to its claims as the loop does (`SITE_OPEN_QUEUE`). The lanes never
+start the next run (the shards do). To run fewer or more lanes, edit the `"site-<n>"` entries of the matrix; with none,
+the loop is as before.
+
+`SITE_ORDER_RETRY_SECONDS` (7200, at least 900): how soon a receipt deferred behind an earlier open pull request or
+batch from another author is claimed again. The rule is unchanged (that one goes first, and the receipt is rejected
+once it has waited a week); a longer interval only stops such receipts, which are the oldest and so first in every
+claim, from filling claims every two hours while their pull requests wait in the merger's queue.
+
 ## Filing order against open batches the map does not cover
 
 The open batches are listed in full (`tools/batch_lib.sh` `list_open_batches`: GitHub's search returns at most 1,000
@@ -373,5 +392,16 @@ earlier.
   is logged (a batch that stays unreadable for days needs a person); never while the map is partial
   (`open-paths.partial`: heads left unfetched by the time budget or a failed fetch). `SITE_MISSING_HOLD=0` makes the check a log line only (`would hold: <seq>
   <path> behind batch #<n> (not read in time)`).
+- Which receipts an unread batch holds: a batch whose description lists its files (the table `tools/oma.sh` writes,
+  `| \`proofs/x.lean\` | ... |`; `list_open_batches` keeps them in `open-queue.paths`) holds only the receipts of those
+  files; one that lists none holds every receipt received after it was opened, and is fetched and read first. The list
+  is the batch author's word: a file it leaves out can be taken by a site copy while the batch is unread, and a file it
+  lists without holding holds that receipt only until the batch is read (the map, from its head, then decides).
+- A claim in which no file reached a check (all decided or deferred by filing order first) exits 6, and the loop claims
+  again at once, up to `SITE_CLAIMS_PER_PASS` (6) claims a pass: files just deferred are not claimable until their retry
+  time, so submissions deferred at the head of the queue do not take every claim.
+- The map's heads are listed in parts (`BATCH_MAP_LS_CHUNK`, 400 refs, each tried twice) and main is fetched up to 3
+  times: one slow `ls-remote` of ~3,000 refs used to void the whole map, and every claim then waited (3 Dec). A part not
+  listed leaves its batches unread (`.missing`, the map partial); the rest of the map stands.
 - Behind a `.nohead` batch, which cannot land, the receipt goes ahead, logged (`would hold: ... (head missing or
   unrelated to main: it cannot land)`).
