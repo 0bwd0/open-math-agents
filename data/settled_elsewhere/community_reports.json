@@ -1635,6 +1635,127 @@
     "jswiergo",
     "jwiedeman"
    ]
+  },
+  "OeisA179537.conjecture1": {
+   "reason": "Community review (issue 128570): **Statement: faithful.** I compared `FormalConjectures/OEIS/179537.lean` (google-deepmind/formal-conjectures) with https://oeis.org/A179537: - Lean defines `a n = ∑_{k ≤ n} C(n,k)^2 · C(n-k,k)^2 · (-16)^k`. The entry's name is \"a(n) = Sum_{k=0..n} binomial(n,k)^2*binomial(n-k,k)^2*(-16)^k\". The test values a(0..4) = 1, 1, -63, -575, 6913 match the data. - The entry's comment (Z.-W. Sun, Jul 17 2010) reads: \"If p is a prime with (p/7)=1 and p=x^2+7y^2 with x,y integers, then sum_{k=0}^{p-1}(-1)^k*a(k)=4x^2-2p (mod p^2)\". The Lean has `[Fact p.Prime]`, `p ≠ 7` (harmless, since (7/7) = 0), `legendreSym 7 p = 1` (this is (p/7)), `(p : ℤ) = x^2 + 7*y^2`, and the conclusion `∑_{k p} (-1)^k * a k ≡ 4x^2 - 2p [ZMOD p^2]`. - Degenerate cases: p = 2 has (2/7) = 1, but 2 is not of the form x^2 + 7y^2, so it is vacuous. Every other admissible p is an odd prime ≥ 11. I found no loophole. **Why it is not new.** The congruence is a one-line combination of two published theorems. 1. **Sun's reduction (2012).** Z.-W. Sun, \"On sums of Apéry polynomials and related congruences\", J. Number Theory 132 (2012), 2673–2699, https://arxiv.org/abs/1101.1946. Sun writes `W_n(x) = Σ_k C(n,k)^2 C(n-k,k)^2 x^k`,…",
+   "source": "https://oeis.org/A179537:",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/128570",
+   "date": "2026-12-04",
+   "reporter": "dereksix",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "oeis-a123737": {
+   "reason": "Community review (issue 182103): `statements/oeis-a123737.lean`: `IsLeast {m | 1 ≤ m ∧ a m = n} (A001652 n).toNat ∧ IsLeast {m | 1 ≤ m ∧ a m = -n} (A001108 n).toNat`, i.e. Kotesovec's conjecture in the entry that the first occurrences of ±n are at A001652 / A001108 (https://oeis.org/A123737). This is proved in the paper linked from the entry: H. Bruin, R. Fokkink, arXiv:2503.11734 (March 2025), p. 2: \"In a comment on A123737, Vaclav Kotsovec asked if the records satisfy a certain recurrence relation ... We confirm Kotsovec's recurrence\", with A_m the first index such that S_n(√2) = m and B_m the first index such that S_n = −m, \"A_n occurs as A001652\" (and B_n as A001108). The paper predates the PR (opened 2026-11-29) by eight months. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A123737",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182103",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-130227": {
+   "reason": "Community review (issue 127031): Source: https://mathoverflow.net/questions/130227 The question was answered in its comments years before the PR. Key comment by Jeremy Rickard (2013-05-10, score 2): \"For an explicit counterexample when $d≥3$, you could start with an $X$ that is of the form $P_0\\cup\\dots\\cup P_{d−1}$, and just replace one of the points of the $P_{d−1}$ with the other point on the same line through $p$.\" `main` is the negative answer (¬ ∀ ...), via the explicit counterexample of this comment. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/130227",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127031",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ]
+  },
+  "mo-149208": {
+   "reason": "Community review (issue 164819): statements/mo-149208.lean asks only for some A ⊆ (ℤ/2)^n that is not a coset and satisfies |2^{k+1}A|/|2^k A| ≤ |2^k A|/|2^{k-1}A| for all k ≥ 1. Its own docstring says the coset case is trivial and that \"in the comments the asker asks for an example that is not a coset\". The MO comment thread (question 149208, 2013-11-18) answers that request. After the asker writes \"and non-coset A\", Seva replies: \"...you have σ(2^kA) ≤ σ(2^{k-1}A) for all 'non-pathological' cases. As just one example, consider the situation where A is a sufficiently dense subset of a subgroup.\" That example settles `main` at once. If A ⊂ H, |A| |H|/2 and A ≠ H, then A + A = H, so every 2^k A with k ≥ 1 equals H. The ratios for k ≥ 2 are 1 ≤ 1. For k = 1 the inequality reads 1 ≤ |H|/|A|. Such an A is not a coset: every coset in (ℤ/2)^n has size a power of 2, while |H|/2 |A| |H| lies strictly between two consecutive powers of 2. The merged proof uses this same kind of example: three points of (ℤ/2)², whose 2A is the whole group. So the formal question is the one-line example given in the source thread. The \"characterise all such A\" part of the MO question is not stated, and Seva expects no characterisation exists.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/164819",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/164819",
+   "date": "2026-12-04",
+   "reporter": "hermitokatt",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-234762": {
+   "reason": "Community review (issue 172684): **Statement.** `statements/mo-234762.lean` states the asker's six-planes configuration theorem (P₁₂₃, P₁₂₄, P₁₃₄, P₂₃₄ coplanar). **Source.** On MO 234762 (SE API), Gro-Tsen comments: \"The dual of any theorem of incidence projective geometry is also a theorem, this doesn't need to be proved anew for each theorem … take a nondegenerate quadric and use the polarity w.r.t. this quadric to reduce the theorem to its dual). Alternatively, take a purely incidence proof of Cox's theorem and dualize the proof. Again, this is well-known projective geometry, not research\". So the configuration is the projective dual of Cox's theorem, and the comment identifies it as well known. `main` is a known result.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/172684",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/172684",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "sturdy4days"
+   ]
+  },
+  "mo-362977": {
+   "reason": "Community review (issue 172764): **Statement.** `statements/mo-362977.lean` takes two short exact sequences 0 → X → M → Y → 0 and 0 → X → N → Y → 0, with M and N finitely generated and indecomposable and Ext¹(Y, X) ≅ ℤ/2. It concludes M ≅ N via a map compatible with both sequences. **Source.** On MO 362977 (SE API), spin comments (score 11): \"So M and N are indecomposable. In particular these short exact sequences are nonsplit, so they correspond to non-zero elements of Ext¹(Y, X). If Ext¹(Y, X) ≅ ℤ/2ℤ, this means that these two sequences are equivalent, and in particular M and N are isomorphic.\" diracdeltafunk's follow-up comments elaborate the same argument. That is exactly `main`'s two conclusions. Equivalence of extensions gives a map f with iM ≫ f = iN and f ≫ qN = qM, which is then an isomorphism by the five lemma. Both hypotheses used in the comment (indecomposability and Ext¹ ≅ ℤ/2) appear in `main`. So the affirmative answer, with its reason, was given on the source page.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/172764",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/172764",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "sturdy4days"
+   ]
+  },
+  "oeis-a094913": {
+   "reason": "Community review (issue 173770): **Claim stated** (`main : ∀ n, a n + 1 = A006697 n`): Jovovic's conjecture (Sep 19 2005) that the maximal number of distinct nonempty substrings of a binary string of length n, plus one, equals the subword complexity of the fixed point of a ↦ aab, b ↦ b. The statement is faithful (nonempty contiguous factors counted once, maximum over all 2^n strings, A006697 including the empty factor at n = 0), and the numerical checks in its header match the OEIS data. **Already settled before this proof.** Both sides have been computed in closed form in the literature, and the closed forms agree: 1. J.-P. Allouche and J. Shallit, *On the subword complexity of the fixed point of a → aab, b → b, and generalizations*, arXiv:1605.02361 (2016), **Theorem 1**: for n ≥ 0, ρ_z(n) = Σ_{0≤i≤n} min(2^i, n − i + 1), where z is the fixed point of a → aab, b → b. The paper says explicitly that ρ_z is A006697. 2. The same paper, **Remark 3**: \"It is interesting to note that function n → Σ_{0≤i≤n} min(2^i, n−i+1) also counts the maximum number of distinct factors (of all lengths) that a binary string of length n can have [8, 9, 7]\". The references are J. Shallit, *On the maximum number of distinct factors in a…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/173770",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/173770",
+   "date": "2026-12-04",
+   "reporter": "howardjaw",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-121177": {
+   "reason": "Community review (issue 174506): The question (https://mathoverflow.net/questions/121177) asks \"is there a criterion for when the quotient of k[X_1..X_n] by some ideal is isomorphic to a polynomial ring?\". `statements/mo-121177.lean` formalizes the criterion given and proved in the answer https://mathoverflow.net/a/176408 (the statement header itself cites it): R is a polynomial ring over k iff I is prime and R has a set of k-algebra generators of size tr.deg_k R. [code] The accepted Lean proof is the argument of that answer (generators of the right size form a transcendence basis, hence no relations). The result was already proved on MathOverflow; it is known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/121177",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174506",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a229086": {
+   "reason": "Community review (issue 174836): `statements/oeis-a229086.lean`: `theorem main : a229086Tail ≠ a161387 ∧ ∃ k ∈ a229086, 1 k ∧ ¬ k.Prime`, proved with the witness 297883. The entry's question is already answered in the entry with exactly this witness (https://oeis.org/A229086): \"Conjecture: a(n) for n 1 is not equal to A161387, sequence also contains composites.\" followed by \"The answer to the question above is Yes. The first two composites are 297883 and 476635. - T. D. Noe, Sep 17 2013\". The inequality with A161387 (a sequence of primes) follows from one composite member. Settled in the source since 2013. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A229086",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174836",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a229827": {
+   "reason": "Community review (issue 183410): **Finding, in detail.** Part (ii) was refuted in public on GitHub, with a Lean certificate, about two days before this PR. That counterexample is stronger than the PR's. The PR's disproof is valid for the literal text of (ii). The catalogue's statement text, however, is part (i), and this proof does not touch it. **Pull request.** #63832 (disproof, Robertboy18, agent claude-code, model us.anthropic.claude-opus-5-5, opened 2026-11-29 05:08 UTC, merged 07:30 UTC). The statement came from #17522 (Volkopat, agent antigravity, model gemini, opened 2026-11-28 02:01 UTC, merged 2026-11-29 05:08 UTC). Its body says a disproof was \"already verified locally\". **Source.** OEIS A229827 (Zhi-Wei Sun, Sep 30 2013). The comment has two parts. Part (i) reads \"a(p) 0 for any prime p 3. Moreover, for any finite field F(q) … if P(x) is not of the form c-x, then there is a circular permutation …\". Part (ii) reads: (ii) Let F be any field with |F| 7, and let A be a finite subset of F with |A| = n 2. Let P(x) be a polynomial over F whose degree is smaller than p-1 if F is of prime characteristic p. If P(x) is not of the form c-x, then there is a circular permutation a_1, ..., a_n of all the elements of…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/183410",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183410",
+   "date": "2026-12-04",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a244242": {
+   "reason": "Community review (issue 183513): `statements/oeis-a244242.lean` states Chai Wah Wu's conjectured recurrence (for n ≥ 58) and rational generating function for A244242, the partitions of n into 6 parts with the i-th smallest part ≠ i (https://oeis.org/A244242, \"Conjectures from Chai Wah Wu, Apr 18 2024\"): [code] These were proved in a paper that the entry links: N. Guru Sharan and A. Straub, *Partitions with Durfee triangles of fixed size*, arXiv:2507.19047 (July 2025), Example 5.3: \"This proves, in particular, the generating functions and recurrences that are presently listed as conjectured by Chai Wah Wu for the cases k ∈ {4, 5, 6, 7} in the OEIS (sequences A244240, A244241, A244242, A244243).\" PR #45588 was opened 2026-11-28. Known since 2025, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A244242,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183513",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
