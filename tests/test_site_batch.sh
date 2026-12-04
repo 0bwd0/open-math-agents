@@ -151,6 +151,33 @@ for want in "21600 21600" "60 7200" "x 7200"; do
 done
 rm -rf "$fx/b60s"
 
+# 3w. A blocked file waits a week from its FIRST CLAIM, not from its receipt: one received 8 days ago (it sat unclaimed in
+# a backlog) is deferred at its first claim, and when it was first claimed a day ago; first claimed 8 days ago: rejected.
+setup
+jq -n --arg early "$(ago $(( 9 * 86400 )))" \
+  '{asOf: "2099-01-01T00:00:00Z", earliest: {"proofs/s2.lean": {pr: 50, by: "eve", since: $early}}}' > "$MOCK_SITE/earliest.json"
+old=$(( $(date +%s) - 8 * 86400 ))
+AT=$(ago $(( 8 * 86400 ))) claim <<'EOF'
+31 proofs/s2.lean bob proof-of-s2
+EOF
+run || fail "week, never claimed: $(tail -5 "$fx/err")"
+[[ $(reported 31) == "defer an earlier open pull request from another author (#50)"* ]] || fail "rejected at its first claim: $(reported 31)"
+AT=$(ago $(( 8 * 86400 ))) PAST="c$(date -u -d "@$(( $(date +%s) - 86400 ))" +%Y%m%d%H%M%S)12345" claim <<'EOF'
+32 proofs/s2.lean bob proof-of-s2
+EOF
+run || fail "week, claimed a day ago: $(tail -5 "$fx/err")"
+[[ $(reported 32) == "defer an earlier open pull request from another author (#50)"* ]] || fail "rejected a day after its first claim: $(reported 32)"
+AT=$(ago $(( 8 * 86400 ))) PAST="c$(date -u -d "@$old" +%Y%m%d%H%M%S)12345 c$(date -u -d "@$(( $(date +%s) - 3600 ))" +%Y%m%d%H%M%S)1" claim <<'EOF'
+33 proofs/s2.lean bob proof-of-s2
+EOF
+run || fail "week, claimed 8 days ago: $(tail -5 "$fx/err")"
+[[ $(reported 33) == "rejected an earlier open pull request from another author (#50)"*"(waited a week)" ]] || fail "not rejected a week after its first claim: $(reported 33)"
+AT=$(ago $(( 8 * 86400 ))) PAST="unreadable-claim" claim <<'EOF'
+34 proofs/s2.lean bob proof-of-s2
+EOF
+run || fail "week, unreadable claims: $(tail -5 "$fx/err")"
+[[ $(reported 34) == "rejected"*"(waited a week)" ]] || fail "unreadable earlier claims: not from the receipt as before: $(reported 34)"
+
 # 3a. A tie (a pull request or batch opened in the second the file was received): the pull request or batch goes first,
 # as the merger (tools/site_receipt.sh: "a tie goes to the pull request") and tools/batch_pr.sh decide it; else both
 # would go ahead, each thinking it was first (review of the queue, B3).
