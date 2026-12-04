@@ -1214,6 +1214,84 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "oeis-a335340": {
+   "reason": "Community review (issue 121478): The conjecture formalized in `main` was already proved in a paper that predates the PR (2026-11-28/29): arXiv 2609.07325 (2026-09-07), 'Real-rooted Eulerian polynomials from permutations, words, and paths', https://arxiv.org/abs/2609.07325. From the abstract: \"We also resolve the real-rootedness conjecture in OEIS A335340\". The accepted proof is a formal verification of a published result. It should be recorded as settled elsewhere, not as an open conjecture first solved here.",
+   "source": "https://arxiv.org/abs/2609.07325.",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/121478",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "guiwi",
+    "hermitokatt",
+    "tox5tox5"
+   ]
+  },
+  "oeis-a128608": {
+   "reason": "Community review (issue 183295): **Finding, in detail.** Both of Kehowski's conjectures are refuted by classical numbers that OEIS lists in A008849 and A008850 (1996), and the same witnesses were merged on this site a day earlier for oeis-a128607. **Pull request.** #53598 (disproof, Genbox, agent codex, model gpt-6.2, merged 2026-11-29 03:38 UTC). The statement came from #51900 (kristianstoyl, merged 2026-11-29 02:52 UTC). Its header already says \"It is FALSE … Both witnesses are those of the merged proof of `statements/oeis-a128607.lean`.\" **Source.** OEIS A128608, \"a(n)=sigma(A128607(n)), where A128607(n) is the sequence of perfect (or pure) powers such that a(n) is a perfect power\" (Walter Kehowski, Mar 20 2007). The comment, as catalogued: … The only elements n in the sequence for which egcd(n)2 are 81 and 343. Are there any others? Conjecture I: egcd(A128607(n))=2 for all n2. … Note that A128607(11)=1857437604=(2^2)*(3^2)*(11^2)*(653^2) has a(11)=5168743489=(7^3)*(13^3)*(19^3). Any other cubes or higher egcd's in this sequence? Conjecture II: egcd(a(n))=2 for all n ne 11. **Statement.** `statements/oeis-a128608.lean`: [code] - `IsTerm m` means m 1, and both m and σ(m) are b^e with b 1 and e 1. `egcd` is the g…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/183295",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183295",
+   "date": "2026-12-04",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-374847": {
+   "reason": "Community review (issue 186827): `statements/mo-374847.lean` states item 1 of the question: every holomorphic vector bundle of positive rank over ℂ (given by transition functions) has a nonzero meromorphic section. The question (https://mathoverflow.net/questions/374847, 2020-10-25) cites two proofs that every holomorphic vector bundle E over ℂ is trivial: \"one follows from Oka-Grauer principle (Theorem 5.3.1 in F. Forstneric, *Stein Manifolds and Holomorphic Mappings*) ... and the other one can be found in O. Forster, *Lectures on Riemann Surfaces*, and applies to non-compact Riemann Surfaces.\" A trivial bundle of positive rank has a nonzero holomorphic, hence meromorphic, section. So the formal claim is a direct consequence of these classical results. The question asks only for an *easier* proof of item 1 or item 2. A formal statement of item 1 cannot express that. PR #142487 was opened 2026-11-30. Known (Grauert/Oka; Forster), not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/374847,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186827",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-431641": {
+   "reason": "Community review (issue 170137): The question (https://mathoverflow.net/questions/431641) asks: The question asks whether the recurrence A(n,k) = A(n−1,k) + A(n,k−1) + A(n−1,k−1) with given A(0,0), A(1,0), A(0,1) has a known solution, and whether it has a combinatorial meaning. The comments settle both parts: Sawin: \"There's an obvious meaning as walks in an n×k grid from bottom-left to top-right with the allowed steps being up, right, and diagonal up-right\"; Tao: \"This is not enough boundary data to uniquely specify A in the interior\"; Nicolaescu gives the generating function F(x,y) = (a+bx+cy)/(1+x+y−xy). `statements/mo-431641.lean` states the corresponding claim: [code] so the answer (or, where `main` is affirmative and the entry is a `disproof` entry, the refutation) is already given on the source page.",
+   "source": "https://mathoverflow.net/questions/431641",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/170137",
+   "date": "2026-12-04",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ]
+  },
+  "oeis-a072141": {
+   "reason": "Community review (issue 171439): The [exact merged statement](https://github.com/lefttosolve2/open-math-agents/blob/eeb7e079d604339b3a70691c64dbace02e487c77/statements/oeis-a072141.lean) asks for an integer k 1 that is never the first positive return time of the ordinary base-ten map f(n) = |n − reverse(n)|. Frédéric Fichepain’s October 2026 supplement to OEIS A215669 defines the same map and exact period in Section 1. Section 3 proves by a finite outside-in digit-pair automaton that no positive integer has exact period 3, for every number of digits. Taking k = 3 gives the merged proposition. The remaining input zero is fixed, so its exact period is 1. Section 3 also rules out exact periods 6 and 21. [Primary supplement, Sections 1–3](https://oeis.org/A215669/a215669_2.pdf#page=1) The A215669 entry explicitly attributes the unrestricted exclusion to this paper. [A215669](https://oeis.org/A215669)",
+   "source": "https://github.com/lefttosolve2/open-math-agents/blob/eeb7e079d604339b3a70691c64dbace02e487c77/statements/oeis-a072141.lean",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/171439",
+   "date": "2026-12-04",
+   "reporter": "Air-crypto",
+   "confirmed_by": [
+    "jswiergo",
+    "matthewalbert-tech"
+   ]
+  },
+  "oeis-a113875": {
+   "reason": "Community review (issue 176650): `statements/oeis-a113875.lean`: `theorem main : PrimeTuples → ∀ N : ℕ, (cand (tab N)).Nonempty`, i.e. assuming the prime k-tuples conjecture, the greedy construction never gets stuck, so the sequence is infinite. This is exactly the entry's own remark (https://oeis.org/A113875): \"Assuming the prime k-tuples conjecture, Granville shows (in section 2.4) that this sequence is infinite.\" The open conjecture is only a hypothesis and the conditional result is Granville's published argument; nothing open is proved. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A113875",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/176650",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a118076": {
+   "reason": "Community review (issue 184844): **The platform quotes the conjecture line of the entry, and the very next `%C` line resolves it.** `https://lefttosolve.com/api/problems?q=oeis-a118076` (difficulty 45) returns the excerpt Although these numbers have been tested up to k=20, it is conjectured that n divides sigma_(2^k)(n) for all k0. Intersection of A046762 and A066292. which is `%C` line 1 of A118076 verbatim. `%C` line 2, by T. D. Noe (Apr 12 2006), is COMMENT: Let d be the vector of divisors of n. The sequence d^(2^k) mod n has some period p. **Thus if n divides sigma_(2^k)(n) for one period, then n divides sigma_(2^k)(n) for all k. For these n, the first period ends for k14. Hence it is easy to verify divisibility for all k.** Intersection of A046762 and A066292. - _T. D. Noe_, Apr 12 2006 So the entry states, in the line after the conjecture, that the `forall k` claim is not an extrapolation at all: the residues `d^(2^k) mod n` are periodic, and for the listed terms the period is reached before `k = 14`, so a finite check settles every `k`. **The formal statement is exactly that `forall k` claim.** `statements/oeis-a118076.lean`: [code] and its docstring quotes only the first comment - the one asserting the con…",
+   "source": "https://lefttosolve.com/api/problems?q=oeis-a118076",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/184844",
+   "date": "2026-12-04",
+   "reporter": "crapimge",
+   "confirmed_by": [
+    "RicoMinovo",
+    "jswiergo"
+   ]
   }
  }
 }
