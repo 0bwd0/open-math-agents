@@ -344,6 +344,36 @@ echo "34 statements/y3.lean gina y3" | claim
 PATH="$fx/mbwrap:$PATH" FAKE_MB_RC=1 FAKE_SHALLOW=false run || fail "merge-base 1, full clone: $(tail -5 "$fx/err")"
 [[ $(reported 34) == landed* ]] || fail "merge-base 1 in a full clone (unrelated histories) held a receipt: $(reported 34)"
 
+# 3g. The batches that may hold the claim's files are read first (tools/batch_lib.sh build_open_paths, $3): a batch whose
+# description lists one of the claim's files is read before older batches that list only other files (the order the
+# heads are read in: the merge-base calls), so the time budget is not spent on the others first; its verdict as before.
+setup
+for n in 80 81 82; do
+  rm -rf "$fx/b$n"; git clone -q "file://$fx/origin.git" "$fx/b$n"
+  f=statements/a$n.lean; [[ $n == 82 ]] && f=statements/z1.lean
+  echo "batch $n" > "$fx/b$n/$f"; git -C "$fx/b$n" add -A && git -C "$fx/b$n" commit -qm "b$n" && git -C "$fx/b$n" push -q origin "HEAD:refs/pull/$n/head"
+done
+jq -n --arg t0 "$(date -u -d "@$(( $(date +%s) - 9000 ))" +%Y-%m-%dT%H:%M:%SZ)" --arg t1 "$(date -u -d "@$(( $(date +%s) - 8000 ))" +%Y-%m-%dT%H:%M:%SZ)" \
+  --arg t2 "$(date -u -d "@$(( $(date +%s) - 7000 ))" +%Y-%m-%dT%H:%M:%SZ)" \
+  '{total_count: 3, incomplete_results: false, items: [
+    {number: 80, title: "[batch] a80", user: {login: "frank"}, created_at: $t0, body: "| `statements/a80.lean` | new |"},
+    {number: 81, title: "[batch] a81", user: {login: "frank"}, created_at: $t1, body: "| `statements/a81.lean` | new |"},
+    {number: 82, title: "[batch] z1", user: {login: "frank"}, created_at: $t2, body: "| `statements/z1.lean` | new |"}]}' > "$fx/search.json"
+mkdir -p "$fx/mbog"; : > "$fx/mb-order"
+cat > "$fx/mbog/git" <<EOF
+#!/usr/bin/env bash
+# (test: the heads, in the order the map reads them)
+if [[ " \$* " == *" merge-base refs/batch/main "* ]]; then echo "\${!#}" >> "$fx/mb-order"; fi
+exec "$realgit" "\$@"
+EOF
+chmod +x "$fx/mbog/git"
+echo "40 statements/z1.lean gina z1" | claim
+PATH="$fx/mbog:$PATH" run || fail "needed first: $(tail -5 "$fx/err")"
+got=""; while read -r sha; do got+="$(git --git-dir="$fx/origin.git" for-each-ref --points-at "$sha" --format='%(refname)' refs/pull | sed 's#refs/pull/##; s#/head##') "; done < "$fx/mb-order"
+[[ $got == "82 80 81 " ]] || fail "needed first: the heads were read in the order $got(want 82 80 81)"
+[[ $(reported 40) == "defer an earlier open batch from another author (#82)"* ]] || fail "needed first: the verdict changed: $(reported 40)"
+rm -rf "$fx/b80" "$fx/b81" "$fx/b82" "$fx/mbog"
+
 # 3b. Filed early (the pull requests' rule): a proof received before its statement reached main is rejected, whether
 # the statement landed since (late) or comes in this claim from another submission (n7); a proof of a statement long on
 # main (s2), or one in its own submission (n1 above), is not.
