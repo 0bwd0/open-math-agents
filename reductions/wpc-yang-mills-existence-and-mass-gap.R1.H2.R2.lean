@@ -59,9 +59,16 @@ together form the current frontier of the Yang-Mills open core:
    (the projection is non-zero at a finite energy `m+1`, completing
    `R3.FullHierarchyTarget g`), with a kernel-provable reassembly `R6.main`.
 
+7. **The R7 split** of the field-content leaf `R3.H2` into two open pillars
+   separating the two independent physical axioms it bundles: `R7.H1`
+   (local gauge-invariant curvature-polynomial field content
+   `HasCurvatureFieldContent`) and `R7.H2` (the local stress tensor that
+   generates translations by its Ward identity `HasTranslationStressTensor`),
+   with a kernel-provable reassembly `R7.main`.
+
 Kernel-verified under the Lean 4.33.1 toolchain: this module builds clean
 (no sorry, no warnings). The constructive `H1` proof and all reassembly
-theorems are closed by the kernel; only the R3, R4, R5, and R6 leaf
+theorems are closed by the kernel; only the R3, R4, R5, R6, and R7 leaf
 definitions remain open.
 -/
 
@@ -472,5 +479,49 @@ theorem main : H1 → H2 → OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R
   exact h2 g hn hg A1
 
 end R6
+
+--
+-- 7. The R7 split: the field-content leaf R3.H2 into two open pillars.
+--
+
+namespace R7
+
+/-- Curvature-field-content pillar: on a `T` with `T.Properties order`, add
+    the local gauge-invariant curvature-polynomial field content
+    `HasCurvatureFieldContent T`. -/
+def H1 : Prop :=
+  ∀ g : GaugeGroup, 1 ≤ g.n → g.IsSimple →
+    (∃ C : WilsonFamily g, WilsonRegularity C ∧
+      ∃ order : ℕ → ℕ, StrictMono order ∧ ∃ T : Hierarchy C, T.Properties order) →
+    ∃ C : WilsonFamily g, WilsonRegularity C ∧
+    ∃ order : ℕ → ℕ, StrictMono order ∧
+      ∃ T : Hierarchy C, T.Properties order ∧ HasCurvatureFieldContent T
+
+/-- Translation-stress pillar: on a `T` with `T.Properties order` and the
+    curvature-field content, add the local stress tensor that generates
+    translations by its Ward identity, `HasTranslationStressTensor T`,
+    completing the field-content leaf `R3.H2`. -/
+def H2 : Prop :=
+  ∀ g : GaugeGroup, 1 ≤ g.n → g.IsSimple →
+    (∃ C : WilsonFamily g, WilsonRegularity C ∧
+      ∃ order : ℕ → ℕ, StrictMono order ∧
+      ∃ T : Hierarchy C, T.Properties order ∧ HasCurvatureFieldContent T) →
+    ∃ C : WilsonFamily g, WilsonRegularity C ∧
+    ∃ order : ℕ → ℕ, StrictMono order ∧
+      ∃ T : Hierarchy C, T.Properties order ∧ HasCurvatureFieldContent T ∧
+        HasTranslationStressTensor T
+
+/-- The two leaves reassemble the R3 field-content leaf `R3.H2` by pure
+    composition. Provable by the kernel; no `sorry`. -/
+theorem main : H1 → H2 → OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2.R3.H2 := by
+  intro h1 h2 g hn hg hProps
+  have A1 : ∃ C : WilsonFamily g, WilsonRegularity C ∧
+        ∃ order : ℕ → ℕ, StrictMono order ∧
+        ∃ T : Hierarchy C, T.Properties order ∧ HasCurvatureFieldContent T :=
+    h1 g hn hg hProps
+  -- `h2 g hn hg A1` is exactly the `R3.H2` target.
+  exact h2 g hn hg A1
+
+end R7
 
 end OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2
