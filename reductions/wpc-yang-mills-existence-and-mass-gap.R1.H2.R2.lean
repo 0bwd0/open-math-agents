@@ -66,10 +66,19 @@ together form the current frontier of the Yang-Mills open core:
    generates translations by its Ward identity `HasTranslationStressTensor`),
    with a kernel-provable reassembly `R7.main`.
 
+8. **The `amplitudePositive` closure.** The coefficient
+   `3 * finrank(R, lieAlgebra) / pi^4` appearing in the `amplitudePositive`
+   conjunct of the non-free `TraceTest` (`R4.H4`) is positive, proved from
+   `g.IsSimple`: the Lie algebra of a simple gauge group is a non-zero real
+   subspace, so its `finrank` is at least one. This closes one concrete
+   conjunct of the deepest open leaf; the remaining conjuncts of `TraceTest`
+   (the centered-vacuum trace, the short-distance limit, and the Wick-term
+   exclusion) remain open and are not touched.
+
 Kernel-verified under the Lean 4.33.1 toolchain: this module builds clean
-(no sorry, no warnings). The constructive `H1` proof and all reassembly
-theorems are closed by the kernel; only the R3, R4, R5, R6, and R7 leaf
-definitions remain open.
+(no sorry, no warnings). The constructive `H1` proof, all reassembly
+theorems, and the `amplitudePositive` closure are closed by the kernel;
+only the R3, R4, R5, R6, and R7 leaf definitions remain open.
 -/
 
 namespace OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2
