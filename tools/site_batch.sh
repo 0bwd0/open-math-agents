@@ -193,9 +193,26 @@ ans=$(queue_api "$(jq -nc --arg c "$CLAIM" --argjson n "${SITE_BATCH_MAX:-100}" 
 jq -e '.files | length > 0' <<< "$ans" > /dev/null || { log "the site's queue is empty"; exit 0; }
 declare -a SEQ=() ENTRY=() PATHS=() BLOB=() HANDLE=() AT=() AT_ISO=() AGENT=() MODEL=() KIND=() STATUS=() VERDICT=() REASON=() WAIT=() RETRY=() KEEP=() SUBM=() GROUP=() REFUSED=() CLAIMS=()
 # a blocker that may clear (an earlier pull request or batch, a review flag): the file waits and is tried again, for a
-# week from when it was received; after that it is rejected (and can be sent again)
+# week from its first try; after that it is rejected (and can be sent again)
+# The week counts from the receipt's first claim, not from when it was received: a receipt that sat unclaimed in a backlog
+# for over a week has had no week of tries, and is never rejected at its first claim for waiting. Its first claim is the
+# earliest of the claims the site lists as having held it (ids c<YYYYmmddHHMMSS>..., made below), this one aside: none,
+# this is its first try (now); some, none of them readable, from when it was received (as before).
+first_try() {  # $1 index -> epoch seconds the week counts from
+  local c t first="" others=0 now; now=$(date +%s)
+  for c in ${CLAIMS[$1]}; do
+    [[ $c != "$CLAIM" ]] || continue
+    others=1
+    [[ $c =~ ^c([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2}) ]] || continue
+    t=$(date -u -d "${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]} ${BASH_REMATCH[4]}:${BASH_REMATCH[5]}:${BASH_REMATCH[6]}" +%s 2>/dev/null) || continue
+    if [[ -z $first ]] || (( t < first )); then first=$t; fi
+  done
+  if (( ! others )); then echo "$now"
+  elif [[ -z $first ]]; then echo "${AT[$1]}"
+  else (( first < AT[$1] )) && first=${AT[$1]}; (( first > now )) && first=$now; echo "$first"; fi
+}
 block() {  # $1 index, $2 reason, $3 seconds until it is tried again
-  if (( $(date +%s) - AT[$1] > 7 * 86400 )); then VERDICT[$1]=rejected; REASON[$1]="$2 (waited a week)"
+  if (( $(date +%s) - $(first_try "$1") > 7 * 86400 )); then VERDICT[$1]=rejected; REASON[$1]="$2 (waited a week)"
   else VERDICT[$1]=defer; REASON[$1]=$2; RETRY[$1]=$(( $(date +%s) + $3 )); fi
 }
 # Not the author's doing (main moved under the check, a refused push, state that could not be read): the file keeps its

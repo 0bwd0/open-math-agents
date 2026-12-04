@@ -1140,6 +1140,38 @@ test("the queue: an honest submission over the share, kept once by an incident, 
   assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM sub_queue WHERE state = 'landed' AND seq IN (${[...al].join(",")})`).get().n, 40);
 });
 
+test("the queue: a receipt never claimed is never ended by the keep timers, however long it waits (a backlog)", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date(), H = (h) => new Date(t0.getTime() + h * 3600_000);
+  for (const h of ["dave", "erin"]) keysOf[h] = OTHER.pub;
+  const st = (q) => db.prepare("SELECT state FROM sub_queue WHERE seq = ?").get(q).state;
+  // dave's files, received first, are claimed, kept (every kind), refused and lapsed for longer than every timer;
+  // erin's file, received later, waits behind them all that time (the claims' cut-off: never claimable)
+  const files = {}; for (let j = 0; j < 8; j++) files[`statements/dv${j}.lean`] = `dave ${j}`;
+  const d = await acceptSubmission(s, lookup, await body("dave", files, OTHER.key), t0, { live: true });
+  const e = await acceptSubmission(s, lookup, await body("erin", { "proofs/er.lean": "erin" }, OTHER.key), t0, { live: true });
+  const qe = e.receipts[0].seq;
+  db.exec(`UPDATE sub_receipts SET received_at = '${H(-2).toISOString()}' WHERE seq IN (${d.receipts.map((r) => r.seq).join(",")})`);
+  const kinds = ["count", "mark", "lone", "time"];
+  const end = Math.max(KEEP_HOURS, KEEP_LONE_HOURS, KEEP_MAX_HOURS) + 7 * 24 + 6;
+  for (let h = 0, k = 0; h <= end; h += 3, k++) {
+    const got = await s.claim(10, 8e6, `claimbk${k}`, 3600, H(h), H(-1).toISOString());
+    assert.ok(!got.some((f) => f.seq === qe), `+${h} h: claimed past the cut-off`);
+    if (k % 5 === 4) continue;   // no report: the lease lapses
+    await s.report(`claimbk${k}`, got.map((f) => ({ seq: f.seq, outcome: "defer", retryAt: H(h).toISOString(), reason: "refused", keep: kinds[k % 4] })), H(h));
+    assert.equal(st(qe), "queued", `+${h} h`);
+  }
+  assert.ok(db.prepare("SELECT COUNT(*) AS n FROM sub_queue WHERE state = 'rejected'").get().n > 0, "dave's files were ended by the timers");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sub_keeps WHERE seq = ?").get(qe).n, 0);
+  // its first claim, after more than a week in the queue: claimed, and a deferral with no keep does not end it
+  const got = await s.claim(10, 8e6, "claimbkfirst", 3600, H(end + 1), FAR);
+  assert.ok(got.some((f) => f.seq === qe));
+  const r = await s.report("claimbkfirst", [{ seq: qe, outcome: "defer", retryAt: H(end + 1).toISOString(), reason: "an earlier pull request" }], H(end + 1));
+  assert.equal(r[0].rejected, undefined);
+  assert.equal(st(qe), "queued");
+});
+
 // --- door storage: what a submission may add is reserved before anything is written; files only with their receipts ----
 const count = (db, sql, ...a) => Number(db.prepare(sql).get(...a).n);
 const seedHour = (db, handle, n, at = new Date().toISOString()) => {
@@ -1769,6 +1801,12 @@ test("queue review B1: a lease that lapses is not a failed attempt; a lapsing su
   [c, got] = await claim();
   assert.deepEqual(got, [sx, w.receipts[0].seq], "a released receipt is claimed again, with others");
   assert.equal((await s.submission(x.submission)).receipts[0].state, "queued");
+  // tools/site_batch.sh counts a blocked file's week from its first claim (the claims listed with it): neither its
+  // lapses nor its release from quarantine forget an earlier claim, so neither starts its week again
+  const again = (await s.claim(10, 8e6, c, 3600, at, FAR)).find((f) => f.seq === sx);
+  for (const k of ["claimlapse0", "claimlapse1", "claimlapse2", c]) {
+    assert.ok(again.claims.includes(k), `claim ${k} forgotten after lapses and a release: ${JSON.stringify(again.claims)}`);
+  }
 });
 
 test("queue review N2: a lapse is a keep: a receipt whose claims keep lapsing, never landed, ends at the 96 h backstop", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
