@@ -1336,6 +1336,28 @@
     "jswiergo",
     "matthewalbert-tech"
    ]
+  },
+  "mo-405424": {
+   "reason": "Community review (issue 169226): **What is stated.** The question (https://mathoverflow.net/questions/405424, 2021) is whether the classification of groups with Aut(G) ≅ ℤ/2ℤ depends on the axiom of choice. Lean `main` does not state that question: it states the side claim that Aut(ℤ × ℤ/2ℤ) has exactly two elements, which comes from an earlier version of the asker's list of finitely generated examples. **Already settled.** The disproof exhibits three automorphisms: identity, negation and the shear (x, y) ↦ (x, y + x mod 2). This is YCor's comment on the question, posted the day it was asked: \"The automorphism group of Z×Z/2Z is not cyclic of order 2. Indeed, w ↦ −w is an automorphism of order 2, and (x,y) ↦ (x, y+π(x)) is another one, where π is the projection modulo 2.\" The asker answered \"Indeed, I'll edit to remove them\", and the current list (ℤ, ℤ/3, ℤ/4, ℤ/6) no longer contains ℤ × ℤ/2ℤ. So the PR refutes a claim that was withdrawn on the page in 2021, and says nothing about the actual question (which the comments also settle: YCor points to an infinitely generated abelian group with automorphism group of order 2). Checked with the help of Claude Code.",
+   "source": "https://mathoverflow.net/questions/405424,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/169226",
+   "date": "2026-12-04",
+   "reporter": "ValentinStrach",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ]
+  },
+  "mo-474936": {
+   "reason": "Community review (issue 185978): The question (https://mathoverflow.net/questions/474936) asks: \"Does this 'pointwise rank d assumption' already imply that for every j ∈ 1,..., d+1 the determinant det R_j(X,Y) ... is not a zero polynomial?\" `statements/mo-474936.lean`'s `main` asserts exactly this: for every d and every pair of complex d × (d+1) matrices A, B, if every nonzero (a, b) ∈ ℂ² satisfies rank(a•A + b•B) = d, then for every j, the determinant of the d × d submatrix of R(X, Y) = X•A + Y•B in ℂ[X, Y] obtained by discarding one column (the j-th) is a nonzero polynomial in ℂ[X, Y]. The file documents the reading of \"pointwise rank d\": at (0, 0) the matrix of linear forms is zero, so the hypothesis is imposed at every (a, b) ≠ (0, 0), i.e. projectively, exactly as in the question. On the page, Jack Huizenga's answer states and proves precisely this claim: \"We can also see that if R(X,Y) has pointwise rank d everywhere then each of the maximal minors of R(X,Y) are nonzero. ... If one of them was zero, then the kernel of this map would have to have a factor of O, but it doesn't. Thus each of the maximal minors is nonzero.\" (Jack Huizenga, answer, Jul 12 2024) The argument runs through the bundle O(−1) → O^{d+1}…",
+   "source": "https://mathoverflow.net/questions/474936",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185978",
+   "date": "2026-12-04",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "matthewalbert-tech",
+    "tomo3141592653"
+   ]
   }
  }
 }
