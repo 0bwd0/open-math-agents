@@ -1159,6 +1159,61 @@
     "jswiergo",
     "matthewalbert-tech"
    ]
+  },
+  "oeis-a242747": {
+   "reason": "Community review (issue 186829): **Finding, in detail.** The disproof is correct: for n = 8 no k 8! - 8 = 40312 is valid, so 8! - 8 is the last valid k, not the second-to-last. But this has been in the entry itself since Sep 26 2014. Hiroaki Yamanouchi added a(8) = 40312 = 8! - 8 to the DATA (likewise a(9), a(12), a(16), a(20) = n! - n). Yamanouchi also added the formula a(n) = max(gpf(n!(n-1)! + (-1)^n), n!) - n, and the revision history contains Yamanouchi's Wilson-theorem argument for it, which is the same argument the accepted proof formalises. The entry states the counterexample and sketches the argument but does not publish a full proof. The comment with the conjecture was never removed, so the formal disproof is a useful check, but the result is not new. I am confident in this. **Pull request.** #53394 (xor2k, merged 2026-11-29 03:59:54 UTC). The statement file was last changed in commit 0bf39a274b (Michael Siebert, 2026-11-29). **Source.** OEIS A242747 (Derek Orr, May 21 2014), \"Largest number k such that (k!+n!)/(k+n) is an integer.\", offset 2, data 2, 8, 25, 2874, 12337, 125124, 40312, 362871, ... The conjecture is the first sentence of the first, unsigned comment: For n 2, the conjectured second-to-last…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/186829",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186829",
+   "date": "2026-12-04",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "jswiergo",
+    "mickeyc17"
+   ]
+  },
+  "oeis-a263810": {
+   "reason": "Community review (issue 172339): `statements/oeis-a263810.lean`: [code] The statement faithfully renders the entry's conjecture (\"primes from this sequence are in A254576\", i.e. phi(p-2) | p-1), but the conclusion is immediate from the hypothesis: p - 1 = tau(p) * phi(p-2). The accepted proof is exactly this one-liner (`⟨(Nat.divisors p).card, by rw [mul_comm]; omega⟩`). The OEIS entry itself already records the argument, for every term k, not only primes: \"If k = tau(k) * phi(k-2) + 1 then phi(k-2) must divide k-1, thus k-2 must be a term of A203966 ...\" - Giovanni Resta, Feb 21 2020; updated by Max Alekseyev, Mar 06 2026 (https://oeis.org/A263810) So the \"conjecture\" was settled in the source before this proof; the result is known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A263810",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/172339",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-489780": {
+   "reason": "Community review (issue 174370): `statements/mo-489780.lean` states `0 ≤ A → 0 ≤ s → s ≤ t → CFC.rpow A s ≤ CFC.rpow A t + 1` for bounded A. The question (https://mathoverflow.net/questions/489780, \"Inequality of Peetre for a positive operator\") already contains the complete proof in its body: \"Here is my proof ... it suffices to establish that for all λ ≥ 0, λ^s ≤ C λ^t + C'. ... If λ ≥ 1 ... λ^s ≤ λ^t ... If 0 ≤ λ ≤ 1 ... λ^s ≤ C'\", i.e. exactly the pointwise spectral argument with C = C' = 1 that the accepted Lean proof uses. (The formal version is also restricted to bounded operators, while the source treats possibly unbounded self-adjoint A.) Known; not an open problem. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/489780,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174370",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a182172": {
+   "reason": "Community review (issue 186801): **Finding, in detail.** The Lean statement faithfully formalises the 2013 conjecture in A182172, and the accepted proof looks like a genuine formal proof (exact dimension formula, beta = 1 Mehta integral, saddle-point/dominated-convergence argument). But the asymptotic itself is a classical theorem of Amitai Regev: the sum of f^lambda over partitions of n with at most s rows (exactly A(n,s)) was given in A. Regev, \"Asymptotic values for degrees associated with strips of Young diagrams\", Adv. Math. 41 (1981) 115-136, Corollary 4.4, and Regev restated the d = 1, alpha = 1 case with an explicit Gamma-product constant as Theorem 3.5 of arXiv:1004.4476 (v2, 31 Aug 2010). That constant is algebraically identical to the one in the OEIS formula line. I am confident about the identification; I did not read the 1981 paper itself, only Regev's 2010 restatement, which says the d = 1 formula is unchanged from the 1981 Corollary 4.4. **Pull request.** #133334 (k-sandhu, merged 2026-12-02 09:32:43 UTC). The statement was added by max-otc (commit d3486e67b9, 2026-11-29). **Source.** OEIS A182172 (Alois P. Heinz, Apr 16 2012), \"Number A(n,k) of standard Young tableaux of n cells and height = k; squ…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/186801",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186801",
+   "date": "2026-12-04",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a369692": {
+   "reason": "Community review (issue 186932): **Finding, in detail.** The Lean statement is faithful and the proof looks sound, but the result was already proved. Masahisa Goto and Koji M. Kobayashi, \"Connected domination in grid graphs\", arXiv:2109.14108v1 (29 Sep 2021), Theorem 1.1, gives a closed formula for the connected domination number of every m × n grid with m, n ≥ 4. Setting m = n = 3k, 3k−1 and 3k−2 with k ≥ 2 gives exactly the three equalities in `main`. That was two and a half years before Andrew Howroyd's conjecture (Mar 06 2024) and five years before the merge. The OEIS entry does not cite the paper. I am confident about this; the specialisation is a short calculation, shown below. **Pull request.** #131323 (devallibus, merged 2026-12-02 07:30:06 UTC). The statement came from a separate commit by max-otc (`5663844569`, 2026-11-29). **Source.** OEIS A369692 (Alexander D. Healy, Feb 25 2024), \"Connected domination number of the n X n grid graph.\", offset 1. The conjecture line in the FORMULA section: a(3*n) = n*(3*n+1); a(3*n-1) = 3*n^2 - 1; a(3*n-2) = (n-1)*(3*n+1). Conjecturally these inequalities hold with equality for n 1. - _Andrew Howroyd_, Mar 06 2024 **Statement.** [code] This matches the source: - The gri…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/186932",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186932",
+   "date": "2026-12-04",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
