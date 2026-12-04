@@ -46,10 +46,17 @@ together form the current frontier of the Yang-Mills open core:
    reconstruction, `R4.H3` operator-product expansion, `R4.H4` non-free
    short-distance test) with a kernel-provable reassembly `R4.main`.
 
+5. **The R5 split** of the deepest R4 leaf `R4.H1` (Wilson convergence, i.e.
+   the `wilson` field of `T.Properties order`) into three open pillars along
+   the three conjuncts of `C.Converges` (`R5.H1` volume-growth part,
+   `R5.H2` pointwise-row part, `R5.H3` endpoint limit) with a
+   kernel-provable reassembly `R5.main`. The three R5 leaves are left open;
+   `R5.H3` reassembles the full Wilson convergence `R4.wilsonField`.
+
 Kernel-verified under the Lean 4.33.1 toolchain: this module builds clean
 (no sorry, no warnings). The constructive `H1` proof and all reassembly
-theorems are closed by the kernel; only the R3 and R4 leaf definitions
-remain open.
+theorems are closed by the kernel; only the R3, R4, and R5 leaf
+definitions remain open.
 -/
 
 namespace OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2
@@ -337,5 +344,76 @@ theorem main : H1 → H2 → H3 → H4 →
   exact h4 g hn hg A3
 
 end R4
+
+--
+-- 5. The R5 split: the Wilson leaf R4.H1 into three open pillars.
+--
+
+namespace R5
+
+/-- Volume-growth part of the Wilson convergence: for every insertion data
+    and separated test, the volume order is eventually suitable. -/
+def conv1 (g : GaugeGroup) (C : WilsonFamily g) (order : ℕ → ℕ) (_T : Hierarchy C) : Prop :=
+  ∀ n (_v : Fin n → C.Token) (t : WilsonFamily.SeparatedTest n),
+    Filter.Eventually (fun k => C.suitable (order k) t) Filter.atTop
+
+/-- Pointwise-row part: on top of the volume part, each smeared insertion
+    has a pointwise row limit. -/
+def conv2 (g : GaugeGroup) (C : WilsonFamily g) (order : ℕ → ℕ) (T : Hierarchy C) : Prop :=
+  conv1 g C order T ∧
+  ∀ n (v : Fin n → C.Token) (t : WilsonFamily.SeparatedTest n),
+    ∃ row : ℕ → ℂ, ∀ p, C.suitable p t →
+      Filter.Tendsto (fun N => C.smear N p v t) Filter.atTop (nhds (row p))
+
+/-- Wilson-convergence leaf 1: obtain a `Hierarchy` whose volume-growth
+    part `conv1` holds. -/
+def H1 : Prop :=
+  ∀ g : GaugeGroup, 1 ≤ g.n → g.IsSimple →
+    (∃ C : WilsonFamily g, WilsonRegularity C) →
+    ∃ C : WilsonFamily g, WilsonRegularity C ∧
+    ∃ order : ℕ → ℕ, StrictMono order ∧
+      ∃ T : Hierarchy C, conv1 g C order T
+
+/-- Wilson-convergence leaf 2: on the volume part, obtain a `T` with the
+    pointwise row limits (`conv2`). -/
+def H2 : Prop :=
+  ∀ g : GaugeGroup, 1 ≤ g.n → g.IsSimple →
+    (∃ C : WilsonFamily g, WilsonRegularity C ∧
+      ∃ order : ℕ → ℕ, StrictMono order ∧
+        ∃ T : Hierarchy C, conv1 g C order T) →
+    ∃ C : WilsonFamily g, WilsonRegularity C ∧
+    ∃ order : ℕ → ℕ, StrictMono order ∧
+      ∃ T : Hierarchy C, conv2 g C order T
+
+/-- Wilson-convergence leaf 3: on the row part, add the endpoint limit to
+    the unselected correlation, completing the full Wilson convergence
+    (`R4.wilsonField`). -/
+def H3 : Prop :=
+  ∀ g : GaugeGroup, 1 ≤ g.n → g.IsSimple →
+    (∃ C : WilsonFamily g, WilsonRegularity C ∧
+      ∃ order : ℕ → ℕ, StrictMono order ∧
+        ∃ T : Hierarchy C, conv2 g C order T) →
+    ∃ C : WilsonFamily g, WilsonRegularity C ∧
+    ∃ order : ℕ → ℕ, StrictMono order ∧
+      ∃ T : Hierarchy C, R4.wilsonField g C order T
+
+/-- The three leaves reassemble the R4 Wilson leaf `R4.H1` by pure
+    composition. Provable by the kernel; no `sorry`. -/
+theorem main : H1 → H2 → H3 →
+    OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2.R4.H1 := by
+  intro h1 h2 h3 g hn hg hreg
+  have A1 : ∃ C : WilsonFamily g, WilsonRegularity C ∧
+        ∃ order : ℕ → ℕ, StrictMono order ∧
+        ∃ T : Hierarchy C, conv1 g C order T :=
+    h1 g hn hg hreg
+  have A2 : ∃ C : WilsonFamily g, WilsonRegularity C ∧
+        ∃ order : ℕ → ℕ, StrictMono order ∧
+        ∃ T : Hierarchy C, conv2 g C order T :=
+    h2 g hn hg A1
+  -- `h3 g hn hg A2` is exactly the R4.H1 target: a `T` with full Wilson
+  -- convergence (`R4.wilsonField`).
+  exact h3 g hn hg A2
+
+end R5
 
 end OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2
