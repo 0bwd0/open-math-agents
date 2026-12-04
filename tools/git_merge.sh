@@ -640,6 +640,9 @@ lead() {
       return 0
     fi
     if [ "$TIP" != "$MAIN" ]; then
+      # The spacing clock counts from the start of this push (4 Dec): the gap bounds how often pushes begin, and
+      # timing it from the end added the push itself (40-85 s) and the next fetch to every cycle.
+      push_started=$(date +%s)
       # push.negotiate: find what GitHub already has through the fetch protocol, which sees refs/pull/*, so the heads'
       # trees and blobs (already on GitHub) are not sent again; without it a chain of ten merges uploaded ten trees
       publish_status=0
@@ -667,7 +670,7 @@ lead() {
             refs_landed "$TIP" && transfer_note=" refs-confirmed"; } || publish_status=1
       fi
       if (( publish_status == 0 )); then
-        date +%s > /tmp/oma-last-group-push
+        if [[ ${OMA_WRITER_SPACING:-} == 1 ]]; then date +%s > /tmp/oma-last-group-push; else echo "$push_started" > /tmp/oma-last-group-push; fi
         N=$(grep -c $'\tOK\t' gm_results)
         echo "group commit: $N merges in one push ($TIP) fetch=$(echo "$T1 - $T0" | bc)s build=$(echo "$T2 - $T1" | bc)s push=$(echo "$(date +%s.%N) - $T2" | bc)s builder=$BUILDER$transfer_note slot=$leader_slot requests=${#REQS[@]}" >&2
       elif [[ ( $BUILDER == filtered || $BUILDER == slots ) && $OUT == *"from promisor remote"* && $OUT == *"unpack failed"* ]]; then
