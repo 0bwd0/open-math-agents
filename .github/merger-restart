@@ -14,3 +14,4 @@ watchdog restart 2026-12-03T13:47:16Z: merger-state 13:26, last merge 13:33, run
 watchdog restart 2026-12-03T14:10:19Z
 watchdog restart 2026-12-04T02:10:50Z: merger-state stale since 00:44, no merge for 20+ min
 2026-12-04T12:44:09Z watchdog: merger-state stale since 12:16 UTC, no merge in 20 min
+watchdog restart 2026-12-04T17:35:10Z: merger-state at 17:05:18Z, last merge on main 17:11:35Z
