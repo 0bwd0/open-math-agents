@@ -49,6 +49,11 @@ jobs:
       WS: /mnt/oma/ws
       CHECK_MEM: "6G"
       LANES: "3"
+      # a site file behind an earlier open pull request or batch from another author is asked about again after 6 hours,
+      # not 2 (tools/site_batch.sh; the same rule: that one still goes first, and the week's bound is unchanged). The
+      # blocked receipts are the queue's oldest, so at 2 hours they came back faster than the claims could take them and
+      # filled every claim (4 Dec: about a third of the queue, most claims landing 1-2 files)
+      SITE_ORDER_RETRY_SECONDS: "21600"
     steps:
       - uses: actions/checkout@v4
         with:
