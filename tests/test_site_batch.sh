@@ -340,6 +340,43 @@ EOF
 run || fail "sent again: $(tail -5 "$fx/err")"
 [[ $(reported 95) == landed* ]] || fail "sent again after the statement: $(reported 95)"
 
+# 3d. When a prerequisite reached main (filed early) is read from ONE scan of main's history per claim, not one per file
+# (each took ~16 s on main's real history), and a later claim on the same checkout scans only the commits since; the
+# verdicts are the same: proofs of statements long on main land, a proof of a statement that reached main after the
+# file was received is filed early. A git shim counts the history scans (a "%H %ct" format with --diff-filter=A).
+setup
+real_git=$(command -v git); mkdir -p "$fx/shim"
+printf '#!/usr/bin/env bash\ncase " $* " in *" --diff-filter=A "*"%%H %%ct"*) printf "%%s\\n" "$*" >> "%s" ;; esac\nexec "%s" "$@"\n' "$fx/scans" "$real_git" > "$fx/shim/git"
+chmod +x "$fx/shim/git"
+d=$(mktemp -d); git clone -q "file://$fx/origin.git" "$d/c"
+for x in x1 x2 x3; do echo "$x" > "$d/c/statements/$x.lean"; git -C "$d/c" add -A; GIT_COMMITTER_DATE="2026-11-02T00:00:00Z" git -C "$d/c" commit -qm "$x"; done
+echo x4 > "$d/c/statements/x4.lean"; git -C "$d/c" add -A && git -C "$d/c" commit -qm "x4 now" && git -C "$d/c" push -q origin main
+rm -f "$fx/scans"
+claim <<'EOF'
+401 proofs/x1.lean alice proof-of-x1
+402 proofs/x2.lean bob proof-of-x2
+403 proofs/x3.lean carol proof-of-x3
+404 proofs/x4.lean dave proof-of-x4
+EOF
+PATH="$fx/shim:$PATH" run || fail "one scan: $(tail -5 "$fx/err")"
+[[ $(reported 401) == landed* && $(reported 402) == landed* && $(reported 403) == landed* ]] || fail "one scan: $(reported 401) / $(reported 402) / $(reported 403)"
+[[ $(reported 404) == "rejected filed early: received before its prerequisite statements/x4.lean was on main"* ]] || fail "one scan, filed early: $(reported 404)"
+(( $(wc -l < "$fx/scans" 2>/dev/null || echo 0) == 1 )) || fail "4 new proofs: $(wc -l < "$fx/scans" 2>/dev/null || echo 0) history scans (want 1): $(cat "$fx/scans" 2>/dev/null)"
+# main moves: x5 (long ago, by its commit time) and x7 (now); the next claim scans only the commits since the last
+git -C "$d/c" pull -q --rebase=false origin main 2>/dev/null
+echo x5 > "$d/c/statements/x5.lean"; git -C "$d/c" add -A; GIT_COMMITTER_DATE="2026-11-03T00:00:00Z" git -C "$d/c" commit -qm x5
+echo x7 > "$d/c/statements/x7.lean"; git -C "$d/c" add -A && git -C "$d/c" commit -qm "x7 now" && git -C "$d/c" push -q origin main; rm -rf "$d"
+rm -f "$fx/scans"
+claim <<'EOF'
+405 proofs/x5.lean erin proof-of-x5
+406 proofs/x7.lean frank proof-of-x7
+407 proofs/s2.lean gina proof-of-s2
+EOF
+PATH="$fx/shim:$PATH" run || fail "incremental scan: $(tail -5 "$fx/err")"
+[[ $(reported 405) == landed* && $(reported 407) == landed* ]] || fail "incremental scan: $(reported 405) / $(reported 407)"
+[[ $(reported 406) == "rejected filed early: received before its prerequisite statements/x7.lean was on main"* ]] || fail "incremental scan, filed early: $(reported 406)"
+(( $(wc -l < "$fx/scans" 2>/dev/null || echo 0) == 1 )) && grep -q ' \^[0-9a-f]\{40\} ' "$fx/scans" || fail "the second claim: not one scan since the kept one: $(cat "$fx/scans" 2>/dev/null)"
+
 # 3c. A statement and its proof sent together (one submission): the statement lands while the proof waits (an earlier
 # pull request on its path); claimed again alone, the proof is not filed early (its statement came in its own
 # submission, in an earlier claim: the landing's Receipt: line names one of the submission's receipts). A proof whose

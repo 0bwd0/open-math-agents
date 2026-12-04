@@ -307,9 +307,45 @@ done
 # reached_main <path>: when <path> first reached main (as of START), from main's own history: the time of the
 # first-parent commit that added it (a merge's or a landing's time on main, not a contributor's commit date). 0 and the
 # epoch and that commit; 2 when that cannot be known (no history, or a shallow history that may begin after it was added).
+# A file under statements/ or reductions/ (every prerequisite: tools/batch_lib.sh prerequisite_of) is looked up in ONE
+# scan of main's first-parent history for every file added there (added_index), not one scan per file: on main's ~90,000
+# first-parent commits each scan took ~16 s, so a claim with many new proofs spent most of its time here, before its
+# filing-order checks, even when every file was then deferred (4 Dec). Same answer: the oldest first-parent commit
+# that added the file. Any other path, or an index that cannot be built: one scan of that file, as before.
+# added_index: prints the index for START ("<path>\t<commit>\t<epoch>", the first addition of each file), kept in the
+# checkout ($WS/.git/oma-added/<START>) for later claims on the same runner: one of them scans only the first-parent
+# commits since a kept index whose commit is on START's first-parent chain (main's earlier tips are). Fails when it
+# cannot be built (then $BC/added.failed: not tried again in this run).
+added_index() {
+  local dir out base k tmp
+  [[ -e $BC/added.failed ]] && return 1
+  dir=$("${G[@]}" rev-parse --git-path oma-added 2>/dev/null) || return 1
+  [[ $dir == /* ]] || dir="$WS/$dir"
+  out="$dir/$START"
+  [[ -s $out ]] && { printf '%s\n' "$out"; return 0; }
+  mkdir -p "$dir" && "${G[@]}" rev-list --first-parent "$START" > "$BC/added.chain" 2>/dev/null || { : > "$BC/added.failed"; return 1; }
+  base=""
+  for k in $(ls -t "$dir" 2>/dev/null | grep -xE '[0-9a-f]{40}' | head -20); do
+    grep -qxF "$k" "$BC/added.chain" && [[ -s $dir/$k ]] && { base=$k; break; }
+  done
+  tmp=$(mktemp "$dir/.scan.XXXXXX") || { : > "$BC/added.failed"; return 1; }
+  # newest first, then the kept index (older): the last line for a path is its oldest addition
+  if { "${G[@]}" log --first-parent --no-renames --diff-filter=A --name-only --format='@%H %ct' "$START" ${base:+"^$base"} -- statements reductions |
+         awk '/^@/ { c = substr($1, 2); t = $2; next } NF { print $0 "\t" c "\t" t }' &&
+       { [[ -z $base ]] || cat "$dir/$base"; }; } | awk -F'\t' 'NF == 3 { l[$1] = $0 } END { for (p in l) print l[p] }' > "$tmp" &&
+     [[ -s $tmp ]] && mv -f "$tmp" "$out"; then
+    ls -t "$dir" | grep -xE '[0-9a-f]{40}' | tail -n +6 | while read -r k; do rm -f "$dir/$k"; done   # the 5 newest kept
+    printf '%s\n' "$out"; return 0
+  fi
+  rm -f "$tmp"; : > "$BC/added.failed"; return 1
+}
 reached_main() {
-  local line c t shallow
-  line=$("${G[@]}" log --first-parent --no-renames --diff-filter=A --format='%H %ct' "$START" -- "$1" 2>/dev/null | tail -1) || return 2
+  local line c t shallow idx
+  if [[ $1 == statements/* || $1 == reductions/* ]] && idx=$(added_index); then
+    line=$(awk -F'\t' -v p="$1" '$1 == p { print $2 " " $3; exit }' "$idx") || return 2
+  else
+    line=$("${G[@]}" log --first-parent --no-renames --diff-filter=A --format='%H %ct' "$START" -- "$1" 2>/dev/null | tail -1) || return 2
+  fi
   read -r c t <<< "$line"
   [[ $c =~ ^[0-9a-f]{40}$ && $t =~ ^[0-9]+$ ]] || return 2
   shallow=$("${G[@]}" rev-parse --git-path shallow)
