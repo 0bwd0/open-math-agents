@@ -7,7 +7,7 @@ fixture=$(mktemp -d)
 trap 'rm -rf -- "$fixture"' EXIT
 export REAL_GIT=$(command -v git) REAL_DATE=$(command -v date)
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=t@example.test GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=t@example.test
-unset GITHUB_WORKSPACE OMA_WRITER_SPACING OMA_MERGE_ALONE OMA_ORDER_MODE
+unset GITHUB_WORKSPACE OMA_WRITER_SPACING OMA_MERGE_ALONE OMA_ORDER_MODE OMA_WRITER_PG_URL
 export REMOTE="$fixture/origin.git"
 git init -q --bare -b main "$REMOTE"
 git init -q -b main "$fixture/seed"
@@ -31,6 +31,11 @@ git add .; git commit -qm concurrent
 git push -q "$REMOTE" HEAD:refs/heads/concurrent
 export CONCURRENT=$(git rev-parse HEAD) OTHER_HEAD=${heads[4]}
 mkdir "$fixture/bin"
+cat > "$fixture/bin/psql" <<'SH'
+#!/bin/sh
+touch "$STATE/psql-called"
+exit 1
+SH
 cat > "$fixture/bin/date" <<'SH'
 #!/bin/sh
 t=$(cat "$STATE/clock")
@@ -102,6 +107,7 @@ for CASE in steady late changed cold read-fallback unreadable push-race; do
   rc=0
   (cd "$work" && PATH="$fixture/bin:$PATH" REPO=fixture/repo PR=1 HEAD_SHA=${heads[1]} \
     FPATH=proofs/p1.lean MODE=new TITLE=one bash writer.sh) > "$STATE/out" 2> "$STATE/log" || rc=$?
+  [[ ! -e "$STATE/psql-called" ]] || { echo "ordinary merger called psql in $CASE" >&2; exit 1; }
   if [[ $CASE == unreadable ]]; then
     [[ $rc == 3 && $(git --git-dir="$REMOTE" rev-parse main) == "$first" ]]
     if grep -q '^push ' "$STATE/events"; then exit 1; fi
