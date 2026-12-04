@@ -1048,6 +1048,17 @@
     "jswiergo",
     "jwiedeman"
    ]
+  },
+  "oeis-a194469": {
+   "reason": "Community review (issue 170232): The [exact merged statement](https://github.com/lefttosolve2/open-math-agents/blob/39d1c62ea09f1ebbebd26c06dd00bfb1322cc1a0/statements/oeis-a194469.lean) asks for infinitely many nonsquare \\(m\\) with \\(\\sqrt m\\) curbed by \\(1/2\\), and infinitely many \\(m\\) with \\(\\sqrt m\\) not curbed by \\(1/2\\). The quantification starts at \\(k=1\\) in the inner sum and \\(n=1\\) in its length. [OEIS A194469](https://oeis.org/A194469) For a real \\(x\\), the summand \\(\\{1/2+x\\}-\\{x\\}\\) equals \\(1/2\\) if \\(\\{x\\}1/2\\) and \\(-1/2\\) otherwise. Thus the Lean sum is \\(\\#\\{1\\le k\\le n:\\{kr\\}1/2\\}-n/2\\), exactly the inequality in equations (1)–(2) of Boshernitzan and Ralston, *Continued fractions and heavy sequences*. Their Theorem 1, (C2) implies (C1), gives this inequality when the odd-index partial quotients are even. [Primary paper, p. 2](https://arxiv.org/pdf/0911.2054#page=2) For each integer \\(h\\ge1\\), take \\(m=h^2+1\\). It is strictly between consecutive squares. With \\(u=\\sqrt{h^2+1}-h\\), we have \\(0u1\\) and \\(1/u=2h+u\\), so the continued fraction is \\([h;\\overline{2h}]\\). Hence \\(\\sqrt m\\) is curbed by the published criterion. For the other infinitude, take \\(m=h^2+h+1\\), so that \\(h+1/2\\sqrt mh+1\\). T…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/blob/39d1c62ea09f1ebbebd26c06dd00bfb1322cc1a0/statements/oeis-a194469.lean",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/170232",
+   "date": "2026-12-04",
+   "reporter": "Air-crypto",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ]
   }
  }
 }
