@@ -1403,6 +1403,17 @@
     "hermitokatt",
     "jswiergo"
    ]
+  },
+  "mo-355755": {
+   "reason": "Community review (issue 170132): The question (https://mathoverflow.net/questions/355755) asks: The question asks to prove that |K_{s/r}(z/r) ∩ B| ≥ α 0 for all large r, where B is the unit ball. Iosif Pinelis (comment): \"Yes, this statement is obviously false, Where did you get it from?\" — after which the asker names the source (\"Sets of finite perimeter and geometric measure theory\", F. Maggi, p. 264). `statements/mo-355755.lean` states the corresponding claim: [code] so the answer (or, where `main` is affirmative and the entry is a `disproof` entry, the refutation) is already given on the source page.",
+   "source": "https://mathoverflow.net/questions/355755",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/170132",
+   "date": "2026-12-04",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ]
   }
  }
 }
