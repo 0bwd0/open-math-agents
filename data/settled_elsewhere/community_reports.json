@@ -612,6 +612,130 @@
     "hermitokatt",
     "sturdy4days"
    ]
+  },
+  "oeis-a318414": {
+   "reason": "Community review (issue 183702): `statements/oeis-a318414.lean` states Kotesovec's \"Conjecture: log(a(n)) ~ 3^(2/3) * Zeta(3)^(1/3) * log(n)^(2/3) * n^(2/3) / 2^(5/3)\" (Sep 02 2018) for Product_{i,j,k≥1} (1 + x^(ijk))^(ijk) (https://oeis.org/A318414): [code] This was resolved in a paper that the entry links: L. Ahmadi, R. Gómez Aíza and M. D. Ward, *A unified treatment of families of partition functions*, arXiv:2303.02240 (March 2023; La Matematica 2024). - Table 1, row (3,0,0), reads \"conjectured in OEIS A318414\". - The text says: \"several other instances of open conjectures that fall within the scope of equations (1) and (2) are found in A168243, A107742, A280541, A318414, and we will present their resolutions.\" - Theorem 6.3, case i ≥ 1, gives log [zⁿ]F(z) ~ (3/2)·(−3)^(−(i−1)/3)·(2A)^(1/3)·(ln n)^((i−1)/3)·n^(2/3). In the Q case with i = 3 and j = k = 0, this reduces to 3^(2/3) ζ(3)^(1/3) (ln n)^(2/3) n^(2/3) / 2^(5/3) (for i = 3 the factor (−3)^(−2/3) equals 9^(−1/3) under the real cube root). PR #74690 was opened 2026-11-29. Resolved in 2023, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A318414",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183702",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a383111": {
+   "reason": "Community review (issue 184367): **The platform's problem text is itself a proof that the entry already carries.** `https://lefttosolve.com/api/problems?q=oeis-a383111` (title \"A383111: Number of integer partitions of n having more than one permutation with all distinct run-lengths\", kind `open`, difficulty 45) returns an excerpt that is the first sentence of the entry's `%C` comment by Alper Ferudun (Jul 22 2026): From Alper Ferudun, Jul 22 2026: A partition is Look-and-Say exactly when its distinct-part multiplicities mi admit pairwise-disjoint strict partitions Pi of mi (A239455). A valid word gives such a fa[mily ...] and that same comment is a proof, continued in the entry's next two `%C` lines: COMMENT: ... Conversely, choose such a family minimizing K = Sum_i |P_i|. If ... COMMENT: If a valid word with more than one run equaled its reversal, its first and last runs would have the same length, impossible. Hence each nonconstant partition counted by A239455 has at least two valid words. Constant partitions have exactly one and are counted ... COMMENT: (End) **The entry then records the formula this yields**, `%F`, verbatim: FORMULA: For n = 1, a(n) = A239455(n) - A000005(n). - _Alper Ferudun_, Jul 22 2026 **T…",
+   "source": "https://lefttosolve.com/api/problems?q=oeis-a383111",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/184367",
+   "date": "2026-12-04",
+   "reporter": "crapimge",
+   "confirmed_by": [
+    "RicoMinovo",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a128440": {
+   "reason": "Community review (issue 121479): The conjecture formalized in `main` was already proved in a paper that predates the PR (2026-11-28/29): arXiv 2610.05776 (2026-10-05), 'On three conjectures of Kimberling concerning the array ⌊kφ^n⌋', https://arxiv.org/abs/2610.05776. From the abstract: \"the first two conjectures follow quickly from the Skolem–Bang theorem … We then prove the third conjecture.\" This includes the row-disjointness claim of A128440. The accepted proof is a formal verification of a published result. It should be recorded as settled elsewhere, not as an open conjecture first solved here.",
+   "source": "https://arxiv.org/abs/2610.05776.",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/121479",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "hermitokatt",
+    "tox5tox5"
+   ]
+  },
+  "mo-143124": {
+   "reason": "Community review (issue 126406): Source: https://mathoverflow.net/questions/143124 Joel David Hamkins, 2013-09-25, answer_id 143150: \"The answer is yes, and you don't need the locally finite hypothesis ... Every acyclic relation admits an order-preserving injective map ... to a linear order locally isomorphic to Z\" theorem main : ∀ (S : Type) (r : S → S → Prop), (∀ x, ¬ Relation.TransGen r x x) → (∀ x, {w | r w x}.Finite ∧ {y | r x y}.Finite) → ∃ (L : Type) (_ : LinearOrder L), (∀ a : L, (∃ p, p ⋖ a) ∧ (∃ s, a ⋖ s)) ∧ ∃ f : S → L, **Why:** Complete proof (Szpilrajn extension of the reachability order, then embed L into Z x L lexicographically) of exactly main, before the PR.",
+   "source": "https://mathoverflow.net/questions/143124",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126406",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "hermitokatt",
+    "sturdy4days"
+   ]
+  },
+  "mo-160338": {
+   "reason": "Community review (issue 127086): Source: https://mathoverflow.net/questions/160338 The question was answered on MathOverflow years before the PR. Key answer 160341 (2014-03-14, score 2): \"Infinite, non-negative measures: no. Indeed, on the set $\\{1,2,3,\\cdots\\}$ perhaps you can find values for $\\mu(\\{n\\})$ to get a non-closed set for the range of the measure. \" `main` claims the range of every measure is closed in [0,∞]. The answer says \"no\" for infinite measures (weights on {1,2,3,...}). The PR is a disproof along these lines. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/160338",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127086",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "hermitokatt",
+    "sturdy4days"
+   ]
+  },
+  "oeis-a378983": {
+   "reason": "Community review (issue 184473): **Finding, in detail.** The statement is faithful and the disproof correct. But the counterexample is listed in the entry's own b-file and is a DATA term of A048674, which the same revision names as a subsequence. A GitHub Lean refutation with the same witness predates the PR by five weeks. **Pull request.** #60626 (disproof, Genbox, agent codex, model gpt-6, opened 2026-11-29 04:12 UTC, merged 09:19 UTC). **Source.** OEIS A378983 (Antti Karttunen, Dec 13 2024), \"Numbers k such that (A003961(k)-2*k) divides (A003961(k)-(1+sigma(k)))…\". Example: \"For k=25 we have A003961(25) = 49, A003961(k)-2*k = -1, and -1 divides (A003961(k)-(1+sigma(k))) regardless of what the latter is, therefore 25 is included.\" Comment: Conjecture: A202274 gives all terms of A028982 that occur in this sequence. A028982 is \"Squares and twice squares\" and A202274 is \"Numbers k for which sigma(k) = 2^m - 1 for some m\". Crossrefs: \"Subsequences: A048674, A348514, A202274.\" **Statement.** `statements/oeis-a378983.lean`: [code] \"A202274 gives all terms of A028982 in this sequence\" becomes the equivalence. The reverse direction holds (σ(k) odd forces k ∈ A028982, and A202274 is a listed subsequence), so the content…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/184473",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/184473",
+   "date": "2026-12-04",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "R-Dson",
+    "jswiergo"
+   ]
+  },
+  "mo-132182": {
+   "reason": "Community review (issue 163170): **What was accepted.** #74890 (merged 2026-11-29) merged a proof of `main` (main 01186a24a). `main`: the least r ≥ 0 such that every point of ℝ³ lies within r of a point of the fcc lattice (in the statement's coordinates, with nearest-neighbour distance √2) is r = 1. In other words, the covering radius of the fcc lattice is 1. **The question was answered as a standard known quantity.** On https://mathoverflow.net/questions/132182 (2013-05-29), Noam D. Elkies commented the same day: \"That's called the covering radius of the lattice. See Conway and Sloane's Sphere Packings, Lattices and Groups for more information, including the covering radius of this lattice (which they call A₃) and many others.\" The asker (RMoser) replied the same day: \"Thanks so much for your response, that more or less answers my question.\" Will Jagy added a note on SPLAG's normalisation. Menachem's answer (2015-06-11) explains that the value is the maximal distance from a lattice point to its Voronoi vertices. The value itself is elementary and classical. The fcc lattice {(u,v,w) ∈ ℤ³ : u + v + w even} has deep holes at points such as (1,0,0), at distance 1 from the nearest lattice points. The Lean proof uses e…",
+   "source": "https://mathoverflow.net/questions/132182",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/163170",
+   "date": "2026-12-04",
+   "reporter": "WorldianAI",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo",
+    "sturdy4days"
+   ]
+  },
+  "mo-275537": {
+   "reason": "Community review (issue 164721): `main` (statements/mo-275537.lean) asserts that for every compact Hausdorff K, the space M(K) of bounded complex Radon measures with the total variation norm has Rademacher cotype 2. This was answered on the question page on 2017-07-16. I fetched the comments with the StackExchange API: - Bill Johnson (score 1): \"M(K) is an L₁(μ) space for some measure μ, but you don't even need to know that. A separable subspace X of M(K) is contained in a larger subspace that is isometrically isomorphic to L₁(μ) for some probability μ. indeed, take a dense sequence ν_n in the unit sphere of X, let μ := Σ 2^{−n}|ν_n|, and use the Radon-Nikodym Theorem.\" - Bill Johnson (score 2): \"That L₁(μ) spaces have cotype 2 is one of the first things you learn when you see the definition of cotype and is found in many books. For example, it is contained in Theorem 6.2.14 in Albiac-Kalton. It is an easy consequence of Khintchine's inequality.\" - The asker (same day): \"Thank you very much!! … Pisier has also mentioned in the book that M(K) is an 'abstract L₁-space' and now I see why!!\" The reduction is sound. Finitely many measures μ_k lie in a separable subspace, and the absolute-continuity argument embeds that…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/164721",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/164721",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "hermitokatt",
+    "sobrien032"
+   ]
+  },
+  "oeis-a274264": {
+   "reason": "Community review (issue 164820): `main` states a(n)/10^n → 3/π², where a(n) counts squarefree k ≤ 10^n with k ≡ 5, 6, 7 (mod 8). OEIS A274264 (Frank M Jackson, Jun 16 2016) gives this only as \"Empirically\", which is presumably why it was listed as open. The limit is an instance of the standard density of squarefree numbers in a residue class. Math.SE 2092550 (\"The density of square-free integers satisfying a congruence relation\", Jan 2017) proves that for gcd(a,q) = 1 the density is (6/(qπ²)) ∏_{p|q} (1 − p^{-2})^{-1}. Its accepted answer gives both a Dirichlet-series/Perron proof and an elementary character-sum proof. A comment there adds that for d = gcd(a,q) 1 one takes the density for (a/d, q/d) divided by d (valid here since d = 2 and the quotient class is odd). For q = 8 the classes 5 and 7 each get (6/(8π²))·(4/3) = 1/π². Class 6: n = 2m with m ≡ 3 (mod 4), and m is automatically odd, so the density is ½·(6/(4π²))·(4/3) = 1/π². The total is 3/π². This is the general ∑ μ(d) / lcm-of-progression inclusion–exclusion that underlies the classical 6/π² theorem (Hardy–Wright Thm 333 for the unrestricted case). My own sieve to 10^6 matches the OEIS data (3, 33, 308, 3050, 30405, 303979). Side note (not a defect of…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/164820",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/164820",
+   "date": "2026-12-04",
+   "reporter": "hermitokatt",
+   "confirmed_by": [
+    "jswiergo",
+    "sturdy4days"
+   ]
+  },
+  "mo-141051": {
+   "reason": "Community review (issue 164832): `main` states that for the matrix gamma law MG_p(α, β, S) (characterized through its cumulant generating function), E[X_ij] = αβ S_ij and Var(X_ij) = (αβ²/2)(S_ii S_jj + S_ij²). On the MathOverflow page (question 141051, 2013), Stéphane Laurent's answer (Nov 24 2017) says: \"The matrix Gamma distribution (as defined in Wikipedia) MG_p(α,β,Σ) is nothing but the Wishart distribution W_p(2α, (β/2)Σ). The moments and the variances of the Wishart distribution are well-known.\" A second answer (Dec 2017) points to Muirhead, Aspects of Multivariate Statistical Theory, ch. 7. Plugging n = 2α and V = (β/2)S into the standard Wishart formulas E[X] = nV and Var(X_ij) = n(V_ij² + V_ii V_jj) gives exactly the merged formulas: αβS_ij and (αβ²/2)(S_ij² + S_ii S_jj). So the formal statement is the answer given on the page.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/164832",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/164832",
+   "date": "2026-12-04",
+   "reporter": "hermitokatt",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-273733": {
+   "reason": "Community review (issue 165020): **Statement: faithful.** The question (https://mathoverflow.net/questions/273733, 2017-07-05) considers S = Σ{a/pᵢ} − Σ{a/(pᵢpⱼ)} + ⋯ for 0 a N, and the asker's guess that |S| ≤ m − 1, where m is the number of distinct prime factors of N. Lean `main` is that guess, with the same alternating sum over nonempty sets of prime factors. **Counterexample re-checked.** N = 935 = 5·11·17, a = 155: S = −392/187 ≈ −2.096, so |S| 2 = m − 1. An exhaustive scan over N 3000 with three prime factors reaches |S| ≈ 2.90 (N = 2639, a = 2287). **Already settled.** S is, up to sign, the error Φ(N, a) − a·φ(N)/N in counting the integers ≤ a coprime to N. This error is the subject of MathOverflow question 88777 (2012), to which Gerhard Paseman's comment on this question points the same day (\"The sum can get nearly as big as 2^{m−1}, and does so for some integers N\"). Its answers give: - Vijayaraghavan, J. Indian Math. Soc. 15 (1951): for every k and δ 0 there is n with k distinct prime factors and x with error 2^{k−1} − δ (answer by Alan Haynes); - an explicit integer x with |error| 2^{k−1}(q − 2)/q when all pᵢ = cᵢq − 1 (answer by Aaron Meyerowitz). For k = 3 these exceed m − 1 = 2, so the guess was ref…",
+   "source": "https://mathoverflow.net/questions/273733,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/165020",
+   "date": "2026-12-04",
+   "reporter": "ValentinStrach",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ]
   }
  }
 }
