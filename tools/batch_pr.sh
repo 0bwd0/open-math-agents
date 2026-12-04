@@ -79,7 +79,14 @@ case "${1:-}" in
         k=$(( k + 1 ))
         # (its deadline: the loop's end plus SITE_DEADLINE_AFTER_LOOP, 70 minutes, which batch-pr.yml's 280-minute step
         # leaves after its 200-minute loop, less 10 to report: site_batch.sh starts no check it cannot finish by then)
-        rm -rf "$BC.site"; BC="$BC.site" SITE_DEADLINE=$(( end + ${SITE_DEADLINE_AFTER_LOOP:-4200} )) bash "$ROOT/tools/site_batch.sh" 2> "$BC.site.log"; src=$?
+        # (its map of the open batches: a short budget, SITE_PASS_MAP_SECONDS / SITE_PASS_MAP_DIFF_SECONDS (60 / 60): this
+        # pass's own map has just read the heads it could, kept in $WS; the ~2,400-3,900 left unread would otherwise be
+        # fetched and read again for up to 240 + 600 s in every claim, up to SITE_CLAIMS_PER_PASS claims, while no batch
+        # lands. A batch still unread holds the receipts it may hold, as before (tools/site_batch.sh: .missing). The
+        # site's lanes, tools/site_lane.sh, keep the full budget)
+        rm -rf "$BC.site"; BC="$BC.site" SITE_DEADLINE=$(( end + ${SITE_DEADLINE_AFTER_LOOP:-4200} )) \
+          BATCH_MAP_SECONDS=${SITE_PASS_MAP_SECONDS:-60} BATCH_MAP_DIFF_SECONDS=${SITE_PASS_MAP_DIFF_SECONDS:-60} \
+          bash "$ROOT/tools/site_batch.sh" 2> "$BC.site.log"; src=$?
         grep -q 'landed [1-9]' "$BC.site.log" 2>/dev/null && did=1
         cat "$BC.site.log" >&2
         # receipt numbers reused (the site's database restored, docs/site-submissions.md): every claim stops there until
