@@ -1414,6 +1414,62 @@
     "hermitokatt",
     "jswiergo"
    ]
+  },
+  "mo-344978": {
+   "reason": "Community review (issue 126402): Source: https://mathoverflow.net/questions/344978 Martin Brandenburg, 2020-01-10, answer_id 350189: \"There are non-commutative rings R with R = R^2 as R-modules (for example take R to be the endomorphism ring of an infinite-dimensional vector space)\" theorem main : ∃ (R : Type) (_ : Ring R) (M : Type) (_ : AddCommGroup M) (_ : Module R M), Module.FinitePresentation R M ∧ ∃ e : M →ₗ[R] M, e ∘ₗ e = e ∧ e ≠ LinearMap.id ∧ Nonempty (LinearMap.range e ≃ₗ[R] M) **Why:** main asks for a ring R and f.p. module M with an idempotent e != id whose image is iso to M; M=R with R=R^2 and e the projection to one summand is exactly this witness.",
+   "source": "https://mathoverflow.net/questions/344978",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126402",
+   "date": "2026-12-04",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "PRabahy",
+    "hermitokatt",
+    "matthewalbert-tech"
+   ]
+  },
+  "arxiv-2504.01364": {
+   "reason": "Community review (issue 164805): **Source.** Z. Berikkyzy, K. Hogenson, R. Kirsch, J. McDonald, arXiv:2504.01364 (Discrete Math. 349 (2026) 114846), Conjecture 10: if t (n + ℓ + 1)/2 then s_t(G(i₀)) s_t(G(1)) for sufficiently large n. **The accepted disproof is sound** (ℓ = 2, n even, n ≥ 10, t = n/2 + 1; I recomputed it from the degree sequences). **It was already in the literature:** Y. Liu, J. Yang and L. Zhang, arXiv:2607.00770, show that the conjecture fails at the critical value t = ⌊(n + ℓ)/2⌋ for ℓ ≥ 2 (for ℓ = 2 this is the same t), and prove the conjectured inequality for 3 ≤ t ≤ (n + ℓ)/(2 + ε) when n ≥ max(36((2 + ε)/ε)², ℓ²). **More is true (proved; written proof and script available): the exact threshold.** Let ℓ ≥ −1, n ≥ max(5, 3ℓ + 7), and T = ⌊n/2⌋ + 1, or ⌊n/2⌋ + 2 if n and ℓ are both odd. Then for 1 ≤ t ≤ n − 1: * s_t(G(i₀)) s_t(G(1)) for t ≥ T; * s_t(G(i₀)) s_t(G(1)) for t T, except that for ℓ = −1 and t = T − 1 the two are equal. Consequences: Conjecture 10 is **true** for ℓ = −1 and ℓ = 1 (and ℓ = 0, the paper's Theorem 9), i.e. for non-traceable, non-Hamiltonian and non-Hamiltonian-connected graphs; it is **false** for every ℓ ≥ 2, and the violating t are exactly T ≤ t (n + ℓ + 1)/2, which…",
+   "source": "https://claude.ai/code",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/164805",
+   "date": "2026-12-04",
+   "reporter": "ricakristian11",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ]
+  },
+  "mo-298616": {
+   "reason": "Community review (issue 188043): This formalization proves an explicit integrating-factor quadrature for a 1D linear second-order ODE whose method is already answered on MathOverflow and is standard textbook theory. Rather than resolving an open problem, the theorem verifies that two elementary finite-interval integrations solve the differential equation without invoking a divergent infinite-horizon resolvent. In the MathOverflow discussion, Mateusz Kwaśnicki explicitly notes that the generator equation can be rewritten via the scale function `s(x)` and speed measure `m(x)` as `(d/dm(x))(d/ds(x)) f(x) = β - g(x)`, allowing direct integration. `statements/mo-298616.lean` and `proofs/mo-298616.lean` directly implement this exact integrating-factor quadrature (`p`, `q`, `M`, `v`, `f`) using the Fundamental Theorem of Calculus. https://mathoverflow.net/questions/298616 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-298616.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-298616.lean",
+   "source": "https://mathoverflow.net/questions/298616",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188043",
+   "date": "2026-12-04",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "RicoMinovo",
+    "jswiergo"
+   ]
+  },
+  "mo-275129": {
+   "reason": "Community review (issue 188060): The source MathOverflow post asks a literature-survey question: what are the known obstacles preventing an axis-parallel polygon in `ℝ²` from being tiled by finitely many squares. The formalization proves the classical obstruction already established by Max Dehn in 1903. Source: https://mathoverflow.net/questions/275129 Specifically, `theorem main` proves that whenever a finite collection of axis-parallel rectangles `R` has the same pointwise coverage multiplicity as a finite collection of squares `S`, `∑ c ∈ R, (a (c.r - c.l) * b (c.t - c.b) - b (c.r - c.l) * a (c.t - c.b)) = 0` for all `a b : ℝ →ₗ[ℚ] ℝ`. This alternating `ℚ`-linear functional obstruction is Max Dehn's classical 1903 theorem (*Über Zerlegung von Rechtecken in Rechtecke*, Math. Ann., also presented via `ℚ`-linear functionals in *Proofs from THE BOOK*). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-275129.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-275129.lean",
+   "source": "https://mathoverflow.net/questions/275129",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188060",
+   "date": "2026-12-04",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a085061": {
+   "reason": "Community review (issue 178025): `statements/oeis-a085061.lean`: `theorem main : (∀ n : ℕ, a n a (n + 5)) ∧ Function.Injective a`, i.e. the entry's \"Conjecture 1: a(n+5) a(n).\" and \"Conjecture 2: There are no numbers which occur more than once.\" (https://oeis.org/A085061); the accepted result is a disproof. The entry's own data (offset 0) already refute Conjecture 2, and with it the conjunction: 1, 3, 6, 19, 14, 21, 4, 23, 34, 57, 86, 117, 158, 121, 164, 211, 264, 205, 266, 199, 270, 353, 426, 505, **594**, 691, 590, 487, **594**, ..., so a(24) = a(28) = 594. The counterexample is visible in the listed terms; the formal proof adds nothing beyond checking them. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A085061",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/178025",
+   "date": "2026-12-04",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "matthewalbert-tech"
+   ]
   }
  }
 }
