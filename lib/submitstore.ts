@@ -79,10 +79,7 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS sub_taken (sha256 TEXT NOT NULL, path TEXT NOT NULL, seq INTEGER NOT NULL, handle TEXT NOT NULL,
      PRIMARY KEY (sha256, path)) WITHOUT ROWID`,
   `CREATE INDEX IF NOT EXISTS sub_taken_seq ON sub_taken (seq)`,
-  // live receipts from before this table: their claims (a no-op once any claim exists)
-  `INSERT OR IGNORE INTO sub_taken (sha256, path, seq, handle) SELECT r.sha256, r.path, MIN(r.seq), r.handle FROM sub_receipts r
-     JOIN sub_queue q ON q.seq = r.seq WHERE q.state IN ('queued', 'claimed', 'landed') AND NOT EXISTS (SELECT 1 FROM sub_taken)
-     GROUP BY r.sha256, r.path`,
+  // (live receipts from before this table get their claims in init: BACKFILLS)
   // Every claim that ever held a receipt (sub_queue.claim keeps the current one only): the batch job believes a landing
   // commit on main for a receipt ("landed earlier", tools/site_batch.sh) only when the claim it names held that receipt,
   // so a commit that merely looks like a landing cannot mark a receipt landed or credit it.
@@ -90,9 +87,21 @@ export const SCHEMA = [
   // The lapsed leases of each receipt (a claim that held it ran out with no report: its job died, e.g. a runner lost,
   // killed or timed out), counted by the claim that finds them (claim, sweepLapsed): n, and the latest. Not attempts.
   `CREATE TABLE IF NOT EXISTS sub_lapses (seq INTEGER PRIMARY KEY, n INTEGER NOT NULL, last_at TEXT NOT NULL)`,
-  // the claims held before this table (a no-op once any is recorded)
-  `INSERT OR IGNORE INTO sub_claim_files (claim, seq) SELECT claim, seq FROM sub_queue WHERE claim IS NOT NULL
-     AND NOT EXISTS (SELECT 1 FROM sub_claim_files)`,
+];
+/**
+ * One-time fills of tables added after the queue had rows, run by init only while the table is empty. They used to be
+ * part of SCHEMA with the guard NOT EXISTS (SELECT 1 FROM <table>) alone, which D1 still billed as a scan of the joined
+ * tables on every isolate start (4 Dec: about 2,000 runs an hour, 55M rows read an hour between the two). The guard
+ * stays in each statement, so two isolates starting at once still fill a table once.
+ */
+const BACKFILLS: [string, string][] = [
+  // live receipts from before sub_taken: their claims (a no-op once any claim exists)
+  ["sub_taken", `INSERT OR IGNORE INTO sub_taken (sha256, path, seq, handle) SELECT r.sha256, r.path, MIN(r.seq), r.handle FROM sub_receipts r
+     JOIN sub_queue q ON q.seq = r.seq WHERE q.state IN ('queued', 'claimed', 'landed') AND NOT EXISTS (SELECT 1 FROM sub_taken)
+     GROUP BY r.sha256, r.path`],
+  // the claims held before sub_claim_files (a no-op once any is recorded)
+  ["sub_claim_files", `INSERT OR IGNORE INTO sub_claim_files (claim, seq) SELECT claim, seq FROM sub_queue WHERE claim IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM sub_claim_files)`],
 ];
 /** A job's checks fail this many times (faults), and the file is rejected rather than claimed again forever. */
 export const MAX_ATTEMPTS = 5;
@@ -206,6 +215,10 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
   init() {
     this.ready ??= (async () => {
       await this.db.batch(SCHEMA.map((s) => this.db.prepare(s)));
+      for (const [table, fill] of BACKFILLS) {
+        if (await this.db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).first()) continue;
+        await this.db.prepare(fill).run();
+      }
       // a sub_keeps from before its later columns (CREATE TABLE IF NOT EXISTS leaves it as it was): add them
       const cols = new Set(((await this.db.prepare("PRAGMA table_info(sub_keeps)").all<{ name: string }>()).results ?? []).map((c) => c.name));
       for (const [c, def] of KEEP_COLUMNS) {

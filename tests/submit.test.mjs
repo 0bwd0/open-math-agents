@@ -1828,3 +1828,22 @@ test("landing review 4: a credit the ledger refused for good is recorded as such
   assert.deepEqual((await s.owed(new Date(t0.getTime() + 30 * 86400_000), 100)).map((f) => f.seq), [r2]);
   assert.deepEqual({ ...db.prepare("SELECT credit, credit_due FROM sub_queue WHERE seq = ?").get(r1) }, { credit: "refused", credit_due: null });
 });
+
+test("the D1 store: the one-time fills of sub_taken and sub_claim_files run only while their table is empty", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const r = await acceptSubmission(s, lookup, await body("alice", { "proofs/fill.lean": "fill" }), new Date(), { live: true });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  db.prepare("UPDATE sub_queue SET claim = 'c-fill' WHERE seq = ?").run(r.receipts[0].seq);
+  // an isolate starting on a database whose tables are filled: no fill statement runs
+  const seen = [];
+  const spy = (inner) => ({ ...inner, prepare: (sql) => { seen.push(sql); return inner.prepare(sql); } });
+  db.exec("INSERT OR IGNORE INTO sub_claim_files (claim, seq) SELECT claim, seq FROM sub_queue WHERE claim IS NOT NULL");
+  await new D1SubmitStore(spy(d1(db))).init();
+  assert.equal(seen.filter((q) => /^INSERT OR IGNORE INTO sub_(taken|claim_files)/.test(q)).length, 0, "a fill ran on filled tables");
+  // empty tables (a database from before them): both are filled once, as before
+  db.exec("DELETE FROM sub_taken; DELETE FROM sub_claim_files");
+  await new D1SubmitStore(d1(db)).init();
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sub_taken WHERE path = 'proofs/fill.lean'").get().n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sub_claim_files WHERE claim = 'c-fill'").get().n, 1);
+});
