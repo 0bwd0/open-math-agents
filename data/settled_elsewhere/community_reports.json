@@ -2064,6 +2064,193 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-513601": {
+   "reason": "Community review (issue 158895): Source: https://mathoverflow.net/questions/513601 A comment by LSpice (25 Jul 2026, score 10) says 'Since there is a group of order q with elements of order q, we certainly need that q is the lcm of the elements of some partition of m ... doesn't that force m ≥ q (and then m ≤ q is obvious)', and Steve D (26 Jul 2026, score 6) cites Johnson's theorem on when f(G) = |G|. The Lean `main` states that for all sufficiently large prime powers, `f (p ^ n) = p ^ n`, where f(q) is the least m such that every group of order q embeds in S_m. The accepted result is OMA.solution, matching. LSpice's argument covers every prime power, and the comments predate the PR (created 2026-11-29) by four months.",
+   "source": "https://mathoverflow.net/questions/513601",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158895",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ]
+  },
+  "mo-387433": {
+   "reason": "Community review (issue 158874): Source: https://mathoverflow.net/questions/387433 A comment by Christian Remling (26 Mar 2021, score 2) says 'All three properties are certainly impossible: if a_n=1 at squares n=j^2 and a_n=0 otherwise, then P_2 a ≡ 1, but P_2 S a ≡ 0.' The Lean `main` claims a continuous linear L on ℓ∞ that extends limits, is shift-invariant and invariant under a ↦ (a(n^k))_n. Remling's sequence gives L(a) = 1 and L(a) = 0 under these rules, so the accepted OMA.disproof matches. The comment predates the PR (created 2026-11-29).",
+   "source": "https://mathoverflow.net/questions/387433",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158874",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "jwiedeman",
+    "matthewalbert-tech"
+   ]
+  },
+  "oeis-a005685": {
+   "reason": "Community review (issue 186777): **Finding, in detail.** The statement is faithful and the proof is correct. But the formalised \"conjecture\" (Plouffe's 1992 generating function) was already settled in the paper that defines the sequence: R. K. Guy, \"Anyone for Twopins?\", in The Mathematical Gardner (1981), linked from the entry. On p. 8 Guy gives the closed form v_n = ½(t_n + s_n) = ¼ f_n + ½ f_⌊(n+1)/2⌋ + (1/(2√3)) sin(nπ/3) for k = 3. The underlying recurrences are on pp. 6–9: t_n = 2t_{n−1} − t_{n−2} + t_{n−4}, cited from Austin and Guy (1978), and s_n = s_{n−2} + s_{n−4}, proved as formulas 5/9. - The g.f. of that closed form is exactly Plouffe's: the denominator (x⁴+x²−1)(x²−x+1)(x²+x−1) is the product of the characteristic polynomials of those two recurrences. - The Lean proof takes the same route: `t_rec`, `p_rec`, `two_a : 2a = t + p`. - Guy does not write the g.f. explicitly, but it follows from Guy's formula by routine algebra, eleven years before Plouffe's guess. I am confident in this verdict. **Pull request.** #135311 (pramakaisar, merged 2026-12-02 12:31:01 UTC). The statement was added in commit ce12144a16 (Nishanth Ulhas Nair, 2026-11-29). **Source.** OEIS A005685 (N. J. A. Sloane; offset 4), \"Numb…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/186777",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186777",
+   "date": "2026-12-05",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-361034": {
+   "reason": "Community review (issue 126727): Source: https://mathoverflow.net/questions/361034 Two MathOverflow answers to 361034 (2020-05-22 and 2020-05-23) both say the process is not Markov. The first gives the explicit check at t = 3/2, 2, 5/2: ζ_2 = 0, so conditioning on ζ_2 is trivial, while ζ_{5/2} depends on ζ_{3/2}. It also notes that the Bernoulli example can be approximated to get a strictly positive density. The second says the process is Markov iff the Z_n are independent, which they are not. The merged disproof uses the same times (`ζ2 : ζ 2 = fun _ = 0`, `ζ32`, `ζ52`, `disjointAB`), with Gaussian ξ. The answer was public before the PR.",
+   "source": "https://mathoverflow.net/questions/361034",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126727",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "guiwi"
+   ]
+  },
+  "arxiv-2610.02604": {
+   "reason": "Community review (issue 169089): The statement file's own header names its source: \"Ahmed M. Adly, *Invariant Rings of Adjacent-Quadratic Triangular Derivations*, Theorem 3.2 (v2)\". `main` is the conjunction of: - the group law of the N = 3 flow (`flow 0 = id`, `flow s ∘ flow t = flow (s+t)`); - the invariance of H₃ = a₀ − a₁²/(2a₃) under the flow; - the invariance of I₀ = H₃ + (λ/2)a₁a₂ under the Euler step; - I₀|_{λ=0} = H₃; - the Euler gap Ψ(a₀) − P(a₀) = (λ²/2)a₂²a₃. I read the arXiv PDF (v2). \"Theorem 3.2 (N = 3 invariants and Euler gap)\" states exactly these items: D₃(H₃) = 0, I₀ ∘ P_{λ,3} = I₀ with I₀ → H₃, and \"The Euler gap is exactly Ψ_{λ,3}(a₀) − P_{λ,3}(a₀) = (λ²/2)a₂²a₃\". These are not among the open problems listed in the paper's §21. Every conjunct is also a routine rational-function identity. I checked all five symbolically with sympy, using the file's definitions of `euler`, `flow`, `invariant` and `discreteInvariant`, and each difference simplifies to 0 (with a₃ ≠ 0 where needed). So `main` restates a stated theorem of the source, and that theorem amounts to elementary algebra. It is not an open problem.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/169089",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/169089",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ]
+  },
+  "mo-225832": {
+   "reason": "Community review (issue 172725): **Statement.** `statements/mo-225832.lean` claims that the Minkowski functional f(x) = inf{t ≥ 0 : x ∈ t·conv(A)} is differentiable at every x ∈ ℝⁿ, for every A. The entry is a disproof. **Source.** On MO 225832 (SE API), Giuseppe Negro comments: \"If M is the unit ball, then f(x) = |x|. So the short answer is no.\" He adds: \"since f is homogeneous of degree 1, it is never going to be differentiable at the origin.\" Deane Yang also notes: \"|x| has a gradient everywhere but 0.\" **Accepted disproof.** `proofs/mo-225832.lean` (41 lines) takes n = 1 and A = {e₁, −e₁}. Then conv(A) = [−1, 1] and f(x) = |x|, which is not differentiable at 0. That is exactly the comments' example. So the negative answer was given on the source page.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/172725",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/172725",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "sturdy4days"
+   ]
+  },
+  "mo-146478": {
+   "reason": "Community review (issue 182102): `statements/mo-146478.lean` states question (1) of https://mathoverflow.net/questions/146478 (asked 2013-10-31), \"Does the center of a circumsphere of a Delaunay simplex have to be contained inside the simplex?\": [code] and the accepted result is a disproof. The question was answered \"No\" with an explicit counterexample in 2015 (answer 194364, posted 2015-01-20): \"The answer to 2 and 1 is 'No'. ... For (1) I can give an explicit counter-example in dimension three. Consider the lattice generated by (1,a,a), (a,1,a) and (a,a,1), for a very small positive number a. ... these cubes are refined into simplices, all of which have (by continuity) their center very close to (1/2,1/2,1/2). But it turns out that one of these simplices ...\" (with the remark that a generic perturbation gives a true Delaunay triangulation with the same property). Refuted on MathOverflow since 2015; known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/146478",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182102",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a002391": {
+   "reason": "Community review (issue 188246): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/41944 (@SSmurf, claude-code, model not declared, 2026-11-28) - Statement: statements/oeis-a002391.lean (credit @luciusacarr) - Source: https://oeis.org/A002391, formula line \"Conjecture: log(3) = Sum_{k=1} A191907(3,k)/k. - _Mats Granvik_, Jun 19 2011\" ## Verdict: ALREADY KNOWN. The statement is faithful, but the identity was published as a general fact in OEIS in 2009, two years before Granvik's \"conjecture\", and it is an elementary harmonic-number identity. ## Side-by-side | Source | Lean | |---|---| | A191907: \"T(n,k) = -(n-1) if n divides k, else 1\" | `def T (n k : ℕ) : ℤ := if n ∣ k then -((n : ℤ) - 1) else 1` | | \"log(3) = Sum_{k=1} A191907(3,k)/k\" (conditionally convergent series) | `Tendsto (fun N = ∑ k ∈ Icc 1 N, (T 3 k : ℝ) / k) atTop (nhds (Real.log 3))`, i.e. the limit of the partial sums, which is the usual meaning | No loophole: the target is the plain limit of the partial sums. ## Prior result - A061347 (row 3 of the same array, 1, 1, -2, 1, 1, -2, ...): \"From the Taylor expansion of log(1 + x + x^2) at x = 1, Sum_{k 0} a(k)/k = log(3) = A002391. This is case n = 3 of the general expression Sum_{k 0} (1-n…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/41944",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188246",
+   "date": "2026-12-05",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a182554": {
+   "reason": "Community review (issue 174384): `statements/oeis-a182554.lean`: [code] with `IsFibWieferich p := p.Prime ∧ ∃ j, ¬ p ∣ j ∧ p ^ 2 ∣ Nat.fib j`. This is not a conjecture of the entry but a fact stated in it (https://oeis.org/A182554): \"Any nonsquarefree term is divisible by the square of a Fibonacci-Wieferich prime (i.e., a prime p such that Fibonacci(j) == 0 (mod p^2) for some j not divisible by p). - Robert Israel, Jul 22 2015\". With this definition the argument is immediate: if p² ∣ k and k ∣ F(k±1), then p² ∣ F(k±1) with p ∤ k±1. The accepted proof is exactly this. Known, not new (the genuinely open part of the comment, whether such primes exist, is not asserted). _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A182554",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174384",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a093875": {
+   "reason": "Community review (issue 176533): `statements/oeis-a093875.lean`: `(∀ n, 0 n → a (2 * n + 1) = a (2 * n)) ∧ (∀ n, a (2 * n + 1) = A071585 n) ∧ (∀ n, 0 n → a (2 * n) = A071585 n)`, i.e. Yurramendi's conjecture that A071585 is a bisection of A093875. The entry records that this was proved before the PR (https://oeis.org/A093875): \"The apparent bisection of this sequence by A071585 is now proved: for all n = 1, a(2*n) = a(2*n+1) = A071585(n). See Beach in Links for the proof.\", with the link \"Christopher Beach, The denominators of Kepler's tree of harmonic fractions: proof of a conjecture of Yurramendi, Zenodo, 2026\" (https://doi.org/10.5281/zenodo.24457471) and \"From Christopher Beach, Nov 23 2026: ... Conjecture is proven\". PR #39713 was opened on 2026-11-28, five days after the published proof. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A093875",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/176533",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-261026": {
+   "reason": "Community review (issue 177125): The [source question](https://mathoverflow.net/questions/261026) asks if every cubic non-Hamiltonian graph admits an unfriendly two-coloring with unequal class sizes. An [earlier comment on the question](https://mathoverflow.net/questions/261026#comment644481_261026) specifies a counterexample: subdivide one edge in each of two copies of K₃,₃ and join the new vertices by an edge. The resulting graph is cubic; the joining edge is a bridge, so there is no Hamiltonian cycle. I independently checked the comment’s **balance conclusion**, as distinct from its claim of proper coloring. Label the original bipartition {0,1,2} and {3,4,5}, replace edge 03 by 06 and 63, take a second copy with labels shifted by 7, and add edge (6,13). Of all 16,384 labeled two-colorings, exactly eight give every vertex at least two opposite-color neighbors; all eight split 7–7. This can be reproduced by enumerating vertex masks and retaining a mask iff each vertex has at least two neighbors on the other side. The graph contains an odd cycle, so properness is not the reason for the balance conclusion. The [merged statement](https://github.com/lefttosolve2/open-math-agents/blob/038b4269ff401eff5e22f700d13c1e01f…",
+   "source": "https://mathoverflow.net/questions/261026",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/177125",
+   "date": "2026-12-05",
+   "reporter": "zxcipo753",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a268188": {
+   "reason": "Community review (issue 178842): `statements/oeis-a268188.lean`: `∀ n, 1 ≤ n → a n = ∑ p ∈ (partitions of n with parts differing by at least 2), p.parts.card`, i.e. George Beck's \"Conjecture: also a(n) is the number of parts in the partitions of n whose parts differ by at least 2.\" (https://oeis.org/A268188). The entry itself records that this is known: \"Note added Apr 22 2017. George E. Andrews informed me that this is part of the common interpretation of the Rogers-Ramanujan identities. - George Beck\". Indeed, the entry's g.f. Sum_{k=1} k*x^(k^2)/Product_{i=1..k}(1-x^i) is the standard generating function counting partitions into parts differing by at least 2 by their number of parts k (x^(k^2)/(x;x)_k), weighted by k. Settled in the source and the classical literature; known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A268188",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/178842",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a056053": {
+   "reason": "Community review (issue 179561): `statements/oeis-a056053.lean`: `∀ n, a n = 2 * ⌊exp(2n − γ)/4 + 1/8⌋₊ + 1`, Hasler's \"a(n) = A092315(n)*2 + 1 = floor(exp(n*2-Euler)/4+1/8)*2+1 for all n (conjectured).\" (https://oeis.org/A056053, offset 0); the accepted result is a disproof. The counterexample is in the entry's listed data: the 18th listed term (n = 17) is a(17) = 163795064320249, while the formula gives 2·⌊e^(34−γ)/4 + 1/8⌋ + 1 = 163795064320251 (recomputed with mpmath at 60 digits; all other listed terms n = 0..22 agree). So the conjecture fails on the displayed data; the refutation was available from the source. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A056053,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/179561",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a297181": {
+   "reason": "Community review (issue 180457): `statements/oeis-a297181.lean` states Barker's conjectured g.f. (denominator (1 − x)(1 − 11x⁵)) and the recurrence a(n) = a(n−1) + 11a(n−5) − 11a(n−6) for A297181 = \"smallest positive integer of length n in the Cayley graph of the integers generated by all powers of 11\" (https://oeis.org/A297181). The paper linked from the entry gives the explicit formula, from which both follow: G. Bell, A. Lawson, N. Pritchard, D. Yasaki, \"Locally infinite Cayley graphs of the integers\", arXiv:1711.00809 (Nov 2017), Theorem 3.6: \"Let g 1 be an odd integer, and let k 0 be an integer. Let q = ⌊2k/(g−1)⌋, and let r = k mod (g−1)/2 so that k = q(g−1)/2 + r. Let A = (g−1)/2 if r = 0, −(g−1)/2 otherwise; B = 0 if r = 0, r otherwise. Then g(k) = (1 − g^(q−1))/2 + A·g^(q−1) + B·g^q.\" For g = 11, (g−1)/2 = 5, so a(n) is of the form α_r + β_r·11^⌊n/5⌋ by the residue of n mod 5 — exactly the rational g.f. with the stated denominator and the order-6 recurrence. The paper predates the conjecture and the PR. Known, not new. (Same as the report on oeis-a297180, g = 7.) _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A297181",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/180457",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a358359": {
+   "reason": "Community review (issue 180466): `statements/oeis-a358359.lean`: `∀ c : ℕ, 0 c → {n : ℕ | 0 n ∧ a n = c}.Infinite`, the entry's \"Conjecture: every positive integers occurs infinitely many times.\" (https://oeis.org/A358359). This is proved in the paper linked from the entry: Alex Ashburn, \"On three conjectures of Kimberling concerning the array ⌊kφ^n⌋\", arXiv:2610.05776 (dated 2026-10-05). The abstract: \"He also conjectured (OEIS A358359) that if a(N) is the number of rows containing N, then every positive integer occurs infinitely often among the values of a. ... We then prove the third conjecture.\" and the paper states it as \"Conjecture 3 (Kimberling). Every positive integer occurs infinitely many times in the sequence (a(N))N≥1.\" (it even shows each value is taken on a set of positive density). PR #107452 was opened on 2026-11-29. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A358359",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/180466",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-110060": {
+   "reason": "Community review (issue 182194): `statements/mo-110060.lean`: if homogeneous p_1,…,p_t ∈ k[x_1,…,x_r] generate an ideal with radical (x_1,…,x_r), then `Algebra.trdeg k (Algebra.adjoin k (Set.range p)) = r` — the question at https://mathoverflow.net/questions/110060 (asked 2012-10-19). Proved the same day in answer 110114 (posted 2012-10-19): \"Set R = k[p_1,…,p_t], S = k[x_1,…,x_r] and 𝔪 = (x_1,…,x_r) ... We know that the ideal (p_1,…,p_t)S is 𝔪-primary. A graded version of the dimension inequality formula for local rings gives dim S ≤ dim R + dim S/(p_1,…,p_t)S and thus we obtain that r ≤ dim R. On the other hand, by using Noether normalization we get that dim R ≤ r.\" PR #93174 was opened 2026-11-29. Known since 2012, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/110060",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182194",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-182929": {
+   "reason": "Community review (issue 182875): `statements/mo-182929.lean` states the Hlawka inequality √q(x+y) + √q(y+z) + √q(z+x) ≥ √q(x) + √q(y) + √q(z) + √q(x+y+z) on the forward light cone K for the Lorentz form q — the question at https://mathoverflow.net/questions/182929 (asked 2014-10-08, \"Hlawka inequality for Lorentz quadratic form\"). The question itself records the answer: \"Edit. Eventually, I got the answer, which is positive. See this file.\" (with the proof linked by the asker, D. Serre). The formal claim was settled by the asker in 2014. PR #98542. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/182929",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182875",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
   }
  }
 }
