@@ -30,10 +30,15 @@ chmod +x "$fx/bin/gh"
 export PATH="$fx/bin:$PATH"
 
 # stub checker (tools/batch_check.sh commit <dir> <pr> <commit>): the file the commit adds is rejected if main ($WS's
-# HEAD) has it, if it says sorry, or if it is a proof whose statement is not in the checked tree; else accepted.
+# HEAD) has it, if it says sorry, or if it is a proof whose statement is not in the checked tree; else accepted. Its
+# times line goes to standard error as tools/batch_check.sh's does; FAULT_ONCE: that file's first check is a fault.
 cat > "$fx/check.sh" <<'EOF'
 #!/usr/bin/env bash
 c=$4; f=$(git -C "$WS" diff --name-only "$c^" "$c")
+if [[ $f == "${FAULT_ONCE:-}" && ! -e $BC/fault-once ]]; then
+  touch "$BC/fault-once"; echo 'check times: wall=9.00 total=8.90' >&2; echo '{"verdict":"fault","reason":"simulated"}'; exit 0
+fi
+echo 'check times: wall=0.50 cpu=0.40 maxrss_mb=12 lint=0.10 total=0.45' >&2
 [[ -n ${DEFER_ON:-} && $f == "$DEFER_ON" ]] && { echo '{"verdict":"defer","reason":"could not read the proof on main"}'; exit 0; }
 if [[ -n ${ACCEPT_ALL:-} ]]; then [[ -n ${MOVE_MAIN_ON:-} && $f == "$MOVE_MAIN_ON" ]] && bash "$MOVE_MAIN_SCRIPT"; echo '{"verdict":"accepted","reason":""}'; exit 0; fi
 if git -C "$WS" cat-file -e "HEAD:$f" 2>/dev/null; then echo '{"verdict":"rejected","reason":"already on main"}'; exit 0; fi
@@ -111,16 +116,23 @@ DRY_RUN=1 run || fail "dry run failed: $(tail -3 "$fx/err")"
 [[ $(git --git-dir="$fx/origin.git" rev-parse main) == "$main0" && ! -e $fx/comment.json ]] || fail "dry run changed something"
 grep -q '3 would be merged' "$fx/out" || fail "dry run report: $(head -2 "$fx/out")"
 
-# 3. The batch: one commit, head as second parent, accepted files only, each credited, one report.
+# 3. The batch: one commit, head as second parent, accepted files only, each credited, one report. Each check's times
+# are logged next to its verdict (a fault checked again alone: both checks').
 setup; main0=$(git --git-dir="$fx/origin.git" rev-parse main)
-run || fail "batch failed: $(tail -5 "$fx/err")"
+FAULT_ONCE=proofs/s2.lean run || fail "batch failed: $(tail -5 "$fx/err")"
+[[ $(grep -E '^[0-9:]+ proofs/s2.lean[ :]' "$fx/err" | cut -d' ' -f2- | sed 's/ *$//') == "proofs/s2.lean times: wall=9.00 total=8.90
+proofs/s2.lean: again, alone
+proofs/s2.lean: accepted
+proofs/s2.lean times: wall=0.50 cpu=0.40 maxrss_mb=12 lint=0.10 total=0.45" ]] || fail "times: $(grep 'proofs/s2.lean' "$fx/err")"
+grep -qE ' proofs/orphan.lean: rejected no statement *$' "$fx/err" && grep -q ' proofs/orphan.lean times: wall=0.50 ' "$fx/err" &&
+  ! grep -q 'README.md times' "$fx/err" || fail "times of the other files: $(cat "$fx/err")"
 tip=$(git --git-dir="$fx/origin.git" rev-parse main)
 [[ $(git --git-dir="$fx/origin.git" rev-parse "$tip^1") == "$main0" ]] || fail "first parent is not main"
 [[ $(git --git-dir="$fx/origin.git" rev-parse "$tip^2") == "$head" ]] || fail "second parent is not the head"
 changes=$(git --git-dir="$fx/origin.git" diff --name-only "$main0" "$tip" | sort | tr '\n' ' ')
 [[ $changes == "proofs/new.lean proofs/s2.lean statements/new.lean " ]] || fail "landed: $changes"
 # proofs/new.lean came with its own statement: held; the statement and proofs/s2.lean are credited now
-[[ $(wc -l < "$fx/credits.log") == 2 ]] && grep -qF "7 proofs/s2.lean https://github.com/o/r/pull/7#proofs/s2.lean $tip" "$fx/credits.log" &&
+(( $(wc -l < "$fx/credits.log") == 2 )) && grep -qF "7 proofs/s2.lean https://github.com/o/r/pull/7#proofs/s2.lean $tip" "$fx/credits.log" &&
   ! grep -q "proofs/new.lean" "$fx/credits.log" || fail "credits: $(cat "$fx/credits.log")"
 body=$(jq -r .body "$fx/comment.json")
 for want in '3 merged in' '`proofs/orphan.lean` | rejected | no statement' '`statements/old.lean` | rejected' \
@@ -195,14 +207,14 @@ grep -qF '`proofs/s2.R1.H1.lean` | rejected | its prerequisite reductions/s2.R1.
 setup; run || fail "held: $(tail -5 "$fx/err")"
 rm -f "$fx/comment.json"
 WS="$fx/ws" BC="$fx/bc" HOLD_HOURS=0 bash "$fx/repo/tools/batch_pr.sh" --sweep > "$fx/out" 2> "$fx/err" || fail "early sweep: $(tail -5 "$fx/err")"
-[[ $(wc -l < "$fx/credits.log") == 2 ]] || fail "the sweep paid held credit before its marker's due time"
+(( $(wc -l < "$fx/credits.log") == 2 )) || fail "the sweep paid held credit before its marker's due time"
 due_now
 WS="$fx/ws" BC="$fx/bc" HOLD_HOURS=0 bash "$fx/repo/tools/batch_pr.sh" --sweep > "$fx/out" 2> "$fx/err" || fail "sweep: $(tail -5 "$fx/err")"
 grep -qF "7 proofs/new.lean https://github.com/o/r/pull/7#proofs/new.lean" "$fx/credits.log" || fail "sweep did not credit the held proof: $(cat "$fx/credits.log")"
-[[ $(wc -l < "$fx/credits.log") == 3 && ! -e $fx/comment.json ]] || fail "sweep resent or commented: $(cat "$fx/credits.log")"
+(( $(wc -l < "$fx/credits.log") == 3 )) && [[ ! -e $fx/comment.json ]] || fail "sweep resent or commented: $(cat "$fx/credits.log")"
 git --git-dir="$fx/origin.git" show-ref -q --verify refs/tags/batch-credit/paid/7 || fail "no paid marker once all credit went out"
 WS="$fx/ws" BC="$fx/bc" HOLD_HOURS=0 bash "$fx/repo/tools/batch_pr.sh" --sweep > "$fx/out" 2> "$fx/err" || fail "sweep again: $(tail -5 "$fx/err")"
-[[ $(wc -l < "$fx/credits.log") == 3 ]] || fail "a paid batch was swept again: $(cat "$fx/credits.log")"
+(( $(wc -l < "$fx/credits.log") == 3 )) || fail "a paid batch was swept again: $(cat "$fx/credits.log")"
 # 7b. A proof of a statement that reached main less than 48 h earlier by another path (not this batch) is held too.
 FRESH=1 setup; run || fail "fresh statement: $(tail -5 "$fx/err")"
 jq -r .body "$fx/comment.json" | grep -qF '`proofs/fresh.lean` | merged, credit held until' || fail "a proof of a fresh statement was not held: $(jq -r .body "$fx/comment.json" | head -12)"

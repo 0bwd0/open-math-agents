@@ -555,12 +555,20 @@ with_files() {  # a tree of commit $1 plus the files whose indexes follow
 }
 check_one() {  # $1 index, $2 phase tip; writes $BC/v.<index>.json
   local i=$1 tip=$2 tree commit out
+  rm -f "$BC/check.$i.log"   # (log_times: this check's line or none)
   tree=$(with_files "$tip" "$i") &&
     commit=$("${G[@]}" -c user.name=batch -c user.email=batch@localhost commit-tree "$tree" -p "$tip" -m "site receipt ${SEQ[$i]}: ${PATHS[$i]}") ||
     { echo '{"verdict":"fault","reason":"could not build the check commit"}' > "$BC/v.$i.json"; return; }
   out=$(BC="$BC" WS="$WS" bash "$CHECK" commit "$BC/w.$i" "${SEQ[$i]}" "$commit" 2> "$BC/check.$i.log" | tail -n 1)
   [[ -n $out ]] || out='{"verdict":"fault","reason":"the checker printed no verdict"}'
   printf '%s\n' "$out" > "$BC/v.$i.json"; rm -rf "$BC/w.$i"
+}
+# What a file's check cost, next to its verdict: the `check times:` line its checker printed on standard error
+# (tools/batch_check.sh check_times: wall, CPU, peak memory and tools/check.sh's phases), when the file was compiled.
+# A file checked again alone has two: the first check's, logged before it is overwritten, and the second's.
+log_times() {  # $1 index
+  local t; t=$(grep -a '^check times: ' "$BC/check.$1.log" 2>/dev/null | tail -n 1)
+  [[ -z $t ]] || log "${PATHS[$1]} (receipt ${SEQ[$1]}) times: ${t#check times: }"
 }
 TIP=$START; declare -A LATE=(); checked=0
 for kind in statements reductions proofs; do
@@ -580,7 +588,7 @@ for kind in statements reductions proofs; do
   for i in "${todo[@]}"; do   # a fault or a resource failure may come from sharing the runner: once more, alone
     [[ -z ${LATE[$i]:-} ]] && time_left "$check_max" || continue
     if jq -e '.verdict == "fault" or ((.reason // "") | test("timed? ?out|time limit|memory|resources|killed"; "i"))' "$BC/v.$i.json" >/dev/null 2>&1; then
-      log "${PATHS[$i]}: again, alone"; check_one "$i" "$TIP"
+      log_times "$i"; log "${PATHS[$i]}: again, alone"; check_one "$i" "$TIP"
     fi
   done
   accepted=()
@@ -589,7 +597,7 @@ for kind in statements reductions proofs; do
     VERDICT[$i]=$(jq -r '.verdict // "fault"' "$BC/v.$i.json" 2>/dev/null || echo fault)
     REASON[$i]=$(jq -r '.reason // ""' "$BC/v.$i.json" 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' | cut -c1-300)
     [[ ${VERDICT[$i]} == accepted ]] && accepted+=("$i")
-    log "${PATHS[$i]} (receipt ${SEQ[$i]}): ${VERDICT[$i]} ${REASON[$i]}"
+    log "${PATHS[$i]} (receipt ${SEQ[$i]}): ${VERDICT[$i]} ${REASON[$i]}"; log_times "$i"
   done
   if (( ${#accepted[@]} )); then
     tree=$(with_files "$TIP" "${accepted[@]}") &&
