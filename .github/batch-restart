@@ -15,3 +15,4 @@ watchdog restart 2026-12-04T17:02:01Z: no [batch] landing since 15:30Z (4,990 op
 watchdog 2026-12-04T17:57:37Z
 2026-12-04T22:12:10Z watchdog restart (no [batch] commit since 20:53Z)
 2026-12-04T22:46:44Z watchdog restart again (22:12Z restart did not resume batches; last [batch] commit 20:53Z)
+watchdog restart 2026-12-05T02:16:32Z: no [batch] files commit in 60 min, 5796 open [batch] PRs
