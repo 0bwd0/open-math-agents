@@ -430,10 +430,10 @@ fetch_group() {
 # Write only private, bounded ref slots. Their old contents never count as a
 # live answer. In particular, fetching objects does not approve a moving head.
 fetch_paced_refs() {
-  local seconds=$1 i
+  local seconds=$1 namespace=${2:-paced} i
   local -a specs=()
   for i in "${!group_refs[@]}"; do
-    specs+=("+${group_refs[i]}:refs/oma/paced/$i")
+    specs+=("+${group_refs[i]}:refs/oma/$namespace/$i")
   done
   timeout -k 1 "$seconds" $G fetch -q --atomic --no-tags --no-write-fetch-head --refmap= --depth=1 origin "${specs[@]}"
 }
@@ -636,12 +636,87 @@ guard_handoff_group() {
     "$Q/req" gm_results "$GITHUB_WORKSPACE" "${REQS[@]}"
 }
 
+# Only the publication leader removes abandoned requests. The prefetcher just
+# takes a snapshot; another version of the writer may still be using the spool.
+read_group() {
+  local action=$1 r pr head file change pid rest is_handoff
+  REQS=(); group_refs=(refs/heads/main); handoff_request=0
+  for r in $(ls "$Q/req" 2>/dev/null | grep -v '^\.' | sort | head -n "$MAXCHAIN"); do
+    if ! IFS=$'\t' read -r pr head file change pid rest < "$Q/req/$r" 2>/dev/null || ! kill -0 "$pid" 2>/dev/null; then
+      [[ $action != prune ]] || rm -f "$Q/req/$r"
+      continue
+    fi
+    is_handoff=0; [[ $r != *.handoff ]] || is_handoff=1
+    if (( ${#REQS[@]} == 0 )); then handoff_request=$is_handoff; fi
+    (( is_handoff == handoff_request )) || break
+    REQS+=("$r"); group_refs+=("refs/pull/$pr/head")
+    if (( handoff_request && ${#REQS[@]} == 32 )); then break; fi
+  done
+}
+
+# Fetch early arrivals once. If a second wave arrives before the turn, use
+# the remaining idle time for one delta fetch. One or two late heads already
+# have a cheap local-slot path. Final publication always rereads the live refs.
+prefetch_paced_batch() {
+  local deadline=$1 first_count=${#REQS[@]} remaining ref handoff_request mode minimum
+  local -A warmed=()
+  for ref in "${group_refs[@]}"; do warmed[$ref]=1; done
+  remaining=$(( deadline - $(date +%s) ))
+  (( remaining >= 5 )) && fetch_paced_refs "$(( remaining - 2 ))" || return 1
+  (( first_count + 3 <= MAXCHAIN )) || return 0
+  local -a REQS group_refs queued additions
+  while (( (remaining = deadline - $(date +%s)) >= 5 )); do
+    [[ ! -f $Q/res/$RID ]] || break
+    if [[ ${OMA_WRITER_SPACING:-} == 1 && -e $GITHUB_WORKSPACE/writer-block-main ]]; then break; fi
+    queued=("$Q"/req/[0-9]*)
+    if (( ${#queued[@]} >= first_count + 3 )); then
+      read_group snapshot
+      (( ! handoff_request )) && ! filtered_group_enabled || break
+      additions=()
+      for ref in "${group_refs[@]}"; do
+        [[ -n ${warmed[$ref]+yes} ]] || additions+=("$ref")
+      done
+      if (( ${#additions[@]} >= 3 )); then
+        group_refs=("${additions[@]}")
+        remaining=$(( deadline - $(date +%s) ))
+        if (( remaining >= 5 )); then fetch_paced_refs "$(( remaining - 2 ))" paced-growth || :; fi
+        break
+      fi
+    fi
+    sleep 2
+  done
+  return 0
+}
+
+# In shared mode only one ordinary worker warms its own checkout. It keeps
+# the ordinary leadership lock through its turn, never the main lock while
+# waiting or prefetching. The publisher remains free to take a reserved turn.
+prefetch_shared_turn() {
+  local now remaining considered=0 handoff_request mode minimum
+  local -a REQS group_refs
+  shared_paced=0
+  declare -F writer_gap_remaining >/dev/null || return 0
+  while [[ ! -f $Q/res/$RID && ! -e $GITHUB_WORKSPACE/writer-block-main ]] && ! writer_pacing_ready; do
+    now=$(date +%s) && remaining=$(writer_gap_remaining "$now") || return 0
+    if (( ! considered && remaining >= 5 && remaining <= FETCH_TIMEOUT + 2 )); then
+      considered=1
+      read_group snapshot
+      (( ${#REQS[@]} )) || return 0
+      if (( ! handoff_request )) && ! filtered_group_enabled &&
+          prefetch_paced_batch "$(( now + remaining ))" 2>/dev/null; then
+        shared_paced=1
+      fi
+    fi
+    sleep 2
+  done
+}
+
 # The leader, holding the main lock: every live request in the spool (oldest first, at most MAXCHAIN) in one push.
 lead() {
   local TRY REQS R P H F M PID B64 SRC MAIN TIP C TREE CHANGES RES OUT HEADS INDEX_TIP BUILDER N=0 IDX="$PWD/gm_index_lead"
   local stage="$PWD/gm-filtered.git" transfer_note="" complete_objects=0 individual kept reason push_refused
-  local handoff_request request_is_handoff gap last wait_s refs_retries=0
-  local paced=0 verified_main mode minimum
+  local handoff_request gap last wait_s refs_retries=0
+  local paced=${shared_paced:-0} verified_main mode minimum
   local -a group_refs
   local leader_slot="${PWD##*/work_}" publish_status
   [[ $leader_slot =~ ^[1-9][0-9]*$ ]] || leader_slot=unknown
@@ -650,20 +725,7 @@ lead() {
   find "$Q/res" -type f -mmin +30 -delete 2>/dev/null   # results nobody came back for
   find "$Q/req" -maxdepth 1 -name '.*' -type f -mmin +30 -delete 2>/dev/null
   for (( TRY=1; TRY<=10; TRY++ )); do
-    REQS=(); group_refs=(refs/heads/main); handoff_request=0
-    for R in $(ls "$Q/req" 2>/dev/null | grep -v '^\.' | sort | head -n "$MAXCHAIN"); do
-      IFS=$'\t' read -r P H F M PID B64 SRC < "$Q/req/$R" 2>/dev/null || { rm -f "$Q/req/$R"; continue; }
-      kill -0 "$PID" 2>/dev/null || { rm -f "$Q/req/$R"; continue; }   # its slot gave up (timeout): not merged for it
-      request_is_handoff=0
-      [[ $R != *.handoff ]] || request_is_handoff=1
-      if ((${#REQS[@]} == 0)); then handoff_request=$request_is_handoff; fi
-      # A change in rollout mode starts a new group. An ordinary worker must
-      # never fall back individually because a guarded sibling failed.
-      (( request_is_handoff == handoff_request )) || break
-      REQS+=("$R")
-      group_refs+=("refs/pull/$P/head")
-      if (( handoff_request && ${#REQS[@]} == 32 )); then break; fi
-    done
+    read_group prune
     [ "${#REQS[@]}" -gt 0 ] || return 0
     if [[ ${OMA_WRITER_SPACING:-} == 1 ]]; then
       if [[ -e $GITHUB_WORKSPACE/writer-block-main ]]; then
@@ -690,7 +752,7 @@ lead() {
           fi
           if ! filtered_group_enabled; then
             paced=1
-            fetch_paced_refs "$(( wait_s - 2 ))" 2>/dev/null || :
+            prefetch_paced_batch "$(( last + gap ))" 2>/dev/null || :
           fi
         fi
         wait_s=$(( last + gap - $(date +%s) ))
@@ -821,15 +883,27 @@ finish_group() {
 # for the lock to read its result, and a new leader that took the lock first held it through the whole next push gap
 # (1 Dec: at 300 s that came within ~90 s of the 900 s worker limit; landed merges then timed out and were redone).
 # 0: lock held; 1: result ready without the lock; 2: no lock and no result after 1200 s (the worker's limit).
-wait_main_lock() {
-  local waited=0
-  until flock -w 5 8; do
+wait_request_lock() {
+  local fd=$1 waited=0
+  until flock -w 5 "$fd"; do
     [ -f "$Q/res/$RID" ] && return 1
     waited=$(( waited + 5 ))
     (( waited < 1200 )) || return 2
   done
   return 0
 }
+wait_main_lock() {
+  if [[ ${OMA_WRITER_SPACING:-} == 1 ]]; then
+    wait_request_lock 7 || return $?
+    prefetch_shared_turn
+    [[ ! -f $Q/res/$RID ]] || return 1
+  fi
+  wait_request_lock 8
+}
+shared_paced=0
+if [[ ${OMA_WRITER_SPACING:-} == 1 ]]; then
+  exec 7>> "$Q/ordinary-leader.lock" || fail "cannot open ordinary leader lock" 3
+fi
 for (( ROUND=1; ROUND<=12; ROUND++ )); do
   wait_main_lock; GOT=$?
   if (( GOT == 2 )); then
@@ -838,6 +912,7 @@ for (( ROUND=1; ROUND<=12; ROUND++ )); do
   fi
   LOCKED=0
   if (( GOT == 0 )); then LOCKED=1; [ -f "$Q/res/$RID" ] || lead; fi
+  if [[ ${OMA_WRITER_SPACING:-} == 1 ]]; then flock -u 7; fi
   if [ -f "$Q/res/$RID" ]; then
     IFS=$'\t' read -r S X < "$Q/res/$RID"
     # Handed back alone: say so before the result disappears, so no leader starts a requeue gap meanwhile.

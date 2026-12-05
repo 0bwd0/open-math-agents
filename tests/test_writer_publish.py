@@ -195,6 +195,45 @@ class PublisherTest(unittest.TestCase):
             self.assertEqual(self.git('rev-parse', f"{member['merge']}:{row['path']}"), row['blob'])
             before = member['merge']
 
+    def test_growing_group_reuses_only_positive_checks_for_identical_inputs(self):
+        validated = set()
+
+        def selected(rows, missing=None):
+            with TemporaryDirectory(dir=self.root) as directory:
+                result = writer.prepare(self.repo, self.github, self.tips, rows,
+                                        lambda members: self.read(members, missing), lambda _: True,
+                                        {}, Path(directory), validated_inputs=validated)
+            return [row['pr'] for row in result[1]] if result else []
+
+        with patch.object(writer, 'inputs_match', wraps=writer.inputs_match) as checks:
+            self.assertEqual(selected(self.rows[:1]), [1])
+            self.assertEqual(selected(self.rows), [1, 2, 3])
+            self.assertEqual(checks.call_count, 3)
+            self.assertEqual(selected(self.rows, missing=2), [1, 3])
+            self.assertEqual(checks.call_count, 3)
+            changed = dict(self.rows[0], blob='a' * 40)
+            self.assertEqual(selected([changed, self.rows[2]]), [3])
+            self.assertEqual(selected([changed, self.rows[2]]), [3])
+            self.assertEqual(checks.call_count, 5)
+            self.git('commit', '--allow-empty', '-qm', 'move main')
+            self.tips[writer.MAIN] = self.main = self.git('rev-parse', 'HEAD')
+            self.assertEqual(selected(self.rows), [1, 2, 3])
+            self.assertEqual(checks.call_count, 8)
+
+    def test_fetches_only_missing_commits_and_keeps_exact_heads(self):
+        self.setup_handoff()
+        cold = self.root / 'cold'
+        writer.git(self.root, 'clone', '-q', '--depth=1', '--single-branch', self.remote.as_uri(), cold)
+        with patch.object(writer, 'fetch_refs', wraps=writer.fetch_refs) as fetch:
+            self.assertEqual(writer.checkout_inputs(cold, self.tips, self.rows[:2]), self.rows[:2])
+            self.assertEqual(fetch.call_count, 1)
+            self.assertEqual(writer.checkout_inputs(cold, self.tips, self.rows[:2]), self.rows[:2])
+            self.assertEqual(fetch.call_count, 1)
+            # The remaining advertised PR branch moved since the review.
+            self.git('push', '-q', '--force', 'origin', f"{self.rows[0]['head']}:refs/pull/3/head")
+            self.assertEqual(writer.checkout_inputs(cold, self.tips, self.rows), self.rows[:2])
+            self.assertEqual(fetch.call_count, 2)
+
     def test_unknown_older_turn_and_diff_cannot_authorize_a_plan(self):
         self.assertIsNone(writer.prepare(self.repo, self.github, self.tips, self.rows, self.read,
                                          lambda row: False, {}, self.root))
