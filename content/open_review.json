@@ -32023,6 +32023,88 @@
     "https://oeis.org/A111184"
    ],
    "note": "All three of Kurkov's 2025 conjectures are stated faithfully: the DELTA triangle via the Stieltjes-Dyck transfer with c_k = x, 2, 1+x, 3, 2+x, ... (reproduces the data), Conjecture 1 against A111528 defined by its log-derivative formula (row 0 = factorials), Conjecture 2 as the derivative form of log(1 + t + q t S) = L (equivalent since G(0) = 1, L(0) = 0), and Conjecture 3's vector algorithm with the same 0-indexed loop bounds and updates, for every m >= n. I checked all three numerically for small n and several q. No proof in the entry or the iis index (1005-line proof)."
+  },
+  "oeis-a079279": {
+   "date": "2026-12-05",
+   "pr": 28700,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A079279"
+   ],
+   "note": "Refutes Barker's 2019 recurrence a(n) = a(n-1) + a(n-14) - a(n-15) (n>16), guessed from the 65 listed terms (there is no b-file). The Lean defines the sequence from the name (least integer above a(n-1) sharing a factor with exactly 1 or 2 of the previous three terms), which reproduces all listed terms; the recurrence first fails at n = 97. It cannot hold anyway: the entry's own comment says the terms have density 100/210, while the recurrence forces a(n+14) - a(n) to be constant."
+  },
+  "oeis-a182336": {
+   "date": "2026-12-05",
+   "pr": 37381,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A182336"
+   ],
+   "note": "Greathouse's 2012 conjecture n+1 <= a(n) <= 9n/8 + 1 for n > 96 is stated faithfully, with a(n) the least m >= n whose binary XOR with n has exactly four 1-bits (popcount via Nat.digits 2). The lower bound is trivial (m = n has distance 0), but the upper bound is the real content and needs a case analysis on the low bits. No earlier proof was found in the entry or on isitsolved."
+  },
+  "oeis-a163824": {
+   "date": "2026-12-05",
+   "pr": 37427,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A163824"
+   ],
+   "note": "Mathar's 2012 P-recurrence (stated for n>=4; at n=3 it fails with a(0)=1) is stated for the rule-built count of permutations with a double-chevron 2 X 2 gridding (upper cells increasing, lower decreasing, each permutation counted once); my brute force gives 1, 1, 2, 6, 24, 106, 470, 2038, 8624, matching the data. Routine: the entry already gives Bevan's g.f. 1/sqrt(1-4x) - x(1-x)/((1-2x)(1-3x)), and the recurrence follows from it mechanically, as in the A191625 verdict."
+  },
+  "oeis-a235202": {
+   "date": "2026-12-05",
+   "pr": 37254,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A235202",
+    "https://oeis.org/A126001/b126001.txt"
+   ],
+   "note": "Refutes Gardiner's 2014 conjecture that the terms read in base 4 give A126001. A235202 (n in the mixed radix 2,4,2,4,... from the right) and A126001 (via its PARI program A320006/A320007) are encoded faithfully, and the two increasing sequences agree up to 477 but A126001(129) = 512 (bit 9 set, game value >= 0), which has a base-4 digit 2 in a binary place and so is not a reading of any A235202 term. Correct but shallow: the counterexample is already visible in A126001's published b-file."
+  },
+  "oeis-a368846": {
+   "date": "2026-12-05",
+   "pr": 37583,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A368846"
+   ],
+   "note": "Luschny's 2024 conjecture |Sum_{j=0..k} T(k+j,k)| = A229580(k+1) is stated for all k >= 0 with T as in the entry (0^n at k=0) and A229580 built literally from Hardin's definition (row-major normalised 3-colourings of the n X 2 zigzag with exactly one monochromatic edge). I checked the left side gives 1, 6, 40, 224, 1152, ..., 2490368 for k <= 9. Routine: the colouring count is (2n-1)*2^(2n-3) by a direct path argument, so the content is a binomial-sum evaluation; no earlier proof was found."
+  },
+  "oeis-a324615": {
+   "date": "2026-12-05",
+   "pr": 37608,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A324615"
+   ],
+   "note": "Hanna's 2019 conjecture (a(n) odd iff n = 0, 2^k or 3*2^k) is stated for every integer series A with A(0) = 1 satisfying 1 = Sum_m x^m A^-(m+1) Prod_{k<=m}(1+kx), read coefficientwise. That equation fixes each a(n) integrally (the m = 0 term carries -a(n) with coefficient 1), so the solution exists and is unique and the statement is not vacuous; the listed data fit the pattern up to n = 38. No earlier proof was found in the entry or on isitsolved."
+  },
+  "oeis-a039827": {
+   "date": "2026-12-05",
+   "pr": 38701,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A039827"
+   ],
+   "note": "Wu's 2016 conjectures (a(n) = n(n+1)/2 - 1 for n >= 9, the order-3 recurrence for n > 11 and the g.f.) are stated in full for the number of distinct coefficient values of Prod_{i=1..n}(1+q^i+q^(2i)). My computation reproduces the data and the closed form for 9 <= n < 60. Proving it for all n needs near-strict unimodality of these coefficients, which is not routine; no earlier proof was found in the entry or on isitsolved."
+  },
+  "oeis-a195538": {
+   "date": "2026-12-05",
+   "pr": 38914,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A195538"
+   ],
+   "note": "Mathar's 2011 conjecture is stated in full: the order-6 recurrence a(n) = 35a(n-2) - 35a(n-4) + a(n-6) and both bisections (A076218: 5, 145, 4901, ... and A098602: 12, 420, 14280, ...), with the offset shifted by one. The definition (denominators of (p^2-q^2)/(2pq) over the convergents p/q of 3+sqrt(8) = [5;1,4,1,4,...], as in the method for the sister A195539) reproduces the data. Routine, but no earlier proof was found; A195539 (numerators) does not imply it."
+  },
+  "mo-472523": {
+   "date": "2026-12-05",
+   "pr": 39044,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/472523"
+   ],
+   "note": "The question asks whether ech(G,k)/ech(G_s,k) >= (ck)^s for an absolute c > 0 (s prescribed edge colours with at least one extension), possibly needing k >= 6m/7, or asymptotically in m. The Lean answers both readings: such a c exists for all simple graphs whenever 6m <= 7k, and no c works for all large m if k is unrestricted. Proper edge colourings of simple graphs (edges as 2-sets, adjacent = sharing a vertex) and the extension count are encoded directly. The 2024 question has no answers."
   }
  },
  "flagged": {
@@ -82265,6 +82347,39 @@
     "https://oeis.org/A034836"
    ],
    "reason": "Faithful: the Lean states Barker's closed form for every pair of distinct primes and every n >= 0 (it immediately implies his recurrence and g.f.), with cuboids(V) = A034836(V). But it is a direct corollary of the published formula A034836(n) = (d3(n) + 3 #{square divisors} + 2 [n is a cube])/6 (Andrica and Ionascu 2013, eq. 11): for p^5 q^n this gives 7(n+1)(n+2)/4 + 3(floor(n/2)+1)/2, which the entry already lists without a conjecture label (Chai Wah Wu, May 2026) and which equals Barker's form."
+  },
+  "oeis-a281751": {
+   "date": "2026-12-05",
+   "pr": 38285,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A281751",
+    "https://oeis.org/A281749",
+    "https://github.com/lefttosolve2/open-math-agents/pull/34941"
+   ],
+   "reason": "Faithful (right x-axis of 2D Rule 395, cells (0,0)..(n,0) read in binary, background evolving; my simulation matches the data). But the sister A281749 (the same cells written as base-10 digit strings), confirmed on the site, was proved earlier (PR #34941, commit 16:00 UTC Nov 28, vs this PR #38285 at 18:27 UTC). Its description of the axis fixes every digit string, so Wu's recurrence and g.f. here follow at once, as in the A283402 and A282142 verdicts."
+  },
+  "oeis-a283606": {
+   "date": "2026-12-05",
+   "pr": 38442,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A283606",
+    "https://oeis.org/A283604",
+    "https://github.com/lefttosolve2/open-math-agents/pull/25962"
+   ],
+   "reason": "Faithful (left x-axis of 2D Rule 670, cells (-n,0)..(0,0) read in binary with the left edge most significant; my simulation matches the data). But the sister A283604 (the same cells written as base-10 digit strings), confirmed on the site, was proved earlier (PR #25962, commit 10:17 UTC Nov 28, vs this PR #38442 at 18:35 UTC). It fixes every digit string, so Wu's recurrence and g.f. follow at once, as for A283607."
+  },
+  "oeis-a282579": {
+   "date": "2026-12-05",
+   "pr": 38595,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A282579",
+    "https://oeis.org/A282088",
+    "https://github.com/lefttosolve2/open-math-agents/pull/34060"
+   ],
+   "reason": "Faithful (right x-axis of 2D Rule 553, cells (0,0)..(n,0) read in binary; my simulation matches the data). But A282088 (left x-axis of the same rule as base-10 digit strings), confirmed on the site, was proved earlier (PR #34060, commit 15:26 UTC Nov 28, vs this PR #38595 at 18:42 UTC) and determines every axis word; the rule and seed are mirror-symmetric, so Barker's four formulas here follow at once, as in the A282142 verdict."
   }
  },
  "reviewed": "2026-11-28"
