@@ -1,373 +1,385 @@
 import OMAStatements.S_oeis_a285766
+import Mathlib
 
-namespace A285766Proof
+namespace OMAH186
 
-open OMA.S_oeis_a285766 Finset PowerSeries
+open OMA.S_oeis_a285766 Finset
 
-lemma mem_square' {lo hi a b : ℤ} :
-    (a, b) ∈ square lo hi ↔ lo ≤ a ∧ a ≤ hi ∧ lo ≤ b ∧ b ≤ hi := by
-  simp only [square, mem_product, mem_Icc, and_assoc]
+lemma mem_board {n : ℕ} {p : Cell} :
+    p ∈ board n ↔ 0 ≤ p.1 ∧ p.1 ≤ n ∧ 0 ≤ p.2 ∧ p.2 ≤ n := by
+  simp [board, square, mem_product, mem_Icc, and_assoc]
 
-lemma mem_board' {n : ℕ} {a b : ℤ} :
-    (a, b) ∈ board n ↔ 0 ≤ a ∧ a ≤ n ∧ 0 ≤ b ∧ b ≤ n := mem_square'
+lemma mem_inside {n : ℕ} {p : Cell} :
+    p ∈ inside n ↔ 1 ≤ p.1 ∧ p.1 ≤ (n:ℤ) - 1 ∧ 1 ≤ p.2 ∧ p.2 ≤ (n:ℤ) - 1 := by
+  simp [inside, square, mem_product, mem_Icc, and_assoc]
 
 lemma mem_banks {n : ℕ} {W : Finset Cell} {p : Cell} :
     p ∈ banks n W ↔ p ∈ board n ∧ p ∉ W ∧ ∃ w ∈ W, Rook w p := by
+  classical
   unfold banks
-  simp only [mem_filter, mem_sdiff, and_assoc]
+  simp [mem_filter, mem_sdiff, and_assoc]
 
-noncomputable def LW (n : ℕ) (x y : ℤ) : Finset Cell :=
-  Icc 1 ((n:ℤ)-1) ×ˢ {y} ∪ {x} ×ˢ Icc 1 ((n:ℤ)-1)
-
-lemma mem_LW' {n : ℕ} {x y a b : ℤ} : (a, b) ∈ LW n x y ↔
-    (1 ≤ a ∧ a ≤ (n:ℤ)-1 ∧ b = y) ∨ (a = x ∧ 1 ≤ b ∧ b ≤ (n:ℤ)-1) := by
-  simp only [LW, mem_union, mem_product, mem_Icc, mem_singleton]
-  tauto
-
-lemma rook_iff (a b c d : ℤ) : Rook (a, b) (c, d) ↔
-    (a = c ∧ (b + 1 = d ∨ d + 1 = b)) ∨ (b = d ∧ (a + 1 = c ∨ c + 1 = a)) := Iff.rfl
-
-lemma onebend_iff {n : ℕ} {W : Finset Cell} (h : OneBend n W) :
-    2 ≤ n ∧ ∃ x y : ℤ, (x = 1 ∨ x = (n:ℤ)-1) ∧ (y = 1 ∨ y = (n:ℤ)-1) ∧ W = LW n x y := by
-  obtain ⟨x, x', y, y', h1, h2, h3, h4, rfl⟩ := h
-  refine ⟨?_, x, y, ?_, ?_, ?_⟩
-  · have := min_le_max (a := x) (b := x')
-    rw [h1, h2] at this
-    omega
-  · rcases le_total x x' with hx | hx
-    · rw [min_eq_left hx] at h1; omega
-    · rw [max_eq_left hx] at h2; omega
-  · rcases le_total y y' with hy | hy
-    · rw [min_eq_left hy] at h3; omega
-    · rw [max_eq_left hy] at h4; omega
-  · rw [h1, h2, h3, h4]; rfl
-
-def L (n : ℕ) : ℕ := 2 * (n - 1) + (n - 2) + (n - 3) + 2
-
-def g (n : ℕ) (x y ox ax ix oy ay iy fx fy : ℤ) (k : ℕ) : Cell :=
-  if k < n - 1 then (1 + (k:ℤ), oy)
-  else if k < 2 * (n - 1) then (ox, 1 + ((k - (n - 1) : ℕ) : ℤ))
-  else if k < 2 * (n - 1) + (n - 2) then (ax + ((k - 2 * (n - 1) : ℕ) : ℤ), iy)
-  else if k < 2 * (n - 1) + (n - 2) + (n - 3) then
-    (ix, ay + ((k - (2 * (n - 1) + (n - 2)) : ℕ) : ℤ))
-  else if k = 2 * (n - 1) + (n - 2) + (n - 3) then (fx, y)
-  else (x, fy)
-
-def PX (n : ℕ) (x ox ax ix fx : ℤ) : Prop :=
-  (x = 1 ∧ ox = 0 ∧ ax = 2 ∧ ix = 2 ∧ fx = n) ∨
-  (x = (n:ℤ) - 1 ∧ ox = n ∧ ax = 1 ∧ ix = (n:ℤ) - 2 ∧ fx = 0)
-
-def PY (n : ℕ) (y oy ay iy fy : ℤ) : Prop :=
-  (y = 1 ∧ oy = 0 ∧ ay = 3 ∧ iy = 2 ∧ fy = n) ∨
-  (y = (n:ℤ) - 1 ∧ oy = n ∧ ay = 1 ∧ iy = (n:ℤ) - 2 ∧ fy = 0)
-
-lemma g_mem {n : ℕ} (hn : 2 ≤ n) {x y ox ax ix oy ay iy fx fy : ℤ}
-    (hx : PX n x ox ax ix fx) (hy : PY n y oy ay iy fy) {k : ℕ} (hk : k < L n) :
-    g n x y ox ax ix oy ay iy fx fy k ∈ banks n (LW n x y) := by
-  unfold PX at hx; unfold PY at hy; unfold L at hk
-  unfold g
-  split_ifs with h1 h2 h3 h4 h5 <;> rw [mem_banks, mem_board', mem_LW']
-  · exact ⟨by omega, by omega, (1 + (k:ℤ), y), mem_LW'.2 (by omega),
-      (rook_iff _ _ _ _).2 (by omega)⟩
-  · exact ⟨by omega, by omega, (x, 1 + ((k - (n - 1) : ℕ) : ℤ)), mem_LW'.2 (by omega),
-      (rook_iff _ _ _ _).2 (by omega)⟩
-  · exact ⟨by omega, by omega, (ax + ((k - 2 * (n - 1) : ℕ) : ℤ), y), mem_LW'.2 (by omega),
-      (rook_iff _ _ _ _).2 (by omega)⟩
-  · exact ⟨by omega, by omega, (x, ay + ((k - (2 * (n - 1) + (n - 2)) : ℕ) : ℤ)),
-      mem_LW'.2 (by omega), (rook_iff _ _ _ _).2 (by omega)⟩
-  · exact ⟨by omega, by omega, ((n:ℤ) - x, y), mem_LW'.2 (by omega),
-      (rook_iff _ _ _ _).2 (by omega)⟩
-  · exact ⟨by omega, by omega, (x, (n:ℤ) - y), mem_LW'.2 (by omega),
-      (rook_iff _ _ _ _).2 (by omega)⟩
-
-lemma g_inj {n : ℕ} (hn : 2 ≤ n) {x y ox ax ix oy ay iy fx fy : ℤ}
-    (hx : PX n x ox ax ix fx) (hy : PY n y oy ay iy fy) {k1 k2 : ℕ} (hk1 : k1 < L n)
-    (hk2 : k2 < L n)
-    (h : g n x y ox ax ix oy ay iy fx fy k1 = g n x y ox ax ix oy ay iy fx fy k2) :
-    k1 = k2 := by
-  unfold PX at hx; unfold PY at hy; unfold L at hk1 hk2
-  unfold g at h
-  split_ifs at h <;> simp only [Prod.mk.injEq] at h <;> omega
-
-lemma cover {n : ℕ} (hn : 2 ≤ n) {p : Cell} (hp : p ∈ banks n (LW n 1 1)) :
-    ∃ k ∈ range (L n), g n 1 1 0 2 2 0 3 2 n n k = p := by
-  obtain ⟨a, b⟩ := p
-  rw [mem_banks, mem_board', mem_LW'] at hp
-  obtain ⟨hb, hW, ⟨c, d⟩, hw, hr⟩ := hp
-  rw [mem_LW'] at hw
-  rw [rook_iff] at hr
-  have key : (b = 0 ∧ 1 ≤ a ∧ a ≤ (n:ℤ)-1) ∨ (a = 0 ∧ 1 ≤ b ∧ b ≤ (n:ℤ)-1) ∨
-      (b = 2 ∧ 2 ≤ a ∧ a ≤ (n:ℤ)-1) ∨ (a = 2 ∧ 3 ≤ b ∧ b ≤ (n:ℤ)-1) ∨
-      (a = n ∧ b = 1) ∨ (a = 1 ∧ b = n) := by omega
-  simp only [mem_range]
-  unfold L
-  rcases key with h | h | h | h | h | h
-  · refine ⟨(a - 1).toNat, by omega, ?_⟩
-    unfold g; split_ifs <;> simp only [Prod.mk.injEq] <;> omega
-  · refine ⟨n - 1 + (b - 1).toNat, by omega, ?_⟩
-    unfold g; split_ifs <;> simp only [Prod.mk.injEq] <;> omega
-  · refine ⟨2 * (n - 1) + (a - 2).toNat, by omega, ?_⟩
-    unfold g; split_ifs <;> simp only [Prod.mk.injEq] <;> omega
-  · refine ⟨2 * (n - 1) + (n - 2) + (b - 3).toNat, by omega, ?_⟩
-    unfold g; split_ifs <;> simp only [Prod.mk.injEq] <;> omega
-  · refine ⟨2 * (n - 1) + (n - 2) + (n - 3), by omega, ?_⟩
-    unfold g; split_ifs <;> simp only [Prod.mk.injEq] <;> omega
-  · refine ⟨2 * (n - 1) + (n - 2) + (n - 3) + 1, by omega, ?_⟩
-    unfold g; split_ifs <;> simp only [Prod.mk.injEq] <;> omega
-
-lemma card_bound {n : ℕ} {h : Cell → ℕ} (ht : Terrain n h) {T : Finset Cell}
-    (hT : T ⊆ board n) {H : ℕ} (hH : ∀ p ∈ T, H ≤ h p) (hH2 : H ≤ (n+1)^2 + 1) :
-    H + T.card ≤ (n+1)^2 + 1 := by
-  have := Finset.card_le_card_of_injOn h (t := Icc H ((n+1)^2))
-    (fun p hp => mem_Icc.2 ⟨hH p hp, (ht.range p (hT hp)).2⟩)
-    (Set.InjOn.mono (Finset.coe_subset.2 hT) ht.inj)
-  rw [Nat.card_Icc] at this
-  generalize (n+1)^2 = M at *
-  omega
-
-lemma upper {n : ℕ} {v : ℕ} (hv : v ∈ spillLevels n) (hn : 2 ≤ n) :
-    v + L n ≤ (n+1)^2 + 1 := by
-  rcases hv with rfl | ⟨h, W, ht, hW, hl⟩
-  · have h1 : L n ≤ 4 * n := by unfold L; omega
-    have h2 : 2 * n ≤ n * n := Nat.mul_le_mul_right n hn
-    have h3 : (n+1)^2 = n * n + 2 * n + 1 := by ring
-    omega
-  · obtain ⟨-, x, y, hx, hy, rfl⟩ := onebend_iff hW
-    obtain ⟨ox, ax, ix, fx, hPX⟩ : ∃ ox ax ix fx, PX n x ox ax ix fx := by
-      rcases hx with rfl | rfl
-      · exact ⟨0, 2, 2, n, Or.inl ⟨rfl, rfl, rfl, rfl, rfl⟩⟩
-      · exact ⟨n, 1, (n:ℤ)-2, 0, Or.inr ⟨rfl, rfl, rfl, rfl, rfl⟩⟩
-    obtain ⟨oy, ay, iy, fy, hPY⟩ : ∃ oy ay iy fy, PY n y oy ay iy fy := by
-      rcases hy with rfl | rfl
-      · exact ⟨0, 3, 2, n, Or.inl ⟨rfl, rfl, rfl, rfl, rfl⟩⟩
-      · exact ⟨n, 1, (n:ℤ)-2, 0, Or.inr ⟨rfl, rfl, rfl, rfl, rfl⟩⟩
-    obtain ⟨-, -, -, -, hbank, s, hs, hsH, -⟩ := hl
-    have hsub : (range (L n)).image (g n x y ox ax ix oy ay iy fx fy) ⊆
-        banks n (LW n x y) := by
-      intro p hp
-      obtain ⟨k, hk, rfl⟩ := mem_image.1 hp
-      exact g_mem hn hPX hPY (mem_range.1 hk)
-    have hcard : ((range (L n)).image (g n x y ox ax ix oy ay iy fx fy)).card = L n := by
-      rw [card_image_of_injOn, card_range]
-      intro k1 hk1 k2 hk2 he
-      exact g_inj hn hPX hPY (mem_range.1 hk1) (mem_range.1 hk2) he
-    have hbd : banks n (LW n x y) ⊆ board n := fun p hp => (mem_banks.1 hp).1
-    have hs2 : h s ≤ (n+1)^2 := (ht.range s (hbd hs)).2
-    have := card_bound ht (hsub.trans hbd) (fun p hp => hbank p (hsub hp)) (by omega)
-    omega
-
-lemma exists_enum (S : Finset Cell) :
-    ∃ e : Cell → ℕ, Set.InjOn e S ∧ ∀ p ∈ S, e p < S.card := by
-  classical
-  refine ⟨fun p => if hp : p ∈ S then (S.equivFin ⟨p, hp⟩ : ℕ) else 0, ?_, ?_⟩
-  · intro p hp q hq hpq
-    simp only [Finset.mem_coe] at hp hq
-    simp only [hp, hq, dif_pos] at hpq
-    have := S.equivFin.injective (Fin.ext hpq)
-    exact congrArg Subtype.val this
-  · intro p hp
-    simp only [hp, dif_pos]
-    exact (S.equivFin ⟨p, hp⟩).isLt
-
-lemma construct {n : ℕ} {W : Finset Cell} (hW : OneBend n W) (hne : W.Nonempty)
-    (hin : W ⊆ inside n) (hlk : Linked Rook W) {s : Cell} (hs : s ∈ banks n W)
-    (hsb : s ∉ inside n) :
-    (n+1)^2 + 1 - (banks n W).card ∈ spillLevels n := by
-  classical
-  have hTB : banks n W ⊆ board n := fun p hp => (mem_banks.1 hp).1
-  have hBcard : (board n).card = (n+1)^2 := by
-    simp only [board, square, card_product, Int.card_Icc]
-    have : ((n:ℤ) + 1 - 0).toNat = n + 1 := by omega
-    rw [this, sq]
-  have hTc : (banks n W).card ≤ (board n).card := card_le_card hTB
-  have hT1 : 1 ≤ (banks n W).card := card_pos.2 ⟨s, hs⟩
-  obtain ⟨e1, he1, he1b⟩ := exists_enum ((banks n W).erase s)
-  obtain ⟨e2, he2, he2b⟩ := exists_enum (board n \ banks n W)
-  have hc1 : ((banks n W).erase s).card = (banks n W).card - 1 := card_erase_of_mem hs
-  have hc2 : (board n \ banks n W).card = (board n).card - (banks n W).card :=
-    card_sdiff_of_subset hTB
-  generalize hT : banks n W = T at *
-  generalize hB : board n = B at *
-  generalize hM : (n+1)^2 = M at *
-  let h : Cell → ℕ := fun p =>
-    if p = s then M + 1 - T.card else if p ∈ T then M + 1 - T.card + 1 + e1 p else 1 + e2 p
-  refine Or.inr ⟨h, W, ⟨?_, ?_⟩, hW, ?_⟩
-  · intro p hp
-    rw [hB] at hp
-    simp only [h]
-    split_ifs with h1 h2
-    · omega
-    · have := he1b p (mem_erase.2 ⟨h1, h2⟩); omega
-    · have := he2b p (mem_sdiff.2 ⟨hp, h2⟩); omega
-  · have cls : ∀ p ∈ B, (p = s ∧ h p = M + 1 - T.card) ∨
-        (p ∈ T.erase s ∧ h p = M + 1 - T.card + 1 + e1 p ∧ e1 p < T.card - 1) ∨
-        (p ∈ B \ T ∧ h p = 1 + e2 p ∧ e2 p < M - T.card) := by
-      intro p hp
-      simp only [h]
-      split_ifs with h1 h2
-      · exact Or.inl ⟨h1, rfl⟩
-      · have := he1b p (mem_erase.2 ⟨h1, h2⟩)
-        exact Or.inr (Or.inl ⟨mem_erase.2 ⟨h1, h2⟩, rfl, by omega⟩)
-      · have := he2b p (mem_sdiff.2 ⟨hp, h2⟩)
-        exact Or.inr (Or.inr ⟨mem_sdiff.2 ⟨hp, h2⟩, rfl, by omega⟩)
-    intro p hp q hq hpq
-    rw [Finset.mem_coe, hB] at hp hq
-    rcases cls p hp with ⟨rfl, ep⟩ | ⟨mp, ep, bp⟩ | ⟨mp, ep, bp⟩ <;>
-    rcases cls q hq with ⟨rfl, eq⟩ | ⟨mq, eq, bq⟩ | ⟨mq, eq, bq⟩
-    · rfl
-    all_goals first
-      | (exfalso; omega)
-      | exact he1 (Finset.mem_coe.2 mp) (Finset.mem_coe.2 mq) (by omega)
-      | exact he2 (Finset.mem_coe.2 mp) (Finset.mem_coe.2 mq) (by omega)
-  · have hsT : s ∈ T := hs
-    refine ⟨hne, hin, hlk, ?_, ?_, s, by rw [hT]; exact hs, by simp [h], s, ?_,
-      Relation.ReflTransGen.refl⟩
-    · intro w hw
-      have hwT : w ∉ T := fun hw' => (mem_banks.1 (hT ▸ hw')).2.1 hw
-      have hws : w ≠ s := fun e => hwT (e ▸ hsT)
-      have hwB : w ∈ B := by
-        rw [← hB]
-        obtain ⟨a, b⟩ := w
-        have := hin hw
-        rw [mem_square'] at this
-        rw [mem_board']
-        omega
-      have := he2b w (mem_sdiff.2 ⟨hwB, hwT⟩)
-      simp only [h, hws, hwT, if_false]
-      omega
-    · intro p hp
-      rw [hT] at hp
-      simp only [h]
-      split_ifs <;> omega
-    · exact mem_sdiff.2 ⟨by rw [hB]; exact hTB hsT, hsb⟩
-
-lemma linked_L {n : ℕ} : Linked Rook (LW n 1 1) := by
-  intro f hf
-  have row : ∀ m : ℕ, (1 + (m:ℤ)) ≤ n - 1 → f (1 + m, 1) = f (1, 1) := by
-    intro m
-    induction m with
-    | zero => intro _; simp
-    | succ m ih =>
-      intro hm
-      rw [← ih (by omega)]
-      symm
-      apply hf
-      · exact mem_LW'.2 (by omega)
-      · exact mem_LW'.2 (by omega)
-      · rw [rook_iff]; omega
-  have col : ∀ m : ℕ, (1 + (m:ℤ)) ≤ n - 1 → f (1, 1 + m) = f (1, 1) := by
-    intro m
-    induction m with
-    | zero => intro _; simp
-    | succ m ih =>
-      intro hm
-      rw [← ih (by omega)]
-      symm
-      apply hf
-      · exact mem_LW'.2 (by omega)
-      · exact mem_LW'.2 (by omega)
-      · rw [rook_iff]; omega
-  have all : ∀ p ∈ LW n 1 1, f p = f (1, 1) := by
-    rintro ⟨a, b⟩ hp
-    rw [mem_LW'] at hp
-    rcases hp with ⟨h1, h2, rfl⟩ | ⟨rfl, h1, h2⟩
-    · have := row (a - 1).toNat (by omega)
-      rwa [show (1:ℤ) + ((a - 1).toNat : ℤ) = a by omega] at this
-    · have := col (b - 1).toNat (by omega)
-      rwa [show (1:ℤ) + ((b - 1).toNat : ℤ) = b by omega] at this
-  intro p hp q hq
-  rw [all p hp, all q hq]
-
-lemma hs_ge2 {n : ℕ} (hn : 2 ≤ n) : highestSpill n + L n = (n+1)^2 + 1 := by
-  have h1 : min (1:ℤ) ((n:ℤ)-1) = 1 := min_eq_left (by omega)
-  have h2 : max (1:ℤ) ((n:ℤ)-1) = (n:ℤ)-1 := max_eq_right (by omega)
-  have hW : OneBend n (LW n 1 1) :=
-    ⟨1, (n:ℤ)-1, 1, (n:ℤ)-1, h1, h2, h1, h2, by rw [h1, h2]; rfl⟩
-  have hs : ((1:ℤ), (0:ℤ)) ∈ banks n (LW n 1 1) := by
-    rw [mem_banks, mem_board', mem_LW']
-    exact ⟨by omega, by omega, (1, 1), mem_LW'.2 (by omega), (rook_iff _ _ _ _).2 (by omega)⟩
-  have hsb : ((1:ℤ), (0:ℤ)) ∉ inside n := by
-    rw [mem_square']; omega
-  have hin : LW n 1 1 ⊆ inside n := by
-    rintro ⟨a, b⟩ hp
-    rw [mem_LW'] at hp
-    rw [mem_square']
-    omega
-  have hmem := construct hW ⟨(1, 1), mem_LW'.2 (by omega)⟩ hin linked_L hs hsb
-  have hcov : (banks n (LW n 1 1)).card ≤ L n := by
-    calc (banks n (LW n 1 1)).card
-        ≤ ((range (L n)).image (g n 1 1 0 2 2 0 3 2 n n)).card := by
-          apply card_le_card
-          intro p hp
-          obtain ⟨k, hk, he⟩ := cover hn hp
-          exact mem_image.2 ⟨k, hk, he⟩
-      _ ≤ (range (L n)).card := card_image_le
-      _ = L n := card_range _
-  have h3 := upper hmem hn
-  have hgreat : IsGreatest (spillLevels n) ((n+1)^2 + 1 - (banks n (LW n 1 1)).card) :=
-    ⟨hmem, fun v hv => by have := upper hv hn; omega⟩
-  rw [highestSpill, hgreat.csSup_eq]
-  omega
-
-lemma hs_le1 {n : ℕ} (hn : n ≤ 1) : highestSpill n = 0 := by
-  have : IsGreatest (spillLevels n) 0 := ⟨Or.inl rfl, fun v hv => by
-    rcases hv with rfl | ⟨h, W, -, hW, -⟩
-    · exact le_rfl
-    · have := (onebend_iff hW).1; omega⟩
-  rw [highestSpill, this.csSup_eq]
-
-lemma part1 (n : ℕ) (hn : 2 < n) : (highestSpill n : ℤ) = (n:ℤ)^2 - 2*n + 7 := by
-  have e1 := hs_ge2 (n := n) (by omega)
-  have e2 : L n + 5 = 4 * n := by unfold L; omega
-  have e1' : (highestSpill n : ℤ) + (L n : ℤ) = ((n:ℤ)+1)^2 + 1 := by exact_mod_cast e1
-  have e2' : (L n : ℤ) + 5 = 4 * (n:ℤ) := by exact_mod_cast e2
-  linear_combination e1' - e2'
-
-lemma val0 : highestSpill 0 = 0 := hs_le1 (by norm_num)
-lemma val1 : highestSpill 1 = 0 := hs_le1 le_rfl
-lemma val2 : highestSpill 2 = 6 := by
-  have := hs_ge2 (n := 2) le_rfl
-  simp only [L] at this
-  omega
-lemma val3 : highestSpill 3 = 10 := by
-  have := part1 3 (by norm_num); norm_num at this; exact_mod_cast this
-lemma val4 : highestSpill 4 = 15 := by
-  have := part1 4 (by norm_num); norm_num at this; exact_mod_cast this
-lemma val5 : highestSpill 5 = 22 := by
-  have := part1 5 (by norm_num); norm_num at this; exact_mod_cast this
-
-lemma series_eq : series highestSpill * (1 - X)^3 =
-    (X^2 * (6 - 8*X + 3*X^2 + X^3) : Series) := by
-  set p := series highestSpill with hp
-  rw [show p * (1 - X)^3 = p - 3 • (p * X^1) + 3 • (p * X^2) - p * X^3 by
-        simp only [nsmul_eq_mul]; push_cast; ring,
-    show (X^2 * (6 - 8*X + 3*X^2 + X^3) : Series) = 6 • X^2 - 8 • X^3 + 3 • X^4 + X^5 by
-        simp only [nsmul_eq_mul]; push_cast; ring]
-  ext k
-  simp only [map_add, map_sub, map_nsmul, coeff_mul_X_pow', coeff_X_pow, hp, series, coeff_mk]
-  simp only [nsmul_eq_mul]
-  by_cases hk : k < 6
-  · interval_cases k <;> simp [val0, val1, val2, val3, val4, val5]
-  · obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le (show 6 ≤ k by omega)
-    simp only [show 6 + j - 1 = j + 5 by omega, show 6 + j - 2 = j + 4 by omega,
-      show 6 + j - 3 = j + 3 by omega, show 1 ≤ 6 + j by omega, show 2 ≤ 6 + j by omega,
-      show 3 ≤ 6 + j by omega, show 6 + j ≠ 2 by omega, show 6 + j ≠ 3 by omega,
-      show 6 + j ≠ 4 by omega, show 6 + j ≠ 5 by omega, if_true, if_false]
-    rw [show 6 + j = j + 6 by omega, part1 (j + 6) (by omega), part1 (j + 5) (by omega),
-      part1 (j + 4) (by omega), part1 (j + 3) (by omega)]
-    push_cast
-    ring
-
-theorem main' : type_of% @OMA.S_oeis_a285766.main := by
-  refine ⟨part1, ?_, series_eq⟩
-  intro n hn
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 6 := ⟨n - 6, by omega⟩
-  rw [show m + 6 - 1 = m + 5 by omega, show m + 6 - 2 = m + 4 by omega,
-    show m + 6 - 3 = m + 3 by omega, part1 _ (by omega), part1 (m + 5) (by omega),
-    part1 (m + 4) (by omega), part1 (m + 3) (by omega)]
-  push_cast
+lemma card_board (n : ℕ) : (board n).card = (n+1)^2 := by
+  simp [board, square, card_product, Int.card_Icc]
   ring
 
-end A285766Proof
+lemma upper {n v : ℕ} {h : Cell → ℕ} {W : Finset Cell} (hT : Terrain n h)
+    (hL : LakeAt n v h W) : v + (banks n W).card ≤ (n+1)^2 + 1 := by
+  obtain ⟨-, -, -, -, hB, s, hs, hsv, -⟩ := hL
+  have hsub : (banks n W).card ≤ (Icc v ((n+1)^2)).card := by
+    apply Finset.card_le_card_of_injOn h
+    · intro p hp
+      have hpb := (mem_banks.1 hp).1
+      simp only [Finset.mem_coe, mem_Icc]
+      exact ⟨hB p hp, (hT.range p hpb).2⟩
+    · intro p hp q hq hpq
+      exact hT.inj (mem_banks.1 hp).1 (mem_banks.1 hq).1 hpq
+  have : v ≤ (n+1)^2 := hsv ▸ (hT.range s (mem_banks.1 hs).1).2
+  simp at hsub
+  omega
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a285766.main := A285766Proof.main'
+lemma achieve {n : ℕ} {W : Finset Cell} {s : Cell} (hO : OneBend n W) (hne : W.Nonempty)
+    (hWi : W ⊆ inside n) (hLk : Linked Rook W) (hs : s ∈ banks n W) (hsi : s ∉ inside n) :
+    (n+1)^2 + 1 - (banks n W).card ∈ spillLevels n := by
+  classical
+  set B := banks n W with hBdef
+  let kind : Cell → ℕ := fun p => if p ∈ B then (if p = s then 1 else 2) else 0
+  let key : Cell → Lex (ℕ × Lex (ℤ × ℤ)) := fun p => toLex (kind p, toLex p)
+  let h : Cell → ℕ := fun p => ((board n).filter (fun q => key q < key p)).card + 1
+  have hkinj : Function.Injective key := by
+    intro a b hab
+    simp only [key] at hab
+    have := congrArg (fun z => (ofLex z).2) hab
+    simpa using this
+  have hmono : ∀ a b, key a ≤ key b → h a ≤ h b := by
+    intro a b hab
+    simp only [h]
+    have : (board n).filter (fun q => key q < key a) ⊆ (board n).filter (fun q => key q < key b) := by
+      intro q hq
+      simp only [mem_filter] at hq ⊢
+      exact ⟨hq.1, lt_of_lt_of_le hq.2 hab⟩
+    have := card_le_card this
+    omega
+  have hsmono : ∀ a b, a ∈ board n → key a < key b → h a < h b := by
+    intro a b ha hab
+    simp only [h]
+    have hsub : (board n).filter (fun q => key q < key a) ⊂ (board n).filter (fun q => key q < key b) := by
+      rw [Finset.ssubset_iff_of_subset]
+      · refine ⟨a, ?_, ?_⟩
+        · simp [mem_filter, ha, hab]
+        · simp
+      · intro q hq
+        simp only [mem_filter] at hq ⊢
+        exact ⟨hq.1, lt_trans hq.2 hab⟩
+    have := card_lt_card hsub
+    omega
+  have hlt : ∀ a b, kind a < kind b → key a < key b := by
+    intro a b hab
+    simp only [key]
+    rw [Prod.Lex.toLex_lt_toLex]
+    exact Or.inl hab
+  have hlt2 : ∀ a b, key a < key b → kind a ≤ kind b := by
+    intro a b hab
+    simp only [key] at hab
+    rw [Prod.Lex.toLex_lt_toLex] at hab
+    rcases hab with h1 | ⟨h1, -⟩
+    · exact h1.le
+    · exact h1.le
+  have hBsub : B ⊆ board n := fun p hp => (mem_banks.1 hp).1
+  have hcB : B.card ≤ (n+1)^2 := card_board n ▸ card_le_card hBsub
+  have hks : kind s = 1 := by simp [kind, hs]
+  have hsb : s ∈ board n := hBsub hs
+  have hsv : h s = (n+1)^2 + 1 - B.card := by
+    have : (board n).filter (fun q => key q < key s) = board n \ B := by
+      ext q
+      simp only [mem_filter, mem_sdiff]
+      constructor
+      · rintro ⟨hq, hlt'⟩
+        refine ⟨hq, fun hqB => ?_⟩
+        have := hlt2 _ _ hlt'
+        by_cases hqs : q = s
+        · subst hqs; exact lt_irrefl _ hlt'
+        · simp [kind, hqB, hqs, hs] at this
+      · rintro ⟨hq, hqB⟩
+        refine ⟨hq, hlt _ _ ?_⟩
+        simp [kind, hqB, hs]
+    simp only [h]
+    rw [this, card_sdiff_of_subset hBsub, card_board]
+    omega
+  have hT : Terrain n h := by
+    refine ⟨fun p hp => ⟨by simp [h], ?_⟩, ?_⟩
+    · simp only [h]
+      have : (board n).filter (fun q => key q < key p) ⊆ (board n).erase p := by
+        intro q hq
+        simp only [mem_filter, mem_erase] at hq ⊢
+        exact ⟨fun hqp => by subst hqp; exact lt_irrefl _ hq.2, hq.1⟩
+      have h1 := card_le_card this
+      rw [card_erase_of_mem hp, card_board] at h1
+      have : 0 < (n+1)^2 := by positivity
+      omega
+    · intro a ha b hb hab
+      by_contra hne
+      have hk : key a ≠ key b := fun e => hne (hkinj e)
+      rcases lt_or_gt_of_ne hk with h1 | h1
+      · exact absurd hab (hsmono a b ha h1).ne
+      · exact absurd hab (hsmono b a hb h1).ne'
+  refine Or.inr ⟨h, W, hT, hO, hne, hWi, hLk, ?_, ?_, s, hs, hsv, s, ?_, Relation.ReflTransGen.refl⟩
+  · intro w hw
+    have hwB : w ∉ B := fun hwB => (mem_banks.1 hwB).2.1 hw
+    have hwb : w ∈ board n := by
+      have := mem_inside.1 (hWi hw); rw [mem_board]; omega
+    rw [← hsv]
+    exact hsmono w s hwb (hlt _ _ (by simp [kind, hwB, hs]))
+  · intro p hp
+    rw [← hsv]
+    apply hmono
+    by_cases hps : p = s
+    · subst hps; exact le_rfl
+    · have hpB : p ∈ B := hp
+      exact (hlt _ _ (by simp [kind, hpB, hps, hs])).le
+  · exact mem_sdiff.2 ⟨hsb, hsi⟩
+
+noncomputable def W11 (n : ℕ) : Finset Cell :=
+  Icc 1 ((n:ℤ)-1) ×ˢ {1} ∪ {1} ×ˢ Icc 1 ((n:ℤ)-1)
+
+noncomputable def E11 (n : ℕ) : Finset Cell :=
+  (Icc 1 ((n:ℤ)-1) ×ˢ {0}) ∪ ({0} ×ˢ Icc 1 ((n:ℤ)-1)) ∪ (Icc 2 ((n:ℤ)-1) ×ˢ {2}) ∪
+    ({2} ×ˢ Icc 3 ((n:ℤ)-1)) ∪ {((n:ℤ), 1), (1, (n:ℤ))}
+
+lemma banks_W11 {n : ℕ} (hn : 3 ≤ n) : banks n (W11 n) = E11 n := by
+  ext ⟨a, b⟩
+  rw [mem_banks]
+  simp only [W11, E11, mem_board, Rook, mem_union, mem_product, mem_Icc, mem_singleton,
+    mem_insert, Prod.mk.injEq, Prod.exists]
+  constructor
+  · rintro ⟨hb, hnw, c, d, hw, hR⟩
+    omega
+  · intro h
+    refine ⟨by omega, by omega, ?_⟩
+    rcases h with ((((⟨h1, h2⟩ | ⟨h1, h2⟩) | ⟨h1, h2⟩) | ⟨h1, h2⟩) | h | h)
+    · exact ⟨a, 1, by omega, by omega⟩
+    · exact ⟨1, b, by omega, by omega⟩
+    · exact ⟨a, 1, by omega, by omega⟩
+    · exact ⟨1, b, by omega, by omega⟩
+    · exact ⟨(n:ℤ)-1, 1, by omega, by omega⟩
+    · exact ⟨1, (n:ℤ)-1, by omega, by omega⟩
+
+lemma card_E11 {n : ℕ} (hn : 3 ≤ n) : (E11 n).card = 4 * n - 5 := by
+  unfold E11
+  rw [card_union_of_disjoint, card_union_of_disjoint, card_union_of_disjoint,
+    card_union_of_disjoint]
+  · simp only [card_product, Int.card_Icc, card_singleton]
+    rw [card_insert_of_notMem (by simp; omega), card_singleton]
+    omega
+  all_goals
+    rw [disjoint_left]
+    rintro ⟨a, b⟩
+    simp only [mem_union, mem_product, mem_Icc, mem_singleton, mem_insert, Prod.mk.injEq]
+    omega
+
+lemma linked_W11 (n : ℕ) : Linked Rook (W11 n) := by
+  intro f hf
+  have mem : ∀ a b : ℤ, (a, b) ∈ W11 n ↔ (1 ≤ a ∧ a ≤ (n:ℤ)-1 ∧ b = 1) ∨ (a = 1 ∧ 1 ≤ b ∧ b ≤ (n:ℤ)-1) := by
+    intro a b
+    simp only [W11, mem_union, mem_product, mem_Icc, mem_singleton]
+    omega
+  have row : ∀ k : ℕ, (k:ℤ) + 1 ≤ (n:ℤ) - 1 → f ((k:ℤ)+1, 1) = f (1, 1) := by
+    intro k
+    induction k with
+    | zero => intro _; simp
+    | succ k ih =>
+      intro hk
+      rw [← ih (by push_cast at hk; omega)]
+      symm
+      apply hf
+      · rw [mem]; omega
+      · rw [mem]; omega
+      · dsimp only [Rook]; omega
+  have col : ∀ k : ℕ, (k:ℤ) + 1 ≤ (n:ℤ) - 1 → f (1, (k:ℤ)+1) = f (1, 1) := by
+    intro k
+    induction k with
+    | zero => intro _; simp
+    | succ k ih =>
+      intro hk
+      rw [← ih (by push_cast at hk; omega)]
+      symm
+      apply hf
+      · rw [mem]; omega
+      · rw [mem]; omega
+      · dsimp only [Rook]; omega
+  have key : ∀ p ∈ W11 n, f p = f (1, 1) := by
+    rintro ⟨a, b⟩ hp
+    rw [mem] at hp
+    rcases hp with ⟨h1, h2, rfl⟩ | ⟨rfl, h1, h2⟩
+    · have := row (a-1).toNat (by omega)
+      rwa [show (((a-1).toNat : ℕ) : ℤ) + 1 = a by omega] at this
+    · have := col (b-1).toNat (by omega)
+      rwa [show (((b-1).toNat : ℕ) : ℤ) + 1 = b by omega] at this
+  intro p hp q hq
+  rw [key p hp, key q hq]
+
+def sig (fx fy : Bool) (n : ℕ) (p : Cell) : Cell :=
+  (if fx then (n:ℤ) - p.1 else p.1, if fy then (n:ℤ) - p.2 else p.2)
+
+lemma sig_sig (fx fy : Bool) (n : ℕ) (p : Cell) : sig fx fy n (sig fx fy n p) = p := by
+  cases fx <;> cases fy <;> simp [sig]
+
+lemma mem_image_sig {fx fy : Bool} {n : ℕ} {W : Finset Cell} {p : Cell} :
+    p ∈ W.image (sig fx fy n) ↔ sig fx fy n p ∈ W := by
+  constructor
+  · rintro hp
+    obtain ⟨q, hq, rfl⟩ := mem_image.1 hp
+    rwa [sig_sig]
+  · intro hp
+    exact mem_image.2 ⟨_, hp, sig_sig _ _ _ _⟩
+
+lemma rook_sig (fx fy : Bool) (n : ℕ) (p q : Cell) :
+    Rook (sig fx fy n p) (sig fx fy n q) ↔ Rook p q := by
+  obtain ⟨a, b⟩ := p
+  obtain ⟨c, d⟩ := q
+  cases fx <;> cases fy <;> simp only [sig, Rook] <;> simp <;> omega
+
+lemma board_sig (fx fy : Bool) (n : ℕ) (p : Cell) :
+    sig fx fy n p ∈ board n ↔ p ∈ board n := by
+  obtain ⟨a, b⟩ := p
+  cases fx <;> cases fy <;> simp only [sig, mem_board] <;> simp <;> omega
+
+lemma banks_sig {fx fy : Bool} {n : ℕ} {W : Finset Cell} {p : Cell} :
+    p ∈ banks n (W.image (sig fx fy n)) ↔ sig fx fy n p ∈ banks n W := by
+  rw [mem_banks, mem_banks, mem_image_sig, board_sig]
+  constructor
+  · rintro ⟨h1, h2, w, hw, hR⟩
+    refine ⟨h1, h2, sig fx fy n w, mem_image_sig.1 hw, ?_⟩
+    rw [rook_sig]; exact hR
+  · rintro ⟨h1, h2, w, hw, hR⟩
+    refine ⟨h1, h2, sig fx fy n w, mem_image_sig.2 (by rwa [sig_sig]), ?_⟩
+    rw [← rook_sig fx fy n, sig_sig]; exact hR
+
+lemma card_banks_sig (fx fy : Bool) (n : ℕ) (W : Finset Cell) :
+    (banks n (W.image (sig fx fy n))).card = (banks n W).card := by
+  have : banks n (W.image (sig fx fy n)) = (banks n W).image (sig fx fy n) := by
+    ext p
+    rw [banks_sig, mem_image_sig]
+  rw [this, card_image_of_injective]
+  intro a b hab
+  rw [← sig_sig fx fy n a, hab, sig_sig]
+
+lemma onebend_eq {n : ℕ} {W : Finset Cell} (hn : 2 ≤ n) (hO : OneBend n W) :
+    ∃ fx fy, W = (W11 n).image (sig fx fy n) := by
+  obtain ⟨x, x', y, y', h1, h2, h3, h4, rfl⟩ := hO
+  rw [h1, h2, h3, h4]
+  have hx : x = 1 ∨ x = (n:ℤ) - 1 := by omega
+  have hy : y = 1 ∨ y = (n:ℤ) - 1 := by omega
+  rcases hx with rfl | rfl <;> rcases hy with rfl | rfl
+  · refine ⟨false, false, ?_⟩
+    ext ⟨a, b⟩; rw [mem_image_sig]
+    simp only [sig, W11, mem_union, mem_product, mem_Icc, mem_singleton]; simp; try omega
+  · refine ⟨false, true, ?_⟩
+    ext ⟨a, b⟩; rw [mem_image_sig]
+    simp only [sig, W11, mem_union, mem_product, mem_Icc, mem_singleton]; simp; try omega
+  · refine ⟨true, false, ?_⟩
+    ext ⟨a, b⟩; rw [mem_image_sig]
+    simp only [sig, W11, mem_union, mem_product, mem_Icc, mem_singleton]; simp; try omega
+  · refine ⟨true, true, ?_⟩
+    ext ⟨a, b⟩; rw [mem_image_sig]
+    simp only [sig, W11, mem_union, mem_product, mem_Icc, mem_singleton]; simp; try omega
+
+lemma card_banks_W11_two : (banks 2 (W11 2)).card = 4 := by
+  have : banks 2 (W11 2) = {(0, 1), (2, 1), (1, 0), (1, 2)} := by
+    ext ⟨a, b⟩
+    rw [mem_banks]
+    simp only [W11, mem_board, Rook, mem_union, mem_product, mem_Icc, mem_singleton,
+      mem_insert, Prod.mk.injEq, Prod.exists]
+    push_cast
+    constructor
+    · rintro ⟨hb, hnw, c, d, hw, hR⟩
+      omega
+    · intro h
+      refine ⟨by omega, by omega, 1, 1, by omega, by omega⟩
+  rw [this]
+  rfl
+
+lemma hs_eq {n : ℕ} (hn : 2 ≤ n) :
+    highestSpill n = (n+1)^2 + 1 - (banks n (W11 n)).card := by
+  unfold highestSpill
+  apply IsGreatest.csSup_eq
+  constructor
+  · apply achieve (s := (0, 1))
+    · refine ⟨1, (n:ℤ)-1, 1, (n:ℤ)-1, by omega, by omega, by omega, by omega, ?_⟩
+      rw [min_eq_left (by omega), max_eq_right (by omega)]
+      rfl
+    · exact ⟨(1, 1), by simp [W11]; omega⟩
+    · rintro ⟨a, b⟩ hp
+      simp only [W11, mem_union, mem_product, mem_Icc, mem_singleton] at hp
+      rw [mem_inside]
+      omega
+    · exact linked_W11 n
+    · rw [mem_banks, mem_board]
+      refine ⟨by simp; omega, ?_, (1, 1), ?_, ?_⟩
+      · simp [W11]
+      · simp [W11]; omega
+      · dsimp only [Rook]; omega
+    · rw [mem_inside]; simp
+  · rintro v (rfl | ⟨h, W, hT, hO, hL⟩)
+    · exact Nat.zero_le _
+    · have := upper hT hL
+      obtain ⟨fx, fy, rfl⟩ := onebend_eq hn hO
+      rw [card_banks_sig] at this
+      omega
+
+lemma hs_small {n : ℕ} (hn : n ≤ 1) : highestSpill n = 0 := by
+  unfold highestSpill
+  apply IsGreatest.csSup_eq
+  refine ⟨Or.inl rfl, ?_⟩
+  rintro v (rfl | ⟨h, W, hT, hO, hL⟩)
+  · exact le_rfl
+  · exfalso
+    obtain ⟨w, hw⟩ := hL.1
+    have := mem_inside.1 (hL.2.1 hw)
+    omega
+
+lemma hs_big {n : ℕ} (hn : 3 ≤ n) : (highestSpill n : ℤ) = (n:ℤ)^2 - 2*n + 7 := by
+  have h1 := hs_eq (by omega : 2 ≤ n)
+  rw [banks_W11 hn, card_E11 hn] at h1
+  have hX : 4 * n ≤ (n+1)^2 := by nlinarith
+  have h2 : highestSpill n + 4 * n = (n+1)^2 + 6 := by omega
+  have h3 := congrArg (Nat.cast : ℕ → ℤ) h2
+  push_cast at h3
+  linear_combination h3
+
+lemma hs_two : highestSpill 2 = 6 := by
+  rw [hs_eq le_rfl, card_banks_W11_two]
+  norm_num
+
+end OMAH186
+
+open OMA.S_oeis_a285766 OMAH186 PowerSeries in
+theorem OMA.solution : type_of% @OMA.S_oeis_a285766.main := by
+  refine ⟨fun n hn => hs_big (by omega), fun n hn => ?_, ?_⟩
+  · rw [hs_big (by omega), hs_big (by omega : 3 ≤ n - 1), hs_big (by omega : 3 ≤ n - 2),
+      hs_big (by omega : 3 ≤ n - 3)]
+    push_cast [show 1 ≤ n by omega, show 2 ≤ n by omega, show 3 ≤ n by omega]
+    ring
+  · have eL : series highestSpill * (1 - X) ^ 3 = series highestSpill - series highestSpill * X ^ 1
+        - series highestSpill * X ^ 1 - series highestSpill * X ^ 1 + series highestSpill * X ^ 2
+        + series highestSpill * X ^ 2 + series highestSpill * X ^ 2 - series highestSpill * X ^ 3 := by
+      ring
+    have eR : (X ^ 2 * (6 - 8 * X + 3 * X ^ 2 + X ^ 3) : Series) =
+        C (6 : ℤ) * X ^ 2 - C (8 : ℤ) * X ^ 3 + C (3 : ℤ) * X ^ 4 + C (1 : ℤ) * X ^ 5 := by
+      simp only [map_ofNat, map_one]
+      ring
+    rw [eL, eR]
+    ext k
+    simp only [map_sub, map_add, coeff_mul_X_pow', coeff_C, series, coeff_mk]
+    match k with
+    | 0 => simp [hs_small]
+    | 1 => simp [hs_small]
+    | 2 => simp [hs_small, hs_two]
+    | 3 => simp [hs_small, hs_two, hs_big]
+    | 4 => simp [hs_small, hs_two, hs_big]
+    | 5 => simp [hs_two, hs_big]
+    | k + 6 =>
+      simp
+      rw [hs_big (by omega), hs_big (by omega), hs_big (by omega), hs_big (by omega)]
+      push_cast
+      ring
