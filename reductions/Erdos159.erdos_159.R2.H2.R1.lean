@@ -3,8 +3,7 @@ import OMAReductions.R_Erdos159_erdos_159_R2
 -- Credit: @AmfixXx (Symetria)
 -- Dense-core reduction. The original maximum-degree condition is not used:
 -- the core bound below would give the stronger unrestricted triangle-free bound.
--- The parent already contains a private greedy-neighborhood core lemma. H1
--- isolates its finite induced-subgraph adapter; H2 isolates the dense case.
+-- H1 isolates the finite induced-subgraph adapter; H2 isolates the dense case.
 
 open Finset SimpleGraph
 open scoped Classical
@@ -51,7 +50,7 @@ theorem main : H1 → H2 → OMA.R_Erdos159_erdos_159_R2.H2 := by
   refine ⟨γ, A + 2, hγ, by linarith, ?_⟩
   intro n m G hn hC4 hC3 hind _hmax
   let x : ℝ := n
-  have hx : 1 ≤ x := by exact_mod_cast hn
+  have hx : 1 ≤ x := by dsimp [x]; exact_mod_cast hn
   have hxpos : 0 < x := lt_of_lt_of_le zero_lt_one hx
   have hp : 1 ≤ x ^ (1 - δ) := Real.one_le_rpow hx (by linarith)
   let d : ℕ := ⌈x ^ (1 - δ)⌉₊
@@ -73,7 +72,7 @@ theorem main : H1 → H2 → OMA.R_Erdos159_erdos_159_R2.H2 := by
     calc
       _ = x ^ (1 : ℝ) * x ^ (1 - δ) := by rw [Real.rpow_one]
       _ = x ^ ((1 : ℝ) + (1 - δ)) := (Real.rpow_add hxpos _ _).symm
-      _ = _ := by congr 1 <;> ring
+      _ = _ := by congr 1; ring
   have hloss : x * (d : ℝ) ≤ 2 * x ^ (2 - δ) := by
     calc
       _ ≤ x * (2 * x ^ (1 - δ)) := mul_le_mul_of_nonneg_left hdu hxpos.le
