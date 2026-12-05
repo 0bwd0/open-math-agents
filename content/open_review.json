@@ -30396,6 +30396,70 @@
     "https://arxiv.org/abs/2608.00807"
    ],
    "note": "Faithful: holomorphic genus-2 forms of weight k for Gamma containing Gamma(N), with Fourier expansion over half-integral T with det T>0, and an odd prime p not dividing N. Proves that the p-depletion (keep only a_T with p not dividing 4 det T) is holomorphic and modular of weight k for Gamma(N p^2), answering yes with level N p^2. Unanswered since 2015; Ichino-Prasanna (arXiv:2608.00807, Aug 2026) remark that a suitable theory of p-depletion was not available for higher-degree Siegel forms and construct one only for their theta lifts."
+  },
+  "oeis-a133602": {
+   "date": "2026-12-05",
+   "pr": 21838,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A133602"
+   ],
+   "note": "Mathar's 2015 P-recurrence for A133080*Catalan (a(2n)=C(2n), a(2n+1)=C(2n)+C(2n+1)). Literally at the OEIS offset 0 it fails (8 at n=2); the statement shifts it to the row index of A133080 (a(n-1), a(n-2), a(n-3)), where it holds (checked to n=300), the same documented repair accepted for A122122. Routine holonomic identity."
+  },
+  "oeis-a284485": {
+   "date": "2026-12-05",
+   "pr": 23314,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A284485"
+   ],
+   "note": "Barker's g.f., closed form (n>2) and recurrence (n>5) for the right half x-axis of 2D von Neumann outer-totalistic Rule 961 (bit 2k+c, background evolved on Z^2), read in binary and given in decimal, stated as one conjunction. My simulation reproduces the data and the closed form to n=60. It is the first member of the Rule 961 family solved on the site (the later A284484 verdict cites it). Routine."
+  },
+  "oeis-a285775": {
+   "date": "2026-12-05",
+   "pr": 23332,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A285775"
+   ],
+   "note": "Barker's g.f., parity closed forms (n>3) and recurrence (n>7) for the corner-to-origin diagonal of 2D von Neumann Rule 89 (bit 2k+c, background evolved), binary digits read in base 10, all stated. My simulation reproduces the data and the closed forms to n=50. First member of the Rule 89 diagonal family (A285775-A285778) solved on the site. Routine."
+  },
+  "oeis-a286773": {
+   "date": "2026-12-05",
+   "pr": 23346,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A286773"
+   ],
+   "note": "Barker's g.f., parity closed forms (n>2) and recurrence (n>5) for the origin-to-corner diagonal of 2D von Neumann Rule 221, read in binary and given in decimal, all stated; the ranges are consistent with the g.f. (unlike the printed slips in sisters A286770-A286772, which were flagged). My simulation reproduces the data and the closed forms to n=50. First proof of this Rule 221 diagonal on the site. Routine."
+  },
+  "oeis-a273481": {
+   "date": "2026-12-05",
+   "pr": 23368,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A273481",
+    "https://oeis.org/A273315"
+   ],
+   "note": "Barker's 8(1+n) = A273315(n) for n>1, the recurrence (n>3) and the g.f. for the first differences of the ON counts of 2D Rule 737 (background evolved, stage s counted in [-s,s]^2 as the entry's program trims) are all stated; A273315 is modelled as the Rule 643 differences, as its name says. My simulation matches the data and both identities to n=60. Its proof (08:08 UTC) is the one the later A273315 and A273480 verdicts cite. Routine."
+  },
+  "oeis-a290192": {
+   "date": "2026-12-05",
+   "pr": 23530,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A290192"
+   ],
+   "note": "Wu's 2018 recurrence (n>5) and g.f. for the corner-to-origin diagonal of 2D von Neumann Rule 705 (background evolved), binary digits read in base 10, are stated faithfully. My simulation reproduces the data and the recurrence to n=50. It is the first proof of this diagonal family on the site (the later A290194 verdict cites it); the earlier Rule 705 x-axis results (A283648) concern a different line. Routine."
+  },
+  "oeis-a109733": {
+   "date": "2026-12-05",
+   "pr": 23761,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A109733"
+   ],
+   "note": "Cross's 2005 conjecture (a(n)=53 for n = 1,3,5 mod 8, a(n)=51 for n = 2 mod 8) is stated faithfully, together with existence, for every sequence that is its own base-10 ASCII representation (the property forces a(1)=53 and hence the whole sequence). Hasler's later formula implies it but is given without proof. Elementary: the digit string is the fixed point of the 2-uniform morphism d -> digits(48+d). Routine."
   }
  },
  "flagged": {
@@ -80050,6 +80114,149 @@
     "https://mathoverflow.net/questions/207068"
    ],
    "reason": "The formal claim refuted (every positive sequence occurs as the L^p norms of the derivatives, p != 2) is the naive reading, and its failure is exactly the 2015 answer on the question page: for p=4, integration by parts gives ||f'||_4^2 <= 3 ||f||_4 ||f''||_4. The formal disproof uses that inequality. The asker's actual interest (which sequences, e.g. A^n n^(n beta), are admissible) is not addressed."
+  },
+  "oeis-a283651": {
+   "date": "2026-12-05",
+   "pr": 23299,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A283651",
+    "https://oeis.org/A283648"
+   ],
+   "reason": "Barker's formulas for the right half x-axis of 2D Rule 705 are stated faithfully (the definition reproduces the data). But the left half-axis of the same rule, A283648, was proved on this site earlier (07:00 UTC vs 11:01 UTC here) and confirmed; the von Neumann rule is mirror-symmetric, so the right half is the same axis word reversed and is determined by that result, as in the A282142 verdict."
+  },
+  "oeis-a283649": {
+   "date": "2026-12-05",
+   "pr": 23394,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A283649",
+    "https://oeis.org/A283648"
+   ],
+   "reason": "Barker's formulas for the right half x-axis of 2D Rule 705 are stated faithfully (the definition reproduces the data). But the left half-axis of the same rule, A283648, was proved on this site earlier (07:00 UTC vs 11:01 UTC here) and confirmed; the von Neumann rule is mirror-symmetric, so the right half is the same axis word reversed and is determined by that result, as in the A282142 verdict."
+  },
+  "oeis-a283505": {
+   "date": "2026-12-05",
+   "pr": 23338,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A283505",
+    "https://oeis.org/A283506"
+   ],
+   "reason": "Barker's formulas for the right half x-axis of 2D Rule 641 (binary digits in base 10) are stated faithfully and the definition reproduces the data. But the left half-axis of the same rule, A283506, was proved on this site earlier (11:00 vs 11:01 UTC) and confirmed; the rule is mirror-symmetric, so this is the same axis word reversed, as in the A282142 verdict."
+  },
+  "oeis-a273406": {
+   "date": "2026-12-05",
+   "pr": 23424,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A273406",
+    "https://oeis.org/A273405"
+   ],
+   "reason": "Barker's closed forms, recurrence and g.f. for the partial sums of the Rule 673 ON counts are stated faithfully, and my simulation matches to n=60. But the site had already proved the closed form ((-1)^n+8n+8n^2-7)/2 of the Rule 673 ON counts A273405 just before this proof (the same basis as the A273407 verdict); summing it gives every conjunct here, so this is not an independent new result."
+  },
+  "oeis-a283592": {
+   "date": "2026-12-05",
+   "pr": 23439,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A283592",
+    "https://oeis.org/A283590"
+   ],
+   "reason": "Barker's g.f., 2^n-1 (n>2) and recurrence for the right half x-axis of 2D Rule 657 in decimal are stated faithfully and my simulation matches. But A283590 is the same axis digit string (origin to right edge) read in base 10 instead of base 2; it was proved on this site earlier (10:57 vs 11:02 UTC) and confirmed, so this is the same result in another base, as in the A288661 verdict."
+  },
+  "oeis-a290681": {
+   "date": "2026-12-05",
+   "pr": 23475,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A290681",
+    "https://oeis.org/A290680",
+    "https://oeis.org/A290682"
+   ],
+   "reason": "Barker's g.f., closed form and recurrence for the Rule 929 diagonal read from the origin to the corner are stated faithfully. But the same diagonal, read corner to origin (A290680, A290682) and in decimal (A290683), was proved on this site earlier (10:57 UTC) and confirmed; reversing the reading of a fully determined diagonal word is immediate, so this is not an independent new result."
+  },
+  "oeis-a290835": {
+   "date": "2026-12-05",
+   "pr": 23490,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A290835",
+    "https://oeis.org/A290837",
+    "https://oeis.org/A290836"
+   ],
+   "reason": "Barker's g.f., closed form (n>4) and recurrence (n>6) for the Rule 969 diagonal read origin to corner in binary are stated faithfully. But A290837 is the same digit string read as a binary number (decimal value) and A290836 the same diagonal corner first; both were proved on this site earlier (10:57-10:58 UTC vs 11:03) and confirmed, so this is the same result in another base, as in the A288661 verdict."
+  },
+  "oeis-a281215": {
+   "date": "2026-12-05",
+   "pr": 23814,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A281215",
+    "https://oeis.org/A281216",
+    "https://oeis.org/A281214"
+   ],
+   "reason": "Barker's recurrence (n>5) and g.f. for the right half x-axis of 2D Rule 342 (binary digits in base 10) are stated faithfully, and my simulation matches. But the left half-axis of the same rule was proved on this site shortly before (A281216 at 11:07 and A281214 at 11:10 vs 11:13 UTC here); the rule is mirror-symmetric, so this is the same axis word reversed and not an independent new result (as in the A282142 verdict)."
+  },
+  "oeis-a290234": {
+   "date": "2026-12-05",
+   "pr": 23831,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A290234",
+    "https://oeis.org/A290232"
+   ],
+   "reason": "Barker's g.f., parity closed forms and recurrence for the Rule 773 corner-to-origin diagonal in decimal are stated faithfully. But A290232 is the same diagonal digit string read in base 10 instead of base 2; it was proved on this site earlier (10:53 vs 11:13 UTC) and confirmed, so this is the same result in another base, as in the A288661 verdict."
+  },
+  "oeis-a283214": {
+   "date": "2026-12-05",
+   "pr": 23874,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A283214",
+    "https://oeis.org/A283216"
+   ],
+   "reason": "Barker's g.f. and recurrence for the left half x-axis of 2D Rule 597 (binary digits in base 10) are stated faithfully. But A283216 is the same digit string (left edge to origin) read as a binary number; it was proved on this site earlier (10:52 UTC) and confirmed, as was the right half A283217, so this is the same result in another base, as in the A288661 verdict."
+  },
+  "oeis-a289150": {
+   "date": "2026-12-05",
+   "pr": 23920,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A289150",
+    "https://oeis.org/A289763"
+   ],
+   "reason": "Barker's g.f. for the Rule 597 diagonal read corner to origin (binary digits in base 10) is stated faithfully and my simulation matches. But the same diagonal read origin to corner, A289763, was proved on this site earlier (10:53 vs 11:16 UTC) and confirmed; reversing the reading of the fully determined diagonal word is immediate, so this is not an independent new result."
+  },
+  "oeis-a289764": {
+   "date": "2026-12-05",
+   "pr": 23927,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A289764",
+    "https://oeis.org/A289763"
+   ],
+   "reason": "Barker's g.f. and recurrence (n>5) for the Rule 597 diagonal read corner to origin as a binary number are stated faithfully and my simulation matches. But the diagonal word was already determined on this site by the earlier confirmed proof for A289763 (origin to corner, 10:53 vs 11:16 UTC); this is the same word reversed and read in base 2."
+  },
+  "oeis-a289765": {
+   "date": "2026-12-05",
+   "pr": 23930,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A289765",
+    "https://oeis.org/A289763"
+   ],
+   "reason": "Barker's g.f. for the Rule 597 diagonal read origin to corner as a binary number is stated faithfully and my simulation matches. But A289763 is exactly the same digit string read in base 10; it was proved on this site earlier (10:53 vs 11:16 UTC) and confirmed, so this is the same result in another base, as in the A288661 verdict."
+  },
+  "oeis-a273336": {
+   "date": "2026-12-05",
+   "pr": 24134,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A273336",
+    "https://oeis.org/A273334"
+   ],
+   "reason": "Barker's closed form (n>1), recurrence and g.f. for the partial sums of the Rule 657 ON counts are stated faithfully, and my simulation matches to n=50. But the ON counts themselves, A273334 (4n(n+1) for n>2), were proved on this site earlier (10:58 vs 11:28 UTC) and confirmed; summing that closed form with the first terms gives every conjunct, so this is not an independent new result (as in the A273407 verdict)."
   }
  },
  "reviewed": "2026-11-28"
