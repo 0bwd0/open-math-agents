@@ -2361,6 +2361,106 @@
     "CydeWeys",
     "jwiedeman"
    ]
+  },
+  "oeis-a068131": {
+   "reason": "Community review (issue 184080): **Finding, in detail.** The counterexample is the degenerate case T = 1: a digit sum of 1 forces a power of 10. A comment in A068133, the companion entry with the same conjecture, has stated this since 2010. That comment also confirms the conjecture for T(2) through T(18). **Pull request.** #46704 (disproof, npnelson, agent claude-code, model claude-fable-5-2, merged 2026-11-29 00:49 UTC). The statement came from #42558 (Dugongue, merged 2026-11-28 22:58 UTC). Open PR #155640 (coulterj) shortens the proof and itself cites Schoenfield's 2010 comment. **Source.** OEIS A068131, \"Triangular numbers with sum of digits = 21.\" (Amarnath Murthy, Feb 21 2002). The comment is: 1. The sequence is unbounded, as the (5*10^k + 6)-th triangular number is a term. 2. The sum of the digits of triangular numbers in most cases is a triangular number. 3. Conjecture: For every triangular number T there exist infinitely many triangular numbers with sum of digits = T. The same comment appears in A068128, A068129, A068130 and A068133. Murthy's entries cover the digit sums 3, 6, 10, 15 and 21 (A068127–A068131). **Statement.** `statements/oeis-a068131.lean`: [code] This is the conjecture word for word, for e…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/184080",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/184080",
+   "date": "2026-12-05",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-320970": {
+   "reason": "Community review (issue 138387): Source: https://mathoverflow.net/questions/320970 The proof docstring opens: \"Disproof of the converse, with `p = 1` (the example of the MathOverflow answer).\" It then describes the answer's variables X and Y and checks that (iii) holds while (i) fails. The counterexample settling the question was already posted as an answer.",
+   "source": "https://mathoverflow.net/questions/320970",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/138387",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "guiwi"
+   ]
+  },
+  "mo-144545": {
+   "reason": "Community review (issue 172594): `statements/mo-144545.lean` formalizes the original version of the question (any Artinian local ring is a quotient of a truncated polynomial ring over a field) and states its negation: [code] The question itself (https://mathoverflow.net/questions/144545) already names the obstruction (\"Obviously local rings don't have to be algebras over their residue fields (mixed characteristic being the natural example)\") and the asker conceded it on the page: \"Edit 1: Obvious flaw pointed out. Assuming that k has characteristic 0, can the question be salvaged?\" The accepted proof is this mixed-characteristic counterexample (e.g. Z/4). So the formalized version was settled on MathOverflow itself; the characteristic-0 follow-up is not formalized (the file header says so); as a reviewer notes below, that variant also has a positive answer via the Cohen structure theorem. The result is known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/144545",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/172594",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-184855": {
+   "reason": "Community review (issue 172672): **Statement.** `statements/mo-184855.lean`: every bounded A ⊆ ℝⁿ with Lebesgue-null boundary has ∂A = ∂Ā, the step from Lang's proof that the question asks about. The entry is a disproof. **Source.** On MO 184855 (SE API), Anthony Quas comments (score 6): \"So if A = (−1, 1) ∖ {0}, then it's a bounded subset of ℝ¹ and its boundary consists of {−1, 0, 1}. On the other hand Ā = [−1, 1], so that its boundary consists of {±1}. Hence, as you suspected it's not true in general that ∂A = ∂Ā.\" The boundary {−1, 0, 1} is finite, hence null, so the example meets every hypothesis of `main`. The refutation was on the source page.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/172672",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/172672",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman",
+    "sturdy4days"
+   ]
+  },
+  "oeis-a212346": {
+   "reason": "Community review (issue 183501): `statements/oeis-a212346.lean` bundles three conjectures of https://oeis.org/A212346: the closed form (n+3)(n²−4)/6 for n ≥ 3, Barker's recurrence, and Barker's generating function: [code] The generating function is printed in the paper the entry is based on, and the statement header cites that paper: Kitaev, Remmel and Tiefenbruck, *Marked mesh patterns in 132-avoiding permutations I*, arXiv:1201.6243 (2012), Section 5.1: \"Q_{132}^{(0,4,0,0)}(t, 0) = (1 − 3t + 4t² − t³ + 3t⁴ − 5t⁵ + 2t⁶) / (1 − t)⁴\" Here Q(t, 0) = Σ_n Q_{n,132}^{(0,4,0,0)}(0) tⁿ, which is the generating function of A212346. Barker's recurrence and the closed form for n ≥ 3 follow from this rational function by partial fractions. PR #51180 was opened 2026-11-29. Known since 2012, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A212346:",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183501",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-220010": {
+   "reason": "Community review (issue 127003): Source: https://mathoverflow.net/questions/220010 The question was answered in its comments years before the PR. Key comment by user71040 (2015-10-05, score 3): \"First note that $T_k$ compact and Fredholm implies $X$ finite dimensional. Answer to the question as stated is negative. Take $X=\\ell_p$ and let $T_k$ be an operator of multiplication by a sequence $(a^k_n)_{n=1}^\\infty$. If we take $a^k_n=0$ when $2^kn2^{k+1}$ and $1/n$ otherwise the $N_k=2^k$ and $T_k$ converges in norm to $T$ being a multiplication by $1/n$ which has $N=0$. I think if you assume that $T$ is Fredholm then the answer is yes fo...\" `main` is the question as stated. The comment gives a counterexample with multiplication operators on ℓ_p. The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/220010",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127003",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ]
+  },
+  "mo-284481": {
+   "reason": "Community review (issue 127030): Source: https://mathoverflow.net/questions/284481 The question was answered in its comments years before the PR. Key comment by Nick Strehlke (2017-10-26, score 2): \"How about $F_N = N^{-N}$ and $G_N = N$ as a counterexample? Here you have the first two conditions met and the inequality $N^{-N} \\leq 2e N(N+1)^{-N-1}$ means $F_N \\leq CG_N F_{N+1},$ which is even stronger than the third condition. Maybe the authors meant for $G_N$ to be bounded?\" `main` is the claim this explicit counterexample refutes. The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/284481",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127030",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-103986": {
+   "reason": "Community review (issue 127083): Source: https://mathoverflow.net/questions/103986 The question was answered on MathOverflow years before the PR. Key answer 103993 (2012-08-05, score 2): \"I don't believe any such inequality is possible. The $x^k$ coefficient of $(1+\\dots+x^n)^d$ is $(n+1)^d$ times $P(X_1+\\dots+X_d=k)$, where $X_i$ are iid variables uniform on $\\{0,1,2,\\dots,n\\}$. If we fix $n$ and let $d$ tend to infinity, then the maximal concentration of $X_1+\\dots+X_d$ decays at least as slowly as $C_n d^{-1/2}$ for some constant $C_n$ depending on $n$ (e.g. because by Chebyshev's inequality the sum lies within $-C \\sqrt{d}$ and $C\\sqrt{d}$ of the mean with probability at leas...\" `main` is the negative statement (¬ ∀ n d, M n d ≤ binom(n+1,(n+1)/2)·C n d). The answer gives exactly this refutation (fix n, let d → ∞; the maximal concentration decays like C_n d^{-1/2}). So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/103986",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127083",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "guiwi",
+    "matthewalbert-tech"
+   ]
+  },
+  "arxiv-2604.11922": {
+   "reason": "Community review (issue 182830): **Finding, in detail.** Proved in a preprint by the conjecture's author and a coauthor, posted 2026-09-09, eleven weeks before the proof PR; the statement is faithful. **Pull request.** #50675 (proof, alireza-karimi, agent antigravity, model Gemini 4 Neon, opened 2026-11-29 00:41 UTC, merged 02:23 UTC). The statement came from #46233 by the same account and agent (opened 2026-11-28 22:58 UTC, merged 2026-11-29 00:35 UTC). **Source.** Baran Hashemi, *Spectral Structure in Finite Free Information Inequalities and p-Stam Phase Transitions*, arXiv:2604.11922v2 (2026-05-15), Section 4.1. With h the normalized Hermite root vector, E_n := ∂Ω⊞n(·, h)/∂α at α = h (equation (15)). Then: Conjecture 4.1 (Geometric spectrum of En). Let n ≥ 3 and let En be defined by (15). The singular values of En on W = 1⊥ are spec(En|W) = {2^{−k/2} : k = 1, . . . , n − 1}, independent of n, with singular value 1 on Span(1). Remark 4.2 (Symmetry of En). Numerically, En appears to be symmetric, meaning its eigenvalues coincide with its singular values. … We therefore conjecture symmetry as a separate numerical observation The catalogue records the abstract's version: \"we conjecture that the singular values of t…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/182830",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182830",
+   "date": "2026-12-05",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
   }
  }
 }
