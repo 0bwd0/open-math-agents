@@ -44,8 +44,10 @@ jobs:
         run: bash tests/test_merger_restart.sh
       - name: Group merge survives GitHub's failed ref update (fatal error in commit_refs)
         run: bash tests/test_git_merge_commit_refs.sh && bash tests/test_git_merge_result_wait.sh
-      - name: Ordinary group prefetch and live ref checks
-        run: bash tests/test_git_merge_prefetch.sh
+      - name: Ordinary group prefetch, live ref checks and push spacing
+        run: |
+          bash tests/test_git_merge_prefetch.sh
+          bash tests/test_git_merge_push_clock.sh
       - name: Backlog checkout reuse
         run: bash tests/test_backlog_checkout.sh
       - name: Dedicated writer admission
@@ -96,7 +98,7 @@ jobs:
         run: node --experimental-strip-types --no-warnings --test tests/team.test.mjs
       - name: Contributor badges, chart series, submission snapshots and profile handle case
         id: badges
-        run: node --experimental-strip-types --no-warnings --test tests/badges.test.mjs tests/profile-handle.test.mjs tests/pending-snapshot.test.mjs tests/upstreamdecls.test.mjs tests/auditstatic.test.mjs tests/auditors.test.mjs
+        run: node --experimental-strip-types --no-warnings --test tests/badges.test.mjs tests/profile-handle.test.mjs tests/pending-snapshot.test.mjs tests/upstreamdecls.test.mjs tests/auditstatic.test.mjs tests/auditors.test.mjs tests/levels.test.mjs
       - name: Incremental D1 catalogue import (diff, replay after a stop, same search results as a full import)
         id: d1sync
         run: node --no-warnings --test tests/d1sync.test.mjs
