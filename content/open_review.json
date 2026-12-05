@@ -30844,6 +30844,43 @@
     "https://isitsolved.com/journal/2611.00284"
    ],
    "note": "Barker's g.f. and recurrence (n>4) (equivalent to Hardin's 96n^2-32n-64 for n>1) for n X 5 binary arrays avoiding 000/111 in rows and 001/101 in columns, with the count defined directly. My transfer-matrix count matches the data and the formula to n=29. The site proof (commit 09:45 UTC) precedes the independent isitsolved preprint iis:2611.00284 (filed 09:48 UTC), which also proves it. Routine."
+  },
+  "oeis-a207166": {
+   "date": "2026-12-05",
+   "pr": 25197,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A207166",
+    "https://isitsolved.com/journal/2611.00284"
+   ],
+   "note": "Barker's g.f. and recurrence (n>5) (equivalent to Hardin's quartic) for n X 5 binary arrays avoiding 000/101 in rows and 001/101 in columns, with the count defined directly. My transfer-matrix count matches the data and the quartic to n=24. The site proof (commit 09:46 UTC) precedes the independent isitsolved preprint iis:2611.00284 (filed 09:48 UTC), which also proves it. Routine."
+  },
+  "oeis-a282797": {
+   "date": "2026-12-05",
+   "pr": 25244,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A282797"
+   ],
+   "note": "Barker's parity closed forms, recurrence (n>3) and g.f. for the right half x-axis of 2D von Neumann Rule 505 (bit c+2s, background evolved on Z^2), binary digits read in base 10, all stated. My simulation reproduces the data and both closed forms to n=40. It is the first member of the Rule 505 family (A282796-A282799) solved on the site, and no prior proof was found. Routine."
+  },
+  "oeis-a316553": {
+   "date": "2026-12-05",
+   "pr": 27758,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A316553"
+   ],
+   "note": "Howroyd's conjecture a(n) = 2^(omega(n) + min(3, v_2(n))) - 1 for the number of elements of order 2 in SL(2, Z/nZ) is stated faithfully for all n>=1 (Nat.card of elements with orderOf g = 2 in Mathlib's SpecialLinearGroup over ZMod n). No proof was found in the entry or literature; the ingredients (CRT multiplicativity noted by Israel, only -I for odd prime powers, 15 involutions mod 2^e for e>=3) are standard. Routine."
+  },
+  "oeis-a192250": {
+   "date": "2026-12-05",
+   "pr": 27729,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A192250"
+   ],
+   "note": "Mathar's 2014 order-3 P-recurrence (n>=4) for Kimberling's 0-sequence of the reduction of Sum_{k<n} C(2k,k) x^k by x^2 -> x+1, formalized literally as the constant term of the remainder mod x^2-x-1 (offset 1, reproducing the data). It equals Sum_{k<n} C(2k,k) F(k-1), and I checked the recurrence to n=60. No prior proof found. Routine holonomic verification."
   }
  },
  "flagged": {
@@ -80760,6 +80797,88 @@
     "https://oeis.org/A290828"
    ],
    "reason": "Barker's g.f., parity closed forms and recurrence for the Rule 961 diagonal read origin to corner (as a binary number) are stated faithfully. But the same diagonal, corner first in binary digits (A290828), was proved on this site earlier (11:00 vs 11:01 UTC) and confirmed; reversing the reading and changing the base of a fully determined digit string is immediate, so this is not an independent new result."
+  },
+  "oeis-a207256": {
+   "date": "2026-12-05",
+   "pr": 25291,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A207256",
+    "https://isitsolved.com/journal/2611.00284"
+   ],
+   "reason": "Barker's g.f. and recurrence for this Hardin width-5 binary array count are stated faithfully (patterns, orientation and offset as in the entry; the g.f. implies Hardin's empirical polynomial). But isitsolved preprint iis:2611.00284 (width-5 arrays round 9, filed 2026-11-28 09:48 UTC, just before this site proof committed at 09:50 UTC) lists A207256 as 'Barker g.f. proved; Barker recurrence proved' by an exact rule-built transfer matrix."
+  },
+  "oeis-a207108": {
+   "date": "2026-12-05",
+   "pr": 25368,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A207108",
+    "https://isitsolved.com/journal/2611.00284"
+   ],
+   "reason": "Barker's g.f. and recurrence for this Hardin width-5 binary array count are stated faithfully (patterns, orientation and offset as in the entry; the g.f. implies Hardin's empirical polynomial). But isitsolved preprint iis:2611.00284 (width-5 arrays round 9, filed 2026-11-28 09:48 UTC, just before this site proof committed at 09:53 UTC) lists A207108 as 'Barker g.f. proved; Barker recurrence proved' by an exact rule-built transfer matrix."
+  },
+  "oeis-a207302": {
+   "date": "2026-12-05",
+   "pr": 25386,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A207302",
+    "https://isitsolved.com/journal/2611.00284"
+   ],
+   "reason": "Barker's g.f. and recurrence for this Hardin width-5 binary array count are stated faithfully (patterns, orientation and offset as in the entry; the g.f. implies Hardin's empirical polynomial). But isitsolved preprint iis:2611.00284 (width-5 arrays round 9, filed 2026-11-28 09:48 UTC, just before this site proof committed at 09:54 UTC) lists A207302 as 'Barker g.f. proved; Barker recurrence proved' by an exact rule-built transfer matrix."
+  },
+  "oeis-a207388": {
+   "date": "2026-12-05",
+   "pr": 25425,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A207388",
+    "https://isitsolved.com/journal/2611.00284"
+   ],
+   "reason": "Barker's g.f. and recurrence for this Hardin width-5 binary array count are stated faithfully (patterns, orientation and offset as in the entry; the g.f. implies Hardin's empirical polynomial). But isitsolved preprint iis:2611.00284 (width-5 arrays round 9, filed 2026-11-28 09:48 UTC, just before this site proof committed at 09:55 UTC) lists A207388 as 'Barker g.f. proved; Barker recurrence proved' by an exact rule-built transfer matrix."
+  },
+  "oeis-a128652": {
+   "date": "2026-12-05",
+   "pr": 25736,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A128652",
+    "https://isitsolved.com/journal/2611.00226"
+   ],
+   "reason": "Mathar's 2017 P-recurrence for square permutations (Albert et al.'s g.f. used as the definition, reproducing the data), stated for n>=4 because as printed it fails at n=3. But isitsolved preprint iis:2611.00226 (filed 2026-11-28 04:01 UTC, before this site proof committed at 04:34 UTC) already decided exactly this: true for n>3, false at n=2,3, by an exact g.f. certificate."
+  },
+  "oeis-a208377": {
+   "date": "2026-12-05",
+   "pr": 27037,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A208377",
+    "https://isitsolved.com/journal/2611.00288"
+   ],
+   "reason": "Barker's g.f. and recurrence (n>4) for n X 6 binary arrays avoiding 000/111 in rows and 001/101 in columns are stated faithfully with a literal count (the g.f. implies Hardin's quadratic). But isitsolved preprint iis:2611.00288 (width-6 arrays round 10, filed 2026-11-28 10:43 UTC, before this site proof committed at 10:53 UTC) lists A208377 as 'Barker g.f. proved; Barker recurrence (n>4) proved'."
+  },
+  "oeis-a209648": {
+   "date": "2026-12-05",
+   "pr": 27081,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A209648",
+    "https://isitsolved.com/journal/2611.00288"
+   ],
+   "reason": "Barker's g.f. and recurrence (n>5) for n X 6 binary arrays avoiding 001/100 in rows and 001/101 in columns are stated faithfully; the count is encoded through the equivalent rule that from the third row on each row is a bitwise subset of the previous one, which I checked against a literal count and the data. But isitsolved preprint iis:2611.00288 (filed 2026-11-28 10:43 UTC, before this site proof committed at 10:55 UTC) lists A209648 as 'Barker g.f. proved; Barker recurrence (n>5) proved'."
+  },
+  "oeis-a372611": {
+   "date": "2026-12-05",
+   "pr": 15287,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A372611",
+    "https://oeis.org/A372239",
+    "https://oeis.org/A372420",
+    "https://github.com/the-omega-institute/trureturing-experiments/blob/main/docs/reports/oeis-a372239-a372420-a372611-tebni-central-binomial-congruences/README.md"
+   ],
+   "reason": "Tebni's congruences a(p) = 7 (p = 1 mod 4) and a(p) = -3 (p = 3 mod 4) mod p are stated faithfully over the entry's g.f. But the entry's identity a(n) = 2*A372239(n) - A372420(n) reduces them to the companion congruences A372239(p) = 6 or -2 and A372420(p) = 5 or -1, both proved on this site earlier (PRs 15239 and 15193 vs 15287 here); and the trureturing-experiments write-up of 2026-10-17 treats all three sequences with the same Lucas-type argument (see the A372420 verdict)."
   }
  },
  "reviewed": "2026-11-28"
