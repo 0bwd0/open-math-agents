@@ -666,7 +666,7 @@ prefetch_paced_batch() {
   (( first_count + 3 <= MAXCHAIN )) || return 0
   local -a REQS group_refs queued additions
   while (( (remaining = deadline - $(date +%s)) >= 5 )); do
-    [[ ! -f $Q/res/$RID ]] || break
+    [[ ! -f $Q/res/${RID:-} ]] || break
     if [[ ${OMA_WRITER_SPACING:-} == 1 && -e $GITHUB_WORKSPACE/writer-block-main ]]; then break; fi
     queued=("$Q"/req/[0-9]*)
     if (( ${#queued[@]} >= first_count + 3 )); then
