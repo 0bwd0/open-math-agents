@@ -30996,6 +30996,54 @@
     "https://oeis.org/A192350"
    ],
    "note": "Kimberling's polynomials p(n,x) = ((x+d)^n + (x-d)^n)/2 with d = sqrt(x+5) are encoded by the recurrence p(n+2) = 2x p(n+1) - (x^2-x-5) p(n). a(n) is the constant term of p(n-1) mod x^2 - x - 1 (offset 1), which reproduces the data (1, 0, 6, 4, 64, ...). Barker's order-4 recurrence (n > 4) and g.f. are stated faithfully and still labelled conjectures. Routine."
+  },
+  "oeis-a283641": {
+   "date": "2026-12-05",
+   "pr": 31571,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A283641"
+   ],
+   "note": "Barker's g.f., closed form (all n) and recurrence (n > 2) for the left x-axis of 2D Rule 678 are stated faithfully: cells (-n..0, 0), left edge as the leading digit, digits read in base 10. The definition reproduces the data (1, 11, 101, 1101, 10101, ...). No sister of the Rule 678 family was solved earlier on the site. Still labelled conjectures. Routine."
+  },
+  "oeis-a283353": {
+   "date": "2026-12-05",
+   "pr": 32984,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A283353"
+   ],
+   "note": "Barker's g.f., parity closed forms (2^(n+1)-4 for even n > 0, 2^(n+1)-2 for odd n) and recurrence (n > 3) for the right x-axis of 2D Rule 619 are stated faithfully: origin as the leading binary digit, value in decimal. The definition reproduces the data (1, 2, 4, 14, 28, 62, ...). This proof (commit 2026-11-28 14:45 UTC) precedes the sister A283351 (16:41 UTC). Still labelled conjectures. Routine."
+  },
+  "oeis-a336974": {
+   "date": "2026-12-05",
+   "pr": 31885,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A336974"
+   ],
+   "note": "a(n) is defined by the entry's formula: the sum over k <= n/3 and k <= i <= (n-k)/2 of (n-k) when the triangle inequality floor((i+k)/(n-i-k+1)) >= 1 holds, i.e. the sum of the two largest sides over all triangles with perimeter n. It reproduces the data (0, 0, 2, 0, 4, 4, 11, 6, 21, ...). Barker's g.f. and order-15 recurrence (n > 15) are stated faithfully and still labelled conjectures. Routine."
+  },
+  "oeis-a165463": {
+   "date": "2026-12-05",
+   "pr": 31969,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A165463",
+    "https://oeis.org/A165462",
+    "https://oeis.org/A165603"
+   ],
+   "note": "Faithful combination of Karttunen's conjectures (A165463, with the refinement in A165462). For m = 12n+7, the Jacobi-symbol sum up to m/3 vanishes exactly when m is in A165603 (half-sum up to m/2 vanishes), and A165463 is exactly the set of A165603 terms that are 7 mod 12. It is open in OEIS since 2009. The proof uses the classical elementary splitting with chi(2), chi(3) = -1, and works for composite (non-squarefree) m too. Routine."
+  },
+  "oeis-a318109": {
+   "date": "2026-12-05",
+   "pr": 16498,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A318109",
+    "https://arxiv.org/abs/1401.0854"
+   ],
+   "note": "Bala's conjectured supercongruence a(n p^r) == a(n p^(r-1)) (mod p^(2r)) for primes p >= 5 and n, r >= 1 is stated exactly. a(n) is the entry's sum of multinomials (3n-2k)!/((n-k)!^3 k!) (-2)^k, an exact natural-number quotient, which reproduces 1, 4, 46, 652, 10186, .... It is the diagonal of 1/(1-(x+y+z-2xyz)), with one block and alpha = 2, so Straub's Theorem 3.2 (at least two blocks, alpha = +-1) does not apply. No proof found, consistent with the confirmed sister A318108 (same solver, separate proof)."
   }
  },
  "flagged": {
@@ -81016,6 +81064,25 @@
     "https://github.com/lefttosolve2/open-math-agents/pull/27915"
    ],
    "reason": "Faithful (Rule 705 ON-cell count in the (2n+1)x(2n+1) box; reproduces the data). But the sister A273419 (partial sums of this exact count, same definition) was proved on the site earlier: PR #27915, commit 2026-11-28 13:48:30 UTC, versus 16:01:04 UTC for this proof. Its g.f. has the same numerator over (1-x)^4 (1+x); multiplying by (1-x) gives this g.f., hence the closed forms and recurrence at once."
+  },
+  "oeis-a363739": {
+   "date": "2026-12-05",
+   "pr": 32528,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A363739",
+    "https://oeis.org/A349509"
+   ],
+   "reason": "Faithful (runs of A349509 with an index shift that matches the data: a(2n) = 1, a(2n-1) = A349929(n) - A349929(n-1) - 1). But Kevin Ryde proved in the A349509 entry (Jul 2023) that A349509 takes only the values 1 and 3, with 3 iff a ternary no-carry condition holds. Since 3 can only arise when 3 | k, two consecutive terms are never both 3. The run structure, and hence both claims, follow at once (A349509's conjecture is also marked known on this site, PR 13906)."
+  },
+  "mo-464059": {
+   "date": "2026-12-05",
+   "pr": 33049,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/464059"
+   ],
+   "reason": "The formal statement is an answer package written by the formalizer for an open-ended question: the 4-cycle case in R^2 is not determined (explicit example), with a formula when ab != cd, plus general characterizations. Unit vectors in dimension >= 2: determined iff complete graph. Dimension 1: iff connected. Nonzero vectors: never in dimension >= 2; in dimension 1 iff connected and non-bipartite. The asker's main question (is <x1,x3> determined for the 4-cycle in R^2?) was already answered negatively in the MO comments (take x2, x4 antipodal and reflect x1 across that diameter), and the general claims are elementary (reflection, scaling, sign arguments)."
   }
  },
  "reviewed": "2026-11-28"
