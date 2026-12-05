@@ -31843,6 +31843,186 @@
     "https://oeis.org/A165605"
    ],
    "note": "Karttunen's 2009 conjecture is stated faithfully: with m = 12n+7, the Jacobi-symbol sum over 0..4n+2 (about m/3) is 2 times the half-sum A165605 (over 0..(m-1)/2) for even n, i.e. m = 7 mod 24, and 2/3 of it for odd n (written as 3a = 2b), for all n, composite moduli included. For prime m this matches classical Dirichlet-Berndt partial-sum formulas; the all-m statement was open in OEIS, like the sister results A165461, A165463 and A166270 confirmed earlier, none of which implies this one."
+  },
+  "oeis-a225663": {
+   "date": "2026-12-05",
+   "pr": 36134,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A225663"
+   ],
+   "note": "Refutes Kimberling's 2013 conjecture that a(n) > 8 implies a(n) odd. The Lean's histogram is the A225660 counting map F, and hasPreperiod t says t is the first index entering the eventual 6-periodic part, i.e. a(n); my simulation with this reading reproduces all 10001 b-file terms. Counterexample: n = 1976724 = 1001223344 in base 5 has a(n) = 10 (even, > 8), which I verified independently. No earlier report in the entry or the iis index."
+  },
+  "oeis-a228744": {
+   "date": "2026-12-05",
+   "pr": 36138,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A228744"
+   ],
+   "note": "Barker's g.f. and recurrence for n > 8 are stated faithfully for the number of distinct median-of-3 arrays (7 entries) arising from length-9 0..n arrays; the g.f. coefficient at 0 is handled by forcing it to 0. My brute force gives 88, 1071, 6130, 23627 = data. No prior proof found (not in the iis index); routine (1220-line proof)."
+  },
+  "oeis-a223914": {
+   "date": "2026-12-05",
+   "pr": 35910,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A223914"
+   ],
+   "note": "Hardin's polynomial (n > 1), Barker's g.f. and recurrence (n > 10) are all stated faithfully for n X 4 0..2 arrays with unimodal rows and antidiagonals (no strict interior minimum along any triple) and nondecreasing columns. My brute force with this reading gives 46, 548, 3311, 14123, 48182 = data. No prior proof found (not in the iis index); routine (1048-line proof)."
+  },
+  "oeis-a100039": {
+   "date": "2026-12-05",
+   "pr": 36023,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A100039"
+   ],
+   "note": "Stephan's 2007 conjecture a(n) = 2n^2 + 7n + 13 is stated faithfully: b is A100035 exactly as defined (greatest earlier-unused smaller neighbour, else least larger one), s(1) is the 4th occurrence of 1 and s(n+1) the next occurrence of n+1 after s(n). My simulation reproduces the data and the formula for n < 140. This is the family's first site proof; the existing known verdicts on sisters A100036 and A100037 cite it as the earlier result. Routine."
+  },
+  "oeis-a113598": {
+   "date": "2026-12-05",
+   "pr": 36349,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A113598"
+   ],
+   "note": "Murthy's conjecture (no term is zero) is stated faithfully: for every n >= 1 there is an n-digit prime with at least n distinct primes among its digit permutations, permutations with leading zeros counted, which is the convention the data needs (a(3) = 103 via 103, 13, 31). The proof is elementary but genuine: explicit witnesses below 8 digits, then pigeonhole, since n-digit primes outnumber (n-1) times the number of digit multisets (Chebyshev bounds). No proof in the entry or the iis index."
+  },
+  "mo-383368": {
+   "date": "2026-12-05",
+   "pr": 36374,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/383368"
+   ],
+   "note": "Refutes the asker's belief that min over orderings of sum d+(v)^2 is at least min over orderings of sum d+(v)d-(v); the Lean is exactly that comparison (every ordering on the right is beaten by some ordering on the left). Counterexample: K7 with 29 pendant leaves at each vertex. Leaves first, then the clique, gives sum d+^2 = 203 + 91 = 294, while in any ordering a centre with i earlier centres contributes at least min(i(35-i), (6-i)(29+i)), totalling 296 > 294 (I rechecked this computation). The question has no answers or counterexample."
+  },
+  "oeis-a271017": {
+   "date": "2026-12-05",
+   "pr": 36427,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A271017"
+   ],
+   "note": "Barker's closed form (n > 0), recurrence (n > 2) and g.f. for the ON-cell count of the 2D outer-totalistic Rule 251 (von Neumann, bit c + 2s) at stage 2^n - 1 are stated faithfully, with the background evolving under the rule (251 is odd) and the count taken in the (2t+1)x(2t+1) box. My simulation gives 1, 5, 41, 185, 761, 3065, 12281 = data. No sister of this Rule 251 line was solved earlier and no prior proof was found. Routine."
+  },
+  "oeis-a047212": {
+   "date": "2026-12-05",
+   "pr": 36428,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A047212"
+   ],
+   "note": "Weisstein's 2026 conjecture (arboricity of the n X n queen graph equals floor((5n-3)/3), n != 1, 4) is stated faithfully, with the queen graph and arboricity (minimum number of forests covering all edges) defined correctly. The whole-board edge count n(n-1)(5n-1)/3 gives the lower bound (and explains the n = 4 exception, where it forces 6); the proof gets the matching upper bound from Nash-Williams' theorem via a row-then-column routing bound on every vertex subset. No published value found; genuine (866-line proof)."
+  },
+  "oeis-a259440": {
+   "date": "2026-12-05",
+   "pr": 36446,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A259440"
+   ],
+   "note": "Kimberling's conjecture (a(n)^2 divides a(n+1) for n >= 1) is stated faithfully: point(n+1) = (x + sqrt(x^2+4))/2 = [x,x,x,...] with point(0) = 2, K(n) = Q(point n) and a(n) its field discriminant (K(0) = Q, K(1) = Q(sqrt 2), discriminants 1, 8 as in the data). The proof combines the discriminant tower formula with a real argument that every step is a genuine quadratic extension (a norm computation mod 3 shows x^2 + 4 is never a square in K(n)); without that the claim would fail. No proof in the entry or the iis index. Routine."
+  },
+  "oeis-a284545": {
+   "date": "2026-12-05",
+   "pr": 36460,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A284545"
+   ],
+   "note": "Wu's 2024 recurrence (n > 25) and g.f. for the x-axis of the 2D outer-totalistic Rule 998 (von Neumann, bit c + 2s; 998 is even, so the background stays OFF), cells (0,0)..(n,0) with the origin as the leading digit, are stated faithfully. My simulation reproduces the data and both formulas to n = 70. The Rule 998 sisters (A284544, A284546, A284547) were solved later; no prior proof found. Routine."
+  },
+  "mo-198378": {
+   "date": "2026-12-05",
+   "pr": 36471,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/198378"
+   ],
+   "note": "The last conjunct is exactly the question: one constant C such that for every m, n, r and sets P_j with |P_j| >= (log n)^2 there are at most C 2^r points of [0,1]^n that are 0.01-close in sup norm to (Y_1..Y_n) with probability >= 0.99 for every source of min-entropy >= m - r (sources are pmfs bounded by 2^r/2^m; the points are even chosen independently of the source). The other conjuncts add the asker's uniform-distribution version (miss probability <= 1/s with s points, for log n >= 20000) and an explicit Hoeffding bound. The question has no answers or comments. The proof is elementary (Hoeffding plus a nested net, and a finite net for small n) but answers it."
+  },
+  "oeis-a211327": {
+   "date": "2026-12-05",
+   "pr": 36473,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A211327"
+   ],
+   "note": "Barker's g.f. and both parity closed forms are stated faithfully (the odd exponent n/2 + 3/2 appears as floor(n/2) + 2) for (n+1)x(n+1) symmetric -3..3 matrices whose contiguous 2x2 blocks sum to zero and have 1, 3 or 4 distinct values. My brute force gives 15, 33, 69, 143, 293 = data. No prior proof found (not in the iis index); routine."
+  },
+  "mo-254006": {
+   "date": "2026-12-05",
+   "pr": 36492,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/254006"
+   ],
+   "note": "Answers the title question negatively. With lp, unit spheres and Euclidean orthogonality defined as in the question, the Lean proves the asker's n = 2 case, the exact value alpha^(m+1)_1 = 2/(1+sqrt m) (so alpha^n_1 < 1 = Schaffer constant for every n >= 3), alpha^n_2 = sqrt 2, two-sided bounds for every p, and alpha^n_p -> 0 as n -> infinity for every p != 2, so equality fails in high dimension for all p != 2. It does not give exact values for every (n, p), e.g. n = 3, p = 3. The question has no answers or comments."
+  },
+  "oeis-a225976": {
+   "date": "2026-12-05",
+   "pr": 36515,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A225976"
+   ],
+   "note": "Barker's g.f. and recurrence for n > 6 are stated faithfully: n X 2 binary arrays A for which some binary B with at most two 1s makes A + B (entries 0..2) have lexicographically nondecreasing rows and columns. My brute force gives 4, 15, 48, 138, 350, 790 = data. No prior proof found (not in the iis index); routine."
+  },
+  "oeis-a228222": {
+   "date": "2026-12-05",
+   "pr": 36552,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A228222"
+   ],
+   "note": "Barker's g.f. (coefficient 0 forced to 0) and recurrence for n > 6 are stated faithfully for the number of distinct second-difference vectors (5 entries, signed) of length-7 words over 0..n, row 7 of Hardin's A228218. My brute force gives 127, 2059, 14053 = data. Each row is a separate polynomial count (as in the confirmed rows A228219 and A228224); no prior proof found. Routine."
+  },
+  "oeis-a228223": {
+   "date": "2026-12-05",
+   "pr": 36603,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A228223"
+   ],
+   "note": "Barker's g.f. (coefficient 0 forced to 0) and recurrence for n > 7 are stated faithfully for the number of distinct second-difference vectors (6 entries, signed) of length-8 words over 0..n, row 8 of Hardin's A228218. My brute force gives 255, 6305 = data. Each row is a separate polynomial count (as in the confirmed rows A228219 and A228224); no prior proof found. Routine."
+  },
+  "oeis-a228221": {
+   "date": "2026-12-05",
+   "pr": 36600,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A228221"
+   ],
+   "note": "Barker's g.f. (coefficient 0 forced to 0) and recurrence for n > 5 are stated faithfully for the number of distinct second-difference vectors (4 entries, signed) of length-6 words over 0..n, row 6 of Hardin's A228218. My brute force gives 63, 665, 3151, 9705 = data. Each row is a separate polynomial count (as in the confirmed rows A228219 and A228224); no prior proof found. Routine."
+  },
+  "oeis-a225894": {
+   "date": "2026-12-05",
+   "pr": 36620,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A225894"
+   ],
+   "note": "Barker's g.f. and recurrence for n > 5 are stated faithfully: n X 2 binary arrays A for which some binary B with at most one 1 makes A + B (entries 0..2) have lexicographically nondecreasing rows and columns. My brute force gives 4, 12, 33, 78, 162, 304 = data. A different count from the two-1s sister A225976 (not a corollary of it); no prior proof found. Routine."
+  },
+  "oeis-a219621": {
+   "date": "2026-12-05",
+   "pr": 36625,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A219621"
+   ],
+   "note": "Barker's g.f. (coefficient 0 forced to 0) and recurrence for n > 5 are stated faithfully: distinct arrays of minima over each cell and its horizontal and antidiagonal neighbours, taken over n X 2 0..2 arrays with lexicographically nondecreasing rows and columns. My brute force gives 3, 11, 27, 56, 105, 183, 301 = data. No prior proof found (not in the iis index); routine."
+  },
+  "oeis-a111184": {
+   "date": "2026-12-05",
+   "pr": 36761,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A111184"
+   ],
+   "note": "All three of Kurkov's 2025 conjectures are stated faithfully: the DELTA triangle via the Stieltjes-Dyck transfer with c_k = x, 2, 1+x, 3, 2+x, ... (reproduces the data), Conjecture 1 against A111528 defined by its log-derivative formula (row 0 = factorials), Conjecture 2 as the derivative form of log(1 + t + q t S) = L (equivalent since G(0) = 1, L(0) = 0), and Conjecture 3's vector algorithm with the same 0-indexed loop bounds and updates, for every m >= n. I checked all three numerically for small n and several q. No proof in the entry or the iis index (1005-line proof)."
   }
  },
  "flagged": {
@@ -82065,6 +82245,26 @@
     "https://github.com/lefttosolve2/open-math-agents/pull/23818"
    ],
    "reason": "Faithful (right x-axis of 2D Rule 469, cells (0,0)..(n,0) read in binary, background evolving as in Price's program). But the sister A282416 (the same cells written as base-10 digit strings), confirmed on the site, was proved earlier (PR #23818, commit 08:35 UTC Nov 28, vs this PR #36623 at 17:09 UTC). Its stage-shape theorem fixes every digit string, so these values and Barker's recurrence and g.f. follow at once, as in the A283402 and A282142 verdicts."
+  },
+  "oeis-a289740": {
+   "date": "2026-12-05",
+   "pr": 36179,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A289740",
+    "https://arxiv.org/abs/1709.04428"
+   ],
+   "reason": "Faithfully stated (31 is the greatest prime p with a residue mod p that is not a sum of three sixth powers), but it follows directly from Demiroglu Karabulut's 2017 computation of Waring numbers over finite fields: Theorem 3.6 / Table 2 lists, for k = 6, the prime fields with gamma(6,p) > 3 as exactly 7, 13 (gamma 6) and 19, 31 (gamma 4), all other fields having gamma <= 3. Same source as the existing known verdict on the four-sixth-powers sister oeis-a289760."
+  },
+  "oeis-a101425": {
+   "date": "2026-12-05",
+   "pr": 36294,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A101425",
+    "https://oeis.org/A034836"
+   ],
+   "reason": "Faithful: the Lean states Barker's closed form for every pair of distinct primes and every n >= 0 (it immediately implies his recurrence and g.f.), with cuboids(V) = A034836(V). But it is a direct corollary of the published formula A034836(n) = (d3(n) + 3 #{square divisors} + 2 [n is a cube])/6 (Andrica and Ionascu 2013, eq. 11): for p^5 q^n this gives 7(n+1)(n+2)/4 + 3(floor(n/2)+1)/2, which the entry already lists without a conjecture label (Chai Wah Wu, May 2026) and which equals Barker's form."
   }
  },
  "reviewed": "2026-11-28"
