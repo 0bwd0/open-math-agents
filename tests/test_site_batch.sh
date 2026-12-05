@@ -1308,7 +1308,7 @@ jq -e 'select(.seq == 131 and .credit == "owed")' "$MOCK_SITE/credits.log" > /de
 # so the claim's other files land without waiting a second 30 minutes; its proof waits with it. With slow >= 1 the file
 # is checked alone, before the rest of its phase, and that verdict stands, saying so. Other faults (out of memory
 # included): reported as faults (the site's MAX_ATTEMPTS), not checked again here; a proof whose statement faulted waits. A rejection whose
-# text merely mentions "memory" or "timed out" is a rejection. A site that does not send "slow" (an older Worker), or
+# text merely mentions "memory" or "timed out" is a rejection. A site that does not send "slow" and "attempts" (an older Worker), or
 # SITE_SECOND_TRY=0: checked again alone, as before.
 cat > "$fx/check-timeout.sh" <<EOF
 #!/usr/bin/env bash
@@ -1384,7 +1384,7 @@ CHECK="$fx/check-timeout.sh" run || fail "two second tries: $(tail -5 "$fx/err")
 [[ $(reported 157) == "defer its statements/a2.lean waits" ]] || fail "two second tries, its proof: $(reported 157)"
 (( $(checks statements/a1.lean) == 1 && $(checks statements/a2.lean) == 0 )) || fail "two second tries: checks"
 # the receipts' real order (a manifest sorts by path: proofs/ before statements/): a proof and its statement both owed a
-# second try; the statement takes the turn (its phase comes first) and lands, the proof waits for a later batch (where
+# second try; the statement takes the turn (the proof depends on it) and lands, the proof waits for a later batch (where
 # its statement is on main): nothing deadlocks
 setup; rm -f "$fx/calls"
 claim <<'EOT'
@@ -1454,7 +1454,7 @@ for mode in old off; do
   [[ $(reported 153) == "rejected timeout: over 30 minutes" ]] || fail "second try ($mode): $(reported 153)"
   (( $(checks statements/sp.lean) == 2 )) && grep -q "again, alone" "$fx/err" || fail "second try ($mode): not checked again alone"
 done
-# a bare "no verdict (exit 124)": a fault, never a second try or a rejection
+# a bare "no verdict (exit 124)": a fault (the site's MAX_ATTEMPTS decides it), never a second try or a timeout rejection
 printf '%s\n' '#!/usr/bin/env bash' "echo '{\"verdict\":\"fault\",\"reason\":\"checker produced no verdict (exit 124)\"}'" > "$fx/check-124.sh"; chmod +x "$fx/check-124.sh"
 setup
 echo "154 statements/st.lean alice stalled" | claim; slow 154 1

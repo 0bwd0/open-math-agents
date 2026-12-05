@@ -638,6 +638,7 @@ for kind in statements reductions proofs; do
     if ! time_left "$check_max"; then LATE[$i]=1; continue; fi
     log "${PATHS[$i]}: checked alone (slow ${SLOW[$i]}, attempt ${ATTEMPTS[$i]})"; check_one "$i" "$TIP"
   done
+  defer_dependents   # (a file of this phase whose prerequisite just went back waits with it)
   running=0
   for i in "${todo[@]}"; do
     [[ -z ${VERDICT[$i]} ]] || continue
