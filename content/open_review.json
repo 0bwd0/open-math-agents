@@ -34042,6 +34042,123 @@
     "https://mathoverflow.net/questions/475957"
    ],
    "note": "The Lean answers all three parts of the question. (1) No in general: it asserts a family of positive densities on [0,1], continuous in c, whose integer power integrals are all maximized at c=1/2 (uniquely for m >= 2) while the integral of p log p is larger at c=0; the proof's family interpolates affinely between two three-step densities, so it is a genuine counterexample. (2) A sufficient condition: along mixtures of a density with the uniform one, every convex integral functional is maximized at the density. (3) The asker's cosine example is such a mixture, so 1/2 also maximizes p log p there. The page has no answer, only inconclusive comments."
+  },
+  "mo-204459": {
+   "date": "2026-12-05",
+   "pr": 40572,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/204459"
+   ],
+   "note": "The question (can I_{n,p,a} vanish under (*)? the asker expects not) is stated faithfully as: for n >= 1 and p_{n,a} < p < n, the improper integral (limit of integrals over (0, T)) converges to a nonzero limit. p_{n,a} = 0 exactly when a is in {2j - n}, and t^(p+1) is the real power. Dropping n = 0 is harmless: then g = e^{iat} and the integral is a nonzero Gamma value. The only MO answer is the asker's partial one (|a| > n with p not an integer, and large n), so the general case was open; the proof is substantial (7461 lines)."
+  },
+  "oeis-a124496": {
+   "date": "2026-12-05",
+   "pr": 40672,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A124496"
+   ],
+   "note": "Both of Mathar's conjectures are stated, with T defined by his own RGF description (number of restricted growth functions of length n whose maximum occurs k times). The second, T(n,n-4) = A055831(n+1), is stated as written. The first is stated as T(n,n-3) = A000096(n-1): as written it fails at once (T(4,1) = 9, A000096(4) = 14), and the data match the shifted index, a usual OEIS offset slip that the statement documents. My enumeration confirms both for n <= 10. Easy: only three elements lie outside the last block; no earlier proof found."
+  },
+  "oeis-a227162": {
+   "date": "2026-12-05",
+   "pr": 40668,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A227162"
+   ],
+   "note": "Barker's g.f. (coefficient 0 forced to 0) and recurrence for n > 13 are stated faithfully for the number of distinct n X 3 indicator arrays (2 X 2 block sum <= 1) of (n+1) X 4 binary arrays with lexicographically nondecreasing rows and columns. My brute force with this definition gives 4, 18, 62, 193, 558, 1507 = data; Hardin's degree-9 polynomial (n > 3) is equivalent to the g.f. No prior proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection); routine."
+  },
+  "oeis-a219884": {
+   "date": "2026-12-05",
+   "pr": 40701,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A219884"
+   ],
+   "note": "Barker's g.f. (coefficient 0 forced to 0) and recurrence for n > 16 are stated faithfully for the number of distinct neighbourhood-minimum arrays (self, horizontal, diagonal and antidiagonal neighbours, clipped to the array) of 3 X n 0..2 arrays with lexicographically nondecreasing rows and nonincreasing columns. My brute force with this definition gives 10, 21, 47, 129, 292 = data; Hardin's degree-9 polynomial (n > 6) is equivalent to the g.f. No prior proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection); routine."
+  },
+  "oeis-a026589": {
+   "date": "2026-12-05",
+   "pr": 40694,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A026589"
+   ],
+   "note": "Mathar's order-5 P-recurrence is stated faithfully for a(n) = T(n,n-4), T the A026584 triangle (rows reproduce the triangle's data). It is stated for n >= 9, the first n at which every term used lies in the range n >= 4 of the offset. My computation reproduces the A026589 data, and the recurrence holds for 9 <= n < 60. No earlier proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection); routine."
+  },
+  "oeis-a026732": {
+   "date": "2026-12-05",
+   "pr": 40721,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A026732"
+   ],
+   "note": "Mathar's order-8 P-recurrence (n >= 8) is stated faithfully for the row sums of the A026725 triangle. T follows the name, with the extra T(n-2,k-1) term exactly when n is odd and k = (n-1)/2, and reproduces the triangle's data. My computation reproduces the A026732 data, and the recurrence holds for 8 <= n < 80. No earlier proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection); routine."
+  },
+  "oeis-a026735": {
+   "date": "2026-12-05",
+   "pr": 40733,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A026735"
+   ],
+   "note": "Voznyy's 2009 algebraic g.f. is stated faithfully over Q[[x]], with sqrt(1-4x^3) as the binomial series and both denominators inverted as power series (constant terms -1). a(n) = sum_{k <= n/2} T(n-k,k) uses the same A026725 triangle. My series expansion of the g.f. equals the computed sequence for 60 terms (data 1, 1, 2, 3, 6, 9, 15, 28, ...). No earlier proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection); routine."
+  },
+  "oeis-a188039": {
+   "date": "2026-12-05",
+   "pr": 40783,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A188039"
+   ],
+   "note": "Mathar's 2020 conjecture a(1+n) = 3n + 2 + 2 floor(n sqrt 2) (n >= 1) is stated faithfully, with A188038(n) = floor(n r) - floor(2r) - floor(nr - 2r) for r = sqrt 2 and a(j) the j-th n >= 1 where it is 0. My exact check holds for all positions below 300000. Routine Beatty-type argument (A188038(n) = 0 iff frac(n sqrt 2) >= frac(2 sqrt 2)), like the confirmed oeis-a120860 for the same f; no earlier proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection)."
+  },
+  "oeis-a133470": {
+   "date": "2026-12-05",
+   "pr": 40787,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A133470"
+   ],
+   "note": "The conjecture lim a(n)/a(n-1) = sqrt(e) is stated faithfully: b(m) = sum_{j<=m} j/(j+2), the terms are the k >= 2 with floor b(k) = floor b(k-1), enumerated from a(1) = 2. (The comment's second sentence only says that each step not in the sequence raises the floor by 1, which is not a conjecture.) Easy: b(m) = m + 3 - 2H(m+2), so a(n) is where 2H(k+2) passes successive integers, giving k ~ C e^(n/2). No earlier proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection)."
+  },
+  "oeis-a249709": {
+   "date": "2026-12-05",
+   "pr": 40798,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A249709"
+   ],
+   "note": "Barker's g.f. (coefficient 0 forced to 0) and recurrence for n > 6 are stated faithfully for length-6 arrays over 0..n in which each of the three 4-windows has the maximum of some two terms equal to the minimum of the other two. My brute force gives 20, 125, 440, 1153, 2524, 4893 = data; Hardin's quintic is equivalent to the g.f. No prior proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection); routine."
+  },
+  "oeis-a125172": {
+   "date": "2026-12-05",
+   "pr": 40890,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A125172"
+   ],
+   "note": "Mathar's conjecture T(n,k) = T(n,k-1) - A121460(n+1,k) is stated faithfully for 2 <= k <= n, the range where both T entries exist. T is the partial-column-sum triangle of F(2n). A121460 is defined directly as nondecreasing Dyck paths (valley altitudes nondecreasing left to right) of semilength n+1 with k returns. My enumeration with these definitions confirms it for n <= 9. Routine given the known g.f. of A121460; no earlier proof of the relation found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection)."
+  },
+  "oeis-a223837": {
+   "date": "2026-12-05",
+   "pr": 40895,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A223837"
+   ],
+   "note": "All three conjectures are stated faithfully: Hardin's degree-7 polynomial (n > 4), and Barker's g.f. (coefficient 0 forced to 0) and order-8 recurrence (n > 12), for n X 7 binary arrays with unimodal rows, diagonals and antidiagonals (no strict valley along any triple) and nondecreasing columns. My brute force with this definition gives 29, 239, 926, 2578, 6159 = data. No prior proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection); routine, like the confirmed oeis-a223834/a223835/a223840."
+  },
+  "oeis-a189457": {
+   "date": "2026-12-05",
+   "pr": 40958,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A189457"
+   ],
+   "note": "Kimberling's identification c = A186222 is stated faithfully, the only conjectural part of the comment. c(n) = n + [2n/t] + [n sqrt2/t] with t = 1 + sqrt 2, and A186222(n) = n + #{i >= 1 : i(i+1)/2 < n^2}, the adjusted joint rank of squares among squares and triangular numbers (my check agrees for n < 3000). Easy: 2/t = 2 sqrt2 - 2 and sqrt2/t = 2 - sqrt2 reduce c(n) to n + floor(n sqrt2 - 1/2), which is the triangular count. No earlier proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection)."
   }
  },
  "flagged": {
@@ -46336,6 +46453,15 @@
     "https://oeis.org/A306289"
    ],
    "reason": "Trivial. The statement is a faithful reading of Smith's 'pattern' comment, but it has no content beyond the definitions. A007310 is quasi-linear (A007310(i+2) = A007310(i) + 6), so c = A007310(m+1) divides A007310(n+1) exactly when n is congruent to m or A306277(m+1) mod 2c. The clause 'but not congruent to the classes of smaller k' just says no smaller number coprime to 6 divides it. So the claim reduces to 'the least prime factor of a number coprime to 6 is its least divisor >= 5 coprime to 6' (147-line proof)."
+  },
+  "oeis-a227917": {
+   "date": "2026-12-05",
+   "pr": 40756,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A227917"
+   ],
+   "reason": "Trivial. The statement defines a(n) by Gutkovskiy's formula sum_k |Stirling1(n,k)| k! 2^(n-k). Yanev's integral is that formula term by term: Pochhammer(x,n) = sum_k |Stirling1(n,k)| x^k by definition, and the integral of x^k e^(-2x) over (0, oo) is k!/2^(k+1), so 2^(n+1) times the integral is the defining sum. Nothing beyond the definitions and the Gamma integral (92-line proof)."
   }
  },
  "known": {
@@ -84369,6 +84495,27 @@
     "https://oeis.org/A000364"
    ],
    "reason": "Faithful (4^n divides A132049(2n), the reduced numerator of 4n E(2n-1)/E(2n), with zigzag numbers from the Entringer triangle). But it follows at once from classical facts recorded in the OEIS: secant numbers E(2n) = A000364(n) are odd, and n*E(2n-1) = n*A000182(n) = 2^(2n-2) times an odd Genocchi number (A000182 xref to A001469). So the reduced numerator has 2-adic valuation exactly 2n, and a(2n) = 4^n is in fact its exact power of 2."
+  },
+  "oeis-a110667": {
+   "date": "2026-12-05",
+   "pr": 40658,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A110667",
+    "https://oeis.org/A110665"
+   ],
+   "reason": "Mathar's g.f. x(1-2x)/((1-x)^2 (1-x+x^2)^2) for row 2 of the A110665 array is stated faithfully. Row 0 is defined by the entry's formula, which is exactly the condition a(n,n) = n; rows 1 and 2 are successive partial sums. A110665 already gives row 0's g.f. (x-2x^2)/(1-x+x^2)^2 (Adams-Watters 2006, not marked conjectural), and dividing by (1-x)^2 gives Mathar's g.f. Same reasoning as the existing known verdict for row 1, oeis-a110666."
+  },
+  "mo-501419": {
+   "date": "2026-12-05",
+   "pr": 40931,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/501419",
+    "https://doi.org/10.5281/zenodo.22030579",
+    "https://www.erdosproblems.com/341"
+   ],
+   "reason": "The statement is faithful (integer sequences with a_n = -max_{i+j=n}(a_i+a_j) for n > N, eventual periodicity). But the disproof is an immediate corollary of Zhiheng Li's counterexample to Erdos Problem 341 (Zenodo 22030579, Aug 2026; recorded as known for erdos-341), whose shield and controller the proof imports. Put a_n = 1 on Li's non-eventually-periodic greedy set S (which contains 1) and a_n = -2 elsewhere. The recurrence then says exactly that n is in S iff n is not in S + S, as an MO comment already suggested."
   }
  },
  "reviewed": "2026-11-28"
