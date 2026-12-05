@@ -1361,13 +1361,27 @@ claim <<'EOF'
 EOF
 slow 144 1
 CHECK="$fx/check-timeout.sh" run || fail "second try, last: $(tail -5 "$fx/err")"
-[[ $(reported 144) == "rejected timeout: the check ran over its time limit (30 minutes of Lean) twice, the second time alone in a later batch"* ]] || fail "second try, last: $(reported 144)"
+[[ $(reported 144) == "rejected timeout: its second try, alone in a later batch, ran over its time limit too"* ]] || fail "second try, last: $(reported 144)"
 ! jq -e 'select(.seq == 144 and .slow)' "$MOCK_SITE/reports.log" > /dev/null || fail "second try, last: deferred again"
 (( $(checks proofs/old.lean) == 1 )) || fail "second try, last: $(checks proofs/old.lean) checks (want 1)"
 [[ $(reported 149) == landed* && $(reported 150) == landed* ]] || fail "second try, last: the others: $(reported 149) / $(reported 150)"
 grep -q "proofs/old.lean: its second try, alone" "$fx/err" || fail "second try, last: not alone"
 t_old=$(awk '$1 == "proofs/old.lean" { print $2 }' "$fx/calls"); t_s2=$(awk '$1 == "proofs/s2.lean" { print $2 }' "$fx/calls")
 (( t_s2 > t_old + 900000000 )) || fail "second try, last: proofs/s2.lean started while the second try ran"
+# two second tries in one claim: the first (receipt order) is checked alone; the other goes back, uncounted
+setup; rm -f "$fx/calls"
+claim <<'EOT'
+155 statements/a1.lean alice slowpoke-a
+156 statements/a2.lean bob slowpoke-b
+157/s156 proofs/a2.lean bob proof-of-a2
+EOT
+slow 155 1; slow 156 1
+CHECK="$fx/check-timeout.sh" run || fail "two second tries: $(tail -5 "$fx/err")"
+[[ $(reported 155) == "rejected timeout: its second try"* ]] || fail "two second tries, first: $(reported 155)"
+[[ $(reported 156) == "defer second try: waits for a batch where it can be checked alone" ]] && ! jq -e 'select(.seq == 156 and .slow)' "$MOCK_SITE/reports.log" > /dev/null ||
+  fail "two second tries, second: $(reported 156)"
+[[ $(reported 157) == "defer its statements/a2.lean waits" ]] || fail "two second tries, its proof: $(reported 157)"
+(( $(checks statements/a1.lean) == 1 && $(checks statements/a2.lean) == 0 )) || fail "two second tries: checks"
 # a second try that passes lands
 setup
 echo "151 statements/ok.lean alice fine-now" | claim; slow 151 1

@@ -592,6 +592,16 @@ resource_failed() {  # $1 index: prints timeout | memory when the check ran over
     if test("^timeout: ") then "timeout" elif test("^checker produced no verdict: out of memory") then "memory"
     else empty end' "$BC/v.$1.json" 2>/dev/null
 }
+# One second try per claim: each runs alone, so two in one claim would stall it twice. The first (in receipt order)
+# is checked here; any other goes back to the queue with no count (a later claim takes it).
+if (( second_try_ok )); then
+  first_slow=""
+  for (( i = 0; i < N; i++ )); do
+    [[ -z ${VERDICT[$i]} && -z ${WAIT[$i]:-} ]] && (( SLOW[i] > 0 )) || continue
+    if [[ -z $first_slow ]]; then first_slow=$i; continue; fi
+    keep_place "$i" "second try: waits for a batch where it can be checked alone" "$second_retry"
+  done
+fi
 TIP=$START; declare -A LATE=(); checked=0
 for kind in statements reductions proofs; do
   # a file whose statement or reduction in this claim went back to the queue, or faulted, goes back with it (checked now,
@@ -642,7 +652,7 @@ for kind in statements reductions proofs; do
     VERDICT[$i]=$(jq -r '.verdict // "fault"' "$BC/v.$i.json" 2>/dev/null || echo fault)
     REASON[$i]=$(jq -r '.reason // ""' "$BC/v.$i.json" 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' | cut -c1-300)
     if (( second_try_ok )) && rf=$(resource_failed "$i") && [[ -n $rf ]]; then
-      what="ran over its time limit (30 minutes of Lean)"; [[ $rf == memory ]] && what="ran out of memory"
+      what="ran over its time limit"; [[ $rf == memory ]] && what="ran out of memory"
       if (( SLOW[i] == 0 )); then
         log "${PATHS[$i]} (receipt ${SEQ[$i]}): ${VERDICT[$i]} ${REASON[$i]}: its second try comes in a later claim"
         keep_place "$i" "second try: its first check $what; it is checked once more, alone, in a later batch" "$second_retry"
@@ -650,7 +660,7 @@ for kind in statements reductions proofs; do
         continue
       fi
       VERDICT[$i]=rejected
-      REASON[$i]=$(printf '%s' "$rf: the check $what twice, the second time alone in a later batch; make it lighter and send it again (${REASON[$i]})" | cut -c1-300)
+      REASON[$i]=$(printf '%s' "$rf: its second try, alone in a later batch, $what too (its first ran over its time limit or out of memory); make it lighter and send it again (${REASON[$i]})" | cut -c1-300)
     fi
     [[ ${VERDICT[$i]} == accepted ]] && accepted+=("$i")
     log "${PATHS[$i]} (receipt ${SEQ[$i]}): ${VERDICT[$i]} ${REASON[$i]}"

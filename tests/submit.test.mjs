@@ -1925,6 +1925,8 @@ test("the queue: second tries (sub_slow): counted from a slow deferral, given in
   const results = parseResults([{ seq: 1, outcome: "defer", retryAt: soon.toISOString(), reason: "second try: its first check ran over its time limit", slow: true }]);
   assert.equal(results[0].slow, true);
   assert.deepEqual(await s.report("claimslow01", results, t0), [{ seq: 1, ok: true }]);
+  assert.deepEqual(await s.report("claimslow01", results, t0), [{ seq: 1, ok: false }], "the same report again: no longer held");
+  assert.equal(db.prepare("SELECT n FROM sub_slow WHERE seq = 1").get().n, 1, "counted once, with the release");
   // the receipt: the fixed note, not the job's text
   let view = await s.submission(a.submission);
   assert.deepEqual([view.receipts[0].state, view.receipts[0].reason], ["queued", SECOND_TRY_NOTE]);

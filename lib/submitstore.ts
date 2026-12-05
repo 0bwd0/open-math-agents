@@ -690,16 +690,21 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
              claim_until = NULL, updated_at = ? WHERE seq = ? AND claim = ? AND state = 'claimed'`,
         ).bind(r.sha, nowIso, nowIso, r.seq, claim).run();
       } else if (r.outcome === "defer") {   // a blocker that may clear (an earlier pull request, a review flag): later;
-        // not a failed attempt (the claim's count is given back)
-        res = await this.db.prepare(
+        // not a failed attempt (the claim's count is given back). slow: a second try owed, counted (sub_slow) in the same
+        // batch as the release, only while this claim holds the file, so a report that fails half-way counts nothing
+        const release = this.db.prepare(
           `UPDATE sub_queue SET state = 'queued', reason = ?, retry_at = ?, claim = NULL, claim_until = NULL,
              attempts = MAX(attempts - 1, 0), updated_at = ? WHERE seq = ? AND claim = ? AND state = 'claimed'`,
-        ).bind(r.reason ?? "", r.retryAt, nowIso, r.seq, claim).run();
-        if (r.slow && changes(res) > 0) {   // a second try owed (only from the claim that held it)
-          await this.db.prepare(
-            `INSERT INTO sub_slow (seq, n, at) VALUES (?1, 1, ?2) ON CONFLICT(seq) DO UPDATE SET n = n + 1, at = ?2`,
-          ).bind(r.seq, nowIso).run();
-        }
+        ).bind(r.reason ?? "", r.retryAt, nowIso, r.seq, claim);
+        res = r.slow
+          ? (await this.db.batch([
+            this.db.prepare(
+              `INSERT INTO sub_slow (seq, n, at) SELECT seq, 1, ?2 FROM sub_queue WHERE seq = ?1 AND claim = ?3 AND state = 'claimed'
+                 ON CONFLICT(seq) DO UPDATE SET n = n + 1, at = excluded.at`,
+            ).bind(r.seq, nowIso, claim),
+            release,
+          ]))[1]
+          : await release.run();
       } else if (r.outcome === "rejected") {
         res = (await this.db.batch([
           this.db.prepare(
