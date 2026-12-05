@@ -390,15 +390,27 @@ rm -rf "$fx/b87"; git clone -q "file://$fx/origin.git" "$fx/b87"
 echo a1 > "$fx/b87/statements/a1x.lean"; git -C "$fx/b87" add -A && git -C "$fx/b87" commit -qm A1; a1=$(git -C "$fx/b87" rev-parse HEAD)
 git -C "$fx/b87" checkout -q -b b87 HEAD~1; echo "batch 87" > "$fx/b87/statements/k87.lean"; git -C "$fx/b87" add -A && git -C "$fx/b87" commit -qm B1
 git -C "$fx/b87" merge -q --no-edit "$a1" && git -C "$fx/b87" push -q origin "HEAD:refs/pull/87/head"
+# #89 has no kept entry and its head sorts after every other (the check must not stop at a head without an entry)
+rm -rf "$fx/b89"; git clone -q "file://$fx/origin.git" "$fx/b89"; echo "batch 89" > "$fx/b89/statements/k89.lean"; git -C "$fx/b89" add -A
+git -C "$fx/b89" commit -qm "b89 0"
+for i in $(seq 1 200); do
+  git -C "$fx/b89" commit -q --amend -m "b89 $i"
+  h=$(git -C "$fx/b89" rev-parse HEAD)
+  [[ $h > $(git --git-dir="$fx/origin.git" for-each-ref --format='%(objectname)' refs/pull | sort | tail -1) && $h > $a1 ]] && break
+done
+git -C "$fx/b89" push -q origin "HEAD:refs/pull/89/head"
 jq -n --arg t0 "$(date -u -d "@$(( $(date +%s) - 9000 ))" +%Y-%m-%dT%H:%M:%SZ)" --arg t1 "$(date -u -d "@$(( $(date +%s) - 8000 ))" +%Y-%m-%dT%H:%M:%SZ)" \
-  '{total_count: 4, incomplete_results: false, items: [
+  '{total_count: 5, incomplete_results: false, items: [
     {number: 84, title: "[batch] k84", user: {login: "frank"}, created_at: $t0},
     {number: 85, title: "[batch] k85", user: {login: "frank"}, created_at: $t1},
     {number: 86, title: "[batch] k86", user: {login: "frank"}, created_at: $t1},
-    {number: 87, title: "[batch] k87", user: {login: "frank"}, created_at: $t1}]}' > "$fx/search.json"
+    {number: 87, title: "[batch] k87", user: {login: "frank"}, created_at: $t1},
+    {number: 89, title: "[batch] k89", user: {login: "frank"}, created_at: $t1}]}' > "$fx/search.json"
 keep="$fx/open-map"; rm -rf "$keep"; mkdir -p "$keep"
 h84=$(git --git-dir="$fx/origin.git" rev-parse refs/pull/84/head); h85=$(git --git-dir="$fx/origin.git" rev-parse refs/pull/85/head)
 h86=$(git --git-dir="$fx/origin.git" rev-parse refs/pull/86/head); h87=$(git --git-dir="$fx/origin.git" rev-parse refs/pull/87/head)
+h89=$(git --git-dir="$fx/origin.git" rev-parse refs/pull/89/head)
+[[ $h89 == "$(printf '%s\n' "$h84" "$h85" "$h86" "$h87" "$h89" | sort | tail -1)" ]] || fail "kept map: test setup: the head of #89 does not sort last"
 b1=$(git -C "$fx/b87" rev-parse HEAD^1)
 printf 'oma-open-map 3 %s 1 1\nroots %s\nstatements/z2.lean\noma-open-map end\n' "$main0" "$h84" > "$keep/$h84"
 printf 'oma-open-map 2 %s\ncommits %s\nstatements/k85.lean\noma-open-map end\n' "$main0" "$h85" > "$keep/$h85"
@@ -434,11 +446,11 @@ grep -q "statements/z3.lean" "$keep/$h86" 2>/dev/null && fail "kept map: the out
 grep -q "statements/z5.lean" "$keep/$h87" 2>/dev/null && fail "kept map: the out-of-date entry of #87 was kept"
 grep -qx statements/k87.lean "$keep/$h87" && grep -qx "roots $b1" "$keep/$h87" || fail "kept map: the entry of #87 was not replaced: $(cat "$keep/$h87" 2>&1)"
 git -C "$fx/ws" for-each-ref refs/batch/omv/ | grep -q . && fail "kept map: temporary refs left behind"
-grep -q "open batches map: 1 heads from the kept file lists, 3 read now" "$fx/err" || fail "kept map: count: $(grep 'open batches map' "$fx/err")"
-[[ $(tr '\n' ' ' < "$keep/.live") == "$(printf '%s\n' "$h84" "$h85" "$h86" "$h87" | sort | tr '\n' ' ')" ]] || fail "kept map: .live: $(cat "$keep/.live" 2>&1)"
+grep -q "open batches map: 1 heads from the kept file lists, 4 read now" "$fx/err" || fail "kept map: count: $(grep 'open batches map' "$fx/err")"
+[[ $(tr '\n' ' ' < "$keep/.live") == "$(printf '%s\n' "$h84" "$h85" "$h86" "$h87" "$h89" | sort | tr '\n' ' ')" ]] || fail "kept map: .live: $(cat "$keep/.live" 2>&1)"
 got=$(WS="$fx/ws" BATCH_MAP_KEEP="$keep" bash -c 'source "$1"; prune_open_map' _ "$fx/repo/tools/batch_lib.sh")
-[[ $(ls -A "$keep" | sort | tr '\n' ' ') == "$(printf '%s\n' .live "$h84" "$h85" "$h86" "$h87" | sort | tr '\n' ' ')" ]] || fail "prune: left $(ls -A "$keep" | tr '\n' ' ')"
-[[ $got == "4 4 4" ]] || fail "prune: printed '$got'"
+[[ $(ls -A "$keep" | sort | tr '\n' ' ') == "$(printf '%s\n' .live "$h84" "$h85" "$h86" "$h87" "$h89" | sort | tr '\n' ' ')" ]] || fail "prune: left $(ls -A "$keep" | tr '\n' ' ')"
+[[ $got == "5 5 5" ]] || fail "prune: printed '$got'"
 # a failing validation step (git cat-file here) uses no entry at all: every head is read again
 cat > "$fx/fetchlog/git" <<EOF
 #!/usr/bin/env bash
@@ -448,9 +460,10 @@ exec "$realgit" "\$@"
 EOF
 : > "$fx/fetches"; echo "45 statements/z2.lean gina z2b" | claim
 PATH="$fx/fetchlog:$PATH" BATCH_MAP_KEEP="$keep" run || fail "validation fails: $(tail -5 "$fx/err")"
-grep -q "open batches map: 0 heads from the kept file lists" "$fx/err" || fail "validation fails: entries were used: $(grep 'open batches map' "$fx/err")"
+grep -q "open batches map: 0 heads from the kept file lists" "$fx/err" && grep -q "the kept file lists could not be checked" "$fx/err" ||
+  fail "validation fails: entries were used: $(grep 'open batches map' "$fx/err")"
 [[ $(reported 45) == landed* ]] || fail "validation fails: the head of #84 was not read again: $(reported 45)"
-rm -rf "$fx/b84" "$fx/b85" "$fx/b86" "$fx/b87" "$fx/fetchlog" "$keep"
+rm -rf "$fx/b84" "$fx/b85" "$fx/b86" "$fx/b87" "$fx/b89" "$fx/fetchlog" "$keep"
 
 # 3b. Filed early (the pull requests' rule): a proof received before its statement reached main is rejected, whether
 # the statement landed since (late) or comes in this claim from another submission (n7); a proof of a statement long on

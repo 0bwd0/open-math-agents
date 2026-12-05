@@ -185,9 +185,9 @@ jobs:
       # every pass), after the next loop is started (the next run waits for this one in the concurrency group, so it
       # still restores this save). Saved only when this job built the map (<map>/.live newer than the job's start),
       # it covers at least 90% of the heads listed last (a failed restore does not replace a fuller map), it is under
-      # 100 MB, and the repository's caches with it stay under 8 GB of GitHub's 10 GB (so it can never push the Lean
-      # caches out); usage unknown: not saved. Each save has its own key; only the newest 2 are kept. None of this can
-      # fail or hold up the job.
+      # 100 MB, and the repository's caches with it stay under 8 GB of GitHub's 10 GB (a capacity guard for the Lean
+      # caches); usage unknown: not saved. Each save has its own key; older saves are dropped (newest 2 kept) by shard 0
+      # whether or not it saves. None of this can fail or hold up the job.
       - name: Prune the open-batch map
         id: open_map
         if: ${{ !cancelled() && steps.work.outcome != 'skipped' && github.ref == 'refs/heads/main' && format('{0}', matrix.shard) == '0' && !inputs.pr && !inputs.dry_run && !inputs.credit_only && !inputs.site_release }}
@@ -197,6 +197,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           source tools/batch_lib.sh
+          echo "drop=1" >> "$GITHUB_OUTPUT"   # older saves are dropped whether or not this one is saved
           [[ -f $BATCH_MAP_KEEP/.live && $BATCH_MAP_KEEP/.live -nt $RUNNER_TEMP/job-start ]] || { echo "open-batch map: not built in this job, not saved"; exit 0; }
           read -r entries live covered <<< "$(prune_open_map || echo '0 0 0')"
           bytes=$(du -sb "$BATCH_MAP_KEEP" 2>/dev/null | cut -f1)
@@ -214,17 +215,22 @@ jobs:
           path: /mnt/oma/open-map
           key: oma-open-map-v3-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Drop older open-batch map saves
-        if: ${{ !cancelled() && steps.open_map.outputs.save == '1' }}
+        if: ${{ !cancelled() && steps.open_map.outputs.drop == '1' }}
         continue-on-error: true
         timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # main's saves only (ref), newest first (one page: one save per loop run, the older ones dropped each time);
-          # all but the newest 2 deleted, within 2 minutes (GitHub deletes caches one id at a time)
-          end=$(( $(date +%s) + 120 ))
-          ids=$(timeout 30 gh api -X GET "repos/${{ github.repository }}/actions/caches" -f key=oma-open-map-v3- -f ref=refs/heads/main \
-            -f sort=created_at -f direction=desc -f per_page=100 --jq '.actions_caches[2:][] | .id') || exit 0
+          # main's saves only (ref), newest first, page by page; all but the newest 2 deleted, within 2 minutes (GitHub
+          # deletes caches one id at a time)
+          end=$(( $(date +%s) + 120 )); ids=""
+          for page in 1 2 3 4 5; do
+            (( $(date +%s) < end )) || break
+            got=$(timeout 30 gh api -X GET "repos/${{ github.repository }}/actions/caches" -f key=oma-open-map-v3- -f ref=refs/heads/main \
+              -f sort=created_at -f direction=desc -f per_page=100 -f page=$page --jq '.actions_caches[].id') || break
+            ids="$ids $got"; (( $(wc -w <<< "$got") == 100 )) || break
+          done
+          ids=$(tr ' ' '\n' <<< "$ids" | grep -E '^[0-9]+$' | tail -n +3)
           dropped=0
           for id in $ids; do
             [[ $id =~ ^[0-9]+$ ]] && (( $(date +%s) < end )) || break

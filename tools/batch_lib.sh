@@ -58,12 +58,23 @@ build_open_paths() {
     sleep "${BATCH_MAP_RETRY_SLEEP:-10}"
   done
   kept=${BATCH_MAP_KEEP:-$WS/.git/oma-open-map}; mkdir -p "$kept" || { echo "open batches map: cannot create $kept" >&2; return 1; }
+  # the commit graph makes the checks and each merge-base below quick on this long history (written once, then kept up
+  # to date)
+  git -C "$WS" config fetch.writeCommitGraph true
+  [[ -f $WS/.git/objects/info/commit-graph || -d $WS/.git/objects/info/commit-graphs ]] ||
+    timeout 300 git -C "$WS" commit-graph write --reachable --split 2>/dev/null || true
   # the kept entries of the listed heads that are still right (_open_map_valid), and the heads listed when the list is
   # complete (prune_open_map keeps only those)
   local -A good=()
-  while IFS= read -r sha; do [[ $sha =~ ^[0-9a-f]{40}$ ]] && good[$sha]=1; done < <(_open_map_valid "$kept" "$out.heads")
-  # (an entry of a listed head that is not right goes now: read again below, it is written anew)
-  while IFS= read -r sha; do [[ -z ${good[$sha]:-} && -e $kept/$sha ]] && rm -f -- "$kept/$sha"; done < <(awk '$1 ~ /^[0-9a-f]{40}$/ { print $1 }' "$out.heads" | sort -u)
+  local checked=""
+  while IFS= read -r sha; do
+    if [[ $sha =~ ^[0-9a-f]{40}$ ]]; then good[$sha]=1; elif [[ $sha == ok ]]; then checked=1; fi
+  done < <(_open_map_valid "$kept" "$out.heads")
+  if [[ -n $checked ]]; then   # (an entry of a listed head that is not right goes now: read again below, written anew)
+    while IFS= read -r sha; do
+      if [[ -z ${good[$sha]:-} && -e $kept/$sha ]]; then rm -f -- "$kept/$sha"; fi
+    done < <(awk '$1 ~ /^[0-9a-f]{40}$/ { print $1 }' "$out.heads" | sort -u)
+  else good=(); echo "open batches map: the kept file lists could not be checked: none used this pass" >&2; fi
   (( ${#unread[@]} )) || { awk '$1 ~ /^[0-9a-f]{40}$/ { print $1 }' "$out.heads" | sort -u > "$kept/.live.tmp" && mv -f "$kept/.live.tmp" "$kept/.live"; } 2>/dev/null || true
   deadline=$(( $(date +%s) + ${BATCH_MAP_SECONDS:-240} ))
   order=$queue
@@ -100,10 +111,6 @@ build_open_paths() {
     if (( left > 10 )); then timeout "$left" git -C "$WS" fetch -q --no-tags origin "${chunk[@]}" 2>/dev/null || : > "$out.partial"
     else : > "$out.partial"; fi
   fi
-  # the commit graph makes each merge-base below quick on this long history (written once, then kept up to date)
-  git -C "$WS" config fetch.writeCommitGraph true
-  [[ -f $WS/.git/objects/info/commit-graph || -d $WS/.git/objects/info/commit-graphs ]] ||
-    timeout 300 git -C "$WS" commit-graph write --reachable --split 2>/dev/null || true
   local used=0 fresh=0
   diff_deadline=$(( $(date +%s) + ${BATCH_MAP_DIFF_SECONDS:-600} ))
   while read -r n a c; do
@@ -145,7 +152,8 @@ build_open_paths() {
 #                                of the head's commits only if it has taken one of these)
 #   <path>                      (P lines: the files the head changes against the merge-base, git diff --name-only)
 #   oma-open-map end
-# Written to a temporary file and renamed. The counts make a cut-off or damaged entry show (_open_map_valid).
+# Written to a temporary file and renamed. The counts make a cut-off or damaged entry show (_open_map_valid). Bounded
+# (BATCH_MAP_KEEP_MAX_PATHS, 1 MB, 1,000 roots), so no one batch can make the map too big to save.
 _open_map_entry() {  # $1 kept dir, $2 head, $3 merge-base, $4 files (lines)
   local roots np nr t
   [[ $2 =~ ^[0-9a-f]{40}$ && $3 =~ ^[0-9a-f]{40}$ ]] || return 1
@@ -153,6 +161,8 @@ _open_map_entry() {  # $1 kept dir, $2 head, $3 merge-base, $4 files (lines)
     awk '{ c[$1] = 1; line[NR] = $0 } END { for (i = 1; i <= NR; i++) { n = split(line[i], f, " "); r = 1; for (j = 2; j <= n; j++) if (f[j] in c) r = 0; if (r) print f[1] } }') || return 1
   nr=$(grep -c . <<< "$roots"); np=$(grep -c . <<< "$4")
   (( nr > 0 || np == 0 )) || return 1   # (no commit of its own: the head is on main, and changes nothing)
+  # (a head beyond BATCH_MAP_KEEP_MAX_PATHS paths (20,000), 1 MB of paths or 1,000 roots is not kept: read each time)
+  (( np <= ${BATCH_MAP_KEEP_MAX_PATHS:-20000} && nr <= 1000 && ${#4} <= 1000000 )) || return 1
   t=$(mktemp "$1/.entry.XXXXXX" 2>/dev/null) || return 1
   { printf 'oma-open-map 3 %s %s %s\nroots%s\n' "$3" "$nr" "$np" "$( [[ -z $roots ]] || printf ' %s' $roots)"
     [[ -z $4 ]] || printf '%s\n' "$4"
@@ -162,14 +172,15 @@ _open_map_entry() {  # $1 kept dir, $2 head, $3 merge-base, $4 files (lines)
 # its counts of roots and paths, its last line) and main as fetched (refs/batch/main) has its merge-base but none of
 # the head's root commits (then main has none of the head's commits: the list is the one git diff would give now).
 # Any other entry is read again from the head. Batched: one awk over all entries, one git cat-file, one update-ref, one
-# for-each-ref --merged, each with a time limit; if any step fails, no entry is used (all are read from the heads).
+# for-each-ref --merged, each with a time limit; if any step fails, no entry is used (all are read from the heads) and
+# the last line "ok" is missing.
 _open_map_valid() {
   local kept=$1 heads=$2 f ok=1
   f=$(mktemp -d) || return 0
   ( set -o pipefail
     awk '$1 ~ /^[0-9a-f]{40}$/ { print $1 }' "$heads" | sort -u |
-      while IFS= read -r h; do [[ -f $kept/$h && -r $kept/$h && ! -L $kept/$h ]] && printf '%s\0' "$kept/$h"; done > "$f/list" || exit 1
-    [[ -s $f/list ]] || exit 0
+      while IFS= read -r h; do if [[ -f $kept/$h && -r $kept/$h && ! -L $kept/$h ]]; then printf '%s\0' "$kept/$h" || exit 1; fi; done > "$f/list" || exit 1
+    [[ -s $f/list ]] || { : > "$f/good"; exit 0; }
     # "<head> <merge-base> <root> ..." for each whole entry
     xargs -0 -r awk '
       function done_() { if (cur != "" && ok && nlines == np + 3 && last == "oma-open-map end") print cur, mb, roots }
@@ -180,24 +191,25 @@ _open_map_valid() {
       FNR == 2 { if ($1 != "roots" || NF != nr + 1) ok = 0; for (i = 2; i <= NF; i++) { if ($i !~ /^[0-9a-f]{40}$/) ok = 0; roots = roots " " $i } next }
       FNR > 2 && FNR <= np + 2 { if ($0 == "" || index($0, "\t")) ok = 0 }
       END { done_() }' < "$f/list" > "$f/e" || exit 1
-    [[ -s $f/e ]] || exit 0
+    [[ -s $f/e ]] || { : > "$f/good"; exit 0; }
     # the merge-bases and roots that are here, then which of them main has (one temporary ref each)
     awk '{ for (i = 2; i <= NF; i++) print $i }' "$f/e" | sort -u |
       GIT_NO_LAZY_FETCH=1 timeout 120 git -C "$WS" cat-file --batch-check='%(objectname) %(objecttype)' > "$f/types" || exit 1
     (( $(wc -l < "$f/types") == $(awk '{ for (i = 2; i <= NF; i++) print $i }' "$f/e" | sort -u | wc -l) )) || exit 1
-    awk '$2 == "commit" { print "create refs/batch/omv/" $1 " " $1 }' "$f/types" > "$f/refs" || exit 1
+    awk '$2 == "commit" { print "update refs/batch/omv/" $1 " " $1 }' "$f/types" > "$f/refs" || exit 1
     : > "$f/merged"
     if [[ -s $f/refs ]]; then
       GIT_NO_LAZY_FETCH=1 timeout 120 git -C "$WS" update-ref --stdin < "$f/refs" || exit 1
       GIT_NO_LAZY_FETCH=1 timeout 300 git -C "$WS" for-each-ref --merged=refs/batch/main --format='%(objectname)' refs/batch/omv/ > "$f/merged"; rc=$?
-      sed 's/^create /delete /; s/ [0-9a-f]*$//' "$f/refs" | GIT_NO_LAZY_FETCH=1 timeout 120 git -C "$WS" update-ref --stdin || true
+      sed 's/^update /delete /; s/ [0-9a-f]*$//' "$f/refs" | GIT_NO_LAZY_FETCH=1 timeout 120 git -C "$WS" update-ref --stdin || true
       (( rc == 0 )) || exit 1
     fi
     awk 'FILENAME == ARGV[1] { m[$1] = 1; next }
       { if (!($2 in m)) next; for (i = 3; i <= NF; i++) if ($i in m) next; print $1 }' "$f/merged" "$f/e" > "$f/good" || exit 1
   ) 2>/dev/null || ok=0
   git -C "$WS" for-each-ref --format='delete %(refname)' refs/batch/omv/ 2>/dev/null | git -C "$WS" update-ref --stdin 2>/dev/null
-  (( ok )) && [[ -f $f/good ]] && cat "$f/good"
+  # (the last line "ok" says the check ran to the end; without it the caller uses no entry and deletes none)
+  if (( ok )) && [[ -f $f/good ]]; then cat "$f/good"; echo ok; fi
   rm -rf "$f"
   return 0
 }
@@ -217,7 +229,7 @@ prune_open_map() {
   entries=$(find "$kept" -maxdepth 1 -type f -regextype posix-extended -regex '.*/[0-9a-f]{40}' 2>/dev/null | wc -l)
   if [[ -f $kept/.live ]]; then
     live=$(sort -u "$kept/.live" | grep -cE '^[0-9a-f]{40}$')
-    covered=$(sort -u "$kept/.live" | while IFS= read -r x; do [[ -f $kept/$x ]] && echo; done | wc -l)
+    covered=$(sort -u "$kept/.live" | while IFS= read -r x; do if [[ -f $kept/$x ]]; then echo; fi; done | wc -l)
   fi
   echo "$entries $live $covered"
 }
