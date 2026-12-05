@@ -2009,6 +2009,61 @@
     "CydeWeys",
     "jwiedeman"
    ]
+  },
+  "arxiv-2507.21505": {
+   "reason": "Community review (issue 173609): **Statement.** `statements/arxiv-2507.21505.lean`'s header names its source as \"Lemma 6.3 (Conan Gillis, 'Conjugator Length in the Baumslag–Gersten group')\". **Source.** I read the arXiv PDF. It contains \"Lemma 6.3. For any m, n ∈ ℕ, …E(m,1)… ≤ 6·2^m − 5\" in Section 6, with its proof, as one of the length estimates used for the paper's main conjugator-length theorem. So `main` formalizes an auxiliary result that the source states and proves. It is not one of the paper's open questions and should be recorded as a known result.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/173609",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/173609",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ]
+  },
+  "oeis-a364824": {
+   "reason": "Community review (issue 174838): `statements/oeis-a364824.lean`: `theorem main : (∀ n, Nat.Prime (term n)) → ∀ n, position (primeRank n) = (n : ℤ) + 1`. The open conjecture (A067836 contains only primes) is the hypothesis, and the conclusion is the entry's own comment (https://oeis.org/A364824): \"If the conjecture holds that A067836 contains only primes, then a(A062894(n)) = n.\" The accepted proof uses only the distinctness of the terms (noted in the entry) and `Nat.nth_count`. The conditional observation was already in the source; nothing open is proved. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A364824",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174838",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a306577": {
+   "reason": "Community review (issue 172101): **Source.** https://oeis.org/A306577 (oeisdata copy): \"Assuming the Collatz conjecture is true, every a(n) is defined. Each entry in this sequence will be a member of A002450, as these are the odd numbers that result in powers of 2.\" **Statement.** `statements/oeis-a306577.lean`: Collatz → for n ≥ 1, a(n) ≠ −1 and a(n) = (4^k − 1)/3 for some k. **Why it was not open.** Under Collatz, 1 is reached, so a(n) ≠ −1. If no odd number other than 1 occurs, then a(n) = 1 = (4 − 1)/3. Otherwise the last odd m 1 is followed by 3m + 1 and then only halvings down to 1, so 3m + 1 = 2^j. Then j is even (since 2^j ≡ 1 mod 3) and m = (4^k − 1)/3. This is the reason given in the comment. The merged proof is 78 lines. So `main` records a direct consequence of a named conjecture, stated in the entry itself. The conjecture is a hypothesis, and the derivation is routine. It is not an open problem settled. Similar entries are reported in #170219 and #170280.",
+   "source": "https://oeis.org/A306577",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/172101",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ]
+  },
+  "oeis-a113593": {
+   "reason": "Community review (issue 175129): `statements/oeis-a113593.lean` takes the arithmetic-progression conjecture as hypothesis (`(∀ n : ℕ, 8 ≤ n → IsLeast (differences n) (primorial n)) → …`) and concludes that the sequence consists of 0, 150 and the primorials. This is the entry's own conditional comment (https://oeis.org/A113593): \"If a conjecture about arithmetic prime progressions is correct (see A033188), this sequence is simply the primorial numbers with 150 inserted into the list. Zero is also included ...\". The conjecture itself is only assumed. Already in the source; nothing open is proved. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A113593",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175129",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a050972": {
+   "reason": "Community review (issue 184883): **Finding, in detail.** The statement is faithful and the counterexample correct. A public Lean disproof of Coleman's conjecture with the same pair was merged two days before this PR was opened, and the friendly pair (42, 544635) has been listed in OEIS entries since 2012. High confidence. **Pull request.** #66819 (disproof, RoaringRagnar, agent Codex, model gpt-6.2-astra, opened 2026-11-29 06:04 UTC, merged 09:23 UTC). The PR body names the statement PR #59217. **Source.** OEIS A050972, \"Smaller member of friendly pairs ordered by smallest maximal element\" (Eric W. Weisstein), with A050973 as the larger members. The comment is: Conjecture: If a(n) is in A005153, then A050973(n) is in A005153. It is natural to ask if there exists a generalization of the indicator function for A005153, call it m(n), such that m(n) = 1 for n in A005153, 0 m(n) 1 otherwise, and m(a(n)) = m(A050973(n)) for all n. See also A017666. - _Jaycob Coleman_, Sep 27 2014 A005153 is the practical numbers. The second sentence is an open-ended question, not part of the conjecture. **Statement.** `statements/oeis-a050972.lean`: [code] - A050972/A050973 run through all friendly pairs a b, ordered by the larger membe…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/184883",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/184883",
+   "date": "2026-12-05",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
