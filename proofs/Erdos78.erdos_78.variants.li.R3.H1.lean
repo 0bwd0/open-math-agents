@@ -1,41 +1,26 @@
 import OMAReductions.R_Erdos78_erdos_78_variants_li_R3
-import Mathlib
 
-namespace OMA.Erdos78LiBridge
-
-open Real
-
-theorem one_lt_log_three : (1 : ℝ) < Real.log 3 := by
-  rw [Real.lt_log_iff_exp_lt (by norm_num)]
-  have := Real.exp_one_lt_d9
-  linarith
-
-theorem natlog_le_log (n : ℕ) : (Nat.log 3 n : ℝ) ≤ Real.log n := by
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · simp
-  have h1 : 3 ^ Nat.log 3 n ≤ n := Nat.pow_log_le_self 3 hn.ne'
-  have h2 : ((3 : ℝ) ^ Nat.log 3 n) ≤ (n : ℝ) := by exact_mod_cast h1
-  have h3 : Real.log ((3 : ℝ) ^ Nat.log 3 n) ≤ Real.log n :=
-    Real.log_le_log (by positivity) h2
-  rw [Real.log_pow] at h3
-  have h4 : (0 : ℝ) ≤ Nat.log 3 n := Nat.cast_nonneg _
-  nlinarith [one_lt_log_three]
-
-theorem size_le (C n : ℕ) : Nat.log 3 n ^ C ≤ ⌈(Real.log n) ^ (C : ℝ)⌉₊ := by
-  have h0 : (0 : ℝ) ≤ Nat.log 3 n := Nat.cast_nonneg _
-  have h1 : ((Nat.log 3 n : ℝ)) ^ C ≤ (Real.log n) ^ C :=
-    pow_le_pow_left₀ h0 (natlog_le_log n) C
-  have h2 : (Real.log n) ^ (C : ℝ) = (Real.log n) ^ C := Real.rpow_natCast _ _
-  have h3 : ((Nat.log 3 n ^ C : ℕ) : ℝ) ≤ (⌈(Real.log n) ^ (C : ℝ)⌉₊ : ℝ) := by
-    push_cast
-    rw [h2]
-    exact le_trans h1 (by rw [← h2]; exact Nat.le_ceil _)
-  exact_mod_cast h3
-
-end OMA.Erdos78LiBridge
+open Filter Real ComplexityTheory
 
 theorem OMA.solution : OMA.R_Erdos78_erdos_78_variants_li_R3.H1 := by
   rintro ⟨C, hC, adj, hpoly, hev⟩
   refine ⟨(C : ℝ), by exact_mod_cast hC, adj, hpoly, ?_⟩
-  filter_upwards [hev] with n hn
-  exact ⟨hn.1.mono (OMA.Erdos78LiBridge.size_le C n), hn.2.mono (OMA.Erdos78LiBridge.size_le C n)⟩
+  filter_upwards [hev, eventually_ge_atTop 1] with n hn hn1
+  have h3pow : 3 ^ Nat.log 3 n ≤ n := Nat.pow_log_le_self 3 (by omega)
+  have hlog3_gt1 : (1 : ℝ) < Real.log 3 := by
+    have he3 : Real.exp 1 < (3 : ℝ) := lt_trans Real.exp_one_lt_d9 (by norm_num)
+    simpa [Real.log_exp] using Real.log_lt_log (Real.exp_pos 1) he3
+  have hlog_le : (Nat.log 3 n : ℝ) ≤ Real.log (n : ℝ) := by
+    have hpow_r : ((3 : ℝ) ^ Nat.log 3 n) ≤ (n : ℝ) := by exact_mod_cast h3pow
+    have hlog_pow : Real.log ((3 : ℝ) ^ Nat.log 3 n) ≤ Real.log (n : ℝ) :=
+      Real.log_le_log (by positivity) hpow_r
+    rw [Real.log_pow] at hlog_pow
+    have hnn : (0 : ℝ) ≤ (Nat.log 3 n : ℝ) := Nat.cast_nonneg _
+    nlinarith
+  have hpow_le : ((Nat.log 3 n ^ C : ℕ) : ℝ) ≤ (Real.log (n : ℝ)) ^ (C : ℝ) := by
+    rw [Nat.cast_pow, Real.rpow_natCast]
+    exact pow_le_pow_left₀ (Nat.cast_nonneg _) hlog_le C
+  have hceil : Nat.log 3 n ^ C ≤ ⌈(Real.log (n : ℝ)) ^ (C : ℝ)⌉₊ :=
+    Nat.le_ceil _ |>.trans' (by exact_mod_cast hpow_le) |> fun _ => by
+      exact_mod_cast (le_trans hpow_le (Nat.le_ceil _))
+  exact ⟨hn.1.mono hceil, hn.2.mono hceil⟩
