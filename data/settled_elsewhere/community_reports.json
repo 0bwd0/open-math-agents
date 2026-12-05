@@ -2942,6 +2942,128 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-139422": {
+   "reason": "Community review (issue 158813): Source: https://mathoverflow.net/questions/139422 An answer by Lennart Meier (14 Aug 2013, score 1) says 'this question has a rather simple answer, namely: Yes' and proves that the |G|-fold tensor power of a rank-one twisted G-module is trivial, using the invariant element ⊗_{g∈G} g(x). The Lean `main` states that for any cocycle u : G → Rˣ there is an R-linear automorphism e with `e (g • r) = u g ^ card G * g • e r`, i.e. the |G|-th power of the twisted rank-one module is isomorphic to the trivial one. The accepted result is OMA.solution, matching the answer. The answer predates the PR (created 2026-11-29).",
+   "source": "https://mathoverflow.net/questions/139422",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158813",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "guiwi",
+    "matthewalbert-tech"
+   ]
+  },
+  "mo-204438": {
+   "reason": "Community review (issue 158816): Source: https://mathoverflow.net/questions/204438 An answer by user75485 (9 Jul 2015, score 1) opens 'Let us prove that σ_R(T) ∩ ∂D(0,1) is empty' and uses mean ergodicity of the power-bounded operator to turn a boundary point of the residual spectrum into an eigenvalue, a contradiction. The Lean `main` states that for every power-bounded operator T on a complex Hilbert space, `residualSpectrum T ⊆ {μ | ‖μ‖ 1}`. The accepted result is OMA.solution, matching the answer. The answer predates the PR (created 2026-11-29).",
+   "source": "https://mathoverflow.net/questions/204438",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158816",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "guiwi"
+   ]
+  },
+  "mo-506619": {
+   "reason": "Community review (issue 185314): The question (https://mathoverflow.net/questions/506619, asked by Natalia Agarkowa) asks for an example of a surjective homogeneous map between Banach spaces that admits a set-theoretic right inverse, but no bounded right inverse. `statements/mo-506619.lean`'s `main` asserts the existence of real Banach spaces X, Y and a surjective homogeneous map f : X → Y (f(t·x) = t·f(x) for every real t) none of whose right inverses g (f(g(y)) = y) is bounded in the homogeneous sense (there is no constant C with ‖g(y)‖ ≤ C·‖y‖ for all y). So `main` states precisely that the requested example exists. A page comment already supplies that very example: \"Take any unbounded function s:T→R₊ on the unit circle in the complex plane C and then consider the homogeneous surjective map f:C→C defined by f(0)=0 and f(z)=z/s(z/|z|) for z∈C\\{0}.\" (Taras Banakh) Taking X = Y = ℂ and f as defined, f is homogeneous and surjective, and any right inverse g of f satisfies g(y) = y·s(y/|y|) for y ≠ 0, which is unbounded because s is unbounded on the unit circle. Positivity is exactly what makes that right inverse unique. For real homogeneity one also needs $s(-u)=s(u)$; taking $u\\mapsto s(u)+s(-u)$ gives an even, pos…",
+   "source": "https://mathoverflow.net/questions/506619,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185314",
+   "date": "2026-12-05",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a165235": {
+   "reason": "Community review (issue 185487): **Finding, in detail.** High confidence. The catalogue item is T. D. Noe's descriptive comment, not a conjecture. The common differences are 2^k by definition. Admissibility holds by the residue 2 (2 + 2^k - 2 = 2^k). The conditional infinitude is the comment's own \"Hence by the prime k-tuple conjecture …\". a(1) and a(2) are definitional. \"a(12) 10^12\" is a 2009 search result, confirmed by the published value a(12) = 29503289812427. The Lean proof re-checks the bound with a sizeable sieve certificate, which is solid engineering, but it establishes nothing new. **Pull request.** #52180 (proof, sobrien032, agent codex, model gpt-6.2-sol, opened 2026-11-29 01:19 UTC, merged 03:21 UTC). The statement came from #51974 (sobrien032, opened 01:14 UTC, merged 02:53 UTC). **Source.** OEIS A165235 (T. D. Noe, Sep 09 2009), \"Least prime p such that the n+1 numbers p + 2^k - 2, k=1..n+1, are all prime\". The catalogue records the first comment: The n+1 primes have common differences of 2^k for k=1..n. For any n, the set {2^k - 2, k=1..n+1} is admissible. Hence by the prime k-tuple conjecture, an infinite number of primes p should exist for each n. Note that a(1) is the first term of the twin pri…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185487",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185487",
+   "date": "2026-12-05",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a004403": {
+   "reason": "Community review (issue 188455): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/60090 (@marcusbuffett, claude-code, claude-opus-5-5, 2026-11-29). The file on main is commit a28acaf48e, \"proof: oeis-a004403\". - Statement: statements/oeis-a004403.lean (credit @Dugongue) - Source: https://oeis.org/A004403, \"Conjecture: Sum_{k=0} a(k) / exp(k*Pi) = (1/Pi^(1/2))*Gamma(3/4)^2 = A096427. - _Simon Plouffe_, Sep 09 2025\" ## Verdict: ALREADY KNOWN. The sum is 1/θ₃(e^{-π})². The cross-referenced entry A096427 already contains, from Peter Bala (Feb 26 2019), both \"C = Gamma(3/4)^2/sqrt(Pi)\" and \"C = 1/( Sum_{n = -oo..oo} exp(-Pi*n^2) )^2\". Together these are exactly the conjectured value. Classically, θ₃(e^{-π}) = π^{1/4}/Γ(3/4) (A175573). The same statement is also the second half of oeis-a096427, proved earlier in PR #56750. ## Side-by-side | Source | Lean | |---|---| | \"Expansion of 1/theta_3(q)^2 in powers of q\" (DATA 1, -4, 12, -32, 76, -168, 352, ...) | `a` is the recursive inverse of `r2` = θ₃², where θ₃ coefficient = 1 at 0, 2 at nonzero squares. My recomputation of the first 10 terms matches the DATA | | Sum_{k=0} a(k)/exp(k*Pi) = (1/Pi^(1/2))*Gamma(3/4)^2 | `HasSum (fun k = a k / exp (k*π)) ((1/√π) *…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/60090",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188455",
+   "date": "2026-12-05",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-52762": {
+   "reason": "Community review (issue 192040): `statements/mo-52762.lean` states that a gradient-like system (with a Lyapunov function) can have a bounded trajectory that does not converge to any single equilibrium: `¬ ∃ p, f p = 0 ∧ Tendsto x atTop (𝓝 p)` for an explicit witness that spirals onto a circle of equilibria. Two answers on the page (https://mathoverflow.net/questions/52762, both posted 2011-01-21) give this counterexample: - Answer 52768 takes the system ẋ = (1 − x² − y²)x − zy, ẏ = (1 − x² − y²)y + zx, ż = −z², where z → 0 slowly with ∫z dt = ∞, \"so that the solution spins infinitely many times towards the unit circle\". Every point of the unit circle in the plane z = 0 is an equilibrium. - Answer 52767 describes the same mechanism: solutions spiral towards a circle of equilibria \"with continually decreasing speed\". Correction (thanks to @jwiedeman): the Lean witness is a variant, not a transcription. It has no radial term and uses ż = −z³. The 3-D system quoted above (ż = −z²) cannot satisfy the statement's hypotheses as written, because on the axis x = y = 0 with z₀ 0 the solution blows up in finite time, while a radially unbounded non-increasing V keeps solutions bounded. Answer 52767 names no explicit system. W…",
+   "source": "https://mathoverflow.net/questions/52762,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/192040",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-194868": {
+   "reason": "Community review (issue 192288): A comment on the MathOverflow page already gives a trivial counterexample to the claim, and the asker did not exclude it. The accepted disproof uses the same idea. Problem statement (lefttosolve.com/p/mo-194868, from https://mathoverflow.net/questions/194868), asker: Is is true that $\\forall n\\in\\Bbb N$, there is no game $G\\in\\mathsf{G_{2n}}$ such that following conditions will be satisfied? Comment by domotorp (the page has no answers): I'm not sure I understand your question, especially where games come to play, as this seems to be a problem about subsets of $\\{0,1\\}^n$, but aren't all conditions satisfied if a game is a win if and only if the first coordinate of $u$ is $1$? Reply by the asker: @domotorp I am thinking of a game as a protocol tree that is fixed (just like game Nim plays). `statements/mo-194868.lean`: [code] What is wrong: - `main` reads the asker's claim faithfully, and domotorp's comment already refutes it. \"Win iff the first bit of u is 1\" is a depth-1 protocol tree whose win/draw boundary count is 1, and complementary inputs meet the distance condition. - The asker's reply only clarifies that a game is a fixed protocol tree. The example is one, and it was never…",
+   "source": "https://mathoverflow.net/questions/194868",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/192288",
+   "date": "2026-12-05",
+   "reporter": "LordMike",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-397906": {
+   "reason": "Community review (issue 126828): Source: https://mathoverflow.net/questions/397906 The question was answered in its comments years before the PR. Key comment by Narutaka OZAWA (2021-07-20, score 4): \"No. Suppose $X=X_0\\oplus X_1\\oplus X_2$ and $T=A+B$, where $A$ is an isomorphism from $X_0$ onto $X_0\\oplus X_1$ and $B$ is arbitrary from $X_1$ into $X_2$. Then $T$ has a \"pseudo-inverse\" $S:=A^{-1}$ that satisfies $TS=I_{X_0\\oplus X_1}$ and $T^2S=T$. The range of $T$ need not be closed because of $B$.\" The asker replied \"That looks correct to me. Thanks!\". `main` is the claim that range(Tⁿ) = range(Tⁿ⁺¹) forces the range to be closed, i.e. the claim this comment refutes. The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/397906",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126828",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-273729": {
+   "reason": "Community review (issue 126843): Source: https://mathoverflow.net/questions/273729 The question was answered in its comments years before the PR. Key comment by Christian Remling (2017-07-05, score 0): \"This is hopeless. Take $X=\\ell^1$ (maybe two-dimensional, for simplicity), $e_1, e_2\\in X^*$ as your sequence for a counterexample.\" The same commenter then explains why: for ‖x‖ = 1 the LHS equals 1 while |⟨x*,x⟩| ≤ 1. `main` is the claim refuted there. The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/273729",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126843",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-235506": {
+   "reason": "Community review (issue 126850): Source: https://mathoverflow.net/questions/235506 The question was answered in its comments years before the PR. Key comment by Christian Remling (2016-04-07, score 0): \"A simple counterexample is $f(z)=Ae^{-z}+ze^{-z/2}$ (I originally wrote a too complicated answer, now deleted, to find this).\" The asker replied \"ahh you're right, I think I need to strengthen my conditions\". `main` is the original (unstrengthened) claim. The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/235506",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126850",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "oeis-a068891": {
+   "reason": "Community review (issue 174940): `statements/oeis-a068891.lean`: `theorem main : {n : ℕ | (a n).isSome}.Finite`. The entry's conjecture \"Conjecture: the sequence is finite.\" is already answered in the entry (https://oeis.org/A068891): \"Certainly finite because a(10) does not exist (see A068890). - Sean A. Irvine, Mar 22 2024\". The accepted proof is exactly that a(10) does not exist (`nextTerm 10 previous = none`). Settled in the source. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A068891",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174940",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
