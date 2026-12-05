@@ -31218,6 +31218,187 @@
     "https://oeis.org/A250813"
    ],
    "note": "Hardin's empirical quartic and Barker's g.f. and recurrence (n>5) for 2 X (n+1) 0..2 arrays with x(i,j)-x(i,j-1) nondecreasing down and min(x(i,j),x(i-1,j)) nondecreasing across are stated faithfully (row 1 of A250812; offset 1). My column-transfer count reproduces the data and gives a(n) = ((n+2)(n+3)/2)^2, the quartic, to n=39. Rows 2 and 3 (A250814, A250815) were confirmed separately and do not imply this row; no isitsolved report covers it."
+  },
+  "oeis-a235892": {
+   "date": "2026-12-05",
+   "pr": 33042,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A235892"
+   ],
+   "note": "Barker's 2018 g.f. 8x(8384-49917x+65536x^2)/((1-x)(1-2x)(1-4x)) and closed form 4(16002+381*2^n+4^n) (n>=1, the offset) are stated faithfully for Hardin's count of (n+1) X 8 arrays over 0..3 with min + upper median = lower median + max in every 2 X 2 block, defined by brute-force filtering (medEq sorts the four entries) and checked against all 21 data terms. Only empirical/conjectural forms exist in the entry and no earlier proof was found, so the result was open."
+  },
+  "oeis-a282914": {
+   "date": "2026-12-05",
+   "pr": 33348,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A282914"
+   ],
+   "note": "Barker's recurrence a(n)=2a(n-1)+a(n-4)-2a(n-5) (n>5) and g.f. for the x-axis (origin to right edge, origin as the most significant bit) of 2D von Neumann outer-totalistic Rule 526 from a single ON cell are stated faithfully; the cell rule (bit c+2s of the code) and the binary reading reproduce the data (simulation to n=40). This PR is the earliest proof in the Rule 526 family (its sister A282911 was later recorded as known because of it), and no earlier proof was found."
+  },
+  "oeis-a272588": {
+   "date": "2026-12-05",
+   "pr": 26933,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A272588",
+    "https://oeis.org/A272584"
+   ],
+   "note": "Mathar's 2016 conjecture that the first differences of the per-stage ON counts of 2D von Neumann outer-totalistic Rule 507 equal those of Rule 505 (A272584) for n>1 is stated faithfully: both are defined from the same plane model (bit c+2s of the code, background evolving on Z^2, counts over [-t,t]^2), and simulation reproduces both data rows. The rules differ in whether an isolated ON cell survives, so the identity is not a definitional triviality; no earlier proof was found."
+  },
+  "oeis-a282088": {
+   "date": "2026-12-05",
+   "pr": 34060,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A282088"
+   ],
+   "note": "Barker's four formulas (recurrence n>4, (10^n-1)/99 for even n>0, 0 for odd n, g.f.) for the left x-axis (left edge to origin, read in base 10) of 2D von Neumann Rule 553 are stated faithfully in the plane model with evolving background; simulation reproduces the data. This PR (#34060, commit 15:26 UTC Nov 28) is the earliest proof in the Rule 553 family (its sister A282142 was later recorded as known because of it) and no earlier proof was found."
+  },
+  "oeis-a214619": {
+   "date": "2026-12-05",
+   "pr": 34652,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A214619"
+   ],
+   "note": "Ratushnyak's 2012 conjecture that eventually more than half of all integers are terms is stated as N < 2*count(N) for all large N, with membership exactly as in the name: some m >= 2, m != n, with the same smallest prime factor, the same largest prime factor and a permutation of n's decimal digits (Nat.digits, so no leading zeros). This is the decimal companion of A214620 (binary), confirmed earlier, and is not a corollary of it; no earlier proof was found."
+  },
+  "oeis-a366562": {
+   "date": "2026-12-05",
+   "pr": 35814,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A366562"
+   ],
+   "note": "Granvik's conjecture a(n) = [n odd] phi(n) (-1)^omega(n) and Oudra's four 2025 conjectures (via 2phi(n)-phi(2n), via a Moebius sum of odd parts, a(2n)=0, a(2n+1)=(-1)^omega phi) are all stated for n>=1, with a(n) defined from scratch as (1/n) Sum_k T(n,k) prod_{p|k}(1-p), T(n,k) counting pairs 1<=x,y<=n with gcd(x^2-y^2,n)=k as in A366561. Nothing in the entry or its sisters proves these, and no earlier proof was found."
+  },
+  "oeis-a223615": {
+   "date": "2026-12-05",
+   "pr": 35841,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A223615"
+   ],
+   "note": "Barker's 2018 g.f. x(7+44x^2-20x^3+20x^4-6x^5+x^6)/(1-x)^7 and order-7 recurrence (n>7) are stated faithfully for Hardin's count of n X 3 0..1 arrays with every row and column unimodal (defined by brute-force filtering; my enumeration reproduces 7, 49, 240, 876, 2582). Only empirical/conjectural formulas exist in the entry and no earlier proof was found."
+  },
+  "oeis-a219286": {
+   "date": "2026-12-05",
+   "pr": 35833,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A219286"
+   ],
+   "note": "Barker's 2018 g.f. and recurrence (n>7) are stated faithfully for Hardin's count: the number of distinct arrays of neighbourhood minima (each cell and its in-range horizontal/vertical neighbours) over n X 3 0..1 arrays with lexicographically nondecreasing rows and columns. My brute force with this reading reproduces 3, 6, 19, 42, 79, 136. Only empirical/conjectural formulas exist and no earlier proof was found."
+  },
+  "oeis-a280414": {
+   "date": "2026-12-05",
+   "pr": 35825,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A280414"
+   ],
+   "note": "Wu's 2024 conjectures (a(n)=a(n-2) for n>31 and the explicit g.f. with denominator x^2-1) for the x-axis, origin to right edge, of 2D von Neumann Rule 262 read in base 10 are stated faithfully in the plane model (bit c+2s of the code); my simulation reproduces the data and the recurrence to n=140. This PR (#35825, commit 16:36 UTC Nov 28) is the earliest proof in the Rule 262 family (its mirror A280415 was later recorded as known because of it); no earlier proof was found."
+  },
+  "arxiv-2202.11520": {
+   "date": "2026-12-05",
+   "pr": 35899,
+   "routine": true,
+   "evidence": [
+    "https://arxiv.org/abs/2202.11520"
+   ],
+   "note": "Refutes Conjecture 1 of Chruściński-Kimura-Ohno-Singal (LAA 646 (2022)): for every q>0, if A or B is traceless then ||AB-qBA||_F^2 <= (1+q^2)||A||_F^2||B||_F^2. The Lean states exactly this inequality for all n>=1, q>0 and complex n X n matrices. The counterexample uses q=2 and explicit 3 X 3 integer matrices with tr A = 0, where ||AB-2BA||_F^2 = 106482 > 5*||A||^2*||B||^2 = 106480 (I checked this exact arithmetic). The paper proves only n=2 and gives numerics up to n=10; I found no later proof or refutation (the follow-ups arXiv:2208.10005 and 2608.03897 treat other bounds)."
+  },
+  "oeis-a202935": {
+   "date": "2026-12-05",
+   "pr": 35925,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A202935"
+   ],
+   "note": "Barker's 2018 g.f. (denominator (1-x)^8) and order-8 recurrence (n>8) are stated faithfully for Hardin's count of (n+3) X 7 binary arrays whose consecutive 4-bit windows, read as binary numbers with the first bit high, are nondecreasing along every row and column (a(1) = 19^4 = 130321 as it must be, since 4-row columns have one window). Only empirical/conjectural formulas exist in the entry and no earlier proof was found."
+  },
+  "oeis-a202934": {
+   "date": "2026-12-05",
+   "pr": 35922,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A202934"
+   ],
+   "note": "Barker's 2018 g.f. (denominator (1-x)^7) and order-7 recurrence (n>7) are stated faithfully for Hardin's count of (n+3) X 6 binary arrays whose consecutive 4-bit windows, read as binary numbers with the first bit high, are nondecreasing along every row and column (a(1) = 18^4 = 104976 as it must be). Only empirical/conjectural formulas exist in the entry and no earlier proof was found."
+  },
+  "mo-278672": {
+   "date": "2026-12-05",
+   "pr": 35918,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/278672"
+   ],
+   "note": "The question (no answers) asks (1) for a necessary and sufficient condition on a symmetric zero pattern for all odd powers of nonsymmetric zero-diagonal realizations to have zero diagonal, and (2) whether the numerical range is then always symmetric about the imaginary axis. The Lean answers both: (1) for every n and pattern graph G, all nonsymmetric real realizations have zero-diagonal odd powers iff G is bipartite; (2) bipartite patterns always give W(A) reflected about the imaginary axis, while the explicit 3 X 3 nonsymmetric matrix with full (symmetric, persymmetric) pattern and A^3 = -5A has zero-diagonal odd powers but 4 in W(A) and -4 not (I checked A^3 = -5A and Re W(A) = [-2,4]), so the answer to (2) is no outside bipartite patterns."
+  },
+  "oeis-a224186": {
+   "date": "2026-12-05",
+   "pr": 35939,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A224186"
+   ],
+   "note": "Barker's 2018 g.f. and order-9 recurrence (n>9), and also Hardin's empirical degree-8 polynomial, are stated for Hardin's count of n X 4 arrays over 0..2 with every row unimodal and every column nondecreasing (my count with this definition reproduces 46, 548, 3526, 15779, 55438). Only empirical/conjectural formulas exist in the entry and no earlier proof was found."
+  },
+  "oeis-a279053": {
+   "date": "2026-12-05",
+   "pr": 35941,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A279053"
+   ],
+   "note": "Barker's 2016 closed form, recurrence (n>2) and g.f. 1/((1-x)(1-10x)(1+10x)) for the left x-axis (left edge to origin, read in base 10) of 2D von Neumann outer-totalistic Rule 131 are stated faithfully in the plane model with evolving background (odd rule); my simulation matches the closed form for n<=40. The only other 2D Rule 131 entry on the site (A270222) was solved later, and no earlier proof was found."
+  },
+  "oeis-a183246": {
+   "date": "2026-12-05",
+   "pr": 35933,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A183246"
+   ],
+   "note": "Barker's 2018 g.f. 2x(22-117x+82x^2+124x^3)/((1-4x)(1-6x)) and recurrence a(n)=10a(n-1)-24a(n-2) (n>4) are stated faithfully for the number of permutations p of 2n+3 elements with |p(i)-i| >= n for all i (a(1) = 44 = D_5 as it must be). The entry has only Kotesovec's empirical closed form and Barker's conjectures, and I found no proof in the literature; row 3 (A183245) was settled on the site only later (Nov 29)."
+  },
+  "oeis-a000155": {
+   "date": "2026-12-05",
+   "pr": 35966,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A000155"
+   ],
+   "note": "Yanev's 2026 conjecture that round(K_n(1)) = Integral_0^oo U_{n-1}(x) e^{-x} dx for all n>=1 is stated faithfully: K_n(1) via the standard integral Int_0^oo exp(-cosh t) cosh(nt) dt, U by its three-term recurrence. It is a statement about all n, so it needs a uniform bound |K_n(1) - I_n| < 1/2 (I checked numerically that the two agree for n<=14 with errors below 0.13); the entry only records the conjecture and an asymptotic, and I found no earlier proof."
+  },
+  "oeis-a140355": {
+   "date": "2026-12-05",
+   "pr": 35932,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A140355"
+   ],
+   "note": "Refutes Lowell's 2008 conjecture that the sequence is finite. The Lean states finiteness of the set of n for which some m>0 has d(m) < d(2m) < ... < d(nm) (this set is downward closed, so it is finite iff the sequence has finitely many terms), and the disproof shows such m exist for every n. That matches Whitby's computations, which found terms up to n=23; I found no earlier proof."
+  },
+  "mo-38547": {
+   "date": "2026-12-05",
+   "pr": 29216,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/38547"
+   ],
+   "note": "Bacher's 2010 question asks whether the vertex partition given by the product, over all spanning trees T, of the proper 2-colourings phi_T can be computed efficiently for an arbitrary connected graph. The Lean models psi(v) by the parity of Sum_T dist_T(0,v), with the bit at vertex 0 fixed to absorb the global sign, and asserts one uniform polynomial-time Turing machine on the adjacency-matrix bitstring. The proof gives one, via a GF(2) Cramer/transfer-current identity for the grounded Laplacian plus a TM for Gaussian elimination. The MO answers handle only bipartite graphs and bridges, so the question was open."
+  },
+  "oeis-a219465": {
+   "date": "2026-12-05",
+   "pr": 36048,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A219465"
+   ],
+   "note": "Barker's 2018 g.f. (denominator (1-x)^9) and order-9 recurrence (n>9) are stated faithfully for Hardin's count: the number of distinct arrays of minima over each cell and its in-range horizontal and antidiagonal neighbours, taken over n X 2 arrays with entries 0..3 and lexicographically nondecreasing rows and columns. My brute force with this reading reproduces 4, 23, 82, 239, 619, 1471. Only empirical/conjectural formulas exist and no earlier proof was found."
   }
  },
  "flagged": {
@@ -43485,6 +43666,15 @@
     "https://oeis.org/A002439"
    ],
    "reason": "The problem is Bala's Dec 2021 comment, which makes several conjectures: (1) eventual periodicity mod k with period dividing phi(k), (2) the Gauss congruences a_i(n p^k) = a_i(n p^(k-1)) mod p^k for every shift i, and the resulting integrality of the exp generating function. The formal statement (faithful for the e.g.f. sin 2x/(2 cos 3x)) contains only conjecture 1 and says the others are not stated, so it settles only one part of the problem, as in the A268399 verdict."
+  },
+  "oeis-a179269": {
+   "date": "2026-12-05",
+   "pr": 36056,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A179269"
+   ],
+   "reason": "Trivial. The Lean (a faithful counting form of Gutkovskiy's g.f.: valid part lists vs. lists e with tetra(k) + Sum T(j) e_j = n) follows in two lines from the definition. Write the parts p_1<...<p_k with gaps g_1=p_1<g_2<...<g_k and set h_1=g_1, h_i=g_i-g_{i-1} >= 1; then Sum p_i = Sum_j h_j T(k-j+1), so subtracting 1 from each h_j gives exactly x^(k(k+1)(k+2)/6)/Prod_{j<=k}(1-x^(j(j+1)/2)). The g.f. is the standard derivation, not an open problem."
   }
  },
  "known": {
@@ -81277,6 +81467,48 @@
     "https://github.com/rbajaj5/a183068-supercongruence/blob/main/related-results/A375179A375180SignedOddPowerTowers.md"
    ],
    "reason": "Bala's four supercongruences are stated faithfully. But rbajaj5/a183068-supercongruence already proved (informally) the prime case b_m(p) = 1 mod p^(2m+3) for p >= 2m+5 (Theorem 2A of BalaOeisSupercongruenceQueue.md, which names A375180) and the towers b_m(p^r) = b_m(p^(r-1)) mod p^(3r+2m+1) for p >= 2m+5 (A375179A375180SignedOddPowerTowers.md, committed 12 Aug 2026), long before this proof (commit 28 Nov 2026). The only residual is part 2 at p=5, as in the A375179 verdict."
+  },
+  "oeis-a270089": {
+   "date": "2026-12-05",
+   "pr": 34501,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A270089",
+    "https://oeis.org/A278757",
+    "https://oeis.org/A270087"
+   ],
+   "reason": "Faithful (plane model with evolving background, counts over [-k,k]^2, partial sums; simulation matches all formulas to n=40), but as for its sister A270087 (same Rule 73 counts, recorded known), the earlier confirmed site proof of A278757 (PR #23153, commit 09:10 UTC Nov 28, vs this PR #34501 at 10:19 UTC) proves that Rule 73 from one cell is all-OFF at even and all-ON at odd stages from t=4 on, from which Barker's closed forms, recurrence and g.f. for the partial sums follow at once."
+  },
+  "oeis-a119706": {
+   "date": "2026-12-05",
+   "pr": 35798,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A119706",
+    "https://arxiv.org/abs/2602.10005",
+    "https://oeis.org/A102712"
+   ],
+   "reason": "Mathar's 2025 conjecture a(n) = A102712(n+1) - 2^n is stated faithfully (total longest 1-run over n-bit strings vs total largest part over compositions of n+1). It was already settled: Balado and Silvestre (arXiv:2602.10005, 2026, p. 30 and eq. (275), citing Riordan) give the bijection between compositions of n+1 with largest part k and n-strings whose longest run of ones is a (k-1)-run, which gives the identity at once; equivalently, Balado's Oct 2025 g.f. in this entry and Jovovic's g.f. in A102712 are shifts of the same sum."
+  },
+  "oeis-a352082": {
+   "date": "2026-12-05",
+   "pr": 35943,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A352082",
+    "https://dlmf.nist.gov/25.11"
+   ],
+   "reason": "Faithful (the custom classical Hurwitz zeta, Mathlib's periodic one corrected by the finite shift sum, is the right continuation for q = n/2+1 > 1). But the identity is a two-line consequence of textbook facts: by DLMF 25.11.4, zeta(-n,a) - zeta(-n,a+m) = Sum_{k<m}(a+k)^n, applied with a=1 (n even, where zeta(-n)=0) or a=1/2 (n odd), together with DLMF 25.11.11, zeta(s,1/2) = (2^s-1) zeta(s); the sum of (n-2k)^n is 2^n times such a shifted power sum. Nothing open was settled."
+  },
+  "oeis-a283351": {
+   "date": "2026-12-05",
+   "pr": 35945,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A283351",
+    "https://oeis.org/A283353"
+   ],
+   "reason": "Faithful (left x-axis of 2D Rule 619, left edge to origin, read in base 10; plane model with evolving background), but the sister A283353 (right x-axis of the same rule, origin as leading digit), confirmed on the site, was proved earlier (PR #32984, commit 14:45 UTC Nov 28, vs this PR #35945 at 16:41 UTC). By the reflection symmetry of the rule and the initial cell, the left half-axis is the digit reversal of the right one, so Barker's formulas here follow at once, as in the A280415 and A282142 verdicts."
   }
  },
  "reviewed": "2026-11-28"
