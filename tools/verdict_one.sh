@@ -361,6 +361,10 @@ writer_admission_mode() {
   [[ -n ${OMA_ORDER_TICKET:-} && -n ${OMA_ORDER_ROW:-} && -n ${GITHUB_WORKSPACE:-} &&
      ${OMA_ORDER_MODE:-off} == use && $slot =~ ^[1-9][0-9]*$ && -r $control ]] || return 1
   read -r mode slots expiry width extra < "$control" || return 1
+  if [[ $mode == use && $expiry =~ ^pr-[1-9][0-9]*$ ]]; then
+    local cache="$GITHUB_WORKSPACE/writer-$expiry.until"
+    [[ -r $cache ]] && read -r expiry < "$cache" || return 1
+  fi
   now=${EPOCHSECONDS:-$(date -u +%s)}
   [[ $slots =~ ^[1-9][0-9]?$ && $expiry =~ ^[1-9][0-9]{9}$ && -z $extra ]] &&
     (( slot <= slots && now < expiry )) || return 1

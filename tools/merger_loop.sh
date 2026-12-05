@@ -267,6 +267,22 @@ restart_drain() {
 }
 iso() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
 nap() { local S=$1 L=$(( END - $(date -u +%s) )); [ "$S" -gt "$L" ] && S=$L; [ "$S" -gt 0 ] && sleep "$S"; return 0; }
+writer_requested() {
+  local control="$ROOT/base/.github/merger-dedicated-writer" mode slots expiry width extra
+  [[ -r $control ]] && read -r mode slots expiry width extra < "$control" && [[ $mode == use ]] || return 1
+  [[ $expiry == pr-* ]] || return 0  # Existing absolute controls are validated by the publisher.
+  [[ $expiry =~ ^pr-([1-9][0-9]*)$ && -z $extra ]] || return 1
+  local pr=${expiry#pr-} cache="$ROOT/writer-$expiry.until" until
+  if [[ ! -s $cache ]]; then
+    # Every runner derives the same end from the merge into main, including after a lost checkpoint.
+    until=$(GH_TOKEN="$GH_TOKEN_BASE" timeout -k 2 10 "$GH_BIN" api "repos/$REPO/pulls/$pr" --jq \
+      'select(.merged == true and .base.ref == "main") | (.merged_at | fromdateiso8601) + 3600') || return 1
+    [[ $until =~ ^[1-9][0-9]{9}$ ]] || return 1
+    printf '%s\n' "$until" > "$cache.new" && mv "$cache.new" "$cache" || return 1
+    echo "merger: one-hour writer trial for PR #$pr ends at Unix time $until"
+  fi
+  read -r until < "$cache" && [[ $until =~ ^[1-9][0-9]{9}$ ]] && (( $(date +%s) < until ))
+}
 configure_durable_writer() {
   local owner delay=2
   # A failed lookup says nothing about prior ownership. Retry within the
@@ -286,8 +302,7 @@ configure_durable_writer() {
   fi
   # An in-place restart can inherit the flag from a retired publisher.
   export OMA_DEDICATED_WRITER_STORE=0
-  if [[ -n ${OMA_WRITER_PG_URL:-} ]] &&
-     { [[ -n $owner ]] || grep -qE '^use ' "$ROOT/base/.github/merger-dedicated-writer" 2>/dev/null; }; then
+  if [[ -n ${OMA_WRITER_PG_URL:-} && ( -n $owner || ${WRITER_REQUESTED:-0} == 1 ) ]]; then
     export OMA_DEDICATED_WRITER_STORE=1
   fi
 }
@@ -547,6 +562,8 @@ refresh() {  # main moved on (merges): pull it; each verdict slot's copy is sync
   use_reviewed_checkout_revision
   load_held_batch_rows
   load_manual_pr_holds
+  WRITER_REQUESTED=0
+  if [[ -n ${OMA_WRITER_PG_URL:-} ]] && writer_requested; then WRITER_REQUESTED=1; fi
 }
 declare -A SYNCED=() SYNCED_AT=() SYNC_RETRY=() SYNC_PIDS=() SYNC_REVS=()
 COLD_SYNC=""
@@ -1256,8 +1273,7 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
       echo "merger: takeover asked on main: handing over to the newer job"; break
     fi
     if [ "$(sha1sum "$SELF" | cut -d' ' -f1)" != "$SELF_SHA" ] ||
-       { [[ -n ${OMA_WRITER_PG_URL:-} && ${OMA_DEDICATED_WRITER_STORE:-} != 1 ]] &&
-         grep -qE '^use ' "$ROOT/base/.github/merger-dedicated-writer" 2>/dev/null; }; then
+       [[ ${WRITER_REQUESTED:-0} == 1 && ${OMA_DEDICATED_WRITER_STORE:-} != 1 ]]; then
       echo "merger: new version on main, restarting in place"
       # Checkpoints keep running during the drain. The dispatcher admits no new rows here.
       if ! (printf '%s\n' "${QL[@]:$QI}" | awk 'NF' > queue.tmp && mv queue.tmp queue.tsv); then
