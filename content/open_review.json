@@ -31743,6 +31743,106 @@
     "https://oeis.org/A337758"
    ],
    "note": "Hanna's two conjectures, a(n) odd iff n is a power of 2 and a(n) = 2 mod 4 iff n = 2(2^i+2^j) with i<j, are stated for every integer power series A with A(0)=0 and [x^n](1+nx+nx^2-A)^(n+1) = 0 for n>0. The ∀A form presupposes that the sequence is integral, as the entry does (I checked integrality to n=45). The proof pins A mod 4 to an explicit Catalan-based model by uniqueness, which is genuine work. No earlier proof was found."
+  },
+  "mo-300617": {
+   "date": "2026-12-05",
+   "pr": 36516,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/300617"
+   ],
+   "note": "The question asks whether the Jordan condition number (min over Jordan bases V of ||V|| ||V^-1||) of an n X n 0-1 matrix can exceed n^n. The Lean gives a 300 X 300 binary matrix for which every basis V with AV = VJ, J upper triangular with off-diagonal entries only between equal eigenvalues (a class containing every Jordan form, so the bound is stronger), has kappa(V) >= 300^300+1, plus a family growing like phi^(m^2) in dimension 3m. Non-vacuous since a Jordan basis always exists; the 2018 question has no answers and no earlier result was found."
+  },
+  "oeis-a226866": {
+   "date": "2026-12-05",
+   "pr": 36549,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A226866"
+   ],
+   "note": "Barker's 2018 g.f. and order-6 recurrence (n>6), the whole problem statement, are stated for a rule-built count: distinct n X 2 arrays of 2 X 2 determinants of (n+1) X 3 binary arrays with rows and columns lexicographically nondecreasing (lex orders encoded correctly, a(0)=0). My brute force gives 4, 13, 37, 91, 199, 397, 736, 1285, matching the data. Only empirical formulas exist and isitsolved has no earlier report."
+  },
+  "oeis-a226988": {
+   "date": "2026-12-05",
+   "pr": 36582,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A226988"
+   ],
+   "note": "Barker's 2018 g.f. and order-8 recurrence (n>12), the whole problem statement, are stated for a rule-built count: distinct n X 2 arrays of 2 X 2 block sums of (n+1) X 3 binary arrays with rows and columns lexicographically nondecreasing. My brute force gives 10, 42, 120, 313, 729, 1556, 3099, 5818, matching the data. Only empirical formulas exist and isitsolved has no earlier report."
+  },
+  "oeis-a228220": {
+   "date": "2026-12-05",
+   "pr": 36598,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A228220"
+   ],
+   "note": "Barker's 2018 g.f. and order-4 recurrence (n>4), the whole problem statement, are stated for the number of distinct triples of second differences w(i)-2w(i+1)+w(i+2) of words of length 5 over 0..n. My brute force gives 31, 199, 625, 1429, 2731, 4651, matching the data. Only Hardin's empirical cubic and Barker's conjectures exist and isitsolved has no earlier report."
+  },
+  "oeis-a264273": {
+   "date": "2026-12-05",
+   "pr": 36648,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A264273"
+   ],
+   "note": "Barker's 2019 g.f. and closed form a(n) = 256*5^(n-3) (n>2), the whole problem statement, are stated for permutations of the 3 X (n+1) grid in which every entry stays or moves by +-(1,0) or +-(1,2) (row, column), which is Hardin's definition. My brute force gives 9, 48, 256, 1280, 6400, 32000, 160000, matching the data. Only Hardin's empirical recurrence and Barker's conjectures exist and isitsolved has no earlier report."
+  },
+  "oeis-a242396": {
+   "date": "2026-12-05",
+   "pr": 36710,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A242396"
+   ],
+   "note": "Refutes Stephan's 2014 guessed g.f. (a period-13 linear pattern, slope 30/13). The Lean counts closed horizontal rows k*sqrt(3)/2 <= y <= (k+1)*sqrt(3)/2 meeting the circle of radius n, which is the entry's definition and agrees with its program; it gives a(n) = 2*floor(2n/sqrt(3)) + 2, with irrational slope 4/sqrt(3). The g.f. first fails at n = 97, beyond the 61 listed terms, so the refutation is genuine."
+  },
+  "oeis-a284350": {
+   "date": "2026-12-05",
+   "pr": 36733,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A284350"
+   ],
+   "note": "Wu's 2024 recurrence (n>23) and g.f. are stated faithfully for 2D Rule 873 (von Neumann, outer totalistic, background evolving as in Price's program), cells (0,0)..(n,0) read in binary. My simulation reproduces all 33 listed terms and both formulas hold to n=80. Its sisters A284347-A284349 are still pending on the site and isitsolved has no earlier report, so this is the first proof."
+  },
+  "oeis-a299438": {
+   "date": "2026-12-05",
+   "pr": 36971,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A299438"
+   ],
+   "note": "Wu's 2018 conjecture a(n) > 0 means exactly that for every n >= 1 some k >= 1 admits no k numbers in [1..n] (repetition allowed, as the data a(1)=2, a(2)=3 require) with product equal to sum, which is what the Lean states. The proof is elementary (counting n-smooth products) but not a restatement of the definitions; no earlier proof was found in the entry or on isitsolved."
+  },
+  "oeis-a349824": {
+   "date": "2026-12-05",
+   "pr": 37020,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A349824"
+   ],
+   "note": "Klein's 2021 conjecture is stated in full: with a(n) = bigomega(n)*sopfr(n) (a(0)=a(1)=0, as in the data), every orbit reaches a prime, 0, 27, 30 or the 2-cycle (28, 33), and the Lean also checks that these are fixed points and a loop. Proving it needs a descent bound (a(n) <= n+4 for composites, with 2p-type chains broken mod 3) plus a finite check, so it is not definitional; no earlier proof was found in the entry or on isitsolved."
+  },
+  "oeis-a225665": {
+   "date": "2026-12-05",
+   "pr": 37029,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A225665"
+   ],
+   "note": "Refutes Kimberling's 2013 conjecture that a(n) (the preperiod of the iterated counting map F(S) = (#0s, ..., #max) on the hex digits of n, which is eventually 6-periodic by his theorem at A225660) is odd for only finitely many n. The Lean defines odd preperiod directly (an even iterate off the 6-cycle whose successor is on it), and my computation of that preperiod reproduces all 73 listed terms. Counterexample family: n = 16^k (digits 1,0,...,0) has preperiod 2k-3 for every k >= 3."
+  },
+  "oeis-a165460": {
+   "date": "2026-12-05",
+   "pr": 37277,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A165460",
+    "https://oeis.org/A165605"
+   ],
+   "note": "Karttunen's 2009 conjecture is stated faithfully: with m = 12n+7, the Jacobi-symbol sum over 0..4n+2 (about m/3) is 2 times the half-sum A165605 (over 0..(m-1)/2) for even n, i.e. m = 7 mod 24, and 2/3 of it for odd n (written as 3a = 2b), for all n, composite moduli included. For prime m this matches classical Dirichlet-Berndt partial-sum formulas; the all-m statement was open in OEIS, like the sister results A165461, A165463 and A166270 confirmed earlier, none of which implies this one."
   }
  },
  "flagged": {
@@ -81954,6 +82054,17 @@
     "https://oeis.org/A283400"
    ],
    "reason": "Faithful (left x-axis of 2D Rule 633, left edge to origin, read in binary; simulation matches the recurrence for 27<=n<=60). But the sister A283400 (the same cells written as base-10 digit strings), confirmed on the site, was proved earlier (PR #25126, commit 09:43 UTC Nov 28, vs this PR #36164 at 16:50 UTC). Its formulas fix every digit string, so these values and Wu's recurrence and g.f. follow at once, as in the A282911 and A282142 verdicts."
+  },
+  "oeis-a282418": {
+   "date": "2026-12-05",
+   "pr": 36623,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A282418",
+    "https://oeis.org/A282416",
+    "https://github.com/lefttosolve2/open-math-agents/pull/23818"
+   ],
+   "reason": "Faithful (right x-axis of 2D Rule 469, cells (0,0)..(n,0) read in binary, background evolving as in Price's program). But the sister A282416 (the same cells written as base-10 digit strings), confirmed on the site, was proved earlier (PR #23818, commit 08:35 UTC Nov 28, vs this PR #36623 at 17:09 UTC). Its stage-shape theorem fixes every digit string, so these values and Barker's recurrence and g.f. follow at once, as in the A283402 and A282142 verdicts."
   }
  },
  "reviewed": "2026-11-28"
