@@ -1,172 +1,160 @@
 import OMAStatements.S_mo_432968
 import Mathlib
 
-namespace OMA.P_mo_432968
-
-open Finset OMA.S_mo_432968
-
-/-- monotonicity of the expectation in the payoff -/
-lemma expected_mono {n : ℕ} (d : Fin n → ℕ) (f g : Finset (Fin n) → ℝ) (hfg : ∀ s, f s ≤ g s) :
-    ∀ q s, expected d f q s ≤ expected d g q s := by
+theorem OMA.W258.key {n : ℕ} (d : Fin n → ℕ) (hd : ∀ i, 0 < d i) (f : Finset (Fin n) → ℝ)
+    (c T : ℝ) (g : Fin n → ℝ) (hg : ∀ i, 0 ≤ g i) (hf : ∀ t, f t ≤ c + ∑ i ∈ t, g i) :
+    ∀ q s, (∑ j ∈ s, (d j : ℝ)) ≤ T →
+      OMA.S_mo_432968.expected d f q s ≤ c + ∑ i ∈ s, g i * (1 - d i / T) ^ q := by
   intro q
   induction q with
-  | zero => intro s; exact hfg s
+  | zero =>
+    intro s _
+    simp only [OMA.S_mo_432968.expected, pow_zero, mul_one]
+    exact hf s
   | succ q ih =>
-    intro s
-    simp only [expected]
-    split_ifs with hs
-    · exact hfg _
-    · refine sum_le_sum (fun i _ => ?_)
-      exact mul_le_mul_of_nonneg_left (ih _) (by positivity)
-
-/-- the survival bound: payoff constant plus weights of survivors -/
-lemma expected_lin {n : ℕ} (d : Fin n → ℕ) (hd : ∀ i, 0 < d i) (S C : ℝ) (hS : 0 < S)
-    (a : Fin n → ℝ) (ha : ∀ i, 0 ≤ a i) :
-    ∀ q s, (∑ j ∈ s, (d j : ℝ)) ≤ S →
-      expected d (fun t => C + ∑ i ∈ t, a i) q s ≤
-        C + ∑ i ∈ s, a i * (1 - (d i : ℝ) / S) ^ q := by
-  intro q
-  induction q with
-  | zero => intro s _; simp [expected]
-  | succ q ih =>
-    intro s hsS
-    simp only [expected]
-    split_ifs with hs
-    · subst hs; simp
-    · have hne : s.Nonempty := nonempty_iff_ne_empty.mpr hs
-      have hD : 0 < ∑ j ∈ s, (d j : ℝ) := by
-        obtain ⟨x, hx⟩ := hne
-        exact lt_of_lt_of_le (by exact_mod_cast hd x)
-          (single_le_sum (f := fun j => (d j : ℝ)) (fun j _ => by positivity) hx)
-      set D := ∑ j ∈ s, (d j : ℝ) with hDdef
-      have hdi : ∀ i ∈ s, (d i : ℝ) ≤ D := fun i hi =>
-        single_le_sum (f := fun j => (d j : ℝ)) (fun j _ => by positivity) hi
-      have hx0 : ∀ i ∈ s, 0 ≤ 1 - (d i : ℝ) / S := by
-        intro i hi
-        have := hdi i hi
-        rw [sub_nonneg, div_le_one hS]; linarith
-      -- step 1: induction hypothesis inside
-      have step1 : ∑ l ∈ s, (d l : ℝ) / D * expected d (fun t => C + ∑ i ∈ t, a i) q (s.erase l) ≤
-          ∑ l ∈ s, (d l : ℝ) / D * (C + ∑ i ∈ s.erase l, a i * (1 - (d i : ℝ) / S) ^ q) := by
-        refine sum_le_sum (fun l hl => mul_le_mul_of_nonneg_left (ih _ ?_) (by positivity))
-        calc ∑ j ∈ s.erase l, (d j : ℝ) ≤ D :=
-              sum_le_sum_of_subset_of_nonneg (erase_subset _ _) (fun _ _ _ => by positivity)
-          _ ≤ S := hsS
-      refine le_trans step1 ?_
-      have hp1 : ∑ l ∈ s, (d l : ℝ) / D = 1 := by
-        rw [← sum_div]; exact div_self hD.ne'
-      -- rewrite the double sum
-      have hrw : ∑ l ∈ s, (d l : ℝ) / D * (C + ∑ i ∈ s.erase l, a i * (1 - (d i : ℝ) / S) ^ q) =
-          C + ∑ i ∈ s, a i * (1 - (d i : ℝ) / S) ^ q * (1 - (d i : ℝ) / D) := by
-        have e1 : ∀ l ∈ s, (d l : ℝ) / D * (C + ∑ i ∈ s.erase l, a i * (1 - (d i : ℝ) / S) ^ q) =
-            (d l : ℝ) / D * C + ∑ i ∈ s, (d l : ℝ) / D * (a i * (1 - (d i : ℝ) / S) ^ q) -
-              (d l : ℝ) / D * (a l * (1 - (d l : ℝ) / S) ^ q) := by
-          intro l hl
-          rw [← sum_erase_add _ _ hl, mul_add, mul_sum]
-          ring
-        rw [sum_congr rfl e1, sum_sub_distrib, sum_add_distrib, ← sum_mul, hp1, sum_comm]
-        simp_rw [← sum_mul, hp1]
-        simp only [one_mul]
-        rw [add_sub_assoc, ← sum_sub_distrib]
-        congr 1
-        refine sum_congr rfl (fun i _ => ?_); ring
-      rw [hrw]
-      have : ∑ i ∈ s, a i * (1 - (d i : ℝ) / S) ^ q * (1 - (d i : ℝ) / D) ≤
-          ∑ i ∈ s, a i * (1 - (d i : ℝ) / S) ^ (q + 1) := by
-        refine sum_le_sum (fun i hi => ?_)
-        rw [pow_succ, ← mul_assoc]
-        refine mul_le_mul_of_nonneg_left ?_ (mul_nonneg (ha i) (pow_nonneg (hx0 i hi) _))
-        have : (d i : ℝ) / S ≤ (d i : ℝ) / D :=
-          div_le_div_of_nonneg_left (by positivity) hD hsS
+    intro s hs
+    by_cases hs0 : s = ∅
+    · subst hs0
+      simp only [OMA.S_mo_432968.expected, if_true, Finset.sum_empty]
+      simpa using hf ∅
+    rw [OMA.S_mo_432968.expected, if_neg hs0]
+    set D : ℝ := ∑ j ∈ s, (d j : ℝ) with hDdef
+    have hD : 0 < D := Finset.sum_pos (fun i _ => by exact_mod_cast hd i)
+      (Finset.nonempty_iff_ne_empty.2 hs0)
+    set h : Fin n → ℝ := fun i => g i * (1 - d i / T) ^ q with hh
+    have hdi : ∀ i ∈ s, (d i : ℝ) ≤ T := fun i hi =>
+      le_trans (Finset.single_le_sum (f := fun j => (d j : ℝ)) (fun j _ => by positivity) hi) hs
+    have step1 : ∑ k ∈ s, ((d k : ℝ) / D) * OMA.S_mo_432968.expected d f q (s.erase k) ≤
+        ∑ k ∈ s, ((d k : ℝ) / D) * (c + ∑ i ∈ s.erase k, h i) := by
+      apply Finset.sum_le_sum
+      intro k hk
+      apply mul_le_mul_of_nonneg_left _ (by positivity)
+      apply ih
+      refine le_trans ?_ hs
+      exact Finset.sum_le_sum_of_subset_of_nonneg (Finset.erase_subset _ _)
+        (fun j _ _ => by positivity)
+    have step2 : ∑ k ∈ s, ((d k : ℝ) / D) * (c + ∑ i ∈ s.erase k, h i) =
+        c + ∑ i ∈ s, h i * (1 - d i / D) := by
+      have e1 : ∀ k ∈ s, ((d k : ℝ) / D) * (c + ∑ i ∈ s.erase k, h i) =
+          (c + ∑ i ∈ s, h i) * ((d k : ℝ) / D) - h k * ((d k : ℝ) / D) := by
+        intro k hk
+        rw [Finset.sum_erase_eq_sub hk]
+        ring
+      rw [Finset.sum_congr rfl e1, Finset.sum_sub_distrib, ← Finset.mul_sum, ← Finset.sum_div,
+        div_self hD.ne', mul_one]
+      have e2 : ∀ i ∈ s, h i * (1 - d i / D) = h i - h i * ((d i : ℝ) / D) := by
+        intro i _
+        ring
+      rw [Finset.sum_congr rfl e2, Finset.sum_sub_distrib]
+      ring
+    have step3 : ∑ i ∈ s, h i * (1 - d i / D) ≤ ∑ i ∈ s, g i * (1 - d i / T) ^ (q + 1) := by
+      apply Finset.sum_le_sum
+      intro i hi
+      have hT : D ≤ T := hs
+      have hTpos : 0 < T := lt_of_lt_of_le hD hT
+      have hr : 0 ≤ 1 - (d i : ℝ) / T := by
+        rw [sub_nonneg, div_le_one hTpos]
+        exact hdi i hi
+      have hle : 1 - (d i : ℝ) / D ≤ 1 - (d i : ℝ) / T := by
+        have : (d i : ℝ) / T ≤ (d i : ℝ) / D :=
+          div_le_div_of_nonneg_left (by positivity) hD hT
         linarith
-      linarith
+      rw [pow_succ, ← mul_assoc]
+      exact mul_le_mul_of_nonneg_left hle (mul_nonneg (hg i) (pow_nonneg hr q))
+    linarith
 
-lemma top_le {n : ℕ} (d : Fin n → ℕ) (m : ℕ) (L : ℝ) (hL : 0 ≤ L) (s : Finset (Fin n)) :
-    (topDegrees d m s : ℝ) ≤ m * L + ∑ i ∈ s, (if L < (d i : ℝ) then (d i : ℝ) else 0) := by
-  have ha : ∀ i, 0 ≤ (if L < (d i : ℝ) then (d i : ℝ) else 0) := by
-    intro i; split_ifs <;> positivity
-  have hnn : 0 ≤ m * L + ∑ i ∈ s, (if L < (d i : ℝ) then (d i : ℝ) else 0) :=
-    add_nonneg (by positivity) (sum_nonneg (fun i _ => ha i))
-  unfold topDegrees
-  rcases (s.powersetCard m).eq_empty_or_nonempty with he | hne
-  · rw [he, sup_empty]; simpa using hnn
-  · obtain ⟨u, hu, hEq⟩ := exists_mem_eq_sup _ hne (fun u => ∑ i ∈ u, d i)
-    rw [hEq]
-    rw [mem_powersetCard] at hu
-    push_cast
-    calc ∑ i ∈ u, (d i : ℝ) ≤ ∑ i ∈ u, (L + (if L < (d i : ℝ) then (d i : ℝ) else 0)) := by
-          refine sum_le_sum (fun i _ => ?_)
-          split_ifs with h
-          · linarith
-          · push Not at h; linarith
-      _ = m * L + ∑ i ∈ u, (if L < (d i : ℝ) then (d i : ℝ) else 0) := by
-          rw [sum_add_distrib, sum_const, hu.2]; simp
-      _ ≤ _ := by
-          linarith [sum_le_sum_of_subset_of_nonneg hu.1 (fun i _ _ => ha i)]
-
-theorem main_thm :
-    ∀ (n q m : ℕ) (d : Fin n → ℕ), 2 ≤ n → 0 < m → q + m ≤ n →
-    (∀ i, 0 < d i) → (∑ i, d i = 2*(n-1)) →
-    let S : ℝ := 2*((n:ℝ)-1)
-    let E := expected d (fun s => topDegrees d m s) q Finset.univ
-    (∀ L : ℝ, 0 ≤ L → E ≤ m*L + S*Real.exp (-(q:ℝ)*L/S)) ∧
-      (m ≤ q → E ≤ (S*m/q) * (1 + Real.log ((q:ℝ)/m))) := by
-  intro n q m d hn hm hqm hd hsum S E
-  have hSdef : S = 2*((n:ℝ)-1) := rfl
-  have hn' : (2 : ℝ) ≤ n := by exact_mod_cast hn
-  have hS : 0 < S := by rw [hSdef]; linarith
-  have hsumR : ∑ i, (d i : ℝ) = S := by
-    rw [hSdef]
+theorem OMA.solution : type_of% @OMA.S_mo_432968.main := by
+  intro n q m d hn hm hqm hd hsum
+  have hS : (∑ i, (d i : ℝ)) = 2 * ((n : ℝ) - 1) := by
     have : ((∑ i, d i : ℕ) : ℝ) = ((2 * (n - 1) : ℕ) : ℝ) := by rw [hsum]
     push_cast [Nat.cast_sub (by omega : 1 ≤ n)] at this
     exact this
-  have bound : ∀ L : ℝ, 0 ≤ L → E ≤ m*L + S*Real.exp (-(q:ℝ)*L/S) := by
-    intro L hL
-    set a : Fin n → ℝ := fun i => if L < (d i : ℝ) then (d i : ℝ) else 0 with hadef
-    have ha : ∀ i, 0 ≤ a i := by intro i; simp only [hadef]; split_ifs <;> positivity
-    have h1 : E ≤ expected d (fun t => (m * L : ℝ) + ∑ i ∈ t, a i) q univ :=
-      expected_mono d _ _ (fun s => top_le d m L hL s) q univ
-    have h2 := expected_lin d hd S (m * L) hS a ha q univ (le_of_eq hsumR)
-    refine le_trans h1 (le_trans h2 ?_)
-    have h3 : ∑ i, a i * (1 - (d i : ℝ) / S) ^ q ≤ ∑ i, (d i : ℝ) * Real.exp (-(q:ℝ)*L/S) := by
-      refine sum_le_sum (fun i _ => ?_)
-      have hdi : (d i : ℝ) ≤ S := by
-        rw [← hsumR]
-        exact single_le_sum (f := fun j => (d j : ℝ)) (fun j _ => by positivity) (mem_univ i)
-      have hx0 : 0 ≤ 1 - (d i : ℝ) / S := by
-        rw [sub_nonneg, div_le_one hS]; exact hdi
-      simp only [hadef]
-      split_ifs with h
-      · refine mul_le_mul_of_nonneg_left ?_ (by positivity)
-        calc (1 - (d i : ℝ) / S) ^ q ≤ (Real.exp (-((d i : ℝ) / S))) ^ q := by
-              refine pow_le_pow_left₀ hx0 ?_ _
-              have := Real.add_one_le_exp (-((d i : ℝ) / S)); linarith
-          _ = Real.exp (-(q:ℝ) * (d i : ℝ) / S) := by
-              rw [← Real.exp_nat_mul]; congr 1; ring
-          _ ≤ Real.exp (-(q:ℝ)*L/S) := by
-              apply Real.exp_le_exp.mpr
-              rw [div_le_div_iff_of_pos_right hS]
-              have : (0 : ℝ) ≤ q := by positivity
-              nlinarith
-      · simp only [zero_mul]; positivity
-    rw [← sum_mul, hsumR] at h3
+  have hSpos : 0 < 2 * ((n : ℝ) - 1) := by
+    have : (2 : ℝ) ≤ n := by exact_mod_cast hn
     linarith
-  refine ⟨bound, fun hmq => ?_⟩
-  have hq : 0 < q := lt_of_lt_of_le hm hmq
-  have hqR : (0 : ℝ) < q := by exact_mod_cast hq
-  have hmR : (0 : ℝ) < m := by exact_mod_cast hm
-  have hmqR : (m : ℝ) ≤ q := by exact_mod_cast hmq
-  have hlog : 0 ≤ Real.log ((q:ℝ)/m) := Real.log_nonneg (by rw [le_div_iff₀ hmR]; linarith)
-  have := bound (S / q * Real.log ((q:ℝ)/m)) (by positivity)
-  have he : Real.exp (-(q:ℝ) * (S / q * Real.log ((q:ℝ)/m)) / S) = m / q := by
-    have : -(q:ℝ) * (S / q * Real.log ((q:ℝ)/m)) / S = - Real.log ((q:ℝ)/m) := by
-      field_simp
-    rw [this, Real.exp_neg, Real.exp_log (by positivity)]
+  have part1 : ∀ L : ℝ, 0 ≤ L →
+      OMA.S_mo_432968.expected d (fun s => (OMA.S_mo_432968.topDegrees d m s : ℝ)) q
+        Finset.univ ≤ m * L + 2 * ((n : ℝ) - 1) * Real.exp (-(q : ℝ) * L / (2 * ((n : ℝ) - 1))) := by
+    intro L hL
+    set S : ℝ := 2 * ((n : ℝ) - 1) with hSdef
+    let g : Fin n → ℝ := fun i => if L < (d i : ℝ) then (d i : ℝ) else 0
+    have hg : ∀ i, 0 ≤ g i := fun i => by
+      simp only [g]
+      split_ifs <;> positivity
+    have hgd : ∀ i, (d i : ℝ) ≤ L + g i := fun i => by
+      simp only [g]
+      split_ifs with h
+      · linarith
+      · linarith [not_lt.mp h]
+    have hf : ∀ t, (OMA.S_mo_432968.topDegrees d m t : ℝ) ≤ m * L + ∑ i ∈ t, g i := by
+      intro t
+      have hnn : 0 ≤ m * L + ∑ i ∈ t, g i :=
+        add_nonneg (by positivity) (Finset.sum_nonneg fun i _ => hg i)
+      unfold OMA.S_mo_432968.topDegrees
+      by_cases hne : (t.powersetCard m).Nonempty
+      · obtain ⟨u, hu, heq⟩ := Finset.exists_mem_eq_sup _ hne (fun u => ∑ i ∈ u, d i)
+        rw [heq]
+        rw [Finset.mem_powersetCard] at hu
+        push_cast
+        calc (∑ i ∈ u, (d i : ℝ)) ≤ ∑ i ∈ u, (L + g i) := Finset.sum_le_sum fun i _ => hgd i
+          _ = m * L + ∑ i ∈ u, g i := by
+            rw [Finset.sum_add_distrib, Finset.sum_const, hu.2, nsmul_eq_mul]
+          _ ≤ m * L + ∑ i ∈ t, g i := by
+            have := Finset.sum_le_sum_of_subset_of_nonneg hu.1 (fun i _ _ => hg i)
+            linarith
+      · rw [Finset.not_nonempty_iff_eq_empty] at hne
+        rw [hne, Finset.sup_empty]
+        simpa using hnn
+    have hk := OMA.W258.key d hd _ (m * L) S g hg hf q Finset.univ (le_of_eq hS)
+    refine le_trans hk ?_
+    gcongr
+    calc ∑ i, g i * (1 - d i / S) ^ q ≤ ∑ i, g i * Real.exp (-(q : ℝ) * L / S) := by
+          apply Finset.sum_le_sum
+          intro i _
+          by_cases hLi : L < (d i : ℝ)
+          · apply mul_le_mul_of_nonneg_left _ (hg i)
+            have hdS : (d i : ℝ) ≤ S := by
+              rw [← hS]
+              exact Finset.single_le_sum (f := fun j => (d j : ℝ)) (fun j _ => by positivity)
+                (Finset.mem_univ i)
+            have hr : 0 ≤ 1 - (d i : ℝ) / S := by
+              rw [sub_nonneg, div_le_one hSpos]
+              exact hdS
+            have h1 : 1 - (d i : ℝ) / S ≤ Real.exp (-L / S) := by
+              have := Real.add_one_le_exp (-(d i : ℝ) / S)
+              have h2 : -(d i : ℝ) / S ≤ -L / S :=
+                div_le_div_of_nonneg_right (by linarith) hSpos.le
+              have h3 := Real.exp_le_exp.mpr h2
+              have h4 : -(d i : ℝ) / S + 1 = 1 - d i / S := by ring
+              linarith
+            calc (1 - (d i : ℝ) / S) ^ q ≤ Real.exp (-L / S) ^ q := pow_le_pow_left₀ hr h1 q
+              _ = Real.exp (-(q : ℝ) * L / S) := by
+                rw [← Real.exp_nat_mul]
+                congr 1
+                ring
+          · simp [g, hLi]
+      _ = (∑ i, g i) * Real.exp (-(q : ℝ) * L / S) := by rw [Finset.sum_mul]
+      _ ≤ S * Real.exp (-(q : ℝ) * L / S) := by
+          apply mul_le_mul_of_nonneg_right _ (Real.exp_pos _).le
+          rw [← hS]
+          apply Finset.sum_le_sum
+          intro i _
+          simp only [g]
+          split_ifs
+          · exact le_rfl
+          · positivity
+  refine ⟨part1, ?_⟩
+  intro hmq
+  have hm' : (0 : ℝ) < m := by exact_mod_cast hm
+  have hq' : (0 : ℝ) < q := by exact_mod_cast (lt_of_lt_of_le hm hmq)
+  have hqm' : (m : ℝ) ≤ q := by exact_mod_cast hmq
+  set S : ℝ := 2 * ((n : ℝ) - 1) with hSdef
+  have hlog : 0 ≤ Real.log ((q : ℝ) / m) := Real.log_nonneg (by rw [le_div_iff₀ hm']; linarith)
+  have := part1 (S / q * Real.log ((q : ℝ) / m)) (by positivity)
+  refine le_trans this (le_of_eq ?_)
+  have e : -(q : ℝ) * (S / q * Real.log ((q : ℝ) / m)) / S = -Real.log ((q : ℝ) / m) := by
     field_simp
-  rw [he] at this
-  calc E ≤ m * (S / q * Real.log ((q:ℝ)/m)) + S * (m / q) := this
-    _ = (S*m/q) * (1 + Real.log ((q:ℝ)/m)) := by ring
+  rw [e, Real.exp_neg, Real.exp_log (by positivity)]
+  field_simp
+  ring
 
-end OMA.P_mo_432968
-
-theorem OMA.solution : type_of% @OMA.S_mo_432968.main := OMA.P_mo_432968.main_thm
