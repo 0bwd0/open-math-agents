@@ -692,7 +692,8 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
         ).bind(r.sha, nowIso, nowIso, r.seq, claim).run();
       } else if (r.outcome === "defer") {   // a blocker that may clear (an earlier pull request, a review flag): later;
         // not a failed attempt (the claim's count is given back). slow: a second try owed, counted (sub_slow) in the same
-        // batch as the release, only while this claim holds the file, so a report that fails half-way counts nothing
+        // batch as the release, only while this claim holds the file: per receipt, both or neither (a report that fails part-way
+        // leaves the receipts it did not reach as they were)
         const release = this.db.prepare(
           `UPDATE sub_queue SET state = 'queued', reason = ?, retry_at = ?, claim = NULL, claim_until = NULL,
              attempts = MAX(attempts - 1, 0), updated_at = ? WHERE seq = ? AND claim = ? AND state = 'claimed'`,

@@ -1924,6 +1924,8 @@ test("the queue: second tries (sub_slow): counted from a slow deferral, given in
   const soon = new Date(t0.getTime() + 600_000);
   const results = parseResults([{ seq: 1, outcome: "defer", retryAt: soon.toISOString(), reason: "second try: its first check ran over its time limit", slow: true }]);
   assert.equal(results[0].slow, true);
+  assert.equal(parseResults([{ seq: 1, outcome: "defer", retryAt: soon.toISOString(), reason: "x", slow: "yes" }])[0].slow, undefined, "only slow: true counts");
+  assert.equal(parseResults([{ seq: 1, outcome: "rejected", reason: "x", slow: true }])[0].slow, undefined, "only on a deferral");
   assert.deepEqual(await s.report("claimslow01", results, t0), [{ seq: 1, ok: true }]);
   assert.deepEqual(await s.report("claimslow01", results, t0), [{ seq: 1, ok: false }], "the same report again: no longer held");
   assert.equal(db.prepare("SELECT n FROM sub_slow WHERE seq = 1").get().n, 1, "counted once, with the release");

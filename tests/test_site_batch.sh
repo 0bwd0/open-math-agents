@@ -1303,17 +1303,18 @@ jq -n '[{seq: 131, path: "proofs/s2.lean", landedSha: "1111111111111111111111111
 run --sweep || fail "sweep not on main: $(tail -5 "$fx/err")"
 jq -e 'select(.seq == 131 and .credit == "owed")' "$MOCK_SITE/credits.log" > /dev/null || fail "sweep not on main: no state recorded: $(cat "$MOCK_SITE/credits.log" 2>/dev/null)"
 
-# 13. Second tries. A check that runs over its time limit (or out of memory) gets ONE more check, in a LATER claim
+# 13. Second tries. A check that runs over its time limit (check.sh's "timeout: ") gets ONE more check, in a LATER claim
 # ("defer" with slow: true; the site counts it, sub_slow, and gives the count back as "slow"), never alone in this one,
 # so the claim's other files land without waiting a second 30 minutes; its proof waits with it. With slow >= 1 the file
-# is checked alone, before the rest of its phase, and that verdict stands, saying so. Other faults: reported
-# as faults (the site's MAX_ATTEMPTS), not checked again here; a proof whose statement faulted waits. A rejection whose
+# is checked alone, before the rest of its phase, and that verdict stands, saying so. Other faults (out of memory
+# included): reported as faults (the site's MAX_ATTEMPTS), not checked again here; a proof whose statement faulted waits. A rejection whose
 # text merely mentions "memory" or "timed out" is a rejection. A site that does not send "slow" (an older Worker), or
 # SITE_SECOND_TRY=0: checked again alone, as before.
 cat > "$fx/check-timeout.sh" <<EOF
 #!/usr/bin/env bash
 c=\$4; f=\$(git -C "\$WS" diff --name-only "\$c^" "\$c"); echo "\$f \$(date +%s%N)" >> "$fx/calls"
 body=\$(git -C "\$WS" show "\$c:\$f")
+if grep -q chainok <<< "\$body"; then echo '{"verdict":"accepted","reason":""}'; exit 0; fi
 if grep -q slowpoke <<< "\$body"; then sleep 1; echo '{"verdict":"rejected","reason":"timeout: over 30 minutes"}'; exit 0; fi
 if grep -q hungry <<< "\$body"; then echo '{"verdict":"fault","reason":"checker produced no verdict: out of memory (over 6G)"}'; exit 0; fi
 if grep -q flaky <<< "\$body"; then echo '{"verdict":"fault","reason":"could not prepare the formal-conjectures project"}'; exit 0; fi
@@ -1411,6 +1412,28 @@ EOT
 slow 161 1; slow 162 1
 CHECK="$fx/check-timeout.sh" run || fail "oldest first: $(tail -5 "$fx/err")"
 [[ $(reported 161) == landed* && $(reported 162) == "defer waits for a batch where it can be checked alone" ]] || fail "oldest first: $(reported 161) / $(reported 162)"
+# a chain proof -> reduction -> statement in one submission (manifest order), the proof and the statement owed a check
+# alone, the reduction not: the statement takes the turn (past the reduction), so the chain moves, never deadlocks; a
+# file on its last attempt that is also owed a second try is checked alone once
+setup; rm -f "$fx/calls"
+claim <<'EOT'
+163/s163 proofs/c.R1.H1.lean alice chainok-proof
+164/s163 reductions/c.R1.lean alice chainok-reduction
+165/s163 statements/c.lean alice chainok-statement
+EOT
+slow 163 1; slow 165 1
+jq 'map(if .seq == 165 then . + {attempts: 5} else . end)' "$MOCK_SITE/claim.json" > "$fx/cj" && mv "$fx/cj" "$MOCK_SITE/claim.json"
+CHECK="$fx/check-timeout.sh" run || fail "chain: $(tail -5 "$fx/err")"
+[[ $(reported 165) == landed* && $(reported 164) == landed* && $(reported 163) == "defer waits for a batch where it can be checked alone" ]] ||
+  fail "chain: $(reported 165) / $(reported 164) / $(reported 163)"
+(( $(checks statements/c.lean) == 1 && $(checks reductions/c.R1.lean) == 1 && $(checks proofs/c.R1.H1.lean) == 0 )) || fail "chain: checks: $(awk '{print $1}' "$fx/calls" | sort | uniq -c | tr '\n' ' ')"
+grep -q "statements/c.lean: checked alone" "$fx/err" || fail "chain: the statement did not take the turn"
+# malformed attempts from the site: the old path
+setup; rm -f "$fx/calls"
+echo "166 statements/sp.lean alice slowpoke-statement" | claim; slow 0 0
+jq 'map(. + {attempts: "x"})' "$MOCK_SITE/claim.json" > "$fx/cj" && mv "$fx/cj" "$MOCK_SITE/claim.json"
+CHECK="$fx/check-timeout.sh" run || fail "malformed attempts: $(tail -5 "$fx/err")"
+grep -q "again, alone" "$fx/err" || fail "malformed attempts: not the old path"
 # a second try that passes lands
 setup
 echo "151 statements/ok.lean alice fine-now" | claim; slow 151 1

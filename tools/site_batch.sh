@@ -533,18 +533,25 @@ for kind in missing nohead; do
   done
 done
 
-# a file whose statement or reduction in this claim waits, waits with it
-for (( pass = 0; pass < 3; pass++ )); do
-  for (( i = 0; i < N; i++ )); do
-    [[ -z ${VERDICT[$i]} && -z ${WAIT[$i]:-} ]] || continue
-    pre=$(prerequisite_of "${PATHS[$i]}") || continue
-    for (( j = 0; j < N; j++ )); do
-      if [[ ${PATHS[$j]} == "$pre" && ( ${VERDICT[$j]} == defer || -n ${WAIT[$j]:-} ) ]]; then
-        VERDICT[$i]=defer; REASON[$i]="its $pre waits"; RETRY[$i]=${RETRY[$j]:-$(( $(date +%s) + 900 ))}
-      fi
+# a file whose statement or reduction in this claim waits (deferred, waiting, or faulted), waits with it; whole chains,
+# until nothing changes (also before each check phase, below)
+defer_dependents() {
+  local pass i j pre moved
+  for (( pass = 0; pass < N; pass++ )); do
+    moved=0
+    for (( i = 0; i < N; i++ )); do
+      [[ -z ${VERDICT[$i]} && -z ${WAIT[$i]:-} ]] || continue
+      pre=$(prerequisite_of "${PATHS[$i]}") || continue
+      for (( j = 0; j < N; j++ )); do
+        if [[ ${PATHS[$j]} == "$pre" && ( ${VERDICT[$j]} == defer || ${VERDICT[$j]} == fault || -n ${WAIT[$j]:-} ) ]]; then
+          VERDICT[$i]=defer; REASON[$i]="its $pre waits"; RETRY[$i]=${RETRY[$j]:-$(( $(date +%s) + 900 ))}; moved=1
+        fi
+      done
     done
+    (( moved )) || break
   done
-done
+}
+defer_dependents
 
 # --- checks, one phase per kind (as tools/batch_pr.sh) ---------------------------------------------------------------
 with_files() {  # a tree of commit $1 plus the files whose indexes follow
@@ -578,9 +585,9 @@ check_one() {  # $1 index, $2 phase tip; writes $BC/v.<index>.json
 # A file that is owed a check alone (a second try: slow >= 1; or its last attempt: attempts >= MAX_ATTEMPTS, so a fault
 # from sharing the runner never ends a file that was not checked alone) is checked ALONE, before the rest of its phase,
 # and that verdict stands (a second timeout is rejected, saying so). ONE such check per claim, so no claim stalls twice:
-# the oldest receipt owed one, or the unlanded prerequisite in this claim that it waits for, when that is owed one too
-# (manifests are sorted by path: a proof's receipt comes before its statement's); every other file owed one goes back,
-# uncounted, for a later claim.
+# the oldest receipt owed one, or the deepest prerequisite in this claim, up its chain, that is owed one too (manifests
+# are sorted by path: a proof's receipt comes before its statement's); every other file owed one goes back, uncounted,
+# for a later claim.
 # A site that does not send "slow" and "attempts" for every file (an older Worker), or SITE_SECOND_TRY=0: a fault or a
 # resource failure is checked again alone in this claim, as before.
 second_try_ok=0
@@ -594,7 +601,7 @@ retry_worthy() {  # $1 index (an older site): a fault, a timeout or a resource f
 }
 # (a bare "no verdict (exit 124)" is not taken for a timeout: on the site lane most of them came after about two
 # minutes, far from any limit (Dec 4-5 logs); nor is "out of memory", which the memory cap's kill and others share:
-# both are faults, never a file's rejection by this rule)
+# both are faults, so the site's MAX_ATTEMPTS, not this rule, decides them)
 timed_out() { jq -e 'select(.verdict == "rejected" or .verdict == "fault") | (.reason // "") | startswith("timeout: ")' "$BC/v.$1.json" > /dev/null 2>&1; }
 alone_due() { (( second_try_ok && ( SLOW[$1] > 0 || ATTEMPTS[$1] >= max_attempts ) )); }
 alone_turn=""
@@ -603,31 +610,22 @@ if (( second_try_ok )); then
     [[ -z ${VERDICT[$i]} && -z ${WAIT[$i]:-} ]] && alone_due "$i" || continue
     if [[ -z $alone_turn ]] || (( SEQ[i] < SEQ[alone_turn] )); then alone_turn=$i; fi
   done
-  for (( hop = 0; hop < N && ${#alone_turn}; hop++ )); do   # its prerequisite first, when that is owed one too
-    pre=$(prerequisite_of "${PATHS[$alone_turn]}") || break
+  # then up its chain of prerequisites in this claim not decided yet (a statement, its reductions), past those that are
+  # not owed a check alone: the deepest one that is owed one takes the turn (it must be checked before the others can)
+  cur=$alone_turn
+  for (( hop = 0; hop < N && ${#cur}; hop++ )); do
+    pre=$(prerequisite_of "${PATHS[$cur]}") || break
     j=""; for (( k = 0; k < N; k++ )); do [[ ${PATHS[$k]} == "$pre" ]] && { j=$k; break; }; done
-    [[ -n $j ]] || break
-    [[ -z ${VERDICT[$j]} && -z ${WAIT[$j]:-} ]] && alone_due "$j" || break
-    alone_turn=$j
+    [[ -n $j && -z ${VERDICT[$j]} && -z ${WAIT[$j]:-} ]] || break
+    cur=$j
+    alone_due "$cur" && alone_turn=$cur
   done
 fi
 TIP=$START; declare -A LATE=(); checked=0
 for kind in statements reductions proofs; do
-  # a file whose statement or reduction in this claim went back to the queue, or faulted, goes back with it (checked now,
-  # on a tip without it, a proof would be rejected for a missing prerequisite); chains: until nothing changes
-  for (( pass = 0; pass < N; pass++ )); do
-    moved=0
-    for (( i = 0; i < N; i++ )); do
-      [[ -z ${VERDICT[$i]} && -z ${WAIT[$i]:-} ]] || continue
-      pre=$(prerequisite_of "${PATHS[$i]}") || continue
-      for (( j = 0; j < N; j++ )); do
-        if [[ ${PATHS[$j]} == "$pre" && ( ${VERDICT[$j]} == defer || ${VERDICT[$j]} == fault ) ]]; then
-          VERDICT[$i]=defer; REASON[$i]="its $pre waits"; RETRY[$i]=${RETRY[$j]:-$(( $(date +%s) + 900 ))}; moved=1
-        fi
-      done
-    done
-    (( moved )) || break
-  done
+  # (a file whose statement or reduction in this claim went back to the queue, or faulted, goes back with it: checked
+  # now, on a tip without it, a proof would be rejected for a missing prerequisite)
+  defer_dependents
   todo=()
   for (( i = 0; i < N; i++ )); do [[ ${KIND[$i]} == "$kind" && -z ${VERDICT[$i]} && -z ${WAIT[$i]:-} ]] && todo+=("$i"); done
   (( ${#todo[@]} )) || continue
