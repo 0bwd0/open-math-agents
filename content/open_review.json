@@ -32672,6 +32672,574 @@
     "https://oeis.org/A224014"
    ],
    "note": "Hardin's empirical degree-8 polynomial (n>2) and Barker's 2018 g.f. and order-9 recurrence (n>11) are all stated for the count of 4 X n arrays over 0..2 with rows nondecreasing and antidiagonals unimodal (written as 'no strict valley' among cells of an antidiagonal, which is equivalent). My brute force gives 81, 1296, 7378, 28541, 90051, matching the data. Only empirical formulas exist and isitsolved has no earlier report."
+  },
+  "oeis-a110612": {
+   "date": "2026-12-05",
+   "pr": 37376,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A110612",
+    "https://oeis.org/A346418"
+   ],
+   "note": "Eldar's 2021 conjecture is stated faithfully: for n >= 1 the least k with k/P(k) > P(k)^n (P the largest prime-power divisor, as in A051283) equals the least k with A346418(k) = n+1, where A346418(k) is the largest m with k^m | lcm(1..k). The Lean also asserts both sets are nonempty. The result is elementary (k^m | lcm(1..k) iff q^m <= k for every prime power q || k, plus a minimality argument showing the least such k has exponent exactly n+1), but it was only conjectured in the entry and I found no earlier write-up."
+  },
+  "oeis-a246317": {
+   "date": "2026-12-05",
+   "pr": 37419,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A246317",
+    "https://oeis.org/A246316"
+   ],
+   "note": "Blomberg's 2016 claim that Rules 332, 356, ..., 1004 also generate A246317 is stated exactly: for each listed rule, the ON count at stage 2^n-1 equals that of Rule 452, with the 5-neighbour outer totalistic convention (bit 2k+c) and all rules even, so the background stays OFF. The proof is a short checkerboard-parity argument: ON cells never touch, so bits 3, 5, 7, 9 are never read and every listed rule evolves exactly like Rule 324. My simulation of all these rules matches the data. Same pattern as the confirmed A273684/A273700 Blomberg claims, and no sister of this Rule 452 family is solved on the site."
+  },
+  "arxiv-2606.14687": {
+   "date": "2026-12-05",
+   "pr": 38107,
+   "routine": true,
+   "evidence": [
+    "https://arxiv.org/abs/2606.14687"
+   ],
+   "note": "Refutation of Kunisky's Conjecture 1.19 (June 2026). The Lean follows the conjecture closely: Theorem 1.16 setting with E[W^2] = I, v(W) = o(log(d)^(-3/2)) as the operator norm of the entry covariance, theta > 1, R with Rv = 0, bounded norm and d R Sigma R^T -> Gamma, a unique optimizer of the dual SDP (9)/(10), and Gaussian limit via characteristic functions. Counterexample: in even dimensions take the real representation of complex Hermitian (GUE-type) noise with spike v = e_a. That noise commutes with the complex structure J, so every leading eigenvector is exactly orthogonal to Jv, while the unique dual optimizer predicts variance of order 1/d in that direction (R rescaled so the predicted Gamma = 1); GOE noise fills the odd dimensions. This is real Gaussian noise inside the conjecture's hypotheses, so the conjecture fails as written."
+  },
+  "oeis-a284245": {
+   "date": "2026-12-05",
+   "pr": 38922,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A284245"
+   ],
+   "note": "Wu's 2024 recurrence a(n) = a(n-2) + 16a(n-4) - 16a(n-6) for n > 16, and his g.f., are stated exactly. a(n) reads the x-axis cells (-n,0)..(0,0) of Rule 841 as a binary number. Rule 841 is odd, so the background turns ON, and the Lean cell function models the whole plane, so this is handled. My simulation reproduces the data to n = 20. This is the earliest-solved entry of the Rule 841 x-axis family: A284243/A284244/A284246 came later and are pending. A273684 concerns ON counts, and Cohen's Zenodo paper on stage-2^n-1 counts does not treat Rule 841. No earlier proof found."
+  },
+  "oeis-a156907": {
+   "date": "2026-12-05",
+   "pr": 39028,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A156907"
+   ],
+   "note": "Hanna's 2009 integrality conjecture is stated faithfully. B = (A-1)/x is defined by the exact recursion (n+1) b(n+1) = sum (k+1) [x^(k+1)]G b(n-k) for B = exp(G), with G = sum_k (A(2^k x) - 1)^k/k truncated harmlessly, and my exact computation from this definition reproduces all listed terms. The proof is a genuine p-adic argument (Dwork's lemma applied to sum f_k(x)^k x^k/k). No earlier proof found (entry, isitsolved crawl, site siblings). The base-3 sister A156908 was proved by the same solver 49 s later; neither statement implies the other."
+  },
+  "oeis-a156908": {
+   "date": "2026-12-05",
+   "pr": 39058,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A156908"
+   ],
+   "note": "Hanna's 2009 integrality conjecture is stated faithfully, with the same encoding as A156907 but 3^k in place of 2^k: B = (A-1)/x is defined by the exact recursion for B = exp(sum_k (A(3^k x) - 1)^k/k). My exact computation from the Lean definition reproduces the listed terms. The proof is a genuine p-adic Dwork-lemma argument. No earlier proof found. It is an independent statement from the base-2 sister A156907, proved by the same solver 49 s earlier; neither implies the other."
+  },
+  "oeis-a379548": {
+   "date": "2026-12-05",
+   "pr": 38912,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A379548"
+   ],
+   "note": "Sycamore's 2024 conjecture is stated faithfully: with a(1) = 1, each next term is the least unused squarefree multiple of the smallest prime not dividing the previous term, and main asserts such a sequence exists and is a bijection onto the squarefree positive integers (A005117). No earlier proof found (entry, isitsolved crawl). The site's proof for the non-squarefree analogue A351495 is a different sequence and does not imply this one."
+  },
+  "oeis-a195068": {
+   "date": "2026-12-05",
+   "pr": 16104,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A195068"
+   ],
+   "note": "Kotesovec's August 2026 conjecture a(n)^(1/n^2) -> 3^(1/6) is stated faithfully. term(n) is the exact coefficient recursion of A(x) = sum_r x^r A(rx)^r, and I checked that it reproduces the data. The proof is elementary but genuine: a(n) >= 3^(n-3) a(n-3) gives the lower bound 3^(n(n-3)/6), and r^3 <= 3^r drives a matching envelope upper bound. No earlier proof found (entry, isitsolved crawl)."
+  },
+  "oeis-a223835": {
+   "date": "2026-12-05",
+   "pr": 35974,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A223835"
+   ],
+   "note": "The count is of n x 5 binary arrays with every row, diagonal and antidiagonal unimodal and columns nondecreasing, as in the name. main is Barker's g.f. (offset 1) and his recurrence for n > 8. My brute force of this definition gives the data 16, 86, 255, ..., 12222 for n <= 9. The g.f. also gives Hardin's empirical quintic for n > 2 by a finite check, so the statement covers every conjecture in the entry. Still labelled conjectures; routine."
+  },
+  "oeis-a160389": {
+   "date": "2026-12-05",
+   "pr": 18455,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A160389",
+    "https://oeis.org/A060557",
+    "https://oeis.org/A052975"
+   ],
+   "note": "McEachen's Feb 2026 conjecture lim A060557(n)/A052975(n) = 2cos(pi/7) is stated faithfully. Both sequences follow the recurrence 5,-6,1 with initial triples (1,3,10) and (1,2,6), matching their g.f.s and data. The limit is a routine dominant-root computation: with lambda = rho^2 the dominant root of x^3-5x^2+6x-1, it equals (lambda-1)/(lambda-2) = rho. Still it was posed as open, and I found no earlier proof (entry, isitsolved crawl, open-math-results targets, which do cover the sister ratio conjecture A028495)."
+  },
+  "oeis-a156100": {
+   "date": "2026-12-05",
+   "pr": 17455,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A156100"
+   ],
+   "note": "Kotesovec's 2020 conjecture a(n)^(1/n^2) -> 2^(1/4) is stated faithfully. logCoeff is the coefficient of sum_r (x + 2^r x^2)^r/r, with a degree-2 part weighted 2^r, and term is its exponential via compositions over factorials. My exact computation from this encoding reproduces the data. The proof is elementary but genuine: the largest composition weight is 2^(about n^2/4), giving matching upper and lower bounds. No earlier proof found (entry, isitsolved crawl, open-math-results)."
+  },
+  "oeis-a363504": {
+   "date": "2026-12-05",
+   "pr": 39309,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A363504"
+   ],
+   "note": "Shannon's 2023 conjecture is stated faithfully: with a(1) = 1 and a(2) = 2, each later term is the least unused multiple of prime(Omega(previous term)), and main asserts such a sequence exists and is a permutation of the positive integers. My simulation of the rule reproduces the data. The remark about further fixed points is not a conjecture. No earlier proof found (entry, isitsolved crawl, open-math-results)."
+  },
+  "oeis-a277930": {
+   "date": "2026-12-05",
+   "pr": 39352,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A277930",
+    "https://oeis.org/A234950"
+   ],
+   "note": "Schulte's 2017 conjecture is stated faithfully for all k, n >= 0. a(k,2n+2) is given by the entry's proven Catalan-sum formula, and Borel's triangle A234950 by its defining transform sum_s C(s,i) C(n,s), with the Catalan triangle A009766 written as a binomial difference. I checked the identity numerically for k < 8, n < 10. The proof is a short telescoping argument from the Catalan-triangle recurrence: genuine but routine. No earlier proof found (entry, isitsolved crawl, open-math-results)."
+  },
+  "oeis-a316317": {
+   "date": "2026-12-05",
+   "pr": 39417,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A316317",
+    "https://oeis.org/A316316"
+   ],
+   "note": "All three conjectures in the entry are stated: Sigrist's a(n+12) = a(n) + 40 for n > 0, Israel's g.f. and Spezia's closed form. The numerator 30n - 9A056594(n-1) + 6A102283(n) is always divisible by 9, so Lean's integer division is harmless. The graph is the chamfered square grid: each grid point joins the nearest corner of its 4 small squares, plus the squares' sides. My BFS from a corner reproduces all 59 data terms, and the three claims hold to n = 300. The entry proves only the tetravalent case A316316 (marked known); Sloane left this trivalent case open. No earlier proof found."
+  },
+  "oeis-a201089": {
+   "date": "2026-12-05",
+   "pr": 39527,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A201089"
+   ],
+   "note": "Barker's 2018 quasi-polynomial for even and odd n is stated exactly, over Q, for the count of 4-term arrays in -n..n whose first and second differences also lie in -n..n. My brute force of this definition agrees with the formula for n <= 10. The closed form implies Mathar's empirical g.f. and recurrence by a finite check, so the statement covers every conjecture in the entry. Still labelled conjectures; routine counting."
+  },
+  "oeis-a227012": {
+   "date": "2026-12-05",
+   "pr": 39528,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A227012"
+   ],
+   "note": "Ramaharo's 2018 closed form a(n) = (2n^3-3n^2+n+2)/2 + floor(max(0,n-3)/4) is stated exactly for the floor of the harmonic mean of the integers (n-1)^3+1..n^3. The first part is always an integer, so Nat division is exact. My exact rational computation agrees for n < 36. Being a period-4 quasi-polynomial, the closed form implies the entry's other conjectured formulas (trigonometric form, order-7 recurrence, g.f.) and hence linear recurrence for this instance. Kimberling's general family conjecture (all u/(vk+w), polynomial g) is a meta-statement across many entries, not this entry's claim. Routine log-bracketing proof; no earlier proof found."
+  },
+  "oeis-a022444": {
+   "date": "2026-12-05",
+   "pr": 39559,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A022444"
+   ],
+   "note": "The conjectured g.f. is stated with the denominator cleared, which is a unit in Z[[x]]. a(n) counts Mathlib cycles of length 2n from the origin in the induced strip graph {-1,0,1} x Z: directed, origin fixed, a(0) = 1 for the empty walk. This convention reproduces the data, and my brute force gives 0, 8, 16, 44, ..., 2840 for n = 1..9. The sibling A022445 (origin in an edge column) is a different sequence, also pending. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine transfer-matrix result."
+  },
+  "mo-106117": {
+   "date": "2026-12-05",
+   "pr": 39604,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/106117"
+   ],
+   "note": "Refutes the asker's conjecture that pi_j = sum_{k>=j} A_{j,k}/(1-A_{j,k})^2 is of exact order f(j)^(-2), formalized as two-sided Theta bounds that hold eventually, under the question's only hypothesis alpha/j <= f(j) <= c (alpha > 1, c < 1). Counterexample: f = 1/2 at perfect squares and 2/k elsewhere. At j = m^2 the conjecture predicts pi_j = O(1), but the next m terms are each at least 1/4, so pi_j >= m/4. No regularity of f was assumed in the question, which has no answers (one comment)."
+  },
+  "oeis-a315303": {
+   "date": "2026-12-05",
+   "pr": 39376,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315303",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2025 recurrence (n > 10) and g.f. for coordination sequence Gal.6.247.6 are stated exactly, over a periodic graph rebuilt from Galebach's expanded notation. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 6.247, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a310509": {
+   "date": "2026-12-05",
+   "pr": 39380,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A310509",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n > 10) and g.f. for coordination sequence Gal.5.142.1 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.142, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a311686": {
+   "date": "2026-12-05",
+   "pr": 39445,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A311686",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2021 recurrence (n > 16) and g.f. for coordination sequence Gal.5.182.1 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.182, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a312484": {
+   "date": "2026-12-05",
+   "pr": 39456,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A312484",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2021 recurrence (n > 10) and g.f. for coordination sequence Gal.5.81.5 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.81, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a315669": {
+   "date": "2026-12-05",
+   "pr": 39533,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315669",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2023 recurrence (n > 10) and g.f. for coordination sequence Gal.5.113.5 are stated exactly, over a periodic graph rebuilt from Galebach's expanded notation. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.113, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a315447": {
+   "date": "2026-12-05",
+   "pr": 39556,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315447",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n > 6) and g.f. for coordination sequence Gal.5.112.4 are stated exactly, over a periodic graph rebuilt from Galebach's expanded notation. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.112, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a313255": {
+   "date": "2026-12-05",
+   "pr": 39562,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A313255",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2024 recurrence (n > 10) and g.f. for coordination sequence Gal.5.87.1 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.87, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a313855": {
+   "date": "2026-12-05",
+   "pr": 39607,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A313855",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2025 recurrence (n > 10) and g.f. for coordination sequence Gal.5.87.5 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.87, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a313981": {
+   "date": "2026-12-05",
+   "pr": 39622,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A313981",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2025 recurrence (n > 14) and g.f. for coordination sequence Gal.5.319.3 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.319, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a310031": {
+   "date": "2026-12-05",
+   "pr": 39704,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A310031",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2018 recurrence (n > 18) and g.f. for coordination sequence Gal.5.39.1 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.39, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a312981": {
+   "date": "2026-12-05",
+   "pr": 39727,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A312981",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n > 10) and g.f. for coordination sequence Gal.5.146.4 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.146, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a314740": {
+   "date": "2026-12-05",
+   "pr": 39758,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A314740",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2024 recurrence (n > 10) and g.f. for coordination sequence Gal.5.116.3 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.116, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a315047": {
+   "date": "2026-12-05",
+   "pr": 39791,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315047",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2025 recurrence (n > 12) and g.f. for coordination sequence Gal.5.204.4 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.204, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a315319": {
+   "date": "2026-12-05",
+   "pr": 39812,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315319",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n > 10) and g.f. for coordination sequence Gal.5.289.4 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.289, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a314324": {
+   "date": "2026-12-05",
+   "pr": 39792,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A314324",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2024 recurrence (n > 16) and g.f. for coordination sequence Gal.5.252.3 are stated exactly, over a periodic graph rebuilt from Galebach's expanded notation. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.252, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a315213": {
+   "date": "2026-12-05",
+   "pr": 39801,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315213",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2025 recurrence (n > 10) and g.f. for coordination sequence Gal.6.453.5 are stated exactly, over a periodic graph rebuilt from Galebach's expanded notation. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 6.453, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a315495": {
+   "date": "2026-12-05",
+   "pr": 39877,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315495",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2024 recurrence (n > 10) and g.f. for coordination sequence Gal.5.135.3 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.135, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a315496": {
+   "date": "2026-12-05",
+   "pr": 39890,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315496",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2021 recurrence (n > 10) and g.f. for coordination sequence Gal.5.306.3 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.306, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a315691": {
+   "date": "2026-12-05",
+   "pr": 39949,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315691",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n > 10) and g.f. for coordination sequence Gal.5.306.5 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.306, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a315690": {
+   "date": "2026-12-05",
+   "pr": 39938,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315690",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n > 10) and g.f. for coordination sequence Gal.5.135.4 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.135, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a315696": {
+   "date": "2026-12-05",
+   "pr": 39957,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315696",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n > 10) and g.f. for coordination sequence Gal.5.301.4 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.301, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a311861": {
+   "date": "2026-12-05",
+   "pr": 39978,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A311861",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2021 recurrence (n > 10) and g.f. for coordination sequence Gal.6.130.2 are stated exactly, over a periodic graph rebuilt from Galebach's expanded notation. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 6.130, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a313694": {
+   "date": "2026-12-05",
+   "pr": 40188,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A313694",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2024 recurrence (n > 8) and g.f. for coordination sequence Gal.4.63.3 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 4.63, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a311007": {
+   "date": "2026-12-05",
+   "pr": 40223,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A311007",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2019 recurrence (n > 11) and g.f. for coordination sequence Gal.4.19.3 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 4.19, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a310668": {
+   "date": "2026-12-05",
+   "pr": 40293,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A310668",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2019 recurrence (n > 12) and g.f. for coordination sequence Gal.4.30.2 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 4.30, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a310050": {
+   "date": "2026-12-05",
+   "pr": 40305,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A310050",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2019 recurrence (n > 16) and g.f. for coordination sequence Gal.4.36.1 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 4.36, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a311647": {
+   "date": "2026-12-05",
+   "pr": 40327,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A311647",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2023 recurrence (n > 10) and g.f. for coordination sequence Gal.4.85.1 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 4.85, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a311666": {
+   "date": "2026-12-05",
+   "pr": 40426,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A311666",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2024 recurrence (n > 15) and g.f. for coordination sequence Gal.4.108.1 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 4.108, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a314220": {
+   "date": "2026-12-05",
+   "pr": 40466,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A314220",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2025 recurrence (n > 10) and g.f. for coordination sequence Gal.5.306.1 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.306, so the graph is the right tiling. Both formulas hold to n = 200. Spezia's asymptotic a(n) ~ 28n/5 is also stated and follows from the g.f. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a314460": {
+   "date": "2026-12-05",
+   "pr": 40433,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A314460",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2022 recurrence (n > 16) and g.f. for coordination sequence Gal.4.110.2 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 4.110, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a315135": {
+   "date": "2026-12-05",
+   "pr": 40441,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315135",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2025 recurrence (n > 7) and g.f. for coordination sequence Gal.4.122.4 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 4.122, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a310400": {
+   "date": "2026-12-05",
+   "pr": 40524,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A310400",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2023 recurrence (n > 10) and g.f. for coordination sequence Gal.6.337.1 are stated exactly, over a periodic graph rebuilt from Galebach's expanded notation. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 6.337, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a313782": {
+   "date": "2026-12-05",
+   "pr": 40554,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A313782",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2025 recurrence (n > 10) and g.f. for coordination sequence Gal.5.289.1 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.289, so the graph is the right tiling. Both formulas hold to n = 200. Spezia's asymptotic a(n) ~ 26n/5 is also stated and follows from the g.f. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a311993": {
+   "date": "2026-12-05",
+   "pr": 40617,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A311993",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2021 recurrence (n > 10) and g.f. for coordination sequence Gal.5.98.2 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 5.98, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a310618": {
+   "date": "2026-12-05",
+   "pr": 40677,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A310618",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2023 recurrence (n > 11) and g.f. for coordination sequence Gal.4.121.2 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 4.121, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a315823": {
+   "date": "2026-12-05",
+   "pr": 41007,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315823",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2023 recurrence (n > 12) and g.f. for coordination sequence Gal.6.507.3 are stated exactly, over a periodic graph rebuilt from Galebach's expanded notation. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 6.507, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a311553": {
+   "date": "2026-12-05",
+   "pr": 41124,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A311553",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n > 12) and g.f. for coordination sequence Gal.6.133.1 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 6.133, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a311626": {
+   "date": "2026-12-05",
+   "pr": 41150,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A311626",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2024 recurrence (n > 12) and g.f. for coordination sequence Gal.6.232.1 are stated exactly, over a periodic graph rebuilt from Galebach's expanded notation. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 6.232, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a313556": {
+   "date": "2026-12-05",
+   "pr": 41328,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A313556",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2024 recurrence (n > 10) and g.f. for coordination sequence Gal.6.132.4 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 6.132, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "oeis-a311593": {
+   "date": "2026-12-05",
+   "pr": 41462,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A311593",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n > 12) and g.f. for coordination sequence Gal.6.192.6 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 6.192, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
   }
  },
  "flagged": {
@@ -44957,6 +45525,15 @@
     "https://oeis.org/A160849"
    ],
    "reason": "Same construction as the flagged siblings A160848 and A160850. a(n) is not defined as the number of lines through at least 2 points of a 9 X n grid. It is defined by a second-difference recursion (secondDiff with m = 9) taken from the entry's Mathematica program, with the geometric reduction carried by nothing in the statement. The formula used as the definition carries all of the content, and the proof only checks that a periodic second difference yields Barker's rational g.f. and recurrence."
+  },
+  "oeis-a306289": {
+   "date": "2026-12-05",
+   "pr": 39509,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A306289"
+   ],
+   "reason": "Trivial. The statement is a faithful reading of Smith's 'pattern' comment, but it has no content beyond the definitions. A007310 is quasi-linear (A007310(i+2) = A007310(i) + 6), so c = A007310(m+1) divides A007310(n+1) exactly when n is congruent to m or A306277(m+1) mod 2c. The clause 'but not congruent to the classes of smaller k' just says no smaller number coprime to 6 divides it. So the claim reduces to 'the least prime factor of a number coprime to 6 is its least divisor >= 5 coprime to 6' (147-line proof)."
   }
  },
  "known": {
@@ -82968,6 +83545,28 @@
     "https://isitsolved.com/journal/2611.00288"
    ],
    "reason": "Barker's g.f. and closed form (n>3) are stated faithfully for Hardin's count of 6 X n binary arrays with new values introduced in row-major order and no element equal to more than one of its left, up and right-up neighbours (my brute force gives 32, 233, 851). But isitsolved preprint iis:2611.00288 (width-6 arrays round 10, filed 2026-11-28 10:43 UTC, before this site proof committed at 19:19 UTC) lists A208641 as 'Barker g.f. proved' by an exact transfer matrix, and the closed form follows from the g.f."
+  },
+  "oeis-a361711": {
+   "date": "2026-12-05",
+   "pr": 37590,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A361711",
+    "https://zenodo.org/records/23632164"
+   ],
+   "reason": "Faithful (Bala's supercongruence a(p^k) == a(p^(k-1)) mod p^(3k) for primes p >= 5 and k >= 1, with a(1) = 1 and the entry's sum otherwise). But Kheyri-Hadweni (Zenodo 23632164, 25 Oct 2026) prove for A361711 the tower a(np^r) == a(np^(r-1)) mod p^(3r) for every odd n, and n = 1 is exactly this conjecture. That predates this Nov 28 proof; consistent with the existing A361716 known verdict."
+  },
+  "oeis-a223925": {
+   "date": "2026-12-05",
+   "pr": 39415,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A223925",
+    "https://oeis.org/A000182",
+    "https://oeis.org/A001469",
+    "https://oeis.org/A000364"
+   ],
+   "reason": "Faithful (4^n divides A132049(2n), the reduced numerator of 4n E(2n-1)/E(2n), with zigzag numbers from the Entringer triangle). But it follows at once from classical facts recorded in the OEIS: secant numbers E(2n) = A000364(n) are odd, and n*E(2n-1) = n*A000182(n) = 2^(2n-2) times an odd Genocchi number (A000182 xref to A001469). So the reduced numerator has 2-adic valuation exactly 2n, and a(2n) = 4^n is in fact its exact power of 2."
   }
  },
  "reviewed": "2026-11-28"
