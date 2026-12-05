@@ -31399,6 +31399,215 @@
     "https://oeis.org/A219465"
    ],
    "note": "Barker's 2018 g.f. (denominator (1-x)^9) and order-9 recurrence (n>9) are stated faithfully for Hardin's count: the number of distinct arrays of minima over each cell and its in-range horizontal and antidiagonal neighbours, taken over n X 2 arrays with entries 0..3 and lexicographically nondecreasing rows and columns. My brute force with this reading reproduces 4, 23, 82, 239, 619, 1471. Only empirical/conjectural formulas exist and no earlier proof was found."
+  },
+  "oeis-a329450": {
+   "date": "2026-12-05",
+   "pr": 34405,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A329450",
+    "https://oeis.org/wiki/User:M._F._Hasler/Prime_sums_from_neighboring_terms"
+   ],
+   "note": "Hasler's conjecture that the greedy offset-0 sequence (no prime among pairwise sums of any three consecutive terms) is a permutation of the nonnegative integers is stated exactly as bijectivity of a. The greedy prefix definition (least unused k whose sums with the previous two terms are not prime) reproduces 0, 1, 8, 7, 2, 13, ...; each step's candidate set is nonempty by the entry's mod-6 remark, so sInf never falls back to 0. Hasler's OEIS wiki says no formal proof is known. This is a separate theorem from its positive-integer twin A329405 (confirmed, proved in the same batch seconds apart), not a corollary of it."
+  },
+  "oeis-a081832": {
+   "date": "2026-12-05",
+   "pr": 35372,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A081832",
+    "https://oeis.org/A081832/a081832_1.pdf"
+   ],
+   "note": "Cloitre's conjecture a(n)/n -> 1/4 for a(1) = a(2) = 1, a(n) = a(n+1-2a(n-1)) + a(n-2a(n-2)) is stated faithfully, for every function satisfying the recurrence; the actual sequence satisfies it, so this is not vacuous, and a(0) never enters. The second conjunct (differences 0 or 1) was already proved by Alkan (2018, linked in the entry), but the limit is still listed as a conjecture there, and I found no proof. Numerically a(2*10^6) = 500008."
+  },
+  "oeis-a208599": {
+   "date": "2026-12-05",
+   "pr": 35753,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A208599",
+    "https://oeis.org/A208597"
+   ],
+   "note": "Faithful: rotation orbits (Fin 5 acting by shifts) of 5-tuples with labels -n..n summing to 0, encoded as labels 0..2n with sum 5n; offset 1 is handled by the zero constant term. Brute force with this definition reproduces 11, 77, 291, 791. Barker's g.f. and recurrence (n > 5) follow from Burnside (a(n) = (N_5(n)+4)/5 with N_5 a quartic), as in Howroyd's formula in the parent A208597. No proof was given before; routine, like the confirmed siblings A208598, A208600 and A208601."
+  },
+  "oeis-a212730": {
+   "date": "2026-12-05",
+   "pr": 35748,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A212730",
+    "https://oeis.org/A212729"
+   ],
+   "note": "Kotesovec's order-3 P-recurrence (stated for n >= 4) and a(n) ~ 9^n/2 are stated faithfully for 0..2 arrays of length 2n whose single 2n-window has sum < 2n. By the symmetry x -> 2-x, a(n) = (9^n - T(2n))/2 with T the central trinomial coefficients, which reproduces the data; I checked the recurrence with it for n < 40. It is still listed as empirical in the entry, with no proof found. Routine holonomic and asymptotic work, the base row of the confirmed family A212731-A212734."
+  },
+  "mo-409243": {
+   "date": "2026-12-05",
+   "pr": 35776,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/409243"
+   ],
+   "note": "Refutes the proposed negative-correlation inequality P(X_1k <= Y, X_2k <= Y) <= P(X_1k <= Y) P(X_2k <= Y) with Y = max_i min_j X_ij, for independent entries identically distributed within rows. Counterexamples: fair bits in a 2x2 array (13/16 each, joint 11/16 > 169/256), and i.i.d. uniform entries in a 4x2 array (187/280 each, joint 47/105 > (187/280)^2). I verified the bit case exactly and the uniform case symbolically and by Monte Carlo. The events are encoded faithfully (X_11 <= Y iff not all row minima are < X_11), and the question has no answers on MO."
+  },
+  "oeis-a224392": {
+   "date": "2026-12-05",
+   "pr": 35783,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A224392",
+    "https://oeis.org/A224390"
+   ],
+   "note": "Hardin's degree-9 polynomial (n > 1) and Barker's g.f. and recurrence (n > 11) for 3 X n 0..3 arrays with unimodal diagonals and antidiagonals and nondecreasing rows are stated faithfully. Unimodality of the length-3 diagonals is encoded as 'middle not below both neighbours', as in the confirmed siblings A224354 and A223950. My transfer-matrix count with the Lean definition gives 64, 1000, 6094, 27790, 102232, 319769, 881519 = data. No prior proof found (not in the iis index); routine."
+  },
+  "oeis-a077071": {
+   "date": "2026-12-05",
+   "pr": 35680,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A077071",
+    "https://mathoverflow.net/questions/436924"
+   ],
+   "note": "Kurkov's 2022 conjecture is stated faithfully: with n balls starting in box 0 of n boxes, the lowest-nonempty-box process (one ball moves right, otherwise floor(c/2) goes right and, except at box 0, floor(c/2) goes left) first reaches all balls in the last box after exactly a(n-1) steps. Here a is the row sum of the 2-adic denominator exponents of the Legendre P_(2m) coefficients (A077070). Both definitions in the Lean reproduce 0, 2, 8, ..., 680 in my simulation. Kurkov's MathOverflow question 436924 asking for a proof has no answers, and the entry still lists it as a conjecture."
+  },
+  "oeis-a166872": {
+   "date": "2026-12-05",
+   "pr": 35888,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A166872"
+   ],
+   "note": "Israel's 2016 conjecture is stated faithfully: the increasing enumeration b of the k occurring exactly 3 times in a(n) = floor(n/2 + 2 - sqrt(17/4 + 2n)) (n >= 1, the entry's offset) has g.f. (1 + 2x^2 - 2x^3 + x^6 - x^8 - x^9 + x^11)/((1-x)^2 (1-x^8)). I checked with high-precision floors that it matches all 1778 such k below about 2*10^5 (1, 2, 5, 6, 7, 8, 10, ...). No proof is in the entry or the iis index. Elementary (it follows from Israel's interval description of the preimages); routine."
+  },
+  "mo-156854": {
+   "date": "2026-12-05",
+   "pr": 35885,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/156854",
+    "https://math.stackexchange.com/questions/663915"
+   ],
+   "note": "Answers the question negatively, with faithful encodings: for a matrix B with orthonormal columns, leverage is max_i ||P_U e_i||^2 = gamma(U), and cost is sum_j ||v_j||_inf^2. For every d and eta > 0 there is a subspace (rows of B are a normalized fine spherical net in R^d) on which every orthonormal basis has cost >= (1 - eta) d gamma(U), while cost <= d gamma(U) always. So no O(polylog d) factor uniform in n exists; the asker's log n loss is unavoidable. The MO question has no answers, and the linked math.SE thread only treats coordinate subspaces."
+  },
+  "oeis-a258490": {
+   "date": "2026-12-05",
+   "pr": 35895,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A258490",
+    "https://oeis.org/A089022"
+   ],
+   "note": "Mathar's 2015 order-5 P-recurrence is stated for n >= 8, with the expanded coefficients matching his factored ones. The sequence is defined through the entry's g.f. (1/6)(4/(1+3 sqrt(1-8x)) - 3/sqrt(1-4x) + 3/(1-x) - 1), pinned down implicitly via T^2 = 1-8x and W^2 = 1-4x. That g.f. is the standard inclusion-exclusion over letters of the tree-walk counts for words reducible by doublet cancellation, and its series reproduces 5, 56, 465, 3509, .... I checked that the recurrence vanishes for 8 <= n < 30. Using the g.f. as the definition is standard (cf. A125306, A097180); the recurrence is still labelled a conjecture. Routine."
+  },
+  "oeis-a219454": {
+   "date": "2026-12-05",
+   "pr": 35902,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A219454"
+   ],
+   "note": "Barker's g.f. (degree-14 numerator over (1-x)^9) and recurrence for n > 14 (consistent with the numerator degree) are stated faithfully. The count is taken literally as the number of distinct neighbourhood-minimum arrays (king-move neighbourhood clipped to the array) of n X 2 0..3 arrays with lexicographically nondecreasing rows and columns. My brute force with this definition gives 4, 4, 13, 26, 57, 116, 231, 450, 859 = data. Hardin's degree-8 polynomial is equivalent to the g.f. No prior proof found (not in the iis index); routine, like the confirmed sibling A219349."
+  },
+  "oeis-a225662": {
+   "date": "2026-12-05",
+   "pr": 35912,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A225662",
+    "https://oeis.org/A225660"
+   ],
+   "note": "Refutes Kimberling's conjecture that a(n) > 6 implies a(n) odd. The Lean faithfully encodes the A225660 counting map (frequency vector f(0..max)) on the base-4 digits, with a(n) the preperiod: the first index whose vector recurs after 6 steps, the previous one not. Its definition reproduces the data. Counterexample: n = 20655 (base 4: 11002233) has a(n) = 8, which I checked independently. The smallest even value above 6 is at n = 16815, beyond the 10000-term b-file, so the counterexample is new. Values 7, 9, 11, 13 also occur."
+  },
+  "oeis-a209724": {
+   "date": "2026-12-05",
+   "pr": 35927,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A209724"
+   ],
+   "note": "All conjectures in the entry are stated faithfully: Reverter i Bigas's 'least m = 2x a(n-1)/(x+1) - x with x a nontrivial divisor of m' rule, and Barker's g.f. and parity closed forms (the g.f. also gives Hardin's empirical recurrence). a(n) is a quarter of the count of (n+1) X 6 0..2 arrays whose 2 X 2 blocks have four distinct clockwise edge differences. My transfer-matrix count gives 8, 9, 10, 12, 14, 18, 22, 30 = data, and I checked the divisor rule against the closed forms for n < 34. No prior proof found; routine transfer-matrix plus elementary divisor analysis."
+  },
+  "oeis-a251136": {
+   "date": "2026-12-05",
+   "pr": 35940,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A251136"
+   ],
+   "note": "All three conjectures are stated faithfully: Hardin's empirical order-7 recurrence (n > 10), Barker's g.f. and his closed form (n > 3). The ranges are consistent with the degree-10 numerator over a degree-7 denominator. The definition ((n+1) X 8 0..2 arrays where no 2 X 2 block has p+s > max(q, r)) gives 10033, 19548, 30770, 51679, 82431 = data in my transfer-matrix count. No prior proof found (not in the iis index); routine."
+  },
+  "oeis-a076905": {
+   "date": "2026-12-05",
+   "pr": 35997,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A076905"
+   ],
+   "note": "Cloitre's 2002 conjecture a(n) in {floor(cn), floor(cn) + 1}, with c = 0.56984... the unique real root of 1 - 2x + x^2 - x^3, is stated faithfully for every function satisfying the recurrence. The truncated N-subtraction agrees with the integer recurrence on the actual sequence, which is the unique solution, so this is not vacuous. I checked the claim for n <= 2*10^5 (offsets 0 and 1 both occur). The entry has no proof, and Cloitre's later nested-recurrence papers (arXiv 2506.00093, 2604.02404, 2611.15815) and Fokkink's hiccup paper do not treat this recurrence."
+  },
+  "oeis-a269585": {
+   "date": "2026-12-05",
+   "pr": 36002,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A269585",
+    "https://oeis.org/A269583"
+   ],
+   "note": "Hardin's quintic (all n), and Barker's g.f. and order-6 recurrence (indices from 1, never using a(0)), are stated faithfully for length-5 0..n arrays. The repeat-chain reading (values of adjacent equal pairs, each within 1 of the previous one) reproduces 32, 229, 964, 2969, 7456, 16237 in my brute force. The relation has loops (difference 0), so the Ma-Zhang loopless result does not cover it. Row 5 of A269583, whose rows 4, 6 and 7 (A269584, A269586, A269587) are confirmed; no prior proof found. Routine."
+  },
+  "oeis-a015762": {
+   "date": "2026-12-05",
+   "pr": 36010,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A015762"
+   ],
+   "note": "Refutes Labos's 2004 conjecture that every term n of A015762 (phi(n) | sigma_4(n)) also has phi(n) | sigma_(8j+4)(n) for all j; the statement is exactly that. Witness: a 368-digit n = 2^2 * 43 * 83 * 137^15 * (33 further primes), with primality certified in Lean, which is a new term (phi(n) | sigma_4(n)), while 7 | phi(n) and sigma_12(n) == 3 (mod 7). I re-verified both divisibility facts and the primality independently. The known terms 1, 2, 3, 6, 249, 498 satisfy the claim, and no larger term was known (a(7) > 3*10^11), so this is new."
+  },
+  "oeis-a253230": {
+   "date": "2026-12-05",
+   "pr": 36019,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A253230"
+   ],
+   "note": "Barker's g.f. (degree-8 numerator over (1-x)^3 (1-2x)) and closed form for n > 4 are stated faithfully; Hardin's empirical recurrence for n > 8 follows from the g.f. The definition encodes both block conditions literally: diagonal-minus-antidiagonal minimum nondecreasing horizontally, and the maximum version vertically, on (n+1) X 8 binary arrays. My transfer-matrix count gives 6740, 9551, 6231, 8216, 11022 = data. No prior proof found (not in the iis index); routine."
+  },
+  "oeis-a005157": {
+   "date": "2026-12-05",
+   "pr": 36049,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A005157"
+   ],
+   "note": "Bala's 2023 congruences a(p) == 2^((p+5)/6) (p == 1 mod 6) and a(p) == 2^((p+1)/6) (p == 5 mod 6) mod p^2 are stated exactly. The TSPP count is defined by the entry's product formula, which is Stembridge's theorem (standard), and it reproduces 1, 2, 5, 16, 66, 352. The 'exists integer m' encoding is exact congruence, since a(p) is an integer. I checked both congruences for primes below 120. No proof found (the entry still lists them as conjectures; nothing in the iis index or the literature search)."
+  },
+  "oeis-a070297": {
+   "date": "2026-12-05",
+   "pr": 35768,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A070297",
+    "https://oeis.org/A045763"
+   ],
+   "note": "The entry says its zeros are only conjectural, and the data's zeros are a(2) and a(13). The Lean states exactly that no m has 2 or 13 unrelated numbers (k < m with gcd(k, m) > 1 and k not dividing m, i.e. A045763(m) = m + 1 - d(m) - phi(m)). The definition matches the entry's example (14 has 5 unrelated numbers), and my search to 3000 shows 2 and 13 are the only values below 60 never attained. Elementary bounding plus a finite check; routine, with no prior proof found."
+  },
+  "oeis-a104102": {
+   "date": "2026-12-05",
+   "pr": 36072,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A104102"
+   ],
+   "note": "Refutes CAMI's conjecture a(n) > p(n+1). At n = 36 the interval [151#, 151# + 157^2) contains only 156 primes, not more than 157; I checked this independently with sympy. The closing endpoint 151# + 157^2 is composite, so the counterexample holds for both readings of the interval. The entry's data are themselves inconsistent: a(4) = 21 needs an inclusive endpoint, a(13) = 45 an exclusive one, and a(10) = 37, a(11) = 58 match neither (true values 35, 57). This does not affect the refutation. The entry does not mention any failure."
+  },
+  "oeis-a223616": {
+   "date": "2026-12-05",
+   "pr": 36096,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A223616"
+   ],
+   "note": "Barker's g.f. (in the shifted form mk(a(n+1)) * (1-x)^9 = N, which is equivalent) and recurrence for n > 9 are stated faithfully for n X 4 binary arrays with unimodal rows and columns; Hardin's degree-8 polynomial is equivalent to the g.f. The unimodality definition (weakly up, then weakly down) gives 11, 121, 876, 4466, 17594 = data in my brute force. No prior proof found (not in the iis index); routine, like the confirmed relatives A223772-A223774."
   }
  },
  "flagged": {
@@ -43675,6 +43884,15 @@
     "https://oeis.org/A179269"
    ],
    "reason": "Trivial. The Lean (a faithful counting form of Gutkovskiy's g.f.: valid part lists vs. lists e with tetra(k) + Sum T(j) e_j = n) follows in two lines from the definition. Write the parts p_1<...<p_k with gaps g_1=p_1<g_2<...<g_k and set h_1=g_1, h_i=g_i-g_{i-1} >= 1; then Sum p_i = Sum_j h_j T(k-j+1), so subtracting 1 from each h_j gives exactly x^(k(k+1)(k+2)/6)/Prod_{j<=k}(1-x^(j(j+1)/2)). The g.f. is the standard derivation, not an open problem."
+  },
+  "oeis-a160849": {
+   "date": "2026-12-05",
+   "pr": 36073,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A160849"
+   ],
+   "reason": "Same construction as the flagged siblings A160848 and A160850. a(n) is not defined as the number of lines through at least 2 points of a 9 X n grid. It is defined by a second-difference recursion (secondDiff with m = 9) taken from the entry's Mathematica program, with the geometric reduction carried by nothing in the statement. The formula used as the definition carries all of the content, and the proof only checks that a periodic second difference yields Barker's rational g.f. and recurrence."
   }
  },
  "known": {
@@ -81509,6 +81727,88 @@
     "https://oeis.org/A283353"
    ],
    "reason": "Faithful (left x-axis of 2D Rule 619, left edge to origin, read in base 10; plane model with evolving background), but the sister A283353 (right x-axis of the same rule, origin as leading digit), confirmed on the site, was proved earlier (PR #32984, commit 14:45 UTC Nov 28, vs this PR #35945 at 16:41 UTC). By the reflection symmetry of the rule and the initial cell, the left half-axis is the digit reversal of the right one, so Barker's formulas here follow at once, as in the A280415 and A282142 verdicts."
+  },
+  "oeis-a307181": {
+   "date": "2026-12-05",
+   "pr": 34325,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A307181",
+    "https://doi.org/10.1016/j.disc.2011.03.019"
+   ],
+   "reason": "Faithful (Lucas cube Lambda(n) with the entry's vertex and adjacency definition, sum of squared degrees; a(1) = 0 and the shifted g.f. are handled correctly). Barker's g.f. is a mechanical corollary of the Klavzar-Mollard-Petkovsek (Discrete Math. 2011) bivariate degree-sequence g.f. of Lucas cubes, cited in the entry: applying (t d/dt)^2 at t = 1 gives it, and the recurrence is its denominator. Same situation as the sisters A307307 (Lucas cube, cubed degrees) and A306967 (Fibonacci cube, Zagreb index), both marked known."
+  },
+  "oeis-a270090": {
+   "date": "2026-12-05",
+   "pr": 34500,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A270090",
+    "https://oeis.org/A278757",
+    "https://oeis.org/A270087"
+   ],
+   "reason": "Faithful (Rule 73 von Neumann CA, ON-cell count in the square [-t, t]^2, first differences). From t = 4 on, the whole plane is all-OFF at even and all-ON at odd stages, so a(n) = (2n+3)^2 for even n and -(2n+1)^2 for odd n, which gives all five of Barker's formulas at once. That plane periodicity was already proved on the site for the sister A278757 (PR 23153, commit 2026-11-28 09:10:39 UTC, before this proof's 10:19:27 UTC), the same precedent as the known count sequence A270087."
+  },
+  "oeis-a270010": {
+   "date": "2026-12-05",
+   "pr": 34740,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A270010",
+    "https://oeis.org/A270013"
+   ],
+   "reason": "Faithful (2D Rule 7 von Neumann CA from one cell, ON count in the (2n+1)x(2n+1) box; from n = 1 the whole plane is all-ON at odd and all-OFF at even stages). But its first-difference sibling A270013 (closed forms for n > 0 and the full g.f.) was already proved on the site (PR 23718, commit 2026-11-28 08:29:50 UTC, before this proof's 10:19:19 UTC). Since a(n) = 1 + the sum of A270013(k) for k < n, every formula here follows algebraically. Same precedent as A270009/A270008."
+  },
+  "oeis-a270129": {
+   "date": "2026-12-05",
+   "pr": 34961,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A270129",
+    "https://oeis.org/A270131"
+   ],
+   "reason": "Faithful (2D Rule 89 von Neumann CA, ON count in the (2n+1)x(2n+1) box; Barker's forms for n > 3, recurrence and g.f. match the data). But the partial-sum sibling A270131 (closed form for n >= 3 and full g.f.) was already proved on the site (PR 29212, commit 2026-11-28 12:19:30 UTC, before this proof's 16:01:40 UTC). Since a(n) = S(n) - S(n-1) for S = A270131, every formula here follows algebraically, as for the known difference twin A270132."
+  },
+  "oeis-a270012": {
+   "date": "2026-12-05",
+   "pr": 35252,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A270012",
+    "https://oeis.org/A270013"
+   ],
+   "reason": "Faithful (partial sums of the 2D Rule 7 von Neumann ON counts in the (2k+1)x(2k+1) boxes; Barker's closed forms for all n, recurrence for n > 6 and g.f. match the data). But the first-difference sibling A270013 (closed forms for n > 0 and the full g.f.) was already proved on the site (PR 23718, commit 2026-11-28 08:29:50 UTC, before this proof's 10:19:21 UTC). The counts, and hence these partial sums, follow algebraically from it. Same precedent as A270009/A270008 and the count sibling A270010."
+  },
+  "oeis-a361716": {
+   "date": "2026-12-05",
+   "pr": 35832,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A361716",
+    "https://zenodo.org/records/23632164",
+    "https://oeis.org/A361711"
+   ],
+   "reason": "Faithful (Bala's tower a(np^k) == a(np^(k-1)) mod p^(3k) for p >= 5, n, k >= 1, with a(n) the entry's sum). But for odd n both indices are odd, and A361716 agrees with A361711 at odd indices (both equal (-1)^m (3m+1)/(2m+1) (3m)!/m!^3 at 2m+1; I checked numerically). Kheyri-Hadweni (Zenodo 23632164, 25 Oct 2026, Theorem 1.1(1)) prove exactly this tower for A361711 for every odd n. For even n, a(2m) = (-1)^m (3m)!/(2 m!^3), and the tower is the classical Jacobsthal congruence for C(3m,m)C(2m,m). So the result was in the literature before this Nov 28 proof."
+  },
+  "oeis-a319798": {
+   "date": "2026-12-05",
+   "pr": 35844,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A319798",
+    "https://arxiv.org/abs/2101.09708"
+   ],
+   "reason": "Faithful (the Kaprekar map built from little-endian digits gives descending minus ascending; least positive fixed point in base 3k-1 is k(3k-2)). But this is a known elementary fact: Wang-Lu (arXiv 2101.09708, 2021, Lemma 3.3.3) show the two-digit base-m Kaprekar map has a nonzero fixed point iff 3 | m+1, uniquely a(m-1) with a = (m+1)/3. For m = 3k-1 that is k(3k-2). One-digit numbers map to 0 and every number with 3 or more digits exceeds it, so it is the least. The 27-line proof is just this two-digit computation."
+  },
+  "oeis-a282796": {
+   "date": "2026-12-05",
+   "pr": 35942,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A282796",
+    "https://oeis.org/A282797"
+   ],
+   "reason": "Faithful (2D von Neumann Rule 505, cells (-n..0, 0) read as decimal digits; Barker's parity forms, recurrence for n > 3 and g.f. match the data). But the mirror-image sister A282797 (origin to right edge, same rule) was proved on the site earlier and is confirmed on main (PR 25244, commit 2026-11-28 09:43:09 UTC, vs this proof's 16:40:09 UTC). Rule 505 and the single-cell seed are mirror-symmetric, so this is the same axis word read from the other side and follows at once, as for the known A282142/A282088 pair."
   }
  },
  "reviewed": "2026-11-28"
