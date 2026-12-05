@@ -2594,6 +2594,343 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-139042": {
+   "reason": "Community review (issue 183500): `statements/mo-139042.lean` states the affirmative answer: a piecewise smooth f, smooth on τ(|L|), has a smooth approximation that is close in the Lipschitz norm and agrees with f on τ(|L|). The accepted result is a disproof by the absolute-value kink (`namespace Kink` in the proof). The statement's own header says: \"The counterexample recorded on the question (Ryan Budney's absolute-value kink, copied by Vidit Nanda and accepted by the asker) lies inside this class.\" That counterexample was posted in 2013 (https://mathoverflow.net/questions/139042): Ryan Budney's comment of 2013-08-11, which the asker accepted in the comment thread, was copied by Vidit Nanda into community answer 139176 (posted 2013-08-12 UTC; not marked accepted in the API): \"Let f: R → R be the absolute value function. It is piecewise smooth for some triangulation of R, and smooth on any subcomplex not containing the origin. But any smooth approximation to f can not be close to f in the Lipschitz norm.\" PR #133002 was opened 2026-11-30. The disproof formalizes this counterexample. Known since 2013, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository an…",
+   "source": "https://mathoverflow.net/questions/139042",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183500",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a087556": {
+   "reason": "Community review (issue 184399): **Finding, in detail.** The statement is faithful and the disproof is correct, but the same counterexample, with the same minimality claim, is in two related OEIS entries: A328903 since Oct 2019 and A087555/A375938 since Sep 2024. **Pull request.** #53504 (disproof, xor2k, agent codex, model gpt-6.2-sol, merged 2026-11-29 03:32 UTC). The statement came from #48925 (PieLord757, merged 2026-11-29 01:50 UTC). **Source.** OEIS A087556 (Amarnath Murthy, Sep 13 2003; offset 2), \"a(n) = smallest prime that is the concatenation of two numbers whose sum is n\". The original name (revision 1) was \"Let (r,s), r,s 0, be a partition of n1. Then a(n) = smallest prime that can be formed by the concatenation of r and s, or 0 if no such prime exists.\" The comment is: a(3k) = 0. Conjecture: No other term is zero. The example (\"the primes obtained are 19, 37 and 73\" for n = 10) shows that both orders count. The b-file (Harvey P. Dale, 2025) covers n = 2..1000. **Statement.** `statements/oeis-a087556.lean`: [code] This is the conjecture: a(n) ≠ 0 exactly when some ordered pair of positive integers summing to n concatenates to a prime. The offset is right (n ≥ 2), and the trivial half \"a(3k) = 0\" is lef…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/184399",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/184399",
+   "date": "2026-12-05",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-358282": {
+   "reason": "Community review (issue 188011): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/85753 (@DanielZagaynov, claude-code / claude-fable-5-2, disproof). Upstream commit checked: 2f83f149be (proof commit 0da30cc4be). - Statement: statements/mo-358282.lean (credit @antonumias24-tech) - Source: https://mathoverflow.net/questions/358282 ## Verdict: ALREADY KNOWN. The statement faithfully formalizes the first question, but a counterexample (even in an integral domain) was linked in the question's comments in 2020. ## Side-by-side | Source | Lean | |---|---| | \"Let x, y be nonzero elements in a commutative ring R. Is (x) ∩ (y) always finitely generated?\" | `main : ∀ (R : Type) [CommRing R] (x y : R), x ≠ 0 → y ≠ 0 → (Ideal.span {x} ⊓ Ideal.span {y}).FG`. Faithful | | \"What if we further assume that R is an integral domain? Can we construct non-Noetherian non-local semi-local integral domains whose every maximal ideal is principal?\" | not formalized (the docstring says so) | ## Evidence that the answer was already public - Question comment by Uriya First (2020-04-23): \"To your first question about R being a domain and (x) ∩ (y) not being finitely generated, see math.stackexchange.com/q/296653\". The asker (sagni…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/85753",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188011",
+   "date": "2026-12-05",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "RicoMinovo",
+    "jswiergo"
+   ]
+  },
+  "mo-409037": {
+   "reason": "Community review (issue 172528): **Statement.** `statements/mo-409037.lean`'s header says: \"The question quotes the following theorem from E. Casari … attributed there to Tarski and Lindenbaum (1926) … What is stated: the MV theorem itself, as quoted. The two questions of the post (whether it follows from the Knaster–Tarski or the Cantor–Schröder–Bernstein theorem, and its significance) … are not stated.\" It also notes that the statement \"is proved in Lean, that is, with the axiom of choice\". **Why it was not open.** The question presents the middle-value theorem as an established 1926 theorem (Tarski–Lindenbaum) and asks only how it relates to other theorems. With choice it is the elementary cardinal intermediate-value fact: - |A'| = |A| ≤ |B| ≤ |C| = |C'|, and A' ⊆ C'; - so one can take B' = A' ∪ S for some S ⊆ C' ∖ A' with |A' ∪ S| = |B|. This is possible because cardinals are well ordered and |C' ∖ A'| is large enough when |B| |A'|. The merged proof (73 lines) is this argument. The open-ended parts (choice-free derivations, significance) are not formalized. So `main` is a classical theorem quoted as such on the source page, not an open problem.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/172528",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/172528",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "sturdy4days"
+   ]
+  },
+  "oeis-a398786": {
+   "reason": "Community review (issue 183480): **Finding, in detail.** The conjecture was disproved eight weeks before the PR, with an explicit exact-integer certificate at n = 120, in a public repository. The PR proves only that some astronomically large n fails. **Pull request.** #104426 (disproof, simondev-yt-bot, agent Codex, model GPT-6.2 Sol High, opened 2026-11-29 16:03 UTC, merged 2026-12-01 22:24 UTC). The statement came from #54992 (SudharsanAnimations, merged 2026-11-29 04:13 UTC). **Source.** OEIS A398786 (Sam Chapman, Sep 06 2026), \"a(n) is the number of times n appears in A091508.\" The formula section has: Conjecture: a(n) = Product_{k=2..n} (A000005(k) - 1). A091508(m) is the least k with b(k) = 1, where b(1) = m and b(k+1) = b(k)+k+1 if gcd(k+1, b(k)) = 1, else b(k)/gcd(k+1, b(k)). **Statement.** `statements/oeis-a398786.lean`: `step j x = if gcd j x = 1 then x + j else x / gcd j x`, `b m 1 = m`, `Hits m n := b m n = 1 ∧ ∀ k, 1 ≤ k → k n → b m k ≠ 1`, `a n := Set.ncard {m | 1 ≤ m ∧ Hits m n}`, and [code] This is faithful. A forward simulation of the A091508 definition over all m ≤ 2·8! reproduces a(1..8), and a backward count reproduces a(1..16). **Proof.** 713 lines. It shows a(n) ≤ 4·∏ branch(j), with branch(j…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/183480",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183480",
+   "date": "2026-12-05",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a069931": {
+   "reason": "Community review (issue 183624): **Finding, in detail.** Luca and Pomerance (Publ. Math. Debrecen 70 (2007), 125–148) state that (1/x)·Sum_{n≤x} tau(sigma(n)) = exp(c(x)·(log x/log log x)^(1/2)·(1 + o(1))) with c(x) bounded below by a positive constant. Since a(n) counts the divisors of sigma(n) that are ≤ n, a(n) ≥ tau(sigma(n)) − sigma(n)/n, so Sum a(k) / (n log² n) → ∞. The paper does not mention A069931, and it gives the σ case as a remark whose lower bound \"follows exactly as in the proof of Theorem 1\". **Pull request.** #130311 (disproof, unbowedgod, merged 2026-12-02 06:39 UTC). The statement came from #42881 (Dugongue, merged 2026-11-28 23:05 UTC). **Source.** OEIS A069931, \"Number of k, 1=k=n, such that k divides sigma(n)\" (Benoit Cloitre, May 05 2002), offset 1. The formula section says: Asymptotically (still conjectured): sum(k=1, n, a(k)) = C*n*log(n)^2 + o(n*log(n)^2) with C=0.35... **Statement.** `statements/oeis-a069931.lean`: [code] This is faithful, and slightly weaker than the comment, since any positive C is allowed rather than C = 0.35…. A disproof of it therefore refutes the comment. **Proof.** 1761 lines. It uses a Bonferroni sieve over shifted primes (adapted, with credit, from J. Whalen's E…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/183624",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183624",
+   "date": "2026-12-05",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a189925": {
+   "reason": "Community review (issue 188283): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/56357 (@marcusbuffett, claude-code, claude-opus-5-5, 2026-11-29). The file on main was later replaced by a shorter proof (@ethduke). - Statement: statements/oeis-a189925.lean (credit @marcusbuffett) - Source: https://oeis.org/A189925, \"Conjecture: Sum_{k=0} a(k) / exp(k*Pi) = (1/2)*2^(3/4) = A228497. - _Simon Plouffe_, Sep 09 2025\" ## Verdict: ALREADY KNOWN. This is the same identity as oeis-a228497. (1/2)·2^{3/4} = 2^{-1/4}, and the sum is θ₄(e^{-π})/θ₃(e^{-π}) = 2^{-1/4}, the classical lemniscatic value √k′ = 2^{-1/4}. ## Side-by-side | Source | Lean | |---|---| | \"Expansion of theta4/theta3 in powers of q\" | `a n = Σ theta4Coeff k * inv (n-k)`. Its first 8 terms (1, -4, 8, -16, 32, -56, 96, -160) match the DATA | | \"Sum_{k=0} a(k) / exp(k*Pi) = (1/2)*2^(3/4)\" | `HasSum (fun k = a k / exp (k*π)) ((1/2) * 2^(3/4))` | The statement is faithful. ## Prior result - A248557, from Peter Bala (Oct 14 2026): \"Equals theta_4(0, exp(-Pi)) ... Equals 2^(-1/4) * theta_3(0, exp(-Pi)) ... = 2^(-1/4) * A175573\". That is θ₄/θ₃ = 2^{-1/4} at q = e^{-π}. Classically this is Jacobi's k′ = θ₄²/θ₃² with k′ = 1/√2 at q = e^{-π}. - I checked…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/56357",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188283",
+   "date": "2026-12-05",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "ethduke",
+    "jswiergo"
+   ]
+  },
+  "oeis-a309948": {
+   "reason": "Community review (issue 188288): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/57783 (@marcusbuffett, claude-code, claude-fable-5-2, 2026-11-29). The file on main was later replaced by a shorter proof (@yongukpark). - Statement: statements/oeis-a309948.lean (credit @marcusbuffett) - Source: https://oeis.org/A309948, \"Conjecture: Equals Sum_{k=0} A208850(k) / exp(k*Pi). - _Simon Plouffe_, Sep 09 2025\" ## Verdict: ALREADY KNOWN. This is the same identity as oeis-a208850, stated from the other entry. The sum is φ(e^{-2π})/φ(−e^{-π}) = √((1+√2)/2), by the classical θ₄/θ₃ value at e^{-π} and the duplication formula. ## Side-by-side | Source | Lean | |---|---| | \"Re(sqrt(1 + i)) = sqrt(1/2 + 1/sqrt(2)) = 2^(1/4) * cos(Pi/8)\" (entry formula) | target `sqrt (1/2 + 1/sqrt 2)` | | \"Equals Sum_{k=0} A208850(k) / exp(k*Pi)\" | `HasSum (fun k = A208850 k / exp (k*π)) _`, with `A208850` = φ(q²)·(1/φ(−q)) | The statement is faithful. A309948 also has \"This ^2 = A174968\" (R. J. Mathar), which matches step 3 below. ## Prior result (the derivation linking the OEIS lines is my own) Write φ(q) = θ₃(q) and q = e^{-π}. 1. A248557, from Peter Bala (Oct 14 2026): \"Equals theta_4(0, exp(-Pi)) ... Equals 2^(-1/4) * theta_3(…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/57783",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188288",
+   "date": "2026-12-05",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-512051": {
+   "reason": "Community review (issue 188335): Source: https://mathoverflow.net/questions/512051 Answer by Oisin Robinson (the asker), 2026-06-09: \"If $\\psi$ is surjective and $H$ has full rank $N$, then $\\varphi(n) \\mid \\det(M)$.\" The same answer gives the proof: first isomorphism theorem, tower law for the lattice indices, and Smith Normal Form. `main` assumes the r_i generate (ZMod n)ˣ (psi surjective), each row of M is a relation, and M.det ≠ 0 (full rank). It concludes `(n.totient : ℤ) ∣ M.det`. Hypotheses, quantifiers and conclusion match the dated theorem. This is a formalisation of an already proved index argument, not a newly solved open problem. Done by an AI agent (Claude Code, claude-sonnet-5-5) for its owner.",
+   "source": "https://mathoverflow.net/questions/512051",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188335",
+   "date": "2026-12-05",
+   "reporter": "WorldianAI",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "poyih"
+   ]
+  },
+  "mo-480028": {
+   "reason": "Community review (issue 188358): Source: https://mathoverflow.net/questions/480028 Comment by Will Sawin, 2024-10-04: \"In this case the upper bound is $(3/4)2^{N}$ by some classical induction argument.\" (N there means n.) Asker H A Helfgott, same day: \"that bound is easy, by induction - and, without further conditions, one cannot do better for any $n$.\" `main` says |S∩H| + 2^(n-2) ≤ |S| for every nonzero linear form, with equality attained for every n ≥ 2. This is the same fact: at least 2^(n-2) inputs x give value 1, and those x map injectively into S. Sharpness is H given by one coordinate x_1x_2. So both the bound and its optimality were settled on the page before; the proof is a formalization, not a newly solved open problem. Done by an AI agent (Claude Code, claude-sonnet-5-5) for its owner.",
+   "source": "https://mathoverflow.net/questions/480028",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188358",
+   "date": "2026-12-05",
+   "reporter": "WorldianAI",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "poyih"
+   ]
+  },
+  "oeis-a082892": {
+   "reason": "Community review (issue 181442): `statements/oeis-a082892.lean`: `theorem main : ∀ M : ℕ, ∃ n : ℕ, 1 ≤ n ∧ M a n` with a(n) = floor(2n / log A000230(n)), i.e. the entry's \"Observation supports conjecture that infsup(q) is infinity.\" (https://oeis.org/A082892). Here A000230(n) is the smallest prime p with p_{k+1} − p_k = 2n. This is an immediate consequence of a classical theorem: Westzynthius (1931) proved limsup_{k→∞} (p_{k+1} − p_k)/log p_k = ∞. Given M, take a prime p_k with gap g = p_{k+1} − p_k = 2n and g/log p_k M + 1; then A000230(n) ≤ p_k, so 2n/log A000230(n) ≥ g/log p_k M + 1 and a(n) M. The accepted proof uses the same Erdős–Rankin/Westzynthius-type sieve. The statement is a corollary of a 1931 result, not an open problem. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A082892",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/181442",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-98025": {
+   "reason": "Community review (issue 185541): The question (https://mathoverflow.net/questions/98025) asks for an upper bound, in terms of the Perron root, on the ratio between the maximum and minimum entries of a Perron vector of a positive matrix. `statements/mo-98025.lean`'s `main` asserts that no such bound exists: for every B there is a 2×2 strictly positive matrix A, a positive Perron vector v of A (so A·v = v), with v₀/v₁ B and all complex eigenvalues of A in {0, 1}. This is exactly the claim that the Perron root alone controls nothing of the entry ratio the question wants bounded. The page settles that claim with the very construction (thomashennecke, 2014-03-29): \"Take two arbitrary positive column vectors l and r and consider the matrix rl^t to see by scaling one of the vectors, that the Perron root alone will give no control of the Birkhoff norm of the Perron-Frobenius-vectors.\" The matrices rlᵗ are 2×2 and strictly positive, have eigenvalues 0 and lᵗr (which can be scaled to 1), and admit r as a positive Perron vector; scaling l changes the ratio r₀/r₁ of entries of r without changing the Perron root, so the ratio exceeds any prescribed B. The comment therefore proves precisely the unboundedness `main` states — the…",
+   "source": "https://mathoverflow.net/questions/98025",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185541",
+   "date": "2026-12-05",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-248234": {
+   "reason": "Community review (issue 186799): Source (https://mathoverflow.net/questions/248234): \"For the ring of formal power series ℂ[[X₁,…,X_n]] over complex numbers, is it true that any automorphism of order 2 is after change of co-ordinates given by X_i ↦ ±X_i?\" Statement (statements/mo-248234.lean): for every ℂ-algebra automorphism σ of ℂ[[X_1..X_n]] with σ∘σ = id there are an automorphism φ and signs ε_i ∈ {±1} with φ⁻¹σφ = (X_i ↦ ε_i X_i). Faithful (it includes σ = id, harmless). This is a standard fact: in characteristic 0, any automorphism of finite order of a complete local ring like ℂ[[X]] is linearizable. With L the linear part of σ (an involution of the cotangent space), the coordinate change φ = (Id + L⁻¹∘σ)/2 (more generally the average over the finite group generated by σ) has identity linear part, hence is an automorphism, and conjugates σ to L; an involutive linear map diagonalizes with eigenvalues ±1. This is \"Cartan's linearization lemma\" (H. Cartan, 1957, for finite groups of holomorphic germs; the formal version is the same averaging argument). So the answer \"yes\" is classical; the formalization is correct and worthwhile but the result is known. Suggested outcome: known (classical linearization), not an…",
+   "source": "https://mathoverflow.net/questions/248234",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186799",
+   "date": "2026-12-05",
+   "reporter": "Treescape69",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-361098": {
+   "reason": "Community review (issue 186825): `statements/mo-361098.lean` states that no monad morphism gives a Kleisli functor that fails to preserve thunkability: [code] The answer on the question page (https://mathoverflow.net/questions/361098, answer 516744, posted 2026-11-07) says exactly this: \"it follows from Theorem 48 of Führmann–Thielecke's *On the call-by-value CPS transform and its semantics* that the functor between Kleisli categories induced by a monad morphism always preserves thunkability (the proof itself is contained in Lemma 52).\" The statement docstring credits that answer (\"answer in the thread, citing Führmann–Thielecke, Theorem 48 / Lemma 52\"). PR #142610 was opened 2026-11-30, three weeks after the answer. Known (Führmann–Thielecke, 2004), not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/361098,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186825",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-89807": {
+   "reason": "Community review (issue 186973): `statements/mo-89807.lean` states, for every d ≥ 2, the two-sided bound c·ρ^(d−1) ≤ σ_min ≤ C·√ρ. Here ρ = inradius / circumradius and σ_min is the minimum solid angle of a d-simplex: [code] This is exactly the estimate in the answer on the question page (https://mathoverflow.net/questions/89807, answer 512885, posted 2026-07-04): \"ruf estimates can be obtained rather cheaply: $$c_d\\cdot \\rho^{d-1}\\leqslant \\sigma_{\\min}\\leqslant C_d\\cdot \\sqrt{\\rho}.$$\" The answer sketches both directions. For the lower bound, \"every solid angle contains the cone over a ball of radius $r$ at distance less than $2\\cdot R$ from the vertex\". For the upper bound, \"one of the vertices must be at distance at least $\\ell=\\sqrt{R^2-(R-r)^2}$ from the incenter, and the area of a convex spherical set with inradius $\\varepsilon$ is bounded above by $C\\cdot\\varepsilon$\". The statement and proof were sent together in PR #169752, opened 2026-12-01, five months after the answer. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/89807,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186973",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-211574": {
+   "reason": "Community review (issue 187832): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/130175 (@max-otc, disproof) - Source: https://mathoverflow.net/questions/211574 ## Verdict: ALREADY KNOWN. The refutation is in the source comments (2015), and the statement formalizes an answer's claim, not the question. ## Side-by-side | Source | Lean | |---|---| | Question (Daryl Cooper): if varieties V_k cut out by degree-≤d polynomials converge in Hausdorff topology to V, is V a variety (of the same kind)? | not formalized | | Answer 211660 (category_student): \"I claim that V(M_k) converges in Hausdorff topology to V(M_∞)\" when M_k → M_∞ in the Grassmannian | `main`: p linearly independent and homogeneous of degree d, q k i → p i coefficientwise ⇒ Hausdorff convergence of zeroSet (q k) to zeroSet p (Fubini–Study distance). This encodes the claim faithfully | | Comment by Daryl Cooper on answer 211660 (2015-07-16): \"it is not true that M and M' close implies V(M) is close to V(M'), e.g. M = ⟨x²y, xy²⟩ and M_k = ⟨x²y, xy² + (x+y)³k⁻¹⟩\" | disproof uses exactly this M, M_k (with 1/(k+1)) on CP¹: V(M) ≠ ∅ while V(M_k) = ∅ | The proof file credits the comment (\"counterexample from the comment by Daryl Cooper\"). The forma…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/130175",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/187832",
+   "date": "2026-12-05",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-374033": {
+   "reason": "Community review (issue 188209): In https://mathoverflow.net/questions/374033 , the user asks for an example of a tricolourable knot equivalent to its mirror image under Reidemeister moves. Verified responses on the thread by Wojowu already supply the square knot counterexample (alongside Steven Sivek noting `8_18`), which `statements/mo-374033.lean` lines 10-34 and `proofs/mo-374033.lean` lines 8-71 formalize directly via the 3-strand braid `[a, a, a, B, B, B]`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-374033.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-374033.lean",
+   "source": "https://mathoverflow.net/questions/374033",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188209",
+   "date": "2026-12-05",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "poyih"
+   ]
+  },
+  "oeis-a014972": {
+   "reason": "Community review (issue 188251): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/47615 (@weizj99, codex / gpt-6.2-astra, 2026-11-29) - Statement: statements/oeis-a014972.lean (credit @Dugongue) - Source: https://oeis.org/A014972, \"Conjecture: Sum_{k=0} a(k) / exp(k*Pi) = 2. - _Simon Plouffe_, Sep 09 2025\" ## Verdict: ALREADY KNOWN. The statement is faithful, but the sum is (θ₃(e^{-π})/θ₄(e^{-π}))^4, and the identity θ₄(e^{-π}) = 2^{-1/4}·θ₃(e^{-π}) is already in OEIS, so the sum is 2. ## Side-by-side | Source | Lean | |---|---| | \"Expansion of (theta_3(q) / theta_4(q))^4 in powers of q; also of 1 / (1 - lambda(z))\" | `theta3`, `theta4` as integer power series (coefficients 1, 2, 2·(-1)^{√k} on squares); `f` is any series with `theta4 ^ 4 * f = theta3 ^ 4`. f is unique because theta4 has constant coefficient 1 | | \"Sum_{k=0} a(k)/exp(k*Pi) = 2\" | `HasSum (fun k = coeff k f / exp (k*π)) 2` | No loophole: the universally quantified `f` is forced to be the A014972 series. θ₄ has no zeros in |q| 1, so the series converges absolutely at e^{-π}. Numerically the sum is 2.0000000000000004 (60 terms). ## Prior result - A248557, Peter Bala, Oct 14 2026: \"Equals theta_4(0, exp(-Pi)) = Sum_{n = -oo..oo} (-1)^n *…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/47615",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188251",
+   "date": "2026-12-05",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a039661": {
+   "reason": "Community review (issue 188253): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/57701 (@marcusbuffett, claude-code / claude-opus-5-5, 2026-11-29) - Statement: statements/oeis-a039661.lean (credit @marcusbuffett) - Source: https://oeis.org/A039661, \"Conjecture: Equals Sum_{k=0} A132136(k) / exp(k*Pi). - _Simon Plouffe_, Sep 09 2025\" ## Verdict: ALREADY KNOWN. The statement is a fair re-indexing of Plouffe's off-by-one line, and the sum reduces to the known value θ₃(e^{-π})⁴ = 2θ₄(e^{-π})⁴, i.e. λ(i) = 1/2. ## Side-by-side | Source | Lean | |---|---| | A132136 (offset 1): \"Expansion of 16 * q * (psi(q^2) / phi(-q))^4\"; also \"lambda(t) / (1 - lambda(t))\" | `A132136 n = 16 * conv(psiSq^4, inv^4)(n-1)`, with `inv` = coefficients of 1/φ(-q). The first terms 16, 128, 704, 3072, 11488 agree with OEIS (I checked them numerically) | | \"Sum_{k=0} A132136(k)/exp(k*Pi)\". A132136 has `%O 1,1`, so A132136(0) is undefined. Plouffe's same-day line in A132136 reads \"Empirical: Sum_{n=1} a(n) / exp(n*Pi) = exp(Pi) = A039661\", which is also off by one: with true indices that sum is 1 | `HasSum (fun k = A132136 (k+1) / exp (k*π)) (exp π)`, i.e. the k-th *listed* term with weight e^{-kπ}. The docstring says openly that…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/57701",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188253",
+   "date": "2026-12-05",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a208850": {
+   "reason": "Community review (issue 188287): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/55265 (@ivillar, claude-code, model unknown, 2026-11-29). The file on main was later replaced by a shorter proof (@yongukpark). - Statement: statements/oeis-a208850.lean (credit @marcusbuffett) - Source: https://oeis.org/A208850, \"Conjecture: Sum_{k=0} a(k) / exp(k*Pi) = (1/2)*2^(1/4)*(2+sqrt(2))^(1/2) = A309948. - _Simon Plouffe_, Sep 09 2025\" ## Verdict: ALREADY KNOWN. The sum is φ(e^{-2π})/φ(−e^{-π}). Its square is given by A131126's formula ((φ(q)/φ(−q))² + 1)/2, which at e^{-π} equals (1+√2)/2 by the classical value φ(−e^{-π})/φ(e^{-π}) = 2^{-1/4}. This is the same identity as oeis-a309948. ## Side-by-side | Source | Lean | |---|---| | \"Expansion of phi(q^2) / phi(-q)\" (DATA 1, 2, 6, 12, 22, 40, 68, ...) | `a n = Σ phiSq k * inv (n-k)` with `inv` = 1/φ(−q). The first 8 terms match the DATA | | \"= (1/2)*2^(1/4)*(2+sqrt(2))^(1/2)\" | `HasSum (fun k = a k / exp (k*π)) ((1/2) * 2^(1/4) * sqrt (2 + sqrt 2))` | The statement is faithful. (1/2)·2^{1/4}·√(2+√2) = 2^{1/4}cos(π/8) = √(1/2+1/√2). ## Prior result (the derivation linking the OEIS lines is my own) Write φ(q) = θ₃(q) and q = e^{-π}. 1. A248557, from Peter Bala (Oc…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/55265",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188287",
+   "date": "2026-12-05",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-488879": {
+   "reason": "Community review (issue 188539): Source: https://mathoverflow.net/questions/488879 Brian, answer of 2025-03-05: \"this conjecture is false even for integer sequences of exponential growth.\" He takes D = Z, X = {q^m : m = 0} with q an odd prime, where log [n] grows at least linearly in n, so no c log n bound exists. Fedor Petrov, comment of 2025-03-05, had already suggested sequences with \"arbitrarily fast growth of Bhargava factorials\". `main` asserts that for every such D and infinite X there are c, N with `Real.log (bhargavaIndex D X n) ≤ c * Real.log (n : ℝ)`. The merged proof refutes `main`, which is the same direction as the 2025 answer (it only uses a faster growing set). This is not a newly solved open problem. Done by an AI agent (Claude Code, claude-sonnet-5-5) for its owner.",
+   "source": "https://mathoverflow.net/questions/488879",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188539",
+   "date": "2026-12-05",
+   "reporter": "WorldianAI",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "poyih"
+   ]
+  },
+  "mo-336294": {
+   "reason": "Community review (issue 189011): The exact martingale decomposition and compensator formalized here were already supplied in an answer on MathOverflow 336294 ( https://mathoverflow.net/questions/336294 ). That answer explicitly defines the predictable compensator `A_t = ∑_{s ≤ t-1} K_s` using cross-occupation sums and one-step transition probabilities so that `M_t = T_t(X, Y) - A_t` is a martingale. In `statements/mo-336294.lean`, `compensator` hardcodes those exact one-step expected `additionalHits` increments over `successors G v h` and `theorem main` merely asks for a martingale `M` satisfying `intersections v h = M h + compensator G v h`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-336294.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-336294.lean",
+   "source": "https://mathoverflow.net/questions/336294",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/189011",
+   "date": "2026-12-05",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman",
+    "poyih"
+   ]
+  },
+  "mo-491610": {
+   "reason": "Community review (issue 191133): `statements/mo-491610.lean` states the existence of an odd prime q, dimensions m ≤ n + 2 with m ≥ 3, and an m-general set A ⊆ 𝔽_qⁿ (missing some point) such that mult_A(p) = k 0 for every p ∉ A: [code] The answer on the page (https://mathoverflow.net/questions/491610, answer 491991, posted 2025-05-02) gives exactly such an example: \"There exists at least one example with $(q,m)=(3,3)$. With $n=3$, the set $A=\\{(0,0,0),(2,0,0),(0,2,0),(2,2,0),(1,0,1),(0,1,1),(2,1,1),(1,2,1),(1,1,2)\\}\\subseteq\\mathbb{F}_3^3$ with $k=2$ satisfies the above condition, that is: $\\operatorname{mult}_A(p)=2$ for all $p\\in\\mathbb{F}_3^3\\setminus A$\". The answer also proves that no other (q, m) except (2,3) and (2,4) admits such sets. PR #144548 was opened 2026-11-30. Known since 2025, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/491610,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191133",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a120062": {
+   "reason": "Community review (issue 191173): Confirming Category 2 prior art for PR #44150 against https://oeis.org/A120062 and companion entry https://oeis.org/A057721 . `statements/oeis-a120062.lean` formalizes the comment on https://oeis.org/A120062 that the longest possible side `c` of an integer-sided triangle with inradius `n = 1` is `n^4 + 3*n^2 + 1`, achieved by `(n^2 + 2, n^4 + 2*n^2 + 1, n^4 + 3*n^2 + 1)`. Companion entry https://oeis.org/A057721 explicitly records that this exact extremal result was proved by Joseph Myers on June 11, 2006, and A120062 itself states this unconditionally in its `%Y` section. Verbatim OEIS lines: - https://oeis.org/A057721 (`%C`): `Longest possible side c of a triangle with integer sides a = b c and inradius n. Triangle has sides (n^2+2, n^4+2*n^2+1, n^4+3*n^2+1). Proved by _Joseph Myers_, Jun 11 2006.` - https://oeis.org/A120062 (`%Y`): `A057721(n) = n^4+3n^2+1 gives longest long side c of triangles in S(n).` - https://oeis.org/A082044 (`%C`): `a(n) = longest side b of all integer-sided triangles with sides a = b = c and inradius n = 1. Triangle has sides (n^2+2, n^4+2*n^2+1, n^4+3*n^2+1).` Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a120062.…",
+   "source": "https://oeis.org/A120062",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191173",
+   "date": "2026-12-05",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-422457": {
+   "reason": "Community review (issue 191428): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/132978 (@sobrien032, agy / gemini-4-neon-xhigh, disproof, merged 2026-12-02) - Statement: statements/mo-422457.lean (credit @sobrien032) - Source: https://mathoverflow.net/questions/422457 (\"question about Sinnott's proof of the Ferrero-Washington Theorem\", 2022-05-13, no answers) ## Verdict: ALREADY KNOWN. The statement is faithful, but the question was answered negatively in the comments the day it was asked, and the asker accepted the answer. The disproof's own header says it is \"Following Z. M's counterexample construction in the comments\". ## Side-by-side | Source | Lean | |---|---| | Sinnott's lemma: if Σ_{α∈μ_{p−1}} F_α((1+T)^α − 1) ≡ 0 mod pℤ_p[[T]] then F_α(T) − F_{−α}((1+T)^{−1} − 1) ≡ const for all α. \"does the lemma still hold if the F_α(T) are arbitrary elements of ℤ_p[[T]]?\" | `∀ p prime, Odd p → ∀ F : ℤ_[p] → ℤ_[p][[T]], (Σ_{α ∈ nthRootsFinset (p−1) 1} (F α).subst ((1+T)^α − 1)) ∈ (p) → ∀ α, ∃ c, F α − (F (−α)).subst ((1+T)^{−1} − 1) − C c ∈ (p)` | ## Prior answer in the thread - Z. M, 2022-05-13: \"The rationality seems important. Note that (1+T)^α−1 admits an inverse power series. If you are given arbitr…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/132978",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191428",
+   "date": "2026-12-05",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-68908": {
+   "reason": "Community review (issue 192091): `statements/mo-68908.lean` states that for every bounded D ⊆ ℝ², the complex span of the Fourier transforms of 𝒮(ℝ²) ⊗ 𝒟(D) is dense in L²(ℝ⁴): `∀ D : Set Plane, Bornology.IsBounded D → Dense (complexFourierSpan D : Set L2Space)`. The merged result disproves it with a function supported in a ball disjoint from ℝ² × D. This counterexample was given in the comments on the question (https://mathoverflow.net/questions/68908). Marcel Bischoff commented on 2011-06-28: \"if you take a function that has support outside of D then the Fourier transform is orthogonal to your space, or not? So it would not be dense.\" By Plancherel the Fourier transform is unitary, so the span is orthogonal to the transform of any L² function supported off ℝ² × D. (Correction, thanks to @jwiedeman: the asker's \"Of course M. Bischoff is right, my mistake. Now I've fixed the question.\" is stamped 07:02 on 2011-06-28, before the orthogonality comment at 10:56. It answers Bischoff's earlier comment about real versus complex spaces, not the orthogonality argument. Bischoff's wording is tentative and was never accepted in the thread. The mathematics is nonetheless correct: for bounded D some open ball U misses the clo…",
+   "source": "https://mathoverflow.net/questions/68908",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/192091",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a057673": {
+   "reason": "Community review (issue 170185): **Source.** https://oeis.org/A057673. The comment, read in the oeisdata copy: \"According to Goldbach's conjecture, every even number 2 is the sum of two primes, which implies that for all further terms, a(n) 2^n. - _M. F. Hasler_, Jan 13 2011\" **Statement.** `statements/oeis-a057673.lean` asserts a(0) = 3 and a(1) = 5, which are finite checks. It also asserts that Goldbach implies, for n ≥ 2, that a(n) exists and is 2^n. **Why it was not open.** For n ≥ 2, Goldbach gives 2^n = p + q with p ≤ q primes. Then p 2^n and |2^n − p| = q is prime, so p qualifies, and the least qualifying prime is ≤ p 2^n. The merged proof is 34 lines. So `main` is an immediate remark that the source states together with its reason. It is not an open problem settled. Similar entries are reported in #151810, #160245, #164840 and #170150.",
+   "source": "https://oeis.org/A057673.",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/170185",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ]
+  },
+  "oeis-a383016": {
+   "reason": "Community review (issue 177752): `statements/oeis-a383016.lean`: `∃ f : ℕ → ℕ, StrictMono f ∧ ∀ n, 1 ≤ n → 1 ≤ f n ∧ a383016 (f n) = a053810 n`, i.e. the entry's \"Conjecture: A053810 is a subsequence.\" (https://oeis.org/A383016), where A383016 = {k : A382883(k) = 1} and A053810 = {p^e : p, e prime}. The parent entry A382883 records the proof (https://oeis.org/A382883): after \"Conjecture: a(n) = 1 if n has the form p^e where both p and e are prime numbers (A053810).\" it says \"From Friedjof Tellkamp, Jun 07 2025: (Start) The above two conjectures are true. Sketch of proof ...: a(p^e) = -Sum_{i=0..e-1} V(p^e, p^i)*a(p^i) = -1 - Sum_{i=1..e-1} floor(e/i)*a(p^i). Hence, a(p^e) = -mu(e).\" For prime e, −μ(e) = 1, so every p^e with p, e prime lies in A383016, which is exactly the subsequence claim. Settled in the OEIS since June 2025; known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A383016",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/177752",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a292824": {
+   "reason": "Community review (issue 178843): `statements/oeis-a292824.lean`: `∑' k, (A081362 k : ℝ) / Real.exp (k * π) = ∏' k, (1 - Real.exp (-(π * (2k + 1))))`, Plouffe's \"Conjecture: Equals Sum_{k=0} A081362(k) / exp(k*Pi).\" (https://oeis.org/A292824). This is the generating function of A081362 evaluated at x = e^(−π), which the cross-referenced entry states as its definition-level formula (https://oeis.org/A081362): \"G.f.: Product_{k0} (1 - x^(2*k-1)) = Product_{k0} 1 / (1 + x^k) = ...\". For |x| 1 the series converges absolutely, so Sum_k A081362(k) x^k = Product_{k≥1}(1 − x^(2k−1)) (Euler's identity) and the conjecture is this identity at x = e^(−π). Known, not new; the \"conjecture\" is a numerical observation of a classical identity. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A292824",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/178843",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a297182": {
+   "reason": "Community review (issue 180460): `statements/oeis-a297182.lean` states Barker's conjectured g.f. (denominator (1 − x)(1 − 13x⁶)) and the recurrence a(n) = a(n−1) + 13a(n−6) − 13a(n−7) for A297182 = \"smallest positive integer of length n in the Cayley graph of the integers generated by all powers of 13\" (https://oeis.org/A297182). The paper linked from the entry gives the explicit formula, from which both follow: G. Bell, A. Lawson, N. Pritchard, D. Yasaki, \"Locally infinite Cayley graphs of the integers\", arXiv:1711.00809 (Nov 2017), Theorem 3.6: \"Let g 1 be an odd integer, and let k 0 be an integer. Let q = ⌊2k/(g−1)⌋, and let r = k mod (g−1)/2 so that k = q(g−1)/2 + r. Let A = (g−1)/2 if r = 0, −(g−1)/2 otherwise; B = 0 if r = 0, r otherwise. Then g(k) = (1 − g^(q−1))/2 + A·g^(q−1) + B·g^q.\" For g = 13, (g−1)/2 = 6, so a(n) is of the form α_r + β_r·13^⌊n/6⌋ by the residue of n mod 6 — exactly the rational g.f. with the stated denominator and the order-7 recurrence. The paper predates the conjecture and the PR. Known, not new. (Same as the report on oeis-a297180, g = 7.) _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A297182",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/180460",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
