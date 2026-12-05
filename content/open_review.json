@@ -31653,6 +31653,96 @@
     "https://oeis.org/A223632"
    ],
    "note": "Barker's g.f. (shifted form, equivalent) and recurrence for n > 7 are stated faithfully for n X 3 binary arrays with unimodal rows, columns and antidiagonals (all antidiagonals, from the top and right edges); Hardin's sextic is equivalent to the g.f. My brute force gives 7, 49, 229, 801, 2297, 5699 = data. No prior proof found (not in the iis index); routine, like the confirmed relatives A223772-A223774."
+  },
+  "mo-188072": {
+   "date": "2026-12-05",
+   "pr": 35781,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/188072"
+   ],
+   "note": "The unanswered question asks how large C can be in mu >= C pi for distributions with mu >= (1-eps) mu P, and states two conjectures for reversible lazy chains. The Lean settles all three parts: (i) the optimal C is exactly min_{i,j} R(i,j)/pi_j for the resolvent R = eps (I-(1-eps)P)^{-1}; (ii) the mixing-time conjecture holds, since TV-mixing by time t with t*eps <= 1/10 gives mu_j >= (2/5) pi_j for reversible P (laziness not needed); (iii) the spectral-gap conjecture fails, with lazy reversible chains of gap >= 1/8 where, for every eps in (0,1) and C>0, some admissible mu has mu_j < C pi_j."
+  },
+  "oeis-a363796": {
+   "date": "2026-12-05",
+   "pr": 36068,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A363796"
+   ],
+   "note": "Refutes Israel's 2023 conjecture that a(n) = -1 only for n = (q^2-1)/2 + k(q^2-q) with q an odd prime; the Lean states exactly this implication for n >= 1, with a defined as in the name. The counterexample is n = 320000: p^n + 2n = X^4 + 4*20^4 with X = p^80000, which factors by Sophie Germain's identity as (X^2+40X+800)(X^2-40X+800), so no prime p works. And 320000 is not of Israel's form (the form would force q | 29^2*761, and q = 29, 761 fail). I found no earlier report of this obstruction."
+  },
+  "oeis-a216498": {
+   "date": "2026-12-05",
+   "pr": 36076,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A216498"
+   ],
+   "note": "Refutes Ratushnyak's 2012 conjecture that exactly 9198 primes (the largest being 2521081) admit no d>0 with p-d, ..., p-5d all prime. The Lean states finiteness, the count 9198 and the maximum 2521081 for exactly that set. The disproof exhibits the larger exception 2668453 (prime; d must be a multiple of 6, and all d <= 533690 are checked by kernel computation); my own sieve confirms that 2668453 has no such d."
+  },
+  "oeis-a052213": {
+   "date": "2026-12-05",
+   "pr": 36142,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A052213"
+   ],
+   "note": "Refutes the conjecture in A052213 that its terms are also exactly the n with Prod_{d|n} tau(d) = Prod_{d|n+1} tau(d). The Lean states the iff for all n>0, with the prime signature as the multiset of exponents. The direction from equal signatures is automatic, and the disproof gives a certified pair of consecutive 1393-digit integers with different prime signatures but equal divisor-tau products (explicit factorizations, primality certificates by modular powering). I found no earlier counterexample; the entry's search found none below its range."
+  },
+  "oeis-a013663": {
+   "date": "2026-12-05",
+   "pr": 36159,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A013663"
+   ],
+   "note": "Bala's 2023 conjecture is stated faithfully: for every k >= 1 there are rationals A, B, c with zeta(5) = A + B*Sum_{n>=1} (n^2+2kn+c)/(n(n+1)...(n+2k))^5. The existential is not cheap, since B = 0 would need zeta(5) to be rational, which is unknown; a proof needs the partial-fraction cancellation of the zeta(3) and lower terms for every k. The entry gives only the k = 1, 2 cases, and I found no general proof in the literature."
+  },
+  "oeis-a224144": {
+   "date": "2026-12-05",
+   "pr": 35750,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A224144"
+   ],
+   "note": "Barker's 2018 g.f. (stated in shifted form, Sum a(n+1)x^n times (1-x)^7 = numerator/x, which is equivalent) and order-7 recurrence (n>10) are stated faithfully for Hardin's count of n X 6 binary arrays with rows and all antidiagonals unimodal and columns nondecreasing; my brute force with this reading gives 22, 148, 554, 1573. Only empirical/conjectural formulas exist and no earlier proof was found."
+  },
+  "oeis-a223859": {
+   "date": "2026-12-05",
+   "pr": 35640,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A223859"
+   ],
+   "note": "Hardin's empirical degree-9 polynomial (all n>0) and Barker's 2018 g.f. and order-10 recurrence (n>10) are stated faithfully for the count of n X 3 arrays over 0..3 with rows and antidiagonals unimodal (written as 'no strict valley', which is equivalent) and columns nondecreasing; my brute force gives 50, 684, 4884, 24199. Only empirical/conjectural formulas exist and no earlier proof was found."
+  },
+  "oeis-a357601": {
+   "date": "2026-12-05",
+   "pr": 35883,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A357601"
+   ],
+   "note": "Sycamore's 2022 conjecture is stated in full: the sequence (defined from scratch: a(n)=n at powers of 2, otherwise the least unused v with d(v) = d(a(k))+1, k = n - 2^floor(log2 n)) is a permutation of the positive integers (positive, injective, surjective) with the primes in increasing order. Surjectivity is the real content and is not in the entry, which has only Sigrist's d(a(n)) = A063787(n) and a(2^n+1) = prime(n+1); no earlier proof was found."
+  },
+  "mo-144090": {
+   "date": "2026-12-05",
+   "pr": 36337,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/144090"
+   ],
+   "note": "The unanswered question asks whether a finite nilpotent group G, with n least such that L_n(G) = G, is always generated by G - L_{n-1}(G). The Lean states this with the standard left n-Engel definition ([x, _n y] = 1 for all x, y repeated on the right, [a,b] = a^-1 b^-1 a b) and minimality of n. The disproof uses UT(6,2): every element is left 5-Engel, and every element that is not left 4-Engel lies in the index-2 subgroup {N : N_12 = N_23}, so the complement of L_4 does not generate G."
+  },
+  "oeis-a337758": {
+   "date": "2026-12-05",
+   "pr": 36409,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A337758"
+   ],
+   "note": "Hanna's two conjectures, a(n) odd iff n is a power of 2 and a(n) = 2 mod 4 iff n = 2(2^i+2^j) with i<j, are stated for every integer power series A with A(0)=0 and [x^n](1+nx+nx^2-A)^(n+1) = 0 for n>0. The ∀A form presupposes that the sequence is integral, as the entry does (I checked integrality to n=45). The proof pins A mod 4 to an explicit Catalan-based model by uniqueness, which is genuine work. No earlier proof was found."
   }
  },
  "flagged": {
@@ -81854,6 +81944,16 @@
     "https://oeis.org/A282797"
    ],
    "reason": "Faithful (2D von Neumann Rule 505, cells (-n..0, 0) read as decimal digits; Barker's parity forms, recurrence for n > 3 and g.f. match the data). But the mirror-image sister A282797 (origin to right edge, same rule) was proved on the site earlier and is confirmed on main (PR 25244, commit 2026-11-28 09:43:09 UTC, vs this proof's 16:40:09 UTC). Rule 505 and the single-cell seed are mirror-symmetric, so this is the same axis word read from the other side and follows at once, as for the known A282142/A282088 pair."
+  },
+  "oeis-a283402": {
+   "date": "2026-12-05",
+   "pr": 36164,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A283402",
+    "https://oeis.org/A283400"
+   ],
+   "reason": "Faithful (left x-axis of 2D Rule 633, left edge to origin, read in binary; simulation matches the recurrence for 27<=n<=60). But the sister A283400 (the same cells written as base-10 digit strings), confirmed on the site, was proved earlier (PR #25126, commit 09:43 UTC Nov 28, vs this PR #36164 at 16:50 UTC). Its formulas fix every digit string, so these values and Wu's recurrence and g.f. follow at once, as in the A282911 and A282142 verdicts."
   }
  },
  "reviewed": "2026-11-28"
