@@ -32507,6 +32507,171 @@
     "https://oeis.org/A250120/a250120.html"
    ],
    "note": "Wu's recurrence (n>13) and g.f. for the coordination sequence Gal.4.149.3 are stated exactly as in the entry, over an explicit 24-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric with the right degrees, the classes reproduce exactly Galebach's four sequences Gal.4.149.1-4, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, earlier site twin or isitsolved report was found."
+  },
+  "oeis-a314203": {
+   "date": "2026-12-05",
+   "pr": 39650,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A314203",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "The coordination sequence Gal.5.88.5 is formalized as distances from the base vertex in a tes-catalog (Ctrnact-Kopczynski) periodic graph, identified as the only catalog file whose vertex classes reproduce the listed terms of every Gal.5.88.v entry. I re-ran BFS on the formal edge list (symmetrized as SimpleGraph.fromRel does): the class degrees fit the vertex types, the classes give exactly Galebach's five sequences for that tiling, the base vertex gives all 50 data terms, and Wu's g.f. and recurrence (n>10), the whole formula block, hold up to n=300. No prior proof, earlier site twin or isitsolved report was found."
+  },
+  "oeis-a314039": {
+   "date": "2026-12-05",
+   "pr": 39641,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A314039",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "The coordination sequence Gal.5.299.4 is formalized as distances from the base vertex in a tes-catalog (Ctrnact-Kopczynski) periodic graph, identified as the only catalog file whose vertex classes reproduce the listed terms of every Gal.5.299.v entry. I re-ran BFS on the formal edge list (symmetrized as SimpleGraph.fromRel does): the class degrees fit the vertex types, the classes give exactly Galebach's five sequences for that tiling, the base vertex gives all 50 data terms, and Wu's g.f. and recurrence (n>10), the whole formula block, hold up to n=300. No prior proof, earlier site twin or isitsolved report was found."
+  },
+  "oeis-a310146": {
+   "date": "2026-12-05",
+   "pr": 39717,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A310146",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "The coordination sequence Gal.5.39.2 is formalized as distances from the base vertex in a tes-catalog (Ctrnact-Kopczynski) periodic graph, identified as the only catalog file whose vertex classes reproduce the listed terms of every Gal.5.39.v entry. I re-ran BFS on the formal edge list (symmetrized as SimpleGraph.fromRel does): the class degrees fit the vertex types, the classes give exactly Galebach's five sequences for that tiling, the base vertex gives all 50 data terms, and Wu's g.f. and recurrence (n>16), the whole formula block, hold up to n=300. No prior proof, earlier site twin or isitsolved report was found."
+  },
+  "oeis-a313426": {
+   "date": "2026-12-05",
+   "pr": 39732,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A313426",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "The coordination sequence Gal.5.220.4 is formalized as distances from the base vertex in a tes-catalog (Ctrnact-Kopczynski) periodic graph, identified as the only catalog file whose vertex classes reproduce the listed terms of every Gal.5.220.v entry. I re-ran BFS on the formal edge list (symmetrized as SimpleGraph.fromRel does): the class degrees fit the vertex types, the classes give exactly Galebach's five sequences for that tiling, the base vertex gives all 50 data terms, and Wu's g.f. and recurrence (n>16), the whole formula block, hold up to n=300. No prior proof, earlier site twin or isitsolved report was found."
+  },
+  "oeis-a313740": {
+   "date": "2026-12-05",
+   "pr": 39742,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A313740",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "The coordination sequence Gal.5.309.5 is formalized as distances from the base vertex in a tes-catalog (Ctrnact-Kopczynski) periodic graph, identified as the only catalog file whose vertex classes reproduce the listed terms of every Gal.5.309.v entry. I re-ran BFS on the formal edge list (symmetrized as SimpleGraph.fromRel does): the class degrees fit the vertex types, the classes give exactly Galebach's five sequences for that tiling, the base vertex gives all 50 data terms, and Wu's g.f. and recurrence (n>12), the whole formula block, hold up to n=300. No prior proof, earlier site twin or isitsolved report was found."
+  },
+  "oeis-a314840": {
+   "date": "2026-12-05",
+   "pr": 39766,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A314840",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "The coordination sequence Gal.5.66.3 is formalized as distances from the base vertex in a tes-catalog (Ctrnact-Kopczynski) periodic graph, identified as the only catalog file whose vertex classes reproduce the listed terms of every Gal.5.66.v entry. I re-ran BFS on the formal edge list (symmetrized as SimpleGraph.fromRel does): the class degrees fit the vertex types, the classes give exactly Galebach's five sequences for that tiling, the base vertex gives all 50 data terms, and Wu's g.f. and recurrence (n>6), the whole formula block, hold up to n=300. No prior proof, earlier site twin or isitsolved report was found."
+  },
+  "oeis-a314929": {
+   "date": "2026-12-05",
+   "pr": 39772,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A314929",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "The coordination sequence Gal.5.189.5 is formalized as distances from the base vertex in a tes-catalog (Ctrnact-Kopczynski) periodic graph, identified as the only catalog file whose vertex classes reproduce the listed terms of every Gal.5.189.v entry. I re-ran BFS on the formal edge list (symmetrized as SimpleGraph.fromRel does): the class degrees fit the vertex types, the classes give exactly Galebach's five sequences for that tiling, the base vertex gives all 50 data terms, and Wu's g.f. and recurrence (n>14), the whole formula block, hold up to n=300. No prior proof, earlier site twin or isitsolved report was found."
+  },
+  "oeis-a314945": {
+   "date": "2026-12-05",
+   "pr": 39784,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A314945",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "The coordination sequence Gal.5.84.2 is formalized as distances from the base vertex in a tes-catalog (Ctrnact-Kopczynski) periodic graph, identified as the only catalog file whose vertex classes reproduce the listed terms of every Gal.5.84.v entry. I re-ran BFS on the formal edge list (symmetrized as SimpleGraph.fromRel does): the class degrees fit the vertex types, the classes give exactly Galebach's five sequences for that tiling, the base vertex gives all 50 data terms, and Wu's g.f. and recurrence (n>10), the whole formula block, hold up to n=300. No prior proof, earlier site twin or isitsolved report was found."
+  },
+  "oeis-a315227": {
+   "date": "2026-12-05",
+   "pr": 39796,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315227",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "The coordination sequence Gal.5.169.5 is formalized as distances from the base vertex in a tes-catalog (Ctrnact-Kopczynski) periodic graph, identified as the only catalog file whose vertex classes reproduce the listed terms of every Gal.5.169.v entry. I re-ran BFS on the formal edge list (symmetrized as SimpleGraph.fromRel does): the class degrees fit the vertex types, the classes give exactly Galebach's five sequences for that tiling, the base vertex gives all 50 data terms, and Wu's g.f. and recurrence (n>14), the whole formula block, hold up to n=300. No prior proof, earlier site twin or isitsolved report was found."
+  },
+  "oeis-a315317": {
+   "date": "2026-12-05",
+   "pr": 39804,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315317",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "The coordination sequence Gal.5.257.3 is formalized as distances from the base vertex in a tes-catalog (Ctrnact-Kopczynski) periodic graph, identified as the only catalog file whose vertex classes reproduce the listed terms of every Gal.5.257.v entry. I re-ran BFS on the formal edge list (symmetrized as SimpleGraph.fromRel does): the class degrees fit the vertex types, the classes give exactly Galebach's five sequences for that tiling, the base vertex gives all 50 data terms, and Wu's g.f. and recurrence (n>8), the whole formula block, hold up to n=300. No prior proof, earlier site twin or isitsolved report was found."
+  },
+  "oeis-a315343": {
+   "date": "2026-12-05",
+   "pr": 39820,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315343",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "The coordination sequence Gal.5.304.3 is formalized as distances from the base vertex in a tes-catalog (Ctrnact-Kopczynski) periodic graph, identified as the only catalog file whose vertex classes reproduce the listed terms of every Gal.5.304.v entry. I re-ran BFS on the formal edge list (symmetrized as SimpleGraph.fromRel does): the class degrees fit the vertex types, the classes give exactly Galebach's five sequences for that tiling, the base vertex gives all 50 data terms, and Wu's g.f. and recurrence (n>10), the whole formula block, hold up to n=300. No prior proof, earlier site twin or isitsolved report was found."
+  },
+  "oeis-a315546": {
+   "date": "2026-12-05",
+   "pr": 39899,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315546",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "The coordination sequence Gal.5.294.2 is formalized as distances from the base vertex in a tes-catalog (Ctrnact-Kopczynski) periodic graph, identified as the only catalog file whose vertex classes reproduce the listed terms of every Gal.5.294.v entry. I re-ran BFS on the formal edge list (symmetrized as SimpleGraph.fromRel does): the class degrees fit the vertex types, the classes give exactly Galebach's five sequences for that tiling, the base vertex gives all 50 data terms, and Wu's g.f. and recurrence (n>10), the whole formula block, hold up to n=300. No prior proof, earlier site twin or isitsolved report was found."
+  },
+  "oeis-a223836": {
+   "date": "2026-12-05",
+   "pr": 36106,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A223836"
+   ],
+   "note": "Barker's 2018 g.f. (shifted form, Sum a(n+1)x^n times (1-x)^7, equivalent) and order-7 recurrence (n>10), the whole problem statement, are stated for Hardin's count of n X 6 binary arrays with rows, all diagonals and all antidiagonals unimodal and columns nondecreasing (the g.f. implies Hardin's empirical polynomial). My brute force with this reading gives 22, 148, 503, 1286, 2884, 5992, 11749, matching the data. Only empirical formulas exist and isitsolved has no earlier report."
+  },
+  "oeis-a227122": {
+   "date": "2026-12-05",
+   "pr": 39511,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A227122"
+   ],
+   "note": "Barker's 2018 g.f. (denominator (1-x)^10) and order-10 recurrence (n>12), the whole problem statement, are stated for a rule-built count: distinct n X 3 arrays indicating zero-sum 2 X 2 blocks of (n+1) X 4 binary arrays with rows and columns lexicographically nondecreasing (lex order encoded correctly, a(0)=0 in the series). My brute force gives 4, 13, 33, 81, 202, 492, matching the data. Only empirical formulas exist and isitsolved has no earlier report."
+  },
+  "oeis-a219708": {
+   "date": "2026-12-05",
+   "pr": 39502,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A219708"
+   ],
+   "note": "Barker's 2018 g.f. (denominator (1-x)^9) and order-9 recurrence (n>9), the whole problem statement, are stated for Hardin's count: distinct arrays of minima over each cell and its in-range horizontal and antidiagonal neighbours, taken over n X 2 arrays over 0..3 with rows lexicographically nondecreasing and columns lexicographically nonincreasing (the g.f. implies Hardin's empirical polynomial). My brute force gives 4, 13, 44, 129, 338, 813, matching the data. Only empirical formulas exist and isitsolved has no earlier report."
+  },
+  "oeis-a300874": {
+   "date": "2026-12-05",
+   "pr": 39629,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A300874"
+   ],
+   "note": "Hanna's 2018 conjecture that every coefficient is an integer, the whole problem statement, is stated for every zero-constant series G with [x^n] exp(n(n+1)G) = 2n [x^(n-1)] exp(n(n+1)G) for n >= 1; these equations fix each coefficient uniquely over Q (it enters [x^n] linearly with factor n(n+1)), and my exact computation from them reproduces 1, 1, 6, 78, 1560, ..., 2355612192. No proof is in the entry, on isitsolved or in the trureturing library (it has the sister families A300591/3/5, not this one); the confirmed A300871 is a different series."
+  },
+  "oeis-a224014": {
+   "date": "2026-12-05",
+   "pr": 39544,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A224014"
+   ],
+   "note": "Hardin's empirical degree-8 polynomial (n>2) and Barker's 2018 g.f. and order-9 recurrence (n>11) are all stated for the count of 4 X n arrays over 0..2 with rows nondecreasing and antidiagonals unimodal (written as 'no strict valley' among cells of an antidiagonal, which is equivalent). My brute force gives 81, 1296, 7378, 28541, 90051, matching the data. Only empirical formulas exist and isitsolved has no earlier report."
   }
  },
  "flagged": {
@@ -82793,6 +82958,16 @@
     "https://arxiv.org/abs/2608.11941"
    ],
    "reason": "Faithful (a(n) = n + #{j >= 1 : H_j < log(n+1)}, reproducing the data; differences 1 or 2). But it is an immediate corollary of the published proof of the complementary conjecture A206911: Adamczewski, arXiv:2608.11941 (Aug 2026, Appendix A, linked from A206911), writes f_n = floor(e^(H_n)) and proves 1 <= f_(n+1) - f_n <= 2; the lower bound says no two harmonic sums fall in the same interval [log(k+1), log(k+2)), which is exactly a(n+1) - a(n) in {1, 2}."
+  },
+  "oeis-a208641": {
+   "date": "2026-12-05",
+   "pr": 39530,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A208641",
+    "https://isitsolved.com/journal/2611.00288"
+   ],
+   "reason": "Barker's g.f. and closed form (n>3) are stated faithfully for Hardin's count of 6 X n binary arrays with new values introduced in row-major order and no element equal to more than one of its left, up and right-up neighbours (my brute force gives 32, 233, 851). But isitsolved preprint iis:2611.00288 (width-6 arrays round 10, filed 2026-11-28 10:43 UTC, before this site proof committed at 19:19 UTC) lists A208641 as 'Barker g.f. proved' by an exact transfer matrix, and the closed form follows from the g.f."
   }
  },
  "reviewed": "2026-11-28"
