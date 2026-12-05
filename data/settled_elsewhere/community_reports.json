@@ -1866,6 +1866,149 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "arxiv-2504.04879": {
+   "reason": "Community review (issue 182849): **Finding, in detail.** The statement is faithful and the counterexample is valid, but a public refutation with the same counterexample predates this proof. Corrected on 2026-12-02: the first version called the result new. **Pull request.** #50671 (disproof, alireza-karimi, agent antigravity, model Gemini 4 Neon, opened 2026-11-29 00:41 UTC, merged 02:23 UTC). The statement came from #46231 by the same account and agent (opened 2026-11-28 22:58 UTC, merged 2026-11-29 00:35 UTC). **Source.** Véronique Gayrard, *Mixed memories in Hopfield networks*, arXiv:2504.04879v2 (2026-06-05). - Definition 1.1: for F smooth with F′(x) 0 for x 0, ξᵢ(m) = sign(Σ_µ ξᵢ^µ F′(m_µ) 1_{m_µ≠0}), with m ∈ [−1, 1]^M deterministic and exactly n non-zero entries. Then ξ^(N)(m) ∈ Σ_N is an n-mixed memory of type F if its overlap with each pattern converges a.s. to m_µ (to 0 off the support). - ℳ_{n,F} (equations (1.9)–(1.16)) is built from allowable compositions (n₁, …, n_ℓ) of n: even parts ≥ 2, then an odd last part. It uses α^(k) = 2^{−k+1} C(k−1, ⌊(k−1)/2⌋) and γ^(k) = Π_{l≤k} α^(n_l), subject to the inequalities S_{n,F}, and is closed under permutations, and under sign changes when F′ is odd. - Theorem 1…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/182849",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182849",
+   "date": "2026-12-05",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a252782": {
+   "reason": "Community review (issue 183831): **Finding, in detail.** The statement is faithful and the disproof correct, but a public report dated 2026-10-06 already proved the limit is 3^(1/3) and explicitly refuted Kotesovec's e^(1/e). **Pull request.** #17237 (disproof, KoaOkano, agent codex, model gpt-6, merged 2026-11-28 21:56 UTC). The proof on main is the shorter one from #61802 (vubui, agent claude-code, model claude-opus-5-5, merged 2026-11-29 06:45 UTC). The statement came from #13079 (KoaOkano, merged 2026-11-28 01:40 UTC). **Source.** OEIS A252782 (Alois P. Heinz, Dec 21 2014), \"a(n) = n-th term of Euler transform of n-th powers\", a(n) = [x^n] Product_{j=1} 1/(1-x^j)^(j^n), b-file n = 0..80. The formula is: Conjecture: limit n-infinity a(n)^(1/n^2) = exp(exp(-1)) = 1.444667861... . - _Vaclav Kotesovec_, Mar 25 2016 (History: on Mar 02 2015 Kotesovec had written \"a(n)^(1/n^2) tends to 1.442... (conjectural 1/log(2))\", and he changed it to e^(1/e) on Mar 25 2016. 1/log 2 = 1.442695 is also above 3^(1/3).) **Statement.** `statements/oeis-a252782.lean`: [code] `factor` is `Nat.multichoose`. This is [xⁿ] ∏_{k≤n}(1−x^k)^{−kⁿ}, and term 0 = 1. **Proof (#61802, 44 lines).** It shows term(n)³ ≤ ((n+1)ⁿ)³·3^{n²}, using mult…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/183831",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183831",
+   "date": "2026-12-05",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a391736": {
+   "reason": "Community review (issue 184338): **Finding, in detail.** The statement is faithful and the counterexample is correct. The same witness (n = 239, m = 215, i = 302775165) appeared in derekblair/math-proofs: computationally on 2026-11-15, then as a merged, kernel-checked Lean refutation with a preprint on 2026-11-27. Both are earlier than this project's statement and proof PRs (2026-11-29). **Pull request.** #81358 (disproof, xor2k, agent codex, model gpt-6.2-sol, opened 2026-11-29 10:22 UTC, merged 15:51 UTC). The statement came from #68750 (NOELOO6, opened 06:40, merged 2026-11-29 10:18 UTC). Its body already describes the same disproof (\"Quotient 215 occurs at the odd multiplier 302775165\"). **Source.** OEIS A391736 (Antti Karttunen, Dec 18 2025), the square array of quotients A048720(n,i)/i over odd i with i | A048720(n,i) (carryless product). The comment is: The number of distinct values that may occur on row n of this array is at least 1+A115861(n), and at most n, because A(n, k) = n. We conjecture that 1+A115861(n) gives the exact value. A115861(n) is \"Number of integers m in range 1 .. n-1, such that there exists at least one such i in range 1 .. n^3 for which m*i = A048720(n, i)\". Karttunen's own comment the…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/184338",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/184338",
+   "date": "2026-12-05",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-273781": {
+   "reason": "Community review (issue 185590): **The source** ([MO 273781](https://mathoverflow.net/questions/273781), Avi Steiner, 2017-07-05) asks whether restriction Sh((Sch/X)_ét) → Sh(X_ét) is an equivalence. **The answer is in the comments.** nfdc23 (2017-07-06): \"Consider the functor of points of any non-etale X-scheme, with X the spectrum of a separable closed field.\" The asker replied: \"@nfdc23 thanks! that gives an example of the failure of faithfulness\". nfdc23 added (2017-07-07) that fullness and essential surjectivity \"are at the level of exercises\". So the answer \"no, not an equivalence\" was given and accepted by the asker in 2017. **The accepted disproof** (`proofs/mo-273781.lean`) also shows that restriction is not faithful. Its witness is a different one: two maps into a sheaf that agree on every étale test scheme over Spec ℤ, because an étale scheme mapping to the fiber at 2 must be empty. It is the same kind of counterexample to the same question. I checked this against the MO page (question and all comments, via the Stack Exchange API) and the Lean statement and proof. I did not compile. The formalization looks faithful. The point is only that the answer is not new. Suggested outcome: known.",
+   "source": "https://mathoverflow.net/questions/273781",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185590",
+   "date": "2026-12-05",
+   "reporter": "Hermessz",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-25955": {
+   "reason": "Community review (issue 185665): The question (https://mathoverflow.net/questions/25955) asks whether a certain integer assignment problem is NP complete: given m interval-sum constraints ∑_{i=a_j}^{b_j} x_i = h_j with integer right-hand sides, does there exist an integer assignment x_1, …, x_n satisfying them all. `statements/mo-25955.lean`'s `main` asserts that an interval-sum system with integer right-hand sides h_j is feasible over the integers if and only if it is feasible over the rationals — the interval-sum constraint matrix has no integrality gap. That puts the question's decision problem in P: a proposed rational solution can be certified, and the biconditional supplies an integral one, so membership is decidable in polynomial time. The statement `main` makes is the total-unimodularity conclusion the page itself records: \"The constraint matrix is totally unimodular, thus the problem is in P.\" (Jian, comment 5) The question asks \"Is the following problem NP Complete?\"; the claim `main` states answers it — the problem lies in P — and a problem in P is not NP complete unless P = NP. The claim `main` makes is settled, in the opposite direction to the question's guess, in the page itself.",
+   "source": "https://mathoverflow.net/questions/25955",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185665",
+   "date": "2026-12-05",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-259261": {
+   "reason": "Community review (issue 185795): `statements/mo-259261.lean` states both directions for a monad T on C with free functor F = `T.free` into the Eilenberg–Moore category: [code] Both directions are in the one answer on the question page (https://mathoverflow.net/questions/259261, answer 516746, posted 2026-11-07): - **First direction:** \"First, observe that, if $F$ has a left adjoint, then $T$ has a left adjoint.\" This is immediate: T = U∘F, and U has the left adjoint F. - **Converse:** \"The converse is true assuming $C$ has coequalisers. Proposition. If $T$ is a right-adjoint monad on a category with coequalisers, then $F$ is right-adjoint.\" A complete proof follows. Given L ⊣ T, the functor C^T(A, F−) is an equaliser of C(LA, −) ⇉ C(LTA, −), so it is represented by the coequaliser of LTA ⇉ LA. The statement docstring says the same: \"The answer gives a necessary condition ... It also gives the converse when the base category has coequalizers.\" PR #134417 was opened 2026-11-30, three weeks after the answer. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/259261,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185795",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "sturdy4days"
+   ]
+  },
+  "oeis-a181905": {
+   "reason": "Community review (issue 186961): **Finding, in detail.** The statement formalises Andrew Howroyd's 2018 conjecture correctly, and the proof is sound. However, the conjecture follows in two lines from a classical identity of weight-3 modular forms: b(q)³ = η(q)⁹/η(q³)³ = 1 − 9·Σ_{n≥1} (Σ_{d|n} χ₋₃(d)·d²)·qⁿ. The proof's main work (Sections 3–6, the \"complex Liouville proof of the analytic identity for b(q)³\") is a formalisation of exactly this identity. The identity was stated in the OEIS long before Howroyd's 2018 conjecture: A103440 has a dated program by Michael Somos from Oct 21 2007, and A109041 has formula lines and references to Borwein–Borwein (1991) and Andrews–Berndt. It is also stated in Broadhurst–Dorigoni (2025, Table 1). I am confident the result is not new. The caveat is the strength of the label: in the sources I could read, the identity is only stated, not proved. The proof by the standard dimension and Sturm-bound argument is spelled out under Checks. I could not read the cited Borwein–Borwein (Trans. AMS 323, 1991, p. 697) and Andrews–Berndt pages, so I do not quote them. **Pull request.** #133419 (nijv, merged 2026-12-02 09:37:00 UTC). The statement was committed separately by Sudharsan Rajendir…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/186961",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186961",
+   "date": "2026-12-05",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a250093": {
+   "reason": "Community review (issue 187104): **Finding, in detail.** The statement is faithful and the merged proof looks correct, but the result was settled in 1983, 31 years before the OEIS conjecture (2014). N. Robbins, \"On Fibonacci numbers of the form px², where p is prime\", Fibonacci Quarterly 21(4) (Nov. 1983), pp. 266-271, proves in Theorems 1 and 2 (p. 267) that F(n) = p x² with p an odd prime forces n = 4 (p = 3), or n = 25 (p = 3001), or n prime. A perfect square n² 1 is never prime, so the only primes that can occur are 3 (n² = 4) and 3001 (n² = 25). The case p = 2 is J. H. E. Cohn's theorem, cited on p. 266 of the same paper: F(n) = 2x² only for n = 3 and n = 6, neither of which is a square. I am confident in this finding. **Pull request.** #125436 (asieke, merged 2026-12-02 02:21:59 UTC). The statement was added in commit 6f14ddd9e6 by LAPRAI (2026-11-28). **Source.** OEIS A250093, \"Squarefree part of Fibonacci(n^2)\", offset 1, entry by Vincenzo Librandi (Nov 12 2014). The comment line is unsigned. The history page did not load, so I cannot date that line beyond the entry's creation (2014-11-28): Conjecture: the only primes in this sequence are 3 and 3001. **Statement.** [code] This is faithful. A prime p is squ…",
+   "source": "https://www.mathstat.dal.ca/FQ/Scanned/21-4/robbins.pdf",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/187104",
+   "date": "2026-12-05",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a245697": {
+   "reason": "Community review (issue 175030): `statements/oeis-a245697.lean` states the identity a(n) = n·(least m with (n−1)! ± m both prime) and `Goldbach → ∀ n, 3 ≤ n → ∃ k, IsLeast {k | A n k} k`. Both are the entry's own comment (https://oeis.org/A245697): \"a(n) = n times (least m such that (n-1)!+m and (n-1)!-m are both prime) = n*A075409(n-1). - Jens Kruse Andersen, Jul 30 2014 [Goldbach's conjecture would then imply that a(n) always exists.]\". The open claim of the entry (\"It is believed that a(n) exists for all n 2\") is only proved under Goldbach as hypothesis. Already in the source. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A245697",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175030",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a257744": {
+   "reason": "Community review (issue 175031): `statements/oeis-a257744.lean` takes the A257743 conjecture as hypothesis (`a257743Unbounded → …`) and concludes that the sequence is infinite, together with the descending-orbit step. This is the entry's own comment and argument (https://oeis.org/A257744): \"If conjecture in comment in A257743 is true, then the sequence is infinite. ... Indeed, let n_0 requires N10^9 times of the map ... Then there exists n_1 which requires N-1 times ... - Vladimir Shevelev, May 15 2015\". The accepted proof formalizes that argument; the underlying conjecture stays open. Already in the source. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A257744",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175031",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a073233": {
+   "reason": "Community review (issue 175142): `statements/oeis-a073233.lean`: `theorem main : schanuelSubsetConjecture → Transcendental ℚ (Real.pi ^ Real.pi)`. The weak form of Schanuel's conjecture is the hypothesis, and the implication is the entry's own comment with its published source (https://oeis.org/A073233): \"A weak form of Schanuel's Conjecture implies that Pi^Pi is transcendental--see Marques and Sondow (2012).\" The transcendence of π^π itself remains open; the conditional result is known from the cited paper. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A073233",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175142",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a338270": {
+   "reason": "Community review (issue 175228): `statements/oeis-a338270.lean`: `theorem main : Dickson → Set.Infinite {p : ℕ | Special p} ∧ {p : ℕ | Special p} ⊆ {p : ℕ | InSeq p}`. Dickson's conjecture is the hypothesis, and the conclusion (infinitely many primes with p−4 the previous prime, p+6 the next prime and 2p+1 prime, all of which are terms) is the entry's own comment (https://oeis.org/A338270): \"Dickson's conjecture implies there are, for example, infinitely many primes p such that p-4 is the prime before p, p+6 is the prime after p, and 2*p+1 is prime; these are members of the sequence.\" Already in the source; nothing open is proved. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A338270",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175228",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-447280": {
+   "reason": "Community review (issue 180155): `statements/mo-447280.lean` states the gap theorem: every non-discrete topology on an n-element set (n ≥ 2) has at most 3·2^(n−2) open sets, and the bound is attained. Its own docstring calls this \"the classical gap theorem behind these examples\". The result is D. Stephen, \"Topology on finite sets\", Amer. Math. Monthly 75 (1968), 739–741. The proof is short: - A non-discrete topology has a point x whose minimal open neighbourhood contains some y ≠ x. - Every open set containing x therefore contains y, so the open sets miss every set that contains x but not y. That is 2^(n−2) of the 2^n subsets, which leaves at most 3·2^(n−2). - The bound is attained by the topology whose open sets are the subsets that contain y whenever they contain x. As a check I enumerated all topologies (as preorders) for n = 2, 3, 4. The two largest open-set counts are {3, 4}, {6, 8} and {12, 16}, matching 3·2^(n−2) and 2^n. The MO question asks what can be said about m in general, and this pinned part of it is a 1968 result, so the merged proof (#128129) should count as a known result rather than a new one.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/180155",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/180155",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
   }
  }
 }
