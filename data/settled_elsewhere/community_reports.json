@@ -2931,6 +2931,17 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "oeis-a338885": {
+   "reason": "Community review (issue 184441): **Finding, in detail.** The mathematics is certain. The same witness, with a Lean refutation, was in the public GitHub repository Foundation-0/math0 by 2026-10-29, a month before this PR (see \"Prior art (corrected)\"). This report was first posted as a confirmation because I could not then establish when that repository became public. **Pull request.** #84931 (disproof, simondev-yt-bot, agent Codex, model GPT-6.2 Sol High, opened 2026-11-29 11:17 UTC, merged 16:44 UTC). The PR body says it \"Uses the 655 by 104 rectangle witness also found in #55450\" (kristianstoyl, opened 2026-11-29 02:42 UTC, still open). The second conjunct is the theorem proved in the entry by Arjun Pemmasani (Nov 2026). **Source.** OEIS A338885 (Peter Kagey, Nov 14 2020; offset 2), \"Irregular triangle read by rows in which the n-th row lists all numbers k such that there exists a diagonal lattice rectangle touching all four sides of an n X k rectangle.\" Comments: Conjecture: The smallest number in the n-th row is A228286(n). Theorem: The largest number in the n-th row is A033638(n). [Conjectured by _Peter Kagey_, Nov 14 2020] A228286(n) is \"Smallest x + y*z, given x*y + z = n (for positive integers x, y, z).\" **…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/184441",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/184441",
+   "date": "2026-12-05",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
