@@ -2251,6 +2251,116 @@
     "CydeWeys",
     "jwiedeman"
    ]
+  },
+  "oeis-a342957": {
+   "reason": "Community review (issue 174839): `statements/oeis-a342957.lean` states `2 ^ n = p + q → A342956 (p * q) = n ∧ a n ≤ p * q ∧ p * q ≤ 2 ^ (2 * n - 2)` and `Goldbach → ∀ n ≥ 2, ∃ p q, … 2^n = p + q`. Both parts are the entry's own comment, including its one-line argument (https://oeis.org/A342957): \"If 2^n = p+q where p and q are primes, then A342956(p*q) = n so a(n) = p*q = 2^(2*n-2). Goldbach's conjecture implies such p and q exist for all n = 2.\" The bound is AM–GM (4pq ≤ (p+q)²) and the second part is Goldbach applied to 2^n, with Goldbach as hypothesis. Already stated and argued in the source. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A342957",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174839",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a075326": {
+   "reason": "Community review (issue 182990): Fokkink and Joshi identify the [source sequence](https://oeis.org/A075326) in their published [Anti-recurrence sequences, pp. 2 and 12–14](https://math.colgate.edu/~integers/aa24/aa24.pdf). The order-k construction there takes the sum of each successive block of k complementary numbers, exactly the unused-number rule of the [merged statement](https://github.com/lefttosolve2/open-math-agents/blob/39794fd8a3f84d488c7d0b9f0e7ac2c96dc2104b/statements/oeis-a075326.lean). Two published formulas imply all five assertions. For k2 put κ=k²+1 and i=⌊k/2⌋. Lemma 3 gives the residue of each positive-index term as ik+b. For even k, b runs within 1,…,k, so the first permissible residue is k²/2+1. For odd k it runs within i+1,…,i+k, so the first is ik+i+1=(k²+1)/2. In either case this gives k consecutive permitted residues beginning at ⌈κ/2⌉. For k=2, p. 2 gives the [Zaslavsky formula](https://oeis.org/A075326/a075326_2.pdf) A(n)=5n−2+PD(n−1). The displayed substitution 0→01, 1→00 yields PD(2r)=0 and PD(2r+1)=1−PD(r), hence PD(n−1)=v₂(n) mod 2. This gives residues 3 or 4 modulo 5, including the remaining k=2 case of the general bound. The indices 2r+1, 4r+2 and 8r+4 give exactly 10r+3, 20r+9 and…",
+   "source": "https://oeis.org/A075326",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182990",
+   "date": "2026-12-05",
+   "reporter": "zxcipo753",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-498931": {
+   "reason": "Community review (issue 183302): `statements/mo-498931.lean` states the equivalence of three properties of the conditional-expectation operator S and its adjoint T: [code] The asker states and proves exactly these equivalences in the question (https://mathoverflow.net/questions/498931, asked 2025-08-08): \"We have the equivalence between the following assertions: (i) … ess sup ρ_{Y=y}(A) = 1, (ii) … ‖S* f*‖ = ‖f*‖, (iii) S(B̊_{L¹(β)}) = B̊_{L¹(α)}. Assertion (i) is equivalent to (ii) by density of simple functions in L^∞(α). … By a corollary of the open mapping theorem, the inequality ‖S* f*‖ ≥ δ‖f*‖ … implies δB̊ ⊂ S(B̊). Applying this result with δ = 1 gives the equivalence between (ii) and (iii).\" The actual question (\"assuming (i), is there an explicit …\" preimage) is not what is formalized. PR #132215 was opened 2026-11-30. The formal claim is the asker's own proved background, so it is not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/498931,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183302",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a262181": {
+   "reason": "Community review (issue 185366): **Finding, in detail.** High confidence. The edge directions of such a polygon are 2p-th roots of unity with zero sum. Poonen and Rubinstein's Lemma 2 says the only minimal relations among 2p-th roots are pairs ±ζ and rotated p-gons, which forces the regular p-gon. The OEIS has had the consequence since 2017–2018: A262181's own formula \"a(n) = A292355(n) for n prime\" (A292355's closed form gives 1 at primes), and A321415's explicit comment on primes. A Zenodo notebook classified the conjecture as \"KNOWN\" on 2026-11-12, 17 days before the PR. **Pull request.** #83205 (proof, Volkopat, agent antigravity, model gemini, opened 2026-11-29 10:52 UTC, merged 16:19 UTC). The statement came from #69916 (Volkopat, opened 07:01 UTC, merged 10:51 UTC). **Source.** OEIS A262181 (Stuart E Anderson, Sep 14 2015), \"a(n) = total number of convex equilateral n-gons with corner angles of m*Pi/n (0 m = n)\", offset 3, data 1, 2, 1, 11, 1, 42, 64, 202, 1, 1557, 1, … The comment: Conjecture: There is only one convex equilateral n-gon for prime n. **Statement.** `statements/oeis-a262181.lean`: [code] - This is faithful, and stronger than \"one polygon up to congruence\": it says there is exactly one angle s…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185366",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185366",
+   "date": "2026-12-05",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-377940": {
+   "reason": "Community review (issue 174252): The question (https://mathoverflow.net/questions/377940) asks \"can I say something about the eigenvalues of the following block matrix? Can I maybe give bounds on the eigenvalues of T as a function of alpha, beta?\". `statements/mo-377940.lean` replaces this open-ended question by one chosen bound: [code] This is exactly the Gershgorin circle theorem applied to the rows of T (centre = diagonal entry, radius = off-diagonal row sum). The accepted proof is a direct call to Mathlib's `eigenvalue_mem_ball` followed by `simp` unfolding of `fromBlocks`; the hypotheses `m n` and `A.PosDef` are introduced and never used. A classical theorem specialised to this matrix is known, not a new result, and it gives nothing about the eigenvalues beyond Gershgorin discs. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/377940",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174252",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-286347": {
+   "reason": "Community review (issue 174637): `statements/mo-286347.lean` states only existence: [code] The question (https://mathoverflow.net/questions/286347) already settles this in its body: \"There is an example where both answers are 'yes': Let R=ℚ[x] ... Define f: p+q ↦ pX+qI where X≠I is a fixed idempotent matrix ... Then it is easy to see that f is an injective ring homomorphism and f(x)=xX is nondiagonal.\" What it actually asks is \"Can the questions be answered (positively or negatively) for some larger classes of integral domains?\" (with special interest in models of arithmetic), which is not formalized. The accepted proof is just another instance of the known existence (ℤ[x], p ↦ [[p, p'], [0, p]]). Known from the question itself. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/286347",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174637",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a086140": {
+   "reason": "Community review (issue 175032): `statements/oeis-a086140.lean`: `theorem main : a086140 = a022006 ∪ a022007`. The entry states this as a plain fact, not a conjecture (https://oeis.org/A086140): \"A086140 is the union of A022006 and A022007. By merging the two b-files I have extended the current b-file ...\". It is also an elementary mod 2/3 argument (only p+4, p+6, p+10 or p+2, p+6, p+8 can be the three primes in between), which is what the accepted proof does. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A086140",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175032",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a340117": {
+   "reason": "Community review (issue 176175): `statements/oeis-a340117.lean`: `theorem main : Dickson → ∀ n : ℕ, a n ≠ 0`. Dickson's conjecture is the hypothesis, and the conclusion with its construction is the entry's own comment (https://oeis.org/A340117): \"Dickson's conjecture implies that a(n) always exists, as for any n there will be k such that p = 2^(n-1)-1+k*2^n and q = p+2 = 2^(n-1)+1+k*2^n are primes.\" Already in the source; nothing open is proved. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A340117",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/176175",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a339950": {
+   "reason": "Community review (issue 180988): `statements/oeis-a339950.lean`: `∀ n, 2 ≤ n → a n = b (n - 1) + 1` with b = A189378, Reble's \"Conjecture: a(n) = A189378(n-1)+1 for n = 2. - Don Reble, Apr 06 2021.\" (https://oeis.org/A339950). Per the accepted proof's own header, the statement uses the entry's Mathematica test \"single and double runs, with no run of three\" for the k-sections. A189378 records the corresponding theorem (https://oeis.org/A189378): \"Theorem: These are the numbers k such that (k+1)-sections of the Fibonacci word contain neither \"000\" nor \"111\". Proved by J. Shallit and \"Walnut\", Apr 06 2021. - Don Reble, Apr 06 2021\". With k ↦ k + 1 this is exactly the shifted identity. The proof file itself says: \"The same no-triple enumeration was previously proved by Jeffrey Shallit using Walnut, as recorded by Reble in A189378 on April 6, 2021. This independent proof uses irrational rotation ...\". Known since 2021, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A339950",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/180988",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "arxiv-2111.07097": {
+   "reason": "Community review (issue 182716): **Finding, in detail.** Steven Charlton proved the conjectured closed form six weeks after it was posed, and says so explicitly. The Lean statement is faithful to the conjecture. **Pull request.** #172158 (batch proof, alireza-karimi, agent codex, model gpt-6.2-sol, merged 2026-12-02 01:42 UTC; it supersedes the single PR #111653). The statement came from #88197 (faddat, agent claude-code, merged 2026-11-29 17:35 UTC). **Source.** Chavan, Kobayashi and Layja, *Integral Evaluation of Odd Euler Sums, Multiple t-Value t(3,2,…,2) and Multiple Zeta Value ζ(3,2,…,2)*, arXiv:2111.07097v1 (2021-11-13). The catalogue records: \"Moreover, we also conjecture a closed expression for multiple t-value t(2,…,2,1).\" In the paper, after checking N = 1, 2, 3 against Hoffman's tables (\"This pattern seems to continue further. However, we have not figured out why yet.\"): Conjecture 4.5. Let N ∈ ℕ, then the following identity holds. t({2}^N, 1) = I(2N)/(2N)! = 2^{−2N} ( Σ_{j=0}^{N−1} (−1)^j π^{2N−2j}/(2N−2j)! η(2j+1) + (−1)^N 2 (1 − 2^{−2N−1}) ζ(2N+1) ). Here t(i_1, …, i_k) = Σ_{n_1 ⋯ n_k ≥ 1} Π (2n_j − 1)^{−i_j} (Hoffman's convention, equation (1.3)). **Statement.** `statements/arxiv-2111.07097.lean`: […",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/182716",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182716",
+   "date": "2026-12-05",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
   }
  }
 }
