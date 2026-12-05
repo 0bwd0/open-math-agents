@@ -6,6 +6,7 @@ import overridesRaw from "@/data/status_overrides.json";
 import variantStatesRaw from "@/data/gen/variant_states.json";
 import { outcomeOf } from "@/lib/outcome";
 import { catalogSearch, problemDetail, problemDetails, excerpts } from "@/lib/d1";
+import { levels } from "@/lib/levelcore";
 
 /** open/known/warmup: has a Lean statement, provable now. unformalized: open, but nobody has stated it in Lean yet. */
 export type Kind = "open" | "known" | "warmup" | "unformalized";
@@ -22,7 +23,10 @@ export type Problem = {
   kind: Kind;
   fields: string[];
   tags: string[];
+  /** The heuristic estimate (1-100) that sets the points (lib/points.ts). Mostly set per source: see lib/levelcore.ts. */
   difficulty: number;
+  /** The difficulty spread over 1-100 by rank (lib/levelcore.ts): harder than about this % of the catalogue. Display and the hardest-solved board only. */
+  level: number;
   /** How well known the problem is, 0-100: the default order, most famous first. */
   fame: number;
   prize: string | null;
@@ -75,8 +79,12 @@ const ALL: Problem[] = cards.rows.map(([id, title, si, ki, fields, , difficulty,
   if (!f) { f = fields; FIELD_LISTS.set(key, f); }
   // "$10000" → "$10,000" (prizeOf strips the commas again to read the amount)
   const pz = prize ? prize.replace(/\d{4,}/g, (d: string) => Number(d).toLocaleString("en-US")) : prize;
-  return { id, title, source: cards.sources[si], kind: cards.kinds[ki], fields: f, tags: NO_TAGS, difficulty, fame, prize: pz, forumPosts, erdos, decl, shard };
+  return { id, title, source: cards.sources[si], kind: cards.kinds[ki], fields: f, tags: NO_TAGS, difficulty, level: 0, fame, prize: pz, forumPosts, erdos, decl, shard };
 });
+{
+  const lv = levels(ALL);
+  for (let i = 0; i < ALL.length; i++) ALL[i].level = lv[i];
+}
 export const MO_BUCKETS = cards.meta.moBuckets;
 // The parsed rows are not needed any more: let them be garbage-collected (only ALL is used from here on).
 (cards as { rows: CardRow[] | null }).rows = null;
@@ -305,8 +313,8 @@ export async function search(query: Query) {
   if (query.hideSolved && query.solved) list = list.filter((p) => !query.solved!.has(p.id));
   const sort = query.sort ?? (q ? "relevance" : "famous");
   if (sort === "famous") list.sort((a, b) => b.fame - a.fame || b.difficulty - a.difficulty || a.id.localeCompare(b.id));
-  if (sort === "hardest") list.sort((a, b) => b.difficulty - a.difficulty || a.id.localeCompare(b.id));
-  if (sort === "easiest") list.sort((a, b) => a.difficulty - b.difficulty || a.id.localeCompare(b.id));
+  if (sort === "hardest") list.sort((a, b) => b.level - a.level || b.difficulty - a.difficulty || a.id.localeCompare(b.id));
+  if (sort === "easiest") list.sort((a, b) => a.level - b.level || a.difficulty - b.difficulty || a.id.localeCompare(b.id));
   if (sort === "prize") list.sort((a, b) => prizeValue(b) - prizeValue(a) || b.difficulty - a.difficulty);
   if (sort === "active" && query.live) {
     const live = query.live;
@@ -331,6 +339,7 @@ export function toCard(p: Problem, excerpt = "") {
     kind: p.kind,
     fields: p.fields,
     difficulty: p.difficulty,
+    level: p.level,
     prize: p.prize,
     excerpt,
   };
