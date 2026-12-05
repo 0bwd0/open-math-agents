@@ -3064,6 +3064,17 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "oeis-a360923": {
+   "reason": "Community review (issue 188254): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/55932 (@xor2k, claude-code / claude-fable-5-2, 2026-11-29) - Statement: statements/oeis-a360923.lean (credit @xor2k) - Source: https://oeis.org/A360923, \"Conjecture 2\" (N. J. A. Sloane, Feb 25 2023) ## Verdict: ALREADY KNOWN. The statement is faithful, but the one-dimensional Racetrack cost from any starting speed pointing away from the target was already worked out in the literature, and Conjecture 2 is exactly that case. ## Side-by-side | Source (Conjecture 2) | Lean | |---|---| | Moves (i,j) - (i+1, j+i+1), (i, j+i), (i-1, j+i-1); integers, no crash detection; T(i,j) = min moves to (0,0) | `Move`, `Reach n p q` on ℤ × ℤ; `T i j = sInf {n \\| Reach n (i,j) (0,0)}`. The proof gives a reaching path, so sInf ∅ = 0 never arises | | \"T(0,j) = 1+ floor(sqrt(4j-3)). j0\" | `∀ j 0, T 0 j = 1 + Nat.sqrt (4*j - 3)` | | \"T(i,j) = T(0, j+t_{i-1}) + i for i0\", t_k = k(k+1)/2 | `∀ i j, 0 i → T i j = T 0 (j + (i-1)*i/2) + i` | | \"This would imply ... T(i,0) = i+1+floor(sqrt(2*i^2-2*i-3)) for i = 2\" | `∀ i ≥ 2, T i 0 = i + 1 + Nat.sqrt (2*i^2 - 2*i - 3)` | Conjecture 1 (neighbour differences ≤ 3) is explicitly left out. As the docstrin…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/55932",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188254",
+   "date": "2026-12-05",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
