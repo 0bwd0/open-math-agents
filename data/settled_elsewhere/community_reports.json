@@ -2461,6 +2461,139 @@
     "CydeWeys",
     "jwiedeman"
    ]
+  },
+  "mo-94368": {
+   "reason": "Community review (issue 191611): `statements/mo-94368.lean` states that a random subset A ⊆ ℤ (each n ∈ A independently with probability 1/2) almost surely has no unique invariant mean: [code] The answer on the page (https://mathoverflow.net/questions/94368, answer 94430, posted 2012-04-18) states exactly this: \"if you randomize a set and the events that n belongs to the set are independent (and don't have probability 0 or 1), then, with probability 1, the set you get will not have a unique mean.\" It also gives the argument. Almost surely A has arbitrarily long gaps, which give an invariant mean with value 0, and arbitrarily long runs, which give one with value 1 (Banach limits along those intervals). The formal claim is the case p = 1/2, and the proof fills in these details. Statement and proof were sent together in PR #145148, opened 2026-11-30. Known since 2012, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/94368,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191611",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a049486": {
+   "reason": "Community review (issue 164825): `main` is Colin Barker's 2013 \"Conjecture: a(n) = (9 + (-1)^n - 8*n + 4*n^2)/2 for n 2\", for the longest trail (edges not reused) in the grid graph on Fin n × Fin n. The entry already contains a complete argument, by Hugo van der Sanden (Sep 27 2005). It is an Euler-trail parity count: odd-degree vertices lie on the boundary; a trail can keep at most 2 odd vertices, so one edge must be dropped per remaining pair of odd vertices (two edges for one pair when the per-side count is odd); and \"the theoretical maximum is always achievable, e.g. using Fleury's algorithm\". It indexes the board by cells (k = n − 1 cells per side), giving 2k² + 3 for odd k and 2k² + 2 for even k. With k = n − 1 that is 2n² − 4n + 4 + [n even], which is exactly Barker's formula and `answer n` in the statement. For example, n = 3 gives 10 and n = 4 gives 21, matching the data. So Barker's \"conjecture\" (2013) re-expresses a result argued in the same entry eight years earlier. The merged proof (48 KB) formalizes this classical Euler-path count.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/164825",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/164825",
+   "date": "2026-12-05",
+   "reporter": "hermitokatt",
+   "confirmed_by": [
+    "jswiergo",
+    "matthewalbert-tech"
+   ]
+  },
+  "oeis-a328179": {
+   "reason": "Community review (issue 170173): **Source.** https://oeis.org/A328179. The comment, read in the oeisdata copy: \"If the Strong Goldbach Conjecture is true, then a(n) 0 for all n 1 and a(n) = a(n+1) for all n.\" **Statement.** `statements/oeis-a328179.lean` formalizes exactly this remark: `main` takes the Goldbach conjecture as a hypothesis and concludes the remark's consequence. **Why it was not open.** Under Goldbach, the finite set of primes appearing in partitions of 4, 6, …, 2n covers [4, 2n], so the defining set is nonempty. For n 1 no empty set covers 4, so a(n) 0. A set covering up to 2(n+1) also covers up to 2n, so a(n) ≤ a(n+1). The merged proof is 15 lines. The entry's open content would be the unconditional claim, which is Goldbach-strength and is not what `main` states. So `main` is an immediate remark recorded in the source, not an open problem settled. Similar entries are reported in #151810, #160245 and #164840.",
+   "source": "https://oeis.org/A328179.",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/170173",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ]
+  },
+  "oeis-a089268": {
+   "reason": "Community review (issue 170266): **Source.** https://oeis.org/A089268. The comment, read in the oeisdata copy: \"Assuming Goldbach's conjecture that every even number greater than 2 is the sum of two primes, these are the numbers that are the product of two primes but not the sum of two primes. - _Michael B. Porter_, Feb 08 2013\" **Statement.** `statements/oeis-a089268.lean`: Goldbach → (m is odd, semiprime and m − 2 composite) ↔ (m is semiprime and not a sum of two primes). **Why it was not open.** - An even semiprime is ≥ 4, so Goldbach makes it a sum of two primes. Hence the right side forces m odd. - An odd m is a sum of two primes iff one of them is 2, that is iff m − 2 is prime. - For an odd semiprime, m ≥ 9, so m − 2 ≥ 7. Then \"m − 2 not prime\" is the same as \"m − 2 composite\". The merged proof is 24 lines. So `main` is the remark the entry states, a parity observation plus Goldbach as a hypothesis. It is not an open problem settled. Similar entries are reported in #151810, #160245 and #164840.",
+   "source": "https://oeis.org/A089268.",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/170266",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "tomo3141592653"
+   ]
+  },
+  "oeis-a118739": {
+   "reason": "Community review (issue 175034): `statements/oeis-a118739.lean`: `theorem main : ∀ n : ℕ, 1 ≤ n → ∃ i j : ℕ, i j ∧ L n i = L n j` (the trajectory always reaches a cycle). The entry already proves this right after the conjecture (https://oeis.org/A118739): \"It is conjectured that L_n always reaches a cycle.\" / \"It always reaches a cycle. Suppose d = A055642(n). If L_n(k) 10^(d+1) + 10^d, then L_n(k+1) 10^(d+1) + n 10^(d+1) + 10^d. Thus the sequence L_n is bounded, and always reaches a cycle.\" The accepted proof is this boundedness argument. Settled in the source. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A118739",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175034",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a118740": {
+   "reason": "Community review (issue 175127): `statements/oeis-a118740.lean`: `theorem main : ∀ n : ℕ, 1 ≤ n → ∃ k p : ℕ, 0 p ∧ ∀ j : ℕ, k ≤ j → L n (j + p) = L n j` (every L_n eventually enters a cycle), the conjecture recorded in https://oeis.org/A118740 (\"It is conjectured that L_n always reaches a cycle.\"). The same sequences L_n are defined in the companion entry A118739, which proves this (https://oeis.org/A118739): \"It always reaches a cycle. Suppose d = A055642(n). If L_n(k) 10^(d+1) + 10^d, then L_n(k+1) 10^(d+1) + n 10^(d+1) + 10^d. Thus the sequence L_n is bounded, and always reaches a cycle.\" (Robert Israel). The result is known (see also #175034 for A118739). _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A118740",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175127",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a119598": {
+   "reason": "Community review (issue 175131): `statements/oeis-a119598.lean`: `theorem main : GoormaghtighConjecture → (31 = 2^5 - 1 ∧ 8191 = 2^13 - 1) ∧ ∀ p, ((p.Prime ∧ ∃ b c, b ≠ c ∧ IsBrazilianInBase p b ∧ IsBrazilianInBase p c) ↔ (p = 31 ∨ p = 8191))`. The Goormaghtigh conjecture is the hypothesis, and the conclusion is the entry's own comment (https://oeis.org/A119598): \"Following the Goormaghtigh conjecture (Links), 31 and 8191 which are both Mersenne numbers, are the only primes which are Brazilian in two different bases. - Bernard Schott, Jun 25 2013\". Already in the source; nothing open is proved. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A119598",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175131",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a329951": {
+   "reason": "Community review (issue 175141): `statements/oeis-a329951.lean`: `theorem main : DicksonConjecture → ∀ n : ℕ, 1 ≤ n → (∀ p : ℕ, p.Prime → ¬ (p : ℤ) ∣ oddInput n → Set.Infinite {q | …}) ∧ (∃ k : ℕ, a n = some k)`. Dickson's conjecture is the hypothesis, and both conclusions are the entry's own comment (https://oeis.org/A329951): \"Dickson's conjecture implies that for every prime p that does not divide 2*n-1, there exist infinitely many q such that q and 2*p*q-(2*n-1) are prime. Thus a(n) always exists.\" Already in the source; nothing open is proved. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A329951",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175141",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a216328": {
+   "reason": "Community review (issue 175227): `statements/oeis-a216328.lean`: `theorem main : (∀ k : ℕ, 243 ^ (84 * k + 1) ∈ abcValues) ∧ abcValues.Infinite`. Both parts, including the explicit family, are the entry's own comment (https://oeis.org/A216328): \"This sequence is infinite because it contains the infinite subsequence b(k) = 243^(84k+1), k = 0. - William Hu, Aug 29 2024\". The result was already in the source; it is known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A216328",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175227",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a287799": {
+   "reason": "Community review (issue 175499): `statements/oeis-a287799.lean` states that every term other than 1 and 3 has the form 3p: `∀ m : ℕ, InSeq m → m ≠ 1 → m ≠ 3 → ∃ p : ℕ, Nat.Prime p ∧ m = 3 * p`, and the accepted result is a disproof via 13304379 = 3·11·403163. The entry already records this counterexample (https://oeis.org/A287799): \"From Robert Israel, Jul 14 2017: (Start) a(149) = 13304379 = 3*11*403163 is not of the form 3*p.\" The disproof was already in the source; it is known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A287799",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175499",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-354803": {
+   "reason": "Community review (issue 177244): The [March 2020 source comment](https://mathoverflow.net/questions/354803#comment890195_354803) identifies the spectrum of the Fourier operator on L²(ℝ) and gives polynomial interpolation of the chosen logarithm on those four spectral points. The cubic itself is in the question. This settles the particular principal-value identity in [main](https://github.com/lefttosolve2/open-math-agents/blob/84faae43f9c2358d9df947a888ad16423080125d/statements/mo-354803.lean): substituting 1, i, −1, −i into that displayed cubic gives 0, iπ/2, iπ, −iπ/2, respectively. Equality on the finite spectrum gives equality of the operators by functional calculus; exponentiating gives F. The [2021 projector answer](https://mathoverflow.net/a/390633) also provides explicit spectral projections and an exponential identity. Its logarithm uses 3iπ/2 at −i, so its operator differs from the principal-value cubic by 2πi times the −i projection. The 2020 comment permits choosing the principal values directly. The [merged proof](https://github.com/lefttosolve2/open-math-agents/blob/84faae43f9c2358d9df947a888ad16423080125d/proofs/mo-354803.lean) explicitly credits the source answers and implements the fourth-power/spe…",
+   "source": "https://mathoverflow.net/questions/354803#comment890195_354803",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/177244",
+   "date": "2026-12-05",
+   "reporter": "zxcipo753",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a121217": {
+   "reason": "Community review (issue 177416): `statements/oeis-a121217.lean`: `(∀ m, 0 m → ∃ n, 0 n ∧ a n = m) ∧ ∀ i j, 0 i → 0 j → a i = a j → i = j`, i.e. Zumkeller's \"Conjecture: this is a permutation of the positive integers, cf. A256618.\" (https://oeis.org/A121217). The entry links a proof: \"Tomer Haver, The lag-two EKG sequence A121217 is a permutation, and its primes appear in increasing order, Zenodo, 2026\" (https://doi.org/10.5281/zenodo.23437539); the Zenodo record is dated 2026-10-17. PR #49973 was opened on 2026-11-29, six weeks after the published proof. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A121217",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/177416",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
