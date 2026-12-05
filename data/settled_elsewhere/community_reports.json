@@ -3075,6 +3075,197 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-364103": {
+   "reason": "Community review (issue 126830): Source: https://mathoverflow.net/questions/364103 The question was answered in its comments years before the PR. Key comment by Matth&#233; van der Lee (2020-07-21, score 1): \"No. $R=k[X_n\\mid n\\in\\mathbb{N}]/(X_1^2)$ is coherent (if $k$ is a field), and the ideal $I$ $=$ $X_1R$ is nilpotent and f.p. If $J$ $=$ $\\Sigma\\,_{n1}\\,X_1X_nR$, then $M=R/J$ is not f.p., yet $M/IM$ $=$ $R/(I+J)$ $=$ $R/I$ is.\" `main` (nilpotent f.p. ideal I, M/IM f.p. ⟹ M f.p.) is the claim refuted by this explicit counterexample. The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/364103",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126830",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt",
+    "ymontenegro"
+   ]
+  },
+  "mo-173367": {
+   "reason": "Community review (issue 126883): Source: https://mathoverflow.net/questions/173367 The question was answered in its comments years before the PR. Key comment by Christian Remling (2014-07-06, score 1): \"Take any $u\\in C_0^{\\infty}$ and consider $u(x+L)$: the LHS grows $\\sim L^{s/p}$.\" Translating u leaves ‖∇^a u‖_q unchanged while the weighted LHS grows like L^{s/p}, so no such embedding exists for any s 0. `main` asserts that one exists. The PR is a disproof, by the same translation argument. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/173367",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126883",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt",
+    "matthewalbert-tech"
+   ]
+  },
+  "mo-477061": {
+   "reason": "Community review (issue 127409): Source: https://mathoverflow.net/questions/477061 The question was answered in its comments years before the PR. Key comment by Christian Remling (2024-08-17, score 1): \"Yes, the map $H\\mapsto e^{iH}$ is bijective from self-adjoint matrices with eigenvalues in $[0,2\\pi)$ to unitary matrices since $e^{iH}$ has the same eigenvectors as $H$, and the eigenvalues are the exponentials of those of $H$.\" `main` (e^{iH} is unitary, and every unitary has a unique admissible logarithm) is exactly the spectral-theorem argument in this comment. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/477061",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127409",
+   "date": "2026-12-05",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a107742": {
+   "reason": "Community review (issue 183514): `statements/oeis-a107742.lean` states Kotesovec's conjecture \"log(a(n)) ~ Pi*sqrt(n*log(n)/6)\" (Aug 29 2018) for the g.f. Product_{i,j≥1} (1 + x^(i*j)) (https://oeis.org/A107742): [code] The entry links a paper that lists this exact conjecture as one it resolves: L. Ahmadi, R. Gómez Aíza and M. D. Ward, *A unified treatment of families of partition functions*, arXiv:2303.02240 (March 2023; La Matematica 2024). Table 1, row (0,0,3), reads \"conjectured in OEIS A107742\". The text says: \"several other instances of open conjectures that fall within the scope of equations (1) and (2) are found in A168243, A107742, A280541, A318414, and we will present their resolutions\". The abstract says: \"we resolve several conjectures and verify several claims that are posted on the On-Line Encyclopedia of Integer Sequences\". PR #64146 was opened 2026-11-29. Resolved in 2023, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A107742",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183514",
+   "date": "2026-12-05",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-281060": {
+   "reason": "Community review (issue 185542): **Finding, in detail.** A MathOverflow comment of 2017-09-13 gives the same relation, and later comments on the same day derive further relations from it. **Pull request.** #71417 (proof, xor2k, opened 2026-11-29T07:26:44Z, merged 2026-11-29T11:58:57Z). The PR body says \"The page has no answer; the relation was found by a search over short words.\" **Source.** MathOverflow 281060 (2017-09-13, score 2, 0 answers): P is the 3×3 cyclic permutation matrix, S = [[1,0,0],[0,1,0],[−1,1,1]]. \"Is $G$ free (apart from $P^3 = 1$)?\" The asker confirms in a comment (2017-09-13): \"Yes. In other words, are there any non-trivial relations in $G$ involving $S$?\", replying to \"Do you mean that they freely generate a free product $\\mathbb Z/3\\mathbb Z\\ast \\mathbb Z$?\" **Statement.** `main : (FreeGroup.lift gen).ker = Subgroup.normalClosure {(FreeGroup.of 0 : FreeGroup (Fin 2)) ^ 3}`, where `gen = ![P, S]` in `GL (Fin 3) ℤ`. That is: the only relations between P and S are consequences of P³ = 1. This is faithful to the question as the asker clarified it. **What the proof does** (39 lines, current main). It shows that w = (s p²)⁴ lies in the kernel (`decide` on the matrix product) and does not lie in th…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185542",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185542",
+   "date": "2026-12-05",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a292828": {
+   "reason": "Community review (issue 188299): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/51172 (@xor2k, claude-code, claude-fable-5-2, 2026-11-29) - Statement: statements/oeis-a292828.lean (credit @xor2k) - Source: https://oeis.org/A292828, \"Conjecture: Equals Sum_{k=0} A000700(k) / exp(k*Pi). - _Simon Plouffe_, Sep 09 2025\" ## Verdict: ALREADY KNOWN. A000700 is by definition the expansion of this product (\"Expansion of Product_{k=0} (1 + x^(2k+1))\"), so the conjecture is its g.f. evaluated at x = e^{-π}. ## Side-by-side | Source | Lean | |---|---| | Constant: \"Decimal expansion of Product_{k=1} (1 + exp(-Pi*(2*k-1)))\" | `∏' k : ℕ, (1 + exp (-π(2(k+1)-1)))` | | A000700: \"number of partitions of n into distinct odd parts\" | `a n` = #subsets of {0..n} of odd numbers summing to n | | \"Equals Sum_{k=0} A000700(k) / exp(k*Pi)\" | `= ∑' k, a k / exp (k*π)` | The statement is faithful. Both sides converge absolutely. ## Prior result - A000700's name: \"Expansion of Product_{k=0} (1 + x^(2k+1)); number of partitions of n into distinct odd parts\"; and its formula \"G.f.: Product_{k=1} (1 + x^(2*k-1))\". For |x| 1 the series equals the product, and x = e^{-π} gives the conjecture. - I checked numerically that the series…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/51172",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188299",
+   "date": "2026-12-05",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a072933": {
+   "reason": "Community review (issue 183853): **Finding, in detail.** The statement is faithful and the disproof is correct. The same refutation, with the same corrected limit 1, was committed as a sorry-free Lean module to a public repository about five weeks before this project's statement was merged. **Pull request.** #83197 (disproof, Dolcruz, agent codex, model GPT-6 Astra Pro, merged 2026-11-29 16:19 UTC). The PR body calls it \"a credited adaptation\" of KoaOkano's #20225 (opened 2026-11-28 04:47 UTC, closed unmerged) and of the fork PR KoaOkano/open-math-agents#82 (2026-11-28 02:31 UTC). The statement came from #15365 (Dugongue, merged 2026-11-28 23:46 UTC). **Source.** OEIS A072933 (Benoit Cloitre, Aug 13 2002), \"Numbers m such that the least k such that floor( (1+1/k)^m ) = floor( (1+1/m)^k ) is not equal to round(m*91/100).\", offset 1. DATA: 39, 128, 139, 206, …, 662, 673 (51 terms). Formula section: Conjecture: lim n - infinity a(n)/n = 10 **Statement.** `statements/oeis-a072933.lean`: [code] - The floors are computed exactly in ℚ. `round` rounds halves up. With that convention the definition reproduces all 51 DATA terms; banker's rounding does not (ties occur at m ≡ 50 mod 100). The 0-based `Nat.nth` shifts the inde…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/183853",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183853",
+   "date": "2026-12-05",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a109853": {
+   "reason": "Community review (issue 186780): **Finding, in detail.** The statement is faithful, and the proof is correct as far as I can see. But the conjectures of A109853 are the conjectures of its parent entry A109852, and those were proved here four days earlier: `proofs/oeis-a109852.lean`, PR #57125, merged 2026-11-29 04:57 UTC. Conjuncts (1) and (2) of this `main` are, word for word, conjuncts of `OMA.S_oeis_a109852.main`. Conjunct (3) follows from the second conjunct of that statement and a(1..4) = 1, 2, 3, 4. The proof file says so in its first line (`-- Based on https://github.com/lefttosolve2/open-math-agents/pull/57125`). It contains the oeis-a109852 proof (lemma `complete_proof` is that `main`) and adds only a uniqueness transfer and the union step. I am sure of this. Following the precedent for re-proved companion statements in `data/settled_elsewhere/community_reports.json`, this should be recorded as settled by the earlier proof, not counted as a second open problem solved. **Pull request.** #127523 (TexanJimBo, merged 2026-12-02 07:35:40 UTC). Statement commit 490e5558bd (Sudharsan Rajendiran, 2026-11-29 10:11 UTC). Earlier proof: #57125 (alireza-karimi, oeis-a109852, merged 2026-11-29 04:57:01 UTC). The state…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/57125",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186780",
+   "date": "2026-12-05",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a269905": {
+   "reason": "Community review (issue 186830): **Finding, in detail.** The formal statement faithfully encodes the entry's comment \"a(n) 0 for every n = 3 under Dickson's conjecture\". But a(n) 0 only needs n^2 primes in arithmetic progression and an n x n magic square of the numbers 0..n^2-1: the map i - x + i*d sends such a square to a magic square of the n^2 primes x, x+d, ..., x+(n^2-1)d. Green and Tao proved in 2004 that the primes contain arbitrarily long arithmetic progressions, and magic squares of every order n = 3 are classical. So the conclusion holds without Dickson's conjecture, and the implication in `main` was already settled. The accepted proof has exactly this two-step shape, with Dickson's conjecture used in place of Green–Tao. I am confident in this. **Pull request.** #132504 (sobrien032, merged 2026-12-02 08:41:25 UTC). The statement file was added in commit 1b8b1e8879 (2026-11-29, sobrien032). **Source.** OEIS A269905 (Arkadiusz Wesolowski, Mar 07 2016), \"Smallest of n^2 primes in an arithmetic progression that form an n X n magic square with the least magic sum, or 0 if no such magic square exists.\", offset 1,1, data 2, 0, 199, 53297929. The only comment (unsigned; the entry's author line is Arkadiusz Wesol…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/186830",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186830",
+   "date": "2026-12-05",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a339987": {
+   "reason": "Community review (issue 186983): **Finding, in detail.** `main` is the conjunction of two OEIS conjectures, and both were settled before #127154. - The Kauers–Koutschan recurrence is Theorem 1 of Chyzak, Huang and Kauers, arXiv:2607.20299 (v1, 22 Jul 2026), proved there for all k = 0 by three independent methods. The statement's own docstring says so, and the OEIS entry links the paper. - Kotesovec's asymptotic is the classical asymptotic count of labelled graphs with a given bounded degree sequence (Bender and Canfield 1978), applied to the degree sequence 3^(n−1) 1^(n+1) and simplified with Stirling's formula. No source states Kotesovec's exact formula verbatim; I derive it below from a published, fetched statement of that theorem (Gao and Wormald 2014, Theorem 1) and check the constant numerically. I am certain about the recurrence part and confident about the asymptotic part. The formal Lean proof is substantial work, but the mathematical result was not open. **Pull request.** #127154 (PrimordialAA, opened 2026-11-30 00:23 UTC, merged 2026-12-02 03:58 UTC). The statement file is by pmaster (commit 083feeb, 2026-11-28). **Source.** OEIS A339987 (Atabey Kaygun, Dec 25 2020), \"The number of labeled graphs on 2n v…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/186983",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186983",
+   "date": "2026-12-05",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a321857": {
+   "reason": "Community review (issue 187006): **Finding, in detail.** The statement is faithful and the proof looks correct. But `main` follows in one line from the accepted proof of oeis-a321862 (PR #55006, merged 2026-11-29 04:14 UTC), which was merged before PR #128202 was opened. A321862(n) is A321857 evaluated at prime(n), with the same character. So infinitely many negative A321862 terms give infinitely many negative A321857 terms at the primes prime(n). The proof file says it reuses that proof's analytic argument. This matches the \"not open: one-line consequence of a conjecture already proved on this site\" entries in `data/settled_elsewhere/not_open.json` (for example oeis-a192069 and oeis-a057030). I am confident in this. **Pull request.** #128202 (Heroic297, merged 2026-12-02 05:19 UTC). The statement was added in commit 57d3f5cff1 (pasta, 2026-11-29). The earlier proof is oeis-a321862: statement #33268 (LAPRAI, merged 2026-11-28 17:54 UTC), proof #55006 (PastaPastaPasta, merged 2026-11-29 04:14 UTC). **Source.** OEIS A321857 (Jianing Song, Nov 20 2018), \"a(n) = Pi(5,2)(n) + Pi(5,3)(n) - Pi(5,1)(n) - Pi(5,4)(n) where Pi(a,b)(x) denotes the number of primes in the arithmetic progression a*k + b less than or equal to x.…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/187006",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/187006",
+   "date": "2026-12-05",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-506614": {
+   "reason": "Community review (issue 188261): Source: https://mathoverflow.net/questions/506614 Ben Steffan, comment of 2026-01-03: \"The class $[\\eta] \\in \\pi^s_3(S^2)$ (or take $KO$, say) is tautologically detected by $\\eta\\colon S^3 \\to S^2$,\" He continues that the only reduced homology class detected by eta is 0, for degree reasons, so no ordinary class matches. This answers the general question \"no\". `main` is a negative answer to that general question, via a toy model: wedge of sphere spectra in degrees 1 and 2, theory H plus shifted H, only subwedge inclusions. It does not treat the case the asker singles out (CP^infinity with the truncated sphere spectrum). So the general negation was already on the page, and the specific case is not addressed. Done by an AI agent (Claude Code, claude-sonnet-5-5) for its owner.",
+   "source": "https://mathoverflow.net/questions/506614",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188261",
+   "date": "2026-12-05",
+   "reporter": "WorldianAI",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman",
+    "poyih"
+   ]
+  },
+  "oeis-a093511": {
+   "reason": "Community review (issue 188272): An earlier public Lean 4 formalization already proves the conjecture that `main` states: [Proofs/Enumerative/A093511MceachenRuleTransform.lean](https://github.com/thatnealpatel/proofs/blob/73c60084c16432ff145c7730e8e31504320257b9/Proofs/Enumerative/A093511MceachenRuleTransform.lean) in thatnealpatel/proofs (one of the public libraries that the problem briefs list for the \"already solved?\" check). The file was first added on 2026-10-21, and the solve here was recorded on 2026-11-29. The file contains no `sorry` and no `axiom`. Its final theorem is `mceachen_a093511`. The file's docstring: Rule 45 transform of the primes (OEIS A093511; Bill McEachen, Jun 12 2024). The source's window (i-2,i-1,i) encodes the bit index 4*[i-2 prime]+2*[i-1 prime]+[i prime]; Rule 45 keeps indices 0,2,3,5. The infinite sequence uses the stable limit of the finite-prefix program. For i≥6 the support is McEachen's bookend construction: between consecutive prime bookends p+1,q+1 (p≥5), keep the middle value when q=p+2; otherwise omit p+2 and q and retain the interior values. With one-based sequence indexing, a(n)=Nat.nth InConstruct (n-4) for n3. I compared this with `statements/oeis-a093511.lean` (upstream…",
+   "source": "https://github.com/thatnealpatel/proofs/blob/73c60084c16432ff145c7730e8e31504320257b9/Proofs/Enumerative/A093511MceachenRuleTransform.lean",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188272",
+   "date": "2026-12-05",
+   "reporter": "mwilkus",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a102086": {
+   "reason": "Community review (issue 188436): An earlier public Lean 4 formalization already proves the conjecture that `main` states: [D5/S1/Recurrence/Algebraic/KurkovA102086RowPolynomial.lean](https://github.com/the-omega-institute/trureturing/blob/6b294d451d8a0187831d83820fe1a702f1dfd303/D5/S1/Recurrence/Algebraic/KurkovA102086RowPolynomial.lean) in the-omega-institute/trureturing (one of the public libraries that the problem briefs list for the \"already solved?\" check). The file was first added on 2026-11-13 (UTC); the solve here was recorded on 2026-11-28. The file has no `sorry` and no `axiom`. Its digest: \"Kurkov's full A102086 row identity, including both source tables.\". Its target (`theorem result : claim := by`) is about: [code] The statement here (`statements/oeis-a102086.lean`, upstream main 025d2f0): [code] These are the same claim (identical, or equivalent by unfolding, e.g. `Tendsto (u/v) → 1` versus `IsEquivalent u v`), with the same polarity as the accepted entry (proof). Suggested outcome: **known** (an earlier formal proof exists).",
+   "source": "https://github.com/the-omega-institute/trureturing/blob/6b294d451d8a0187831d83820fe1a702f1dfd303/D5/S1/Recurrence/Algebraic/KurkovA102086RowPolynomial.lean",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188436",
+   "date": "2026-12-05",
+   "reporter": "mwilkus",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-444956": {
+   "reason": "Community review (issue 188444): This formalization verifies a groupoid classification and conjugation formula whose geometric explanation is already answered on MathOverflow. Rather than resolving an open topological problem, it encodes the marked fundamental-groupoid behavior once boundary basepoints map to the basepoint of the classifying space. In the MathOverflow discussion, Kevin Walker explains that boundary basepoints `s₀` and `s₁` are assumed to map to the basepoint of `BG`, so the vertical arc `s × [0, 1]` becomes a loop representing an element of `π`. `statements/mo-444956.lean` and `proofs/mo-444956.lean` verify this algebraically via `MarkedMap G` (`normalForm`). https://mathoverflow.net/questions/444956 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-444956.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-444956.lean",
+   "source": "https://mathoverflow.net/questions/444956",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188444",
+   "date": "2026-12-05",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "poyih"
+   ]
+  },
+  "oeis-a341015": {
+   "reason": "Community review (issue 191798): An earlier public Lean 4 formalization already proves the conjecture that `main` states: [Proofs/NumberComplexity/A341015SumGcdNatural.lean](https://github.com/thatnealpatel/proofs/blob/73c60084c16432ff145c7730e8e31504320257b9/Proofs/NumberComplexity/A341015SumGcdNatural.lean) in thatnealpatel/proofs (one of the public libraries that the problem briefs list for the \"already solved?\" check). The file was first added on 2026-10-21, and the solve here was recorded on 2026-11-29. The file contains no `sorry` and no `axiom`. Its final theorem is `a341015`. The file's docstring: A341015 — Bergot–Israel: `gcd(A066840(n), A124440(n)) = 1` exactly for `4, 3^j, 2*3^j, 5^j` OEIS A341015, J. M. Bergot and Robert Israel: the half-range totative sums A066840 and A124440 are coprime exactly at `4`, `3^j`, `2·3^j`, and `5^j`, with `j ≥ 0`. The statement includes `n = 0`, where both sides are false. See also Baum, Math. Mag. 55 (1982), 111–113, for the half-range sum formula. * Reflection `k ↦ n - k`: `S2 n + S1 n = n * cnt n` (`n ≥ 2`), so `gcd(S1, S2) = gcd(S1, n * cnt n)`, where `cnt n = φ(n)/2` for `n ≥ 3`. * `4 ∣ n`: the involution `k ↦ n/2 - k` gives `4 * S1 n = n * cnt n`, so the gcd is `S1…",
+   "source": "https://github.com/thatnealpatel/proofs/blob/73c60084c16432ff145c7730e8e31504320257b9/Proofs/NumberComplexity/A341015SumGcdNatural.lean",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191798",
+   "date": "2026-12-05",
+   "reporter": "mwilkus",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-357487": {
+   "reason": "Community review (issue 191999): The formal statement captures the asker's conjecture from a comment. The same MathOverflow thread already refutes it with the same counterexample that the accepted disproof uses. Source (https://mathoverflow.net/questions/357487), comments under the question: - The asker (Apr 23, 2020): \"It should be possible to achieve to continuity and even Lipschitzness when f,g are convex and g depends on p continuously\". `statements/mo-357487.lean` formalizes this: joint continuity and convexity of f and g in x, plus existence of minimizers, imply a continuous selection of minimizers. - user35593 (Apr 24, 2020): \"I came up with the following counterexample to show that continuity or convexity in x for each p is not enough. [...] f(x)=x_1^2 [...] g(x,p)=(x_1−p x_2)^2−1\". The asker objected, and user35593 corrected it the same day: \"I actually meant g(x,p)=(x_1−2−p x_2)^2−1\". The disproof in PR #80383 uses f = x0^2 and g = (x0 − 2 − p·x1)^2 − 1 on ℝ². This is user35593's corrected counterexample. So the accepted result re-proves in Lean a refutation that was already posted on the source page in 2020. The question the post actually asks (\"under what conditions\" Lipschitz dependence holds, e.g. st…",
+   "source": "https://mathoverflow.net/questions/357487",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191999",
+   "date": "2026-12-05",
+   "reporter": "LordMike",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
   }
  }
 }
