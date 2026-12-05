@@ -305,6 +305,8 @@ def control(root, deadline):
         return None
     try:
         mode, slots, expiry, *width = (directory / 'merger-dedicated-writer').read_text().split()
+        if mode == 'use' and re.fullmatch(r'pr-[1-9][0-9]*', expiry):
+            expiry = (root / f'writer-{expiry}.until').read_text().strip()
         order, order_end = (directory / 'merger-review-order').read_text().split()
     except (FileNotFoundError, ValueError):
         return None

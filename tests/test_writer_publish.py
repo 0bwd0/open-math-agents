@@ -241,6 +241,23 @@ class PublisherTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'clean checkout'):
             self.prepare()
 
+    def test_one_hour_control_obeys_merge_expiry_order_and_runner_deadline(self):
+        _, _, deadline = self.setup_handoff()
+        shared = self.root / 'base/.github'
+        flag = shared / 'merger-dedicated-writer'
+        flag.write_text('use 16 pr-37 32\n')
+        cache = self.root / 'writer-pr-37.until'
+        self.assertIsNone(writer.control(self.root, deadline))
+        cache.write_text(f'{deadline + 60}\n')
+        self.assertEqual(writer.control(self.root, deadline - 10), (32, deadline - 10))
+        self.assertEqual(writer.control(self.root, deadline + 90), (32, deadline))
+        cache.write_text(f'{deadline - 30}\n')
+        self.assertEqual(writer.control(self.root, deadline), (32, deadline - 30))
+        with patch.object(writer.time, 'time', return_value=deadline - 30):
+            self.assertIsNone(writer.control(self.root, deadline))
+        flag.unlink()
+        self.assertIsNone(writer.control(self.root, deadline))
+
     def test_disabling_git_writer_stops_durable_admission_and_publication(self):
         _, _, deadline = self.setup_handoff()
         self.assertEqual(writer.control(self.root, deadline), (32, deadline))
