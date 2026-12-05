@@ -33240,6 +33240,230 @@
     "https://oeis.org/A250120/a250120.html"
    ],
    "note": "Wu's 2020 recurrence (n > 12) and g.f. for coordination sequence Gal.6.192.6 are stated exactly, over a periodic graph from the Ctrnact-Kopczynski tes-catalog. My BFS on the statement's graph reproduces the entry's 50 terms from the base vertex. Its vertex classes give exactly Galebach's 50-term sequences for every vertex type of tiling 6.192, so the graph is the right tiling. Both formulas hold to n = 200. No earlier proof found (entry, isitsolved crawl, open-math-results). Routine periodic-graph certificate."
+  },
+  "mo-426416": {
+   "date": "2026-12-05",
+   "pr": 39632,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/426416",
+    "https://math.stackexchange.com/questions/4490546"
+   ],
+   "note": "The Lean says: if x >= 0 solves A^T A x = A^T b, then for some column i there is y >= 0 with y_i = 0 solving the normal equations of A with column i removed (rows k != i). That is the question, read as existence of a nonnegative subsystem solution, and it also covers rank-deficient A. The question (and its math.SE cross-post) has no answer or settling comment since 2022. The nonsingular case has a short argument (pick i minimising x_i/sqrt((A^T A)^-1_ii)), but I found no published proof."
+  },
+  "mo-388967": {
+   "date": "2026-12-05",
+   "pr": 39666,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/388967"
+   ],
+   "note": "The Lean says that 2n-1 is the least possible dimension of span{A_i} for a sequence (indexed by N) of rank-1 complex n X n matrices any n of which sum to an invertible matrix (n > 0). That is exactly the asker's question 'Is 2n-1 the smallest you can achieve?', with the Hankel construction as the upper bound. The 2021 question has no answers or comments settling it, and a literature search found nothing."
+  },
+  "mo-437111": {
+   "date": "2026-12-05",
+   "pr": 39655,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/437111",
+    "https://math.stackexchange.com/questions/4603130"
+   ],
+   "note": "The Lean states the asker's conjecture b_n > 1 for all n >= 2, with b_n the gcd over k = 0..n-1 of C(n(n-1)/2+3+k, floor((n-1)/2)+1+k); I checked it reproduces 2, 5, 6, 143, 102, 253, 899, 703. The open-ended side question ('can we say something about the values of b_n?') is not a separate conjecture. The MO question has no answers, and the accepted math.SE answer proves it only assuming a strengthened Legendre conjecture."
+  },
+  "oeis-a224025": {
+   "date": "2026-12-05",
+   "pr": 39657,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A224025"
+   ],
+   "note": "Hardin's empirical degree-9 polynomial (n>1) and Barker's 2018 g.f. and order-10 recurrence (n>11), the whole formula block, are stated for the count of 3 X n arrays over 0..3 with rows nondecreasing and antidiagonals unimodal (no strict valley). My transfer-matrix count of the formal definition gives all 23 data terms, and all three formulas hold up to n=60. No isitsolved report or earlier sister result; same setting as the confirmed A224014."
+  },
+  "oeis-a187044": {
+   "date": "2026-12-05",
+   "pr": 38488,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A187044",
+    "https://oeis.org/A070895"
+   ],
+   "note": "Mathar's 2012 recurrence a(n) - 2a(n-1) + (2-n)a(n-2) + (n-2)a(n-3) = 0 (n>=3) is stated for row sums of the A070895 triangle, which is defined by its own rule (T(n+1,k) = T(n,k) + n T(n-1,k), ones on the diagonal). This reproduces all 26 data terms, and the recurrence holds to n=60. Kotesovec's a(n) = A193361(n+2) would imply it but is given without proof. Routine (it follows from Barry's e.g.f.), and no earlier proof was found."
+  },
+  "oeis-a199127": {
+   "date": "2026-12-05",
+   "pr": 39733,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A199127",
+    "https://oeis.org/A208881"
+   ],
+   "note": "All three of Mathar's 2015 conjectures are stated (a(3n+2) = a(3n+3) = A208881(n+1), and the two P-recurrences for n>=5 and n>=7; their first failing indices use a(0), which lies outside the entry's offset). a is Hardin's count itself (n X 2 arrays over 0..2, values introduced in row-major order, value counts within 1, no equal horizontal or vertical neighbours). My DP of that definition reproduces all 28 data terms, and all three claims hold to n=39. Selcoe's closed forms would imply them but are unproved. Routine."
+  },
+  "oeis-a289261": {
+   "date": "2026-12-05",
+   "pr": 39489,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A289261",
+    "https://oeis.org/A078140"
+   ],
+   "note": "Kimberling's conjecture that the coefficients of 1/Sum_k floor((k+1)*13/8)(-x)^k are strictly increasing is stated as StrictMono from index 0 (a(0) = 1). I checked the data and strict increase to n=400. The same setting as the confirmed A289245/A289246. No prior proof found."
+  },
+  "oeis-a289914": {
+   "date": "2026-12-05",
+   "pr": 39496,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A289914",
+    "https://oeis.org/A078140"
+   ],
+   "note": "Kimberling's conjecture that the coefficients of 1/Sum_k round((k+1)*7/5)(-x)^k are strictly increasing is stated as StrictMono from index 0. (k+1)*7/5 is never a half-integer, so Mathlib's round is unambiguous. I checked the data and strict increase to n=400. The same setting as the confirmed A289245/A289246. No prior proof found."
+  },
+  "mo-496220": {
+   "date": "2026-12-05",
+   "pr": 39764,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/496220",
+    "https://oeis.org/A381299"
+   ],
+   "note": "The asker's recursion for R(n,k,x) is encoded exactly, and the conjecture (R(n+1,0,x)+1)/4 = row polynomial of A381299 for n>0 is stated as R(n+1,0) + 1 = 4 * ordered n. Here ordered n is the descent generating polynomial of ordered set partitions, built by the standard first-block decomposition (a q-binomial weight times the polynomial of the rest). It reproduces rows 0..7 of A381299, and I checked the identity up to n=7. The 2025 question has no answers."
+  },
+  "oeis-a246860": {
+   "date": "2026-12-05",
+   "pr": 39769,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A246860",
+    "https://mathoverflow.net/questions/180110"
+   ],
+   "note": "Johnston's 2014 conjecture E[tr(O)^(2n)] = C_n(C_n+1)/2 for Haar-random O in O(4) is stated for every probability Haar measure on the orthogonal group (n>=1). It is elementary via SO(4) = (SU(2) x SU(2))/{+-1} plus the other coset, but it is still a conjecture in the entry and in the MO answer that posed it, and I found no published proof."
+  },
+  "mo-481671": {
+   "date": "2026-12-05",
+   "pr": 39797,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/481671",
+    "https://math.stackexchange.com/questions/4940345"
+   ],
+   "note": "Refutes the question's guess that two permutations can always cover the majority multigraph (an edge i->j when i precedes j in at least half of the ballots, a second edge when in all of them), compared with multiplicity, as in the question. The counterexample uses 6 ballots on 14 objects (pairs a_i, b_i): single a_i->b_i edges plus double b->a edges along the triples of a non-2-colourable 3-uniform hypergraph on 7 points, so no two permutations can cover it. The MO question is unanswered, and the math.SE answers are inconclusive."
+  },
+  "mo-487278": {
+   "date": "2026-12-05",
+   "pr": 39805,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/487278"
+   ],
+   "note": "The coupling is encoded layer by layer: on (r,2r], r = 2^-(n+1), the half-layers carry the pairs (low*t, high*t) and their reflections, with uniform mass r/2. The statement settles the yes/no question in full. As literally posed it is false only because of the atoms at 0 and 1 from the flat branches on the top layer: A = {0} has mu(A) = 1/8 but zero 'both in A' mass. Otherwise mu(A) > 0 (positive Lebesgue measure) does imply nu(a, b in A) > 0. The question is unanswered."
+  },
+  "oeis-a091892": {
+   "date": "2026-12-05",
+   "pr": 39843,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A091892"
+   ],
+   "note": "Refutes Kurkov's 2022 characterisation, which is encoded faithfully (A007814 as trailing zeros, A086784 as non-trailing zeros, the halved threshold written as 2t >= 2^f + 2f). For k = 331775 (k+1 = 1010001000000000000_2, t=12, f=4, second bit 0) the criterion predicts a term, but k = 55295+48127+32759+32751+32735+32703+32639+32511+32255 splits into nine parts, all of binary weight 14, so it is not a term. I checked that the criterion holds for every k up to 5000, so the counterexample is genuine and nontrivial."
+  },
+  "oeis-a183241": {
+   "date": "2026-12-05",
+   "pr": 39872,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A183241"
+   ],
+   "note": "Hanna's 2011 conjecture that exp(Sum A183240(n) x^n/n) has integer coefficients, the whole problem statement, is stated with A183240(n) defined as the sum over partitions of n of the squared multinomial n!/prod(parts!) (1, 5, 46, 773, ... as in the entry). No proof in the entry, on isitsolved or in the literature (the Li-Zhong-Zhou 2026 paper covers other Hanna series). The identical A183240 statement was already filed as known on the strength of this PR."
+  },
+  "oeis-a182963": {
+   "date": "2026-12-05",
+   "pr": 39912,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A182963"
+   ],
+   "note": "Hanna's 2011 conjecture that exp(Sum A183235(n) x^n/n) has integer coefficients, the whole problem statement, is stated with A183235(n) the sum over partitions of n of the cubed multinomial (1, 9, 244, ... as in the entry). It is the cube analogue of A183241, also pending, so this is no corollary of an earlier confirmed result. No proof in the entry, on isitsolved or in the literature."
+  },
+  "oeis-a315563": {
+   "date": "2026-12-05",
+   "pr": 39916,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315563",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>6) and g.f. for the coordination sequence Gal.5.320.2, the whole formula block, are stated over an explicit 26-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a315672": {
+   "date": "2026-12-05",
+   "pr": 39928,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315672",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>10) and g.f. for the coordination sequence Gal.5.139.5, the whole formula block, are stated over an explicit 10-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a311600": {
+   "date": "2026-12-05",
+   "pr": 39970,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A311600",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>16) and g.f. for the coordination sequence Gal.4.65.1, the whole formula block, are stated over an explicit 12-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a315748": {
+   "date": "2026-12-05",
+   "pr": 39980,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315748",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>10) and g.f. for the coordination sequence Gal.5.294.4, the whole formula block, are stated over an explicit 9-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a315707": {
+   "date": "2026-12-05",
+   "pr": 39968,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315707",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>6) and g.f. for the coordination sequence Gal.5.295.3, the whole formula block, are stated over an explicit 10-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a311057": {
+   "date": "2026-12-05",
+   "pr": 39999,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A311057",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>14) and g.f. for the coordination sequence Gal.4.18.3, the whole formula block, are stated over an explicit 12-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a316068": {
+   "date": "2026-12-05",
+   "pr": 40001,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A316068",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>20) and g.f. for the coordination sequence Gal.5.296.4, the whole formula block, are stated over an explicit 14-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a312556": {
+   "date": "2026-12-05",
+   "pr": 40008,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A312556",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>12) and g.f. for the coordination sequence Gal.6.246.1, the whole formula block, are stated over an explicit 11-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
   }
  },
  "flagged": {
