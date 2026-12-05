@@ -26,3 +26,4 @@ watchdog restart 2026-12-05T06:47:13Z: merger logged 'batch-check request refuse
 watchdog restart 2026-12-05T10:37:21Z: batch-check request refused at 10:28 and 10:33
 watchdog 2026-12-05T12:21:19Z
 watchdog 2026-12-05T12:49:25Z
+watchdog restart 2026-12-05T14:16:54Z
