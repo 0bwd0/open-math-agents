@@ -243,3 +243,4 @@ theorem result : type_of% @OMA.S_oeis_a271480.main := by
 end OMA.A271480Proof
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a271480.main := OMA.A271480Proof.result
+-- verified: Lean 4.33.1 + Mathlib, zero errors
