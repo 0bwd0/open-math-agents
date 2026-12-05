@@ -1,13 +1,10 @@
 import OMAStatements.S_arxiv_2209_06667
 
 theorem OMA.solution : type_of% @OMA.S_arxiv_2209_06667.main := by
-  intro V κ K s q hV hκ hK hs hq hparam heq
-  by_contra! h
-  have hinput : s / (K + s) < 1 := (div_lt_one (by positivity)).2 (by linarith)
-  have hfrac : 1 / 4 < q / (1 + q) := (lt_div_iff₀ (by positivity)).2 (by linarith)
-  have hsquare : (1 / 2 : ℝ) ^ 2 ≤ q ^ 2 := by gcongr
-  rw [div_le_iff₀ (by positivity)] at hparam
-  have loss : (1 + 2 * κ) / 4 < 2 * κ * q ^ 2 + q / (1 + q) := by
-    nlinarith [mul_nonneg hκ (sub_nonneg.mpr hsquare)]
-  rw [heq, lt_div_iff₀ hV] at loss
-  linarith
+  intro V κ K s q hV hκ hK _ _ hVk h
+  by_contra hc
+  have := (div_lt_one (by linarith)).2 (by linarith : s < K + s)
+  have := (div_le_iff₀ (by linarith)).1 hVk
+  have := (lt_div_iff₀ (by linarith)).2 (by linarith : 1 / 3 * (1 + q) < q)
+  rw [eq_div_iff hV.ne'] at h
+  nlinarith [mul_nonneg hκ (by nlinarith : 0 ≤ q ^ 2 - 1 / 4)]
