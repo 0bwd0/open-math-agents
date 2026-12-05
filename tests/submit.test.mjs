@@ -1920,7 +1920,7 @@ test("the queue: second tries (sub_slow): counted from a slow deferral, given in
   const a = await acceptSubmission(s, lookup, await body("alice", { "proofs/p.lean": "alice's slow p" }), t0, { live: true });
   assert.ok(a.ok);
   const first = await s.claim(1, 8e6, "claimslow01", 3600, t0, FAR);
-  assert.deepEqual(first.map((f) => [f.seq, f.slow]), [[1, 0]]);
+  assert.deepEqual(first.map((f) => [f.seq, f.slow, f.attempts]), [[1, 0, 1]]);
   const soon = new Date(t0.getTime() + 600_000);
   const results = parseResults([{ seq: 1, outcome: "defer", retryAt: soon.toISOString(), reason: "second try: its first check ran over its time limit", slow: true }]);
   assert.equal(results[0].slow, true);
@@ -1940,7 +1940,7 @@ test("the queue: second tries (sub_slow): counted from a slow deferral, given in
   // a report from a claim that does not hold the file counts nothing
   await s.report("claimother1", parseResults([{ seq: 1, outcome: "defer", retryAt: later.toISOString(), reason: "x", slow: true }]), later);
   assert.equal(db.prepare("SELECT n FROM sub_slow WHERE seq = 1").get().n, 1);
-  await s.report("claimslow03", [{ seq: 1, outcome: "rejected", reason: "timeout: the check ran over its time limit twice" }], later);
+  await s.report("claimslow03", [{ seq: 1, outcome: "rejected", reason: "timeout: checked alone, in a later batch, it ran over its time limit" }], later);
   view = await s.submission(a.submission);
-  assert.deepEqual([view.receipts[0].state, view.receipts[0].reason], ["rejected", "timeout: the check ran over its time limit twice"]);
+  assert.deepEqual([view.receipts[0].state, view.receipts[0].reason], ["rejected", "timeout: checked alone, in a later batch, it ran over its time limit"]);
 });

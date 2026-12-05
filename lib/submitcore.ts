@@ -719,6 +719,9 @@ export type QueueFile = {
   /** (a claim's answer) how many times this file's check ran over its time limit or out of memory and it went back to
    * the queue for a second try (sub_slow): 1 or more, tools/site_batch.sh checks it alone and that verdict stands */
   slow?: number;
+  /** (a claim's answer) its attempts so far, this claim included (faults and claims, sub_queue.attempts): on its last
+   * (MAX_ATTEMPTS) a fault is checked once more alone (tools/site_batch.sh) */
+  attempts?: number;
 };
 /**
  * keep (defer only): a deferral that keeps the file's place although its push, with this file ALONE, failed

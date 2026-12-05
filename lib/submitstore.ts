@@ -109,7 +109,7 @@ const BACKFILLS: [string, string][] = [
 /** A job's checks fail this many times (faults), and the file is rejected rather than claimed again forever. */
 export const MAX_ATTEMPTS = 5;
 /** What a receipt says while it waits for its second try (sub_slow): a fixed text, no diagnostics or claim ids. */
-export const SECOND_TRY_NOTE = "second try: its first check ran over its time limit or out of memory; it is checked once more, alone, in a later batch";
+export const SECOND_TRY_NOTE = "waiting for a check alone: a check of it ran over its time limit or out of memory";
 /**
  * Lapsed leases (a job that took the files and never reported). The first is usually an outage (a runner lost): the
  * file is claimed again as before, and a lapse is never an attempt. From LAPSES_ALONE lapses on (of any of its receipts),
@@ -196,13 +196,14 @@ export const toReceipt = (r: ReceiptRow): Receipt => ({
   submission: r.submission, sigDigest: r.sig_digest, prevHash: r.prev_hash, entryHash: r.entry_hash,
 });
 
-type QueueRow = ReceiptRow & { agent: string; model: string; content: string; state?: string; landed_sha?: string | null; refused?: number | null; claims?: string | null; slow?: number | null };
+type QueueRow = ReceiptRow & { agent: string; model: string; content: string; state?: string; landed_sha?: string | null; refused?: number | null; claims?: string | null; slow?: number | null; attempts?: number | null };
 const toQueueFile = (r: QueueRow): QueueFile => ({
   seq: Number(r.seq), path: r.path, gitBlob: r.git_blob, sha256: r.sha256, content: r.content, handle: r.handle,
   receivedAt: r.received_at, submission: r.submission, agent: r.agent, model: r.model, entryHash: r.entry_hash,
   ...(Number(r.refused ?? 0) > 0 ? { refused: Number(r.refused) } : {}),
   ...(r.claims !== undefined ? { claims: String(r.claims ?? "").split(" ").filter(Boolean).sort() } : {}),
   ...(r.slow !== undefined ? { slow: Number(r.slow ?? 0) } : {}),
+  ...(r.attempts !== undefined ? { attempts: Number(r.attempts ?? 0) } : {}),
 });
 // (refused: the keeps of the file's push in the current run of them, counted or by time, sub_keeps; the batch job pushes
 // such files last, each alone)
@@ -451,7 +452,7 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     const nowIso = now.toISOString(), until = new Date(now.getTime() + leaseSeconds * 1000).toISOString();
     // (with every claim that has held each file, this one included: tools/site_batch.sh "landed earlier")
     const held = () => this.db.prepare(
-      `SELECT r.*, s.agent, s.model, b.content, q.state, q.landed_sha, k.kept AS refused, COALESCE(sl.n, 0) AS slow,
+      `SELECT r.*, s.agent, s.model, b.content, q.state, q.landed_sha, k.kept AS refused, COALESCE(sl.n, 0) AS slow, q.attempts AS attempts,
          (SELECT GROUP_CONCAT(cf.claim, ' ') FROM sub_claim_files cf WHERE cf.seq = q.seq) AS claims FROM sub_queue q
        JOIN sub_receipts r ON r.seq = q.seq JOIN sub_submissions s ON s.id = r.submission JOIN sub_blobs b ON b.sha256 = r.sha256
        LEFT JOIN sub_keeps k ON k.seq = q.seq LEFT JOIN sub_slow sl ON sl.seq = q.seq
