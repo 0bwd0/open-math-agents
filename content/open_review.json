@@ -31155,6 +31155,60 @@
     "https://oeis.org/A283507"
    ],
    "note": "Barbera's 2026 conjecture a(n) mod 2^(n+2) = A283507(n+1) is stated with both sides defined from scratch: A381707 as the least start of a unimodal (3x+1)/2 glide with exactly n rises (n rises, then falls until first dropping below x), and A283507 as the binary reading of the right x-axis of 2D Rule 641 (bit 2s+c, background evolving). My brute force reproduces the data and the congruence for n<=13. The Rule 641 axis pattern was proved on the site earlier (A283506), but the Collatz side was not: Dewan's note only tabulates values and the closed formula in the entry is an unproved program, so the link was open."
+  },
+  "oeis-a270683": {
+   "date": "2026-12-05",
+   "pr": 31065,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A270683"
+   ],
+   "note": "Barker's closed form (n>0), parity forms, recurrence (n>6) and g.f. for the partial sums of the per-stage ON counts of 2D von Neumann outer-totalistic Rule 190 (bit c+2s, background evolving, counted in [-k,k]^2) are stated with the entry's ranges. My simulation reproduces the data and the closed form to n=100. Cohen proves only the stage 2^n-1 count (A270682); the other Rule 190 per-stage entries on the site (A270681, A270684) are disproofs of printed range slips, not proofs of these formulas."
+  },
+  "oeis-a278681": {
+   "date": "2026-12-05",
+   "pr": 31694,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A278681"
+   ],
+   "note": "The order-4 recurrence (n>=4) and the g.f. for the floor Pisot sequence T(3,16) (a(n) = floor(a(n-1)^2/a(n-2)), natural-number division, offset 0) are stated faithfully. My exact computation shows both hold for n<3000. Consistent with the confirmed T(4,14) (A278692) and T(5,13) (A278764) verdicts: Ekhad-Sloane-Zeilberger 2016 treat only the rounding case r=1/2, and this 2016 Gutkovskiy entry cites no proof."
+  },
+  "oeis-a395429": {
+   "date": "2026-12-05",
+   "pr": 31946,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A395429"
+   ],
+   "note": "The statement conjoins Wu's two 2026 conjectures (some n>1 with a(n)=9, i.e. 1^n..9^n have distinct leading digits; and a uniform bound C on a(n)), with the leading digit defined correctly. The disproof refutes the second, the substantive one, as in the A061262 verdict: if 1^n..C^n always covered all digits, some base k<=C would have leading digit 3 at every exponent difference, but by pigeonhole two exponents u<v <= 10^C give the same digit vector for bases 1..C, and multiplying by k^(v-u), which has leading digit 3, always changes the leading digit. Conjecture 1 is not addressed."
+  },
+  "oeis-a057033": {
+   "date": "2026-12-05",
+   "pr": 31984,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A057033"
+   ],
+   "note": "Kurkov's 2023 conjecture A057033(n) = A057063(n+1) - 1 (n>0) is stated with both limits built from the same block-rotation process (stage m rotates blocks of length m left past a fixed prefix of m-1 resp. m entries; the n-stage truncation suffices since position n-1 is frozen afterwards). My simulation reproduces both data rows and the relation. Elementary (the A057063 process on positions >= 2 is the A057033 process shifted by one place and one value), but it was recorded only as a conjecture; MO 416089 concerns other properties of A057063."
+  },
+  "oeis-a279030": {
+   "date": "2026-12-05",
+   "pr": 31979,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A279030"
+   ],
+   "note": "Barker's closed form (1+(-1)^n)(2^(n+2)-1)/6, recurrence (n>3) and g.f. for the left half x-axis of 2D von Neumann outer-totalistic Rule 129 (bit c+2s, background evolving), read from the left edge as a binary number, are all stated. My simulation reproduces the data and the closed form to n=60. It is the first Rule 129 axis result on the site (A279028 came on 29 Nov); Cohen's paper covers only the stage 2^n-1 count A270218."
+  },
+  "oeis-a059138": {
+   "date": "2026-12-05",
+   "pr": 32355,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A059138"
+   ],
+   "note": "Barker's closed form 18(-5+3*2^(n+1)-2n), recurrence (n>2) and g.f. are stated faithfully, with W3{2,2}cc built from Wallgren's hierarchical-sequence note (elements ((b,b+1,b),(b+2,b+3,b+2),(b,b+1,b)), b = 4(A001511(k)-1)+1, doubly collapsed) and S summing a phrase of 2^(n+1)-1 terms; the definition reproduces the data and I checked the closed form to n=19. Easy self-similar sum, same pattern as the confirmed A059135, but the entry gives no proof."
   }
  },
  "flagged": {
