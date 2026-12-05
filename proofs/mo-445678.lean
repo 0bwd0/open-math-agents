@@ -1,550 +1,540 @@
 import OMAStatements.S_mo_445678
 
-universe v
-
 /-!
-# Failure of coherent flat exhaustion over the dual numbers
+# A relatively flat sheaf without nonzero coherent flat subobjects
 
-Take a field k, A = k[ε]/ε² and B = A[t]/t². The projective k-scheme
-Spec(k[t]/t²) is a doubled point in the projective line, and its base change
-to A is Spec B. On Spec B the module below defines a quasi-coherent sheaf
-flat over A. Finite B-submodules give its coherent subsheaves. Thus showing
-that no coherent A-flat subsheaf contains the specified section disproves
-both of Yikun Qiao's proposed filtered colimit assertions.
-
-The sheaf corresponds to a free A-module on the natural numbers. The
-endomorphism given by t is ε times the shift of its free basis.
-
-Source: https://mathoverflow.net/questions/445678
-Formalization: Maurizio Parton with Codex.
+Over a finite field, let A and B be successive rings of dual numbers.
+The second infinitesimal generator acts on the polynomial module A[X]
+by multiplication by the product of X and the first generator.
+Flatness forces a finite subobject to contain arbitrarily high shifts
+of every nonzero element in its image under the first generator.
 -/
 
-open TrivSqZeroExt
-
-
-namespace FlatExhaustion
-
 noncomputable section
+universe u v w t
 
-variable {k : Type v} [Field k]
+section
 
-abbrev Base (k : Type v) := TrivSqZeroExt k k
+open Polynomial
+open scoped DualNumber
+namespace FlatShift
 
-abbrev DoubledPoint (k : Type v) := TrivSqZeroExt (Base k) (Base k)
+variable {k : Type u} [Field k]
 
-abbrev FreeModule (k : Type v) [Field k] := ℕ →₀ Base k
+/-- In the dual numbers the annihilator of ε is precisely (ε). -/
+theorem eps_divides {a : DualNumber k} (h : ε * a = 0) :
+    ∃ b : DualNumber k, a = ε * b := by
+  have ha : a.fst = 0 := by
+    simpa using congrArg TrivSqZeroExt.snd h
+  refine ⟨TrivSqZeroExt.inl a.snd, ?_⟩
+  ext <;> simp [ha]
 
-def epsilon : Base k := inr 1
+/-- The one-term equational criterion for flatness lifts the same exact sequence. -/
+theorem eps_exact {N : Type v} [AddCommGroup N] [Module (DualNumber k) N]
+    [Module.Flat (DualNumber k) N] {x : N} (h : (ε : DualNumber k) • x = 0) :
+    ∃ y : N, x = (ε : DualNumber k) • y := by
+  have hrel : ∑ _ : Fin 1, (ε : DualNumber k) • x = 0 := by simpa using h
+  obtain ⟨l, a, b, h1, h2⟩ := Module.Flat.isTrivialRelation_of_sum_smul_eq_zero
+    (f := fun _ : Fin 1 => (ε : DualNumber k)) (x := fun _ => x) hrel
+  have hdiv (j : Fin l) : ∃ c : DualNumber k, a 0 j = ε * c :=
+    eps_divides (by simpa using h2 j)
+  choose c hc using hdiv
+  refine ⟨∑ j, c j • b j, ?_⟩
+  refine (h1 0).trans ?_
+  rw [Finset.smul_sum]
+  exact Finset.sum_congr rfl fun j _ => by rw [hc j, mul_smul]
 
-def parameter : DoubledPoint k := inr 1
+/-- The second dual generator acts on polynomials by multiplication by εX. -/
+def actionHom (k : Type u) [Field k] :
+    DualNumber (DualNumber k) →ₐ[DualNumber k] (DualNumber k)[X] :=
+  DualNumber.lift (R := DualNumber k) (A := DualNumber k) (B := (DualNumber k)[X])
+    ⟨(Algebra.ofId _ _, C (ε : DualNumber k) * X), by
+      change (C (ε : DualNumber k) * X) * (C ε * X) = 0
+      calc
+        _ = C (ε * ε : DualNumber k) * X ^ 2 := by rw [map_mul]; ring
+        _ = 0 := by simp
+      , fun a => by
+        change (C (ε : DualNumber k) * X) * C a = C a * (C ε * X)
+        ring⟩
 
-def shift : Module.End (Base k) (FreeModule k) :=
-  Finsupp.lmapDomain (Base k) (Base k) Nat.succ
+theorem action_eps :
+    actionHom k (ε : DualNumber (DualNumber k)) = C (ε : DualNumber k) * X := by
+  unfold actionHom
+  apply DualNumber.lift_apply_eps (R := DualNumber k) (A := DualNumber k) (B := (DualNumber k)[X])
 
-def step : Module.End (Base k) (FreeModule k) := (epsilon : Base k) • (shift (k := k))
-
-def stepMultiples : Base k →ₗ[Base k] Module.End (Base k) (FreeModule k) :=
-  LinearMap.toSpanSingleton _ _ (step (k := k))
-
-def representation : DoubledPoint k →ₐ[Base k] Module.End (Base k) (FreeModule k) :=
-  TrivSqZeroExt.liftEquivOfComm ⟨stepMultiples (k := k), by
-    intro a b
-    apply LinearMap.ext
-    intro x
-    change a • ((epsilon : Base k) • shift (b • ((epsilon : Base k) • shift x))) = 0
-    rw [map_smul, map_smul]
-    have h : (epsilon : Base k) * epsilon = 0 := inr_mul_inr k 1 1
-    calc
-      _ = (a * b * (epsilon * epsilon)) • shift (shift x) := by
-        simp only [smul_smul]
-        congr 1
+/-- A finite flat subrepresentation of the shift must vanish. -/
+theorem zero_of_finite_flat_image {N : Type v} [AddCommGroup N] [Module (DualNumber k) N]
+    [Module.Flat (DualNumber k) N] [Finite N]
+    (j : N →ₗ[DualNumber k] (DualNumber k)[X]) (hj : Function.Injective j)
+    (stable : ∀ v : N, ∃ w : N, j w = X * (C ε * j v)) : ∀ v, j v = 0 := by
+  classical
+  have move (v : N) : ∃ w : N, C ε * j w = X * (C ε * j v) := by
+    obtain ⟨z, hz⟩ := stable v
+    have hz0 : (ε : DualNumber k) • z = 0 := by
+      apply hj
+      rw [map_smul, map_zero, ← Polynomial.C_mul', hz]
+      calc
+        C ε * (X * (C ε * j v)) = C (ε * ε : DualNumber k) * (X * j v) := by
+          rw [map_mul]; ring
+        _ = 0 := by simp
+    obtain ⟨w, hw⟩ := eps_exact hz0
+    use w
+    rw [hw, map_smul, ← Polynomial.C_mul'] at hz
+    exact hz
+  have allzero (v : N) : C (ε : DualNumber k) * j v = 0 := by
+    by_contra h
+    choose succ hs using move
+    have hit (a : ℕ) : C (ε : DualNumber k) * j (succ^[a] v) =
+        (C ε * j v) * X ^ a := by
+      induction a with
+      | zero => simp
+      | succ a ih =>
+        rw [Function.iterate_succ_apply', hs, ih, pow_succ]
         ring
-      _ = 0 := by simp [h]⟩
-
-instance : Module (DoubledPoint k) (FreeModule k) :=
-  Module.compHom (FreeModule k) (representation (k := k)).toRingHom
-
-instance : IsScalarTower (Base k) (DoubledPoint k) (FreeModule k) :=
-  IsScalarTower.of_algebraMap_smul (A := DoubledPoint k) fun a x => by
-    change representation (algebraMap (Base k) (DoubledPoint k) a) x = a • x
-    rw [AlgHom.commutes, Module.algebraMap_end_apply]
+    let degree (w : N) := (C (ε : DualNumber k) * j w).natDegree
+    let _ := Fintype.ofFinite N
+    let bound := Finset.univ.sup degree
+    have hle : degree (succ^[bound + 1] v) ≤ bound := Finset.le_sup (Finset.mem_univ _)
+    simp only [degree, hit, Polynomial.natDegree_mul_X_pow _ h] at hle
+    omega
+  intro v
+  have h : (ε : DualNumber k) • v = 0 := by
+    apply hj
+    rw [map_smul, map_zero, ← Polynomial.C_mul', allzero]
+  obtain ⟨w, rfl⟩ := eps_exact h
+  rw [map_smul, ← Polynomial.C_mul', allzero]
+end FlatShift
 
 end
 
-end FlatExhaustion
+section
 
-open Set TrivSqZeroExt
+open CategoryTheory CategoryTheory.Limits AlgebraicGeometry TopCat TopologicalSpace Opposite
+open AlgebraicGeometry.Scheme.Modules
+namespace FlatShift
 
-namespace FlatExhaustion
-
-variable {k : Type v} [Field k]
-
-private theorem epsilon_mul (a : Base k) : epsilon * a = inr a.fst := by
-  ext <;> simp [epsilon, snd_mul]
-
-private instance : IsLocalRing (Base k) := by
-  apply IsLocalRing.of_nonunits_add
-  intro a b ha hb hab
-  change ¬ IsUnit a at ha
-  change ¬ IsUnit b at hb
-  rw [isUnit_iff_isUnit_fst, isUnit_iff_ne_zero] at ha hb hab
-  simp [not_not.mp ha, not_not.mp hb] at hab
-
-private instance : Module.Finite (Base k) (DoubledPoint k) := by
+/-- On a one-point scheme a finite family of local generators gives a finite global epimorphism. -/
+theorem global_finite_epi {X : Scheme.{u}} [Subsingleton X] [Nonempty X]
+    (M : X.Modules) [SheafOfModules.IsFiniteType.{u} M] :
+    ∃ (ι : Type u) (_ : Finite ι) (q : SheafOfModules.free.{u} ι ⟶ M), Epi q := by
   classical
-  refine ⟨⟨{1, parameter}, eq_top_iff.2 ?_⟩⟩
-  intro x _
-  have hx : x = x.fst • (1 : DoubledPoint k) + x.snd • parameter := by
-    ext <;> simp [parameter]
-  rw [hx]
-  exact Submodule.add_mem _ (Submodule.smul_mem _ _
-    (Submodule.subset_span (by simp))) (Submodule.smul_mem _ _
-    (Submodule.subset_span (by simp)))
+  obtain ⟨p, hp⟩ := SheafOfModules.IsFiniteType.exists_localGeneratorsData M
+  let iPoint : X := Classical.choice ‹Nonempty X›
+  have cover := p.coversTop
+  rw [Opens.coversTop_iff, IsOpenCover] at cover
+  have hi : iPoint ∈ (⨆ i, p.X i) := by rw [cover]; trivial
+  obtain ⟨i, hi⟩ := Opens.mem_iSup.mp hi
+  have ht : p.X i = ⊤ := by
+    apply top_unique
+    intro x _
+    exact Subsingleton.elim iPoint x ▸ hi
+  have hgen : ∃ (s : (M.over (⊤ : X.Opens)).GeneratingSections), s.IsFiniteType := by
+    rw [← ht]
+    exact ⟨p.generators i, hp.isFiniteType i⟩
+  obtain ⟨g, hg⟩ := hgen
+  let F := (overEquiv (⊤ : X.Opens)).functor ⋙ restrictFunctor X.topIso.inv
+  have : PreservesColimitsOfSize.{u, u} (restrictFunctor X.topIso.inv) := inferInstance
+  let e : SheafOfModules.overFunctor X.ringCatSheaf ⊤ ⋙ F ≅ 𝟭 _ :=
+    (Functor.associator _ _ _).symm ≪≫
+      Functor.isoWhiskerRight (overFunctorEquiv _) _ ≪≫
+      (restrictFunctorComp _ _).symm ≪≫
+      restrictFunctorCongr X.topIso.inv_hom_id ≪≫ restrictFunctorId
+  have pres : PreservesColimitsOfSize.{u, u} F := by dsimp [F]; infer_instance
+  let g' := @SheafOfModules.GeneratingSections.map _ _ _ _ _ _ _ _ _ _ _ _ _
+    g F pres (restrictUnitIso X.topIso.inv).symm
+  let eM : F.obj (M.over (⊤ : X.Opens)) ≅ M := e.app M
+  refine ⟨g'.I, ?_, g'.π ≫ eM.hom, @epi_comp _ _ _ _ _ g'.π g'.epi eM.hom (@IsIso.epi_of_iso _ _ _ _ _ eM.isIso_hom)⟩
+  exact hg.finite
 
-private theorem parameter_smul (x : FreeModule k) :
-    (parameter : DoubledPoint k) • x = (epsilon : Base k) • shift x := by
-  change representation parameter x = step x
-  have he : representation (inr (1 : Base k)) = stepMultiples 1 := by
-    rw [representation, TrivSqZeroExt.liftEquivOfComm_apply, TrivSqZeroExt.lift_apply_inr]
-  rw [parameter, he, stepMultiples, LinearMap.toSpanSingleton_apply_one]
+/-- A coherent subobject on an affine one-point scheme has finitely many
+global sections when its coordinate ring is finite. -/
+theorem finiteSections {R : CommRingCat.{u}} [Finite R] [Subsingleton (Spec R)]
+    [Nonempty (Spec R)] (M : (Spec R).Modules) [M.IsQuasicoherent]
+    [SheafOfModules.IsFiniteType.{u} M] : Finite ((moduleSpecΓFunctor (R := R)).obj M) := by
+  obtain ⟨ι, hι, q, hq⟩ := global_finite_epi M
+  let N := (moduleSpecΓFunctor (R := R)).obj M
+  have isoCounit : IsIso (Scheme.Modules.fromTildeΓ (R := R) M) :=
+    Scheme.Modules.isIso_fromTildeΓ_of_isQuasicoherent (R := R) M
+  let unitIso := @asIso _ _ _ _ (Scheme.Modules.fromTildeΓ (R := R) M) isoCounit
+  let g : tilde (ModuleCat.of R (ι →₀ R)) ⟶ tilde N :=
+    (tildeFinsupp (R := R) ι).hom ≫ q ≫ unitIso.inv
+  let h := (tilde.fullyFaithfulFunctor (R := R)).preimage g
+  have hm : (tilde.functor R).map h = g := (tilde.fullyFaithfulFunctor (R := R)).map_preimage g
+  have hg : Epi g :=
+    @epi_comp _ _ _ _ _ _ (@IsIso.epi_of_iso _ _ _ _ _ (tildeFinsupp (R := R) ι).isIso_hom) _
+      (@epi_comp _ _ _ _ _ q hq _ (@IsIso.epi_of_iso _ _ _ _ _ unitIso.isIso_inv))
+  have he : Epi h := (tilde.functor R).epi_of_epi_map (hm.symm ▸ hg)
+  let _ : Finite (ι →₀ (R : Type u)) := Finite.of_equiv _ (Finsupp.equivFunOnFinite.symm)
+  exact Finite.of_surjective _ ((ModuleCat.epi_iff_surjective h).mp he)
+end FlatShift
 
-private theorem epsilon_preimage {M : Type v} [AddCommGroup M] [Module (Base k) M]
-    [Module.Finite (Base k) M] [Module.Flat (Base k) M] {x : M}
-    (hx : (epsilon : Base k) • x = 0) : ∃ y : M, (epsilon : Base k) • y = x := by
-  letI : Module.Free (Base k) M := Module.free_of_flat_of_isLocalRing
-  let b := Module.Free.chooseBasis (Base k) M
-  have hc : ∀ i, (b.repr x i).fst = 0 := by
-    intro i
-    have hh := congrArg (fun v => b.repr v i) hx
-    simp only [map_smul, Finsupp.smul_apply, map_zero, Finsupp.zero_apply, smul_eq_mul,
-      epsilon_mul] at hh
-    exact congrArg TrivSqZeroExt.snd hh
-  let toFirst (a : Base k) : Base k := inl a.snd
-  have hzero : toFirst 0 = 0 := by simp [toFirst]
-  let y := (b.repr x).mapRange toFirst hzero
-  refine ⟨b.repr.symm y, b.repr.injective ?_⟩
-  rw [map_smul, LinearEquiv.apply_symm_apply]
-  apply Finsupp.ext
-  intro i
-  change (epsilon : Base k) * y i = b.repr x i
-  have hy : (y i).fst = (b.repr x i).snd := by
-    change (Finsupp.mapRange toFirst hzero (b.repr x) i).fst = _
-    rw [Finsupp.mapRange_apply]
-    rfl
-  rw [epsilon_mul, hy]
-  exact TrivSqZeroExt.ext (by simp [hc i]) (by simp)
+end
 
-private theorem allCoordinates (N : Submodule (DoubledPoint k) (FreeModule k))
-    [Module.Finite (Base k) N] [Module.Flat (Base k) N]
-    (h : (Finsupp.single 0 1 : FreeModule k) ∈ N) :
-    ∀ n : ℕ, ∃ x : N, ((x : FreeModule k) n).fst = 1 := by
-  intro n
-  induction n with
-  | zero =>
-      exact ⟨⟨Finsupp.single 0 1, h⟩, by simp⟩
-  | succ n ih =>
-      obtain ⟨x, hx⟩ := ih
-      let t : N := ⟨(parameter : DoubledPoint k) • (x : FreeModule k), N.smul_mem _ x.property⟩
-      have hnext : (epsilon : Base k) • t = 0 := by
-        apply Subtype.ext
-        change (epsilon : Base k) • (parameter • (x : FreeModule k)) = 0
-        rw [parameter_smul, smul_smul, show (epsilon : Base k) * epsilon = 0 from inr_mul_inr k 1 1,
-          zero_smul]
-      obtain ⟨y, hy⟩ := epsilon_preimage (k := k) (M := N) (x := t) hnext
-      refine ⟨y, ?_⟩
-      have hc := congrArg (fun z : N => (z : FreeModule k) n.succ) hy
-      change ((epsilon : Base k) • (y : FreeModule k)) n.succ =
-        (parameter • (x : FreeModule k)) n.succ at hc
-      rw [parameter_smul, Finsupp.smul_apply, Finsupp.smul_apply, smul_eq_mul, smul_eq_mul,
-        epsilon_mul, epsilon_mul] at hc
-      have hh := congrArg TrivSqZeroExt.snd hc
-      simpa [shift, Finsupp.lmapDomain_apply, Finsupp.mapDomain_apply Nat.succ_injective, hx]
-        using hh
+section
 
-private theorem finiteSupport (N : Submodule (DoubledPoint k) (FreeModule k))
-    [Module.Finite (Base k) N] : ∃ n : ℕ, ∀ x : N, (x : FreeModule k) n = 0 := by
+open CategoryTheory CategoryTheory.Limits AlgebraicGeometry TopCat TopologicalSpace Opposite
+open AlgebraicGeometry.Scheme.Modules OMA.S_mo_445678
+namespace FlatShift
+
+theorem flat_semilinear {A : Type u} {B : Type v} [CommRing A] [CommRing B]
+    {N : Type w} {M : Type t} [AddCommGroup N] [AddCommGroup M] [Module A N] [Module B M]
+    (e : A ≃+* B) (f : N ≃+ M) (hf : ∀ a x, f (a • x) = e a • f x)
+    [Module.Flat B M] : Module.Flat A N := by
+  apply Module.Flat.of_forall_isTrivialRelation
+  intro n a x hx
+  have hh : ∑ i, e (a i) • f (x i) = 0 := by simpa [hf] using congrArg f hx
+  obtain ⟨l, d, y, hx', ha'⟩ := Module.Flat.isTrivialRelation_of_sum_smul_eq_zero
+    (f := e ∘ a) (x := f ∘ x) hh
+  refine ⟨l, fun i j => e.symm (d i j), fun j => f.symm (y j), ?_, ?_⟩
+  · intro i; apply f.injective
+    simpa [hf] using hx' i
+  · intro j; apply e.injective
+    simpa using ha' j
+
+/-- Restriction of the global sections to the smaller coordinate ring. -/
+def algebraFlat {A B : CommRingCat.{u}} (h : A ⟶ B) (M : (Spec B).Modules) : Prop :=
+  Module.Flat A ((ModuleCat.restrictScalars h.hom).obj ((moduleSpecΓFunctor (R := B)).obj M))
+
+/-- The same condition in the section rings used by the registered statement. -/
+def topFlat {A B : CommRingCat.{u}} (h : A ⟶ B) (M : (Spec B).Modules) : Prop :=
+  let _ : Module Γ(Spec A, ⊤) Γ(M, ⊤) :=
+    Module.compHom Γ(M, ⊤) (Spec.map h).appTop.hom
+  Module.Flat Γ(Spec A, ⊤) Γ(M, ⊤)
+
+theorem flat_at_top_iff {A B : CommRingCat.{u}} (h : A ⟶ B) (M : (Spec B).Modules) :
+    algebraFlat h M ↔ topFlat h M := by
+  let N := (moduleSpecΓFunctor (R := B)).obj M
+  let _ : Module A N := Module.compHom N h.hom
+  let _ : Module Γ(Spec A, ⊤) Γ(M, ⊤) := Module.compHom Γ(M, ⊤) (Spec.map h).appTop.hom
+  let e := (Scheme.ΓSpecIso A).symm.commRingCatIsoToRingEquiv
+  let f : N ≃+ Γ(M, ⊤) := AddEquiv.refl _
+  have sm (a : A) (x : N) : f (a • x) = e a • f x := by
+    let act (r : Γ(Spec B, ⊤)) (y : Γ(M, ⊤)) : Γ(M, ⊤) := r • y
+    change act ((Scheme.ΓSpecIso B).inv (h a)) x =
+      act ((Spec.map h).appTop ((Scheme.ΓSpecIso A).inv a)) x
+    apply congrArg (fun r => act r x)
+    exact ConcreteCategory.congr_hom (Scheme.ΓSpecIso_inv_naturality h) a
+  constructor
+  · intro ha; let _ : Module.Flat A N := ha
+    apply flat_semilinear e.symm f.symm
+    intro a x
+    apply f.injective
+    simp [sm]
+  · intro hb; let _ : Module.Flat Γ(Spec A, ⊤) Γ(M, ⊤) := hb
+    exact flat_semilinear e f sm
+
+theorem opens_dichotomy {X : Scheme.{u}} [Subsingleton X] (U : X.Opens) :
+    U = ⊥ ∨ U = ⊤ := by
   classical
-  obtain ⟨S, hS⟩ := (Module.Finite.fg_top (R := Base k) (M := N))
-  let T := S.biUnion fun x => (x : FreeModule k).support
-  let n := T.sup id + 1
-  refine ⟨n, ?_⟩
-  let f : N →ₗ[Base k] Base k :=
-    (Finsupp.lapply n).comp (N.restrictScalars (Base k)).subtype
-  have hg : Submodule.span (Base k) (↑S : Set N) ≤ LinearMap.ker f := by
-    apply Submodule.span_le.2
-    intro x hx
-    apply LinearMap.mem_ker.2
-    change (x : FreeModule k) n = 0
-    apply Finsupp.notMem_support_iff.1
-    intro hn
-    have hnT : n ∈ T := Finset.mem_biUnion.2 ⟨x, hx, hn⟩
-    have hle : n ≤ T.sup id := Finset.le_sup (f := id) hnT
-    exact Nat.not_succ_le_self _ hle
-  rw [hS] at hg
-  intro x
-  exact LinearMap.mem_ker.1 (hg Submodule.mem_top)
-
-end FlatExhaustion
-
-open FlatExhaustion
-
-theorem algebraicCounterexample : ∀ (k : Type v) [Field k],
-    Module.Flat (Base k) (FreeModule k) ∧
-    ∀ N : Submodule (DoubledPoint k) (FreeModule k),
-      Module.Finite (DoubledPoint k) N → Module.Flat (Base k) N →
-      (Finsupp.single 0 1 : FreeModule k) ∉ N := by
-  intro k hk
-  letI : Field k := hk
-  refine ⟨Module.Flat.of_free, ?_⟩
-  intro N hfinite hflat hfirst
-  letI : Module.Finite (DoubledPoint k) N := hfinite
-  letI : Module.Flat (Base k) N := hflat
-  letI : Module.Finite (Base k) N := Module.Finite.trans (DoubledPoint k) N
-  obtain ⟨n, hn⟩ := finiteSupport N
-  obtain ⟨x, hx⟩ := allCoordinates N hfirst n
-  simp [hn x] at hx
-
-namespace FlatExhaustion
-
-open TrivSqZeroExt TopologicalSpace
-
-private theorem sqzero_of_fst_zero {R : Type v} [CommRing R]
-    (x : TrivSqZeroExt R R) (hx : x.fst = 0) : x ^ 2 = 0 := by
-  rw [pow_two]
-  apply TrivSqZeroExt.ext <;> simp [hx, snd_mul]
-
-private theorem base_prime_membership {k : Type v} [Field k]
-    (P : PrimeSpectrum (Base k)) (x : Base k) : x ∈ P.asIdeal ↔ x.fst = 0 := by
-  constructor
-  · intro hx
-    by_contra hn
-    exact P.asIdeal.notMem_of_isUnit (isUnit_iff_isUnit_fst.mpr (isUnit_iff_ne_zero.mpr hn)) hx
-  · intro hx
-    apply (P.isPrime.pow_mem_iff_mem 2 (by decide)).1
-    simp [sqzero_of_fst_zero x hx]
-
-private theorem doubled_prime_membership {k : Type v} [Field k]
-    (P : PrimeSpectrum (DoubledPoint k)) (x : DoubledPoint k) :
-    x ∈ P.asIdeal ↔ x.fst.fst = 0 := by
-  constructor
-  · intro hx
-    by_contra hn
-    have hu : IsUnit x := isUnit_iff_isUnit_fst.mpr
-      (isUnit_iff_isUnit_fst.mpr (isUnit_iff_ne_zero.mpr hn))
-    exact P.asIdeal.notMem_of_isUnit hu hx
-  · intro hx
-    have hs : (x ^ 2).fst = 0 := by
-      change x.fst ^ 2 = 0
-      exact sqzero_of_fst_zero x.fst hx
-    apply (P.isPrime.pow_mem_iff_mem 4 (by decide)).1
-    have he : x ^ 4 = 0 := by
-      change x ^ (2 * 2) = 0
-      rw [pow_mul]
-      exact sqzero_of_fst_zero (x ^ 2) hs
-    simp [he]
-
-instance base_spectrum_subsingleton {k : Type v} [Field k] : Subsingleton (PrimeSpectrum (Base k)) :=
-  ⟨fun P Q => PrimeSpectrum.ext (Ideal.ext fun x =>
-    (base_prime_membership P x).trans (base_prime_membership Q x).symm)⟩
-
-instance doubled_spectrum_subsingleton {k : Type v} [Field k] :
-    Subsingleton (PrimeSpectrum (DoubledPoint k)) :=
-  ⟨fun P Q => PrimeSpectrum.ext (Ideal.ext fun x =>
-    (doubled_prime_membership P x).trans (doubled_prime_membership Q x).symm)⟩
-
-theorem opens_eq_bot_or_top {X : Type v} [TopologicalSpace X] [Subsingleton X]
-    (U : Opens X) : U = ⊥ ∨ U = ⊤ := by
   by_cases h : ∃ x, x ∈ U
-  · right
-    obtain ⟨x, hx⟩ := h
-    ext y
-    simp [Subsingleton.elim y x, hx]
-  · left
-    ext y
-    exact iff_of_false (fun hy => h ⟨y, hy⟩) (by simp)
+  · obtain ⟨p, hp⟩ := h
+    exact Or.inr (top_unique fun q _ => Subsingleton.elim p q ▸ hp)
+  · exact Or.inl (bot_unique fun q hq => False.elim (h ⟨q, hq⟩))
 
-private theorem finite_trivSqZeroExt (R M : Type v) [Finite R] [Finite M] :
-    Finite (TrivSqZeroExt R M) :=
-  Finite.of_injective (fun x : TrivSqZeroExt R M => (x.fst, x.snd))
-    (fun _ _ h => TrivSqZeroExt.ext (congrArg Prod.fst h) (congrArg Prod.snd h))
+theorem topMap_eq {X S : Scheme.{u}} (f : X ⟶ S) (h : (⊤ : X.Opens) ≤ f ⁻¹ᵁ ⊤) :
+    f.appLE ⊤ ⊤ h = f.appTop := f.appLE_eq_app (U := ⊤)
 
-private theorem noetherian_of_finite (R : Type v) [CommRing R] [Finite R] : IsNoetherianRing R :=
-  ⟨fun _ => Submodule.FG.of_finite⟩
+theorem relative_implies_algebra {A B : CommRingCat.{u}} (h : A ⟶ B) (M : (Spec B).Modules)
+    (hf : IsFlatOver (Spec.map h) M) : algebraFlat h M := by
+  apply (flat_at_top_iff h M).mpr
+  have H := hf ⊤ ⊤ (by simp) (isAffineOpen_top _) (isAffineOpen_top _)
+  change @Module.Flat _ _ _ _ (Module.compHom Γ(M, ⊤) ((Spec.map h).appLE ⊤ ⊤ (by simp)).hom) at H
+  let P (φ : Γ(Spec A, ⊤) ⟶ Γ(Spec B, ⊤)) : Prop :=
+    @Module.Flat _ _ _ _ (Module.compHom Γ(M, ⊤) φ.hom)
+  exact (congrArg P (topMap_eq (Spec.map h) (by simp))).mp H
 
-instance base_noetherian {k : Type v} [Field k] [Finite k] : IsNoetherianRing (Base k) := by
-  letI : Finite (Base k) := finite_trivSqZeroExt k k
-  exact noetherian_of_finite (Base k)
+theorem relative_of_algebra {A B : CommRingCat.{u}} [Subsingleton (Spec A)] [Subsingleton (Spec B)]
+    [Nonempty (Spec B)] (h : A ⟶ B) (M : (Spec B).Modules) (hf : algebraFlat h M) :
+    IsFlatOver (Spec.map h) M := by
+  intro U V huv hU hV
+  rcases opens_dichotomy U with rfl | rfl
+  · let _ : Module Γ(Spec A, V) Γ(M, ⊥) :=
+      Module.compHom Γ(M, ⊥) ((Spec.map h).appLE V ⊥ huv).hom
+    let _ : Subsingleton Γ(M, ⊥) := Module.subsingleton Γ(Spec B, ⊥) Γ(M, ⊥)
+    let _ := Module.Free.of_subsingleton Γ(Spec A, V) Γ(M, ⊥)
+    infer_instance
+  · rcases opens_dichotomy V with rfl | rfl
+    · simp at huv
+    · have H := (flat_at_top_iff h M).mp hf
+      unfold topFlat at H
+      change @Module.Flat _ _ _ _ (Module.compHom Γ(M, ⊤) ((Spec.map h).appLE ⊤ ⊤ huv).hom)
+      rwa [topMap_eq]
 
-instance doubled_noetherian {k : Type v} [Field k] [Finite k] : IsNoetherianRing (DoubledPoint k) := by
-  letI : Finite (Base k) := finite_trivSqZeroExt k k
-  letI : Finite (DoubledPoint k) := finite_trivSqZeroExt (Base k) (Base k)
-  exact noetherian_of_finite (DoubledPoint k)
-
-end FlatExhaustion
-
-open CategoryTheory CategoryTheory.Limits AlgebraicGeometry
-
-
-namespace FlatExhaustion
-
-noncomputable section
-
-/-- Restriction to quasi-coherent modules turns global sections on an affine scheme into
-an equivalence. In particular it takes a colimit with quasi-coherent inputs and tip to a colimit. -/
-def globalSectionsColimit {R : CommRingCat.{v}} {I : Type v} [Category.{v} I]
-    {D : I ⥤ (Spec R).Modules} (c : Cocone D) (hc : IsColimit c)
-    (hD : ∀ i, (D.obj i).IsQuasicoherent) (hpt : c.pt.IsQuasicoherent) :
-    IsColimit ((moduleSpecΓFunctor (R := R)).mapCocone c) := by
-  let P := SheafOfModules.isQuasicoherent (Spec R).ringCatSheaf
-  let D' := P.lift D hD
-  let c' : Cocone D' :=
-    { pt := ⟨c.pt, hpt⟩
-      ι :=
-        { app := fun i => ⟨c.ι.app i⟩
-          naturality := fun i j f => ObjectProperty.hom_ext _ (c.ι.naturality f) } }
-  have hc' : IsColimit c' := isColimitOfReflects P.ι (show IsColimit (P.ι.mapCocone c') from hc)
-  exact isColimitOfPreserves (tildeEquiv (R := R)).inverse hc'
-
-theorem globalSectionsJointlySurjective {R : CommRingCat.{v}} {I : Type v} [Category.{v} I]
-    [IsFiltered I] {D : I ⥤ (Spec R).Modules} (c : Cocone D) (hc : IsColimit c)
-    (hD : ∀ i, (D.obj i).IsQuasicoherent) (hpt : c.pt.IsQuasicoherent)
-    (x : (moduleSpecΓFunctor (R := R)).obj c.pt) :
-    ∃ (i : I) (y : (moduleSpecΓFunctor (R := R)).obj (D.obj i)),
-      (moduleSpecΓFunctor (R := R)).map (c.ι.app i) y = x := by
-  let Γ := moduleSpecΓFunctor (R := R)
-  have hΓ := globalSectionsColimit c hc hD hpt
-  exact Types.jointly_surjective_of_isColimit
-    (isColimitOfPreserves (forget (ModuleCat R)) hΓ) x
-
-theorem finiteSectionsOfEpiFree {R : CommRingCat.{v}} (M : (Spec R).Modules) [M.IsQuasicoherent]
-    (I : Type v) [Finite I] (π : SheafOfModules.free I ⟶ M) [Epi π] :
-    Module.Finite R ((moduleSpecΓFunctor (R := R)).obj M) := by
-  let F := tilde.functor R
-  haveI : IsIso M.fromTildeΓ := (isQuasicoherent_iff_isIso_fromTildeΓ M).mp inferInstance
-  let e := tildeFinsupp (R := R) I
-  let o := asIso M.fromTildeΓ
-  let p := e.hom ≫ π ≫ o.inv
-  have ho : Epi o.inv := @IsIso.epi_of_iso _ _ _ _ o.inv o.isIso_inv
-  have he : Epi e.hom := @IsIso.epi_of_iso _ _ _ _ e.hom e.isIso_hom
-  have hπ : Epi (π ≫ o.inv) := epi_comp' ‹Epi π› ho
-  haveI : Epi p := epi_comp' he hπ
-  obtain ⟨q, hq⟩ := F.map_surjective p
-  have he : Epi (F.map q) := hq.symm ▸ inferInstanceAs (Epi p)
-  haveI : Epi q := F.epi_of_epi_map he
-  exact Module.Finite.of_surjective q.hom ((ModuleCat.epi_iff_surjective q).1 inferInstance)
-
-private def restrictEquivalence {X Y : Scheme.{v}} (e : X ≅ Y) : Y.Modules ≌ X.Modules :=
-  CategoryTheory.Equivalence.mk (Scheme.Modules.restrictFunctor e.hom) (Scheme.Modules.restrictFunctor e.inv)
-    (Scheme.Modules.restrictFunctorId.symm ≪≫ Scheme.Modules.restrictFunctorCongr e.inv_hom_id.symm
-      ≪≫ Scheme.Modules.restrictFunctorComp e.inv e.hom)
-    ((Scheme.Modules.restrictFunctorComp e.hom e.inv).symm ≪≫
-      Scheme.Modules.restrictFunctorCongr e.hom_inv_id ≪≫ Scheme.Modules.restrictFunctorId)
-
-private theorem overTopIsEquivalence (X : Scheme.{v}) :
-    (SheafOfModules.overFunctor.{v} X.ringCatSheaf (⊤ : X.Opens)).IsEquivalence := by
-  let F := SheafOfModules.overFunctor.{v} X.ringCatSheaf (⊤ : X.Opens)
-  let G := (Scheme.Modules.overEquiv (⊤ : X.Opens)).functor
-  have hRestrict : (Scheme.Modules.restrictFunctor (⊤ : X.Opens).ι).IsEquivalence :=
-    (restrictEquivalence X.topIso).isEquivalence_functor
-  haveI : (F ⋙ G).IsEquivalence :=
-    (Functor.isEquivalence_iff_of_iso (Scheme.Modules.overFunctorEquiv (⊤ : X.Opens))).2 hRestrict
-  exact Functor.isEquivalence_of_comp_right F G
-
-private theorem finiteSectionsOfGeneratorsAtTop {R : CommRingCat.{v}} (M : (Spec R).Modules)
-    [M.IsQuasicoherent] (U : (Spec R).Opens) (hU : U = ⊤)
-    (gen : (M.over U).GeneratingSections) [gen.IsFiniteType] :
-    Module.Finite R ((moduleSpecΓFunctor (R := R)).obj M) := by
-  subst U
-  let X := Spec R
-  let F := SheafOfModules.overFunctor.{v} X.ringCatSheaf (⊤ : X.Opens)
-  letI : F.IsEquivalence := overTopIsEquivalence X
-  let eFree : F.obj (SheafOfModules.free (R := X.ringCatSheaf) gen.I) ≅
-      SheafOfModules.free (R := X.ringCatSheaf.over ⊤) gen.I :=
-    PreservesCoproduct.iso F (fun _ : gen.I => SheafOfModules.unit X.ringCatSheaf)
-  let q := eFree.hom ≫ gen.π
-  obtain ⟨p, hp⟩ := F.map_surjective q
-  haveI : Epi p := F.epi_of_epi_map (hp.symm ▸ inferInstanceAs (Epi q))
-  exact finiteSectionsOfEpiFree M gen.I p
-
-theorem finiteSectionsOnOnePoint {R : CommRingCat.{v}} [Subsingleton (Spec R)] [Nonempty (Spec R)]
-    (M : (Spec R).Modules) (hM : OMA.S_mo_445678.IsCoherent M) :
-    Module.Finite R ((moduleSpecΓFunctor (R := R)).obj M) := by
-  classical
-  letI := hM.1
-  letI := hM.2
-  let X := Spec R
-  obtain ⟨G, hG⟩ := hM.2.exists_localGeneratorsData
-  let x : X := Classical.choice inferInstance
-  have hcover := (Opens.coversTop_iff _ G.X).1 G.coversTop
-  have hx : x ∈ ⨆ i, G.X i := by rw [hcover]; trivial
-  obtain ⟨i, hi⟩ := TopologicalSpace.Opens.mem_iSup.mp hx
-  have hatTop : G.X i = ⊤ := (opens_eq_bot_or_top (G.X i)).resolve_left (fun h => by simpa [h] using hi)
-  letI := hG.isFiniteType i
-  exact finiteSectionsOfGeneratorsAtTop M (G.X i) hatTop (G.generators i)
+end FlatShift
 
 end
 
-end FlatExhaustion
+section
 
-open CategoryTheory CategoryTheory.Limits AlgebraicGeometry
+open CategoryTheory AlgebraicGeometry
+open scoped DualNumber
+namespace FlatShift
 
+theorem finiteDual {R : Type u} [Finite R] : Finite (DualNumber R) :=
+  inferInstanceAs (Finite (R × R))
 
-namespace FlatExhaustion
+theorem dualLocal {R : Type u} [CommRing R] [IsLocalRing R] : IsLocalRing (DualNumber R) := by
+  refine .of_is_unit_or_is_unit_of_add_one fun {a b} h => ?_
+  simp only [TrivSqZeroExt.isUnit_iff_isUnit_fst]
+  exact IsLocalRing.isUnit_or_isUnit_of_add_one (congrArg (fun x : DualNumber R => x.fst) h)
 
-noncomputable section
+theorem onePoint {R : Type u} [CommRing R] [IsLocalRing R] [Finite R] :
+    Subsingleton (Spec (.of R)) := by
+  change Subsingleton (PrimeSpectrum R)
+  let _ : IsArtinianRing R := isArtinian_of_finite
+  refine ⟨fun x y => PrimeSpectrum.ext ?_⟩
+  let _ : x.asIdeal.IsPrime := x.2
+  let _ : y.asIdeal.IsPrime := y.2
+  exact (IsLocalRing.eq_maximalIdeal (IsArtinianRing.isMaximal_of_isPrime x.asIdeal)).trans
+    (IsLocalRing.eq_maximalIdeal (IsArtinianRing.isMaximal_of_isPrime y.asIdeal)).symm
 
-/-- Global sections under the affine equivalence and ordinary global sections have
-the same additive group. The two scalar actions are related by `ΓSpecIso`. -/
-def globalSectionsSemilinear {A B : CommRingCat.{v}} (φ : A ⟶ B) (M : (Spec B).Modules) :
-    letI : Module Γ(Spec A, ⊤) Γ(M, ⊤) := Module.compHom Γ(M, ⊤) (Spec.map φ).appTop.hom
-    let e := (Scheme.ΓSpecIso A).symm.commRingCatIsoToRingEquiv
-    @LinearEquiv A Γ(Spec A, ⊤) _ _ e.toRingHom e.symm.toRingHom
-      (RingHomInvPair.of_ringEquiv e) (RingHomInvPair.of_ringEquiv_symm e)
-      ((ModuleCat.restrictScalars φ.hom).obj ((moduleSpecΓFunctor (R := B)).obj M))
-      Γ(M, ⊤) _ _ _ _ := by
-  letI : Module Γ(Spec A, ⊤) Γ(M, ⊤) := Module.compHom Γ(M, ⊤) (Spec.map φ).appTop.hom
-  let e := (Scheme.ΓSpecIso A).symm.commRingCatIsoToRingEquiv
-  haveI : RingHomInvPair e.toRingHom e.symm.toRingHom := RingHomInvPair.of_ringEquiv e
-  haveI : RingHomInvPair e.symm.toRingHom e.toRingHom := RingHomInvPair.of_ringEquiv_symm e
-  refine { toEquiv := Equiv.refl _, map_add' := fun _ _ => rfl, map_smul' := ?_ }
-  intro a m
-  let x : Γ(M, ⊤) := m
-  change (Scheme.ΓSpecIso B).inv (φ a) • x =
-    (Spec.map φ).appTop ((Scheme.ΓSpecIso A).inv a) • x
-  exact congrArg (· • x) <| congrArg (fun f : A ⟶ Γ(Spec B, ⊤) => f a)
-    (Scheme.ΓSpecIso_inv_naturality φ)
+theorem spectrum_nonempty {R : Type u} [CommRing R] [Nontrivial R] : Nonempty (Spec (.of R)) :=
+  PrimeSpectrum.nonempty_iff_nontrivial.mpr inferInstance
 
-theorem topFlatOfFreeSections {A B : CommRingCat.{v}} (φ : A ⟶ B) (M : (Spec B).Modules)
-    [Module.Free A ((ModuleCat.restrictScalars φ.hom).obj ((moduleSpecΓFunctor (R := B)).obj M))] :
-    letI : Module Γ(Spec A, ⊤) Γ(M, ⊤) := Module.compHom Γ(M, ⊤) (Spec.map φ).appTop.hom
-    Module.Flat Γ(Spec A, ⊤) Γ(M, ⊤) := by
-  letI : Module Γ(Spec A, ⊤) Γ(M, ⊤) := Module.compHom Γ(M, ⊤) (Spec.map φ).appTop.hom
-  let e := (Scheme.ΓSpecIso A).symm.commRingCatIsoToRingEquiv
-  haveI : RingHomInvPair e.toRingHom e.symm.toRingHom := RingHomInvPair.of_ringEquiv e
-  haveI : RingHomInvPair e.symm.toRingHom e.toRingHom := RingHomInvPair.of_ringEquiv_symm e
-  haveI : Module.Free Γ(Spec A, ⊤) Γ(M, ⊤) :=
-    Module.Free.of_equiv (σ := e.toRingHom) (σ' := e.symm.toRingHom) (globalSectionsSemilinear φ M)
-  exact Module.Flat.of_free
-
-theorem freeSectionsOfTopFlat {A B : CommRingCat.{v}} [IsLocalRing A] [Finite B]
-    (φ : A ⟶ B) (M : (Spec B).Modules)
-    [Module.Finite B ((moduleSpecΓFunctor (R := B)).obj M)]
-    (h : letI : Module Γ(Spec A, ⊤) Γ(M, ⊤) := Module.compHom Γ(M, ⊤) (Spec.map φ).appTop.hom
-      Module.Flat Γ(Spec A, ⊤) Γ(M, ⊤)) :
-    Module.Free A ((ModuleCat.restrictScalars φ.hom).obj ((moduleSpecΓFunctor (R := B)).obj M)) := by
-  letI : Module Γ(Spec A, ⊤) Γ(M, ⊤) := Module.compHom Γ(M, ⊤) (Spec.map φ).appTop.hom
-  haveI : IsLocalRing Γ(Spec A, ⊤) := (Scheme.ΓSpecIso A).symm.commRingCatIsoToRingEquiv.isLocalRing
-  haveI : Finite Γ(M, ⊤) := by
-    change Finite ((moduleSpecΓFunctor (R := B)).obj M)
-    exact Module.finite_of_finite B
-  letI : Module.Flat Γ(Spec A, ⊤) Γ(M, ⊤) := h
-  haveI : Module.Free Γ(Spec A, ⊤) Γ(M, ⊤) := Module.free_of_flat_of_isLocalRing
-  let e := (Scheme.ΓSpecIso A).symm.commRingCatIsoToRingEquiv
-  haveI : RingHomInvPair e.toRingHom e.symm.toRingHom := RingHomInvPair.of_ringEquiv e
-  haveI : RingHomInvPair e.symm.toRingHom e.toRingHom := RingHomInvPair.of_ringEquiv_symm e
-  exact Module.Free.of_equiv (σ := e.symm.toRingHom) (σ' := e.toRingHom)
-    (globalSectionsSemilinear φ M).symm
+end FlatShift
 
 end
 
-end FlatExhaustion
+section
 
-open CategoryTheory CategoryTheory.Limits AlgebraicGeometry
+open CategoryTheory CategoryTheory.Limits AlgebraicGeometry Polynomial
+open scoped DualNumber
+namespace FlatShift
 
+variable (k : Type u) [Field k]
+abbrev baseRing := DualNumber k
+abbrev totalRing := DualNumber (baseRing k)
 
-namespace FlatExhaustion
+def inclusion : CommRingCat.of (baseRing k) ⟶ CommRingCat.of (totalRing k) :=
+  CommRingCat.ofHom (algebraMap (baseRing k) (totalRing k))
 
+/-- The polynomial representation bundled as a module on the total space. -/
+def shiftModule : ModuleCat.{u} (totalRing k) :=
+  let _ : Module (totalRing k) (baseRing k)[X] :=
+    Module.compHom (baseRing k)[X] (actionHom k).toRingHom
+  ModuleCat.of _ (baseRing k)[X]
+
+def baseIso : ((ModuleCat.restrictScalars (inclusion k).hom).obj (shiftModule k)) ≃ₗ[baseRing k]
+    (baseRing k)[X] where
+  toFun x := x
+  invFun x := x
+  left_inv _ := rfl
+  right_inv _ := rfl
+  map_add' _ _ := rfl
+  map_smul' r x := by
+    let y : (baseRing k)[X] := x
+    change actionHom k (algebraMap (baseRing k) (totalRing k) r) * y = r • y
+    rw [AlgHom.commutes]
+    exact Polynomial.C_mul' _ _
+
+theorem zero_mono {N : ModuleCat.{u} (totalRing k)} [Finite N]
+    (hf : Module.Flat (baseRing k) ((ModuleCat.restrictScalars (inclusion k).hom).obj N))
+    (g : N ⟶ shiftModule k) [Mono g] : g = 0 := by
+  let N₀ := (ModuleCat.restrictScalars (inclusion k).hom).obj N
+  let j : N₀ →ₗ[baseRing k] (baseRing k)[X] :=
+    (baseIso k).toLinearMap.comp (((ModuleCat.restrictScalars (inclusion k).hom).map g).hom)
+  have inj : Function.Injective j := (baseIso k).injective.comp ((ModuleCat.mono_iff_injective g).mp inferInstance)
+  have stable (v : N₀) : ∃ w : N₀, j w = X * (C ε * j v) := by
+    refine ⟨((ε : totalRing k) • (v : N) : N), ?_⟩
+    let y : (baseRing k)[X] := g.hom (v : N)
+    let underlying (p : shiftModule k) : (baseRing k)[X] := p
+    change underlying (g.hom ((ε : totalRing k) • (v : N))) = X * (C ε * y)
+    refine (congrArg underlying (g.hom.map_smul (ε : totalRing k) (v : N))).trans ?_
+    change (actionHom k ε) * y = _
+    rw [action_eps]
+    ring
+  let _ : Finite N₀ := ‹Finite N›
+  let _ : Module.Flat (baseRing k) N₀ := hf
+  have hz := zero_of_finite_flat_image j inj stable
+  apply ModuleCat.hom_ext
+  ext v
+  exact hz v
+
+end FlatShift
+
+end
+
+section
+
+open CategoryTheory AlgebraicGeometry
+open scoped DualNumber TensorProduct
+namespace FlatShift
+
+/-- The two coordinates are a free basis for the finite morphism. -/
+def dualCoordinates (R : Type u) [CommRing R] : DualNumber R ≃ₗ[R] R × R where
+  toFun x := (x.fst, x.snd)
+  invFun x := ⟨x.1, x.2⟩
+  left_inv _ := rfl
+  right_inv _ := rfl
+  map_add' _ _ := rfl
+  map_smul' _ _ := rfl
+
+theorem finiteFlatSpec (k : Type u) [Field k] :
+    IsFinite (Spec.map (inclusion k)) ∧ Flat (Spec.map (inclusion k)) := by
+  constructor
+  · apply (IsFinite.SpecMap_iff _).mpr
+    apply (@RingHom.finite_algebraMap (baseRing k) (totalRing k) _ _ _).mpr
+    exact Module.Finite.equiv (dualCoordinates (baseRing k)).symm
+  · apply Flat.SpecMap_iff.mpr
+    apply (@RingHom.flat_algebraMap_iff (baseRing k) (totalRing k) _ _ _).mpr
+    exact Module.Flat.of_linearEquiv (dualCoordinates (baseRing k))
+
+/-- The dual numbers have the original field as their residue field. -/
+def dualResidue (k : Type u) [Field k] : IsLocalRing.ResidueField (baseRing k) ≃+* k := by
+  let p : baseRing k →+* k := (TrivSqZeroExt.fstHom k k k).toRingHom
+  have hp : Function.Surjective p := fun x => ⟨TrivSqZeroExt.inl x, rfl⟩
+  exact (Ideal.quotEquivOfEq (IsLocalRing.ker_eq_maximalIdeal p hp).symm).trans
+    (RingHom.quotientKerEquivOfSurjective hp)
+
+/-- Give a map from the dual numbers by specifying the image of the infinitesimal. -/
+def sendEps {R C : Type u} [CommRing R] [CommRing C] [Algebra R C]
+    (z : C) (hz : z * z = 0) : DualNumber R →ₐ[R] C :=
+  DualNumber.lift (R := R) (A := R) (B := C)
+    ⟨(Algebra.ofId R C, z), hz, fun _ => Commute.all _ _⟩
+
+theorem sendEps_eps {R C : Type u} [CommRing R] [CommRing C] [Algebra R C]
+    (z : C) (hz : z * z = 0) : sendEps (R := R) z hz ε = z := by
+  exact DualNumber.lift_apply_eps (R := R) (A := R) (B := C) _
+
+/-- Extending scalars on the dual numbers gives dual numbers over the new base. -/
+def dualBaseChange (k A : Type u) [CommRing k] [CommRing A] [Algebra k A] :
+    (A ⊗[k] DualNumber k) ≃ₐ[A] DualNumber A := by
+  let T := A ⊗[k] DualNumber k
+  let i : DualNumber k →ₐ[k] T := Algebra.TensorProduct.includeRight
+  have hi : i (ε : DualNumber k) * i ε = 0 := by rw [← map_mul]; simp
+  let g : DualNumber A →ₐ[A] T := sendEps (i ε) hi
+  let j : DualNumber k →ₐ[k] DualNumber A := sendEps ε (by simp)
+  let f : T →ₐ[A] DualNumber A := AlgHom.liftEquiv k A _ _ j
+  have hf : f (i ε) = ε := by
+    change (AlgHom.liftEquiv k A _ _ j) (1 ⊗ₜ[k] ε) = ε
+    rw [AlgHom.liftEquiv_tmul, one_smul]
+    exact sendEps_eps _ _
+  have hg : g ε = i ε := sendEps_eps _ _
+  refine AlgEquiv.ofAlgHom f g ?_ ?_
+  · apply DualNumber.algHom_ext
+    change f (g ε) = ε
+    rw [hg, hf]
+  · apply Algebra.TensorProduct.ext (Subsingleton.elim _ _)
+    apply DualNumber.algHom_ext
+    change g (f (i ε)) = i ε
+    rw [hf, hg]
+
+end FlatShift
+
+end
+
+section
+
+open CategoryTheory CategoryTheory.Limits AlgebraicGeometry Polynomial
+open scoped DualNumber
 open OMA.S_mo_445678
+namespace FlatShift
 
-private theorem flatAtTopAppLE_iff {X S : Scheme.{v}} (f : X ⟶ S) (M : X.Modules)
-    (h : ⊤ ≤ f ⁻¹ᵁ ⊤) :
-    @Module.Flat Γ(S, ⊤) Γ(M, ⊤) _ _ (Module.compHom Γ(M, ⊤) (f.appLE ⊤ ⊤ h).hom) ↔
-      @Module.Flat Γ(S, ⊤) Γ(M, ⊤) _ _ (Module.compHom Γ(M, ⊤) f.appTop.hom) := by
-  have hmap : f.appLE ⊤ ⊤ h = f.appTop := f.appLE_eq_app (U := ⊤)
-  exact Iff.of_eq (congrArg
-    (fun g : Γ(S, ⊤) ⟶ Γ(X, ⊤) => @Module.Flat Γ(S, ⊤) Γ(M, ⊤) _ _ (Module.compHom Γ(M, ⊤) g.hom)) hmap)
+variable (k : Type u) [Field k]
 
-theorem flatOverOfFreeSections {A B : CommRingCat.{v}} (φ : A ⟶ B) (M : (Spec B).Modules)
-    [Subsingleton (Spec A)] [Subsingleton (Spec B)] [Nonempty (Spec B)]
-    [Module.Free A ((ModuleCat.restrictScalars φ.hom).obj ((moduleSpecΓFunctor (R := B)).obj M))] :
-    IsFlatOver (Spec.map φ) M := by
-  intro U V h _ _
-  rcases opens_eq_bot_or_top U with rfl | rfl
-  · haveI : Subsingleton Γ(M, ⊥) := by
-      have hzero (x : Γ(M, ⊥)) : x = 0 := by
-        rw [← one_smul Γ(Spec B, ⊥) x, Subsingleton.elim (1 : Γ(Spec B, ⊥)) 0, zero_smul]
-      exact ⟨fun x y => (hzero x).trans (hzero y).symm⟩
-    letI : Algebra Γ(Spec A, V) Γ(Spec B, ⊥) := ((Spec.map φ).appLE V ⊥ h).hom.toAlgebra
-    letI : Module Γ(Spec A, V) Γ(M, ⊥) := Module.compHom Γ(M, ⊥) (algebraMap _ Γ(Spec B, ⊥))
-    exact Module.Flat.of_free
-  · rcases opens_eq_bot_or_top V with rfl | rfl
-    · have h' : (⊤ : (Spec B).Opens) ≤ ⊥ := by simpa using h
-      exact (top_ne_bot (le_antisymm h' bot_le)).elim
-    · exact (flatAtTopAppLE_iff (Spec.map φ) M h).2 (topFlatOfFreeSections φ M)
+/-- The underlying polynomial representation is free over the base ring. -/
+theorem shiftFlat : algebraFlat (inclusion k) (tilde (R := CommRingCat.of (totalRing k)) (shiftModule k)) := by
+  let restrictF := ModuleCat.restrictScalars (inclusion k).hom
+  let B := CommRingCat.of (totalRing k)
+  let iso : restrictF.obj (shiftModule k) ≅
+      restrictF.obj ((moduleSpecΓFunctor (R := B)).obj (tilde (R := B) (shiftModule k))) :=
+    restrictF.mapIso ((tilde.toTildeΓNatIso (R := B)).app (shiftModule k))
+  let e := iso.toLinearEquiv.symm.trans (baseIso k)
+  unfold algebraFlat
+  exact Module.Flat.of_linearEquiv e
 
-set_option maxHeartbeats 600000 in
-theorem notFlatExhaustion : ¬ (type_of% @OMA.S_mo_445678.main.{v}) := by
-  intro h
-  letI : Fact (Nat.Prime 2) := ⟨by decide⟩
-  let k := ULift.{v} (ZMod 2)
-  let A := CommRingCat.of (Base k)
-  let B := CommRingCat.of (DoubledPoint k)
-  haveI : Subsingleton (Spec A) := base_spectrum_subsingleton
-  haveI : Subsingleton (Spec B) := doubled_spectrum_subsingleton
-  haveI : Finite (Base k) := finite_trivSqZeroExt k k
-  haveI : Finite B := finite_trivSqZeroExt (Base k) (Base k)
-  let φ : A ⟶ B := CommRingCat.ofHom (algebraMap (Base k) (DoubledPoint k))
-  let F : ModuleCat B := ModuleCat.of B (FreeModule k)
-  let M := tilde F
-  let Γ := moduleSpecΓFunctor (R := B)
-  let restrict := ModuleCat.restrictScalars φ.hom
-  let eF : FreeModule k ≃ₗ[Base k] restrict.obj F :=
-    { toEquiv := Equiv.refl _
-      map_add' := fun _ _ => rfl
-      map_smul' := fun a x => by
-        change a • x = representation (algebraMap (Base k) (DoubledPoint k) a) x
-        rw [AlgHom.commutes, Module.algebraMap_end_apply] }
-  letI : Module.Free A (restrict.obj F) := Module.Free.of_equiv eF
-  letI : Module.Free A ((ModuleCat.restrictScalars φ.hom).obj (Γ.obj M)) :=
-    Module.Free.of_equiv ((restrict.mapIso (tilde.isoTop F)).toLinearEquiv)
-  have hm := flatOverOfFreeSections φ M
-  obtain ⟨I, hcat, hfilt, D, τ, hd, ⟨hc⟩⟩ := h.1 (Spec.map φ) M
-    (inferInstanceAs ((tilde F).IsQuasicoherent)) hm
-  letI : Category I := hcat
-  letI : IsFiltered I := hfilt
-  let e : F ≃ₗ[B] Γ.obj M := (tilde.isoTop F).toLinearEquiv
-  let y : F := Finsupp.single 0 1
-  obtain ⟨i, x, hx⟩ := globalSectionsJointlySurjective (Cocone.mk M τ) hc
-    (fun j => (hd j).2.1.1) (by dsimp [M]; infer_instance) (e y)
-  letI : (D.obj i).IsQuasicoherent := (hd i).2.1.1
-  letI : Module.Finite B (Γ.obj (D.obj i)) := finiteSectionsOnOnePoint (D.obj i) (hd i).2.1
-  letI : Module.Free A ((ModuleCat.restrictScalars φ.hom).obj (Γ.obj (D.obj i))) := by
-    apply freeSectionsOfTopFlat φ
-    have ht : (⊤ : (Spec B).Opens) ≤ Spec.map φ ⁻¹ᵁ (⊤ : (Spec A).Opens) := by simp
-    exact (flatAtTopAppLE_iff (Spec.map φ) (D.obj i) ht).1
-      ((hd i).2.2 ⊤ ⊤ ht (isAffineOpen_top _) (isAffineOpen_top _))
-  let g : Γ.obj (D.obj i) →ₗ[B] F := e.symm.toLinearMap.comp (Γ.map (τ.app i)).hom
-  let N := g.range
-  have hmem : y ∈ N := by
-    refine ⟨x, ?_⟩
-    change e.symm ((Γ.map (τ.app i)) x) = y
-    simpa using congrArg e.symm hx
-  haveI : Mono (τ.app i) := (hd i).1
-  letI : Γ.IsRightAdjoint := tilde.adjunction.isRightAdjoint
-  have hg : Function.Injective g := e.symm.injective.comp
-    ((ModuleCat.mono_iff_injective _).1 inferInstance : Function.Injective (Γ.map (τ.app i)))
-  let eg : restrict.obj (Γ.obj (D.obj i)) ≃ₗ[A] N :=
-    { toEquiv := (LinearEquiv.ofInjective g hg).toEquiv
-      map_add' := (LinearEquiv.ofInjective g hg).map_add
-      map_smul' := fun a m => by
-        apply Subtype.ext
-        let x : Γ.obj (D.obj i) := m
-        change g ((algebraMap A B a) • x) = a • g x
-        rw [map_smul, IsScalarTower.algebraMap_smul] }
-  letI : Module.Flat A N := Module.Flat.of_linearEquiv eg.symm
-  exact (algebraicCounterexample k).2 N inferInstance inferInstance hmem
+theorem mono_of_tilde {R : CommRingCat.{u}} {M N : ModuleCat.{u} R}
+    (g : M ⟶ N) (h : Mono (tilde.map (R := R) g)) : Mono g :=
+  (tilde.functor R).mono_of_mono_map h
 
-end FlatExhaustion
+theorem id_zero_of_tilde {R : CommRingCat.{u}} (M : ModuleCat.{u} R)
+    (h : 𝟙 (tilde (R := R) M) = 0) : 𝟙 M = 0 := by
+  apply (tilde.functor R).map_injective
+  calc
+    (tilde.functor R).map (𝟙 M) = 𝟙 _ := (tilde.functor R).map_id M
+    _ = 0 := h
+    _ = (tilde.functor R).map (0 : M ⟶ M) := (tilde.map_zero (R := R)).symm
+
+theorem subobject_zero [Finite k] (M : (Spec (.of (totalRing k))).Modules)
+    (q : M ⟶ tilde (R := CommRingCat.of (totalRing k)) (shiftModule k)) [Mono q] (hc : IsCoherent M)
+    (hf : IsFlatOver (Spec.map (inclusion k)) M) : q = 0 := by
+  let B := CommRingCat.of (totalRing k)
+  let N := (moduleSpecΓFunctor (R := B)).obj M
+  let _ : Finite (baseRing k) := finiteDual
+  let _ : Finite (totalRing k) := finiteDual
+  let _ : IsLocalRing (totalRing k) := dualLocal
+  let _ : Subsingleton (Spec B) := onePoint
+  let _ : Nonempty (Spec B) := spectrum_nonempty
+  let _ : M.IsQuasicoherent := hc.1
+  let _ : SheafOfModules.IsFiniteType.{u} M := hc.2
+  let _ : Finite N := finiteSections M
+  have hi : IsIso (Scheme.Modules.fromTildeΓ (R := B) M) :=
+    Scheme.Modules.isIso_fromTildeΓ_of_isQuasicoherent (R := B) M
+  let F := tilde.fullyFaithfulFunctor (R := B)
+  let a : tilde (R := B) N ⟶ tilde (R := B) (shiftModule k) :=
+    (Scheme.Modules.fromTildeΓ (R := B) M) ≫ q
+  let j : N ⟶ shiftModule k := F.preimage a
+  have hj : (tilde.functor B).map j = a := F.map_preimage a
+  have m : Mono a := @mono_comp _ _ _ _ _ _ (@IsIso.mono_of_iso _ _ _ _ _ hi) q ‹Mono q›
+  let _ : Mono j := mono_of_tilde (R := B) j (by
+    change Mono ((tilde.functor B).map j)
+    rw [hj]
+    exact m)
+  have hzero : j = 0 := zero_mono k (N := N) (relative_implies_algebra (inclusion k) M hf) j
+  apply (cancel_epi (Scheme.Modules.fromTildeΓ (R := B) M)).mp
+  change a = _ ≫ 0
+  have ha : a = 0 := hj.symm.trans (by
+    rw [hzero]
+    exact tilde.map_zero (R := B))
+  exact ha.trans (Limits.comp_zero (f := Scheme.Modules.fromTildeΓ (R := B) M)).symm
+
+theorem impossible [Finite k]
+    (H : IsFilteredColimitOfCoherentFlatSubs (Spec.map (inclusion k)) (tilde (R := CommRingCat.of (totalRing k)) (shiftModule k))) :
+    False := by
+  obtain ⟨I, hcat, hfil, D, τ, hD, ⟨c⟩⟩ := H
+  have z (i : I) : τ.app i = 0 := by
+    let _ : Mono (τ.app i) := (hD i).1
+    exact subobject_zero k _ (τ.app i) (hD i).2.1 (hD i).2.2
+  have hid : 𝟙 (tilde (R := CommRingCat.of (totalRing k)) (shiftModule k)) = 0 := by
+    apply c.hom_ext
+    intro i
+    change τ.app i ≫ 𝟙 _ = τ.app i ≫ 0
+    rw [z i, Limits.zero_comp, Limits.zero_comp]
+  have h : 𝟙 (shiftModule k) = (0 : shiftModule k ⟶ shiftModule k) :=
+    id_zero_of_tilde (R := CommRingCat.of (totalRing k)) (shiftModule k) hid
+  have hbad := ConcreteCategory.congr_hom h (show shiftModule k from (1 : (baseRing k)[X]))
+  exact one_ne_zero (show (1 : (baseRing k)[X]) = 0 from hbad)
+
+end FlatShift
+
+open FlatShift
+
+/-- A finite flat morphism of one-point affine schemes and a free base module
+with no nonzero coherent, relatively flat subobject. -/
+theorem FlatShift.contradictionFromRelativeUnion
+    (H : ∀ {X S : Scheme.{u}} [IsNoetherian X] [IsNoetherian S] (f : X ⟶ S) (M : X.Modules),
+      IsFinite f → Flat f → M.IsQuasicoherent → IsFlatOver f M →
+        IsFilteredColimitOfCoherentFlatSubs f M) : False := by
+  let k := ULift.{u} (ZMod 2)
+  let A := CommRingCat.of (baseRing k)
+  let B := CommRingCat.of (totalRing k)
+  let _ : Finite (baseRing k) := finiteDual
+  let _ : Finite (totalRing k) := finiteDual
+  let _ : Subsingleton (Spec A) := onePoint
+  let _ : IsLocalRing (totalRing k) := dualLocal
+  let _ : Subsingleton (Spec B) := onePoint
+  let _ : Nonempty (Spec B) := spectrum_nonempty
+  let _ : IsNoetherian (Spec A) := isNoetherian_Spec.mpr (isNoetherian_of_finite _ _)
+  let _ : IsNoetherian (Spec B) := isNoetherian_Spec.mpr (isNoetherian_of_finite _ _)
+  let f := Spec.map (inclusion k)
+  let M := tilde (R := CommRingCat.of (totalRing k)) (shiftModule k)
+  obtain ⟨hfin, hflat⟩ := finiteFlatSpec k
+  exact impossible k (H f M hfin hflat (by infer_instance)
+    (relative_of_algebra (inclusion k) M (shiftFlat k)))
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_445678.main) :=
-  FlatExhaustion.notFlatExhaustion
+  fun h => FlatShift.contradictionFromRelativeUnion (fun f M _ _ => h.1 f M)
+
+end
+
+end
