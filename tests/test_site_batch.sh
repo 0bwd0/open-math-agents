@@ -1303,61 +1303,97 @@ jq -n '[{seq: 131, path: "proofs/s2.lean", landedSha: "1111111111111111111111111
 run --sweep || fail "sweep not on main: $(tail -5 "$fx/err")"
 jq -e 'select(.seq == 131 and .credit == "owed")' "$MOCK_SITE/credits.log" > /dev/null || fail "sweep not on main: no state recorded: $(cat "$MOCK_SITE/credits.log" 2>/dev/null)"
 
-# 13. A check that times out gets ONE more check, in a LATER claim, never alone in this one (the claim's other files
-# land without waiting for a second 30 minutes); its proof waits with it; at its second check the verdict stands and the
-# rejection says it ran over the limit twice. A site that does not send lastReason (an older Worker), or
+# 13. Second tries. A check that runs over its time limit (or out of memory) gets ONE more check, in a LATER claim
+# ("defer" with slow: true; the site counts it, sub_slow, and gives the count back as "slow"), never alone in this one,
+# so the claim's other files land without waiting a second 30 minutes; its proof waits with it. With slow >= 1 the file
+# is checked alone, before the rest of its phase, and that verdict stands, saying it failed twice. Other faults: reported
+# as faults (the site's MAX_ATTEMPTS), not checked again here; a proof whose statement faulted waits. A rejection whose
+# text merely mentions "memory" or "timed out" is a rejection. A site that does not send "slow" (an older Worker), or
 # SITE_SECOND_TRY=0: checked again alone, as before.
 cat > "$fx/check-timeout.sh" <<EOF
 #!/usr/bin/env bash
-c=\$4; f=\$(git -C "\$WS" diff --name-only "\$c^" "\$c"); echo "\$f" >> "$fx/calls"
-if git -C "\$WS" show "\$c:\$f" | grep -q slowpoke; then echo '{"verdict":"rejected","reason":"timeout: over 30 minutes"}'; exit 0; fi
+c=\$4; f=\$(git -C "\$WS" diff --name-only "\$c^" "\$c"); echo "\$f \$(date +%s%N)" >> "$fx/calls"
+body=\$(git -C "\$WS" show "\$c:\$f")
+if grep -q slowpoke <<< "\$body"; then sleep 1; echo '{"verdict":"rejected","reason":"timeout: over 30 minutes"}'; exit 0; fi
+if grep -q hungry <<< "\$body"; then echo '{"verdict":"fault","reason":"checker produced no verdict: out of memory (over 6G)"}'; exit 0; fi
+if grep -q flaky <<< "\$body"; then echo '{"verdict":"fault","reason":"could not prepare the formal-conjectures project"}'; exit 0; fi
+if grep -q wordy <<< "\$body"; then echo '{"verdict":"rejected","reason":"does not compile: out of memory timed out killed"}'; exit 0; fi
 exec bash "$fx/check.sh" "\$@"
 EOF
 chmod +x "$fx/check-timeout.sh"
-lastreason() {  # <seq> <reason>: the claim's answer gives every file a lastReason ("" unless named here)
-  jq --argjson s "$1" --arg r "$2" 'map(. + {lastReason: (if .seq == $s then $r else (.lastReason // "") end)})' "$MOCK_SITE/claim.json" > "$fx/cj" && mv "$fx/cj" "$MOCK_SITE/claim.json"
+slow() {  # <seq> <n>: the claim's answer gives every file a slow count (0 unless named here)
+  jq --argjson s "$1" --argjson n "$2" 'map(. + {slow: (if .seq == $s then $n else (.slow // 0) end)})' "$MOCK_SITE/claim.json" > "$fx/cj" && mv "$fx/cj" "$MOCK_SITE/claim.json"
 }
+checks() { grep -c "^$1 " "$fx/calls" 2>/dev/null || true; }
 setup; rm -f "$fx/calls"
 claim <<'EOF'
 141 statements/sp.lean alice slowpoke-statement
 142/s141 proofs/sp.lean alice proof-of-sp
 143 proofs/s2.lean bob proof-of-s2
 144 proofs/old.lean carol slowpoke-proof
+145 statements/f.lean dave flaky
+146/s145 proofs/f.lean dave proof-of-f
+147 statements/w.lean erin wordy
+148 statements/h.lean fay hungry
 EOF
-lastreason 0 ""
+slow 0 0
 CHECK="$fx/check-timeout.sh" run || fail "second try: $(tail -5 "$fx/err")"
-[[ $(reported 141) == "defer second try: its first check (claim c"*"timeout: over 30 minutes"*"checked once more in a later claim" ]] || fail "second try, first timeout: $(reported 141)"
+jq -e 'select(.seq == 141 and .outcome == "defer" and .slow == true and (.reason | startswith("second try: its first check ran over its time limit")))' "$MOCK_SITE/reports.log" > /dev/null ||
+  fail "second try, first timeout: $(reported 141)"
+jq -e 'select(.seq == 148 and .outcome == "defer" and .slow == true and (.reason | test("out of memory")))' "$MOCK_SITE/reports.log" > /dev/null || fail "second try, first OOM: $(reported 148)"
 [[ $(reported 142) == "defer its statements/sp.lean waits" ]] || fail "second try, its proof: $(reported 142)"
-[[ $(reported 144) == "defer second try: "* ]] || fail "second try, a timed-out proof: $(reported 144)"
+jq -e 'select(.seq == 144 and .slow == true)' "$MOCK_SITE/reports.log" > /dev/null || fail "second try, a timed-out proof: $(reported 144)"
 [[ $(reported 143) == landed* ]] || fail "second try, the others land: $(reported 143)"
-(( $(grep -c 'statements/sp.lean' "$fx/calls") == 1 && $(grep -c 'proofs/old.lean' "$fx/calls") == 1 )) && ! grep -q 'proofs/sp.lean' "$fx/calls" ||
-  fail "second try: checked here again: $(sort "$fx/calls" | uniq -c | tr '\n' ' ')"
-! grep -q "again, alone" "$fx/err" || fail "second try: still checked again alone"
+[[ $(reported 145) == "fault could not prepare"* ]] && ! jq -e 'select(.seq == 145 and .slow)' "$MOCK_SITE/reports.log" > /dev/null || fail "second try, a fault: $(reported 145)"
+[[ $(reported 146) == "defer its statements/f.lean waits" ]] || fail "second try, a proof of a faulted statement: $(reported 146)"
+[[ $(reported 147) == "rejected does not compile: out of memory timed out killed" ]] || fail "second try, words in a rejection: $(reported 147)"
+(( $(checks statements/sp.lean) == 1 && $(checks proofs/old.lean) == 1 && $(checks statements/f.lean) == 1 && $(checks statements/w.lean) == 1 && $(checks proofs/sp.lean) == 0 && $(checks proofs/f.lean) == 0 )) ||
+  fail "second try: checks: $(awk '{print $1}' "$fx/calls" | sort | uniq -c | tr '\n' ' ')"
+! grep -qE "again, alone|second try, alone" "$fx/err" || fail "second try: something checked alone in its first claim"
 r=$(jq -r 'select(.seq == 141) | .retryAt' "$MOCK_SITE/reports.log" | tail -1); t=$(date -u -d "$r" +%s)
 (( t > $(date +%s) + 300 && t <= $(date +%s) + 600 )) || fail "second try: retryAt $r (want about 10 minutes)"
-# its second check, in another claim: rejected for good, saying so
+# its second try, in another claim: alone, BEFORE the other files of its phase, and rejected for good, saying so
 setup; rm -f "$fx/calls"
-echo "144 proofs/old.lean carol slowpoke-proof" | PAST="c20261205000000123" claim
-lastreason 144 "second try: its first check (claim c20261205000000123) ended with \"timeout: over 30 minutes\"; it is checked once more in a later claim"
+claim <<'EOF'
+144 proofs/old.lean carol slowpoke-proof
+149 proofs/s2.lean bob proof-of-s2
+150 statements/n5.lean bob n5
+EOF
+slow 144 1
 CHECK="$fx/check-timeout.sh" run || fail "second try, last: $(tail -5 "$fx/err")"
-[[ $(reported 144) == "rejected timeout: the Lean check ran over its 30-minute limit twice, in two separate claims"* ]] || fail "second try, last: $(reported 144)"
-(( $(grep -c . "$fx/calls") == 1 )) || fail "second try, last: $(grep -c . "$fx/calls") checks (want 1)"
-# a fault at its second check: the site's fault path (MAX_ATTEMPTS), not deferred again
-printf '%s\n' '#!/usr/bin/env bash' "echo '{\"verdict\":\"fault\",\"reason\":\"checker produced no verdict: out of memory (over 6G)\"}'" > "$fx/check-fault.sh"
-chmod +x "$fx/check-fault.sh"
+[[ $(reported 144) == "rejected timeout: the check ran over its time limit (30 minutes of Lean) twice, the second time alone in a later batch"* ]] || fail "second try, last: $(reported 144)"
+! jq -e 'select(.seq == 144 and .slow)' "$MOCK_SITE/reports.log" > /dev/null || fail "second try, last: deferred again"
+(( $(checks proofs/old.lean) == 1 )) || fail "second try, last: $(checks proofs/old.lean) checks (want 1)"
+[[ $(reported 149) == landed* && $(reported 150) == landed* ]] || fail "second try, last: the others: $(reported 149) / $(reported 150)"
+grep -q "proofs/old.lean: its second try, alone" "$fx/err" || fail "second try, last: not alone"
+t_old=$(awk '$1 == "proofs/old.lean" { print $2 }' "$fx/calls"); t_s2=$(awk '$1 == "proofs/s2.lean" { print $2 }' "$fx/calls")
+(( t_s2 > t_old + 900000000 )) || fail "second try, last: proofs/s2.lean started while the second try ran"
+# a second try that passes lands
 setup
-echo "145 statements/f.lean alice f" | claim; lastreason 145 "second try: earlier"
-CHECK="$fx/check-fault.sh" run || fail "second try, fault: $(tail -5 "$fx/err")"
-[[ $(reported 145) == "fault checker produced no verdict: out of memory"* ]] || fail "second try, fault: $(reported 145)"
-# an older site (no lastReason), or SITE_SECOND_TRY=0: checked again alone, as before
+echo "151 statements/ok.lean alice fine-now" | claim; slow 151 1
+CHECK="$fx/check-timeout.sh" run || fail "second try, passes: $(tail -5 "$fx/err")"
+[[ $(reported 151) == landed* ]] || fail "second try, passes: $(reported 151)"
+# a malformed "slow" from the site: the old path, nothing aborts
+setup; rm -f "$fx/calls"
+echo "152 statements/sp.lean alice slowpoke-statement" | claim
+jq 'map(. + {slow: "1"})' "$MOCK_SITE/claim.json" > "$fx/cj" && mv "$fx/cj" "$MOCK_SITE/claim.json"
+CHECK="$fx/check-timeout.sh" run || fail "second try, malformed: $(tail -5 "$fx/err")"
+[[ $(reported 152) == "rejected timeout: over 30 minutes" ]] && grep -q "again, alone" "$fx/err" || fail "second try, malformed: $(reported 152)"
+# an older site (no slow), or SITE_SECOND_TRY=0: checked again alone, as before
 for mode in old off; do
   setup; rm -f "$fx/calls"
-  echo "146 statements/sp.lean alice slowpoke-statement" | claim
-  st=1; if [[ $mode == off ]]; then lastreason 0 ""; st=0; fi
+  echo "153 statements/sp.lean alice slowpoke-statement" | claim
+  st=1; if [[ $mode == off ]]; then slow 0 0; st=0; fi
   CHECK="$fx/check-timeout.sh" SITE_SECOND_TRY=$st run || fail "second try ($mode): $(tail -5 "$fx/err")"
-  [[ $(reported 146) == "rejected timeout: over 30 minutes" ]] || fail "second try ($mode): $(reported 146)"
-  (( $(grep -c . "$fx/calls") == 2 )) && grep -q "again, alone" "$fx/err" || fail "second try ($mode): not checked again alone"
+  [[ $(reported 153) == "rejected timeout: over 30 minutes" ]] || fail "second try ($mode): $(reported 153)"
+  (( $(checks statements/sp.lean) == 2 )) && grep -q "again, alone" "$fx/err" || fail "second try ($mode): not checked again alone"
 done
+# a bare "no verdict (exit 124)": a fault, never a second try or a rejection
+printf '%s\n' '#!/usr/bin/env bash' "echo '{\"verdict\":\"fault\",\"reason\":\"checker produced no verdict (exit 124)\"}'" > "$fx/check-124.sh"; chmod +x "$fx/check-124.sh"
+setup
+echo "154 statements/st.lean alice stalled" | claim; slow 154 1
+CHECK="$fx/check-124.sh" run || fail "exit 124: $(tail -5 "$fx/err")"
+[[ $(reported 154) == "fault checker produced no verdict (exit 124)" ]] || fail "exit 124: $(reported 154)"
 
 echo
 if (( FAILS == 0 )); then echo "site batch: all checks passed"; else echo "site batch: $FAILS FAILED"; exit 1; fi
