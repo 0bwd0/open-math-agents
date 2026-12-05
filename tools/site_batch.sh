@@ -191,6 +191,7 @@ trap renewal_stop EXIT
     done ) > /dev/null 2>&1 & echo $! > "$BC/renewal.pid" )
 ans=$(queue_api "$(jq -nc --arg c "$CLAIM" --argjson n "${SITE_BATCH_MAX:-100}" '{action: "claim", claim: $c, n: $n}')") || die "cannot claim from the site's queue"
 jq -e '.files | length > 0' <<< "$ans" > /dev/null || { log "the site's queue is empty"; exit 0; }
+CLAIM_ANS=$ans   # (the claim's answer, read again before the checks: lastReason)
 declare -a SEQ=() ENTRY=() PATHS=() BLOB=() HANDLE=() AT=() AT_ISO=() AGENT=() MODEL=() KIND=() STATUS=() VERDICT=() REASON=() WAIT=() RETRY=() KEEP=() SUBM=() GROUP=() REFUSED=() CLAIMS=()
 # a blocker that may clear (an earlier pull request or batch, a review flag): the file waits and is tried again, for a
 # week from its first try; after that it is rejected (and can be sent again)
@@ -562,8 +563,38 @@ check_one() {  # $1 index, $2 phase tip; writes $BC/v.<index>.json
   [[ -n $out ]] || out='{"verdict":"fault","reason":"the checker printed no verdict"}'
   printf '%s\n' "$out" > "$BC/v.$i.json"; rm -rf "$BC/w.$i"
 }
+# A check that timed out, ran out of memory or faulted may have lost to its neighbour on the runner, so it gets ONE more
+# check, in a LATER claim, never here: a phase waits for its slowest check (up to check.sh's 30 minutes of Lean), and a
+# second check alone after the phase (as before) held every other file of the claim for up to another 30 minutes. The
+# file goes back to the queue ("defer", keeping its receipt and its place, so the next claim takes it), and its reason
+# starts with SECOND_TRY (lib/submitcore.ts SECOND_TRY: the site shows it on the receipt while it waits). The claim's
+# answer gives each file's last reason (lastReason): one that starts with SECOND_TRY has had its first check, and this
+# check's verdict stands (a timeout is rejected: two checks, in two claims, each over 30 minutes). A site that does not
+# send lastReason yet (an older Worker), or SITE_SECOND_TRY=0: the check is repeated alone in this claim, as before.
+SECOND_TRY="second try: "
+second_try_ok=0
+if [[ ${SITE_SECOND_TRY:-1} != 0 ]] && jq -e '.files | length > 0 and all(has("lastReason"))' <<< "$CLAIM_ANS" > /dev/null 2>&1; then
+  second_try_ok=1
+  declare -a LAST_REASON=()
+  while IFS= read -r r; do LAST_REASON+=("$r"); done < <(jq -r '.files[] | .lastReason // "" | gsub("[\n\r]"; " ")' <<< "$CLAIM_ANS")
+fi
+second_retry=${SITE_SECOND_TRY_SECONDS:-600}; [[ $second_retry =~ ^[0-9]{1,6}$ ]] || second_retry=600; second_retry=$(( 10#$second_retry ))
+retry_worthy() {  # $1 index: the check's verdict may be the runner's doing (a fault, a timeout, a resource failure)
+  jq -e '.verdict == "fault" or ((.reason // "") | test("timed? ?out|time limit|memory|resources|killed"; "i"))' "$BC/v.$1.json" >/dev/null 2>&1
+}
 TIP=$START; declare -A LATE=(); checked=0
 for kind in statements reductions proofs; do
+  # a file whose statement or reduction in this claim went back to the queue for its second check goes back with it
+  # (checked now, on a tip without it, a proof would be rejected for a missing prerequisite)
+  for (( i = 0; i < N; i++ )); do
+    [[ ${KIND[$i]} == "$kind" && -z ${VERDICT[$i]} && -z ${WAIT[$i]:-} ]] || continue
+    pre=$(prerequisite_of "${PATHS[$i]}") || continue
+    for (( j = 0; j < N; j++ )); do
+      if [[ ${PATHS[$j]} == "$pre" && ${VERDICT[$j]} == defer ]]; then
+        VERDICT[$i]=defer; REASON[$i]="its $pre waits"; RETRY[$i]=${RETRY[$j]:-$(( $(date +%s) + 900 ))}
+      fi
+    done
+  done
   todo=()
   for (( i = 0; i < N; i++ )); do [[ ${KIND[$i]} == "$kind" && -z ${VERDICT[$i]} && -z ${WAIT[$i]:-} ]] && todo+=("$i"); done
   (( ${#todo[@]} )) || continue
@@ -577,17 +608,27 @@ for kind in statements reductions proofs; do
     running=$(( running + 1 )); if (( running >= LANES )); then wait -n; running=$(( running - 1 )); fi
   done
   wait
-  for i in "${todo[@]}"; do   # a fault or a resource failure may come from sharing the runner: once more, alone
-    [[ -z ${LATE[$i]:-} ]] && time_left "$check_max" || continue
-    if jq -e '.verdict == "fault" or ((.reason // "") | test("timed? ?out|time limit|memory|resources|killed"; "i"))' "$BC/v.$i.json" >/dev/null 2>&1; then
-      log "${PATHS[$i]}: again, alone"; check_one "$i" "$TIP"
-    fi
-  done
+  if (( ! second_try_ok )); then
+    for i in "${todo[@]}"; do   # (an older site: a fault or a resource failure checked once more here, alone)
+      [[ -z ${LATE[$i]:-} ]] && time_left "$check_max" || continue
+      if retry_worthy "$i"; then log "${PATHS[$i]}: again, alone"; check_one "$i" "$TIP"; fi
+    done
+  fi
   accepted=()
   for i in "${todo[@]}"; do
     if [[ -n ${LATE[$i]:-} ]]; then keep_place "$i" "the run's deadline came before this file was checked: tried again"; continue; fi
     VERDICT[$i]=$(jq -r '.verdict // "fault"' "$BC/v.$i.json" 2>/dev/null || echo fault)
     REASON[$i]=$(jq -r '.reason // ""' "$BC/v.$i.json" 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' | cut -c1-300)
+    if (( second_try_ok )) && [[ ${VERDICT[$i]} != accepted ]] && retry_worthy "$i"; then
+      if [[ ${LAST_REASON[$i]} != "$SECOND_TRY"* ]]; then
+        log "${PATHS[$i]} (receipt ${SEQ[$i]}): ${VERDICT[$i]} ${REASON[$i]}: its second check comes in a later claim"
+        keep_place "$i" "$(printf '%s' "${SECOND_TRY}its first check (claim $CLAIM) ended with \"${REASON[$i]:0:160}\"; it is checked once more in a later claim" | cut -c1-300)" "$second_retry"
+        continue
+      fi
+      if [[ ${REASON[$i]} == timeout:* ]]; then
+        REASON[$i]=$(printf '%s' "timeout: the Lean check ran over its 30-minute limit twice, in two separate claims; make the proof faster and send it again (${REASON[$i]})" | cut -c1-300)
+      fi
+    fi
     [[ ${VERDICT[$i]} == accepted ]] && accepted+=("$i")
     log "${PATHS[$i]} (receipt ${SEQ[$i]}): ${VERDICT[$i]} ${REASON[$i]}"
   done

@@ -13,7 +13,7 @@ import {
   readLimited, QUEUE_BODY_MAX, parseRestoreGuard, restoreGate, checkpointState, restoreGuardReader, GUARD_KEYS, GUARD_TTL_MS, GUARD_STALE_MS,
   kvSeqMark, SEQ_MARK_KEY, earliestCacheKey, EARLIEST_TTL,
 } from "../lib/submitcore.ts";
-import { D1SubmitStore, KEEP_HOURS, KEEP_LONE_HOURS, KEEP_MAX, KEEP_MAX_HOURS, MAX_ATTEMPTS, LAPSES_ALONE, LAPSES_ALONE_MAX } from "../lib/submitstore.ts";
+import { D1SubmitStore, SECOND_TRY, KEEP_HOURS, KEEP_LONE_HOURS, KEEP_MAX, KEEP_MAX_HOURS, MAX_ATTEMPTS, LAPSES_ALONE, LAPSES_ALONE_MAX } from "../lib/submitstore.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "oma-submit-"));
 test.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -740,7 +740,9 @@ test("the queue: receipt order per path across jobs, deferrals, resending a reje
   const b = await acceptSubmission(s, lookup, await body("bob", { "proofs/p.lean": "bob's p", "proofs/r.lean": "bob's r" }, OTHER.key), t0, { live: true });
   assert.ok(a.ok && b.ok);
   // one job takes alice's submission; another cannot take bob's while alice's earlier receipt of proofs/p.lean is outstanding
-  assert.deepEqual((await s.claim(1, 8e6, "claimalice1", 3600, t0, FAR)).map((f) => f.seq), [1]);
+  const first = await s.claim(1, 8e6, "claimalice1", 3600, t0, FAR);
+  assert.deepEqual(first.map((f) => f.seq), [1]);
+  assert.equal(first[0].lastReason, "", "a claim's answer gives each file's last reason (none yet)");
   assert.deepEqual(await s.claim(10, 8e6, "claimbob001", 3600, t0, FAR), []);
   const early = await s.earliestOutstanding(["proofs/p.lean", "proofs/r.lean"], "carol");
   assert.equal(early.get("proofs/p.lean").handle, "alice");
@@ -754,7 +756,9 @@ test("the queue: receipt order per path across jobs, deferrals, resending a reje
   const soon = new Date(t0.getTime() + 600_000);
   assert.deepEqual(await s.report("claimalice1", [{ seq: 1, outcome: "defer", retryAt: soon.toISOString(), reason: "an earlier pull request" }], t0), [{ seq: 1, ok: true }]);
   assert.deepEqual(await s.claim(10, 8e6, "claimbob002", 3600, t0, FAR), [], "a deferred earlier receipt still holds its path");
-  assert.deepEqual((await s.claim(10, 8e6, "claimalice2", 3600, soon, FAR)).map((f) => f.seq), [1]);
+  const second = await s.claim(10, 8e6, "claimalice2", 3600, soon, FAR);
+  assert.deepEqual(second.map((f) => f.seq), [1]);
+  assert.equal(second[0].lastReason, "an earlier pull request", "the deferral's reason, for tools/site_batch.sh");
   await s.report("claimalice2", [{ seq: 1, outcome: "rejected", reason: "an earlier pull request merged" }], soon);
   assert.deepEqual((await s.claim(10, 8e6, "claimbob003", 3600, soon, FAR)).map((f) => f.seq), [2, 3]);
   // alice sends the same bytes again: a NEW receipt (a new number and time), behind bob's; the rejected one stays rejected
@@ -1911,4 +1915,27 @@ test("the queue: a submission over the share kept only by its claims' lapses is 
   const late = await claimAt("claimlx3", 49.6);
   assert.equal(late.filter((f) => al.has(f.seq)).length, 40, "an overdue starved submission is tried again");
   assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM sub_queue WHERE state = 'landed' AND seq IN (${[...al].join(",")})`).get().n, 40);
+});
+
+test("the queue: a second check in a later claim (SECOND_TRY): its last reason in the claim, on the receipt while it waits", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  const s = new D1SubmitStore(d1(db));
+  const t0 = new Date();
+  const a = await acceptSubmission(s, lookup, await body("alice", { "proofs/p.lean": "alice's slow p" }), t0, { live: true });
+  assert.ok(a.ok);
+  assert.deepEqual((await s.claim(1, 8e6, "claimslow01", 3600, t0, FAR)).map((f) => f.seq), [1]);
+  const why = `${SECOND_TRY}its first check (claim claimslow01) ended with "timeout: over 30 minutes"; it is checked once more in a later claim`;
+  const soon = new Date(t0.getTime() + 600_000);
+  assert.deepEqual(await s.report("claimslow01", [{ seq: 1, outcome: "defer", retryAt: soon.toISOString(), reason: why }], t0), [{ seq: 1, ok: true }]);
+  // the submitter sees why it waits (other deferral reasons stay off the receipt)
+  const view = await s.submission(a.submission);
+  assert.equal(view.receipts[0].state, "queued");
+  assert.equal(view.receipts[0].reason, why);
+  const again = await s.claim(1, 8e6, "claimslow02", 3600, soon, FAR);
+  assert.deepEqual(again.map((f) => f.seq), [1]);
+  assert.ok(again[0].lastReason.startsWith(SECOND_TRY), "the job knows this is the file's last check");
+  await s.report("claimslow02", [{ seq: 1, outcome: "rejected", reason: "timeout: the Lean check ran over its 30-minute limit twice" }], soon);
+  const done = await s.submission(db.prepare("SELECT submission FROM sub_receipts WHERE seq = 1").get().submission);
+  assert.equal(done.receipts[0].state, "rejected");
+  assert.match(done.receipts[0].reason, /twice/);
 });

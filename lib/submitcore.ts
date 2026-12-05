@@ -716,6 +716,10 @@ export type QueueFile = {
   /** (a claim's answer) every claim that has held this receipt, this one included: a landing commit on main is taken
    * for this receipt's only when the claim it names is among them (tools/site_batch.sh "landed earlier") */
   claims?: string[];
+  /** (a claim's answer) the reason the file last went back to the queue (sub_queue.reason; "" if none): one starting with
+   * SECOND_TRY (lib/submitstore.ts) means its first check timed out or failed for want of resources, and the check in this claim is its last
+   * (tools/site_batch.sh) */
+  lastReason?: string;
 };
 /**
  * keep (defer only): a deferral that keeps the file's place although its push, with this file ALONE, failed

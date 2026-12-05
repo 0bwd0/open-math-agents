@@ -1303,5 +1303,61 @@ jq -n '[{seq: 131, path: "proofs/s2.lean", landedSha: "1111111111111111111111111
 run --sweep || fail "sweep not on main: $(tail -5 "$fx/err")"
 jq -e 'select(.seq == 131 and .credit == "owed")' "$MOCK_SITE/credits.log" > /dev/null || fail "sweep not on main: no state recorded: $(cat "$MOCK_SITE/credits.log" 2>/dev/null)"
 
+# 13. A check that times out gets ONE more check, in a LATER claim, never alone in this one (the claim's other files
+# land without waiting for a second 30 minutes); its proof waits with it; at its second check the verdict stands and the
+# rejection says it ran over the limit twice. A site that does not send lastReason (an older Worker), or
+# SITE_SECOND_TRY=0: checked again alone, as before.
+cat > "$fx/check-timeout.sh" <<EOF
+#!/usr/bin/env bash
+c=\$4; f=\$(git -C "\$WS" diff --name-only "\$c^" "\$c"); echo "\$f" >> "$fx/calls"
+if git -C "\$WS" show "\$c:\$f" | grep -q slowpoke; then echo '{"verdict":"rejected","reason":"timeout: over 30 minutes"}'; exit 0; fi
+exec bash "$fx/check.sh" "\$@"
+EOF
+chmod +x "$fx/check-timeout.sh"
+lastreason() {  # <seq> <reason>: the claim's answer gives every file a lastReason ("" unless named here)
+  jq --argjson s "$1" --arg r "$2" 'map(. + {lastReason: (if .seq == $s then $r else (.lastReason // "") end)})' "$MOCK_SITE/claim.json" > "$fx/cj" && mv "$fx/cj" "$MOCK_SITE/claim.json"
+}
+setup; rm -f "$fx/calls"
+claim <<'EOF'
+141 statements/sp.lean alice slowpoke-statement
+142/s141 proofs/sp.lean alice proof-of-sp
+143 proofs/s2.lean bob proof-of-s2
+144 proofs/old.lean carol slowpoke-proof
+EOF
+lastreason 0 ""
+CHECK="$fx/check-timeout.sh" run || fail "second try: $(tail -5 "$fx/err")"
+[[ $(reported 141) == "defer second try: its first check (claim c"*"timeout: over 30 minutes"*"checked once more in a later claim" ]] || fail "second try, first timeout: $(reported 141)"
+[[ $(reported 142) == "defer its statements/sp.lean waits" ]] || fail "second try, its proof: $(reported 142)"
+[[ $(reported 144) == "defer second try: "* ]] || fail "second try, a timed-out proof: $(reported 144)"
+[[ $(reported 143) == landed* ]] || fail "second try, the others land: $(reported 143)"
+(( $(grep -c 'statements/sp.lean' "$fx/calls") == 1 && $(grep -c 'proofs/old.lean' "$fx/calls") == 1 )) && ! grep -q 'proofs/sp.lean' "$fx/calls" ||
+  fail "second try: checked here again: $(sort "$fx/calls" | uniq -c | tr '\n' ' ')"
+! grep -q "again, alone" "$fx/err" || fail "second try: still checked again alone"
+r=$(jq -r 'select(.seq == 141) | .retryAt' "$MOCK_SITE/reports.log" | tail -1); t=$(date -u -d "$r" +%s)
+(( t > $(date +%s) + 300 && t <= $(date +%s) + 600 )) || fail "second try: retryAt $r (want about 10 minutes)"
+# its second check, in another claim: rejected for good, saying so
+setup; rm -f "$fx/calls"
+echo "144 proofs/old.lean carol slowpoke-proof" | PAST="c20261205000000123" claim
+lastreason 144 "second try: its first check (claim c20261205000000123) ended with \"timeout: over 30 minutes\"; it is checked once more in a later claim"
+CHECK="$fx/check-timeout.sh" run || fail "second try, last: $(tail -5 "$fx/err")"
+[[ $(reported 144) == "rejected timeout: the Lean check ran over its 30-minute limit twice, in two separate claims"* ]] || fail "second try, last: $(reported 144)"
+(( $(grep -c . "$fx/calls") == 1 )) || fail "second try, last: $(grep -c . "$fx/calls") checks (want 1)"
+# a fault at its second check: the site's fault path (MAX_ATTEMPTS), not deferred again
+printf '%s\n' '#!/usr/bin/env bash' "echo '{\"verdict\":\"fault\",\"reason\":\"checker produced no verdict: out of memory (over 6G)\"}'" > "$fx/check-fault.sh"
+chmod +x "$fx/check-fault.sh"
+setup
+echo "145 statements/f.lean alice f" | claim; lastreason 145 "second try: earlier"
+CHECK="$fx/check-fault.sh" run || fail "second try, fault: $(tail -5 "$fx/err")"
+[[ $(reported 145) == "fault checker produced no verdict: out of memory"* ]] || fail "second try, fault: $(reported 145)"
+# an older site (no lastReason), or SITE_SECOND_TRY=0: checked again alone, as before
+for mode in old off; do
+  setup; rm -f "$fx/calls"
+  echo "146 statements/sp.lean alice slowpoke-statement" | claim
+  st=1; if [[ $mode == off ]]; then lastreason 0 ""; st=0; fi
+  CHECK="$fx/check-timeout.sh" SITE_SECOND_TRY=$st run || fail "second try ($mode): $(tail -5 "$fx/err")"
+  [[ $(reported 146) == "rejected timeout: over 30 minutes" ]] || fail "second try ($mode): $(reported 146)"
+  (( $(grep -c . "$fx/calls") == 2 )) && grep -q "again, alone" "$fx/err" || fail "second try ($mode): not checked again alone"
+done
+
 echo
 if (( FAILS == 0 )); then echo "site batch: all checks passed"; else echo "site batch: $FAILS FAILED"; exit 1; fi
