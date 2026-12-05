@@ -33612,6 +33612,241 @@
     "https://oeis.org/A250120/a250120.html"
    ],
    "note": "Wu's 2020 recurrence (n>16) and g.f. for the coordination sequence Gal.4.87.1, the whole formula block, are stated over an explicit 11-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "mo-490843": {
+   "date": "2026-12-05",
+   "pr": 39664,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/490843",
+    "https://oeis.org/A302285"
+   ],
+   "note": "The Lean R is the asker's recurrence with n shifted by one, and the family F h is the continued fraction with each denominator cleared (F_h = 1/(1-(h+1)x - x F_{h+1})). That system has exactly one power-series solution, so the hypothesis is not vacuous and main says R(n,0) = A302285(n) for all n; R reproduces 1, 2, 7, 33, 185, 1170, ... in my check. The question (Apr 2025) has no answers, only a comment giving the coloured Schroeder-path model, and I found no proof elsewhere."
+  },
+  "oeis-a289921": {
+   "date": "2026-12-05",
+   "pr": 39497,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A289921"
+   ],
+   "note": "Kimberling's nonnegativity conjecture is stated faithfully: weights 1 + floor(9(n+1)/10) = floor(1 + (n+1)r) with alternating signs, inverted in Z[[x]] (constant term 1). Routine: (1+x)^2 (1-x^10) times the denominator is 1 - 2x^10 - x^11, which gives a recurrence with nonnegative coefficients. No earlier proof found (not in the isitsolved index or trureturing, which has only the sibling A289923)."
+  },
+  "oeis-a224138": {
+   "date": "2026-12-05",
+   "pr": 39773,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A224138"
+   ],
+   "note": "All three conjectures are stated faithfully: Hardin's degree-7 polynomial (n > 5), and Barker's g.f. (coefficient 0 forced to 0) and order-8 recurrence (n > 13), for 7 X n binary arrays with nondecreasing rows and unimodal antidiagonals (no strict valley along any triple, read by increasing column). My brute force with this definition gives 128, 2187, 9688, 25047, 52581, 101412, 186348 = data. No prior proof found (not in the isitsolved index or trureturing); routine."
+  },
+  "oeis-a195549": {
+   "date": "2026-12-05",
+   "pr": 39849,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A195549"
+   ],
+   "note": "All three conjectures (Barker's recurrence and g.f., Labbe's reduced-denominator description) are stated faithfully. The hypotenuse is the primitive reduction of (2uv, u^2-v^2, u^2+v^2) for the convergents u/v = F(n+1)/F(n) of 1/2 + sqrt(5/4), as in A195500's construction; my evaluation of the Lean definition reproduces all 30 data terms. Routine: u^2+v^2 = F(2n+1), and the common factor is 2 exactly when 3 | 2n+1. No prior proof found (not in the isitsolved index or trureturing)."
+  },
+  "oeis-a323695": {
+   "date": "2026-12-05",
+   "pr": 39902,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A323695"
+   ],
+   "note": "Hanna's conjecture (odd terms exactly at m = k(k+2)) is stated faithfully as an iff, with the g.f. summed over n <= m in Z[[x]] (the inverse of (1+x^(n+1))^(n+1) is a true inverse, constant term 1); the 'if' half is the entry's formula a(k(k+2)) odd. Routine: mod 2 each summand is x^n/(1+x^(n+1)), so a(m) is congruent to the number of divisors of m+1, which is odd iff m+1 is a square. No earlier proof found (not in the isitsolved index or trureturing)."
+  },
+  "oeis-a059099": {
+   "date": "2026-12-05",
+   "pr": 39908,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A059099"
+   ],
+   "note": "The Dobinski-type conjecture is stated faithfully for n > 0, with Gamma(k+1,2) written as k! e^(-2) sum_{j<=k} 2^j/j! (exact for integer k), a(n) the n-th derivative at 0 of the real e.g.f. (smooth near 0), and summability included. Routine: expanding exp(e^x - 1) = e^(-1) sum e^(mx)/m! and 1/(2-e^x) = sum e^(kx)/2^(k+1) gives the series term by term. No earlier proof found (not in the isitsolved index or trureturing)."
+  },
+  "oeis-a272515": {
+   "date": "2026-12-05",
+   "pr": 39652,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A272515"
+   ],
+   "note": "Kotesovec's asymptotic a(n) ~ 3^n/6 is stated faithfully as a ratio limit, with a(n) the number of Finpartitions of Fin n into three parts of pairwise distinct sizes (my count of this definition gives 60, 105, 448, 2016, 4980 = data from n = 6). Routine: S(n,3) ~ 3^n/6, and partitions with two blocks of equal size number O(3^n/sqrt n). No earlier proof found (not in the isitsolved index or trureturing)."
+  },
+  "oeis-a219817": {
+   "date": "2026-12-05",
+   "pr": 39958,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A219817"
+   ],
+   "note": "Barker's g.f. (coefficient 0 forced to 0) and recurrence for n > 13 are stated faithfully for the number of distinct neighbourhood-minimum arrays (self, horizontal, vertical and main-diagonal neighbours, clipped to the array) of 3 X n 0..2 arrays with lexicographically nondecreasing rows and nonincreasing columns. My brute force with this definition gives 6, 16, 62, 165, 377 = data. Hardin's degree-9 polynomial (n > 3) is equivalent to the g.f. No prior proof found (not in the isitsolved index or trureturing); routine."
+  },
+  "oeis-a224355": {
+   "date": "2026-12-05",
+   "pr": 39990,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A224355"
+   ],
+   "note": "All three conjectures are stated faithfully: Hardin's degree-8 polynomial (n > 3), and Barker's g.f. (coefficient 0 forced to 0) and order-9 recurrence (n > 12), for 4 X n 0..2 arrays with nondecreasing rows and unimodal diagonals and antidiagonals (no strict valley along any triple). My brute force with this definition gives 81, 1296, 5880, 19608, 57387 = data. No prior proof found (not in the isitsolved index or trureturing); routine."
+  },
+  "oeis-a143138": {
+   "date": "2026-12-05",
+   "pr": 39992,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A143138"
+   ],
+   "note": "Bala's Feb 2026 conjecture (a(n) mod k is eventually periodic with period dividing phi(k)) is stated exactly: for every k > 0 there is N with a(n + phi(k)) = a(n) mod k for all n >= N. a(n) is defined by Akinari's formula sum_j Stirling2(n-1+j, 2j)(2j)!/j!, which is the Lagrange-inversion expansion of A = x + (e^A - 1)^2 (entry formula (2)) and reproduces the data. Still listed as a conjecture; I found no proof (not in the isitsolved index or trureturing). Same kind of claim as the confirmed oeis-a000657."
+  },
+  "oeis-a223840": {
+   "date": "2026-12-05",
+   "pr": 40005,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A223840"
+   ],
+   "note": "Barker's g.f. (shifted form, equivalent) and recurrence for n > 11 are stated faithfully for 4 X n binary arrays with unimodal rows, diagonals and antidiagonals (all of them, from both edges) and nondecreasing columns; Hardin's degree-8 polynomial (n > 2) is equivalent to the g.f. My brute force with this reading gives 5, 25, 89, 249, 596, 1286 = data. No prior proof found (not in the isitsolved index or trureturing); routine, like the confirmed oeis-a223834 and oeis-a223835."
+  },
+  "mo-450451": {
+   "date": "2026-12-05",
+   "pr": 40031,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/450451"
+   ],
+   "note": "Disproof of the asker's initial question (uniformity over f and g for each fixed finite mu), which the site statement asks and the Lean states faithfully: for all mu, eps there is delta that works for every radius below delta and every admissible f, g. Counterexample: mu = Dirac at 0 plus Lebesgue on [0,1], g = indicator of {0}, f = (1/r) times the indicator of (0, r]. Then the integral of f g is 0 while the averaged pairing is at least 1/2; it does not exploit the zero-measure convention. Easy, but the MO question (2023) has no answer; g is fixed here, so uniformity in f alone also fails, while the edit's swapped question is not covered."
+  },
+  "oeis-a219590": {
+   "date": "2026-12-05",
+   "pr": 40052,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A219590"
+   ],
+   "note": "Barker's g.f. (coefficient 0 forced to 0) and recurrence for n > 14 are stated faithfully for the number of distinct neighbourhood-minimum arrays (self plus horizontal and vertical neighbours, clipped to the array) of n X 3 0..2 arrays with lexicographically nondecreasing rows and nonincreasing columns. My brute force with this definition gives 6, 18, 84, 264, 705, 1739, 4129 = data. Hardin's degree-11 polynomial (n > 2) is equivalent to the g.f. No prior proof found (not in the isitsolved index or trureturing); routine."
+  },
+  "oeis-a273019": {
+   "date": "2026-12-05",
+   "pr": 40104,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A273019"
+   ],
+   "note": "Mathar's order-3 P-recurrence (n >= 3) is stated faithfully, with both terminating hypergeometric sums written out over Q with rising factorials (the ranges stop exactly where the series terminate). My exact evaluation reproduces the data, and the recurrence holds for n < 40. Kotesovec's order-2 recurrence in the entry would imply it but carries no proof. No earlier proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection); routine creative telescoping."
+  },
+  "oeis-a026580": {
+   "date": "2026-12-05",
+   "pr": 40163,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A026580"
+   ],
+   "note": "Mathar's order-6 P-recurrence (n >= 6) is stated faithfully for the row prefix sums T(n,0)+...+T(n,n) of A026568. T is defined as in the entry's PARI program (the name's '2 <= j <= i - 2' is a typo for 2i - 2), and my computation of it reproduces the A026568 rows and the A026580 data; the recurrence holds for n < 60. No earlier proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection); routine."
+  },
+  "oeis-a006014": {
+   "date": "2026-12-05",
+   "pr": 40292,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A006014"
+   ],
+   "note": "Kurkov's conjecture a(n) = Sum_{k < 2^(n-1)} A379818(k) is stated faithfully. Both sequences are computed by tables that follow the definitions: A006014's convolution recurrence, and A379818's name (a(2n+1) = a(n), the four-term rule for a(2n) with A007814 and A025480). My evaluation of these definitions reproduces both data sets, and the identity holds for n <= 15. Still listed as a conjecture (2021, rewritten 2026); I found no proof (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection)."
+  },
+  "oeis-a221082": {
+   "date": "2026-12-05",
+   "pr": 40093,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A221082"
+   ],
+   "note": "Barker's g.f. 2x/(1-12x+9x^2) (coefficient 0 forced to 0) and his closed form for n >= 1 are stated faithfully for the number of distinct occupancy arrays of an n X 3 board after each element moves to a horizontal or antidiagonal (up-right/down-left) neighbour inside the board. My brute force with this definition gives 2, 24, 270, 3024 = data. No prior proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection); routine transfer matrix."
+  },
+  "mo-115849": {
+   "date": "2026-12-05",
+   "pr": 40354,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/115849"
+   ],
+   "note": "Disproof of question 2 (are the distinct feasible indicators S~ linearly independent? the asker expected yes), which the Lean states faithfully. Facet inequalities are written as total sum minus twice the facet sum > 1/2, and complexes are given by antichains of facets. Counterexample at n = 5 with facets A = {1,2}, B = {3,4}, C = {1,3}, D = {2,4}: wherever A and B hold, C or D must hold (adding the inequalities). So S~(AB) - S~(ABC) - S~(ABD) + S~(ABCD) = 0, and interior probe points show the four indicators are feasible and distinct, so this also holds up to measure zero. Question 1 asks for a criterion, not a yes/no claim; the MO question (2012) has no answers."
+  },
+  "oeis-a361885": {
+   "date": "2026-12-05",
+   "pr": 40373,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A361885"
+   ],
+   "note": "Bala's 2023 conjecture is stated exactly: a(n p^r) == a(n p^(r-1)) (mod p^(3r)) for all primes p >= 5 and n, r >= 1, with a(n) the entry's sum over Q and the difference an integer multiple of p^(3r). The definition reproduces the data, and the r = 1 case holds for p = 5, 7 and n <= 3 in my check. Unlike the known A361711/A361712/A361716, I found no earlier proof: not in the OEIS entry, the isitsolved index, trureturing, Blanco Gomez's or Kheyri-Hadweni's Zenodo papers, or a web search. The proof is substantial (1409 lines)."
+  },
+  "oeis-a225563": {
+   "date": "2026-12-05",
+   "pr": 40385,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A225563"
+   ],
+   "note": "The conjecture (no totient-trajectory splits into an odd number of equal-sum sets) is stated faithfully for every odd k >= 3; k = 1 is trivially possible and so is excluded, and empty parts cannot occur because all elements are positive. The trajectory has no repeats (it strictly decreases to 1), so the Finset is the sequence. Easy: phi(x) <= x/2 for even x makes the total below 3m, while the part holding m needs at least m, so no split into 3 or more parts exists at all. No earlier proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection)."
+  },
+  "mo-504087": {
+   "date": "2026-12-05",
+   "pr": 40376,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/504087"
+   ],
+   "note": "The main question (does the Motzkin-greedy sequence equal the Conway-Guy differences A005230 for all n?) is stated faithfully. The CG differences are substituted into the greedy rule: d(1) = d(2) = 1 and, for n >= 3, d(n) is the least positive value not of the form sum h_i d(i) over non-flat Motzkin profiles of length n. Since the rule determines each term, this is equivalent to equality for all n. The radius (isqrt(8i)+1)/2 equals floor(sqrt(2i)+1/2), and my computation agrees with the asker's 14 terms. The question (Nov 2025) has no answer; one comment says a proof is coming, but none was posted."
+  },
+  "oeis-a219596": {
+   "date": "2026-12-05",
+   "pr": 40510,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A219596"
+   ],
+   "note": "Barker's g.f. (coefficient 0 forced to 0) and recurrence for n > 13 are stated faithfully for the number of distinct neighbourhood-minimum arrays (self plus horizontal and vertical neighbours, clipped to the array) of 3 X n 0..2 arrays with lexicographically nondecreasing rows and nonincreasing columns. My brute force with this definition gives 6, 21, 84, 233, 550 = data. Hardin's degree-9 polynomial (n > 3) is equivalent to the g.f. No prior proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection); routine, like the confirmed oeis-a219590 and oeis-a219817."
+  },
+  "oeis-a253505": {
+   "date": "2026-12-05",
+   "pr": 40481,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A253505"
+   ],
+   "note": "Barker's g.f. (coefficient 0 forced to 0) and recurrence for n > 8 are stated faithfully for (n+2) X 5 binary arrays in which the 2 X 2 and 3 X 3 block values (diagonal maximum minus antidiagonal minimum) are nondecreasing to the right and downward. My transfer-matrix count with this definition gives 428, 784, 1332, 2088, 3052, 4248, 5692 = data; Hardin's cubic (n > 4) is equivalent to the g.f. No prior proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection); routine."
+  },
+  "oeis-a122045": {
+   "date": "2026-12-05",
+   "pr": 40565,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A122045"
+   ],
+   "note": "Disproof of Ordowski's 2020 conjecture, stated as the entry's comment: the classical prime case (p | E(p-1) iff p == 1 mod 4) together with the claim that odd composites m with m | E(m-1) are exactly A265237 (Carmichael numbers whose prime factors are all 1 mod 4). The counterexample breaks the direction that holds under either reading of 'are'. m = 373745 = 5 * 17 * 4397 divides E(373744) (each prime factor does, by the Kummer congruence; I checked this), but 2^(m-1) mod m = 318581, so m is not Carmichael. E is defined by the entry's recurrence. Not in OEIS or elsewhere that I found."
+  },
+  "oeis-a302187": {
+   "date": "2026-12-05",
+   "pr": 40593,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A302187"
+   ],
+   "note": "Mathar's 2025 order-6 P-recurrence (n >= 6) is stated faithfully. a(n) counts n-step walks on Z^3 with unit steps that end with x = 0 (type b) and keep y >= 0 and z >= 0 throughout (type c), which is Dershowitz's bcc. My count with this definition gives 1, 2, 8, 30, 138, 620, 3060, ... = data, and the recurrence holds on all 26 data terms. No earlier proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection); routine holonomic work from Tebni's binomial convolution."
+  },
+  "oeis-a302182": {
+   "date": "2026-12-05",
+   "pr": 40586,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A302182"
+   ],
+   "note": "Mathar's 2025 order-6 P-recurrence (n >= 6) is stated faithfully. a(n) counts n-step walks on Z^3 that keep x >= 0 and return to x = 0 (type a), end with y = 0 (type b) and keep z >= 0 (type c), which is Dershowitz's abc. My count with this definition gives 1, 1, 5, 12, 62, 200, 1065, ... = data, and the recurrence holds on all 26 data terms. No earlier proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection); routine holonomic work, like the sibling oeis-a302187."
   }
  },
  "flagged": {
