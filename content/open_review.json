@@ -30779,6 +30779,71 @@
     "https://oeis.org/A271060"
    ],
    "note": "Wu's recurrence (n > 5) and g.f. for the ON-cell count of the 2D outer-totalistic Rule 261 (bit c + 2s; count in the (2n+1)x(2n+1) box, the plane evolving under the rule) are stated faithfully. The proven g.f. reproduces the data (1, 8, 1, 48, 1, 120, ...). Still labelled conjectures. Routine."
+  },
+  "oeis-a187259": {
+   "date": "2026-12-05",
+   "pr": 24231,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A187259"
+   ],
+   "note": "Mathar's 2022 order-7 D-finite recurrence for Deutsch's algebraic g.f. (G defined by the entry's equation with T = 1 + xT + x^2 T(T-1)), with coefficients expanded exactly. As printed it fails only at the first index n=7 (left side -384922), so the statement takes n>=8; I checked it vanishes for 8<=n<60. The substantive claim (this operator annihilates the sequence) is unaffected. Routine algebraic-to-holonomic verification."
+  },
+  "oeis-a218045": {
+   "date": "2026-12-05",
+   "pr": 24560,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A218045"
+   ],
+   "note": "Mathar's Dec 2025 order-4 D-finite recurrence for Yildiz's algebraic g.f. (the entry's formula, used as the definition with the branches fixed by constant terms; it reproduces the data), coefficients expanded exactly. As printed it fails only at the first index n=4 (left side 32), so the statement takes n>=5; I checked it vanishes for 5<=n<40. The operator claim is unaffected. Routine algebraic-to-holonomic verification."
+  },
+  "oeis-a244364": {
+   "date": "2026-12-05",
+   "pr": 24559,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A244364"
+   ],
+   "note": "Blomberg's 2014 conjecture that for n>5 the least m>1 whose powers end in at most n (and some in exactly n) identical decimal digits is 10*2^(n-1)-1, stated as attainment plus minimality over all m>1 (m with unbounded runs, e.g. multiples of 10, are correctly excluded). Yamanouchi's comment only gives the upper bound; the entry says it is unknown whether a(n) ends in 9 for all n>5, so minimality was open. The parenthetical description of the exponents k=(2r+1)5^(n-2) is not included, but the value of a(n) is the substance of the conjecture."
+  },
+  "oeis-a258170": {
+   "date": "2026-12-05",
+   "pr": 24630,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A258170"
+   ],
+   "note": "Hadjicostas's two 2018 conjectures (T(n,k) = Stirling2(n,k) for 1<=k<=n<=2k-1, and for 2<=k<=n with n prime) are stated exactly as printed, with A185651 defined by its name. Faithful. The proof is elementary: T(n,k) = Sum_{d|n} phi(d) Stirling2(n/d,k), and every term with d>1 vanishes in both ranges. Routine."
+  },
+  "oeis-a288828": {
+   "date": "2026-12-05",
+   "pr": 24844,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A288828"
+   ],
+   "note": "Wu's 2019 recurrence (n>5) and g.f. for the origin-to-corner diagonal of 2D von Neumann Rule 515 (background evolved), read in binary and given in decimal, are stated faithfully. My simulation reproduces the data and the recurrence to n=50. No sister of this family (A288825-A288827) was solved earlier and no prior proof was found. Routine."
+  },
+  "oeis-a284028": {
+   "date": "2026-12-05",
+   "pr": 25083,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A284028",
+    "https://oeis.org/A283906"
+   ],
+   "note": "Mathar's 2025 conjecture a(n) = A283906(n+1): the left x-axis of 2D Rule 790 at stage n equals that of Rule 771 at stage n+1 (both read as binary digits in base 10, left edge first, background evolved; Rule 771's background flips ON). Both definitions follow the entries' programs and reproduce the data, and my simulation confirms the identity to n=60. No prior proof found and no sister of either family was solved earlier. Routine."
+  },
+  "oeis-a208376": {
+   "date": "2026-12-05",
+   "pr": 25173,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A208376",
+    "https://isitsolved.com/journal/2611.00284"
+   ],
+   "note": "Barker's g.f. and recurrence (n>4) (equivalent to Hardin's 96n^2-32n-64 for n>1) for n X 5 binary arrays avoiding 000/111 in rows and 001/101 in columns, with the count defined directly. My transfer-matrix count matches the data and the formula to n=29. The site proof (commit 09:45 UTC) precedes the independent isitsolved preprint iis:2611.00284 (filed 09:48 UTC), which also proves it. Routine."
   }
  },
  "flagged": {
@@ -43018,6 +43083,25 @@
     "https://oeis.org/A191450"
    ],
    "reason": "Trivial. Row n of the dispersion is t(n), s(t(n)), ... with s(x) = 3x-1 and t the complement of {3m-1}, i.e. the numbers = 0 or 1 mod 3, which is A032766(n) by definition. Iterating the affine map gives s^(k-1)(x) = 3^(k-1)x - (3^(k-1)-1)/2 = (3 + (2x-1)3^k)/6, which is the 'conjecture'. The statement is faithful (it reproduces the array), but the identity follows directly from the definitions."
+  },
+  "oeis-a379104": {
+   "date": "2026-12-05",
+   "pr": 25130,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A379104"
+   ],
+   "reason": "Kimberling conjectures that the k-th elementary symmetric function of the first n distinct Fibonacci (and Lucas) numbers is a linear recurrence sequence of order (k+1)(k+2)/2, the minimal orders he found (signatures of length 6, 10, 15, 21, 28). The formal statement only asserts that some monic integer polynomial of that degree annihilates both sequences. That upper bound is immediate, since e_k(n) lies in the span of the (k+1)(k+2)/2 sequences phi^(in) psi^(jn) with i+j<=k. It does not say that no shorter recurrence exists, which is the content of the conjecture."
+  },
+  "oeis-a268399": {
+   "date": "2026-12-05",
+   "pr": 25170,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A268399",
+    "https://isitsolved.com/journal/2611.00226"
+   ],
+   "reason": "The problem lists two Mathar 2016 conjectures for A268399, an order-3 and an order-2 P-recurrence. The formal statement (with Pan's g.f. as the definition) contains only the first, for n>=8, so the second conjecture is left out, as in the A267610 verdict. Both were in any case already decided by isitsolved iis:2611.00226 (04:01 UTC, before this proof): the first holds from n=7 on (offset 5) and the second holds for n>5 but fails at n=5."
   }
  },
  "known": {
@@ -80606,6 +80690,76 @@
     "https://cs.uwaterloo.ca/journals/JIS/VOL7/Moree/moree12.html"
    ],
    "reason": "The statement defines a(r) as the z^5 coefficient of (z/r) Sum_{d|r} mu(d) f(z^d)^(r/d), f = 1/(1-z-z^2), which is Moree's definition of G_5^(r) and reproduces the data, and states Barker's closed form and g.f.; it is faithful. But Moree's paper (JIS 7 (2004), Article 04.2.2) already gives G_{j+1}^(r) = (1/r) Sum_{d|(r,j)} mu(d) F^(r/d)_{j/d+1} (eq. 5) and an explicit polynomial for F_5^(r), and carries out exactly this computation for the sign-twisted H_5^(r). So G_5^(r) = (F_5^(r) - [2|r] F_3^(r/2))/r is an immediate consequence of the published formulas; Barker's quasi-polynomial is that expression written out."
+  },
+  "oeis-a285777": {
+   "date": "2026-12-05",
+   "pr": 24404,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A285777",
+    "https://oeis.org/A285775"
+   ],
+   "reason": "Barker's g.f., parity closed forms and recurrence for the Rule 89 corner-to-origin diagonal in decimal are stated faithfully. But A285775 is the same diagonal digit string read in base 10 instead of base 2; it was proved on this site earlier (11:01 vs 11:53 UTC) and has been confirmed, so this is the same result in another base, as in the A288661 verdict."
+  },
+  "oeis-a182894": {
+   "date": "2026-12-05",
+   "pr": 24485,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A182894",
+    "https://isitsolved.com/journal/2611.00226"
+   ],
+   "reason": "Mathar's 2016 order-7 P-recurrence (n>=7) for Deutsch's algebraic g.f. is stated faithfully (the g.f. is used as the definition and reproduces the data; I checked the recurrence on 33 terms). But isitsolved preprint iis:2611.00226 (batch 3 of OEIS recurrence conjectures, filed 2026-11-28 04:01 UTC, before this site's proof) lists A182894's recurrence as proved true for all n>=7 by an exact generating-function certificate."
+  },
+  "oeis-a188861": {
+   "date": "2026-12-05",
+   "pr": 24601,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A188861",
+    "https://isitsolved.com/journal/2611.00271"
+   ],
+   "reason": "Hardin's a(n)=27n-13 (n>1) with Barker's g.f. and recurrence is stated faithfully and my transfer-matrix count matches. But isitsolved preprint iis:2611.00271 (width-4 arrays round 8, filed 2026-11-28 09:04 UTC, before this site's proof) lists A188861 as 'Barker g.f. proved; Barker recurrence (n>3) proved' by an exact rule-built transfer matrix."
+  },
+  "oeis-a232951": {
+   "date": "2026-12-05",
+   "pr": 24671,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A232951",
+    "https://isitsolved.com/journal/2611.00271"
+   ],
+   "reason": "Barker's g.f. and sqrt(55) closed form (which imply Hardin's recurrence) are stated faithfully with a rule-built count, and my transfer-matrix count matches. But isitsolved preprint iis:2611.00271 (width-4 arrays round 8, filed 2026-11-28 09:04 UTC, before this site's proof) lists A232951 as 'Barker g.f. proved; Hardin recurrence (n>3) proved', the same block as the A232950 verdict."
+  },
+  "oeis-a102319": {
+   "date": "2026-12-05",
+   "pr": 24674,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A102319",
+    "https://isitsolved.com/journal/2611.00219"
+   ],
+   "reason": "Mathar's two 2015 recurrences (order 6 for n>=6, order 4 for n>=4) for Barry's mean binomial transform of the central binomial numbers are stated faithfully, and I checked both to n=60. But isitsolved preprint iis:2611.00219 (filed 2026-11-28 03:18 UTC, before this site's proof) lists both A102319 recurrences as proved true (n>=6 and n>=4) by exact generating-function certificates."
+  },
+  "oeis-a363151": {
+   "date": "2026-12-05",
+   "pr": 24955,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A363151",
+    "https://oeis.org/A363152"
+   ],
+   "reason": "Luschny's conjecture that the denominator of Sum_{j<=n} B_j(1)B_{n-j}(1) is cubefree is stated faithfully. But its even-index terms are A363152, whose cubefree conjecture was proved on this site earlier (01:49 vs 09:33 UTC) and confirmed, and its odd-index terms are Bernoulli denominators, squarefree by von Staudt-Clausen; together these settle every n, so this is not an independent new result."
+  },
+  "oeis-a290829": {
+   "date": "2026-12-05",
+   "pr": 23371,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A290829",
+    "https://oeis.org/A290828"
+   ],
+   "reason": "Barker's g.f., parity closed forms and recurrence for the Rule 961 diagonal read origin to corner (as a binary number) are stated faithfully. But the same diagonal, corner first in binary digits (A290828), was proved on this site earlier (11:00 vs 11:01 UTC) and confirmed; reversing the reading and changing the base of a fully determined digit string is immediate, so this is not an independent new result."
   }
  },
  "reviewed": "2026-11-28"
