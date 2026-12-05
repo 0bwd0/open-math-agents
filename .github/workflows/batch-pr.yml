@@ -48,6 +48,9 @@ jobs:
       BC: /mnt/oma/batch
       WS: /mnt/oma/ws
       CHECK_MEM: "6G"
+      # the shared open-batch map: each batch head's file list, kept across jobs and runs (tools/batch_lib.sh
+      # build_open_paths; restored below, saved at the job's end)
+      BATCH_MAP_KEEP: /mnt/oma/open-map
       LANES: "3"
       # a site file behind an earlier open pull request or batch from another author is asked about again after 6 hours,
       # not 2 (tools/site_batch.sh; the same rule: that one still goes first, and the week's bound is unchanged). The
@@ -104,6 +107,17 @@ jobs:
           git clone -q --filter=blob:none --no-checkout "https://github.com/${{ github.repository }}" "$WS"
           git -C "$WS" sparse-checkout set tools data reductions statements
           git -C "$WS" checkout -q main
+      # The shared open-batch map (tools/batch_lib.sh build_open_paths): the file lists of the batch heads read by the
+      # newest earlier job, of any run, so this job does not start by reading ~4,000 heads again (each job used to
+      # start with an empty map, and a site claim then held its receipts until the map was read: Dec 4-5, 77 of 116
+      # site-lane claims checked nothing, all among the first claims of a job). Keyed by head sha, an entry is never
+      # stale; a miss or a failed restore only means the heads are read as before.
+      - uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: /mnt/oma/open-map
+          key: oma-open-map-v1-${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
+          restore-keys: oma-open-map-v1-
       - name: Check and land the batch
         id: work
         timeout-minutes: 280   # the loop starts no batch after 200 minutes; a big one may still take a while
@@ -132,6 +146,33 @@ jobs:
             BATCH_LOOP_MINUTES=200 BATCH_SHARDS=6 BATCH_SHARD=${{ matrix.shard }} \
               bash tools/batch_pr.sh --loop 2>&1 | tee batch-report.txt   # shard 0 also sweeps
           fi
+      # The open-batch map for the next jobs: entries unused for 3 days dropped, then saved under this job's own key
+      # (cache keys cannot be overwritten); only the newest 12 saves are kept, so the map never crowds out the Lean
+      # caches (GitHub's 10 GB per repository). A failure here never fails the job.
+      - name: Prune the open-batch map
+        id: open_map
+        if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}
+        continue-on-error: true
+        run: |
+          source tools/batch_lib.sh
+          n=$(prune_open_map 3); echo "open-batch map: $n heads kept, $(du -sh "$BATCH_MAP_KEEP" 2>/dev/null | cut -f1)"
+          [[ $n =~ ^[0-9]+$ ]] && (( n > 0 )) && echo "save=1" >> "$GITHUB_OUTPUT" || true
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && steps.open_map.outputs.save == '1' }}
+        continue-on-error: true
+        with:
+          path: /mnt/oma/open-map
+          key: oma-open-map-v1-${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
+      - name: Drop older open-batch map saves
+        if: ${{ !cancelled() && steps.open_map.outputs.save == '1' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ids=$(timeout 60 gh api -X GET "repos/${{ github.repository }}/actions/caches" -f key=oma-open-map-v1- \
+            -f sort=created_at -f direction=desc -f per_page=100 --jq '.actions_caches[12:][] | .id') || exit 0
+          for id in $ids; do timeout 30 gh api -X DELETE "repos/${{ github.repository }}/actions/caches/$id" > /dev/null || true; done
+          echo "older open-batch map saves dropped: $(wc -w <<< "$ids")"
       - name: Start the next loop
         # After work that really ran (not after a failed setup or a cancellation): unless a loop ended within 30
         # minutes (something is wrong: the schedule starts the next), or another run of this workflow is queued or

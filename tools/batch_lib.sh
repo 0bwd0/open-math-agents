@@ -13,7 +13,11 @@
 # nothing could be read; then the batches go ahead without this check (logged), as they do for the batches not covered.
 # Each head's file list is kept in $WS/.git/oma-open-map/<sha> once read (a head's own files do not change with main:
 # a new push is a new sha), so a later pass, or the site's lane on the same runner, reads only the heads it has not seen;
-# reading the heads not yet kept has its own budget (BATCH_MAP_DIFF_SECONDS, 600) after the fetches. A head whose files
+# reading the heads not yet kept has its own budget (BATCH_MAP_DIFF_SECONDS, 600) after the fetches. BATCH_MAP_KEEP
+# (batch-pr.yml: /mnt/oma/open-map) puts that store outside the checkout, where the workflow restores it at the job's
+# start and saves it at its end (actions/cache), so a new job starts with the file lists every earlier job read (the
+# shared open-batch map) instead of reading ~4,000 heads again: a head kept there is not fetched at all. The store is a
+# cache only: keyed by the head's sha, an entry is never stale, and a head without one is read as before. A head whose files
 # cannot be read (a git timeout or error) is "not read" ($2.missing), never a failure of the whole map.
 # Order: the batches whose description lists no files ($1.paths, from list_open_batches) are fetched and read first:
 # while unread, such a batch holds every later site receipt (tools/site_batch.sh), one that lists its files only those.
@@ -51,6 +55,7 @@ build_open_paths() {
       for n in "${nums[@]:i:step}"; do unread[$n]=1; done; : > "$out.partial"
     fi
   done
+  kept=${BATCH_MAP_KEEP:-$WS/.git/oma-open-map}; mkdir -p "$kept" || { echo "open batches map: cannot create $kept" >&2; return 1; }
   deadline=$(( $(date +%s) + ${BATCH_MAP_SECONDS:-240} ))
   order=$queue
   if [[ -s $queue.paths ]]; then   # the batches that list no files (or a file in $3) first, each group in its listed order
@@ -66,9 +71,11 @@ build_open_paths() {
   fi
   # Local checks only from here: in this partial clone a missing object is otherwise fetched on demand, one at a time.
   local GIT_NO_LAZY_FETCH=1; export GIT_NO_LAZY_FETCH
-  # fetch what this checkout does not have yet, 50 heads at a time, while the budget lasts
+  # fetch what this checkout does not have yet, 50 heads at a time, while the budget lasts (a head whose files are kept
+  # needs no fetch: its entry is read below)
   while read -r sha ref; do
     n=${ref#refs/pull/}; n=${n%/head}
+    [[ $sha =~ ^[0-9a-f]{40}$ && -f $kept/$sha ]] && continue
     # GIT_NO_LAZY_FETCH: $WS is a partial clone, where a missing object makes git fetch it from origin one by one, with
     # no time limit (37 silent minutes on 1 Dec, ~950 heads); a head not here is fetched below, in chunks, under the budget
     if GIT_NO_LAZY_FETCH=1 git -C "$WS" cat-file -e "$sha^{commit}" 2>/dev/null; then git -C "$WS" update-ref "refs/batch/open/$n" "$sha"; continue; fi
@@ -88,7 +95,7 @@ build_open_paths() {
   git -C "$WS" config fetch.writeCommitGraph true
   [[ -f $WS/.git/objects/info/commit-graph || -d $WS/.git/objects/info/commit-graphs ]] ||
     timeout 300 git -C "$WS" commit-graph write --reachable --split 2>/dev/null || true
-  kept="$WS/.git/oma-open-map"; mkdir -p "$kept" || { echo "open batches map: cannot create $kept" >&2; return 1; }
+  local used=() fresh=0
   diff_deadline=$(( $(date +%s) + ${BATCH_MAP_DIFF_SECONDS:-600} ))
   while read -r n a c; do
     [[ $n =~ ^[1-9][0-9]*$ ]] || continue
@@ -97,7 +104,7 @@ build_open_paths() {
     if [[ -z $sha ]]; then echo "$n" >> "$out.nohead"; continue; fi   # no head on GitHub: it cannot land
     if [[ $sha =~ ^[0-9a-f]{40}$ && -f $kept/$sha ]]; then   # read in an earlier pass: its files, as then
       awk -v n="$n" -v a="$a" -v c="${c:-}" 'NF { print $0 "\t" n "\t" a "\t" c }' "$kept/$sha" >> "$out" || return 1
-      continue
+      used+=("$sha"); continue
     fi
     if (( $(date +%s) > diff_deadline )); then echo "$n" >> "$out.missing"; : > "$out.partial"; continue; fi   # out of time: not covered
     if ! GIT_NO_LAZY_FETCH=1 git -C "$WS" cat-file -e "$sha^{commit}" 2>/dev/null; then echo "$n" >> "$out.missing"; continue; fi
@@ -110,13 +117,26 @@ build_open_paths() {
     if (( rc != 0 )); then echo "$n" >> "$out.missing"; continue; fi
     # (a diff that fails or times out: this batch is not read, as above; the rest of the map stands)
     files=$(GIT_NO_LAZY_FETCH=1 timeout 60 git -C "$WS" diff --name-only --no-renames "$mb" "$sha") || { echo "$n" >> "$out.missing"; continue; }
-    [[ $sha =~ ^[0-9a-f]{40}$ ]] && { printf '%s\n' "$files" > "$kept/$sha.tmp" && mv -f "$kept/$sha.tmp" "$kept/$sha"; } 2>/dev/null || true
+    [[ $sha =~ ^[0-9a-f]{40}$ ]] && { printf '%s\n' "$files" > "$kept/$sha.tmp" && mv -f "$kept/$sha.tmp" "$kept/$sha" && fresh=$(( fresh + 1 )); } 2>/dev/null || true
     [[ -z $files ]] || awk -v n="$n" -v a="$a" -v c="${c:-}" 'NF { print $0 "\t" n "\t" a "\t" c }' <<< "$files" >> "$out" || return 1
   done < "$order"
+  # the entries used this pass are marked used now (prune_open_map drops those unused for days)
+  (( ${#used[@]} )) && (cd "$kept" && printf '%s\0' "${used[@]}" | xargs -0 touch -c 2>/dev/null) || true
+  echo "open batches map: $(( ${#used[@]} )) heads from the kept file lists, $fresh read now" >&2
   [[ -s $out.missing ]] && echo "open batches with a head not in the map this pass (not fetched in time): $(wc -l < "$out.missing")" >&2
   [[ -s $out.nohead ]] && echo "open batches with no head on GitHub, or a head sharing no history with main (cannot land, not mapped): $(wc -l < "$out.nohead")" >&2
   unset GIT_NO_LAZY_FETCH
   return 0
+}
+
+# The kept file lists (BATCH_MAP_KEEP), before the workflow saves them: entries not used for $1 days (3) are dropped
+# (their batches closed or pushed again), and so are leftover .tmp files. Prints how many entries are kept.
+prune_open_map() {
+  local kept=${BATCH_MAP_KEEP:-$WS/.git/oma-open-map} days=${1:-3}
+  [[ -d $kept ]] || { echo 0; return 0; }
+  [[ $days =~ ^[0-9]+$ ]] || days=3
+  find "$kept" -maxdepth 1 -type f \( -name '*.tmp' -o -mtime +"$days" \) -delete 2>/dev/null
+  find "$kept" -maxdepth 1 -type f -regextype posix-extended -regex '.*/[0-9a-f]{40}' | wc -l
 }
 
 # $1 file: "<number> <author> <opened>" of EVERY open batch, oldest first; $1.paths: "<number>\t<path>" for the files
