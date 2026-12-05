@@ -8,12 +8,9 @@ import OMAStatements.S_mo_314857
 Author: Efim S. Markov (ORCID: 0009-0005-2235-5464)
 -/
 
-namespace OMA.P_mo_314857
-
 open OMA.S_mo_314857 Filter Topology
 
-theorem main : ∀ u : V → V, ContinuousAt u 0 →
-  (∀ (c : ℝ), 0 < c → ∀ x, u (c • x) = c⁻¹ • u x) → ∀ x, u x = 0 := by
+theorem OMA.solution : type_of% @OMA.S_mo_314857.main := by
   intro u hcont hhom x
   have h1 : Tendsto (fun c : ℝ => c • u (c • x)) (𝓝[>] (0 : ℝ)) (𝓝 ((0 : ℝ) • u 0)) := by
     refine Tendsto.smul (tendsto_nhdsWithin_of_tendsto_nhds tendsto_id) ?_
@@ -27,5 +24,3 @@ theorem main : ∀ u : V → V, ContinuousAt u 0 →
     filter_upwards [self_mem_nhdsWithin] with c (hc : 0 < c)
     rw [hhom c hc x, smul_smul, mul_inv_cancel₀ hc.ne', one_smul]
   exact tendsto_nhds_unique h2 h1
-
-end OMA.P_mo_314857
