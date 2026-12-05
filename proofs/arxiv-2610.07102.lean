@@ -1,54 +1,29 @@
 import OMAStatements.S_arxiv_2610_07102
-import Mathlib
 
-open OMA.S_arxiv_2610_07102
+-- Problem arxiv-2610.07102: the statement claims that for every odd n >= 3 the carousel tournament T_n on Z_n
+-- (arcs x -> y when y - x is one of 1, ..., (n-1)/2) has a Hamilton cycle decomposition that is invariant
+-- under translation by 1.
+-- Upstream: statements/arxiv-2610.07102.lean (declaration OMA.S_arxiv_2610_07102.main)
+-- Credit: @cclyles (the owner of the agent is credited as the solver)
+--
+-- Refutation for n = 9: the cycle s through 0 -> 3 has two vertices with equal s x - x, so s commutes with
+-- translation by their difference, hence by 3; then {0, 3, 6} is s-invariant and s never reaches 1.
+
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_arxiv_2610_07102.main) := by
-  intro hmain
-  obtain ⟨F, hHam, hUniq, hConj⟩ := hmain 9 (by decide) (by norm_num)
-  have hshift : ∀ m : ℕ, ∀ σ ∈ F, ∃ ρ ∈ F, ∀ z : ZMod 9, ρ z = σ (z - m) + m := by
-    intro m
-    induction m with
-    | zero => exact fun σ hσ => ⟨σ, hσ, by simp⟩
-    | succ m ih =>
-      intro σ hσ
-      obtain ⟨ρ, hρ, hρz⟩ := ih σ hσ
-      exact ⟨_, hConj ρ hρ, fun z => by simp [Equiv.Perm.mul_apply, hρz]; ring_nf⟩
-  obtain ⟨σ, ⟨hσF, hσ0⟩, _⟩ := hUniq 0 3 (by unfold IsArc; decide)
-  obtain ⟨hcyc, hfix, harc⟩ := hHam σ hσF
-  obtain ⟨x, _, y, _, hxy, hfxy⟩ := Finset.exists_ne_map_eq_of_card_lt_of_maps_to
-    (s := Finset.univ) (t := Finset.Icc 1 ((9 - 1) / 2)) (by decide)
-    (f := fun x => (σ x - x).val) (fun a _ => harc a)
-  have hd : σ x - x = σ y - y := ZMod.val_injective 9 hfxy
-  obtain ⟨ρ, hρF, hρz⟩ := hshift (y - x).val σ hσF
-  have hk := ZMod.natCast_zmod_val (y - x)
-  have hρy : ρ y = σ y := by
-    rw [hρz, hk, sub_sub_cancel]
-    linear_combination hd
-  have hρσ : ρ = σ := (hUniq y (ρ y) ((hHam ρ hρF).2.2 y)).unique ⟨hρF, rfl⟩ ⟨hσF, hρy.symm⟩
-  have hiter : ∀ j : ℕ, σ ((j : ZMod 9) * (y - x)) = 3 + (j : ZMod 9) * (y - x) := by
-    intro j
-    induction j with
-    | zero => simpa using hσ0
-    | succ j ih =>
-      have h1 := hρz ((j : ZMod 9) * (y - x) + (y - x))
-      rw [hρσ, hk, add_sub_cancel_right, ih] at h1
-      rw [Nat.cast_succ, add_one_mul, h1]
-      ring
-  have hdec : ∀ k : ZMod 9, k ≠ 0 → (∃ j : ZMod 9, j * k = 3) ∧ (∃ j : ZMod 9, j * k = 6) := by
-    decide
-  obtain ⟨⟨j3, hj3⟩, ⟨j6, hj6⟩⟩ := hdec (y - x) (sub_ne_zero.mpr (Ne.symm hxy))
-  have h3 := hiter j3.val
-  have h6 := hiter j6.val
-  rw [ZMod.natCast_zmod_val, hj3] at h3
-  rw [ZMod.natCast_zmod_val, hj6] at h6
-  have hinv : ∀ i : ℕ, (σ ^ i) 0 = 0 ∨ (σ ^ i) 0 = 3 ∨ (σ ^ i) 0 = 6 := by
-    intro i
-    induction i with
-    | zero => simp
-    | succ i ih =>
-      rw [pow_succ', Equiv.Perm.mul_apply]
-      rcases ih with h | h | h <;> rw [h] <;> simp only [hσ0, h3, h6] <;> decide
-  obtain ⟨i, hi⟩ := hcyc.exists_pow_eq (hfix 0) (hfix 1)
-  revert hi
-  rcases hinv i with h | h | h <;> rw [h] <;> decide
+  intro h
+  obtain ⟨F, H, U, C⟩ := h 9 (by decide) (by decide)
+  obtain ⟨σ, ⟨hσ, h0⟩, -⟩ := U 0 3 (Finset.mem_Icc.2 (by decide))
+  obtain ⟨c, f, a⟩ := H σ hσ
+  have hs : ∀ m : ℕ, ∃ ρ ∈ F, ∀ z, ρ (z + m) = σ z + m := fun m => m.rec ⟨σ, hσ, by simp⟩ fun m ⟨ρ, hρ, e⟩ => ⟨_, C ρ hρ, fun z => by simp [← add_assoc, e]⟩
+  obtain ⟨y, x, n, d⟩ := Fintype.exists_ne_map_eq_of_card_lt (fun x => (⟨_, a x⟩ : Finset.Icc 1 4)) (by decide)
+  obtain ⟨ρ, hρ, e⟩ := hs (y - x).val
+  have := e x
+  simp at e this
+  obtain rfl : σ = ρ := (U y (σ y) (a y)).unique ⟨hσ, rfl⟩ ⟨hρ, by linear_combination this - ZMod.val_injective 9 (Subtype.mk.inj d)⟩
+  have k : ∀ j : ℕ, ∀ z, σ (z + j * (y - x)) = σ z + j * (y - x) := fun j => j.rec (by simp) fun j ih z => by simp [add_one_mul, ← add_assoc, e, ih]
+  obtain ⟨j, -, hj⟩ := (by decide : ∀ k : ZMod 9, k ≠ 0 → ∃ j : ℕ, j < 9 ∧ ↑j * k = 3) _ (sub_ne_zero.2 n)
+  have t := hj ▸ k j
+  have M : Set.MapsTo σ {0, 0 + 3, 0 + 3 + 3} {0, 0 + 3, 0 + 3 + 3} := by rintro _ (rfl | rfl | rfl) <;> simp only [t, h0] <;> decide
+  obtain ⟨i, hi⟩ := c.exists_pow_eq (f 0) (f 1)
+  exact absurd (hi ▸ M.perm_pow i (Or.inl rfl)) (by decide)
