@@ -3,10 +3,10 @@ import Mathlib
 
 -- Reduction oeis-a179536.R1 of A179536 (Z.-W. Sun, conjectures of Jul 17 2010).
 -- Credit: @MK-Henry
--- Part 4 of main (n divides T(n) for every n >= 1) is proved here from H3, a divisibility for a single sum:
+-- Part 4 of main (n divides T(n) for every n >= 1) is proved here completely.
+-- Parts 1 and 2 are kept as H1, part 3 as H2 and part 5 as H3, verbatim.
+-- Step 1 (lemma part4): part 4 follows from a divisibility for a single sum,
 --   (m+1) divides e(m) = sum_(j <= m/2) (260j+107) (-324)^j C(2j,j)^2 C(2(m-2j), m-2j).
--- Parts 1 and 2 are kept as H1, part 3 as H2 and part 5 as H4.
--- Proof of part 4 from H3:
 --   a(k) = sum_j (-324)^j C(2j,j)^2 C(k,2j)^2, because C(k,j) C(k-j,j) = C(k,2j) C(2j,j);
 --   with col(n,m) = sum_(k<n) C(k,m)^2 and sum_(k<n) (2k-m+1) C(k,m)^2 = (m+1) C(n,m+1)^2 this gives
 --   T(n) = sum_j (-324)^j C(2j,j)^2 (130 (2j+1) C(n,2j+1)^2 + (260j+107) col(n,2j)),
@@ -15,14 +15,26 @@ import Mathlib
 --   Abel summation turns sum_m c(m) col(n,m), with c(2j) = (260j+107) (-324)^j C(2j,j)^2 and c(odd) = 0,
 --   into sum_m B(m) times these multiples of n, where (m+1) B(m) - 2(2m+1) B(m-1) = c(m).
 --   In generating functions B = E / sqrt(1-4t) with (t E)' = C / sqrt(1-4t), C = sum c(m) t^m, that is
---   B(m) = sum_(l <= m) (e(l)/(l+1)) C(2(m-l), m-l), an integer by H3; the check uses
---   sum_(i+j=N) C(2i,i) C(2j,j) = 4^N (lemma conv4).
--- Remarks (not used in the proof): the steps above reverse, so H3 is equivalent to part 4 and isolates
--- its arithmetic core. By partial integration H3 says that the antiderivative of
---   K(-324 s^2) (23 + 168 s) (1 - 4s)^(-3/2),   K(u) = sum_j C(2j,j)^2 u^j,
--- has integer coefficients; 260 and 23 are the weights of the Ramanujan series
---   sum_k (-1)^k (260k+23) (4k)! / (k!^4 4^(4k) 18^(2k)) = 72/pi.
--- Modulo p^2 the same decomposition gives T(p) = 130 p (-1/p) + p B(p-1), so H4 amounts to B(p-1) = 107 mod p.
+--   B(m) = sum_(l <= m) (e(l)/(l+1)) C(2(m-l), m-l), an integer once (m+1) divides e(m); the check uses
+--   sum_(i+j=N) C(2i,i) C(2j,j) = 4^N (lemma conv4). The steps reverse, so the divisibility is
+--   equivalent to part 4.
+-- Step 2 (lemma h3_holds): the divisibility, by a rational certificate.
+--   With A = y + 1/y, B = z - 324/z and the functional L(A^i B^j) = constant term, one has
+--   L(A^i B^j) = cx(i) cy(j) with cx(2i) = C(2i,i), cy(2j) = C(2j,j) (-324)^j, zero for odd indices,
+--   and the moments B(m) above equal L((AB)^m E) for an explicit rational function E = K/F.
+--   In u = 1/A, v = 1/B the certificate is the pair of identities (lemma cert_alg) for
+--   G = n1/Ft, H = n2/Ft and the moment series k/Ft, where Ft = u^7 v^7 F(1/u,1/v) has constant term 16;
+--   n1, n2, k, Ft are integer polynomials (defs n1F, n2F, kF, ftF).
+--   Integration by parts against xi = sum cx(i) cy(j) u^i v^j, whose coefficients satisfy
+--   (i+2) cx(i+2) = 4 (i+1) cx(i) and (j+2) cy(j+2) = -1296 (j+1) cy(j) (lemmas pdeA, pdeB, ibpA, ibpB),
+--   turns the identities into the recursion (m+1) beta(m) - 2(2m+1) beta(m-1) = 2 c(m) for the
+--   coefficients beta(m) of u^(m+1) v^m in (k/Ft) xi (lemma star_coeff).
+--   Undoing the convolution with C(2n,n) (lemma conv_back) gives 2 e(m) = (m+1) y. All of this runs in
+--   ZMod o for the odd part o of m+1, where 16 is a unit, so o divides e(m) (lemma odd_part).
+--   For the two-adic part, 2^t dividing m+1 divides every summand 4^j C(2(m-2j), m-2j) (lemma two_part,
+--   from (n+1) | C(2n,n) and (n+1) C(2n+2,n+1) = 2 (2n+1) C(2n,n)).
+-- Remark: modulo p^2 the same decomposition gives T(p) = 130 p (-1/p) + p B(p-1), so H3 amounts to
+-- B(p-1) = 107 mod p.
 
 namespace OMA.R_oeis_a179536_R1
 
@@ -357,6 +369,607 @@ lemma part4
     rw [hr]
     exact hd
 
+section cert
+variable {P : Type*} [CommRing P] {Base : Type*} [CommSemiring Base] [Algebra Base P]
+
+lemma derivative_inverse (D : Derivation Base P P) (p z : P) (h : p * z = 1) :
+    D z = -(D p) * z ^ 2 := by
+  have hh := congrArg D h
+  rw [Derivation.leibniz, Derivation.map_one_eq_zero] at hh
+  simp only [smul_eq_mul] at hh
+  linear_combination z * hh - (D z) * h
+
+set_option maxHeartbeats 4000000 in
+/-- The rational certificate, for any pair of derivations acting like the Euler operators. -/
+lemma cert_alg (D0 D1 : Derivation Base P P) (u v iF : P)
+    (hu0 : D0 u = u) (hv0 : D0 v = 0) (hu1 : D1 u = 0) (hv1 : D1 v = v)
+    (hF : (-68024448 * u ^ 7 * v ^ 7 - 34012224 * u ^ 6 * v ^ 7 + 64245312 * u ^ 6 * v ^ 6 - 60466176 * u ^ 5 * v ^ 6 - 24420042 * u ^ 5 * v ^ 5 + 22694499 * u ^ 4 * v ^ 5 + 4794633 * u ^ 4 * v ^ 4 + 46656 * u ^ 3 * v ^ 4 - 492318 * u ^ 3 * v ^ 3 - 477576 * u ^ 2 * v ^ 3 + 34065 * u ^ 2 * v ^ 2 + 24912 * u * v ^ 2 - 416 * u * v + 68 * v + 16) * iF = 1) :
+    ∃ G H E : P,
+      (v * (G - (1 - 4 * u ^ 2) * D0 G) + u * (H - (1 + 1296 * v ^ 2) * D1 H) =
+        v * (1 - 2 * u * v) * E - 214 * u * v) ∧
+      (v * (1 - 4 * u ^ 2) * G + u * (1 + 1296 * v ^ 2) * H =
+        v * (1 - 4 * u * v) * E - 260 * u * v) := by
+  have hnum : ∀ (D : Derivation Base P P) (n : ℕ) [n.AtLeastTwo],
+      D (no_index (OfNat.ofNat n : P)) = 0 := fun D n _ => D.map_natCast n
+  have dF0 : D0 (-68024448 * u ^ 7 * v ^ 7 - 34012224 * u ^ 6 * v ^ 7 + 64245312 * u ^ 6 * v ^ 6 - 60466176 * u ^ 5 * v ^ 6 - 24420042 * u ^ 5 * v ^ 5 + 22694499 * u ^ 4 * v ^ 5 + 4794633 * u ^ 4 * v ^ 4 + 46656 * u ^ 3 * v ^ 4 - 492318 * u ^ 3 * v ^ 3 - 477576 * u ^ 2 * v ^ 3 + 34065 * u ^ 2 * v ^ 2 + 24912 * u * v ^ 2 - 416 * u * v + 68 * v + 16) = (-476171136 * u ^ 7 * v ^ 7 - 204073344 * u ^ 6 * v ^ 7 + 385471872 * u ^ 6 * v ^ 6 - 302330880 * u ^ 5 * v ^ 6 - 122100210 * u ^ 5 * v ^ 5 + 90777996 * u ^ 4 * v ^ 5 + 19178532 * u ^ 4 * v ^ 4 + 139968 * u ^ 3 * v ^ 4 - 1476954 * u ^ 3 * v ^ 3 - 955152 * u ^ 2 * v ^ 3 + 68130 * u ^ 2 * v ^ 2 + 24912 * u * v ^ 2 - 416 * u * v) := by
+    simp only [map_add, map_sub, map_neg, Derivation.leibniz, Derivation.leibniz_pow, smul_eq_mul,
+      nsmul_eq_mul, hu0, hv0, hnum]
+    ring
+  have dF1 : D1 (-68024448 * u ^ 7 * v ^ 7 - 34012224 * u ^ 6 * v ^ 7 + 64245312 * u ^ 6 * v ^ 6 - 60466176 * u ^ 5 * v ^ 6 - 24420042 * u ^ 5 * v ^ 5 + 22694499 * u ^ 4 * v ^ 5 + 4794633 * u ^ 4 * v ^ 4 + 46656 * u ^ 3 * v ^ 4 - 492318 * u ^ 3 * v ^ 3 - 477576 * u ^ 2 * v ^ 3 + 34065 * u ^ 2 * v ^ 2 + 24912 * u * v ^ 2 - 416 * u * v + 68 * v + 16) = (-476171136 * u ^ 7 * v ^ 7 - 238085568 * u ^ 6 * v ^ 7 + 385471872 * u ^ 6 * v ^ 6 - 362797056 * u ^ 5 * v ^ 6 - 122100210 * u ^ 5 * v ^ 5 + 113472495 * u ^ 4 * v ^ 5 + 19178532 * u ^ 4 * v ^ 4 + 186624 * u ^ 3 * v ^ 4 - 1476954 * u ^ 3 * v ^ 3 - 1432728 * u ^ 2 * v ^ 3 + 68130 * u ^ 2 * v ^ 2 + 49824 * u * v ^ 2 - 416 * u * v + 68 * v) := by
+    simp only [map_add, map_sub, map_neg, Derivation.leibniz, Derivation.leibniz_pow, smul_eq_mul,
+      nsmul_eq_mul, hu1, hv1, hnum]
+    ring
+  have dN1 : D0 (-2857026816 * u ^ 6 * v ^ 7 + 2567922912 * u ^ 5 * v ^ 6 + 3306744 * u ^ 5 * v ^ 5 - 914550912 * u ^ 4 * v ^ 5 + 1778031 * u ^ 4 * v ^ 4 + 166072032 * u ^ 3 * v ^ 4 - 979776 * u ^ 3 * v ^ 3 - 13973472 * u ^ 2 * v ^ 3 + 56376 * u ^ 2 * v ^ 2 + 953856 * u * v ^ 2 + 9984 * u * v - 580) = (-17142160896 * u ^ 6 * v ^ 7 + 12839614560 * u ^ 5 * v ^ 6 + 16533720 * u ^ 5 * v ^ 5 - 3658203648 * u ^ 4 * v ^ 5 + 7112124 * u ^ 4 * v ^ 4 + 498216096 * u ^ 3 * v ^ 4 - 2939328 * u ^ 3 * v ^ 3 - 27946944 * u ^ 2 * v ^ 3 + 112752 * u ^ 2 * v ^ 2 + 953856 * u * v ^ 2 + 9984 * u * v) := by
+    simp only [map_add, map_sub, map_neg, Derivation.leibniz, Derivation.leibniz_pow, smul_eq_mul,
+      nsmul_eq_mul, hu0, hv0, hnum]
+    ring
+  have dN2 : D1 (13226976 * u ^ 6 * v ^ 6 + 2204496 * u ^ 5 * v ^ 6 + 7112124 * u ^ 5 * v ^ 5 - 1981422 * u ^ 4 * v ^ 5 - 3919104 * u ^ 4 * v ^ 4 + 705672 * u ^ 3 * v ^ 4 + 225504 * u ^ 3 * v ^ 3 - 128142 * u ^ 2 * v ^ 3 + 39936 * u ^ 2 * v ^ 2 + 10782 * u * v ^ 2 - 2320 * u * v - 736 * v) = (79361856 * u ^ 6 * v ^ 6 + 13226976 * u ^ 5 * v ^ 6 + 35560620 * u ^ 5 * v ^ 5 - 9907110 * u ^ 4 * v ^ 5 - 15676416 * u ^ 4 * v ^ 4 + 2822688 * u ^ 3 * v ^ 4 + 676512 * u ^ 3 * v ^ 3 - 384426 * u ^ 2 * v ^ 3 + 79872 * u ^ 2 * v ^ 2 + 21564 * u * v ^ 2 - 2320 * u * v - 736 * v) := by
+    simp only [map_add, map_sub, Derivation.leibniz, Derivation.leibniz_pow, smul_eq_mul,
+      nsmul_eq_mul, hu1, hv1, hnum]
+    ring
+  have hi0 : D0 iF = -(-476171136 * u ^ 7 * v ^ 7 - 204073344 * u ^ 6 * v ^ 7 + 385471872 * u ^ 6 * v ^ 6 - 302330880 * u ^ 5 * v ^ 6 - 122100210 * u ^ 5 * v ^ 5 + 90777996 * u ^ 4 * v ^ 5 + 19178532 * u ^ 4 * v ^ 4 + 139968 * u ^ 3 * v ^ 4 - 1476954 * u ^ 3 * v ^ 3 - 955152 * u ^ 2 * v ^ 3 + 68130 * u ^ 2 * v ^ 2 + 24912 * u * v ^ 2 - 416 * u * v) * iF ^ 2 := by rw [derivative_inverse D0 _ _ hF, dF0]
+  have hi1 : D1 iF = -(-476171136 * u ^ 7 * v ^ 7 - 238085568 * u ^ 6 * v ^ 7 + 385471872 * u ^ 6 * v ^ 6 - 362797056 * u ^ 5 * v ^ 6 - 122100210 * u ^ 5 * v ^ 5 + 113472495 * u ^ 4 * v ^ 5 + 19178532 * u ^ 4 * v ^ 4 + 186624 * u ^ 3 * v ^ 4 - 1476954 * u ^ 3 * v ^ 3 - 1432728 * u ^ 2 * v ^ 3 + 68130 * u ^ 2 * v ^ 2 + 49824 * u * v ^ 2 - 416 * u * v + 68 * v) * iF ^ 2 := by rw [derivative_inverse D1 _ _ hF, dF1]
+  refine ⟨(-2857026816 * u ^ 6 * v ^ 7 + 2567922912 * u ^ 5 * v ^ 6 + 3306744 * u ^ 5 * v ^ 5 - 914550912 * u ^ 4 * v ^ 5 + 1778031 * u ^ 4 * v ^ 4 + 166072032 * u ^ 3 * v ^ 4 - 979776 * u ^ 3 * v ^ 3 - 13973472 * u ^ 2 * v ^ 3 + 56376 * u ^ 2 * v ^ 2 + 953856 * u * v ^ 2 + 9984 * u * v - 580) * iF, (13226976 * u ^ 6 * v ^ 6 + 2204496 * u ^ 5 * v ^ 6 + 7112124 * u ^ 5 * v ^ 5 - 1981422 * u ^ 4 * v ^ 5 - 3919104 * u ^ 4 * v ^ 4 + 705672 * u ^ 3 * v ^ 4 + 225504 * u ^ 3 * v ^ 3 - 128142 * u ^ 2 * v ^ 3 + 39936 * u ^ 2 * v ^ 2 + 10782 * u * v ^ 2 - 2320 * u * v - 736 * v) * iF, (1564562304 * u ^ 7 * v ^ 6 - 2074745664 * u ^ 6 * v ^ 6 - 1216881792 * u ^ 6 * v ^ 5 + 1107286848 * u ^ 5 * v ^ 5 + 367980246 * u ^ 5 * v ^ 4 + 70642287 * u ^ 4 * v ^ 4 - 53088696 * u ^ 4 * v ^ 3 - 58879872 * u ^ 3 * v ^ 3 + 4578606 * u ^ 3 * v ^ 2 + 3628152 * u ^ 2 * v ^ 2 - 83682 * u ^ 2 * v + 25344 * u * v + 3424 * u - 580) * iF, ?_, ?_⟩
+  · rw [Derivation.leibniz, Derivation.leibniz, hi0, hi1, dN1, dN2]
+    simp only [smul_eq_mul]
+    linear_combination (-(214 * u * v * (1 + (-68024448 * u ^ 7 * v ^ 7 - 34012224 * u ^ 6 * v ^ 7 + 64245312 * u ^ 6 * v ^ 6 - 60466176 * u ^ 5 * v ^ 6 - 24420042 * u ^ 5 * v ^ 5 + 22694499 * u ^ 4 * v ^ 5 + 4794633 * u ^ 4 * v ^ 4 + 46656 * u ^ 3 * v ^ 4 - 492318 * u ^ 3 * v ^ 3 - 477576 * u ^ 2 * v ^ 3 + 34065 * u ^ 2 * v ^ 2 + 24912 * u * v ^ 2 - 416 * u * v + 68 * v + 16) * iF) + (-65439518976 * u ^ 8 * v ^ 8 - 107002456704 * u ^ 7 * v ^ 8 + 47360132352 * u ^ 7 * v ^ 7 - 2857026816 * u ^ 6 * v ^ 8 - 41797244160 * u ^ 6 * v ^ 7 - 12690994788 * u ^ 6 * v ^ 6 + 2567922912 * u ^ 5 * v ^ 7 + 19337405886 * u ^ 5 * v ^ 6 + 1526632434 * u ^ 5 * v ^ 5 - 914550912 * u ^ 4 * v ^ 6 - 1070495676 * u ^ 4 * v ^ 5 - 51658884 * u ^ 4 * v ^ 4 + 166072032 * u ^ 3 * v ^ 5 - 35418384 * u ^ 3 * v ^ 4 - 674262 * u ^ 3 * v ^ 3 - 13973472 * u ^ 2 * v ^ 4 - 627120 * u ^ 2 * v ^ 3 + 79748 * u ^ 2 * v ^ 2 + 953856 * u * v ^ 3 - 26504 * u * v ^ 2 - 3424 * u * v) * iF)) * hF
+  · linear_combination (-260 * u * v) * hF
+
+end cert
+
+section ps
+open MvPowerSeries
+variable {R : Type*} [CommRing R]
+
+-- ix m k is the exponent of u^m v^k.
+variable (ix : ℕ → ℕ → (Fin 2 →₀ ℕ))
+variable (hix : ∀ m k, ix m k = Finsupp.single 0 m + Finsupp.single 1 k)
+
+section idx
+include hix
+
+lemma ix_zero (m k : ℕ) : ix m k 0 = m := by simp [hix]
+
+lemma ix_one (m k : ℕ) : ix m k 1 = k := by simp [hix]
+
+lemma ix_eta (d : Fin 2 →₀ ℕ) : ix (d 0) (d 1) = d := by
+  ext i
+  fin_cases i
+  · exact ix_zero ix hix _ _
+  · exact ix_one ix hix _ _
+
+lemma ix_succ_left (m k : ℕ) : ix (m + 1) k = Finsupp.single 0 1 + ix m k := by
+  ext i
+  fin_cases i <;> simp [hix] <;> omega
+
+lemma ix_succ_right (m k : ℕ) : ix m (k + 1) = Finsupp.single 1 1 + ix m k := by
+  ext i
+  fin_cases i <;> simp [hix] <;> omega
+
+lemma cu_succ (m k : ℕ) (f : MvPowerSeries (Fin 2) R) :
+    coeff (ix (m + 1) k) ((X 0 : MvPowerSeries (Fin 2) R) * f) = coeff (ix m k) f := by
+  rw [X_def, ix_succ_left ix hix, coeff_add_monomial_mul, one_mul]
+
+lemma cv_succ (m k : ℕ) (f : MvPowerSeries (Fin 2) R) :
+    coeff (ix m (k + 1)) ((X 1 : MvPowerSeries (Fin 2) R) * f) = coeff (ix m k) f := by
+  rw [X_def, ix_succ_right ix hix, coeff_add_monomial_mul, one_mul]
+
+lemma cu_zero (k : ℕ) (f : MvPowerSeries (Fin 2) R) :
+    coeff (ix 0 k) ((X 0 : MvPowerSeries (Fin 2) R) * f) = 0 := by
+  rw [X_def, coeff_monomial_mul, if_neg]
+  intro h
+  have h0 := h 0
+  simp [hix] at h0
+
+lemma cv_zero (m : ℕ) (f : MvPowerSeries (Fin 2) R) :
+    coeff (ix m 0) ((X 1 : MvPowerSeries (Fin 2) R) * f) = 0 := by
+  rw [X_def, coeff_monomial_mul, if_neg]
+  intro h
+  have h0 := h 1
+  simp [hix] at h0
+
+end idx
+
+lemma c_ofNat (d : Fin 2 →₀ ℕ) (n : ℕ) [n.AtLeastTwo] (F : MvPowerSeries (Fin 2) R) :
+    coeff d ((OfNat.ofNat n : MvPowerSeries (Fin 2) R) * F) = (OfNat.ofNat n : R) * coeff d F := by
+  have e : (OfNat.ofNat n : MvPowerSeries (Fin 2) R) = C (OfNat.ofNat n : R) := (map_ofNat C n).symm
+  rw [e, coeff_C_mul]
+
+lemma c2 (d : Fin 2 →₀ ℕ) (F : MvPowerSeries (Fin 2) R) :
+    coeff d (2 * F) = 2 * coeff d F := c_ofNat d 2 F
+lemma c4 (d : Fin 2 →₀ ℕ) (F : MvPowerSeries (Fin 2) R) :
+    coeff d (4 * F) = 4 * coeff d F := c_ofNat d 4 F
+lemma c214 (d : Fin 2 →₀ ℕ) (F : MvPowerSeries (Fin 2) R) :
+    coeff d (214 * F) = 214 * coeff d F := c_ofNat d 214 F
+lemma c260 (d : Fin 2 →₀ ℕ) (F : MvPowerSeries (Fin 2) R) :
+    coeff d (260 * F) = 260 * coeff d F := c_ofNat d 260 F
+lemma c1296 (d : Fin 2 →₀ ℕ) (F : MvPowerSeries (Fin 2) R) :
+    coeff d (1296 * F) = 1296 * coeff d F := c_ofNat d 1296 F
+
+lemma coeff_X_mul_pderiv (i : Fin 2) (d : Fin 2 →₀ ℕ) (f : MvPowerSeries (Fin 2) R) :
+    coeff d ((X i : MvPowerSeries (Fin 2) R) * pderiv R i f) = (d i : R) * coeff d f := by
+  rw [X_def, coeff_monomial_mul]
+  split_ifs with h
+  · rw [coeff_pderiv, one_mul]
+    have e : d - Finsupp.single i 1 + Finsupp.single i 1 = d := tsub_add_cancel_of_le h
+    rw [e]
+    have h1 : 1 ≤ d i := by simpa using h i
+    have e2n : (d - Finsupp.single i 1 : Fin 2 →₀ ℕ) i + 1 = d i := by
+      simp only [Finsupp.coe_tsub, Pi.sub_apply, Finsupp.single_eq_same]
+      omega
+    have e2 : (((d - Finsupp.single i 1 : Fin 2 →₀ ℕ) i : ℕ) : R) + 1 = (d i : R) := by
+      rw [← e2n]
+      push_cast
+      ring
+    rw [e2]
+    ring
+  · have h1 : d i = 0 := by
+      by_contra hne
+      apply h
+      intro j
+      by_cases hj : j = i
+      · subst hj
+        simp
+        omega
+      · simp [Finsupp.single_eq_of_ne hj]
+    rw [h1]
+    simp
+
+-- th 0 and th 1 are the Euler operators u d/du and v d/dv.
+variable (th : Fin 2 → Derivation R (MvPowerSeries (Fin 2) R) (MvPowerSeries (Fin 2) R))
+variable (hth : ∀ i, th i = (X i : MvPowerSeries (Fin 2) R) • pderiv R i)
+
+section euler
+include hth
+
+lemma th_apply (i : Fin 2) (f : MvPowerSeries (Fin 2) R) :
+    th i f = (X i : MvPowerSeries (Fin 2) R) * pderiv R i f := by
+  rw [hth]
+  rfl
+
+lemma th_X_self (i : Fin 2) : th i (X i : MvPowerSeries (Fin 2) R) = X i := by
+  rw [th_apply th hth, pderiv_X_self, mul_one]
+
+lemma th_X_ne {i j : Fin 2} (h : j ≠ i) : th i (X j : MvPowerSeries (Fin 2) R) = 0 := by
+  rw [th_apply th hth, pderiv_X_of_ne h, mul_zero]
+
+lemma coeff_th (i : Fin 2) (d : Fin 2 →₀ ℕ) (f : MvPowerSeries (Fin 2) R) :
+    coeff d (th i f) = (d i : R) * coeff d f := by
+  rw [th_apply th hth]
+  exact coeff_X_mul_pderiv i d f
+
+end euler
+
+section xi
+variable (cx cy : ℕ → R) (xi : MvPowerSeries (Fin 2) R)
+variable (hxi : ∀ m k, coeff (ix m k) xi = cx m * cy k)
+variable (hcx1 : cx 1 = 0) (hcx : ∀ i : ℕ, ((i : R) + 2) * cx (i + 2) = 4 * ((i : R) + 1) * cx i)
+variable (hcy1 : cy 1 = 0)
+variable (hcy : ∀ j : ℕ, ((j : R) + 2) * cy (j + 2) = -1296 * ((j : R) + 1) * cy j)
+
+include hix hth hxi hcx1 hcx in
+lemma pdeA : th 0 xi - 4 * ((X 0 : MvPowerSeries (Fin 2) R) * ((X 0 : MvPowerSeries (Fin 2) R) * th 0 xi)) =
+    4 * ((X 0 : MvPowerSeries (Fin 2) R) * ((X 0 : MvPowerSeries (Fin 2) R) * xi)) := by
+  ext d
+  rw [← ix_eta ix hix d]
+  generalize d 0 = m
+  generalize d 1 = k
+  rw [map_sub, c4, c4]
+  rcases m with _ | m
+  · rw [cu_zero ix hix, cu_zero ix hix, coeff_th th hth, ix_zero ix hix]
+    simp
+  rcases m with _ | i
+  · simp only [cu_succ ix hix, cu_zero ix hix, coeff_th th hth, ix_zero ix hix, hxi, hcx1]
+    simp
+  · simp only [cu_succ ix hix, coeff_th th hth, ix_zero ix hix, hxi]
+    push_cast
+    linear_combination cy k * hcx i
+
+include hix hth hxi hcy1 hcy in
+lemma pdeB : th 1 xi + 1296 * ((X 1 : MvPowerSeries (Fin 2) R) * ((X 1 : MvPowerSeries (Fin 2) R) * th 1 xi)) =
+    -(1296 * ((X 1 : MvPowerSeries (Fin 2) R) * ((X 1 : MvPowerSeries (Fin 2) R) * xi))) := by
+  ext d
+  rw [← ix_eta ix hix d]
+  generalize d 0 = m
+  generalize d 1 = k
+  rw [map_add, map_neg, c1296, c1296]
+  rcases k with _ | k
+  · rw [cv_zero ix hix, cv_zero ix hix, coeff_th th hth, ix_one ix hix]
+    simp
+  rcases k with _ | j
+  · simp only [cv_succ ix hix, cv_zero ix hix, coeff_th th hth, ix_one ix hix, hxi, hcy1]
+    simp
+  · simp only [cv_succ ix hix, coeff_th th hth, ix_one ix hix, hxi]
+    push_cast
+    linear_combination cx m * hcy j
+
+include hix hth hxi hcx1 hcx in
+/-- Integration by parts in `u`. -/
+lemma ibpA (S : MvPowerSeries (Fin 2) R) (m : ℕ) :
+    coeff (ix (m + 1) m) (((C (m : R) + 1) * S -
+      4 * C (m : R) * ((X 0 : MvPowerSeries (Fin 2) R) * ((X 0 : MvPowerSeries (Fin 2) R) * S)) -
+      (th 0 S - 4 * ((X 0 : MvPowerSeries (Fin 2) R) * ((X 0 : MvPowerSeries (Fin 2) R) * th 0 S)))) * xi) = 0 := by
+  have hL : th 0 (S * xi) = S * th 0 xi + xi * th 0 S := by
+    rw [Derivation.leibniz]
+    simp only [smul_eq_mul]
+  have hP := pdeA ix hix th hth cx cy xi hxi hcx1 hcx
+  have key : ((C (m : R) + 1) * S -
+      4 * C (m : R) * ((X 0 : MvPowerSeries (Fin 2) R) * ((X 0 : MvPowerSeries (Fin 2) R) * S)) -
+      (th 0 S - 4 * ((X 0 : MvPowerSeries (Fin 2) R) * ((X 0 : MvPowerSeries (Fin 2) R) * th 0 S)))) * xi =
+      C (m : R) * (S * xi) + S * xi - th 0 (S * xi) +
+        4 * ((X 0 : MvPowerSeries (Fin 2) R) * ((X 0 : MvPowerSeries (Fin 2) R) * th 0 (S * xi))) -
+        4 * (C (m : R) * ((X 0 : MvPowerSeries (Fin 2) R) * ((X 0 : MvPowerSeries (Fin 2) R) * (S * xi)))) +
+        4 * ((X 0 : MvPowerSeries (Fin 2) R) * ((X 0 : MvPowerSeries (Fin 2) R) * (S * xi))) := by
+    rw [hL]
+    linear_combination S * hP
+  rw [key]
+  rcases m with _ | j
+  · simp only [map_add, map_sub, coeff_C_mul, c4, coeff_th th hth, ix_zero ix hix, cu_succ ix hix, cu_zero ix hix]
+    push_cast
+    ring
+  · simp only [map_add, map_sub, coeff_C_mul, c4, coeff_th th hth, ix_zero ix hix, cu_succ ix hix]
+    push_cast
+    ring
+
+include hix hth hxi hcy1 hcy in
+/-- Integration by parts in `v`. -/
+lemma ibpB (S : MvPowerSeries (Fin 2) R) (m : ℕ) :
+    coeff (ix m (m + 1)) (((C (m : R) + 1) * S +
+      1296 * C (m : R) * ((X 1 : MvPowerSeries (Fin 2) R) * ((X 1 : MvPowerSeries (Fin 2) R) * S)) -
+      (th 1 S + 1296 * ((X 1 : MvPowerSeries (Fin 2) R) * ((X 1 : MvPowerSeries (Fin 2) R) * th 1 S)))) * xi) = 0 := by
+  have hL : th 1 (S * xi) = S * th 1 xi + xi * th 1 S := by
+    rw [Derivation.leibniz]
+    simp only [smul_eq_mul]
+  have hP := pdeB ix hix th hth cx cy xi hxi hcy1 hcy
+  have key : ((C (m : R) + 1) * S +
+      1296 * C (m : R) * ((X 1 : MvPowerSeries (Fin 2) R) * ((X 1 : MvPowerSeries (Fin 2) R) * S)) -
+      (th 1 S + 1296 * ((X 1 : MvPowerSeries (Fin 2) R) * ((X 1 : MvPowerSeries (Fin 2) R) * th 1 S)))) * xi =
+      C (m : R) * (S * xi) + S * xi - th 1 (S * xi) -
+        1296 * ((X 1 : MvPowerSeries (Fin 2) R) * ((X 1 : MvPowerSeries (Fin 2) R) * th 1 (S * xi))) +
+        1296 * (C (m : R) * ((X 1 : MvPowerSeries (Fin 2) R) * ((X 1 : MvPowerSeries (Fin 2) R) * (S * xi)))) -
+        1296 * ((X 1 : MvPowerSeries (Fin 2) R) * ((X 1 : MvPowerSeries (Fin 2) R) * (S * xi))) := by
+    rw [hL]
+    linear_combination S * hP
+  rw [key]
+  rcases m with _ | j
+  · simp only [map_add, map_sub, coeff_C_mul, c1296, coeff_th th hth, ix_one ix hix, cv_succ ix hix, cv_zero ix hix]
+    push_cast
+    ring
+  · simp only [map_add, map_sub, coeff_C_mul, c1296, coeff_th th hth, ix_one ix hix, cv_succ ix hix]
+    push_cast
+    ring
+
+variable (G H E : MvPowerSeries (Fin 2) R)
+variable (I0 : (X 1 : MvPowerSeries (Fin 2) R) * (G - (1 - 4 * (X 0 : MvPowerSeries (Fin 2) R) ^ 2) * th 0 G) +
+    (X 0 : MvPowerSeries (Fin 2) R) * (H - (1 + 1296 * (X 1 : MvPowerSeries (Fin 2) R) ^ 2) * th 1 H) =
+  (X 1 : MvPowerSeries (Fin 2) R) * (1 - 2 * (X 0 : MvPowerSeries (Fin 2) R) * (X 1 : MvPowerSeries (Fin 2) R)) * E -
+    214 * (X 0 : MvPowerSeries (Fin 2) R) * (X 1 : MvPowerSeries (Fin 2) R))
+variable (I1 : (X 1 : MvPowerSeries (Fin 2) R) * (1 - 4 * (X 0 : MvPowerSeries (Fin 2) R) ^ 2) * G +
+    (X 0 : MvPowerSeries (Fin 2) R) * (1 + 1296 * (X 1 : MvPowerSeries (Fin 2) R) ^ 2) * H =
+  (X 1 : MvPowerSeries (Fin 2) R) * (1 - 4 * (X 0 : MvPowerSeries (Fin 2) R) * (X 1 : MvPowerSeries (Fin 2) R)) * E -
+    260 * (X 0 : MvPowerSeries (Fin 2) R) * (X 1 : MvPowerSeries (Fin 2) R))
+
+include hix hth hxi hcx1 hcx hcy1 hcy I0 I1 in
+/-- The coefficient form of the certificate: a recursion for the moments. -/
+lemma star_coeff (m : ℕ) :
+    ((m : R) + 1) * coeff (ix (m + 1) m) (E * xi) -
+      (2 + 4 * (m : R)) * coeff (ix m m) ((X 1 : MvPowerSeries (Fin 2) R) * (E * xi)) -
+      (214 + 260 * (m : R)) * (cx m * cy m) = 0 := by
+  have hA := ibpA ix hix th hth cx cy xi hxi hcx1 hcx G m
+  have hB := ibpB ix hix th hth cx cy xi hxi hcy1 hcy H m
+  have hstar : (X 1 : MvPowerSeries (Fin 2) R) * (((C (m : R) + 1) * G -
+      4 * C (m : R) * ((X 0 : MvPowerSeries (Fin 2) R) * ((X 0 : MvPowerSeries (Fin 2) R) * G)) -
+      (th 0 G - 4 * ((X 0 : MvPowerSeries (Fin 2) R) * ((X 0 : MvPowerSeries (Fin 2) R) * th 0 G)))) * xi) +
+      (X 0 : MvPowerSeries (Fin 2) R) * (((C (m : R) + 1) * H +
+      1296 * C (m : R) * ((X 1 : MvPowerSeries (Fin 2) R) * ((X 1 : MvPowerSeries (Fin 2) R) * H)) -
+      (th 1 H + 1296 * ((X 1 : MvPowerSeries (Fin 2) R) * ((X 1 : MvPowerSeries (Fin 2) R) * th 1 H)))) * xi) =
+      C (m : R) * ((X 1 : MvPowerSeries (Fin 2) R) * (E * xi)) + (X 1 : MvPowerSeries (Fin 2) R) * (E * xi) -
+      2 * ((X 0 : MvPowerSeries (Fin 2) R) * ((X 1 : MvPowerSeries (Fin 2) R) *
+        ((X 1 : MvPowerSeries (Fin 2) R) * (E * xi)))) -
+      4 * (C (m : R) * ((X 0 : MvPowerSeries (Fin 2) R) * ((X 1 : MvPowerSeries (Fin 2) R) *
+        ((X 1 : MvPowerSeries (Fin 2) R) * (E * xi))))) -
+      214 * ((X 0 : MvPowerSeries (Fin 2) R) * ((X 1 : MvPowerSeries (Fin 2) R) * xi)) -
+      260 * (C (m : R) * ((X 0 : MvPowerSeries (Fin 2) R) * ((X 1 : MvPowerSeries (Fin 2) R) * xi))) := by
+    linear_combination xi * I0 + C (m : R) * xi * I1
+  have hc := congrArg (coeff (ix (m + 1) (m + 1))) hstar
+  simp only [map_add, map_sub, cv_succ ix hix, cu_succ ix hix, coeff_C_mul, c2, c4, c214, c260, hxi] at hc
+  linear_combination -hc + hA + hB
+
+end xi
+end ps
+
+section conv
+open PowerSeries
+variable {R : Type*} [CommRing R]
+
+lemma p2 (k : ℕ) (F : R⟦X⟧) : coeff k (2 * F) = 2 * coeff k F := by
+  have e : (2 : R⟦X⟧) = C (2 : R) := (map_ofNat C 2).symm
+  rw [e, coeff_C_mul]
+
+lemma p4 (k : ℕ) (F : R⟦X⟧) : coeff k (4 * F) = 4 * coeff k F := by
+  have e : (4 : R⟦X⟧) = C (4 : R) := (map_ofNat C 4).symm
+  rw [e, coeff_C_mul]
+
+lemma p6 (k : ℕ) (F : R⟦X⟧) : coeff k (6 * F) = 6 * coeff k F := by
+  have e : (6 : R⟦X⟧) = C (6 : R) := (map_ofNat C 6).symm
+  rw [e, coeff_C_mul]
+
+lemma coeff_X_mul_D (f : R⟦X⟧) (n : ℕ) :
+    coeff n (X * derivative R f) = (n : R) * coeff n f := by
+  rcases n with _ | k
+  · simp
+  · rw [coeff_succ_X_mul, coeff_derivative]
+    push_cast
+    ring
+
+lemma hW_lem : (1 - 4 * X) * derivative R (PowerSeries.mk fun n => (Nat.centralBinom n : R)) =
+    2 * (PowerSeries.mk fun n => (Nat.centralBinom n : R)) := by
+  ext n
+  rw [sub_mul, one_mul, mul_assoc, map_sub, p4, p2, coeff_derivative, coeff_mk, coeff_mk]
+  rcases n with _ | k
+  · rw [coeff_zero_X_mul]
+    have h1 : Nat.centralBinom 1 = 2 := rfl
+    simp [h1]
+  · rw [coeff_succ_X_mul, coeff_derivative, coeff_mk]
+    have h1 := congrArg (Nat.cast : ℕ → R) (Nat.succ_mul_centralBinom_succ (k + 1))
+    push_cast at h1
+    push_cast
+    linear_combination h1
+
+lemma hD_lem : derivative R (1 - 4 * X : R⟦X⟧) = -4 := by
+  have h4 : derivative R (4 : R⟦X⟧) = 0 := (derivative R).map_natCast 4
+  rw [map_sub, (derivative R).leibniz, derivative_X, h4, derivative_one]
+  simp
+
+lemma hc_lem (β c : ℕ → R) (h0 : β 0 = c 0)
+    (hrec : ∀ j : ℕ, ((j : R) + 2) * β (j + 1) - 2 * (2 * (j : R) + 3) * β j = c (j + 1)) :
+    PowerSeries.mk c = (1 - 4 * X) * derivative R (X * PowerSeries.mk β) - 2 * (X * PowerSeries.mk β) := by
+  have hl : derivative R (X * PowerSeries.mk β) = X * derivative R (PowerSeries.mk β) + PowerSeries.mk β := by
+    rw [(derivative R).leibniz, derivative_X]
+    simp only [smul_eq_mul, mul_one]
+  rw [hl, show (1 - 4 * X) * (X * derivative R (PowerSeries.mk β) + PowerSeries.mk β) - 2 * (X * PowerSeries.mk β) =
+    PowerSeries.mk β + X * derivative R (PowerSeries.mk β) - X * (6 * PowerSeries.mk β + 4 * (X * derivative R (PowerSeries.mk β))) by ring]
+  ext n
+  rcases n with _ | k
+  · simp [h0]
+  · rw [map_sub, map_add, coeff_X_mul_D, coeff_succ_X_mul, map_add, p6, p4, coeff_X_mul_D]
+    simp only [coeff_mk]
+    have := hrec k
+    push_cast
+    linear_combination -this
+
+lemma key_lem (B : R⟦X⟧) :
+    derivative R (X * (B * ((1 - 4 * X) * PowerSeries.mk fun n => (Nat.centralBinom n : R)))) =
+      ((1 - 4 * X) * derivative R (X * B) - 2 * (X * B)) * (PowerSeries.mk fun n => (Nat.centralBinom n : R)) := by
+  rw [show X * (B * ((1 - 4 * X) * PowerSeries.mk fun n => (Nat.centralBinom n : R))) =
+      (X * B) * ((1 - 4 * X) * PowerSeries.mk fun n => (Nat.centralBinom n : R)) by ring,
+    (derivative R).leibniz (X * B), (derivative R).leibniz (1 - 4 * X), hD_lem]
+  simp only [smul_eq_mul]
+  linear_combination (X * B) * (hW_lem (R := R))
+
+/-- Undoing the convolution with `C(2n,n)`. -/
+lemma conv_back (β c : ℕ → R) (h0 : β 0 = c 0)
+    (hrec : ∀ j : ℕ, ((j : R) + 2) * β (j + 1) - 2 * (2 * (j : R) + 3) * β j = c (j + 1)) (l : ℕ) :
+    ∃ y : R, ∑ p ∈ antidiagonal l, c p.1 * (Nat.centralBinom p.2 : R) = ((l : R) + 1) * y := by
+  refine ⟨coeff l (PowerSeries.mk β * ((1 - 4 * X) * PowerSeries.mk fun n => (Nat.centralBinom n : R))), ?_⟩
+  have hm := coeff_mul l (PowerSeries.mk c) (PowerSeries.mk fun n => (Nat.centralBinom n : R))
+  simp only [coeff_mk] at hm
+  rw [← hm, hc_lem β c h0 hrec, ← key_lem (PowerSeries.mk β), coeff_derivative, coeff_succ_X_mul]
+  ring
+
+end conv
+
+/-- The two-adic part. -/
+lemma two_part (t : ℕ) : ∀ k n : ℕ, 2 ^ t ∣ n + k + 1 → 2 ^ t ∣ 2 ^ k * Nat.centralBinom n := by
+  intro k
+  induction k with
+  | zero =>
+    intro n h
+    simpa using h.trans (Nat.succ_dvd_centralBinom n)
+  | succ k ih =>
+    intro n h
+    have h1 := ih (n + 1) (by rwa [show n + 1 + k + 1 = n + (k + 1) + 1 by ring])
+    have e : 2 ^ (k + 1) * Nat.centralBinom n * (2 * n + 1) =
+        2 ^ k * Nat.centralBinom (n + 1) * (n + 1) := by
+      have := Nat.succ_mul_centralBinom_succ n
+      calc 2 ^ (k + 1) * Nat.centralBinom n * (2 * n + 1)
+          = 2 ^ k * (2 * (2 * n + 1) * Nat.centralBinom n) := by ring
+        _ = 2 ^ k * ((n + 1) * Nat.centralBinom (n + 1)) := by rw [this]
+        _ = 2 ^ k * Nat.centralBinom (n + 1) * (n + 1) := by ring
+    have h2 : 2 ^ t ∣ 2 ^ (k + 1) * Nat.centralBinom n * (2 * n + 1) := by
+      rw [e]
+      exact Dvd.dvd.mul_right h1 _
+    have hcop : Nat.Coprime (2 ^ t) (2 * n + 1) := by
+      apply Nat.Coprime.pow_left
+      rw [Nat.Prime.coprime_iff_not_dvd Nat.prime_two]
+      omega
+    exact hcop.dvd_of_dvd_mul_right h2
+
+section final
+open MvPowerSeries
+
+lemma cx_one (R : Type*) [CommRing R] (cx : ℕ → R)
+    (hcxd : ∀ i, cx i = if i % 2 = 0 then (Nat.centralBinom (i / 2) : R) else 0) : cx 1 = 0 := by
+  rw [hcxd]
+  simp
+
+lemma cy_one (R : Type*) [CommRing R] (cy : ℕ → R)
+    (hcyd : ∀ i, cy i = if i % 2 = 0 then (Nat.centralBinom (i / 2) : R) * (-324) ^ (i / 2) else 0) :
+    cy 1 = 0 := by
+  rw [hcyd]
+  simp
+
+lemma cb_succ (R : Type*) [CommRing R] (j : ℕ) :
+    ((j : R) + 1) * (Nat.centralBinom (j + 1) : R) = 2 * (2 * (j : R) + 1) * (Nat.centralBinom j : R) := by
+  have h := congrArg (Nat.cast : ℕ → R) (Nat.succ_mul_centralBinom_succ j)
+  push_cast at h
+  exact h
+
+lemma cx_rec (R : Type*) [CommRing R] (cx : ℕ → R)
+    (hcxd : ∀ i, cx i = if i % 2 = 0 then (Nat.centralBinom (i / 2) : R) else 0) (i : ℕ) :
+    ((i : R) + 2) * cx (i + 2) = 4 * ((i : R) + 1) * cx i := by
+  obtain ⟨j, rfl | rfl⟩ := Nat.even_or_odd' i
+  · simp only [hcxd, show (2 * j + 2) % 2 = 0 by omega, show 2 * j % 2 = 0 by omega, if_true,
+      show (2 * j + 2) / 2 = j + 1 by omega, show 2 * j / 2 = j by omega]
+    push_cast
+    linear_combination 2 * cb_succ R j
+  · simp only [hcxd, show (2 * j + 1 + 2) % 2 = 1 by omega, show (2 * j + 1) % 2 = 1 by omega]
+    simp
+
+lemma cy_rec (R : Type*) [CommRing R] (cy : ℕ → R)
+    (hcyd : ∀ i, cy i = if i % 2 = 0 then (Nat.centralBinom (i / 2) : R) * (-324) ^ (i / 2) else 0)
+    (i : ℕ) : ((i : R) + 2) * cy (i + 2) = -1296 * ((i : R) + 1) * cy i := by
+  obtain ⟨j, rfl | rfl⟩ := Nat.even_or_odd' i
+  · simp only [hcyd, show (2 * j + 2) % 2 = 0 by omega, show 2 * j % 2 = 0 by omega, if_true,
+      show (2 * j + 2) / 2 = j + 1 by omega, show 2 * j / 2 = j by omega]
+    push_cast
+    linear_combination (-648 : R) * (-324) ^ j * cb_succ R j
+  · simp only [hcyd, show (2 * j + 1 + 2) % 2 = 1 by omega, show (2 * j + 1) % 2 = 1 by omega]
+    simp
+
+lemma cprime_eq (R : Type*) [CommRing R] (cx cy : ℕ → R) (cI : ℕ → ℤ)
+    (hcxd : ∀ i, cx i = if i % 2 = 0 then (Nat.centralBinom (i / 2) : R) else 0)
+    (hcyd : ∀ i, cy i = if i % 2 = 0 then (Nat.centralBinom (i / 2) : R) * (-324) ^ (i / 2) else 0)
+    (hcI : ∀ i, cI i = if i % 2 = 0 then
+      (260 * ((i / 2 : ℕ) : ℤ) + 107) * (-324) ^ (i / 2) * (Nat.centralBinom (i / 2) : ℤ) ^ 2 else 0)
+    (i : ℕ) : (214 + 260 * (i : R)) * (cx i * cy i) = 2 * ((cI i : ℤ) : R) := by
+  obtain ⟨j, rfl | rfl⟩ := Nat.even_or_odd' i
+  · simp only [hcxd, hcyd, hcI, show 2 * j % 2 = 0 by omega, if_true, show 2 * j / 2 = j by omega]
+    push_cast
+    ring
+  · simp only [hcxd, hcyd, hcI, show (2 * j + 1) % 2 = 1 by omega]
+    simp
+
+/-- `Ft` is a unit when `16` is. -/
+lemma ft_unit (R : Type*) [CommRing R] (w : Rˣ) (hw : (w : R) = 16) :
+    ∃ iF : MvPowerSeries (Fin 2) R, (-68024448 * (X 0 : MvPowerSeries (Fin 2) R) ^ 7 * (X 1 : MvPowerSeries (Fin 2) R) ^ 7 - 34012224 * (X 0 : MvPowerSeries (Fin 2) R) ^ 6 * (X 1 : MvPowerSeries (Fin 2) R) ^ 7 + 64245312 * (X 0 : MvPowerSeries (Fin 2) R) ^ 6 * (X 1 : MvPowerSeries (Fin 2) R) ^ 6 - 60466176 * (X 0 : MvPowerSeries (Fin 2) R) ^ 5 * (X 1 : MvPowerSeries (Fin 2) R) ^ 6 - 24420042 * (X 0 : MvPowerSeries (Fin 2) R) ^ 5 * (X 1 : MvPowerSeries (Fin 2) R) ^ 5 + 22694499 * (X 0 : MvPowerSeries (Fin 2) R) ^ 4 * (X 1 : MvPowerSeries (Fin 2) R) ^ 5 + 4794633 * (X 0 : MvPowerSeries (Fin 2) R) ^ 4 * (X 1 : MvPowerSeries (Fin 2) R) ^ 4 + 46656 * (X 0 : MvPowerSeries (Fin 2) R) ^ 3 * (X 1 : MvPowerSeries (Fin 2) R) ^ 4 - 492318 * (X 0 : MvPowerSeries (Fin 2) R) ^ 3 * (X 1 : MvPowerSeries (Fin 2) R) ^ 3 - 477576 * (X 0 : MvPowerSeries (Fin 2) R) ^ 2 * (X 1 : MvPowerSeries (Fin 2) R) ^ 3 + 34065 * (X 0 : MvPowerSeries (Fin 2) R) ^ 2 * (X 1 : MvPowerSeries (Fin 2) R) ^ 2 + 24912 * (X 0 : MvPowerSeries (Fin 2) R) * (X 1 : MvPowerSeries (Fin 2) R) ^ 2 - 416 * (X 0 : MvPowerSeries (Fin 2) R) * (X 1 : MvPowerSeries (Fin 2) R) + 68 * (X 1 : MvPowerSeries (Fin 2) R) + 16) * iF = 1 := by
+  refine ⟨invOfUnit _ w, mul_invOfUnit _ w ?_⟩
+  have h16 : constantCoeff (16 : MvPowerSeries (Fin 2) R) = 16 := map_ofNat _ 16
+  rw [hw]
+  simp [constantCoeff_X, h16]
+
+/-- The odd part: `o ∣ e(m)` for odd `o` dividing `m + 1`. -/
+lemma odd_part (o : ℕ) (ho : Odd o) (m : ℕ) (hm : (o : ℤ) ∣ (m : ℤ) + 1) (cI : ℕ → ℤ)
+    (hcI : ∀ i, cI i = if i % 2 = 0 then
+      (260 * ((i / 2 : ℕ) : ℤ) + 107) * (-324) ^ (i / 2) * (Nat.centralBinom (i / 2) : ℤ) ^ 2 else 0) :
+    (o : ℤ) ∣ ∑ q ∈ antidiagonal m, cI q.1 * (Nat.centralBinom q.2 : ℤ) := by
+  obtain ⟨r, hr⟩ := ho
+  have h0 : ((2 * r + 1 : ℕ) : ZMod o) = 0 := by
+    rw [← hr]
+    exact ZMod.natCast_self o
+  have h2 : (2 : ZMod o) * (-(r : ZMod o)) = 1 := by
+    push_cast at h0
+    linear_combination -h0
+  have h16 : (16 : ZMod o) * (-(r : ZMod o)) ^ 4 = 1 := by
+    linear_combination ((2 : ZMod o) ^ 3 * (-(r : ZMod o)) ^ 3 + (2 : ZMod o) ^ 2 * (-(r : ZMod o)) ^ 2 +
+      2 * (-(r : ZMod o)) + 1) * h2
+  obtain ⟨w, hw⟩ : ∃ w : (ZMod o)ˣ, (w : ZMod o) = 16 :=
+    ⟨⟨16, (-(r : ZMod o)) ^ 4, h16, by rw [mul_comm]; exact h16⟩, rfl⟩
+  obtain ⟨ix, hix⟩ : ∃ ix : ℕ → ℕ → (Fin 2 →₀ ℕ),
+      ∀ m k, ix m k = Finsupp.single 0 m + Finsupp.single 1 k := ⟨_, fun _ _ => rfl⟩
+  obtain ⟨th, hth⟩ : ∃ th : Fin 2 → Derivation (ZMod o) (MvPowerSeries (Fin 2) (ZMod o))
+      (MvPowerSeries (Fin 2) (ZMod o)),
+      ∀ i, th i = (X i : MvPowerSeries (Fin 2) (ZMod o)) • pderiv (ZMod o) i := ⟨_, fun _ => rfl⟩
+  obtain ⟨cx, hcxd⟩ : ∃ cx : ℕ → ZMod o,
+      ∀ i, cx i = if i % 2 = 0 then (Nat.centralBinom (i / 2) : ZMod o) else 0 := ⟨_, fun _ => rfl⟩
+  obtain ⟨cy, hcyd⟩ : ∃ cy : ℕ → ZMod o,
+      ∀ i, cy i = if i % 2 = 0 then (Nat.centralBinom (i / 2) : ZMod o) * (-324) ^ (i / 2) else 0 :=
+    ⟨_, fun _ => rfl⟩
+  obtain ⟨xi, hxi⟩ : ∃ xi : MvPowerSeries (Fin 2) (ZMod o), ∀ m k, coeff (ix m k) xi = cx m * cy k :=
+    ⟨fun d => cx (d 0) * cy (d 1), fun m k => by
+      show cx (ix m k 0) * cy (ix m k 1) = _
+      rw [ix_zero ix hix, ix_one ix hix]⟩
+  obtain ⟨iF, hF⟩ := ft_unit (ZMod o) w hw
+  obtain ⟨G, H, E, I0, I1⟩ := cert_alg (th 0) (th 1) (X 0 : MvPowerSeries (Fin 2) (ZMod o)) (X 1) iF
+    (th_X_self th hth 0) (th_X_ne th hth (by decide)) (th_X_ne th hth (by decide)) (th_X_self th hth 1) hF
+  have star := star_coeff ix hix th hth cx cy xi hxi (cx_one _ cx hcxd) (cx_rec _ cx hcxd)
+    (cy_one _ cy hcyd) (cy_rec _ cy hcyd) G H E I0 I1
+  obtain ⟨y, hy⟩ := conv_back
+    (fun j => coeff (ix (j + 1) j) (E * xi))
+    (fun i => (214 + 260 * (i : ZMod o)) * (cx i * cy i))
+    (by
+      have s := star 0
+      rw [cv_zero ix hix] at s
+      push_cast at s ⊢
+      linear_combination s)
+    (by
+      intro j
+      have s := star (j + 1)
+      rw [cv_succ ix hix] at s
+      push_cast at s ⊢
+      linear_combination s) m
+  have hm1 : ((m : ZMod o) + 1) = 0 := by
+    have := (CharP.intCast_eq_zero_iff (ZMod o) o ((m : ℤ) + 1)).mpr hm
+    push_cast at this
+    exact this
+  rw [hm1, zero_mul] at hy
+  have e1 : ∑ p ∈ antidiagonal m, (214 + 260 * (p.1 : ZMod o)) * (cx p.1 * cy p.1) *
+      (Nat.centralBinom p.2 : ZMod o) =
+      2 * (((∑ q ∈ antidiagonal m, cI q.1 * (Nat.centralBinom q.2 : ℤ) : ℤ)) : ZMod o) := by
+    push_cast
+    rw [mul_sum]
+    apply sum_congr rfl
+    intro p _
+    rw [cprime_eq (ZMod o) cx cy cI hcxd hcyd hcI]
+    ring
+  rw [e1] at hy
+  have hz : (((∑ q ∈ antidiagonal m, cI q.1 * (Nat.centralBinom q.2 : ℤ) : ℤ)) : ZMod o) = 0 := by
+    linear_combination (-(r : ZMod o)) * hy -
+      (((∑ q ∈ antidiagonal m, cI q.1 * (Nat.centralBinom q.2 : ℤ) : ℤ)) : ZMod o) * h2
+  exact (CharP.intCast_eq_zero_iff (ZMod o) o _).mp hz
+
+/-- H3 of the first version of this reduction, now proved. -/
+lemma h3_holds : ∀ m : ℕ, ((m : ℤ) + 1) ∣ ∑ j ∈ Finset.range (m / 2 + 1),
+    (260 * (j : ℤ) + 107) * (-324) ^ j * ((2 * j).choose j : ℤ) ^ 2 *
+      ((2 * (m - 2 * j)).choose (m - 2 * j) : ℤ) := by
+  intro m
+  obtain ⟨t, o, ho, hmo⟩ := Nat.exists_eq_two_pow_mul_odd (n := m + 1) (by omega)
+  have hmz : (m : ℤ) + 1 = 2 ^ t * (o : ℤ) := by exact_mod_cast hmo
+  obtain ⟨cI, hcI⟩ : ∃ cI : ℕ → ℤ, ∀ i, cI i = if i % 2 = 0 then
+      (260 * ((i / 2 : ℕ) : ℤ) + 107) * (-324) ^ (i / 2) * (Nat.centralBinom (i / 2) : ℤ) ^ 2 else 0 :=
+    ⟨_, fun _ => rfl⟩
+  have hconv : ∑ q ∈ antidiagonal m, cI q.1 * (Nat.centralBinom q.2 : ℤ) =
+      ∑ j ∈ Finset.range (m / 2 + 1), (260 * (j : ℤ) + 107) * (-324) ^ j * ((2 * j).choose j : ℤ) ^ 2 *
+        ((2 * (m - 2 * j)).choose (m - 2 * j) : ℤ) := by
+    rw [Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun i j => cI i * (Nat.centralBinom j : ℤ)) m]
+    rw [sum_even (fun i => cI i * (Nat.centralBinom (m - i) : ℤ))
+      (fun i hi => by simp only [hcI, show ¬ (i % 2 = 0) by omega, if_false, zero_mul]) m]
+    apply sum_congr rfl
+    intro j _
+    simp only [hcI, show 2 * j % 2 = 0 by omega, if_true, show 2 * j / 2 = j by omega]
+    rw [Nat.centralBinom_eq_two_mul_choose, Nat.centralBinom_eq_two_mul_choose]
+  have hodd : (o : ℤ) ∣ ∑ j ∈ Finset.range (m / 2 + 1), (260 * (j : ℤ) + 107) * (-324) ^ j *
+      ((2 * j).choose j : ℤ) ^ 2 * ((2 * (m - 2 * j)).choose (m - 2 * j) : ℤ) := by
+    rw [← hconv]
+    exact odd_part o ho m ⟨2 ^ t, by rw [hmz]; ring⟩ cI hcI
+  have htwo : (2 : ℤ) ^ t ∣ ∑ j ∈ Finset.range (m / 2 + 1), (260 * (j : ℤ) + 107) * (-324) ^ j *
+      ((2 * j).choose j : ℤ) ^ 2 * ((2 * (m - 2 * j)).choose (m - 2 * j) : ℤ) := by
+    apply Finset.dvd_sum
+    intro j hj
+    have hj' : 2 * j ≤ m := by
+      have := Finset.mem_range.mp hj
+      omega
+    have hd := two_part t (2 * j) (m - 2 * j) ⟨o, by rw [← hmo]; omega⟩
+    have hd' : (2 : ℤ) ^ t ∣ (2 : ℤ) ^ (2 * j) * (Nat.centralBinom (m - 2 * j) : ℤ) := by
+      exact_mod_cast hd
+    rw [← Nat.centralBinom_eq_two_mul_choose, ← Nat.centralBinom_eq_two_mul_choose]
+    have e : (260 * (j : ℤ) + 107) * (-324) ^ j * (Nat.centralBinom j : ℤ) ^ 2 *
+        (Nat.centralBinom (m - 2 * j) : ℤ) =
+        ((2 : ℤ) ^ (2 * j) * (Nat.centralBinom (m - 2 * j) : ℤ)) *
+          ((260 * (j : ℤ) + 107) * (-81) ^ j * (Nat.centralBinom j : ℤ) ^ 2) := by
+      rw [pow_mul, show (-324 : ℤ) = 2 ^ 2 * (-81) by norm_num, mul_pow]
+      ring
+    rw [e]
+    exact Dvd.dvd.mul_right hd' _
+  have hcop : IsCoprime ((2 : ℤ) ^ t) (o : ℤ) := by
+    apply IsCoprime.pow_left
+    obtain ⟨r, hr⟩ := ho
+    exact ⟨-(r : ℤ), 1, by rw [hr]; push_cast; ring⟩
+  rw [hmz]
+  exact hcop.mul_dvd htwo hodd
+
+end final
+
 def H1 : Prop :=
   (∀ p : ℕ, p.Prime → p ≠ 2 → jacobiSym p 13 = 1 → jacobiSym (-1) p = 1 →
       ∀ x y : ℤ, (p : ℤ) = x ^ 2 + 13 * y ^ 2 → S p ≡ 4 * x ^ 2 - 2 * p [ZMOD (p : ℤ) ^ 2]) ∧
@@ -367,15 +980,10 @@ def H2 : Prop :=
   ∀ p : ℕ, p.Prime → 3 < p → jacobiSym p 13 = -jacobiSym (-1) p → S p ≡ 0 [ZMOD (p : ℤ) ^ 2]
 
 def H3 : Prop :=
-  ∀ m : ℕ, ((m : ℤ) + 1) ∣ ∑ j ∈ Finset.range (m / 2 + 1),
-    (260 * (j : ℤ) + 107) * (-324) ^ j * ((2 * j).choose j : ℤ) ^ 2 *
-      ((2 * (m - 2 * j)).choose (m - 2 * j) : ℤ)
-
-def H4 : Prop :=
   ∀ p : ℕ, p.Prime → 3 < p → T p ≡ p * (130 * jacobiSym (-1) p + 107) [ZMOD (p : ℤ) ^ 2]
 
-theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_oeis_a179536.main := by
-  intro h1 h2 h3 h4
-  exact ⟨h1.1, h1.2, h2, part4 h3, h4⟩
+theorem main : H1 → H2 → H3 → type_of% @OMA.S_oeis_a179536.main := by
+  intro h1 h2 h3
+  exact ⟨h1.1, h1.2, h2, part4 h3_holds, h3⟩
 
 end OMA.R_oeis_a179536_R1
