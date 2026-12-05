@@ -110,6 +110,16 @@ section.block { padding: 36px 0; }
 .searchbar .q { grid-column: 1 / -1; font-size: 1.05rem; padding: 14px 16px; }
 .searchbar .select { min-width: 0; text-overflow: ellipsis; }
 @media (max-width: 560px) { .searchbar { grid-template-columns: 1fr 1fr; } .searchbar .select:last-child { grid-column: 1 / -1; } }
+.searchbar.s4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 760px) { .searchbar.s4 { grid-template-columns: 1fr 1fr; } .searchbar.s4 .select:last-child { grid-column: auto; } }
+.srcstats { margin: 0 0 14px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; }
+.srcstats summary { cursor: pointer; padding: 10px 0; color: var(--muted); font-size: 0.9rem; }
+.srcstats[open] summary { color: var(--text); }
+.srcstats .tw { overflow-x: auto; }
+.srcstats .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.srcstats .pbar { display: inline-block; width: 46px; height: 6px; background: var(--line); border-radius: 3px; margin-right: 8px; vertical-align: middle; overflow: hidden; }
+.srcstats .pbar b { display: block; height: 100%; background: var(--ok); }
+.srcstats .srcnote { color: var(--faint); font-size: 0.8rem; margin: 8px 0 12px; }
 .input, .select { background: var(--bg-2); border: 1px solid var(--line-2); color: var(--text); border-radius: 10px; padding: 12px 14px; font-size: 0.97rem; font-family: var(--sans); width: 100%; }
 .input:focus, .select:focus { outline: none; border-color: var(--text); }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }

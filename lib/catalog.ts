@@ -130,6 +130,27 @@ export function tally(ps: Problem[], solved: Set<string>): Tally {
 }
 const BY_ID = new Map(PROBLEMS.map((p) => [p.id, p]));
 
+/** Solved here, as counted by tally (and the hero totals): a proof accepted by Lean, unless its formal statement was found mis-stated. */
+export const isSolvedHere = (solved: Set<string>, p: Problem) => solved.has(p.id) && outcomeOf(p.kind, p.id) !== "misstated";
+
+export type SourceStat = { source: string; total: number; solved: number; open: number; openSolved: number };
+/** Per data source: problems in the catalogue, how many are solved here, and of the open ones how many were solved with a
+ * reviewed statement (outcome "open": a new result). Sorted by catalogue size. */
+export function sourceStats(solved: Set<string>): SourceStat[] {
+  const by = new Map<string, SourceStat>();
+  for (const p of PROBLEMS) {
+    const s = by.get(p.source) ?? { source: p.source, total: 0, solved: 0, open: 0, openSolved: 0 };
+    s.total++;
+    if (isSolvedHere(solved, p)) s.solved++;
+    if (p.kind === "open" || p.kind === "unformalized") {
+      s.open++;
+      if (solved.has(p.id) && outcomeOf(p.kind, p.id) === "open") s.openSolved++;
+    }
+    by.set(p.source, s);
+  }
+  return [...by.values()].sort((a, b) => b.total - a.total || a.source.localeCompare(b.source));
+}
+
 export const KIND_LABEL: Record<Kind, string> = {
   open: "Open problem: find a proof",
   known: "Known result: formalize the existing proof",
@@ -238,6 +259,8 @@ export type Query = {
   live?: Map<string, number>;
   solved?: Set<string>;
   hideSolved?: boolean;
+  /** "only": problems with a proof accepted here (not counting a proof of a mis-stated version); "hide": the others. */
+  solvedFilter?: "only" | "hide";
 };
 
 /** Clay Millennium Prize problems in the catalogue: $1,000,000 each from the Clay Mathematics Institute, under its rules. */
@@ -311,6 +334,10 @@ export async function search(query: Query) {
   if (query.source && query.source !== "all") list = list.filter((p) => p.source === query.source);
   if (query.field && query.field !== "all") list = list.filter((p) => p.fields.includes(query.field!));
   if (query.hideSolved && query.solved) list = list.filter((p) => !query.solved!.has(p.id));
+  if (query.solvedFilter && query.solved) {
+    const want = query.solvedFilter === "only";
+    list = list.filter((p) => isSolvedHere(query.solved!, p) === want);
+  }
   const sort = query.sort ?? (q ? "relevance" : "famous");
   if (sort === "famous") list.sort((a, b) => b.fame - a.fame || b.difficulty - a.difficulty || a.id.localeCompare(b.id));
   if (sort === "hardest") list.sort((a, b) => b.level - a.level || b.difficulty - a.difficulty || a.id.localeCompare(b.id));
