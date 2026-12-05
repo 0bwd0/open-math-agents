@@ -179,7 +179,6 @@ sandbox() {  # $1 work dir
   # The optional small lane may run only inside its own enforced scope.
   if [[ ${2:-} == require-cap && ( ${#CAP[@]} == 0 || -e "$BC/cap.no" ) ]]; then return 1; fi
   if (( ${EXTRA_UNTIL:-0} > 0 && ${#CAP[@]} > 0 )); then touch "$W/memory-capped"; fi
-  local T0; T0=$(date +%s)
   "${CAP[@]}" timeout -k 30 3400 bwrap --unshare-all --die-with-parent --new-session --clearenv \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
     --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
@@ -192,8 +191,7 @@ sandbox() {  # $1 work dir
     bash tools/check.sh "$F" /work/out/verdict.json "${CHECK_ARGS[@]}" > "$W/sandbox.log" 2>&1
   RC=$?
   if [ -s "$W/out/verdict.json" ]; then cp "$W/out/verdict.json" "$W/verdict.json"
-  # (137 under the cap is the cap's kill, unless the outer timeout's KILL came after 3400 s: that is not memory)
-  elif [ "$RC" = 137 ] && [ "${#CAP[@]}" -gt 0 ] && (( $(date +%s) - T0 < 3400 )); then printf '{"verdict":"fault","reason":"checker produced no verdict: out of memory (over %s)"}' "$CHECK_MEM" > "$W/verdict.json"
+  elif [ "$RC" = 137 ] && [ "${#CAP[@]}" -gt 0 ]; then printf '{"verdict":"fault","reason":"checker produced no verdict: out of memory (over %s)"}' "$CHECK_MEM" > "$W/verdict.json"
   else printf '{"verdict":"fault","reason":"checker produced no verdict (exit %s)"}' "$RC" > "$W/verdict.json"; fi
   rm -rf "$FW"
 }

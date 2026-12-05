@@ -567,18 +567,22 @@ check_one() {  # $1 index, $2 phase tip; writes $BC/v.<index>.json
   [[ -n $out ]] || out='{"verdict":"fault","reason":"the checker printed no verdict"}'
   printf '%s\n' "$out" > "$BC/v.$i.json"; rm -rf "$BC/w.$i"
 }
-# Second tries. A check that ran over its time limit or out of memory (resource_failed: the checker's own reasons, matched
-# from their start, so no file name or Lean message can match) may have lost to its neighbour on the runner, so it gets
-# ONE more check, in a LATER claim: a phase already waits for its slowest check (check.sh stops Lean at 30 minutes), and
-# checking it again here, alone, after the phase (as before) held every other file of the claim for up to another 30
-# minutes. The file goes back to the queue ("defer", keeping its receipt and its place: the next claim takes it) with
-# "slow": the site counts it (sub_slow, lib/submitstore.ts; never overwritten by a later deferral's reason) and gives the
-# count back in the claim's answer ("slow"). A file whose count is 1 or more is checked ALONE, before the rest of its
-# phase, and that verdict stands: a second resource failure is rejected, saying so. So a file costs any claim at most one
-# such wait. Any other fault is reported as a fault (the site puts it back, rejecting it at MAX_ATTEMPTS faults), and
-# checked again alone here only on its last attempt ("attempts" in the claim's answer, SITE_MAX_ATTEMPTS).
-# A site that does not send "slow" for every file yet (an older Worker), or SITE_SECOND_TRY=0: checked again alone
-# in this claim, as before.
+# Second tries. A check that ran over its time limit (tools/check.sh stops Lean at 30 minutes: "timeout: ", its own
+# words, matched from their start, so no file name or Lean message can match) may have lost to its neighbour on the
+# runner, so it gets ONE more check, in a LATER claim: a phase already waits for its slowest check, and checking it again
+# here, alone, after the phase (as before) held every other file of the claim for up to another 30 minutes. The file
+# goes back to the queue ("defer", keeping its receipt and its place: the next claim takes it) with "slow": the site
+# counts it (sub_slow, lib/submitstore.ts; never overwritten by a later deferral's reason) and gives the count back in
+# the claim's answer ("slow"). Any other fault (out of memory included) is reported as a fault: the site puts it back and
+# rejects it at MAX_ATTEMPTS faults ("attempts" in the claim's answer, SITE_MAX_ATTEMPTS).
+# A file that is owed a check alone (a second try: slow >= 1; or its last attempt: attempts >= MAX_ATTEMPTS, so a fault
+# from sharing the runner never ends a file that was not checked alone) is checked ALONE, before the rest of its phase,
+# and that verdict stands (a second timeout is rejected, saying so). ONE such check per claim, so no claim stalls twice:
+# the oldest receipt owed one, or the unlanded prerequisite in this claim that it waits for, when that is owed one too
+# (manifests are sorted by path: a proof's receipt comes before its statement's); every other file owed one goes back,
+# uncounted, for a later claim.
+# A site that does not send "slow" and "attempts" for every file (an older Worker), or SITE_SECOND_TRY=0: a fault or a
+# resource failure is checked again alone in this claim, as before.
 second_try_ok=0
 (( N > 0 )) && [[ ${SITE_SECOND_TRY:-1} != 0 ]] && second_try_ok=1
 for (( i = 0; i < N; i++ )); do [[ ${SLOW[$i]} =~ ^[0-9]{1,6}$ && ${ATTEMPTS[$i]} =~ ^[0-9]{1,6}$ ]] || second_try_ok=0; done
@@ -588,15 +592,26 @@ second_retry=$(( 10#$second_retry < 60 ? 60 : 10#$second_retry ))
 retry_worthy() {  # $1 index (an older site): a fault, a timeout or a resource failure, checked once more alone
   jq -e '.verdict == "fault" or ((.reason // "") | test("timed? ?out|time limit|memory|resources|killed"; "i"))' "$BC/v.$1.json" >/dev/null 2>&1
 }
-# (only the checker's own words: "timeout: " is tools/check.sh stopping Lean at 30 minutes; "out of memory" is the memory
-# cap, tools/batch_check.sh. A bare "no verdict (exit 124)" is not taken for a timeout: on the site lane most of them
-# came after about two minutes, far from any limit (Dec 4-5 logs), so they are faults, never a file's rejection.)
-resource_failed() {  # $1 index: prints timeout | memory when the check ran over its time limit or out of memory
-  jq -r 'select(.verdict == "rejected" or .verdict == "fault") | (.reason // "") |
-    if test("^timeout: ") then "timeout" elif test("^checker produced no verdict: out of memory") then "memory"
-    else empty end' "$BC/v.$1.json" 2>/dev/null
-}
-TIP=$START; declare -A LATE=(); checked=0; slow_used=0
+# (a bare "no verdict (exit 124)" is not taken for a timeout: on the site lane most of them came after about two
+# minutes, far from any limit (Dec 4-5 logs); nor is "out of memory", which the memory cap's kill and others share:
+# both are faults, never a file's rejection by this rule)
+timed_out() { jq -e 'select(.verdict == "rejected" or .verdict == "fault") | (.reason // "") | startswith("timeout: ")' "$BC/v.$1.json" > /dev/null 2>&1; }
+alone_due() { (( second_try_ok && ( SLOW[$1] > 0 || ATTEMPTS[$1] >= max_attempts ) )); }
+alone_turn=""
+if (( second_try_ok )); then
+  for (( i = 0; i < N; i++ )); do
+    [[ -z ${VERDICT[$i]} && -z ${WAIT[$i]:-} ]] && alone_due "$i" || continue
+    if [[ -z $alone_turn ]] || (( SEQ[i] < SEQ[alone_turn] )); then alone_turn=$i; fi
+  done
+  for (( hop = 0; hop < N && ${#alone_turn}; hop++ )); do   # its prerequisite first, when that is owed one too
+    pre=$(prerequisite_of "${PATHS[$alone_turn]}") || break
+    j=""; for (( k = 0; k < N; k++ )); do [[ ${PATHS[$k]} == "$pre" ]] && { j=$k; break; }; done
+    [[ -n $j ]] || break
+    [[ -z ${VERDICT[$j]} && -z ${WAIT[$j]:-} ]] && alone_due "$j" || break
+    alone_turn=$j
+  done
+fi
+TIP=$START; declare -A LATE=(); checked=0
 for kind in statements reductions proofs; do
   # a file whose statement or reduction in this claim went back to the queue, or faulted, goes back with it (checked now,
   # on a tip without it, a proof would be rejected for a missing prerequisite); chains: until nothing changes
@@ -619,56 +634,42 @@ for kind in statements reductions proofs; do
   checked=1
   "${G[@]}" checkout -q -f --detach "$TIP" || die "cannot check out $TIP in $WS"
   log "$kind: ${#todo[@]} files on $TIP"
-  if (( second_try_ok )); then
-    # its second try, alone, before the rest of the phase; ONE per claim (each alone would stall the claim again), taken
-    # by the first file that reaches a phase unblocked (phase order: a statement before its proof, so a waiting proof
-    # never holds the turn of the statement it waits for); any other goes back, uncounted, for a later claim
-    for i in "${todo[@]}"; do
-      (( SLOW[i] > 0 )) || continue
-      if (( slow_used )); then
-        keep_place "$i" "second try: waits for a batch where it can be checked alone" "$second_retry"; continue
-      fi
-      slow_used=1
-      if ! time_left "$check_max"; then LATE[$i]=1; continue; fi
-      log "${PATHS[$i]}: its second try, alone"; check_one "$i" "$TIP"
-    done
-  fi
+  for i in "${todo[@]}"; do   # the claim's one check alone, first; any other file owed one goes back for a later claim
+    alone_due "$i" || continue
+    if [[ $i != "$alone_turn" ]]; then keep_place "$i" "waits for a batch where it can be checked alone" "$second_retry"; continue; fi
+    if ! time_left "$check_max"; then LATE[$i]=1; continue; fi
+    log "${PATHS[$i]}: checked alone (slow ${SLOW[$i]}, attempt ${ATTEMPTS[$i]})"; check_one "$i" "$TIP"
+  done
   running=0
   for i in "${todo[@]}"; do
     [[ -z ${VERDICT[$i]} ]] || continue
-    (( second_try_ok && SLOW[i] > 0 )) && continue
+    alone_due "$i" && continue
     if ! time_left "$check_max"; then LATE[$i]=1; continue; fi   # it could not end before the deadline: not started
     check_one "$i" "$TIP" &
     running=$(( running + 1 )); if (( running >= LANES )); then wait -n; running=$(( running - 1 )); fi
   done
   wait
-  for i in "${todo[@]}"; do
-    [[ -z ${VERDICT[$i]} && -z ${LATE[$i]:-} ]] && time_left "$check_max" || continue
-    if (( ! second_try_ok )); then   # (an older site: a fault or a resource failure checked once more here, alone)
+  if (( ! second_try_ok )); then
+    for i in "${todo[@]}"; do   # (an older site: a fault or a resource failure checked once more here, alone)
+      [[ -z ${LATE[$i]:-} ]] && time_left "$check_max" || continue
       if retry_worthy "$i"; then log "${PATHS[$i]}: again, alone"; check_one "$i" "$TIP"; fi
-    elif (( ATTEMPTS[i] >= max_attempts )) && [[ -z $(resource_failed "$i") ]] &&
-         jq -e '.verdict == "fault"' "$BC/v.$i.json" > /dev/null 2>&1; then
-      # a fault on the file's last attempt (the site rejects it at MAX_ATTEMPTS faults): once more, alone, first, so a
-      # fault that came from sharing the runner never ends a file that was not checked alone
-      log "${PATHS[$i]}: a fault on its last attempt: again, alone"; check_one "$i" "$TIP"
-    fi
-  done
+    done
+  fi
   accepted=()
   for i in "${todo[@]}"; do
     [[ ${VERDICT[$i]} == defer && -z ${LATE[$i]:-} ]] && continue   # (a second try that waits for its own batch)
     if [[ -n ${LATE[$i]:-} ]]; then keep_place "$i" "the run's deadline came before this file was checked: tried again"; continue; fi
     VERDICT[$i]=$(jq -r '.verdict // "fault"' "$BC/v.$i.json" 2>/dev/null || echo fault)
     REASON[$i]=$(jq -r '.reason // ""' "$BC/v.$i.json" 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' | cut -c1-300)
-    if (( second_try_ok )) && rf=$(resource_failed "$i") && [[ -n $rf ]]; then
-      what="ran over its time limit"; [[ $rf == memory ]] && what="ran out of memory"
+    if (( second_try_ok )) && timed_out "$i"; then
       if (( SLOW[i] == 0 )); then
         log "${PATHS[$i]} (receipt ${SEQ[$i]}): ${VERDICT[$i]} ${REASON[$i]}: its second try comes in a later claim"
-        keep_place "$i" "second try: a check $what; it is checked once more, alone, in a later batch" "$second_retry"
+        keep_place "$i" "second try: a check ran over its time limit; it is checked once more, alone, in a later batch" "$second_retry"
         SLOWREP[$i]=1
         continue
       fi
       VERDICT[$i]=rejected
-      REASON[$i]=$(printf '%s' "$rf: checked alone, in a later batch than an earlier check that ran over its time limit or out of memory, it $what; make it lighter and send it again (${REASON[$i]})" | cut -c1-300)
+      REASON[$i]=$(printf '%s' "timeout: checked alone, in a later batch than an earlier check that ran over its time limit, it ran over its time limit again; make it faster and send it again (${REASON[$i]})" | cut -c1-300)
     fi
     [[ ${VERDICT[$i]} == accepted ]] && accepted+=("$i")
     log "${PATHS[$i]} (receipt ${SEQ[$i]}): ${VERDICT[$i]} ${REASON[$i]}"

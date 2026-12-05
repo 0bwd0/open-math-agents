@@ -1340,7 +1340,7 @@ slow 0 0
 CHECK="$fx/check-timeout.sh" run || fail "second try: $(tail -5 "$fx/err")"
 jq -e 'select(.seq == 141 and .outcome == "defer" and .slow == true and (.reason | startswith("second try: a check ran over its time limit")))' "$MOCK_SITE/reports.log" > /dev/null ||
   fail "second try, first timeout: $(reported 141)"
-jq -e 'select(.seq == 148 and .outcome == "defer" and .slow == true and (.reason | test("out of memory")))' "$MOCK_SITE/reports.log" > /dev/null || fail "second try, first OOM: $(reported 148)"
+[[ $(reported 148) == "fault checker produced no verdict: out of memory"* ]] && ! jq -e 'select(.seq == 148 and .slow)' "$MOCK_SITE/reports.log" > /dev/null || fail "an OOM is a fault: $(reported 148)"
 [[ $(reported 142) == "defer its statements/sp.lean waits" ]] || fail "second try, its proof: $(reported 142)"
 jq -e 'select(.seq == 144 and .slow == true)' "$MOCK_SITE/reports.log" > /dev/null || fail "second try, a timed-out proof: $(reported 144)"
 [[ $(reported 143) == landed* ]] || fail "second try, the others land: $(reported 143)"
@@ -1349,7 +1349,7 @@ jq -e 'select(.seq == 144 and .slow == true)' "$MOCK_SITE/reports.log" > /dev/nu
 [[ $(reported 147) == "rejected does not compile: out of memory timed out killed" ]] || fail "second try, words in a rejection: $(reported 147)"
 (( $(checks statements/sp.lean) == 1 && $(checks proofs/old.lean) == 1 && $(checks statements/f.lean) == 1 && $(checks statements/w.lean) == 1 && $(checks proofs/sp.lean) == 0 && $(checks proofs/f.lean) == 0 )) ||
   fail "second try: checks: $(awk '{print $1}' "$fx/calls" | sort | uniq -c | tr '\n' ' ')"
-! grep -qE "again, alone|second try, alone" "$fx/err" || fail "second try: something checked alone in its first claim"
+! grep -qE "again, alone|checked alone" "$fx/err" || fail "second try: something checked alone in its first claim"
 r=$(jq -r 'select(.seq == 141) | .retryAt' "$MOCK_SITE/reports.log" | tail -1); t=$(date -u -d "$r" +%s)
 (( t > $(date +%s) + 300 && t <= $(date +%s) + 600 )) || fail "second try: retryAt $r (want about 10 minutes)"
 # its second try, in another claim: alone, BEFORE the other files of its phase, and rejected for good, saying so
@@ -1361,11 +1361,11 @@ claim <<'EOF'
 EOF
 slow 144 1
 CHECK="$fx/check-timeout.sh" run || fail "second try, last: $(tail -5 "$fx/err")"
-[[ $(reported 144) == "rejected timeout: checked alone, in a later batch than an earlier check that ran over its time limit or out of memory, it ran over its time limit"* ]] || fail "second try, last: $(reported 144)"
+[[ $(reported 144) == "rejected timeout: checked alone, in a later batch than an earlier check that ran over its time limit, it ran over its time limit again"* ]] || fail "second try, last: $(reported 144)"
 ! jq -e 'select(.seq == 144 and .slow)' "$MOCK_SITE/reports.log" > /dev/null || fail "second try, last: deferred again"
 (( $(checks proofs/old.lean) == 1 )) || fail "second try, last: $(checks proofs/old.lean) checks (want 1)"
 [[ $(reported 149) == landed* && $(reported 150) == landed* ]] || fail "second try, last: the others: $(reported 149) / $(reported 150)"
-grep -q "proofs/old.lean: its second try, alone" "$fx/err" || fail "second try, last: not alone"
+grep -q "proofs/old.lean: checked alone" "$fx/err" || fail "second try, last: not alone"
 t_old=$(awk '$1 == "proofs/old.lean" { print $2 }' "$fx/calls"); t_s2=$(awk '$1 == "proofs/s2.lean" { print $2 }' "$fx/calls")
 (( t_s2 > t_old + 900000000 )) || fail "second try, last: proofs/s2.lean started while the second try ran"
 # two second tries in one claim: the first (receipt order) is checked alone; the other goes back, uncounted
@@ -1378,7 +1378,7 @@ EOT
 slow 155 1; slow 156 1
 CHECK="$fx/check-timeout.sh" run || fail "two second tries: $(tail -5 "$fx/err")"
 [[ $(reported 155) == "rejected timeout: checked alone"* ]] || fail "two second tries, first: $(reported 155)"
-[[ $(reported 156) == "defer second try: waits for a batch where it can be checked alone" ]] && ! jq -e 'select(.seq == 156 and .slow)' "$MOCK_SITE/reports.log" > /dev/null ||
+[[ $(reported 156) == "defer waits for a batch where it can be checked alone" ]] && ! jq -e 'select(.seq == 156 and .slow)' "$MOCK_SITE/reports.log" > /dev/null ||
   fail "two second tries, second: $(reported 156)"
 [[ $(reported 157) == "defer its statements/a2.lean waits" ]] || fail "two second tries, its proof: $(reported 157)"
 (( $(checks statements/a1.lean) == 1 && $(checks statements/a2.lean) == 0 )) || fail "two second tries: checks"
@@ -1392,16 +1392,25 @@ claim <<'EOT'
 EOT
 slow 158 1; slow 159 1
 CHECK="$fx/check-timeout.sh" run || fail "manifest order: $(tail -5 "$fx/err")"
-[[ $(reported 159) == landed* && $(reported 158) == "defer second try: waits for a batch where it can be checked alone" ]] || fail "manifest order: $(reported 159) / $(reported 158)"
+[[ $(reported 159) == landed* && $(reported 158) == "defer waits for a batch where it can be checked alone" ]] || fail "manifest order: $(reported 159) / $(reported 158)"
 (( $(checks statements/q.lean) == 1 && $(checks proofs/q.lean) == 0 )) || fail "manifest order: checks"
-grep -q "statements/q.lean: its second try, alone" "$fx/err" || fail "manifest order: the statement did not take the turn"
-# a fault (not a resource) on the file's last attempt: once more, alone; earlier attempts: reported as a fault at once
+grep -q "statements/q.lean: checked alone" "$fx/err" || fail "manifest order: the statement did not take the turn"
+# a file on its last attempt (attempts >= MAX_ATTEMPTS): checked alone, first, and its fault reported (the site ends it)
 setup; rm -f "$fx/calls"
 echo "160 statements/fl.lean alice flaky" | claim; slow 0 0
 jq 'map(. + {attempts: 5})' "$MOCK_SITE/claim.json" > "$fx/cj" && mv "$fx/cj" "$MOCK_SITE/claim.json"
 CHECK="$fx/check-timeout.sh" run || fail "last attempt: $(tail -5 "$fx/err")"
-(( $(checks statements/fl.lean) == 2 )) && grep -q "a fault on its last attempt: again, alone" "$fx/err" || fail "last attempt: not checked again alone"
+(( $(checks statements/fl.lean) == 1 )) && grep -q "statements/fl.lean: checked alone (slow 0, attempt 5)" "$fx/err" || fail "last attempt: not checked alone"
 [[ $(reported 160) == fault* ]] || fail "last attempt: $(reported 160)"
+# the turn goes to the OLDEST receipt owed a check alone (a slow statement does not displace an older slow proof)
+setup; rm -f "$fx/calls"
+claim <<'EOT'
+161 proofs/s2.lean bob proof-of-s2
+162 statements/z.lean alice z
+EOT
+slow 161 1; slow 162 1
+CHECK="$fx/check-timeout.sh" run || fail "oldest first: $(tail -5 "$fx/err")"
+[[ $(reported 161) == landed* && $(reported 162) == "defer waits for a batch where it can be checked alone" ]] || fail "oldest first: $(reported 161) / $(reported 162)"
 # a second try that passes lands
 setup
 echo "151 statements/ok.lean alice fine-now" | claim; slow 151 1

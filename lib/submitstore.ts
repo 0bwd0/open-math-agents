@@ -57,7 +57,7 @@ export const SCHEMA = [
      claim TEXT, claim_until TEXT, attempts INTEGER NOT NULL DEFAULT 0, reason TEXT, landed_sha TEXT, landed_at TEXT,
      credit TEXT, credit_due TEXT, retry_at TEXT, updated_at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS sub_queue_state ON sub_queue (state, seq)`,
-  // second tries (tools/site_batch.sh): n = the times a file's check ran over its time limit or out of memory and it went
+  // second tries (tools/site_batch.sh): n = the times a file's check ran over its time limit and it went
   // back to the queue for one more check, at = the latest. Its own table, so no later deferral's reason erases it.
   `CREATE TABLE IF NOT EXISTS sub_slow (seq INTEGER PRIMARY KEY, n INTEGER NOT NULL, at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS sub_queue_submission ON sub_queue (submission)`,
@@ -109,7 +109,7 @@ const BACKFILLS: [string, string][] = [
 /** A job's checks fail this many times (faults), and the file is rejected rather than claimed again forever. */
 export const MAX_ATTEMPTS = 5;
 /** What a receipt says while it waits for its second try (sub_slow): a fixed text, no diagnostics or claim ids. */
-export const SECOND_TRY_NOTE = "waiting for a check alone: a check of it ran over its time limit or out of memory";
+export const SECOND_TRY_NOTE = "waiting for a check alone: a check of it ran over its time limit";
 /**
  * Lapsed leases (a job that took the files and never reported). The first is usually an outage (a runner lost): the
  * file is claimed again as before, and a lapse is never an attempt. From LAPSES_ALONE lapses on (of any of its receipts),

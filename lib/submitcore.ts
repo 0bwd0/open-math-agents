@@ -716,11 +716,11 @@ export type QueueFile = {
   /** (a claim's answer) every claim that has held this receipt, this one included: a landing commit on main is taken
    * for this receipt's only when the claim it names is among them (tools/site_batch.sh "landed earlier") */
   claims?: string[];
-  /** (a claim's answer) how many times this file's check ran over its time limit or out of memory and it went back to
+  /** (a claim's answer) how many times this file's check ran over its time limit and it went back to
    * the queue for a second try (sub_slow): 1 or more, tools/site_batch.sh checks it alone and that verdict stands */
   slow?: number;
   /** (a claim's answer) its attempts so far, this claim included (faults and claims, sub_queue.attempts): on its last
-   * (MAX_ATTEMPTS) a fault is checked once more alone (tools/site_batch.sh) */
+   * (MAX_ATTEMPTS) the file is checked alone before a fault can end it (tools/site_batch.sh) */
   attempts?: number;
 };
 /**
@@ -737,7 +737,7 @@ export type QueueFile = {
  */
 export type QueueResult = {
   seq: number; outcome: "landed" | "rejected" | "fault" | "defer"; sha?: string; reason?: string; retryAt?: string; keep?: "count" | "time" | "lone" | "mark";
-  /** (defer only) its check ran over its time limit or out of memory: counted in sub_slow (its second try comes next) */
+  /** (defer only) its check ran over its time limit: counted in sub_slow (its second try comes next) */
   slow?: true;
 };
 /** refused: the ledger refused the credit for good (unknown problem, bad reduction...: the errors tools/credit.sh treats
