@@ -33847,6 +33847,201 @@
     "https://oeis.org/A302182"
    ],
    "note": "Mathar's 2025 order-6 P-recurrence (n >= 6) is stated faithfully. a(n) counts n-step walks on Z^3 that keep x >= 0 and return to x = 0 (type a), end with y = 0 (type b) and keep z >= 0 (type c), which is Dershowitz's abc. My count with this definition gives 1, 1, 5, 12, 62, 200, 1065, ... = data, and the recurrence holds on all 26 data terms. No earlier proof found (not in the isitsolved index, trureturing or Blanco Gomez's Zenodo collection); routine holonomic work, like the sibling oeis-a302187."
+  },
+  "mo-499635": {
+   "date": "2026-12-05",
+   "pr": 39918,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/499635"
+   ],
+   "note": "The Lean defines the Gaussian center of mass of the convex hull of A, B, C (normalizing constant dropped, which cancels) and states that for nondegenerate ABC and ABC' (affine independence, the asker's positive-area assumption from the comments) with C' different from C the centers differ: exactly the planar question, without the optional origin assumption, so if anything stronger. The page has no answer after over a year, including the hard nested case the asker could not handle."
+  },
+  "oeis-a078474": {
+   "date": "2026-12-05",
+   "pr": 40141,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A078474",
+    "https://oeis.org/A284680"
+   ],
+   "note": "Irvine's 2022 conjecture that A078474 (a(1)=a(2)=a(3)=1, a(n)=n-a(a(n-1))-a(a(n-2))-a(a(n-3))) is the partial-sum sequence of A284680, the fixed point of 0->1, 1->1000. The Lean states the recursion as an integer equation for every solution (the actual sequence is one, so it is not vacuous) and builds A284680 from the iterated morphism; I checked the identity numerically to n=200000. The entry still lists it as a conjecture, no isitsolved report, and no proof found in the literature."
+  },
+  "oeis-a224040": {
+   "date": "2026-12-05",
+   "pr": 40213,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A224040"
+   ],
+   "note": "Barker's g.f. and recurrence (n>7) for Hardin's 4 X n binary arrays with rows and diagonals nondecreasing and antidiagonals unimodal. The g.f. implies Hardin's empirical quartic, so the whole formula block is covered. The count is defined directly on column lists with every antidiagonal checked, and my brute force of that definition reproduces the data for n=1..14. No isitsolved report and no prior proof found; same setting as the confirmed row-3 sister A224039. Routine transfer-matrix result."
+  },
+  "oeis-a357558": {
+   "date": "2026-12-05",
+   "pr": 40345,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A357558",
+    "https://oeis.org/A357559"
+   ],
+   "note": "Bala's supercongruence a(p-1) == 0 (mod (p-1)p^4) for primes p >= 5, with a(n) = Sum (-1)^(n+k) k C(n,k) C(n+k,k)^2 defined exactly over Z. The (p-1) factor is easy (k C(n,k) = n C(n-1,k-1)); the p^4 part is the real content. The Palomar package for the sister A357559 (weights k^2, k^3, divisibility by n^2(n+1)^2) and the confirmed A357561 / known A357511 (weights 1/k^m) do not cover the k-weighted sum mod p^4; no isitsolved report or literature proof found."
+  },
+  "oeis-a313059": {
+   "date": "2026-12-05",
+   "pr": 40348,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A313059",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>10) and g.f. for the coordination sequence Gal.4.99.1, the whole formula block, are stated over an explicit 8-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a312926": {
+   "date": "2026-12-05",
+   "pr": 40389,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A312926",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>10) and g.f. for the coordination sequence Gal.6.118.4, the whole formula block, are stated over an explicit 12-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a315628": {
+   "date": "2026-12-05",
+   "pr": 40417,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315628",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>21) and g.f. for the coordination sequence Gal.4.104.4, the whole formula block, are stated over an explicit 27-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a202865": {
+   "date": "2026-12-05",
+   "pr": 40467,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A202865"
+   ],
+   "note": "Hardin's empirical quintic (n>=1) with Barker's g.f. and recurrence (n>6), the whole formula block, for 3 X 3 arrays over 0..n whose row sums and column sums each increase by one; the count is defined directly over Z, and my brute force of that definition matches the data and the quintic for n=1..5. No isitsolved report or prior proof found. Routine lattice-point (Ehrhart-type) count."
+  },
+  "oeis-a155105": {
+   "date": "2026-12-05",
+   "pr": 40173,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A155105",
+    "https://oeis.org/A155103",
+    "https://oeis.org/A155102"
+   ],
+   "note": "Tristan Cam's 2024 conjectures (recurrence a(n)=a(n-1)(1+3*2^(n-2)) and the product formula), the whole formula block, for the positive entries of column 3 of A155103 = inverse of A155102. The Lean defines A155102, its inverse by the entries' own row recursion, and a(n) as the n-th positive column-3 entry; the statement file reports a match with the data of all three entries. Routine: T = I - N with N a weighted doubling shift, so the inverse is the geometric series in N; still listed as conjectured, no isitsolved report or prior proof found."
+  },
+  "mo-197896": {
+   "date": "2026-12-05",
+   "pr": 40475,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/197896"
+   ],
+   "note": "With N = k+3 >= 3 bidders, the Lean reproduces the question's formulas for F_1, f_1, F_2, f_2 and the conditional F_2(.|x), f_2(.|x), writes the right-hand side as one integral over x with inner upper limit min(theta, x), and asks for a threshold where the inequality binds (gap = 0) for every F with continuous positive density on [0, T]. It requires theta strictly inside (0, T): theta = 0 binds trivially (both sides vanish), so the interior reading is the intended one. The question (2015) has no answer; the asker only knew the uniform case."
+  },
+  "oeis-a214526": {
+   "date": "2026-12-05",
+   "pr": 40497,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A214526"
+   ],
+   "note": "Karl R. Stephan's 2018 formula a(n) = layer(n) + |((n-1) mod 2 layer(n)) - layer(n)|, layer(n) = ceil(sqrt(n)/2 - 1/2), the only conjecture in the entry. The spiral is built from runs of lengths 1,1,2,2,3,3,... (up, right, down, left, with 2 above 1 as in the entry's picture), and my re-implementation reproduces the data and the formula for n < 5000. Still marked conjectured, no isitsolved report. Routine elementary ring-by-ring computation (the formula is folklore among square-spiral distance solutions, but no published proof found)."
+  },
+  "oeis-a164009": {
+   "date": "2026-12-05",
+   "pr": 40548,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A164009",
+    "https://oeis.org/A163280"
+   ],
+   "note": "Mathar's 2010 conjecture: row 9 of A163280 (the 9th smallest j whose largest divisor <= sqrt(j) is n) equals A028566(n) = n(n+8) for n > 12. The statement encodes A033676 and the array with Nat.nth exactly as for the confirmed sister rows A164008 and A164010; my recomputation reproduces the data and n(n+8) for 13 <= n < 150 (n=12 is a genuine exception). Each row is a separate claim, no general row-k result was solved earlier; no isitsolved report. Elementary and routine."
+  },
+  "oeis-a357604": {
+   "date": "2026-12-05",
+   "pr": 40550,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A357604",
+    "https://oeis.org/A025487"
+   ],
+   "note": "Scheuerle's 2022 two-part record conjecture is stated faithfully, the second part read as record positions (the value reading already fails at n=60 with drop 5, contradicting the reported check to 20000). Refuted beyond the verified range: the drop a(n-1)-a(n) reaches a new record 68 at n = 327600 = 2^4*3^2*5^2*7*13, which is not a product of primorials (11 is skipped). I recomputed the drops from a(n)-a(n-1) = Sum_{d|n} ([d prime power] - [d-1 prime power]) and confirmed this record (previous record 66 at 166320); the first part holds to 340000. No isitsolved report or earlier refutation found."
+  },
+  "oeis-a315520": {
+   "date": "2026-12-05",
+   "pr": 40528,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315520",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>6) and g.f. plus Spezia's closed form a(n) = (22n + 2 A188510(n))/4, the whole formula block, for the coordination sequence Gal.4.140.3, stated over an explicit 8-class periodic graph built from Galebach's expanded notation (A188510 defined by its g.f.). I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, the recurrence and g.f. hold up to n=300 and the closed form matches the data. No prior proof, site twin or isitsolved report found."
+  },
+  "oeis-a314093": {
+   "date": "2026-12-05",
+   "pr": 40545,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A314093",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2025 recurrence (n>6) and g.f. for the coordination sequence Gal.5.137.5, exactly the two conjectures on the problem page (Spezia's asymptotic a(n) ~ 5n in the entry is not on the page and follows from the g.f.), stated over an explicit 10-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found."
+  },
+  "oeis-a056862": {
+   "date": "2026-12-05",
+   "pr": 40567,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A056862",
+    "https://oeis.org/A011965"
+   ],
+   "note": "Mathar's 2016 conjecture T(n,3) = 2*A011965(n), read with the index shift the data force (T(n,3) = 2*A011965(n-3) for n >= 4; the literal offsets give T(4,3)=4 vs 228, and the statement file explains this). RGS and the fall at index 3 are defined as in the entry, A011965 as second differences of Bell numbers; my enumeration matches for n=4..10. No isitsolved report or literature proof of this column formula found. Routine combinatorial count."
+  },
+  "oeis-a315660": {
+   "date": "2026-12-05",
+   "pr": 40599,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A315660",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2025 recurrence (n>15) and g.f. for the coordination sequence Gal.5.320.4, the whole formula block, are stated over an explicit 26-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a311601": {
+   "date": "2026-12-05",
+   "pr": 40584,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A311601",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>10) and g.f. for the coordination sequence Gal.6.230.1, the whole formula block, are stated over an explicit 10-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a026587": {
+   "date": "2026-12-05",
+   "pr": 40606,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A026587",
+    "https://oeis.org/A026584"
+   ],
+   "note": "Mathar's 2013 P-recursive recurrence for a(n) = A026584(n, n-2), with Kimberling's triangle defined by the same rules as the entry's Sage program. It is stated for n >= 7, the first n for which a(n-5) is a term (offset 2); my computation reproduces the data and the recurrence for 7 <= n < 400 (it fails at n=6, outside the range). No isitsolved report or prior proof found. Routine holonomic identity."
+  },
+  "mo-475957": {
+   "date": "2026-12-05",
+   "pr": 40614,
+   "routine": true,
+   "evidence": [
+    "https://mathoverflow.net/questions/475957"
+   ],
+   "note": "The Lean answers all three parts of the question. (1) No in general: it asserts a family of positive densities on [0,1], continuous in c, whose integer power integrals are all maximized at c=1/2 (uniquely for m >= 2) while the integral of p log p is larger at c=0; the proof's family interpolates affinely between two three-step densities, so it is a genuine counterexample. (2) A sufficient condition: along mixtures of a density with the uniform one, every convex integral functional is maximized at the density. (3) The asker's cosine example is such a mixture, so 1/2 also maximizes p log p there. The page has no answer, only inconclusive comments."
   }
  },
  "flagged": {
