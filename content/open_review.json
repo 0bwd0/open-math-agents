@@ -33464,6 +33464,154 @@
     "https://oeis.org/A250120/a250120.html"
    ],
    "note": "Wu's 2020 recurrence (n>12) and g.f. for the coordination sequence Gal.6.246.1, the whole formula block, are stated over an explicit 11-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a360925": {
+   "date": "2026-12-05",
+   "pr": 40026,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A360925",
+    "https://oeis.org/A360923"
+   ],
+   "note": "Sloane's 2023 conjecture a(n) = n+1+floor(sqrt(2n^2-2n-3)) for n>=2 is stated for the minimal number of Integer Lunar Lander moves from velocity n, altitude 0 to (0,0): each move changes the velocity by at most 1 and adds it to the altitude, and negative altitudes are allowed as in A360923. The statement also includes solvability, a(0), a(1) and Sloane's 'first differences are 2 or 3' question. My BFS reproduces the data and the formula to n=40. The sister A360923/A360926 proofs came later and are pending."
+  },
+  "oeis-a066337": {
+   "date": "2026-12-05",
+   "pr": 40007,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A066337",
+    "https://oeis.org/A066327"
+   ],
+   "note": "Wu's 2024 order-29 recurrence (n>28) and g.f. are stated for the least binary preimage of n under the weighting -1, 1, 3, 6 of the four low bits (usual weights above), with -1 when none exists. That is Mathar's convention, and it reproduces all the data, including the tie cases a(0)=0 and a(3)=4. Both formulas hold up to n=3900. Routine (the sequence is eventually 16-quasi-periodic), but no proof was found."
+  },
+  "oeis-a302186": {
+   "date": "2026-12-05",
+   "pr": 40097,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A302186"
+   ],
+   "note": "Mathar's 2025 P-recurrence (n>=4) is stated for Dershowitz's 3D walks of type ace, defined directly: n unit steps in Z^3 staying in x>=0, y>=0 and ending on x=0, with z free. My DP of this definition reproduces the 18 data terms checked, and the recurrence holds to n=39. Routine (Tebni's binomial-transform sum is holonomic). No prior proof or isitsolved report found."
+  },
+  "oeis-a302188": {
+   "date": "2026-12-05",
+   "pr": 40130,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A302188"
+   ],
+   "note": "Mathar's 2025 P-recurrence (n>=4) is stated for Dershowitz's 3D walks of type bce, defined directly: n unit steps in Z^3 staying in y>=0 and ending on x=0, with z free. My DP reproduces the 16 data terms checked, and the recurrence holds to n=39. Routine (Tebni's binomial-transform sum is holonomic). No prior proof or isitsolved report found."
+  },
+  "oeis-a272101": {
+   "date": "2026-12-05",
+   "pr": 40117,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A272101",
+    "https://oeis.org/A068361"
+   ],
+   "note": "All three of Irwin's 2016 conjectures are stated: a = A001223 on A068361, a = 2 there for index >= 2 (A068361's only member below 3 is 1), and a(n) = A001223(n) only on A068361. Here a(n) is the square root of the square part of p(n+1)^2 - p(n)^2, and A068361 means every number strictly between p(n) and p(n+1) is squarefree. I checked all three for n < 20000. Elementary (only gaps 1 and 2 can work), but no proof was found."
+  },
+  "oeis-a245691": {
+   "date": "2026-12-05",
+   "pr": 40137,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A245691",
+    "https://oeis.org/A008908"
+   ],
+   "note": "Spage's 2014 conjecture is stated as an exact step-count equivalence for n>1, with no Collatz assumption: the least j>=1 with T_n(j) = 6 (trajectory n, 3n, then x -> ceil(x/2) if 3|x, else 3x) is k iff the least j with collatz^j(n) = 1 is k. Elementary (y = 3x conjugates the two maps, odd steps taking two moves each), but it is still a conjecture in the entry, and no proof was found."
+  },
+  "oeis-a026572": {
+   "date": "2026-12-05",
+   "pr": 40146,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A026572",
+    "https://oeis.org/A026568"
+   ],
+   "note": "Both conjectures in the entry are stated: van Hoeij's algebraic g.f. (2011) as X^3 * Sum_{n>=3} a(n) x^n = (1/2)((1-x-3x^2) sqrt((x-1)/(4x^2+x-1)) - 1 + x + x^2), and Mathar's order-5 P-recurrence for n>=8 (offset 3). a(n) = T(n,n-3) comes from the A026568 triangle rule, which reproduces the data. I checked the g.f. to x^39 and the recurrence to n=79. Unlike sister A026571, it has no isitsolved report. Routine."
+  },
+  "oeis-a026573": {
+   "date": "2026-12-05",
+   "pr": 40154,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A026573",
+    "https://oeis.org/A026568"
+   ],
+   "note": "Mathar's 2013 order-4 P-recurrence is stated for n>=8 (offset 4), with a(n) = T(n,n-4) from the A026568 triangle rule, which reproduces the data. I checked the recurrence to n=79. Unlike sister A026571, it has no isitsolved report, and no earlier sister result makes it a corollary. Routine."
+  },
+  "oeis-a026582": {
+   "date": "2026-12-05",
+   "pr": 40169,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A026582",
+    "https://oeis.org/A026568"
+   ],
+   "note": "Mathar's 2013 order-6 P-recurrence (n>=6) is stated for a(n) = Sum T(i,j) over 0<=j<=i<=n, with T the A026568 triangle as defined by its rule. This reproduces the data, and the recurrence holds to n=79. No isitsolved report and no earlier sister result covers it. Routine."
+  },
+  "oeis-a313685": {
+   "date": "2026-12-05",
+   "pr": 40176,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A313685",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>8) and g.f. for the coordination sequence Gal.4.43.3, the whole formula block, are stated over an explicit 8-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a310289": {
+   "date": "2026-12-05",
+   "pr": 40216,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A310289",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>16) and g.f. for the coordination sequence Gal.4.19.1, the whole formula block, are stated over an explicit 9-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a310999": {
+   "date": "2026-12-05",
+   "pr": 40211,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A310999",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>13) and g.f. for the coordination sequence Gal.4.7.3, the whole formula block, are stated over an explicit 20-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a312960": {
+   "date": "2026-12-05",
+   "pr": 40244,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A312960",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>7) and g.f. for the coordination sequence Gal.4.106.2, the whole formula block, are stated over an explicit 10-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a311888": {
+   "date": "2026-12-05",
+   "pr": 40321,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A311888",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>18) and g.f. for the coordination sequence Gal.4.45.2, the whole formula block, are stated over an explicit 14-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
+  },
+  "oeis-a312105": {
+   "date": "2026-12-05",
+   "pr": 40338,
+   "routine": true,
+   "evidence": [
+    "https://oeis.org/A312105",
+    "https://oeis.org/A250120/a250120.html"
+   ],
+   "note": "Wu's 2020 recurrence (n>16) and g.f. for the coordination sequence Gal.4.87.1, the whole formula block, are stated over an explicit 11-class periodic graph built from Galebach's expanded notation. I ran BFS on the statement's graph: the adjacency is symmetric, the vertex classes reproduce exactly Galebach's sequences for that tiling, the base vertex gives all 50 data terms, and both formulas hold up to n=300. No prior proof, site twin or isitsolved report found; same setting as the confirmed sister reviews."
   }
  },
  "flagged": {
