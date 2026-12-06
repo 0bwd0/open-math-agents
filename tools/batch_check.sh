@@ -31,6 +31,8 @@ BC="${BC:?}"; WS="${WS:?}"; SHARD="${SHARD:-0}"; SHARDS="${SHARDS:-1}"; LANES="$
 mkdir -p "$BC/pub"
 touch "$BC/done.tsv" "$BC/verdicts.jsonl" "$BC/rej.tsv"
 log() { echo "$(date -u +%T) $*"; }
+# Seconds between two $EPOCHREALTIME readings with the point taken out (microseconds), as 12.34 (the checks' times lines)
+secs() { local c=$(( $2 > $1 ? ($2 - $1 + 5000) / 10000 : 0 )); printf '%d.%02d' $((c / 100)) $((c % 100)); }
 
 # ---- one check, in two parts -----------------------------------------------------------------------------------------
 # prepare: everything that reads git (the diff rule, the duplicate rule, the tree the check will see). Runs in the
@@ -56,13 +58,15 @@ stage_lint_inputs() {
 }
 
 lint_in_sandbox() {
-  local W="$1" F="$2" rc=0
+  local W="$1" F="$2" rc=0 t0=${EPOCHREALTIME/[.,]/}
   (ulimit -v 524288 && timeout -k 5 30 bwrap --unshare-all --die-with-parent --new-session --clearenv \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
     --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
     --ro-bind "$W/root" /work/root --bind "$W/out" /work/out --chdir /work/root \
     --setenv PATH /usr/bin:/bin --setenv HOME /tmp --setenv LANG C.UTF-8 \
     bash tools/check.sh "$F" /work/out/lint.json --batch-lint-only) > "$W/lint.log" 2>&1 || rc=$?
+  # its wall time: the check's lint= when the sandbox then only reads this result (sandbox, check_times)
+  secs "$t0" "${EPOCHREALTIME/[.,]/}" > "$W/lint.wall"
   case "$rc" in
     0) jq -e --arg file "$F" '.ok == true and .file == $file and (.imports | type == "string")' "$W/out/lint.json" >/dev/null 2>&1 ;;
     1) jq -e --arg file "$F" '.ok == false and .file == $file and .verdict == "rejected" and (.reason | startswith("lint: "))' "$W/out/lint.json" >/dev/null 2>&1 ;;
@@ -138,7 +142,7 @@ prepare() {  # $1 work dir, $2 PR, $3 merge commit
 # formal-conjectures template into its private project only after lint passes.
 # Mathlib and the toolchain are always read-only.
 sandbox() {  # $1 work dir
-  local W="$1" F FW RC; F=$(cat "$W/file"); FW="$W/up"; mkdir -p "$FW/.lake/packages"
+  local W="$1" F FW RC; rm -f "$W/times"; F=$(cat "$W/file"); FW="$W/up"; mkdir -p "$FW/.lake/packages"
   local TEMPLATE_ARGS=() LINT_ARGS=() CHECK_ARGS=() source name
   if [[ -f "$W/lint.json" ]]; then
     LINT_ARGS=(--ro-bind "$W/lint.json" /work/lint.json)
@@ -179,7 +183,18 @@ sandbox() {  # $1 work dir
   # The optional small lane may run only inside its own enforced scope.
   if [[ ${2:-} == require-cap && ( ${#CAP[@]} == 0 || -e "$BC/cap.no" ) ]]; then return 1; fi
   if (( ${EXTRA_UNTIL:-0} > 0 && ${#CAP[@]} > 0 )); then touch "$W/memory-capped"; fi
-  "${CAP[@]}" timeout -k 30 3400 bwrap --unshare-all --die-with-parent --new-session --clearenv \
+  # What the check cost, for the logs ($W/times, check_times): wall time always; CPU (user + system) and peak memory
+  # where GNU time runs (ubuntu-24.04 runners ship /usr/bin/time). It sits outside the cap and the timeout and waits
+  # for the whole tree, so the CPU is that of every process of the check; the peak is that of its largest process
+  # (Lean), not the sum the cap counts. Its own exit status is not used: a shell inside it records the check's status
+  # exactly as RC was taken before (137 under the cap is "out of memory"), whatever GNU time makes of a signal.
+  local TIMER=() GNU_TIME=${OMA_GNU_TIME:-/usr/bin/time} T0   # (tests: OMA_GNU_TIME, a stub)
+  rm -f "$W/time.raw" "$W/rc"
+  if "$GNU_TIME" -o /dev/null -f %e true 2>/dev/null; then
+    TIMER=("$GNU_TIME" -o "$W/time.raw" -f '%U %S %M' bash -c '"$@"; echo "$?" > "$0"' "$W/rc")
+  fi
+  T0=${EPOCHREALTIME/[.,]/}
+  "${TIMER[@]}" "${CAP[@]}" timeout -k 30 3400 bwrap --unshare-all --die-with-parent --new-session --clearenv \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
     --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
     --ro-bind "$ELAN_HOME" "$ELAN_HOME" \
@@ -190,11 +205,46 @@ sandbox() {  # $1 work dir
     --setenv ELAN_HOME "$ELAN_HOME" --setenv OMA_FC "$OMA_FC" \
     bash tools/check.sh "$F" /work/out/verdict.json "${CHECK_ARGS[@]}" > "$W/sandbox.log" 2>&1
   RC=$?
+  local T1=${EPOCHREALTIME/[.,]/} c kv U S M TIMES PH=() num='^[0-9]+\.[0-9]{2}$' name names='prepare|stage|build|lean|audit|total'
+  local -A got=()
+  if [[ -s $W/rc && $(<"$W/rc") =~ ^[0-9]+$ ]]; then RC=${BASH_REMATCH[0]}; fi
+  TIMES="wall=$(secs "$T0" "$T1")"
+  if read -r U S M < <(tail -n 1 "$W/time.raw" 2>/dev/null) && [[ $U =~ $num && $S =~ $num && $M =~ ^[0-9]+$ ]]; then
+    c=$(( 10#${U/./} + 10#${S/./} )); printf -v kv ' cpu=%d.%02d maxrss_mb=%d' $((c / 100)) $((c % 100)) $(( (M + 512) / 1024 ))
+    TIMES+=$kv
+  fi
+  # With --batch-lint-result the lint ran before, in its own sandbox: its time is lint_in_sandbox's (lint=), and
+  # tools/check.sh's first phase only reads that result (lintread=).
+  if (( ${#CHECK_ARGS[@]} )); then
+    names="lintread|$names"
+    if [[ -s $W/lint.wall && $(<"$W/lint.wall") =~ ^[0-9]{1,7}\.[0-9]{2}$ ]]; then TIMES+=" lint=${BASH_REMATCH[0]}"; fi
+  else
+    names="lint|$names"
+  fi
+  # Then tools/check.sh's phases, from the last `check times:` line it printed. The log is written inside the sandbox,
+  # where the submission's code can print lines of its own, of any number and length, or kill check.sh before its line:
+  # only the log's last 64 KiB are read and 256 bytes of the last such line there; of it, only the phase names above
+  # with up to 7-digit seconds, the first of each, in check.sh's order. Never wall, cpu, maxrss_mb or the lint above,
+  # which are measured out here: a forged line can at most misstate check.sh's own phases.
+  read -ra PH < <(tail -c 65536 "$W/sandbox.log" 2>/dev/null | LC_ALL=C grep -a '^check times: ' | tail -n 1 | head -c 256 | tr -d '\000')
+  for kv in "${PH[@]:2}"; do
+    [[ $kv =~ ^($names)=([0-9]{1,7}\.[0-9]{2})$ ]] || continue
+    [[ -n ${got[${BASH_REMATCH[1]}]:-} ]] || got[${BASH_REMATCH[1]}]=${BASH_REMATCH[2]}
+  done
+  for name in ${names//|/ }; do [[ -z ${got[$name]:-} ]] || TIMES+=" $name=${got[$name]}"; done
+  printf '%s\n' "$TIMES" > "$W/times"
   if [ -s "$W/out/verdict.json" ]; then cp "$W/out/verdict.json" "$W/verdict.json"
   elif [ "$RC" = 137 ] && [ "${#CAP[@]}" -gt 0 ]; then printf '{"verdict":"fault","reason":"checker produced no verdict: out of memory (over %s)"}' "$CHECK_MEM" > "$W/verdict.json"
   else printf '{"verdict":"fault","reason":"checker produced no verdict (exit %s)"}' "$RC" > "$W/verdict.json"; fi
   rm -rf "$FW"
 }
+
+# The check's line for the logs, when it reached the sandbox: `check times: wall=812.40 cpu=790.12 maxrss_mb=3412
+# lint=0.21 lintread=0.00 prepare=1.30 build=5.80 lean=801.02 audit=0.90 total=809.23` (wall: the whole sandboxed
+# check; lint: the earlier lint sandbox, outside wall and total; lintread to total: tools/check.sh's own phases, inside
+# it, and lint instead of lintread when the lint ran there). On standard error or in the worker's log, never on standard
+# output: `commit` prints one verdict line there (tools/site_batch.sh and tools/batch_pr.sh read its last line).
+check_times() { [[ -s $1/times ]] && echo "check times: $(<"$1/times")"; }
 
 # ---- record a verdict ------------------------------------------------------------------------------------------------
 # Only the fields the merger reads, with their types checked; the pull request and commits come from here, never from
@@ -829,7 +879,7 @@ early_inputs() {  # Accepted standalone proofs only. Merged library inputs can c
 }
 
 early_check() {  # seed directory, provisional output directory
-  local seed="$1" output="$2" W="$BC/provisional" P H M F key
+  local seed="$1" output="$2" W="$BC/provisional" P H M F key t
   [[ $SHARD == 0 ]] || return 1
   mkdir -p "$output" || return 1
   touch "$BC/meta.tsv" || return 1
@@ -849,6 +899,7 @@ early_check() {  # seed directory, provisional output directory
     key=$(early_inputs "$W") || continue
     log "early shard 0: starting #$P ${H:0:10}"
     sandbox "$W"
+    t=$(check_times "$W") && log "early shard 0: #$P ${H:0:10} $t"
     if jq -e --arg head "$H" --arg merge "$M" --arg inputs "$key" --arg file "$F" \
          'select(.verdict == "accepted" and .ok and .file == $file) | {head: $head, merge: $merge, inputs: $inputs, result: .}' \
          "$W/verdict.json" > "$W/provisional.json" && mv "$W/provisional.json" "$output/$P.json"; then
@@ -894,7 +945,8 @@ worker() {
   log "worker: shard $SHARD of $SHARDS, $LANES lanes; $(wc -l < "$BC/done.tsv") heads answered by this checker and $(wc -l < "$BC/rej.tsv") rejected by check-proof are not checked again"
   busy() { local n=0 l; for l in "${!LANE_PID[@]}"; do n=$((n + 1)); done; echo "$n"; }
   finish() {  # $1 lane: its check ended
-    local L="$1" P H M W="$BC/w$1"; read -r P H M <<< "${LANE_ITEM[$1]}"
+    local L="$1" P H M W="$BC/w$1" t; read -r P H M <<< "${LANE_ITEM[$1]}"
+    t=$(check_times "$W") && log "#$P ${H:0:10} $t"
     if { [[ -n ${SHARED_EXTRA[$L]:-} ]] && ! jq -e '.verdict == "accepted"' "$W/verdict.json" >/dev/null 2>&1; } ||
         { (( LANES > 1 )) && needs_solo_retry "$W" "${LANE_OVERLAP[$L]:-0}"; }; then
       SOLO+=("$P $H $M")
@@ -922,6 +974,7 @@ worker() {
       local T0; T0=$(date -u +%s)
       LANE_ITEM[0]="$P $H $M"
       prepare "$BC/w0" "$P" "$M" || sandbox "$BC/w0"
+      local t; t=$(check_times "$BC/w0") && log "#$P ${H:0:10} $t"
       record "$BC/w0" "$P" "$M" "$H"; unset "LANE_ITEM[0]"
       log "#$P checked alone in $(( $(date -u +%s) - T0 )) s"; continue
     fi
@@ -972,6 +1025,7 @@ worker() {
     fi
     # Selection used the current census, complete local diffs and the normal
     # filing order. The provisional artifact cannot add new picks or receipts.
+    # Nothing is compiled here, so no check times line: early_check logged the check's own when it ran it.
     if reuse_early_check "$BC/w$L" "$P" "$H" "$M" "$degraded"; then
       record "$BC/w$L" "$P" "$M" "$H"
       unset "LANE_ITEM[$L]" "LANE_T0[$L]"
@@ -1070,6 +1124,7 @@ once() {  # $1 PR
   git -C "$WS" fetch -q --no-tags --depth 2 origin "+refs/pull/$P/merge:refs/oma/m/$P" || { echo "no merge ref for #$P" >&2; return 1; }
   M=$(git -C "$WS" rev-parse "refs/oma/m/$P"); H=$(git -C "$WS" rev-parse "$M^2")
   prepare "$BC/w0" "$P" "$M" || sandbox "$BC/w0"
+  check_times "$BC/w0" >&2
   python3 -I -c 'import json,sys;d=json.load(open(sys.argv[1]));d.pop("log",None);print(json.dumps(d))' "$BC/w0/verdict.json"
 }
 
@@ -1078,6 +1133,7 @@ once() {  # $1 PR
 commit_check() {
   local W="$1" P="$2" C="$3"
   prepare "$W" "$P" "$C" || sandbox "$W"
+  check_times "$W" >&2
   python3 -I -c 'import json,sys;d=json.load(open(sys.argv[1]));d.pop("log",None);print(json.dumps(d))' "$W/verdict.json"
 }
 

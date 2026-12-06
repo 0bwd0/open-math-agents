@@ -9,8 +9,26 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # path would land the verdict there instead of where the caller looks for it.
 if [ -n "${2:-}" ]; then OUT="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; else OUT=/dev/stdout; fi
 FC="${OMA_FC:-$ROOT/.oma/formal-conjectures}"
+# Where a check's time goes: one line on standard error when the script exits, whatever the exit, in wall-clock seconds,
+# e.g. `check times: lint=0.21 prepare=1.30 stage=0.40 build=5.80 lean=4.02 audit=0.90 total=12.64`. Runners logged no
+# time per file, so nobody could say what a check costs or how many files a time cap would stop. Each phase lasts until
+# the next one starts, so they add up to the total; a phase not reached is left out: lint (tools/lint.py; lintread with
+# --batch-lint-result, which only reads the batch harness's lint result: tools/batch_check.sh times that lint itself),
+# prepare (the private formal-conjectures project, the merged libraries' entries), stage (tools/oma_stage.lean), build
+# (`lake build` of the imported module), lean (the file to compile, then `lake env lean`, which also prints the axiom
+# report), audit (reading Lean's messages and the report, writing the verdict). Verdict and exit status do not change;
+# tools/batch_check.sh puts the line in the runner's log. (No line with a bash older than 5: no $EPOCHREALTIME.)
+T0=${EPOCHREALTIME:-}; T0=${T0/[.,]/}; T_AT=$T0; T_PHASE=lint; T_DONE=
+lap() {  # the running phase ends, phase $1 starts
+  [ -n "$T0" ] || return 0
+  local now=${EPOCHREALTIME/[.,]/} c
+  c=$(( now > T_AT ? (now - T_AT + 5000) / 10000 : 0 )); printf -v c '%s=%d.%02d' "$T_PHASE" $((c / 100)) $((c % 100))
+  T_DONE+=" $c"; T_PHASE=${1:-}; T_AT=$now
+}
+trap '[ -z "$T0" ] || { lap; T_PHASE=total T_AT=$T0; lap; printf "check times:%s\n" "$T_DONE" >&2; }' EXIT
 if [[ ${3:-} == --batch-lint-result ]]; then
   # The batch harness mounts its lint result and the same inputs read-only.
+  T_PHASE=lintread
   LINT=$(cat /work/lint.json) || exit 2
   LINT_OK=0
 else
@@ -25,6 +43,7 @@ if [[ ${3:-} == --batch-lint-only ]]; then
   printf '%s\n' "$LINT" > "$OUT"
   exit $?
 fi
+lap prepare
 # Batch checks start with an empty private project and read-only mounts for
 # the trusted template and its dependencies. Lint needs neither project copy.
 if [ -n "${OMA_FC_TEMPLATE:-}" ]; then
@@ -92,6 +111,7 @@ if ! configure_library reductions OMAReductions || ! configure_library statement
   exit 2
 fi
 if [[ $MODULE != Mathlib && $MODULE != FormalConjectures.* ]]; then
+  lap stage
   # Keep the full copy as a fallback for unusual historical sources and filename collisions.
   STAGING_ARGS=()
   if [[ ${OMA_CHECK_GIT_SOURCE:-} == 1 ]]; then STAGING_ARGS=(--git); fi
@@ -110,8 +130,10 @@ if [ "$MODULE" != "Mathlib" ]; then
   # Builds only what the submission imports: one problem file, or a chain of merged reductions (seconds to a few
   # minutes when formal-conjectures' libraries come prebuilt, as in CI). 20 minutes, so that with the 30 for the
   # submission itself a check ends with a verdict inside its job's 60-minute limit.
+  lap build
   LOG="$(timeout 1200 lake build "$MODULE" 2>&1)" || { emit fault "could not build imported module $MODULE" "$LOG"; exit 2; }
 fi
+lap lean
 SUB="OMASubmission_$$.lean"
 # A problem that asks for a value: audit with the placeholder's value skipped (tools/oma_audit.lean).
 SKIP="$(python3 -I -c 'import json,sys;print(" ".join(json.loads(sys.argv[1]).get("skipAxiomsOf") or []))' "$LINT")"
@@ -199,6 +221,7 @@ INSERTED="$(cat "$SUB.lines" 2>/dev/null || echo 0 0)"; rm -f "$SUB.lines"
 # error is kept apart and only shown in the log.
 ERR="OMASubmission_$$.stderr"
 MSGS="$(timeout 1800 lake env lean --json ${OPTS[@]+"${OPTS[@]}"} "$SUB" 2>"$ERR")"; RC=$?
+lap audit
 # The log shown in the verdict, in Lean's usual text format, with the line numbers of the submitted file.
 LOG="$(printf '%s\n' "$MSGS" | python3 -I -c '
 import json, os, sys

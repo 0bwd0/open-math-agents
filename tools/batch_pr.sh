@@ -369,6 +369,7 @@ with_files() {
 }
 check_one() {  # $1 index, $2 phase tip; writes $BC/v.<index>.json
   local i=$1 tip=$2 tree commit out
+  rm -f "$BC/check.$i.log"   # (log_times: this check's line or none)
   tree=$(with_files "$tip" "$i") &&
     commit=$("${G[@]}" -c user.name=batch -c user.email=batch@localhost commit-tree "$tree" -p "$tip" \
       -m "batch #$PR: ${PATHS[$i]}") || { echo '{"verdict":"fault","reason":"could not build the check commit"}' > "$BC/v.$i.json"; return; }
@@ -376,6 +377,12 @@ check_one() {  # $1 index, $2 phase tip; writes $BC/v.<index>.json
   [[ -n $out ]] || out='{"verdict":"fault","reason":"the checker printed no verdict"}'
   printf '%s\n' "$out" > "$BC/v.$i.json"
   rm -rf "$BC/w.$i"
+}
+# What a file's check cost, next to its verdict (as tools/site_batch.sh): the checker's `check times:` line, when the
+# file was compiled; a file checked again alone has two, the first check's and the second's.
+log_times() {  # $1 index
+  local t; t=$(grep -a '^check times: ' "$BC/check.$1.log" 2>/dev/null | tail -n 1)
+  [[ -z $t ]] || log "${PATHS[$1]} times: ${t#check times: }"
 }
 TIP=$START
 if (( ! TOO_MANY && ! CREDIT_ONLY && ! SAVED )); then
@@ -397,7 +404,7 @@ if (( ! TOO_MANY && ! CREDIT_ONLY && ! SAVED )); then
     for i in "${todo[@]}"; do
       if jq -e '.verdict == "fault" or ((.reason // "") | test("timed? ?out|time limit|memory|resources|killed"; "i"))' \
           "$BC/v.$i.json" >/dev/null 2>&1; then
-        log "${PATHS[$i]}: again, alone"; check_one "$i" "$TIP"
+        log_times "$i"; log "${PATHS[$i]}: again, alone"; check_one "$i" "$TIP"
       fi
     done
     accepted=()
@@ -405,7 +412,7 @@ if (( ! TOO_MANY && ! CREDIT_ONLY && ! SAVED )); then
       VERDICT[$i]=$(jq -r '.verdict // "fault"' "$BC/v.$i.json" 2>/dev/null || echo fault)
       REASON[$i]=$(jq -r '.reason // ""' "$BC/v.$i.json" 2>/dev/null | tr '\n' ' ' | cut -c1-300)
       [[ ${VERDICT[$i]} == accepted ]] && accepted+=("$i")
-      log "${PATHS[$i]}: ${VERDICT[$i]} ${REASON[$i]}"
+      log "${PATHS[$i]}: ${VERDICT[$i]} ${REASON[$i]}"; log_times "$i"
     done
     if (( ${#accepted[@]} )); then
       tree=$(with_files "$TIP" "${accepted[@]}") &&

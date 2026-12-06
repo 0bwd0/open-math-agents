@@ -28,6 +28,7 @@ chmod +x "$fx/bin/gh"; export PATH="$fx/bin:$PATH"
 # stub checker (as tests/test_batch_pr.sh): rejected if main has the file, if it says sorry, or a proof without statement
 cat > "$fx/check.sh" <<'EOF'
 #!/usr/bin/env bash
+echo 'check times: wall=0.50 cpu=0.40 maxrss_mb=12 lint=0.10 total=0.45' >&2
 c=$4; f=$(git -C "$WS" diff --name-only "$c^" "$c")
 if git -C "$WS" cat-file -e "HEAD:$f" 2>/dev/null; then echo '{"verdict":"rejected","reason":"already on main"}'; exit 0; fi
 if git -C "$WS" show "$c:$f" | grep -q sorry; then echo '{"verdict":"rejected","reason":"uses sorry"}'; exit 0; fi
@@ -106,6 +107,10 @@ grep -qx "Receipt: 1 statements/n1.lean alice $(eh 1 alice statements/n1.lean n1
 [[ $(reported 1) == "landed $tip" && $(reported 3) == "landed $tip" ]] || fail "landed reports: $(cat "$MOCK_SITE/reports.log")"
 [[ $(reported 4) == "rejected no statement" ]] || fail "orphan: $(reported 4)"
 [[ $(reported 5) == "rejected an earlier receipt (3) has this file" ]] || fail "duplicate: $(reported 5)"
+# each check's times next to its verdict line; none for a file decided without a check
+grep -q ' proofs/s2.lean (receipt 3): accepted' "$fx/err" &&
+  grep -q ' proofs/s2.lean (receipt 3) times: wall=0.50 cpu=0.40 maxrss_mb=12 lint=0.10 total=0.45$' "$fx/err" &&
+  ! grep -q '(receipt 5) times' "$fx/err" || fail "times: $(grep receipt "$fx/err")"
 jq -e 'select(.receipt == 1 and .status == "added")' "$MOCK_SITE/verdicts.log" > /dev/null && jq -e 'select(.receipt == 3)' "$MOCK_SITE/verdicts.log" > /dev/null || fail "credit not sent: $(cat "$MOCK_SITE/verdicts.log" 2>/dev/null)"
 ! jq -e 'select(.receipt == 2)' "$MOCK_SITE/verdicts.log" > /dev/null || fail "a proof of a fresh statement was credited at once"
 jq -e 'select(.seq == 2 and .credit == "held" and (.due | length > 0))' "$MOCK_SITE/credits.log" > /dev/null &&
