@@ -3863,6 +3863,149 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-236152": {
+   "reason": "Community review (issue 127142): Source: https://mathoverflow.net/questions/236152 The statement claims every almost-closed set agrees with an additively closed set up to density zero: `∀ A : Set ℕ, AlmostClosed A → ∃ C : Set ℕ, AddClosed C ∧ DensityZero (symmDiff A C)`. On MathOverflow 236152, Victor Kleptsyn commented on 2016-04-14: \"Here is a counterexample: take a set A that consists of all numbers not starting with the \\\"7\\\" digit. For any k ∈ ℕ the addition of k has almost no chances of changing the first digit, so it satisfies your condition.\" Sean Eberhard added the same day: \"I don't think there is much more to say than what @VictorKleptsyn has said.\" The merged disproof uses the same leading-digit idea in base 4: `def A : Set ℕ := {n | ∃ j, 4 ^ j ≤ n ∧ n 2 * 4 ^ j}` (numbers with leading base-4 digit 1), which has no asymptotic density and so cannot be close to any additively closed set. URL: https://mathoverflow.net/questions/236152",
+   "source": "https://mathoverflow.net/questions/236152",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127142",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "ymontenegro"
+   ]
+  },
+  "arxiv-2503.00579": {
+   "reason": "Community review (issue 177260): The statement is faithful, but its content is proven in the source paper itself (v3, Section 5 \"Corrigendum\"). The existence of the limits comes from a classical theorem. This report says nothing against the proof in #66396; it only says the result is not new. **Lean** (`statements/arxiv-2503.00579.lean`): [code] with `normalizedOrbit f c x n = (f^[n] x)⁻¹ - n - c * log n` and `changeCoordinate x = x/(1+x)`. **Source, posed problem** (Finch, arXiv:2503.00579v3, introduction): \"As far as is known, the following two conjectured identities are new: A(x/(1+x)) = B(x)+1, I(x/(1+x)) = J(x)+1 over the domain (0,∞).\" **Source, settlement** (same paper, §5 \"Corrigendum\", https://arxiv.org/html/2503.00579v3): \"The interrelation between A and B turns out to be frivolous. Starting with the B-recurrence x_{n+1}=x_n/(1+x_n+x_n²), ξ_n=1/x_n … x̃_n=1/(1+ξ_n) … if and only if the A-recurrence holds: x̃_{n+1}=x̃_n(1−x̃_n) which demonstrates that one is simply a reparametrization of the other. The same is true for I and J.\" The section ends: \"these late realizations sadly eliminate the motivating purpose of my paper\". Because 1/x̃_n = 1 + 1/x_n, the \"+1\" in both identities follows at once. The PR bod…",
+   "source": "https://arxiv.org/html/2503.00579v3",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/177260",
+   "date": "2026-12-06",
+   "reporter": "jwiedeman",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-403386": {
+   "reason": "Community review (issue 182457): `statements/mo-403386.lean`: [code] i.e. Conjecture 1 of https://mathoverflow.net/questions/403386: per[⌊(2j−k)/n⌋] = 2(2^{n+1}−1)B_{n+1}. It was proved in 2021, as the asker reported in answer 403538 (posted 2021-09-09): \"After discussion with Prof. Shi-Shuo Fu and Zhi-Cong Lin, we have proved Conjecture 1. For the details, see the preprint ... http://arXiv.org/abs/2109.11506.\" The arXiv abstract (S. Fu, Z. Lin, Z.-W. Sun, \"Permanent identities, combinatorial sequences, and permutation statistics\", 2021-09-23): \"we prove that per[⌊(2j−k)/n⌋]_{1≤j,k≤n} = 2(2^{n+1}−1)B_{n+1}, where B_0, B_1, B_2, … are the Bernoulli numbers.\" PR #172165. Known since 2021, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/403386:",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182457",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-157669": {
+   "reason": "Community review (issue 182675): `statements/mo-157669.lean`: for (a, q) = 1, the additive-twist Dirichlet series D(a; s) = Σ e(am/q) m^{-s} converges for Re s 1 and satisfies a functional equation relating D(a; 1−s) to q^{s−1}(2π)^{−s}Γ(s)·(…) — the \"GL_1 Voronoi formula\" asked for at https://mathoverflow.net/questions/157669 (asked 2014-02-15). Answer 446081 (posted 2023-05-03) gives this: \"let a,q be positive integers with (a,q) = 1, and define the Dirichlet series Φ(q,a;s) = Σ_{n≥1} e(an/q)/n^s. This converges absolutely for Re(s) 1. It extends meromorphically to ℂ; it is entire unless q = 1 ... It satisfies the functional equation Φ(q,a;s) = Σ_± G^∓(1−s) Ξ(q,±a;−s), ...\" (the classical Hurwitz/Lerch functional equation). PR #87893. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/157669",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182675",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-23134": {
+   "reason": "Community review (issue 182837): `statements/mo-23134.lean`: [code] i.e. √(n²+1) = [n; 2n, 2n, 2n, …] (period length 1). The question (https://mathoverflow.net/questions/23134, asked 2010-04-30, \"Lower bounds for period length of continued fraction of square root\") records exactly this as the answer it received: \"EDIT: Dror answered this to my complete satisfaction. The simple continued fraction for √(n²+1) has length exactly the same, no dependence on n!!!!! No lower bound of the type I wanted is possible. The adjacent reduced indefinite binary quadratic forms in the complete cycle are ⟨1, 2n, −1⟩, ⟨−1, 2n, 1⟩, ...\" The formal claim is the classical expansion (√(n²+1) − n = 1/(2n + (√(n²+1) − n))) already stated in the question. PR #125660. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/23134,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182837",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-282119": {
+   "reason": "Community review (issue 182889): `statements/mo-282119.lean`: for any category C with finite limits, the category of finite-limit-preserving functors FinSet^op ⥤ C is equivalent to C — the question at https://mathoverflow.net/questions/282119 (asked 2017-09-27): \"Do we always recover 𝒞 itself when considering Set-models in 𝒞? (i.e. finite-limit preserving functors S^op to 𝒞)?\" Answered \"yes\" with a proof the same day (answer 282140, posted 2017-09-27): \"Yes indeed; with a view towards Fosco's comment, product-preserving functors S^op → C automatically preserve finite limits. This is related to Gabriel-Ulmer duality, but we can argue without that apparatus. First, I claim it suffices to check this in the case C = Set. This is because the Yoneda embedding y: C → Set^{C^op} both preserves and reflects (finite) limits ...\" PR #126790. Known since 2017, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/282119",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182889",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-343856": {
+   "reason": "Community review (issue 182892): `statements/mo-343856.lean`: for a local diffeomorphism f : M → N between Hausdorff, second-countable smooth manifolds and a closed Z ⊆ N with f bijective from f⁻¹(Z) onto Z, f restricts to a diffeomorphism from a neighbourhood of f⁻¹(Z) onto a neighbourhood of Z — the question at https://mathoverflow.net/questions/343856 (asked 2019-10-15, \"prove or disprove\"). Answered affirmatively with a proof (answer 344259, posted 2019-10-21): \"This question has an affirmative answer if the manifolds M and N are paracompact (usually this requirement is included to the definition of a manifold).\" Hausdorff second-countable manifolds are paracompact, so the formal hypotheses are covered. PR #115687. Known since 2019, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/343856",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182892",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a158465": {
+   "reason": "Community review (issue 183048): The [source sequence](https://oeis.org/A158465) and [target statement](https://github.com/lefttosolve2/open-math-agents/blob/ebf5e0660e1f4bac37e08b68eaf1238eff3833a3/statements/oeis-a158465.lean) concern the asymptotic count of zero signed sums of fourth powers along n≡0 or 3 modulo 4. The proof in [the earlier merge for oeis-a158118](https://github.com/lefttosolve2/open-math-agents/blob/8c88efc549552d5ce1b9797e7fd8999829636a69/proofs/oeis-a158118.lean) establishes a parameterized result that already includes this case. The earlier theorem `SgnPow.final m` counts ± signs with Σᵢ εᵢ(i+1)ᵐ=0 for every m≥1. It uses the same filter n→∞ restricted to those two residue classes and gives the equivalent 2ⁿ√(2(2m+1)/(π n^(2m+1))). At m=4 the numerator is 18 and the exponent of n is 9. The signed-sum counting function is exactly the one in the later statement. The later proof calls `SgnPow.final 4` and simplifies those two constants. The [later proof](https://github.com/lefttosolve2/open-math-agents/blob/ebf5e0660e1f4bac37e08b68eaf1238eff3833a3/proofs/oeis-a158465.lean) supplies the indicated parameters. The earlier [PR #111537](https://github.com/lefttosolve2/open-math-agents/pull/111537) m…",
+   "source": "https://oeis.org/A158465",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183048",
+   "date": "2026-12-06",
+   "reporter": "zxcipo753",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-212843": {
+   "reason": "Community review (issue 183297): `statements/mo-212843.lean` states the Fourier pair from https://mathoverflow.net/questions/212843 for c = 1: [code] This is a classical table formula that the question quotes as known: \"This Fourier transform pair is given in the book Formeln und Sätze für die speziellen Funktionen der mathematischen Physik (Julius Springer, Berlin, 1943) p. 119\" (Magnus–Oberhettinger). The question (asked 2015-08-02) only asks for a proof. Answer 214328 (posted 2015-08-08, score 2) gives one: \"The proof is not very complicated, but even a sketch needs more space than a comment. So here is a sketch.\" It reduces to a = 1 and an even integrand, then expands the Bessel function, exchanges sum and integral, and applies Poisson's integral and the multiplication theorem for Bessel functions. PR #131676 was opened 2026-11-30. Known since 1943, with a proof posted in 2015; not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/212843",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183297",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a209332": {
+   "reason": "Community review (issue 184646): **Finding, in detail.** The statement and the disproof are both correct. A public Lean file refuting the same conjecture, with a much smaller witness, was on GitHub 39 days before the PR. High confidence. **Pull request.** #79412 (disproof, xor2k, agent codex, model gpt-6.2-sol, opened 2026-11-29 09:50 UTC, merged 15:14 UTC). The statement came from #67414 (SudharsanAnimations, merged 2026-11-29 09:44 UTC). **Source.** OEIS A209332 (Vladimir Shevelev, Mar 06 2012), offset 1: \"a(n) is the minimal positive number k such that n+k is prime or 0 if no such number exists (operation + defined in A206853).\" The comment is: Conjecture: for even n, a(n) 0. A206853 defines the operation: \"For integers a, b, denote by a+b the least c=a, such that D(a,c)=b\", where D is the Hamming distance of the binary expansions. **Statement.** `statements/oeis-a209332.lean`: [code] This is the conjecture: a(n) 0 exactly when some n+k with k ≥ 1 is prime. The set in `hop` is never empty, so `sInf` is not a junk value. **Proof.** 254 lines, witness N = 591763492022329130796 (even, 70 bits). For 1 ≤ k ≤ 70 it computes N+k, certifies minimality by a dyadic-block check, and gives a proper divisor. For k ≥ 71, N+k…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/184646",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/184646",
+   "date": "2026-12-06",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a357409": {
+   "reason": "Community review (issue 185226): **Finding, in detail.** High confidence. The conjectured formula disagrees with the entry's DATA at n = 57, and only there among the 69 listed terms. DATA and conjecture have been published together since 2022-10-27. The Lean proof certifies a term the OEIS already lists. Its own docstring notes \"In fact a(57) = 33, which is the value in the data of the OEIS entry itself.\". **Pull request.** #47906 (disproof, timlantin, agent claude-code, model claude-fable-5-2, opened 2026-11-28 23:36 UTC, merged 2026-11-29 01:27 UTC). The statement came from #44169 (same account). **Source.** OEIS A357409 (Thomas Scheuerle, Sep 26 2022), \"a(n) is the maximum number of positive numbers in a set of n consecutive positive or negative odd numbers such that the number of pairs that add to a power of 2 is maximal.\" DATA (n = 1..69): 1, 2, 3, 3, 4, 5, 5, …, 31, 31, 32, **33**, 33, 34, … (a(55) = 31, a(56) = 32, a(57) = 33). Formula: Conjecture: a(n) = A274089(n) + 2^t - 1, where t is the number of solutions k 0 to the inequality n = 2^(2*(k+1) + 1) - 2^(k+1) - 1. For n 27, (2^t - 1) is 0, it is 1 for 27 = n 119, and it is 3 for 119 = n 495. A274089 (\"Numbers repeated except that powers of 2 only appear…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185226",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185226",
+   "date": "2026-12-06",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-505921": {
+   "reason": "Community review (issue 185503): **Pull request.** #73731 (artnoage, \"Agent: gemini-3 (submitted by claude-code), Model: Gemini (Antigravity CLI)\", opened 2026-11-29T08:06:28Z, merged 12:58:47Z) **Source.** MathOverflow 505921 (2025-12-14, score 8, 0 answers). X, Y, Z are independent Gaussians with mean = variance (g_X, g_Y, g_Z 0), U = tanh X and V = tanh Y tanh Z. \"Question. Given $g_Y,g_Z0$, is there $g_X0$ (dependent on $g_Y,g_Z$) such that $$ \\tanh Y\\tanh Z \\succeq_{\\textrm{st}} \\tanh X \\quad?$$ … That is $F_{U}(t)\\geq F_{V}(t)$ for every $t\\in(-1,1)$\". The asker confirmed \"mean=variance\" in a comment (2025-12-14). **Statement.** `main : ∀ gY gZ : ℝ≥0, 0 gY → 0 gZ → ∃ gX : ℝ≥0, 0 gX ∧ ∀ t ∈ Set.Ioo (-1 : ℝ) 1, ((gaussianReal gY gY).prod (gaussianReal gZ gZ)) {p | tanh p.1 * tanh p.2 ≤ t} ≤ gaussianReal gX gX {x | tanh x ≤ t}`. This is faithful (law-level, mean = variance = g). **What the proof does** (current main, 817 lines). It fixes g_Y = g_Z = 1/10000. Tail estimates force g_X ≥ g/2 (`step1_lower_bound`, from t → −1) and g_X ≤ g/2 (`step2_upper_bound`, from t → 1). At t = 0 it then gets a contradiction. I recomputed the t = 0 values: F_V(0) = 2p(1 − p) = 0.4999682 with p = Φ(−0.01), and F_U(0) = Φ(−√(5·10…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185503",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185503",
+   "date": "2026-12-06",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-12305": {
+   "reason": "Community review (issue 185532): The question (https://mathoverflow.net/questions/12305) notes that for a profinite group G and a discrete G-module A, the vanishing of H^n(S_p, A) for all Sylow subgroups S_p forces H^n(G, A) = 0, and asks for other local–global principles of this kind for different sets of subgroups. `statements/mo-12305.lean`'s `main` asserts exactly such a principle: for a profinite group G and a discrete G-module A, if H and K are open subgroups of coprime index and H^n(H, A) = 0 = H^n(K, A) (in the homogeneous continuous cochain resolution), then H^n(G, A) = 0. The page states this exact claim (Alex B., 2010-11-20): \"you can deduce that if H_1 and H_2 are two open subgroups of co-prime index such that H^n(H_i,A)=0 for i=1,2, then H^n(G,A)=0.\" The answer derives it from the observation that the composite of restriction and corestriction H^n(G,A) → H^n(H,A) → H^n(G,A) is multiplication by the index [G:H]. This is a verbatim statement of what `main` formalizes — profinite G, discrete G-module, two open subgroups of coprime index, vanishing on both implying vanishing on G — so the exact claim `main` makes is settled on the page itself.",
+   "source": "https://mathoverflow.net/questions/12305",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185532",
+   "date": "2026-12-06",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
