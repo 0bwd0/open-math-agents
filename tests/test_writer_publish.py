@@ -13,6 +13,7 @@ from unittest.mock import patch
 TOOLS = Path(__file__).resolve().parents[1] / 'tools'
 sys.path.insert(0, str(TOOLS))
 import writer_publish as writer
+from merger_turn import WriterTurn
 
 
 class PublisherTest(unittest.TestCase):
@@ -372,7 +373,7 @@ exec "$@"
 
     def test_scan_fills_past_blocked_files_and_preserves_first_sibling(self):
         rows = [dict(pr=n, head=f'{n:040x}', path=f'proofs/{n}.lean') for n in range(1, 66)]
-        blocked = [(0, row['path']) for row in rows[:31]]
+        blocked = [WriterTurn(0, row['path']) for row in rows[:31]]
         deferred = {writer.Revision(rows[31]['pr'], rows[31]['head'])}
         rows.insert(32, dict(pr=100, head='a' * 40, path=rows[31]['path']))
         self.assertEqual(writer.scan_candidates(rows, 32, blocked, deferred),
@@ -382,6 +383,51 @@ exec "$@"
         with patch.object(writer, 'SCAN_LIMIT', 35):
             self.assertEqual(writer.scan_candidates(rows, 32, blocked, deferred),
                              (rows[33:35], 35, 32, 'scan-limit'))
+
+    def test_unknown_older_reviews_only_reserve_files_their_exact_heads_can_contain(self):
+        _, order, _ = self.setup_handoff()
+        prior = self.rows[0]
+        journal = self.root / 'review-rows'
+        row = f"51\t{prior['head']}\t1\turl\ttime\tsuccess\tlegacy"
+        (journal / '51.1').write_text(row + '\n')
+        lease = order / '0001.lock'
+        lease.touch()
+        Path(str(lease) + '.row').write_text('51.1\n')
+        lookup = {}
+        def read(repo, pairs):
+            self.assertEqual(repo, self.github)
+            return {(head, path): bool(self.git('ls-tree', head, '--', path)) for head, path in pairs}
+        for source in ('live', 'saved'):
+            turns = writer.writer_blockers(self.root, order, [])
+            self.assertEqual(turns, [WriterTurn(0, '', '51.1', prior['head'], source)])
+            self.assertFalse(writer.writer_turn_clear(turns, 12, self.rows[1]['path']))
+            writer.writer_paths.refresh(self.github, turns, self.rows, lookup, read)
+            trace = []
+            selected, _, blocked, _ = writer.scan_candidates(self.rows, 32, turns, set(), lookup, trace)
+            self.assertEqual(selected, self.rows[1:])
+            self.assertEqual(blocked, 1)
+            self.assertTrue(all(r['before']['key'] == '51.1' for r in trace))
+            self.assertEqual([r['result'] for r in trace], ['order', 'selected', 'selected'])
+            self.assertFalse(writer.writer_turn_clear(turns, 12, prior['path'], lookup))
+            lease.unlink(missing_ok=True)
+        pending = [dict(queue_row=row)]
+        self.assertEqual(writer.writer_blockers(self.root, order, pending), [])
+        # A new predecessor appearing at the final locked check cannot reuse evidence for an older head.
+        self.assertFalse(writer.writer_turn_clear([WriterTurn(0, '', '52.1', self.rows[2]['head'])],
+                                                  12, self.rows[1]['path'], lookup))
+
+    def test_absence_needs_the_requested_repository_commit_and_an_explicit_path_response(self):
+        head, path = self.rows[0]['head'], self.rows[1]['path']
+        head_data = {'__typename': 'Commit', 'oid': head}
+        data = dict(nameWithOwner=self.github, h0=head_data, f0=None)
+        parse = lambda response: writer.writer_paths.parse_files(self.github, [(head, path)], {head:'h0'}, response)
+        self.assertEqual(parse({'data': {'repository': data}}), {(head,path):False})
+        for invalid in (dict(data,nameWithOwner='other/repo'), dict(data,h0=None),
+                        dict(data,h0={'__typename':'Commit','oid':'0'*40}), dict(data,f0={}),
+                        {k:v for k,v in data.items() if k!='f0'}):
+            self.assertEqual(parse({'data':{'repository':invalid}}), {})
+        self.assertEqual(parse({'data':{'repository':data},'errors':[{'type':'RATE_LIMITED'}]}), {})
+        self.assertEqual(parse({'data':{'repository':dict(data,f0={'oid':'a'*40})}}), {(head,path):True})
 
     def test_failed_final_members_leave_other_files_publishable(self):
         private, order, deadline = self.setup_handoff()
