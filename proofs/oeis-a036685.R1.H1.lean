@@ -1,131 +1,116 @@
 import OMAReductions.R_oeis_a036685_R1
 
-namespace OMA.P_oeis_a036685_R1_H1
+/- The finite step of reduction #153437 for the single-heap positions in Grundy's game
+(OEIS A036685). The table is verified against the mex recursion on every heap through 400. -/
 
-open OMA.S_oeis_a036685
+namespace GrundyCertificate
 
-private def gTbl : List ℕ := [0, 0, 0, 1, 0, 2, 1, 0, 2, 1, 0, 2, 1, 3, 2, 1, 3, 2, 4, 3, 0, 4, 3, 0, 4, 3, 0, 4, 1, 2, 3, 1, 2, 4, 1, 2, 4, 1, 2, 4, 1, 5, 4, 1, 5, 4, 1, 5, 4, 1, 0, 2, 1, 0, 2, 1, 5, 2, 1, 3, 2, 1, 3, 2, 4, 3, 2, 4, 3, 2, 4, 3, 2, 4, 3, 2, 4, 3, 2, 4, 5, 2, 4, 5, 2, 4, 3, 7, 4, 3, 7, 4, 3, 7, 4, 3, 5, 2, 3, 5, 2, 3, 5, 2, 3, 5, 2, 3, 5, 2, 3, 5, 2, 3, 5, 2, 3, 5, 2, 3, 5, 2, 3, 5, 2, 4, 5, 2, 4, 5, 2, 4, 5, 2, 4, 5, 2, 4, 8, 2, 4, 8, 2, 4, 3, 2, 6, 3, 2, 6, 3, 2, 6, 3, 2, 8, 3, 2, 11, 3, 2, 11, 3, 2, 11, 3, 2, 11, 3, 2, 8, 3, 5, 8, 3, 5, 7, 3, 5, 7, 3, 12, 7, 3, 8, 7, 3, 8, 7, 3, 12, 5, 3, 12, 5, 3, 10, 5, 3, 4, 5, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 10, 1, 2, 5, 1, 2, 5, 1, 2, 5, 3, 2, 5, 3, 4, 5, 3, 4, 5, 3, 4, 5, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 0, 3, 4, 0, 3, 4, 0, 3, 4, 2, 3, 1, 0, 14, 1, 0, 14, 1, 0, 5, 1, 13, 5, 1, 13, 5, 1, 13, 2, 1, 13, 2, 1, 13, 2, 1, 13, 2, 1, 13, 2, 3, 13, 2, 3, 13, 0, 3, 14, 2, 3, 16, 2, 3, 1, 2, 16, 1, 2, 16, 1, 2, 16, 1, 0, 16, 1, 0, 12, 1, 0, 12, 1, 5, 2, 1, 0, 2, 1, 5, 2, 1, 5, 2, 8, 3, 2, 4, 3, 0, 8, 5, 0, 3, 5, 0, 3, 5, 2, 3, 5, 2, 4, 5, 2, 4, 5, 2, 4, 12, 7, 4, 3, 7, 4, 3, 0, 4, 3, 0, 2, 3, 0, 2, 3, 5, 2, 3, 5, 2, 3]
-private def wTbl : List ℕ := [0, 0, 0, 1, 0, 1025, 2, 0, 1025, 2, 0, 1025, 2, 524805, 1028, 3, 524805, 1031, 268700163, 526341, 0, 269486593, 790018, 0, 270273025, 791554, 0, 271059457, 2, 525, 263172, 3, 525, 671351815, 3, 525, 671351818, 3, 525, 671351826, 3, 137845015056, 672138258, 3, 138247668243, 672924690, 3, 138650321430, 673711125, 3, 0, 1025, 2, 0, 1025, 2, 621965476357, 1028, 3, 524805, 1031, 3, 524805, 1034, 268700163, 526341, 10258, 268700166, 527877, 10261, 268700169, 529413, 10253, 268700172, 533509, 10253, 268700175, 535045, 10253, 268700186, 72746545157, 10253, 2684619282, 72746546693, 11789, 2684620818, 544261, 90212867616289805, 269489682, 803333, 54289623713594381, 270273042, 804872, 54395176829860880, 271059474, 806411, 137580526611, 2578, 271374, 206293187597, 2578, 271377, 206293187589, 2578, 272925, 206293187589, 2578, 274461, 206293187589, 2578, 268829, 206293187589, 2578, 268829, 206293181445, 2581, 268830, 206293181445, 2584, 268830, 206293181445, 2587, 268830, 206293181445, 2593, 3758365214, 69256881157, 2593, 3758365214, 69659534341, 4132, 3758365214, 70062187525, 5671, 3758365214, 74357154821, 7210, 3758365214, 120446062912132883461, 8749, 3758365214, 120446062912535536645, 14896, 3758365202, 533509, 14907, 109607834098194, 533509, 14899, 215160950360594, 533509, 14899, 320714066627090, 533509, 15411, 28733392095965088274, 535045, 15373, 21052328726502423807041735186, 536581, 15373, 3728421759095291078317967890, 538117, 15373, 3735689508783388203954735637, 541189, 15373, 3742957258470640904661371416, 541189, 15373, 277765775127975561755, 542725, 2542762212365, 277764051712219286049, 806405, 206300003341, 918775418500942369, 807944, 206300003341, 54084290046593572, 809483, 12686443495319826000768933051405, 54189911888366119, 811022, 18771179581199105037, 54295465004632618, 816657, 18771179787357535245, 54401018121685549, 816669, 14599034231313562150242368889869, 5978873137712, 816669, 16526514126561603069984646374413, 206437878352, 812573, 21869325785492282032530445, 206438664784, 812573, 141568525, 69000497744, 812574, 141570061, 2619, 288286, 134755853, 2619, 288286, 134758917, 2619, 288286, 134758917, 2619, 288286, 134760453, 2619, 268830, 134761989, 2619, 268830, 134763525, 2619, 268830, 134765061, 2619, 268830, 134766597, 2619, 268830, 134790149, 2619, 99297366147933598759787038, 5, 571, 1378147894302, 3, 571, 206829782046, 3, 571, 206829782046, 573955, 2107, 206427134494, 573957, 137629243, 68988963358, 836101, 137630779, 68989749790, 836104, 137640507, 68990536222, 836107, 138426893, 2590, 311822, 134756877, 2590, 311825, 134757381, 2643, 292381, 134757381, 2689, 292381, 134757381, 2692, 268829, 134757381, 0, 793089, 141573122, 0, 793089, 135596034, 0, 793089, 135597570, 1674, 268804, 13, 0, 14496925959027738922029813160842363905, 2, 0, 14996361914569465054211414327974953985, 2, 0, 1375062983681, 2, 1688656906408005289671419333706384, 206832665604, 3, 1041524996079260320551462109446800, 206833452039, 3, 1043430193067442375801536089686672, 1034, 3, 1045335390055624648138772867187259, 1054, 3, 1047240587043834589677533098672645, 1054, 3, 1049145784032044531216293330158085, 1054, 3, 1051050751324348943852627972063749, 1054, 268803, 1061195669960487260655157300955141, 9351, 268806, 1061199383795196545401687940533765, 0, 793089, 14456415657258768735715741856542495746, 1694, 268804, 133235502499262461367664385552293229567496, 2698, 268807, 5, 650, 490435287088088026916852731224749563446282, 3, 653, 621358928735746133397466916778983228179509, 3, 676, 752282570382136588829495588891371298358322, 3, 0, 1275211498721448154605789525189163708580865, 2, 0, 98430109367529397090416951297025, 2, 0, 98414023400573658878019998581761, 2, 1857039893162, 1028, 3, 0, 1025, 2, 415807046149, 1028, 3, 226560049669, 1031, 47179791975961672707, 526341, 10250, 268704262, 527877, 0, 74958029433651333633, 281589584898, 0, 1837569, 206293969410, 0, 790529, 206293967874, 1549, 267780, 206293181454, 2573, 1745099783, 69256882693, 2576, 1745101322, 69659537413, 4115, 1745103893, 12234661239279098558376646812677, 90212867925612054, 2148538904, 4465669, 54289623713586201, 270277147, 795656, 0, 271059457, 795650, 0, 2561, 271362, 0, 2561, 271362, 1374524278277, 2564, 272925, 206293175301, 2567, 274461]
+-- Byte n of this numeral stores the proposed value at heap n, least significant byte first.
+private def table : ℕ := 0x0302050302050302000302000304000304070304070c040205040205040205030205030005030005080003040203080205010205010200010205010c00010c000110000110020110020110020103021003020e03000d03020d03020d01020d01020d01020d01020d01050d01050d010500010e00010e0001030204030004030004030004030204030204030204030204030204030504030504030504030502030502010502010502010a020403020403020403020403020403020403020403020403020403020403050403050a03050c03050c03070803070803070c030705030705030805030802030b02030b02030b02030b0203080203060203060203060203040208040208040205040205040205040205040205030205030205030205030205030205030205030205030205030205030407030407030407030402050402050402030402030402030402030402030402030102030102050102000102000104050104050104050104020104020104020103020104000304000304000304020301020301020001020001020001000000
 
-private def checkRow (n : ℕ) : Bool :=
-  let v := gTbl.getD n 0
-  let w := wTbl.getD n 0
-  let half := (n - 1) / 2
-  ((List.range half).all fun i =>
-    let a := i + 1
-    decide ((gTbl.getD a 0 ^^^ gTbl.getD (n - a) 0) ≠ v)) &&
-  ((List.range v).all fun m =>
-    let a := (w >>> (9 * m)) % 512
-    decide (1 ≤ a) && decide (a < n - a) && decide ((gTbl.getD a 0 ^^^ gTbl.getD (n - a) 0) = m))
+private def value (n : ℕ) : ℕ := (table >>> (8 * n)) % 256
 
-private def checkBlock (lo len : ℕ) : Bool :=
-  (List.range len).all fun d => checkRow (lo + d)
+private def options (n : ℕ) : List ℕ :=
+  (List.range ((n - 1) / 2)).map fun j => value (j+1) ^^^ value (n-(j+1))
 
-set_option maxRecDepth 8000 in
-private lemma chk0 : checkBlock 0 50 = true := by rfl
-set_option maxRecDepth 8000 in
-private lemma chk50 : checkBlock 50 50 = true := by rfl
-set_option maxRecDepth 8000 in
-private lemma chk100 : checkBlock 100 50 = true := by rfl
-set_option maxRecDepth 8000 in
-private lemma chk150 : checkBlock 150 50 = true := by rfl
-set_option maxRecDepth 8000 in
-private lemma chk200 : checkBlock 200 50 = true := by rfl
-set_option maxRecDepth 8000 in
-private lemma chk250 : checkBlock 250 50 = true := by rfl
-set_option maxRecDepth 8000 in
-private lemma chk300 : checkBlock 300 50 = true := by rfl
-set_option maxRecDepth 8000 in
-private lemma chk350 : checkBlock 350 51 = true := by rfl
+private def valid (n : ℕ) : Bool :=
+  let moves := options n
+  decide (value n ∉ moves) && (List.range (value n)).all moves.contains
 
-private lemma checkRow_true {n : ℕ} (hn : n ≤ 400) : checkRow n = true := by
-  have hblk : ∀ lo len, lo ≤ n → n < lo + len → checkBlock lo len = true → checkRow n = true := by
-    intro lo len h1 h2 hc
-    unfold checkBlock at hc
-    rw [List.all_eq_true] at hc
-    have h := hc (n - lo) (List.mem_range.mpr (by omega))
-    have heq : lo + (n - lo) = n := by omega
-    rw [heq] at h; exact h
-  if h0 : n < 50 then exact hblk 0 50 (by omega) (by omega) chk0 else
-  if h50 : n < 100 then exact hblk 50 50 (by omega) (by omega) chk50 else
-  if h100 : n < 150 then exact hblk 100 50 (by omega) (by omega) chk100 else
-  if h150 : n < 200 then exact hblk 150 50 (by omega) (by omega) chk150 else
-  if h200 : n < 250 then exact hblk 200 50 (by omega) (by omega) chk200 else
-  if h250 : n < 300 then exact hblk 250 50 (by omega) (by omega) chk250 else
-  if h300 : n < 350 then exact hblk 300 50 (by omega) (by omega) chk300 else
-  exact hblk 350 51 (by omega) (by omega) chk350
+private theorem options_iff {n k : ℕ} : k ∈ options n ↔
+    ∃ a b : ℕ, 1 ≤ a ∧ a < b ∧ a+b=n ∧ value a ^^^ value b = k := by
+  simp only [options, List.mem_map, List.mem_range]
+  constructor
+  · rintro ⟨j, hj, hk⟩
+    exact ⟨j+1, n-(j+1), by omega, by omega, by omega, hk⟩
+  · rintro ⟨a,b,ha,hab,heq,hk⟩
+    refine ⟨a-1, by omega, ?_⟩
+    rwa [show a-1+1 = a by omega, show n-a = b by omega]
 
-private lemma g_eq_tbl {g : ℕ → ℕ} (hg : IsGrundyFunction g) :
-    ∀ n ≤ 400, g n = gTbl.getD n 0 := by
-  intro n
+-- Separate the kernel computations to keep each certificate small.
+private def block (i : ℕ) : Prop := ∀ j : Fin 20, i*20+j.val ≤ 400 → valid (i*20+j.val) = true
+private instance (i : ℕ) : Decidable (block i) := inferInstanceAs (Decidable (∀ j : Fin 20, i*20+j.val ≤ 400 → valid (i*20+j.val) = true))
+set_option maxRecDepth 5000 in
+private theorem block0 : block 0 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block1 : block 1 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block2 : block 2 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block3 : block 3 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block4 : block 4 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block5 : block 5 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block6 : block 6 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block7 : block 7 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block8 : block 8 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block9 : block 9 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block10 : block 10 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block11 : block 11 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block12 : block 12 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block13 : block 13 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block14 : block 14 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block15 : block 15 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block16 : block 16 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block17 : block 17 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block18 : block 18 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block19 : block 19 := by decide +kernel
+set_option maxRecDepth 5000 in
+private theorem block20 : block 20 := by decide +kernel
+
+set_option maxHeartbeats 1000000 in
+private theorem checked (n : ℕ) (hn : n ≤ 400) : valid n = true := by
+  have blocks (i : ℕ) (hi : i ≤ 20) : block i := by
+    interval_cases i <;> first | assumption | exact block0 | exact block1 | exact block2 | exact block3 | exact block4 | exact block5 | exact block6 | exact block7 | exact block8 | exact block9 | exact block10 | exact block11 | exact block12 | exact block13 | exact block14 | exact block15 | exact block16 | exact block17 | exact block18 | exact block19 | exact block20
+  have h := blocks (n/20) (by omega) ⟨n%20, by omega⟩
+  simpa only [show n/20*20+n%20 = n by omega] using h (by dsimp; omega)
+
+private theorem correct (g : ℕ → ℕ) (hg : OMA.S_oeis_a036685.IsGrundyFunction g)
+    (n : ℕ) (hn : n ≤ 400) : g n = value n := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
-    intro hn
-    have hrow := checkRow_true hn
-    unfold checkRow at hrow
-    simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hrow
-    obtain ⟨hno, hbelow⟩ := hrow
+    have h := checked n hn
+    simp only [valid, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
+      List.mem_range, List.contains_iff_mem] at h
     rw [hg n]
-    set S : Set ℕ := {m : ℕ | ∀ a b : ℕ, 1 ≤ a → a < b → a + b = n → (g a ^^^ g b) ≠ m}
-    have hv_mem : gTbl.getD n 0 ∈ S := by
-      intro a b ha1 hab hsum
-      have hi : a - 1 < (n - 1) / 2 := by omega
-      have h1 := hno (a - 1) (List.mem_range.mpr hi)
-      have ha_eq : a - 1 + 1 = a := by omega
-      have hb_eq : n - a = b := by omega
-      rw [ha_eq, hb_eq] at h1
-      rw [ih a (by omega) (by omega), ih b (by omega) (by omega)]
-      exact h1
-    have hle1 : sInf S ≤ gTbl.getD n 0 := Nat.sInf_le hv_mem
-    have hle2 : gTbl.getD n 0 ≤ sInf S := by
-      by_contra hlt
-      push_neg at hlt
-      have hmem_inf : sInf S ∈ S := Nat.sInf_mem ⟨gTbl.getD n 0, hv_mem⟩
-      have h1 := hbelow (sInf S) (List.mem_range.mpr hlt)
-      obtain ⟨⟨ha1, hab⟩, heq⟩ := h1
-      set a := (wTbl.getD n 0 >>> (9 * sInf S)) % 512
-      have hsum : a + (n - a) = n := by omega
-      have hne := hmem_inf a (n - a) ha1 hab hsum
-      rw [ih a (by omega) (by omega), ih (n - a) (by omega) (by omega)] at hne
-      exact hne heq
-    omega
-
-private def listed400 : List ℕ := [0, 1, 2, 4, 7, 10, 20, 23, 26, 50, 53, 270, 273, 276, 282, 285, 288, 316, 334, 337, 340, 346, 359, 362, 365, 386, 389, 392]
-
-private def checkZeros : Bool :=
-  (List.range 401).all fun n =>
-    decide (gTbl.getD n 0 = 0) == listed400.contains n
-
-set_option maxRecDepth 8000 in
-private lemma checkZeros_eq : checkZeros = true := by rfl
-
-set_option maxHeartbeats 800000 in
-private lemma solve_main : OMA.R_oeis_a036685_R1.H1 := by
-  intro g hg n hn
-  rw [g_eq_tbl hg n hn]
-  have hcz := checkZeros_eq
-  unfold checkZeros at hcz
-  rw [List.all_eq_true] at hcz
-  have h := hcz n (List.mem_range.mpr (by omega))
-  simp only [beq_iff_eq] at h
-  have hiff : gTbl.getD n 0 = 0 ↔ n ∈ listed400 := by
+    apply IsLeast.csInf_eq
     constructor
-    · intro h0; have : decide (gTbl.getD n 0 = 0) = true := decide_eq_true h0
-      rw [h] at this; exact List.contains_iff_mem.mp this
-    · intro hmem
-      have : listed400.contains n = true := List.contains_iff_mem.mpr hmem
-      rw [← h] at this; exact decide_eq_true_eq.mp this
-  rw [hiff]
-  constructor
-  · intro hmem
-    simp only [listed400, List.mem_cons, List.not_mem_nil, or_false] at hmem
-    rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    all_goals simp
-  · intro hmem
-    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hmem
-    rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    all_goals first | omega | decide
+    · intro a b ha hab heq he
+      apply h.1
+      exact options_iff.mpr ⟨a,b,ha,hab,heq,by rwa [ih a (by omega) (by omega),
+        ih b (by omega) (by omega)] at he⟩
+    · intro k hk
+      by_contra! hlt
+      obtain ⟨a,b,ha,hab,heq,he⟩ := options_iff.mp (h.2 k hlt)
+      exact hk a b ha hab heq (by rwa [ih a (by omega) (by omega), ih b (by omega) (by omega)])
 
-end OMA.P_oeis_a036685_R1_H1
+set_option maxRecDepth 5000 in
+private theorem zeros : ∀ n : Fin 401, (value n.val = 0 ↔ n.val ∈ ({0, 1, 2, 4, 7, 10, 20, 23, 26, 50, 53, 270, 273, 276, 282, 285, 288,
+      316, 334, 337, 340, 346, 359, 362, 365, 386, 389, 392, 566, 630, 633, 636, 639, 673, 676,
+      682, 685, 923, 926, 929, 932, 1222} : Set ℕ)) := by
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
+  decide +kernel
 
-theorem OMA.solution : OMA.R_oeis_a036685_R1.H1 := OMA.P_oeis_a036685_R1_H1.solve_main
+end GrundyCertificate
+
+open GrundyCertificate
+
+theorem OMA.solution : OMA.R_oeis_a036685_R1.H1 := by
+  intro g hg n hn
+  rw [correct g hg n hn]
+  exact zeros ⟨n, by omega⟩
