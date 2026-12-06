@@ -12,9 +12,9 @@ r <= 2 v_p(n) + 1; in particular the first level r = 1 for every n.
 
 Hypotheses:
 * H1: the seed congruence c(m p^s) = c(m p^(s-1)) mod p^(3s) for p >= 7 and mod p^s for
-  every prime (Gauss congruence; it gives integrality of the series), c = A208675. The p >= 5
-  case of the strong form is the supercongruence proved by Straub (Algebra and Number Theory 8,
-  2014); here it is assumed, not formalised, and checked numerically (primes up to 60, s <= 3).
+  every prime (Gauss congruence; it gives integrality of the series), c = A208675. H1 is a
+  supercongruence of Coster/Beukers type; a self-contained proof is in progress
+  (oeis-a362726.R1.H1). Here it is assumed, and checked numerically (primes up to 60, s <= 3).
 * H2: S_p = Sum_{s=1}^{p-1} c(s) c(p-s) / s^2 = 0 in Z/p for p >= 7 (checked numerically for
   7 <= p < 1500; S_5 is not 0, matching the failure of the claim at p = 5).
 * H3: the remaining deep levels r >= 2 v_p(n) + 2 (open).
@@ -1490,7 +1490,7 @@ namespace OMA.R_oeis_a362726_R1
 
 open OMA.S_oeis_a362726
 
-/-- Seed congruence (Straub-type supercongruence for p >= 7, Gauss congruence for every prime). -/
+/-- Seed congruence (Coster/Beukers-type supercongruence for p >= 7, Gauss congruence for every prime). -/
 def H1 : Prop :=
   ∀ p : ℕ, p.Prime → ∀ m s : ℕ, 0 < m → 0 < s →
     (p : ℤ) ^ (if 7 ≤ p then 3 * s else s) ∣ (A208675 (m * p ^ s) : ℤ) - (A208675 (m * p ^ (s - 1)) : ℤ)
