@@ -40,7 +40,7 @@ def H1 : Prop :=
         (∀ t ∈ Ico 0 T, (∫ s in (0 : ℝ)..t, K s) ≤ M_K) ∧
         (∀ t ∈ Ico 0 T,
           (∫ x in ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³), ‖fderiv ℝ (v · t) x‖ ^ 2) ≤
-            Z₀ + ∫ s in (0 : ℝ)..t, K s * (∫ x in ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³), ‖fderiv ℝ (v · t) x‖ ^ 2))
+            Z₀ + ∫ s in (0 : ℝ)..t, K s * (∫ x in ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³), ‖fderiv ℝ (v · s) x‖ ^ 2))
 
 def H2 : Prop :=
   ∀ T > (0 : ℝ), ∀ (Z K : ℝ → ℝ) (Z₀ M_K : ℝ),
