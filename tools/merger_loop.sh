@@ -755,6 +755,17 @@ site_hold_save() {
   fi
   return 0
 }
+pin_batch_verdict() {
+  local dir=$1 id=$2 head=$3 when=$4 pr=$5
+  # Both mergers can read the locked ticket. The worker below consumes this very
+  # snapshot even if the poller replaces the batch artifact after admission.
+  jq -ces --arg id "$id" --arg head "$head" --arg when "$when" --arg pr "$pr" --slurpfile current "$dir/verdict.json" '
+    select(length == 1) | .[0] |
+    select(.batch == {id:$id,pr:($pr|tonumber),head:$head,checked_at:$when} and .verdict == "accepted" and
+      (.problem | type == "string" and length > 0) and
+      ($current | length) == 1 and del(.batch) == $current[0])' \
+    "$dir/order.json" >&"$ORDER_FD" 2>/dev/null || :
+}
 verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot, $7 conclusion, $8 title, $9 mode
   local ID="$1" SHA="$2" ATT="$3" URL="$4" OLD="$5" B="$ROOT/base_$6" W="$ROOT/work_$6" CONC="$7" TITLE="$8" MODE="${9:-}" PR
   rm -rf "$W" && mkdir -p "$W" && ln -s "$B" "$W/base" || return 1
@@ -799,11 +810,16 @@ verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot
       printf '%s\n' '{"verdict":"accepted","reason":""}' > "$W/artifact/verdict.json" || return 1
   elif [ "$MODE" = batch ]; then
     # a batch checker verdict, read from a trusted batch-check run by tools/batch_verdicts.sh (attempt 3: never re-run)
-    if [ ! -s "$ROOT/batch/$ID/verdict.json" ]; then
+    if [[ -n ${OMA_ORDER_TICKET:-} && -s $OMA_ORDER_TICKET ]]; then
+      # Use the same snapshot that allowed other problems past this lease.
+      mkdir -p "$W/artifact" && cp -- "$OMA_ORDER_TICKET" "$W/artifact/verdict.json" &&
+        jq -er '.batch.pr' "$W/artifact/verdict.json" > "$W/artifact/pr.txt" || return 1
+    elif [ ! -s "$ROOT/batch/$ID/verdict.json" ]; then
       missing_batch_verdict "$ID" "$SHA" "$ATT" "$URL" "$TITLE"   # tools/merger_order.sh: retry, acknowledge or release
       return 0
+    else
+      cp -r "$ROOT/batch/$ID" "$W/artifact" || return 1
     fi
-    cp -r "$ROOT/batch/$ID" "$W/artifact" || return 1
   elif ! gh run download "$ID" --repo "$REPO" -n verdict -D "$W/artifact" >/dev/null 2>&1; then
     # not finished yet (left the in-progress list for a re-run or a queue) or no artifact: look again later, twice at
     # most (an artifact that is gone stays gone; the batch checker answers that head instead)
@@ -1411,6 +1427,10 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
       QI=$((QI - 1)); ORDER_ADMIT_AFTER=$((NOW + 30))
       echo "$(date -u +%H:%M:%S) review admission deferred: unable to mark the run in progress" >> "$ROOT/merger_out.txt"
       break
+    fi
+    if [[ $OMA_ORDER_MODE != off && $MODE == batch && $ATT == 3 && $CONC == success && -s $ROOT/batch/$ID/order.json ]] &&
+        canonical_batch_identity "$ID" "$SHA" "$URL" "$TITLE"; then
+      pin_batch_verdict "$ROOT/batch/$ID" "$ID" "$SHA" "$UPD" "${TITLE#batch #}"
     fi
     # Clear the previous occupant's marker before the child can be counted.
     rm -f -- "$ROOT/work_$i/writer-waiting"
