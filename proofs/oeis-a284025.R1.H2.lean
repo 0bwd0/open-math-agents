@@ -570,5 +570,6 @@ end OMA.A284025H2
 theorem OMA.solution : OMA.R_oeis_a284025_R1.H2 := by
   constructor
   · exact OMA.A284025H2.tip_zero
-  · intro t ht
+  · dsimp only
+    intro t ht
     exact OMA.A284025H2.tail_period t ht
