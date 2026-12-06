@@ -60,3 +60,34 @@ rm "$control"
 reject writer_requested
 reject writer_admission_mode
 echo "One-hour writer trial uses the confirmed main merge time on warm and cold runners."
+
+# Exercise the supervisor with a private source copy, including a failed
+# replacement on a full runner. The damaged copy can still drain its requests.
+sed -n '/^prepare_writer_checkout() {/,/^}$/p; /^start_durable_writer() {/,/^}$/p' \
+  "$repo/tools/merger_loop.sh" > "$ROOT/supervisor.sh"
+source "$ROOT/supervisor.sh"
+export OMA_WRITER_PG_URL=fixture
+ORDER_DIR="$ROOT/order"; END=$until; SZ=1
+review_disk_fits() { [[ $disk_ok == yes ]]; }
+python3() { printf '%s\n' "$5" > "$ROOT/selected"; }
+mkdir -p "$ROOT/base/.git"
+echo original > "$ROOT/base/.git/shallow.lock"
+disk_ok=yes
+start_durable_writer; wait "$WRITER_PID"
+original="$ROOT/writer-private"
+replacement="$ROOT/writer-private-recovery"
+[[ $(cat "$ROOT/selected") == "$original/base" && ! -e $original/base/.git/shallow.lock ]]
+[[ $(cat "$ROOT/base/.git/shallow.lock") == original ]]
+echo interrupted > "$original/base/.git/shallow.lock"
+touch "$original/fetch-lock-seen"
+disk_ok=no
+start_durable_writer; wait "$WRITER_PID"
+[[ $(cat "$ROOT/selected") == "$original/base" && ! -e $replacement ]]
+disk_ok=yes
+start_durable_writer; wait "$WRITER_PID"
+[[ $(cat "$ROOT/selected") == "$replacement/base" && ! -e $replacement/base/.git/shallow.lock ]]
+[[ $(cat "$original/base/.git/shallow.lock") == interrupted ]]
+touch "$replacement/fetch-lock-seen"
+start_durable_writer; wait "$WRITER_PID"
+[[ $(cat "$ROOT/selected") == "$replacement/base" ]]
+echo "Interrupted fetch selects at most one fresh private checkout and preserves the old locks."
