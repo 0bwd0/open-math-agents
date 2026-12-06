@@ -610,7 +610,10 @@ def replace_locked_checkout(root, repo, deadline):
     # This publisher is synchronous and owns its checkout. A leftover lock
     # between ticks may still belong to a Git child. Leave that copy intact.
     marker = repo.parent / 'fetch-lock-seen'
-    if marker.exists() or not (repo / '.git/shallow.lock').exists():
+    if marker.exists():
+        return False
+    lock = next((name for name in ('shallow.lock', 'index.lock') if (repo / '.git' / name).exists()), None)
+    if not lock:
         return False
     plan = current_plan()
     if not plan and not control(root, deadline):
@@ -619,7 +622,7 @@ def replace_locked_checkout(root, repo, deadline):
         (root / 'writer-block-main').touch()
     admission(root)
     marker.touch()
-    print('durable writer: private Git shallow.lock persisted between ticks; restarting publisher', flush=True)
+    print(f'durable writer: private Git {lock} persisted between ticks; restarting publisher', flush=True)
     return True
 
 

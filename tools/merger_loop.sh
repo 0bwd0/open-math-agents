@@ -966,8 +966,18 @@ prepare_writer_checkout() {
   if [[ ! -d $dir/base/.git ]]; then
     review_disk_fits "$SZ" || return 1
     tmp=$(mktemp -d "$ROOT/writer-copy.XXXXXXXX") || return 1
-    if ! ( flock -s -w 20 7 && cp -a "$ROOT/base" "$tmp/base" ) 7>>"$ROOT/base.lock" ||
-       ! rm -f -- "$tmp/base/.git/shallow.lock" || ! mv "$tmp" "$dir"; then
+    if ! (
+      ( flock -s -w 20 7 && cp -a "$ROOT/base" "$tmp/base" ) 7>>"$ROOT/base.lock" || exit 1
+      rm -f -- "$tmp/base/.git/shallow.lock" || exit 1
+      if [[ -e $tmp/base/.git/index.lock ]]; then
+        # An interrupted checkout can leave files half updated. Restore only
+        # this unpublished copy before its first use, or let the old writer drain.
+        rm -f -- "$tmp/base/.git/index.lock" &&
+          timeout -k 5 90 git -C "$tmp/base" reset --hard -q HEAD &&
+          timeout -k 5 60 git -C "$tmp/base" clean -fdq || exit 1
+      fi
+      mv "$tmp" "$dir"
+    ); then
       rm -rf -- "$tmp"; return 1
     fi
   fi

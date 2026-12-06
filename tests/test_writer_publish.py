@@ -298,6 +298,20 @@ exec "$@"
             self.assertTrue(writer.replace_locked_checkout(self.root, private, 0))
         self.assertTrue((self.root / 'writer-block-main').exists())
 
+    def test_index_lock_before_the_first_push_closes_admission(self):
+        private, _, deadline = self.setup_handoff()
+        grant = self.root / 'writer-publisher-ready'
+        grant.write_text(str(deadline))
+        lock = private / '.git/index.lock'
+        lock.touch()
+        with (patch.object(writer, 'store', return_value='t'),
+              patch.object(writer, 'current_plan', return_value=None)):
+            self.assertTrue(writer.replace_locked_checkout(self.root, private, deadline))
+            self.assertFalse(writer.replace_locked_checkout(self.root, private, deadline))
+        self.assertFalse(grant.exists())
+        self.assertTrue(lock.exists())
+        self.assertEqual(writer.remote_tips(private), self.tips)
+
     def test_unknown_older_turn_and_diff_cannot_authorize_a_plan(self):
         self.assertIsNone(writer.prepare(self.repo, self.github, self.tips, self.rows, self.read,
                                          lambda row: False, {}, self.root))
@@ -436,8 +450,12 @@ exec "$@"
 
         # The successor inspects the actual Git receipts before permitting a
         # second attempt or any ordinary writer to reuse the cooldown.
-        (private / '.git/shallow.lock').touch()
+        lock = private / '.git/index.lock'
+        lock.touch()
+        with self.assertRaises(subprocess.CalledProcessError):
+            writer.git(private, 'switch', '--quiet', '--detach', self.main)
         self.assertTrue(writer.replace_locked_checkout(self.root, private, deadline))
+        self.assertTrue(lock.exists())
         replacement = self.root / 'replacement/base'
         shutil.copytree(self.repo, replacement)
         successor = publisher(lambda *_: self.fail('recovery opened transport'), replacement)
