@@ -82,3 +82,4 @@ theorem main : H1 → H2 → OMA.R_oeis_a100351_R1.H1 := by
 end
 
 end OMA.R_oeis_a100351_R1_H1_R1
+
