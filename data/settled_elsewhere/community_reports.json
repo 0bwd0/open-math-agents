@@ -3617,6 +3617,17 @@
     "CydeWeys",
     "hermitokatt"
    ]
+  },
+  "oeis-a267945": {
+   "reason": "Community review (issue 174847): `statements/oeis-a267945.lean`: `theorem main : HypothesisH → ∀ k : ℕ, Odd k → Set.Infinite {r : ℕ | r.Prime ∧ ∃ p : ℕ, p.Prime ∧ r = p ^ k + 2}`. The open conjecture (Schinzel's Hypothesis H, the generalized Bunyakovsky conjecture) is the hypothesis, and the conclusion is the entry's own comment (https://oeis.org/A267945): \"The generalized Bunyakovsky conjecture implies that for any odd k, there are infinitely many terms of the form p^k+2.\" The conditional observation was already in the source; nothing open is proved. Same pattern as #128404 and #172449. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A267945",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174847",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
