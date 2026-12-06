@@ -27,7 +27,7 @@ lemma proj_pos_time_eq_zero {H : YangMills.HilbertSpace} {L : FieldLabels} (W : 
     W.energyMomentum.projection {p | 0 < time p} = 0 := by
   have hunion : {p | 0 < time p} = ⋃ m : ℕ, {p | 0 < time p ∧ time p < (m : ℝ) + 1} := by
     ext p
-    simp only [mem_setOf_eq, mem_iUnion]
+    simp only [mem_ofPred_eq, mem_iUnion]
     constructor
     · intro hp
       obtain ⟨m, hm⟩ := exists_nat_gt (time p)
@@ -35,10 +35,10 @@ lemma proj_pos_time_eq_zero {H : YangMills.HilbertSpace} {L : FieldLabels} (W : 
     · rintro ⟨m, hp, _⟩
       exact hp
   rw [hunion]
-  exact W.energyMomentum.projection_iUnion_null _ hband
+  exact measure_iUnion_null hband
 
-lemma diag_compl_zero_eq_zero {H : YangMills.HilbertSpace} {L : FieldLabels} (W : WightmanTheory H L) (ψ : H)
-    (hpos : W.energyMomentum.projection {p | 0 < time p} = 0) :
+lemma diag_compl_zero_eq_zero {H : YangMills.HilbertSpace} {L : FieldLabels} (W : WightmanTheory H L)
+    (ψ : H.carrier) (hpos : W.energyMomentum.projection {p | 0 < time p} = 0) :
     (W.energyMomentum.diagonalMeasure ψ) ({0}ᶜ) = 0 := by
   have hsub : ({0} : Set Spacetime)ᶜ ⊆
       ({p | time p < 0} ∪ {p | 0 < time p}) ∪ {p | time p = 0 ∧ p ≠ 0} := by
@@ -57,7 +57,7 @@ lemma diag_compl_zero_eq_zero {H : YangMills.HilbertSpace} {L : FieldLabels} (W 
 
 lemma state_eq_scalar_vacuum {H : YangMills.HilbertSpace} {L : FieldLabels} (W : WightmanTheory H L)
     (hband : ∀ m : ℕ, W.energyMomentum.projection {p | 0 < time p ∧ time p < (m : ℝ) + 1} = 0)
-    (ψ : H) :
+    (ψ : H.carrier) :
     ∃ scalar : ℂ, scalar • W.vacuum = ψ := by
   have hpos := proj_pos_time_eq_zero W hband
   have hzero := diag_compl_zero_eq_zero W ψ hpos
