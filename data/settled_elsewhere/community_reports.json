@@ -4276,6 +4276,28 @@
     "CydeWeys",
     "jwiedeman"
    ]
+  },
+  "oeis-a236021": {
+   "reason": "Community review (issue 181700): `statements/oeis-a236021.lean`: `∀ n, IsRecord n → InA094348 n`, the entry's \"Conjecture: subsequence of A094348.\" (https://oeis.org/A236021); the accepted result is a disproof. The counterexample is visible in the listed data of both entries. A236021 lists ..., 27720, 30240, 55440, **65520**, 83160, 110880, ...; A094348 (https://oeis.org/A094348) lists ..., 45360, 50400, 55440, 83160, 110880, ... — consecutive terms covering that range, with no 65520. So 65520 is a term of A236021 that is not in A094348, refuting the conjecture from the source data. Known from the data; the formal disproof only re-checks it. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A236021",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/181700",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-317286": {
+   "reason": "Community review (issue 183298): `statements/mo-317286.lean` asks for one finite nonabelian group that has a locally commuting presentation and is not a Pauli group: [code] This was answered on MathOverflow in 2018 (https://mathoverflow.net/questions/317286, answer 317478, posted 2018-12-12): \"we can construct non-abelian p-groups for every prime p. Let G_p = ⟨x_1,…,x_9 : R⟩, where R = R_1 ∪ R_2 ∪ R_3 with R_1 = {x_1^p,…,x_9^p}, R_2 = {x_1x_2x_3, x_4x_5x_6, x_7x_8x_9, x_1x_4x_7, x_2x_5x_8}, and R_3 = {[x_i,x_j] : x_i,x_j belong to a relation in R_2}. Then G_p ≅ (C_p × ((C_p × C_p) ⋊ C_p)) ⋊ C_p is a nonabelian finite p-group.\" For odd p this is not a 2-group, so it is not a Pauli group. The accepted proof uses this construction at p = 3: nine generators on a 3×3 grid plus one central generator of order 3 (see the comments in `proofs/mo-317286.lean`). PR #131917 was opened 2026-11-30. Known since 2018, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/317286,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183298",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
