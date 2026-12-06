@@ -4106,6 +4106,17 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "oeis-a078671": {
+   "reason": "Community review (issue 182778): `statements/oeis-a078671.lean`: [code] i.e. Propper's \"Conjectures: Is a(n) monotonically increasing for n 4? Does lim a(n)/a(n+1) = 0.5?\" (https://oeis.org/A078671); the accepted result is a disproof. The first conjunct is refuted by the entry's own listed data (offset 1): %S 0,0,1,1,0,0,1,1,2,4,9,14,21,46,112,204,374,809,1586,3237,6385,12539,25637,50603,100891,20382,40281,... gives a(25) = 100891 a(26) = 20382. Known from the data, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A078671",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182778",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
