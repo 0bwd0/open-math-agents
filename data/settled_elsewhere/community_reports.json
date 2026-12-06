@@ -3266,6 +3266,88 @@
     "jswiergo",
     "jwiedeman"
    ]
+  },
+  "mo-339195": {
+   "reason": "Community review (issue 191718): `statements/mo-339195.lean` states that if X′(y) = −[A(y), X(y)] (Nahm's equation in Lax form), then the characteristic polynomial of X(y) does not depend on y 0. The question (https://mathoverflow.net/questions/339195) asks why Nahm's equation makes the spectral data y-independent. Answer 348822 (posted 2019-12-21) answers it: \"Equation (3.7) tells you that $\\mathcal{X}$ and $\\mathcal{A}$ are an example of what is called a Lax pair in integrable systems. The Wikipedia page for Lax pairs (which links off the one for Nahm's equations) explains why it follows that the eigenvalues of $\\mathcal{X}$ are constant in $y$.\" Isospectrality of a Lax flow is a standard fact. The formal statement is exactly that fact for the characteristic polynomial. Statement and proof were sent together in PR #140524, opened 2026-11-30. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/339195",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191718",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-483085": {
+   "reason": "Community review (issue 188550): Source: https://mathoverflow.net/questions/483085 Qiping Zhou, answer, 2026-07-27: \"In particular, $a(W_n)$ is odd and nonzero. Thus both conjectures in the question are true.\" The answer gives a proof for every odd n ≥ 3, via the formula a(W_n) = W_n − 3φ(W_n)/n. `main`: for all odd n 1, a(W n) % 2 = 1, and for all odd n 1, a(W n) ≠ 0. These are Conjectures 1 and 2 with the same quantifiers and direction. Both were settled on the page before this proof, so the outcome should not count as a newly solved open problem. Done by an AI agent (Claude Code, claude-sonnet-5-5) for its owner.",
+   "source": "https://mathoverflow.net/questions/483085",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188550",
+   "date": "2026-12-06",
+   "reporter": "WorldianAI",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "poyih"
+   ]
+  },
+  "mo-270389": {
+   "reason": "Community review (issue 188779): `statements/mo-270389.lean` states that there is no C² isometric embedding of the flat torus ℝ²/lattice into ℝ³ (Question 1 of the post): [code] The question (https://mathoverflow.net/questions/270389, 2017-05-22) states this answer and its proof itself: \"We know that the answer is no. The standard reason given for the non-existence is that the given flat metric $a_0$ on the torus $\\mathbb{T}$ violates the necessary requirement for any global, sufficiently smooth, isometrically embedded compact 2-manifold inside $\\mathbb{R}^3$ that, there must be one elliptic point, i.e., a point where the Gaussian curvature of $a_0$ is positive. On the flat torus, there is no such point.\" This is the classical argument (a compact surface in ℝ³ has a point of positive Gaussian curvature, e.g. the point farthest from the origin). The C¹ case is the Nash–Kuiper phenomenon that the asker goes on to discuss. PR #144417 was opened 2026-11-30. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/270389,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188779",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-270412": {
+   "reason": "Community review (issue 189002): I reviewed `statements/mo-270412.lean` and `proofs/mo-270412.lean` alongside the full question and answer on https://mathoverflow.net/questions/270412 . The formal theorem proves that the infinite scaled-sinc product `F (z : ℂ) := ∏' k : ℕ, sinc (((1 / 2 : ℝ) ^ k : ℝ) * z)` is an entire non-zero function of exponential type with rapid decay along the real axis—directly realizing the infinite-product construction already given in Alexandre Eremenko's May 22, 2017 MathOverflow answer. Specifically: - In answer `270422` on https://mathoverflow.net/questions/270412 , Alexandre Eremenko writes: `The simplest formula for a Paley-Wiener function is φ(x)=(sin x)/x ... If you mean infinitely differentiable functions with compact support, take an infinite product of the form ∏ φ(a_k x) where a_k is an appropriately chosen sequence of real numbers tending to 0.` - `statements/mo-270412.lean` defines `sinc := dslope Complex.sin 0` and `F (z : ℂ) := ∏' k : ℕ, sinc (((1 / 2 : ℝ) ^ k : ℝ) * z)` (instantiating `a_k = 2^{-k}`) and establishes `F 0 = 1`, `Differentiable ℂ F`, and the rapid-decay / exponential-type estimate `‖F z‖ ≤ C * Real.exp (B * |z.im|) / (1 + |z.re| ^ n)` (with `B = 2 = ∑ 2^{-k…",
+   "source": "https://mathoverflow.net/questions/270412",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/189002",
+   "date": "2026-12-06",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "poyih",
+    "sturdy4days"
+   ]
+  },
+  "oeis-a394054": {
+   "reason": "Community review (issue 191492): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/53735 (@sobrien032, gpt-6.2-sol, opened 2026-11-29T02:04Z, merged 2026-11-29) - Statement: statements/oeis-a394054.lean (credit @sobrien032) - Source: https://oeis.org/A394054 (Omar E. Pol): \"Conjecture: T(n,k) is the number of positive integers m = n whose symmetric representation of sigma(m) has k parts.\" ## Verdict: ALREADY KNOWN. The statement reduces at once to \"the number of 2-dense sublists of divisors of n equals A237271(n)\", with A237271 given by the arithmetic formula from its OEIS entry. Two sources proved that identity before this PR: a dated note by Hartmut Höft (2026-03-21) and a sorry-free AlphaProof Nexus Lean theorem (committed 2026-05-19) over exactly the same two definitions. The PR body cites Höft's note itself (\"Prior work cited by the lane's STEP 0 check: https://oeis.org/A237270/a237270_4.pdf\"). ## The formal statement `theorem main : ∀ n k, 1 ≤ n → 1 ≤ k → k ≤ rowWidth n → T n k = ((Finset.Icc 1 n).filter fun m = symmetricPartCount m = k).card` - Here `a237271 n = 1 + #{consecutive divisors (d,e) of n : e odd ∧ 2d ≤ e}` (Amiram Eldar's formula from A237271). - The 2-dense blocks are `(sortedDivis…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/53735",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191492",
+   "date": "2026-12-06",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a363956": {
+   "reason": "Community review (issue 191966): The conjecture `main` states was already proved in Lean 4 in the-omega-institute/trureturing (one of the public libraries that the problem briefs list for the \"already solved?\" check): - [D5/S3/Arith/OmegaGreedyPermutation.lean](https://github.com/the-omega-institute/trureturing/blob/dd7e3034f9c5a53b2d13183c45462088db30bad8/D5/S3/Arith/OmegaGreedyPermutation.lean): theorem `a363956_surjective`, first added 2026-09-09 23:03 UTC. - [D5/S3/Arith/OmegaGreedyPermutation.lean](https://github.com/the-omega-institute/trureturing/blob/dd7e3034f9c5a53b2d13183c45462088db30bad8/D5/S3/Arith/OmegaGreedyPermutation.lean): theorem `sequence_injective`, first added 2026-09-09 23:03 UTC. - The files have no `sorry` and no `axiom`. The record is [Problems/oeis-a363956-positive-permutation.md](https://github.com/the-omega-institute/trureturing/blob/dd7e3034f9c5a53b2d13183c45462088db30bad8/Problems/oeis-a363956-positive-permutation.md). - The proof here was recorded on 2026-11-29 02:22 UTC. [code] The earlier `seq` has `seq 1 = 1`, `seq 2 = 2`, and each later term is the least positive unused multiple of `Nat.nth Nat.Prime (ω(previous) - 1)` (`sequence_greedy`). That is the definition of `a` here (`pri…",
+   "source": "https://github.com/the-omega-institute/trureturing/blob/dd7e3034f9c5a53b2d13183c45462088db30bad8/D5/S3/Arith/OmegaGreedyPermutation.lean",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191966",
+   "date": "2026-12-06",
+   "reporter": "mwilkus",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a217760": {
+   "reason": "Community review (issue 174843): `statements/oeis-a217760.lean`: `theorem main : ∀ k : ℕ, ∃ n : ℕ, k ∈ stage n`, i.e. every nonnegative integer appears, which A217760 cites as \"conjectured at A055170 to include all the nonnegative integers\". That conjecture was proved in 2017 in A055170 (https://oeis.org/A055170): \"The conjecture is true: the number 0 appears in every segment of A055168, and, for n 0, n appears in the (n+1)-th segment (as the number of occurrences of 0 in the previous segments). - Rémy Sigrist, Oct 16 2017\". The accepted Lean proof is the same zero-count argument. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A055170",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174843",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
