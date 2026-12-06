@@ -17,3 +17,4 @@ theorem OMA.solution : OMA.R_arxiv_1801_04770_R1_H2_R1.H2 := by
   apply (ZMod.natCast_eq_natCast_iff' _ 1 8).mp
   push_cast [Nat.cast_sub ha.le, Nat.cast_sub (ha.trans hab).le]
   exact check _ _ _ (oddVal a ao) (oddVal b bo) castEq
+
