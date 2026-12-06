@@ -13,7 +13,7 @@ initial higher-order Sobolev energy `E_init = ∫ x in [0, 1]³, (‖∇u₀ x�
 non-negative and satisfies the initial energy bound at `t = 0`.
 -/
 
-open NavierStokes Set MeasureTheory InnerProductSpace ContDiff
+open NavierStokes Set MeasureTheory InnerProductSpace ContDiff EuclideanGeometry
 
 theorem OMA.solution : OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1_H2_R2.H1 := by
   intro u₀ _hu₀
