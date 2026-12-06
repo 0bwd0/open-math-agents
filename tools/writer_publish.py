@@ -249,7 +249,7 @@ def reconcile(repo, plan, tips):
         return False
     for ref, expected, observed in ((MAIN, plan['main_after'], main), (JOURNAL, plan['journal_after'], journal)):
         if observed != expected:
-            git(repo, 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--depth=512', 'origin', ref)
+            fetch_refs(repo, [ref], depth=512, timeout=25)
             chain = git(repo, 'log', '--first-parent', '--max-count=512', '--format=%H', observed)
             if expected not in chain.splitlines():
                 return False
@@ -344,8 +344,15 @@ def fence(repo, tips):
     return replacement
 
 
-def fetch_refs(repo, refs):
-    git(repo, 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--depth=1', 'origin', *refs, timeout=35)
+def fetch_refs(repo, refs, *, depth=1, timeout=35):
+    # Give Git and its transport a chance to release shallow.lock on timeout.
+    # SIGKILL of just the parent can strand both the lock and a descendant.
+    command = ['git', '-C', str(repo), 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head',
+               f'--depth={depth}', 'origin', *refs]
+    result = subprocess.run(['timeout', '-k', '5', str(timeout), *command])
+    if result.returncode in (124, 137, -9):
+        raise subprocess.TimeoutExpired(command, timeout)
+    result.check_returncode()
 
 
 def local_commits(repo, oids):
@@ -375,7 +382,7 @@ def checkout_inputs(repo, tips, candidates):
         try:
             fetch_refs(repo, tip_refs + sorted(refs))
         except subprocess.CalledProcessError:
-            if not refs:
+            if not refs or (repo / '.git/shallow.lock').exists():
                 raise
             if tip_refs:
                 fetch_refs(repo, tip_refs)
@@ -458,7 +465,7 @@ class Publisher:
         paused = (root / 'budget_low').exists()
         rows = waiting()
         plan = current_plan()
-        if (root / 'writer-stop').exists():
+        if (root / 'writer-stop').exists() or (repo.parent / 'fetch-lock-seen').exists():
             config = None
         if config is None or paused or plan:
             next_push.unlink(missing_ok=True)
@@ -599,6 +606,23 @@ def publication_attempt(root):
             flag.unlink()
 
 
+def replace_locked_checkout(root, repo, deadline):
+    # This publisher is synchronous and owns its checkout. A leftover lock
+    # between ticks may still belong to a Git child. Leave that copy intact.
+    marker = repo.parent / 'fetch-lock-seen'
+    if marker.exists() or not (repo / '.git/shallow.lock').exists():
+        return False
+    plan = current_plan()
+    if not plan and not control(root, deadline):
+        return False
+    if plan:
+        (root / 'writer-block-main').touch()
+    admission(root)
+    marker.touch()
+    print('durable writer: private Git shallow.lock persisted between ticks; restarting publisher', flush=True)
+    return True
+
+
 if __name__ == '__main__':
     root, order_dir, repo, github_repo, deadline = sys.argv[1:]
     root, repo = Path(root), Path(repo)
@@ -607,6 +631,8 @@ if __name__ == '__main__':
                           pacing_ready, lambda *args: locked_transport(repo, *args))
     while time.time() < publisher.deadline:
         try:
+            if replace_locked_checkout(root, repo, publisher.deadline):
+                break
             publisher.tick()
         except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
             (root / 'writer-publisher-ready').unlink(missing_ok=True)

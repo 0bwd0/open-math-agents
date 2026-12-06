@@ -234,6 +234,70 @@ class PublisherTest(unittest.TestCase):
             self.assertEqual(writer.checkout_inputs(cold, self.tips, self.rows), self.rows[:2])
             self.assertEqual(fetch.call_count, 2)
 
+    def test_interrupted_shallow_fetch_can_retry(self):
+        cold = self.root / 'cold'
+        writer.git(self.root, 'clone', '-q', '--depth=1', self.remote.as_uri(), cold)
+        self.git('commit', '--allow-empty', '-qm', 'advance main')
+        self.git('push', '-q', 'origin', 'HEAD:refs/heads/main')
+        # Stall the real server during pack transfer, after the client locks
+        # its shallow file. Bound the fixture even if a broken client orphans it.
+        hook = self.root / 'wait-test-pack'
+        hook.write_text("""#!/bin/sh
+count=0
+while test ! -e "$FETCH_RESUME" && test "$count" -lt 100; do
+    if test -f "$FETCH_LOCK"; then touch "$FETCH_OBSERVED"; fi
+    count=$((count + 1))
+    sleep 0.1
+done
+exec "$@"
+""")
+        hook.chmod(0o755)
+        writer.git(cold, 'config', 'remote.origin.uploadpack',
+                   'git -c uploadpack.packObjectsHook=wait-test-pack upload-pack')
+        lock = cold / '.git/shallow.lock'
+        observed, resume = self.root / 'observed', self.root / 'resume'
+        with patch.dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ['PATH'],
+                        FETCH_LOCK=str(lock), FETCH_OBSERVED=str(observed), FETCH_RESUME=str(resume)):
+            try:
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    writer.fetch_refs(cold, [writer.MAIN], timeout=3)
+            finally:
+                resume.touch()
+            self.assertTrue(observed.exists())
+            self.assertFalse(lock.exists())
+            writer.fetch_refs(cold, [writer.MAIN])
+            self.assertEqual(writer.git(cold, 'cat-file', '-t', self.git('rev-parse', 'HEAD')), 'commit')
+
+    def test_locked_checkout_stops_admission_and_returns_unstaged_reviews(self):
+        private, order, deadline = self.setup_handoff()
+        lock = private / '.git/shallow.lock'
+        lock.write_text('owned by previous fetch\n')
+        with self.assertRaises(subprocess.CalledProcessError):
+            writer.fetch_refs(private, [writer.MAIN])
+        grant = self.root / 'writer-publisher-ready'
+        grant.write_text(str(deadline))
+        publisher = writer.Publisher(self.root, order, private, self.github, deadline,
+                                     self.root / 'main.lock', self.read, lambda: True, None)
+        with (patch.object(writer, 'store', return_value='t'),
+              patch.object(writer, 'current_plan', return_value=None),
+              patch.object(writer, 'waiting', return_value=self.rows),
+              patch.object(writer, 'return_to_review') as returned):
+            self.assertTrue(writer.replace_locked_checkout(self.root, private, deadline))
+            self.assertFalse(grant.exists())
+            self.assertFalse(writer.replace_locked_checkout(self.root, private, deadline))
+            publisher.tick()
+            returned.assert_called_once_with(self.root, self.rows)
+        self.assertEqual(lock.read_text(), 'owned by previous fetch\n')
+        self.assertEqual(writer.remote_tips(private), self.tips)
+
+    def test_locked_checkout_keeps_a_staged_push_fenced_after_expiry(self):
+        private, _, _ = self.setup_handoff()
+        (private / '.git/shallow.lock').touch()
+        with (patch.object(writer, 'store', return_value='t'),
+              patch.object(writer, 'current_plan', return_value={'main_after': self.main})):
+            self.assertTrue(writer.replace_locked_checkout(self.root, private, 0))
+        self.assertTrue((self.root / 'writer-block-main').exists())
+
     def test_unknown_older_turn_and_diff_cannot_authorize_a_plan(self):
         self.assertIsNone(writer.prepare(self.repo, self.github, self.tips, self.rows, self.read,
                                          lambda row: False, {}, self.root))
@@ -346,8 +410,8 @@ class PublisherTest(unittest.TestCase):
             writer.git(private, *args)
             raise subprocess.TimeoutExpired('git push', 35)
 
-        def publisher(send):
-            return writer.Publisher(self.root, order, private, self.github, deadline, self.root / 'main.lock',
+        def publisher(send, checkout=private):
+            return writer.Publisher(self.root, order, checkout, self.github, deadline, self.root / 'main.lock',
                                     self.read, lambda: True, send)
 
         original = publisher(transport)
@@ -372,7 +436,11 @@ class PublisherTest(unittest.TestCase):
 
         # The successor inspects the actual Git receipts before permitting a
         # second attempt or any ordinary writer to reuse the cooldown.
-        successor = publisher(lambda *_: self.fail('recovery opened transport'))
+        (private / '.git/shallow.lock').touch()
+        self.assertTrue(writer.replace_locked_checkout(self.root, private, deadline))
+        replacement = self.root / 'replacement/base'
+        shutil.copytree(self.repo, replacement)
+        successor = publisher(lambda *_: self.fail('recovery opened transport'), replacement)
         successor.tick()
         self.assertIsNone(writer.current_plan())
         self.assertEqual(real_store('SELECT merger_handoff.cooled_down();'), 'f')

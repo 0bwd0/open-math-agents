@@ -961,15 +961,26 @@ SPARSE_MAXS=$(review_slot_budget "$ROOT/base" "${FREE:-0}" "$SZ") && (( SPARSE_M
   echo "merger: disk for $SPARSE_MAXS sparse slots (full-copy estimate $MAXS)"; MAXS=$SPARSE_MAXS; }
 [ "$SLOTS" -gt "$MAXS" ] && { echo "merger: disk for $MAXS slots only (copy of main ${SZ} MB, ${FREE} MB free)"; SLOTS=$MAXS; }
 echo "merger: $SLOTS slots"
-start_durable_writer() {
-  local dir="$ROOT/writer-private" tmp
-  [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 && -n ${OMA_WRITER_PG_URL:-} ]] || return 0
+prepare_writer_checkout() {
+  local dir=$1 tmp
   if [[ ! -d $dir/base/.git ]]; then
     review_disk_fits "$SZ" || return 1
     tmp=$(mktemp -d "$ROOT/writer-copy.XXXXXXXX") || return 1
-    if ! ( flock -s -w 20 7 && cp -a "$ROOT/base" "$tmp/base" ) 7>>"$ROOT/base.lock" || ! mv "$tmp" "$dir"; then
+    if ! ( flock -s -w 20 7 && cp -a "$ROOT/base" "$tmp/base" ) 7>>"$ROOT/base.lock" ||
+       ! rm -f -- "$tmp/base/.git/shallow.lock" || ! mv "$tmp" "$dir"; then
       rm -rf -- "$tmp"; return 1
     fi
+  fi
+}
+start_durable_writer() {
+  local dir="$ROOT/writer-private" replacement="$ROOT/writer-private-recovery"
+  [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 && -n ${OMA_WRITER_PG_URL:-} ]] || return 0
+  # One replacement per runner. If disk is tight or the replacement also
+  # gets stuck, the marked checkout reconciles and returns unstaged reviews.
+  if [[ -e $dir/fetch-lock-seen ]] && prepare_writer_checkout "$replacement"; then
+    dir=$replacement
+  else
+    prepare_writer_checkout "$dir" || return 1
   fi
   # The store connection belongs to the trusted merger and its verdicts only.
   # This publisher process has private refs, index, tree and scratch files.
