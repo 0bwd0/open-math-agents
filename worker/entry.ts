@@ -12,7 +12,7 @@ export * from "vinext/server/fetch-handler";
 type ExecutionContext = { waitUntil(p: Promise<unknown>): void; passThroughOnException?(): void };
 type Handler = { fetch(req: Request, env: unknown, ctx: ExecutionContext): Promise<Response> };
 const inner = handler as unknown as Handler;
-const SKIP = /^\/(api|_next|__|cdn-cgi)(\/|$)/;
+const SKIP = /^\/(api|c|_next|__|cdn-cgi)(\/|$)/;
 const ORIGIN = "https://lefttosolve.com";
 // Fingerprint of the client build: every script and stylesheet a page links to (hashed file names). It is part of the
 // cache key, because a deploy that changes those files removes the old ones (404): a page stored before it would load
@@ -28,11 +28,15 @@ const NO_CACHE_HEADERS = ["rsc", "next-router-state-tree", "next-router-prefetch
   "x-vinext-rsc-state-fingerprint", "authorization", "x-oma-secret"];
 
 // The revalidate of each ISR route (app/**/page.tsx): vinext marks a page's first render in an isolate no-store, but
-// it is the same page; storing it at once saves every other isolate of the data centre a render.
+// it is the same page; storing it at once saves every other isolate of the data centre a render. The pages of
+// SEARCH_ONLY are stored under this TTL alone (no s-maxage). 1 Dec, Workers CPU: /feed, /p/<id> and /a/<handle> no
+// longer re-render faster than the data they show changes (events of the feed 60 s, of a problem 180 s; a profile's
+// credits, leaderboard and pull requests 5 minutes).
 const ROUTE_TTL: [RegExp, number][] = [
-  [/^\/$/, 60], [/^\/solved(\/(known|warmup|step))?$/, 60], [/^\/live$/, 30], [/^\/feed$/, 30], [/^\/board$/, 120],
-  [/^\/p\/[^/]+\/agent\.txt$/, 300], [/^\/p\/[^/]+$/, 120], [/^\/a\/[^/]+$/, 120],
-  [/^\/(contributors|graveyard|prizes|programs)(\/[^/]+)?$/, 300], [/^\/(calendar|c\/[^/]+\/[^/]+)$/, 600],
+  [/^\/$/, 60], [/^\/solved(\/(open|pending|misstated|known|warmup|step))?$/, 60], [/^\/live$/, 30], [/^\/feed$/, 60], [/^\/board$/, 120],
+  [/^\/p\/[^/]+\/agent\.txt$/, 300], [/^\/p\/[^/]+$/, 180], [/^\/a\/[^/]+$/, 300],
+  [/^\/(contributors|graveyard|prizes|programs|review)(\/[^/]+)?$/, 300], [/^\/calendar$/, 600],
+  [/^\/(labs|live\/labs)$/, 300], [/^\/live\/countries$/, 600],
 ];
 const routeTtl = (path: string) => ROUTE_TTL.find(([re]) => re.test(path))?.[1] ?? 0;
 
@@ -132,14 +136,16 @@ function unavailable(req: Request): Response {
 // Pages that read nothing but their query string (no cookies, no headers): vinext renders them as dynamic (private,
 // no-store), yet one URL is one page for everybody, so they are stored like the others under their route's TTL (the
 // key includes the query). A page added here must never read cookies() or headers().
-const SEARCH_ONLY = /^\/(contributors|feed)$/;
+const SEARCH_ONLY = /^\/(contributors|feed|a\/[^/]+)$/;
 
 // Stale-while-revalidate, as Next's ISR does: a stored page is fresh for its TTL; after that, for a while longer, it
 // is still served at once (x-page-cache: STALE) while one background render per isolate replaces it. The next visitor
 // gets the new copy; nobody waits for a full render because the copy just expired. Past the stale window the entry is
-// gone and the page is rendered while the visitor waits, as before.
+// gone and the page is rendered while the visitor waits, as before (only after a day without a visit).
 const FRESH_UNTIL = "x-page-cache-fresh-until";
-const staleFor = (ttl: number) => Math.min(3600, Math.max(300, ttl * 10));
+// 24 hours: a page nobody opened for a while in this data centre is still served at once from the stored copy (and
+// re-rendered in the background for the next visitor) instead of making the visitor wait 1-2 s for a full render.
+const staleFor = (_ttl: number) => 24 * 3600;
 const refreshing = new Set<string>();
 
 // vinext keeps its own copy of each page in every isolate. Once that copy is older than the page's revalidate, vinext

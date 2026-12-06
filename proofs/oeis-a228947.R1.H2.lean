@@ -23,6 +23,9 @@ open ArithmeticFunction
 /-- `x` is an odd power of `b`. -/
 def OP (b x : ℤ) : Prop := ∃ k : ℕ, x = b ^ (2 * k + 1)
 
+private lemma pr {a b c d : ℤ} (h1 : a ≤ b) (h2 : c ≤ d) : 0 ≤ (b - a) * (d - c) :=
+  mul_nonneg (sub_nonneg.2 h1) (sub_nonneg.2 h2)
+
 lemma op_split {b x : ℤ} (j : ℕ) (hb : 1 < b) (hx : OP b x) (hle : b ^ (2 * j + 1) ≤ x) :
     x = b ^ (2 * j + 1) ∨ b ^ (2 * j + 3) ≤ x := by
   obtain ⟨k, rfl⟩ := hx
@@ -34,539 +37,389 @@ lemma op_split {b x : ℤ} (j : ℕ) (hb : 1 < b) (hx : OP b x) (hle : b ^ (2 * 
     have : k = j := by omega
     rw [this]
 
+lemma op3 (x : ℤ) (hxo : OP 3 x) (hxq : 3 ≤ x) : x = 3 ∨ 27 ≤ x := by
+  have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this
+
+lemma op11 (y : ℤ) (hyo : OP 11 y) (hyq : 11 ≤ y) : y = 11 ∨ 1331 ≤ y := by
+  have := op_split 0 (by norm_num) hyo (by norm_num; linarith); norm_num at this; exact this
+
 lemma case11 (r y z : ℤ) (hr1 : 13 ≤ r) (hr2 : r ≤ 128) (hro : r % 2 = 1)
     (hyo : OP 11 y) (hzo : OP r z) (hyq : 11 ≤ y) (hzr : r ≤ z)
     (h : (9 * 11 ^ 2 * r ^ 2 - (3 * 11 * r + 2 * (11 - 1) * (r - 1)) * (2 * (11 - 1) * (r - 1))) * (3 * y * z) =
       9 * 11 ^ 2 * (3 * y) + 9 * r ^ 2 * (3 * z) + 11 ^ 2 * r ^ 2 * (y * z) - 9 * 3 - 11 ^ 2 * y - r ^ 2 * z + 1) : False := by
-  interval_cases r
+  interval_cases r <;> try norm_num at hro
   · -- r = 13, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 15, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 17, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 19, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 21, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 23, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 25, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 27, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 29, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 31, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 33, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 35, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 37, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 39, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 41, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 43, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 45, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 47, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 49, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 51, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 53, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 55, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 57, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 59, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 61, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 63, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 65, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 67, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 69, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 71, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 73, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 75, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 77, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 79, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 81, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 83, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 85, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 87, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 89, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 91, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 93, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 95, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 97, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 99, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 101, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 103, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 105, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 107, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 109, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 111, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 113, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 115, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 117, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 119, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 121, leaves 2
-    rcases (show y = 11 ∨ 1331 ≤ y by
-        have := op_split 0 (by norm_num) hyo (by norm_num; linarith); norm_num at this; exact this) with rfl | hby1
+    rcases op11 y hyo hyq with rfl | hby1
     · linarith
-    · linarith [mul_nonneg (sub_nonneg.2 hby1) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    · linarith [pr hby1 hzr]
   · -- r = 123, leaves 2
-    rcases (show y = 11 ∨ 1331 ≤ y by
-        have := op_split 0 (by norm_num) hyo (by norm_num; linarith); norm_num at this; exact this) with rfl | hby1
+    rcases op11 y hyo hyq with rfl | hby1
     · linarith
-    · linarith [mul_nonneg (sub_nonneg.2 hby1) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    · linarith [pr hby1 hzr]
   · -- r = 125, leaves 2
-    rcases (show y = 11 ∨ 1331 ≤ y by
-        have := op_split 0 (by norm_num) hyo (by norm_num; linarith); norm_num at this; exact this) with rfl | hby1
+    rcases op11 y hyo hyq with rfl | hby1
     · linarith
-    · linarith [mul_nonneg (sub_nonneg.2 hby1) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    · linarith [pr hby1 hzr]
   · -- r = 127, leaves 2
-    rcases (show y = 11 ∨ 1331 ≤ y by
-        have := op_split 0 (by norm_num) hyo (by norm_num; linarith); norm_num at this; exact this) with rfl | hby1
+    rcases op11 y hyo hyq with rfl | hby1
     · linarith
-    · linarith [mul_nonneg (sub_nonneg.2 hby1) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    · linarith [pr hby1 hzr]
 
 lemma case13 (r y z : ℤ) (hr1 : 15 ≤ r) (hr2 : r ≤ 44) (hro : r % 2 = 1)
     (_hyo : OP 13 y) (hzo : OP r z) (hyq : 13 ≤ y) (hzr : r ≤ z)
     (h : (9 * 13 ^ 2 * r ^ 2 - (3 * 13 * r + 2 * (13 - 1) * (r - 1)) * (2 * (13 - 1) * (r - 1))) * (3 * y * z) =
       9 * 13 ^ 2 * (3 * y) + 9 * r ^ 2 * (3 * z) + 13 ^ 2 * r ^ 2 * (y * z) - 9 * 3 - 13 ^ 2 * y - r ^ 2 * z + 1) : False := by
-  interval_cases r
+  interval_cases r <;> try norm_num at hro
   · -- r = 15, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 17, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 19, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 21, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 23, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 25, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 27, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 29, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 31, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 33, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 35, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 37, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 39, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 41, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
   · -- r = 43, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hyq hzr]
 
 lemma case17 (r x y z : ℤ) (hr1 : 19 ≤ r) (hr2 : r ≤ 66) (hro : r % 2 = 1) (hxo : OP 3 x) (hx3 : 3 ≤ x)
     (hyo : OP 17 y) (hzo : OP r z) (hyq : 17 ≤ y) (hzr : r ≤ z)
     (h : (9 * 17 ^ 2 * r ^ 2 - (3 * 17 * r + 2 * (17 - 1) * (r - 1)) * (2 * (17 - 1) * (r - 1))) * (x * y * z) =
       9 * 17 ^ 2 * (x * y) + 9 * r ^ 2 * (x * z) + 17 ^ 2 * r ^ 2 * (y * z) - 9 * x - 17 ^ 2 * y - r ^ 2 * z + 1) : False := by
-  interval_cases r
+  interval_cases r <;> try norm_num at hro
   · -- r = 19, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hx3) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hx3) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hx3) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hx3 hyq, pr hx3 hzr, pr hyq hzr, mul_nonneg (pr hx3 hyq) (sub_nonneg.2 hzr)]
   · -- r = 21, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hx3) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hx3) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hx3) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hx3 hyq, pr hx3 hzr, pr hyq hzr, mul_nonneg (pr hx3 hyq) (sub_nonneg.2 hzr)]
   · -- r = 23, leaves 1
-    linarith [mul_nonneg (sub_nonneg.2 hx3) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hx3) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hx3) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    linarith [pr hx3 hyq, pr hx3 hzr, pr hyq hzr, mul_nonneg (pr hx3 hyq) (sub_nonneg.2 hzr)]
   · -- r = 25, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 27, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 29, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 31, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 33, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 35, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 37, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 39, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 41, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 43, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 45, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 47, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 49, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 51, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 53, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 55, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 57, leaves 3
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
     · rcases (show x = 27 ∨ 243 ≤ x by
           have := op_split 1 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx2
-      · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-      · linarith [mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+      · linarith [pr hyq hzr]
+      · linarith [pr hbx2 hyq, pr hbx2 hzr, pr hyq hzr, mul_nonneg (pr hbx2 hyq) (sub_nonneg.2 hzr)]
   · -- r = 59, leaves 3
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
     · rcases (show x = 27 ∨ 243 ≤ x by
           have := op_split 1 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx2
-      · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-      · linarith [mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+      · linarith [pr hyq hzr]
+      · linarith [pr hbx2 hyq, pr hbx2 hzr, pr hyq hzr, mul_nonneg (pr hbx2 hyq) (sub_nonneg.2 hzr)]
   · -- r = 61, leaves 3
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
     · rcases (show x = 27 ∨ 243 ≤ x by
           have := op_split 1 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx2
-      · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-      · linarith [mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+      · linarith [pr hyq hzr]
+      · linarith [pr hbx2 hyq, pr hbx2 hzr, pr hyq hzr, mul_nonneg (pr hbx2 hyq) (sub_nonneg.2 hzr)]
   · -- r = 63, leaves 3
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
     · rcases (show x = 27 ∨ 243 ≤ x by
           have := op_split 1 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx2
-      · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-      · linarith [mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+      · linarith [pr hyq hzr]
+      · linarith [pr hbx2 hyq, pr hbx2 hzr, pr hyq hzr, mul_nonneg (pr hbx2 hyq) (sub_nonneg.2 hzr)]
   · -- r = 65, leaves 5
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
     · rcases (show x = 27 ∨ 243 ≤ x by
           have := op_split 1 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx2
-      · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
+      · linarith [pr hyq hzr]
       · rcases (show x = 243 ∨ 2187 ≤ x by
             have := op_split 2 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx3
         · rcases (show y = 17 ∨ 4913 ≤ y by
               have := op_split 0 (by norm_num) hyo (by norm_num; linarith); norm_num at this; exact this) with rfl | hby4
           · linarith
-          · linarith [mul_nonneg (sub_nonneg.2 hby4) (sub_nonneg.2 hzr)]
-        · linarith [mul_nonneg (sub_nonneg.2 hbx3) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx3) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx3) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+          · linarith [pr hby4 hzr]
+        · linarith [pr hbx3 hyq, pr hbx3 hzr, pr hyq hzr, mul_nonneg (pr hbx3 hyq) (sub_nonneg.2 hzr)]
 
 lemma case19 (r x y z : ℤ) (hr1 : 21 ≤ r) (hr2 : r ≤ 46) (hro : r % 2 = 1) (hxo : OP 3 x) (hx3 : 3 ≤ x)
     (hyo : OP 19 y) (hzo : OP r z) (hyq : 19 ≤ y) (hzr : r ≤ z)
     (h : (9 * 19 ^ 2 * r ^ 2 - (3 * 19 * r + 2 * (19 - 1) * (r - 1)) * (2 * (19 - 1) * (r - 1))) * (x * y * z) =
       9 * 19 ^ 2 * (x * y) + 9 * r ^ 2 * (x * z) + 19 ^ 2 * r ^ 2 * (y * z) - 9 * x - 19 ^ 2 * y - r ^ 2 * z + 1) : False := by
-  interval_cases r
+  interval_cases r <;> try norm_num at hro
   · -- r = 21, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 23, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 25, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 27, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 29, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 31, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 33, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 35, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 37, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 39, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 41, leaves 4
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
     · rcases (show x = 27 ∨ 243 ≤ x by
           have := op_split 1 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx2
       · rcases (show y = 19 ∨ 6859 ≤ y by
             have := op_split 0 (by norm_num) hyo (by norm_num; linarith); norm_num at this; exact this) with rfl | hby3
         · linarith
-        · linarith [mul_nonneg (sub_nonneg.2 hby3) (sub_nonneg.2 hzr)]
-      · linarith [mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+        · linarith [pr hby3 hzr]
+      · linarith [pr hbx2 hyq, pr hbx2 hzr, pr hyq hzr, mul_nonneg (pr hbx2 hyq) (sub_nonneg.2 hzr)]
   · -- r = 43, leaves 3
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
     · rcases (show x = 27 ∨ 243 ≤ x by
           have := op_split 1 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx2
-      · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-      · linarith [mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+      · linarith [pr hyq hzr]
+      · linarith [pr hbx2 hyq, pr hbx2 hzr, pr hyq hzr, mul_nonneg (pr hbx2 hyq) (sub_nonneg.2 hzr)]
   · -- r = 45, leaves 3
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
     · rcases (show x = 27 ∨ 243 ≤ x by
           have := op_split 1 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx2
-      · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-      · linarith [mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+      · linarith [pr hyq hzr]
+      · linarith [pr hbx2 hyq, pr hbx2 hzr, pr hyq hzr, mul_nonneg (pr hbx2 hyq) (sub_nonneg.2 hzr)]
 
 lemma case23 (r x y z : ℤ) (hr1 : 25 ≤ r) (hr2 : r ≤ 32) (hro : r % 2 = 1) (hxo : OP 3 x) (hx3 : 3 ≤ x)
     (_hyo : OP 23 y) (hzo : OP r z) (hyq : 23 ≤ y) (hzr : r ≤ z)
     (h : (9 * 23 ^ 2 * r ^ 2 - (3 * 23 * r + 2 * (23 - 1) * (r - 1)) * (2 * (23 - 1) * (r - 1))) * (x * y * z) =
       9 * 23 ^ 2 * (x * y) + 9 * r ^ 2 * (x * z) + 23 ^ 2 * r ^ 2 * (y * z) - 9 * x - 23 ^ 2 * y - r ^ 2 * z + 1) : False := by
-  interval_cases r
+  interval_cases r <;> try norm_num at hro
   · -- r = 25, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 27, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 29, leaves 2
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-    · linarith [mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx1) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
+    · linarith [pr hbx1 hyq, pr hbx1 hzr, pr hyq hzr, mul_nonneg (pr hbx1 hyq) (sub_nonneg.2 hzr)]
   · -- r = 31, leaves 3
-    rcases (show x = 3 ∨ 27 ≤ x by
-        have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx1
-    · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
+    rcases op3 x hxo hx3 with rfl | hbx1
+    · linarith [pr hyq hzr]
     · rcases (show x = 27 ∨ 243 ≤ x by
           have := op_split 1 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this) with rfl | hbx2
-      · linarith [mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr)]
-      · linarith [mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq), mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hzr), mul_nonneg (sub_nonneg.2 hyq) (sub_nonneg.2 hzr), mul_nonneg (mul_nonneg (sub_nonneg.2 hbx2) (sub_nonneg.2 hyq)) (sub_nonneg.2 hzr)]
-  · norm_num at hro
+      · linarith [pr hyq hzr]
+      · linarith [pr hbx2 hyq, pr hbx2 hzr, pr hyq hzr, mul_nonneg (pr hbx2 hyq) (sub_nonneg.2 hzr)]
 
 lemma one_le_sq_mul {a b : ℤ} (ha : 1 ≤ a) (hb : 1 ≤ b) : 1 ≤ a ^ 2 * b := by
   have h1 : 1 ≤ a ^ 2 := by nlinarith
@@ -653,11 +506,11 @@ lemma core3 (q r x y z : ℤ) (hq5 : 5 ≤ q) (hqr : q < r) (hqo : q % 2 = 1) (h
   push Not at hF
   rcases (by omega : q ≤ 13 ∨ 15 ≤ q) with hq13 | hq15
   · interval_cases q
-    · nlinarith [mul_nonneg (sub_nonneg.2 hx3) (sub_nonneg.2 hyq)]
+    · nlinarith [pr hx3 hyq]
     · norm_num at hqo
-    · nlinarith [mul_nonneg (sub_nonneg.2 hx3) (sub_nonneg.2 hyq)]
+    · nlinarith [pr hx3 hyq]
     · norm_num at hqo
-    · nlinarith [mul_nonneg (sub_nonneg.2 hx3) (sub_nonneg.2 hyq)]
+    · nlinarith [pr hx3 hyq]
     · norm_num at hqo
     · rcases (show x = 3 ∨ 27 ≤ x by
         have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this)
@@ -670,7 +523,7 @@ lemma core3 (q r x y z : ℤ) (hq5 : 5 ≤ q) (hqr : q < r) (hqo : q % 2 = 1) (h
           have h8 : 0 ≤ r ^ 2 * z := mul_nonneg (sq_nonneg r) hz0.le
           linarith
         exact case11 r y z (by omega) hr128 hro hyo hzo hyq hzr (by linear_combination h)
-      · nlinarith [mul_nonneg (sub_nonneg.2 hx27) (sub_nonneg.2 hyq)]
+      · nlinarith [pr hx27 hyq]
     · norm_num at hqo
     · rcases (show x = 3 ∨ 27 ≤ x by
         have := op_split 0 (by norm_num) hxo (by norm_num; linarith); norm_num at this; exact this)
@@ -683,7 +536,7 @@ lemma core3 (q r x y z : ℤ) (hq5 : 5 ≤ q) (hqr : q < r) (hqo : q % 2 = 1) (h
           have h8 : 0 ≤ r ^ 2 * z := mul_nonneg (sq_nonneg r) hz0.le
           linarith
         exact case13 r y z (by omega) hr44 hro hyo hzo hyq hzr (by linear_combination h)
-      · nlinarith [mul_nonneg (sub_nonneg.2 hx27) (sub_nonneg.2 hyq)]
+      · nlinarith [pr hx27 hyq]
   · have hxyz : 0 < x * y * z := mul_pos (mul_pos hx0 hy0) hz0
     have hR : 0 < 9 * q ^ 2 * (x * y) + 9 * r ^ 2 * (x * z) + q ^ 2 * r ^ 2 * (y * z) - 9 * x -
         q ^ 2 * y - r ^ 2 * z + 1 := by
@@ -707,19 +560,15 @@ lemma core3 (q r x y z : ℤ) (hq5 : 5 ≤ q) (hqr : q < r) (hqo : q % 2 = 1) (h
       have hr31 : 31 ≤ r := by omega
       have hB : 0 < 3 * q * r := mul_pos (mul_pos (by norm_num) (by linarith)) (by linarith)
       have hlt := sq_lt_of_ratio' (2 * (q - 1) * (r - 1)) (3 * q * r) hB
-        (by nlinarith [mul_nonneg (sub_nonneg.2 hq29) (sub_nonneg.2 hr31)])
+        (by nlinarith [pr hq29 hr31])
       linarith
-    interval_cases q
+    interval_cases q <;> try norm_num at hqo
     · exact absurd rfl hqc.1
-    · norm_num at hqo
     · have hr66 : r ≤ 66 := by nlinarith
       exact case17 r x y z (by omega) hr66 hro hxo hx3 hyo hzo hyq hzr (by linear_combination h)
-    · norm_num at hqo
     · have hr46 : r ≤ 46 := by nlinarith
       exact case19 r x y z (by omega) hr46 hro hxo hx3 hyo hzo hyq hzr (by linear_combination h)
-    · norm_num at hqo
     · exact absurd rfl hqc.2.1
-    · norm_num at hqo
     · have hr32 : r ≤ 32 := by nlinarith
       exact case23 r x y z (by omega) hr32 hro hxo hx3 hyo hzo hyq hzr (by linear_combination h)
 

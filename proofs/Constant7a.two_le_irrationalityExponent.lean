@@ -1,36 +1,18 @@
 import FormalConjectures.OptimizationConstants.«7a»
 
-/-! A denominator bound also bounds the numerators of the Dirichlet approximants.
-They are infinitely many, so their denominators are unbounded. -/
+/-! Shortens the neighborhood separation argument from PR #124556 (Apache-2.0).
+Earlier proofs: DasPechCodeWeg, GuillaumeBAUD-coder, konradsiebor, jacklarmer.
+The two rational-cast goals are discharged together. -/
 
-open Filter Set
+open Filter
 
 theorem OMA.solution : type_of% @Constant7a.two_le_irrationalityExponent := by
   intro x hx
-  suffices h : LiouvilleWith 2 x by
-    exact le_sSup ⟨(2 : NNReal), by simpa using h, by norm_num⟩
+  refine le_sSup ⟨2, ?_, rfl⟩
   refine ⟨1, frequently_atTop.mpr fun N => ?_⟩
-  let S : Set ℚ := {q | |x - (q : ℝ)| < 1 / (q.den : ℝ)^2}
-  obtain ⟨C, hC⟩ := exists_int_ge ((|x| + 1) * (N : ℝ))
-  have fin : {q ∈ S | q.den ≤ N}.Finite := by
-    refine Finite.of_injOn (f := fun q => (q.num, q.den)) ?_ ?_
-      ((finite_Icc (a := -C) (b := C)).prod (finite_Iic N))
-    · rintro q ⟨hq, hn⟩
-      have h₁ : |(q : ℝ)| - |x| ≤ |x - (q : ℝ)| := by
-        rw [abs_sub_comm x]
-        exact abs_sub_abs_le_abs_sub ..
-      have h₂ : |x - (q : ℝ)| ≤ 1 := hq.le.trans <| (div_le_one (by positivity)).mpr
-        (by exact_mod_cast Nat.one_le_pow 2 _ q.den_pos)
-      have h₃ : |(q.num : ℝ)| = |(q : ℝ)| * q.den := by
-        rw [Rat.cast_def, abs_div, Nat.abs_cast, div_mul_cancel₀ _ (by positivity)]
-      have hh := mul_le_mul (show |(q : ℝ)| ≤ |x|+1 by linarith) (Nat.cast_le.mpr hn)
-        (Nat.cast_nonneg _) (by positivity)
-      exact ⟨by exact_mod_cast abs_le.mp (h₃.trans_le (hh.trans hC)), hn⟩
-    · intro a _ b _ e
-      exact Rat.ext (Prod.mk.inj e).1 (Prod.mk.inj e).2
-  obtain ⟨q, hq, hl⟩ := (Real.infinite_rat_abs_sub_lt_one_div_den_sq_of_irrational hx).exists_notMem_finite fin
-  refine ⟨q.den, le_of_not_ge (fun h => hl ⟨hq,h⟩), q.num, ?_, ?_⟩
-  · rw [← Rat.cast_def]
-    exact hx.ne_rat q
-  · rw [← Rat.cast_def, Real.rpow_two]
-    exact hq
+  obtain ⟨ε, hε, hs⟩ := (hx.eventually_forall_le_dist_cast_rat_of_den_le N).exists_gt
+  obtain ⟨r, hr⟩ := Rat.denseRange_cast.exists_dist_lt x hε
+  obtain ⟨q, hq, hqr⟩ := Real.exists_rat_abs_sub_lt_and_lt_of_irrational hx r
+  refine ⟨q.den, le_of_not_ge fun h => ?_, q.num, ?_⟩
+  · exact (hs q h).not_gt (hqr.trans (by simpa [Real.dist_eq] using hr))
+  · simpa [← Rat.cast_def] using And.intro (hx.ne_rat q) hq

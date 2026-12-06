@@ -1,88 +1,34 @@
 import OMAStatements.S_oeis_a000332
 import Mathlib.Tactic
 
-/-!
-Proof of OEIS A000332: telescoping the base-b digit factors gives
-(1 - X) * F N = 1 - X ^ (b ^ N), so X * (F N)^5 = X * (invOneSubPow ℤ 5).val * (1 - X^(b^N))^5.
-Since X^(b^N) converges to 0 coefficientwise in PowerSeries.WithPiTopology, the product
-converges to X * (invOneSubPow ℤ 5).val.
--/
+open PowerSeries Filter
+open scoped BigOperators Topology WithPiTopology
 
-open Filter
-open scoped BigOperators Topology PowerSeries.WithPiTopology
+/-! The finite digit products telescope after multiplication by `1 - X`.
+Raising that identity to the fifth power lets us use the inverse unit directly. -/
 
-private lemma one_sub_mul_sum_pow (y : PowerSeries ℤ) (b : ℕ) :
-    (1 - y) * ∑ j ∈ Finset.range b, y ^ j = 1 - y ^ b := by
-  induction b with
-  | zero => simp
-  | succ b ih =>
-    rw [Finset.sum_range_succ, mul_add, ih, pow_succ]
-    ring
-
+-- First solve: @treybeathard-jpg (#10696).
+-- Previous shorter proof: @titoreinaldo (#44160).
 theorem OMA.solution : type_of% @OMA.S_oeis_a000332.main := by
   intro b hb
-  let F : ℕ → PowerSeries ℤ := fun N =>
-    ∏ i ∈ Finset.range N, ∑ j ∈ Finset.range b, (PowerSeries.X : PowerSeries ℤ) ^ (j * b ^ i)
-  have hF : ∀ N : ℕ, (1 - PowerSeries.X) * F N = 1 - PowerSeries.X ^ (b ^ N) := by
-    intro N
+  let F (N : ℕ) : PowerSeries ℤ :=
+    ∏ i ∈ Finset.range N, ∑ j ∈ Finset.range b, (X : PowerSeries ℤ) ^ (j * b^i)
+  have hF (N : ℕ) : (1 - X) * F N = 1 - X^(b^N) := by
     induction N with
-    | zero =>
-      dsimp [F]
-      simp
+    | zero => simp [F]
     | succ N ih =>
-      have hstep : F (N + 1) = F N *
-          ∑ j ∈ Finset.range b, (PowerSeries.X : PowerSeries ℤ) ^ (j * b ^ N) :=
-        Finset.prod_range_succ _ N
-      rw [hstep, ← mul_assoc, ih]
-      have hpow : (∑ j ∈ Finset.range b, (PowerSeries.X : PowerSeries ℤ) ^ (j * b ^ N)) =
-          ∑ j ∈ Finset.range b, ((PowerSeries.X : PowerSeries ℤ) ^ (b ^ N)) ^ j := by
-        refine Finset.sum_congr rfl fun j _ => ?_
-        rw [mul_comm j (b ^ N), pow_mul]
-      rw [hpow, one_sub_mul_sum_pow, ← pow_mul, ← pow_succ]
-  have hunit : (PowerSeries.invOneSubPow ℤ 5).val * (1 - PowerSeries.X) ^ 5 = 1 := by
-    rw [← PowerSeries.invOneSubPow_inv_eq_one_sub_pow ℤ 5]
-    exact (PowerSeries.invOneSubPow ℤ 5).val_inv
-  have hprod : ∀ N : ℕ,
-      (PowerSeries.X : PowerSeries ℤ) *
-        ∏ i ∈ Finset.range N,
-          (∑ j ∈ Finset.range b, (PowerSeries.X : PowerSeries ℤ) ^ (j * b ^ i)) ^ 5 =
-      PowerSeries.X * (PowerSeries.invOneSubPow ℤ 5).val *
-        (1 - PowerSeries.X ^ (b ^ N)) ^ 5 := by
-    intro N
-    have hpow5 : (∏ i ∈ Finset.range N,
-          (∑ j ∈ Finset.range b, (PowerSeries.X : PowerSeries ℤ) ^ (j * b ^ i)) ^ 5) =
-        F N ^ 5 := by
-      dsimp [F]
-      rw [← Finset.prod_pow]
-    rw [hpow5]
-    have hF5 : (1 - PowerSeries.X) ^ 5 * F N ^ 5 = (1 - PowerSeries.X ^ (b ^ N)) ^ 5 := by
-      rw [← mul_pow, hF N]
-    calc
-      PowerSeries.X * F N ^ 5
-          = PowerSeries.X * ((PowerSeries.invOneSubPow ℤ 5).val * (1 - PowerSeries.X) ^ 5) *
-              F N ^ 5 := by rw [hunit, mul_one]
-      _ = PowerSeries.X * (PowerSeries.invOneSubPow ℤ 5).val *
-            ((1 - PowerSeries.X) ^ 5 * F N ^ 5) := by ring
-      _ = PowerSeries.X * (PowerSeries.invOneSubPow ℤ 5).val *
-            (1 - PowerSeries.X ^ (b ^ N)) ^ 5 := by rw [hF5]
-  simp_rw [hprod]
-  have hlim0 : Tendsto (fun N : ℕ => (PowerSeries.X : PowerSeries ℤ) ^ (b ^ N)) atTop (𝓝 0) := by
-    rw [PowerSeries.WithPiTopology.tendsto_iff_coeff_tendsto]
-    intro d
-    refine tendsto_atTop_of_eventually_const fun N (hdN : d + 1 ≤ N) => ?_
-    have hlt : d < b ^ N := by
-      have h2N : N < 2 ^ N := Nat.lt_two_pow_self
-      have hpow : 2 ^ N ≤ b ^ N := Nat.pow_le_pow_left hb N
-      omega
-    rw [PowerSeries.coeff_X_pow,
-      show (if d = b ^ N then (1 : ℤ) else 0) = 0 by
-        by_cases h : d = b ^ N
-        · exfalso; omega
-        · simp [h],
-      map_zero]
-  have hlim1 : Tendsto (fun N : ℕ =>
-      PowerSeries.X * (PowerSeries.invOneSubPow ℤ 5).val *
-        (1 - (PowerSeries.X : PowerSeries ℤ) ^ (b ^ N)) ^ 5) atTop
-      (𝓝 (PowerSeries.X * (PowerSeries.invOneSubPow ℤ 5).val * (1 - 0) ^ 5)) := by
-    exact ((tendsto_const_nhds.sub hlim0).pow 5).const_mul _
-  simpa using hlim1
+      rw [show F (N+1) = F N * _ from Finset.prod_range_succ _ N, ← mul_assoc, ih]
+      rw [mul_comm (1 - (X : PowerSeries ℤ)^(b^N))]
+      simpa only [← pow_mul, Nat.mul_comm (b^N), ← Nat.pow_succ'] using
+        geom_sum_mul_neg ((X : PowerSeries ℤ)^(b^N)) b
+  let U := invOneSubPow ℤ 5
+  have hpow (N : ℕ) : F N^5 = U.val * (1 - X^(b^N))^5 := by
+    rw [← hF, mul_pow, ← mul_assoc, ← invOneSubPow_inv_eq_one_sub_pow ℤ 5]
+    simp [U]
+  have hzero : Tendsto (fun N : ℕ => (X : PowerSeries ℤ)^(b^N)) atTop (𝓝 0) :=
+    (WithPiTopology.isTopologicallyNilpotent_of_constantCoeff_zero (by simp)).comp
+      (tendsto_pow_atTop_atTop_of_one_lt (by omega : 1 < b))
+  simp_rw [Finset.prod_pow]
+  change Tendsto (fun N => (X : PowerSeries ℤ) * F N^5) atTop _
+  simp_rw [hpow]
+  simpa using (((hzero.const_sub 1).pow 5).const_mul U.val).const_mul X
