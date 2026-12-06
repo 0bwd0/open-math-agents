@@ -42,52 +42,52 @@ def H2 : Prop :=
         (∫ x in ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³),
           (‖v x t‖ ^ 2 + ‖fderiv ℝ (v · t) x‖ ^ 2 + ‖iteratedFDeriv ℝ 2 (v · t) x‖ ^ 2)) ≤ E_max
 
+lemma single_coord_eq (i j : Fin 3) (a : ℝ) :
+    (EuclideanSpace.single i a) j = if j = i then a else 0 := by
+  simp [EuclideanSpace.single, PiLp.single_apply]
+
 lemma isOnePeriodic_add_int {α : Sort*} {f : ℝ³ → α} (hf : IsOnePeriodic f)
     (x : ℝ³) (i : Fin 3) (n : ℤ) :
     f (x + EuclideanSpace.single i (n : ℝ)) = f x := by
   induction n using Int.induction_on with
-  | hz =>
-      have h0 : EuclideanSpace.single i (0 : ℝ) = 0 := by
-        ext j; simp [EuclideanSpace.single_apply]
+  | zero =>
+      simp only [Int.cast_zero]
+      have h0 : EuclideanSpace.single i (0 : ℝ) = (0 : ℝ³) := by
+        ext j; rw [single_coord_eq]; simp
       rw [h0, add_zero]
-  | hp k ih =>
-      have hstep : x + EuclideanSpace.single i (((k + 1 : ℕ) : ℝ)) =
-          (x + EuclideanSpace.single i (k : ℝ)) + EuclideanSpace.single i 1 := by
+  | succ k ih =>
+      have hstep : x + EuclideanSpace.single i (((k + 1 : ℤ) : ℝ)) =
+          (x + EuclideanSpace.single i ((k : ℤ) : ℝ)) + EuclideanSpace.single i 1 := by
         ext j
-        simp only [PiLp.add_apply, EuclideanSpace.single_apply, Nat.cast_add, Nat.cast_one]
+        simp only [PiLp.add_apply, single_coord_eq]
+        push_cast
         split_ifs <;> ring
       rw [hstep, hf, ih]
-  | hn k ih =>
-      have hstep : (x + EuclideanSpace.single i ((-((k + 1 : ℕ) : ℤ) : ℝ))) + EuclideanSpace.single i 1 =
-          x + EuclideanSpace.single i ((-((k : ℕ) : ℤ) : ℝ)) := by
+  | pred k ih =>
+      have hstep : (x + EuclideanSpace.single i (((-k - 1 : ℤ) : ℝ))) + EuclideanSpace.single i 1 =
+          x + EuclideanSpace.single i (((-k : ℤ) : ℝ)) := by
         ext j
-        simp only [PiLp.add_apply, EuclideanSpace.single_apply, Int.cast_neg, Int.cast_natCast,
-          Nat.cast_add, Nat.cast_one]
+        simp only [PiLp.add_apply, single_coord_eq]
+        push_cast
         split_ifs <;> ring
-      have hper := hf (x + EuclideanSpace.single i ((-((k + 1 : ℕ) : ℤ) : ℝ))) i
+      have hper := hf (x + EuclideanSpace.single i (((-k - 1 : ℤ) : ℝ))) i
       rw [hstep, ih] at hper
       exact hper.symm
 
 lemma exists_unitCube_rep {α : Sort*} {f : ℝ³ → α} (hf : IsOnePeriodic f) (x : ℝ³) :
     ∃ y ∈ ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³), f x = f y := by
-  let y : ℝ³ := x - EuclideanSpace.single 0 (⌊x 0⌋ : ℝ) -
-      EuclideanSpace.single 1 (⌊x 1⌋ : ℝ) - EuclideanSpace.single 2 (⌊x 2⌋ : ℝ)
+  let y : ℝ³ := (WithLp.equiv 2 (Fin 3 → ℝ)).symm (fun i => Int.fract (x i))
+  have hy_coord : ∀ i : Fin 3, y i = Int.fract (x i) := fun _ => rfl
   have hy_mem : y ∈ ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³) := by
     intro i
-    fin_cases i
-    · have hc : y 0 = Int.fract (x 0) := by
-        simp [y, EuclideanSpace.single_apply, Int.fract]
-      rw [hc]; exact ⟨Int.fract_nonneg _, (Int.fract_lt_one _).le⟩
-    · have hc : y 1 = Int.fract (x 1) := by
-        simp [y, EuclideanSpace.single_apply, Int.fract]
-      rw [hc]; exact ⟨Int.fract_nonneg _, (Int.fract_lt_one _).le⟩
-    · have hc : y 2 = Int.fract (x 2) := by
-        simp [y, EuclideanSpace.single_apply, Int.fract]
-      rw [hc]; exact ⟨Int.fract_nonneg _, (Int.fract_lt_one _).le⟩
+    rw [hy_coord i]
+    exact ⟨Int.fract_nonneg (x i), (Int.fract_lt_one (x i)).le⟩
   refine ⟨y, hy_mem, ?_⟩
   have h0 : x = y + EuclideanSpace.single 0 (⌊x 0⌋ : ℝ) +
       EuclideanSpace.single 1 (⌊x 1⌋ : ℝ) + EuclideanSpace.single 2 (⌊x 2⌋ : ℝ) := by
-    simp [y]
+    ext i
+    simp only [PiLp.add_apply, hy_coord, single_coord_eq]
+    fin_cases i <;> norm_num
   rw [h0]
   rw [isOnePeriodic_add_int hf _ 2 ⌊x 2⌋,
       isOnePeriodic_add_int hf _ 1 ⌊x 1⌋,
