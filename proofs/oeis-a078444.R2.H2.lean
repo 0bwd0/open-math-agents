@@ -18,4 +18,4 @@ theorem OMA.solution : OMA.R_oeis_a078444_R2.H2 := by
     simpa only [one_pow] using hsq
   rw [← hsa, ← hsb]
   ring_nf
-  exact sub_pos.mpr (lt_of_lt_of_le hd (by norm_num))
+  exact sub_pos.mpr hd
