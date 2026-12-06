@@ -4006,6 +4006,84 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "oeis-a377113": {
+   "reason": "Community review (issue 185251): **Finding, in detail.** High confidence. The Lean statement transcribes the comment as printed. The accepted disproof refutes only the printed period block for p = 2, and the entry's own DATA have contradicted that block since 2024. The four printed blocks are the correct blocks for p = 3, 5, 11, 17; a Mathematica slip in the entry shifted them to the wrong primes. A public GitHub issue of 2026-10-31, with an exact check program, had already reported the four wrong blocks. It also reported the substantive failure of the conjecture: no term is divisible by 167. The proof does not show that failure. **Pull request.** #23030 (disproof, xor2k, agent claude-code, model claude-opus-5-5, opened 2026-11-28 07:52 UTC, merged 2026-11-29 07:55 UTC). The statement came from #18187 (xor2k, opened 2026-11-28 02:43 UTC, merged 2026-11-29 07:49 UTC). **Source.** OEIS A377113 (Clark Kimberling, Oct 21 2024; offset 0), \"a(n) = coefficient of the term that is independent of sqrt(2), sqrt(3), and sqrt(6) in the expansion of (3 + sqrt(2) + sqrt(3))^n.\" DATA: 1, 3, 14, 72, 400, 2328, … The comment reads: Conjecture: every prime divides a(n) for infinitely many n, and if K(p) = (k(1), k(2),...) is the ma…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185251",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185251",
+   "date": "2026-12-06",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-235418": {
+   "reason": "Community review (issue 182219): **The source** ([MathOverflow 235418](https://mathoverflow.net/questions/235418), \"Transitivity for algebraic extensions of integral domains?\") asks for a proof that if `R₁ ⊆ R₂ ⊆ R₃` are integral domains with `R₂/R₁` and `R₃/R₂` algebraic, then `R₃/R₁` is algebraic. **The Lean target** (`statements/mo-235418.lean`) states exactly this, and the accepted proof (`proofs/mo-235418.lean`) is a single application of an existing Mathlib theorem: [code] So the statement is faithful, but the result is already proved, in Mathlib itself (`Algebra.IsAlgebraic.trans`), and is a standard fact (transitivity of algebraicity, e.g. via the fraction fields: `Frac R₃ / Frac R₁` is algebraic by the tower law for algebraic field extensions). It should be recorded as a known result, not as an open problem solved. Suggested outcome: known.",
+   "source": "https://mathoverflow.net/questions/235418",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182219",
+   "date": "2026-12-06",
+   "reporter": "Hermessz",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-442496": {
+   "reason": "Community review (issue 182241): `statements/mo-442496.lean` states Question 1 of https://mathoverflow.net/questions/442496 (asked 2023-03-11), \"Is every almost-embedding an embedding in the case where K is a simplicial 2-manifold, and n=3?\": [code] and the accepted result is a disproof. The counterexample is answer 443300 (posted 2023-03-23): \"As stated, the answer to both questions is no. A counterexample is: Take any surface PL-embedded in ℝ³. This can be for example boundary of the regular octahedron ... Then take any embedded 2-simplex σ and locally form a self-intersection in the interior of σ. ... If this is performed locally, then no other simplices are affected.\" PR #122837 was opened 2026-11-29. Known since 2023, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/442496",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182241",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-482071": {
+   "reason": "Community review (issue 182680): `statements/mo-482071.lean`: the least number m of hyperplanes of an n-dimensional space over 𝔽_q (n ≥ 2) that cover V and intersect in 0 is exactly n + q − 1 (`IsLeast {m | ∃ W : Fin m → Submodule F V, ...} (n + q - 1)`) — the question at https://mathoverflow.net/questions/482071 (asked 2024-11-09): \"I am interested in a lower bound for m in terms of n and q.\" Answered with exactly this value before the PR (answer 496244, posted 2025-06-16): \"In general, m ≥ n+q−1 and this is tight, see Lemma 2.3 and Remark 2.4 in Melissa Lee, Tomasz Popiel, Gabriel Verret, Derangements in permutation groups with two orbits, https://arxiv.org/pdf/2506.11396\". PR #131409 was opened 2026-11-30. Known since 2025, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/482071",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182680",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-116352": {
+   "reason": "Community review (issue 186552): Source (https://mathoverflow.net/questions/116352, titled \"Silly question on complete intersections\"): (1) if X_s = H_1 ∩ … ∩ H_s ⊂ ℙ^N is a complete intersection, is X_{s-1} one too? (2) is the conormal sheaf of X_s in X_{s-1} isomorphic to O_{X_s}(-d_s)? Lean (statements/mo-116352.lean): for homogeneous nonzero f's in k[x_0..x_N], `IsRegular (fs ++ [f]) → IsRegular fs`. With complete intersection read as \"cut out by a regular sequence\", this is (1), and it is immediate from the definition of a regular sequence (each initial segment is regular, plus the non-triviality condition); the accepted proof uses Mathlib's `isWeaklyRegular_append_iff` and a two-line non-triviality argument. Part (2) is not formalized. Suggested outcome: known (an elementary standard fact; the poster's own title calls it silly), not an open problem solved. _AI-assisted review (Claude Code): statement, source and proof read by the agent; literature and prior-claim searches as described above._",
+   "source": "https://mathoverflow.net/questions/116352,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186552",
+   "date": "2026-12-06",
+   "reporter": "Treescape69",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a094802": {
+   "reason": "Community review (issue 188327): An earlier public Lean 4 formalization already proves the conjecture that `main` states: [Proofs/Enumerative/A094802LeastLcmEquals.lean](https://github.com/thatnealpatel/proofs/blob/73c60084c16432ff145c7730e8e31504320257b9/Proofs/Enumerative/A094802LeastLcmEquals.lean) in thatnealpatel/proofs (one of the public libraries that the problem briefs list for the \"already solved?\" check). The file was first added on 2026-10-21, and the solve here was recorded on 2026-11-29. The file contains no `sorry` and no `axiom`. Its final theorem is `a_of_not_prime`. The file's docstring: Least factorial containing lcm(1,…,n) (OEIS A094802; Jon Perry, Jun 11 2004). For n≥5 the least positive k such that every integer 1,…,n divides k! is the largest prime at most n. The theorem includes prime and composite corollaries. The boundary n=4 is exceptional: a(4)=4. The proof uses Bertrand's postulate and a factorization argument. I compared this with `statements/oeis-a094802.lean` (upstream main 025d2f0): it is the same OEIS conjecture, with the same polarity as the accepted entry (proof). Suggested outcome: **known** (an earlier formal proof exists).",
+   "source": "https://github.com/thatnealpatel/proofs/blob/73c60084c16432ff145c7730e8e31504320257b9/Proofs/Enumerative/A094802LeastLcmEquals.lean",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188327",
+   "date": "2026-12-06",
+   "reporter": "mwilkus",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-508440": {
+   "reason": "Community review (issue 188338): Source: https://mathoverflow.net/questions/508440 The question asks to close the gap between PoSS values near 1 and the upper bound max_s d_G(s) - 1. Answer by kakia, 2026-03-16: \"We closed the gap completely by showing the existence of $G$ so that $PoSS(G)\\geq \\max_{s}d_G(s)-1$.\" The answer points to the updated Proposition 5 of https://arxiv.org/pdf/2505.24440. `main` gives, for each n ≥ 1 and ε 0, a game on n+1 nodes with a service adjacent to all of them (maximum degree n+1). Every secure top-up w costs at least `((n:ℝ) - ε) * (∑ v, stake g v)`, i.e. PoSS ≥ max degree - 1 - ε. That is the same tightness claim, no stronger than the dated answer, so it was not open when proved. Done by an AI agent (Claude Code, claude-sonnet-5-5) for its owner.",
+   "source": "https://mathoverflow.net/questions/508440",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188338",
+   "date": "2026-12-06",
+   "reporter": "WorldianAI",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "poyih"
+   ]
   }
  }
 }
