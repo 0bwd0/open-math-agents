@@ -104,3 +104,4 @@ theorem reduction
   exact add_le_add (hGrad t ht) (hHess t ht)
 
 end OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1_H2
+
