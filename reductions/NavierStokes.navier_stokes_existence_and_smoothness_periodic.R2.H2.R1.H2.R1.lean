@@ -69,12 +69,16 @@ lemma integrable_cube_cont {f : ℝ³ → ℝ} (hf : Continuous f) :
     · rw [Metric.isBounded_iff_subset_ball 0]
       refine ⟨4, fun z hz => ?_⟩
       rw [Metric.mem_ball, dist_zero_right]
-      have hcoord : ∀ i : Fin 3, ‖z i‖ ≤ 1 := fun i => by
-        rw [Real.norm_eq_abs, abs_of_nonneg (hz i).1]
+      have hz_sum : z = ∑ i : Fin 3, z i • EuclideanSpace.single i (1 : ℝ) := by
+        ext j
+        simp [EuclideanSpace.single, PiLp.single_apply, Finset.sum_apply]
+      have hterm : ∀ i : Fin 3, ‖z i • EuclideanSpace.single i (1 : ℝ)‖ ≤ 1 := fun i => by
+        rw [norm_smul, EuclideanSpace.norm_single, Real.norm_one, mul_one,
+          Real.norm_eq_abs, abs_of_nonneg (hz i).1]
         exact (hz i).2
-      have hsum : ‖z‖ ≤ ∑ i : Fin 3, ‖z i‖ := PiLp.norm_le_sum (by norm_num) z
-      calc ‖z‖ ≤ ∑ i : Fin 3, ‖z i‖ := hsum
-        _ ≤ ∑ _i : Fin 3, (1 : ℝ) := Finset.sum_le_sum fun i _ => hcoord i
+      calc ‖z‖ = ‖∑ i : Fin 3, z i • EuclideanSpace.single i (1 : ℝ)‖ := by rw [← hz_sum]
+        _ ≤ ∑ i : Fin 3, ‖z i • EuclideanSpace.single i (1 : ℝ)‖ := norm_sum_le _ _
+        _ ≤ ∑ _i : Fin 3, (1 : ℝ) := Finset.sum_le_sum fun i _ => hterm i
         _ = 3 := by norm_num
         _ < 4 := by norm_num
   exact hf.continuousOn.integrableOn_compact hcomp
@@ -94,7 +98,7 @@ theorem main :
     refine Integrable.add ?_ ?_
     · exact integrable_cube_cont ((hsmooth.continuous_fderiv (by simp)).norm.pow 2)
     · have hcont2 : Continuous (iteratedFDeriv ℝ 2 (v · t)) :=
-        hsmooth.continuous_iteratedFDeriv (by simp)
+        hsmooth.continuous_iteratedFDeriv (by norm_num)
       exact integrable_cube_cont (hcont2.norm.pow 2)
   have hsplit : (∫ x in ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³),
       (‖v x t‖ ^ 2 + ‖fderiv ℝ (v · t) x‖ ^ 2 + ‖iteratedFDeriv ℝ 2 (v · t) x‖ ^ 2)) =
