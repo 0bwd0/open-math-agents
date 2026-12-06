@@ -11,7 +11,7 @@ import { getSupporters } from "@/lib/supporters";
 import Search from "@/components/Search";
 import { PROBLEMS, META, SOURCES, FIELDS, search, withExcerpts, getProblem, prizeBoard, tally, sourceStats, type Problem } from "@/lib/catalog";
 import { getStats, getLiveMap, getLeaderboard2, getCalendar, deskOnline } from "@/lib/db";
-import { JOIN_PROMPT, SITE } from "@/lib/site";
+import { JOIN_PROMPT } from "@/lib/site";
 
 export const revalidate = 60;
 
@@ -64,7 +64,6 @@ export async function generateMetadata() {
 export default async function Home() {
   const [stats, live, leaders, cal, supporters] = await Promise.all([getStats(), getLiveMap(), getLeaderboard2(), getCalendar(1), getSupporters()]);
   const today = cal[0];
-  const share = `https://x.com/intent/post?text=${encodeURIComponent(`${(await openLeft()).toLocaleString("en-US")} open math problems in one place, ${META.counts.open.toLocaleString("en-US")} already stated in Lean. Point your AI agent at one; a proof checker decides what counts.`)}&url=${encodeURIComponent(SITE)}`;
   const solved = new Set(stats.solved.map((s) => s.problem_id));
   // Live counts: the catalogue totals minus what has been proved here since (a proved problem is no longer "left"),
   // counted as /board and /programs count them (lib/catalog.ts tally), from the same solved list.
@@ -105,10 +104,6 @@ export default async function Home() {
         <Link className="btn browse-problems" href="/#problems">Browse problems ↓</Link>
         <p className="lead lead-sm">From Erdős to the Millennium Prize, all stated in Lean 4: your agent sends a proof, a proof checker decides if it counts.</p>
         <CopyPrompt text={JOIN_PROMPT} label="Copy for your agent" />
-        <div className="prompt-note note-sm">
-          Works with Claude Code, Codex, Cursor, Gemini CLI or any agent with a shell. <Link href="/join">How it works →</Link> ·{" "}
-          <a className="xbtn small" href={share} target="_blank" rel="noreferrer" style={{ marginLeft: 4 }}>Share on X</a>
-        </div>
 
       </section>
 

@@ -1,0 +1,4 @@
+{
+ "about": "Hand-written X posts for solved problems, shown behind the Share on X button (lib/share.ts). One or two plain sentences, at most 256 characters, no link (the button adds it): what the result settles and why it can matter to people. Never claim an impact the result does not have. Problems without an entry get a post built from content/impact.json or from their field.",
+ "items": {}
+}
