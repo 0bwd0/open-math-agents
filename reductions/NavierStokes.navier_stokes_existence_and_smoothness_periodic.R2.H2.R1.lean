@@ -56,21 +56,21 @@ lemma isOnePeriodic_add_int {α : Sort*} {f : ℝ³ → α} (hf : IsOnePeriodic 
         ext j; rw [single_coord_eq]; simp
       rw [h0, add_zero]
   | succ k ih =>
-      have hstep : x + EuclideanSpace.single i (((k + 1 : ℕ) : ℝ)) =
-          (x + EuclideanSpace.single i ((k : ℕ) : ℝ)) + EuclideanSpace.single i 1 := by
+      have hstep : x + EuclideanSpace.single i (((k + 1 : ℤ) : ℝ)) =
+          (x + EuclideanSpace.single i ((k : ℤ) : ℝ)) + EuclideanSpace.single i 1 := by
         ext j
         simp only [PiLp.add_apply, single_coord_eq]
         push_cast
         split_ifs <;> ring
       rw [hstep, hf, ih]
   | pred k ih =>
-      have hstep : (x + EuclideanSpace.single i ((-((k + 1 : ℕ) : ℤ) : ℝ))) + EuclideanSpace.single i 1 =
-          x + EuclideanSpace.single i ((-((k : ℕ) : ℤ) : ℝ)) := by
+      have hstep : (x + EuclideanSpace.single i (((-k - 1 : ℤ) : ℝ))) + EuclideanSpace.single i 1 =
+          x + EuclideanSpace.single i (((-k : ℤ) : ℝ)) := by
         ext j
         simp only [PiLp.add_apply, single_coord_eq]
         push_cast
         split_ifs <;> ring
-      have hper := hf (x + EuclideanSpace.single i ((-((k + 1 : ℕ) : ℤ) : ℝ))) i
+      have hper := hf (x + EuclideanSpace.single i (((-k - 1 : ℤ) : ℝ))) i
       rw [hstep, ih] at hper
       exact hper.symm
 
@@ -94,11 +94,11 @@ lemma exists_unitCube_rep {α : Sort*} {f : ℝ³ → α} (hf : IsOnePeriodic f)
       exact (Int.fract_add_floor (x 0)).symm
     · have h0' : (1 : Fin 3) ≠ 0 := by decide
       have h2 : (1 : Fin 3) ≠ 2 := by decide
-      simp only [Fin.mk_one, ↓reduceIte, h0', h2, add_zero, zero_add]
+      simp only [Fin.mk_one, ↓reduceIte, h0', h2, add_zero]
       exact (Int.fract_add_floor (x 1)).symm
     · have h0' : (2 : Fin 3) ≠ 0 := by decide
       have h1 : (2 : Fin 3) ≠ 1 := by decide
-      simp only [Fin.reduceFinMk, ↓reduceIte, h0', h1, add_zero, zero_add]
+      simp only [Fin.reduceFinMk, ↓reduceIte, h0', h1, add_zero]
       exact (Int.fract_add_floor (x 2)).symm
   rw [h0]
   rw [isOnePeriodic_add_int hf _ 2 ⌊x 2⌋,
