@@ -104,5 +104,3 @@ theorem OMA.solution : OMA.R_OeisA249609_conjecture_R2.H1 := by
     popcount_two_mul_add_one m
   rw [hstep1, hstep2, hstep3]
   omega
-
-#print axioms OMA.solution
