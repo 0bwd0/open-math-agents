@@ -21,8 +21,6 @@ namespace OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_
 open NavierStokes Set MeasureTheory InnerProductSpace ContDiff EuclideanGeometry
 open scoped Laplacian
 
-abbrev UnitCube : Set ℝ³ := {z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1}
-
 /-- **Subgoal H1 (Uniform Enstrophy / H¹ Seminorm Bound on [0, 1]³):**
     For every smooth divergence-free 1-periodic solution `(v, p)` on `[0, 1]³ × [0, T)`,
     the spatial gradient `L²` norm `∫ x in [0, 1]³, ‖fderiv ℝ (v · t) x‖²` is uniformly
@@ -39,7 +37,7 @@ def H1 : Prop :=
         (∀ t ∈ Ico 0 T, IsOnePeriodic (v · t)) ∧
         (∀ t ∈ Ico 0 T, IsOnePeriodic (p · t))) →
       ∃ E₁ : ℝ, 0 ≤ E₁ ∧ ∀ t ∈ Ico 0 T,
-        (∫ x in UnitCube, ‖fderiv ℝ (v · t) x‖ ^ 2) ≤ E₁
+        (∫ x in {z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1}, ‖fderiv ℝ (v · t) x‖ ^ 2) ≤ E₁
 
 /-- **Subgoal H2 (Uniform Second-Order H² Seminorm Bound on [0, 1]³):**
     For every smooth divergence-free 1-periodic solution `(v, p)` on `[0, 1]³ × [0, T)`,
@@ -57,7 +55,7 @@ def H2 : Prop :=
         (∀ t ∈ Ico 0 T, IsOnePeriodic (v · t)) ∧
         (∀ t ∈ Ico 0 T, IsOnePeriodic (p · t))) →
       ∃ E₂ : ℝ, 0 ≤ E₂ ∧ ∀ t ∈ Ico 0 T,
-        (∫ x in UnitCube, ‖iteratedFDeriv ℝ 2 (v · t) x‖ ^ 2) ≤ E₂
+        (∫ x in {z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1}, ‖iteratedFDeriv ℝ 2 (v · t) x‖ ^ 2) ≤ E₂
 
 lemma slice_x_Ico_smooth {v : ℝ³ → ℝ → ℝ³} {T : ℝ}
     (hv : ContDiffOn ℝ ∞ (↿v) (univ ×ˢ Ico 0 T)) {t : ℝ} (ht : t ∈ Ico 0 T) :
@@ -67,12 +65,12 @@ lemma slice_x_Ico_smooth {v : ℝ³ → ℝ → ℝ³} {T : ℝ}
   exact contDiffOn_univ.mp this
 
 lemma integrable_unitCube_cont {f : ℝ³ → ℝ} (hf : Continuous f) :
-    IntegrableOn f UnitCube := by
-  have hcomp : IsCompact UnitCube := by
-    have himg : UnitCube =
+    IntegrableOn f {z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} := by
+  have hcomp : IsCompact {z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} := by
+    have himg : {z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} =
         (WithLp.equiv 2 (Fin 3 → ℝ)).symm '' (Set.pi univ fun _ : Fin 3 => Icc (0 : ℝ) 1) := by
       ext z
-      simp only [UnitCube, mem_ofPred_eq, mem_image, mem_pi, mem_univ, forall_true_left]
+      simp only [mem_ofPred_eq, mem_image, mem_pi, mem_univ, forall_true_left]
       exact ⟨fun hz => ⟨fun i => z i, hz, rfl⟩, by rintro ⟨g, hg, rfl⟩; exact hg⟩
     rw [himg]
     exact (isCompact_univ_pi fun _ => isCompact_Icc).image
@@ -81,7 +79,7 @@ lemma integrable_unitCube_cont {f : ℝ³ → ℝ} (hf : Continuous f) :
 
 /-- **Main Reduction Theorem:** Summing the uniform `H¹` enstrophy bound (`H1`) and the
     uniform `H²` second-derivative bound (`H2`) yields the combined `H²` seminorm bound. -/
-theorem reduction
+theorem main
     (h1 : H1)
     (h2 : H2) :
     OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1.H2 := by
@@ -90,19 +88,18 @@ theorem reduction
   obtain ⟨E₂, hE2, hHess⟩ := h2 u₀ hu₀ T hT v p hsol
   refine ⟨E₁ + E₂, add_nonneg hE1 hE2, fun t ht => ?_⟩
   have hsmooth : ContDiff ℝ ∞ (v · t) := slice_x_Ico_smooth hsol.2.2.2.1 ht
-  have hint1 : IntegrableOn (fun x => ‖fderiv ℝ (v · t) x‖ ^ 2) UnitCube :=
+  have hint1 : IntegrableOn (fun x => ‖fderiv ℝ (v · t) x‖ ^ 2) {z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} :=
     integrable_unitCube_cont ((hsmooth.continuous_fderiv (by simp)).norm.pow 2)
-  have hint2 : IntegrableOn (fun x => ‖iteratedFDeriv ℝ 2 (v · t) x‖ ^ 2) UnitCube := by
+  have hint2 : IntegrableOn (fun x => ‖iteratedFDeriv ℝ 2 (v · t) x‖ ^ 2) {z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} := by
     have hcont2 : Continuous (iteratedFDeriv ℝ 2 (v · t)) :=
       hsmooth.continuous_iteratedFDeriv (m := 2) (by decide)
     exact integrable_unitCube_cont (hcont2.norm.pow 2)
-  have hsplit : (∫ x in UnitCube, (‖fderiv ℝ (v · t) x‖ ^ 2 + ‖iteratedFDeriv ℝ 2 (v · t) x‖ ^ 2)) =
-      (∫ x in UnitCube, ‖fderiv ℝ (v · t) x‖ ^ 2) +
-      (∫ x in UnitCube, ‖iteratedFDeriv ℝ 2 (v · t) x‖ ^ 2) :=
+  have hsplit : (∫ x in {z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1},
+      (‖fderiv ℝ (v · t) x‖ ^ 2 + ‖iteratedFDeriv ℝ 2 (v · t) x‖ ^ 2)) =
+      (∫ x in {z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1}, ‖fderiv ℝ (v · t) x‖ ^ 2) +
+      (∫ x in {z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1}, ‖iteratedFDeriv ℝ 2 (v · t) x‖ ^ 2) :=
     integral_add hint1 hint2
   rw [hsplit]
   exact add_le_add (hGrad t ht) (hHess t ht)
 
 end OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1_H2_R1
-
-
