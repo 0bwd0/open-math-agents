@@ -1,43 +1,61 @@
 import OMAReductions.R_oeis_a167161_R1
+import Mathlib
 
--- Proof of oeis-a167161.R1.H1
--- Credit: @walterreade
+/-!
+# oeis-a167161.R1.H1: the catapult sequence is injective
 
-namespace OMA.P_oeis_a167161_R1_H1
+Each step composes the arrangement with an injective reindexing (a cyclic shift of a window), so
+every arrangement is injective; positions up to n are frozen from step n on, so a(i) and a(j)
+are entries of one injective arrangement.
+-/
+
+namespace A167161F
 
 open OMA.S_oeis_a167161
 
-private lemma step_injective (n : ℕ) (f : ℕ → ℕ) (hf : Function.Injective f) :
-    Function.Injective (step n f) := by
-  intro i j hij
-  unfold step at hij
-  split_ifs at hij <;> have h := hf hij <;> omega
+def sig (n c : ℕ) (i : ℕ) : ℕ :=
+  if i ≤ n then i
+  else if i < n + 1 + c then i + 1
+  else if i = n + 1 + c then n + 1
+  else i
 
-private lemma arr_injective (m : ℕ) : Function.Injective (arr m) := by
+lemma sig_inj (n c : ℕ) : Function.Injective (sig n c) := by
+  intro i j h
+  unfold sig at h
+  split_ifs at h <;> omega
+
+lemma step_eq (n : ℕ) (f : ℕ → ℕ) : step n f = f ∘ sig n (f n) := by
+  funext i
+  simp only [step, Function.comp, sig]
+  split_ifs <;> rfl
+
+lemma arr_inj : ∀ m, Function.Injective (arr m) := by
+  intro m
   induction m with
   | zero => exact Function.injective_id
-  | succ m ih => exact step_injective m (arr m) ih
-
-private lemma arr_eq_of_le {i m : ℕ} (h : i ≤ m) : arr m i = arr i i := by
-  induction m with
-  | zero =>
-    have : i = 0 := by omega
-    subst this; rfl
   | succ m ih =>
-    rcases eq_or_lt_of_le h with rfl | hlt
-    · rfl
-    · have hle : i ≤ m := Nat.lt_succ_iff.mp hlt
-      change step m (arr m) i = arr i i
-      unfold step
-      rw [if_pos hle]
-      exact ih hle
+    show Function.Injective (step m (arr m))
+    rw [step_eq]
+    exact ih.comp (sig_inj _ _)
 
-end OMA.P_oeis_a167161_R1_H1
+lemma arr_frozen (i n : ℕ) (hi : i ≤ n) : ∀ k, arr (n + k) i = arr n i := by
+  intro k
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    show step (n + k) (arr (n + k)) i = arr n i
+    simp only [step, if_pos (show i ≤ n + k by omega)]
+    exact ih
 
+lemma a_eq (i M : ℕ) (h : i ≤ M) : a i = arr M i := by
+  have := arr_frozen i i le_rfl (M - i)
+  rw [Nat.add_sub_cancel' h] at this
+  exact this.symm
+
+end A167161F
+
+open A167161F in
 theorem OMA.solution : OMA.R_oeis_a167161_R1.H1 := by
-  intro i j hij
-  have hi : OMA.S_oeis_a167161.a i = OMA.S_oeis_a167161.arr (max i j) i :=
-    (OMA.P_oeis_a167161_R1_H1.arr_eq_of_le (le_max_left i j)).symm
-  have hj : OMA.S_oeis_a167161.a j = OMA.S_oeis_a167161.arr (max i j) j :=
-    (OMA.P_oeis_a167161_R1_H1.arr_eq_of_le (le_max_right i j)).symm
-  exact OMA.P_oeis_a167161_R1_H1.arr_injective (max i j) (hi.symm.trans (hij.trans hj))
+  intro i j h
+  rw [a_eq i (max i j) (le_max_left _ _), a_eq j (max i j) (le_max_right _ _)] at h
+  exact arr_inj _ h
