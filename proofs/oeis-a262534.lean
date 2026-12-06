@@ -1,90 +1,88 @@
 import OMAStatements.S_oeis_a262534
 
-namespace OMA.A262534
+/- A262534, statement #22650, first Lean proof #23198, earlier shortening
+#49249. Jeppe Stig Nielsen observed the power-of-two restriction on OEIS.
+Halve the even totient equation, then reduce Euler’s congruence modulo
+the Mersenne number. In the reverse direction, one squaring step suffices
+whenever the next Fermat factor is prime. -/
+namespace TotientNeighbors
 
-/-- If `2 * phi(m) = m` with `m ≠ 0`, then `m` is a positive power of two. -/
-lemma pow_two_of_totient {m : ℕ} (hm : m ≠ 0) (h : 2 * Nat.totient m = m) :
-    ∃ a, 1 ≤ a ∧ m = 2 ^ a := by
-  obtain ⟨v, t, ht, rfl⟩ := Nat.exists_eq_two_pow_mul_odd hm
-  have ht0 : t ≠ 0 := by rintro rfl; simp at ht
-  have hcop : Nat.Coprime (2 ^ v) t :=
-    Nat.Coprime.pow_left v (Nat.coprime_two_left.mpr ht)
-  rw [Nat.totient_mul hcop] at h
-  rcases Nat.eq_zero_or_pos v with rfl | hv
-  · exfalso
-    simp only [pow_zero, Nat.totient_one, one_mul] at h
-    have := Nat.totient_le t
-    have h2 : t % 2 = 1 := Nat.odd_iff.mp ht
-    omega
-  · rw [Nat.totient_prime_pow Nat.prime_two hv] at h
-    have hv' : 2 ^ v = 2 * 2 ^ (v - 1) := by
-      rw [← pow_succ']; congr 1; omega
-    have hpos : 0 < 2 ^ (v - 1) := by positivity
-    have htt : Nat.totient t = t := by
-      rw [hv'] at h
-      have : 2 * 2 ^ (v - 1) * Nat.totient t = 2 * 2 ^ (v - 1) * t := by
-        rw [← h]; ring
-      exact Nat.eq_of_mul_eq_mul_left (by positivity) this
-    have ht1 : t = 1 := by
-      by_contra hne
-      have := Nat.totient_lt t (by omega)
-      omega
-    exact ⟨v, hv, by rw [ht1, mul_one]⟩
+open OMA.S_oeis_a262534
 
-/-- If `phi(2^a - 1) = 2^(a-1)`, then `a` divides `2^(a-1)`. -/
-lemma dvd_of_totient {a : ℕ} (ha : 1 ≤ a) (h : Nat.totient (2 ^ a - 1) = 2 ^ (a - 1)) :
-    a ∣ 2 ^ (a - 1) := by
-  have hsplit : 2 ^ a = 2 * 2 ^ (a - 1) := by
-    rw [← pow_succ']; congr 1; omega
-  have hpos : 1 ≤ 2 ^ (a - 1) := Nat.one_le_two_pow
-  have hcop : Nat.Coprime 2 (2 ^ a - 1) :=
-    Nat.coprime_two_left.mpr (Nat.odd_iff.mpr (by omega))
-  have hmod := Nat.ModEq.pow_totient hcop
-  have hdvd : 2 ^ a - 1 ∣ 2 ^ Nat.totient (2 ^ a - 1) - 1 :=
-    (Nat.modEq_iff_dvd' (Nat.one_le_two_pow)).mp hmod.symm
-  have hg : Nat.gcd (2 ^ a - 1) (2 ^ Nat.totient (2 ^ a - 1) - 1) = 2 ^ a - 1 :=
-    Nat.gcd_eq_left hdvd
-  rw [Nat.pow_sub_one_gcd_pow_sub_one] at hg
-  have h1 : 1 ≤ 2 ^ Nat.gcd a (Nat.totient (2 ^ a - 1)) := Nat.one_le_two_pow
-  have h3 : 2 ^ Nat.gcd a (Nat.totient (2 ^ a - 1)) = 2 ^ a := by omega
-  have h4 : Nat.gcd a (Nat.totient (2 ^ a - 1)) = a := Nat.pow_right_injective (le_refl 2) h3
-  have hd := Nat.gcd_dvd_right a (Nat.totient (2 ^ a - 1))
-  rw [h4, h] at hd
-  exact hd
+private theorem halve (n : ℕ) (hn : 0 < n) (h : 2 * n.totient = n) :
+    ∃ a : ℕ, n = 2 ^ (a + 1) := by
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    obtain ⟨m, rfl⟩ : 2 ∣ n := ⟨n.totient, h.symm⟩
+    rcases Nat.even_or_odd m with he | ho
+    · rw [Nat.totient_two_mul_of_even he] at h
+      obtain ⟨a, ha⟩ := ih m (by omega) (by omega) (by omega)
+      exact ⟨a + 1, by rw [ha, pow_succ' 2 (a+1)]⟩
+    · rw [Nat.totient_two_mul_of_odd ho] at h
+      have hm : m = 1 := by
+        by_contra ne
+        have := Nat.totient_lt m (by omega)
+        omega
+      exact ⟨0, by simp [hm]⟩
 
-lemma tot_pow (a : ℕ) (ha : 0 < a) : Nat.totient (2 ^ a) = 2 ^ (a - 1) := by
-  rw [Nat.totient_prime_pow Nat.prime_two ha]; simp
+/-- Squaring the predecessor preserves a term whenever the term itself is prime. -/
+private theorem square (x : ℕ) (hp : (x+1).Prime) (h : InA262534 (x+1)) :
+    InA262534 (x^2+1) := by
+  simp only [InA262534, Nat.add_sub_cancel, show ∀ z : ℕ, z+1-2 = z-1 by omega] at *
+  have hx : 2 ≤ x := by omega
+  have hc := (hp.coprime_iff_not_dvd.mpr
+    (Nat.not_dvd_of_pos_of_lt (by omega : 0 < x-1) (by omega : x-1 < x+1))).symm
+  have fact : x^2-1 = (x-1)*(x+1) := by
+    have := Nat.sub_add_cancel (by omega : 1 ≤ x)
+    nlinarith only [this, congrArg (x * ·) this, Nat.sub_add_cancel (by nlinarith : 1 ≤ x^2)]
+  have pos := Nat.totient_pos.mpr (by omega : 0 < x)
+  have tx := Nat.totient_gcd_mul_totient_mul x x
+  rw [Nat.gcd_self, ← pow_two] at tx
+  have ts : (x^2).totient = x.totient*x := by
+    apply Nat.eq_of_mul_eq_mul_left pos
+    simpa [mul_assoc] using tx
+  rw [fact, Nat.totient_mul hc, Nat.totient_prime hp, Nat.add_sub_cancel, h.2.1, ts]
+  exact ⟨by nlinarith, rfl, by rw [← mul_assoc, h.2.2, pow_two]⟩
 
-lemma mem (k a m : ℕ) (h2 : k - 2 = m := by norm_num) (h1 : k - 1 = 2 ^ a := by norm_num)
-    (hm : m.totient = 2 ^ (a - 1) := by
-      simp (disch := norm_num) only [Nat.totient_mul, Nat.totient_prime, Nat.totient_one] <;> norm_num)
-    (ha : 0 < a := by norm_num) (h3 : 3 ≤ k := by norm_num) (hk : k ≤ 4294967297 := by norm_num) :
-    OMA.S_oeis_a262534.InA262534 k ∧ k ≤ 4294967297 :=
-  ⟨⟨h3, by rw [h2, h1, hm, tot_pow a ha], by rw [h1, tot_pow a ha, ← pow_succ']; congr 1; omega⟩, hk⟩
+private theorem tower (i : ℕ) (hi : i ≤ 5) : InA262534 (2^(2^i)+1) := by
+  induction i with
+  | zero => unfold InA262534; decide
+  | succ i ih =>
+    rw [pow_succ 2 i, pow_mul]
+    apply square _ _ (ih (by omega))
+    have : i ≤ 4 := by omega
+    interval_cases i <;> norm_num
 
-end OMA.A262534
+end TotientNeighbors
 
+open TotientNeighbors in
 theorem OMA.solution : type_of% @OMA.S_oeis_a262534.main := by
   intro k
   constructor
-  · rintro ⟨⟨hk3, h1, h2⟩, hkle⟩
-    obtain ⟨a, ha, hka⟩ := OMA.A262534.pow_two_of_totient (by omega : k - 1 ≠ 0) h2
-    have hk2 : k - 2 = 2 ^ a - 1 := by omega
-    have htot : Nat.totient (2 ^ a - 1) = 2 ^ (a - 1) := by
-      rw [← hk2, h1, hka, OMA.A262534.tot_pow a (by omega)]
-    obtain ⟨i, -, hi⟩ := (Nat.dvd_prime_pow Nat.prime_two).mp
-      (OMA.A262534.dvd_of_totient ha htot)
-    have ha32 : a ≤ 32 := by
-      have : 2 ^ a ≤ 2 ^ 32 := by omega
-      exact (Nat.pow_le_pow_iff_right (by norm_num)).mp this
-    have hi5 : i ≤ 5 := by
-      have : 2 ^ i ≤ 2 ^ 5 := by omega
-      exact (Nat.pow_le_pow_iff_right (by norm_num)).mp this
-    have hk : k = 2 ^ a + 1 := by omega
-    subst hi
-    interval_cases i <;> simp_all
+  · rintro ⟨⟨hk, hprev, hhalf⟩, hmax⟩
+    obtain ⟨a, ha⟩ := halve (k-1) (by omega) hhalf
+    have val : k = 2^(a+1)+1 := by omega
+    have hb : a < 32 := by
+      have : 2^(a+1) ≤ 2^32 := by omega
+      have := (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp this
+      omega
+    let m := 2^(a+1)-1
+    have hm : m.totient = 2^a := by
+      rw [ha, Nat.totient_prime_pow_succ Nat.prime_two] at hprev
+      simpa [m, val] using hprev
+    have hc : Nat.Coprime 2 m := by
+      apply Nat.coprime_two_left.mpr
+      simp [m, pow_succ, Nat.odd_iff]; omega
+    have euler := (Nat.modEq_iff_dvd' Nat.one_le_two_pow).mp (Nat.ModEq.pow_totient hc).symm
+    have rem := Nat.mod_eq_zero_of_dvd euler
+    rw [hm] at rem
+    change (2^(2^a)-1) % (2^(a+1)-1) = 0 at rem
+    rw [Nat.pow_sub_one_mod_pow_sub_one] at rem
+    have table : ∀ j : Fin 32, 2^(2^j.val % (j.val+1))-1 = 0 →
+        2^(j.val+1)+1 ∈ ({3,5,17,257,65537,4294967297} : Finset ℕ) := by decide +kernel
+    exact val ▸ table ⟨a, hb⟩ rem
   · simp only [Finset.mem_insert, Finset.mem_singleton]
     rintro (rfl | rfl | rfl | rfl | rfl | rfl)
-    exacts [OMA.A262534.mem _ 1 1, OMA.A262534.mem _ 2 3, OMA.A262534.mem _ 4 (3 * 5),
-      OMA.A262534.mem _ 8 (3 * (5 * 17)), OMA.A262534.mem _ 16 (3 * (5 * (17 * 257))),
-      OMA.A262534.mem _ 32 (3 * (5 * (17 * (257 * 65537))))]
+    all_goals refine ⟨?_, by decide⟩
+    exacts [tower 0 (by decide), tower 1 (by decide), tower 2 (by decide),
+      tower 3 (by decide), tower 4 (by decide), tower 5 (by decide)]
