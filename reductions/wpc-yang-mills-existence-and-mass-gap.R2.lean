@@ -1,4 +1,4 @@
-import OMAStatements.wpc_yang_mills_existence_and_mass_gap
+import OMAStatements.S_wpc_yang_mills_existence_and_mass_gap
 import Mathlib.Tactic
 
 /-!
@@ -45,12 +45,10 @@ def H3 : Prop :=
       0 < Λ_QCD ∧
       0 < (C2_min * K_IR - Real.log 12) * Λ_QCD
 
-theorem main : H1 → H2 → H3 → ∀ g : GaugeGroup, g.IsSimple → ∃ C : WilsonFamily g, WilsonRegularity C ∧ ∃ order : ℕ → ℕ, StrictMono order ∧ ∃ T : Hierarchy C, T.Properties order ∧ HasCurvatureFieldContent T ∧ HasTranslationStressTensor T ∧ PositiveFiniteMassGap T.theory := by
+theorem main : H1 → H2 → H3 → type_of% @OMA.S_wpc_yang_mills_existence_and_mass_gap.main := by
   intro h1 h2 h3 g hg
   obtain ⟨C, hreg, order, hord, T, hprop, hcurv, hstress⟩ := h1 g hg
   refine ⟨C, hreg, order, hord, T, hprop, hcurv, hstress, ?_⟩
   exact h2 g C T (h3 g hg)
 
 end OMA.R_wpc_yang_mills_existence_and_mass_gap_R2
-
-
