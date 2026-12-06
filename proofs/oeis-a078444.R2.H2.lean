@@ -13,9 +13,9 @@ theorem OMA.solution : OMA.R_oeis_a078444_R2.H2 := by
   have hd : (Real.sqrt b - Real.sqrt a) ^ 2 < 1 := by
     have hnonneg : 0 ≤ Real.sqrt b - Real.sqrt a :=
       sub_nonneg.mpr (Real.sqrt_le_sqrt hab)
-    have hsq := (sq_lt_sq₀ hnonneg (by norm_num : (0 : ℝ) ≤ 1)).mpr hdiff
-    norm_num at hsq
-    exact hsq
-  rw [hsa, hsb]
+    have hsq : (Real.sqrt b - Real.sqrt a) ^ 2 < (1 : ℝ) ^ 2 :=
+      (sq_lt_sq₀ hnonneg (by norm_num : (0 : ℝ) ≤ 1)).mpr hdiff
+    simpa only [one_pow] using hsq
+  rw [← hsa, ← hsb]
   ring_nf
   exact sub_pos.mpr (lt_of_lt_of_le hd (by norm_num))
