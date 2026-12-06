@@ -3,86 +3,67 @@ import OMAStatements.S_oeis_a390596
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 5000000 in
+section
 private theorem twoLo : Real.exp (0.693147180559945309417232121458175 : ℝ) < (2 : ℝ) := by
   have h := Real.exp_bound (x := (0.693147180559945309417232121458175 : ℝ)) (n := 32) (by norm_num) (by decide)
   have h' := (abs_sub_le_iff.mp h).1
   norm_num [Finset.sum_range_succ, Nat.factorial] at h'
   linarith only [h']
 
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 5000000 in
 private theorem twoHi : (2 : ℝ) < Real.exp (0.693147180559945309417232121458178 : ℝ) := by
   have h := Real.exp_bound (x := (0.693147180559945309417232121458178 : ℝ)) (n := 32) (by norm_num) (by decide)
   have h' := (abs_sub_le_iff.mp h).2
   norm_num [Finset.sum_range_succ, Nat.factorial] at h'
   linarith only [h']
 
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 5000000 in
 private theorem threeHalfLo : Real.exp (0.405465108108164381978013115464348 : ℝ) < (1.5 : ℝ) := by
   have h := Real.exp_bound (x := (0.405465108108164381978013115464348 : ℝ)) (n := 32) (by norm_num) (by decide)
   have h' := (abs_sub_le_iff.mp h).1
   norm_num [Finset.sum_range_succ, Nat.factorial] at h'
   linarith only [h']
 
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 5000000 in
 private theorem threeHalfHi : (1.5 : ℝ) < Real.exp (0.405465108108164381978013115464351 : ℝ) := by
   have h := Real.exp_bound (x := (0.405465108108164381978013115464351 : ℝ)) (n := 32) (by norm_num) (by decide)
   have h' := (abs_sub_le_iff.mp h).2
   norm_num [Finset.sum_range_succ, Nat.factorial] at h'
   linarith only [h']
 
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 5000000 in
 private theorem xLoExp : Real.exp (-0.460560748198363343186773490317184 : ℝ) < (0.630929753571457437099527114342749 : ℝ) := by
   have h := Real.exp_bound (x := (-0.460560748198363343186773490317184 : ℝ)) (n := 32) (by norm_num) (by decide)
   have h' := (abs_sub_le_iff.mp h).1
   norm_num [Finset.sum_range_succ, Nat.factorial] at h'
   linarith only [h']
 
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 5000000 in
 private theorem xHiExp : (0.630929753571457437099527114342772 : ℝ) < Real.exp (-0.460560748198363343186773490317144 : ℝ) := by
   have h := Real.exp_bound (x := (-0.460560748198363343186773490317144 : ℝ)) (n := 32) (by norm_num) (by decide)
   have h' := (abs_sub_le_iff.mp h).2
   norm_num [Finset.sum_range_succ, Nat.factorial] at h'
   linarith only [h']
 
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 5000000 in
 private theorem yLoExp : Real.exp (-0.996768283334578998708221180029559 : ℝ) < (0.369070246428542562900472885657228 : ℝ) := by
   have h := Real.exp_bound (x := (-0.996768283334578998708221180029559 : ℝ)) (n := 32) (by norm_num) (by decide)
   have h' := (abs_sub_le_iff.mp h).1
   norm_num [Finset.sum_range_succ, Nat.factorial] at h'
   linarith only [h']
 
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 5000000 in
 private theorem yHiExp : (0.369070246428542562900472885657251 : ℝ) < Real.exp (-0.996768283334578998708221180029493 : ℝ) := by
   have h := Real.exp_bound (x := (-0.996768283334578998708221180029493 : ℝ)) (n := 32) (by norm_num) (by decide)
   have h' := (abs_sub_le_iff.mp h).2
   norm_num [Finset.sum_range_succ, Nat.factorial] at h'
   linarith only [h']
 
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 5000000 in
 private theorem finalLo : (1.931813106466875447211075835606 : ℝ) < Real.exp (0.658458995327927850032944669912328 : ℝ) := by
   have h := Real.exp_bound (x := (0.658458995327927850032944669912328 : ℝ)) (n := 32) (by norm_num) (by decide)
   have h' := (abs_sub_le_iff.mp h).2
   norm_num [Finset.sum_range_succ, Nat.factorial] at h'
   linarith only [h']
 
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 5000000 in
 private theorem finalHi : Real.exp (0.658458995327927850032944669912415 : ℝ) < (1.931813106466875447211075835607 : ℝ) := by
   have h := Real.exp_bound (x := (0.658458995327927850032944669912415 : ℝ)) (n := 32) (by norm_num) (by decide)
   have h' := (abs_sub_le_iff.mp h).1
   norm_num [Finset.sum_range_succ, Nat.factorial] at h'
   linarith only [h']
 
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 5000000 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a390596.main := by
   have h2l : (0.693147180559945309417232121458175 : ℝ) < Real.log 2 := (Real.lt_log_iff_exp_lt (by norm_num)).2 twoLo
   have h2u : Real.log 2 < (0.693147180559945309417232121458178 : ℝ) := (Real.log_lt_iff_lt_exp (by norm_num)).2 twoHi
@@ -125,3 +106,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a390596.main := by
   change (1.931813106466875447211075835606 : ℝ) < Real.exp (OMA.S_oeis_a390596.h x) ∧ Real.exp (OMA.S_oeis_a390596.h x) < (1.931813106466875447211075835607 : ℝ)
   exact ⟨finalLo.trans (Real.exp_lt_exp.mpr hL), (Real.exp_lt_exp.mpr hU).trans finalHi⟩
 
+
+end
