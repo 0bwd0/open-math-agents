@@ -4,7 +4,7 @@ import OMAStatements.S_oeis_a001653
 -- y - 5x by 5y - 29x, the determinant against (5,29), a drop of 4(6x-y).
 open OMA.S_oeis_a001653
 
-theorem OMA.solution : type_of% @main := by
+theorem OMA.solution : type_of% @OMA.S_oeis_a001653.main := by
   intro x y p q
   constructor
   · intro e
