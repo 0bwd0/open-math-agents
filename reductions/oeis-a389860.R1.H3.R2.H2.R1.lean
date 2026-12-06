@@ -256,8 +256,8 @@ private lemma cert_23763792494527 : Nat.Prime 23763792494527 := by
 
 private lemma finish {w m f : ℕ} (hw : Odd w) (h9 : 9 ∣ w)
     (h : m^2 ∣ w ∧ (m^2).totient = f) (cop : Nat.Coprime 9 (m^2))
-    (numbers : 2^20*3^14 ∣ 6*f ∧ 10^202 < 6*f) :
-    2^20*3^14 ∣ w.totient ∧ 10^202 < w.totient := by
+    (numbers : 2^20*3^14 ∣ 6*f ∧ 5*10^202 < 6*f) :
+    2^20*3^14 ∣ w.totient ∧ 5*10^202 < w.totient := by
   have hdiv := Nat.totient_dvd_of_dvd (cop.mul_dvd_of_dvd_of_dvd h9 h.1)
   rw [Nat.totient_mul cop,show Nat.totient 9 = 6 by decide,h.2] at hdiv
   exact ⟨numbers.1.trans hdiv,lt_of_lt_of_le numbers.2
@@ -270,7 +270,7 @@ value forces the lower totient past the bound and forces the stated divisor. -/
 theorem exact_nine_bound {w x : ℕ} (hw : Odd w) (h9 : 9 ∣ w) (h27 : ¬ 27 ∣ w)
     (pair : ∀ v : ℕ, 0 < v → v.totient = w.totient → v = w ∨ v = 2*w)
     (only : ∀ z : ℕ, Odd z → z.totient = 2*w.totient → z = x) :
-    2^20*3^14 ∣ w.totient ∧ 10^202 < w.totient := by
+    2^20*3^14 ∣ w.totient ∧ 5*10^202 < w.totient := by
   have lower {m f : ℕ} (h : m^2 ∣ w ∧ (m^2).totient = f) (u : ℕ)
       (valid : u ∣ m ∧ Nat.Coprime 3 u ∧ m.Coprime (6*u+1))
       (hp : (6*u+1).Prime) :=
@@ -366,11 +366,11 @@ must satisfy the upper bounds whenever 27 does not divide y. -/
 theorem mixed_three_bound {k x y : ℕ} (s : Finset ℕ)
     (hs : ∀ z : ℕ, z ∈ s ↔ 0 < z ∧ z.totient = k) (hx : Odd x)
     (shape : s = {x,2*x,y}) (res : y % 8 = 4) (low : ¬ 27 ∣ y)
-    (mean : 3 ∣ ∑ z ∈ s, z) : 2^21*3^14 ∣ k ∧ 2*10^202 < k := by
+    (mean : 3 ∣ ∑ z ∈ s, z) : 2^21*3^14 ∣ k ∧ 10^203 < k := by
   obtain ⟨w,hw,h9,hy,rfl,pair,only⟩ := mixed_data s hs hx shape res mean
   have h27 : ¬ 27 ∣ w := fun h => low (hy ▸ dvd_mul_of_dvd_right h 4)
   obtain ⟨hd,hl⟩ := exact_nine_bound hw h9 h27 pair only
-  exact ⟨Nat.mul_dvd_mul_left 2 hd,Nat.mul_lt_mul_of_pos_left hl (by decide)⟩
+  exact ⟨Nat.mul_dvd_mul_left 2 hd,Nat.mul_lt_mul_of_pos_left hl (by decide : 0 < 2)⟩
 
 /-- A single prime outside w can account for all odd replacements that
 equal x. Pick one such divisor of x if it exists. -/
@@ -459,8 +459,8 @@ private lemma foreign_square {w x e c u : ℕ} (hw : Odd w)
 
 private lemma finish_high {w m f : ℕ} (hw : Odd w) (h27 : 27 ∣ w)
     (h : m^2 ∣ w ∧ (m^2).totient = f) (cop : Nat.Coprime 27 (m^2))
-    (numbers : 2^19*3^30 ∣ 18*f ∧ 10^202 < 18*f) :
-    2^19*3^30 ∣ w.totient ∧ 10^202 < w.totient := by
+    (numbers : 2^19*3^30 ∣ 18*f ∧ 5*10^202 < 18*f) :
+    2^19*3^30 ∣ w.totient ∧ 5*10^202 < w.totient := by
   have hdiv := Nat.totient_dvd_of_dvd (cop.mul_dvd_of_dvd_of_dvd h27 h.1)
   rw [Nat.totient_mul cop,show Nat.totient 27 = 18 by decide,h.2] at hdiv
   exact ⟨numbers.1.trans hdiv,lt_of_lt_of_le numbers.2
@@ -546,7 +546,7 @@ set_option maxHeartbeats 6000000 in
 private theorem lists_three {w e : ℕ} (hw : Odd w) (h27 : 27 ∣ w)
     (force : ∀ c u : ℕ, (c = 6 ∨ c = 18 ∨ c = 36) → u^2 ∣ w → Nat.Coprime 3 u →
       c*u+1 ≠ e → (c*u+1).Prime → (c*u+1)^2 ∣ w) :
-    2^19*3^30 ∣ w.totient ∧ 10^202 < w.totient := by
+    2^19*3^30 ∣ w.totient ∧ 5*10^202 < w.totient := by
   let first : Finset ℕ := {19, 37, 223, 4219, 25309, 25423, 152533, 152539, 480967, 915199, 936619, 1442899, 2885803, 5619709, 8655679, 16935067, 17314819, 17389447, 52168339}
   have add {m f : ℕ} (h : m^2 ∣ w ∧ (m^2).totient = f) (c u : ℕ)
       (valid : (c = 6 ∨ c = 18 ∨ c = 36) ∧ u ∣ m ∧ Nat.Coprime 3 u ∧ m.Coprime (c*u+1))
@@ -606,7 +606,7 @@ set_option maxHeartbeats 6000000 in
 private theorem lists_four {w e : ℕ} (hw : Odd w) (h27 : 27 ∣ w)
     (force : ∀ c u : ℕ, (c = 6 ∨ c = 18 ∨ c = 54 ∨ c = 108) → u^2 ∣ w → Nat.Coprime 3 u →
       c*u+1 ≠ e → (c*u+1).Prime → (c*u+1)^2 ∣ w) :
-    2^19*3^30 ∣ w.totient ∧ 10^202 < w.totient := by
+    2^19*3^30 ∣ w.totient ∧ 5*10^202 < w.totient := by
   let first : Finset ℕ := {19, 109, 2053, 110863, 234043, 665179, 702127, 4212763, 12083959, 12638383, 25276579, 25510579, 75830299, 153064123, 217513207, 227489203, 227491219}
   have add {m f : ℕ} (h : m^2 ∣ w ∧ (m^2).totient = f) (c u : ℕ)
       (valid : (c = 6 ∨ c = 18 ∨ c = 54 ∨ c = 108) ∧ u ∣ m ∧ Nat.Coprime 3 u ∧ m.Coprime (c*u+1))
@@ -667,7 +667,7 @@ set_option maxHeartbeats 6000000 in
 private theorem lists_five {w e : ℕ} (hw : Odd w) (h27 : 27 ∣ w)
     (force : ∀ c u : ℕ, (c = 6 ∨ c = 18 ∨ c = 54 ∨ c = 162) → u^2 ∣ w → Nat.Coprime 3 u →
       c*u+1 ≠ e → (c*u+1).Prime → (c*u+1)^2 ∣ w) :
-    2^19*3^30 ∣ w.totient ∧ 10^202 < w.totient := by
+    2^19*3^30 ∣ w.totient ∧ 5*10^202 < w.totient := by
   let first : Finset ℕ := {19, 163, 3079, 8803, 18583, 26407, 158443, 475327, 1003543, 3011263, 8555887, 18062503, 25828003, 57213979, 77484007, 114403903, 154968019, 464869807}
   have add {m f : ℕ} (h : m^2 ∣ w ∧ (m^2).totient = f) (c u : ℕ)
       (valid : (c = 6 ∨ c = 18 ∨ c = 54 ∨ c = 162) ∧ u ∣ m ∧ Nat.Coprime 3 u ∧ m.Coprime (c*u+1))
@@ -729,7 +729,7 @@ The exceptional prime can obstruct at most one list. -/
 theorem higher_three_bound {w x : ℕ} (hw : Odd w) (h27 : 27 ∣ w)
     (pair : ∀ v : ℕ, 0 < v → v.totient = w.totient → v = w ∨ v = 2*w)
     (only : ∀ z : ℕ, Odd z → z.totient = 2*w.totient → z = x) :
-    2^19*3^30 ∣ w.totient ∧ 10^202 < w.totient := by
+    2^19*3^30 ∣ w.totient ∧ 5*10^202 < w.totient := by
   obtain ⟨e,choice⟩ := foreign_choice w x
   have h9 := (by decide : 9 ∣ 27).trans h27
   by_cases h81 : 81 ∣ w
@@ -763,10 +763,10 @@ eight, both lower bounds hold at every possible exponent of three. -/
 theorem all_mixed_four_mod_eight {k x y : ℕ} (s : Finset ℕ)
     (hs : ∀ z : ℕ, z ∈ s ↔ 0 < z ∧ z.totient = k) (hx : Odd x)
     (shape : s = {x,2*x,y}) (res : y % 8 = 4) (mean : 3 ∣ ∑ z ∈ s, z) :
-    2^20*3^14 ∣ k ∧ 2*10^202 < k := by
+    2^20*3^14 ∣ k ∧ 10^203 < k := by
   obtain ⟨w,hw,h9,_,rfl,pair,only⟩ := mixed_data s hs hx shape res mean
-  suffices h : 2^19*3^14 ∣ w.totient ∧ 10^202 < w.totient from
-    ⟨Nat.mul_dvd_mul_left 2 h.1,Nat.mul_lt_mul_of_pos_left h.2 (by decide)⟩
+  suffices h : 2^19*3^14 ∣ w.totient ∧ 5*10^202 < w.totient from
+    ⟨Nat.mul_dvd_mul_left 2 h.1,Nat.mul_lt_mul_of_pos_left h.2 (by decide : 0 < 2)⟩
   by_cases h27 : 27 ∣ w
   · obtain ⟨hd,hl⟩ := higher_three_bound hw h27 pair only
     exact ⟨(by decide : 2^19*3^14 ∣ 2^19*3^30).trans hd,hl⟩
@@ -774,13 +774,13 @@ theorem all_mixed_four_mod_eight {k x y : ℕ} (s : Finset ℕ)
     exact ⟨(by decide : 2^19*3^14 ∣ 2^20*3^14).trans hd,hl⟩
 
 /-- The case where at least three factors of 3 divide the odd lower member. -/
-def H1 : Prop := ∀ w x : ℕ, Odd w → 27 ∣ w → 2^19*3^30 ∣ w.totient → 10^202 < w.totient →
+def H1 : Prop := ∀ w x : ℕ, Odd w → 27 ∣ w → 2^19*3^30 ∣ w.totient → 5*10^202 < w.totient →
   (∀ v : ℕ, 0 < v → v.totient = w.totient → v = w ∨ v = 2*w) →
   Odd x → x.totient = 2*w.totient → ∃ z : ℕ, Odd z ∧ z.totient = 2*w.totient ∧ z ≠ x
 
 /-- The exact-order-two case restricted to the remaining totient values. -/
 def H2 : Prop := ∀ w x : ℕ, Odd w → 63 ∣ w → ¬ 27 ∣ w →
-  2^20*3^14 ∣ w.totient → 10^202 < w.totient →
+  2^20*3^14 ∣ w.totient → 5*10^202 < w.totient →
   (∀ v : ℕ, 0 < v → v.totient = w.totient → v = w ∨ v = 2*w) →
   Odd x → x.totient = 2*w.totient → ∃ z : ℕ, Odd z ∧ z.totient = 2*w.totient ∧ z ≠ x
 
