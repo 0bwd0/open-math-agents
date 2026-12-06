@@ -971,15 +971,13 @@ prepare_writer_checkout() {
     review_disk_fits "$SZ" || return 1
     tmp=$(mktemp -d "$ROOT/writer-copy.XXXXXXXX") || return 1
     if ! (
-      ( flock -s -w 20 7 && cp -a "$ROOT/base" "$tmp/base" ) 7>>"$ROOT/base.lock" || exit 1
-      rm -f -- "$tmp/base/.git/shallow.lock" || exit 1
-      if [[ -e $tmp/base/.git/index.lock ]]; then
-        # An interrupted checkout can leave files half updated. Restore only
-        # this unpublished copy before its first use, or let the old writer drain.
-        rm -f -- "$tmp/base/.git/index.lock" &&
-          timeout -k 5 90 git -C "$tmp/base" reset --hard -q HEAD &&
-          timeout -k 5 60 git -C "$tmp/base" clean -fdq || exit 1
-      fi
+      mkdir -p "$tmp/base" || exit 1
+      ( flock -s -w 20 7 && cp -a "$ROOT/base/.git" "$tmp/base/.git" ) 7>>"$ROOT/base.lock" || exit 1
+      # Build a new index on this filesystem. Copying a populated index and its
+      # worktree invalidates the recorded file stats for the entire proof tree.
+      rm -f -- "$tmp/base/.git/index" "$tmp/base/.git/index.lock" "$tmp/base/.git/shallow.lock" || exit 1
+      timeout -k 10 180 git -C "$tmp/base" sparse-checkout set --no-cone '/*' '!/proofs/' &&
+        timeout -k 10 180 git -C "$tmp/base" reset --hard -q HEAD || exit 1
       mv "$tmp" "$dir"
     ); then
       rm -rf -- "$tmp"; return 1
@@ -987,7 +985,7 @@ prepare_writer_checkout() {
   fi
 }
 start_durable_writer() {
-  local dir="$ROOT/writer-private" replacement="$ROOT/writer-private-recovery"
+  local dir="$ROOT/writer-sparse" replacement="$ROOT/writer-sparse-recovery"
   [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 && -n ${OMA_WRITER_PG_URL:-} ]] || return 0
   # One replacement per runner. If disk is tight or the replacement also
   # gets stuck, the marked checkout reconciles and returns unstaged reviews.
