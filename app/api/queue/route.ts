@@ -4,6 +4,7 @@ import { getPrList } from "@/lib/submissions";
 import { cachedJSON } from "@/lib/edgecache";
 import { EARLIEST_TTL, PATH_SHAPE_RE, HANDLE_RE, QUEUE_BODY_MAX, earliestCacheKey, earliestView, parseCredits, parseResults, readLimited, restoreGate } from "@/lib/submitcore";
 import { submitLive, submitRestoreGuard, submitStore } from "@/lib/submitenv";
+import { mainInvalidateAction, mainStateAction, mainSyncAction } from "@/lib/mainindex";
 
 /** A receipt is claimed only once the merger's list of open pull requests is this much newer than it: the batch job then
  * sees every pull request opened before the receipt (the filing order between the two; the listing takes minutes). */
@@ -50,6 +51,15 @@ async function get(req: Request) {
  *   owed   {limit}: landed files whose credit is still owed (the sweep)
  *   release {seq}: a MAINTAINER's action (tools/site_batch.sh --release, run by batch-pr.yml's site_release input):
  *          the quarantined receipt (its submission's quarantined receipts) back to the queue; the receipts released
+ *   main_state: the record of the site's index of main (lib/mainindex.ts), for the batch job's next sync: {ok, state}
+ *          (state.unknownLens: proofs whose normLen is unknown, for the job to read again); 503 when it cannot be read
+ *          (never an empty record: the job would send a full load)
+ *   main_sync {commit, base, expect?, expectSync?, syncId, seq, observedAt, added: [{path, blob, normLen, addedAt|null}],
+ *          removed: [path], reset?, more?}: one chunk of a sync of the site's index of main from base (the
+ *          commit it records; null: a full load) to commit, at most MAIN_SYNC_MAX entries a call (more: further chunks
+ *          follow); {ok, result: ok|base_mismatch, state} (tools/site_batch.sh main_sync, tools/main_sync.py)
+ *   main_invalidate {commit, gen, main, observedAt}: the index of that generation made unusable (main rolled back below
+ *          it, observed strictly after the record's observation); {ok, result: ok|base_mismatch, state}
  */
 async function post(req: Request) {
   const store = submitStore();
@@ -99,8 +109,21 @@ async function post(req: Request) {
     }
     case "owed":
       return json({ ok: true, files: await store.owed(now, Math.min(200, Math.max(1, Math.floor(Number(b.limit) || 100)))) });
+    case "main_state": {
+      const r = await mainStateAction(store);
+      return json(r.body, r.status);
+    }
+    case "main_sync": {
+      // (whether or not the site is live: the index is main's, and only read by the door while it is fresh)
+      const r = await mainSyncAction(store, b, now);
+      return json(r.body, r.status);
+    }
+    case "main_invalidate": {
+      const r = await mainInvalidateAction(store, b, now);
+      return json(r.body, r.status);
+    }
     default:
-      return json({ error: "bad_request", hint: "action: claim | renew | report | credit | owed | release" }, 400);
+      return json({ error: "bad_request", hint: "action: claim | renew | report | credit | owed | release | main_state | main_sync | main_invalidate" }, 400);
   }
 }
 export const GET = guarded(get);

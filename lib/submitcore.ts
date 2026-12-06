@@ -14,6 +14,8 @@
  * This module is pure (no Workers imports) so it can be tested with node --test; lib/submitstore.ts keeps it in D1.
  */
 
+import type { MainIndexReader } from "@/lib/mainindex";
+
 export const NAMESPACE = "lefttosolve-submit";
 export const MANIFEST_HEADER = "lefttosolve submission v1";
 /** The licence consent every manifest carries, word for word (a new wording gets a new version). */
@@ -357,7 +359,8 @@ export type SubmissionRow = {
   id: string; handle: string; receivedAt: string; agent: string; model: string; manifest: string; signature: string;
   keyType: string; files: number; accepted: number; state: "shadow" | "live"; rejected: { path: string; reason: string; receipt?: number }[];
 };
-export interface SubmitStore {
+/** (the index of main, lib/mainindex.ts, is optional: a store without it, or without a fresh one, refuses nothing by it) */
+export interface SubmitStore extends Partial<MainIndexReader> {
   /** The last receipt: its number, its hash and (when the store says) when it was received. */
   head(): Promise<{ seq: number; hash: string; receivedAt?: string }>;
   /** The entry hash of receipt `seq`, or null when the log has no such receipt (the restore guard's checkpoint). */

@@ -57,6 +57,13 @@ case "${1:-}" in
       last_sweep=$(date +%s)
       SWEEP_DEADLINE=$end bash "$0" --sweep || true
       [[ ! -f $ROOT/tools/site_batch.sh ]] || BC="$BC.site-sweep" bash "$ROOT/tools/site_batch.sh" --sweep || true   # the site's receipts (nothing unless live)
+      # the site's index of main, full loads included (tools/site_batch.sh --main-sync), in the BACKGROUND: never waited
+      # for, so a full load (up to SITE_MAIN_SYNC_FULL_SECONDS) or a stalled fetch never holds a claim; its own lock (one
+      # at a time: a run still going leaves the next to it), its own git dir ($WS/.git/oma-main-sync: no lock of the
+      # checkout's taken or left), its own budget, within the loop
+      if [[ -f $ROOT/tools/site_batch.sh ]]; then
+        BC="$BC.site-main" SITE_DEADLINE=$end bash "$ROOT/tools/site_batch.sh" --main-sync < /dev/null &
+      fi
     }
     declare -A tried=()
     # Checked batches land together: one push for up to BATCH_GROUP_MAX of them, at the latest BATCH_GROUP_WAIT seconds

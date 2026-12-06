@@ -3,6 +3,7 @@
  * the append-only receipt chain (lib/submitcore.ts). No Workers imports, so tests run it against node:sqlite.
  * The schema is created on first use (CREATE ... IF NOT EXISTS), once per isolate.
  */
+import type { MainFile, MainIndexStore, MainInvalidateRequest, MainSnapshot, MainSyncRequest, MainSyncResult, MainSyncState } from "@/lib/mainindex";
 import type {
   Blob, CommitLimits, CreditReceipt, CreditState, Hold, QueueFile, QueueResult, QueueStore, Receipt, ReserveLimits, ReserveResult,
   SubmissionRow, SubmitStore,
@@ -92,7 +93,36 @@ export const SCHEMA = [
   // The lapsed leases of each receipt (a claim that held it ran out with no report: its job died, e.g. a runner lost,
   // killed or timed out), counted by the claim that finds them (claim, sweepLapsed): n, and the latest. Not attempts.
   `CREATE TABLE IF NOT EXISTS sub_lapses (seq INTEGER PRIMARY KEY, n INTEGER NOT NULL, last_at TEXT NOT NULL)`,
+  // The index of main (lib/mainindex.ts; kept by the batch job, tools/main_sync.py): every statements/, reductions/ and
+  // proofs/ *.lean file seen on main, its blob, its length for the shortest-proof rule (norm_len: tools/prooflen.py,
+  // null when the job could not read it) and added_at, when the first-parent commit that first added it reached main
+  // (from main's whole history, as the job's filed-early check reads it; NULL: unknown; proofs: NULL), written by
+  // every load that sends the row (never kept from an earlier one). load_gen: the full load (main_sync.load_gen) whose
+  // index holds it; any other value or NULL, not on main (left behind, never read). A full load begins a new load_gen,
+  // so emptying the index writes nothing (never a DELETE of every row in one statement).
+  `CREATE TABLE IF NOT EXISTS main_files (path TEXT PRIMARY KEY, blob TEXT NOT NULL, norm_len INTEGER, added_at TEXT,
+     load_gen INTEGER) WITHOUT ROWID`,
+  // (the proofs whose length is unknown, for main_state's backfill list: read without a scan of the index)
+  `CREATE INDEX IF NOT EXISTS main_files_nolen ON main_files (load_gen, path) WHERE norm_len IS NULL AND path >= 'proofs/' AND path < 'proofs0'`,
+  // the commit of main that main_files describes ('' while none: a full load in progress, or the index invalidated), when
+  // a sync last confirmed it (synced_at), the newest observation of main accepted (observed_at, whole seconds: freshness
+  // counts from it; obs_commit, the commit of main then observed: commit_sha's once published), gen (bumped by every
+  // publish that may change the index and by every reset: lib/mainindex.ts MAIN_GEN_GUARD), load_gen (the full load
+  // whose rows are the index), and the sync in chunks in progress (pending, the commit it goes to; pending_at, its
+  // latest chunk; sync_id and seq, its id and the last chunk applied, kept after it ends so a retry is recognized)
+  `CREATE TABLE IF NOT EXISTS main_sync (k INTEGER PRIMARY KEY CHECK (k = 1), commit_sha TEXT NOT NULL, synced_at TEXT NOT NULL,
+     observed_at TEXT, obs_commit TEXT, gen INTEGER NOT NULL DEFAULT 0, load_gen INTEGER NOT NULL DEFAULT 0, pending TEXT,
+     pending_at TEXT, sync_id TEXT, seq INTEGER NOT NULL DEFAULT 0)`,
 ];
+// lib/mainindex.ts MAIN_INDEX_MAX_AGE_MS, MAIN_SYNC_STALE_MS and mainIndexUsable, restated: this module imports no values,
+// so the tests load it alone (tests/mainindex.test.mjs checks that the two agree)
+const MAIN_MAX_AGE_MS = 30 * 60_000, MAIN_STALE_MS = 15 * 60_000;
+function mainUsable(m: { commit_sha: string; observed_at: string | null; pending: string | null }, now: Date, maxAgeMs: number): boolean {
+  if (m.pending || !m.commit_sha || typeof m.observed_at !== "string") return false;
+  const at = Date.parse(m.observed_at), t = now instanceof Date ? now.getTime() : NaN;
+  if (!Number.isFinite(at) || !Number.isFinite(t) || !(maxAgeMs > 0)) return false;
+  return t - at <= maxAgeMs && at - t <= 60_000;
+}
 /**
  * One-time fills of tables added after the queue had rows, run by init only while the table is empty. They used to be
  * part of SCHEMA with the guard NOT EXISTS (SELECT 1 FROM <table>) alone, which D1 still billed as a scan of the joined
@@ -214,7 +244,19 @@ const QUEUE_SELECT = `SELECT r.*, s.agent, s.model, b.content, q.state, q.landed
   JOIN sub_receipts r ON r.seq = q.seq JOIN sub_submissions s ON s.id = r.submission JOIN sub_blobs b ON b.sha256 = r.sha256
   LEFT JOIN sub_keeps k ON k.seq = q.seq`;
 
-export class D1SubmitStore implements SubmitStore, QueueStore {
+// An observation of main as the store keeps it: whole seconds (the job's are; never sub-second, so the job's own
+// comparison, in seconds, is the store's), never after now (a clock ahead is not believed).
+function observedSecond(t: string, now: Date): string {
+  const s = (x: number) => new Date(Math.floor(x / 1000) * 1000).toISOString();
+  const a = Date.parse(t), b = now.getTime();
+  return s(Number.isFinite(a) && a < b ? a : b);
+}
+// The strict order of observations (c: the parameter of the commit observed, t: of when): the record's newest
+// observation is older, or of the same second and of the same commit. Two observations of different commits in the same
+// second are unordered: neither moves the record.
+const mainFresh = (c: string, t: string) => `NOT EXISTS (SELECT 1 FROM main_sync WHERE k = 1 AND observed_at IS NOT NULL AND
+  (observed_at > ${t} OR (observed_at = ${t} AND COALESCE(NULLIF(obs_commit, ''), commit_sha) <> ${c})))`;
+export class D1SubmitStore implements SubmitStore, QueueStore, MainIndexStore {
   private ready: Promise<void> | null = null;
   private countsMem: { at: number; counts: Record<string, number> } | null = null;
   private countsLoading: Promise<Record<string, number>> | null = null;
@@ -881,6 +923,181 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     await this.init();
     const x = await this.db.prepare(`${QUEUE_SELECT} WHERE q.seq = ?`).bind(seq).first<QueueRow>();
     return x ? { ...toQueueFile(x), state: String(x.state), landedSha: x.landed_sha ?? null } : null;
+  }
+  // --- the index of main (lib/mainindex.ts) ---------------------------------------------------------------------------
+  /** The recorded index from one row (null: none, or a full load in progress); `pending` while a sync is in progress. */
+  async mainIndex() {
+    await this.init();
+    const r = await this.db.prepare("SELECT commit_sha, synced_at, observed_at, gen, pending FROM main_sync WHERE k = 1")
+      .first<{ commit_sha: string; synced_at: string; observed_at: string | null; gen: number; pending: string | null }>();
+    if (!r || !r.commit_sha) return null;
+    return { commit: r.commit_sha, syncedAt: r.synced_at, observedAt: r.observed_at ?? "", gen: Number(r.gen), ...(r.pending ? { pending: r.pending } : {}) };
+  }
+  async mainSyncState(): Promise<MainSyncState> {
+    await this.init();
+    const r = await this.db.prepare("SELECT commit_sha, synced_at, observed_at, obs_commit, gen, pending, pending_at, sync_id, seq FROM main_sync WHERE k = 1")
+      .first<{ commit_sha: string; synced_at: string; observed_at: string | null; obs_commit: string | null; gen: number; pending: string | null; pending_at: string | null; sync_id: string | null; seq: number }>();
+    return {
+      commit: r?.commit_sha || null, syncedAt: r?.commit_sha ? r.synced_at : null, observedAt: r?.observed_at ?? null,
+      observedCommit: r?.observed_at ? (r.obs_commit || r.commit_sha || null) : null,
+      gen: Number(r?.gen ?? 0), pending: r?.pending ?? null, pendingAt: r?.pending_at ?? null, syncId: r?.sync_id ?? null, seq: Number(r?.seq ?? 0),
+    };
+  }
+  /**
+   * The index's record and the files of these paths it holds, in ONE D1 batch (one transaction: the record and the rows
+   * are of the same index): one statement per 500 paths, each passed as one JSON parameter (json_each), so D1's 100
+   * parameters a statement never bind it. Null when the index cannot be used now (mainUsable, above) or
+   * on any error.
+   */
+  async mainSnapshot(paths: string[], now: Date, maxAgeMs: number = MAIN_MAX_AGE_MS): Promise<MainSnapshot | null> {
+    try {
+      await this.init();
+      const uniq = [...new Set(paths)];
+      const stmts = [this.db.prepare("SELECT commit_sha, synced_at, observed_at, gen, pending FROM main_sync WHERE k = 1")];
+      for (let i = 0; i < uniq.length; i += 500) {
+        stmts.push(this.db.prepare(
+          `SELECT path, blob, norm_len, added_at FROM main_files WHERE path IN (SELECT value FROM json_each(?))
+             AND load_gen = (SELECT load_gen FROM main_sync WHERE k = 1)`,
+        ).bind(JSON.stringify(uniq.slice(i, i + 500))));
+      }
+      const res = (await this.db.batch(stmts)) as { results?: Record<string, unknown>[] }[];
+      if (!Array.isArray(res) || res.length !== stmts.length) return null;
+      const m = res[0]?.results?.[0] as { commit_sha: string; observed_at: string | null; gen: number; pending: string | null } | undefined;
+      if (!m || !mainUsable(m, now, maxAgeMs)) return null;
+      const gen = Number(m.gen);
+      if (!Number.isSafeInteger(gen)) return null;
+      const files = new Map<string, MainFile>();
+      for (const r of res.slice(1)) {
+        if (!Array.isArray(r?.results)) return null;
+        for (const x of r.results as { path: string; blob: string; norm_len: number | null; added_at: string | null }[]) {
+          files.set(x.path, { blob: x.blob, normLen: x.norm_len === null ? null : Number(x.norm_len), addedAt: x.added_at ?? null });
+        }
+      }
+      return { commit: m.commit_sha, gen, observedAt: m.observed_at as string, files };
+    } catch {
+      return null;
+    }
+  }
+  /** Up to `limit` proofs of the current index whose norm_len is NULL (main_files_nolen: no scan of the index). */
+  async mainUnknownLens(limit: number): Promise<{ path: string; blob: string }[]> {
+    await this.init();
+    const r = await this.db.prepare(
+      `SELECT path, blob FROM main_files WHERE load_gen = (SELECT load_gen FROM main_sync WHERE k = 1) AND norm_len IS NULL
+         AND path >= 'proofs/' AND path < 'proofs0' ORDER BY path LIMIT ?`,
+    ).bind(Math.max(0, Math.min(1000, Math.floor(limit)))).all<{ path: string; blob: string }>();
+    return (r.results ?? []).map((x) => ({ path: x.path, blob: x.blob }));
+  }
+  /**
+   * One chunk of a sync (lib/mainindex.ts MainIndexStore.mainSync), in ONE transaction: whether it applies checked first
+   * (a row of sub_guard whose CHECK fails the transaction otherwise: it must apply and must not be already applied), then
+   * the record moved (a reset: a new gen and load_gen; the sync's id and this chunk's number), the removed paths out of
+   * the index, the added ones written (all of the row, added_at included), and on the last chunk the index published. A
+   * chunk that does not apply writes nothing: "ok" when it is one already applied (a retry: same syncId and seq),
+   * "base_mismatch" otherwise.
+   */
+  async mainSync(r: MainSyncRequest, now: Date): Promise<MainSyncResult> {
+    await this.init();
+    const at = now.toISOString(), stale = new Date(now.getTime() - MAIN_STALE_MS).toISOString();
+    const observed = observedSecond(r.observedAt, now);
+    const norm = (t: string) => new Date(Date.parse(t)).toISOString();
+    const P = [r.commit, r.base ?? "", r.expect ?? "", r.syncId, r.seq, stale, r.expectSync?.syncId ?? "", r.expectSync?.seq ?? 0, observed];
+    // ?1 commit, ?2 base ('' for a full load), ?3 expect ('' none), ?4 syncId, ?5 seq, ?6 stale (a pending_at before it),
+    // ?7 ?8 the stale sync the job read and takes over ('' and 0: none), ?9 when the job observed ?1 on main
+    // (a takeover only of the very sync the job looked at, at the chunk it saw, still stale: never of one that moved on)
+    // Observations are ordered strictly (mainFresh): a chunk applies only when the record's newest observation of main is
+    // older than this one, or of the same second AND of the same commit (two observations of different commits in one
+    // second are unordered: neither may replace the other). Checked in the guard itself, so in the same transaction as the
+    // write. Only a sync that keeps the recorded commit (a delta from it to itself) is never refused by it. A sync's first
+    // chunk records its observation (below), so a takeover of it must be newer still.
+    const applies0 = r.reset
+      ? `(NOT EXISTS (SELECT 1 FROM main_sync WHERE k = 1) OR EXISTS (SELECT 1 FROM main_sync WHERE k = 1 AND
+           ((pending IS NULL AND ?7 = '' AND commit_sha = ?3) OR (pending IS NOT NULL AND pending_at < ?6 AND ?7 <> '' AND sync_id = ?7 AND seq = ?8))))`
+      : r.seq === 1
+        ? `EXISTS (SELECT 1 FROM main_sync WHERE k = 1 AND pending IS NULL AND ?2 <> '' AND commit_sha = ?2)`
+        : `EXISTS (SELECT 1 FROM main_sync WHERE k = 1 AND pending = ?1 AND sync_id = ?4 AND seq = ?5 - 1)`;
+    const confirm = !r.reset && r.seq === 1 && r.base === r.commit;
+    // (a sync that keeps the recorded commit, a confirmation or a re-read of some lengths, is never refused by it; nor is
+    // the next chunk of a sync in progress, ordered by its first: nothing but a takeover, a new sync id, moves the record
+    // while a sync is in progress)
+    const applies = r.reset ? `(${applies0} AND ${mainFresh("?1", "?9")})`
+      : r.seq === 1 ? `(${applies0} AND (EXISTS (SELECT 1 FROM main_sync WHERE k = 1 AND commit_sha = ?1) OR ${mainFresh("?1", "?9")}))`
+      : applies0;
+    const all = "COALESCE(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) IS NOT NULL";   // (every parameter named in each statement: D1 counts them)
+    const applied = `EXISTS (SELECT 1 FROM main_sync WHERE k = 1 AND sync_id = ?4 AND seq = ?5 AND (pending = ?1 OR (pending IS NULL AND commit_sha = ?1)))`;
+    // (a chunk already applied is never applied again, even where it would apply: a retried one-chunk sync of the commit
+    // it published, whose record is then its own base or expect, must not bump gen twice)
+    const stmts = [this.db.prepare(`INSERT OR REPLACE INTO sub_guard (id, ok) VALUES (3, (SELECT CASE WHEN ${applies} AND NOT ${applied} AND ${all} THEN 1 ELSE 0 END))`).bind(...P)];
+    // (the newest observation: ?3 when it is not older than the record's, which then names its commit ?1; a plain max)
+    const observe = `observed_at = CASE WHEN observed_at IS NOT NULL AND observed_at > ?3 THEN observed_at ELSE ?3 END,
+           obs_commit = CASE WHEN observed_at IS NOT NULL AND observed_at > ?3 THEN obs_commit ELSE ?1 END`;
+    if (r.reset) {
+      stmts.push(this.db.prepare("INSERT INTO main_sync (k, commit_sha, synced_at) VALUES (1, '', '') ON CONFLICT (k) DO NOTHING"));
+      stmts.push(this.db.prepare(
+        `UPDATE main_sync SET gen = gen + 1, load_gen = gen + 1, commit_sha = '', synced_at = '',
+           pending = ?1, pending_at = ?2, sync_id = ?4, seq = 1, ${observe} WHERE k = 1`,
+      ).bind(r.commit, at, observed, r.syncId));
+    } else if (r.seq === 1 && !confirm) {
+      stmts.push(this.db.prepare(`UPDATE main_sync SET pending = ?1, pending_at = ?2, sync_id = ?4, seq = 1, ${observe} WHERE k = 1`)
+        .bind(r.commit, at, observed, r.syncId));
+    } else {
+      stmts.push(this.db.prepare("UPDATE main_sync SET pending = ?1, pending_at = ?2, sync_id = ?3, seq = ?4 WHERE k = 1").bind(r.commit, at, r.syncId, r.seq));
+    }
+    if (r.removed.length) {
+      stmts.push(this.db.prepare(
+        "UPDATE main_files SET load_gen = NULL WHERE path IN (SELECT value FROM json_each(?1)) AND load_gen = (SELECT load_gen FROM main_sync WHERE k = 1)",
+      ).bind(JSON.stringify(r.removed)));
+    }
+    if (r.added.length) {
+      // (the whole row is the job's, added_at included: the oldest first-parent addition over main's whole history, or
+      // NULL, unknown; nothing kept from a row of an earlier or abandoned load)
+      stmts.push(this.db.prepare(
+        `INSERT INTO main_files (path, blob, norm_len, added_at, load_gen)
+         SELECT json_extract(value, '$.path'), json_extract(value, '$.blob'), json_extract(value, '$.normLen'), json_extract(value, '$.addedAt'),
+           (SELECT load_gen FROM main_sync WHERE k = 1)
+         FROM json_each(?1) WHERE true
+         ON CONFLICT (path) DO UPDATE SET blob = excluded.blob, norm_len = excluded.norm_len, load_gen = excluded.load_gen,
+           added_at = excluded.added_at`,
+      ).bind(JSON.stringify(r.added.map((e) => ({ path: e.path, blob: e.blob, normLen: e.normLen, addedAt: e.addedAt === null ? null : norm(e.addedAt) })))));
+    }
+    if (!r.more) {
+      // published: an empty one-chunk sync of the commit recorded only confirms it (observed again), its gen kept; the
+      // observation a plain max (a confirmation, or a reload of the same commit, from an older fetch never moves it back)
+      const same = confirm && !r.added.length && !r.removed.length;
+      stmts.push(this.db.prepare(
+        `UPDATE main_sync SET ${observe}, commit_sha = ?1, synced_at = ?2, gen = gen + ?4, pending = NULL, pending_at = NULL WHERE k = 1`,
+      ).bind(r.commit, at, observed, same ? 0 : 1));
+    }
+    try {
+      await this.db.batch(stmts);
+      return "ok";
+    } catch (e) {
+      // it did not apply (nothing was written): a retry of a chunk already applied, or another sync's record; any other
+      // failure is the database's, and thrown
+      const x = await this.db.prepare(`SELECT (SELECT CASE WHEN ${applied} AND ${all} THEN 1 ELSE 0 END) AS dup, (SELECT CASE WHEN ${applies} THEN 1 ELSE 0 END) AS ok`)
+        .bind(...P).first<{ dup: number; ok: number }>();
+      if (Number(x?.dup ?? 0) > 0) return "ok";
+      if (Number(x?.ok ?? 0) > 0) throw e;
+      return "base_mismatch";
+    }
+  }
+  /**
+   * The index invalidated (lib/mainindex.ts MainIndexStore.mainInvalidate): one conditional UPDATE, so one transaction.
+   * Only the generation the job read (commit, gen, no sync in progress), and only from an observation of main (r.main)
+   * strictly newer than the record's (mainFresh): commit_sha '' (no index: nothing reads or decides on it), gen + 1, the
+   * observation recorded. "ok" also when it is already done by this very observation (a retry).
+   */
+  async mainInvalidate(r: MainInvalidateRequest, now: Date): Promise<MainSyncResult> {
+    await this.init();
+    const observed = observedSecond(r.observedAt, now);
+    // (?1 the commit observed, ?2 when; ?3 ?4 the generation read)
+    const n = changes(await this.db.prepare(
+      `UPDATE main_sync SET commit_sha = '', synced_at = '', gen = gen + 1, observed_at = ?2, obs_commit = ?1
+         WHERE k = 1 AND pending IS NULL AND commit_sha = ?3 AND gen = ?4 AND ?3 <> ?1 AND ${mainFresh("?1", "?2")}`,
+    ).bind(r.main, observed, r.commit, r.gen).run());
+    if (n > 0) return "ok";
+    const dup = await this.db.prepare("SELECT 1 AS d FROM main_sync WHERE k = 1 AND commit_sha = '' AND pending IS NULL AND obs_commit = ?1 AND observed_at = ?2")
+      .bind(r.main, observed).first<{ d: number }>();
+    return dup ? "ok" : "base_mismatch";
   }
   /** How many receipts stand where: a scan of the queue, so computed at most once a minute per isolate (the public,
    * unauthenticated GET /api/queue serves it). One scan at a time: requests that find the counts missing or stale while
