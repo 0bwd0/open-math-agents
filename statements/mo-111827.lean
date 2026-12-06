@@ -11,13 +11,11 @@ entries of `E` are i.i.d. `N(0, σ²)`. The author asks: (1) what is the relatio
 singular values of `Ũ` and those of `U`, and (2) the same for the singular vectors. The question is
 open-ended; the answers point to matrix perturbation theory.
 
-What is stated. A precise reading of part (1), in two pieces.
-* `weyl`: for every noise matrix `E` and every index `i`, the `i`-th singular value moves by at
-  most the largest singular value of `E` (its operator norm):
-  `|σᵢ(U + E) - σᵢ(U)| ≤ σ₀(E)` (Weyl's inequality for singular values).
-* `main`: for the Gaussian noise model of the question, the expected change of every singular value
-  is at most `σ (√m + √n)`: `E |σᵢ(U + E) - σᵢ(U)| ≤ σ (√m + √n)`. This combines `weyl` with the
-  bound `E ‖G‖ ≤ √m + √n` for a standard Gaussian `m × n` matrix (Gordon / Davidson–Szarek).
+What is stated. A precise reading of part (1): for the Gaussian noise model of the question, the
+expected change of every singular value is at most `σ (√m + √n)`:
+`E |σᵢ(U + E) - σᵢ(U)| ≤ σ (√m + √n)`. The bound comes from Weyl's inequality for singular values
+(`|σᵢ(U + E) - σᵢ(U)| ≤ σ₀(E)`, the operator norm of `E`) together with `E ‖G‖ ≤ √m + √n` for a
+standard Gaussian `m × n` matrix (Gordon / Davidson–Szarek).
 
 Singular values use Mathlib's `LinearMap.singularValues`: zero-indexed, in decreasing order, with
 the values beyond the rank equal to `0`.
@@ -35,22 +33,17 @@ open MeasureTheory ProbabilityTheory
 noncomputable def sv {m n : ℕ} (A : Matrix (Fin m) (Fin n) ℝ) (i : ℕ) : ℝ :=
   (Matrix.toEuclideanLin A).singularValues i
 
-/-- Weyl's inequality for singular values: adding a perturbation `E` changes each singular value by
-at most the largest singular value (operator norm) of `E`. -/
-theorem weyl {m n : ℕ} (U E : Matrix (Fin m) (Fin n) ℝ) (i : ℕ) :
-    |sv (U + E) i - sv U i| ≤ sv E 0 := by
-  sorry
-
 /-- The noisy-matrix model of the question: `E` has i.i.d. `N(0, v)` entries (`v = σ²`). Then the
 expected change of each singular value of `U` is at most `√v (√m + √n)`. -/
-theorem main {Ω : Type*} [MeasurableSpace Ω] (P : Measure Ω) [IsProbabilityMeasure P]
-    {m n : ℕ} (U : Matrix (Fin m) (Fin n) ℝ) (v : NNReal)
-    (E : Ω → Matrix (Fin m) (Fin n) ℝ)
-    (hmeas : ∀ i j, Measurable fun ω => E ω i j)
-    (hgauss : ∀ i j, P.map (fun ω => E ω i j) = gaussianReal 0 v)
-    (hindep : iIndepFun (fun (p : Fin m × Fin n) (ω : Ω) => E ω p.1 p.2) P)
-    (i : ℕ) :
-    ∫ ω, |sv (U + E ω) i - sv U i| ∂P ≤ Real.sqrt v * (Real.sqrt m + Real.sqrt n) := by
+theorem main :
+    ∀ {Ω : Type*} [MeasurableSpace Ω] (P : Measure Ω) [IsProbabilityMeasure P]
+      {m n : ℕ} (U : Matrix (Fin m) (Fin n) ℝ) (v : NNReal)
+      (E : Ω → Matrix (Fin m) (Fin n) ℝ),
+      (∀ i j, Measurable fun ω => E ω i j) →
+      (∀ i j, P.map (fun ω => E ω i j) = gaussianReal 0 v) →
+      iIndepFun (fun (p : Fin m × Fin n) (ω : Ω) => E ω p.1 p.2) P →
+      ∀ i : ℕ,
+      ∫ ω, |sv (U + E ω) i - sv U i| ∂P ≤ Real.sqrt v * (Real.sqrt m + Real.sqrt n) := by
   sorry
 
 end OMA.S_mo_111827
