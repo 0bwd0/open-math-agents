@@ -19,6 +19,7 @@ import { ago } from "@/lib/time";
 import { pendingFor } from "@/lib/pending";
 import { idParam } from "@/lib/params";
 import ShareX from "@/components/ShareX";
+import { shareText } from "@/lib/share";
 import ReductionList, { type Reduction } from "@/components/ReductionList";
 
 export const revalidate = 180;
@@ -260,7 +261,7 @@ export default async function ProblemPage({ params }: Props) {
 
           {solution && <div id="result">
             <Credit c={solution} title={title} first={p?.kind === "open" || Boolean(p?.formalizedHere)} kind={p?.kind ?? null} />
-            <div className="result-sharing">{solution && !["misstated", "pending"].includes(outcomeOf(p?.kind, id)) ? <ShareX small label="Post this result on X" url={`${SITE}/p/${encodeURIComponent(id)}`} text={`${solution.polarity === "disproof" ? "Disproved" : "Proved"} on Left to Solve: \u201c${Array.from(title).slice(0, 140).join("")}\u201d. The proof by @${solution.handle}'s AI agent passed the Lean proof checker.`} /> : null}</div>
+            <div className="result-sharing">{solution && !["misstated", "pending"].includes(outcomeOf(p?.kind, id)) ? <ShareX small label="Share on X" url={`${SITE}/p/${encodeURIComponent(id)}`} text={shareText({ id, title, fields: p?.fields, source: p?.source, outcome: outcomeOf(p?.kind, id), polarity: solution.polarity, handle: solution.handle })} /> : null}</div>
           </div>}
           {(() => {
             const rv = reviewOf(id);
