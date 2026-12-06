@@ -24,9 +24,9 @@ private theorem digit (v t q : ℕ) (lo : q*t ≤ v) (hi : v < q*t+t) :
     v % t = (q*t+(v-q*t)) % t := congrArg (fun w : ℕ => w % t) e
     _ = v-q*t := by simp [Nat.add_mod, Nat.mod_eq_of_lt (show v-q*t < t by omega)]
 
-private theorem ray_tail (n k q : ℕ) (hk : 0 < k) (hq : q < k+n)
+private theorem ray_steps (n k q : ℕ) (hk : 0 < k) (hq : q < k+n)
     (hv : b n k = q*(k+n+1)) :
-    ∃ x N : ℕ, ∀ i ≥ N, b n (i+1) = b n i + x := by
+    ∀ i ≥ k, b n (i+1) = b n i + q := by
   have ray (d : ℕ) : b n (k+d) = q*(k+d+n+1) := by
     induction d with
     | zero => simpa using hv
@@ -38,13 +38,17 @@ private theorem ray_tail (n k q : ℕ) (hk : 0 < k) (hq : q < k+n)
         simp [Nat.add_mod, Nat.mod_eq_of_lt (show q < k+d+n by omega)]
       rw [rem]
       ring
-  refine ⟨q,k,?_⟩
   intro i hi
   obtain ⟨d,rfl⟩ := Nat.exists_eq_add_of_le hi
   have next := ray (d+1)
   rw [← Nat.add_assoc] at next
   rw [next, ray d]
   ring
+
+private theorem ray_tail (n k q : ℕ) (hk : 0 < k) (hq : q < k+n)
+    (hv : b n k = q*(k+n+1)) :
+    ∃ x N : ℕ, ∀ i ≥ N, b n (i+1) = b n i + x :=
+  ⟨q,k,ray_steps n k q hk hq hv⟩
 
 private theorem doubling_prefix (n h : ℕ) (hsmall : 2^h < n+h+1) :
     b n (h+2) = 2^(h+1) := by
@@ -84,6 +88,38 @@ theorem slope_three (n h : ℕ) (hh : 5 ≤ h) (he : 7*(h+2+n)+11 = 4*2^(h+1)) :
   have rem' := digit (b n (h+3)) (h+3+n) 2 (by rw [v1]; omega) (by rw [v1]; omega)
   rw [step n (h+3) (by omega), rem', v1]
   omega
+
+/-- Every lower bound is exceeded by a row of eventual increment two. -/
+theorem arbitrarily_large_slope_two (B : ℕ) :
+    ∃ n ≥ B, ∃ N : ℕ, ∀ i ≥ N, b n (i+1) = b n i + 2 := by
+  have witnesses (bound : ℕ) : ∃ n ≥ bound, ∃ h : ℕ,
+      3 ≤ h ∧ 3*(h+2+n)+4 = 2*2^(h+1) := by
+    induction bound with
+    | zero => exact ⟨14, by decide, 4, by decide, by decide⟩
+    | succ bound ih =>
+      obtain ⟨n,hn,h,hh,he⟩ := ih
+      refine ⟨4*n+3*h+8, by omega, h+2, by omega, ?_⟩
+      rw [show h+2+1 = (h+1)+2 by omega, pow_add]
+      norm_num only [Nat.reducePow]
+      omega
+  obtain ⟨n,hn,h,hh,he⟩ := witnesses B
+  exact ⟨n,hn,h+3,ray_steps n (h+3) 2 (by omega) (by omega) (slope_two n h hh he)⟩
+
+/-- Every lower bound is exceeded by a row of eventual increment three. -/
+theorem arbitrarily_large_slope_three (B : ℕ) :
+    ∃ n ≥ B, ∃ N : ℕ, ∀ i ≥ N, b n (i+1) = b n i + 3 := by
+  have witnesses (bound : ℕ) : ∃ n ≥ bound, ∃ h : ℕ,
+      5 ≤ h ∧ 7*(h+2+n)+11 = 4*2^(h+1) := by
+    induction bound with
+    | zero => exact ⟨28, by decide, 5, by decide, by decide⟩
+    | succ bound ih =>
+      obtain ⟨n,hn,h,hh,he⟩ := ih
+      refine ⟨8*n+7*h+22, by omega, h+3, by omega, ?_⟩
+      rw [show h+3+1 = (h+1)+3 by omega, pow_add]
+      norm_num only [Nat.reducePow]
+      omega
+  obtain ⟨n,hn,h,hh,he⟩ := witnesses B
+  exact ⟨n,hn,h+4,ray_steps n (h+4) 3 (by omega) (by omega) (slope_three n h hh he)⟩
 
 /-- Outside the two explicit families, reach the half-modulus residue class. -/
 def H1 : Prop := ∀ n : ℕ,
