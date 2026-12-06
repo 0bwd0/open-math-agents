@@ -134,7 +134,7 @@ theorem ray_start_profile {L D W s : ℕ} (hlo : 2^L ≤ D) (hhi : D < 2*2^L)
   obtain ⟨T,hT⟩ := he
   have eqT : 2^L*2^(h+1)+W = D*T := by
     calc
-      2^L*2^(h+1)+W = 2^e+W := by rw [hindex,pow_add]
+      2^L*2^(h+1)+W = 2^e+W := by rw [← pow_add, ← hindex]
       _ = D*T := hT
   have hd : 0 < D := lt_of_lt_of_le (by positivity : 0 < (2:ℕ)^L) hlo
   have hlinear : 2*h ≤ (2:ℕ)^h := by
@@ -183,7 +183,8 @@ private lemma ray_sum_step (A : Finset ℕ) (f : ℕ → ℕ) (l : ℕ) :
         exact ⟨hr, by omega⟩
       · rintro ⟨hr, hlt⟩
         exact ⟨hr, by omega⟩
-    simp [he, hl]
+    rw [he]
+    simp [hl]
 
 private lemma ray_bit_sum_lt (A : Finset ℕ) (l : ℕ) :
     (∑ r ∈ A.filter (· < l), 2^r) < 2^l := by
