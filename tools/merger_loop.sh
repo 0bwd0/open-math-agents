@@ -370,7 +370,11 @@ state_save() {
   if [[ -f "$ROOT/writer-decisions.log" ]]; then
     tail -n 2048 "$ROOT/writer-decisions.log" > "$D/writer-decisions.log" || return 1
   else : > "$D/writer-decisions.log" || return 1; fi
-  T=$(for F in queue.tsv done.list remerge.tsv rejected.txt credit_retry.txt credit_tries.txt credit_backfill.state writer-receipt.cursor writer-turns.tsv flaghold.tsv saved vlog.txt status.txt writer-decisions.log; do
+  # The last scan records which earlier review held each checked PR.
+  if [[ -f "$ROOT/writer-selection.json" ]]; then
+    cp "$ROOT/writer-selection.json" "$D/writer-selection.json" || return 1
+  else : > "$D/writer-selection.json" || return 1; fi
+  T=$(for F in queue.tsv done.list remerge.tsv rejected.txt credit_retry.txt credit_tries.txt credit_backfill.state writer-receipt.cursor writer-turns.tsv flaghold.tsv saved vlog.txt status.txt writer-decisions.log writer-selection.json; do
         printf '100644 blob %s\t%s\n' "$($G hash-object -w "$D/$F")" "$F"; done | $G mktree) || return 0
   C=$($G -c user.name=oma-merger -c user.email=oma-merger@users.noreply.github.com commit-tree "$T" -m "merger state") || return 0
   timeout 60 $G push -q --force origin "$C:refs/heads/merger-state" 2>/dev/null && echo "merger: state saved ($(wc -l < "$D/queue.tsv") queued)"

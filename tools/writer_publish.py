@@ -17,8 +17,9 @@ import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import group_receipt
-from merger_turn import writer_blockers, writer_turn_clear
+from merger_turn import first_writer_blocker, writer_blockers, writer_turn_clear
 import publication_guard
+import writer_paths
 from writer_admission import OID, PATH, literal, restore_completed, restore_request, store, waiting, write
 
 MAIN = 'refs/heads/main'
@@ -410,17 +411,25 @@ def return_to_review(root, rows):
     print(f'{datetime.now(timezone.utc):%H:%M:%S} durable writer: returned {len(rows)} checked reviews', flush=True)
 
 
-def scan_candidates(rows, width, blockers, deferred):
+def scan_candidates(rows, width, blockers, deferred, presence=None, trace=None):
     seen_paths, eligible = set(), []
     scanned = blocked = 0
+    presence = presence or {}
     for row in rows[:SCAN_LIMIT]:
         scanned += 1
         if row['path'] in seen_paths:
             continue
         # A younger sibling cannot take the place of a deferred first row.
         seen_paths.add(row['path'])
-        if (Revision(row['pr'], row['head']) in deferred
-                or not writer_turn_clear(blockers, row['pr'], row['path'])):
+        retry = Revision(row['pr'], row['head']) in deferred
+        blocker = first_writer_blocker(blockers, row['pr'], row['path'], presence)
+        if trace is not None:
+            before = first_writer_blocker(blockers, row['pr'], row['path'], {})
+            trace.append(dict(pr=row['pr'], head=row['head'], path=row['path'],
+                              result='retry' if retry else 'order' if blocker else 'selected',
+                              before=before._asdict() if before else None,
+                              after=blocker._asdict() if blocker else None))
+        if retry or blocker:
             blocked += 1
             continue
         eligible.append(row)
@@ -457,6 +466,8 @@ class Publisher:
         self.validated_inputs = set()
         self.deferred = {}
         self.last_scan = None
+        self.path_presence = {}
+        self.last_selection = None
 
     def tick(self):
         root, repo = self.root, self.repo
@@ -540,7 +551,14 @@ class Publisher:
         blockers = writer_blockers(root, self.order_directory, rows)
         now = time.monotonic()
         self.deferred = {member: expires for member, expires in self.deferred.items() if expires > now}
-        eligible, scanned, blocked, stop = scan_candidates(rows, width, blockers, self.deferred)
+        eligible, _, blocked, _ = scan_candidates(rows, width, blockers, self.deferred, self.path_presence)
+        if blocked and len(eligible) < width:
+            writer_paths.refresh(self.github_repo, blockers, rows[:SCAN_LIMIT], self.path_presence)
+        trace = []
+        eligible, scanned, blocked, stop = scan_candidates(rows, width, blockers, self.deferred, self.path_presence, trace)
+        if trace != self.last_selection:
+            write(root / 'writer-selection.json', json.dumps(dict(at=int(time.time()), rows=trace)) + '\n')
+            self.last_selection = trace
         scan = (len(eligible), width, scanned, blocked, stop)
         if scan != self.last_scan:
             print(f'durable writer: selection {len(eligible)}/{width}, scanned={scanned} '
@@ -580,7 +598,8 @@ class Publisher:
                 self.prepared = None  # Rebuild if a final exact-head read refused a member.
                 self.possible_owner = plan['owner_after']
                 if publish(repo, self.github_repo, plan, members, root, self.read,
-                           lambda row: writer_turn_clear(blockers, row['pr'], row['path']), self.transport, deferred):
+                           lambda row: writer_turn_clear(blockers, row['pr'], row['path'], self.path_presence),
+                           self.transport, deferred):
                     self.owner = plan['owner_after']
                     self.possible_owner = None
                     restore_completed(root)
@@ -629,6 +648,7 @@ def replace_locked_checkout(root, repo, deadline):
 if __name__ == '__main__':
     root, order_dir, repo, github_repo, deadline = sys.argv[1:]
     root, repo = Path(root), Path(repo)
+    write(root / 'writer-selection.json', json.dumps(dict(at=int(time.time()), rows=[])) + '\n')
     publisher = Publisher(root, Path(order_dir), repo, github_repo, int(deadline), Path('/tmp/oma-git-merge-main.lock'),
                           lambda members: publication_guard.github_state(github_repo, members, allow_missing=True),
                           pacing_ready, lambda *args: locked_transport(repo, *args))
