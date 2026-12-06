@@ -42,3 +42,4 @@ watchdog 2026-12-06T11:56:01Z third restart, no batch commit since 10:32
 watchdog 2026-12-06T12:05:52Z fourth restart, no batch commit since 10:32
 watchdog 2026-12-06T12:16:13Z fifth restart, no batch commit since 10:32
 2026-12-06T15:30:14Z watchdog: no [batch] commit since 14:20
+2026-12-06T15:46:54Z watchdog: still no [batch] commit since 14:20 (second push)
