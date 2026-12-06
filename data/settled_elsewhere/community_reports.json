@@ -3606,6 +3606,17 @@
     "jswiergo",
     "jwiedeman"
    ]
+  },
+  "wp-unique-games-conjecture": {
+   "reason": "Community review (issue 134239): The site lists wp-unique-games-conjecture as \"research open\". The statement header itself cites \"OpenAI, The Unique Games Theorem (2026), https://github.com/openai/math (lean/ComparatorChallenges/UniqueGamesTheorem.lean ... at commit 3344da59991ed94f9ba711217b29c1d760badfa6), whose formalization claims this result.\" Manuscript: \"The Unique Games Theorem\", 23 Sep 2026. Its abstract reads: \"We prove the Unique Games Conjecture. For every fixed ε, δ ∈ (0, 1/2), we give a deterministic polynomial-time reduction from 3SAT to Unique Games over a fixed finite alphabet, with completeness at least 1 − ε and soundness at most δ.\" No withdrawal is recorded in history.md. Lean: lean/formalization.yaml lists the Comparator challenge ComparatorChallenges/UniqueGamesTheorem.json: theorem OAI.UniqueGamesTheorem.theorem11, solution module OAI.Computability.UniqueGames.Main, permitted axioms only propext, Quot.sound and Classical.choice. The site statement's instance encoding and verifier conventions are taken from that development, as its header says. I have not run Comparator myself. The problem's status should reflect \"claimed/settled elsewhere (OpenAI, Sep 2026, Lean-formalized)\", and the proble…",
+   "source": "https://github.com/openai/math",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/134239",
+   "date": "2026-12-06",
+   "reporter": "borkchop",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
   }
  }
 }
