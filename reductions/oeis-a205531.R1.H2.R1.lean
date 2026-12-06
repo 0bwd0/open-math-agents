@@ -261,25 +261,29 @@ open Polynomial OMA.S_oeis_a205531
 private theorem scalar_norm {R : Type*} [CommRing R] (s : R) (m : Nat)
     (hd : (X^2-C s*X+1 : R[X]) ∣ (X+C 2)^m-C (5+2*s)) :
     (5+2*s)^m=(5+2*s)^2 := by
-  let A := QuadraticAlgebra R (-1) s
-  let w : A := QuadraticAlgebra.omega
-  let φ := algebraMap R A
+  let w : QuadraticAlgebra R (-1) s := QuadraticAlgebra.omega
+  let φ := algebraMap R (QuadraticAlgebra R (-1) s)
   let ev := eval₂RingHom φ w
   have evX : ev X=w := by simp [ev]
   have evC (t : R) : ev (C t)=φ t := by simp [ev]
   have root : w^2-φ s*w+1=0 := by
     change (QuadraticAlgebra.omega : QuadraticAlgebra R (-1) s)^2 -
-      algebraMap R _ s * QuadraticAlgebra.omega + 1=0
-    rw [pow_two,QuadraticAlgebra.omega_mul_omega_eq_algebraMap]
-    simp
+      algebraMap R (QuadraticAlgebra R (-1) s) s * QuadraticAlgebra.omega + 1=0
+    rw [pow_two,QuadraticAlgebra.omega_mul_omega_eq_algebraMap,map_neg,map_one]
+    ring
   obtain ⟨v,hv⟩ := hd
   have eqn := congrArg ev hv
   simp only [map_sub,map_add,map_mul,map_pow,map_one,evC,evX,root,zero_mul] at eqn
+  have eq0 : (w+φ 2)^m=φ (5+2*s) := by
+    simpa only [map_add,map_mul] using (sub_eq_zero.mp eqn)
   have nm : QuadraticAlgebra.norm (w+φ 2)=5+2*s := by
-    change QuadraticAlgebra.norm ((QuadraticAlgebra.omega : QuadraticAlgebra R (-1) s)+algebraMap R _ 2)=_
-    simp [QuadraticAlgebra.norm_def] <;> ring
-  have norms := congrArg (QuadraticAlgebra.norm (R := R) (a := -1) (b := s)) (sub_eq_zero.mp eqn)
-  simpa only [map_pow,nm,QuadraticAlgebra.norm_algebraMap] using norms
+    have hre : (w+φ 2).re=(0:R)+2 := rfl
+    have him : (w+φ 2).im=(1:R)+0 := rfl
+    rw [QuadraticAlgebra.norm_def,hre,him]
+    ring
+  have norms := congrArg (QuadraticAlgebra.norm (R := R) (a := -1) (b := s)) eq0
+  rw [map_pow,nm] at norms
+  exact norms.trans (QuadraticAlgebra.norm_algebraMap _)
 
 theorem witness_norms {n y : Nat} (hw : IsUnderwoodWitness n y) :
     (5+2*(y:ZMod n))^(n+1)=(5+2*(y:ZMod n))^2 ∧
@@ -296,12 +300,12 @@ theorem witness_cofactor_norms {k q y : Nat} (hq : q.Prime)
     (5-2*(y:ZMod q))^(k+1)=(5-2*(y:ZMod q))^2 := by
   letI : Fact q.Prime := ⟨hq⟩
   let φ := ZMod.castHom (show q ∣ k*q from Nat.dvd_mul_left q k) (ZMod q)
+  have shrink (z : ZMod q) : z^(k*q+1)=z^(k+1) := by
+    rw [Nat.mul_comm k q, pow_succ, pow_mul, ZMod.pow_card, ←pow_succ]
   have reduce (a : ZMod (k*q)) (hn : a^(k*q+1)=a^2) :
       (φ a)^(k+1)=(φ a)^2 := by
     have h := congrArg φ hn
-    simp only [map_pow] at h
-    rw [Nat.mul_comm k q, pow_succ, pow_mul, ZMod.pow_card, ←pow_succ] at h
-    exact h
+    simpa only [map_pow,shrink] using h
   obtain ⟨first,second⟩ := witness_norms hw
   exact ⟨by simpa only [map_add,map_mul,map_natCast,map_ofNat] using reduce _ first,
     by simpa only [map_sub,map_mul,map_natCast,map_ofNat] using reduce _ second⟩
@@ -368,9 +372,8 @@ theorem main : H1 → H2 → OMA.R_oeis_a205531_R1.H2 := by
   by_contra nonprime
   have n0 : n≠0 := by
     rintro rfl
-    have h := hy.1
-    simp only [kronecker,if_pos rfl] at h
-    split at h <;> norm_num at h
+    have h : (if |(y:Int)^2-4|=1 then (1:Int) else 0) = -1 := hy.1
+    split at h <;> omega
   have n1 : n≠1 := by
     rintro rfl
     have h := hy.1
