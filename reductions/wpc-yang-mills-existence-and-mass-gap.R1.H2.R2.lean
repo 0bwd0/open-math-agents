@@ -96,10 +96,23 @@ together form the current frontier of the Yang-Mills open core:
     there.  Both are kernel-closed; the `coefficients` bound and the
     `remainder` bound (the genuine OPE content) remain open.
 
+12. **The Wilson `mesh` decay engine.** The lemma `WilsonConvergence.mesh`
+    closes the mesh-direction decay `C.mesh N -> 0` as `N -> ∞`: because
+    `C.denominator : ℕ -> ℕ+` is strictly increasing (`denominatorStrict`),
+    the denominator value `(C.denominator N).val` tends to `+∞` in `ℕ`
+    (`StrictMono.tendsto_atTop`); lifting to `ℝ` and inverting gives
+    `C.mesh N = ((C.denominator N).val : ℝ)⁻¹ -> 0`.  This is the analytic
+    precondition for the Wilson `smear` term
+    `C.smear N p v t = (C.mesh N)^(4n) · (...)` to vanish in the mesh-
+    direction of the Wilson convergence leaf `R5.H1` (the volume-growth /
+    mesh part of `C.Converges`).  The convergence statement `C.Converges`
+    itself (the infinite-volume and pointwise-row limits) remains open.
+
 Kernel-verified under the Lean 4.33.1 toolchain: this module builds clean
 (no sorry, no warnings). The constructive `H1` proof, all reassembly
-theorems, the `amplitudePositive` closure, and the two OPE `coefficients`
-engines (`rpow_tendsto_zero`, `within_degenerate`) are closed by the kernel;
+theorems, the `amplitudePositive` closure, the two OPE `coefficients`
+engines (`rpow_tendsto_zero`, `within_degenerate`), and the Wilson `mesh`
+decay engine (`WilsonConvergence.mesh`) are closed by the kernel;
 only the R3, R4, R5, R6, R7, R8, and R9 leaf definitions remain open.
 -/
 
@@ -739,5 +752,44 @@ theorem within_degenerate {I : Type} [Fintype I] (M η : ℝ)
   exact lt_irrefl _ (lt_of_lt_of_le hcontra hthis)
 
 end OPEconsequences
+
+--
+-- 12. The Wilson `mesh` decay engine:  C.mesh N -> 0 as N -> ∞.
+--
+
+namespace WilsonConvergence
+
+variable {g : GaugeGroup} (C : WilsonFamily g)
+
+/-- `C.mesh N -> 0` as `N -> ∞`.  Since `C.denominator : ℕ -> ℕ+` is
+    strictly increasing (`denominatorStrict`), the denominator value
+    `(C.denominator N).val` tends to `+∞` in `ℕ` (`StrictMono.tendsto_atTop`);
+    lifting to `ℝ` and inverting gives
+    `C.mesh N = ((C.denominator N).val : ℝ)⁻¹ -> 0`.  Pure natural-number
+    monotonicity + the standard `x -> ∞` implies `x⁻¹ -> 0` inversion; no
+    analysis beyond that.  This is the key analytic precondition for the Wilson
+    `smear` term `C.smear N p v t = (C.mesh N)^(4n) · (...)` to vanish in the
+    mesh-direction of the Wilson convergence leaf `R5.H1`. -/
+theorem mesh :
+    Filter.Tendsto (fun N : ℕ => C.mesh N) Filter.atTop (𝓝 (0 : ℝ)) := by
+  -- (1) StrictMono -> atTop: the denominator value tends to +∞ in ℕ.
+  have htop := _root_.StrictMono.tendsto_atTop C.denominatorStrict
+  -- (2) Lift to ℝ: casting a divergent natural sequence keeps it divergent.
+  --     The `show ... : Filter ℝ` pins the instance to ℝ (fixing the meta
+  --     that would otherwise leave `Archimedean ?R` unsolved).
+  have hcast : Filter.Tendsto (fun N : ℕ => ((C.denominator N).val : ℝ))
+      Filter.atTop (Filter.atTop : Filter ℝ) :=
+    Filter.Tendsto.comp
+      (show Filter.Tendsto (fun n : ℕ => (n : ℝ)) Filter.atTop (Filter.atTop : Filter ℝ) from
+        tendsto_natCast_atTop_atTop)
+      htop
+  -- (3) Invert: x -> +∞ in ℝ implies x⁻¹ -> 0.
+  have hinv : Filter.Tendsto (fun N : ℕ => ((C.denominator N).val : ℝ)⁻¹)
+      Filter.atTop (𝓝 (0 : ℝ)) :=
+    tendsto_inv_atTop_zero.comp hcast
+  -- (4) By definition, C.mesh N = ((C.denominator N).val : ℝ)⁻¹.
+  simpa [WilsonFamily.mesh] using hinv
+
+end WilsonConvergence
 
 end OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2
