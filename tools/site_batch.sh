@@ -400,7 +400,7 @@ ms_invalidate() {
   log "main index: main (${C:0:12}) is an ancestor of the site's ${R:0:12}, observed after it (main rolled back): the index invalidated"
 }
 main_sync() {  # $1: delta (a claim run: never a full load) | full (--main-sync)
-  local mode=$1 round st R P PA OBS OC GEN SID SSEQ pa C obs rel base expect esync eseq n k ans res sid s fetched=0 f full_min idx bf
+  local mode=$1 round st R P PA OBS OC GEN SID SSEQ pa C obs rel base expect esync eseq n k ans res sid s fetched=0 f full_min idx bf m
   full_min=${SITE_MAIN_SYNC_FULL_MIN:-300}; [[ $full_min =~ ^[0-9]+$ ]] || full_min=300
   rm -rf "${MS_DIR:?}"; mkdir -p "$MS_DIR" || return 1
   C=$("${G[@]}" rev-parse --verify -q "$MAIN_REF") || return 1; obs=$MAIN_OBSERVED
@@ -514,7 +514,8 @@ main_sync() {  # $1: delta (a claim run: never a full load) | full (--main-sync)
     if [[ $base == - ]]; then
       (( s >= n * 3 + 30 )) || { log "main index: no time left to send a full load of $n calls: nothing sent"; return 0; }
     elif (( n > 1 )); then
-      if [[ $mode == delta ]] && (( n > 5 )); then log "main index: a delta of $n calls: left to the next --main-sync run"; return 0; fi
+      m=${MS_MAX_CALLS:-5}; [[ $m =~ ^[1-9]$ ]] || m=5
+      if [[ $mode == delta ]] && (( n > m )); then log "main index: a delta of $n calls: left to the next --main-sync run"; return 0; fi
       (( s >= n * 8 + 10 )) || { log "main index: no time left to send $n calls: nothing sent"; return 0; }
     fi
     for (( k = 1; k <= n; k++ )); do
@@ -713,6 +714,31 @@ if [[ ${1:-} == --main-sync ]]; then
   ms_bounded full "$b"
   # then the queue's purge, confirmed on main as this job fetches it (above), in its own budget
   if [[ ${SITE_PURGE:-1} != 0 ]]; then
+    # The site offers candidates only from an index observed within the purge's freshness (lib/mainpurge.ts
+    # PURGE_MAX_AGE_MS, 5 minutes), and a sync's observation is its fetch of main, before it began: a sync that took
+    # longer (a full load: about 10 minutes) left an index too old for the purge right after it ("nothing offered
+    # (no_index)"). So, when the sync took SITE_PURGE_REOBSERVE seconds (120) or more: main fetched again (in a later
+    # second: ordered after the sync's own observation), then a sync as a claim run's (delta mode: never a full load,
+    # never a takeover of another sync, no fetch of its own) of ONE call at most (MS_MAX_CALLS=1: a confirmation or a
+    # one-chunk delta, each applied and published in one transaction, so nothing is ever left pending; a larger delta is
+    # left to the next sync), in a short budget of its own (SITE_PURGE_RESYNC_SECONDS, 90)
+    r=${SITE_PURGE_REOBSERVE:-120}; [[ $r =~ ^[0-9]+$ ]] || r=120
+    if (( $(date -u +%s) - MAIN_OBSERVED >= r )); then
+      while (( $(date -u +%s) <= MAIN_OBSERVED )); do command sleep 0.1; done
+      q=${SITE_PURGE_RESYNC_SECONDS:-90}; [[ $q =~ ^[0-9]+$ ]] || q=90
+      (( d == 0 || d >= $(date +%s) + q )) || q=$(( d - $(date +%s) ))
+      if (( q >= 30 )); then
+        t0=$(date +%s); MAIN_OBSERVED=$(date -u +%s)
+        if run_grp $(( q / 3 )) 3 "${G[@]}" "${SYNC_FETCH[@]}" origin "+refs/heads/main:$MAIN_REF"; then
+          q=$(( q - ($(date +%s) - t0) ))
+          if (( q >= 20 )); then MS_MAX_CALLS=1 ms_bounded delta "$q"; else log "main index: no time left to confirm the index before the purge"; fi
+        else
+          log "main index: main could not be fetched again before the purge"
+        fi
+      else
+        log "main index: no time to observe main again before the purge"
+      fi
+    fi
     p=${SITE_PURGE_SECONDS:-180}; [[ $p =~ ^[0-9]+$ ]] || p=180
     (( d == 0 || d >= $(date +%s) + p )) || p=$(( d - $(date +%s) ))
     if (( p > 20 )); then purge_bounded "$p"; else log "purge: no time before the deadline"; fi
