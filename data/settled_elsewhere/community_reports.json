@@ -4117,6 +4117,74 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-273037": {
+   "reason": "Community review (issue 192195): `main` is a commenter's side claim, not the asker's question, and the asker already refuted that claim on the same MathOverflow page with the same n = 2 witness the accepted disproof uses. Problem statement (lefttosolve.com/p/mo-273037, from https://mathoverflow.net/questions/273037), asker: Is it possible to classify the relations $R\\in\\mathcal R_n$ which are critical in the sense that $\\rk(R')\\rk(R)$ for any proper (reflexive) sub-relation $R'\\subset R$? Comment by Pushpendre: It seems that any proper sub-relation of a critical relation must also be critical. And equivalence relations are critical as you said. So \"critical\" relations form a \"independence system\" at the least. Reply by the asker (Seva): @Pushpendre: the complete relation $\\{(1,1),(1,2),(2,1),(2,2)\\}$ in $\\mathcal R_2$ is critical, but its proper subrelation $\\{(1,1),(1,2),(2,2)\\}$ is not. `statements/mo-273037.lean`, module docstring: `R` has strictly larger rank. A comment on the question suggests that every proper reflexive sub-relation of a critical relation is again critical. That claim is stated here. What is wrong: - The asker asks for a classification of critical relations. `main` instead states Pushpendre'…",
+   "source": "https://mathoverflow.net/questions/273037",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/192195",
+   "date": "2026-12-06",
+   "reporter": "LordMike",
+   "confirmed_by": [
+    "CydeWeys",
+    "geoffreybyers",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-312279": {
+   "reason": "Community review (issue 127000): Source: https://mathoverflow.net/questions/312279 The question was answered in its comments years before the PR. Key comment by YCor (2018-10-08, score 6): \"If $f$ is a 1-Lipschitz self-map of a uniquely geodesic metric space, the space of fixed points of $f$ is clearly closed and convex. So the answer is yes.\" `main` (C is a 1-Lipschitz retract iff it is nonempty, closed and convex, in a Hilbert space) is the comment's \"yes\" (the fixed-point set of a 1-Lipschitz map of a uniquely geodesic space is closed and convex). So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/312279",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127000",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-233398": {
+   "reason": "Community review (issue 127017): Source: https://mathoverflow.net/questions/233398 The question was answered in its comments years before the PR. Key comment by David E Speyer (2016-03-11, score 6): \"Here are some counterexamples to surjectivity: (1) Let $R = k[x,y]/y(y-x^2)$. The minimal primes are $(y)$ and $(y-x^2)$. There is a unique element of the limit which is $0$ modulo $y$ and $x$ modulo $y-x^2$, but it doesn't lift to $R$ because $0 \\not \\equiv x \\bmod \\langle y, y-x^2 \\rangle$. (2) Let $R = k[x,y]/xy(x-y)$. The minimal primes are $(x)$, $(y)$ and $(x-y)$. There is an element of the limit which is $0$, $0$ and $x$ modulo these prime...\" `main` claims bijectivity for every reduced ring. The comment gives explicit counterexamples (e.g. k[x,y]/(y(y−x²))). The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/233398",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127017",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-227770": {
+   "reason": "Community review (issue 182419): `statements/mo-227770.lean` states that some continuous f with f(0) = 0 bounds the optimal coupling distance E|X − Y| of two probability measures on ℝ that are ε-close in the question's sense (`∃ f ... ∃ γ, IsCoupling μ ν γ ∧ ∫⁻ |p.1 − p.2| ∂γ f ε`), and the accepted result is a disproof. The question (https://mathoverflow.net/questions/227770, asked 2016-01-06) was answered negatively the next day (answer 227847, posted 2016-01-07): \"The answer to your question is negative: such a function f does not exist. Indeed, given the distribution functions (d.f.'s) F and G of random variables (r.v.'s) X and Y, the smallest value of E|X−Y| is the Wasserstein distance between their distributions, which equals ∫|F − G| ...\" (with an explicit pair of laws). PR #88086. Known since 2016, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/227770,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182419",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a349536": {
+   "reason": "Community review (issue 183205): **Finding, in detail.** The Lean disproof is correct. But the increment it computes is a classical closed formula, and the refuting values are printed in the entry's own Data line. **Pull request.** #63635 (disproof, Genbox, agent codex, model gpt-6, merged 2026-11-29 07:35 UTC). The statement came from #62361 (ishaanko, merged 2026-11-29 06:57 UTC). Issue #164264 (ttoino) already lists this item as a \"data-check formalization\" because `main` is restricted to n 58. #110645 (duyeon-ctw, open) submits the same n = 25 counterexample. **Source.** OEIS A349536 (Alexander Kritov, Nov 21 2021): \"Consider a circle on the Z X Z lattice with radius equal to the Pythagorean hypotenuse h(n) (A009003); a(n) = number of Pythagorean triples inside a Pi/4 sector of the circle.\" Comment: \"Number of Pythagorean triples with hypotenuse less than or equal to the next one.\" The conjecture is in the Formula section: Conjecture: the increment is a(n+1) - a(n) = 2^(m-1), where m is the sum of all powers of the Pythagorean primes (A002144) in the factorization of hypotenuse h(n+1) (see Eckert for PPT). However, starting from 58 the increment is 3. Data: 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 1…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/183205",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183205",
+   "date": "2026-12-06",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-152058": {
+   "reason": "Community review (issue 185632): The question (https://mathoverflow.net/questions/152058) is the graph-verification problem: given a graph on a vertex set V and a query f(U₁, U₂) that reports whether there is an edge between two vertex subsets, \"what is the best way to repeatedly partition the set V, so that we can verify the graph structure (edges between vertices) with the minimum number of calls to f\". `statements/mo-152058.lean`'s `main` states the exact query budget: for a graph G of the labelled edges, a budget k of such biclique queries (each query is a pair of disjoint vertex sets A, B, i.e. a complete bipartite graph on the edges) verifies G if and only if k pays for all of G's edges plus a biclique cover of the non-edges: G.card + C.card ≤ k for some family C of bicliques covering exactly the edges not in G. The answer on the page states that very characterization: \"So we need at least e(G) questions to verify that all the required edges of G are present. We can work faster on the complement: we need exactly as many questions as it takes complete bipartite graphs to cover the non-edges of G.\" (ANSWER1, Ben Barber) Each \"yes\" answer can certify at most one edge, so at least |G| queries are forced by the e…",
+   "source": "https://mathoverflow.net/questions/152058",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185632",
+   "date": "2026-12-06",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
