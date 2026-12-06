@@ -52,3 +52,5 @@ theorem main : H1 → H2 → H3 → ∀ g : GaugeGroup, g.IsSimple → ∃ C : W
   exact h2 g C T (h3 g hg)
 
 end OMA.R_wpc_yang_mills_existence_and_mass_gap_R2
+
+
