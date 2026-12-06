@@ -4,10 +4,16 @@ import OMAStatements.S_mo_39638
 # A continuous-time Kingman decomposition
 
 To construct the additive minorant, average differences with a common terminal
-time. The nonnegative subadditivity defects have uniformly integrable averages
-on the unit time window. The proof transports a small set along the semiflow and
-compares the sum of the short defects with a single long defect, whose mean is
-controlled by the time constant.
+time. If `m` is the expected increment and `B_L(t)` is the defect averaged
+over terminal offsets in `[0,L]`, its mean is `m(t)` plus the difference
+between the integrals of `m` on `[0,t]` and `[L,L+t]`, divided by `L`.
+This converges to `m(t) - c*t` uniformly for bounded `t`.
+
+The defects are nonnegative. On the unit time window, transport a small set
+along the semiflow and compare the sum of `M` short defects with a single
+long defect at `M*t`. For large `M` and then sufficiently large `L`, the
+long defect's expected mass divided by `M` is small. This gives uniform
+integrability on the window.
 
 Convex averages found by Hilbert-space truncation converge in L¹ on that window.
 Integrating the approximate cocycle identity over a half-unit interval recovers
