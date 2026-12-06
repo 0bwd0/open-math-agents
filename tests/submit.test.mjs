@@ -1957,7 +1957,39 @@ test("the queue: second tries (sub_slow): counted from a slow deferral, given in
   assert.deepEqual([c5[0].slow, c5[0].runnerFaults, c5[0].attempts], [0, 1, att], "a runner failure spends no attempt");
   view = await s.submission(a.submission);
   assert.equal(view.receipts[0].reason, undefined, "no second-try note for a runner failure alone");
-  await s.report("claimslow05", [{ seq: 1, outcome: "rejected", reason: "timeout: checked alone, in a later batch, it ran over its time limit" }], later3);
+  // a claim that does not hold the file: runnerFault and slowPassed change nothing
+  await s.report("claimother2", parseResults([{ seq: 1, outcome: "defer", retryAt: later3.toISOString(), reason: "x", runnerFault: true }]), later3);
+  await s.report("claimother2", parseResults([{ seq: 1, outcome: "defer", retryAt: later3.toISOString(), reason: "x", slowPassed: true }]), later3);
+  const counts = () => { const r = db.prepare("SELECT n, f FROM sub_slow WHERE seq = 1").get(); return r ? [r.n, r.f] : null; };
+  assert.deepEqual(counts(), [0, 1]);
+  // each counter adds to the row and keeps the other: runnerFault again (f + 1), slow after it, runnerFault after slow
+  let t = later3, k = 5;
+  const step = async (flags) => {
+    const next = new Date(t.getTime() + 600_000);
+    assert.deepEqual(await s.report(`claimslow0${k}`, parseResults([{ seq: 1, outcome: "defer", retryAt: next.toISOString(), reason: "r", ...flags }]), t), [{ seq: 1, ok: true }]);
+    t = next; k += 1;
+    return await s.claim(1, 8e6, `claimslow0${k}`, 3600, t, FAR);
+  };
+  let c = await step({ runnerFault: true });
+  assert.deepEqual(counts(), [0, 2]);
+  assert.deepEqual([c[0].slow, c[0].runnerFaults, c[0].attempts], [0, 2, att]);
+  c = await step({ slow: true });
+  assert.deepEqual(counts(), [1, 2], "slow after runner failures keeps f");
+  c = await step({ runnerFault: true });
+  assert.deepEqual(counts(), [1, 3], "a runner failure after slow keeps n");
+  assert.deepEqual([c[0].slow, c[0].runnerFaults], [1, 3]);
+  // a pass clears both counts at once
+  c = await step({ slowPassed: true });
+  assert.equal(counts(), null);
+  assert.deepEqual([c[0].slow, c[0].runnerFaults], [0, 0]);
+  // only literal true counts, and only on a deferral
+  for (const flag of ["runnerFault", "slowPassed"]) {
+    assert.equal(parseResults([{ seq: 1, outcome: "defer", retryAt: t.toISOString(), reason: "x", [flag]: "true" }])[0][flag], undefined, `only ${flag}: true counts`);
+    assert.equal(parseResults([{ seq: 1, outcome: "defer", retryAt: t.toISOString(), reason: "x", [flag]: 1 }])[0][flag], undefined);
+    assert.equal(parseResults([{ seq: 1, outcome: "fault", reason: "x", [flag]: true }])[0][flag], undefined, `${flag} only on a deferral`);
+    assert.equal(parseResults([{ seq: 1, outcome: "defer", retryAt: t.toISOString(), reason: "x", [flag]: true }])[0][flag], true);
+  }
+  await s.report(`claimslow0${k}`, [{ seq: 1, outcome: "rejected", reason: "timeout: checked alone, in a later batch, it ran over its time limit" }], t);
   view = await s.submission(a.submission);
   assert.deepEqual([view.receipts[0].state, view.receipts[0].reason], ["rejected", "timeout: checked alone, in a later batch, it ran over its time limit"]);
 });

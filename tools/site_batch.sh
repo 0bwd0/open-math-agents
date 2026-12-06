@@ -583,20 +583,23 @@ check_one() {  # $1 index, $2 phase tip; writes $BC/v.<index>.json
 # here, alone, after the phase (as before) held every other file of the claim for up to another 30 minutes. The file
 # goes back to the queue ("defer", keeping its receipt and its place: the next claim takes it) with "slow": the site
 # counts it (sub_slow, lib/submitstore.ts; never overwritten by a later deferral's reason) and gives the count back in
-# the claim's answer ("slow"). Any other fault (out of memory included) is reported as a fault: the site puts it back and
-# rejects it at MAX_ATTEMPTS faults ("attempts" in the claim's answer, SITE_MAX_ATTEMPTS).
+# the claim's answer ("slow"). A runner failure (no verdict at all, below) goes back too, without spending an attempt,
+# at most SITE_RUNNER_FAULTS (3) times ("runnerFault", counted as "runnerFaults"). Any other fault (out of memory
+# included) is reported as a fault: the site puts it back and rejects it at MAX_ATTEMPTS faults ("attempts" in the
+# claim's answer, SITE_MAX_ATTEMPTS). A file that then passes but goes back for another reason clears both counts
+# ("slowPassed"), so the 3 runner failures are per stretch without a pass, not for life.
 # A file that is owed a check alone (a second try: slow >= 1; or its last attempt: attempts >= MAX_ATTEMPTS, so a fault
 # from sharing the runner never ends a file that was not checked alone) is checked ALONE, before the rest of its phase,
 # and that verdict stands (a second timeout is rejected, saying so). ONE such check per claim, so no claim stalls twice:
 # the oldest receipt owed one, or the deepest prerequisite in this claim, up its chain, that is owed one too (manifests
 # are sorted by path: a proof's receipt comes before its statement's); every other file owed one goes back, uncounted,
 # for a later claim.
-# A site that does not send "slow" and "attempts" for every file (an older Worker), or SITE_SECOND_TRY=0: a fault or a
+# A site that does not send "slow", "attempts" and "runnerFaults" for every file (an older Worker), or SITE_SECOND_TRY=0: a fault or a
 # resource failure is checked again alone in this claim, as before.
 second_try_ok=0
 (( N > 0 )) && [[ ${SITE_SECOND_TRY:-1} != 0 ]] && second_try_ok=1
 for (( i = 0; i < N; i++ )); do [[ ${SLOW[$i]} =~ ^[0-9]{1,6}$ && ${ATTEMPTS[$i]} =~ ^[0-9]{1,6}$ && ${RUNF[$i]} =~ ^[0-9]{1,6}$ ]] || second_try_ok=0; done
-runner_max=${SITE_RUNNER_FAULTS:-3}; [[ $runner_max =~ ^[0-9]{1,2}$ ]] || runner_max=3
+runner_max=${SITE_RUNNER_FAULTS:-3}; [[ $runner_max =~ ^[0-9]{1,2}$ ]] || runner_max=3; runner_max=$(( 10#$runner_max ))
 max_attempts=${SITE_MAX_ATTEMPTS:-5}; [[ $max_attempts =~ ^[1-9][0-9]?$ ]] || max_attempts=5   # lib/submitstore.ts MAX_ATTEMPTS
 second_retry=${SITE_SECOND_TRY_SECONDS:-600}; [[ $second_retry =~ ^[0-9]{1,6}$ ]] || second_retry=600
 second_retry=$(( 10#$second_retry < 60 ? 60 : 10#$second_retry ))
@@ -604,8 +607,8 @@ retry_worthy() {  # $1 index (an older site): a fault, a timeout or a resource f
   jq -e '.verdict == "fault" or ((.reason // "") | test("timed? ?out|time limit|memory|resources|killed"; "i"))' "$BC/v.$1.json" >/dev/null 2>&1
 }
 # (a bare "no verdict (exit 124)" is not taken for a timeout: on the site lane most of them came after about two
-# minutes, far from any limit (Dec 4-5 logs); nor is "out of memory", which the memory cap's kill and others share:
-# both are faults, so the site's MAX_ATTEMPTS, not this rule, decides them)
+# minutes, far from any limit (Dec 4-5 logs), so it is a runner failure (below); nor is "out of memory", which the
+# memory cap's kill and others share: a fault, so the site's MAX_ATTEMPTS, not this rule, decides it)
 timed_out() { jq -e 'select(.verdict == "rejected" or .verdict == "fault") | (.reason // "") | startswith("timeout: ")' "$BC/v.$1.json" > /dev/null 2>&1; }
 # A runner failure: the checker gave no verdict at all ("checker produced no verdict (exit N)", tools/batch_check.sh;
 # "the checker printed no verdict"), whole reason, nothing of the file's in it. On the site lane most came after about two
@@ -676,9 +679,10 @@ for kind in statements reductions proofs; do
       RUNREP[$i]=1
       continue
     fi
-    # (a file owed a second try that passes: its counts are cleared if it goes back for another reason, so a later
-    # timeout of a file that has passed is a first one again)
-    (( second_try_ok )) && [[ ${VERDICT[$i]} == accepted ]] && (( SLOW[i] > 0 || RUNF[i] > 0 )) && PASSED[$i]=1
+    # (a file with counts (slow or runnerFaults) that passes: they are cleared if it goes back for another reason, so a
+    # later timeout of a file that has passed is a first one again; also with SITE_SECOND_TRY=0, so counts kept from
+    # before never outlive a pass)
+    [[ ${VERDICT[$i]} == accepted && ( ${SLOW[$i]} =~ ^[1-9][0-9]*$ || ${RUNF[$i]} =~ ^[1-9][0-9]*$ ) ]] && PASSED[$i]=1
     if (( second_try_ok )) && timed_out "$i"; then
       if (( SLOW[i] == 0 )); then
         log "${PATHS[$i]} (receipt ${SEQ[$i]}): ${VERDICT[$i]} ${REASON[$i]}: its second try comes in a later claim"

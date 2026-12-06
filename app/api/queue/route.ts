@@ -45,7 +45,7 @@ async function get(req: Request) {
  *   claim  {n, claim}: up to n files (oldest receipt first, whole submissions), this claim's for an hour; none while
  *          the receipt log is closed or behind its checkpoint (lib/submitcore.ts restoreGate)
  *   renew  {claim}: the claim's lease extended; the receipts it still holds (only those may be landed)
- *   report {claim, results: [{seq, outcome: landed|rejected|fault|defer, sha?, reason?, retryAt?, keep?, slow?}]} (slow: a defer whose check ran over its time limit, counted for its second try)
+ *   report {claim, results: [{seq, outcome: landed|rejected|fault|defer, sha?, reason?, retryAt?, keep?, slow?, runnerFault?, slowPassed?}]} (on a defer only: slow, its check ran over its time limit, counted for its second try; runnerFault, the checker gave no verdict, counted without spending an attempt; slowPassed, it passed, its counts cleared)
  *   credit {results: [{seq, credit: ok|held|withheld|owed|refused, due?}]}
  *   owed   {limit}: landed files whose credit is still owed (the sweep)
  *   release {seq}: a MAINTAINER's action (tools/site_batch.sh --release, run by batch-pr.yml's site_release input):

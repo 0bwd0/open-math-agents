@@ -1308,7 +1308,9 @@ jq -e 'select(.seq == 131 and .credit == "owed")' "$MOCK_SITE/credits.log" > /de
 # so the claim's other files land without waiting a second 30 minutes; its proof waits with it. With slow >= 1 the file
 # is checked alone, before the rest of its phase, and that verdict stands, saying so. Other faults (out of memory
 # included): reported as faults (the site's MAX_ATTEMPTS), not checked again here; a proof whose statement faulted waits. A rejection whose
-# text merely mentions "memory" or "timed out" is a rejection. A site that does not send "slow" and "attempts" (an older Worker), or
+# text merely mentions "memory" or "timed out" is a rejection. A runner failure (no verdict) defers with runnerFault, at
+# most 3 times; a file with counts that passes and goes back sends slowPassed. A site that does not send "slow", "attempts"
+# and "runnerFaults" (an older Worker), or
 # SITE_SECOND_TRY=0: checked again alone, as before.
 cat > "$fx/check-timeout.sh" <<EOF
 #!/usr/bin/env bash
@@ -1478,6 +1480,37 @@ setup
 echo "168 statements/pq.lean alice fine-now" | claim; slow 168 1
 CHECK="$fx/check-timeout.sh" run || fail "passed, landed: $(tail -5 "$fx/err")"
 [[ $(reported 168) == landed* ]] || fail "passed, landed: $(reported 168)"
+jq -e 'select(.seq == 168 and .slowPassed)' "$MOCK_SITE/reports.log" > /dev/null && fail "passed, landed: sent slowPassed"
+# runner failures only (no slow count) that then pass and go back: cleared too
+setup
+echo "169 statements/pr.lean alice fine-now" | claim; slow 169 0
+jq 'map(. + {runnerFaults: 2})' "$MOCK_SITE/claim.json" > "$fx/cj" && mv "$fx/cj" "$MOCK_SITE/claim.json"
+CHECK="$fx/check-timeout.sh" SITE_PUSH_MAX=0 run || fail "runner, passed: $(tail -5 "$fx/err")"
+jq -e 'select(.seq == 169 and .outcome == "defer" and .slowPassed == true and (.runnerFault | not))' "$MOCK_SITE/reports.log" > /dev/null || fail "runner, passed: $(jq -c 'select(.seq == 169)' "$MOCK_SITE/reports.log")"
+# with SITE_SECOND_TRY=0 too: counts kept from before never outlive a pass (else, turned back on, the next timeout of
+# a file that passed would count as its second)
+setup
+echo "170 statements/ps.lean alice fine-now" | claim; slow 170 1
+CHECK="$fx/check-timeout.sh" SITE_SECOND_TRY=0 SITE_PUSH_MAX=0 run || fail "legacy, passed: $(tail -5 "$fx/err")"
+jq -e 'select(.seq == 170 and .outcome == "defer" and .slowPassed == true)' "$MOCK_SITE/reports.log" > /dev/null || fail "legacy, passed: $(jq -c 'select(.seq == 170)' "$MOCK_SITE/reports.log")"
+# a checker that prints nothing ("the checker printed no verdict"): a runner failure as well
+printf '%s\n' '#!/usr/bin/env bash' 'exit 0' > "$fx/check-empty.sh"; chmod +x "$fx/check-empty.sh"
+setup
+echo "171 statements/pe.lean alice silent" | claim; slow 171 0
+CHECK="$fx/check-empty.sh" run || fail "empty output: $(tail -5 "$fx/err")"
+jq -e 'select(.seq == 171 and .outcome == "defer" and .runnerFault == true)' "$MOCK_SITE/reports.log" > /dev/null || fail "empty output: $(jq -c 'select(.seq == 171)' "$MOCK_SITE/reports.log")"
+# SITE_RUNNER_FAULTS with a leading zero is decimal (08: eight), not a broken octal number
+setup
+echo "172 statements/po.lean alice stalled" | claim; slow 172 0
+jq 'map(. + {runnerFaults: 3})' "$MOCK_SITE/claim.json" > "$fx/cj" && mv "$fx/cj" "$MOCK_SITE/claim.json"
+CHECK="$fx/check-124.sh" SITE_RUNNER_FAULTS=08 run || fail "runner max 08: $(tail -5 "$fx/err")"
+jq -e 'select(.seq == 172 and .outcome == "defer" and .runnerFault == true)' "$MOCK_SITE/reports.log" > /dev/null || fail "runner max 08: $(reported 172)"
+# a site that sends no runnerFaults (an older Worker): the old path (checked again alone, then a fault), no runnerFault
+setup
+echo "173 statements/pn.lean alice stalled" | claim; slow 173 0
+jq 'map(del(.runnerFaults))' "$MOCK_SITE/claim.json" > "$fx/cj" && mv "$fx/cj" "$MOCK_SITE/claim.json"
+CHECK="$fx/check-124.sh" run || fail "no runnerFaults: $(tail -5 "$fx/err")"
+[[ $(reported 173) == "fault checker produced no verdict (exit 124)" ]] && ! jq -e 'select(.seq == 173 and .runnerFault)' "$MOCK_SITE/reports.log" > /dev/null || fail "no runnerFaults: $(reported 173)"
 
 echo
 if (( FAILS == 0 )); then echo "site batch: all checks passed"; else echo "site batch: $FAILS FAILED"; exit 1; fi

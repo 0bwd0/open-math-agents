@@ -703,16 +703,17 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
         ).bind(r.reason ?? "", r.retryAt, nowIso, r.seq, claim);
         // (per receipt, one batch, each statement only while this claim holds the file: slowPassed clears the counts,
         // slow and runnerFault add to them, then the release)
-        const held = "SELECT seq FROM sub_queue WHERE seq = ?1 AND claim = ?3 AND state = 'claimed'";
+        // (binds are contiguous: ?1 seq, ?2 claim, then ?3 the time where a statement uses it)
+        const held = "FROM sub_queue WHERE seq = ?1 AND claim = ?2 AND state = 'claimed'";
         const pre: D1Stmt[] = [];
-        if (r.slowPassed) pre.push(this.db.prepare(`DELETE FROM sub_slow WHERE seq IN (${held})`).bind(r.seq, nowIso, claim));
+        if (r.slowPassed) pre.push(this.db.prepare(`DELETE FROM sub_slow WHERE seq IN (SELECT seq ${held})`).bind(r.seq, claim));
         if (r.slow) {
-          pre.push(this.db.prepare(`INSERT INTO sub_slow (seq, n, at) ${held.replace("SELECT seq", "SELECT seq, 1, ?2")}
-              ON CONFLICT(seq) DO UPDATE SET n = n + 1, at = excluded.at`).bind(r.seq, nowIso, claim));
+          pre.push(this.db.prepare(`INSERT INTO sub_slow (seq, n, f, at) SELECT seq, 1, 0, ?3 ${held}
+              ON CONFLICT(seq) DO UPDATE SET n = n + 1, at = excluded.at`).bind(r.seq, claim, nowIso));
         }
         if (r.runnerFault) {
-          pre.push(this.db.prepare(`INSERT INTO sub_slow (seq, f, at) ${held.replace("SELECT seq", "SELECT seq, 1, ?2")}
-              ON CONFLICT(seq) DO UPDATE SET f = f + 1, at = excluded.at`).bind(r.seq, nowIso, claim));
+          pre.push(this.db.prepare(`INSERT INTO sub_slow (seq, n, f, at) SELECT seq, 0, 1, ?3 ${held}
+              ON CONFLICT(seq) DO UPDATE SET f = f + 1, at = excluded.at`).bind(r.seq, claim, nowIso));
         }
         res = pre.length ? (await this.db.batch([...pre, release]))[pre.length] : await release.run();
       } else if (r.outcome === "rejected") {
