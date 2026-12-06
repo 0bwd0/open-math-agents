@@ -156,7 +156,7 @@ theorem arccos_adjCos_lip {L s : ℝ} (hL : L ^ 2 = 4/3) (hs : s ∈ Icc 1 L)
     |arccos (adjCos t s) - arccos (adjCos r s)| ≤ |t-r| := by
   let f := fun u => arccos (adjCos u s)
   have hdiff : ∀ u ∈ Icc (1:ℝ) L, HasDerivAt f
-      (-(1 / sqrt (1 - (adjCos u s)^2)) * ((u^2-s^2+1)/(2*u^2*s))) u := by
+      (-(1 / Real.sqrt (1 - (adjCos u s)^2)) * ((u^2-s^2+1)/(2*u^2*s))) u := by
     intro u hu
     have hb := adjCos_bounds hL hu hs
     exact (hasDerivAt_arccos (by linarith [hb.1]) (by linarith [hb.2])).comp u
@@ -271,10 +271,10 @@ theorem distant_no_cap {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ
 
 open Set Real MeasureTheory intervalIntegral
 
-noncomputable def capNorm (t : ℝ) : ℝ := ∫ x in t..1, sqrt (1-x^2)
+noncomputable def capNorm (t : ℝ) : ℝ := ∫ x in t..1, Real.sqrt (1-x^2)
 
-theorem capNorm_deriv (t : ℝ) : HasDerivAt capNorm (-sqrt (1-t^2)) t := by
-  have hc : Continuous (fun x : ℝ => sqrt (1-x^2)) := by fun_prop
+theorem capNorm_deriv (t : ℝ) : HasDerivAt capNorm (-Real.sqrt (1-t^2)) t := by
+  have hc : Continuous (fun x : ℝ => Real.sqrt (1-x^2)) := by fun_prop
   exact integral_hasDerivAt_left (hc.intervalIntegrable t 1)
     hc.stronglyMeasurable.stronglyMeasurableAtFilter hc.continuousAt
 
@@ -288,13 +288,13 @@ theorem capNorm_convex : ConvexOn ℝ (Icc 0 1) capNorm := by
     have H := pow_le_pow_left₀ ha.1.le hab 2
     exact neg_le_neg (Real.sqrt_le_sqrt (by linarith))
 
-theorem capNorm_sinPi3 : capNorm (sqrt 3 / 2) = π/12 - sqrt 3/8 := by
+theorem capNorm_sinPi3 : capNorm (Real.sqrt 3 / 2) = π/12 - Real.sqrt 3/8 := by
   unfold capNorm
   rw [← sin_pi_div_three]
   calc
-    _ = ∫ x in sin (π/3)..sin (π/2), sqrt (1 - x^2) := by rw [sin_pi_div_two]
-    _ = ∫ x in π/3..π/2, sqrt (1 - sin x ^ 2) * cos x :=
-      (integral_comp_mul_deriv (g := fun y : ℝ => sqrt (1-y^2)) (fun x _ => hasDerivAt_sin x) continuousOn_cos
+    _ = ∫ x in sin (π/3)..sin (π/2), Real.sqrt (1 - x^2) := by rw [sin_pi_div_two]
+    _ = ∫ x in π/3..π/2, Real.sqrt (1 - sin x ^ 2) * cos x :=
+      (integral_comp_mul_deriv (g := fun y : ℝ => Real.sqrt (1-y^2)) (fun x _ => hasDerivAt_sin x) continuousOn_cos
         (by fun_prop)).symm
     _ = ∫ x in π/3..π/2, cos x ^ 2 := by
       refine integral_congr_ae (ae_of_all _ fun x hx => ?_)
@@ -319,14 +319,14 @@ theorem flatCap_measurable (R a : ℝ) : MeasurableSet (flatCap R a) := by
 
 theorem flatCap_slice {R a x : ℝ} (ha : 0 ≤ a) (hR : 0 ≤ R) :
     volume (Prod.mk x ⁻¹' flatCap R a) =
-      if x ∈ Icc a R then ENNReal.ofReal (2*sqrt (R^2-x^2)) else 0 := by
+      if x ∈ Icc a R then ENNReal.ofReal (2*Real.sqrt (R^2-x^2)) else 0 := by
   split_ifs with h
   · have hx : 0 ≤ x := ha.trans h.1
     have hrad : 0 ≤ R^2-x^2 := by nlinarith [pow_le_pow_left₀ hx h.2 2]
     have hS := sq_sqrt hrad
     have hs0 := sqrt_nonneg (R^2-x^2)
     have he : Prod.mk x ⁻¹' flatCap R a =
-        Icc (-sqrt (R^2-x^2)) (sqrt (R^2-x^2)) := by
+        Icc (-Real.sqrt (R^2-x^2)) (Real.sqrt (R^2-x^2)) := by
       ext y
       change (a ≤ x ∧ x^2+y^2 ≤ R^2) ↔ _
       rw [mem_Icc]
@@ -334,7 +334,7 @@ theorem flatCap_slice {R a x : ℝ} (ha : 0 ≤ a) (hR : 0 ≤ R) :
       · rintro ⟨_, hy⟩
         constructor
         · by_contra! hh
-          have HH := pow_lt_pow_left₀ (show sqrt (R^2-x^2) < -y by linarith) hs0
+          have HH := pow_lt_pow_left₀ (show Real.sqrt (R^2-x^2) < -y by linarith) hs0
               (by decide : 2 ≠ 0)
           nlinarith
         · by_contra! hh
@@ -342,7 +342,7 @@ theorem flatCap_slice {R a x : ℝ} (ha : 0 ≤ a) (hR : 0 ≤ R) :
           nlinarith
       · rintro ⟨hy₁,hy₂⟩
         refine ⟨h.1, ?_⟩
-        have hprod : 0 ≤ (sqrt (R^2-x^2)-y)*(sqrt (R^2-x^2)+y) :=
+        have hprod : 0 ≤ (Real.sqrt (R^2-x^2)-y)*(Real.sqrt (R^2-x^2)+y) :=
           mul_nonneg (by linarith) (by linarith)
         nlinarith
     rw [he, Real.volume_Icc]
@@ -361,7 +361,7 @@ theorem flatCap_slice {R a x : ℝ} (ha : 0 ≤ a) (hR : 0 ≤ R) :
 
 theorem flatCap_lintegral {R a : ℝ} (ha : 0 ≤ a) (hR : 0 ≤ R) :
     volume (flatCap R a) =
-      ∫⁻ x in Icc a R, ENNReal.ofReal (2*sqrt (R^2-x^2)) := by
+      ∫⁻ x in Icc a R, ENNReal.ofReal (2*Real.sqrt (R^2-x^2)) := by
   change (volume.prod volume) (flatCap R a) = _
   rw [Measure.prod_apply (flatCap_measurable R a), ← lintegral_indicator measurableSet_Icc]
   apply lintegral_congr
@@ -373,8 +373,8 @@ open intervalIntegral
 
 theorem flatCap_real {R a : ℝ} (ha : 0 ≤ a) (haR : a ≤ R) (hR : 0 < R) :
     (volume (flatCap R a)).toReal =
-      2 * R^2 * (∫ x in (a/R)..1, sqrt (1-x^2)) := by
-  let g := fun x : ℝ => 2 * sqrt (R^2-x^2)
+      2 * R^2 * (∫ x in (a/R)..1, Real.sqrt (1-x^2)) := by
+  let g := fun x : ℝ => 2 * Real.sqrt (R^2-x^2)
   have hc : Continuous g := by dsimp [g]; fun_prop
   have hi : IntegrableOn g (Icc a R) := hc.continuousOn.integrableOn_compact isCompact_Icc
   have hnn : ∀ᵐ x ∂volume.restrict (Icc a R), 0 ≤ g x :=
@@ -398,7 +398,7 @@ theorem flatCap_real {R a : ℝ} (ha : 0 ≤ a) (haR : a ≤ R) (hR : 0 < R) :
   have hx0 : 0 ≤ x := (div_nonneg ha hR.le).trans hx.1.le
   have hx1 : x ≤ 1 := hx.2
   have hE : R^2-(R*x)^2 = R^2*(1-x^2) := by ring
-  change 2*sqrt (R^2-(R*x)^2)*R = 2*R^2*sqrt (1-x^2)
+  change 2*Real.sqrt (R^2-(R*x)^2)*R = 2*R^2*Real.sqrt (1-x^2)
   rw [hE, Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq hR.le]
   ring
 
@@ -538,18 +538,18 @@ theorem complex_badCap {R : ℝ} (hR : 0 < R) (p q : ℂ) (hpq : p ≠ q)
     _ = _ := by
       rw [← ENNReal.ofReal_toReal (flatCap_ne_top hR.le), flatCap_real (by linarith)
         (by linarith) hR]
-      change ENNReal.ofReal (2*R^2*(∫ x in d/2/R..1, sqrt (1-x^2))) =
+      change ENNReal.ofReal (2*R^2*(∫ x in d/2/R..1, Real.sqrt (1-x^2))) =
         ENNReal.ofReal (capArea R d)
       unfold capArea capNorm
       rw [show d/2/R = d/(2*R) by field_simp [hR.ne']]
 
-noncomputable def rad : ℝ := 1 / sqrt 3
+noncomputable def rad : ℝ := 1 / Real.sqrt 3
 
 theorem rad_specs : 0 < rad ∧ rad^2 = 1/3 ∧ 1 < 2*rad ∧ 2*rad ≤ 1.155 := by
-  have hs : sqrt (3:ℝ)^2=3 := sq_sqrt (by norm_num)
-  have hlo : (1.732 : ℝ) < sqrt 3 := by nlinarith [sqrt_nonneg (3:ℝ)]
-  have hhi : sqrt (3:ℝ) < 1.733 := by nlinarith [sqrt_nonneg (3:ℝ)]
-  have hp : 0 < sqrt (3:ℝ) := by linarith
+  have hs : Real.sqrt (3:ℝ)^2=3 := sq_sqrt (by norm_num)
+  have hlo : (1.732 : ℝ) < Real.sqrt 3 := by nlinarith [sqrt_nonneg (3:ℝ)]
+  have hhi : Real.sqrt (3:ℝ) < 1.733 := by nlinarith [sqrt_nonneg (3:ℝ)]
+  have hp : 0 < Real.sqrt (3:ℝ) := by linarith
   unfold rad
   refine ⟨by positivity,?_,?_,?_⟩
   · rw [div_pow,hs]
@@ -559,10 +559,10 @@ theorem rad_specs : 0 < rad ∧ rad^2 = 1/3 ∧ 1 < 2*rad ∧ 2*rad ≤ 1.155 :=
   · rw [← div_eq_mul_one_div, div_le_iff₀ hp]
     nlinarith
 
-theorem cap_at_one : capArea rad 1 = π/18-sqrt 3/12 := by
+theorem cap_at_one : capArea rad 1 = π/18-Real.sqrt 3/12 := by
   have hs := rad_specs.2.1
   unfold capArea
-  rw [hs, show 1 / (2*rad) = sqrt 3 / 2 by
+  rw [hs, show 1 / (2*rad) = Real.sqrt 3 / 2 by
     unfold rad
     field_simp [Real.sqrt_ne_zero'.mpr (by norm_num : (0:ℝ)<3)]]
   rw [capNorm_sinPi3]
@@ -590,7 +590,7 @@ theorem cap_good {r : ℝ} (hr : r ∈ Icc 1 (2*rad)) :
     rw [div_self (by positivity : 2*rad ≠ 0),intervalIntegral.integral_same,mul_zero]
   have h1 : (0.030:ℝ) ≤ capArea rad 1 := by
     rw [cap_at_one]
-    have hhi : sqrt (3:ℝ) < 1.733 := by
+    have hhi : Real.sqrt (3:ℝ) < 1.733 := by
       nlinarith [sq_sqrt (by norm_num : (0:ℝ)≤3),sqrt_nonneg (3:ℝ)]
     linarith [Real.pi_gt_d2]
   exact cap_charge (capArea rad) Real.pi_gt_d2.le hL hL' hf h1 h0 hr
@@ -606,7 +606,7 @@ theorem cap_nonneg {r : ℝ} (hr : 0 ≤ r) (hR : r ≤ 2*rad) :
 
 theorem voronoiComplex (A : Finset ℂ)
     (sep : ∀ p ∈ A, ∀ q ∈ A, p ≠ q → 1 ≤ dist p q) (p : ℂ) (hp : p ∈ A) :
-    sqrt 3 / 2 + (1/12 : ℝ) * ∑ q ∈ (A.erase p).filter (fun q => dist p q < 2*rad),
+    Real.sqrt 3 / 2 + (1/12 : ℝ) * ∑ q ∈ (A.erase p).filter (fun q => dist p q < 2*rad),
       (dist p q-1) ≤ (volume (ball p rad ∩
         ⋂ q ∈ A.erase p, {x : ℂ | dist x p < dist x q})).toReal := by
   classical
@@ -699,8 +699,8 @@ theorem voronoiComplex (A : Finset ℂ)
 theorem voronoiPlane (A : Finset (EuclideanSpace ℝ (Fin 2)))
     (sep : ∀ p ∈ A, ∀ q ∈ A, p ≠ q → 1 ≤ dist p q)
     (p : EuclideanSpace ℝ (Fin 2)) (hp : p ∈ A) :
-    sqrt 3 / 2 + (1/12 : ℝ) * ∑ q ∈ (A.erase p).filter (fun q => dist p q < 2 / sqrt 3),
-      (dist p q-1) ≤ (volume (ball p (1/sqrt 3) ∩
+    Real.sqrt 3 / 2 + (1/12 : ℝ) * ∑ q ∈ (A.erase p).filter (fun q => dist p q < 2 / Real.sqrt 3),
+      (dist p q-1) ≤ (volume (ball p (1/Real.sqrt 3) ∩
         ⋂ q ∈ A.erase p, {x : EuclideanSpace ℝ (Fin 2) | dist x p < dist x q})).toReal := by
   classical
   let e := planeComplex.symm
@@ -872,7 +872,7 @@ theorem steinerY_diam {S : Set (ℝ × ℝ)} {B D : ℝ}
     obtain ⟨b,hb⟩ := hnw
     have H := hD (z.1,a) ha (w.1,b) hb
     nlinarith [sq_nonneg (a-b)]
-  let M := sqrt (D^2-(z.1-w.1)^2)
+  let M := Real.sqrt (D^2-(z.1-w.1)^2)
   have hM : 0 ≤ M := sqrt_nonneg _
   have hMsq : M^2 = D^2-(z.1-w.1)^2 := sq_sqrt hrad
   have hC : ∀ a ∈ fiber S z.1, ∀ b ∈ fiber S w.1, |a-b| ≤ M := by
@@ -978,7 +978,7 @@ theorem cell_disjoint (A : Finset ℂ) : (A : Set ℂ).PairwiseDisjoint (voroCel
 
 theorem packing_diam_complex (A : Finset ℂ)
     (sep : ∀ p ∈ A, ∀ q ∈ A, p ≠ q → 1 ≤ dist p q) :
-    sqrt (2*sqrt 3/π * (A.card : ℝ))-2 ≤ diam (A : Set ℂ) := by
+    Real.sqrt (2*Real.sqrt 3/π * (A.card : ℝ))-2 ≤ diam (A : Set ℂ) := by
   classical
   let R := Voro99.rad
   let D := diam (A : Set ℂ)
@@ -1024,9 +1024,9 @@ theorem packing_diam_complex (A : Finset ℂ)
   have hupper := VoroIso.planar_isodiametric hS hB (by linarith) hbox hDiam
   rw [hvol,measure_biUnion_finset (cell_disjoint A)
     (by intro p hp; exact cell_measurable A p)] at hupper
-  have hlower : ENNReal.ofReal (sqrt 3/2 * (A.card : ℝ)) ≤
+  have hlower : ENNReal.ofReal (Real.sqrt 3/2 * (A.card : ℝ)) ≤
       ∑ p ∈ A, volume (voroCell A p) := by
-    have he : sqrt 3/2 * (A.card : ℝ) = ∑ _p ∈ A, sqrt 3/2 := by simp [mul_comm]
+    have he : Real.sqrt 3/2 * (A.card : ℝ) = ∑ _p ∈ A, Real.sqrt 3/2 := by simp [mul_comm]
     rw [he, ENNReal.ofReal_sum_of_nonneg (fun _ _ => by positivity)]
     apply Finset.sum_le_sum
     intro p hp
@@ -1034,14 +1034,14 @@ theorem packing_diam_complex (A : Finset ℂ)
     have hnn : 0 ≤ (1/12 : ℝ) * ∑ q ∈ (A.erase p).filter (fun q => dist p q < 2*R), (dist p q-1) := by
       apply mul_nonneg (by norm_num)
       exact Finset.sum_nonneg fun q hq => sub_nonneg.mpr (sep p hp q (Finset.mem_erase.mp (Finset.mem_filter.mp hq).1).2 (Finset.mem_erase.mp (Finset.mem_filter.mp hq).1).1.symm)
-    have hpA : sqrt 3/2 ≤ (volume (voroCell A p)).toReal := by
+    have hpA : Real.sqrt 3/2 ≤ (volume (voroCell A p)).toReal := by
       change _ ≤ (volume (voroCell A p)).toReal at hpL
       linarith
     exact (ENNReal.ofReal_le_ofReal hpA).trans ENNReal.ofReal_toReal_le
   have hscalar := (ENNReal.ofReal_le_ofReal_iff (by positivity)).mp (hlower.trans hupper)
   have hradlt : 2*R ≤ 2 := by linarith [Voro99.rad_specs.2.2.2]
   have hπ : 0 < π := Real.pi_pos
-  have hsq : 2*sqrt 3/π * (A.card : ℝ) ≤ (D+2*R)^2 := by
+  have hsq : 2*Real.sqrt 3/π * (A.card : ℝ) ≤ (D+2*R)^2 := by
     rw [div_mul_eq_mul_div]
     apply (div_le_iff₀ hπ).mpr
     nlinarith
@@ -1051,7 +1051,7 @@ theorem packing_diam_complex (A : Finset ℂ)
 
 theorem packing_diam_plane (A : Finset (EuclideanSpace ℝ (Fin 2)))
     (sep : ∀ p ∈ A, ∀ q ∈ A, p ≠ q → 1 ≤ dist p q) :
-    sqrt (2*sqrt 3/π * (A.card : ℝ))-2 ≤ diam (A : Set (EuclideanSpace ℝ (Fin 2))) := by
+    Real.sqrt (2*Real.sqrt 3/π * (A.card : ℝ))-2 ≤ diam (A : Set (EuclideanSpace ℝ (Fin 2))) := by
   classical
   let e := Voro99.planeComplex.symm
   let f : EuclideanSpace ℝ (Fin 2) ↪ ℂ := ⟨e,e.injective⟩
