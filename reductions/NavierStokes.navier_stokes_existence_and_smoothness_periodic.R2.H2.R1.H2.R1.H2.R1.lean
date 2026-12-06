@@ -16,7 +16,7 @@ aperiodic/periodic Sobolev seminorm bounds on `[0, 1]³`:
    controlled via elliptic regularity of the Stokes/Laplacian operator and commutator estimates.
 -/
 
-namespace OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1_H2
+namespace OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1_H2_R1
 
 open NavierStokes Set MeasureTheory InnerProductSpace ContDiff EuclideanGeometry
 open scoped Laplacian
@@ -103,5 +103,4 @@ theorem reduction
   rw [hsplit]
   exact add_le_add (hGrad t ht) (hHess t ht)
 
-end OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1_H2
-
+end OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1_H2_R1
