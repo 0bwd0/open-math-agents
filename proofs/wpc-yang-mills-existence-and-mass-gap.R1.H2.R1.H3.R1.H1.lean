@@ -32,6 +32,7 @@ lemma energyShell_measurable (m : ℕ) : MeasurableSet (energyShell m) := by
 
 lemma energyShell_pairwise_disjoint : Pairwise (Function.onFun Disjoint energyShell) := by
   intro i j hij
+  dsimp [Function.onFun]
   rw [Set.disjoint_left]
   intro p hpi hpj
   rcases Nat.lt_or_gt_of_ne hij with hlt | hgt
@@ -115,7 +116,8 @@ lemma diag_compl_zero_eq_zero {H : YangMills.HilbertSpace} {L : FieldLabels}
         linarith
   have hmeas_fc : MeasurableSet forwardConeᶜ := by
     dsimp [forwardCone]
-    exact (isClosed_le (continuous_norm.comp spatial.continuous) hcont).isOpen_compl.measurableSet
+    have hsp_cont : Continuous spatial := by unfold spatial; fun_prop
+    exact (isClosed_le (continuous_norm.comp hsp_cont) hcont).isOpen_compl.measurableSet
   have hmeas_pos : MeasurableSet {p | 0 < time p} :=
     (measurableSet_lt measurable_const hcont.measurable)
   refine measure_mono_null hsub (measure_union_null ?_ ?_)
@@ -173,8 +175,10 @@ theorem OMA.solution : OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R1_H3_R
       ![lbl, lbl] ![f₁, f₂] =
       inner ℂ T.theory.fields.vacuum.1
         (T.theory.fields.field lbl f₁ (T.theory.fields.field lbl f₂ T.theory.fields.vacuum)).1 := by
-    unfold FieldSystem.vacuumExpectation FieldSystem.vector
-    simp [List.ofFn_succ, List.foldr]
+    unfold FieldSystem.vacuumExpectation
+    simp only [List.ofFn_succ, List.ofFn_zero, Fin.succ_zero_eq_one, Matrix.cons_val_zero,
+      Matrix.cons_val_one, Matrix.head_cons]
+    rfl
   have hcent : inner ℂ T.theory.fields.vacuum.1
       (T.theory.fields.field lbl f₁ T.theory.fields.vacuum).1 = 0 :=
     hprop.nonfree.centered f₁
