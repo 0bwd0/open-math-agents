@@ -4376,6 +4376,28 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-480367": {
+   "reason": "Community review (issue 185585): **The source** ([MO 480367](https://mathoverflow.net/questions/480367), 2024-10-09) quotes Lemma 4.10 of a paper on property (T) for groupoids. The lemma says t ↦ χ_{S_t}, with S_t = {[n, q_n(t)] : n ∈ ℕ}, extends to an injective *-homomorphism ℂΓ → C_c(G). The asker writes: \"I don't think this map is well defined since χ_{S_t} is not necessarily continuous on G,\" and asks whether ℕ is a typo for ℕ̄. **The source's only answer** (Omar Mohsen, 2024-10-09) settles it: \"This is very probably a typo (otherwise like you said this is false)\". The intended set is S_γ ∪ {[+∞, γ]}, which is clopen, so its characteristic function is continuous. The statement's docstring cites this answer (\"Omar Mohsen's answer of 2024-10-09 identifies the missing point at infinity\"). **The accepted disproof** refutes the literal ℕ version, which the asker suspected and the answer confirmed is false. It takes Γ trivial (`PUnit`, all N_k = ⊥). The indicator of S_1 is 1 on the dense set ℕ and 0 at ∞, so it is not continuous. Only the clause `L (of g) = indicator (sectionSet N g)` is used. Injectivity, multiplicativity and the involution play no role. The corrected lemma, with [∞, t] added to S_t (what the paper…",
+   "source": "https://mathoverflow.net/questions/480367",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185585",
+   "date": "2026-12-06",
+   "reporter": "Hermessz",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-410542": {
+   "reason": "Community review (issue 186082): The question (https://mathoverflow.net/questions/410542) asks: \"How to show the series $$\\sum_{j\\geqslant-1}u_j$$ converges in the space of tempered distributions?\" (u_j smooth, F(u_j) supported in 2^j B, ‖u_j‖_{L∞} ≤ C·2^{−jα}) `statements/mo-410542.lean`'s `main` asserts the answer: for smooth u_k with Fourier support in 2^{k−1}·B and ‖u_k‖∞ ≤ C·2^{−(k−1)α}, the partial sums ∑_{kN} u_k converge in 𝕊′ to a tempered distribution T. Answer 1 on the page (by the asker) is the full argument for exactly this convergence: it estimates the pairing of each term against an arbitrary Schwartz function by the L∞ norm of the term and the L¹ norm of the test function, so the series of pairings converges for every Schwartz function and hence the partial sums converge in 𝕊′: \"For any Schwartz function $f\\in \\mathcal{S}$, we can estimate $$|u_j,f |\\leqslant \\|u_j\\|_{L^\\infty}\\|f\\|_{L^1}\\leqslant C 2^{-j\\alpha}\\|f\\|_{L^1}$$ which concludes that $$\\sum_{j=-1}^{\\infty} u_j,f$$ converges.\" (Answer, Inuyasha, 2021-12-12) The quoted estimate is precisely the S′-convergence argument `main` states: the geometric bound 2^{−jα} makes the series of pairings absolutely convergent for every f ∈ 𝕊, which is th…",
+   "source": "https://mathoverflow.net/questions/410542",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186082",
+   "date": "2026-12-06",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
