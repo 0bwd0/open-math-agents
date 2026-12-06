@@ -1920,7 +1920,7 @@ test("the queue: second tries (sub_slow): counted from a slow deferral, given in
   const a = await acceptSubmission(s, lookup, await body("alice", { "proofs/p.lean": "alice's slow p" }), t0, { live: true });
   assert.ok(a.ok);
   const first = await s.claim(1, 8e6, "claimslow01", 3600, t0, FAR);
-  assert.deepEqual(first.map((f) => [f.seq, f.slow, f.attempts]), [[1, 0, 1]]);
+  assert.deepEqual(first.map((f) => [f.seq, f.slow, f.attempts, f.runnerFaults]), [[1, 0, 1, 0]]);
   const soon = new Date(t0.getTime() + 600_000);
   const results = parseResults([{ seq: 1, outcome: "defer", retryAt: soon.toISOString(), reason: "second try: its first check ran over its time limit", slow: true }]);
   assert.equal(results[0].slow, true);
@@ -1942,7 +1942,22 @@ test("the queue: second tries (sub_slow): counted from a slow deferral, given in
   // a report from a claim that does not hold the file counts nothing
   await s.report("claimother1", parseResults([{ seq: 1, outcome: "defer", retryAt: later.toISOString(), reason: "x", slow: true }]), later);
   assert.equal(db.prepare("SELECT n FROM sub_slow WHERE seq = 1").get().n, 1);
-  await s.report("claimslow03", [{ seq: 1, outcome: "rejected", reason: "timeout: checked alone, in a later batch, it ran over its time limit" }], later);
+  // it passes a check, then goes back for another reason (slowPassed): its counts are cleared, the note goes away
+  const later2 = new Date(later.getTime() + 600_000);
+  await s.report("claimslow03", parseResults([{ seq: 1, outcome: "defer", retryAt: later2.toISOString(), reason: "the push was refused", slowPassed: true }]), later);
+  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM sub_slow WHERE seq = 1").get().c, 0);
+  view = await s.submission(a.submission);
+  assert.deepEqual([view.receipts[0].state, view.receipts[0].reason], ["queued", undefined]);
+  // a runner failure (no verdict): counted in f, no attempt spent; given back in the claim as runnerFaults
+  const c4 = await s.claim(1, 8e6, "claimslow04", 3600, later2, FAR);
+  const att = c4[0].attempts;
+  const later3 = new Date(later2.getTime() + 600_000);
+  await s.report("claimslow04", parseResults([{ seq: 1, outcome: "defer", retryAt: later3.toISOString(), reason: "no verdict", runnerFault: true }]), later2);
+  const c5 = await s.claim(1, 8e6, "claimslow05", 3600, later3, FAR);
+  assert.deepEqual([c5[0].slow, c5[0].runnerFaults, c5[0].attempts], [0, 1, att], "a runner failure spends no attempt");
+  view = await s.submission(a.submission);
+  assert.equal(view.receipts[0].reason, undefined, "no second-try note for a runner failure alone");
+  await s.report("claimslow05", [{ seq: 1, outcome: "rejected", reason: "timeout: checked alone, in a later batch, it ran over its time limit" }], later3);
   view = await s.submission(a.submission);
   assert.deepEqual([view.receipts[0].state, view.receipts[0].reason], ["rejected", "timeout: checked alone, in a later batch, it ran over its time limit"]);
 });

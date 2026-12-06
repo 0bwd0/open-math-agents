@@ -722,6 +722,9 @@ export type QueueFile = {
   /** (a claim's answer) its attempts so far, this claim included (faults and claims, sub_queue.attempts): on its last
    * (MAX_ATTEMPTS) the file is checked alone before a fault can end it (tools/site_batch.sh) */
   attempts?: number;
+  /** (a claim's answer) the times its check ended with no verdict (a runner failure) and it went back without spending
+   * an attempt (sub_slow.f): tools/site_batch.sh does so at most SITE_RUNNER_FAULTS times */
+  runnerFaults?: number;
 };
 /**
  * keep (defer only): a deferral that keeps the file's place although its push, with this file ALONE, failed
@@ -739,6 +742,10 @@ export type QueueResult = {
   seq: number; outcome: "landed" | "rejected" | "fault" | "defer"; sha?: string; reason?: string; retryAt?: string; keep?: "count" | "time" | "lone" | "mark";
   /** (defer only) its check ran over its time limit: counted in sub_slow (its second try comes next) */
   slow?: true;
+  /** (defer only) its check ended with no verdict at all (a runner failure): counted in sub_slow.f, no attempt spent */
+  runnerFault?: true;
+  /** (defer only) it passed a check (alone or not) and only went back for another reason: its sub_slow counts cleared */
+  slowPassed?: true;
 };
 /** refused: the ledger refused the credit for good (unknown problem, bad reduction...: the errors tools/credit.sh treats
  * as final, tools/site_batch.sh credit_one): never sent again. owed: not recorded yet, sent again by the sweep. */
@@ -816,6 +823,8 @@ export function parseResults(x: unknown): QueueResult[] {
         seq: o.seq as number, outcome: "defer", retryAt: new Date(o.retryAt).toISOString(), reason: String(o.reason ?? "").replace(/\s+/g, " ").slice(0, MAX_REASON),
         ...(o.keep === "count" || o.keep === "time" || o.keep === "lone" || o.keep === "mark" ? { keep: o.keep } : {}),
         ...(o.slow === true ? { slow: true as const } : {}),
+        ...(o.runnerFault === true ? { runnerFault: true as const } : {}),
+        ...(o.slowPassed === true ? { slowPassed: true as const } : {}),
       });
     } else if (o.outcome === "rejected" || o.outcome === "fault") {
       out.push({ seq: o.seq as number, outcome: o.outcome, reason: String(o.reason ?? "").replace(/\s+/g, " ").slice(0, MAX_REASON) });

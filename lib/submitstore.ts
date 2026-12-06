@@ -57,9 +57,11 @@ export const SCHEMA = [
      claim TEXT, claim_until TEXT, attempts INTEGER NOT NULL DEFAULT 0, reason TEXT, landed_sha TEXT, landed_at TEXT,
      credit TEXT, credit_due TEXT, retry_at TEXT, updated_at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS sub_queue_state ON sub_queue (state, seq)`,
-  // second tries (tools/site_batch.sh): n = the times a file's check ran over its time limit and it went
-  // back to the queue for one more check, at = the latest. Its own table, so no later deferral's reason erases it.
-  `CREATE TABLE IF NOT EXISTS sub_slow (seq INTEGER PRIMARY KEY, n INTEGER NOT NULL, at TEXT NOT NULL)`,
+  // second tries (tools/site_batch.sh): n = the times a file's check ran over its time limit and it went back to the
+  // queue for one more check; f = the times its check ended with no verdict at all (a runner failure, not the file's)
+  // and it went back without spending an attempt; at = the latest. Its own table, so no later deferral's reason erases
+  // it; the job clears it (slowPassed) once the file passed a check and only went back for another reason.
+  `CREATE TABLE IF NOT EXISTS sub_slow (seq INTEGER PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0, f INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS sub_queue_submission ON sub_queue (submission)`,
   `CREATE INDEX IF NOT EXISTS sub_receipts_path ON sub_receipts (path, seq)`,
   // a claim id is registered once: its first request acquires, any repeat (a retried request) only reads what it holds
@@ -196,7 +198,7 @@ export const toReceipt = (r: ReceiptRow): Receipt => ({
   submission: r.submission, sigDigest: r.sig_digest, prevHash: r.prev_hash, entryHash: r.entry_hash,
 });
 
-type QueueRow = ReceiptRow & { agent: string; model: string; content: string; state?: string; landed_sha?: string | null; refused?: number | null; claims?: string | null; slow?: number | null; attempts?: number | null };
+type QueueRow = ReceiptRow & { agent: string; model: string; content: string; state?: string; landed_sha?: string | null; refused?: number | null; claims?: string | null; slow?: number | null; runner_faults?: number | null; attempts?: number | null };
 const toQueueFile = (r: QueueRow): QueueFile => ({
   seq: Number(r.seq), path: r.path, gitBlob: r.git_blob, sha256: r.sha256, content: r.content, handle: r.handle,
   receivedAt: r.received_at, submission: r.submission, agent: r.agent, model: r.model, entryHash: r.entry_hash,
@@ -204,6 +206,7 @@ const toQueueFile = (r: QueueRow): QueueFile => ({
   ...(r.claims !== undefined ? { claims: String(r.claims ?? "").split(" ").filter(Boolean).sort() } : {}),
   ...(r.slow !== undefined ? { slow: Number(r.slow ?? 0) } : {}),
   ...(r.attempts !== undefined ? { attempts: Number(r.attempts ?? 0) } : {}),
+  ...(r.runner_faults !== undefined ? { runnerFaults: Number(r.runner_faults ?? 0) } : {}),
 });
 // (refused: the keeps of the file's push in the current run of them, counted or by time, sub_keeps; the batch job pushes
 // such files last, each alone)
@@ -452,7 +455,7 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
     const nowIso = now.toISOString(), until = new Date(now.getTime() + leaseSeconds * 1000).toISOString();
     // (with every claim that has held each file, this one included: tools/site_batch.sh "landed earlier")
     const held = () => this.db.prepare(
-      `SELECT r.*, s.agent, s.model, b.content, q.state, q.landed_sha, k.kept AS refused, COALESCE(sl.n, 0) AS slow, q.attempts AS attempts,
+      `SELECT r.*, s.agent, s.model, b.content, q.state, q.landed_sha, k.kept AS refused, COALESCE(sl.n, 0) AS slow, COALESCE(sl.f, 0) AS runner_faults, q.attempts AS attempts,
          (SELECT GROUP_CONCAT(cf.claim, ' ') FROM sub_claim_files cf WHERE cf.seq = q.seq) AS claims FROM sub_queue q
        JOIN sub_receipts r ON r.seq = q.seq JOIN sub_submissions s ON s.id = r.submission JOIN sub_blobs b ON b.sha256 = r.sha256
        LEFT JOIN sub_keeps k ON k.seq = q.seq LEFT JOIN sub_slow sl ON sl.seq = q.seq
@@ -698,15 +701,20 @@ export class D1SubmitStore implements SubmitStore, QueueStore {
           `UPDATE sub_queue SET state = 'queued', reason = ?, retry_at = ?, claim = NULL, claim_until = NULL,
              attempts = MAX(attempts - 1, 0), updated_at = ? WHERE seq = ? AND claim = ? AND state = 'claimed'`,
         ).bind(r.reason ?? "", r.retryAt, nowIso, r.seq, claim);
-        res = r.slow
-          ? (await this.db.batch([
-            this.db.prepare(
-              `INSERT INTO sub_slow (seq, n, at) SELECT seq, 1, ?2 FROM sub_queue WHERE seq = ?1 AND claim = ?3 AND state = 'claimed'
-                 ON CONFLICT(seq) DO UPDATE SET n = n + 1, at = excluded.at`,
-            ).bind(r.seq, nowIso, claim),
-            release,
-          ]))[1]
-          : await release.run();
+        // (per receipt, one batch, each statement only while this claim holds the file: slowPassed clears the counts,
+        // slow and runnerFault add to them, then the release)
+        const held = "SELECT seq FROM sub_queue WHERE seq = ?1 AND claim = ?3 AND state = 'claimed'";
+        const pre: D1Stmt[] = [];
+        if (r.slowPassed) pre.push(this.db.prepare(`DELETE FROM sub_slow WHERE seq IN (${held})`).bind(r.seq, nowIso, claim));
+        if (r.slow) {
+          pre.push(this.db.prepare(`INSERT INTO sub_slow (seq, n, at) ${held.replace("SELECT seq", "SELECT seq, 1, ?2")}
+              ON CONFLICT(seq) DO UPDATE SET n = n + 1, at = excluded.at`).bind(r.seq, nowIso, claim));
+        }
+        if (r.runnerFault) {
+          pre.push(this.db.prepare(`INSERT INTO sub_slow (seq, f, at) ${held.replace("SELECT seq", "SELECT seq, 1, ?2")}
+              ON CONFLICT(seq) DO UPDATE SET f = f + 1, at = excluded.at`).bind(r.seq, nowIso, claim));
+        }
+        res = pre.length ? (await this.db.batch([...pre, release]))[pre.length] : await release.run();
       } else if (r.outcome === "rejected") {
         res = (await this.db.batch([
           this.db.prepare(
