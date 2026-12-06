@@ -58,13 +58,24 @@ lemma slice_x_Ico_high {v : ℝ³ → ℝ → ℝ³} {T : ℝ}
 lemma integrable_cube_cont {f : ℝ³ → ℝ} (hf : Continuous f) :
     IntegrableOn f ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³) := by
   have hcomp : IsCompact ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³) := by
-    have heq : ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³) =
-        (WithLp.equiv 2 (Fin 3 → ℝ)) ⁻¹' (Set.pi univ fun _ => Icc (0 : ℝ) 1) := by
-      ext z; simp [Set.mem_pi]
-    rw [heq]
-    exact (Homeomorph.isCompact_preimage (WithLp.equiv 2 (Fin 3 → ℝ)).toHomeomorph).mpr
-      (isCompact_univ_pi fun _ => isCompact_Icc)
-  exact hf.integrableOn_isCompact hcomp
+    rw [Metric.isCompact_iff_isClosed_bounded]
+    refine ⟨?_, ?_⟩
+    · have heq : ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³) =
+          ⋂ i : Fin 3, {z : ℝ³ | z i ∈ Icc (0 : ℝ) 1} := by
+        ext z; simp
+      rw [heq]
+      refine isClosed_iInter fun i => isClosed_Icc.preimage ?_
+      exact (EuclideanSpace.proj i).continuous
+    · rw [Bornology.isBounded_iff_forall_norm_le]
+      refine ⟨3, fun z hz => ?_⟩
+      have hcoord : ∀ i : Fin 3, ‖z i‖ ≤ 1 := fun i => by
+        rw [Real.norm_eq_abs, abs_of_nonneg (hz i).1]
+        exact (hz i).2
+      have hsum : ‖z‖ ≤ ∑ i : Fin 3, ‖z i‖ := PiLp.norm_le_sum (by norm_num) z
+      calc ‖z‖ ≤ ∑ i : Fin 3, ‖z i‖ := hsum
+        _ ≤ ∑ _i : Fin 3, (1 : ℝ) := Finset.sum_le_sum fun i _ => hcoord i
+        _ = 3 := by norm_num
+  exact hf.continuousOn.integrableOn_compact hcomp
 
 theorem main :
     H1 → H2 → OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1.H2 := by
@@ -80,7 +91,7 @@ theorem main :
       ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³) := by
     refine Integrable.add ?_ ?_
     · exact integrable_cube_cont ((hsmooth.continuous_fderiv (by simp)).norm.pow 2)
-    · exact integrable_cube_cont ((hsmooth.continuous_iteratedFDeriv 2 (by simp)).norm.pow 2)
+    · exact integrable_cube_cont ((hsmooth.continuous_iteratedFDeriv (by simp) 2).norm.pow 2)
   have hsplit : (∫ x in ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³),
       (‖v x t‖ ^ 2 + ‖fderiv ℝ (v · t) x‖ ^ 2 + ‖iteratedFDeriv ℝ 2 (v · t) x‖ ^ 2)) =
       (∫ x in ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³), ‖v x t‖ ^ 2) +
