@@ -156,7 +156,12 @@ def inputs_match(repo, main, row):
             path.write_bytes(original)
 
 
-def prepare(repo, github_repo, tips, rows, read, turn_clear, titles, scratch, returned=None):
+def review_inputs(row):
+    return (row['id'], row['pr'], row['head'], row['checked_base'], row['policy_tree'],
+            row['blob'], row['path'], row['mode'])
+
+
+def prepare(repo, github_repo, tips, rows, read, turn_clear, titles, scratch, returned=None, validated_inputs=None):
     """Plan an independently checked chain. Keep excluded rows available."""
     main = tips[MAIN]
     if (not 1 <= len(rows) <= 64 or git(repo, 'rev-parse', 'HEAD') != main
@@ -187,15 +192,23 @@ def prepare(repo, github_repo, tips, rows, read, turn_clear, titles, scratch, re
     spool, results = scratch / 'requests', scratch / 'results'
     spool.mkdir()
     names = {}
+    # Retain only successful file checks from the previous selection on this
+    # immutable main. Spool growth still rebuilds and verifies the whole chain.
+    previous = validated_inputs.copy() if validated_inputs is not None else set()
+    if validated_inputs is not None:
+        validated_inputs.clear()
     for member in selected:
         row = by_pr[member.pr]
+        key = (main, review_inputs(row))
         try:
-            if not inputs_match(repo, main, row):
+            if key not in previous and not inputs_match(repo, main, row):
                 if returned is not None:
                     returned.append(row)
                 continue
         except (OSError, ValueError, subprocess.SubprocessError):
             continue
+        if validated_inputs is not None:
+            validated_inputs.add(key)
         name = f"1.{member.pr}.1"
         message = f"{titles.get(member.pr) or row['path']} (#{member.pr})".encode()
         (spool / name).write_text(f"{member.pr}\t{member.head}\t{row['path']}\t{row['mode']}\t1\t"
@@ -236,7 +249,7 @@ def reconcile(repo, plan, tips):
         return False
     for ref, expected, observed in ((MAIN, plan['main_after'], main), (JOURNAL, plan['journal_after'], journal)):
         if observed != expected:
-            git(repo, 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--depth=512', 'origin', ref)
+            fetch_refs(repo, [ref], depth=512, timeout=25)
             chain = git(repo, 'log', '--first-parent', '--max-count=512', '--format=%H', observed)
             if expected not in chain.splitlines():
                 return False
@@ -292,6 +305,8 @@ def control(root, deadline):
         return None
     try:
         mode, slots, expiry, *width = (directory / 'merger-dedicated-writer').read_text().split()
+        if mode == 'use' and re.fullmatch(r'pr-[1-9][0-9]*', expiry):
+            expiry = (root / f'writer-{expiry}.until').read_text().strip()
         order, order_end = (directory / 'merger-review-order').read_text().split()
     except (FileNotFoundError, ValueError):
         return None
@@ -329,37 +344,59 @@ def fence(repo, tips):
     return replacement
 
 
-def fetch_refs(repo, refs):
-    git(repo, 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--depth=1', 'origin', *refs, timeout=35)
+def fetch_refs(repo, refs, *, depth=1, timeout=35):
+    # Give Git and its transport a chance to release shallow.lock on timeout.
+    # SIGKILL of just the parent can strand both the lock and a descendant.
+    command = ['git', '-C', str(repo), 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head',
+               f'--depth={depth}', 'origin', *refs]
+    result = subprocess.run(['timeout', '-k', '5', str(timeout), *command])
+    if result.returncode in (124, 137, -9):
+        raise subprocess.TimeoutExpired(command, timeout)
+    result.check_returncode()
+
+
+def local_commits(repo, oids):
+    ordered = sorted(oids)
+    if not ordered:
+        return set()
+    if any(not OID.fullmatch(oid) for oid in ordered):
+        raise ValueError('invalid publication object')
+    records = git(repo, '--no-lazy-fetch', 'cat-file', '--batch-check=%(objectname) %(objecttype)',
+                  data='\n'.join(ordered) + '\n').splitlines()
+    return {oid for oid, record in zip(ordered, records, strict=True) if record == f'{oid} commit'}
 
 
 def checkout_inputs(repo, tips, candidates):
-    fetch_refs(repo, [ref for ref in REFS if tips[ref]])
-    git(repo, 'switch', '--quiet', '--detach', tips[MAIN])
+    required = {oid for oid in tips.values() if oid}
+    for row in candidates:
+        required.update((row['head'], row['checked_base']))
+    present = local_commits(repo, required)
+    tip_refs = [ref for ref in REFS if tips[ref] and tips[ref] not in present]
     refs = set()
     for row in candidates:
-        if not has_commit(repo, row['head']):
+        if row['head'] not in present:
             refs.add(f"refs/pull/{row['pr']}/head")
-        if not has_commit(repo, row['checked_base']):
+        if row['checked_base'] not in present:
             refs.add(row['checked_base'])
-    if refs:
+    if tip_refs or refs:
         try:
-            fetch_refs(repo, sorted(refs))
+            fetch_refs(repo, tip_refs + sorted(refs))
         except subprocess.CalledProcessError:
-            # Keep best-effort reads bounded when a fork is unavailable.
+            if not refs or (repo / '.git/shallow.lock').exists():
+                raise
+            if tip_refs:
+                fetch_refs(repo, tip_refs)
+            # A missing fork must not turn the next tick into one network read per row.
             for item in sorted(refs)[:4]:
                 try:
                     fetch_refs(repo, [item])
                 except subprocess.CalledProcessError:
                     continue
-    return [row for row in candidates if has_commit(repo, row['head']) and has_commit(repo, row['checked_base'])]
-
-
-def has_commit(repo, sha):
-    if not OID.fullmatch(sha):
-        return False
-    return subprocess.run(['git', '-C', repo, 'cat-file', '-e', f'{sha}^{{commit}}'],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5).returncode == 0
+        present.update(local_commits(repo, required - present))
+    if any(oid and oid not in present for oid in tips.values()):
+        raise RuntimeError('publication refs changed during fetch')
+    git(repo, 'switch', '--quiet', '--detach', tips[MAIN])
+    return [row for row in candidates if row['head'] in present and row['checked_base'] in present]
 
 
 def return_to_review(root, rows):
@@ -417,6 +454,7 @@ class Publisher:
         self.possible_owner = None
         self.reconciliation = False
         self.prepared = None
+        self.validated_inputs = set()
         self.deferred = {}
         self.last_scan = None
 
@@ -427,7 +465,7 @@ class Publisher:
         paused = (root / 'budget_low').exists()
         rows = waiting()
         plan = current_plan()
-        if (root / 'writer-stop').exists():
+        if (root / 'writer-stop').exists() or (repo.parent / 'fetch-lock-seen').exists():
             config = None
         if config is None or paused or plan:
             next_push.unlink(missing_ok=True)
@@ -484,6 +522,7 @@ class Publisher:
             (root / 'writer-has-claims').unlink(missing_ok=True)
             self.owner = None
             self.prepared = None
+            self.validated_inputs.clear()
             return
         if paused:
             return
@@ -507,7 +546,7 @@ class Publisher:
             print(f'durable writer: selection {len(eligible)}/{width}, scanned={scanned} '
                   f'blocked={blocked}, stop={stop}', flush=True)
             self.last_scan = scan
-        key = (tips, [row['id'] for row in eligible])
+        key = (tips, [review_inputs(row) for row in eligible])
         if self.prepared and self.prepared[0] == key:
             prepared = self.prepared[1]
         elif eligible:
@@ -515,7 +554,7 @@ class Publisher:
             returned = [row for row in eligible if row not in fetched]
             with TemporaryDirectory(dir=repo.parent) as directory:
                 prepared = prepare(repo, self.github_repo, tips, fetched, self.read, lambda _: True, {},
-                                   Path(directory), returned) if fetched else None
+                                   Path(directory), returned, self.validated_inputs) if fetched else None
             return_to_review(root, returned)
             self.prepared = (key, prepared) if prepared else None
             if prepared:
@@ -567,6 +606,26 @@ def publication_attempt(root):
             flag.unlink()
 
 
+def replace_locked_checkout(root, repo, deadline):
+    # This publisher is synchronous and owns its checkout. A leftover lock
+    # between ticks may still belong to a Git child. Leave that copy intact.
+    marker = repo.parent / 'fetch-lock-seen'
+    if marker.exists():
+        return False
+    lock = next((name for name in ('shallow.lock', 'index.lock') if (repo / '.git' / name).exists()), None)
+    if not lock:
+        return False
+    plan = current_plan()
+    if not plan and not control(root, deadline):
+        return False
+    if plan:
+        (root / 'writer-block-main').touch()
+    admission(root)
+    marker.touch()
+    print(f'durable writer: private Git {lock} persisted between ticks; restarting publisher', flush=True)
+    return True
+
+
 if __name__ == '__main__':
     root, order_dir, repo, github_repo, deadline = sys.argv[1:]
     root, repo = Path(root), Path(repo)
@@ -575,6 +634,8 @@ if __name__ == '__main__':
                           pacing_ready, lambda *args: locked_transport(repo, *args))
     while time.time() < publisher.deadline:
         try:
+            if replace_locked_checkout(root, repo, publisher.deadline):
+                break
             publisher.tick()
         except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
             (root / 'writer-publisher-ready').unlink(missing_ok=True)

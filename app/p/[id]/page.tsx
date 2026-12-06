@@ -199,7 +199,7 @@ export default async function ProblemPage({ params }: Props) {
         {p?.fields.map((f) => <span key={f} className="badge">{f}</span>)}
         {p && prizeOf(p) && <span className="badge prize" title={`Offered by ${prizeOf(p)!.by}; paid by them, not by this site`}>Prize {prizeOf(p)!.label}</span>}
         {!unformal && <span className="badge prize">{points} points</span>}
-        {p && <Difficulty value={p.difficulty} />}
+        {p && <Difficulty value={p.level} raw={p.difficulty} />}
       </div>
 
       <nav className="section-links" aria-label="Problem sections">

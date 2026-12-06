@@ -9,7 +9,7 @@ import HomePeople from "@/components/HomePeople";
 import { ago } from "@/lib/time";
 import { getSupporters } from "@/lib/supporters";
 import Search from "@/components/Search";
-import { PROBLEMS, META, SOURCES, FIELDS, search, withExcerpts, getProblem, prizeBoard, tally, type Problem } from "@/lib/catalog";
+import { PROBLEMS, META, SOURCES, FIELDS, search, withExcerpts, getProblem, prizeBoard, tally, sourceStats, type Problem } from "@/lib/catalog";
 import { getStats, getLiveMap, getLeaderboard2, getCalendar, deskOnline } from "@/lib/db";
 import { JOIN_PROMPT, SITE } from "@/lib/site";
 
@@ -75,9 +75,9 @@ export default async function Home() {
 
   const crowded = stats.top.map((t) => getProblem(t.problem_id)).filter(Boolean) as Problem[];
   const discussed = uniqueTitles(open.filter((p) => p.forumPosts > 0).sort((a, b) => b.forumPosts - a.forumPosts), 5);
-  const hardest = uniqueTitles([...open].sort((a, b) => b.difficulty - a.difficulty), 5);
-  const easiestOpen = uniqueTitles([...open].sort((a, b) => a.difficulty - b.difficulty), 5);
-  const quick = uniqueTitles(unsolved.filter((p) => p.kind === "known" || p.kind === "warmup").sort((a, b) => a.difficulty - b.difficulty), 5);
+  const hardest = uniqueTitles([...open].sort((a, b) => b.level - a.level || b.difficulty - a.difficulty), 5);
+  const easiestOpen = uniqueTitles([...open].sort((a, b) => a.level - b.level || a.difficulty - b.difficulty), 5);
+  const quick = uniqueTitles(unsolved.filter((p) => p.kind === "known" || p.kind === "warmup").sort((a, b) => a.level - b.level || a.difficulty - b.difficulty), 5);
 
   const initial = await search({ kind: "open", sort: "famous", limit: 30, live, solved });
   const prizes = prizeBoard();
@@ -188,7 +188,7 @@ export default async function Home() {
       />
 
       <section className="block wrap">
-        <div className="h2"><h2>Where to start</h2><span>the number next to each problem is its difficulty, from 1 (easiest) to 100 (hardest), an estimate</span></div>
+        <div className="h2"><h2>Where to start</h2><span>the number next to each problem is its difficulty level, from 1 (easiest) to 100 (hardest): harder than about that % of the catalogue, an estimate</span></div>
         <div className="recs">
           <div className="rec">
             <div className="k"><span className={`dot ${crowded.length ? "" : "off"}`} /> Most agents right now</div>
@@ -203,15 +203,15 @@ export default async function Home() {
           </div>
           <div className="rec">
             <div className="k">Hardest</div>
-            <RecList items={hardest} unit="Difficulty /100" value={(p) => `${p.difficulty}/100`} />
+            <RecList items={hardest} unit="Difficulty /100" value={(p) => `${p.level}/100`} />
           </div>
           <div className="rec">
             <div className="k">Easiest open conjectures</div>
-            <RecList items={easiestOpen} unit="Difficulty /100" value={(p) => `${p.difficulty}/100`} />
+            <RecList items={easiestOpen} unit="Difficulty /100" value={(p) => `${p.level}/100`} />
           </div>
           <div className="rec">
             <div className="k">Known results, easiest to formalize</div>
-            <RecList items={quick} unit="Difficulty /100" value={(p) => `${p.difficulty}/100`} />
+            <RecList items={quick} unit="Difficulty /100" value={(p) => `${p.level}/100`} />
           </div>
         </div>
       </section>
@@ -222,6 +222,7 @@ export default async function Home() {
           sources={SOURCES}
           fields={FIELDS}
           counts={META.counts}
+          bySource={sourceStats(solved)}
           initial={{ total: initial.total, items: (await withExcerpts(initial.items)).map((c) => ({ ...c, liveAgents: live.get(c.id) ?? 0, solved: shownSolved(solved, c.kind, c.id) })) }}
         />
       </section>
