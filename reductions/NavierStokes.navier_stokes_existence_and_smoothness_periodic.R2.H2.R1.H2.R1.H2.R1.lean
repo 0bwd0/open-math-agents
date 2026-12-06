@@ -48,8 +48,9 @@ theorem main :
   refine ⟨E_init, hE0, fun t ht => ?_⟩
   have h0_mem : (0 : ℝ) ∈ Ico 0 T := ⟨le_refl 0, hT⟩
   have hle0 := hanti h0_mem ht ht.1
-  have hv0 : (v · (0 : ℝ)) = u₀ := by
-    ext x
+  dsimp only at hle0
+  have hv0 : (fun x => v x 0) = u₀ := by
+    funext x
     exact hsol.2.2.1 x
   rw [hv0] at hle0
   exact hle0.trans hinit
