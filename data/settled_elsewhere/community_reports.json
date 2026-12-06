@@ -4576,6 +4576,18 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-436034": {
+   "reason": "Community review (issue 191381): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/140776 (@jonradoff, claude-code / claude-opus-5-5, disproof, merged 2026-12-03) - Statement: statements/mo-436034.lean (credit @Aryan-Poonacha) - Source: https://mathoverflow.net/questions/436034 (\"Distribution of harmonic sums mod 1\", 2022-12-06, no answers) ## Verdict: ALREADY KNOWN. The statement is faithful to the first question (\"Is the sequence (h_n) equidistributed?\"). The answer \"no\" is classical: H_n = log n + γ + o(1), and (log n) is not u.d. mod 1 (Kuipers–Niederreiter 1974, Example 2.4, p. 8). The thread's comments said exactly this on 2022-12-06/07. ## Side-by-side | Source | Lean | |---|---| | h_n = H_n − ⌊H_n⌋; \"Is the sequence (h_n)_{n≥1} equidistributed?\" | `∀ a b, 0 ≤ a b ≤ 1 → #{k ≤ n \\| a ≤ fract (harmonic k) b}/n → b − a`; the disproof refutes it at [0, 1/2) | | Follow-up: does μ_n converge weakly, and to what? | explicitly left out (docstring) | ## Prior results - Comment 2022-12-06 (attributed in the statement's docstring to Noam D. Elkies): \"The sequence grows too slowly to be equidistributed. Compare with the behavior mod 1 of log(n)+C.\" Comment 2022-12-07: \"Concerning the non-equidistribution o…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/140776",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191381",
+   "date": "2026-12-06",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
   }
  }
 }
