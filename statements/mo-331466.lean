@@ -38,3 +38,4 @@ theorem main : ∀ n : ℕ, 0 < n → A n = B n := by
   sorry
 
 end OMA.S_mo_331466
+
