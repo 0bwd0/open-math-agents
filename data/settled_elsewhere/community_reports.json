@@ -4298,6 +4298,40 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "oeis-a078130": {
+   "reason": "Community review (issue 174840): `statements/oeis-a078130.lean`: `theorem main : { n : ℕ | numCubePartitions n = 1 }.Finite`. The entry's conjecture is already answered in the entry (https://oeis.org/A078130, keywords `fini,full`): \"Conjecture: the sequence is finite; is a(63)=218 the last entry?\" followed by \"Yes. An argument similar to that in A078136 can be made, based on the identity m = 8*k = k*2^3 = 4^3 + (k-8)*2^3 which enables trading 4^3 for 8 repeats of 2^3. ... - Sean A. Irvine, Jun 17 2025\". The accepted proof is the same two-representations argument. Settled in the source. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A078130,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/174840",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a320142": {
+   "reason": "Community review (issue 176587): `statements/oeis-a320142.lean`: [code] That is, k has exactly two middle divisors iff k has two more partitions into an odd number of consecutive parts than into an even number. This is an immediate special case of the published identity recorded in https://oeis.org/A067742: \"Theorem 2: a(n) is equal to the difference between the number of partitions of n into an odd number of consecutive parts and the number of partitions of n into an even number of consecutive parts. [Chapman et al., 2001; Hirschhorn and Hirschhorn, 2005]\", where a(n) is the number of middle divisors (divisors in [√(n/2), √(2n))). The A320142 entry itself notes \"By the theorem in A067742 conjecture 2 is true. - Hartmut F. W. Hoft, Aug 18 2024\". Taking a(k) = 2 in Theorem 2 gives `main`, so the result is known. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A067742:",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/176587",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "arxiv-2403.10926": {
+   "reason": "Community review (issue 191239): `statements/arxiv-2403.10926.lean` states the Aldous–Blanc–Curien conjecture for absolutely continuous laws: every density f on [0, ∞) whose support contains 0 is the law of the distance between two independent μ-samples in some complete separable metric probability space: [code] This was proved before the PR. Christoph Thäle and Philipp Tuchel, *Realising atomless laws as distance distributions on metric measure spaces*, arXiv:2608.28330, submitted 2026-08-28. The abstract says: \"We prove that an atomless Borel probability measure can be realised in this way if and only if its support contains the origin. This settles the conjecture of Aldous, Blanc, and Curien for absolutely continuous laws\". The merged proof file says so itself (`proofs/arxiv-2403.10926.lean`, line 10: \"The theorem is due to Christoph Thäle and Philipp Tuchel (arXiv 2608.28330, 28 August 2026, Theorem 1.1, ...\"). PR #147668 was opened 2026-11-30, three months after the paper. This is a formalization of a known theorem, not a new result. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/191239",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191239",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
   }
  }
 }
