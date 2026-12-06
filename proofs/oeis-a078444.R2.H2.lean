@@ -16,6 +16,4 @@ theorem OMA.solution : OMA.R_oeis_a078444_R2.H2 := by
     have hsq : (Real.sqrt b - Real.sqrt a) ^ 2 < (1 : ℝ) ^ 2 :=
       (sq_lt_sq₀ hnonneg (by norm_num : (0 : ℝ) ≤ 1)).mpr hdiff
     simpa only [one_pow] using hsq
-  rw [← hsa, ← hsb]
-  ring_nf
-  exact sub_pos.mpr hd
+  nlinarith [hd, hsa, hsb]
