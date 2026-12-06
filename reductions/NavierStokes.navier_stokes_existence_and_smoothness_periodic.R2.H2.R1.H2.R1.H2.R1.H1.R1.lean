@@ -63,3 +63,5 @@ theorem main : H1 → H2 → OMA.R_NavierStokes_navier_stokes_existence_and_smoo
     K Z₀ M_K hZ_cont hK_cont hZ_nn hK_nn hZ₀ hMK hK_int hZ_ineq
 
 end OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1_H2_R1_H1_R1
+
+
