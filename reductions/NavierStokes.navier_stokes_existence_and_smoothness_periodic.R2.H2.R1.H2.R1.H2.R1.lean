@@ -79,11 +79,8 @@ lemma integrable_unitCube_cont {f : ℝ³ → ℝ} (hf : Continuous f) :
 
 /-- **Main Reduction Theorem:** Summing the uniform `H¹` enstrophy bound (`H1`) and the
     uniform `H²` second-derivative bound (`H2`) yields the combined `H²` seminorm bound. -/
-theorem main
-    (h1 : H1)
-    (h2 : H2) :
-    OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1.H2 := by
-  intro u₀ hu₀ T hT v p hsol
+theorem main : H1 → H2 → OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1.H2 := by
+  intro h1 h2 u₀ hu₀ T hT v p hsol
   obtain ⟨E₁, hE1, hGrad⟩ := h1 u₀ hu₀ T hT v p hsol
   obtain ⟨E₂, hE2, hHess⟩ := h2 u₀ hu₀ T hT v p hsol
   refine ⟨E₁ + E₂, add_nonneg hE1 hE2, fun t ht => ?_⟩
@@ -103,5 +100,3 @@ theorem main
   exact add_le_add (hGrad t ht) (hHess t ht)
 
 end OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1_H2_R1
-
-
