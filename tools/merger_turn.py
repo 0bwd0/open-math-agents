@@ -1,5 +1,6 @@
 """Inspect the leases of earlier reviews and preserve in-flight rows in checkpoints."""
 import fcntl
+import json
 import os
 import re
 import sys
@@ -7,6 +8,25 @@ import tempfile
 import time
 from pathlib import Path
 from typing import NamedTuple
+
+
+def checked_problem(handle):
+    # The dispatcher pins the batch verdict consumed by this lease. Older
+    # runners leave the file empty. An unreadable or incomplete copy proves nothing.
+    try:
+        raw = handle.read(16385)
+        record = json.loads(raw) if 0 < len(raw) <= 16384 else None
+    except (OSError, ValueError, RecursionError):
+        return ''
+    if isinstance(record, dict) and record.get('verdict') == 'accepted':
+        problem = record.get('problem')
+        if isinstance(problem, str) and re.fullmatch(r"[A-Za-z0-9_.'-]{1,255}", problem):
+            return problem
+    return ''
+
+
+def different_problem(problem, path):
+    return bool(problem) and path.rsplit('/', 1)[-1] != problem + '.lean'
 
 
 def blocker(lease, path):
@@ -21,6 +41,8 @@ def blocker(lease, path):
             try:
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
+                if not other and different_problem(checked_problem(handle), path):
+                    return None
                 return "same" if other else "unknown"
     except FileNotFoundError:
         pass
@@ -77,6 +99,7 @@ class WriterTurn(NamedTuple):
     key: str = ''
     head: str = ''
     source: str = ''
+    problem: str = ''
 
 
 def writer_blockers(root, order_directory, waiting):
@@ -100,7 +123,11 @@ def writer_blockers(root, order_directory, waiting):
                     known = turns.get(key, (0, ''))[1]
                 number = root / 'review-rows' / '.pr' / key
                 pr = int(number.read_text()) if number.is_file() else turns.get(key, (0, ''))[0]
-                paths[key] = WriterTurn(pr, known, key, source='live')
+                problem = ''
+                if not known:
+                    with lease.open('rb') as handle:
+                        problem = checked_problem(handle)
+                paths[key] = WriterTurn(pr, known, key, source='live', problem=problem)
                 resolved.add(key)
         except FileNotFoundError:
             if lease.exists():
@@ -127,12 +154,15 @@ def writer_blockers(root, order_directory, waiting):
     return list(paths.values())
 
 
-def first_writer_blocker(turns, number, path, presence):
+def first_writer_blocker(turns, number, path, presence, *, use_checked_problem=True):
     for turn in turns:
         if turn.number and turn.number >= number:
             continue
-        if turn.path == path or (not turn.path and presence.get((turn.head, path)) is not False):
+        if turn.path == path:
             return turn
+        if not turn.path and presence.get((turn.head, path)) is not False:
+            if not use_checked_problem or not different_problem(turn.problem, path):
+                return turn
     return None
 
 
