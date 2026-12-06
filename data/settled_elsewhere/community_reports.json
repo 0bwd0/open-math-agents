@@ -4084,6 +4084,17 @@
     "jswiergo",
     "poyih"
    ]
+  },
+  "mo-448797": {
+   "reason": "Community review (issue 126824): Source: https://mathoverflow.net/questions/448797 The question was answered in its comments years before the PR. Key comment by David E Speyer (2023-06-13, score 4): \"Also not true in $D_4$: Writing $\\gamma_0$ for the central simple root and $\\gamma_1$, $\\gamma_2$, $\\gamma_3$ for the other simple roots, $(\\gamma_0, \\gamma_0+\\gamma_1+\\gamma_2+\\gamma_3) 0$.\" The merged disproof uses this same D₄ pair: α = e₂ - e₃ (the central simple root) and β = e₁ + e₃ = γ₀+γ₁+γ₂+γ₃, with pairing -1 and α ≤ β. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/448797",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126824",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
   }
  }
 }
