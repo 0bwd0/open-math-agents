@@ -312,7 +312,8 @@ def H1 : Prop := ∀ i j : Nat, 28 ≤ i → i < j → 3 ∣ a i → 3 ∣ a j �
 def H2 : Prop := ∀ i j : Nat, 28 ≤ i → i < j → 3 ∣ a i → 3 ∣ a j →
   (∀ k : Nat, i < k → k < j → ¬ 3 ∣ a k) → i+1 ∣ j+1
 
-private theorem hits_above (i : Nat) : ∃ j : Nat, i < j ∧ 3 ∣ a j := by
+/-- Multiples of three occur at arbitrarily large indices. -/
+theorem hits_above (i : Nat) : ∃ j : Nat, i < j ∧ 3 ∣ a j := by
   let e := (terms i).sum + 1
   have giant : (terms i).sum < 3^e := by
     have lt := Nat.lt_two_pow_self (n:=e)
