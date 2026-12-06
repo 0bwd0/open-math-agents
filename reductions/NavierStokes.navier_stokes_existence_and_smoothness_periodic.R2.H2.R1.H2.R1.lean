@@ -66,8 +66,9 @@ lemma integrable_cube_cont {f : ℝ³ → ℝ} (hf : Continuous f) :
       rw [heq]
       refine isClosed_iInter fun i => isClosed_Icc.preimage ?_
       exact (EuclideanSpace.proj i).continuous
-    · rw [Bornology.isBounded_iff_forall_norm_le]
-      refine ⟨3, fun z hz => ?_⟩
+    · rw [Metric.isBounded_iff_subset_ball 0]
+      refine ⟨4, fun z hz => ?_⟩
+      rw [Metric.mem_ball, dist_zero_right]
       have hcoord : ∀ i : Fin 3, ‖z i‖ ≤ 1 := fun i => by
         rw [Real.norm_eq_abs, abs_of_nonneg (hz i).1]
         exact (hz i).2
@@ -75,6 +76,7 @@ lemma integrable_cube_cont {f : ℝ³ → ℝ} (hf : Continuous f) :
       calc ‖z‖ ≤ ∑ i : Fin 3, ‖z i‖ := hsum
         _ ≤ ∑ _i : Fin 3, (1 : ℝ) := Finset.sum_le_sum fun i _ => hcoord i
         _ = 3 := by norm_num
+        _ < 4 := by norm_num
   exact hf.continuousOn.integrableOn_compact hcomp
 
 theorem main :
@@ -91,7 +93,9 @@ theorem main :
       ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³) := by
     refine Integrable.add ?_ ?_
     · exact integrable_cube_cont ((hsmooth.continuous_fderiv (by simp)).norm.pow 2)
-    · exact integrable_cube_cont ((hsmooth.continuous_iteratedFDeriv (by simp) 2).norm.pow 2)
+    · have hcont2 : Continuous (iteratedFDeriv ℝ 2 (v · t)) :=
+        hsmooth.continuous_iteratedFDeriv (by simp)
+      exact integrable_cube_cont (hcont2.norm.pow 2)
   have hsplit : (∫ x in ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³),
       (‖v x t‖ ^ 2 + ‖fderiv ℝ (v · t) x‖ ^ 2 + ‖iteratedFDeriv ℝ 2 (v · t) x‖ ^ 2)) =
       (∫ x in ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³), ‖v x t‖ ^ 2) +
