@@ -55,6 +55,14 @@ case "${1:-}" in
     maybe_sweep() {
       (( shard == 0 && $(date +%s) < end && $(date +%s) - last_sweep >= ${BATCH_SWEEP_MINUTES:-120} * 60 )) || return 0
       last_sweep=$(date +%s)
+      # the site's index of main, full loads included (tools/site_batch.sh --main-sync), in the BACKGROUND: never waited
+      # for, so a full load (up to SITE_MAIN_SYNC_FULL_SECONDS) or a stalled fetch never holds a claim; its own lock (one
+      # at a time: a run still going leaves the next to it), its own git dir ($WS/.git/oma-main-sync: no lock of the
+      # checkout's taken or left), its own budget, within the loop. Started BEFORE the credit sweeps below, which can take
+      # an hour: the first load of a job (and the queue's purge after it) never waits for them
+      if [[ -f $ROOT/tools/site_batch.sh ]]; then
+        BC="$BC.site-main" SITE_DEADLINE=$end bash "$ROOT/tools/site_batch.sh" --main-sync < /dev/null &
+      fi
       SWEEP_DEADLINE=$end bash "$0" --sweep || true
       [[ ! -f $ROOT/tools/site_batch.sh ]] || BC="$BC.site-sweep" bash "$ROOT/tools/site_batch.sh" --sweep || true   # the site's receipts (nothing unless live)
     }
@@ -369,6 +377,7 @@ with_files() {
 }
 check_one() {  # $1 index, $2 phase tip; writes $BC/v.<index>.json
   local i=$1 tip=$2 tree commit out
+  rm -f "$BC/check.$i.log"   # (log_times: this check's line or none)
   tree=$(with_files "$tip" "$i") &&
     commit=$("${G[@]}" -c user.name=batch -c user.email=batch@localhost commit-tree "$tree" -p "$tip" \
       -m "batch #$PR: ${PATHS[$i]}") || { echo '{"verdict":"fault","reason":"could not build the check commit"}' > "$BC/v.$i.json"; return; }
@@ -376,6 +385,15 @@ check_one() {  # $1 index, $2 phase tip; writes $BC/v.<index>.json
   [[ -n $out ]] || out='{"verdict":"fault","reason":"the checker printed no verdict"}'
   printf '%s\n' "$out" > "$BC/v.$i.json"
   rm -rf "$BC/w.$i"
+}
+# What a file's check cost, next to its verdict (as tools/site_batch.sh): the checker's `check times:` line, when the
+# file was compiled; a file checked again alone has two, the first check's and the second's.
+log_times() {  # $1 index
+  local t; t=$(grep -a '^check times: ' "$BC/check.$1.log" 2>/dev/null | tail -n 1)
+  [[ -z $t ]] || log "${PATHS[$1]} times: ${t#check times: }"
+  # (no verdict: the end of its sandbox's log, tools/batch_check.sh check_tail)
+  t=$(grep -a '^check tail: ' "$BC/check.$1.log" 2>/dev/null | tail -n 1)
+  [[ -z $t ]] || log "${PATHS[$1]} tail: ${t#check tail: }"
 }
 TIP=$START
 if (( ! TOO_MANY && ! CREDIT_ONLY && ! SAVED )); then
@@ -397,7 +415,7 @@ if (( ! TOO_MANY && ! CREDIT_ONLY && ! SAVED )); then
     for i in "${todo[@]}"; do
       if jq -e '.verdict == "fault" or ((.reason // "") | test("timed? ?out|time limit|memory|resources|killed"; "i"))' \
           "$BC/v.$i.json" >/dev/null 2>&1; then
-        log "${PATHS[$i]}: again, alone"; check_one "$i" "$TIP"
+        log_times "$i"; log "${PATHS[$i]}: again, alone"; check_one "$i" "$TIP"
       fi
     done
     accepted=()
@@ -405,7 +423,7 @@ if (( ! TOO_MANY && ! CREDIT_ONLY && ! SAVED )); then
       VERDICT[$i]=$(jq -r '.verdict // "fault"' "$BC/v.$i.json" 2>/dev/null || echo fault)
       REASON[$i]=$(jq -r '.reason // ""' "$BC/v.$i.json" 2>/dev/null | tr '\n' ' ' | cut -c1-300)
       [[ ${VERDICT[$i]} == accepted ]] && accepted+=("$i")
-      log "${PATHS[$i]}: ${VERDICT[$i]} ${REASON[$i]}"
+      log "${PATHS[$i]}: ${VERDICT[$i]} ${REASON[$i]}"; log_times "$i"
     done
     if (( ${#accepted[@]} )); then
       tree=$(with_files "$TIP" "${accepted[@]}") &&

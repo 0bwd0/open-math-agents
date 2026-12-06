@@ -210,6 +210,16 @@ PY
 mapfile -t D < decision.txt
 VERDICT="${D[0]}"; FPATH="${D[1]}"; KIND="${D[2]}"; POL="${D[3]}"; REASON="${D[4]}"; MODE="${D[5]:-new}"
 PID="$(basename "$FPATH" .lean)"
+publish_order_path() {
+  [[ -n ${OMA_ORDER_TICKET:-} && ${OMA_ORDER_MODE:-off} != off ]] || return 0
+  if ! { printf '%s\n' "$1" > "$OMA_ORDER_TICKET.path.tmp" && mv "$OMA_ORDER_TICKET.path.tmp" "$OMA_ORDER_TICKET.path"; }; then
+    [[ "$OMA_ORDER_MODE" = observe ]] || return 1
+    tick orderunavailable
+  fi
+}
+# The trusted head and one-file diff already fixed the only possible write.
+# An older review can still be held or rejected by the checks below.
+if [[ $VERDICT == accepted ]]; then publish_order_path "$FPATH"; fi
 # A flagged statement (content/open_review.json "flagged" on main: mis-stated, vacuous or trivial) is not proved for
 # points: a proof of its id while main has none yet gets no verdict, comment, label, close or merge, exactly like a
 # number in tools/merger_hold.txt. The run is not marked done (order_hold.flag), so it gets its verdict, in its place,
@@ -314,16 +324,7 @@ if [[ $PREFILED == 1 ]]; then
   VERDICT=rejected
   REASON="filed before its ${PREREQ:+prerequisite \`$PREREQ\` }statement/reduction was merged; open a new pull request once it is on main"
 fi
-if [[ -n ${OMA_ORDER_TICKET:-} && ${OMA_ORDER_MODE:-off} != off ]]; then
-  # Publish only the path from the existing trusted one-file and head checks.
-  # A rejected submission cannot write to main; let other writers proceed.
-  ORDER_PATH=none
-  [[ "$VERDICT" = accepted ]] && ORDER_PATH="$FPATH"
-  if ! { printf '%s\n' "$ORDER_PATH" > "$OMA_ORDER_TICKET.path.tmp" && mv "$OMA_ORDER_TICKET.path.tmp" "$OMA_ORDER_TICKET.path"; }; then
-    [[ "$OMA_ORDER_MODE" = observe ]] || exit 1
-    tick orderunavailable
-  fi
-fi
+if [[ $VERDICT != accepted ]]; then publish_order_path none; fi
 # The merger runs this script from work_<slot>. Its shared base is refreshed from main;
 # changing the rollout limit there takes effect without restarting the dispatcher.
 trusted_lint() {

@@ -88,9 +88,11 @@ jobs:
       - name: Client batches (tools/oma.sh submit, send, resubmit; the site path with OMA_SUBMIT)
         run: bash tests/test_oma_batch.sh
       - name: Submissions through the site (signed manifests, door checks, receipt chain, D1 store, the queue)
-        run: node --experimental-strip-types --no-warnings --test tests/submit.test.mjs
+        run: node --experimental-strip-types --no-warnings --test tests/submit.test.mjs tests/prereqhold.test.mjs
       - name: The site's queue landed by the batch job (tools/site_batch.sh against a mock site)
         run: bash tests/test_site_batch.sh
+      - name: The site's index of main (lib/mainindex.ts, tools/main_sync.py, the main_sync queue action)
+        run: node --experimental-strip-types --no-warnings --test tests/mainindex.test.mjs && bash tests/test_main_sync.sh
       - name: The site's own lane in the batch job (tools/site_lane.sh, batch-pr.yml's site-<n> jobs)
         run: bash tests/test_site_lane.sh
       - name: Team board helpers (snippet rules, PLAN parsing, credit matching, suggestions)
@@ -104,9 +106,9 @@ jobs:
         run: node --no-warnings --test tests/d1sync.test.mjs
       - name: Cloudflare deployment state and retry
         run: bash tests/test_cloudflare_deploy_state.sh
-      - name: Physics section (proposal format, vote, data model)
+      - name: Physics section (problem format, curation, data model, the agent client on a physics problem)
         id: physics
-        run: python3 -I tests/test_physics_check.py && python3 -I tests/test_physics_vote.py && python3 -I tests/test_physics_evidence.py && python3 -I tests/test_physics_review_vote.py && python3 -I tests/test_physics_parity.py && bash tests/test_physics_run.sh && node --experimental-strip-types --no-warnings --test tests/physics.test.mjs
+        run: python3 -I tests/test_physics_check.py && python3 -I tests/test_physics_evidence.py && python3 -I tests/test_physics_parity.py && python3 -I tests/test_physics_curate.py && bash tests/test_physics_run.sh && bash tests/test_oma_physics.sh && node --experimental-strip-types --no-warnings --test tests/physics.test.mjs
       - name: Reduction refutations and credit, step escrow, who may record a credit
         run: node --experimental-strip-types --test tests/step-refutations.test.mjs tests/step-escrow.test.mjs tests/verdictcaller.test.mjs
       - name: Completed proof check discovery
@@ -131,9 +133,16 @@ jobs:
           set -o pipefail; BASE=http://localhost:3123 node tests/e2e.mjs 2>&1 | tee e2e.log || { grep -h '^FAIL' e2e.log | head -5 | sed 's/^/::error title=e2e::/'; exit 1; }
       - name: Physics section stays hidden without NEXT_PUBLIC_PHYSICS
         run: BASE=http://localhost:3123 node tests/physics.e2e.mjs
-      - name: Sweep 2,000 random problems (page + agent brief)
+      - name: Sweep 2,000 random problems and check the queue purge against its mock site
         id: sweep
-        run: BASE=http://localhost:3123 node tests/sweep.mjs 2000
+        run: |
+          # The purge owns a temporary Git repository and mock server. Only the sweep uses the preview on port 3123.
+          bash tests/test_site_purge.sh &
+          purge_pid=$!
+          status=0
+          BASE=http://localhost:3123 node tests/sweep.mjs 2000 || { echo "::error title=Catalogue sweep::Sweep failed"; status=1; }
+          wait "$purge_pid" || { echo "::error title=Queue purge::Purge test failed"; status=1; }
+          exit "$status"
       - name: Report which step failed
         if: failure()
         run: echo "::error title=failed steps::lint=${{ steps.lint.outcome }} client=${{ steps.client.outcome }} team=${{ steps.team.outcome }} physics=${{ steps.physics.outcome }} badges=${{ steps.badges.outcome }} d1sync=${{ steps.d1sync.outcome }} build=${{ steps.build.outcome }} browser=${{ steps.browser.outcome }} sweep=${{ steps.sweep.outcome }}"

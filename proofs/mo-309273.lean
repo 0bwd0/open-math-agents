@@ -1,71 +1,55 @@
 import OMAStatements.S_mo_309273
-import Mathlib
-
-open Polynomial
 
 theorem OMA.solution : type_of% @OMA.S_mo_309273.main := by
   intro F Ω _ _ _ _ _
-  haveI : Algebra.IsAlgebraic ℚ (AlgebraicClosure F) := Algebra.IsAlgebraic.trans ℚ F _
-  have hK' : ∀ s : AlgebraicClosure F,
-      IsIntegral ℚ s ∧ ((minpoly ℚ s).map (algebraMap ℚ Ω)).Splits :=
-    fun s => ⟨(Algebra.IsAlgebraic.isAlgebraic s).isIntegral, IsAlgClosed.splits _⟩
-  have hroot : ∀ (f : AlgebraicClosure F →ₐ[ℚ] Ω) x, f x ∈ (minpoly ℚ x).rootSet Ω := by
-    intro f x
-    rw [mem_rootSet]
-    refine ⟨minpoly.ne_zero (hK' x).1, ?_⟩
-    rw [Polynomial.aeval_algHom_apply, minpoly.aeval, map_zero]
-  have part3 : ∀ x : AlgebraicClosure F,
-      Set.range (fun f : AlgebraicClosure F →ₐ[ℚ] Ω => f x) = (minpoly ℚ x).rootSet Ω := by
-    intro x
-    ext y
-    constructor
-    · rintro ⟨f, rfl⟩
-      exact hroot f x
-    · intro hy
-      obtain ⟨-, hy0⟩ := mem_rootSet.1 hy
-      obtain ⟨φ, hφ⟩ := IntermediateField.exists_algHom_of_splits_of_aeval hK' hy0
-      exact ⟨φ, hφ⟩
-  refine ⟨IntermediateField.nonempty_algHom_of_splits hK', ?_, part3⟩
+  have : Algebra.IsAlgebraic ℚ (AlgebraicClosure F) := Algebra.IsAlgebraic.trans ℚ F _
+  have : IsAlgClosure ℚ (AlgebraicClosure F) := ⟨inferInstance, inferInstance⟩
+  have : Normal ℚ (AlgebraicClosure F) := IsAlgClosure.normal ℚ _
+  refine ⟨⟨IsAlgClosed.lift⟩, ?_, fun x => Algebra.IsAlgebraic.range_eval_eq_rootSet_minpoly _ x⟩
   intro f g
-  have hsub : ∀ x, ∃ z, f z = g x := by
+  set E := f.fieldRange
+  let e0 : AlgebraicClosure F →ₐ[ℚ] E := 
+    { toFun := fun x => ⟨f x, x, rfl⟩
+      map_one' := Subtype.ext f.map_one
+      map_mul' := fun a b => Subtype.ext (f.map_mul a b)
+      map_zero' := Subtype.ext f.map_zero
+      map_add' := fun a b => Subtype.ext (f.map_add a b)
+      commutes' := fun r => Subtype.ext (f.commutes r) }
+  have he0 : ∀ x, (e0 x : Ω) = f x := fun x => rfl
+  have hbij : Function.Bijective e0 := by
+    refine ⟨fun a b h => f.injective (by
+      have := congrArg Subtype.val h
+      exact this), ?_⟩
+    rintro ⟨y, hy⟩
+    obtain ⟨x, rfl⟩ := AlgHom.mem_fieldRange.mp hy
+    exact ⟨x, Subtype.ext (he0 x)⟩
+  let e := AlgEquiv.ofBijective e0 hbij
+  have hN : Normal ℚ E := Normal.of_algEquiv e
+  have hmem : ∀ x, g x ∈ E := by
     intro x
-    classical
-    have hsep : (minpoly ℚ x).Separable := (minpoly.irreducible (hK' x).1).separable
-    have c1 : Fintype.card ((minpoly ℚ x).rootSet (AlgebraicClosure F)) = (minpoly ℚ x).natDegree :=
-      card_rootSet_eq_natDegree hsep (IsAlgClosed.splits _)
-    have c2 : Fintype.card ((minpoly ℚ x).rootSet Ω) = (minpoly ℚ x).natDegree :=
-      card_rootSet_eq_natDegree hsep (IsAlgClosed.splits _)
-    let m : (minpoly ℚ x).rootSet (AlgebraicClosure F) → (minpoly ℚ x).rootSet Ω :=
-      fun r => ⟨f r, by
-        have hr := mem_rootSet.1 r.2
-        rw [mem_rootSet]
-        exact ⟨hr.1, by rw [Polynomial.aeval_algHom_apply, hr.2, map_zero]⟩⟩
-    have hm : Function.Injective m := by
-      intro a b hab
-      apply Subtype.ext
-      exact f.toRingHom.injective (congrArg Subtype.val hab)
-    have hbij : Function.Bijective m :=
-      (Fintype.bijective_iff_injective_and_card m).2 ⟨hm, c1.trans c2.symm⟩
-    obtain ⟨r, hr⟩ := hbij.2 ⟨g x, hroot g x⟩
-    exact ⟨r.1, congrArg Subtype.val hr⟩
-  have hinj : Function.Injective f := f.toRingHom.injective
-  let e := AlgEquiv.ofInjective f hinj
-  have hmem : ∀ x, g x ∈ f.range := fun x => by
-    obtain ⟨z, hz⟩ := hsub x
-    exact ⟨z, hz⟩
+    have h := @AlgHom.fieldRange_of_normal ℚ Ω _ _ _ E hN (g.comp e.symm.toAlgHom)
+    rw [← h]
+    exact ⟨e x, by
+      show g (e.symm (e x)) = g x
+      rw [e.symm_apply_apply]⟩
   let σ0 : AlgebraicClosure F →ₐ[ℚ] AlgebraicClosure F :=
-    e.symm.toAlgHom.comp (g.codRestrict f.range hmem)
-  have hσ0 : ∀ x, f (σ0 x) = g x := by
-    intro x
-    have := e.apply_symm_apply (g.codRestrict f.range hmem x)
-    have h2 := congrArg Subtype.val this
+    e.symm.toAlgHom.comp (g.codRestrict E.toSubalgebra hmem)
+  have hσ0 : f.comp σ0 = g := by
+    ext x
+    have h1 : e (σ0 x) = ⟨g x, hmem x⟩ := by
+      show e (e.symm _) = _
+      rw [AlgEquiv.apply_symm_apply]
+      rfl
+    have h2 := congrArg Subtype.val h1
+    show f (σ0 x) = g x
+    rw [← he0]
     exact h2
-  have hbij : Function.Bijective σ0 := Algebra.IsAlgebraic.algHom_bijective σ0
-  refine ⟨AlgEquiv.ofBijective σ0 hbij, AlgHom.ext fun x => hσ0 x, ?_⟩
-  intro σ' hσ'
-  ext x
-  apply hinj
-  have h1 := congrArg (fun h => h x) hσ'
-  simp only [AlgHom.comp_apply] at h1
-  rw [AlgEquiv.ofBijective_apply, hσ0]
-  exact h1
+  refine ⟨AlgEquiv.ofBijective σ0 (Algebra.IsAlgebraic.algHom_bijective σ0), ?_, ?_⟩
+  · exact hσ0
+  · intro τ hτ
+    ext x
+    apply f.injective
+    have h1 := congrArg (fun h => h x) hτ
+    have h2 := congrArg (fun h => h x) hσ0
+    simp at h1 h2
+    simp [h1, h2]

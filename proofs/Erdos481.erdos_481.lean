@@ -2,10 +2,8 @@ import FormalConjectures.ErdosProblems.«481»
 import Mathlib
 
 /-!
-The proof in mariabitsch's pull request #145790 compares reciprocal
-weights along affine and linear iterates. We use one plus the sum of
-the slopes as the exponential base, so the logarithmic bound also
-applies to an empty family.
+Shortens the proof from mariabitsch in pull request 145790 by using
+a single quadratic bound in the comparison with exponential growth.
 -/
 
 open Finset Filter Real
@@ -54,19 +52,17 @@ theorem OMA.solution : type_of% @Erdos481.erdos_481 := by
   set S := ∑ i, (1 : ℝ) / a i
   set A := (∑ i, a i) + 1
   set B := ∑ i, b i
-  have key (k : ℕ) : S ^ k ≤ (1 + k * B) * (1 + k * B + k * A) := by
-    let L := (Erdos481.T a b)^[k] [1]
+  let C : ℝ := 1 + A + B
+  have key (k : ℕ) (hk : 1 ≤ k) : S ^ k ≤ (k * C) ^ 2 := by
     have hpos : (0 : ℝ) < 1 + k * B := by positivity
-    have hl : S ^ k / (1 + k * B) ≤ (L.map fun x : ℕ => (1 : ℝ) / x).sum := by
-      dsimp only [L]
+    have hl : S ^ k / (1 + k * B) ≤ (((Erdos481.T a b)^[k] [1]).map fun x : ℕ => (1 : ℝ) / x).sum := by
       rw [← pairs_fst, List.map_map, ← inv_sum a b k, div_eq_mul_inv, mul_comm, ← List.sum_map_mul_left]
       refine List.sum_le_sum fun p hp => ?_
       obtain ⟨h1, -, h2, -⟩ := pairs_bound a b ha k p hp
       rw [inv_mul_eq_div, div_div, Function.comp_apply]
       exact one_div_le_one_div_of_le (by positivity) (by exact_mod_cast h2)
-    have hu : (L.map fun x : ℕ => (1 : ℝ) / x).sum ≤
+    have hu : (((Erdos481.T a b)^[k] [1]).map fun x : ℕ => (1 : ℝ) / x).sum ≤
         harmonic (A ^ k * (1 + k * B)) := by
-      dsimp only [L]
       rw [← List.sum_toFinset _ (h k), harmonic_eq_sum_Icc]
       push_cast
       simp only [one_div]
@@ -77,17 +73,20 @@ theorem OMA.solution : type_of% @Erdos481.erdos_481 := by
       exact mem_Icc.2 ⟨h1, h2.trans (Nat.mul_le_mul_right _ h3)⟩
     have := (hl.trans hu).trans (harmonic_le_one_add_log _)
     push_cast at this
-    have hA : (0 : ℝ) < A := by unfold A; positivity
     rw [log_mul (by positivity) hpos.ne', log_pow, div_le_iff₀ hpos] at this
-    rw [mul_comm (1 + (k : ℝ) * B)]
-    refine this.trans (mul_le_mul_of_nonneg_right ?_ hpos.le)
-    nlinarith [mul_le_mul_of_nonneg_left (log_le_sub_one_of_pos hA) (Nat.cast_nonneg k),
-      log_le_sub_one_of_pos hpos]
-  obtain ⟨k, hk, hk1⟩ := (((tendsto_pow_const_div_const_pow_of_one_lt 2 hab).eventually
-    (gt_mem_nhds (show (0 : ℝ) < 1 / ((1 + B) * (1 + A + B)) by positivity))).and
+    have hA : (0 : ℝ) < A := by positivity
+    have hk' : (1 : ℝ) ≤ k := by exact_mod_cast hk
+    have h₁ : 1 + k * (B : ℝ) ≤ k * C := by
+      dsimp [C]
+      nlinarith
+    have h₂ : 1 + (k * log A + log (1 + k * B)) ≤ k * C := by
+      dsimp [C]
+      nlinarith [mul_le_mul_of_nonneg_left (log_le_sub_one_of_pos hA) (Nat.cast_nonneg k),
+        log_le_sub_one_of_pos hpos]
+    rw [sq]
+    exact this.trans (mul_le_mul h₂ h₁ hpos.le (by positivity))
+  obtain ⟨k, hk, h₁⟩ := (((tendsto_pow_const_div_const_pow_of_one_lt 2 hab).eventually
+    (gt_mem_nhds (show (0 : ℝ) < 1 / C ^ 2 by positivity))).and
     (eventually_ge_atTop 1)).exists
-  have := key k
-  have hk' : (1 : ℝ) ≤ k := by exact_mod_cast hk1
   rw [div_lt_div_iff₀ (by positivity) (by positivity)] at hk
-  nlinarith [mul_le_mul (show 1 + k * (B : ℝ) ≤ k * (1 + B) by nlinarith)
-    (show 1 + k * (B : ℝ) + k * A ≤ k * (1 + A + B) by nlinarith) (by positivity) (by positivity)]
+  nlinarith [key k h₁, mul_pow (k : ℝ) C 2]
