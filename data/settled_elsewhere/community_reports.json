@@ -3775,6 +3775,94 @@
     "jswiergo",
     "jwiedeman"
    ]
+  },
+  "oeis-a131672": {
+   "reason": "Community review (issue 182141): `statements/oeis-a131672.lean` conjoins the entry's two conjectures (https://oeis.org/A131672); the second is \"Conjecture 2: for every k 2, there exists some positive integer m such that the coefficients in the expansion of 1/Phi_k(x) are -m, -(m-1), ..., m-1, m\", formalized as [code] The accepted result is a disproof via k = 23205 (the number appears in the proof file). That counterexample is already published in the paper the entry links: P. Moree, \"Reciprocal cyclotomic polynomials\", arXiv:0709.1570 (Sep 2007): \"Remark. (Y. Gallot.) The above result suggests perhaps that in case n is of order at least two, V_n is always of the form {−a, −(a−1), ..., −1, 0, 1, ..., (a−1), a} for some positive integer a. However, this is not the case. The smallest n for which V_n is not of this form is n = 23205 = 3·5·7·13·17. Here the height is 13, but 12 (and −12) are not included in V_n.\" (with further examples 46410, 49335, 50505). Refuted in the linked source since 2007; known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A131672",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182141",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a373650": {
+   "reason": "Community review (issue 182515): `statements/oeis-a373650.lean` states Robin Jones's conjecture in the entry, \"for any prime p 3, terms are never congruent to p-2 mod p\" (https://oeis.org/A373650): [code] and the accepted result is a disproof via k = 72, p = 37. That counterexample is the entry's very first listed term: %S A373650 72,20664,66600,... and 72 = 2·37 − 2 ≡ 35 = p − 2 (mod 37). The same comment even reduces the question to exactly this case (\"Thus m=1 and n=2p-2. One must show that n can never be of the form 2p-2\"), and 72 is of that form with p = 37 prime. The conjecture is refuted by the entry's own data; known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A373650",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182515",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a224902": {
+   "reason": "Community review (issue 182296): `statements/oeis-a224902.lean`: `∀ n : ℕ, 1 ≤ n → ∃ m : ℕ, a224902 n = (m : ℚ) ∧ m % 4 = 2`, i.e. integrality with a(n) ≡ 2 (mod 4) (https://oeis.org/A224902). The entry already states the stronger fact with a proof sketch, \"For n = 1, a(n) == 2 (mod 8). Let A(x) be the g.f. and put w(m) = sigma(2*m^4) - sigma(m^4). For odd m, w(m) = 2*sigma(m^4) == 2 (mod 8) ...\", and links the proof: Lien-Hung Su, \"Exact p-Adic Arithmetic of Weighted Exponential Series and Divisor-Sum Euler Products\", Zenodo, 2026-11-04 (https://doi.org/10.5281/zenodo.23940708; \"See pp. 1-2, 7, 11-12\"), whose abstract says it \"proves the original A224902 congruence conjecture, in fact modulo 8\". PR #82826 was opened 2026-11-29. The formal claim is a weaker form of a result proved and linked before the PR; known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A224902",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182296",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a165027": {
+   "reason": "Community review (issue 182328): `statements/oeis-a165027.lean` states Wu's conjectured recurrence and g.f. for A165027, the number of n-digit fixed points of the base-4 Kaprekar map (https://oeis.org/A165027): [code] The exact count is proved in A. Kay, K. Downes-Ward, \"Fixed Points and Cycles of the Kaprekar Transformation: 2. Even bases\", arXiv:2408.12257 (Aug 2024), Section 3 \"Fixed points and cycles in base 4\": \"We first list the fixed points and cycles that exist in base 4 ... We then enumerate them, and finally we provide a rigorous proof that our list is complete\", and \"Evaluating (29) and (30) according to the congruence of n modulo 6, we can write down a set of formulae for the total number N(n) of fixed points\" — a quasi-polynomial of degree 2 and period 6 in n. Such a count has exactly the stated denominator (1−x)³(1+x)²(1+x+x²), so the recurrence and g.f. are a direct consequence. PR #61736 was opened 2026-11-29. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A165027",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182328",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a228497": {
+   "reason": "Community review (issue 188282): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/56472 (@marcusbuffett, claude-code, claude-opus-5-5, 2026-11-29). The file on main was later replaced by a shorter proof (@yongukpark, 2026-11-30). - Statement: statements/oeis-a228497.lean (credit @marcusbuffett) - Source: https://oeis.org/A228497, \"Conjecture: Equals Sum_{k=0} A189925(k) / exp(k*Pi). - _Simon Plouffe_, Sep 09 2025\" ## Verdict: ALREADY KNOWN. The sum is θ₄(e^{-π})/θ₃(e^{-π}). By Jacobi, θ₄²/θ₃² = k′, and at q = e^{-π} we have k = k′ = 1/√2, so the sum is 2^{-1/4}. That value is recorded in OEIS (A248557). This is the same statement as oeis-a189925. ## Side-by-side | Source | Lean | |---|---| | A189925: \"Expansion of theta4/theta3 in powers of q\" (DATA 1, -4, 8, -16, 32, -56, 96, ...) | `A189925 n = Σ theta4Coeff k * inv (n-k)`, the Cauchy product of θ₄ with the recursive inverse of θ₃. I checked that the first 8 terms match the DATA | | \"Decimal expansion of the fourth root of 1/2\" = Sum_{k=0} A189925(k)/exp(k*Pi) | `HasSum (fun k = A189925 k / exp (k*π)) ((1/2)^(1/4))` | The statement is faithful, with no loophole: `HasSum` also asserts convergence. ## Prior result - A248557, from Peter Bala (Oct 14 2…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/56472",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188282",
+   "date": "2026-12-06",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-280262": {
+   "reason": "Community review (issue 126736): Source: https://mathoverflow.net/questions/280262 The MathOverflow question 280262 (2017) ends: \"Secondly, is every associative algebra the universal algebra of some lie algebra? EDIT: This second question is certainly false, thanks to Gro-Tsen's comment.\" The statement's docstring admits this (\"In his edit he notes this is false, following a comment of Gro-Tsen\"). `main` formalizes only that second question, the one already answered on the page. The merged disproof is the standard augmentation argument (ℂ over ℝ has no ℝ-algebra map to ℝ, while U(L) does). The genuinely open first question is explicitly \"not formalised\".",
+   "source": "https://mathoverflow.net/questions/280262",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126736",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-447592": {
+   "reason": "Community review (issue 127005): Source: https://mathoverflow.net/questions/447592 The question was answered in its comments years before the PR. Key comment by Noam D. Elkies (2023-05-26, score 9): \"Asked and answered some years ago on Math Stack Exchange. The result is nontrivial but can be proved in several ways using known techniques. math.stackexchange.com/questions/705877/an-exotic-sequence\" The comment links the earlier math.SE answer: math.stackexchange.com/questions/705877. `main` is that statement. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/447592",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127005",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "oeis-a304325": {
+   "reason": "Community review (issue 183044): The [source sequence](https://oeis.org/A304325) and [target statement](https://github.com/lefttosolve2/open-math-agents/blob/6eccb7d926e9293a0af2b0006c03f71c065f6031/statements/oeis-a304325.lean) concern existence and integrality for the series determined by [xⁿ]exp(n⁵x)/A(x)=0 for n0. The proof in [the earlier merge for oeis-a304322](https://github.com/lefttosolve2/open-math-agents/blob/8ca6746b85dc0c93342329eaf74f0e1c4f39abaa/proofs/oeis-a304322.lean) establishes a parameterized result that already includes this case. The earlier `OMA.P304322.gen` proves two statements for each K≥1. It produces a normalized rational series A with zero coefficient of degree n in exp(nᴷx)A⁻¹ for every n0, and it shows that every such series has integer coefficients in every degree. Substituting K=5 gives both halves of the later theorem verbatim. The original entry also asks about a connected-automata interpretation of A′/A. That separate count does not occur in either of these formal conclusions. The [later proof](https://github.com/lefttosolve2/open-math-agents/blob/6eccb7d926e9293a0af2b0006c03f71c065f6031/proofs/oeis-a304325.lean) supplies the indicated parameters. The earlier [PR #44935](https:…",
+   "source": "https://oeis.org/A304325",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183044",
+   "date": "2026-12-06",
+   "reporter": "zxcipo753",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
