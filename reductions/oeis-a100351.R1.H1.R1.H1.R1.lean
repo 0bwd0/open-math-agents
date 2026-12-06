@@ -29,7 +29,7 @@ private lemma semiprime_square {p m : ℕ} (hp : p.Prime) (hm : IsSemiprime m)
 private lemma linearize (p t i : ℕ) :
     (1+p*t)^i ≡ 1+p*(t*i) [MOD p*p] := by
   induction i with
-  | zero => simp
+  | zero => simp [Nat.ModEq]
   | succ i ih =>
     calc
       (1+p*t)^(i+1) ≡ (1+p*(t*i))*(1+p*t) [MOD p*p] := by
