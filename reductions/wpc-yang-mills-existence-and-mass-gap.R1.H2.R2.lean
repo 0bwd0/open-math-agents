@@ -86,9 +86,20 @@ together form the current frontier of the Yang-Mills open core:
     truncated-expansion `remainder` bound, with a kernel-provable reassembly
     `R9.main`.
 
+11. **The OPE `coefficients` engines.** Two pure-Mathlib lemmas in
+    `OPEconsequences` that bear directly on the OPE `coefficients` leaf
+    `R9.H1`: `rpow_tendsto_zero` closes the decaying right-hand side
+    `r^p -> 0` as `r -> 0+` for `p > 0` (the decay regime of the coefficient
+    bound), and `within_degenerate` proves that, for a multi-insertion
+    operator in the regime `η > 2*M`, the bound's premise `Within` is vacuous
+    for every configuration, so the coefficient estimate holds *ex falso*
+    there.  Both are kernel-closed; the `coefficients` bound and the
+    `remainder` bound (the genuine OPE content) remain open.
+
 Kernel-verified under the Lean 4.33.1 toolchain: this module builds clean
 (no sorry, no warnings). The constructive `H1` proof, all reassembly
-theorems, and the `amplitudePositive` closure are closed by the kernel;
+theorems, the `amplitudePositive` closure, and the two OPE `coefficients`
+engines (`rpow_tendsto_zero`, `within_degenerate`) are closed by the kernel;
 only the R3, R4, R5, R6, R7, R8, and R9 leaf definitions remain open.
 -/
 
@@ -676,5 +687,57 @@ theorem main : coeffC g C T ∧ remC g C T → T.OperatorProductExpansion := by
   exact ⟨hc, hr⟩
 
 end R9
+
+--
+-- 11. The OPE `coefficients` leaf: two kernel-closed engines.
+--
+
+namespace OPEconsequences
+
+variable {g : GaugeGroup} {C : WilsonFamily g} {T : Hierarchy C}
+
+/-- Engine:  `r^p -> 0` as `r -> 0+` for `p > 0`.  This is the decay of the OPE
+    coefficient bound's right-hand side in the positive-exponent regime
+    `(j:ℝ) - weight a - ε > 0`.  Pure Mathlib. -/
+theorem rpow_tendsto_zero (p : ℝ) (hp : 0 < p) :
+    Filter.Tendsto (fun r : ℝ => r ^ p) (𝓝[>] 0) (𝓝 0) := by
+  have h0 : (0 : ℝ) ^ p = 0 := Real.zero_rpow hp.ne'
+  have hc : Continuous (fun r : ℝ => r ^ p) :=
+    Continuous.rpow continuous_id continuous_const (fun _ => Or.inr hp)
+  have hf : Filter.Tendsto (fun r : ℝ => r ^ p) (𝓝 0) (𝓝 0) := by
+    simpa [h0] using hc.tendsto 0
+  exact hf.mono_left (by
+    change 𝓝 (0 : ℝ) ⊓ Filter.principal (Ioi (0 : ℝ)) ≤ 𝓝 (0 : ℝ)
+    exact inf_le_left)
+
+/-- Structural: for a multi-insertion OPE operator (two insertion points in `I`)
+    in the regime  `η > 2*M`, the coefficient bound's premise
+    `Within r M η x o` is *vacuous* for every configuration `x` at every
+    positive scale `r`.  The two insertions must lie within `M*r` of the centre
+    `o` (triangle: separation `<= 2*M*r`) yet be apart by `η*r`; with
+    `η > 2*M` and `r > 0` this is `η*r < 2*M*r` against `η*r <= 2*M*r`
+    — impossible.  So the coefficient estimate holds *ex falso* in this regime.
+    Pure norm/linear algebra + first-order logic. -/
+theorem within_degenerate {I : Type} [Fintype I] (M η : ℝ)
+    (h : 2 * M < η) (hd : ∃ i j : I, i ≠ j) :
+    ∀ r : ℝ, 0 < r → ∀ (x : I → Spacetime) (o : Spacetime),
+      ¬ Hierarchy.Within r M η x o := by
+  obtain ⟨i, j, hne⟩ := hd
+  intro r hr x o hw
+  -- (A) every insertion is within M*r of the centre; (B) distinct ones apart by η*r
+  have hsep : η * r ≤ ‖x i - x j‖ := hw.2 i j hne
+  have hsum : x i - x j = (x i - o) + (o - x j) := by abel
+  have htri : ‖x i - x j‖ ≤ 2 * M * r := by
+    calc ‖x i - x j‖ = ‖(x i - o) + (o - x j)‖ := by rw [hsum]
+      _ ≤ ‖x i - o‖ + ‖o - x j‖ := norm_add_le _ _
+      _ = ‖x i - o‖ + ‖x j - o‖ := by
+        rw [show o - x j = -(x j - o) from by abel, norm_neg]
+      _ ≤ M * r + M * r := add_le_add (hw.1 i) (hw.1 j)
+      _ = 2 * M * r := by ring
+  have hcontra : 2 * M * r < η * r := mul_lt_mul_of_pos_right h hr
+  have hthis : η * r ≤ 2 * M * r := le_trans hsep htri
+  exact lt_irrefl _ (lt_of_lt_of_le hcontra hthis)
+
+end OPEconsequences
 
 end OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2
