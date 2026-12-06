@@ -3505,6 +3505,28 @@
     "CydeWeys",
     "hermitokatt"
    ]
+  },
+  "mo-356598": {
+   "reason": "Community review (issue 138385): Source: https://mathoverflow.net/questions/356598 The proof docstring says: \"Following the MathOverflow answers. With `x_1 = a`, the ratio exceeds `1/a` exactly when `a x_3 x_2^2`\". It then gives the near-optimal densities \"uniform on `(0,h] ∪ (2a-h, 2a]`\". The answers posted on the page already contain both the bound and the extremal family.",
+   "source": "https://mathoverflow.net/questions/356598",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/138385",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "guiwi"
+   ]
+  },
+  "mo-76969": {
+   "reason": "Community review (issue 158810): Source: https://mathoverflow.net/questions/76969 An answer by MTS (2 Oct 2011, score 2) says 'I don't believe the statement is true in general' and takes C = C(X) as a module over itself with A = {f : f(x0) = 0}: 'Then A^⊥ = 0 but A is not dense in C.' The Lean `main` states that every C-invariant submodule A of a Hilbert C*-module with trivial orthogonal complement is dense. The accepted result is OMA.disproof, matching the answer. The answer predates the PR (created 2026-11-29).",
+   "source": "https://mathoverflow.net/questions/76969",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158810",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "guiwi"
+   ]
   }
  }
 }
