@@ -30,7 +30,7 @@ lemma energyShell_measurable (m : ℕ) : MeasurableSet (energyShell m) := by
     ((measurableSet_lt measurable_const hcont.measurable).inter
       (measurableSet_lt hcont.measurable measurable_const))
 
-lemma energyShell_pairwise_disjoint : Pairwise (Disjoint on energyShell) := by
+lemma energyShell_pairwise_disjoint : Pairwise (Function.onFun Disjoint energyShell) := by
   intro i j hij
   rw [Set.disjoint_left]
   intro p hpi hpj
@@ -69,9 +69,9 @@ lemma proj_pos_time_eq_zero {H : YangMills.HilbertSpace} {L : FieldLabels} (W : 
   have hsum := W.energyMomentum.countablyAdditive energyShell energyShell_measurable
     energyShell_pairwise_disjoint state
   have hzero_terms : ∀ m : ℕ, W.energyMomentum.projection (energyShell m) state = 0 := fun m => by
-    rw [proj_energyShell_eq_zero W hband m, ContinuousLinearMap.zero_apply]
+    rw [proj_energyShell_eq_zero W hband m, zero_apply]
   simp only [hzero_terms] at hsum
-  rw [← iUnion_energyShell, ContinuousLinearMap.zero_apply]
+  rw [← iUnion_energyShell, zero_apply]
   exact hsum.unique hasSum_zero
 
 lemma diag_apply_eq_zero_of_proj {H : YangMills.HilbertSpace} {L : FieldLabels}
@@ -79,7 +79,7 @@ lemma diag_apply_eq_zero_of_proj {H : YangMills.HilbertSpace} {L : FieldLabels}
     (hproj : W.energyMomentum.projection S = 0) :
     W.energyMomentum.diagonal ψ S = 0 := by
   have hid := W.energyMomentum.diagonalIdentity hmeas ψ
-  rw [hproj, ContinuousLinearMap.zero_apply, inner_zero_right] at hid
+  rw [hproj, zero_apply, inner_zero_right] at hid
   have hreal : (W.energyMomentum.diagonal ψ).real S = 0 := Complex.ofReal_eq_zero.mp hid
   rw [Measure.real, ENNReal.toReal_eq_zero_iff] at hreal
   rcases hreal with h0 | htop
@@ -113,8 +113,9 @@ lemma diag_compl_zero_eq_zero {H : YangMills.HilbertSpace} {L : FieldLabels}
           · exact htime0
         have hsp_pos : 0 < ‖spatial p‖ := norm_pos_iff.mpr hsp_ne
         linarith
-  have hmeas_fc : MeasurableSet forwardConeᶜ :=
-    (isClosed_le (continuous_norm.comp (ContinuousLinearMap.continuous _)) hcont).isOpen_compl.measurableSet
+  have hmeas_fc : MeasurableSet forwardConeᶜ := by
+    dsimp [forwardCone]
+    exact (isClosed_le (continuous_norm.comp spatial.continuous) hcont).isOpen_compl.measurableSet
   have hmeas_pos : MeasurableSet {p | 0 < time p} :=
     (measurableSet_lt measurable_const hcont.measurable)
   refine measure_mono_null hsub (measure_union_null ?_ ?_)
@@ -166,13 +167,15 @@ theorem OMA.solution : OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R1_H3_R
   let lbl := T.toLabel 4 T.centeredTrace
   obtain ⟨scalar, hsc⟩ := state_eq_scalar_vacuum T.theory hprop.reconstruction.wightman.w0 hband
     (T.theory.fields.field lbl f₂ T.theory.fields.vacuum).1
+  have hsc_sub : scalar • T.theory.fields.vacuum = T.theory.fields.field lbl f₂ T.theory.fields.vacuum :=
+    Subtype.ext hsc
   have hvec2 : T.theory.fields.vacuumExpectation
       ![lbl, lbl] ![f₁, f₂] =
       inner ℂ T.theory.fields.vacuum.1
         (T.theory.fields.field lbl f₁ (T.theory.fields.field lbl f₂ T.theory.fields.vacuum)).1 := by
     unfold FieldSystem.vacuumExpectation FieldSystem.vector
-    simp [List.ofFn_succ]
+    simp [List.ofFn_succ, List.foldr]
   have hcent : inner ℂ T.theory.fields.vacuum.1
       (T.theory.fields.field lbl f₁ T.theory.fields.vacuum).1 = 0 :=
     hprop.nonfree.centered f₁
-  rw [hvec2, ← hsc, map_smul, Submodule.coe_smul, inner_smul_right, hcent, mul_zero]
+  rw [hvec2, ← hsc_sub, map_smul, Submodule.coe_smul, inner_smul_right, hcent, mul_zero]
