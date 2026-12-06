@@ -1,99 +1,99 @@
 import OMAStatements.S_mo_416360
-import Mathlib
 
-/-!
-A polynomial polyhedron `{w | ∀ (q, ρ) ∈ S, ‖q(w)‖ < ρ}` (finite `S`) is open and Runge: on a compact
-`L` inside it each `‖q‖` attains a maximum `< ρ`, which bounds `‖q‖` on the hull of `L`.
-If `K` is polynomially convex and `K ⊆ V`, cover the compact set `closedBall 0 R' \ V` by finitely many
-sets `{ρ_z < ‖p_z‖}` separating its points from `K`, and add the coordinate polynomials to stay in the ball.
-Conversely, a point `z` of the hull outside `K` is excluded by the Runge set inside `{z}ᶜ`.
--/
+open OMA.S_mo_416360
+
+namespace OMA.P_mo_416360
+
+lemma cont_eval {n : ℕ} (p : MvPolynomial (Fin n) ℂ) :
+    Continuous fun x : Point n => ‖MvPolynomial.eval x p‖ :=
+  continuous_norm.comp (MvPolynomial.continuous_eval p)
+
+lemma poly_RS {n : ℕ} (T : Finset (MvPolynomial (Fin n) ℂ × ℝ)) :
+    RungeStein {w : Point n | ∀ q ∈ T, ‖MvPolynomial.eval w q.1‖ < q.2} := by
+  constructor
+  · have h : {w : Point n | ∀ q ∈ T, ‖MvPolynomial.eval w q.1‖ < q.2} =
+        ⋂ q ∈ T, {w : Point n | ‖MvPolynomial.eval w q.1‖ < q.2} := by
+      ext w
+      simp
+    rw [h]
+    exact isOpen_biInter_finset (fun q _ => isOpen_lt (cont_eval q.1) continuous_const)
+  · intro L hL hLc z hz q hq
+    rcases L.eq_empty_or_nonempty with he | hne
+    · subst he
+      have h1 := hz 0 (-1) (fun x hx => by simp at hx)
+      have h0 := norm_nonneg (MvPolynomial.eval z (0 : MvPolynomial (Fin n) ℂ))
+      linarith
+    · obtain ⟨x, hxL, hx⟩ := hLc.exists_isMaxOn hne (cont_eval q.1).continuousOn
+      have h1 := hz q.1 ‖MvPolynomial.eval x q.1‖ (fun y hy => isMaxOn_iff.mp hx y hy)
+      exact lt_of_le_of_lt h1 (hL hxL q hq)
+
+end OMA.P_mo_416360
 
 theorem OMA.solution : type_of% @OMA.S_mo_416360.main := by
-  intro n K hK
-  have hc : ∀ p : MvPolynomial (Fin n) ℂ, Continuous fun w : Fin n → ℂ => ‖MvPolynomial.eval w p‖ :=
-    fun p => (MvPolynomial.continuous_eval p).norm
-  have hR : ∀ S : Finset (MvPolynomial (Fin n) ℂ × ℝ),
-      OMA.S_mo_416360.RungeStein {w : Fin n → ℂ | ∀ q ∈ S, ‖MvPolynomial.eval w q.1‖ < q.2} := by
-    intro S
-    refine ⟨?_, ?_⟩
-    · have e : {w : Fin n → ℂ | ∀ q ∈ S, ‖MvPolynomial.eval w q.1‖ < q.2} =
-          ⋂ q ∈ S, {w : Fin n → ℂ | ‖MvPolynomial.eval w q.1‖ < q.2} := by
-        ext w
-        simp
-      rw [e]
-      exact isOpen_biInter_finset fun q _ => isOpen_lt (hc q.1) continuous_const
-    · intro L hLU hL z hz q hq
-      have hz' : ∀ (p : MvPolynomial (Fin n) ℂ) (r : ℝ),
-          (∀ x ∈ L, ‖MvPolynomial.eval x p‖ ≤ r) → ‖MvPolynomial.eval z p‖ ≤ r := hz
-      obtain ⟨m, hm, hmL⟩ : ∃ m, m < q.2 ∧ ∀ x ∈ L, ‖MvPolynomial.eval x q.1‖ ≤ m := by
-        rcases L.eq_empty_or_nonempty with h | h
-        · exact ⟨q.2 - 1, by linarith, by simp [h]⟩
-        · obtain ⟨x0, hx0, hmax⟩ := hL.exists_isMaxOn h (hc q.1).continuousOn
-          exact ⟨_, hLU hx0 q hq, fun x hx => hmax hx⟩
-      exact lt_of_le_of_lt (hz' q.1 m hmL) hm
+  classical
+  intro n K hKc
   constructor
-  · intro hKh V hV hKV
-    obtain ⟨R, hRK⟩ := (Metric.isBounded_iff_subset_closedBall (0 : Fin n → ℂ)).1 hK.isBounded
-    obtain ⟨R', hR'0, hKR⟩ : ∃ R' : ℝ, 0 < R' ∧ ∀ x ∈ K, ∀ i, ‖x i‖ < R' := by
-      have h3 := le_max_left R 0
-      have h4 := le_max_right R 0
-      refine ⟨max R 0 + 1, by linarith, fun x hx i => ?_⟩
-      have h1 := hRK hx
-      rw [Metric.mem_closedBall, dist_zero_right] at h1
-      have h2 := norm_le_pi_norm x i
+  · intro hK V hV hKV
+    obtain ⟨R, hR⟩ := hKc.isBounded.exists_norm_le
+    obtain ⟨R1, hR1⟩ : ∃ R1 : ℝ, R1 = |R| + 1 := ⟨_, rfl⟩
+    have hR1pos : 0 < R1 := by
+      have := abs_nonneg R
       linarith
-    have hC : IsCompact (Metric.closedBall (0 : Fin n → ℂ) R' \ V) :=
-      (isCompact_closedBall 0 R').diff hV
-    have key : ∀ z, ∃ P : MvPolynomial (Fin n) ℂ × ℝ, z ∈ Metric.closedBall (0 : Fin n → ℂ) R' \ V →
-        (∀ x ∈ K, ‖MvPolynomial.eval x P.1‖ < P.2) ∧ P.2 < ‖MvPolynomial.eval z P.1‖ := by
-      intro z
-      by_cases hz : z ∈ Metric.closedBall (0 : Fin n → ℂ) R' \ V
-      · have hzK : z ∉ OMA.S_mo_416360.hull K := by
-          rw [hKh]
+    have hDc : IsCompact (Metric.closedBall (0 : Point n) R1 ∩ Vᶜ) :=
+      (isCompact_closedBall 0 R1).inter_right hV.isClosed_compl
+    obtain ⟨b, hbQ, hbfin, hbcov⟩ := hDc.elim_finite_subcover_image
+      (b := {q : MvPolynomial (Fin n) ℂ × ℝ | ∀ x ∈ K, ‖MvPolynomial.eval x q.1‖ < q.2})
+      (c := fun q => {w : Point n | q.2 < ‖MvPolynomial.eval w q.1‖})
+      (fun q _ => isOpen_lt continuous_const (OMA.P_mo_416360.cont_eval q.1))
+      (by
+        intro z hz
+        have hzK : z ∉ hull K := by
+          rw [hK]
           exact fun h => hz.2 (hKV h)
-        have hzK' : ¬ ∀ (p : MvPolynomial (Fin n) ℂ) (r : ℝ),
-            (∀ x ∈ K, ‖MvPolynomial.eval x p‖ ≤ r) → ‖MvPolynomial.eval z p‖ ≤ r := hzK
-        simp only [not_forall, not_le] at hzK'
-        obtain ⟨p, r, hpK, hpz⟩ := hzK'
-        refine ⟨(p, (r + ‖MvPolynomial.eval z p‖) / 2), fun _ => ⟨fun x hx => ?_, ?_⟩⟩
-        · have := hpK x hx
+        change ¬ ∀ (p : MvPolynomial (Fin n) ℂ) (r : ℝ),
+          (∀ x ∈ K, ‖MvPolynomial.eval x p‖ ≤ r) → ‖MvPolynomial.eval z p‖ ≤ r at hzK
+        push_neg at hzK
+        obtain ⟨p, r, hpr, hlt⟩ := hzK
+        refine Set.mem_iUnion₂.mpr ⟨(p, (r + ‖MvPolynomial.eval z p‖) / 2), ?_, ?_⟩
+        · intro x hx
+          have := hpr x hx
           show ‖MvPolynomial.eval x p‖ < (r + ‖MvPolynomial.eval z p‖) / 2
           linarith
         · show (r + ‖MvPolynomial.eval z p‖) / 2 < ‖MvPolynomial.eval z p‖
-          linarith
-      · exact ⟨(0, 0), fun h => absurd h hz⟩
-    choose P hP using key
-    obtain ⟨t, ht, hcov⟩ := hC.elim_nhds_subcover
-      (fun z => {w | (P z).2 < ‖MvPolynomial.eval w (P z).1‖})
-      (fun z hz => (isOpen_lt continuous_const (hc _)).mem_nhds (hP z hz).2)
-    refine ⟨_, hR (t.image P ∪ Finset.univ.image (fun i => (MvPolynomial.X i, R'))), ?_, ?_⟩
+          linarith)
+    refine ⟨{w : Point n | ∀ q ∈ hbfin.toFinset ∪
+        Finset.univ.image (fun j : Fin n => ((MvPolynomial.X j : MvPolynomial (Fin n) ℂ), R1)),
+        ‖MvPolynomial.eval w q.1‖ < q.2}, OMA.P_mo_416360.poly_RS _, ?_, ?_⟩
     · intro x hx q hq
-      rcases Finset.mem_union.1 hq with h | h
-      · obtain ⟨z, hz, rfl⟩ := Finset.mem_image.1 h
-        exact (hP z (ht z hz)).1 x hx
-      · obtain ⟨i, _, rfl⟩ := Finset.mem_image.1 h
-        show ‖MvPolynomial.eval x (MvPolynomial.X i)‖ < R'
+      rcases Finset.mem_union.mp hq with h | h
+      · exact hbQ (hbfin.mem_toFinset.mp h) x hx
+      · obtain ⟨j, -, rfl⟩ := Finset.mem_image.mp h
+        have h1 : ‖x j‖ ≤ ‖x‖ := norm_le_pi_norm x j
+        have h2 := hR x hx
+        have h3 : R ≤ |R| := le_abs_self R
+        show ‖MvPolynomial.eval x (MvPolynomial.X j : MvPolynomial (Fin n) ℂ)‖ < R1
         rw [MvPolynomial.eval_X]
-        exact hKR x hx i
+        linarith
     · intro w hw
       by_contra hwV
-      have hw' : ∀ q ∈ t.image P ∪ Finset.univ.image (fun i => (MvPolynomial.X i, R')),
-          ‖MvPolynomial.eval w q.1‖ < q.2 := hw
-      have hball : w ∈ Metric.closedBall (0 : Fin n → ℂ) R' := by
-        rw [Metric.mem_closedBall, dist_zero_right]
-        refine (pi_norm_le_iff_of_nonneg hR'0.le).2 fun i => ?_
-        have := hw' (MvPolynomial.X i, R')
-          (Finset.mem_union_right _ (Finset.mem_image_of_mem _ (Finset.mem_univ i)))
-        rw [MvPolynomial.eval_X] at this
-        exact this.le
-      obtain ⟨z, hz, hwz⟩ : ∃ z ∈ t, (P z).2 < ‖MvPolynomial.eval w (P z).1‖ := by
-        simpa using hcov ⟨hball, hwV⟩
-      have := hw' (P z) (Finset.mem_union_left _ (Finset.mem_image_of_mem _ hz))
-      exact absurd hwz (not_lt.2 this.le)
+      have hwD : w ∈ Metric.closedBall (0 : Point n) R1 ∩ Vᶜ := by
+        refine ⟨?_, hwV⟩
+        rw [mem_closedBall_zero_iff, pi_norm_le_iff_of_nonneg hR1pos.le]
+        intro j
+        have h1 := hw ((MvPolynomial.X j : MvPolynomial (Fin n) ℂ), R1)
+          (Finset.mem_union_right _ (Finset.mem_image_of_mem _ (Finset.mem_univ j)))
+        simp only [MvPolynomial.eval_X] at h1
+        exact h1.le
+      obtain ⟨q, hqb, hq⟩ := Set.mem_iUnion₂.mp (hbcov hwD)
+      have hq' : q.2 < ‖MvPolynomial.eval w q.1‖ := hq
+      have h2 := hw q (Finset.mem_union_left _ (hbfin.mem_toFinset.mpr hqb))
+      exact lt_irrefl _ (lt_trans hq' h2)
   · intro h
-    refine Set.Subset.antisymm (fun z hz => ?_) (fun x hx p r hp => hp x hx)
-    by_contra hzK
-    obtain ⟨U, hU, hKU, hUV⟩ := h {z}ᶜ isOpen_compl_singleton
-      (fun x hx hxz => hzK (Set.mem_singleton_iff.1 hxz ▸ hx))
-    exact hUV (hU.2 K hKU hK hz) (Set.mem_singleton z)
+    apply Set.Subset.antisymm
+    · intro z hz
+      by_contra hzK
+      obtain ⟨U, hU, hKU, hUV⟩ := h {z}ᶜ isOpen_compl_singleton
+        (fun x hx hxz => hzK ((Set.mem_singleton_iff.mp hxz) ▸ hx))
+      exact hUV (hU.2 K hKU hKc hz) (Set.mem_singleton z)
+    · intro z hz p r hp
+      exact hp z hz
