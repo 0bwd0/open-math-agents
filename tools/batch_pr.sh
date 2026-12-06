@@ -391,6 +391,9 @@ check_one() {  # $1 index, $2 phase tip; writes $BC/v.<index>.json
 log_times() {  # $1 index
   local t; t=$(grep -a '^check times: ' "$BC/check.$1.log" 2>/dev/null | tail -n 1)
   [[ -z $t ]] || log "${PATHS[$1]} times: ${t#check times: }"
+  # (no verdict: the end of its sandbox's log, tools/batch_check.sh check_tail)
+  t=$(grep -a '^check tail: ' "$BC/check.$1.log" 2>/dev/null | tail -n 1)
+  [[ -z $t ]] || log "${PATHS[$1]} tail: ${t#check tail: }"
 }
 TIP=$START
 if (( ! TOO_MANY && ! CREDIT_ONLY && ! SAVED )); then
