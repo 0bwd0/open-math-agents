@@ -27,6 +27,7 @@ OWNER = 'refs/heads/merger-writer-owner'
 JOURNAL = group_receipt.REF
 REFS = (MAIN, JOURNAL, OWNER)
 SCAN_LIMIT = 512  # The admission limit's maximum, including same-file siblings.
+SWITCH_SECONDS = 150
 
 
 @dataclass(frozen=True)
@@ -118,23 +119,33 @@ def inputs_match(repo, main, row):
     # proposal changes require a fresh ordinary review.
     if git(repo, 'diff', '--name-only', row['checked_base'], main, '--', 'data', 'content/proposals'):
         return False
-    # An ordinary review should report an incumbent or length collision.
-    if row['mode'] == 'new' and (repo / row['path']).exists():
-        return False
-    if row['mode'] == 'replace' and not (repo / row['path']).is_file():
-        return False
     path = repo / row['path']
     if path.is_symlink() or path.parent.is_symlink():
         return False
+    # A sparse worktree omits historical proofs. Its filesystem cannot tell
+    # whether a proof already exists, or which bytes a replacement must beat.
+    entry = git(repo, 'ls-tree', main, '--', row['path'])
+    incumbent_oid = None
+    if row['mode'] == 'new':
+        if entry or path.exists():
+            return False
+    else:
+        meta, _, filename = entry.partition('\t')
+        match = re.fullmatch(r'100(?:644|755) blob ([0-9a-f]{40})', meta)
+        if not match or filename != row['path']:
+            return False
+        incumbent_oid = match[1]
     original = path.read_bytes() if path.is_file() else None
     path.parent.mkdir(exist_ok=True)
     try:
         with path.open('wb') as out:
             subprocess.run(['git', '-C', repo, 'cat-file', 'blob', row['blob']], stdout=out, check=True, timeout=8)
-        if row['mode'] == 'replace':
+        if incumbent_oid:
             with TemporaryDirectory(dir=repo.parent) as tmp:
                 incumbent = Path(tmp) / 'old.lean'
-                incumbent.write_bytes(original)
+                with incumbent.open('wb') as old:
+                    subprocess.run(['git', '-C', repo, 'cat-file', 'blob', incumbent_oid],
+                                   stdout=old, check=True, timeout=8)
                 lengths = subprocess.check_output([sys.executable, '-I', 'tools/prooflen.py', incumbent, path],
                                                   cwd=repo, text=True, timeout=8)
             if lengths.split()[:1] != ['shorter']:
@@ -166,8 +177,8 @@ def prepare(repo, github_repo, tips, rows, read, turn_clear, titles, scratch, re
     """Plan an independently checked chain. Keep excluded rows available."""
     main = tips[MAIN]
     if (not 1 <= len(rows) <= 64 or git(repo, 'rev-parse', 'HEAD') != main
-            or git(repo, 'status', '--porcelain', '--', 'tools', 'data', 'content/proposals',
-                   'proofs', 'statements', 'reductions')):
+            or git(repo, '--no-optional-locks', 'status', '--porcelain', '--', 'tools', 'data',
+                   'content/proposals', 'proofs', 'statements', 'reductions', timeout=90)):
         raise ValueError('publisher requires a clean checkout of the proposed main tip')
     held = publication_guard.hold_list(repo, main)
     by_pr = {}
@@ -396,7 +407,14 @@ def checkout_inputs(repo, tips, candidates):
         present.update(local_commits(repo, required - present))
     if any(oid and oid not in present for oid in tips.values()):
         raise RuntimeError('publication refs changed during fetch')
-    git(repo, 'switch', '--quiet', '--detach', tips[MAIN])
+    if git(repo, 'rev-parse', 'HEAD', '--symbolic-full-name', 'HEAD').splitlines() != [tips[MAIN], 'HEAD']:
+        # SIGKILL of the Git parent can leave its index locked. Give the whole
+        # process group SIGTERM and time to release locks before escalating.
+        command = ['git', '-C', str(repo), 'switch', '--quiet', '--detach', tips[MAIN]]
+        result = subprocess.run(['timeout', '-k', '10', str(SWITCH_SECONDS), *command])
+        if result.returncode in (124, 137, -9):
+            raise subprocess.TimeoutExpired(command, SWITCH_SECONDS)
+        result.check_returncode()
     return [row for row in candidates if row['head'] in present and row['checked_base'] in present]
 
 
@@ -657,6 +675,12 @@ if __name__ == '__main__':
             if replace_locked_checkout(root, repo, publisher.deadline):
                 break
             publisher.tick()
+        except subprocess.TimeoutExpired as error:
+            (root / 'writer-publisher-ready').unlink(missing_ok=True)
+            # Report only known verbs. Commands and remote URLs may contain credentials.
+            verbs = ('switch', 'status', 'fetch', 'ls-remote', 'cat-file', 'ls-tree', 'diff', 'log', 'push')
+            verb = next((v for v in verbs if isinstance(error.cmd, (list, tuple)) and v in error.cmd), 'subprocess')
+            print(f'durable writer deferred (timeout: {verb} after {error.timeout}s)', flush=True)
         except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
             (root / 'writer-publisher-ready').unlink(missing_ok=True)
             print(f'durable writer deferred ({type(error).__name__})', flush=True)

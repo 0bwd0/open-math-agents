@@ -89,6 +89,24 @@ class PublisherTest(unittest.TestCase):
             reply['errors'] = [dict(type='NOT_FOUND', path=['repository', f'p{missing}'])]
         return reply
 
+    def test_sparse_validation_checks_pinned_incumbents_and_restores_the_worktree(self):
+        row = self.rows[0]
+        path = self.repo / row['path']
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(self.git('show', f"{row['head']}:{row['path']}") + '\n' + '  skip\n' * 100)
+        self.git('add', row['path'])
+        self.git('commit', '-qm', 'incumbent proof')
+        main = self.git('rev-parse', 'HEAD')
+        self.git('sparse-checkout', 'set', '--no-cone', '/*', '!/proofs/')
+        self.assertFalse(path.exists())
+        self.assertFalse(writer.inputs_match(self.repo, main, row))  # Existing file offered as new.
+        self.assertTrue(writer.inputs_match(self.repo, main, dict(row, mode='replace')))
+        same = dict(row, mode='replace', head=main, blob=self.git('rev-parse', f"{main}:{row['path']}"))
+        self.assertFalse(writer.inputs_match(self.repo, main, same))
+        self.assertTrue(writer.inputs_match(self.repo, main, self.rows[1]))
+        self.assertFalse(path.exists())
+        self.assertEqual(self.git('--no-optional-locks', 'status', '--porcelain'), '')
+
     def prepare(self):
         return writer.prepare(self.repo, self.github, self.tips, self.rows,
                               lambda members: self.read(members, missing=1), lambda row: True, {}, self.root)
@@ -234,6 +252,32 @@ class PublisherTest(unittest.TestCase):
             self.git('push', '-q', '--force', 'origin', f"{self.rows[0]['head']}:refs/pull/3/head")
             self.assertEqual(writer.checkout_inputs(cold, self.tips, self.rows), self.rows[:2])
             self.assertEqual(fetch.call_count, 2)
+
+    def test_interrupted_checkout_releases_its_index_and_can_retry(self):
+        private, _, _ = self.setup_handoff()
+        # Make the worktree need a switch, with every required object already local.
+        writer.git(private, 'switch', '-q', '--detach', self.rows[0]['head'])
+        bindir = self.root / 'slow-switch'
+        bindir.mkdir()
+        wrapper = bindir / 'git'
+        real_git = shutil.which('git')
+        wrapper.write_text('#!/bin/sh\n'
+                           'if [ "$3" = switch ]; then\n'
+                           '  marker="$2/.git/index.lock"\n'
+                           '  trap \'rm -f "$marker"; exit 143\' TERM\n'
+                           '  echo started > "$2/switch-started"\n'
+                           '  touch "$marker"\n'
+                           '  sleep 20\n'
+                           'fi\n'
+                           f'exec "{real_git}" "$@"\n')
+        wrapper.chmod(0o755)
+        with patch.dict(os.environ, PATH=str(bindir) + os.pathsep + os.environ['PATH']), patch.object(writer, 'SWITCH_SECONDS', 2):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                writer.checkout_inputs(private, self.tips, self.rows)
+        self.assertTrue((private / 'switch-started').is_file())
+        self.assertFalse((private / '.git/index.lock').exists())
+        self.assertEqual(writer.checkout_inputs(private, self.tips, self.rows), self.rows)
+        self.assertEqual(writer.git(private, 'rev-parse', 'HEAD'), self.main)
 
     def test_interrupted_shallow_fetch_can_retry(self):
         cold = self.root / 'cold'
