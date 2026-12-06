@@ -30,3 +30,4 @@ theorem main : ∀ n : ℕ, 4 ≤ n →
   sorry
 
 end OMA.S_mo_314626
+
