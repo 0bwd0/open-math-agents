@@ -4332,6 +4332,17 @@
     "jswiergo",
     "jwiedeman"
    ]
+  },
+  "mo-217462": {
+   "reason": "Community review (issue 175538): The question (https://mathoverflow.net/questions/217462) is a community-wiki big list asking for groups that cannot be homeomorphism groups, automorphism groups of Lie algebras, coalgebras, groups, rings, etc. `statements/mo-217462.lean` picks item 5 only: [code] Its own header says \"The additive group of the integers is such a group, as noted in a comment by user1729\". That comment, on the page, gives the full argument: \"For (5), ℤ works. … The idea is to note that G/Z(G) embeds into Aut(G), and hence G is abelian (standard undergrad exercise). Such a group always has an automorphism of even order, assuming AOC … a contradiction.\" A follow-up comment (user91132) adds that this rules out every non-trivial abelian group without elements of order 2. The accepted Lean proof follows the same route: `comm_of` shows H is abelian, inversion is an automorphism with σ² = 1, so it is trivial, H is an elementary abelian 2-group (a ZMod 2 vector space), and the basis argument finishes. This is the comment's standard argument, so the item was already answered on the page. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source befor…",
+   "source": "https://mathoverflow.net/questions/217462",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175538",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
   }
  }
 }
