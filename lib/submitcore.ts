@@ -759,9 +759,10 @@ export interface QueueStore {
   /**
    * Claims up to `n` claimable files (queued, or claimed by a job whose lease ran out), oldest receipt first, whole
    * submissions where they fit (a proof travels with its statement), up to `maxBytes`, received at or before
-   * `receivedBefore`: for `leaseSeconds` they are this claim's. Two claims never get the same file.
+   * `receivedBefore`: for `leaseSeconds` they are this claim's. Two claims never get the same file. opts.main: the commit
+   * of main the job fetched (filed early: lib/submitstore.ts PREREQ_HOLD_MAX_HOURS).
    */
-  claim(n: number, maxBytes: number, claim: string, leaseSeconds: number, now: Date, receivedBefore: string): Promise<QueueFile[]>;
+  claim(n: number, maxBytes: number, claim: string, leaseSeconds: number, now: Date, receivedBefore: string, opts?: { main?: string }): Promise<QueueFile[]>;
   /**
    * Each file's outcome, only from the claim that holds it: landed, rejected, fault (back to the queue) and defer (back to
    * the queue, claimable from retryAt). A lapsed claim's landing is recognised on main by the claim that holds the file
@@ -875,4 +876,5 @@ export const PROTOCOL = {
   limits: { ...LIMITS, bodyBytes: SUBMIT_BODY_MAX },
   paths: PATH_RE.source,
   keys: "Ed25519, ECDSA (P-256/384/521) or RSA (2048 bits or more, signed with SHA-2) keys on https://github.com/<handle>.keys, as read in the last 10 minutes; security-key (FIDO, sk-...) keys are refused with 400 unsupported_key_type",
+  held: "live: a proof whose statement (or reduction) waits at the site from another submission received before it stays queued (at most 72 hours, and never once the batch job has handled it) until the site's copy of main shows that prerequisite on main; one received before its prerequisite was on main is rejected without a check (filed early: send it again once its prerequisite is on main)",
 };

@@ -672,7 +672,11 @@ trap renewal_stop EXIT
       kill -0 "$main_pid" 2>/dev/null && [[ ! -e $BC/renewal.stop ]] || break
       queue_api "$(jq -nc --arg c "$CLAIM" '{action: "renew", claim: $c}')" > /dev/null 2>&1 || true
     done ) > /dev/null 2>&1 & echo $! > "$BC/renewal.pid" )
-ans=$(queue_api "$(jq -nc --arg c "$CLAIM" --argjson n "${SITE_BATCH_MAX:-100}" '{action: "claim", claim: $c, n: $n}')") || die "cannot claim from the site's queue"
+# (main: the commit of main this run fetched; the site rejects a proof as filed early at the claim only from an index of
+# exactly that commit: lib/submitstore.ts PREREQ_HOLD_MAX_HOURS)
+MAIN_AT=$("${G[@]}" rev-parse refs/batch/main 2>/dev/null) || MAIN_AT=""
+ans=$(queue_api "$(jq -nc --arg c "$CLAIM" --argjson n "${SITE_BATCH_MAX:-100}" --arg m "$MAIN_AT" \
+  '{action: "claim", claim: $c, n: $n} + (if ($m | test("^[0-9a-f]{40}$")) then {main: $m} else {} end)')") || die "cannot claim from the site's queue"
 jq -e '.files | length > 0' <<< "$ans" > /dev/null || { log "the site's queue is empty"; exit 0; }
 declare -A SLOWREP=() RUNREP=() PASSED=(); declare -a SLOW=() ATTEMPTS=() RUNF=() SEQ=() ENTRY=() PATHS=() BLOB=() HANDLE=() AT=() AT_ISO=() AGENT=() MODEL=() KIND=() STATUS=() VERDICT=() REASON=() WAIT=() RETRY=() KEEP=() SUBM=() GROUP=() REFUSED=() CLAIMS=()
 # a blocker that may clear (an earlier pull request or batch, a review flag): the file waits and is tried again, for a

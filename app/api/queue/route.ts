@@ -43,7 +43,7 @@ async function get(req: Request) {
 /**
  * The batch job's side of the queue (tools/site_batch.sh), only from .github/workflows/batch-pr.yml on main, proved by
  * its GitHub OIDC token: {oidc, action, ...}
- *   claim  {n, claim}: up to n files (oldest receipt first, whole submissions), this claim's for an hour; none while
+ *   claim  {n, claim, main?}: up to n files (oldest receipt first, whole submissions), this claim's for an hour; none while
  *          the receipt log is closed or behind its checkpoint (lib/submitcore.ts restoreGate)
  *   renew  {claim}: the claim's lease extended; the receipts it still holds (only those may be landed)
  *   report {claim, results: [{seq, outcome: landed|rejected|fault|defer, sha?, reason?, retryAt?, keep?, slow?, runnerFault?, slowPassed?}]} (on a defer only: slow, its check ran over its time limit, counted for its second try; runnerFault, the checker gave no verdict, counted without spending an attempt; slowPassed, it passed, its counts cleared)
@@ -89,7 +89,10 @@ async function post(req: Request) {
       // receipts received before the listing began (when the merger says), else 30 minutes before it was published
       const from = list?.listedFrom ? Date.parse(list.listedFrom) : NaN;
       const cutoff = Number.isFinite(from) && from <= at ? from : at - ORDER_MARGIN_MS;
-      const files = await store.claim(n, MAX_BYTES, b.claim, LEASE_SECONDS, now, new Date(cutoff).toISOString());
+      // main: the commit of main the job fetched (optional): only an index of exactly that commit rejects a proof as filed
+      // early at the claim (lib/submitstore.ts PREREQ_HOLD_MAX_HOURS); anything else, the job decides
+      const main = typeof b.main === "string" && /^[0-9a-f]{40}$/.test(b.main) ? b.main : undefined;
+      const files = await store.claim(n, MAX_BYTES, b.claim, LEASE_SECONDS, now, new Date(cutoff).toISOString(), { main });
       return json({ live: true, claim: b.claim, leaseSeconds: LEASE_SECONDS, listAt: list!.at, files });
     }
     case "renew": {
