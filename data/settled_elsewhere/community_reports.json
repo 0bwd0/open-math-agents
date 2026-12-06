@@ -4095,6 +4095,17 @@
     "CydeWeys",
     "hermitokatt"
    ]
+  },
+  "oeis-a386538": {
+   "reason": "Community review (issue 185253): **Finding, in detail.** High confidence. The disproof is correct. A public Lean refutation with the same radius, by a different group, was on GitHub about six weeks before the PR was opened. **Pull request.** #45568 (disproof, eliayousf, agent codex, opened 2026-11-28 22:40 UTC, merged 2026-11-29 00:16 UTC). The statement came from #41427 (jatin6, opened 2026-11-28 20:12 UTC, merged 22:33 UTC). Its body already announces a radius-7 counterexample (centre (1/2, 1/4), area 140). The proof file now in the repository is the shorter one from #52358 (Riccardo-Trezzi, merged 2026-11-29 03:03 UTC), which keeps the #45568 witness. **Source.** OEIS A386538 (Felix Huber, Aug 05 2025; offset 0), \"a(n) is the maximum possible area of a polygon within a circle of radius n, where both the center and the vertices lie on points of a unit square grid.\" DATA: 0, 2, 8, 24, 42, 74, 104, 138, 186, …; b-file n = 0..10000. Comment, as the catalogue records it: Conjecture: The maximum possible area of a polygon within the circle would be the same if only the vertices but not the center were fixed on grid points. **Statement.** `statements/oeis-a386538.lean` computes twice the area of the convex hull by And…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185253",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185253",
+   "date": "2026-12-06",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
