@@ -13,9 +13,9 @@ r <= 2 v_p(n) + 1; in particular the first level r = 1 for every n.
 
 Hypotheses (the seed c(k) is written out inline, no new definitions):
 * H1: the seed congruence c(m p^s) = c(m p^(s-1)) mod p^(3s) for p >= 7, and mod p^s for every
-  odd prime (Gauss congruence; it gives integrality of the series). This is the Apery-like
-  supercongruence expected from the literature; here it is assumed, not formalised, and checked
-  numerically (all odd primes p, m, s with m p^s <= 2000: 3977 cases, no failure).
+  odd prime (Gauss congruence; it gives integrality of the series). H1 is a supercongruence of
+  Coster/Beukers type; a self-contained proof is in progress (oeis-a362727.R1.H1). Here it is
+  assumed, and checked numerically (all odd primes p, m, s with m p^s <= 2000: 3977 cases, no failure).
 * H2: Sum_{s=1}^{p-1} c(s) c(p-s) / s^2 = 0 in Z/p for p >= 7 (checked numerically for
   7 <= p < 1000; the sum is not 0 at p = 5, matching the failure of the claim at p = 5).
 * H3: the remaining deep levels r >= 2 v_p(n) + 2 (open).
