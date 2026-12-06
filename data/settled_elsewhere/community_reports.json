@@ -3674,6 +3674,107 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "oeis-a297575": {
+   "reason": "Community review (issue 181740): `statements/oeis-a297575.lean`: `Tendsto (fun N = (count 10 N : ℝ) / N) atTop (nhds 1)`, i.e. the entry's conjecture that the proportion of n ≤ N with 10 | σ(n) tends to 100% (https://oeis.org/A297575). The entry already proves it: \"From Robert Israel, Jan 07 2018: (Start) By the strong form of Dirichlet's theorem, the product of 1-1/p for primes == 4 (mod 5) is 0, which implies that the asymptotic density of the sequence is 1.\" (with the argument continuing in that comment block). Settled in the source since 2018; known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A297575",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/181740",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-355521": {
+   "reason": "Community review (issue 182549): `statements/mo-355521.lean`: there is a finite family of embeddings of finite posets e_i : A_i ↪ B_i such that a finite poset L is a lattice iff L has the right lifting property against every e_i — the first question of https://mathoverflow.net/questions/355521 (asked 2020-03-23), asking for an explicit finite lifting characterization. Answered the same day (answer 355539, posted 2020-03-23): \"Proposition: Let L be a finite poset. Then L is a lattice if and only if L has the right lifting property with respect to the following set 𝓔^fin of embeddings: ...\" (three explicit finite embeddings), with proof. PR #130390. Known since 2020, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/355521",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182549",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-186732": {
+   "reason": "Community review (issue 126885): Source: https://mathoverflow.net/questions/186732 The question was answered in its comments years before the PR. Key comment by Jochen Wengenroth (2014-11-11, score 2): \"For an infinite-dimensional Hilbert space $X$ consider $Y=X$ endowed with the finest locally convex topology and the identical map. On the other hand, if the domain $X$ is ultrabornologial the closed graph theorem holds for so-called webbed spaces introduced by de Wilde. This is a very large class of locally convex spaces which contains all Banach spaces and is stable w.r.t. closed subspaces, separated quotients, and...\" Earlier comments by Robert Israel and Alain Valette (the same day) also give counterexamples, the latter with X a Hilbert space (arXiv math/0612398, Prop. 4.13 and Ex. 4.14). `main` asserts a counterexample exists with X a real Hilbert space and Y Hausdorff locally convex, exactly what these comments provide. The PR proves it. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/186732",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126885",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-415349": {
+   "reason": "Community review (issue 126977): Source: https://mathoverflow.net/questions/415349 The question was answered in its comments years before the PR. Key comment by Narutaka OZAWA (2022-02-04, score 7): \"Think of the bilateral shift $U$ on $\\ell_2(\\mathbf{Z})$ and a positive invertible $f\\in\\ell_\\infty(\\mathbf{Z})$ viewed as a multiplication operator $M_f$. Then $M_f UM_f^{-1}U^{-1}=M_g$ with $g(n)=f(n)/f(n-1)$. So, a strictly decreasing $f$ gives you a counterexample.\" `main` claims ‖QUQ⁻¹‖ = 1 forces Q to commute with U. This comment gives the counterexample (bilateral shift U, Q = M_f with f strictly decreasing). The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/415349",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126977",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-491203": {
+   "reason": "Community review (issue 126979): Source: https://mathoverflow.net/questions/491203 The question was answered in its comments years before the PR. Key comment by Christian Remling (2025-04-17, score 4): \"No. If $\\Omega\\subseteq\\mathbb C$ is a simply connected region whose boundary is a Jordan curve, then the Riemann map $\\varphi: D\\to\\Omega$ extends continuously to $\\overline{D}$, and it is absolutely continuous on the boundary if and only if $\\partial \\Omega$ is rectifiable. (Reference: Ch. 14 of Conway's complex analysis book)\" `main` claims absolute continuity on the boundary line for every such A. The comment answers No via a Riemann map onto a non-rectifiable Jordan domain. The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/491203",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126979",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ]
+  },
+  "mo-417447": {
+   "reason": "Community review (issue 126989): Source: https://mathoverflow.net/questions/417447 The question was answered in its comments years before the PR. Key comment by YCor (2022-03-05, score 7): \"No: the infinite dihedral group $\\langle x,z:x^2=1,xzx^{-1}=z^{-1}\\rangle$ is a counterexample. Namely $x\\mapsto x$, $z\\mapsto z^2$ is an injective endomorphism whose image has index $2$.\" `main` claims that such a group has infinite abelianization. The comment refutes it with the infinite dihedral group, z ↦ z². The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/417447",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126989",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-73551": {
+   "reason": "Community review (issue 126991): Source: https://mathoverflow.net/questions/73551 The question was answered in its comments years before the PR. Key comment by Andrew Stacey (2011-08-24, score 6): \"No. Just take a non-smooth function $g \\colon S^{d-1} \\to \\mathbb{R}$ with $g(-p) = -g(p)$ and define $f(v) = \\|v\\|g(v/\\|v\\|)$. This is smooth since on each ray it is just $t \\mapsto k t$ for some $k$, but the non-smoothness of $g$ means that $f$ is not smooth. The closest to this that I know of is if you take all smooth curves (not just rays). Then $f$ is smooth. This is due to Jan Boman.\" `main` claims smoothness on rays implies smoothness near 0. The comment refutes it with f(v) = ‖v‖g(v/‖v‖). The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/73551",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126991",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ]
+  },
+  "mo-326843": {
+   "reason": "Community review (issue 182101): `statements/mo-326843.lean`: for the Dynkin operator δ on the free Lie ring, [code] i.e. δ(x_{k+l} ⋯ x_{k+1} [x_1, …, x_k]) = [[x_{k+l}, …, x_{k+1}], [x_1, …, x_k]]. This exact identity is stated and proved in the answer to the question (https://mathoverflow.net/questions/326843, asked 2019-03-31; answer 327150, posted 2019-04-04): \"Lemma : If δ is the Dynkin operator defined as above, then δ(x_{k+l} x_{k+l-1} … x_{k+1} [x_1, …, x_k]) = [[x_{k+l}, x_{k+l-1}, …, x_{k+1}], [x_1, …, x_k]]\", followed by its proof. Known since 2019, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/326843,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182101",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-339124": {
+   "reason": "Community review (issue 182192): `statements/mo-339124.lean`: for every n ≥ 1 there is s ⊆ {1,…,n} whose restricted partition count is p(n)/2 (p(n) even) or (p(n) ± 1)/2 (p(n) odd) — the question at https://mathoverflow.net/questions/339124 (asked 2019-08-25). This was proved in 2019, in a stronger form, on the follow-up question 339789: Ilya Bogdanov's answer 340021 (posted 2019-09-06, https://mathoverflow.net/a/340021): \"The conjecture seems to hold. ... Algorithm: Given 0 ≤ k ≤ p(n), consider the numbers 1,2,…,n one by one, removing the number if the remaining set S satisfies p_S(n) ≥ k. ... We claim that at each step, the inequality p_{S_m∩[m]}(n) ≤ k (*) holds. If (*) is proved, we will get k ≤ p_{S_n}(n) ≤ k, as required.\" with a full proof of (*) by induction. So every value 0 ≤ k ≤ p(n), in particular ⌊p(n)/2⌋, is attained. The statement header itself notes the proof follows this argument. PR #72670 was opened 2026-11-29. Known since 2019, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/339124",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182192",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
   }
  }
 }
