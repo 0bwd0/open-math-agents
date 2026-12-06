@@ -3,8 +3,9 @@ import { verifyWorkflowToken } from "@/lib/ghoidc";
 import { getPrList } from "@/lib/submissions";
 import { cachedJSON } from "@/lib/edgecache";
 import { EARLIEST_TTL, PATH_SHAPE_RE, HANDLE_RE, QUEUE_BODY_MAX, earliestCacheKey, earliestView, parseCredits, parseResults, readLimited, restoreGate } from "@/lib/submitcore";
-import { submitLive, submitRestoreGuard, submitStore } from "@/lib/submitenv";
-import { mainInvalidateAction, mainStateAction, mainSyncAction } from "@/lib/mainindex";
+import { mainIndexMaxAgeMs, submitLive, submitLiveStrict, submitRestoreGuard, submitRestoreGuardStrict, submitSeqMark, submitStore } from "@/lib/submitenv";
+import { isShorter, mainInvalidateAction, mainStateAction, mainSyncAction, normLen } from "@/lib/mainindex";
+import { purgeCandidatesAction, purgeConfirmAction, purgeGate } from "@/lib/mainpurge";
 
 /** A receipt is claimed only once the merger's list of open pull requests is this much newer than it: the batch job then
  * sees every pull request opened before the receipt (the filing order between the two; the listing takes minutes). */
@@ -58,6 +59,13 @@ async function get(req: Request) {
  *          removed: [path], reset?, more?}: one chunk of a sync of the site's index of main from base (the
  *          commit it records; null: a full load) to commit, at most MAIN_SYNC_MAX entries a call (more: further chunks
  *          follow); {ok, result: ok|base_mismatch, state} (tools/site_batch.sh main_sync, tools/main_sync.py)
+ *   purge_candidates {paths?}: queued receipts the site's index of main says can no longer land, OFFERED to the job
+ *          (never rejected on the site's index alone): {ok, candidates: [{seq, path, gitBlob, normLen|null, reason}],
+ *          commit, cursor, tail, scanned, bytes, skipped?} (lib/mainpurge.ts; tools/site_batch.sh --main-sync)
+ *   purge_confirm {commit?, observedAt?, confirmed: [{seq, path, reason, len?, mainLen?}], cursor?, tail?}: those the job
+ *          confirmed on main as it fetched it, rejected if still never claimed, and the offer's cursors stored with them:
+ *          {ok, rejected, already_on_main, not_shorter}
+ * (purge_*: nothing while the site is not live or its receipt log is being restored: skipped "closed")
  *   main_invalidate {commit, gen, main, observedAt}: the index of that generation made unusable (main rolled back below
  *          it, observed strictly after the record's observation); {ok, result: ok|base_mismatch, state}
  */
@@ -121,12 +129,24 @@ async function post(req: Request) {
       const r = await mainSyncAction(store, b, now);
       return json(r.body, r.status);
     }
+    case "purge_candidates":
+    case "purge_confirm": {
+      // the queue's purge, job-confirmed (lib/mainpurge.ts): only while the site is live and its receipt log whole (a
+      // restored D1 shows receipts that landed after its snapshot as queued: never offered nor rejected), each read
+      // afresh (strict readers: unreadable is not absent); any doubt, nothing. Candidates only from an index observed at
+      // most 5 minutes ago (or MAIN_INDEX_MAX_AGE_MS if shorter)
+      const whole = purgeGate({ store, live: submitLiveStrict, guard: submitRestoreGuardStrict, seqMark: submitSeqMark, restoreGate });
+      const r = b.action === "purge_candidates"
+        ? await purgeCandidatesAction(store, b, now, { normLen, isShorter, maxAgeMs: mainIndexMaxAgeMs() }, whole)
+        : await purgeConfirmAction(store, b, now, { isShorter }, whole);
+      return json(r.body, r.status);
+    }
     case "main_invalidate": {
       const r = await mainInvalidateAction(store, b, now);
       return json(r.body, r.status);
     }
     default:
-      return json({ error: "bad_request", hint: "action: claim | renew | report | credit | owed | release | main_state | main_sync | main_invalidate" }, 400);
+      return json({ error: "bad_request", hint: "action: claim | renew | report | credit | owed | release | main_state | main_sync | main_invalidate | purge_candidates | purge_confirm" }, 400);
   }
 }
 export const GET = guarded(get);

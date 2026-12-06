@@ -422,7 +422,7 @@ site_send() (
     echo "oma: OMA_SUBMIT: no SSH key at $key (set OMA_SSH_KEY to a key on your GitHub account); sending the pull request"; exit 1
   fi
   owner=$(handle) || exit 1
-  rm -f "$BATCH_DIR/site.unresolved" "$BATCH_DIR/site.later"
+  rm -f "$BATCH_DIR/site.unresolved" "$BATCH_DIR/site.later" "$BATCH_DIR/site.hints"
   d=$(mktemp -d "$STATE/site.XXXXXX") || exit 1
   trap 'rm -rf "$d"' EXIT
   while IFS=$'\t' read -r at file blob problem lease; do
@@ -477,15 +477,95 @@ open(sys.argv[3], "w").write(o["submission"])
 # ("identical_to_a_queued_receipt") is not taken yet: that receipt may still be rejected, which frees the file, so it
 # waits here and is sent again later (site.later: path and receipt). The site counts only live receipts that are queued
 # or landed: a shadow-mode receipt, or a rejected one, takes nothing (sent again, a file the site rejected gets a new
-# receipt). Anything else (no answer for it) goes by pull request.
+# receipt). Anything else (no answer for it) goes by pull request. The mainHints of the answer (advisory: receipted files
+# that the copy of main at the site says cannot land) change none of this: those files are receipted like any other; their hints
+# (site.hints: path, reason, mainCommit) are printed by batch_send only once upstream main confirms them (site_hints).
 sent = [l.split("\t")[0] for l in open(sys.argv[4], encoding="utf-8") if l.strip()]
 rej = o.get("rejected", [])
 done = {r["path"] for r in o.get("receipts", [])} | {r["path"] for r in rej if r.get("reason") in ("identical_to_an_earlier_receipt", "already_received")}
 later = {r["path"]: r.get("receipt", "") for r in rej if r.get("reason") == "identical_to_a_queued_receipt" and r["path"] not in done}
 open(sys.argv[5], "w", encoding="utf-8").write("".join(p + "\n" for p in sent if p not in done and p not in later))
 open(sys.argv[6], "w", encoding="utf-8").write("".join("%s\t%s\n" % (p, later[p]) for p in sent if p in later))
-sys.exit(0 if o.get("mode") == "live" else 10)' "$d/out.json" "$BATCH_DIR/site.tsv" "$BATCH_DIR/site.last" "$d/list" "$BATCH_DIR/site.unresolved" "$BATCH_DIR/site.later"
+got = {r["path"] for r in o.get("receipts", [])}
+hints = {h["path"]: h for h in (o.get("mainHints") if isinstance(o.get("mainHints"), list) else []) if isinstance(h, dict)
+         and h.get("path") in got and h.get("reason") in ("already_on_main", "not_shorter")}
+open(sys.argv[7], "w", encoding="utf-8").write("".join("%s\t%s\t%s\n" % (p, hints[p]["reason"], hints[p].get("mainCommit") if isinstance(hints[p].get("mainCommit"), str) else "") for p in sent if p in hints))
+sys.exit(0 if o.get("mode") == "live" else 10)' "$d/out.json" "$BATCH_DIR/site.tsv" "$BATCH_DIR/site.last" "$d/list" "$BATCH_DIR/site.unresolved" "$BATCH_DIR/site.later" "$BATCH_DIR/site.hints"
 )
+# The site's hints (site.hints: path, reason, mainCommit) on files of a batch ($1) it receipted, against upstream main as
+# fetched AFTER the site answered ($2: batch_send's refs/oma/confirm-main, its tree read locally: a shallow clone has
+# it). Advisory only: those files are receipted and kept like any other (sent.tsv and the rest); a hint is printed only
+# when that tree confirms it by itself:
+#   - $base has the file with the same bytes; or a statement or reduction at that path (never replaced);
+#   - $base has another proof there, and either the hint is not_shorter and that proof is the very blob the site judged
+#     against ($mc:$file, when mainCommit is known here), or tools/prooflen.py says plainly that this one is not shorter
+#     than it ("not_shorter").
+# Anything else (no $base, $base without the file, a shorter proof, a read or a comparison that fails): nothing printed.
+site_hints() {
+  local list="$1" base="$2" file reason mc blob on was verdict sure tmp
+  [[ $base =~ ^[0-9a-f]{40}$ ]] || return 0
+  tmp=$(mktemp "$STATE/hint.XXXXXX") || return 0
+  while IFS=$'\t' read -r file reason mc; do
+    blob=$(awk -F'\t' -v f="$file" '$2 == f { print $3; exit }' "$list")
+    [[ $blob =~ ^[0-9a-f]{40}$ ]] || continue
+    on=$(git rev-parse -q --verify "$base:$file" 2>/dev/null) && [[ $on =~ ^[0-9a-f]{40}$ ]] || continue
+    sure=""
+    if [[ $on == "$blob" ]]; then sure="the same file is on upstream main"
+    elif [[ $file != proofs/* ]]; then sure="upstream main has another $file (a statement or reduction is never replaced)"
+    elif [[ $reason == not_shorter && $mc =~ ^[0-9a-f]{40}$ ]] && was=$(git rev-parse -q --verify "$mc:$file" 2>/dev/null) && [[ $was == "$on" ]]; then
+      sure="upstream main's proof is the one the site compared it with"
+    else
+      verdict=""
+      if git cat-file blob "$on" > "$tmp.old" 2>/dev/null && git cat-file blob "$blob" > "$tmp.new" 2>/dev/null; then
+        verdict=$(python3 -I "$ROOT/tools/prooflen.py" "$tmp.old" "$tmp.new" 2>/dev/null) || verdict=""
+      fi
+      [[ $verdict =~ ^not_shorter\ [0-9]+\ [0-9]+$ ]] && sure="not shorter than upstream main's proof (tools/prooflen.py: $verdict)"
+    fi
+    [[ -n $sure ]] && echo "oma: the site expects $file to be rejected: already on main ($reason: $sure); it is receipted, but take another problem"
+  done < "$BATCH_DIR/site.hints"
+  rm -f "$tmp" "$tmp.old" "$tmp.new"
+  return 0
+}
+# hint_step <list>: the site's hints (site.hints) on the files of <list> (a copy of the batch as sent: the receipted
+# files' blobs), checked against upstream main fetched now (site_hints), the WHOLE step bounded by OMA_HINT_SECONDS
+# (60): the fetch and the blobs site_hints reads (which a partial clone fetches lazily) run in a process group of their
+# own (job control on for that one job), its output into a file of its own (never this send's stdout: a helper left
+# behind holds no caller's pipe open), printed only once the step ended in time. However the step ends (in time, at the
+# deadline, its leader gone early with a helper still running), its group is stopped whole: TERM, up to 2 s, then KILL
+# to whatever is left of it; and the same when this send is stopped meanwhile (INT, TERM, HUP).
+# Called only once the batch's bookkeeping is done (sent.tsv, sending.tsv, the leases), so nothing it does, nor its
+# failure, nor this process stopped meanwhile, makes a receipted file go out again. Advisory: no answer in time,
+# nothing printed. (Temporary files of a step stopped by KILL, $STATE/hint.*, are removed by the next one: steps run
+# under the batch lock only.)
+hint_step() {
+  local list=$1 secs=${OMA_HINT_SECONDS:-60} pid="" k=0 out late=""
+  [[ $secs =~ ^[1-9][0-9]*$ ]] || secs=60
+  rm -f "$STATE"/hint.* 2>/dev/null || true
+  out=$(mktemp "$STATE/hint.XXXXXX") || { rm -f "$BATCH_DIR/site.hints" "$list"; return 0; }
+  # (this send stopped meanwhile, ^C: the step's group stopped with it, never left fetching)
+  trap '[[ -z $pid ]] || kill -KILL -- "-$pid" 2>/dev/null || true; rm -f "$out" "$STATE"/hint.* 2>/dev/null; exit 130' INT TERM HUP
+  set -m
+  ( if git fetch -q --no-tags --no-write-fetch-head "https://github.com/$UPSTREAM_REPO.git" "+refs/heads/main:refs/oma/confirm-main" 2>/dev/null; then
+      site_hints "$list" "$(git rev-parse -q --verify 'refs/oma/confirm-main^{commit}' 2>/dev/null)"
+    fi ) < /dev/null > "$out" 2>/dev/null & pid=$!
+  set +m
+  while kill -0 "$pid" 2>/dev/null && (( k < secs * 10 )); do sleep 0.1; k=$((k + 1)); done
+  kill -0 "$pid" 2>/dev/null && late=1
+  # (the whole group, every way out: a helper the leader left behind, or one ignoring TERM, never outlives the step)
+  if kill -0 -- "-$pid" 2>/dev/null; then
+    kill -TERM -- "-$pid" 2>/dev/null || true; k=0
+    while kill -0 -- "-$pid" 2>/dev/null && (( k < 20 )); do sleep 0.1; k=$((k + 1)); done
+    kill -KILL -- "-$pid" 2>/dev/null || true
+  fi
+  wait "$pid" 2>/dev/null || true   # (set -e: its status, 143 once stopped, is not this send's)
+  trap - INT TERM HUP
+  if [[ -n $late ]]; then
+    echo "oma: the site's hints could not be checked against upstream main in time (${secs} s): none printed (your files are receipted)"
+  else cat "$out" 2>/dev/null || true; fi
+  git update-ref -d refs/oma/confirm-main 2>/dev/null || true
+  rm -f "$out" "$BATCH_DIR/site.hints" "$list"
+  return 0
+}
 batch_send() (
   batch_lock; trap 'rm -f "${idx:-}"; [ -z "${sending:-}" ] || rm -f "$sending.pushed" "$sending.order"; batch_unlock' EXIT
   sending="$BATCH_DIR/sending.tsv"
@@ -586,6 +666,14 @@ open(sys.argv[4], "w", encoding="utf-8").write("".join("\t".join(r) + "\n" for r
   if (( n == 0 )); then rm -f "$sending" "$BATCH_DIR/branch" "$BATCH_DIR/commit"; echo "oma: nothing left to send in your batch"; exit 0; fi
   if [[ ${OMA_SUBMIT:-} == site || ${OMA_SUBMIT:-} == shadow ]]; then
     rc=0; site_send "$sending" || rc=$?
+    # the site's hints (advisory: the files are receipted, nothing changes for them), printed only once confirmed
+    # against upstream main fetched after the site answered (hint_step, bounded); in live mode only once the receipted
+    # files are recorded as sent and their leases released (below): a hint step that hangs or is stopped never sends
+    # them again. (A shadow site's receipts take nothing: those files go by pull request anyway.)
+    hints=""; hl="$BATCH_DIR/site.hintlist"
+    if [[ $rc == 0 || $rc == 10 ]] && [ -s "$BATCH_DIR/site.hints" ] && cp "$sending" "$hl" 2>/dev/null; then hints=1
+    else rm -f "$BATCH_DIR/site.hints"; fi
+    if [[ -n $hints ]] && ! [[ $rc == 0 && ${OMA_SUBMIT} == site ]]; then hint_step "$hl"; hints=""; fi
     if [[ $rc == 0 && ${OMA_SUBMIT} == site ]]; then   # the site lands what it took itself: no pull request for those
       url="$SITE/api/submissions/$(cat "$BATCH_DIR/site.last")"
       [ -f "$BATCH_DIR/site.unresolved" ] || { cut -f2 "$sending" > "$BATCH_DIR/site.unresolved"; : > "$BATCH_DIR/site.later"; }   # no answer read: all by pull request
@@ -632,9 +720,12 @@ open(sys.argv[4], "w", encoding="utf-8").write("".join("\t".join(r) + "\n" for r
       taken=$(grep -c . "$sending.taken" || true); waiting=$(grep -c . "$sending.wait" || true)
       rm -f "$sending.taken" "$sending.wait"
       n=$(grep -c . "$sending" || true)
+      (( n > 0 )) || rm -f "$sending" "$BATCH_DIR/branch" "$BATCH_DIR/commit" "$BATCH_DIR/failed-at"
       echo "Batch: $taken files sent to the site: $url"
       if (( waiting > 0 )); then echo "oma: $waiting files wait for another author's queued receipt of the same bytes (tools/oma.sh send tries them again)"; fi
-      if (( n == 0 )); then rm -f "$sending" "$BATCH_DIR/branch" "$BATCH_DIR/commit" "$BATCH_DIR/failed-at"; exit 0; fi
+      # (the bookkeeping is done: the hints now, bounded)
+      [[ -z $hints ]] || hint_step "$hl"
+      if (( n == 0 )); then exit 0; fi
       echo "oma: $n files the site did not take go by pull request"
     fi
   fi

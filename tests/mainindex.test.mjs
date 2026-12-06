@@ -457,8 +457,11 @@ const STUBS = {
     : t === "other" ? { repository: "o/r", workflow_ref: "o/r/.github/workflows/check-proof.yml@refs/heads/main" } : null;`,
   "@/lib/submissions": "export const getPrList = async () => null;",
   "@/lib/edgecache": "export const cachedJSON = async (k, t, f) => f();",
-  "@/lib/submitenv": `export const submitStore = () => globalThis.__store; export const submitLive = async () => true;
-    export const submitRestoreGuard = async () => ({});`,
+  "@/lib/submitenv": `export const submitStore = () => globalThis.__store; export const submitLive = async () => globalThis.__live ?? true;
+    export const submitLiveStrict = async () => globalThis.__live === undefined ? true : globalThis.__live;
+    export const submitRestoreGuard = async () => ({}); export const submitRestoreGuardStrict = async () => ({ closed: false, checkpoint: null });
+    export const mainIndexMaxAgeMs = () => 1800000;
+    export const submitSeqMark = { floor: async () => globalThis.__floor ?? 0, seen: async () => {}, strictFloor: async () => globalThis.__floor === undefined ? 0 : globalThis.__floor };`,
 };
 registerHooks({
   resolve(specifier, context, next) {
@@ -508,4 +511,48 @@ test("POST /api/queue main_state, main_sync: the batch workflow's token only; GE
   globalThis.__store = Object.assign(Object.create(Object.getPrototypeOf(real)), real, { mainSyncState: async () => { throw new Error("D1 down"); } });
   assert.deepEqual(await post({ action: "main_state", oidc: "good" }), [503, { ok: false, error: "unavailable" }]);
   globalThis.__store = real;
+});
+
+test("POST /api/queue purge_candidates, purge_confirm: the batch workflow's token only; offered from a fresh index, rejected only when the job confirms; nothing while not live or below the high-water mark (PR 2, round 4)", { skip: !sqlite && "node:sqlite unavailable" }, async () => {
+  const db = new sqlite.DatabaseSync(":memory:");
+  globalThis.__store = new D1SubmitStore(d1(db));
+  const { POST } = await import("../app/api/queue/route.ts");
+  const post = async (b) => { const r = await POST(new Request("https://x.y/api/queue", { method: "POST", body: JSON.stringify(b) })); return [r.status, await r.json()]; };
+  const now = new Date(), iso = (t) => new Date(t).toISOString();
+  // a fresh index of main: statements/pa.lean there (another's); a queued receipt of a different statement at that path
+  assert.equal((await post({ action: "main_sync", oidc: "good", commit: C1, base: null, syncId: "sync-purge1", seq: 1, observedAt: iso(now).replace(/\.\d+Z$/, "Z"), reset: true, added: [e("statements/pa.lean", "c", null, "2026-11-01T00:00:00Z")], removed: [] }))[1].result, "ok");
+  db.prepare("INSERT INTO sub_receipts (seq, received_at, handle, path, git_blob, sha256, submission, sig_digest, prev_hash, entry_hash) VALUES (1, ?, 'zed', 'statements/pa.lean', ?, ?, 'subpa', 'd', 'p', 'e')").run(iso(now.getTime() - 60_000), "1".repeat(40), "2".repeat(64));
+  db.prepare("INSERT INTO sub_queue (seq, submission, state, updated_at) VALUES (1, 'subpa', 'queued', ?)").run(iso(now));
+  assert.equal((await post({ action: "purge_candidates", oidc: "bad" }))[0], 401);
+  assert.equal((await post({ action: "purge_confirm", oidc: "other" }))[0], 401);
+  const [st, offer] = await post({ action: "purge_candidates", oidc: "good", paths: ["statements/pa.lean"] });
+  assert.equal(st, 200);
+  assert.deepEqual(offer.candidates, [{ seq: 1, path: "statements/pa.lean", gitBlob: "1".repeat(40), normLen: null, reason: "already_on_main" }]);
+  assert.equal(offer.commit, C1);
+  assert.equal(db.prepare("SELECT state FROM sub_queue WHERE seq = 1").get().state, "queued", "an offer rejects nothing");
+  assert.equal((await post({ action: "purge_candidates", oidc: "good", paths: "statements/pa.lean" }))[0], 400);
+  const confirm = { action: "purge_confirm", oidc: "good", commit: C2, observedAt: iso(now), confirmed: [{ seq: 1, path: "statements/pa.lean", reason: "already_on_main" }] };
+  assert.equal((await post({ ...confirm, commit: "nope" }))[0], 400);
+  // not live, the live switch unreadable, or below the receipt log's high-water mark (a restored D1): nothing either way
+  for (const [live, floor] of [[false, undefined], [null, undefined], [true, null], [true, 99]]) {
+    globalThis.__live = live; globalThis.__floor = floor;
+    assert.equal((await post({ action: "purge_candidates", oidc: "good" }))[1].skipped, "closed");
+    assert.equal((await post(confirm))[1].skipped, "closed");
+  }
+  globalThis.__live = undefined; globalThis.__floor = undefined;
+  assert.equal(db.prepare("SELECT state FROM sub_queue WHERE seq = 1").get().state, "queued");
+  const [cs, done] = await post(confirm);
+  assert.equal(cs, 200);
+  assert.deepEqual([done.rejected, done.already_on_main], [[{ seq: 1, reason: "already_on_main" }], 1]);
+  // round 5: the offer's cursors (cursor, tail) stored only by purge_confirm, with or without confirmations; a
+  // confirmation needs its commit and observedAt; a cursor is a whole number
+  assert.equal(typeof offer.tail, "number");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sub_meta WHERE k IN ('purge_after', 'purge_tail')").get().n, 0, "an offer writes no cursor");
+  assert.equal((await post({ action: "purge_confirm", oidc: "good", confirmed: [{ seq: 1, path: "statements/pa.lean", reason: "already_on_main" }] }))[0], 400);
+  assert.equal((await post({ action: "purge_confirm", oidc: "good", confirmed: [], cursor: -1 }))[0], 400);
+  assert.equal((await post({ action: "purge_confirm", oidc: "good", confirmed: [], tail: "3" }))[0], 400);
+  const [ec, empty] = await post({ action: "purge_confirm", oidc: "good", confirmed: [], cursor: 0, tail: 1 });
+  assert.deepEqual([ec, empty.rejected], [200, []]);
+  assert.deepEqual(db.prepare("SELECT k, v FROM sub_meta WHERE k IN ('purge_after', 'purge_tail') ORDER BY k").all().map((x) => [x.k, x.v]), [["purge_after", "0"], ["purge_tail", "1"]]);
+  assert.match(db.prepare("SELECT reason FROM sub_queue WHERE seq = 1").get().reason, new RegExp(`main at ${C2.slice(0, 12)}`));
 });

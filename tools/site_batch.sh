@@ -170,7 +170,7 @@ ms_gitdir() {
   if [[ ! -f $d/HEAD ]]; then
     rm -rf "$d.new" && ms_t git init -q --bare "$d.new" && mv "$d.new" "$d" || return 1
     if [[ -d $d.old ]]; then
-      for k in "$d.old"/oma-added "$d.old"/oma-normlen.*.tsv; do [[ -e $k ]] && mv "$k" "$d/"; done
+      for k in "$d.old"/oma-added "$d.old"/oma-normlen.*.tsv "$d.old"/oma-purge-last; do [[ -e $k ]] && mv "$k" "$d/"; done
     fi
   fi
   rm -rf "$d.old"
@@ -193,7 +193,7 @@ ms_gitdir() {
   fi
   # (a ref of its own whose commit is gone, say pruned from the checkout's objects it borrowed: deleted, never a fetch
   # or a walk failing on it run after run)
-  for k in refs/batch/main-full refs/batch/main-full-sync; do
+  for k in refs/batch/main-full refs/batch/main-full-sync refs/batch/main-purge; do
     GIT_NO_LAZY_FETCH=1 ms_t git --git-dir="$d" rev-parse -q --verify "$k" > /dev/null 2>&1 || continue
     GIT_NO_LAZY_FETCH=1 ms_t git --git-dir="$d" cat-file -e "$k^{commit}" 2> /dev/null || ms_t git --git-dir="$d" update-ref -d "$k" 2> /dev/null
   done
@@ -548,12 +548,176 @@ ms_bounded() {
   wait "$pid" 2> /dev/null; rc=$?
   rm -rf "${MS_DIR:?}"; return $rc
 }
+# --- the queue's purge, confirmed by this job (lib/mainpurge.ts) ------------------------------------------------------
+# Queued receipts that can no longer land are rejected before any claim, but never on the site's copy of main alone
+# (it may lag main: an upstream revert or a lengthened proof leaves no trace in it until the next sync). In --main-sync
+# only (tools/batch_pr.sh runs it in the background, never waited for by a claim: a claim is never delayed by it), after
+# the sync, within SITE_PURGE_SECONDS (180) and before SITE_DEADLINE, stopped at its end whatever it is doing; SITE_PURGE=0:
+# none. Up to SITE_PURGE_ROUNDS (5) rounds of:
+#   - purge_candidates: the site offers at most 200 receipts its copy says cannot land (seq, path, gitBlob, the
+#     candidate's normLen for a proof that differs, a reason it guesses), first those at the paths main added or changed
+#     since this checkout's last purge (oma-purge-last in --main-sync's own git dir, ${GD}), then those received since
+#     the last purge (the files the site's door hinted at among them), then a sweep of the queue;
+#   - each judged on main as fetched by THIS job after the first offer (refs/batch/main-purge in --main-sync's own git
+#     dir: a SYNC_FETCH of origin's main, as the sync's own, that takes no lock in the checkout and leaves none; never the
+#     sync's earlier fetch, which predates the offer), every tree and blob read there ("${G[@]}"), exactly as a claim
+#     judges a file before its checks: the path in that tree (a regular file) with the candidate's blob, or a statement or
+#     reduction there (already_on_main); a proof there whose length (tools/prooflen.py, of main's blob read here) the
+#     candidate's is not shorter than by the shortest-proof rule (prooflen.py's own `shorter`): not_shorter. A path not
+#     there, a shorter proof, a blob that cannot be read in time, a length unknown, anything malformed: not confirmed;
+#   - purge_confirm: the confirmed ones (commit, when it was fetched), which the site rejects only if still as offered
+#     (queued, never claimed, received by then), with the offer's cursors (cursor, tail) once every candidate of it was
+#     judged: the site moves them only with the confirmations (and oma-purge-last is written only then), so a round cut
+#     short or lost is offered again. A round starts only with 20 s left, a candidate is judged only with 15 s left,
+#     and a blob read always leaves 10 s for the round's purge_confirm. Rounds go on until the sweep's cursor is back at
+#     0 and the tail is drained (tailDone).
+# Any failure (the fetch, a call, the tree) confirms nothing: the receipts stay queued for a claim to decide.
+PG_DIR="$BC/purge"
+# pg_secs: a blob read's time, at most 30 s, and always 10 s left after it for the round's purge_confirm
+pg_secs() { local s=$(( ms_end - $(date +%s) - 10 )); (( s > 30 )) && s=30; (( s >= 2 )) && echo "$s"; }
+# pg_len <main's blob> <the candidate's normLen>: "shorter|not_shorter <main's length>" (cached by blob), or fails: 2
+# when it ran out of time (no time left for a read, or a read stopped at its time: the proof not judged), 1 otherwise
+pg_len() {
+  local b=$1 n=$2 f="$PG_DIR/blob.$1" s m rc h
+  if [[ ! -f $f.len ]]; then
+    # (each in a process group of its own, stopped whole at its time: run_grp, as every bounded git call of the job; its
+    # stdin never the list of candidates being read; the time taken again for each call)
+    s=$(pg_secs) || return 2
+    rc=0; run_grp "$s" 2 "${G[@]}" cat-file blob "$b" > "$f" 2> /dev/null < /dev/null || rc=$?   # (a blob-less clone fetches it)
+    (( rc == 124 )) && return 2; (( rc == 0 )) || return 1
+    s=$(pg_secs) || return 2
+    rc=0; h=$(run_grp "$s" 2 "${G[@]}" hash-object --no-filters -t blob "$f" 2> /dev/null < /dev/null) || rc=$?
+    (( rc == 124 )) && return 2; [[ $rc == 0 && $h == "$b" ]] || return 1   # (read whole)
+    python3 -I "$ROOT/tools/prooflen.py" "$f" > "$f.len.tmp" 2> /dev/null && mv "$f.len.tmp" "$f.len" || return 1
+  fi
+  m=$(cat "$f.len"); [[ $m =~ ^[0-9]+$ ]] || return 1
+  python3 -I -c 'import runpy, sys
+m = runpy.run_path(sys.argv[1])
+o, n = int(sys.argv[2]), int(sys.argv[3])
+print("shorter" if m["shorter"](o, n) else "not_shorter", o)' "$ROOT/tools/prooflen.py" "$m" "$n" 2> /dev/null
+}
+purge_run() {
+  local C0 lastf last round rounds ans sk n PC="" pobs="" k seq path blob len line mb conf=0 rej res cur whole
+  local -a P=()
+  local -A on=()
+  rm -rf "${PG_DIR:?}"; mkdir -p "$PG_DIR" "$MS_DIR" || return 1
+  C0=$("${G[@]}" rev-parse --verify -q "$MAIN_REF") || return 1
+  [[ $GD != "$WS" && -d $GD ]] || return 1   # (--main-sync only: its own git dir, never the checkout's)
+  lastf="$GD/oma-purge-last"
+  last=$(cat "$lastf" 2> /dev/null) || last=""
+  : > "$PG_DIR/paths"
+  if [[ $last =~ ^[0-9a-f]{40}$ && $last != "$C0" ]]; then
+    # (into a file first, then capped by awk, which reads to the end: no SIGPIPE under pipefail empties the list)
+    if mgit diff-tree -r --name-only --no-renames --diff-filter=AM "$last" "$C0" -- statements reductions proofs > "$PG_DIR/diff" 2> /dev/null; then
+      { grep -E "$SUB_RE" "$PG_DIR/diff" || true; } | awk 'NR <= 500' > "$PG_DIR/paths" || : > "$PG_DIR/paths"
+    fi
+  fi
+  rounds=${SITE_PURGE_ROUNDS:-5}; [[ $rounds =~ ^[1-9][0-9]?$ ]] || rounds=5
+  for (( round = 1; round <= rounds; round++ )); do
+    (( ms_end - $(date +%s) >= 20 )) || { log "purge: no time for round $round"; break; }
+    if (( round == 1 )); then jq -R . "$PG_DIR/paths" | jq -sc '{action: "purge_candidates", paths: .}' > "$PG_DIR/req.json"
+    else printf '{"action":"purge_candidates"}' > "$PG_DIR/req.json"; fi
+    ans=$(main_api "$PG_DIR/req.json") && jq -e '.ok == true and (.candidates | type == "array")' <<< "$ans" > /dev/null 2>&1 ||
+      { log "purge: the site's candidates could not be read: nothing purged"; return 1; }
+    sk=$(jq -r '.skipped // ""' <<< "$ans")
+    [[ -z $sk ]] || { log "purge: nothing offered ($sk)"; return 0; }
+    jq -r '.candidates[] | [(.seq | tostring), (.path | tostring), (.gitBlob | tostring), (if (.normLen | type) == "number" then .normLen | tostring else "-" end)] | @tsv' \
+      <<< "$ans" > "$PG_DIR/cands.tsv" 2> /dev/null || { log "purge: the site's candidates are not readable: nothing purged"; return 1; }
+    n=$(wc -l < "$PG_DIR/cands.tsv")
+    : > "$PG_DIR/confirmed"; whole=1
+    if (( n > 0 )); then
+      if [[ -z $PC ]]; then
+        # main as it is now, fetched after the offer: the tree every candidate is judged on
+        pobs=$(date -u +%s)
+        mgit "${SYNC_FETCH[@]}" origin "+refs/heads/main:refs/batch/main-purge" 2> /dev/null &&
+          PC=$("${G[@]}" rev-parse --verify -q refs/batch/main-purge) && [[ $PC =~ ^[0-9a-f]{40}$ ]] ||
+          { log "purge: main could not be fetched: nothing purged"; return 1; }
+      fi
+      cut -f2 "$PG_DIR/cands.tsv" | grep -E "$SUB_RE" | sort -u > "$PG_DIR/cpaths"
+      on=()
+      if [[ -s $PG_DIR/cpaths ]]; then
+        mapfile -t P < "$PG_DIR/cpaths"
+        mgit ls-tree -z "$PC" -- "${P[@]}" > "$PG_DIR/tree" 2> /dev/null || { log "purge: main's tree could not be read: nothing purged"; return 1; }
+        while IFS= read -r -d '' line; do
+          # "<mode> <type> <blob>\t<path>": a regular file only (a symlink or anything else: not confirmed)
+          [[ $line =~ ^(100644|100755)\ blob\ ([0-9a-f]{40})$'\t'(.+)$ ]] && on[${BASH_REMATCH[3]}]=${BASH_REMATCH[2]}
+        done < "$PG_DIR/tree"
+      fi
+      while IFS=$'\t' read -r seq path blob len; do
+        [[ $seq =~ ^[1-9][0-9]{0,15}$ && $path =~ $SUB_RE && $blob =~ ^[0-9a-f]{40}$ ]] || continue
+        mb=${on[$path]:-}; [[ -n $mb ]] || continue   # not on main as fetched: not confirmed
+        if [[ $mb == "$blob" || $path != proofs/* ]]; then
+          jq -nc --argjson s "$seq" --arg p "$path" '{seq: $s, path: $p, reason: "already_on_main"}' >> "$PG_DIR/confirmed"
+        elif [[ $len =~ ^[0-9]{1,9}$ ]]; then
+          # (out of time: what is confirmed so far is sent, without the cursors: the rest is offered again)
+          (( ms_end - $(date +%s) >= 15 )) || { whole=0; break; }
+          # (a proof not judged for want of time: as above, the offer not whole, its cursors not moved past it)
+          res=$(pg_len "$mb" "$len") || { (( $? == 2 )) && { whole=0; break; }; continue; }
+          [[ $res =~ ^not_shorter\ ([0-9]+)$ ]] || continue
+          jq -nc --argjson s "$seq" --arg p "$path" --argjson l "$len" --argjson m "${BASH_REMATCH[1]}" \
+            '{seq: $s, path: $p, reason: "not_shorter", len: $l, mainLen: $m}' >> "$PG_DIR/confirmed"
+        fi
+      done < "$PG_DIR/cands.tsv"
+    fi
+    k=$(wc -l < "$PG_DIR/confirmed")
+    # the confirmations, and (the offer judged whole) its cursors: stored together, or neither
+    if (( k > 0 )); then
+      jq -sc --arg c "$PC" --arg o "$(date -u -d "@$pobs" +%Y-%m-%dT%H:%M:%SZ)" '{action: "purge_confirm", commit: $c, observedAt: $o, confirmed: .}' \
+        "$PG_DIR/confirmed" > "$PG_DIR/req.json" || return 1
+    else printf '{"action":"purge_confirm","confirmed":[]}' > "$PG_DIR/req.json"; fi
+    if (( whole )); then
+      jq '{cursor, tail} | with_entries(select(.value | type == "number"))' <<< "$ans" > "$PG_DIR/marks.json" &&
+        jq -sc '.[0] + .[1]' "$PG_DIR/req.json" "$PG_DIR/marks.json" > "$PG_DIR/req2.json" &&
+        mv -f "$PG_DIR/req2.json" "$PG_DIR/req.json" || return 1
+    fi
+    if (( k > 0 || whole )); then
+      res=$(main_api "$PG_DIR/req.json") && jq -e '.ok == true and (.rejected | type == "array")' <<< "$res" > /dev/null 2>&1 ||
+        { log "purge: the confirmations were not answered (nothing is rejected that the site did not answer for)"; return 1; }
+      [[ -z $(jq -r '.skipped // ""' <<< "$res") ]] || { log "purge: confirmations not taken ($(jq -r .skipped <<< "$res"))"; return 0; }
+      rej=$(jq '.rejected | length' <<< "$res"); conf=$(( conf + rej ))
+      # (this checkout's paths are offered again until a round that named them was confirmed whole)
+      (( round == 1 && whole )) && { echo "$C0" > "$lastf.tmp" && mv "$lastf.tmp" "$lastf"; } 2> /dev/null
+    else rej=0; fi
+    (( n == 0 )) || log "purge: round $round: $n offered, $k confirmed on main ${PC:0:12}, $rej rejected"
+    (( whole )) || break
+    cur=$(jq -r '.cursor // 0' <<< "$ans")
+    # (the sweep reached the end of the queue, and the tail was drained: a tail cut by its share of the scan is asked
+    # for again, whatever the sweep's place)
+    [[ $cur == 0 && $(jq -r 'if .tailDone == false then "no" else "yes" end' <<< "$ans") == yes ]] && break
+  done
+  log "purge: $conf queued receipt(s) rejected as on main"
+  return 0
+}
+# purge_bounded <seconds>: purge_run in a process of its own, never holding --main-sync's lock (fd 9), stopped at the
+# end of that budget exactly as ms_bounded stops a sync: its own deadline 6 s before the end (every bounded call of it,
+# run_grp with at most 2 s to KILL, over 4 s before the end), then kill_bounded (TERM to it, every process under it and
+# every process group of theirs, a leader-less one too, KILL within 2 s): no git helper of it outlives it, none keeps the
+# lock from the next --main-sync
+purge_bounded() {
+  local b=$1 end pid
+  end=$(( $(date +%s) + b ))
+  ( exec 9>&-; ms_end=$(( end - 6 )); purge_run ) & pid=$!
+  while kill -0 "$pid" 2> /dev/null && (( $(date +%s) < end - 3 )); do command sleep 0.2; done
+  if kill -0 "$pid" 2> /dev/null; then
+    log "purge: ran out of its ${b} s: stopped"
+    kill_bounded 2 "$pid"
+  fi
+  wait "$pid"
+  rm -rf "${PG_DIR:?}" "${MS_DIR:?}"; return 0
+}
 if [[ ${1:-} == --main-sync ]]; then
   b=${SITE_MAIN_SYNC_FULL_SECONDS:-1500}; [[ $b =~ ^[0-9]+$ ]] || b=1500
   d=${SITE_DEADLINE:-0}; [[ $d =~ ^[0-9]+$ ]] || d=0
   (( d == 0 || d >= $(date +%s) + b )) || b=$(( d - $(date +%s) ))
   (( b > 6 )) || { log "main index: no time for a sync before the deadline"; exit 0; }
-  ms_bounded full "$b"; exit 0
+  ms_bounded full "$b"
+  # then the queue's purge, confirmed on main as this job fetches it (above), in its own budget
+  if [[ ${SITE_PURGE:-1} != 0 ]]; then
+    p=${SITE_PURGE_SECONDS:-180}; [[ $p =~ ^[0-9]+$ ]] || p=180
+    (( d == 0 || d >= $(date +%s) + p )) || p=$(( d - $(date +%s) ))
+    if (( p > 20 )); then purge_bounded "$p"; else log "purge: no time before the deadline"; fi
+  fi
+  exit 0
 fi
 
 # --- credit (both modes) ---------------------------------------------------------------------------------------------
