@@ -79,10 +79,10 @@ theorem slope_three (n h : ℕ) (hh : 5 ≤ h) (he : 7*(h+2+n)+11 = 4*2^(h+1)) :
   rw [pow_succ] at he'
   have hv := doubling_prefix n h (by omega)
   have rem := digit (2^(h+1)) (h+2+n) 1 (by simp; omega) (by simp; omega)
-  have v1 := step n (h+2) (by omega)
-  rw [hv, rem, one_mul] at v1
-  have rem' := digit (b n (h+3)) (h+3+n) 2 (by omega) (by omega)
-  rw [step n (h+3) (by omega), rem']
+  have v1 : b n (h+3) = 2^(h+1) + (2^(h+1) - (h+2+n)) := by
+    rw [step n (h+2) (by omega), hv, rem, one_mul]
+  have rem' := digit (b n (h+3)) (h+3+n) 2 (by rw [v1]; omega) (by rw [v1]; omega)
+  rw [step n (h+3) (by omega), rem', v1]
   omega
 
 /-- Outside the two explicit families, reach the half-modulus residue class. -/
