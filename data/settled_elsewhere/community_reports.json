@@ -3448,6 +3448,63 @@
     "CydeWeys",
     "jwiedeman"
    ]
+  },
+  "mo-332033": {
+   "reason": "Community review (issue 127019): Source: https://mathoverflow.net/questions/332033 The question was answered in its comments years before the PR. Key comment by Jochen Glueck (2019-05-20, score 4): \"Note that, since all $T_n$ are positive, they map real-valued functions to real-valued functions. This implies that $\\overline{T_nf} = T_n\\overline{f}$ for each $n$ and each $f$. Hence, the answer is \"yes\", as follows from the link provided by @YemonChoi (the corresponding result is called \"Korovkin's second theorem\" there). By the way, this even shows that $\\{1, z\\}$ is a Korovkin set for $C_{\\mathbb{C}}(\\mathbb{T})$.\" `main` (that {1, z, z²} is a Korovkin set) is the classical Korovkin theorem invoked in the comment. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/332033",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127019",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman",
+    "matthewalbert-tech"
+   ]
+  },
+  "oeis-a283798": {
+   "reason": "Community review (issue 175845): `statements/oeis-a283798.lean`: `theorem main : ∀ n k : ℕ, Odd n → k ≤ n → T n k = Nat.choose n k`, and the accepted result is a disproof at n = 15, k = 3. The entry's own example already contradicts the claim (https://oeis.org/A283798, %e): the row for n = 15 is \"1 15 105 475 1365 3045 5095 6435 6435 5095 3045 1365 475 105 15 1 rsum= 33072\", so T(15,3) = 475 ≠ C(15,3) = 455. The counterexample was already in the source data; the disproof is known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A283798,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175845",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ]
+  },
+  "mo-370007": {
+   "reason": "Community review (issue 188199): The MathOverflow question explicitly cites Definition 3.1 of J. Daniel Christensen and Enxin Wu's paper *Tangent spaces and tangent bundles for diffeological spaces* ( https://arxiv.org/abs/1411.5425 ) and asks how to construct the differential `f_* : T_x X → T_{f(x)} Y` between internal tangent spaces. That functorial pushforward by plot post-composition is already standard in the cited paper. Source: https://mathoverflow.net/questions/370007 Live verification of Christensen and Wu (Section 3.1, https://arxiv.org/abs/1411.5425 ) confirms that smooth maps naturally induce pushforward linear differentials on the colimit internal tangent space `T_x X` via post-composition of pointed plots `p ↦ f ∘ p`, which is precisely the quotient-lift functoriality formalized in `theorem main`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-370007.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-370007.lean",
+   "source": "https://arxiv.org/abs/1411.5425",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188199",
+   "date": "2026-12-06",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "poyih"
+   ]
+  },
+  "mo-21235": {
+   "reason": "Community review (issue 191719): `statements/mo-21235.lean` states that the tangent bundle of a C^r manifold is a vector bundle with the local trivializations given by the coordinate charts. The merged proof is `⟨inferInstance, TangentBundle.trivializationAt_source/target/apply⟩`, so it uses Mathlib's existing `VectorBundle` instance for `TangentSpace I` and its simp lemmas. The answer on the page (https://mathoverflow.net/questions/21235, answer 21244, posted 2010-04-13) gives this construction. The fibre is the tangent space at x, and the local trivializations come from coordinate patches: \"Cover $M$ with coordinate patches. ... over $\\mathcal{U}_1$ the tangent space has the basis $\\{\\partial/\\partial x^1, \\dots \\partial/\\partial x^m\\}$\", with transitions given by the Jacobian. This is the standard textbook fact, and it is already a Mathlib instance. Statement and proof were sent together in PR #150090, opened 2026-11-30. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/21235,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191719",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-212975": {
+   "reason": "Community review (issue 126886): Source: https://mathoverflow.net/questions/212975 The question was answered in its comments years before the PR. Key comment by Michael (2015-08-04, score 3): \"Without the extra assumption in your comment, it seems to me you could just take something like $H = L^2([0,1])$, $M = L^\\infty([0,1]) \\subset B(H)$, $\\mathrm{tr} = \\int dx$, $p=1$, $q_1 = \\chi_{[0.5]}$, $q_2=0$ and $T \\in B(H)$ given by $(T \\xi)(x) = \\begin{cases} \\xi(2x) & \\text{ if } 0 \\leq x \\leq .5 \\\\ 0 & \\text{ if } .5 \\leq x \\leq 1 \\end{cases}$.\" `main` is the claim without the extra assumption (the statement says \"no boundedness or membership in M is assumed\"), i.e. the case this comment refutes with M = L^∞[0,1]. With the assumption, Jesse Peterson's follow-up comment proves the claim. The PR is a disproof of the unrestricted version, as in the comment. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/212975",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126886",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
   }
  }
 }
