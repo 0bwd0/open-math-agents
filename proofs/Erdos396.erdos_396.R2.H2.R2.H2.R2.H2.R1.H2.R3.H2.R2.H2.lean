@@ -1,19 +1,23 @@
 import OMAReductions.R_Erdos396_erdos_396_R2_H2_R2_H2_R2_H2_R1_H2_R3_H2_R2
 
+/-! Proof of `Erdos396.erdos_396.R2.H2.R2.H2.R2.H2.R1.H2.R3.H2.R2.H2`. -/
+
 -- Credit: @Lexovian
 
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R2_H2_R2_H2_R1_H2_R3_H2_R2.H2 := by
   intro p n i hp hi hle hdvd hcb
-  haveI : Fact p.Prime := ⟨hp⟩
+  have : Fact p.Prime := ⟨hp⟩
   set m := (n - i) / p
   have hn : n = p * m + i := by
     have hmul : p * m = n - i := Nat.mul_div_cancel' hdvd
     omega
   have hn_div : n / p = m := by
-    rw [hn, mul_comm, Nat.mul_add_div hp.pos, Nat.div_eq_of_lt (by omega)]
+    rw [hn, Nat.mul_add_div hp.pos, Nat.div_eq_of_lt (by omega)]
     omega
   have h2n_div : 2 * n / p = 2 * m := by
-    have h2n : 2 * n = (2 * m) * p + 2 * i := by omega
+    have h2n : 2 * n = p * (2 * m) + 2 * i := by
+      rw [hn]
+      ring
     rw [h2n, Nat.mul_add_div hp.pos, Nat.div_eq_of_lt hi]
     omega
   have hlucas := Choose.choose_modEq_choose_mod_mul_choose_div_nat (n := 2 * n) (k := n) (p := p)
