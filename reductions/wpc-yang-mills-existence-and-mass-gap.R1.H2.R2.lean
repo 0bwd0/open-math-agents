@@ -108,12 +108,26 @@ together form the current frontier of the Yang-Mills open core:
     mesh part of `C.Converges`).  The convergence statement `C.Converges`
     itself (the infinite-volume and pointwise-row limits) remains open.
 
+13. **The Wilson `smear` mesh-prefactor engine.** The lemma
+    `WilsonSmear.smearPrefactor` closes the mesh-prefactor decay
+    `(C.mesh N : ℂ)^(4*n) -> 0` as `N -> ∞` for at least one insertion
+    (`n ≥ 1`).  It composes three closed layers: `C.mesh N -> 0` in `ℝ`
+    (`WilsonConvergence.mesh`), the real-to-complex embedding is continuous
+    (`Complex.continuous_ofReal`), and the `4n`-th power is continuous
+    (`continuous_pow`) with value `0^(4n) = 0` (`zero_pow`, since `4n ≠ 0`).
+    This isolates exactly which part of the Wilson smear term
+    `C.smear N p v t = (C.mesh N : ℂ)^(4n) · (finite sum)` decays in the
+    mesh direction: the mesh prefactor.  The lattice sum itself (and hence
+    whether the whole smear converges) remains the open Wilson convergence
+    content of the leaf `R5.H2`.
+
 Kernel-verified under the Lean 4.33.1 toolchain: this module builds clean
 (no sorry, no warnings). The constructive `H1` proof, all reassembly
 theorems, the `amplitudePositive` closure, the two OPE `coefficients`
 engines (`rpow_tendsto_zero`, `within_degenerate`), and the Wilson `mesh`
-decay engine (`WilsonConvergence.mesh`) are closed by the kernel;
-only the R3, R4, R5, R6, R7, R8, and R9 leaf definitions remain open.
+decay engine (`WilsonConvergence.mesh`), and the Wilson `smear`
+mesh-prefactor engine (`WilsonSmear.smearPrefactor`) are closed by the
+kernel; only the R3, R4, R5, R6, R7, R8, and R9 leaf definitions remain open.
 -/
 
 namespace OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2
@@ -791,5 +805,49 @@ theorem mesh :
   simpa [WilsonFamily.mesh] using hinv
 
 end WilsonConvergence
+
+--
+-- 13. The Wilson `smear` mesh-prefactor:  (C.mesh N : ℂ)^(4n) -> 0 as N -> ∞ (n ≥ 1).
+--
+
+namespace WilsonSmear
+
+variable {g : GaugeGroup} (C : WilsonFamily g)
+
+/-- The Wilson `smear` term is
+    `C.smear N p v t = (C.mesh N : ℂ)^(4*n) * (finite sum over the lattice)`
+    for `n` insertion labels.  For at least one insertion (`n ≥ 1`), the
+    *mesh prefactor* `(C.mesh N : ℂ)^(4*n)` tends to `0` as `N -> ∞`:
+    `C.mesh N -> 0` in `ℝ` (the closed engine `WilsonConvergence.mesh`),
+    the real-to-complex embedding is continuous
+    (`Complex.continuous_ofReal`), and the `4n`-th power is continuous
+    (`continuous_pow`) with value `0^(4n) = 0` (`zero_pow`, since
+    `4n ≠ 0`).  This isolates exactly which part of the smear decay is
+    closed: the mesh prefactor.  The lattice sum (and hence whether the
+    whole smear converges) remains the open Wilson convergence content. -/
+theorem smearPrefactor (n : ℕ) (hn : 0 < n) :
+    Filter.Tendsto (fun N : ℕ => (C.mesh N : ℂ) ^ (4 * n)) Filter.atTop (𝓝 (0 : ℂ)) := by
+  -- (1) real mesh -> 0 (closed in WilsonConvergence.mesh)
+  have hmesh : Filter.Tendsto (fun N : ℕ => C.mesh N) Filter.atTop (𝓝 (0 : ℝ)) :=
+    WilsonConvergence.mesh C
+  -- (2) the real->complex embedding of the mesh tends to 0 in ℂ
+  have hoff : Filter.Tendsto (fun m : ℝ => (m : ℂ)) (𝓝 (0 : ℝ)) (𝓝 (0 : ℂ)) := by
+    simpa [Complex.ofReal_zero] using Complex.continuous_ofReal.tendsto (0 : ℝ)
+  have h1 : Filter.Tendsto (fun N : ℕ => (C.mesh N : ℂ)) Filter.atTop (𝓝 (0 : ℂ)) :=
+    Filter.Tendsto.comp hoff hmesh
+  -- (3) the 4n-th power is continuous at 0 and maps 0 to 0
+  have h4nne : 4 * n ≠ 0 := by
+    have hpos : 0 < 4 * n := by
+      apply Nat.mul_pos
+      · norm_num
+      exact hn
+    exact Nat.pos_iff_ne_zero.mp hpos
+  have hval : (0 : ℂ) ^ (4 * n) = (0 : ℂ) := zero_pow h4nne
+  have hpow : Filter.Tendsto (fun z : ℂ => z ^ (4 * n)) (𝓝 (0 : ℂ)) (𝓝 (0 : ℂ)) := by
+    simpa [hval] using (continuous_pow (4 * n)).tendsto (0 : ℂ)
+  -- (4) compose:  N ↦ (mesh N : ℂ)^(4n)  tends to 0
+  exact Filter.Tendsto.comp hpow h1
+
+end WilsonSmear
 
 end OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R2
