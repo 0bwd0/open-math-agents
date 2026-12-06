@@ -1,294 +1,205 @@
 import OMAStatements.S_mo_203178
+import Mathlib
 
-/-!
-# Proof of OMA.S_mo_203178.main
+/-! `K = 20`. Trace bound: with `H t = (2t-1) u(t)^2`, `u(0)^2 + u(1)^2 = ∫₀¹ H'` and
+`a H' ≤ 20 (u'^2 + a^2 u^2)` pointwise for `a ≥ 1`. Extension: `u = x E(t) + y E(1-t)` with
+`E(t) = sinh(a(1-t)) / sinh a` written with exponentials; `|E| ≤ 2 e^{-at}`,
+`|E'| ≤ 4 a e^{-at}` and `∫₀¹ e^{-2at} ≤ 1/(2a)`. -/
 
-For any `n`, frequencies `a j ≥ 1`, and `C¹` profiles `u j`:
-1. The boundary trace identity on `[0, 1]` for `(2 * t - 1) * (u j t)^2` yields
-   `a j * (u j 0^2 + u j 1^2) ≤ 3 * bulk (a j) (u j) ≤ 5 * bulk (a j) (u j)`.
-2. For prescribed endpoints `x j, y j`, the smooth boundary-layer blend
-   `u j t = x j * (1 - t) * exp (-a j * t) + y j * t * exp (-a j * (1 - t))`
-   satisfies `bulk (a j) (u j) ≤ 5 * a j * (x j^2 + y j^2)`.
-Summing over `j : Fin n` proves both bounds with `K = 5`.
--/
+namespace OMA.X203178
 
-namespace OMA.P_mo_203178
+open Real intervalIntegral
 
-open Finset MeasureTheory OMA.S_mo_203178
-
-private lemma bulk_nonneg (a : ℝ) (u : ℝ → ℝ) : 0 ≤ bulk a u :=
-  intervalIntegral.integral_nonneg (by norm_num) fun _ _ => add_nonneg (sq_nonneg _) (sq_nonneg _)
-
-private lemma ends_le_three_bulk (a : ℝ) (ha : 1 ≤ a) (u : ℝ → ℝ) (hu : regular u) :
-    ends a (u 0) (u 1) ≤ 3 * bulk a u := by
-  have hu_diff : Differentiable ℝ u := hu.differentiable (by norm_num)
-  have hu_cont : Continuous u := hu.continuous
-  have hdu_cont : Continuous (deriv u) := hu.continuous_deriv (by norm_num)
-  let F : ℝ → ℝ := fun t => (2 * t - 1) * (u t) ^ 2
-  let g : ℝ → ℝ := fun t => 2 * (u t) ^ 2 + (2 * t - 1) * (2 * u t * deriv u t)
-  have hderiv : ∀ t ∈ Set.uIcc (0 : ℝ) 1, HasDerivAt F (g t) t := fun t _ => by
-    have h1 : HasDerivAt (fun s : ℝ => 2 * s - 1) 2 t := by
+theorem trace (a : ℝ) (ha : 1 ≤ a) (u : ℝ → ℝ) (hu : ContDiff ℝ 1 u) :
+    a * (u 0 ^ 2 + u 1 ^ 2) ≤ 20 * ∫ t in (0:ℝ)..1, (deriv u t) ^ 2 + (a * u t) ^ 2 := by
+  have hd : ∀ t, HasDerivAt u (deriv u t) t := fun t =>
+    ((hu.differentiable one_ne_zero) t).hasDerivAt
+  have hDc : Continuous (deriv u) := hu.continuous_deriv le_rfl
+  have huc : Continuous u := hu.continuous
+  have hH : ∀ t ∈ Set.uIcc (0:ℝ) 1, HasDerivAt (fun t => (2 * t - 1) * u t ^ 2)
+      (2 * u t ^ 2 + (2 * t - 1) * (2 * u t * deriv u t)) t := by
+    intro t _
+    have h1 : HasDerivAt (fun t : ℝ => 2 * t - 1) 2 t := by
       simpa using ((hasDerivAt_id t).const_mul 2).sub_const 1
-    have h2 : HasDerivAt (fun s : ℝ => (u s) ^ 2) (2 * u t * deriv u t) t := by
-      simpa [pow_one] using (hu_diff t).hasDerivAt.fun_pow 2
-    exact h1.mul h2
-  have hg_int : IntervalIntegrable g volume 0 1 := by
-    refine Continuous.intervalIntegrable ?_ 0 1
-    exact (continuous_const.mul (hu_cont.pow 2)).add
-      (((continuous_const.mul continuous_id).sub continuous_const).mul
-        ((continuous_const.mul hu_cont).mul hdu_cont))
-  have hftc : ∫ t in (0 : ℝ)..1, g t = u 0 ^ 2 + u 1 ^ 2 := by
-    rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hg_int]
-    dsimp [F]
-    ring
-  have hbulk_cont : Continuous (fun t => (deriv u t) ^ 2 + (a * u t) ^ 2) :=
-    (hdu_cont.pow 2).add ((continuous_const.mul hu_cont).pow 2)
-  have hbulk_int : IntervalIntegrable (fun t => (deriv u t) ^ 2 + (a * u t) ^ 2) volume 0 1 :=
-    hbulk_cont.intervalIntegrable 0 1
-  have hmono : ∫ t in (0 : ℝ)..1, a * g t ≤
-      ∫ t in (0 : ℝ)..1, 3 * ((deriv u t) ^ 2 + (a * u t) ^ 2) := by
-    refine intervalIntegral.integral_mono_on (by norm_num)
-      (hg_int.const_mul a) (hbulk_int.const_mul 3) fun t ht => ?_
-    dsimp [g]
-    have hsq1 : 0 ≤ (a * u t - (2 * t - 1) * deriv u t) ^ 2 := sq_nonneg _
-    have hsq2 : 0 ≤ (u t) ^ 2 := sq_nonneg _
-    have hsq3 : 0 ≤ (deriv u t) ^ 2 := sq_nonneg _
-    have hrem : 0 ≤ t * (1 - t) := mul_nonneg ht.1 (sub_nonneg.mpr ht.2)
-    have hrem_d : 0 ≤ 4 * t * (1 - t) * (deriv u t) ^ 2 := by
-      have : 4 * t * (1 - t) * (deriv u t) ^ 2 = 4 * (t * (1 - t)) * (deriv u t) ^ 2 := by ring
-      rw [this]
-      exact mul_nonneg (mul_nonneg (by norm_num) hrem) hsq3
-    have hquad : 0 ≤ 2 * a * (a - 1) * (u t) ^ 2 :=
-      mul_nonneg (mul_nonneg (by positivity) (sub_nonneg.mpr ha)) hsq2
-    nlinarith
-  rw [intervalIntegral.integral_const_mul, hftc] at hmono
-  rw [intervalIntegral.integral_const_mul] at hmono
-  exact hmono
+    have h2 : HasDerivAt (fun t => u t ^ 2) (2 * u t * deriv u t) t := by
+      exact ((hasDerivAt_pow 2 (u t)).comp t (hd t)).congr_deriv (by simp)
+    exact (h1.mul h2).congr_deriv (by ring)
+  have hint : IntervalIntegrable
+      (fun t => 2 * u t ^ 2 + (2 * t - 1) * (2 * u t * deriv u t)) MeasureTheory.volume 0 1 :=
+    (by fun_prop : Continuous fun t => 2 * u t ^ 2 + (2 * t - 1) * (2 * u t * deriv u t)).intervalIntegrable _ _
+  have hftc := integral_eq_sub_of_hasDerivAt hH hint
+  have heq : u 0 ^ 2 + u 1 ^ 2 =
+      ∫ t in (0:ℝ)..1, 2 * u t ^ 2 + (2 * t - 1) * (2 * u t * deriv u t) := by
+    rw [hftc]; ring
+  rw [heq, ← intervalIntegral.integral_const_mul, ← intervalIntegral.integral_const_mul]
+  apply intervalIntegral.integral_mono_on zero_le_one
+  · exact (by fun_prop : Continuous fun t =>
+      a * (2 * u t ^ 2 + (2 * t - 1) * (2 * u t * deriv u t))).intervalIntegrable _ _
+  · exact (by fun_prop : Continuous fun t =>
+      20 * ((deriv u t) ^ 2 + (a * u t) ^ 2)).intervalIntegrable _ _
+  · intro t ht
+    obtain ⟨h0, h1⟩ := ht
+    have hs : (2 * t - 1) ^ 2 ≤ 1 := by nlinarith
+    nlinarith [sq_nonneg (deriv u t - a * (2 * t - 1) * u t),
+      mul_nonneg (sub_nonneg.2 hs) (sq_nonneg (a * u t)),
+      mul_nonneg (mul_nonneg (by linarith : (0:ℝ) ≤ a) (by linarith : (0:ℝ) ≤ a - 1))
+        (sq_nonneg (u t)), sq_nonneg (deriv u t), sq_nonneg (a * u t)]
 
-private noncomputable def extProfile (a x y t : ℝ) : ℝ :=
-  x * ((1 - t) * Real.exp (-a * t)) + y * (t * Real.exp (-a * (1 - t)))
+noncomputable def E (a t : ℝ) : ℝ :=
+  (exp (-(a * t)) - exp (-(2 * a)) * exp (a * t)) / (1 - exp (-(2 * a)))
 
-private lemma extProfile_regular (a x y : ℝ) : regular (extProfile a x y) := by
-  unfold regular extProfile
-  refine (ContDiff.mul contDiff_const
-    ((contDiff_const.sub contDiff_id).mul (ContDiff.exp (contDiff_const.mul contDiff_id)))).add ?_
-  exact ContDiff.mul contDiff_const
-    (contDiff_id.mul (ContDiff.exp (contDiff_const.mul (contDiff_const.sub contDiff_id))))
+noncomputable def E' (a t : ℝ) : ℝ :=
+  (-a * exp (-(a * t)) - a * (exp (-(2 * a)) * exp (a * t))) / (1 - exp (-(2 * a)))
 
-private lemma extProfile_zero (a x y : ℝ) : extProfile a x y 0 = x := by
-  simp [extProfile]
+theorem hasDerivE (a t : ℝ) : HasDerivAt (E a) (E' a t) t := by
+  have h1 : HasDerivAt (fun t => exp (-(a * t))) (exp (-(a * t)) * (-(a * 1))) t :=
+    (((hasDerivAt_id t).const_mul a).neg).exp
+  have h2 : HasDerivAt (fun t => exp (a * t)) (exp (a * t) * (a * 1)) t :=
+    ((hasDerivAt_id t).const_mul a).exp
+  have h3 := (h1.sub (h2.const_mul (exp (-(2 * a))))).div_const (1 - exp (-(2 * a)))
+  exact h3.congr_deriv (by unfold E'; ring)
 
-private lemma extProfile_one (a x y : ℝ) : extProfile a x y 1 = y := by
-  simp [extProfile]
+theorem contE (a : ℝ) : ContDiff ℝ 1 (E a) := by
+  unfold E; fun_prop
 
-private lemma extProfile_deriv (a x y t : ℝ) :
-    deriv (extProfile a x y) t =
-      x * (-(1 + a * (1 - t)) * Real.exp (-a * t)) +
-        y * ((1 + a * t) * Real.exp (-a * (1 - t))) := by
-  have hlin1 : HasDerivAt (fun s : ℝ => 1 - s) (-1) t := by
-    simpa using (hasDerivAt_const t (1 : ℝ)).fun_sub (hasDerivAt_id t)
-  have hexp1 : HasDerivAt (fun s : ℝ => Real.exp (-a * s)) ((-a) * Real.exp (-a * t)) t := by
-    have hinner : HasDerivAt (fun s : ℝ => -a * s) (-a) t := by
-      simpa using (hasDerivAt_id t).const_mul (-a)
-    simpa [mul_comm] using hinner.exp
-  have h1 : HasDerivAt (fun s : ℝ => (1 - s) * Real.exp (-a * s))
-      ((-1) * Real.exp (-a * t) + (1 - t) * ((-a) * Real.exp (-a * t))) t :=
-    hlin1.mul hexp1
-  have hexp2 : HasDerivAt (fun s : ℝ => Real.exp (-a * (1 - s))) (a * Real.exp (-a * (1 - t))) t := by
-    have hinner : HasDerivAt (fun s : ℝ => -a * (1 - s)) a t := by
-      simpa using hlin1.const_mul (-a)
-    simpa [mul_comm] using hinner.exp
-  have h2 : HasDerivAt (fun s : ℝ => s * Real.exp (-a * (1 - s)))
-      (1 * Real.exp (-a * (1 - t)) + t * (a * Real.exp (-a * (1 - t)))) t :=
-    (hasDerivAt_id t).mul hexp2
-  have htot := (h1.const_mul x).fun_add (h2.const_mul y)
-  have hderiv : deriv (extProfile a x y) t = _ := htot.deriv
-  rw [hderiv]
-  ring
+theorem exp2 (a : ℝ) (ha : 1 ≤ a) : exp (-(2 * a)) ≤ 1 / 2 := by
+  have h1 : exp (-(2 * a)) ≤ exp (-2) := exp_le_exp.mpr (by linarith)
+  have h2 : exp (-2) * exp 2 = 1 := by rw [← exp_add]; simp
+  have h3 : 3 ≤ exp 2 := by have := add_one_le_exp (2:ℝ); linarith
+  have h4 : 0 < exp (-2) := exp_pos _
+  nlinarith
 
-private lemma integral_exp_neg_two_a (a : ℝ) (ha : 1 ≤ a) :
-    ∫ t in (0 : ℝ)..1, Real.exp (-2 * a * t) ≤ 1 / (2 * a) := by
-  have ha0 : 0 < a := by linarith
-  let F : ℝ → ℝ := fun t => -(1 / (2 * a)) * Real.exp (-2 * a * t)
-  have hderiv : ∀ t ∈ Set.uIcc (0 : ℝ) 1, HasDerivAt F (Real.exp (-2 * a * t)) t := fun t _ => by
-    have hinner : HasDerivAt (fun s : ℝ => -2 * a * s) (-2 * a) t := by
-      simpa using (hasDerivAt_id t).const_mul (-2 * a)
-    have hexp := hinner.exp.const_mul (-(1 / (2 * a)))
-    have h2a : (2 : ℝ) * a ≠ 0 := by positivity
-    refine hexp.congr_deriv ?_
-    calc
-      -(1 / (2 * a)) * (Real.exp (-2 * a * t) * (-2 * a))
-          = ((2 * a) / (2 * a)) * Real.exp (-2 * a * t) := by ring
-      _ = 1 * Real.exp (-2 * a * t) := by rw [div_self h2a]
-      _ = Real.exp (-2 * a * t) := one_mul _
-  have hint : IntervalIntegrable (fun t => Real.exp (-2 * a * t)) volume 0 1 :=
-    (Real.continuous_exp.comp (continuous_const.mul continuous_id)).intervalIntegrable 0 1
-  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hint]
-  dsimp [F]
-  have hexp_pos : 0 < Real.exp (-2 * a * 1) := Real.exp_pos _
-  have hsub : -(1 / (2 * a)) * Real.exp (-2 * a * 1) - -(1 / (2 * a)) * Real.exp (-2 * a * 0) =
-      (1 - Real.exp (-2 * a * 1)) / (2 * a) := by
-    simp only [mul_zero, Real.exp_zero]
-    ring
-  rw [hsub]
-  exact div_le_div_of_nonneg_right (by linarith) (by positivity)
-
-private lemma integral_exp_neg_two_a_rev (a : ℝ) (ha : 1 ≤ a) :
-    ∫ t in (0 : ℝ)..1, Real.exp (-2 * a * (1 - t)) ≤ 1 / (2 * a) := by
-  have ha0 : 0 < a := by linarith
-  let F : ℝ → ℝ := fun t => (1 / (2 * a)) * Real.exp (-2 * a * (1 - t))
-  have hderiv : ∀ t ∈ Set.uIcc (0 : ℝ) 1, HasDerivAt F (Real.exp (-2 * a * (1 - t))) t := fun t _ => by
-    have hlin : HasDerivAt (fun s : ℝ => 1 - s) (-1) t := by
-      simpa using (hasDerivAt_const t (1 : ℝ)).fun_sub (hasDerivAt_id t)
-    have hinner : HasDerivAt (fun s : ℝ => -2 * a * (1 - s)) (2 * a) t := by
-      simpa using hlin.const_mul (-2 * a)
-    have hexp := hinner.exp.const_mul (1 / (2 * a))
-    have h2a : (2 : ℝ) * a ≠ 0 := by positivity
-    refine hexp.congr_deriv ?_
-    calc
-      (1 / (2 * a)) * (Real.exp (-2 * a * (1 - t)) * (2 * a))
-          = ((2 * a) / (2 * a)) * Real.exp (-2 * a * (1 - t)) := by ring
-      _ = 1 * Real.exp (-2 * a * (1 - t)) := by rw [div_self h2a]
-      _ = Real.exp (-2 * a * (1 - t)) := one_mul _
-  have hint : IntervalIntegrable (fun t => Real.exp (-2 * a * (1 - t))) volume 0 1 :=
-    (Real.continuous_exp.comp (continuous_const.mul (continuous_const.sub continuous_id))).intervalIntegrable 0 1
-  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hint]
-  dsimp [F]
-  have hexp_pos : 0 < Real.exp (-2 * a * (1 - 0)) := Real.exp_pos _
-  have hsub : (1 / (2 * a)) * Real.exp (-2 * a * (1 - 1)) -
-      (1 / (2 * a)) * Real.exp (-2 * a * (1 - 0)) =
-      (1 - Real.exp (-2 * a * (1 - 0))) / (2 * a) := by
-    simp only [sub_self, mul_zero, Real.exp_zero]
-    ring
-  rw [hsub]
-  exact div_le_div_of_nonneg_right (by linarith) (by positivity)
-
-private lemma extProfile_bulk_le (a x y : ℝ) (ha : 1 ≤ a) :
-    bulk a (extProfile a x y) ≤ 5 * ends a x y := by
-  let u := extProfile a x y
-  have hu_reg := extProfile_regular a x y
-  have hu_cont : Continuous u := hu_reg.continuous
-  have hdu_cont : Continuous (deriv u) := hu_reg.continuous_deriv (by norm_num)
-  have hint_lhs : IntervalIntegrable (fun t => (deriv u t) ^ 2 + (a * u t) ^ 2) volume 0 1 :=
-    ((hdu_cont.pow 2).add ((continuous_const.mul hu_cont).pow 2)).intervalIntegrable 0 1
-  let rhs : ℝ → ℝ := fun t =>
-    (10 * a ^ 2 * x ^ 2) * Real.exp (-2 * a * t) +
-      (10 * a ^ 2 * y ^ 2) * Real.exp (-2 * a * (1 - t))
-  have hint_e1 : IntervalIntegrable (fun t => Real.exp (-2 * a * t)) volume 0 1 :=
-    (Real.continuous_exp.comp (continuous_const.mul continuous_id)).intervalIntegrable 0 1
-  have hint_e2 : IntervalIntegrable (fun t => Real.exp (-2 * a * (1 - t))) volume 0 1 :=
-    (Real.continuous_exp.comp (continuous_const.mul (continuous_const.sub continuous_id))).intervalIntegrable 0 1
-  have hint_rhs : IntervalIntegrable rhs volume 0 1 :=
-    (hint_e1.const_mul (10 * a ^ 2 * x ^ 2)).add (hint_e2.const_mul (10 * a ^ 2 * y ^ 2))
-  have hmono : bulk a u ≤ ∫ t in (0 : ℝ)..1, rhs t := by
-    refine intervalIntegral.integral_mono_on (by norm_num) hint_lhs hint_rhs fun t ht => ?_
-    dsimp [u, rhs]
-    rw [extProfile_deriv]
-    dsimp [extProfile]
-    set e1 := Real.exp (-a * t)
-    set e2 := Real.exp (-a * (1 - t))
-    have he1_sq : e1 ^ 2 = Real.exp (-2 * a * t) := by
-      dsimp [e1]
-      rw [sq, ← Real.exp_add]
-      congr 1
-      ring
-    have he2_sq : e2 ^ 2 = Real.exp (-2 * a * (1 - t)) := by
-      dsimp [e2]
-      rw [sq, ← Real.exp_add]
-      congr 1
-      ring
-    rw [← he1_sq, ← he2_sq]
-    have hsplit_d :
-        (x * (-(1 + a * (1 - t)) * e1) + y * ((1 + a * t) * e2)) ^ 2 ≤
-          2 * (x * (-(1 + a * (1 - t)) * e1)) ^ 2 + 2 * (y * ((1 + a * t) * e2)) ^ 2 := by
-      nlinarith [sq_nonneg (x * (-(1 + a * (1 - t)) * e1) - y * ((1 + a * t) * e2))]
-    have hsplit_u :
-        (a * (x * ((1 - t) * e1) + y * (t * e2))) ^ 2 ≤
-          2 * (x * (a * (1 - t) * e1)) ^ 2 + 2 * (y * (a * t * e2)) ^ 2 := by
-      have heq : a * (x * ((1 - t) * e1) + y * (t * e2)) =
-          x * (a * (1 - t) * e1) + y * (a * t * e2) := by ring
-      rw [heq]
-      nlinarith [sq_nonneg (x * (a * (1 - t) * e1) - y * (a * t * e2))]
-    have hb1 : (1 + a * (1 - t)) ^ 2 ≤ 4 * a ^ 2 := by
-      have h0 : 0 ≤ 1 + a * (1 - t) := by nlinarith [ht.1, ht.2]
-      have h1 : 1 + a * (1 - t) ≤ 2 * a := by nlinarith [ht.1, ht.2]
-      nlinarith
-    have hb2 : (1 + a * t) ^ 2 ≤ 4 * a ^ 2 := by
-      have h0 : 0 ≤ 1 + a * t := by nlinarith [ht.1, ht.2]
-      have h1 : 1 + a * t ≤ 2 * a := by nlinarith [ht.1, ht.2]
-      nlinarith
-    have hb3 : (a * (1 - t)) ^ 2 ≤ a ^ 2 := by
-      have h0 : 0 ≤ a * (1 - t) := by nlinarith [ht.1, ht.2]
-      have h1 : a * (1 - t) ≤ a := by nlinarith [ht.1, ht.2]
-      nlinarith
-    have hb4 : (a * t) ^ 2 ≤ a ^ 2 := by
-      have h0 : 0 ≤ a * t := by nlinarith [ht.1, ht.2]
-      have h1 : a * t ≤ a := by nlinarith [ht.1, ht.2]
-      nlinarith
-    have hxe1 : 0 ≤ x ^ 2 * e1 ^ 2 := mul_nonneg (sq_nonneg _) (sq_nonneg _)
-    have hye2 : 0 ≤ y ^ 2 * e2 ^ 2 := mul_nonneg (sq_nonneg _) (sq_nonneg _)
-    have hdx : (x * (-(1 + a * (1 - t)) * e1)) ^ 2 ≤ 4 * a ^ 2 * (x ^ 2 * e1 ^ 2) := by
-      have : (x * (-(1 + a * (1 - t)) * e1)) ^ 2 = (1 + a * (1 - t)) ^ 2 * (x ^ 2 * e1 ^ 2) := by ring
-      rw [this]
-      exact mul_le_mul_of_nonneg_right hb1 hxe1
-    have hdy : (y * ((1 + a * t) * e2)) ^ 2 ≤ 4 * a ^ 2 * (y ^ 2 * e2 ^ 2) := by
-      have : (y * ((1 + a * t) * e2)) ^ 2 = (1 + a * t) ^ 2 * (y ^ 2 * e2 ^ 2) := by ring
-      rw [this]
-      exact mul_le_mul_of_nonneg_right hb2 hye2
-    have hux : (x * (a * (1 - t) * e1)) ^ 2 ≤ a ^ 2 * (x ^ 2 * e1 ^ 2) := by
-      have : (x * (a * (1 - t) * e1)) ^ 2 = (a * (1 - t)) ^ 2 * (x ^ 2 * e1 ^ 2) := by ring
-      rw [this]
-      exact mul_le_mul_of_nonneg_right hb3 hxe1
-    have huy : (y * (a * t * e2)) ^ 2 ≤ a ^ 2 * (y ^ 2 * e2 ^ 2) := by
-      have : (y * (a * t * e2)) ^ 2 = (a * t) ^ 2 * (y ^ 2 * e2 ^ 2) := by ring
-      rw [this]
-      exact mul_le_mul_of_nonneg_right hb4 hye2
-    linarith
-  have hrhs_val : ∫ t in (0 : ℝ)..1, rhs t =
-      ((10 * a ^ 2 * x ^ 2) * ∫ t in (0 : ℝ)..1, Real.exp (-2 * a * t)) +
-        ((10 * a ^ 2 * y ^ 2) * ∫ t in (0 : ℝ)..1, Real.exp (-2 * a * (1 - t))) := by
-    dsimp [rhs]
-    rw [intervalIntegral.integral_add (hint_e1.const_mul _) (hint_e2.const_mul _),
-      intervalIntegral.integral_const_mul, intervalIntegral.integral_const_mul]
-  have ha0 : 0 < a := by linarith
-  have hi1 := integral_exp_neg_two_a a ha
-  have hi2 := integral_exp_neg_two_a_rev a ha
-  have h1 : (10 * a ^ 2 * x ^ 2) * ∫ t in (0 : ℝ)..1, Real.exp (-2 * a * t) ≤
-      (10 * a ^ 2 * x ^ 2) * (1 / (2 * a)) :=
-    mul_le_mul_of_nonneg_left hi1 (by positivity)
-  have h2 : (10 * a ^ 2 * y ^ 2) * ∫ t in (0 : ℝ)..1, Real.exp (-2 * a * (1 - t)) ≤
-      (10 * a ^ 2 * y ^ 2) * (1 / (2 * a)) :=
-    mul_le_mul_of_nonneg_left hi2 (by positivity)
-  have halg : (10 * a ^ 2 * x ^ 2) * (1 / (2 * a)) + (10 * a ^ 2 * y ^ 2) * (1 / (2 * a)) =
-      5 * ends a x y := by
-    dsimp [ends]
-    field_simp [ha0.ne']
-    ring
-  dsimp [u] at hmono
-  linarith
-
-end OMA.P_mo_203178
-
-open Finset OMA.S_mo_203178 OMA.P_mo_203178 in
-theorem OMA.solution : type_of% @OMA.S_mo_203178.main := by
-  refine ⟨5, by norm_num, fun n a ha => ?_⟩
+theorem bounds (a t : ℝ) (ha : 1 ≤ a) (ht0 : 0 ≤ t) (ht1 : t ≤ 1) :
+    E a t ^ 2 ≤ 4 * exp (-(2 * a * t)) ∧ E' a t ^ 2 ≤ 16 * a ^ 2 * exp (-(2 * a * t)) := by
+  have hc := exp2 a ha
+  have hcpos : 0 < 1 - exp (-(2 * a)) := by linarith
+  set p := exp (-(a * t)) with hp
+  set q := exp (-(2 * a)) * exp (a * t) with hq
+  have hp0 : 0 < p := exp_pos _
+  have hq0 : 0 ≤ q := by positivity
+  have hqp : q ≤ p := by
+    rw [hq, hp, ← exp_add]; exact exp_le_exp.mpr (by nlinarith)
+  have hpp : exp (-(2 * a * t)) = p ^ 2 := by rw [hp, sq, ← exp_add]; ring_nf
+  rw [hpp]
+  have hE : E a t = (p - q) / (1 - exp (-(2 * a))) := rfl
+  have hE' : E' a t = (-a * p - a * q) / (1 - exp (-(2 * a))) := rfl
   constructor
-  · intro u hu
-    calc
-      ∑ j, ends (a j) (u j 0) (u j 1)
-          ≤ ∑ j, (5 * bulk (a j) (u j)) := by
-            refine Finset.sum_le_sum fun j _ => ?_
-            have h3 := ends_le_three_bulk (a j) (ha j) (u j) (hu j)
-            have h0 := bulk_nonneg (a j) (u j)
-            linarith
-      _ = 5 * ∑ j, bulk (a j) (u j) := (Finset.mul_sum _ _ _).symm
-  · intro x y
-    refine ⟨fun j => extProfile (a j) (x j) (y j), fun j =>
-      ⟨extProfile_regular (a j) (x j) (y j),
-        extProfile_zero (a j) (x j) (y j),
-        extProfile_one (a j) (x j) (y j)⟩, ?_⟩
-    calc
-      ∑ j, bulk (a j) (extProfile (a j) (x j) (y j))
-          ≤ ∑ j, (5 * ends (a j) (x j) (y j)) :=
-            Finset.sum_le_sum fun j _ => extProfile_bulk_le (a j) (x j) (y j) (ha j)
-      _ = 5 * ∑ j, ends (a j) (x j) (y j) := (Finset.mul_sum _ _ _).symm
+  · rw [hE, div_pow, div_le_iff₀ (by positivity)]
+    have : (1 - exp (-(2 * a))) ^ 2 ≥ 1 / 4 := by nlinarith
+    nlinarith [mul_le_mul_of_nonneg_left this (by positivity : (0:ℝ) ≤ 4 * p ^ 2)]
+  · rw [hE', div_pow, div_le_iff₀ (by positivity)]
+    have : (1 - exp (-(2 * a))) ^ 2 ≥ 1 / 4 := by nlinarith
+    have hpq : (-a * p - a * q) ^ 2 ≤ 4 * a ^ 2 * p ^ 2 := by
+      have : (-a * p - a * q) ^ 2 = a ^ 2 * (p + q) ^ 2 := by ring
+      rw [this]
+      have : (p + q) ^ 2 ≤ (2 * p) ^ 2 := by nlinarith
+      nlinarith [sq_nonneg a]
+    nlinarith [mul_le_mul_of_nonneg_left this (by positivity : (0:ℝ) ≤ 16 * a ^ 2 * p ^ 2)]
+
+theorem intexp (a : ℝ) (ha : 1 ≤ a) :
+    (∫ t in (0:ℝ)..1, exp (-(2 * a * t))) ≤ 1 / (2 * a) ∧
+      (∫ t in (0:ℝ)..1, exp (-(2 * a * (1 - t)))) ≤ 1 / (2 * a) := by
+  have ha0 : 0 < a := by linarith
+  have hF : ∀ t ∈ Set.uIcc (0:ℝ) 1, HasDerivAt (fun t => -exp (-(2 * a * t)) / (2 * a))
+      (exp (-(2 * a * t))) t := by
+    intro t _
+    have h : HasDerivAt (fun t : ℝ => -(2 * a * t)) (-(2 * a)) t := by
+      exact ((hasDerivAt_id' t).const_mul (2 * a)).neg.congr_deriv (by ring)
+    exact (h.exp.neg.div_const (2 * a)).congr_deriv (by field_simp)
+  have hG : ∀ t ∈ Set.uIcc (0:ℝ) 1, HasDerivAt (fun t => exp (-(2 * a * (1 - t))) / (2 * a))
+      (exp (-(2 * a * (1 - t)))) t := by
+    intro t _
+    have h : HasDerivAt (fun t : ℝ => -(2 * a * (1 - t))) (2 * a) t := by
+      exact (((hasDerivAt_id' t).const_sub 1).const_mul (2 * a)).neg.congr_deriv (by ring)
+    exact (h.exp.div_const (2 * a)).congr_deriv (by field_simp)
+  rw [integral_eq_sub_of_hasDerivAt hF ((by fun_prop : Continuous fun t =>
+      exp (-(2 * a * t))).intervalIntegrable _ _),
+    integral_eq_sub_of_hasDerivAt hG ((by fun_prop : Continuous fun t =>
+      exp (-(2 * a * (1 - t)))).intervalIntegrable _ _)]
+  have h1 : 0 < exp (-(2 * a * 1)) := exp_pos _
+  have h2 : 0 < exp (-(2 * a * (1 - 1))) := exp_pos _
+  constructor
+  · simp only [mul_zero, neg_zero, exp_zero]
+    rw [div_sub_div_same, div_le_div_iff_of_pos_right (by positivity)]
+    linarith
+  · simp only [sub_zero, mul_one, sub_self, mul_zero, neg_zero, exp_zero]
+    rw [div_sub_div_same, div_le_div_iff_of_pos_right (by positivity)]
+    have := exp_pos (-(2 * a))
+    linarith
+
+theorem extension (a x y : ℝ) (ha : 1 ≤ a) :
+    ∃ u : ℝ → ℝ, ContDiff ℝ 1 u ∧ u 0 = x ∧ u 1 = y ∧
+      (∫ t in (0:ℝ)..1, (deriv u t) ^ 2 + (a * u t) ^ 2) ≤ 20 * (a * (x ^ 2 + y ^ 2)) := by
+  have hc := exp2 a ha
+  have hcne : 1 - exp (-(2 * a)) ≠ 0 := by linarith
+  have hE0 : E a 0 = 1 := by
+    unfold E; simp only [mul_zero, neg_zero, exp_zero, mul_one]; field_simp
+  have hE1 : E a 1 = 0 := by
+    unfold E; rw [mul_one, ← exp_add]
+    first | (ring_nf; done) | (ring_nf; simp) | simp
+  refine ⟨fun t => x * E a t + y * E a (1 - t), ?_, ?_, ?_, ?_⟩
+  · have := contE a
+    fun_prop
+  · simp [hE0, hE1]
+  · simp [hE0, hE1]
+  · have hD : ∀ t, deriv (fun t => x * E a t + y * E a (1 - t)) t =
+        x * E' a t - y * E' a (1 - t) := by
+      intro t
+      have h1 := (hasDerivE a t).const_mul x
+      have h2 : HasDerivAt (fun t => E a (1 - t)) (E' a (1 - t) * (-1)) t := by
+        exact (hasDerivE a (1 - t)).comp t ((hasDerivAt_id' t).const_sub 1)
+      exact ((h1.add (h2.const_mul y)).congr_deriv (by ring)).deriv
+    simp only [hD]
+    obtain ⟨i1, i2⟩ := intexp a ha
+    have hE'c : Continuous (E' a) := by unfold E'; fun_prop
+    have hEc : Continuous (E a) := (contE a).continuous
+    calc (∫ t in (0:ℝ)..1, (x * E' a t - y * E' a (1 - t)) ^ 2 +
+            (a * (x * E a t + y * E a (1 - t))) ^ 2)
+        ≤ ∫ t in (0:ℝ)..1, (40 * a ^ 2 * x ^ 2) * exp (-(2 * a * t)) +
+            (40 * a ^ 2 * y ^ 2) * exp (-(2 * a * (1 - t))) := by
+          apply intervalIntegral.integral_mono_on zero_le_one
+          · exact (by fun_prop : Continuous fun t => (x * E' a t - y * E' a (1 - t)) ^ 2 +
+              (a * (x * E a t + y * E a (1 - t))) ^ 2).intervalIntegrable _ _
+          · exact (by fun_prop : Continuous fun t => (40 * a ^ 2 * x ^ 2) * exp (-(2 * a * t)) +
+              (40 * a ^ 2 * y ^ 2) * exp (-(2 * a * (1 - t)))).intervalIntegrable _ _
+          · intro t ht
+            obtain ⟨ht0, ht1⟩ := ht
+            obtain ⟨b1, b2⟩ := bounds a t ha ht0 ht1
+            obtain ⟨b3, b4⟩ := bounds a (1 - t) ha (by linarith) (by linarith)
+            have hx2 := sq_nonneg x
+            have hy2 := sq_nonneg y
+            have k1 : (x * E' a t - y * E' a (1 - t)) ^ 2 ≤
+                2 * x ^ 2 * E' a t ^ 2 + 2 * y ^ 2 * E' a (1 - t) ^ 2 := by
+              nlinarith [sq_nonneg (x * E' a t + y * E' a (1 - t))]
+            have k2 : (a * (x * E a t + y * E a (1 - t))) ^ 2 ≤
+                2 * a ^ 2 * x ^ 2 * E a t ^ 2 + 2 * a ^ 2 * y ^ 2 * E a (1 - t) ^ 2 := by
+              nlinarith [sq_nonneg (a * (x * E a t - y * E a (1 - t)))]
+            have m1 := mul_le_mul_of_nonneg_left b1 (by positivity : (0:ℝ) ≤ 2 * a ^ 2 * x ^ 2)
+            have m2 := mul_le_mul_of_nonneg_left b2 (by positivity : (0:ℝ) ≤ 2 * x ^ 2)
+            have m3 := mul_le_mul_of_nonneg_left b3 (by positivity : (0:ℝ) ≤ 2 * a ^ 2 * y ^ 2)
+            have m4 := mul_le_mul_of_nonneg_left b4 (by positivity : (0:ℝ) ≤ 2 * y ^ 2)
+            nlinarith
+      _ = (40 * a ^ 2 * x ^ 2) * (∫ t in (0:ℝ)..1, exp (-(2 * a * t))) +
+            (40 * a ^ 2 * y ^ 2) * (∫ t in (0:ℝ)..1, exp (-(2 * a * (1 - t)))) := by
+          rw [intervalIntegral.integral_add, intervalIntegral.integral_const_mul,
+            intervalIntegral.integral_const_mul]
+          · exact (by fun_prop : Continuous fun t =>
+              (40 * a ^ 2 * x ^ 2) * exp (-(2 * a * t))).intervalIntegrable _ _
+          · exact (by fun_prop : Continuous fun t =>
+              (40 * a ^ 2 * y ^ 2) * exp (-(2 * a * (1 - t)))).intervalIntegrable _ _
+      _ ≤ (40 * a ^ 2 * x ^ 2) * (1 / (2 * a)) + (40 * a ^ 2 * y ^ 2) * (1 / (2 * a)) := by
+          gcongr
+      _ = 20 * (a * (x ^ 2 + y ^ 2)) := by
+          field_simp; ring
+
+end OMA.X203178
+
+open OMA.X203178 in
+theorem OMA.solution : type_of% @OMA.S_mo_203178.main := by
+  refine ⟨20, by norm_num, fun n a ha => ⟨fun u hu => ?_, fun x y => ?_⟩⟩
+  · rw [Finset.mul_sum]
+    exact Finset.sum_le_sum fun j _ => trace (a j) (ha j) (u j) (hu j)
+  · choose u hu h0 h1 hb using fun j => extension (a j) (x j) (y j) (ha j)
+    refine ⟨u, fun j => ⟨hu j, h0 j, h1 j⟩, ?_⟩
+    rw [Finset.mul_sum]
+    exact Finset.sum_le_sum fun j _ => hb j
