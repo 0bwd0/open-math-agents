@@ -15,7 +15,7 @@ Reduces `OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H
    expressing viscous cancellation of nonlinear vortex stretching.
 -/
 
-namespace OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1_H2_R1
+namespace OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1_H2_R2
 
 open NavierStokes Set MeasureTheory InnerProductSpace ContDiff EuclideanGeometry
 open scoped Laplacian
@@ -40,8 +40,7 @@ def H2 : Prop :=
       AntitoneOn (fun t => ∫ x in ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³),
         (‖fderiv ℝ (v · t) x‖ ^ 2 + ‖iteratedFDeriv ℝ 2 (v · t) x‖ ^ 2)) (Ico 0 T)
 
-theorem main :
-    H1 → H2 → OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1.H2 := by
+theorem main : H1 → H2 → OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1.H2 := by
   intro h1 h2 u₀ hu₀ T hT v p hsol
   obtain ⟨E_init, hE0, hinit⟩ := h1 u₀ hu₀
   have hanti := h2 u₀ hu₀ T hT v p hsol
@@ -55,4 +54,4 @@ theorem main :
   rw [hv0] at hle0
   exact hle0.trans hinit
 
-end OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1_H2_R1
+end OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2_H2_R1_H2_R1_H2_R2
