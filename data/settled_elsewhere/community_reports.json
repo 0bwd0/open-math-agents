@@ -3639,6 +3639,30 @@
     "CydeWeys",
     "hermitokatt"
    ]
+  },
+  "mo-279587": {
+   "reason": "Community review (issue 126838): Source: https://mathoverflow.net/questions/279587 The question was answered in its comments years before the PR. Key comment by Bill Johnson (2017-08-25, score 4): \"It is certainly not true in general. For example, write $X$ as the direct sum of an infinite dimensional closed subspace $Y$ and a one dimensional subspace $Z$ and consider an operator that is the identity on $Y$ and a small positive multiple of the identity on $Z$, so that in the Calkin algebra the operator is the identity element.\" `main` (essNorm T = ‖T‖ ⟹ essNorm T⁻¹ = ‖T⁻¹‖) is the claim this comment refutes with an explicit operator (identity on Y, a small multiple on a 1-dimensional Z). The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/279587",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126838",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt",
+    "ymontenegro"
+   ]
+  },
+  "oeis-a203399": {
+   "reason": "Community review (issue 163663): `statements/oeis-a203399.lean` states Hadjicostas' conjecture of A203399: [code] The entry refutes exactly this conjecture in its own `%F` block, using the author's program (Petros Hadjicostas, Jun 16 2019): `%F A203399 I ran the author's Mathematica program for n = 1..21 and I saw that the conjecture is OK except for n = 18 and n = 21. The program gives T(n=18, k=12) = 1 and T(n=18, k=18) = 742 while my conjecture implies that T(n=18, k=12) = 0 (since k = 12 does not divide n = 18) … In addition, the program gives T(n=21, k=14) = 2 … while my conjecture implies that T(n=21, k=14) = 0 … Apparently, my conjecture needs to be refined.` The failure is on the second conjunct, which is precisely the `¬ k ∣ n → T n k = 0` half of the Lean statement: `k = 12`, `n = 18` and `k = 14`, `n = 21` give non-zero counts at non-dividing `k`. The entry even names the witnesses: \"(BBWBWW)^3\" for n = 18 and \"(BBWBWWW)^3\", \"(WWBWBBB)^3\" for n = 21. So a disproof of this statement re-derives counterexamples the source has carried since 2019; the problem was already settled upstream and the formalisation should be recorded as a formalisation of a refuted conjecture (or re-stated in the refined form the…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/163663",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/163663",
+   "date": "2026-12-06",
+   "reporter": "Maticfu",
+   "confirmed_by": [
+    "Alienchisel",
+    "jswiergo",
+    "sturdy4days"
+   ]
   }
  }
 }
