@@ -61,7 +61,7 @@ lemma integrable_cube_cont {f : ℝ³ → ℝ} (hf : Continuous f) :
     have himg : ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³) =
         (WithLp.equiv 2 (Fin 3 → ℝ)).symm '' (Set.pi univ fun _ : Fin 3 => Icc (0 : ℝ) 1) := by
       ext z
-      simp only [mem_setOf_eq, mem_image, mem_pi, mem_univ, forall_true_left]
+      simp only [mem_ofPred_eq, mem_image, mem_pi, mem_univ, forall_true_left]
       constructor
       · intro hz
         exact ⟨fun i => z i, hz, rfl⟩
@@ -87,7 +87,7 @@ theorem main :
     refine Integrable.add ?_ ?_
     · exact integrable_cube_cont ((hsmooth.continuous_fderiv (by simp)).norm.pow 2)
     · have hcont2 : Continuous (iteratedFDeriv ℝ 2 (v · t)) :=
-        hsmooth.continuous_iteratedFDeriv (m := 2) le_top
+        hsmooth.continuous_iteratedFDeriv (m := 2) (by decide)
       exact integrable_cube_cont (hcont2.norm.pow 2)
   have hsplit : (∫ x in ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³),
       (‖v x t‖ ^ 2 + ‖fderiv ℝ (v · t) x‖ ^ 2 + ‖iteratedFDeriv ℝ 2 (v · t) x‖ ^ 2)) =
