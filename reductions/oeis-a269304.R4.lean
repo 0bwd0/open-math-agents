@@ -78,3 +78,5 @@ theorem main : H1 → H2 → type_of% @OMA.S_oeis_a269304.main := by
     congrArg (step^[k]) eq
 
 end OMA.R_oeis_a269304_R4
+
+-- Retrigger check-proof after title change.
