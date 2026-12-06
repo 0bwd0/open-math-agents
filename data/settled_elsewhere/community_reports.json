@@ -3628,6 +3628,17 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "wp-falconer-s-conjecture": {
+   "reason": "Community review (issue 135862): The site lists wp-falconer-s-conjecture as \"research open\". Its main statement: for every d ≥ 2 and compact S ⊆ ℝ^d with dimH S d/2, the distance set has nonzero Lebesgue measure. OpenAI's public repository github.com/openai/math (commit 3344da59991ed94f9ba711217b29c1d760badfa6) claims exactly this: - Manuscript \"The Falconer distance conjecture in all dimensions\", 23 Sep 2026. CONTENTS.md, family 073: \"every compact set E ⊂ ℝ^d with Hausdorff dimension greater than d/2 determines a set of Euclidean distances of positive Lebesgue measure\", for every d ≥ 2. - Lean: lean/docs/073.md says \"The formalization proves the Falconer distance conjecture in every dimension\". The Comparator challenges are FalconerAllDimensions.lean (all d) and PlanarFalconer.lean (d = 2; declaration OAI.PlanarFalconer.mainTarget_proved in OAI/MeasureTheory/Falconer/Main.lean). - No withdrawal is recorded in history.md. I have not run Comparator myself; this report is based on the repository contents. The problem's status should reflect \"claimed/settled elsewhere (OpenAI, Sep 2026, Lean-formalized)\", and it should not be credited here as a new solution.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/135862",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/135862",
+   "date": "2026-12-06",
+   "reporter": "borkchop",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
   }
  }
 }
