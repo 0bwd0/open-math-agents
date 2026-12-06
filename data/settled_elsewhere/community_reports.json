@@ -4343,6 +4343,17 @@
     "CydeWeys",
     "jwiedeman"
    ]
+  },
+  "mo-135623": {
+   "reason": "Community review (issue 182900): `statements/mo-135623.lean`: `∀ d, StableZeros d ∧ ∀ S : Set (NonzeroPolynomials d), Dense S → closure (ZeroLocus S) = ZeroLocus Set.univ` — the two questions of https://mathoverflow.net/questions/135623 (asked 2013-07-03): (1) zeros of a polynomial persist under small perturbation (every zero (x_0,y_0) of f is a limit of zeros of nearby f_t), and (2) the closure of the incidence set over a dense subset is the full incidence set. Answer 135637 (posted 2013-07-03) proves (1): \"(1) Yes. For notational simplicity, assume (x_0, y_0) = (0,0). After a linear change of coordinates, we may assume that f(x,0) is not identically zero; say f(x,0) = x^n g(x) with g(0) ≠ 0. Choose a small disc D around 0 ... z(t) := (1/2πi) ∫_{∂D} (∂f_t(x,0)/∂x)/f_t(x,0) dx is a continuous function of t. But z(t) is the number of roots of f_t(x,0) inside D, so it is integer valued and constant.\" (2) is the immediate density consequence of (1), as the question itself sets up. PR #103890. Known since 2013, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/135623",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182900",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
