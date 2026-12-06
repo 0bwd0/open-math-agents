@@ -3663,6 +3663,17 @@
     "jswiergo",
     "sturdy4days"
    ]
+  },
+  "mo-17712": {
+   "reason": "Community review (issue 185504): The registered theorem asks whether a real homogeneous quartic with fully symmetric coefficient tensor is bounded below exactly when every real Z-eigenvalue is nonnegative. [Original question](https://mathoverflow.net/questions/17712) · [Registered Lean signature](https://github.com/lefttosolve2/open-math-agents/blob/f26af433410f9a9e205ad136da6df1c4bac1ce53/statements/mo-17712.lean) Liqun Qi's 2005 paper *Eigenvalues of a real supersymmetric tensor*, Theorem 5(b), gives the equivalence between positive semidefiniteness and nonnegative real Z-eigenvalues for symmetric tensors of even order. Apply it at order four. A homogeneous quartic is bounded below exactly when it is positive semidefinite because a negative value scales to minus infinity along its ray. In dimension zero the quartic is identically zero and the unit-vector condition is empty. [Paper, pp. 1314–1315](https://www.cs.cornell.edu/courses/cs6241/2019sp/readings/qi-2005-eigenvalues.pdf#page=13) The existing Lean proof by MJ Kang in #182067, at `bf4a8a4dd7ec92fdfd71226d754b76474c273ea3`, compiles against `type_of% @OMA.S_mo_17712.main` with Lean `4.33.1` and the pinned Mathlib commit. `#print axioms OMA.solution` lists `p…",
+   "source": "https://mathoverflow.net/questions/17712",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185504",
+   "date": "2026-12-06",
+   "reporter": "artificialkral",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
