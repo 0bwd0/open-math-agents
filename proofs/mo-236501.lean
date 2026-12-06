@@ -1,62 +1,55 @@
 import OMAStatements.S_mo_236501
 import Mathlib
 
+
+open OMA.S_mo_236501 in
+theorem disc236 (R : W → W → Prop) (hR : Intrinsic R) (a b : Index) :
+    onIndices R a b ↔ a = b := by
+  obtain ⟨hrefl, htrans, hanti, hconj⟩ := hR
+  have hc : ∀ x, conjugate (reflection x) = reflection (x + 1) := by decide
+  have hmem : ∀ x, reflection x ∈ refls := by decide
+  have hinj : Function.Injective reflection := by decide
+  have h3 : ∀ x : Index, x + 1 + 1 + 1 = x := by decide
+  have hne : ∀ x y : Index, x ≠ y → y = x + 1 ∨ y = x + 1 + 1 := by decide
+  have hne1 : ∀ x : Index, x ≠ x + 1 := by decide
+  have hne2 : ∀ x : Index, x ≠ x + 1 + 1 := by decide
+  have step : ∀ x y, R (reflection x) (reflection y) → R (reflection (x + 1)) (reflection (y + 1)) := by
+    intro x y h
+    have := hconj _ (hmem x) _ (hmem y) h
+    rwa [hc, hc] at this
+  constructor
+  · intro h
+    by_contra hab
+    unfold onIndices at h
+    have s1 := step _ _ h
+    have s2 := step _ _ s1
+    rcases hne a b hab with rfl | rfl
+    · rw [h3] at s2
+      have := htrans _ (hmem _) _ (hmem _) _ (hmem _) s1 s2
+      exact hne1 a (hinj (hanti _ (hmem _) _ (hmem _) h this))
+    · rw [h3] at s1 s2
+      have := htrans _ (hmem _) _ (hmem _) _ (hmem _) s2 s1
+      exact hne2 a (hinj (hanti _ (hmem _) _ (hmem _) h this))
+  · rintro rfl
+    exact hrefl _ (hmem a)
+
 open OMA.S_mo_236501 in
 theorem OMA.solution : type_of% @OMA.S_mo_236501.main := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · decide
+  have h4 : ∀ i j, onIndices labeled i j ↔ rootLE i j := by decide
+  refine ⟨by decide, ?_, ?_, h4, ?_⟩
   · intro R hR
-    obtain ⟨hr, ht, ha, hc⟩ := hR
-    have cyc : ∀ x y z : W, x ∈ refls → y ∈ refls → z ∈ refls →
-        conjugate x = y → conjugate y = z → conjugate z = x → x ≠ z → y ≠ z →
-        (R x y → False) ∧ (R y x → False) := by
-      intro x y z hx hy hz cx cy cz xz yz
-      constructor
-      · intro h
-        have h1 : R y z := by have := hc x hx y hy h; rwa [cx, cy] at this
-        have h2 : R z x := by have := hc y hy z hz h1; rwa [cy, cz] at this
-        exact xz (ha x hx z hz (ht x hx y hy z hz h h1) h2)
-      · intro h
-        have h1 : R z y := by have := hc y hy x hx h; rwa [cx, cy] at this
-        have h2 : R x z := by have := hc z hz y hy h1; rwa [cy, cz] at this
-        exact yz (ha y hy z hz (ht y hy x hx z hz h h2) h1)
-    have m1 : simple₁ ∈ refls := by decide
-    have m2 : simple₂ ∈ refls := by decide
-    have m3 : (Equiv.swap 2 0 : W) ∈ refls := by decide
-    have c1 : conjugate simple₁ = simple₂ := by decide
-    have c2 : conjugate simple₂ = Equiv.swap 2 0 := by decide
-    have c3 : conjugate (Equiv.swap 2 0) = simple₁ := by decide
-    have d12 : simple₁ ≠ simple₂ := by decide
-    have d23 : simple₂ ≠ Equiv.swap 2 0 := by decide
-    have d13 : simple₁ ≠ Equiv.swap 2 0 := by decide
-    have A := cyc _ _ _ m1 m2 m3 c1 c2 c3 d13 d23
-    have B := cyc _ _ _ m2 m3 m1 c2 c3 c1 d12.symm d13.symm
-    have C := cyc _ _ _ m3 m1 m2 c3 c1 c2 d23.symm d12
-    have key : onIndices R = fun a b => a = b := by
-      funext a b
-      apply propext
-      constructor
-      · intro h
-        fin_cases a <;> fin_cases b
-        all_goals first
-          | rfl
-          | exact absurd h A.1 | exact absurd h A.2
-          | exact absurd h B.1 | exact absurd h B.2
-          | exact absurd h C.1 | exact absurd h C.2
-      · intro h
-        subst h
-        fin_cases a
-        · exact hr _ m1
-        · exact hr _ m2
-        · exact hr _ m3
-    rw [key]
+    have hEq : onIndices R = fun a b => a = b := by
+      funext a b; exact propext (disc236 R hR a b)
     unfold idealCount
-    convert (show (ideals (fun a b : Index => a = b)).card = 8 by decide)
-  · unfold idealCount
-    convert (show (ideals rootLE).card = 5 by decide)
-  · unfold onIndices
-    decide
+    rw [hEq]
+    have : ∀ s : Finset Index, Ideal (fun a b => a = b) s := by
+      intro s a b hab hb; rw [hab]; exact hb
+    have h8 : (@ideals (fun a b : Index => a = b) (fun a b => instDecidableEqFin 3 a b)).card = 8 := by
+      decide
+    convert h8
+  · have h : (ideals rootLE).card = 5 := by decide
+    unfold idealCount
+    convert h
   · intro h
-    have := h.2.2.2 simple₁ (by decide) (Equiv.swap 2 0) (by decide) (by decide)
-    revert this
-    decide
+    have h1 := (disc236 labeled h 0 2).mp ((h4 0 2).mpr (by decide))
+    exact absurd h1 (by decide)
