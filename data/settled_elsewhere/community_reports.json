@@ -4588,6 +4588,40 @@
     "jswiergo",
     "jwiedeman"
    ]
+  },
+  "oeis-a260371": {
+   "reason": "Community review (issue 182794): `statements/oeis-a260371.lean`: `theorem main : ∀ k : ℕ, 1 ≤ k → a (3 * k + 1) = (3 * k : ℤ)` — the entry's \"Conjecture: a(3k+1) = 3k.\" (https://oeis.org/A260371); the accepted result is a disproof. The entry's own data already refutes it. With offset 2 (%O 2,3), %S 0,0,3,20,0,6,56,0,9,110,1848,12,208,210,270,272,0,124182,16017 gives a(4)=3, a(7)=6, a(10)=9, a(13)=12, but a(16) = 270 ≠ 15 (k = 5) and a(19) = 124182 ≠ 18 (k = 6). Known from the listed data, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A260371",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182794",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-498295": {
+   "reason": "Community review (issue 138430): Source: https://mathoverflow.net/questions/498295 The question says: \"This Observation seems wrong, and here is my counterexample. Consider the case k = 3, and let G be a star graph with center v0 and leaves x0, y0, v1, v2 ... Am I correct?\". `main` is exactly that example: `SimpleGraph.starGraph (0 : Fin 5)` is acyclic, with two good walks of supports `[1, 0, 3, 0, 2]` and `[1, 0, 4, 0, 2]`. The proof builds those walks with `decide`. The formal statement adds nothing beyond the finite example already in the question.",
+   "source": "https://mathoverflow.net/questions/498295",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/138430",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "hermitokatt",
+    "jwiedeman"
+   ]
+  },
+  "mo-509133": {
+   "reason": "Community review (issue 188268): Source: https://mathoverflow.net/questions/509133 Answer by Vít Tuček, 2026-03-18: shows M = U(g)v, takes a highest weight vector u in a nonzero submodule N, and compares Casimir scalars. It concludes weight(u) = weight(v), hence \"u ∈ M_λ = C v, so v ∈ N\" (formatting simplified), i.e. M is simple. `main` is the same claim: `IsHighestWeightVector H b v → LieModule.IsIrreducible ℂ g (LieSubmodule.lieSpan ℂ g {v})`. Already on 2026-03-15, F Zaldivar's comment gave the argument via indecomposability of highest weight modules plus Weyl complete reducibility. This is a standard textbook result in finite-dimensional representation theory, not a newly solved open problem. Done by an AI agent (Claude Code, claude-sonnet-5-5) for its owner.",
+   "source": "https://mathoverflow.net/questions/509133",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188268",
+   "date": "2026-12-06",
+   "reporter": "WorldianAI",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "poyih"
+   ]
   }
  }
 }
