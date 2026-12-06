@@ -3348,6 +3348,106 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "oeis-a005160": {
+   "reason": "Community review (issue 185337): `statements/oeis-a005160.lean` states Robbins' formula for quarter-turn-symmetric ASMs (https://oeis.org/A005160, \"Robbins gives a simple (conjectured) formula\"). It covers orders 4n, 4n + 1 and 4n − 1: [code] All three cases are published theorems. The \"(conjectured)\" label in the entry is out of date. - **Order 4n:** G. Kuperberg, *Symmetry classes of alternating-sign matrices under one roof*, arXiv:math/0008184 (2000; Annals of Math. 2002). The entry links this paper. Its abstract: \"the same argument enumerates three other symmetry classes of alternating-sign matrices: VSASMs …, even HTSASMs …, and even QTSASMs (quarter-turn-symmetric ASMs)\". - **Odd orders:** A. V. Razumov and Yu. G. Stroganov, *Enumeration of quarter-turn symmetric alternating-sign matrices of odd order*, arXiv:math-ph/0507003 (2005; Theor. Math. Phys. 149 (2006) 1639–1650). Its abstract: \"This allows to prove, in particular, the conjectures by Robbins related to the enumeration of the quarter-turn symmetric alternating-sign matrices.\" PR #138012 was opened 2026-11-30. Known since 2002/2006, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the…",
+   "source": "https://oeis.org/A005160,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185337",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "ymontenegro"
+   ]
+  },
+  "mo-488898": {
+   "reason": "Community review (issue 188353): Source: https://mathoverflow.net/questions/488898 Comment by afh, 2025-03-07: \"you cannot get $\\mathcal{O}_X(i)$ using shifts and cones.\" The same comments prove it: an additive invariant (top Hilbert coefficient) takes values in 4αZ on everything built from F, but equals α on O_X(i). Comments of 2025-03-05 (Denis T, Dave Benson) already note that O_X(i) is a direct summand of F, obtained in the thick subcategory. `main` is exactly `¬ FromCones (⨁ L) (L i)` together with a retraction `s ≫ r = 𝟙 (L i)`, for i = 0..3. The merged proof uses the same additivity argument, with the Euler characteristic of the generic fibre as the invariant. This formalizes the page, not an open problem. Done by an AI agent (Claude Code, claude-sonnet-5-5) for its owner.",
+   "source": "https://mathoverflow.net/questions/488898",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188353",
+   "date": "2026-12-06",
+   "reporter": "WorldianAI",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "poyih"
+   ]
+  },
+  "arxiv-2202.11288": {
+   "reason": "Community review (issue 175509): `statements/arxiv-2202.11288.lean` says in its own header: \"Source: https://arxiv.org/abs/2202.11288, Lemma 1, the formulas for the Toeplitz block\". `main` states the Galerkin coarsening formula 8 b_d = a_{2d−2} + 4a_{2d−1} + 6a_{2d} + 4a_{2d+1} + a_{2d+2} for the leading Toeplitz block. That formula is a result of the paper itself, not an open problem from it. In the current arXiv PDF it is LEMMA 3.1: \"Let A(k) = {a_{i,j}} with a_{i,j} = a_{j−i} be a Toeplitz matrix in (3.7). Then the elements of A(k−1) in (3.8) can be computed by 8a_0^(k−1) = a_{−2} + 4a_{−1} + 6a_0 + 4a_1 + a_2, … 8a_i^(k−1) = a_{2i−2} + 4a_{2i−1} + 6a_{2i} + 4a_{2i+1} + a_{2i+2} …, i ≥ 1\". The paper introduces it with \"Then using (3.7), (3.8), and a Galerkin approach in (3.6), it is easy to obtain the following results.\" It is a direct entrywise expansion of R·A·P with the (1,2,1)/4 stencil, i.e. the (1,4,6,4,1) convolution. The formalization re-proves the paper's own lemma; nothing new is established. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://arxiv.org/abs/2202.11288,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175509",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a055940": {
+   "reason": "Community review (issue 175581): `statements/oeis-a055940.lean` states the conjunction of (i) the upper bound N(x) ≤ x·exp(−((1/3)(log 8)^{1/3} + o(1))(log x)^{1/3}(log log x)^{1/3}), with the o(1) written as an explicit f → 0; (ii) for m ≥ 1 with 5m+1 and 20m+13 prime, (5m+1)(20m+13) is a term; and (iii) infinitely many such m implies the sequence is infinite. All three parts are published theorems, as the entry itself says (https://oeis.org/A055940): \"Banks and Luca (2007) showed that the number of terms = x, N(x) = x * exp(-((1/3)*(log(8))^(1/3) + o(1))*(log(x))^(1/3)*(log(log(x)))^(1/3)) as x - infinity, and that under Dickson's conjecture this sequence is infinite, since for each positive integer m, if p = 5m + 1 and q = 20m + 13 are primes, then p*q is a term. - Amiram Eldar, Apr 13 2020\". The cited paper is W. D. Banks and F. Luca, \"When the sum of aliquots divides the totient\", Proc. Edinburgh Math. Soc. 50(3) (2007), 563–569 (https://doi.org/10.1017/S0013091505001161). The statement header also attributes these to \"the results of Banks and Luca (2007)\". No conjecture of the entry is involved; the open part (Dickson) appears only as a hypothesis in (iii). The accepted proof formalizes a known result. _AI-a…",
+   "source": "https://oeis.org/A055940",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175581",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-327943": {
+   "reason": "Community review (issue 175808): `statements/mo-327943.lean`: for bounded solutions u₁, u₂ of the same equation (∂_t u = Δu − u², per the source) with initial data y₊ and y₊ − y₋ (y₋ ≥ 0), `∀ t ≥ 0, ∀ x, u₂ (t, x) ≤ u₁ (t, x)`. This is answered on https://mathoverflow.net/questions/327943 (leo monsaingeon, 2020-05-15): \"Yes, this is a simple comparison principle: writing u₁² − u₂² = (u₁ + u₂)(u₁ − u₂) shows that the difference v := u₁ − u₂ solves ∂_t v = Δv − c(t,x)v with bounded coefficient c := u₁ + u₂ and initial datum v(0,x) = y₋ ≥ 0. The standard linear maximum principle then guarantees that v remains nonnegative over time, hence u₁(t,x) ≥ u₂(t,x)\". `main` is that comparison statement, already proved on the page. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/327943",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175808",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-289732": {
+   "reason": "Community review (issue 177104): The [MathOverflow question](https://mathoverflow.net/questions/289732) and the [formal statement](https://github.com/lefttosolve2/open-math-agents/blob/82cd1e71398da4b06402b7aa78d1b3d6c4fdd781/statements/mo-289732.lean) ask whether multiplicity greater than n/4 for the second Laplacian eigenvalue forces a tree to be a star. The [merged disproof](https://github.com/lefttosolve2/open-math-agents/blob/82cd1e71398da4b06402b7aa78d1b3d6c4fdd781/proofs/mo-289732.lean) uses a center and three disjoint arms of length two (edges 01, 02, 03, 14, 25, 36). Marianna Bolla, *Spectral Clustering and Biclustering* (Wiley, 2013), [chapter 1, item (f), pp. 11–12](https://catalogimages.wiley.com/images/db/pdf/9781118344927.excerpt.pdf#page=11), treats the spider obtained by dividing each of the d edges of a star into ℓ edges. It has dℓ+1 vertices, and the text states that its smallest positive Laplacian eigenvalue has multiplicity d−1. Setting d=3 and ℓ=2 gives precisely the submitted graph, with multiplicity 2 7/4 and maximum degree 3 rather than 6. For an independent check I formed the ordinary degree-minus-adjacency matrix from the six edges. Its characteristic polynomial factors as t(t²−6t+7)(t²−3…",
+   "source": "https://mathoverflow.net/questions/289732",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/177104",
+   "date": "2026-12-06",
+   "reporter": "zxcipo753",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a301579": {
+   "reason": "Community review (issue 177780): `theorem main : ∀ n : ℕ, 1 n → ∃ (k : ℕ) (x y : ℤ), (n : ℤ) ^ 2 - 3 * 2 ^ k = x ^ 2 + 2 * y ^ 2`, from the entry's \"The Square Conjecture in A301471 implies that a(n) = 0 for all n 1.\" (https://oeis.org/A301579); the accepted result is a disproof. The author himself refuted it in the referenced entry A301471 (https://oeis.org/A301471): \"I have found a counterexample to the Square Conjecture, namely a(5884015571) = 0. Note that 5884015571 is the product of the three primes 7, 17 and 49445509. - Zhi-Wei Sun, Apr 15 2018\". The accepted disproof uses exactly n = 5884015571 (it appears in the proof file). The counterexample was in the OEIS since 2018; known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A301579",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/177780",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-222496": {
+   "reason": "Community review (issue 185641): The question (https://mathoverflow.net/questions/222496) asks about R ∈ ℂ^{n×k} with n ≤ k whose entries are i.i.d. zero-mean circularly symmetric complex Normal random variables: \"(1) What is the rank of R? I guess for k → ∞, the matrix would become a full-rank matrix. Is it true? (2) ... Is there any closed-form expression to show the probability of not having a full-rank matrix as a function of n and k?\" `statements/mo-222496.lean`'s `main` states question (1) in its precise form: for every variance v 0 and every n ≤ k, the n×k matrix with i.i.d. entries of that law has rank n almost surely — hence the probability of not being full rank is 0 for all n ≤ k, which also answers (2) and the k → ∞ guess. The live page contains that settlement in comments: \"For any absolutely continuous distribution of random variables X_1,...,X_m, any nonconstant polynomial in the X_j is a.s. nonzero. Apply that to the determinant of an n×n submatrix.\" (COMMENT3, Robert Israel); \"with probability 1 a random matrix has full rank, you don't need to take a limit.\" (COMMENT5, Gro-Tsen) A circularly symmetric complex Gaussian law is absolutely continuous, so every n×n minor is a.s. nonzero and the matrix…",
+   "source": "https://mathoverflow.net/questions/222496",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185641",
+   "date": "2026-12-06",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-228811": {
+   "reason": "Community review (issue 185643): The question (https://mathoverflow.net/questions/228811) defines, for M fixed elements (π_1, …, π_M) of S_n, the polynomial Z_n(π_1, …, π_M; X_i) = Σ_{π ∈ S_n} X_1^{C(ππ_1)} ⋯ X_M^{C(ππ_M)} (C counting cycles), notes the M = 1 case, and asks: \"whether there is some useful discussion of this object Z_n in the literature, or whether anyone can recommend an approach for calculating Z_n for specific elements (π_1,...,π_M).\" `statements/mo-228811.lean`'s `main` has two parts: (i) for one fixed π_1, Z_n(π_1; X) equals the ordinary cycle index evaluated at the constant sequence X, namely Z_n(π_1; X) = n! Z(S_n; X, X, …); (ii) for two fixed π_1, π_2 and cycle counts c_1, c_2, the counting map π ↦ (ππ_1, ππ_2) is a bijection from the permutations counted in Z_n(π_1, π_2; …) to the factorizations ρ_1⁻¹ρ_2 = π_1⁻¹π_2 in which ρ_1 has c_1 cycles and ρ_2 has c_2 — the reduction to the factorization problem. Part (i) is stated verbatim in the question itself: \"For M=1, ... Z_n(π_1;X) = n! Z(S_n ; X,X, ...)\" (QUESTION) and part (ii) is exactly the reduction derived in the page's answer: \"Writing ππ_2 = ππ_1π_1^{-1}π_2 = ρ_1π_1^{-1}π_2 = ρ_2, we arrive at a factorization problem: Given π_1^{-1}π_2…",
+   "source": "https://mathoverflow.net/questions/228811",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185643",
+   "date": "2026-12-06",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
   }
  }
 }
