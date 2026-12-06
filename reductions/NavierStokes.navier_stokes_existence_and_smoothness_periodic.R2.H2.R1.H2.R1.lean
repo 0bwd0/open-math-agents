@@ -58,29 +58,18 @@ lemma slice_x_Ico_high {v : ℝ³ → ℝ → ℝ³} {T : ℝ}
 lemma integrable_cube_cont {f : ℝ³ → ℝ} (hf : Continuous f) :
     IntegrableOn f ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³) := by
   have hcomp : IsCompact ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³) := by
-    rw [Metric.isCompact_iff_isClosed_bounded]
-    refine ⟨?_, ?_⟩
-    · have heq : ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³) =
-          ⋂ i : Fin 3, {z : ℝ³ | z i ∈ Icc (0 : ℝ) 1} := by
-        ext z; simp
-      rw [heq]
-      refine isClosed_iInter fun i => isClosed_Icc.preimage ?_
-      exact (EuclideanSpace.proj i).continuous
-    · rw [Metric.isBounded_iff_subset_ball 0]
-      refine ⟨4, fun z hz => ?_⟩
-      rw [Metric.mem_ball, dist_zero_right]
-      have hz_sum : z = ∑ i : Fin 3, z i • EuclideanSpace.single i (1 : ℝ) := by
-        ext j
-        simp [EuclideanSpace.single, PiLp.single_apply, Finset.sum_apply]
-      have hterm : ∀ i : Fin 3, ‖z i • EuclideanSpace.single i (1 : ℝ)‖ ≤ 1 := fun i => by
-        rw [norm_smul, EuclideanSpace.norm_single, Real.norm_one, mul_one,
-          Real.norm_eq_abs, abs_of_nonneg (hz i).1]
-        exact (hz i).2
-      calc ‖z‖ = ‖∑ i : Fin 3, z i • EuclideanSpace.single i (1 : ℝ)‖ := by rw [← hz_sum]
-        _ ≤ ∑ i : Fin 3, ‖z i • EuclideanSpace.single i (1 : ℝ)‖ := norm_sum_le _ _
-        _ ≤ ∑ _i : Fin 3, (1 : ℝ) := Finset.sum_le_sum fun i _ => hterm i
-        _ = 3 := by norm_num
-        _ < 4 := by norm_num
+    have himg : ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³) =
+        (WithLp.equiv 2 (Fin 3 → ℝ)).symm '' (Set.pi univ fun _ : Fin 3 => Icc (0 : ℝ) 1) := by
+      ext z
+      simp only [mem_setOf_eq, mem_image, mem_pi, mem_univ, forall_true_left]
+      constructor
+      · intro hz
+        exact ⟨fun i => z i, hz, rfl⟩
+      · rintro ⟨g, hg, rfl⟩
+        exact hg
+    rw [himg]
+    refine (isCompact_univ_pi fun _ => isCompact_Icc).image ?_
+    exact (WithLp.linearEquiv 2 ℝ (Fin 3 → ℝ)).symm.toContinuousLinearEquiv.continuous
   exact hf.continuousOn.integrableOn_compact hcomp
 
 theorem main :
@@ -98,7 +87,7 @@ theorem main :
     refine Integrable.add ?_ ?_
     · exact integrable_cube_cont ((hsmooth.continuous_fderiv (by simp)).norm.pow 2)
     · have hcont2 : Continuous (iteratedFDeriv ℝ 2 (v · t)) :=
-        hsmooth.continuous_iteratedFDeriv (by norm_num)
+        hsmooth.continuous_iteratedFDeriv (m := 2) le_top
       exact integrable_cube_cont (hcont2.norm.pow 2)
   have hsplit : (∫ x in ({z : ℝ³ | ∀ i : Fin 3, z i ∈ Icc (0 : ℝ) 1} : Set ℝ³),
       (‖v x t‖ ^ 2 + ‖fderiv ℝ (v · t) x‖ ^ 2 + ‖iteratedFDeriv ℝ 2 (v · t) x‖ ^ 2)) =
