@@ -3527,6 +3527,85 @@
     "CydeWeys",
     "guiwi"
    ]
+  },
+  "mo-299311": {
+   "reason": "Community review (issue 126836): Source: https://mathoverflow.net/questions/299311 The question was answered in its comments years before the PR. Key comment by Mikael de la Salle (2018-05-03, score 8): \"For the first question,the answer is no : the \"row\" (= algebra of operators on $\\ell_2$ whose image is contained in $\\mathbf C e_1$) is isomorphic to a Hilbert space and hence is reflexive. You can make it unital if you wish.\" A further comment notes that the minimal unital counterexample is the 2-dimensional algebra spanned by I and E₁₂. `main` (a closed, reflexive operator algebra is finite-dimensional) is the claim these comments refute. The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/299311",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126836",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt",
+    "ymontenegro"
+   ]
+  },
+  "mo-222046": {
+   "reason": "Community review (issue 126856): Source: https://mathoverflow.net/questions/222046 The question was answered in its comments years before the PR. Key comment by Nate Eldredge (2015-10-28, score 1): \"So, doesn't a.e. convergence also give a counterexample for your question? Consider the typewriter sequence $f_n$ converging to $0$ in measure but diverging pointwise everywhere. Every subsequence $f_{n_k}$ contains a further subsequence $f_{n_{k_l}}$ which converges a.e. to 0. Sets of full measure are dense, so $f_{n_{k_l}} \\to' 0$. Since we do not have $f_n \\to' 0$, (iii) fails.\" The typewriter sequence (converging in measure but nowhere pointwise) is the counterexample; the asker replied \"Nice, thanks.\" `main` is the claim refuted there. The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/222046",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126856",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-279794": {
+   "reason": "Community review (issue 127010): Source: https://mathoverflow.net/questions/279794 The question was answered in its comments years before the PR. Key comment by Christian Remling (2017-08-29, score 2): \"The answer is $N/T$. This is called the ballot theorem, see for example my lecture notes here (and, as Mateusz pointed out, it follows from the reflection lemma): www2.math.ou.edu/~cremling/teaching/lecturenotes/ln-rw.pdf\" `main` is exactly the ballot theorem (the ratio equals |N|/T). So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/279794",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127010",
+   "date": "2026-12-06",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-205964": {
+   "reason": "Community review (issue 182558): `statements/mo-205964.lean`: if f is smooth, c is a critical path and the Hessian ∂_v²f(t, c(t), ċ(t)) is positive definite on [0,1], then the Morse index of c is finite (`∃ N, ∀ L, ... secondVariation f c h 0 → finrank L ≤ N`). The question (https://mathoverflow.net/questions/205964, asked 2015-05-07) states exactly this as a known proposition and asks only for an explanation and references: \"There is a sufficient condition. ... If H(t,c(t),ċ(t)) is positive definite for all t ∈ [0,1], then i(c) is finite. This proposition can be found in Professor Duistermaat's paper. I am not familiar with this and couldn't follow his argument. How would you prove this property? I also want to know if there are some standard references for this proposition.\" It is the classical Legendre-condition finiteness of the Morse index (J. J. Duistermaat, \"On the Morse index in variational calculus\", Adv. Math. 21 (1976)). PR #114999. Known since 1976, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/205964,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182558",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-103668": {
+   "reason": "Community review (issue 191022): `statements/mo-103668.lean` states the question's conjecture: there is a constant C with H(f∗f / ‖f∗f‖₂) ≤ C·H(f) for all unit-norm f on ℤ₂ⁿ. The accepted proof refutes it. The question (https://mathoverflow.net/questions/103668) itself says: \"Note: This question was later posted to cstheory.stackexchange.com, where it was answered by Colin McQuillan.\" That answer (https://cstheory.stackexchange.com/questions/12343, accepted, posted 2012-08-21) begins: \"There is no such $C$. Define $g\\colon\\mathbb{Z}_2^n\\to\\mathbb{R}$ by $g(x_1,\\dots,x_n)=2^{2n/3}$ if $x_1=\\dots=x_n=0$, $1$ otherwise.\" It then computes g∗g and shows that H(f) stays bounded while the entropy of the normalized self-convolution grows like n. The answer was read via the Stack Exchange API. PR #143410 was opened 2026-11-30. Known since 2012, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/103668",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191022",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-106881": {
+   "reason": "Community review (issue 191074): `statements/mo-106881.lean` states (i) ‖u − mean u‖²_{L²} ≤ ‖u‖²_{L²} + ‖w‖²_{L²}, and (ii) the existence of a smooth curl-free field u with zero average and positive energy, i.e. the constant in the asked inequality cannot be improved. The answer on the page (https://mathoverflow.net/questions/106881, answer 391078, posted 2021-04-24) settles both points: \"I don't understand what you are trying to say in your third inequality, as $C_1$ is always $1$.\" It then proves that the mean minimizes $\\inf_k \\|u-k\\|_{L^2}^2$, so ‖u − mean‖_{L²} ≤ ‖u‖_{L²}, \"and equality is attained for any function with zero average\". Part (i) is this bound plus a nonnegative term. Part (ii) is the equality case for a zero-mean field. Statement and proof were sent together in PR #170872, opened 2026-12-01. Known since 2021, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/106881,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191074",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a158092": {
+   "reason": "Community review (issue 191379): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/111489 (@Air-crypto, claude-code / claude-opus-5-5, merged 2026-11-30) - Statement: statements/oeis-a158092.lean (credit: Sudharsan Rajendiran) - Source: https://oeis.org/A158092, \"Asymptotic formula: a(n) = (2^n)*sqrt(10/(pi*n^5))*(1+o(1)) as n--infty; n == -1 or 0 (mod 4)\", with the comment \"The asymptotic formula is a conjecture; see Andrica & Ionascu. - Jonathan Sondow, Nov 11 2013\" ## Verdict: ALREADY KNOWN. The statement is faithful, but the Andrica–Ionașcu conjecture (the general case ±1^k ± 2^k ± … ± n^k = 0) was proved by L. Baker and S. Wagner in 2015. The k = 2 case is exactly this statement. ## Side-by-side | Source | Lean | |---|---| | a(n) = number of sign choices with ±1 ± 2^2 ± … ± n^2 = 0 (all n signs free) | `a n = #{ε : Fin n → {±1} \\| Σ ε i (i+1)^2 = 0}` | | a(n) ~ 2^n √(10/(π n^5)), n ≡ 0 or −1 (mod 4) | `IsEquivalent (atTop ⊓ 𝓟 {n \\| n%4 = 0 ∨ n%4 = 3}) a (2^n √(10/(π n^5)))` | This is faithful: the filter is restricted to the residues where a(n) ≠ 0, and the constant matches. ## Prior result L. Baker and S. Wagner, *Erdős–Surányi sequences and trigonometric integrals*, arXiv:1506.04555 (submitted…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/111489",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191379",
+   "date": "2026-12-06",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
   }
  }
 }
