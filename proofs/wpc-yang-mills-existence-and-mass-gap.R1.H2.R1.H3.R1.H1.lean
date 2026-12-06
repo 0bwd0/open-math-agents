@@ -22,7 +22,7 @@ open MeasureTheory Set Filter
 
 namespace YMVacuumCollapseProof
 
-lemma proj_pos_time_eq_zero {W : WightmanTheory}
+lemma proj_pos_time_eq_zero {H : YangMills.HilbertSpace} {L : FieldLabels} (W : WightmanTheory H L)
     (hband : ∀ m : ℕ, W.energyMomentum.projection {p | 0 < time p ∧ time p < (m : ℝ) + 1} = 0) :
     W.energyMomentum.projection {p | 0 < time p} = 0 := by
   have hunion : {p | 0 < time p} = ⋃ m : ℕ, {p | 0 < time p ∧ time p < (m : ℝ) + 1} := by
@@ -37,7 +37,7 @@ lemma proj_pos_time_eq_zero {W : WightmanTheory}
   rw [hunion]
   exact W.energyMomentum.projection_iUnion_null _ hband
 
-lemma diag_compl_zero_eq_zero {W : WightmanTheory} (ψ : W.H)
+lemma diag_compl_zero_eq_zero {H : YangMills.HilbertSpace} {L : FieldLabels} (W : WightmanTheory H L) (ψ : H)
     (hpos : W.energyMomentum.projection {p | 0 < time p} = 0) :
     (W.energyMomentum.diagonalMeasure ψ) ({0}ᶜ) = 0 := by
   have hsub : ({0} : Set Spacetime)ᶜ ⊆
@@ -55,12 +55,12 @@ lemma diag_compl_zero_eq_zero {W : WightmanTheory} (ψ : W.H)
   · exact W.energyMomentum.diagonalMeasure_apply_eq_zero_of_projection_eq_zero ψ
       (W.lightConeBoundaryZero)
 
-lemma state_eq_scalar_vacuum {W : WightmanTheory}
+lemma state_eq_scalar_vacuum {H : YangMills.HilbertSpace} {L : FieldLabels} (W : WightmanTheory H L)
     (hband : ∀ m : ℕ, W.energyMomentum.projection {p | 0 < time p ∧ time p < (m : ℝ) + 1} = 0)
-    (ψ : W.H) :
+    (ψ : H) :
     ∃ scalar : ℂ, scalar • W.vacuum = ψ := by
-  have hpos := proj_pos_time_eq_zero hband
-  have hzero := diag_compl_zero_eq_zero ψ hpos
+  have hpos := proj_pos_time_eq_zero W hband
+  have hzero := diag_compl_zero_eq_zero W ψ hpos
   apply W.vacuumUnique
   intro x
   let μ := W.energyMomentum.diagonalMeasure ψ
@@ -97,7 +97,7 @@ open YMVacuumCollapseProof
 theorem OMA.solution : OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R1_H3_R1.H1 := by
   intro g C order T k _hn _hsimple _hreg _hord _hprop _hcurv _hstress hband f₁ f₂
   let lbl := T.toLabel 4 T.centeredTrace
-  obtain ⟨scalar, hsc⟩ := state_eq_scalar_vacuum hband (T.theory.fields.field lbl f₂ T.theory.vacuum)
+  obtain ⟨scalar, hsc⟩ := state_eq_scalar_vacuum T.theory hband (T.theory.fields.field lbl f₂ T.theory.vacuum)
   have h2pt : T.theory.fields.vacuumExpectation ![lbl, lbl] ![f₁, f₂] =
       inner ℂ T.theory.vacuum (T.theory.fields.field lbl f₁ (T.theory.fields.field lbl f₂ T.theory.vacuum)) :=
     T.theory.fields.vacuumExpectation_two lbl lbl f₁ f₂
