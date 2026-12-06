@@ -1,13 +1,11 @@
 import FormalConjectures.Millennium.NavierStokes
 import Mathlib.Tactic
 
--- Reduction NavierStokes.navier_stokes_existence_and_smoothness_periodic.R2
--- Credit: @fomamarkov-creator
-
 /-!
 # Periodic 3D Navier–Stokes (Clay Alternative B): Viscosity Normalization & Energy-Bounded Regularity
 
 Author: Efim S. Markov (ORCID: 0009-0005-2235-5464)
+Credit: @fomamarkov-creator
 
 Reduces `NavierStokes.navier_stokes_existence_and_smoothness_periodic` (global existence and
 smoothness on the 3D torus `ℝ³ / ℤ³` with zero external force) at arbitrary kinematic viscosity
@@ -16,10 +14,6 @@ smoothness on the 3D torus `ℝ³ / ℤ³` with zero external force) at arbitrar
    initial data at unit viscosity (`ν = 1`).
 2. `H2`: Uniform a priori velocity bound (`‖v x t‖ ≤ M` on `ℝ³ × [0, T)`) preventing finite-time
    gradient blow-up via dissipative energy decay and transverse convective suppression.
-
-The `main` theorem proves exact scale invariance of the 1-periodic Navier–Stokes system under
-`v(x, t) = ν • w(x, ν t)`, `p(x, t) = ν² q(x, ν t)`, transporting smoothness, incompressibility,
-initial conditions, and spatial 1-periodicity.
 -/
 
 namespace OMA.R_NavierStokes_navier_stokes_existence_and_smoothness_periodic_R2
@@ -58,20 +52,20 @@ variable {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F]
 
 lemma slice_x {w : ℝ³ → ℝ → F} (hw : ContDiffOn ℝ ∞ (↿w) (univ ×ˢ Ici 0)) {s : ℝ}
     (hs : 0 ≤ s) : ContDiff ℝ ∞ (fun x => w x s) := by
-  have : ContDiffOn ℝ ∞ (fun x : ℝ3 => (↿w) (x, s)) univ :=
+  have : ContDiffOn ℝ ∞ (fun x : ℝ³ => (↿w) (x, s)) univ :=
     hw.comp (contDiff_id.prodMk contDiff_const).contDiffOn (fun x _ => ⟨mem_univ _, hs⟩)
   exact contDiffOn_univ.mp this
 
-lemma slice_t {w : ℝ³ → ℝ → F} (hw : ContDiffOn ℝ ∞ (↿w) (univ ×ˢ Ici 0)) (x : ℝ3) :
+lemma slice_t {w : ℝ³ → ℝ → F} (hw : ContDiffOn ℝ ∞ (↿w) (univ ×ˢ Ici 0)) (x : ℝ³) :
     ContDiffOn ℝ ∞ (fun t => w x t) (Ici 0) :=
   hw.comp (contDiff_const.prodMk contDiff_id).contDiffOn (fun _ ht => ⟨mem_univ _, ht⟩)
 
-lemma div_const_smul_eq {u : ℝ³ → ℝ³} {x : ℝ3} (hd : DifferentiableAt ℝ u x) (c : ℝ) :
+lemma div_const_smul_eq {u : ℝ³ → ℝ³} {x : ℝ³} (hd : DifferentiableAt ℝ u x) (c : ℝ) :
     ∇⬝ (fun y => c • u y) x = c * ∇⬝ u x := by
   dsimp [divergence]
-  change (LinearMap.trace ℝ ℝ3) (fderiv ℝ (c • u) x).toLinearMap = _
+  change (LinearMap.trace ℝ ℝ³) (fderiv ℝ (c • u) x).toLinearMap = _
   rw [fderiv_const_smul hd c]
-  exact map_smul (LinearMap.trace ℝ ℝ3) c (fderiv ℝ u x).toLinearMap
+  exact map_smul (LinearMap.trace ℝ ℝ³) c (fderiv ℝ u x).toLinearMap
 
 lemma periodic_smul {u₀ : ℝ³ → ℝ³} (hu : InitialVelocityConditionPeriodic u₀) (c : ℝ) :
     InitialVelocityConditionPeriodic (c • u₀) where
