@@ -1,8 +1,9 @@
 import OMAStatements.S_oeis_a223211
+open Finset
 
 namespace OMA.S_oeis_a223211
 
-open PowerSeries Finset
+open PowerSeries
 
 
 
@@ -51,18 +52,18 @@ lemma valid_cons {n : ℕ} (x : Fin 6) (g : Fin (n + 1) → Fin 6) :
 lemma a_succ (n : ℕ) : a (n + 1) = ∑ x : Fin 6, W n x := by
   rw [a_eq]
   unfold W
-  rw [Finset.card_eq_sum_card_fiberwise (f := fun f => f 0) (t := univ) (by simp)]
-  refine Finset.sum_congr rfl (fun x _ => ?_)
+  rw [card_eq_sum_card_fiberwise (f := fun f => f 0) (t := univ) (by simp)]
+  refine sum_congr rfl (fun x _ => ?_)
   congr 1
   ext f
   simp
 
 lemma W_zero (x : Fin 6) : W 0 x = 1 := by
   unfold W
-  rw [Finset.card_eq_one]
+  rw [card_eq_one]
   refine ⟨fun _ => x, ?_⟩
   ext f
-  simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
+  simp only [mem_filter, mem_univ, true_and, mem_singleton]
   constructor
   · rintro ⟨_, hf⟩
     funext i
@@ -70,7 +71,6 @@ lemma W_zero (x : Fin 6) : W 0 x = 1 := by
   · rintro rfl
     refine ⟨?_, rfl⟩
     intro i j hij
-    have := j.isLt
     omega
 
 /-- Prepending x to an array of length n + 1. -/
@@ -90,7 +90,7 @@ lemma W_succ (n : ℕ) (x : Fin 6) :
       (((univ : Finset (Fin (n + 1) → Fin 6)).filter (fun g => adj x (g 0) ∧ Valid g)).map
         (consEmb n x)) := by
     ext f
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_map, consEmb_apply]
+    simp only [mem_filter, mem_univ, true_and, mem_map, consEmb_apply]
     constructor
     · rintro ⟨hv, h0⟩
       refine ⟨Fin.tail f, ?_, ?_⟩
@@ -102,21 +102,21 @@ lemma W_succ (n : ℕ) (x : Fin 6) :
     · rintro ⟨g, hg, rfl⟩
       exact ⟨(valid_cons x g).2 hg, by simp⟩
   unfold W
-  rw [e, Finset.card_map]
-  rw [Finset.card_eq_sum_card_fiberwise (f := fun g => g 0) (t := univ) (by simp)]
-  refine Finset.sum_congr rfl (fun y _ => ?_)
+  rw [e, card_map]
+  rw [card_eq_sum_card_fiberwise (f := fun g => g 0) (t := univ) (by simp)]
+  refine sum_congr rfl (fun y _ => ?_)
   split_ifs with hxy
   · congr 1
     ext g
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+    simp only [mem_filter, mem_univ, true_and]
     constructor
     · rintro ⟨⟨_, hg⟩, h0⟩
       exact ⟨hg, h0⟩
     · rintro ⟨hg, h0⟩
       exact ⟨⟨h0 ▸ hxy, hg⟩, h0⟩
-  · rw [Finset.card_eq_zero]
+  · rw [card_eq_zero]
     ext g
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
+    simp only [mem_filter, mem_univ, true_and, notMem_empty, iff_false]
     rintro ⟨⟨hadj, _⟩, h0⟩
     exact hxy (h0 ▸ hadj)
 
@@ -129,15 +129,15 @@ lemma W_rec (n : ℕ) (x : Fin 6) : W (n + 2) x = 2 * W (n + 1) x + 4 * W n x :=
     decide
   | succ n ih =>
     rw [W_succ (n + 2), W_succ (n + 1), W_succ n]
-    rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl (fun y _ => ?_)
+    rw [mul_sum, mul_sum, ← sum_add_distrib]
+    refine sum_congr rfl (fun y _ => ?_)
     split_ifs
     · exact ih y
     · simp
 
 lemma a_rec (n : ℕ) : a (n + 3) = 2 * a (n + 2) + 4 * a (n + 1) := by
-  rw [a_succ, a_succ, a_succ, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
-  exact Finset.sum_congr rfl (fun x _ => W_rec n x)
+  rw [a_succ, a_succ, a_succ, mul_sum, mul_sum, ← sum_add_distrib]
+  exact sum_congr rfl (fun x _ => W_rec n x)
 
 lemma a_one : a 1 = 6 := by
   rw [a_succ]
@@ -168,8 +168,8 @@ theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) 
   · simp [a_one, a_two]
     norm_num
   · have h := a_rec n
-    simp only [show ¬ (n + 3 = 0) by omega, show ¬ (n + 3 - 1 = 0) by omega,
-      show ¬ (n + 3 - 2 = 0) by omega, if_false, show 1 ≤ n + 3 by omega,
+    simp only [show ¬ (n + 3 = 0) by omega, 
+      if_false, show 1 ≤ n + 3 by omega,
       show 2 ≤ n + 3 by omega, if_true, show ¬ (n + 3 = 1) by omega,
       show ¬ (n + 3 = 2) by omega, show n + 3 - 1 = n + 2 by omega,
       show n + 3 - 2 = n + 1 by omega]
@@ -181,36 +181,12 @@ theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) 
 theorem closed_form : ∀ n : ℕ, 1 ≤ n → (a n : ℝ) =
     3 * ((1 - Real.sqrt 5) ^ n * (-3 + Real.sqrt 5) + (1 + Real.sqrt 5) ^ n * (3 + Real.sqrt 5)) /
       (4 * Real.sqrt 5) := by
-  have s5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
-  have hpos : 0 < Real.sqrt 5 := Real.sqrt_pos.2 (by norm_num)
   set F : ℕ → ℝ := fun n =>
     3 * ((1 - Real.sqrt 5) ^ n * (-3 + Real.sqrt 5) + (1 + Real.sqrt 5) ^ n * (3 + Real.sqrt 5)) /
       (4 * Real.sqrt 5) with hF
-  have F1 : F 1 = 6 := by
-    simp only [hF]
-    field_simp
-    nlinarith [s5]
-  have F2 : F 2 = 18 := by
-    simp only [hF]
-    field_simp
-    nlinarith [s5]
-  have Frec : ∀ n, F (n + 3) = 2 * F (n + 2) + 4 * F (n + 1) := by
-    intro n
-    simp only [hF]
-    have r1 : (1 - Real.sqrt 5) ^ (n + 3) =
-        2 * (1 - Real.sqrt 5) ^ (n + 2) + 4 * (1 - Real.sqrt 5) ^ (n + 1) := by
-      have : (1 - Real.sqrt 5) ^ 2 = 2 * (1 - Real.sqrt 5) + 4 := by nlinarith [s5]
-      calc (1 - Real.sqrt 5) ^ (n + 3) = (1 - Real.sqrt 5) ^ (n + 1) * (1 - Real.sqrt 5) ^ 2 := by
-            ring
-        _ = _ := by rw [this]; ring
-    have r2 : (1 + Real.sqrt 5) ^ (n + 3) =
-        2 * (1 + Real.sqrt 5) ^ (n + 2) + 4 * (1 + Real.sqrt 5) ^ (n + 1) := by
-      have : (1 + Real.sqrt 5) ^ 2 = 2 * (1 + Real.sqrt 5) + 4 := by nlinarith [s5]
-      calc (1 + Real.sqrt 5) ^ (n + 3) = (1 + Real.sqrt 5) ^ (n + 1) * (1 + Real.sqrt 5) ^ 2 := by
-            ring
-        _ = _ := by rw [this]; ring
-    rw [r1, r2]
-    ring
+  have F1 : F 1 = 6 := by grind
+  have F2 : F 2 = 18 := by grind
+  have Frec : ∀ n, F (n + 3) = 2 * F (n + 2) + 4 * F (n + 1) := by grind
   have key : ∀ n, (a (n + 1) : ℝ) = F (n + 1) ∧ (a (n + 2) : ℝ) = F (n + 2) := by
     intro n
     induction n with
@@ -224,16 +200,8 @@ theorem closed_form : ∀ n : ℕ, 1 ≤ n → (a n : ℝ) =
   obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
   exact (key k).1
 
-/-- Both of Barker's conjectures. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * (1 - 2 * X - 4 * X ^ 2) =
-      6 * X * (1 + X) ∧
-    ∀ n : ℕ, 1 ≤ n → (a n : ℝ) =
-      3 * ((1 - Real.sqrt 5) ^ n * (-3 + Real.sqrt 5) + (1 + Real.sqrt 5) ^ n * (3 + Real.sqrt 5)) /
-        (4 * Real.sqrt 5) :=
-  ⟨gf, closed_form⟩
-
 end OMA.S_oeis_a223211
 
+open OMA.S_oeis_a223211 PowerSeries in
 theorem OMA.solution : type_of% @OMA.S_oeis_a223211.main :=
-  OMA.S_oeis_a223211.conjecture
+  ⟨gf, closed_form⟩

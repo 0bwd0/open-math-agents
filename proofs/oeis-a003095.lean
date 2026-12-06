@@ -55,21 +55,21 @@ lemma a_mod_five (n : ℕ) : a n % 5 = n % 3 := by
 
 lemma diff_two (m : ℕ) : ((a (m + 4) : ℤ) - a (m + 2))
     = ((a (m + 2) : ℤ) - a m) * ((a (m + 2) : ℤ) + a m) * ((a (m + 3) : ℤ) + a (m + 1)) := by
-  have e4 : ((a (m + 4) : ℕ) : ℤ) = (a (m + 3) : ℤ) ^ 2 + 1 := a_succ_int (m + 3)
-  have e3 : ((a (m + 3) : ℕ) : ℤ) = (a (m + 2) : ℤ) ^ 2 + 1 := a_succ_int (m + 2)
-  have e2 : ((a (m + 2) : ℕ) : ℤ) = (a (m + 1) : ℤ) ^ 2 + 1 := a_succ_int (m + 1)
-  have e1 : ((a (m + 1) : ℕ) : ℤ) = (a m : ℤ) ^ 2 + 1 := a_succ_int m
+  have e4 := a_succ_int (m + 3)
+  have e3 := a_succ_int (m + 2)
+  have e2 := a_succ_int (m + 1)
+  have e1 := a_succ_int m
   linear_combination e4 - e2 + ((a (m + 3) : ℤ) + a (m + 1)) * (e3 - e1)
 
 lemma diff_three (m : ℕ) : ((a (m + 6) : ℤ) - a (m + 3))
     = ((a (m + 3) : ℤ) - a m)
       * (((a (m + 3) : ℤ) + a m) * ((a (m + 4) : ℤ) + a (m + 1)) * ((a (m + 5) : ℤ) + a (m + 2))) := by
-  have e6 : ((a (m + 6) : ℕ) : ℤ) = (a (m + 5) : ℤ) ^ 2 + 1 := a_succ_int (m + 5)
-  have e5 : ((a (m + 5) : ℕ) : ℤ) = (a (m + 4) : ℤ) ^ 2 + 1 := a_succ_int (m + 4)
-  have e4 : ((a (m + 4) : ℕ) : ℤ) = (a (m + 3) : ℤ) ^ 2 + 1 := a_succ_int (m + 3)
-  have e3 : ((a (m + 3) : ℕ) : ℤ) = (a (m + 2) : ℤ) ^ 2 + 1 := a_succ_int (m + 2)
-  have e2 : ((a (m + 2) : ℕ) : ℤ) = (a (m + 1) : ℤ) ^ 2 + 1 := a_succ_int (m + 1)
-  have e1 : ((a (m + 1) : ℕ) : ℤ) = (a m : ℤ) ^ 2 + 1 := a_succ_int m
+  have e6 := a_succ_int (m + 5)
+  have e5 := a_succ_int (m + 4)
+  have e4 := a_succ_int (m + 3)
+  have e3 := a_succ_int (m + 2)
+  have e2 := a_succ_int (m + 1)
+  have e1 := a_succ_int m
   linear_combination e6 - e3 + ((a (m + 5) : ℤ) + a (m + 2)) * (e5 - e2)
     + ((a (m + 5) : ℤ) + a (m + 2)) * ((a (m + 4) : ℤ) + a (m + 1)) * (e4 - e1)
 
@@ -86,10 +86,9 @@ lemma pow_two_dvd (k : ℕ) : ∃ N, ∀ n ≥ N, ((2 : ℤ) ^ k) ∣ (a (n + 2)
       have := a_mod_two (m + 2)
       have := a_mod_two m
       omega
-    have hgoal : ((2 : ℤ) ^ (k + 1)) ∣ (a (m + 4) : ℤ) - a (m + 2) := by
-      rw [diff_two, pow_succ]
-      exact Dvd.dvd.mul_right (mul_dvd_mul h1 h2) _
-    exact hgoal
+    change ((2 : ℤ) ^ (k + 1)) ∣ (a (m + 4) : ℤ) - a (m + 2)
+    rw [diff_two, pow_succ]
+    exact Dvd.dvd.mul_right (mul_dvd_mul h1 h2) _
 
 /-- For every `k`, eventually `5 ^ k ∣ a (n + 3) - a n`. -/
 lemma pow_five_dvd (k : ℕ) : ∃ N, ∀ n ≥ N, ((5 : ℤ) ^ k) ∣ (a (n + 3) : ℤ) - a n := by
@@ -137,25 +136,17 @@ lemma period_six (M i j : ℕ) (hM : (M : ℤ) = 2 ^ i * 5 ^ j) :
   obtain ⟨N2, h2⟩ := pow_two_dvd i
   obtain ⟨N5, h5⟩ := pow_five_dvd j
   refine ⟨max N2 N5, fun n hn => ?_⟩
-  have hn2 : N2 ≤ n := le_trans (le_max_left _ _) hn
-  have hn5 : N5 ≤ n := le_trans (le_max_right _ _) hn
   -- three steps of size two
-  have a1 : ((2 : ℤ) ^ i) ∣ (a (n + 6) : ℤ) - a (n + 4) := h2 (n + 4) (by omega)
-  have a2 : ((2 : ℤ) ^ i) ∣ (a (n + 4) : ℤ) - a (n + 2) := h2 (n + 2) (by omega)
-  have a3 : ((2 : ℤ) ^ i) ∣ (a (n + 2) : ℤ) - a n := h2 n hn2
+  have a1 := h2 (n + 4) (by omega)
+  have a2 := h2 (n + 2) (by omega)
+  have a3 := h2 n (by omega)
   have d2 : ((2 : ℤ) ^ i) ∣ (a (n + 6) : ℤ) - a n := by
-    have h := dvd_add (dvd_add a1 a2) a3
-    have e : ((a (n + 6) : ℤ) - a (n + 4)) + ((a (n + 4) : ℤ) - a (n + 2))
-        + ((a (n + 2) : ℤ) - a n) = (a (n + 6) : ℤ) - a n := by ring
-    rwa [e] at h
+    convert! dvd_add (dvd_add a1 a2) a3 using 1 <;> ring
   -- two steps of size three
-  have b1 : ((5 : ℤ) ^ j) ∣ (a (n + 6) : ℤ) - a (n + 3) := h5 (n + 3) (by omega)
-  have b2 : ((5 : ℤ) ^ j) ∣ (a (n + 3) : ℤ) - a n := h5 n hn5
+  have b1 := h5 (n + 3) (by omega)
+  have b2 := h5 n (by omega)
   have d5 : ((5 : ℤ) ^ j) ∣ (a (n + 6) : ℤ) - a n := by
-    have h := dvd_add b1 b2
-    have e : ((a (n + 6) : ℤ) - a (n + 3)) + ((a (n + 3) : ℤ) - a n)
-        = (a (n + 6) : ℤ) - a n := by ring
-    rwa [e] at h
+    convert! dvd_add b1 b2 using 1 <;> ring
   have hcop : IsCoprime ((2 : ℤ) ^ i) ((5 : ℤ) ^ j) :=
     IsCoprime.pow ⟨-2, 1, by norm_num⟩
   rw [Nat.modEq_iff_dvd, dvd_sub_comm, hM]

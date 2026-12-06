@@ -1,45 +1,22 @@
 import FormalConjectures.ErdosProblems.«1136»
 
-open Set Finset
-/-! Pair each selected integer with its unselected complement to a power of two. -/
-
-open Filter
+/-! The reflection used by @Genbox and Prajwal Hendre pairs each member of
+the initial interval lying in A with a distinct member outside A. -/
+open Set Filter
 
 theorem OMA.solution : type_of% @Erdos1136.erdos_1136.variants.upper_bound := by
-  classical
   intro A hA
-  have hpartial (k : ℕ) : A.partialDensity univ (2 ^ k + 1) ≤ 1 / 2 := by
-    let U := range (2 ^ k + 1)
-    let S := U.filter (· ∈ A)
-    have hsub : S ⊆ U := filter_subset _ _
-    have hpair : S.card ≤ (U \ S).card := by
-      apply card_le_card_of_injOn (fun a => 2 ^ k - a)
-      · intro a ha
-        obtain ⟨haU, haA⟩ := mem_filter.mp ha
-        have haU' := mem_range.mp haU
-        exact mem_sdiff.mpr
-          ⟨mem_range.mpr (Nat.lt_succ_of_le (Nat.sub_le _ _)),
-            fun hb => hA a haA _ (mem_filter.mp hb).2 k (by
-              change a + (2 ^ k - a) = 2 ^ k
-              omega)⟩
-      · intro a ha b hb heq
-        have := mem_range.mp (hsub ha)
-        have := mem_range.mp (hsub hb)
-        change 2 ^ k - a = 2 ^ k - b at heq
-        omega
-    rw [card_sdiff_of_subset hsub, card_range] at hpair
-    have hcoe : (S : Set ℕ) = A ∩ Iio (2 ^ k + 1) := by
-      ext a
-      simp [S, U, and_comm]
-    simp only [partialDensity, inter_univ, univ_inter, ← hcoe,
-      ncard_coe_finset, ncard_Iio_nat]
-    apply (div_le_iff₀ (by positivity)).mpr
-    have hsize : (2 : ℝ) * S.card ≤ ((2 ^ k + 1 : ℕ) : ℝ) := by
-      have hpow : (0 : ℕ) < 2 ^ k := by positivity
-      exact_mod_cast (show 2 * S.card ≤ 2 ^ k + 1 by omega)
-    linarith
-  rw [lowerDensity, Filter.liminf_eq]
-  apply Real.sSup_le _ (by norm_num)
-  intro d hd
-  obtain ⟨b, hb⟩ := eventually_atTop.mp hd
-  exact (hb _ (b.lt_two_pow_self.le.trans (Nat.le_succ _))).trans (hpartial b)
+  refine liminf_le_of_frequently_le (frequently_atTop.2 fun k => ⟨2^k+1, k.lt_two_pow_self.le.step, ?_⟩)
+    (isBoundedUnder_of ⟨0, fun _ => by positivity⟩)
+  let I := Iio (2^k+1)
+  have b := ncard_le_ncard_of_injOn (s := I ∩ A) (t := I \ A) (2^k - ·)
+    (fun x ⟨hx, ha⟩ => ⟨Nat.lt_succ_of_le (Nat.sub_le ..),
+      fun h => hA x ha _ h k (by change x < 2^k+1 at hx; omega)⟩)
+    (fun x hx y hy h => by have := hx.1; have := hy.1; simp [I] at *; omega)
+  have e := ncard_inter_add_ncard_sdiff_eq_ncard I A
+  rw [Nat.ncard_Iio] at e
+  simp [partialDensity, inter_comm A]
+  rw [div_le_iff₀ (by positivity), inv_mul_eq_div, le_div_iff₀ two_pos]
+  dsimp [I] at b e
+  norm_cast
+  omega

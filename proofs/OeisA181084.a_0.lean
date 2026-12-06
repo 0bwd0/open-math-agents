@@ -1,7 +1,8 @@
 import FormalConjectures.OEIS.«181084»
 
+-- SPDX-License-Identifier: Apache-2.0
+/-! Shortens the existing proof by isolating the only nonzero constant-term summand. -/
 open PowerSeries OeisA181084
 
 theorem OMA.solution : type_of% @OeisA181084.a_0 := by
-  have h (f : ℕ → ℕ → ℤ) : constantCoeff (hannaLog f) = 0 := by simp [hannaLog]
-  rw [a, hannaExp, coeff_subst' (.of_constantCoeff_zero' (h _)), finsum_eq_single _ 0] <;> simp [h] <;> omega
+  erw [a, coeff_subst' ⟨1, rfl⟩, finsum_eq_single _ 0] <;> aesop
