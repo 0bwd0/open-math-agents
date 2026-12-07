@@ -5,7 +5,7 @@ import Mathlib
 -- Credit: @poyih
 
 /-!
-# Erdős 891, `k = 2`: the window `[M - 3, M + 3)` for `M = 9 r ^ 4`, modulo `7`, `13` and more primes
+# Erdős 891, `k = 2`: the window `[M - 3, M + 3)` for `M = 9 r ^ 4`, modulo `7`, `13` and almost every prime
 
 The step asks that, for large `M = 2 ^ a 3 ^ b` with `a ≡ 0` and `b ≡ 2 (mod 4)`, one of
 `M - 3, ..., M + 2` has at least `3` distinct prime factors. Write `M = N ^ 2` with
@@ -33,18 +33,15 @@ In the remaining class `a ≡ 8`, `b ≡ 6 (mod 12)` (where `M ≡ 4 (mod 7)`, `
 * `M ≡ -2 (mod q)`: `M + 2 = 2 (K + 1)` and `q ∣ K + 1`;
 * `M ≡ 1 (mod q)`: `M - 1 = (N + 1) (N - 1)` and `q` divides one factor;
 and the chosen `m` has three prime factors as soon as the factor divisible by `q` is not a power of
-`q`. That holds uniformly: if `q ≡ 1 (mod 3)` or `(mod 8)` then `T - 1` (`24 ∣ T`) is not a power of
-`q`, and if `q ≡ 1 (mod 5)` or `(mod 7)` then `T + 1` (`T` a `3`-smooth number) is not a power of `q`.
-It also holds for `q = 11, 17, 23` in all four residues: `11 ^ k ≡ 1` or `3 (mod 8)` (`m_eleven`),
-`23 ^ k ≡ 1` or `7 (mod 16)` (`m_twentythree`), `17 ≡ 1 (mod 8)`, `11 ≡ 1 (mod 5)`, `23 ≡ 1 (mod 11)`,
-and `17 ^ k ≡ 1 (mod 27)` forces `6 ∣ k`, hence `17 ^ k ≡ 1 (mod 7)` (`p_seventeen`).
-What is left open is the subclass where none of these arguments applies (about `1.5 %` of the pairs
+`q`. For `T - 1` with `16 ∣ T`, `3 ∣ T` (`T - 1 ≡ 15 (mod 16)`, `≡ 2 (mod 3)`) that holds for every prime
+`q ≥ 5` except those with `q ≡ 15 (mod 16)` and `q ≡ 2 (mod 3)`: `q ≡ 1 (mod 3)` gives `q ^ k ≡ 1 (mod 3)`,
+and otherwise `q ^ k ≢ 15 (mod 16)` (`pow_mod_sixteen`). For `T + 1` with `T` a `3`-smooth number it
+holds for every prime `q ≡ 1 (mod r)` with `r ≥ 5` prime (`r ∤ T`), and for `q = 17` by `p_seventeen`.
+What is left open is the subclass where none of these arguments applies (about `0.4 %` of the pairs
 `(a, b)` of the class, measured with `q < 3000`), split by `a` modulo `24`:
 * `H1`: `a ≡ 8 (mod 24)` and `b ≡ 6 (mod 12)`.
 * `H2`: `a ≡ 20 (mod 24)` and `b ≡ 6 (mod 12)`.
-Each is the step restricted to a subclass, so no strength is lost. No finite covering of the class by
-such congruences exists for moduli `a, b` up to `10080` (a prime `q` helps on that lattice only if
-`ord_q 2 ∣ L_a` and `ord_q 3 ∣ L_b`), so we do not expect this approach to close it.
+Each is the step restricted to a subclass, so no strength is lost.
 -/
 
 namespace OMA.R_Erdos891_erdos_891_variants_case_k_2_R1_H3_R1_H1_R1
@@ -53,25 +50,27 @@ open Finset Filter
 open scoped ArithmeticFunction.omega
 
 /-- The window `[M - 3, M + 3)` for `M = 2 ^ a 3 ^ b` with `a ≡ 8 (mod 24)` and `b ≡ 6 (mod 12)`,
-and `M ≢ 1, 2, 3, -2` modulo each of `11, 17, 23`; moreover no prime `q ≡ 1 (mod 3)` or
-`(mod 8)` has `M ≡ 2, 3 (mod q)` or divides `√M - 1`, and no prime `q ≡ 1 (mod 5)` or `(mod 7)` has
-`M ≡ -2 (mod q)` or divides `√M + 1`. -/
+`M ≢ -2 (mod 17)` and `17 ∤ √M + 1`; moreover no prime `q ≥ 5` other than those with `q ≡ 15 (mod 16)`
+and `q ≡ 2 (mod 3)` has `M ≡ 2, 3 (mod q)` or divides `√M - 1`, and no prime `q ≡ 1 (mod r)`, `r ≥ 5`
+prime, has `M ≡ -2 (mod q)` or divides `√M + 1`. -/
 def H1 : Prop :=
   ∀ᶠ M : ℕ in atTop, ∀ a b : ℕ, 0 < a → 0 < b → M = 2 ^ a * 3 ^ b → a % 24 = 8 → b % 12 = 6 →
-    (∀ q ∈ ({11, 17, 23} : Finset ℕ), M % q ≠ 1 ∧ M % q ≠ 2 ∧ M % q ≠ 3 ∧ M % q + 2 ≠ q) →
-    (∀ q, q.Prime → (q % 3 = 1 ∨ q % 8 = 1) → M % q ≠ 2 ∧ M % q ≠ 3 ∧ ¬ q ∣ Nat.sqrt M - 1) →
-    (∀ q, q.Prime → (q % 5 = 1 ∨ q % 7 = 1) → M % q + 2 ≠ q ∧ ¬ q ∣ Nat.sqrt M + 1) →
+    M % 17 + 2 ≠ 17 → ¬ 17 ∣ Nat.sqrt M + 1 →
+    (∀ q : ℕ, q.Prime → 5 ≤ q → ¬ (q % 16 = 15 ∧ q % 3 = 2) →
+      M % q ≠ 2 ∧ M % q ≠ 3 ∧ ¬ q ∣ Nat.sqrt M - 1) →
+    (∀ q r : ℕ, q.Prime → r.Prime → 5 ≤ r → q % r = 1 → M % q + 2 ≠ q ∧ ¬ q ∣ Nat.sqrt M + 1) →
     ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m
 
 /-- The window `[M - 3, M + 3)` for `M = 2 ^ a 3 ^ b` with `a ≡ 20 (mod 24)` and `b ≡ 6 (mod 12)`,
-and `M ≢ 1, 2, 3, -2` modulo each of `11, 17, 23`; moreover no prime `q ≡ 1 (mod 3)` or
-`(mod 8)` has `M ≡ 2, 3 (mod q)` or divides `√M - 1`, and no prime `q ≡ 1 (mod 5)` or `(mod 7)` has
-`M ≡ -2 (mod q)` or divides `√M + 1`. -/
+`M ≢ -2 (mod 17)` and `17 ∤ √M + 1`; moreover no prime `q ≥ 5` other than those with `q ≡ 15 (mod 16)`
+and `q ≡ 2 (mod 3)` has `M ≡ 2, 3 (mod q)` or divides `√M - 1`, and no prime `q ≡ 1 (mod r)`, `r ≥ 5`
+prime, has `M ≡ -2 (mod q)` or divides `√M + 1`. -/
 def H2 : Prop :=
   ∀ᶠ M : ℕ in atTop, ∀ a b : ℕ, 0 < a → 0 < b → M = 2 ^ a * 3 ^ b → a % 24 = 20 → b % 12 = 6 →
-    (∀ q ∈ ({11, 17, 23} : Finset ℕ), M % q ≠ 1 ∧ M % q ≠ 2 ∧ M % q ≠ 3 ∧ M % q + 2 ≠ q) →
-    (∀ q, q.Prime → (q % 3 = 1 ∨ q % 8 = 1) → M % q ≠ 2 ∧ M % q ≠ 3 ∧ ¬ q ∣ Nat.sqrt M - 1) →
-    (∀ q, q.Prime → (q % 5 = 1 ∨ q % 7 = 1) → M % q + 2 ≠ q ∧ ¬ q ∣ Nat.sqrt M + 1) →
+    M % 17 + 2 ≠ 17 → ¬ 17 ∣ Nat.sqrt M + 1 →
+    (∀ q : ℕ, q.Prime → 5 ≤ q → ¬ (q % 16 = 15 ∧ q % 3 = 2) →
+      M % q ≠ 2 ∧ M % q ≠ 3 ∧ ¬ q ∣ Nat.sqrt M - 1) →
+    (∀ q r : ℕ, q.Prime → r.Prime → 5 ≤ r → q % r = 1 → M % q + 2 ≠ q ∧ ¬ q ∣ Nat.sqrt M + 1) →
     ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m
 
 /-- `c ^ i` modulo `m` only depends on `i` modulo a period `k` of `c` modulo `m`. -/
@@ -520,6 +519,94 @@ lemma case_U2 {M K N q : ℕ} (hM : 2305 ≤ M) (hMK : M = 2 * K) (hsq : M = N ^
     refine win_sub_one hM hsq hN2 hN (Or.inl ?_)
     exact two_le_omega_of_ne_pow hq (by omega) h (ne_pow_plus hN5 hN7 hc)
 
+/-- `q ^ k ≢ 15 (mod 16)` for odd `q ≢ 15 (mod 16)`. -/
+lemma pow_mod_sixteen {q k : ℕ} (hodd : q % 2 = 1) (h15 : q % 16 ≠ 15) : q ^ k % 16 ≠ 15 := by
+  have hfin : ∀ s < 16, s % 2 = 1 → s ≠ 15 → ∀ j < 4, s ^ j % 16 ≠ 15 := by decide
+  have hper : ∀ s < 16, s % 2 = 1 → s ^ 4 % 16 = 1 := by decide
+  have hs : q % 16 < 16 := Nat.mod_lt _ (by norm_num)
+  have hs2 : q % 16 % 2 = 1 := by omega
+  rw [Nat.pow_mod, pow_mod_period (by norm_num) (hper _ hs hs2)]
+  exact hfin _ hs hs2 h15 _ (Nat.mod_lt _ (by norm_num))
+
+/-- `T - 1` with `16 ∣ T` and `3 ∣ T` is not a power of a prime `q ≥ 5` unless `q ≡ 15 (mod 16)` and
+`q ≡ 2 (mod 3)`. -/
+lemma ne_pow_minus_w {T q : ℕ} (h16 : 16 ∣ T) (h3 : 3 ∣ T) (h1 : 1 ≤ T) (hq : q.Prime) (hq5 : 5 ≤ q)
+    (hc : ¬ (q % 16 = 15 ∧ q % 3 = 2)) (k : ℕ) : T - 1 ≠ q ^ k := by
+  have hodd : q % 2 = 1 := by
+    rcases hq.eq_two_or_odd with h | h
+    · omega
+    · exact h
+  by_cases h31 : q % 3 = 1
+  · exact ne_pow_of_mod_one (by norm_num) h31 (by omega)
+  · have h30 : q % 3 ≠ 0 := by
+      intro h0
+      have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three hq).mp (Nat.dvd_of_mod_eq_zero h0)
+      omega
+    have h15 : q % 16 ≠ 15 := fun h15 => hc ⟨h15, by omega⟩
+    intro hk
+    apply pow_mod_sixteen (k := k) hodd h15
+    rw [← hk]
+    omega
+
+/-- `2 ^ x 3 ^ y + 1` is not a power of a prime `q ≡ 1 (mod r)` with `r ≥ 5` prime. -/
+lemma ne_pow_plus_w {x y q r : ℕ} (hr : r.Prime) (hr5 : 5 ≤ r) (hqr : q % r = 1) (k : ℕ) :
+    2 ^ x * 3 ^ y + 1 ≠ q ^ k := by
+  refine ne_pow_of_mod_one hr.two_le hqr ?_
+  intro h1
+  have hd : r ∣ (2 ^ x * 3 ^ y + 1) - (2 ^ x * 3 ^ y + 1) % r := Nat.dvd_sub_mod _
+  rw [h1, Nat.add_sub_cancel] at hd
+  exact not_dvd_smooth hr (by omega) (by omega) hd
+
+/-- `17 ∣ √M + 1`: `N + 1` is not a power of `17` (`p_seventeen`). -/
+lemma case_17N {M N : ℕ} (hM : 2305 ≤ M) (hsq : M = N ^ 2) (hN2 : 2 ∣ N) (hN48 : 48 < N)
+    (hN27 : 27 ∣ N) (hN7 : ¬ 7 ∣ N) (h : 17 ∣ Nat.sqrt M + 1) :
+    ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m := by
+  rw [hsq, Nat.sqrt_eq'] at h
+  exact win_sub_one hM hsq hN2 hN48
+    (Or.inl (two_le_omega_of_ne_pow (by norm_num) (by omega) h (ne_pow_seventeen_plus hN27 hN7)))
+
+/-- Some prime `q ≥ 5`, not `≡ 15 (mod 16)` and `≡ 2 (mod 3)` at once, has `M ≡ 2, 3 (mod q)` or
+divides `√M - 1`. -/
+lemma case_W1 {M K L N q : ℕ} (hM : 2305 ≤ M) (hMK : M = 2 * K) (hML : M = 3 * L)
+    (hsq : M = N ^ 2) (hK16 : 16 ∣ K) (hK3 : 3 ∣ K) (hL16 : 16 ∣ L) (hL3 : 3 ∣ L) (hN16 : 16 ∣ N)
+    (hN3 : 3 ∣ N) (hN : 48 < N) (hK1 : 1 ≤ K) (hL1 : 1 ≤ L) (hN1 : 1 ≤ N) (hq : q.Prime)
+    (hq5 : 5 ≤ q) (hc : ¬ (q % 16 = 15 ∧ q % 3 = 2))
+    (hcase : M % q = 2 ∨ M % q = 3 ∨ q ∣ Nat.sqrt M - 1) : ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m := by
+  have hq2 : ¬ q ∣ 2 := fun h => by
+    have := Nat.le_of_dvd (by norm_num) h
+    omega
+  have hq3 : ¬ q ∣ 3 := fun h => by
+    have := Nat.le_of_dvd (by norm_num) h
+    omega
+  rcases hcase with h | h | h
+  · exact res_sub_two hM hMK (Nat.dvd_trans (by norm_num) hK16) hq hq2 h
+      (ne_pow_minus_w hK16 hK3 hK1 hq hq5 hc)
+  · exact res_sub_three hM hML hL3 hq hq3 h (ne_pow_minus_w hL16 hL3 hL1 hq hq5 hc)
+  · rw [hsq, Nat.sqrt_eq'] at h
+    refine win_sub_one hM hsq (Nat.dvd_trans (by norm_num) hN16) hN (Or.inr ?_)
+    exact two_le_omega_of_ne_pow hq (by omega) h (ne_pow_minus_w hN16 hN3 hN1 hq hq5 hc)
+
+/-- Some prime `q ≡ 1 (mod r)`, `r ≥ 5` prime, has `M ≡ -2 (mod q)` or divides `√M + 1`. -/
+lemma case_W2 {M K N q r u v x y : ℕ} (hM : 2305 ≤ M) (hMK : M = 2 * K) (hsq : M = N ^ 2)
+    (hK : K = 2 ^ u * 3 ^ v) (hN : N = 2 ^ x * 3 ^ y) (hK2 : 2 ∣ K) (hK1 : 1 ≤ K) (hN2 : 2 ∣ N)
+    (hN48 : 48 < N) (hq : q.Prime) (hr : r.Prime) (hr5 : 5 ≤ r) (hqr : q % r = 1)
+    (hcase : M % q + 2 = q ∨ q ∣ Nat.sqrt M + 1) : ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m := by
+  have hq2 : q ≠ 2 := by
+    intro h
+    rw [h, Nat.mod_eq_of_lt (by omega : 2 < r)] at hqr
+    omega
+  rcases hcase with h | h
+  · refine res_add_two hMK hK2 hK1 hq hq2 h ?_
+    intro k
+    rw [hK]
+    exact ne_pow_plus_w hr hr5 hqr k
+  · rw [hsq, Nat.sqrt_eq'] at h
+    refine win_sub_one hM hsq hN2 hN48 (Or.inl ?_)
+    refine two_le_omega_of_ne_pow hq (by omega) h ?_
+    intro k
+    rw [hN]
+    exact ne_pow_plus_w hr hr5 hqr k
+
 set_option maxHeartbeats 4000000 in
 theorem main : H1 → H2 → OMA.R_Erdos891_erdos_891_variants_case_k_2_R1_H3_R1.H1 := by
   intro h1 h2
@@ -616,68 +703,28 @@ theorem main : H1 → H2 → OMA.R_Erdos891_erdos_891_variants_case_k_2_R1_H3_R1
   have hL1 : 1 ≤ L := by omega
   have hN1 : 1 ≤ N := by omega
   -- from here on no `omega`: every case is one of the lemmas above
-  -- `q = 11`
-  by_cases h11a : M % 11 = 3
-  · exact res_sub_three hM hML hL3 (by norm_num) (by norm_num) h11a (ne_pow_eleven hL8 hL1)
-  by_cases h11b : M % 11 = 2
-  · exact res_sub_two hM hMK hK2 (by norm_num) (by norm_num) h11b (ne_pow_eleven hK8 hK1)
-  by_cases h11e : M % 11 + 2 = 11
-  · exact res_add_two hMK hK2 hK1 (by norm_num) (by norm_num) h11e
-      (ne_pow_plus hK5 hK7 (Or.inl (by norm_num)))
-  by_cases h11c : M % 11 = 1
-  · exact res_sub_one hM hsq hN2 hN48 (by norm_num) h11c
-      (ne_pow_plus hN5 hN7 (Or.inl (by norm_num))) (ne_pow_eleven hN8 hN1)
-  -- `q = 17`
-  by_cases h17a : M % 17 = 3
-  · exact res_sub_three hM hML hL3 (by norm_num) (by norm_num) h17a
-      (ne_pow_minus hL8 hL3 hL1 (Or.inr (by norm_num)))
-  by_cases h17b : M % 17 = 2
-  · exact res_sub_two hM hMK hK2 (by norm_num) (by norm_num) h17b
-      (ne_pow_minus hK8 hK3 hK1 (Or.inr (by norm_num)))
   by_cases h17e : M % 17 + 2 = 17
   · exact res_add_two hMK hK2 hK1 (by norm_num) (by norm_num) h17e
       (ne_pow_seventeen_plus hK27 hK7)
-  by_cases h17c : M % 17 = 1
-  · exact res_sub_one hM hsq hN2 hN48 (by norm_num) h17c (ne_pow_seventeen_plus hN27 hN7)
-      (ne_pow_minus hN8 hN3 hN1 (Or.inr (by norm_num)))
-  -- `q = 23`
-  by_cases h23a : M % 23 = 3
-  · exact res_sub_three hM hML hL3 (by norm_num) (by norm_num) h23a
-      (ne_pow_twentythree_minus hL16 hL1)
-  by_cases h23b : M % 23 = 2
-  · exact res_sub_two hM hMK hK2 (by norm_num) (by norm_num) h23b
-      (ne_pow_twentythree_minus hK16 hK1)
-  by_cases h23e : M % 23 + 2 = 23
-  · exact res_add_two hMK hK2 hK1 (by norm_num) (by norm_num) h23e (ne_pow_twentythree_plus hK11)
-  by_cases h23c : M % 23 = 1
-  · exact res_sub_one hM hsq hN2 hN48 (by norm_num) h23c (ne_pow_twentythree_plus hN11)
-      (ne_pow_twentythree_minus hN16 hN1)
-  -- uniform classes of primes
-  by_cases hU1 : ∃ q : ℕ, q.Prime ∧ (q % 3 = 1 ∨ q % 8 = 1) ∧
+  by_cases h17n : 17 ∣ Nat.sqrt M + 1
+  · exact case_17N hM hsq hN2 hN48 hN27 hN7 h17n
+  by_cases hU1 : ∃ q : ℕ, q.Prime ∧ 5 ≤ q ∧ ¬ (q % 16 = 15 ∧ q % 3 = 2) ∧
       (M % q = 2 ∨ M % q = 3 ∨ q ∣ Nat.sqrt M - 1)
-  · obtain ⟨q, hq, hc, hcase⟩ := hU1
-    exact case_U1 hM hMK hML hsq hK8 hK3 hL8 hL3 hN8 hN3 hN48 hK1 hL1 hN1 hq hc hcase
-  by_cases hU2 : ∃ q : ℕ, q.Prime ∧ (q % 5 = 1 ∨ q % 7 = 1) ∧ (M % q + 2 = q ∨ q ∣ Nat.sqrt M + 1)
-  · obtain ⟨q, hq, hc, hcase⟩ := hU2
-    exact case_U2 hM hMK hsq hK2 hK1 hK5 hK7 hN2 hN5 hN7 hN48 hq hc hcase
-  have hU1' : ∀ q : ℕ, q.Prime → (q % 3 = 1 ∨ q % 8 = 1) →
-      M % q ≠ 2 ∧ M % q ≠ 3 ∧ ¬ q ∣ Nat.sqrt M - 1 := fun q hq hc =>
-    ⟨fun h => hU1 ⟨q, hq, hc, Or.inl h⟩, fun h => hU1 ⟨q, hq, hc, Or.inr (Or.inl h)⟩,
-      fun h => hU1 ⟨q, hq, hc, Or.inr (Or.inr h)⟩⟩
-  have hU2' : ∀ q : ℕ, q.Prime → (q % 5 = 1 ∨ q % 7 = 1) →
-      M % q + 2 ≠ q ∧ ¬ q ∣ Nat.sqrt M + 1 := fun q hq hc =>
-    ⟨fun h => hU2 ⟨q, hq, hc, Or.inl h⟩, fun h => hU2 ⟨q, hq, hc, Or.inr h⟩⟩
-  -- what is left: `M ≢ 1, 2, 3, -2` modulo `11, 17, 23`
-  have hcond : ∀ q ∈ ({11, 17, 23} : Finset ℕ),
-      M % q ≠ 1 ∧ M % q ≠ 2 ∧ M % q ≠ 3 ∧ M % q + 2 ≠ q := by
-    intro q hq
-    simp only [Finset.mem_insert, Finset.mem_singleton] at hq
-    rcases hq with rfl | rfl | rfl
-    · exact ⟨h11c, h11b, h11a, h11e⟩
-    · exact ⟨h17c, h17b, h17a, h17e⟩
-    · exact ⟨h23c, h23b, h23a, h23e⟩
+  · obtain ⟨q, hq, hq5, hc, hcase⟩ := hU1
+    exact case_W1 hM hMK hML hsq hK16 hK3 hL16 hL3 hN16 hN3 hN48 hK1 hL1 hN1 hq hq5 hc hcase
+  by_cases hU2 : ∃ q r : ℕ, q.Prime ∧ r.Prime ∧ 5 ≤ r ∧ q % r = 1 ∧
+      (M % q + 2 = q ∨ q ∣ Nat.sqrt M + 1)
+  · obtain ⟨q, r, hq, hr, hr5, hqr, hcase⟩ := hU2
+    exact case_W2 hM hMK hsq hK hN hK2 hK1 hN2 hN48 hq hr hr5 hqr hcase
+  have hU1' : ∀ q : ℕ, q.Prime → 5 ≤ q → ¬ (q % 16 = 15 ∧ q % 3 = 2) →
+      M % q ≠ 2 ∧ M % q ≠ 3 ∧ ¬ q ∣ Nat.sqrt M - 1 := fun q hq hq5 hc =>
+    ⟨fun h => hU1 ⟨q, hq, hq5, hc, Or.inl h⟩, fun h => hU1 ⟨q, hq, hq5, hc, Or.inr (Or.inl h)⟩,
+      fun h => hU1 ⟨q, hq, hq5, hc, Or.inr (Or.inr h)⟩⟩
+  have hU2' : ∀ q r : ℕ, q.Prime → r.Prime → 5 ≤ r → q % r = 1 →
+      M % q + 2 ≠ q ∧ ¬ q ∣ Nat.sqrt M + 1 := fun q r hq hr hr5 hqr =>
+    ⟨fun h => hU2 ⟨q, r, hq, hr, hr5, hqr, Or.inl h⟩, fun h => hU2 ⟨q, r, hq, hr, hr5, hqr, Or.inr h⟩⟩
   rcases ha24 with h | h
-  · exact hM1 a b ha hb hab h hres.2 hcond hU1' hU2'
-  · exact hM2 a b ha hb hab h hres.2 hcond hU1' hU2'
+  · exact hM1 a b ha hb hab h hres.2 h17e h17n hU1' hU2'
+  · exact hM2 a b ha hb hab h hres.2 h17e h17n hU1' hU2'
 
 end OMA.R_Erdos891_erdos_891_variants_case_k_2_R1_H3_R1_H1_R1
