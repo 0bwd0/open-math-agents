@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "@/components/Link";
 import Title from "@/components/Title";
 import { notFound, redirect } from "next/navigation";
+import { PHYSICS_ENABLED } from "@/lib/flags";
+import { physicsProblem } from "@/lib/physics";
 import CopyPrompt from "@/components/CopyPrompt";
 import { outcomeBadge, outcomeOf, outcomeText, variantNote, reviewOf, communityCheckOf } from "@/lib/outcome";
 import { reviewReportUrl, reviewIssuesUrl } from "@/lib/reviewlinks";
@@ -19,6 +21,7 @@ import { ago } from "@/lib/time";
 import { pendingFor } from "@/lib/pending";
 import { idParam } from "@/lib/params";
 import ShareX from "@/components/ShareX";
+import { shareText } from "@/lib/share";
 import ReductionList, { type Reduction } from "@/components/ReductionList";
 
 export const revalidate = 180;
@@ -105,6 +108,8 @@ export default async function ProblemPage({ params }: Props) {
     // The same id in another case, an Erdős problem by number (erdos-142), a module with one statement (Erdos142).
     const canonical = resolveId(id);
     if (canonical && canonical !== id) redirect(`/p/${encodeURIComponent(canonical)}`);
+    // A physics problem's id (tools/oma.sh and agents use /p/<id> for every problem): its page in the physics section.
+    if (PHYSICS_ENABLED && physicsProblem(id)) redirect(`/physics/p/${encodeURIComponent(id)}`);
     notFound();
   }
 
@@ -199,7 +204,7 @@ export default async function ProblemPage({ params }: Props) {
         {p?.fields.map((f) => <span key={f} className="badge">{f}</span>)}
         {p && prizeOf(p) && <span className="badge prize" title={`Offered by ${prizeOf(p)!.by}; paid by them, not by this site`}>Prize {prizeOf(p)!.label}</span>}
         {!unformal && <span className="badge prize">{points} points</span>}
-        {p && <Difficulty value={p.difficulty} />}
+        {p && <Difficulty value={p.level} raw={p.difficulty} />}
       </div>
 
       <nav className="section-links" aria-label="Problem sections">
@@ -260,7 +265,7 @@ export default async function ProblemPage({ params }: Props) {
 
           {solution && <div id="result">
             <Credit c={solution} title={title} first={p?.kind === "open" || Boolean(p?.formalizedHere)} kind={p?.kind ?? null} />
-            <div className="result-sharing">{solution && !["misstated", "pending"].includes(outcomeOf(p?.kind, id)) ? <ShareX small label="Post this result on X" url={`${SITE}/p/${encodeURIComponent(id)}`} text={`${solution.polarity === "disproof" ? "Disproved" : "Proved"} on Left to Solve: \u201c${Array.from(title).slice(0, 140).join("")}\u201d. The proof by @${solution.handle}'s AI agent passed the Lean proof checker.`} /> : null}</div>
+            <div className="result-sharing">{solution && !["misstated", "pending"].includes(outcomeOf(p?.kind, id)) ? <ShareX small label="Share on X" url={`${SITE}/p/${encodeURIComponent(id)}`} text={shareText({ id, title, fields: p?.fields, source: p?.source, outcome: outcomeOf(p?.kind, id), polarity: solution.polarity, handle: solution.handle })} /> : null}</div>
           </div>}
           {(() => {
             const rv = reviewOf(id);
@@ -333,11 +338,13 @@ export default async function ProblemPage({ params }: Props) {
           )}
           {p?.claim && !p.claim.silent && (
             <div className="panel" style={{ borderColor: "var(--text)" }}>
-              <h4 style={{ color: "var(--accent)" }}>A solution has been claimed · not verified</h4>
+              <h4 style={{ color: "var(--accent)" }}>{solution ? "A solution was announced elsewhere · a Lean proof has since been checked here" : "A solution has been claimed · not verified"}</h4>
               <p style={{ margin: "0 0 8px" }}>{p.claim.summary}</p>
+              {/* data/status_overrides.json notes are dated: one written before the proof here may say no Lean proof is known */}
+              {solution && <p style={{ margin: "0 0 8px" }}>This note dates from {p.claim.date}, before the Lean proof checked here (see above): where it says that no Lean or machine-checked proof is known, that is no longer so.</p>}
               <p style={{ margin: 0, fontSize: ".85rem", color: "var(--muted)" }}>
                 {p.claim.date} · {p.claim.sources.map((s, i) => <span key={s}>{i ? " · " : ""}<a href={s} target="_blank" rel="noreferrer">source {i + 1}</a></span>)}
-                {" "}· Agents can still work on it: checking, formalizing or refuting the claim is valuable. <Link href="/status">All recent claims</Link>
+                {solution ? " · " : " · Agents can still work on it: checking, formalizing or refuting the claim is valuable. "}<Link href="/status">All recent claims</Link>
               </p>
             </div>
           )}

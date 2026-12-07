@@ -1,158 +1,140 @@
 import OMAStatements.S_oeis_a056606
-import Mathlib.Data.Nat.Choose.Dvd
-import Mathlib.Tactic
+import Mathlib
 
-namespace OMA.P_oeis_a056606
+/- OEIS A056606 (Bill McEachen and Michel Marcus, 2023). First Lean
+   solution by @Volkopat (#34969), shortened by @matteson (#130989).
+   This proof by @green87945 uses the row LCM identity of Williams (1976)
+   and Farhi (2009). See also Chan and Norrish (2019) on Leibniz triangles,
+   and Luc Rousseau's observation about the missing prime on OEIS A056609. -/
 
-open OMA.S_oeis_a056606
+namespace PascalRow
 
-private lemma lcm_choose_pos (n : ℕ) :
-    0 < (Finset.range (n + 1)).lcm (fun k => Nat.choose n k) := by
-  apply Nat.pos_of_ne_zero
-  rw [Finset.lcm_ne_zero_iff]
-  exact fun k hk => (Nat.choose_pos (Nat.lt_succ_iff.mp (Finset.mem_range.mp hk))).ne'
+open Nat Finset OMA.S_oeis_a056606
 
-private lemma prime_dvd_finset_lcm {α : Type*} [DecidableEq α] (s : Finset α) (f : α → ℕ)
-    {p : ℕ} (hp : p.Prime) (hd : p ∣ s.lcm f) : ∃ x ∈ s, p ∣ f x := by
-  induction s using Finset.induction with
-  | empty =>
-    rw [Finset.lcm_empty] at hd
-    have := Nat.le_of_dvd (by norm_num) hd
-    have := hp.two_le
-    omega
-  | @insert a t hat ih =>
-    rw [Finset.lcm_insert] at hd
-    have hmul : p ∣ f a * t.lcm f := dvd_trans hd (Nat.lcm_dvd_mul (f a) (t.lcm f))
-    rcases hp.dvd_mul.mp hmul with ha | ht
-    · exact ⟨a, Finset.mem_insert_self a t, ha⟩
-    · obtain ⟨x, hxt, hfx⟩ := ih ht
-      exact ⟨x, Finset.mem_insert_of_mem hxt, hfx⟩
+def row (n : ℕ) := (range (n + 1)).lcm (choose n)
 
-private lemma two_dvd_lcm_of_not_pow_two {n : ℕ} (hnot : ∀ m : ℕ, n + 1 ≠ 2 ^ m) :
-    2 ∣ (Finset.range (n + 1)).lcm (fun k => Nat.choose n k) := by
-  let r := Nat.factorization (n + 1) 2
-  have hr_dvd : 2 ^ r ∣ n + 1 := Nat.ordProj_dvd (n + 1) 2
-  rcases hr_dvd with ⟨q, hq⟩
-  have hq_odd : ¬ 2 ∣ q := by
-    intro h2q
-    rcases h2q with ⟨c, rfl⟩
-    have hpow : 2 ^ (r + 1) ∣ n + 1 := ⟨c, by rw [hq, pow_succ]; ring⟩
-    have hle : r + 1 ≤ (n + 1).factorization 2 :=
-      (Nat.Prime.pow_dvd_iff_le_factorization Nat.prime_two (by omega)).mp hpow
-    omega
-  have hq_ge3 : 3 ≤ q := by
-    rcases Nat.eq_zero_or_pos q with rfl | hqp
-    · omega
-    · rcases eq_or_ne q 1 with rfl | hq1
-      · exact absurd (by simpa using hq) (hnot r)
-      · rcases eq_or_ne q 2 with rfl | hq2
-        · exact absurd (dvd_refl 2) hq_odd
-        · omega
-  have hk_pos : 0 < 2 ^ r := Nat.pow_pos (by norm_num)
-  have hk_le : 2 ^ r ≤ n := by
-    have : 3 * 2 ^ r ≤ n + 1 := by nlinarith
-    omega
-  have hrec : Nat.choose n (2 ^ r) * 2 ^ r = Nat.choose n (2 ^ r - 1) * (n + 1 - 2 ^ r) := by
-    have h1 := Nat.choose_succ_right_eq n (2 ^ r - 1)
-    rw [show 2 ^ r - 1 + 1 = 2 ^ r by omega] at h1
-    have h2 : n - (2 ^ r - 1) = n + 1 - 2 ^ r := by omega
-    rw [h2] at h1
-    exact h1
-  have hsub : n + 1 - 2 ^ r = 2 ^ r * (q - 1) := by
-    rw [hq, Nat.mul_sub_left_distrib, mul_one]
-  rw [hsub, show Nat.choose n (2 ^ r - 1) * (2 ^ r * (q - 1)) =
-    (Nat.choose n (2 ^ r - 1) * (q - 1)) * 2 ^ r by ring] at hrec
-  have hceq : Nat.choose n (2 ^ r) = Nat.choose n (2 ^ r - 1) * (q - 1) :=
-    Nat.eq_of_mul_eq_mul_right hk_pos hrec
-  have h2_q1 : 2 ∣ q - 1 := by omega
-  have h2_ch : 2 ∣ Nat.choose n (2 ^ r) := by
-    rw [hceq]
-    exact dvd_mul_of_dvd_right h2_q1 _
-  exact dvd_trans h2_ch (Finset.dvd_lcm (Finset.mem_range.mpr (Nat.lt_succ_of_le hk_le)))
+-- The reciprocal of each scaled entry is the difference of two earlier
+-- reciprocals. Clear denominators and subtract multiples in ℕ.
+private theorem scaled (k n M : ℕ) (hk : k ≤ n) (h : ∀ i ≤ n, i + 1 ∣ M) :
+    (n + 1) * choose n k ∣ M := by
+  induction k generalizing n with
+  | zero => simpa using h n le_rfl
+  | succ k ih =>
+    cases n with
+    | zero => omega
+    | succ n =>
+      have a := ih n (by omega) (fun i hi => h i (by omega))
+      have b := ih (n + 1) (by omega) h
+      let c := (n + 2) * choose (n + 1) (k + 1) * (k + 1)
+      have u : c ∣ (n + 2) * M := by
+        unfold c
+        rw [mul_assoc, ← Nat.add_one_mul_choose_eq]
+        exact mul_dvd_mul_left _ a
+      have v : c ∣ (n + 1 - k) * M := by
+        unfold c
+        rw [mul_assoc, choose_succ_right_eq, ← mul_assoc, mul_comm]
+        exact mul_dvd_mul_left _ b
+      have w := Nat.dvd_sub u v
+      rw [← Nat.sub_mul, show n + 2 - (n + 1 - k) = k + 1 by omega, mul_comm] at w
+      exact (Nat.mul_dvd_mul_iff_right (by omega : 0 < k + 1)).mp w
 
-private lemma odd_prime_dvd_lcm {n m p : ℕ} (hn : n + 1 = 2 ^ m) (hp : p.Prime)
-    (hp2 : 2 < p) (hpn : p ≤ n) :
-    p ∣ (Finset.range (n + 1)).lcm (fun k => Nat.choose n k) := by
-  have hp_ndvd : ¬ p ∣ n + 1 := by
-    intro hd
-    rw [hn] at hd
-    have h2 := hp.dvd_of_dvd_pow hd
-    have := Nat.le_of_dvd (by norm_num) h2
-    omega
-  have hmod_lt : n % p < p - 1 := by
-    have hlt : n % p < p := Nat.mod_lt n hp.pos
-    by_contra hge
-    have heq : n % p = p - 1 := by omega
-    have hdiv : p ∣ n + 1 := by
-      refine ⟨n / p + 1, ?_⟩
-      have hdm := Nat.div_add_mod n p
-      have hmul : p * (n / p + 1) = p * (n / p) + p := by ring
-      omega
-    exact hp_ndvd hdiv
-  let k := n % p + 1
-  have hk_pos : 1 ≤ k := by omega
-  have hk_lt_p : k < p := by omega
-  have hk_le_n : k ≤ n := by omega
-  have hrec : Nat.choose n k * k = Nat.choose n (k - 1) * (n + 1 - k) := by
-    have h1 := Nat.choose_succ_right_eq n (k - 1)
-    rw [show k - 1 + 1 = k by omega, show n - (k - 1) = n + 1 - k by omega] at h1
-    exact h1
-  have hp_sub : p ∣ n + 1 - k := by
-    have h1 : n + 1 - k = n - n % p := by omega
-    rw [h1]
-    have h2 : n - n % p = p * (n / p) := by
-      have := Nat.div_add_mod n p
-      omega
-    rw [h2]
-    exact dvd_mul_right p (n / p)
-  have hp_mul : p ∣ Nat.choose n k * k := by
-    rw [hrec]
-    exact dvd_mul_of_dvd_right hp_sub _
-  have hp_ndvd_k : ¬ p ∣ k := fun h => by
-    have := Nat.le_of_dvd (by omega) h
-    omega
-  have hp_ch : p ∣ Nat.choose n k := (hp.dvd_mul.mp hp_mul).resolve_right hp_ndvd_k
-  exact dvd_trans hp_ch (Finset.dvd_lcm (Finset.mem_range.mpr (Nat.lt_succ_of_le hk_le_n)))
+/-- The row LCM times the row length is the LCM of 1 through that length. -/
+theorem row_lcm (n : ℕ) : (n + 1) * row n = (n + 1).lcmUpto := by
+  have h (i : ℕ) (hi : i ≤ n) : i + 1 ∣ (n + 1).lcmUpto :=
+    Finset.dvd_lcm (f := id) (mem_Icc.mpr (by omega))
+  apply Nat.dvd_antisymm
+  · obtain ⟨m, hm⟩ := h n le_rfl
+    rw [hm]
+    apply mul_dvd_mul_left
+    apply Finset.lcm_dvd
+    intro k hk
+    have a := scaled k n _ (by simpa using hk) h
+    rw [hm] at a
+    exact (Nat.mul_dvd_mul_iff_left (by omega)).mp a
+  · apply Finset.lcm_dvd
+    rintro (_ | k) hk
+    · simp at hk
+    have a : choose n k ∣ row n := Finset.dvd_lcm (by simpa using hk)
+    have b := mul_dvd_mul_left (n + 1) a
+    rw [Nat.add_one_mul_choose_eq] at b
+    exact (dvd_mul_left _ _).trans b
 
-private theorem prove_main : type_of% @OMA.S_oeis_a056606.main := by
-  intro n hodd
-  set L := (Finset.range (n + 1)).lcm (fun k => Nat.choose n k)
-  have hL_pos : 0 < L := lcm_choose_pos n
-  have h2_ndvd_L : ¬ 2 ∣ L := by
-    intro h2L
-    have h2mem : 2 ∈ L.primeFactors := Nat.mem_primeFactors.mpr ⟨Nat.prime_two, h2L, by omega⟩
-    have h2_dvd_rad : 2 ∣ rad L := Finset.dvd_prod_of_mem (fun p => p) h2mem
-    rcases hodd with ⟨t, ht⟩
-    change rad L = 2 * t + 1 at ht
-    omega
-  have hpow2 : ∃ m : ℕ, n + 1 = 2 ^ m := by
-    by_contra hnot
-    push Not at hnot
-    exact h2_ndvd_L (two_dvd_lcm_of_not_pow_two hnot)
-  rcases hpow2 with ⟨m, hm⟩
-  refine ⟨n, ?_⟩
-  unfold a rad
-  congr 1
-  ext p
-  simp only [Nat.mem_primeFactors, Finset.mem_filter, Finset.mem_range]
+private theorem nonzero (n : ℕ) : row n ≠ 0 := by
+  have h := lcmUpto_ne_zero (n + 1)
+  rw [← row_lcm] at h
+  exact right_ne_zero_of_mul h
+
+/-- A missing prime leaves a cofactor smaller than itself in the row length. -/
+theorem missing {n p : ℕ} (hp : p.Prime) :
+    ¬ p ∣ row n ↔ ∃ e b : ℕ, b < p ∧ n + 1 = p ^ e * b := by
+  have h := factorization_lcmUpto (n + 1) hp
+  rw [← row_lcm, Nat.factorization_mul (by omega : n + 1 ≠ 0) (nonzero n), Finsupp.add_apply] at h
+  have iffPow (e : ℕ) := hp.pow_dvd_iff_le_factorization (k := e) (by omega : n + 1 ≠ 0)
   constructor
-  · rintro ⟨hp, hpL, _⟩
-    obtain ⟨k, hk_mem, hpk⟩ := prime_dvd_finset_lcm (Finset.range (n + 1)) (fun k => Nat.choose n k) hp hpL
-    have hkn : k ≤ n := Nat.lt_succ_iff.mp (Finset.mem_range.mp hk_mem)
-    have hp_le_n : p ≤ n := by
-      have hd_fact : Nat.choose n k ∣ n.factorial := by
-        have := Nat.choose_mul_factorial_mul_factorial hkn
-        exact ⟨k.factorial * (n - k).factorial, by linarith⟩
-      exact (hp.dvd_factorial.mp (dvd_trans hpk hd_fact))
-    have hp2 : 2 < p := by
-      have := hp.two_le
-      have hne2 : p ≠ 2 := fun h => h2_ndvd_L (h ▸ hpL)
-      omega
-    exact ⟨Nat.lt_succ_of_le hp_le_n, hp, hp2⟩
-  · rintro ⟨hpn, hp, hp2⟩
-    exact ⟨hp, odd_prime_dvd_lcm hm hp hp2 (Nat.lt_succ_iff.mp hpn), by omega⟩
+  · intro ha
+    rw [factorization_eq_zero_of_not_dvd ha, add_zero] at h
+    obtain ⟨b, hb⟩ := (iffPow _).mpr h.ge
+    have t := lt_pow_succ_log_self hp.one_lt (n + 1)
+    rw [pow_succ] at t
+    exact ⟨_, b, Nat.lt_of_mul_lt_mul_left (hb.symm.trans_lt t), hb⟩
+  · rintro ⟨e, b, ht, hb⟩ hd
+    have := (iffPow e).mp ⟨b, hb⟩
+    have := hp.factorization_pos_of_dvd (nonzero n) hd
+    have t : n + 1 < p ^ (e + 1) := by
+      rw [hb, pow_succ]
+      exact Nat.mul_lt_mul_of_pos_left ht (pow_pos hp.pos _)
+    have := Nat.log_lt_of_lt_pow (by omega) t
+    omega
 
-end OMA.P_oeis_a056606
+/-- At most one prime up to the row length is missing. -/
+theorem larger_present {n p q : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (hlt : p < q) (hle : q ≤ n + 1) (hm : ¬ p ∣ row n) : q ∣ row n := by
+  have d : q ∣ (n + 1).lcmUpto := Finset.dvd_lcm (f := id) (mem_Icc.mpr ⟨hq.one_le, hle⟩)
+  rw [← row_lcm, hq.dvd_mul] at d
+  obtain ⟨e, b, hb, eq⟩ := (missing hp).mp hm
+  refine d.resolve_left fun hd => ?_
+  have pos : 0 < b := Nat.pos_of_ne_zero (by rintro rfl; simp at eq)
+  rw [eq, hq.dvd_mul] at hd
+  rcases hd with h | h
+  · exact (Nat.not_dvd_of_pos_of_lt hp.pos hlt) (hq.dvd_of_dvd_pow h)
+  · exact (Nat.not_dvd_of_pos_of_lt pos (hb.trans hlt)) h
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a056606.main :=
-  OMA.P_oeis_a056606.prove_main
+private theorem odd_row (n : ℕ) : Odd (a n) ↔ ¬ 2 ∣ row n := by
+  rw [← Nat.not_even_iff_odd, even_iff_two_dvd]
+  apply not_congr
+  constructor
+  · exact fun h => h.trans (prod_primeFactors_dvd (row n))
+  · exact fun h => dvd_prod_of_mem id (mem_primeFactors.mpr ⟨prime_two, h, nonzero n⟩)
+
+/-- Marcus's index observation, including the row of length one. -/
+theorem odd_indices (n : ℕ) : Odd (a n) ↔ ∃ e : ℕ, n + 1 = 2 ^ e := by
+  rw [odd_row, missing prime_two]
+  constructor
+  · rintro ⟨e, b, hb, eq⟩
+    have : b ≠ 0 := by rintro rfl; simp at eq
+    exact ⟨e, by simpa [show b = 1 by omega] using eq⟩
+  · rintro ⟨e, h⟩
+    exact ⟨e, 1, by decide, by simpa⟩
+
+theorem odd_factors (n : ℕ) (h : Odd (a n)) :
+    (row n).primeFactors = (range (n + 2)).filter (fun p => p.Prime ∧ 2 < p) := by
+  have ho := (odd_row n).mp h
+  ext p
+  simp only [mem_filter, mem_range, mem_primeFactors]
+  constructor
+  · rintro ⟨hp, hd, _⟩
+    have d : p ∣ (n + 1).lcmUpto := by rw [← row_lcm]; exact dvd_mul_of_dvd_right hd _
+    have := hp.dvd_factorial.mp (d.trans (lcmUpto_dvd_factorial _))
+    have := hp.two_le
+    have : p ≠ 2 := by rintro rfl; contradiction
+    exact ⟨by omega, hp, by omega⟩
+  · rintro ⟨hl, hp, ht⟩
+    exact ⟨hp, larger_present prime_two hp ht (by omega) ho, nonzero n⟩
+
+end PascalRow
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a056606.main := by
+  intro n h
+  refine ⟨n + 1, ?_⟩
+  change ∏ p ∈ (PascalRow.row n).primeFactors, p = _
+  rw [PascalRow.odd_factors n h]
