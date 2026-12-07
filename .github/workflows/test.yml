@@ -41,6 +41,8 @@ jobs:
         run: python3 -I tests/test_lint.py
       - name: Proof checker verdicts
         run: python3 -I tests/test_check.py
+      - name: leanfast client and live shadow
+        run: python3 -I tests/test_leanfast_sign.py && python3 -I tests/test_leanfast_shadow_live.py
       - name: Merger checkpoint recovery
         run: bash tests/test_merger_checkpoint.sh
       - name: Merger restart drain (bounded, stubborn workers killed, rows kept)
