@@ -2,7 +2,7 @@ import OMAStatements.S_oeis_a177775
 import Mathlib
 
 /-!
-# A177775: a(n) is odd iff n is a power of 2
+ A177775: a(n) is odd iff n is a power of 2
 
 Source of the Lean proof: the-omega-institute/trureturing (https://github.com/the-omega-institute/trureturing),
 commit 2f6852af52bff80c0ef75470fe248a9cc2b8e2b6, files:
@@ -18,12 +18,6 @@ definitions is added.
 -/
 
 -- Compatibility shims for the pinned Lean toolchain (these lemmas are in newer Lean cores).
-theorem ite_eq_left {α : Sort _} {c : Prop} [Decidable c] {a b : α} (h : c) :
-    (if c then a else b) = a := if_pos h
-
-theorem ite_eq_right {α : Sort _} {c : Prop} [Decidable c] {a b : α} (h : ¬c) :
-    (if c then a else b) = b := if_neg h
-
 noncomputable section
 /- Escape audit unfinished for published suppliers: https://github.com/the-omega-institute/trureturing/issues/19089. -/
 
@@ -107,17 +101,6 @@ private theorem step_agree {degree : ℕ} {left right : PowerSeries R}
   simp [step]
   ring
 
-theorem fixed_unique {left right : PowerSeries R}
-    (hl : constantCoeff left = 0) (hr : constantCoeff right = 0)
-    (fl : left = step left) (fr : right = step right) : left = right := by
-  have agree : ∀ degree, Agree degree left right := by
-    intro degree
-    induction degree with
-    | zero => intro index hi; omega
-    | succ degree ih => simpa only [← fl, ← fr] using step_agree hl hr ih
-  ext index
-  exact agree (index + 1) index (by omega)
-
 noncomputable def approximation : ℕ → PowerSeries R
   | 0 => 0
   | depth + 1 => step (approximation depth)
@@ -174,110 +157,6 @@ private theorem map_iterate {S : Type*} [CommRing S] (hom : R →+* S)
     rw [show (iterate series count |>.subst series).map hom =
       ((iterate series count).map hom).subst (series.map hom) from
       map_subst (.of_constantCoeff_zero hz) _, ih]
-
-private theorem map_step {S : Type*} [CommRing S] (hom : R →+* S)
-    (series : PowerSeries R) (hz : constantCoeff series = 0) :
-    (step series).map hom = step (series.map hom) := by
-  simp [step, map_iterate hom series hz]
-
-noncomputable def mobius (parameter : R) : PowerSeries R :=
-  X * rescale parameter (mk 1)
-
-private noncomputable def denominator (parameter : R) : PowerSeries R := 1 - C parameter * X
-
-private theorem denominator_unit (parameter : R) : IsUnit (denominator parameter) := by
-  rw [isUnit_iff_constantCoeff]
-  simp [denominator]
-
-theorem geometric_inverse (parameter : R) :
-    rescale parameter (mk 1) * denominator parameter = 1 := by
-  simpa [denominator] using congrArg (rescale parameter) (mk_one_mul_one_sub_eq_one R)
-
-theorem mobius_denominator (parameter : R) :
-    mobius parameter * denominator parameter = X := by
-  rw [mobius, mul_assoc, geometric_inverse, mul_one]
-
-theorem mobius_zero (parameter : R) : constantCoeff (mobius parameter) = 0 := by
-  simp [mobius]
-
-private theorem mobius_composition (left right : R) :
-    (mobius left).subst (mobius right) = mobius (left + right) := by
-  have hs : HasSubst (mobius right) := .of_constantCoeff_zero (mobius_zero right)
-  have ho : subst (mobius right) (1 : PowerSeries R) = 1 := by
-    rw [← coe_substAlgHom hs]
-    exact map_one _
-  have hconst : subst (mobius right) (C left) = C left := by
-    exact subst_C left
-  have he := congrArg (subst (mobius right)) (mobius_denominator left)
-  have hc : (mobius left).subst (mobius right) * (1 - C left * mobius right) =
-      mobius right := by
-    simpa only [denominator, subst_mul hs, subst_sub hs, subst_X hs, hconst, ho] using he
-  apply (denominator_unit (left + right)).mul_right_cancel
-  rw [mobius_denominator]
-  calc
-    (mobius left).subst (mobius right) * denominator (left + right) =
-        ((mobius left).subst (mobius right) * (1 - C left * mobius right)) *
-          denominator right := by
-      have hm := mobius_denominator right
-      dsimp [denominator] at *
-      rw [map_add]
-      linear_combination C left * (mobius left).subst (mobius right) * hm
-    _ = X := by rw [hc, mobius_denominator]
-
-theorem mobius_iterate (parameter : R) (count : ℕ) :
-    iterate (mobius parameter) count = mobius (count * parameter) := by
-  induction count with
-  | zero => simp [iterate, mobius]
-  | succ count ih =>
-    rw [iterate, ih, mobius_composition]
-    congr 1
-    push_cast
-    ring
-
-private theorem denominator_ten :
-    denominator (5 : ZMod 10) * denominator 6 = denominator 1 := by
-  have hadd : C (5 : ZMod 10) + C 6 = C 1 := by
-    rw [← map_add]
-    congr 1
-  have hmul : C (5 : ZMod 10) * C 6 = 0 := by
-    rw [← map_mul]
-    rw [show (5 : ZMod 10) * 6 = 0 by decide, map_zero]
-  dsimp [denominator]
-  linear_combination -X * hadd + X ^ 2 * hmul
-
-theorem mod_ten_fixed :
-    mobius (1 : ZMod 10) = X + iterate (mobius 1) 5 * iterate (mobius 1) 6 := by
-  rw [mobius_iterate, mobius_iterate]
-  norm_num only [Nat.cast_ofNat, mul_one]
-  apply (denominator_unit (1 : ZMod 10)).mul_right_cancel
-  rw [mobius_denominator, add_mul]
-  calc
-    X = X * denominator (1 : ZMod 10) + X * X := by simp [denominator]; ring
-    _ = X * denominator (1 : ZMod 10) +
-        (mobius 5 * denominator 5) * (mobius 6 * denominator 6) := by
-      rw [mobius_denominator, mobius_denominator]
-    _ = X * denominator (1 : ZMod 10) + mobius 5 * mobius 6 * denominator 1 := by
-      rw [← denominator_ten]
-      ring
-
-theorem coefficient_congruence (index : ℕ) (hi : 1 ≤ index) : a index % 10 = 1 := by
-  let hom := Int.castRingHom (ZMod 10)
-  have hz : constantCoeff (generatingSeries.map hom) = 0 := by
-    rw [← coeff_zero_eq_constantCoeff, coeff_map, coeff_zero_eq_constantCoeff,
-      generating_equation.1, map_zero]
-  have hf : generatingSeries.map hom = step (generatingSeries.map hom) := by
-    calc
-      generatingSeries.map hom = (step generatingSeries).map hom :=
-        congrArg (PowerSeries.map hom) generating_equation.2
-      _ = step (generatingSeries.map hom) := map_step hom _ generating_equation.1
-  have he := fixed_unique hz (mobius_zero (1 : ZMod 10)) hf mod_ten_fixed
-  have hb : coeff index (mobius (1 : ZMod 10)) = 1 := by
-    obtain ⟨prior, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : index ≠ 0)
-    simp [mobius]
-  have hc : (a index : ZMod 10) = 1 := by
-    have hcoeff := congrArg (coeff index) he
-    simpa [coeff_map, generatingSeries, hb, hom] using hcoeff
-  exact (ZMod.intCast_eq_intCast_iff' (a index) 1 10).mp hc
 
 end D5.S1.Recurrence.Invariants.CompositionalIterateCongruence
 
@@ -560,13 +439,6 @@ theorem generating_unique (f : PowerSeries ℤ)
     (fun n hn => sub_eq_zero.mpr (he n hn)) limit_spec.2.2.2
 
 -- The brief's initial value 4 is inconsistent with g₁=g₂=1; the value is 2.
-private theorem initial_echo : a 2 = 2 := by
-  have hg := generating_equation
-  have hx : iterate generatingSeries 1 = generatingSeries := by
-    simp [iterate, subst_X (.of_constantCoeff_zero hg.1)]
-  rw [a, iterate, hx, subst_coeff _ _ hg.1]
-  simp [Finset.sum_range_succ, hg.2.1, hg.2.2.1, leading_pow hg.1 hg.2.1]
-
 private noncomputable def quadratic : PowerSeries (ZMod 2) := X + X ^ 2
 
 private instance : CharP (PowerSeries (ZMod 2)) 2 :=
@@ -743,12 +615,6 @@ theorem mod_two_identity : generatingSeries.map (Int.castRingHom (ZMod 2)) = H :
   dsimp only [residual]
   rw [← map_iterate hom hg.1, ← map_iterate hom hg.1, coeff_map, coeff_map,
     hg.2.2.2 n hn, sub_self]
-
-theorem hanna_conjecture (n : ℕ) (hn : 2 ≤ n) : 2 ∣ a n := by
-  have hc := H_diagonal n hn
-  rw [← mod_two_identity, ← map_iterate (Int.castRingHom (ZMod 2)) generating_equation.1,
-    coeff_map] at hc
-  exact (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp hc
 
 end D5.S1.Recurrence.Parity.DiagonalIterateEven
 
@@ -1110,41 +976,6 @@ theorem generating_unique (f : PowerSeries ℤ)
     (he : f ^ 3 = f.subst (X ^ 3 + 15 * X * f ^ 3)) : f = generatingSeries :=
   solution_unique (by decide) hf generating_equation.1 hf1 generating_equation.2.1
     (sub_eq_zero.mpr he) (sub_eq_zero.mpr generating_equation.2.2)
-
-private theorem generating_mod_two :
-    generatingSeries.map (Int.castRingHom (ZMod 2)) = powerTwoSeries := by
-  let hom := Int.castRingHom (ZMod 2)
-  have hz : constantCoeff (generatingSeries.map hom) = 0 := by
-    rw [← coeff_zero_eq_constantCoeff, coeff_map, coeff_zero_eq_constantCoeff,
-      generating_equation.1, map_zero]
-  have h1 : coeff 1 (generatingSeries.map hom) = 1 := by
-    rw [coeff_map, generating_equation.2.1, map_one]
-  have hi : PowerSeries.map hom (inner generatingSeries) = inner (generatingSeries.map hom) := by
-    simp only [inner, map_add, map_mul, map_pow, map_X, map_ofNat]
-  have he : residual (generatingSeries.map hom) = 0 := by
-    have h := congrArg (PowerSeries.map hom) (sub_eq_zero.mpr generating_equation.2.2)
-    change PowerSeries.map hom (residual generatingSeries) = PowerSeries.map hom 0 at h
-    simp only [residual, map_sub, map_pow, map_zero] at h ⊢
-    rw [show PowerSeries.map hom (generatingSeries.subst (inner generatingSeries)) =
-      (generatingSeries.map hom).subst ((inner generatingSeries).map hom) from
-      map_subst (.of_constantCoeff_zero (inner_zero generatingSeries)) _, hi] at h
-    exact h
-  have h15 : (15 : PowerSeries (ZMod 2)) = 1 := by
-    rw [← map_ofNat C 15, show (15 : ZMod 2) = 1 by decide, map_one]
-  have hc : residual powerTwoSeries = 0 := by
-    simp only [residual, inner, h15, one_mul]
-    exact sub_eq_zero.mpr thue_series_equation.2
-  exact solution_unique (by decide : (3 : ZMod 2) ≠ 0) hz power_two_zero h1 power_two_one he hc
-
-theorem hanna_conjecture (n : ℕ) (_hn : 1 ≤ n) : Odd (a n) ↔ ∃ k : ℕ, n = 2 ^ k := by
-  classical
-  have hc := congrArg (coeff n) generating_mod_two
-  change (a n : ZMod 2) = coeff n powerTwoSeries at hc
-  rw [← ZMod.intCast_eq_one_iff_odd, hc]
-  simp only [powerTwoSeries, coeff_mk]
-  split_ifs with h
-  · exact ⟨fun _ => h, fun _ => rfl⟩
-  · exact ⟨fun he => (zero_ne_one he).elim, fun he => (h he).elim⟩
 
 end D5.S1.Recurrence.Invariants.CubicFifteenSubstitutionParity
 

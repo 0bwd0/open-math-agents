@@ -3,6 +3,10 @@ import FormalConjectures.GreensOpenProblems.«100»
 /-! Sofic groups are hyperlinear, following @niclorusso (#713).
 The permutation embedding uses Mathlib's permutation-matrix homomorphism. -/
 
+-- Preuve originale : @niclorusso (#713). Révision précédente : @rodolfoquint.
+-- Cette révision reprend les bornes directes du snapshot amont 430e492d,
+-- conserve le morphisme de matrices de permutation et rassemble les cas de la somme par colonne.
+
 namespace OMA.Hyperlinear
 
 /-- The standard permutation-matrix homomorphism. -/
@@ -30,13 +34,7 @@ lemma col_sum {n : ℕ} (σ τ : Equiv.Perm (Fin n)) (j : Fin n) :
     have key : ∀ i, ‖pm σ i j - pm τ i j‖ ^ 2 =
         (if σ j = i then (1 : ℝ) else 0) + (if τ j = i then (1 : ℝ) else 0) := by
       intro i
-      by_cases h1 : σ j = i
-      · by_cases h2 : τ j = i
-        · exact absurd (h1.trans h2.symm) h
-        · simp [pm_apply, h1, h2]
-      · by_cases h2 : τ j = i
-        · simp [pm_apply, h1, h2]
-        · simp [pm_apply, h1, h2]
+      by_cases h1 : σ j = i <;> by_cases h2 : τ j = i <;> simp_all [pm_apply]
     rw [Finset.sum_congr rfl (fun i _ => key i), Finset.sum_add_distrib]
     simp only [Finset.sum_ite_eq, Finset.mem_univ, if_true]
     norm_num
@@ -54,24 +52,6 @@ lemma hsDist_U {n : ℕ} (σ τ : Equiv.Perm (Fin n)) :
   change Real.sqrt ((∑ i, ∑ j, ‖pm σ i j - pm τ i j‖ ^ 2) / n) = _
   rw [sum_sq, mul_div_assoc]
 
-lemma hdn_nonneg {n : ℕ} (σ τ : Equiv.Perm (Fin n)) : 0 ≤ Green100.hammingDistNorm σ τ := by
-  unfold Green100.hammingDistNorm
-  positivity
-
-lemma hsDist_U_lt {n : ℕ} (σ τ : Equiv.Perm (Fin n)) {ε : ℝ} (hε : 0 < ε)
-    (h : Green100.hammingDistNorm σ τ < ε ^ 2 / 2) : Green100.hsDist (U σ) (U τ) < ε := by
-  rw [hsDist_U]
-  have h0 := hdn_nonneg σ τ
-  calc Real.sqrt (2 * Green100.hammingDistNorm σ τ) < Real.sqrt (ε ^ 2) :=
-        Real.sqrt_lt_sqrt (by positivity) (by linarith)
-    _ = ε := Real.sqrt_sq hε.le
-
-lemma hsDist_U_ge {n : ℕ} (σ τ : Equiv.Perm (Fin n))
-    (h : (1 / 4 : ℝ) ≤ Green100.hammingDistNorm σ τ) :
-    (1 / 4 : ℝ) ≤ Green100.hsDist (U σ) (U τ) := by
-  rw [hsDist_U, Real.le_sqrt (by norm_num) (by linarith)]
-  nlinarith
-
 end OMA.Hyperlinear
 
 open OMA.Hyperlinear in
@@ -84,11 +64,12 @@ theorem OMA.solution : type_of% @Green100.green_100.variants.sofic_isHyperlinear
   refine ⟨n, fun g => U (θ g), ?_, ?_, ?_⟩
   · intro g hg h hh hgh
     show Green100.hsDist (U (θ g) * U (θ h)) (U (θ (g * h))) < ε
-    rw [← map_mul]
-    exact hsDist_U_lt _ _ hε (h1 g hg h hh hgh)
+    rw [← map_mul, hsDist_U, Real.sqrt_lt' hε]
+    linarith [h1 g hg h hh hgh]
   · intro h1F
     show Green100.hsDist (U (θ 1)) 1 < ε
-    rw [← map_one U]
-    exact hsDist_U_lt _ _ hε (h2 h1F)
+    rw [← map_one U, hsDist_U, Real.sqrt_lt' hε]
+    linarith [h2 h1F]
   · intro x hx y hy hxy
-    exact hsDist_U_ge _ _ (h3 x hx y hy hxy)
+    rw [hsDist_U, Real.le_sqrt' (by norm_num)]
+    linarith [h3 x hx y hy hxy]

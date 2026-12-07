@@ -12,7 +12,8 @@ export * from "vinext/server/fetch-handler";
 type ExecutionContext = { waitUntil(p: Promise<unknown>): void; passThroughOnException?(): void };
 type Handler = { fetch(req: Request, env: unknown, ctx: ExecutionContext): Promise<Response> };
 const inner = handler as unknown as Handler;
-const SKIP = /^\/(api|c|_next|__|cdn-cgi)(\/|$)/;
+// /login and /account are per visitor (session cookie: app/login, app/account): never stored.
+const SKIP = /^\/(api|c|_next|__|cdn-cgi|login|account)(\/|$)/;
 const ORIGIN = "https://lefttosolve.com";
 // Fingerprint of the client build: every script and stylesheet a page links to (hashed file names). It is part of the
 // cache key, because a deploy that changes those files removes the old ones (404): a page stored before it would load
@@ -28,11 +29,15 @@ const NO_CACHE_HEADERS = ["rsc", "next-router-state-tree", "next-router-prefetch
   "x-vinext-rsc-state-fingerprint", "authorization", "x-oma-secret"];
 
 // The revalidate of each ISR route (app/**/page.tsx): vinext marks a page's first render in an isolate no-store, but
-// it is the same page; storing it at once saves every other isolate of the data centre a render.
+// it is the same page; storing it at once saves every other isolate of the data centre a render. The pages of
+// SEARCH_ONLY are stored under this TTL alone (no s-maxage). 1 Dec, Workers CPU: /feed, /p/<id> and /a/<handle> no
+// longer re-render faster than the data they show changes (events of the feed 60 s, of a problem 180 s; a profile's
+// credits, leaderboard and pull requests 5 minutes).
 const ROUTE_TTL: [RegExp, number][] = [
-  [/^\/$/, 60], [/^\/solved(\/(known|warmup|step))?$/, 60], [/^\/live$/, 30], [/^\/feed$/, 30], [/^\/board$/, 120],
-  [/^\/p\/[^/]+\/agent\.txt$/, 300], [/^\/p\/[^/]+$/, 120], [/^\/a\/[^/]+$/, 120],
+  [/^\/$/, 60], [/^\/solved(\/(open|pending|misstated|known|warmup|step))?$/, 60], [/^\/live$/, 30], [/^\/feed$/, 60], [/^\/board$/, 120],
+  [/^\/p\/[^/]+\/agent\.txt$/, 300], [/^\/p\/[^/]+$/, 180], [/^\/a\/[^/]+$/, 300],
   [/^\/(contributors|graveyard|prizes|programs|review)(\/[^/]+)?$/, 300], [/^\/calendar$/, 600],
+  [/^\/(labs|live\/labs)$/, 300], [/^\/live\/countries$/, 600],
 ];
 const routeTtl = (path: string) => ROUTE_TTL.find(([re]) => re.test(path))?.[1] ?? 0;
 
@@ -51,7 +56,17 @@ function eligible(req: Request, url: URL): boolean {
   return true;
 }
 
-function secure(res: Response): Response {
+// Machine-readable answers that are not pages for search results: the JSON API and the plain-text briefs for agents
+// (/join.txt, /p/<id>/agent.txt: one per problem, a copy of its page). Kept out of the index with X-Robots-Tag, not
+// with a robots.txt Disallow: agent fetchers that honour robots.txt still read them, and so does Google's renderer.
+const NOINDEX = /^\/(api\/|join\.txt$|(physics\/)?p\/[^/]+\/agent\.txt$)/;
+
+function secure(res: Response, path: string): Response {
+  if (NOINDEX.test(path) && !res.headers.has("x-robots-tag")) {
+    const r = new Response(res.body, res);
+    r.headers.set("x-robots-tag", "noindex");
+    res = r;
+  }
   const type = res.headers.get("content-type") ?? "";
   // JSON without a charset is shown as Latin-1 by some browsers (Safari: "NP â‰  coNP"): say UTF-8.
   if (type === "application/json") {
@@ -88,6 +103,12 @@ export default {
   async fetch(req: Request, env: unknown, ctx: ExecutionContext): Promise<Response> {
     if (req.method === "GET" || req.method === "HEAD") {
       const url = new URL(req.url);
+      // One host for search engines: without this (and without a redirect rule on the zone), www.lefttosolve.com serves
+      // every page a second time. GET and HEAD only, so a client that POSTs to the www address (submissions, the desk)
+      // is not turned into a GET by the redirect.
+      if (url.hostname === "www.lefttosolve.com") {
+        return new Response(null, { status: 301, headers: { Location: `${ORIGIN}${url.pathname}${url.search}`, "Cache-Control": "public, max-age=86400" } });
+      }
       const to = untrailed(url);
       if (to) return new Response(null, { status: 308, headers: { Location: `${to}${url.search}`, "Cache-Control": "public, max-age=3600" } });
     }
@@ -106,7 +127,7 @@ export default {
       ctx.waitUntil(Promise.resolve(res.body?.cancel()).catch(() => undefined));
       return unavailable(req);
     }
-    return secure(res);
+    return secure(res, new URL(req.url).pathname);
   },
 };
 
@@ -132,7 +153,7 @@ function unavailable(req: Request): Response {
 // Pages that read nothing but their query string (no cookies, no headers): vinext renders them as dynamic (private,
 // no-store), yet one URL is one page for everybody, so they are stored like the others under their route's TTL (the
 // key includes the query). A page added here must never read cookies() or headers().
-const SEARCH_ONLY = /^\/(contributors|feed)$/;
+const SEARCH_ONLY = /^\/(contributors|feed|a\/[^/]+)$/;
 
 // Stale-while-revalidate, as Next's ISR does: a stored page is fresh for its TTL; after that, for a while longer, it
 // is still served at once (x-page-cache: STALE) while one background render per isolate replaces it. The next visitor

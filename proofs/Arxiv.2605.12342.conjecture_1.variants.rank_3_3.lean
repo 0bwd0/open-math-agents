@@ -4,6 +4,8 @@ import FormalConjectures.Arxiv.«2605.12342».Conjecture1
 two given generators, or an even generator and an odd generator. The original
 dihedral proof is credited to @jlgmaarav. -/
 
+-- Previous shortenings: @MMexicann and @mnewlin; original proof @jlgmaarav (#502).
+-- Use the product of sign kernels and direct subgroup closure inclusion.
 namespace OMA.Rank33
 
 open Equiv Equiv.Perm Arxiv.«2605.12342»
@@ -30,19 +32,10 @@ lemma mem_gamma {x : G} : x ∈ gammaSubgroup 3 3 ↔ sign x.1 = sign x.2 := by
 
 lemma signs (x : gammaSubgroup 3 3) : IsEv x.val ∨ IsOd x.val := by
   have hx := mem_gamma.mp x.property
-  rcases Int.units_eq_one_or (sign x.val.1) with h | h
-  · exact Or.inl ⟨h, hx ▸ h⟩
-  · exact Or.inr ⟨h, hx ▸ h⟩
+  cases Int.units_eq_one_or (sign x.val.1) <;> simp_all [IsEv, IsOd]
 
-def evenPart : Subgroup G where
-  carrier := {x | IsEv x}
-  one_mem' := by simp [IsEv]
-  mul_mem' := by
-    rintro x y ⟨hx1, hx2⟩ ⟨hy1, hy2⟩
-    simp [IsEv, Equiv.Perm.sign_mul, hx1, hx2, hy1, hy2]
-  inv_mem' := by
-    rintro x ⟨hx1, hx2⟩
-    simp [IsEv, hx1, hx2]
+def evenPart : Subgroup G :=
+  sign.ker.prod sign.ker
 
 def dihedral (r a : G) (hr : IsOd r) (ha : IsEv a) : Subgroup G where
   carrier := {x | x ∈ entries r a}
@@ -55,10 +48,7 @@ lemma proper (L : Subgroup G) (u v : gammaSubgroup 3 3) (hu : u.val ∈ L) (hv :
     (b : gammaSubgroup 3 3) (hb : b.val ∉ L) : Subgroup.closure {u, v} ≠ ⊤ := by
   intro h
   have hle : Subgroup.closure {u, v} ≤ L.comap (gammaSubgroup 3 3).subtype := by
-    rw [Subgroup.closure_le]
-    rintro x (rfl | rfl)
-    · exact hu
-    · exact hv
+    exact (Subgroup.closure_le _).2 (Set.pair_subset_iff.2 ⟨hu, hv⟩)
   exact hb (hle (h ▸ Subgroup.mem_top b))
 
 lemma dihedral_case (r a : G) (hr : IsOd r) (ha : IsEv a)
@@ -77,12 +67,10 @@ theorem OMA.solution : type_of% @Arxiv.«2605.12342».conjecture_1.variants.rank
   · obtain ⟨b, hb⟩ := odd_exists
     refine proper evenPart u v hue hve ⟨b, mem_gamma.mpr (hb.1.trans hb.2.symm)⟩ ?_
     intro he
-    have he' : IsEv b := he
-    exact (by decide : (1 : ℤˣ) ≠ -1) (he'.1.symm.trans hb.1)
+    simpa [evenPart, hb.1] using he.1
   · exact dihedral_case v.val u.val hvo hue u v (by simp [entries]) (by simp [entries])
   · exact dihedral_case u.val v.val huo hve u v (by simp [entries]) (by simp [entries])
   · have ha : IsEv (u.val * v.val) := by
-      simp [IsEv, Equiv.Perm.sign_mul, huo.1, huo.2, hvo.1, hvo.2]
-    have h : u.val * (u.val * v.val) = v.val := by
-      rw [← mul_assoc, odd_square _ huo, one_mul]
-    exact dihedral_case u.val (u.val * v.val) huo ha u v (by simp [entries]) (by simp [entries, h])
+      simp [IsEv, huo.1, huo.2, hvo.1, hvo.2]
+    exact dihedral_case u.val (u.val * v.val) huo ha u v (by simp [entries])
+      (by simp [entries, ← mul_assoc, odd_square _ huo])
