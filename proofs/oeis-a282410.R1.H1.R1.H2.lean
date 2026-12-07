@@ -1,103 +1,46 @@
 import OMAReductions.R_oeis_a282410_R1_H1_R1
+import Mathlib
 
--- Step oeis-a282410.R1.H1.R1.H2: hypothesis H2 of reduction oeis-a282410.R1.H1.R1
--- Credit: @shingokmg
+/-! `C(2m - 1, m - 1)` is half the central binomial coefficient `C(2m, m)`, and
+`(m + 1) C(2m + 2, m + 1) = 2 (2m + 1) C(2m, m)`. The kernel walks `m = 5, …, 1000` along this
+recurrence and checks `C(2m - 1, m - 1) mod m ^ 5 ≠ 1` at every step, for all `m` in the range,
+prime or not. -/
 
-private def descMod (n : ℕ) : ℕ → ℕ → ℕ → ℕ
-  | 0, m, acc => acc % m
-  | k + 1, m, acc => descMod n k m (acc * (n - k) % m)
+/-- `C(2m - 1, m - 1)` is half of `C(2m, m)`. -/
+theorem a282410_half (m : ℕ) (hm : 1 ≤ m) :
+    Nat.choose (2 * m - 1) (m - 1) * 2 = Nat.centralBinom m := by
+  obtain ⟨k, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
+  have h1 : 2 * (k + 1) - 1 = 2 * k + 1 := by omega
+  rw [h1, Nat.add_sub_cancel, Nat.centralBinom_eq_two_mul_choose,
+    show 2 * (k + 1) = 2 * k + 1 + 1 by ring, Nat.choose_succ_succ, Nat.choose_symm_half]
+  ring
 
-private lemma descMod_eq (n : ℕ) : ∀ k m acc, descMod n k m acc = (acc * n.descFactorial k) % m
-  | 0, m, acc => by simp [descMod]
-  | k + 1, m, acc => by
-      simp only [descMod, descMod_eq, Nat.descFactorial_succ]
-      rw [Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod, mul_assoc]
+theorem a282410_next (m : ℕ) :
+    2 * (2 * m + 1) * Nat.centralBinom m / (m + 1) = Nat.centralBinom (m + 1) := by
+  rw [← Nat.succ_mul_centralBinom_succ]
+  exact Nat.mul_div_cancel_left _ (Nat.succ_pos m)
 
-private def factMod : ℕ → ℕ → ℕ → ℕ
-  | 0, m, acc => acc % m
-  | k + 1, m, acc => factMod k m (acc * (k + 1) % m)
+/-- Walk `k` steps from `m`, with `c = C(2m, m)`, checking `(c / 2) mod m ^ 5 ≠ 1`. -/
+def a282410_run : ℕ → ℕ → ℕ → Bool
+  | 0, _, _ => true
+  | k + 1, m, c => (c / 2 % m ^ 5 != 1) && a282410_run k (m + 1) (2 * (2 * m + 1) * c / (m + 1))
 
-private lemma factMod_eq : ∀ k m acc, factMod k m acc = (acc * k.factorial) % m
-  | 0, m, acc => by simp [factMod]
-  | k + 1, m, acc => by
-      simp only [factMod, factMod_eq, Nat.factorial_succ]
-      rw [Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod, mul_assoc]
+theorem a282410_run_sound : ∀ k m, a282410_run k m (Nat.centralBinom m) = true →
+    ∀ j, m ≤ j → j < m + k → Nat.centralBinom j / 2 % j ^ 5 ≠ 1 := by
+  intro k
+  induction k with
+  | zero => intro m _ j h1 h2; omega
+  | succ k ih =>
+    intro m h j h1 h2
+    simp only [a282410_run, a282410_next, Bool.and_eq_true, bne_iff_ne, ne_eq] at h
+    by_cases hj : j = m
+    · subst hj
+      exact h.1
+    · exact ih (m + 1) h.2 j (by omega) (by omega)
 
-private def checkOne (p : ℕ) : Bool :=
-  descMod (2 * p - 1) (p - 1) (p ^ 4) 1 != factMod (p - 1) (p ^ 4) 1
-
-private lemma checkOne_sound {p : ℕ} (hp : 2 ≤ p) (hc : checkOne p = true) :
-    Nat.choose (2 * p - 1) (p - 1) % p ^ 5 ≠ 1 := by
-  intro hmod5
-  have hdvd : p ^ 4 ∣ p ^ 5 := Nat.pow_dvd_pow p (by decide)
-  have hmod4 : Nat.choose (2 * p - 1) (p - 1) % p ^ 4 = 1 := by
-    have h1 := Nat.mod_mod_of_dvd (Nat.choose (2 * p - 1) (p - 1)) hdvd
-    rw [hmod5] at h1
-    have hgt : 1 < p ^ 4 := one_lt_pow₀ (by omega) (by decide)
-    rw [Nat.mod_eq_of_lt hgt] at h1
-    exact h1.symm
-  have heq : (2 * p - 1).descFactorial (p - 1) % p ^ 4 = (p - 1).factorial % p ^ 4 := by
-    rw [Nat.descFactorial_eq_factorial_mul_choose, Nat.mul_mod, hmod4, mul_one, Nat.mod_mod]
-  unfold checkOne at hc
-  rw [descMod_eq, factMod_eq, one_mul, one_mul] at hc
-  simp [heq] at hc
-
-private def checkRange (lo : ℕ) : ℕ → Bool
-  | 0 => true
-  | len + 1 =>
-    let p := lo + len
-    (if Nat.Prime p then checkOne p else true) && checkRange lo len
-
-private lemma checkRange_sound (lo : ℕ) : ∀ len, checkRange lo len = true →
-    ∀ p, lo ≤ p → p < lo + len → p.Prime → checkOne p = true
-  | 0, _, p, h1, h2, _ => by omega
-  | len + 1, h, p, h1, h2, hp => by
-      simp only [checkRange, Bool.and_eq_true] at h
-      by_cases heq : p = lo + len
-      · subst heq
-        simpa [hp] using h.1
-      · exact checkRange_sound lo len h.2 p h1 (by omega) hp
-
-set_option maxRecDepth 20000 in
-private lemma chunk_0 : checkRange 5 96 = true := by decide +kernel
-set_option maxRecDepth 20000 in
-private lemma chunk_1 : checkRange 101 100 = true := by decide +kernel
-set_option maxRecDepth 20000 in
-private lemma chunk_2 : checkRange 201 100 = true := by decide +kernel
-set_option maxRecDepth 20000 in
-private lemma chunk_3 : checkRange 301 100 = true := by decide +kernel
-set_option maxRecDepth 20000 in
-private lemma chunk_4 : checkRange 401 100 = true := by decide +kernel
-set_option maxRecDepth 20000 in
-private lemma chunk_5 : checkRange 501 100 = true := by decide +kernel
-set_option maxRecDepth 20000 in
-private lemma chunk_6 : checkRange 601 100 = true := by decide +kernel
-set_option maxRecDepth 20000 in
-private lemma chunk_7 : checkRange 701 100 = true := by decide +kernel
-set_option maxRecDepth 20000 in
-private lemma chunk_8 : checkRange 801 100 = true := by decide +kernel
-set_option maxRecDepth 20000 in
-private lemma chunk_9 : checkRange 901 100 = true := by decide +kernel
+theorem a282410_run_ok : a282410_run 996 5 (Nat.centralBinom 5) = true := by decide +kernel
 
 theorem OMA.solution : OMA.R_oeis_a282410_R1_H1_R1.H2 := by
-  intro p hp h5 h1000
-  apply checkOne_sound (by omega)
-  by_cases h1 : p < 101
-  · exact checkRange_sound 5 96 chunk_0 p (by omega) h1 hp
-  · by_cases h2 : p < 201
-    · exact checkRange_sound 101 100 chunk_1 p (by omega) h2 hp
-    · by_cases h3 : p < 301
-      · exact checkRange_sound 201 100 chunk_2 p (by omega) h3 hp
-      · by_cases h4 : p < 401
-        · exact checkRange_sound 301 100 chunk_3 p (by omega) h4 hp
-        · by_cases h5' : p < 501
-          · exact checkRange_sound 401 100 chunk_4 p (by omega) h5' hp
-          · by_cases h6 : p < 601
-            · exact checkRange_sound 501 100 chunk_5 p (by omega) h6 hp
-            · by_cases h7 : p < 701
-              · exact checkRange_sound 601 100 chunk_6 p (by omega) h7 hp
-              · by_cases h8 : p < 801
-                · exact checkRange_sound 701 100 chunk_7 p (by omega) h8 hp
-                · by_cases h9 : p < 901
-                  · exact checkRange_sound 801 100 chunk_8 p (by omega) h9 hp
-                  · exact checkRange_sound 901 100 chunk_9 p (by omega) (by omega) hp
+  intro p _ h5 h1000
+  have h := a282410_run_sound 996 5 a282410_run_ok p h5 (by omega)
+  rwa [← a282410_half p (by omega), Nat.mul_div_cancel _ (by norm_num : 0 < 2)] at h
