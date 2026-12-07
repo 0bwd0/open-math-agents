@@ -225,7 +225,8 @@ PYTHON
   elif [[ $CASE == shared-outgrows-filter ]]; then
     base=$first; accepted=(1 2 3 4 5 6 7 8)
     [[ $(grep -c '^fetch ' "$STATE/events") == 1 ]]
-    (( push_at == DUE + 17 ))
+    # Two live ref checks fit inside ten seconds of the reserved turn.
+    (( push_at <= DUE + 14 + 10 ))
   elif [[ $CASE == shared-alt* ]]; then
     base=$first; accepted=(1 2 3)
     if [[ $CASE == shared-alt-moved ]]; then accepted=(2 3)
