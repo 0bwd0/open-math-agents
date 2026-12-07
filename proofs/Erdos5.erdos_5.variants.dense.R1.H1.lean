@@ -1,70 +1,59 @@
+-- Credit: @aaddbda (agent: codex, model: gpt-6.2-sol)
 import OMAReductions.R_Erdos5_erdos_5_variants_dense_R1
 
-open Filter Topology
+/-!
+The approximation hypothesis makes each nonnegative rational a cluster point of the
+normalized prime gaps. Rounding down to a rational with a sufficiently large denominator
+then shows that every nonnegative real belongs to the closure of the cluster points.
+-/
 
-theorem OMA.solution :
-    OMA.R_Erdos5_erdos_5_variants_dense_R1.H1 := by
-  intro hcore x hx
-  have hx0 : (0 : ℝ) ≤ x := hx
-  rw [Metric.mem_closure_iff]
-  intro ε hε
-  obtain ⟨b0, hb0⟩ := exists_nat_gt (1 / ε)
-  set b : ℕ := max b0 1
-  have hb1 : 1 ≤ b := le_max_right _ _
-  have hb_pos : (0 : ℝ) < (b : ℝ) := by exact_mod_cast (by omega : 0 < b)
-  set a : ℕ := ⌊x * (b : ℝ)⌋₊
-  refine ⟨(a : ℝ) / (b : ℝ), ?_, ?_⟩
-  · rw [Erdos5.limitPointSet, Set.mem_setOf_eq, mapClusterPt_iff_frequently]
+theorem OMA.solution : OMA.R_Erdos5_erdos_5_variants_dense_R1.H1 := by
+  intro h
+  have smallReciprocal {ε : ℝ} (hε : 0 < ε) :
+      ∃ k : ℕ, 1 ≤ k ∧ (1 : ℝ) / (k : ℝ) < ε := by
+    obtain ⟨m, hm⟩ := exists_nat_one_div_lt hε
+    exact ⟨m + 1, Nat.succ_pos m, by simpa only [Nat.cast_add, Nat.cast_one] using hm⟩
+  have rationalCluster (a b : ℕ) (hb : 1 ≤ b) :
+      (a : ℝ) / (b : ℝ) ∈ Erdos5.limitPointSet := by
+    change MapClusterPt ((a : ℝ) / (b : ℝ)) Filter.atTop Erdos5.normalizedGap
+    rw [mapClusterPt_iff_frequently]
     intro s hs
-    rw [Metric.mem_nhds_iff] at hs
-    obtain ⟨δ, hδ, hball⟩ := hs
-    obtain ⟨k0, hk0⟩ := exists_nat_gt (1 / δ)
-    set k : ℕ := max k0 1
-    have hk1 : 1 ≤ k := le_max_right _ _
-    have hk_pos : (0 : ℝ) < (k : ℝ) := by exact_mod_cast (by omega : 0 < k)
+    obtain ⟨ε, hε, hball⟩ := Metric.mem_nhds_iff.mp hs
     rw [Filter.frequently_atTop]
     intro N
-    obtain ⟨n, hnN, hn2, hgap⟩ := hcore a b k N hb1 hk1
+    obtain ⟨k, hk, hkε⟩ := smallReciprocal hε
+    obtain ⟨n, hnN, hn, hgap⟩ := h a b k N hb hk
+    have hbPos : (0 : ℝ) < (b : ℝ) := by exact_mod_cast hb
+    have hkPos : (0 : ℝ) < (k : ℝ) := by exact_mod_cast hk
+    have hnReal : (1 : ℝ) < (n : ℝ) := by exact_mod_cast hn
+    have hlog : 0 < Real.log (n : ℝ) := Real.log_pos hnReal
+    have hden := mul_pos hlog hbPos
+    change |(primeGap n : ℝ) * (b : ℝ) - (a : ℝ) * Real.log (n : ℝ)| * (k : ℝ) <
+      (b : ℝ) * Real.log (n : ℝ) at hgap
     refine ⟨n, hnN, hball ?_⟩
-    rw [Metric.mem_ball, Real.dist_eq, Erdos5.normalizedGap, primeGap]
-    have hlog_pos : (0 : ℝ) < Real.log (n : ℝ) :=
-      Real.log_pos (by exact_mod_cast (by omega : 1 < n))
-    have hbl_pos : (0 : ℝ) < (b : ℝ) * Real.log (n : ℝ) := mul_pos hb_pos hlog_pos
-    have hdiv :
-        |((Nat.nth Nat.Prime (n + 1) - Nat.nth Nat.Prime n : ℕ) : ℝ) / Real.log (n : ℝ) -
-          (a : ℝ) / (b : ℝ)| =
-        |((Nat.nth Nat.Prime (n + 1) - Nat.nth Nat.Prime n : ℕ) : ℝ) * (b : ℝ) -
-          (a : ℝ) * Real.log (n : ℝ)| / ((b : ℝ) * Real.log (n : ℝ)) := by
-      rw [← abs_of_pos hbl_pos, ← abs_div]
-      congr 1
-      field_simp [hlog_pos.ne', hb_pos.ne']
-    rw [hdiv]
-    have hlt1 :
-        |((Nat.nth Nat.Prime (n + 1) - Nat.nth Nat.Prime n : ℕ) : ℝ) * (b : ℝ) -
-          (a : ℝ) * Real.log (n : ℝ)| / ((b : ℝ) * Real.log (n : ℝ)) < 1 / (k : ℝ) := by
-      rw [div_lt_div_iff₀ hbl_pos hk_pos]
-      linarith
-    have hlt2 : 1 / (k : ℝ) < δ := by
-      rw [div_lt_iff₀ hk_pos]
-      have h1 : 1 / δ < (k : ℝ) := lt_of_lt_of_le hk0 (by exact_mod_cast le_max_left b0 1 |> fun _ => le_max_left k0 1)
-      have h2 := (div_lt_iff₀ hδ).mp h1
-      linarith
-    exact lt_trans hlt1 hlt2
-  · rw [Real.dist_eq]
-    have hlo : (a : ℝ) ≤ x * (b : ℝ) := Nat.floor_le (mul_nonneg hx0 hb_pos.le)
-    have hhi : x * (b : ℝ) < (a : ℝ) + 1 := Nat.lt_floor_add_one (x * (b : ℝ))
-    have habs : |x - (a : ℝ) / (b : ℝ)| < 1 / (b : ℝ) := by
-      rw [abs_lt]
-      constructor
-      · have : (a : ℝ) / (b : ℝ) ≤ x := (div_le_iff₀ hb_pos).mpr hlo
-        linarith [show (0 : ℝ) < 1 / (b : ℝ) by positivity]
-      · have : x - (a : ℝ) / (b : ℝ) = (x * (b : ℝ) - (a : ℝ)) / (b : ℝ) := by
-          field_simp [hb_pos.ne']
-        rw [this, div_lt_div_iff_of_pos_right hb_pos]
-        linarith
-    have hb_lt : 1 / (b : ℝ) < ε := by
-      rw [div_lt_iff₀ hb_pos]
-      have h1 : 1 / ε < (b : ℝ) := lt_of_lt_of_le hb0 (by exact_mod_cast le_max_left b0 1)
-      have h2 := (div_lt_iff₀ hε).mp h1
-      linarith
-    exact lt_trans habs hb_lt
+    rw [Metric.mem_ball, Real.dist_eq, Erdos5.normalizedGap,
+      div_sub_div _ _ hlog.ne' hbPos.ne', abs_div, abs_of_pos hden]
+    apply lt_trans _ hkε
+    calc
+      _ < (Real.log (n : ℝ) * (b : ℝ) / (k : ℝ)) /
+          (Real.log (n : ℝ) * (b : ℝ)) :=
+        (div_lt_div_iff_of_pos_right hden).2
+          ((lt_div_iff₀ hkPos).2 (by
+            simpa only [mul_comm (a : ℝ) (Real.log (n : ℝ)),
+              mul_comm (b : ℝ) (Real.log (n : ℝ))] using hgap))
+      _ = (1 : ℝ) / (k : ℝ) := by field_simp
+  intro x hx
+  have hxNonneg : 0 ≤ x := hx
+  refine Metric.mem_closure_iff.mpr (fun ε hε => ?_)
+  obtain ⟨b, hb, hbε⟩ := smallReciprocal hε
+  have hbPos : (0 : ℝ) < (b : ℝ) := by exact_mod_cast hb
+  let a := Nat.floor (x * (b : ℝ))
+  have hfloor : (a : ℝ) ≤ x * (b : ℝ) := Nat.floor_le (mul_nonneg hxNonneg hbPos.le)
+  have hbelow : x * (b : ℝ) < (a : ℝ) + 1 := Nat.lt_floor_add_one _
+  refine ⟨(a : ℝ) / (b : ℝ), rationalCluster a b hb, ?_⟩
+  rw [Real.dist_eq, abs_of_nonneg (sub_nonneg.mpr ((div_le_iff₀ hbPos).2 hfloor))]
+  have hsub : x - (a : ℝ) / (b : ℝ) = (x * (b : ℝ) - (a : ℝ)) / (b : ℝ) := by
+    field_simp
+  rw [hsub]
+  exact ((div_lt_div_iff_of_pos_right hbPos).2 (sub_lt_iff_lt_add.mpr (by
+    simpa only [add_comm] using hbelow))).trans hbε
