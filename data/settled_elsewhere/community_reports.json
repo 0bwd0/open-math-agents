@@ -5681,6 +5681,106 @@
     "CydeWeys",
     "hermitokatt"
    ]
+  },
+  "mo-461987": {
+   "reason": "Community review (issue 158883): Source: https://mathoverflow.net/questions/461987 A comment by YCor (11 Jan 2024, score 3) says 'No, G′ can be finite but contained in every finite index subgroup. An example is given by the central product of infinitely many nonabelian groups of order p^3.' The Lean `main` claims that for every subgroup H of finite index in G′ (normal in G′) there is a finite-index K ≤ G with [K, K] ≤ H. Taking H trivial in YCor's group, every finite-index K still has [K, K] = G′ ≠ 1, so the accepted OMA.disproof matches. The comment predates the PR (created 2026-11-29).",
+   "source": "https://mathoverflow.net/questions/461987",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158883",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt",
+    "matthewalbert-tech"
+   ]
+  },
+  "mo-387264": {
+   "reason": "Community review (issue 170136): The question (https://mathoverflow.net/questions/387264) asks: The question asks for the maximal number of pairwise intersecting subsets of [n] with at most k elements, for n ≥ 2k. Fedor Petrov (comment): \"By Erdös–Ko–Rado the number of subsets of size $r\\leqslant k$ is at most ${n-1\\choose r-1}$, so totally maximum $\\sum_{r=1}^k {n-1\\choose r-1}$. A collection of all subsets containing the same element shows that this bound is sharp.\" The asker confirms: \"It is both upper and lower bound\" / \"@FedorPetrov Thanks I think you are right\". `statements/mo-387264.lean` states the corresponding claim: [code] so the answer (or, where `main` is affirmative and the entry is a `disproof` entry, the refutation) is already given on the source page.",
+   "source": "https://mathoverflow.net/questions/387264",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/170136",
+   "date": "2026-12-07",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ]
+  },
+  "oeis-a060305": {
+   "reason": "Community review (issue 176362): `statements/oeis-a060305.lean` states [code] so the open conjecture (Wall's conjecture) is only a hypothesis. The conclusion is the entry's own remark (https://oeis.org/A060305): \"Assuming Wall's conjecture (which is still open) allows one to calculate A001175(m) when m is a prime power since for any k = 1: A001175(prime(n)^k) = a(n)*prime(n)^(k-1). For example: A001175(2^k) = 3*2^(k-1) = A007283(k-1).\" Nothing open is proved: the formal result derives the consequence the entry already records from the assumed conjecture. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A060305",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/176362",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-259173": {
+   "reason": "Community review (issue 177334): #### 1. The registered polynomial statement is already a published theorem The statement and proof for this ID were contributed by Thomas Ciszek in #171999. The batch merged at `967780238efb9f85b3d6b0b6cd4cb4ad6fad5091`. The [per-file checker report](https://github.com/lefttosolve2/open-math-agents/pull/171999#issuecomment-7330764651) reports kernel acceptance for the proof, with public credit held until `2026-12-04T00:35Z`. This report does not dispute that formal proof. The [exact registered declaration](https://github.com/lefttosolve2/open-math-agents/blob/967780238efb9f85b3d6b0b6cd4cb4ad6fad5091/statements/mo-259173.lean) is: [code] Aichinger and Moosbauer, *Chevalley-Warning type results on abelian groups*, [arXiv:1912.08448v1, Theorem 11.5, PDF page 23](https://arxiv.org/pdf/1912.08448#page=23), prove that for a finite ring of order a power of a prime p, the number of common zeros of polynomial expressions is divisible by p when the sum of their ordinary degrees is less than the number of variables. Take the ring to be Z/p²Z. Since p is prime, a zero count of one is impossible. This specializes directly to the displayed Lean proposition. The n=0 case has an impossible strict…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/171999#issuecomment-7330764651",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/177334",
+   "date": "2026-12-07",
+   "reporter": "tharunekam",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-78936": {
+   "reason": "Community review (issue 182682): `statements/mo-78936.lean`: for a Gaussian mixture ν = Σ_a w_a N(m_a, S_a), the mean is b = Σ w_a m_a and the covariance is Σ_a w_a (S_a + (m_a − b)(m_a − b)ᵀ) — the \"overall covariance\" asked for at https://mathoverflow.net/questions/78936 (asked 2011-10-23): \"I am not sure about how to combine the co variances of each clusters into one. Is there a standard way for doing this?\" Answered the next day (answer 78940, posted 2011-10-24): \"Could it be that what you're looking for is the law of total covariance?\" — Cov(X) = E[Cov(X | A)] + Cov(E[X | A]), which with component label A gives exactly Σ w_a S_a + Σ w_a (m_a − b)(m_a − b)ᵀ. A textbook identity (accepted proof: 1861 bytes). Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/78936",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182682",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-123595": {
+   "reason": "Community review (issue 185533): The question (https://mathoverflow.net/questions/123595) concerns the theorem, for an irreducible affine variety X, that every locally rational map f: X → 𝔸¹ is in fact given by a polynomial, and asks for a counterexample to the statement for reducible X, or, in that case, the optimal refinement. `statements/mo-123595.lean`'s `main` formalizes that refinement: over an algebraically closed field K, for an ideal J and a function f on the zero-locus of J, f is locally regular — on a principal-open neighborhood of each point it is a polynomial quotient whose denominator does not vanish on that neighborhood — if and only if f is given by a global polynomial. In other words, `main` asserts that the theorem's statement also holds for reducible sets. The page settles exactly that, under the denominator-nonvanishing reading (ACL, 2013-03-05): \"If by 'given by a ratio of two polynomials' you assume that the denominator does not vanish on U∩X (or, for that matter, on U), then the statement also holds for any affine algebraic set. This is built in scheme theory, under the fact that there is a sheaf on Spec(A) with value A_f on D(f).\" \"Any affine algebraic set\" includes the reducible ones, and…",
+   "source": "https://mathoverflow.net/questions/123595",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185533",
+   "date": "2026-12-07",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a266181": {
+   "reason": "Community review (issue 186969): **Finding, in detail.** The statement is faithful (\"the 13 listed numbers are all the terms\"). But its only open content, that no term has 15 or more digits, is exactly Max Alekseyev's conjecture for the companion entry A284814. A proof of that conjecture was merged here as oeis-a284814 (#30796, 2026-11-28 16:31 UTC), a day and a half before #127993 was opened. The remaining part, the terms with at most 14 digits, is a finite search that the OEIS entry has reported since 2016 (Hiroaki Yamanouchi: no further term below 10^21), and I redid it myself. #127993 also uses the same method as the earlier proof: the residues modulo 40 and 50 for 49 or more digits, then interval certificates for the odd lengths 15..47 and for 16 and 18. I am confident that the result was settled before this PR. The proof itself looks correct; this report is only about novelty. **Pull request.** #127993 (PieLord757, opened 2026-11-30 00:45 UTC, merged 2026-12-02 04:28 UTC). The statement file was added by JeremyDevs (commit 0f5a775, 2026-11-28). The earlier proof is proofs/oeis-a284814.lean, merged in #30796 (merge commit bac2615, 2026-11-28 16:31 UTC). Its header credits the construction to pmaster (fork com…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/186969",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186969",
+   "date": "2026-12-07",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-457782": {
+   "reason": "Community review (issue 188434): This formalization proves the standard group-algebra character bijection for the dual torus already resolved on MathOverflow and in textbook algebraic-group theory. Instead of establishing a new theorem, it verifies that the group-like elements of the Laurent polynomial algebra `k[L]` are precisely the monomials indexed by `L`. In the MathOverflow thread, Will Sawin answers the question directly by noting `T̂ = Hom(X_*(T), 𝔾_m)`. `statements/mo-457782.lean` and `proofs/mo-457782.lean` encode its coordinate algebra `AddMonoidAlgebra k L` and check `L ≃ Characters k L` via `AddMonoidAlgebra.single l 1`. https://mathoverflow.net/questions/457782 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-457782.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-457782.lean",
+   "source": "https://mathoverflow.net/questions/457782",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188434",
+   "date": "2026-12-07",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "poyih"
+   ]
+  },
+  "mo-225782": {
+   "reason": "Community review (issue 191420): `statements/mo-225782.lean` states that the ideal of (r+1)-minors of a generic m×n matrix over a field is prime and equals the kernel of substitution by a generic product of an m×r and an r×n matrix: [code] This is a classical textbook theorem: Bruns and Vetter, *Determinantal Rings*, LNM 1327 (1988), Theorem 7.2 (the first fundamental theorem for GL_r; primality goes back to Hochster–Eagon 1971). See also Eisenbud, *Commutative Algebra*, Ch. 18. The merged proof says so itself (`proofs/mo-225782.lean`, line 4: \"Bruns and Vetter, *Determinantal Rings*, Theorem 7.2, proves that substitution by a ...\"). The MathOverflow question (2015) has no answer. The result was nevertheless standard long before it. Statement and proof were sent together in PR #139811, opened 2026-11-30. A formalization of a known theorem, not a new result. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/191420",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191420",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
