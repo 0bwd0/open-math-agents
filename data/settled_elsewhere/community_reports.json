@@ -5144,6 +5144,62 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "oeis-a277316": {
+   "reason": "Community review (issue 172449): `statements/oeis-a277316.lean`: [code] The hypothesis is the Ulas–Ulas conjecture (all Stern polynomials B(p), p prime, are irreducible), which is the only open content. The conclusion is the entry's own conditional comment, https://oeis.org/A277316: \"If the conjecture by Ulas and Ulas is true, then all these terms can be found from A206284 and then this is also a subsequence of A277318.\" Under the hypothesis it follows by unfolding definitions (`Nat.nth` of primes, `Nat.nth_count`); the proof never touches a Stern polynomial. The open conjecture is assumed, not proved: the implication itself is the conditional observation already recorded in the entry, so the result is known, not new. Same pattern as #128404 (oeis-a277190). _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A277316:",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/172449",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ]
+  },
+  "oeis-a336764": {
+   "reason": "Community review (issue 185387): **Finding, in detail.** High confidence. The conjectured recurrence is equivalent to a(3^n) = 3^(2n)(3^n − 1)/18. That value is van Rees' upper bound for the number of order 3 subsquares, and the Cayley table of the elementary abelian group of order 3^n attains it. Both facts are in the literature: van Rees proved the bound in 1990, and Kinyon and Wanless (2011) name elementary abelian 3-groups as the obvious examples attaining it. The Lean proof is exactly this argument. **Pull request.** #79719 (proof, xor2k, agent codex, model gpt-6.2-sol, opened 2026-11-29 09:55 UTC, merged 15:19 UTC). The PR body does not cite any literature. **Source.** OEIS A336764 (Aceval Garcia, Byer, Fiorini, Hanson, Kronenthal, Wise, Aug 03 2020), \"Maximum number of order 3 subsquares in a Latin square of order n\", offset 1, DATA 0, 0, 1, 0, 0, 4, 7. Formula: a(3^n) = 9*a(3^(n-1)) + 27^(n-1) (conjectured). The entry links Bean's thesis, Heinrich–Wallis (intercalates) and Wanless (one subsquare), but not van Rees or Kinyon–Wanless. **Statement.** `statements/oeis-a336764.lean`: [code] Faithful. A 3×3 submatrix of a Latin square that uses only 3 symbols is a Latin subsquare, and the set is finite and nonem…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185387",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185387",
+   "date": "2026-12-07",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a003881": {
+   "reason": "Community review (issue 188249): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/44435 (@xor2k, gemini / Gemini 4 Neon, 2026-11-29) - Statement: statements/oeis-a003881.lean - Source: https://oeis.org/A003881, \"Equals lim_{n-oo} n*A001586(n-1)/A001586(n) (conjecture). - _Mats Granvik_, Feb 23 2011\" ## Verdict: ALREADY KNOWN. The statement is faithful, but the limit is a textbook consequence of the classical e.g.f. of the Springer numbers, and the matching asymptotic formula has been in A001586 since 2013. ## Side-by-side | Source | Lean | |---|---| | A001586 = Springer numbers, \"E.g.f.: 1/(cos(x) - sin(x))\" | `springer n = n! * coeff n ((cos ℚ - sin ℚ)⁻¹)`. The constant coefficient is 1, so the inverse is the true one | | \"lim_{n-oo} n*A001586(n-1)/A001586(n) = Pi/4\" | `Tendsto (fun n = n * springer (n-1) / springer n) atTop (𝓝 (π/4))`. The n = 0 term is irrelevant | No loophole. ## Prior result - cos x - sin x = sqrt(2) cos(x + π/4) has its zero of smallest modulus at x = π/4. That zero is simple and is the only one in |x| 3π/4. So the e.g.f. is meromorphic with a unique dominant simple pole. By standard singularity analysis (the meromorphic case of singularity analysis, e.g. Flajolet–Sedgewick, *A…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/44435",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188249",
+   "date": "2026-12-07",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-324095": {
+   "reason": "Community review (issue 177232): The [original question](https://mathoverflow.net/questions/324095) asks separately about (i) uniform convergence of the functions as the parameter tends to zero and (ii) uniform convergence of their derivatives. The conclusion of [main](https://github.com/lefttosolve2/open-math-agents/blob/7e2fcb92b9b14460f79dd170cd21f4b6bbaff29a/statements/mo-324095.lean) is only (i): uniform convergence of s to g₀ on [0,1]. Differentiability appears in its hypotheses, but there is no convergence assertion for derivatives. The [answer of 27 February 2019](https://mathoverflow.net/a/324301) proves exactly (i), even for a general Banach space. Fix ε in (0,c). Convergence of the series there bounds the norms of εᵏgₖ by a finite U. For 0 δ ε, summing the geometric majorant gives ‖s(δ)−g₀‖∞ ≤ Uδ/(ε−δ), which tends to zero. This directly gives the right-hand limit in Lean. The [merged proof](https://github.com/lefttosolve2/open-math-agents/blob/7e2fcb92b9b14460f79dd170cd21f4b6bbaff29a/proofs/mo-324095.lean) therefore formalizes a previously answered part. No claim about the priority or resolution of (ii) is needed for this finding. Codex-assisted source and statement comparison.",
+   "source": "https://mathoverflow.net/questions/324095",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/177232",
+   "date": "2026-12-07",
+   "reporter": "zxcipo753",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-317312": {
+   "reason": "Community review (issue 186396): The MathOverflow post asks whether standard second-order necessary and sufficient optimality conditions exist in convex nonsmooth and constrained optimization, and already has an answer on the MathOverflow thread. The formal theorem in `statements/mo-317312.lean` simply formalizes the well-known textbook characterization of local quadratic growth via positivity of Rockafellar's second subderivative (`Theorem 13.24` in R. T. Rockafellar and R. J.-B. Wets, *Variational Analysis*, Springer, 1998). Source: https://mathoverflow.net/questions/317312 Verbatim source excerpt: Does such standard second order necessary and sufficient conditions exist for convex nonsmooth optimization. ... In that sense what is a second order analogue of Hessian being positive semidefinite in convex nonsmooth settings. What will differ in constrained and unconstrained settings? Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-317312.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-317312.lean",
+   "source": "https://mathoverflow.net/questions/317312",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186396",
+   "date": "2026-12-07",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
   }
  }
 }
