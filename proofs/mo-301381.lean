@@ -1,452 +1,338 @@
 import OMAStatements.S_mo_301381
 
-namespace OMA.S_mo_301381
+open OMA.S_mo_301381
 
-lemma exists_code (n : ℕ) (S : Setoid (Fin n)) :
+private lemma meets_pairMask {n : ℕ} (c : Fin n → Fin n) (i j : Fin n) :
+    Meets (pairMask c) i j ↔ c i = c j := by
+  rcases lt_trichotomy i j with hij | rfl | hji
+  · simp [Meets, pairMask, edges, min_eq_left hij.le, max_eq_right hij.le, hij, hij.ne]
+  · simp [Meets]
+  · simp [Meets, pairMask, edges, min_eq_right hji.le, max_eq_left hji.le, hji, hji.ne.symm,
+      eq_comm]
+
+private lemma partitionCodes_represents (n : ℕ) (S : Setoid (Fin n)) :
     ∃ c ∈ partitionCodes n, ∀ i j, c i = c j ↔ S.r i j := by
   induction n with
-  | zero => exact ⟨Fin.elim0, by simp [partitionCodes], fun i => i.elim0⟩
+  | zero =>
+    refine ⟨Fin.elim0, by simp [partitionCodes], ?_⟩
+    intro i
+    exact Fin.elim0 i
   | succ n ih =>
-    obtain ⟨c, hc, hcS⟩ := ih (S.comap Fin.castSucc)
-    classical
-    let t : Fin (n+1) := if h : ∃ i : Fin n, S.r i.castSucc (Fin.last n)
-      then (c h.choose).castSucc else Fin.last n
+    let S' : Setoid (Fin n) :=
+      ⟨fun i j => S.r i.castSucc j.castSucc,
+        ⟨fun _ => S.iseqv.refl _, fun h => S.iseqv.symm h, fun h k => S.iseqv.trans h k⟩⟩
+    obtain ⟨c, hc, hcode⟩ := ih S'
+    obtain ⟨t, ht, hcross⟩ :
+        ∃ t ∈ insert (Fin.last n) (Finset.univ.image (fun i => (c i).castSucc)),
+          ∀ i, (c i).castSucc = t ↔ S.r i.castSucc (Fin.last n) := by
+      by_cases hex : ∃ j : Fin n, S.r j.castSucc (Fin.last n)
+      · obtain ⟨j, hj⟩ := hex
+        refine ⟨(c j).castSucc, Finset.mem_insert_of_mem (Finset.mem_image.mpr ⟨j, by simp, rfl⟩), ?_⟩
+        intro i
+        rw [Fin.castSucc_inj, hcode]
+        exact ⟨fun h => S.iseqv.trans h hj, fun h => S.iseqv.trans h (S.iseqv.symm hj)⟩
+      · refine ⟨Fin.last n, Finset.mem_insert_self _ _, ?_⟩
+        intro i
+        exact iff_of_false (Fin.castSucc_ne_last _) (fun h => hex ⟨i, h⟩)
     refine ⟨Fin.lastCases t (fun i => (c i).castSucc), ?_, ?_⟩
-    · simp only [partitionCodes, Finset.mem_biUnion, Finset.mem_image]
-      refine ⟨c, hc, t, ?_, rfl⟩
-      simp only [t]; split_ifs <;> simp
-    · have key : ∀ j : Fin n, t = (c j).castSucc ↔ S.r (Fin.last n) j.castSucc := by
-        intro j
-        simp only [t]
-        split_ifs with h
-        · rw [Fin.castSucc_inj, hcS]
-          have hs := h.choose_spec
-          change _ ↔ _
-          constructor
-          · intro h'; exact S.iseqv.trans (S.iseqv.symm hs) h'
-          · intro h'; exact S.iseqv.trans hs h'
-        · constructor
-          · intro h'; exact absurd h' (Fin.ne_of_gt (Fin.castSucc_lt_last _))
-          · intro h'; exact absurd ⟨j, S.iseqv.symm h'⟩ h
-      intro i j
-      cases i using Fin.lastCases with
-      | last =>
-        cases j using Fin.lastCases with
-        | last => simp
-        | cast j => simpa using key j
-      | cast i =>
-        cases j using Fin.lastCases with
-        | last =>
-          simp only [Fin.lastCases_last, Fin.lastCases_castSucc]
-          rw [eq_comm, key]; exact ⟨S.iseqv.symm, S.iseqv.symm⟩
-        | cast j =>
-          simp only [Fin.lastCases_castSucc, Fin.castSucc_inj]
-          exact hcS i j
+    · exact Finset.mem_biUnion.mpr ⟨c, hc, Finset.mem_image.mpr ⟨t, ht, rfl⟩⟩
+    · intro i j
+      refine Fin.lastCases ?_ (fun i => ?_) i
+      · refine Fin.lastCases ?_ (fun j => ?_) j
+        · simpa only [Fin.lastCases_last, iff_true_left] using S.iseqv.refl (Fin.last n)
+        · simpa only [Fin.lastCases_last, Fin.lastCases_castSucc, eq_comm] using
+            (hcross j).trans ⟨S.iseqv.symm, S.iseqv.symm⟩
+      · refine Fin.lastCases ?_ (fun j => ?_) j
+        · simpa only [Fin.lastCases_last, Fin.lastCases_castSucc] using hcross i
+        · simp only [Fin.lastCases_castSucc, Fin.castSucc_inj]
+          change c i = c j ↔ S'.r i j
+          exact hcode i j
 
-lemma pairMask_subset {n : ℕ} (f : Fin n → Fin n) : pairMask f ⊆ edges n :=
-  Finset.filter_subset _ _
+private lemma round_subset_edges {n : ℕ} {r : Round n} (hr : r ∈ rounds n) : r ⊆ edges n := by
+  obtain ⟨c, _, rfl⟩ := Finset.mem_image.mp hr
+  exact Finset.filter_subset _ _
 
-lemma pairMask_mem_rounds {n : ℕ} (f : Fin n → Fin n) : pairMask f ∈ rounds n := by
-  obtain ⟨c, hc, hcf⟩ := exists_code n (Setoid.ker f)
-  refine Finset.mem_image.2 ⟨c, hc, ?_⟩
+private lemma round_of_setoid (n : ℕ) (S : Setoid (Fin n)) :
+    ∃! r, r ∈ rounds n ∧ ∀ i j, Meets r i j ↔ S.r i j := by
+  obtain ⟨c, hc, hcode⟩ := partitionCodes_represents n S
+  have hm : pairMask c ∈ rounds n := Finset.mem_image.mpr ⟨c, hc, rfl⟩
+  refine ⟨pairMask c, ⟨hm, fun i j => (meets_pairMask c i j).trans (hcode i j)⟩, ?_⟩
+  intro r hr
   ext e
-  simp only [pairMask, Finset.mem_filter]
-  rw [hcf]; rfl
+  by_cases he : e.1 < e.2
+  · simpa [Meets, he.ne, min_eq_left he.le, max_eq_right he.le, meets_pairMask] using
+      (hr.2 e.1 e.2).trans ((meets_pairMask c e.1 e.2).trans (hcode e.1 e.2)).symm
+  · have he' : e ∉ edges n := by simpa [edges] using he
+    exact iff_of_false (fun h => he' (round_subset_edges hr.1 h))
+      (fun h => he' (round_subset_edges hm h))
 
-lemma meets_pairMask {n : ℕ} (f : Fin n → Fin n) (i j : Fin n) :
-    Meets (pairMask f) i j ↔ f i = f j := by
-  simp only [Meets, pairMask, edges, Finset.mem_filter, Finset.mem_univ, true_and]
-  rcases lt_trichotomy i j with h | h | h
-  · simp [h, h.ne, min_eq_left h.le, max_eq_right h.le]
-  · subst h; simp
-  · simp [h, h.ne', min_eq_right h.le, max_eq_left h.le, eq_comm]
+private lemma pairMask_mem_rounds {n : ℕ} (c : Fin n → Fin n) : pairMask c ∈ rounds n := by
+  obtain ⟨d, hd, he⟩ := partitionCodes_represents n (Setoid.ker c)
+  have hpair : pairMask d = pairMask c := by
+    ext e
+    simp only [pairMask, Finset.mem_filter]
+    exact and_congr_right (fun _ => he e.1 e.2)
+  exact Finset.mem_image.mpr ⟨d, hd, hpair⟩
 
-lemma round_eq_of_meets {n : ℕ} {r r' : Round n} (hr : r ⊆ edges n) (hr' : r' ⊆ edges n)
-    (h : ∀ i j, Meets r i j ↔ Meets r' i j) : r = r' := by
-  have key : ∀ (r : Round n), r ⊆ edges n → ∀ e, e ∈ r ↔ (e ∈ edges n ∧ Meets r e.1 e.2) := by
-    intro r hr e
-    constructor
-    · intro he
-      have h1 := hr he
-      simp only [edges, Finset.mem_filter, Finset.mem_univ, true_and] at h1
-      refine ⟨hr he, Or.inr ?_⟩
-      simpa [min_eq_left h1.le, max_eq_right h1.le] using he
-    · rintro ⟨he, hm⟩
-      have h1 := he
-      simp only [edges, Finset.mem_filter, Finset.mem_univ, true_and] at h1
-      rcases hm with hm | hm
-      · exact absurd hm h1.ne
-      · simpa [min_eq_left h1.le, max_eq_right h1.le] using hm
-  ext e
-  rw [key r hr, key r' hr', h]
-
-lemma moveEdge_edge {n : ℕ} (σ : Equiv.Perm (Fin n)) (e : Edge n) (h : e.1 < e.2) :
-    moveEdge σ e = (min (σ e.1) (σ e.2), max (σ e.1) (σ e.2)) := by
-  simp [moveEdge, h]
-
-lemma moveEdge_lt {n : ℕ} (σ : Equiv.Perm (Fin n)) (e : Edge n) (h : e.1 < e.2) :
-    (moveEdge σ e).1 < (moveEdge σ e).2 := by
-  rw [moveEdge_edge σ e h]
-  have : σ e.1 ≠ σ e.2 := fun h' => h.ne (σ.injective h')
-  rcases lt_or_gt_of_ne this with h2 | h2
-  · simp [min_eq_left h2.le, max_eq_right h2.le, h2]
-  · simp [min_eq_right h2.le, max_eq_left h2.le, h2]
-
-lemma moveEdge_mul {n : ℕ} (σ τ : Equiv.Perm (Fin n)) (e : Edge n) :
-    moveEdge (σ * τ) e = moveEdge σ (moveEdge τ e) := by
-  by_cases h : e.1 < e.2
-  · rw [moveEdge_edge _ _ h, moveEdge_edge _ _ (moveEdge_lt τ e h), moveEdge_edge _ _ h]
-    simp only [Equiv.Perm.mul_apply]
-    rcases le_total (τ e.1) (τ e.2) with h2 | h2
-    · simp [min_eq_left h2, max_eq_right h2]
-    · simp [min_eq_right h2, max_eq_left h2, min_comm, max_comm]
-  · simp [moveEdge, h]
-
-lemma moveEdge_one {n : ℕ} (e : Edge n) : moveEdge 1 e = e := by
-  by_cases h : e.1 < e.2
-  · rw [moveEdge_edge _ _ h]; simp [min_eq_left h.le, max_eq_right h.le]
-  · simp [moveEdge, h]
-
-lemma moveEdge_inv_self {n : ℕ} (σ : Equiv.Perm (Fin n)) (e : Edge n) :
-    moveEdge σ⁻¹ (moveEdge σ e) = e := by
-  rw [← moveEdge_mul, inv_mul_cancel, moveEdge_one]
-
-lemma moveEdge_self_inv {n : ℕ} (σ : Equiv.Perm (Fin n)) (e : Edge n) :
-    moveEdge σ (moveEdge σ⁻¹ e) = e := by
-  rw [← moveEdge_mul, mul_inv_cancel, moveEdge_one]
-
-lemma mem_edges {n : ℕ} (e : Edge n) : e ∈ edges n ↔ e.1 < e.2 := by
-  simp [edges]
-
-lemma mem_moveRound {n : ℕ} (σ : Equiv.Perm (Fin n)) (r : Round n) (e : Edge n) :
-    e ∈ moveRound σ r ↔ moveEdge σ⁻¹ e ∈ r := by
-  simp only [moveRound, Finset.mem_image]
+private lemma empty_cover {E : Type*} [LinearOrder E] (rows : Finset (Finset E))
+    (K : Finset (Finset E)) : IsExactCover rows ∅ K ↔ K = ∅ := by
   constructor
-  · rintro ⟨a, ha, rfl⟩; rwa [moveEdge_inv_self]
-  · intro h; exact ⟨_, h, moveEdge_self_inv σ e⟩
-
-lemma moveRound_mul {n : ℕ} (σ τ : Equiv.Perm (Fin n)) (r : Round n) :
-    moveRound (σ * τ) r = moveRound σ (moveRound τ r) := by
-  ext e; simp only [mem_moveRound, mul_inv_rev, moveEdge_mul]
-
-lemma moveRound_one {n : ℕ} (r : Round n) : moveRound 1 r = r := by
-  ext e; simp only [mem_moveRound, inv_one, moveEdge_one]
-
-lemma moveRound_inv_self {n : ℕ} (σ : Equiv.Perm (Fin n)) (r : Round n) :
-    moveRound σ⁻¹ (moveRound σ r) = r := by
-  rw [← moveRound_mul, inv_mul_cancel, moveRound_one]
-
-lemma relabel_mul {n : ℕ} (σ τ : Equiv.Perm (Fin n)) (K : Schedule n) :
-    relabel (σ * τ) K = relabel σ (relabel τ K) := by
-  simp only [relabel, Finset.image_image]
-  congr 1; funext r; simp [moveRound_mul]
-
-lemma relabel_one {n : ℕ} (K : Schedule n) : relabel 1 K = K := by
-  have : moveRound (1 : Equiv.Perm (Fin n)) = id := funext moveRound_one
-  simp [relabel, this]
-
-lemma moveRound_pairMask {n : ℕ} (σ : Equiv.Perm (Fin n)) (f : Fin n → Fin n) :
-    moveRound σ (pairMask f) = pairMask (f ∘ ⇑(σ⁻¹ : Equiv.Perm (Fin n))) := by
-  ext e
-  rw [mem_moveRound]
-  simp only [pairMask, Finset.mem_filter, mem_edges, Function.comp]
-  by_cases h : e.1 < e.2
-  · simp only [h, moveEdge_lt _ _ h, true_and]
-    rw [moveEdge_edge _ _ h]
-    rcases le_total (σ⁻¹ e.1) (σ⁻¹ e.2) with h2 | h2
-    · rw [min_eq_left h2, max_eq_right h2]
-    · rw [min_eq_right h2, max_eq_left h2, eq_comm]
-  · simp [moveEdge, h]
-
-lemma klatsch_relabel {n : ℕ} (σ : Equiv.Perm (Fin n)) (K : Schedule n) (hK : IsKlatsch K) :
-    IsKlatsch (relabel σ K) := by
-  obtain ⟨h1, h2⟩ := hK
-  refine ⟨?_, ?_⟩
-  · intro r hr
-    obtain ⟨r0, hr0, rfl⟩ := Finset.mem_image.1 hr
-    obtain ⟨f, rfl⟩ := h1 r0 hr0
-    exact ⟨f ∘ ⇑(σ⁻¹ : Equiv.Perm (Fin n)), (moveRound_pairMask σ f).symm⟩
-  · intro e he
-    have he' : moveEdge σ⁻¹ e ∈ edges n := by
-      rw [mem_edges] at he ⊢; exact moveEdge_lt _ _ he
-    obtain ⟨r0, ⟨hr0K, hr0e⟩, huniq⟩ := h2 _ he'
-    refine ⟨moveRound σ r0, ⟨Finset.mem_image_of_mem _ hr0K, (mem_moveRound _ _ _).2 hr0e⟩, ?_⟩
-    rintro r ⟨hr, her⟩
-    obtain ⟨r1, hr1, rfl⟩ := Finset.mem_image.1 hr
-    rw [mem_moveRound] at her
-    rw [huniq r1 ⟨hr1, her⟩]
-
-section cover
-variable {E : Type*} [LinearOrder E]
-
-lemma coverSearch_sound (rows : Finset (Finset E)) (t : ℕ) :
-    ∀ U K, K ∈ coverSearch rows t U → IsExactCover rows U K := by
-  induction t with
-  | zero =>
-    intro U K hK
-    simp only [coverSearch] at hK
-    split_ifs at hK with hU
-    · rw [Finset.mem_singleton] at hK; subst hK; subst hU
-      exact ⟨by simp, by simp⟩
-    · simp at hK
-  | succ t ih =>
-    intro U K hK
-    simp only [coverSearch] at hK
-    split_ifs at hK with hU
-    · simp only [Finset.mem_biUnion, Finset.mem_filter, Finset.mem_image] at hK
-      obtain ⟨r, ⟨hr, hmr, hrU⟩, K', hK', rfl⟩ := hK
-      obtain ⟨h1, h2⟩ := ih _ _ hK'
-      refine ⟨?_, ?_⟩
-      · intro r' hr'
-        rcases Finset.mem_insert.1 hr' with rfl | hr'
-        · exact ⟨hr, ⟨_, hmr⟩, hrU⟩
-        · obtain ⟨a, b, c⟩ := h1 r' hr'
-          exact ⟨a, b, c.trans Finset.sdiff_subset⟩
-      · intro u hu
-        by_cases hur : u ∈ r
-        · refine ⟨r, ⟨Finset.mem_insert_self _ _, hur⟩, ?_⟩
-          rintro r' ⟨hr', hur'⟩
-          rcases Finset.mem_insert.1 hr' with rfl | hr'
-          · rfl
-          · have := (h1 r' hr').2.2 hur'
-            exact absurd hur (Finset.mem_sdiff.1 this).2
-        · obtain ⟨r', ⟨hr', hur'⟩, hu'⟩ := h2 u (Finset.mem_sdiff.2 ⟨hu, hur⟩)
-          refine ⟨r', ⟨Finset.mem_insert_of_mem hr', hur'⟩, ?_⟩
-          rintro r'' ⟨hr'', hur''⟩
-          rcases Finset.mem_insert.1 hr'' with rfl | hr''
-          · exact absurd hur'' hur
-          · exact hu' r'' ⟨hr'', hur''⟩
-    · rw [Finset.mem_singleton] at hK; subst hK
-      rw [Finset.not_nonempty_iff_eq_empty] at hU; subst hU
-      exact ⟨by simp, by simp⟩
-
-lemma coverSearch_complete (rows : Finset (Finset E)) (t : ℕ) :
-    ∀ U K, IsExactCover rows U K → U.card ≤ t → K ∈ coverSearch rows t U := by
-  have hKempty : ∀ K : Finset (Finset E), IsExactCover rows ∅ K → K = ∅ := by
-    intro K hK
-    rw [Finset.eq_empty_iff_forall_notMem]
+  · intro h
+    apply Finset.eq_empty_iff_forall_notMem.mpr
     intro r hr
-    obtain ⟨_, ⟨x, hx⟩, hsub⟩ := hK.1 r hr
-    exact absurd (hsub hx) (Finset.notMem_empty _)
-  induction t with
-  | zero =>
-    intro U K hK hc
-    have hU : U = ∅ := Finset.card_eq_zero.1 (by omega)
-    subst hU
-    rw [hKempty K hK]; simp [coverSearch]
-  | succ t ih =>
-    intro U K hK hc
-    simp only [coverSearch]
-    split_ifs with hU
-    · obtain ⟨r, ⟨hrK, hmr⟩, huniq⟩ := hK.2 _ (U.min'_mem hU)
-      obtain ⟨hrrows, -, hrU⟩ := hK.1 r hrK
-      simp only [Finset.mem_biUnion, Finset.mem_filter, Finset.mem_image]
-      refine ⟨r, ⟨hrrows, hmr, hrU⟩, K.erase r, ?_, Finset.insert_erase hrK⟩
-      apply ih
-      · refine ⟨?_, ?_⟩
-        · intro r' hr'
-          obtain ⟨hne, hr'K⟩ := Finset.mem_erase.1 hr'
-          obtain ⟨a, b, c⟩ := hK.1 r' hr'K
-          refine ⟨a, b, ?_⟩
-          intro x hx
-          refine Finset.mem_sdiff.2 ⟨c hx, fun hxr => hne ?_⟩
-          obtain ⟨r0, _, h0⟩ := hK.2 x (c hx)
-          rw [h0 r' ⟨hr'K, hx⟩, h0 r ⟨hrK, hxr⟩]
-        · intro u hu
-          obtain ⟨huU, hur⟩ := Finset.mem_sdiff.1 hu
-          obtain ⟨r', ⟨hr', hur'⟩, hu'⟩ := hK.2 u huU
-          refine ⟨r', ⟨Finset.mem_erase.2 ⟨?_, hr'⟩, hur'⟩, ?_⟩
-          · rintro rfl; exact hur hur'
-          · rintro r'' ⟨hr'', hur''⟩
-            exact hu' r'' ⟨(Finset.mem_erase.1 hr'').2, hur''⟩
-      · have : (U \ r).card < U.card := by
-          apply Finset.card_lt_card
-          refine ⟨Finset.sdiff_subset, fun h => ?_⟩
-          have := h (U.min'_mem hU)
-          exact (Finset.mem_sdiff.1 this).2 hmr
-        omega
-    · rw [Finset.not_nonempty_iff_eq_empty] at hU; subst hU
-      rw [hKempty K hK]; simp
+    obtain ⟨x, hx⟩ := (h.1 r hr).2.1
+    exact Finset.notMem_empty x ((h.1 r hr).2.2 hx)
+  · rintro rfl
+    simp [IsExactCover]
 
-end cover
-
-section orbit
-variable {A G : Type*} [LinearOrder A] [Group G] [Fintype G]
-
-omit [Group G] in
-lemma mem_orbitOf (act : G → A → A) (a x : A) : x ∈ orbitOf act a ↔ ∃ g, act g a = x := by
-  simp [orbitOf]
-
-omit [Group G] in
-lemma fastOrbitAux_subset (act : G → A → A) (k : ℕ) :
-    ∀ X, fastOrbitAux act k X ⊆ X := by
-  induction k with
-  | zero => intro X; simp [fastOrbitAux]
-  | succ k ih =>
-    intro X
-    simp only [fastOrbitAux]
-    split_ifs with h
-    · intro x hx
-      rcases Finset.mem_insert.1 hx with rfl | hx
-      · exact X.min'_mem h
-      · exact (Finset.mem_sdiff.1 (ih _ hx)).1
-    · simp
-
-variable (act : G → A → A) (h1 : ∀ x, act 1 x = x)
-  (hmul : ∀ g h x, act (g * h) x = act g (act h x))
-include h1 hmul
-
-lemma fastOrbitAux_distinct (k : ℕ) :
-    ∀ X, ∀ y1 ∈ fastOrbitAux act k X, ∀ y2 ∈ fastOrbitAux act k X,
-      ∀ g, act g y1 = y2 → y1 = y2 := by
-  induction k with
-  | zero => intro X; simp [fastOrbitAux]
-  | succ k ih =>
-    intro X
-    simp only [fastOrbitAux]
-    split_ifs with h
-    · intro y1 hy1 y2 hy2 g hg
-      have hsub := fastOrbitAux_subset act k (X \ orbitOf act (X.min' h))
-      rcases Finset.mem_insert.1 hy1 with rfl | hy1 <;>
-        rcases Finset.mem_insert.1 hy2 with rfl | hy2
-      · rfl
-      · exact absurd ((mem_orbitOf _ _ _).2 ⟨g, hg⟩) (Finset.mem_sdiff.1 (hsub hy2)).2
-      · refine absurd ((mem_orbitOf _ _ _).2 ⟨g⁻¹, ?_⟩) (Finset.mem_sdiff.1 (hsub hy1)).2
-        rw [← hg, ← hmul, inv_mul_cancel, h1]
-      · exact ih _ y1 hy1 y2 hy2 g hg
-    · simp
-
-lemma fastOrbitAux_cover (k : ℕ) :
-    ∀ X : Finset A, (∀ x ∈ X, ∀ g, act g x ∈ X) → X.card ≤ k →
-      ∀ x ∈ X, ∃ y ∈ fastOrbitAux act k X, ∃ g, act g x = y := by
-  induction k with
-  | zero =>
-    intro X _ hc x hx
-    have := Finset.card_eq_zero.1 (by omega : X.card = 0)
-    subst this; simp at hx
-  | succ k ih =>
-    intro X hX hc x hx
-    simp only [fastOrbitAux]
-    have h : X.Nonempty := ⟨x, hx⟩
-    rw [dif_pos h]
-    set a := X.min' h
-    by_cases hxo : x ∈ orbitOf act a
-    · obtain ⟨g, rfl⟩ := (mem_orbitOf _ _ _).1 hxo
-      refine ⟨a, Finset.mem_insert_self _ _, g⁻¹, ?_⟩
-      rw [← hmul, inv_mul_cancel, h1]
-    · have hclosed : ∀ y ∈ X \ orbitOf act a, ∀ g, act g y ∈ X \ orbitOf act a := by
-        intro y hy g
-        obtain ⟨hyX, hyo⟩ := Finset.mem_sdiff.1 hy
-        refine Finset.mem_sdiff.2 ⟨hX y hyX g, fun hgo => hyo ?_⟩
-        obtain ⟨g', hg'⟩ := (mem_orbitOf _ _ _).1 hgo
-        refine (mem_orbitOf _ _ _).2 ⟨g⁻¹ * g', ?_⟩
-        rw [hmul, hg', ← hmul, inv_mul_cancel, h1]
-      have hcard : (X \ orbitOf act a).card < X.card := by
-        apply Finset.card_lt_card
-        refine ⟨Finset.sdiff_subset, fun hs => ?_⟩
-        have := hs (X.min'_mem h)
-        exact (Finset.mem_sdiff.1 this).2 ((mem_orbitOf _ _ _).2 ⟨1, h1 _⟩)
-      obtain ⟨y, hy, g, hg⟩ := ih _ hclosed (by omega) x (Finset.mem_sdiff.2 ⟨hx, hxo⟩)
-      exact ⟨y, Finset.mem_insert_of_mem hy, g, hg⟩
-
-end orbit
-
-lemma mem_labeled {n : ℕ} (K : Schedule n) : K ∈ labeled n ↔ IsKlatsch K := by
-  letI := edgeOrder n
-  simp only [labeled, Finset.mem_union, Finset.mem_image, exactCovers]
+private lemma cover_insert {E : Type*} [LinearOrder E] {rows K : Finset (Finset E)}
+    {U r : Finset E} (hr : r ∈ rows) (hrne : r.Nonempty) (hrU : r ⊆ U)
+    (hK : IsExactCover rows (U \ r) K) : IsExactCover rows U (insert r K) := by
   constructor
-  · rintro (hK | ⟨K', hK', rfl⟩)
-    · obtain ⟨h1, h2⟩ := coverSearch_sound _ _ _ _ hK
-      refine ⟨fun r hr => ?_, h2⟩
-      obtain ⟨f, -, hf⟩ := Finset.mem_image.1 (h1 r hr).1
-      exact ⟨f, hf⟩
-    · obtain ⟨h1, h2⟩ := coverSearch_sound _ _ _ _ hK'
-      refine ⟨fun r hr => ?_, fun u hu => ?_⟩
-      · rcases Finset.mem_insert.1 hr with rfl | hr
-        · refine ⟨id, ?_⟩
-          ext e; simpa [pairMask, edges] using fun h : e.1 < e.2 => h.ne
-        · obtain ⟨f, -, hf⟩ := Finset.mem_image.1 (h1 r hr).1
-          exact ⟨f, hf⟩
-      · have : ∀ r, (r ∈ insert ∅ K' ∧ u ∈ r) ↔ (r ∈ K' ∧ u ∈ r) := by
-          intro r
-          constructor
-          · rintro ⟨hr, hur⟩
-            rcases Finset.mem_insert.1 hr with rfl | hr
-            · simp at hur
-            · exact ⟨hr, hur⟩
-          · rintro ⟨hr, hur⟩; exact ⟨Finset.mem_insert_of_mem hr, hur⟩
-        simp only [this]; exact h2 u hu
-  · intro hK
-    obtain ⟨h1, h2⟩ := hK
-    have hcov : IsExactCover (rounds n) (edges n) (K.erase ∅) := by
-      refine ⟨fun r hr => ?_, fun u hu => ?_⟩
-      · obtain ⟨hne, hrK⟩ := Finset.mem_erase.1 hr
-        obtain ⟨f, rfl⟩ := h1 r hrK
-        exact ⟨pairMask_mem_rounds f, Finset.nonempty_iff_ne_empty.2 hne, pairMask_subset f⟩
-      · have : ∀ r, (r ∈ K.erase ∅ ∧ u ∈ r) ↔ (r ∈ K ∧ u ∈ r) := by
-          intro r
-          constructor
-          · rintro ⟨hr, hur⟩; exact ⟨(Finset.mem_erase.1 hr).2, hur⟩
-          · rintro ⟨hr, hur⟩
-            refine ⟨Finset.mem_erase.2 ⟨?_, hr⟩, hur⟩
-            rintro rfl; simp at hur
-        simp only [this]; exact h2 u hu
-    have hmem := coverSearch_complete _ _ _ _ hcov le_rfl
-    by_cases h0 : ∅ ∈ K
-    · exact Or.inr ⟨_, hmem, Finset.insert_erase h0⟩
-    · rw [Finset.erase_eq_of_notMem h0] at hmem
-      exact Or.inl hmem
+  · intro t ht
+    rcases Finset.mem_insert.mp ht with rfl | ht
+    · exact ⟨hr, hrne, hrU⟩
+    · have h := hK.1 t ht
+      exact ⟨h.1, h.2.1, h.2.2.trans Finset.sdiff_subset⟩
+  · intro e he
+    by_cases her : e ∈ r
+    · refine ⟨r, ⟨Finset.mem_insert_self _ _, her⟩, ?_⟩
+      rintro t ⟨ht, het⟩
+      rcases Finset.mem_insert.mp ht with rfl | ht
+      · rfl
+      · exact (Finset.mem_sdiff.mp ((hK.1 t ht).2.2 het)).2 her |>.elim
+    · obtain ⟨t, ⟨ht, het⟩, htuniq⟩ := hK.2 e (Finset.mem_sdiff.mpr ⟨he, her⟩)
+      refine ⟨t, ⟨Finset.mem_insert_of_mem ht, het⟩, ?_⟩
+      rintro a ⟨ha, hea⟩
+      rcases Finset.mem_insert.mp ha with rfl | ha
+      · exact (her hea).elim
+      · exact htuniq a ⟨ha, hea⟩
 
-lemma klatsch_card {n : ℕ} (K : Schedule n) (hK : IsKlatsch K) :
+private lemma cover_erase {E : Type*} [LinearOrder E] {rows K : Finset (Finset E)}
+    {U r : Finset E} (hK : IsExactCover rows U K) (hr : r ∈ K) :
+    IsExactCover rows (U \ r) (K.erase r) := by
+  constructor
+  · intro t ht
+    obtain ⟨htne, htK⟩ := Finset.mem_erase.mp ht
+    have h := hK.1 t htK
+    refine ⟨h.1, h.2.1, ?_⟩
+    intro x hx
+    refine Finset.mem_sdiff.mpr ⟨h.2.2 hx, fun hxr => htne ?_⟩
+    obtain ⟨u, _, hu⟩ := hK.2 x (h.2.2 hx)
+    exact (hu t ⟨htK, hx⟩).trans (hu r ⟨hr, hxr⟩).symm
+  · intro x hx
+    obtain ⟨hxU, hxr⟩ := Finset.mem_sdiff.mp hx
+    obtain ⟨t, ⟨ht, hxt⟩, htuniq⟩ := hK.2 x hxU
+    refine ⟨t, ⟨Finset.mem_erase.mpr ⟨fun h => hxr (h ▸ hxt), ht⟩, hxt⟩, ?_⟩
+    exact fun a ha => htuniq a ⟨(Finset.mem_erase.mp ha.1).2, ha.2⟩
+
+private lemma coverSearch_correct {E : Type*} [LinearOrder E] (rows : Finset (Finset E))
+    (t : ℕ) (U : Finset E) (K : Finset (Finset E)) (ht : U.card ≤ t) :
+    K ∈ coverSearch rows t U ↔ IsExactCover rows U K := by
+  induction t generalizing U K with
+  | zero =>
+    have hU : U = ∅ := Finset.card_eq_zero.mp (Nat.le_zero.mp ht)
+    subst U
+    simp [coverSearch, empty_cover]
+  | succ t ih =>
+    by_cases hU : U.Nonempty
+    · rw [coverSearch, dif_pos hU]
+      have hmin := U.min'_mem hU
+      have hcard (r : Finset E) (hr : U.min' hU ∈ r) : (U \ r).card ≤ t := by
+        have hss : U \ r ⊂ U := by
+          refine Finset.ssubset_iff_subset_ne.mpr ⟨Finset.sdiff_subset, ?_⟩
+          intro he
+          have hmem : U.min' hU ∈ U \ r := by rw [he]; exact hmin
+          exact (Finset.mem_sdiff.mp hmem).2 hr
+        exact Nat.le_of_lt_succ ((Finset.card_lt_card hss).trans_le ht)
+      constructor
+      · intro h
+        obtain ⟨r, hr, h'⟩ := Finset.mem_biUnion.mp h
+        obtain ⟨hr, hmr, hrU⟩ := Finset.mem_filter.mp hr
+        obtain ⟨L, hL, rfl⟩ := Finset.mem_image.mp h'
+        exact cover_insert hr ⟨_, hmr⟩ hrU ((ih _ _ (hcard r hmr)).mp hL)
+      · intro h
+        obtain ⟨r, ⟨hr, hmr⟩, _⟩ := h.2 _ hmin
+        refine Finset.mem_biUnion.mpr ⟨r, Finset.mem_filter.mpr ⟨(h.1 r hr).1, hmr,
+          (h.1 r hr).2.2⟩, Finset.mem_image.mpr ⟨K.erase r, ?_, Finset.insert_erase hr⟩⟩
+        exact (ih _ _ (hcard r hmr)).mpr (cover_erase h hr)
+    · have he := Finset.not_nonempty_iff_eq_empty.mp hU
+      subst U
+      simp [coverSearch, empty_cover]
+
+local instance klatschEdgeOrder (n : ℕ) : LinearOrder (Edge n) :=
+  LinearOrder.lift' finProdFinEquiv finProdFinEquiv.injective
+
+private lemma exactCovers_correct {n : ℕ} (K : Schedule n) :
+    K ∈ exactCovers (rounds n) (edges n) ↔ IsExactCover (rounds n) (edges n) K :=
+  coverSearch_correct _ _ _ _ (le_refl _)
+
+private lemma exactCover_isKlatsch {n : ℕ} {K : Schedule n}
+    (hK : IsExactCover (rounds n) (edges n) K) : IsKlatsch K := by
+  refine ⟨?_, hK.2⟩
+  intro r hr
+  obtain ⟨c, _, rfl⟩ := Finset.mem_image.mp (hK.1 r hr).1
+  exact ⟨c, rfl⟩
+
+private lemma insert_empty_isKlatsch {n : ℕ} {K : Schedule n}
+    (hK : IsKlatsch K) : IsKlatsch (insert ∅ K) := by
+  constructor
+  · intro r hr
+    rcases Finset.mem_insert.mp hr with rfl | hr
+    · refine ⟨id, ?_⟩
+      ext e
+      simp only [pairMask, edges, Finset.mem_filter, Finset.mem_univ, true_and, id_eq,
+        Finset.notMem_empty, iff_false]
+      exact fun h => h.1.ne h.2
+    · exact hK.1 r hr
+  · intro e he
+    obtain ⟨r, ⟨hr, her⟩, huniq⟩ := hK.2 e he
+    refine ⟨r, ⟨Finset.mem_insert_of_mem hr, her⟩, ?_⟩
+    rintro t ⟨ht, het⟩
+    rcases Finset.mem_insert.mp ht with rfl | ht
+    · exact (Finset.notMem_empty e het).elim
+    · exact huniq t ⟨ht, het⟩
+
+private lemma erase_empty_exactCover {n : ℕ} {K : Schedule n} (hK : IsKlatsch K) :
+    IsExactCover (rounds n) (edges n) (K.erase ∅) := by
+  constructor
+  · intro r hr
+    obtain ⟨hne, hrK⟩ := Finset.mem_erase.mp hr
+    obtain ⟨c, rfl⟩ := hK.1 r hrK
+    have hround := pairMask_mem_rounds c
+    exact ⟨hround, Finset.nonempty_iff_ne_empty.mpr hne, round_subset_edges hround⟩
+  · intro e he
+    obtain ⟨r, ⟨hr, her⟩, huniq⟩ := hK.2 e he
+    have hrne : r ≠ ∅ := fun h => by subst r; exact Finset.notMem_empty e her
+    exact ⟨r, ⟨Finset.mem_erase.mpr ⟨hrne, hr⟩, her⟩,
+      fun t ht => huniq t ⟨(Finset.mem_erase.mp ht.1).2, ht.2⟩⟩
+
+private lemma mem_labeled_iff {n : ℕ} (K : Schedule n) : K ∈ labeled n ↔ IsKlatsch K := by
+  constructor
+  · intro h
+    rcases Finset.mem_union.mp h with h | h
+    · exact exactCover_isKlatsch ((exactCovers_correct K).mp h)
+    · obtain ⟨L, hL, rfl⟩ := Finset.mem_image.mp h
+      exact insert_empty_isKlatsch (exactCover_isKlatsch ((exactCovers_correct L).mp hL))
+  · intro h
+    have hcover := (exactCovers_correct (K.erase ∅)).mpr (erase_empty_exactCover h)
+    by_cases hmem : ∅ ∈ K
+    · exact Finset.mem_union_right _ (Finset.mem_image.mpr ⟨_, hcover, Finset.insert_erase hmem⟩)
+    · exact Finset.mem_union_left _ ((Finset.erase_eq_of_notMem hmem) ▸ hcover)
+
+private lemma isKlatsch_card {n : ℕ} {K : Schedule n} (hK : IsKlatsch K) :
     K.card ≤ (edges n).card + 1 := by
-  obtain ⟨h1, h2⟩ := hK
-  have : (K.erase ∅).card ≤ (edges n).card := by
-    apply Finset.card_le_card_of_forall_subsingleton (fun r e => e ∈ r)
-    · intro r hr
-      obtain ⟨hne, hrK⟩ := Finset.mem_erase.1 hr
-      obtain ⟨e, he⟩ := Finset.nonempty_iff_ne_empty.2 hne
-      obtain ⟨f, rfl⟩ := h1 r hrK
-      exact ⟨e, pairMask_subset f he, he⟩
-    · intro e he r1 hr1 r2 hr2
-      obtain ⟨hr1, hr1'⟩ := hr1
-      obtain ⟨hr2, hr2'⟩ := hr2
-      obtain ⟨r0, _, hu⟩ := h2 e he
-      rw [hu r1 ⟨(Finset.mem_erase.1 hr1).2, hr1'⟩, hu r2 ⟨(Finset.mem_erase.1 hr2).2, hr2'⟩]
-  have := Finset.pred_card_le_card_erase (s := K) (a := ∅)
-  omega
+  let L := K.erase ∅
+  have hL := erase_empty_exactCover hK
+  let pick (r : L) : edges n :=
+    ⟨(hL.1 r r.property).2.1.choose, (hL.1 r r.property).2.2 (hL.1 r r.property).2.1.choose_spec⟩
+  have hpick (r : L) : (pick r).val ∈ r.val := (hL.1 r r.property).2.1.choose_spec
+  have hInj : Function.Injective pick := by
+    intro r t h
+    apply Subtype.ext
+    obtain ⟨a, _, ha⟩ := hL.2 (pick r) (pick r).property
+    calc
+      r.val = a := ha r ⟨r.property, hpick r⟩
+      _ = t.val := (ha t ⟨t.property, by rw [h]; exact hpick t⟩).symm
+  have hcard : L.card ≤ (edges n).card := by
+    simpa only [Fintype.card_coe] using Fintype.card_le_of_injective pick hInj
+  by_cases hmem : ∅ ∈ K
+  · rw [← Finset.card_erase_add_one hmem]
+    exact Nat.add_le_add_right hcard 1
+  · simpa [L, Finset.erase_eq_of_notMem hmem] using hcard.trans (Nat.le_succ _)
 
-end OMA.S_mo_301381
+private lemma moveEdge_sorted {n : ℕ} (σ : Equiv.Perm (Fin n)) {a b : Fin n} (h : a ≠ b) :
+    moveEdge σ (min a b, max a b) = (min (σ a) (σ b), max (σ a) (σ b)) := by
+  rcases lt_or_gt_of_ne h with hab | hba
+  · simp [moveEdge, min_eq_left hab.le, max_eq_right hab.le, hab]
+  · simp [moveEdge, min_eq_right hba.le, max_eq_left hba.le, hba, min_comm, max_comm]
 
-open OMA.S_mo_301381 in
+private lemma moveEdge_one {n : ℕ} (e : Edge n) : moveEdge 1 e = e := by
+  rcases e with ⟨a, b⟩
+  by_cases h : a < b
+  · simp [moveEdge, h, min_eq_left h.le, max_eq_right h.le]
+  · simp [moveEdge, h]
+
+private lemma moveEdge_mul {n : ℕ} (σ τ : Equiv.Perm (Fin n)) (e : Edge n) :
+    moveEdge (σ * τ) e = moveEdge σ (moveEdge τ e) := by
+  rcases e with ⟨a, b⟩
+  by_cases h : a < b
+  · simp only [moveEdge, h, ↓reduceIte, Equiv.Perm.mul_apply]
+    exact (moveEdge_sorted σ (fun he => h.ne (τ.injective he))).symm
+  · simp [moveEdge, h]
+
+private lemma relabel_one {n : ℕ} (K : Schedule n) : relabel 1 K = K := by
+  have hround (r : Round n) : moveRound 1 r = r := by
+    simp only [moveRound, show moveEdge (1 : Equiv.Perm (Fin n)) = id from
+      funext moveEdge_one, Finset.image_id]
+  simp only [relabel, show moveRound (1 : Equiv.Perm (Fin n)) = id from
+    funext hround, Finset.image_id]
+
+private lemma relabel_mul {n : ℕ} (σ τ : Equiv.Perm (Fin n)) (K : Schedule n) :
+    relabel (σ * τ) K = relabel σ (relabel τ K) := by
+  have hround (r : Round n) : moveRound (σ * τ) r = moveRound σ (moveRound τ r) := by
+    simp only [moveRound, Finset.image_image, Function.comp_def]
+    exact congrArg (fun f => r.image f) (funext (moveEdge_mul σ τ))
+  simp only [relabel, Finset.image_image, Function.comp_def]
+  exact congrArg (fun f => K.image f) (funext hround)
+
+private lemma orbitSearch_correct {A G : Type*} [LinearOrder A] [Group G] [Fintype G]
+    (act : G → A → A) (hOne : ∀ x, act 1 x = x)
+    (hMul : ∀ g h x, act (g * h) x = act g (act h x))
+    (k : ℕ) (X : Finset A) (hk : X.card ≤ k) :
+    fastOrbitAux act k X ⊆ X ∧
+      ∀ x ∈ X, ∃! a, a ∈ fastOrbitAux act k X ∧ ∃ g, act g x = a := by
+  have hOrbit (a b : A) : b ∈ orbitOf act a ↔ ∃ g, act g a = b := by
+    simp [orbitOf]
+  have hSymm {a b : A} (h : ∃ g, act g a = b) : ∃ g, act g b = a := by
+    obtain ⟨g, rfl⟩ := h
+    exact ⟨g⁻¹, by rw [← hMul, inv_mul_cancel, hOne]⟩
+  have hTrans {a b c : A} (hab : ∃ g, act g a = b) (hbc : ∃ g, act g b = c) :
+      ∃ g, act g a = c := by
+    obtain ⟨g, rfl⟩ := hab
+    obtain ⟨h, rfl⟩ := hbc
+    exact ⟨h * g, hMul _ _ _⟩
+  induction k generalizing X with
+  | zero =>
+    have hX := Finset.card_eq_zero.mp (Nat.le_zero.mp hk)
+    subst X
+    simp [fastOrbitAux]
+  | succ k ih =>
+    by_cases hX : X.Nonempty
+    · rw [fastOrbitAux, dif_pos hX]
+      let a := X.min' hX
+      have ha : a ∈ X := X.min'_mem hX
+      have horbit : a ∈ orbitOf act a := (hOrbit a a).mpr ⟨1, hOne a⟩
+      let Y := X \ orbitOf act a
+      have hY : Y ⊂ X := Finset.ssubset_iff_subset_ne.mpr
+        ⟨Finset.sdiff_subset, fun h => (Finset.mem_sdiff.mp (show a ∈ Y by rw [h]; exact ha)).2 horbit⟩
+      obtain ⟨hSub, hUnique⟩ := ih Y (Nat.le_of_lt_succ ((Finset.card_lt_card hY).trans_le hk))
+      refine ⟨Finset.insert_subset ha (hSub.trans Finset.sdiff_subset), ?_⟩
+      intro x hx
+      by_cases hxorb : x ∈ orbitOf act a
+      · have hax := (hOrbit a x).mp hxorb
+        refine ⟨a, ⟨Finset.mem_insert_self _ _, hSymm hax⟩, ?_⟩
+        rintro b ⟨hb, hxb⟩
+        rcases Finset.mem_insert.mp hb with rfl | hb
+        · rfl
+        · exact ((Finset.mem_sdiff.mp (hSub hb)).2 ((hOrbit a b).mpr (hTrans hax hxb))).elim
+      · have hxY : x ∈ Y := Finset.mem_sdiff.mpr ⟨hx, hxorb⟩
+        obtain ⟨b, ⟨hb, hxb⟩, hbuniq⟩ := hUnique x hxY
+        refine ⟨b, ⟨Finset.mem_insert_of_mem hb, hxb⟩, ?_⟩
+        rintro c ⟨hc, hxc⟩
+        rcases Finset.mem_insert.mp hc with rfl | hc
+        · exact (hxorb ((hOrbit a x).mpr (hSymm hxc))).elim
+        · exact hbuniq c ⟨hc, hxc⟩
+    · have hEmpty := Finset.not_nonempty_iff_eq_empty.mp hX
+      subst X
+      simp [fastOrbitAux]
+
 theorem OMA.solution : type_of% @OMA.S_mo_301381.main := by
   intro n
-  letI := LinearOrder.lift' (scheduleKey n) (scheduleKey n).injective
-  have h1 : ∀ x : Schedule n, relabel 1 x = x := relabel_one
-  have hmul : ∀ (g h : Equiv.Perm (Fin n)) x, relabel (g * h) x = relabel g (relabel h x) :=
-    relabel_mul
-  have hsub : ∀ K ∈ generate n, K ∈ labeled n := by
-    intro K hK
-    exact fastOrbitAux_subset _ _ _ hK
-  refine ⟨?_, ?_, ?_⟩
-  · intro S
-    obtain ⟨c, hc, hcS⟩ := exists_code n S
-    refine ⟨pairMask c, ⟨Finset.mem_image_of_mem _ hc, fun i j => by rw [meets_pairMask, hcS]⟩, ?_⟩
-    rintro r ⟨hr, hrS⟩
-    obtain ⟨f, -, rfl⟩ := Finset.mem_image.1 hr
-    apply round_eq_of_meets (pairMask_subset _) (pairMask_subset _)
-    intro i j
-    rw [hrS, meets_pairMask, hcS]
-  · intro K hK
-    exact (mem_labeled K).1 (hsub K hK)
-  · intro K hK
-    refine ⟨?_, klatsch_card K hK⟩
-    have hclosed : ∀ x ∈ labeled n, ∀ g, relabel g x ∈ labeled n := by
-      intro x hx g
-      exact (mem_labeled _).2 (klatsch_relabel g x ((mem_labeled x).1 hx))
-    obtain ⟨y, hy, g, hg⟩ := fastOrbitAux_cover relabel h1 hmul _ _ hclosed le_rfl K
-      ((mem_labeled K).2 hK)
-    refine ⟨y, ⟨hy, g, hg⟩, ?_⟩
-    rintro R ⟨hR, σ, rfl⟩
-    symm
-    refine fastOrbitAux_distinct relabel h1 hmul _ _ y hy _ hR (σ * g⁻¹) ?_
-    rw [← hg, ← relabel_mul, mul_assoc, inv_mul_cancel, mul_one]
+  let : LinearOrder (Schedule n) :=
+    LinearOrder.lift' (scheduleKey n) (scheduleKey n).injective
+  obtain ⟨hSub, hUnique⟩ := orbitSearch_correct relabel relabel_one relabel_mul
+    (labeled n).card (labeled n) (le_refl _)
+  refine ⟨round_of_setoid n, fun K h => (mem_labeled_iff K).mp (hSub h), ?_⟩
+  intro K hK
+  exact ⟨hUnique K ((mem_labeled_iff K).mpr hK), isKlatsch_card hK⟩
