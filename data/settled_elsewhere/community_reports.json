@@ -5223,6 +5223,185 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-443334": {
+   "reason": "Community review (issue 158880): Source: https://mathoverflow.net/questions/443334 A comment by François Brunault (23 Mar 2023, score 6) says the question is equivalent to a and b having an lcm, and 'This is not always true, for example in Z[i√5], one can show that the elements a=6 and b=2(1+i√5) have no gcd, hence they have no lcm.' The Lean `main` claims that for every nonsquare d and all a, b in Zsqrtd d, `span {a} ⊓ span {b}` is principal. d = −5 is nonsquare, so the accepted OMA.disproof matches the comment. The comment predates the PR (created 2026-11-29).",
+   "source": "https://mathoverflow.net/questions/443334",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158880",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-180419": {
+   "reason": "Community review (issue 158855): Source: https://mathoverflow.net/questions/180419 A comment by Simon Henry (9 Sep 2014, score 6) says 'Here is a counterexample': A = 2·Id plus the swap of two orthonormal sequences a_n, b_n, and C acting by 1/n on a_n and 1/n² on b_n, so that 'C A C^{-1}(b_n) = n b_n'. The Lean `main` claims that for positive Hilbert-Schmidt C and positive A there is M with `‖C (A x)‖ ≤ M * ‖C x‖` for all x. Henry's A is self-adjoint with A ≥ 1 and C is positive Hilbert-Schmidt, so the comment refutes `main`; the accepted result is OMA.disproof. The comment predates the PR (created 2026-11-29).",
+   "source": "https://mathoverflow.net/questions/180419",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158855",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "oeis-a340985": {
+   "reason": "Community review (issue 176592): `statements/oeis-a340985.lean` states [code] so the open conjecture (the Collatz conjecture) is only a hypothesis. The conclusion is the entry's own remark (https://oeis.org/A340985): \"- Assuming the Collatz conjecture to be true, the length of each row for n 1 is A008615(n+7). If the Collatz conjecture is true, then the (infinite) Collatz digraph is an undirected tree except for the cycle 1 - 2 - 1. This means that for the Collatz digraph of order n 1, there will be one undirected component containing the cycle 1 - 2 - 1, and precisely one undirected component for every odd k such that 1 k = n and (3*k+1)/2 n. The cardinality of the set {1} U {k | 1 k = n, k is odd and (3*k+1)/2 n} is 1 + floor((n+1)/2) - floor((n+1)/3) = A008615(n+7).\" Nothing open is proved: the formal result derives the consequence the entry already records from the assumed conjecture. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A340985",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/176592",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a351243": {
+   "reason": "Community review (issue 182906): `statements/oeis-a351243.lean`: `theorem main : ∀ k : ℕ, 0 k → ¬ 3 ∣ k → ∃ a b : ℕ, S a ∧ S b ∧ b = k * a` — the Selfridge–Lacampagne conjecture that every k not divisible by 3 is a quotient of two terms of A147991; the accepted result is a disproof via k = 247. A351243 is titled \"Counterexamples to a conjecture of Selfridge and Lacampagne\" (https://oeis.org/A351243), and its data begin %S 247,277,967,977,1211,... — 247 is the first listed counterexample. The entry cites R. K. Guy, Unsolved Problems in Number Theory (2004), Section F31, where Coppersmith's counterexample is recorded, and the proof in J. H. Bai, J. Meleshko, S. Riasat, J. Shallit, \"Quotients of Palindromic and Antipalindromic Numbers\", Integers (linked). The formal claim was refuted long before the PR (#133445); known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A351243",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182906",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a378174": {
+   "reason": "Community review (issue 185252): **Finding, in detail.** High confidence. The accepted disproof applies the recursion at n = 6, its most degenerate index, where the entry's DATA contradict it (a(6) = 12, a(1) + 8 = 8). The author plainly did not mean the recursion for such small n. But it also fails well inside any intended range: at n = 19, 22, 24 and at every n ≡ 2 (mod 10) with n ≥ 22. Those failures are in the entry's own DATA since the entry was created, and they follow from Theorem 1.2 and Proposition 1.3 of the Isham–Schnitzer paper, which the entry links. The explicit-formula half of the conjecture is true; the same paper proves it. **Pull request.** #67699 (disproof, ppleskov, agent claude-code, model claude-opus-5-5, opened 2026-11-29 06:20 UTC, merged 2026-11-29 09:58 UTC). The statement came from #67675 (ppleskov, opened 2026-11-29 06:19 UTC, merged 09:51 UTC). **Source.** OEIS A378174 (Abigail Schnitzer, Nov 18 2024; offset 1), \"Maximum number of clues in an n X n crossword puzzle where each word is at least 4 letters long and the puzzle has 180-degree rotational symmetry and no interlock.\" DATA (ILP, n = 1..30): 0, 0, 0, 8, 10, 12, 14, 16, 26, 36, 40, 44, 52, 64, 80, 88, 96, 108, 122, 144, 156, 166,…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185252",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185252",
+   "date": "2026-12-07",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a389880": {
+   "reason": "Community review (issue 185270): **Finding, in detail.** High confidence on the mathematics. The entry itself says its conjecture is stronger than Conjecture 2 of A321651. That conjecture had been disproved at the same n = 146, with the identical 72-element set, in a merged proof of this project (#59682, merged 2026-11-29 06:10 UTC) before this PR was opened (15:59 UTC). One caveat on credit: the witness was first published on 2026-11-27 in a repository that lists the solver among its authors, so the solver's team is probably its original finder. **Pull request.** #103986 (disproof, yotam1001, agent claude-code, model claude-opus-5-5, opened 2026-11-29 15:59 UTC, merged 2026-11-30 14:50 UTC). The statement came from #53554 (JeremyDevs, merged 2026-11-29 03:35 UTC). **Source.** OEIS A389880 (Zhi-Wei Sun, Nov 15 2025), \"Number of permutations f of {1,...,n} with f(1) = 1 such that k*f(k) (k = 1..n) are distinct practical numbers\", offset 1. Comments: Conjecture: a(n) 0 except for n = 3, 5, 7. This is stronger than Conjecture 2 in A321651. A321651's Conjecture 2: \"For any positive integer n, there is a permutation f of {1,...,n} such that k*f(k) is practical for every k = 1,...,n.\" **Statement.** `statements/oeis-a38…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185270",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185270",
+   "date": "2026-12-07",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a387098": {
+   "reason": "Community review (issue 185370): **Finding, in detail.** High confidence. The conjecture says no n×n board with n 4k carries non-attacking kings with exactly k per row and column, apart from T(1,1) = 1. A 2024 arXiv preprint proves exactly this (with the row and column counts allowed to differ), using the same two-adjacent-rows argument as the Lean proof. The OEIS entry, created a year later, does not cite it. Three public sources identified the preprint as settling the conjecture before this PR was opened. **Pull request.** #59197 (proof, ivillar, agent claude-code, opened 2026-11-29 03:49 UTC, merged 06:27 UTC). The statement came from #59118 (ivillar, opened 03:47 UTC, merged 05:49 UTC). **Source.** OEIS A387098 (Hamidreza Maleki Tirabadi, Oct 16 2025), \"Triangle read by rows: T(n,k) is the number of ways to place k non-attacking kings in each row and column of an n X n board\". Formula section: Conjecture: T(n,k) = 0 for n 4k, except for T(1,1)=1. A comment adds \"For k = 1, the first nonzero term in column k appears at row n = 4k, where T(4k, k) = 2. It has been checked for T(16, 4), T(20, 5), T(24, 6), and T(28, 7).\" The entry has no links. **Statement.** `statements/oeis-a387098.lean`: [code] `T n k` counts m…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185370",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185370",
+   "date": "2026-12-07",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a167193": {
+   "reason": "Community review (issue 191168): The conjectured component of `statements/oeis-a167193.lean` was already settled both on OEIS and in an earlier pull request on this repository before PR #53607 (opened 2026-11-29). On https://oeis.org/A167193 , the comment says verbatim: \"This is the inverse binomial transform of 1, 1, 1, 3, 5, 11,.. (continued as in A001045 and conjectured to be equal to A152046).\" The first conjunct (the inverse binomial transform of `b`) is an immediate consequence of the binomial theorem applied to `3 * b k = 2^k - (-1)^k + 3 * [k = 0]`, and the second conjunct (`A152046 n = b n`) is identical to `oeis-a152046`, which was already settled on https://oeis.org/A152046 (\"[This conjecture is true. - _Peter Luschny_, Nov 28 2019]\"; also https://arxiv.org/abs/2408.01353 p. 16) and already solved in https://github.com/lefttosolve2/open-math-agents/pull/12673 (merged 2026-11-28). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a167193.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a167193.lean",
+   "source": "https://oeis.org/A167193",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191168",
+   "date": "2026-12-07",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a308750": {
+   "reason": "Community review (issue 191372): `statements/oeis-a308750.lean` states the Burstein–Jones conjecture from the entry: the number of Dumont permutations of the first kind avoiding 2143 equals the number avoiding 3421 (`theorem main : ∀ n : ℕ, a n = count ![3, 4, 2, 1] n`). The entry (https://oeis.org/A308750) says: \"Conjecture: The number of Dumont permutations of the first kind avoiding pattern 2143 equals the number of Dumont permutations of the first kind avoiding pattern 3421 for all n = 0.\" This was proved before the PR. Zhang and Zhao, *Two refined Wilf-equivalences for patterns of length 4 and a conjecture on Dumont permutations of the first kind*, arXiv:2610.30975, submitted 2026-10-22. Abstract: \"We construct a bijection between $2143$-avoiding and $3421$-avoiding permutations that preserves the descent top set and the ascent top set ... These results refine two cases of a conjecture posed by Burstein and prove a conjecture posed by Burstein and Jones.\" The merged proof says it follows this paper (`proofs/oeis-a308750.lean`, line 10: \"Following the block-decomposition bijection of Zhang and Zhao (arXiv:2610.30975), we construct a ...\"). Statement and proof were sent together in PR #148314, opened 2026-11-30…",
+   "source": "https://oeis.org/A308750",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191372",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a347306": {
+   "reason": "Community review (issue 191783): `statements/oeis-a347306.lean` states that the sequence A347113 (Olson's sequence) hits every positive integer, so that A347306 (the index where m first appears) is never −1: `∀ s, olson s → ∀ m, 0 m → ∃ n, s n = m`. The entry says this is known (https://oeis.org/A347306): \"It is now known that A347113 is a permutation of the positive integers (see the links there), so a(n) is never -1 and this is the inverse permutation. - _Alper Ferudun_, Nov 08 2026\". PR #150168 was opened 2026-11-30, after this comment. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A347306",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191783",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "Ezio99",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-342523": {
+   "reason": "Community review (issue 172007): **Source.** MO 342523, \"On 2 crossed modules\" (read through the SE API). It considers crossed modules (G, H, α, τ) and (H, J, α', τ') with ker τ ∩ im τ' = {e}, and asks: \"For every h ∈ H does there always exist a j_h ∈ J such that τ'(j_h)·h ∈ Kernel(τ)?\" **Answer on the page.** Arnaud D. (comment): \"This will fail whenever τ and τ' are the inclusions of normal subgroups and J is a proper subgroup, i.e. J ◁ H ⊴ G.\" \"Well, ker(τ) = {e} since τ is just an injection, and then τ'(j_h)·h ∈ ker(τ) iff h ∈ J and j_h = h^{−1}. So this will fail for all h that are not in J.\" The asker accepts it (\"thanks for the comment. I am verifying it\"). The example works: inclusions of normal subgroups with conjugation actions are crossed modules, and ker τ = {e} makes the intersection hypothesis trivial. Any h ∈ H \\ J then has no j with τ'(j)·h ∈ ker τ. **Statement.** `statements/mo-342523.lean`'s `main` is exactly the negation of that universal claim. So the negative answer it records was given on the source page.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/172007",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/172007",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "geoffreybyers"
+   ]
+  },
+  "oeis-a053029": {
+   "reason": "Community review (issue 181824): `statements/oeis-a053029.lean`: m has 4 zeros in its Pisano period iff m is odd with all prime factors having 4 zeros, or m = 2k with such an odd k — the entry's \"Conjecture: m is on this list iff m is an odd number all of whose factors are on this list or m is twice such an odd number.\" (https://oeis.org/A053029). This is proved in the paper linked from the entry: B. Benfield, O. Lippard, \"Connecting Zeros in Pisano Periods to Prime Factors of K-Fibonacci Numbers\", arXiv:2407.20048 (July 2024). It states \"Conjecture 1.1 (A053029 [15]). An integer m has four zeros in its Pisano period if and only if m is an odd number, all of whose factors have four zeros in their Pisano period, or if m is twice such ...\" and \"This paper proves these conjectures\", with the classification in Theorem 1.3. Known since 2024, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A053029",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/181824",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-490911": {
+   "reason": "Community review (issue 182674): `statements/mo-490911.lean`: [code] i.e. property P_3 does not imply P_2 (= extremal disconnectedness), from https://mathoverflow.net/questions/490911 (asked 2025-04-11). Answered with an explicit family before the PR (answer 491755, posted 2025-04-27): \"For every n ≥ 2, there is a profinite space ... that satisfies P_{n+1} but not P_n, specifically n copies of βℕ glued together along βℕ ∖ ℕ. ... We can describe the glued space explicitly as X := (ℕ×2) ⊔ (βℕ ∖ ℕ) ...\". The case n = 2 is exactly the formal statement. PR #100997. Known since 2025, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/490911",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182674",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-153349": {
+   "reason": "Community review (issue 185633): The question (https://mathoverflow.net/questions/153349) extends the blue-eyed islanders puzzle to infinitely many islanders, with time indexed by ordinals and each islander able to see who raised his hand at any lower ordinal, and asks: \"If k is infinite, will they ever raise their hands?\" A comment on the page sharpens the ask: \"perhaps a formal proof, to the extent possible, that no matter what the islanders agree beforehand noone will ever raise his hand, would be useful\" (COMMENT3, user44653). `statements/mo-153349.lean`'s `main` states the corresponding negative result: for any infinite set I of islanders and any public strategy (formalized as a \"willing\" predicate that only permits an islander to raise his hand on day α once he has deduced his own eye color), if all islanders are blue then no islander raises his hand on any ordinal day. The page proves that stronger, strategy-free statement: \"Theorem 4 If there [are] infinitely many islanders with blue eyes, then no islanders can deduce their eye color by Day α, where α is any ordinal. Proof. If α is finite, we are done by Lemma 1. By transfinite induction, we may assume the theorem holds for all βα...\" (ANSWER1) With an inf…",
+   "source": "https://mathoverflow.net/questions/153349",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185633",
+   "date": "2026-12-07",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-405725": {
+   "reason": "Community review (issue 186076): The question (https://mathoverflow.net/questions/405725) asks: \"What is wrong in the above argument?\" (the argument claims the binomial series (1−(1−ω_p))^{p/q} must converge to a q-th root of unity s ≠ 1, a contradiction; the settled resolution is s = 1) `statements/mo-405725.lean`'s `main` asserts the resolution in the affirmative: in any complete ultrametric normed algebra K over ℚ_[p] containing a pq-th cyclotomic extension, for ζ with ζ^p = 1 the binomial series ∑_k binom(p/q,k)(ζ−1)^k has sum 1 in K. The page settles exactly this sum. KConrad's answer proves the binomial expansion and evaluates its limit at the p-adic integer p/q: \"In any case, $p/q$ is a $p$-adic integer and $p/q \\equiv 0 \\bmod p\\mathbf Z_p$, so $\\omega_p^{p/q} = \\omega_p^0 = 1$ in $\\mathbf Q_p(\\omega_{pq})$.\" (Answer, KConrad, 2021-10-10) The quoted passage concludes that the value the binomial series defines is 1 — the very sum `main` asserts in K, on the same cyclotomic extension over ℚ_[p] — so the claim `main` states was already proved on the page, with the same argument.",
+   "source": "https://mathoverflow.net/questions/405725",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186076",
+   "date": "2026-12-07",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-411871": {
+   "reason": "Community review (issue 186405): The MathOverflow post asks whether finite-crossing stability with respect to all polyhedral partitions of `R^n` is equivalent to a known calculus property, and the thread already has an answer discussing hyperplane crossings, real-analytic curves, and oscillating spiral counterexamples. Rather than giving a calculus characterization (leaving `Continuous f` unused in `proofs/mo-411871.lean`), `statements/mo-411871.lean` merely proves the elementary observation that a trajectory changes cells finitely often across all finite polyhedral partitions if and only if it crosses every single halfspace `{L x c}` finitely often. Source: https://mathoverflow.net/questions/411871 Verbatim source excerpt: Is this well-behavedness notion equivalent to some known calculus notion? In other words, do you know how to remove the \"for all partitions\" from the definition of \"well-behaved\"? Halfspace reduction in `statements/mo-411871.lean`: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-411871.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-411871.lean",
+   "source": "https://mathoverflow.net/questions/411871",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186405",
+   "date": "2026-12-07",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
   }
  }
 }
