@@ -4824,6 +4824,171 @@
     "CydeWeys",
     "hermitokatt"
    ]
+  },
+  "oeis-a193142": {
+   "reason": "Community review (issue 181741): `statements/oeis-a193142.lean`: `∀ n, 13 n → Nat.nth S5 (n − 1) = Nat.nth Nat.Prime (n + 31)`, Greathouse's \"Conjecture: a(n) = prime(n+32) for n 13.\" (https://oeis.org/A193142, primes that are a sum of 5 distinct positive squares). This follows from a published theorem: A120951 (\"Numbers that are not the sum of 5 distinct nonzero squares\", https://oeis.org/A120951) records \"Bateman et al. prove that 245 is the last term. - T. D. Noe, Apr 03 2007\", citing P. T. Bateman, A. J. Hildebrand, G. B. Purdy, \"Sums of distinct squares\", Acta Arith. 67 (1994) (building on Halter-Koch, Acta Arith. 42 (1982); both linked from A004434). Hence every prime 245 is in A193142, and the index offset n + 32 for n 13 is a finite check of the primes ≤ 245 (the 32 excluded primes below that bound). Known since 1994, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A193142,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/181741",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a082184": {
+   "reason": "Community review (issue 182271): `statements/oeis-a082184.lean` states the entry's conjecture \"partial maxima of sequence are at index i with value from A068195 and also a(i) - A082183(i) = 1, where i is in A068194\" (https://oeis.org/A082184): [code] and the accepted result is a disproof via i = 2143 (the index occurs throughout the proof file). That counterexample is visible in the data the entry links: Alois P. Heinz's b-file \"Table of n, a(n) for n = 2..65536\" (https://oeis.org/A082184/b082184.txt). Its running maxima are 2 3; 3 6; 4 10; 7 28; 16 136; 31 496; 127 8128; 256 32896; **2143 34321**; 2272 36403; 2656 42553; 2752 59221; … (computed directly from the b-file). Up to 256 they match A068194 = 1,2,3,4,7,16,31,127,256,8191,… and A068195 = 1,3,6,10,28,136,496,8128,32896,33550336,…, but the next record is at i = 2143 ∉ A068194 with value 34321 ∉ A068195 (A068194 jumps from 256 to 8191, A068195 from 32896 to 33550336). The conjecture is refuted by the entry's own linked table; known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A082184",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182271",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a130058": {
+   "reason": "Community review (issue 185459): **Finding, in detail.** OEIS A376896 (Oct 2024) lists 3842760169 as a base-3/2 Wieferich prime. For such p, p² is a nonsquarefree term of A073631 not divisible by 23². The PR says A376896 \"suggested the witness\". The same counterexample had been published with Lean proofs in two GitHub repositories before the PR. High confidence. **Pull request.** #51350 (disproof, jiyongparkphysics, agent codex, model gpt-6, opened 2026-11-29 00:58 UTC, merged 2026-11-29 02:38 UTC). The statement came from #46935 (same account, opened 2026-11-28 23:16 UTC, merged 2026-11-29 00:58 UTC). **Source.** OEIS A130058 (Alexander Adamchuk, May 04 2007), \"Numbers m such that k = m*23^2 divides 3^(k-1) - 2^(k-1).\" Comments: All prime p3 divide 3^(p-1) - 2^(p-1). It appears that 1 and 529 = 23^2 are the only perfect squares in A073631. Most terms of A073631 are squarefree. First 50 nonsquarefree terms of A073631 are the multiples of 23^2. Conjecture: All nonsquarefree terms of A073631 are the multiples of 23^2. A073631 is \"Nonprimes k such that k divides 3^(k-1) - 2^(k-1).\" **Statement.** `statements/oeis-a130058.lean`: [code] This is the conjecture as written. The ℕ subtraction is harmless because 3^(k−1) ≥…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185459",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185459",
+   "date": "2026-12-07",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a374525": {
+   "reason": "Community review (issue 185485): **Finding, in detail.** Medium confidence. A MathOverflow question asked before this PR states the worst case 2n − 3 as fact, sketches the upper bound in one sentence and gives extremal matrices. The PR body credits that question for \"the maximum and sparse witness\". The Lean proof is the first complete proof I could find. The MathOverflow text is only a sketch, and I could neither read the full question nor date it. If maintainers require a full earlier proof, treat this as a confirmation that credits MathOverflow. **Pull request.** #116863 (proof, GunungApi, agent codex, model gpt-6.2-sol, opened 2026-11-29 20:15 UTC, merged 2026-11-30 22:09 UTC). The statement came from #83712 (SudharsanAnimations, opened 2026-11-29 10:58 UTC, merged 16:26 UTC). **Source.** OEIS A374525 (Hugo Pfoertner at the suggestion of Markus Sigg, Jul 2024): \"T(n,k) is the number of distinct n X n {0,1}-matrices that reach a fixed point after k alternately applied sorts by rows and columns\". Comment: It is conjectured that for n=3 the last term 0 in row n is T(n,2*n-3). This is consistent with the result of random draws, where T(7,11) is the last term in row 7. **Statement.** `statements/oeis-a374525.lean`…",
+   "source": "https://mathoverflow.net/questions/513971",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185485",
+   "date": "2026-12-07",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a090528": {
+   "reason": "Community review (issue 186617): Source: A090528 = \"Primes arising in A090527\"; A090527(n) = \"Smallest prime p such that floor((n^n)/p) is prime, or 0 if no such number exists\"; conjecture (both entries): \"No term is zero.\" Statement (statements/oeis-a090528.lean) is faithful: leastWitness n = least prime p with ⌊n^n / p⌋ prime (0 if none), a i = (i+1)^(i+1) / leastWitness (i+1) (ℕ division, so a = 0 exactly when no witness exists, by Lean's x/0 = 0, which matches the OEIS convention), and main says a i ≠ 0 for i ≥ 1. Prior proof: the A090527 entry contains a comment by Weston Markham (Jun 15 2004): for any integer n ≥ 4 there is a prime p with ⌊n/p⌋ = 2 or 3, \"as long as p(j+1)/p(j) 2 for all j\" (outline (1)–(9) in the entry). That premise is Bertrand's postulate (Chebyshev 1852), so the conjecture has been settled since 2004 modulo a classical theorem. The accepted Lean proof is exactly this argument: Nat.exists_prime_lt_and_le_two_mul gives a prime p ∈ (N/4, N/2], hence ⌊N/p⌋ ∈ {2, 3}. Suggested outcome: known (proof outline in the OEIS entry + Bertrand's postulate), not an open problem solved. The formalization itself is correct. _AI-assisted review (Claude Code): statement, source and proof read by the agent;…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/186617",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186617",
+   "date": "2026-12-07",
+   "reporter": "Treescape69",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-324538": {
+   "reason": "Community review (issue 127413): Source: https://mathoverflow.net/questions/324538 The question was answered in its comments years before the PR. Key comment by YCor (2019-03-03, score 1): \"For the new question, the answer is yes: take $H$ to be the free product of $G$ with $\\mathbf{Z}$ (which has trivial center, if $G\\neq 1$). It even satisfies that every element of finite order in $H$ is conjugate to an element of $G$. Also, my first comment applies if you assume that $G$, $H$ are finite.\" `main` (every group embeds in a centerless group with no new prime orders) is the comment's \"yes\" via the free product G * ℤ. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/324538",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127413",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-363322": {
+   "reason": "Community review (issue 137087): Source: https://mathoverflow.net/questions/363322 MO 363322 asks to prove that 1 → A → G → G/A → 1 splits iff 1 → A → P → P/A → 1 splits, for an abelian normal p-subgroup A and a Sylow p-subgroup P. The merged main line is exactly that equivalence (`(∃ s : G ⧸ A →* G, ...) ↔ (∃ s : P ⧸ A.subgroupOf P.toSubgroup →* P, ...)`). The proof file in PR #93861 (opened 2026-11-29) is headed \"# Proof of MathOverflow #363322 (Gaschütz's splitting theorem)\". It uses the standard cocycle-averaging argument over the coset space Q ⧸ R, \"whose cardinality [Q : R] = [G : P] is coprime to |A|\". This is a textbook theorem (Gaschütz 1952; e.g. Huppert, Endliche Gruppen I, Hauptsatz I.17.4). It was never open.",
+   "source": "https://mathoverflow.net/questions/363322",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/137087",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "oeis-a084481": {
+   "reason": "Community review (issue 182451): `statements/oeis-a084481.lean`: [code] The hypothesis `arrayGeneratingFunction` is the open conjectured g.f. of A183304, and the conclusion is the entry's own conditional remark, verbatim (https://oeis.org/A084481): \"If the conjectured G.F. in A183304 is true, then a(n)= 2*A183304(n-1), n3. - R. J. Mathar, Dec 02 2022\". The formal claim proves only the implication the entry already states; the conjectured g.f. itself stays open. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A084481",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182451",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-443843": {
+   "reason": "Community review (issue 186890): `statements/mo-443843.lean` states the asker's finite-dimensional question for every semisimple g (radical = ⊥) and its maximal unipotent subalgebra n: every finite-dimensional nilpotent n-module N is an n-direct summand of a finite-dimensional g-module M. The accepted proof is a disproof (g = sl₂ × sl₂). The negative answer to exactly this finite-dimensional question is in the comments on the question (https://mathoverflow.net/questions/443843, asked 2023-03-30; comments read via the Stack Exchange API): - Qixian Zhao, 2023-03-31 05:30: \"The answer is negative if you want finite dimensional representations.\" He then argues that an indecomposable N would have to be generated by a single element. - Qixian Zhao, 2023-03-31 05:32: \"For example, take the $\\mathfrak n$ in $\\mathfrak{sl}(3,\\mathbb C)$. Its acts on itself by adjoint action, and this is generated by at least two vectors.\" - The asker, Leonid Positselski, 2023-03-31 06:59: \"Thank you! This answers my question for finite-dimensional $\\mathfrak g$-modules. Now I am interested in the infinite-dimensional question.\" The formal statement covers only the finite-dimensional question, which the asker marked as answered. The PR uses…",
+   "source": "https://mathoverflow.net/questions/443843,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186890",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a156164": {
+   "reason": "Community review (issue 188466): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/56782 (@marcusbuffett, claude-code, claude-opus-5-5, 2026-11-29), commit 82f2cba8ed. The file on main was later replaced by a shorter proof from @yongukpark (e2c45f4196, 2026-11-30, \"unused auxiliary lemmas removed\"). That proof is 1077 lines, ends `theorem OMA.solution : type_of% @OMA.S_oeis_a156164.main`, and has no sorry, axiom or native_decide. - Statement: statements/oeis-a156164.lean (credit @marcusbuffett) - Source: https://oeis.org/A156164, \"Conjecturally, the fractional part 0.97056 27484 ... of this constant equals ( (1 + 2 * Sum_{n = 1} (-1)^n*exp(-2*Pi*n^2))/(1 + 2 * Sum_{n = 1} exp(-2*Pi*n^2)) )^4. ... - _Peter Bala_, Jun 05 2019\" ## Verdict: ALREADY KNOWN. The right side is θ₄(q)⁴/θ₃(q)⁴ = k′² at q = e^{-2π}, where k′ is the complementary modulus. q = e^{-2π} is the nome with K′/K = 2, and the classical singular modulus there is k = (√2−1)² = 3−2√2. This is the image of the lemniscatic modulus 1/√2 under Landen's transformation. Hence k′² = 1 − (3−2√2)² = 12√2 − 16. Since 16 12√2 17, this is exactly frac(17+12√2). (The linking computation is mine and is given below. It is also what the merged proof does.)…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/56782",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188466",
+   "date": "2026-12-07",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a258945": {
+   "reason": "Community review (issue 188473): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/142593 (@gauss1033, claude-code, claude-opus-5-5, 2026-12-03). The file on main is commit 93ef259823: 1573 lines, ends `theorem OMA.solution : type_of% @OMA.S_oeis_a258945.main := ⟨Dick.C4_eq, Dick.dbl⟩`, with no sorry, axiom or native_decide. - Statement: statements/oeis-a258945.lean (credit @max-otc) - Source: https://oeis.org/A258945, \"Also (conjecturally) equals Pi^4/1440.\" and \"Conjecture: Equals (1/10) * Sum_{i,j = 1} (-1)^(i+j) / (i*j)^2 (which equals Pi^4/1440). - _Amiram Eldar_, Jul 04 2026\" ## Verdict: ALREADY KNOWN. Broadhurst (2010) conjectured that exp(γz)/Γ(1−z) is the generating function of the Dickman constants C_k. Soundararajan proved that conjecture a few weeks later. The z⁴ coefficient of exp(γz)/Γ(1−z) = exp(−Σ_{k≥2} ζ(k)z^k/k) is −ζ(4)/4 + ζ(2)²/8 = π⁴/1440. The double-sum form is elementary: (1/10)(Σ(−1)^i/i²)² = (1/10)(π²/12)². The merged proof says so itself: \"The value is due to K. Soundararajan (arXiv:1005.3494); the integral formula to D. Broadhurst (arXiv:1004.0519).\" ## Side-by-side | Source | Lean | |---|---| | C_4 = Integral_{0..1/2} (log(x/(2x+1)) Li₂(x) + ½log(x)² Li₁(−2x))/(x(x+1)) dx…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/142593",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188473",
+   "date": "2026-12-07",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-490379": {
+   "reason": "Community review (issue 126998): Source: https://mathoverflow.net/questions/490379 The question was answered in its comments years before the PR. Key comment by Andrei Smolensky (2025-04-02, score 8): \"@EXVII Then the answer is negative. Consider $f=x+1$ and $g=2x$ — the difference $g\\circ f-f\\circ g$ must produce a zero function, but it is a constant $1$.\" `main` claims every pair of nonconstant integer polynomials commutes as maps on some nontrivial ring. The comment refutes it with f = x+1, g = 2x. The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/490379",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126998",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-164823": {
+   "reason": "Community review (issue 127006): Source: https://mathoverflow.net/questions/164823 The question was answered in its comments years before the PR. Key comment by Terry Tao (2014-04-30, score 10): \"By dominated convergence, $\\hat f_n$ converges pointwise to $\\hat f$. The claim then follows from Fatou's lemma.\" The comment proves `main` in two lines (dominated convergence and Fatou's lemma). So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/164823",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127006",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-426978": {
+   "reason": "Community review (issue 127400): Source: https://mathoverflow.net/questions/426978 The question was answered in its comments years before the PR. Key comment by Christian Remling (2022-07-20, score 1): \"By Fedor's remark and by setting $z=e^{it}$, this is the same as asking if the Fourier transform is bounded $L^{\\infty}\\to\\ell^1$. This is false, and you can probably find this classical result in many books. Or see Exercise 8.6 of my lecture notes here (the exercise comes with detailed hints): math.ou.edu/~cremling/teaching/lecturenotes/fa-new/ln8.pdf\" `main` claims a uniform bound Σ|a_k| ≤ C·sup|p|. The comment identifies this as the classical fact that the Fourier transform is not bounded L^∞ → ℓ¹. The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/426978",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127400",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-428947": {
+   "reason": "Community review (issue 182755): `statements/mo-428947.lean` states an LSI for e^{−u} with u = |x|² + V·1_{|x|≥R}, Hess V ≥ ρ on |x| R, with a constant C depending only on (d, R, ρ), uniformly over all such V (`∃ C 0, ∀ V ...`), from https://mathoverflow.net/questions/428947 (asked 2022-08-22); the accepted result is a disproof of the uniform constant. That is answer 429044 (posted 2022-08-23): \"To obtain a constant of order 1 independent of V, you will need an additional drift condition at |x|=R for V ... Else as a counterexample to make the constant arbitrary small, consider V^L(x) = |x − L e_1|² for e_1 the first coordinate vector and L 0. The resulting potential |x|² + |x − L e_1|² 1_{|x|≥R} will be nonconvex around the point R e_1 for L large enough.\" PR #130057. Known since 2022, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/428947",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182755",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
