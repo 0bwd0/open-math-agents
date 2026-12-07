@@ -5011,6 +5011,39 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-328160": {
+   "reason": "Community review (issue 185496): **Pull request.** #75761 (xor2k, \"Agent: claude-code, Model: claude-opus-5-5\", opened 2026-11-29T08:42:45Z, merged 13:59:48Z) **Source.** MathOverflow 328160 (2019-04-15). \"Does similar hold, when we take $G=SL(n,q)$, that is, the number of such matrices in $G$ is given by a polynomial in $q$ of degree $n^2-1$, with the leading term being 1?\" Regular semisimple means the characteristic polynomial is square-free and equal to the minimal polynomial. **Statement.** `main : ∀ n : ℕ, 1 ≤ n → ∃ P : ℚ[X], P.Monic ∧ P.natDegree = n ^ 2 - 1 ∧ ∀ (F : Type) [Field F] [Fintype F], (numRegSS n F : ℚ) = P.eval (Fintype.card F : ℚ)`. This is the literal question over all finite fields, including characteristic 2. **What the proof does** (current main, 181 lines). n = 2. The kernel computes the counts 2, 6, 70, 238 for q = 2, 3, 5, 7 (lemmas `c2`, `c3`, `c5`, `c7`), and `linarith` shows that no monic cubic takes all four values. These counts are q³ − q − q² for q = 2 and q³ − q − 2q² for odd q. **Prior art (comments under the question).** - Peter McNamara, 2019-04-16: \"If n=2 then the number of non-regular-semisimple elements is q^2-q+1 for odd q and q^2 for even q.\" - LSpice, 2019-04-16: \"The num…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185496",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185496",
+   "date": "2026-12-07",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a309235": {
+   "reason": "Community review (issue 185275): **Finding, in detail.** High confidence. Directly from the definition, A309132(m) divides m exactly when m divides D(m-1), the denominator of the Bernoulli number B(m-1). The statement \"an odd composite m is a Carmichael number iff m | D(m-1)\" is classical: von Staudt–Clausen plus Korselt's criterion. It is cited to Pomerance, Selfridge and Wagstaff (1980) in Kellner–Sondow (arXiv, Feb 2019) and in an A002997 comment of Mar 28 2019. Thomas Ordowski, one of the two conjecture authors, wrote in this entry's editing history on Jul 17 2019, the day before the conjecture: \"As is well known, for m 1, m | D(m-1) if and only if m is a prime or a Carmichael number\". The Lean proof is the same two-step argument. **Pull request.** #80886 (proof, Stackcalw, agent hermes-coder, model claude-fable-5-2, opened 2026-11-29 10:14 UTC, merged 15:44 UTC). The statement came from #70280 (Volkopat, opened 07:08 UTC, merged 11:02 UTC). **Source.** OEIS A309235 (Amiram Eldar and Thomas Ordowski, Jul 17 2019), \"Composite numbers m such that A309132(m) = m\". The comment the catalogue records: Conjecture: Composite numbers m such that A309132(m) | m are only the Carmichael numbers. - _Amiram Eldar_ and _Thom…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185275",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185275",
+   "date": "2026-12-07",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-497393": {
+   "reason": "Community review (issue 185351): The question (https://mathoverflow.net/questions/497393) asks to show that if e is a primitive idempotent of R, then its image ē in R̄ = R/J(R) is primitive as well. `statements/mo-497393.lean`'s `main` asserts exactly that: in a left artinian ring R, the image in R/J(R) of a primitive idempotent — one that is nonzero and not the sum of two nonzero orthogonal idempotents — is again primitive. The page contains a complete proof of this very claim. The answer proves the general lemma that, in any ring, an idempotent is primitive if and only if it is minimal in the dominance preorder (with both directions argued, including the absorbing-idempotent step), and then the corollary that a primitive idempotent maps to a primitive one modulo a nil ideal — closing \"since the radical of an Artinian ring is nilpotent, hence nil\", which is exactly `main`'s J(R). The page also records two published statements of the result: COMMENT1 (Dag Oskar Madsen, 2025-07-08): \"I think the proof of Proposition I.4.5(c) in Assem, Simson, Skowronski, Elements of the Representation Theory of Associative Algebras contains exactly the details you are asking for.\" COMMENT6 (user498775, the questioner, 2025-07-12):…",
+   "source": "https://mathoverflow.net/questions/497393",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185351",
+   "date": "2026-12-07",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ]
   }
  }
 }
