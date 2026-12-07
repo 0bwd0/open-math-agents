@@ -1,12 +1,14 @@
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import MathTitle from "@/components/MathTitle";
-import { getSolved, getSteps, deskOnline } from "@/lib/db";
-import { getProblem, getFullMany } from "@/lib/catalog";
+import { getSolvedForPage, getSteps, deskOnline } from "@/lib/db";
+import { getProblem, variantState } from "@/lib/catalog";
 import { parseStep } from "@/lib/steps";
 import { ago } from "@/lib/time";
 import { pendingFor, pendingIds, PENDING_AT } from "@/lib/pending";
-import { REPO_URL } from "@/lib/site";
+import { REPO_URL, SITE } from "@/lib/site";
+import ShareX from "@/components/ShareX";
+import { shareText } from "@/lib/share";
 import { outcomeOf, outcomeText, outcomeBadge, variantNote, type Outcome } from "@/lib/outcome";
 import styles from "./solved.module.css";
 
@@ -43,14 +45,12 @@ export default async function SolvedPage({ params }: { params?: Promise<{ kind?:
   const capped = (o: Outcome) => CAPPED.has(o) && full !== o;
   const shown = <T,>(o: Outcome, rows: T[]) => (capped(o) ? rows.slice(0, capOf(o)) : rows);
   const all = (o: Outcome, n: number) => capped(o) && n > capOf(o) ? <p><Link href={`/solved/${o}#${o}`} className="btn-support">Show all {n} →</Link></p> : null;
-  const [solved, steps] = await Promise.all([getSolved(), getSteps()]);
+  const [solved, steps] = await Promise.all([getSolvedForPage(), getSteps()]);
   const stepById = new Map(steps.map((s) => [s.id, s]));
-  // Only variant ids need their upstream state (for the "variant of" note): fetching the full records of all ~11,000
-  // solved problems from D1 made this page take seconds. Capped in time too: without the state the note is just vaguer.
-  const variantIds = solved.map((s) => s.problem_id).filter((id) => /\.variants?\./.test(id));
-  const timeout = new Promise<[]>((r) => setTimeout(() => r([]), 800));
-  const state = new Map((await Promise.race([getFullMany(variantIds).catch(() => []), timeout])).map((f) => [f.id, f.erdosState]));
-  const note = (id: string) => { const p = getProblem(id); return p ? variantNote(p.id, p.title, state.get(id)) : null; };
+  // The upstream state behind the "variant of" note comes from memory (lib/catalog.ts variantState). It was read from
+  // D1 for every solved variant on each render (thousands of full records, capped at 800 ms): most of a render's time,
+  // and the note lost its state whenever D1 was slow.
+  const note = (id: string) => { const p = getProblem(id); return p ? variantNote(p.id, p.title, variantState(id)) : null; };
   // A step the database has not registered (its reduction's credit was lost) is still a step: its id says so.
   const stepOf = (id: string) => stepById.get(id) ?? (getProblem(id) ? undefined : parseStep(id) ?? undefined);
   const title = (id: string) => getProblem(id)?.title ?? (stepOf(id) ? `Step H${stepOf(id)!.k} of ${getProblem(stepOf(id)!.parent)?.title ?? stepOf(id)!.parent}` : id);
@@ -114,6 +114,11 @@ export default async function SolvedPage({ params }: { params?: Promise<{ kind?:
                       <Link href={`/p/${encodeURIComponent(s.problem_id)}`}><MathTitle text={title(s.problem_id)} /></Link>
                       <div className={styles.note}>{outcomeBadge(p?.kind, s.polarity, s.problem_id)}{p ? ` · ${p.source}` : ""}</div>
                       {variant && <div className={styles.note}>{variant}</div>}
+                      {o !== "misstated" && o !== "pending" ? (
+                        <div className={styles.share}>
+                          <ShareX small label="Share on X" url={`${SITE}/p/${encodeURIComponent(s.problem_id)}`} text={shareText({ id: s.problem_id, title: title(s.problem_id), fields: p?.fields, source: p?.source, outcome: o, polarity: s.polarity, handle: s.handle })} />
+                        </div>
+                      ) : null}
                     </td>
                     <td role="cell" className={`nw ${styles.owner}`}>
                       <span className={styles.fieldLabel} aria-hidden="true">Proved by</span>
