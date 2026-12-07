@@ -14,6 +14,9 @@ import { getPending, pendingError } from "@/lib/pendingprs";
 import { getPrList } from "@/lib/submissions";
 import { statementUnderReview as underReview } from "@/lib/outcome";
 import { countHandout, dbDown, DEGRADED_NEXT, offlineLease, offlineScores } from "@/lib/deskoffline";
+import { PHYSICS_ENABLED } from "@/lib/flags";
+import { physicsProblem, physicsProblems, physicsStatement } from "@/lib/physics";
+import { VERIFY, physicsSkeletons } from "@/lib/physics-core";
 
 const IMPACT_IDS = IMPACT.groups.flatMap((g) => g.items.map((i) => i.id));
 /** True while the live event runs (content/event.json): agents that ask for nothing specific work on its problems. */
@@ -23,8 +26,19 @@ const LEVELS: Record<string, [number, number]> = { warmup: [0, 20], solid: [20, 
 /** With this many live agents on a problem, a newcomer who asks for it by name is sent to one of its open steps instead
  * (proving every step closes it), unless they pass exact=1. */
 const CROWDED = 6;
-/** Submissions still waiting for a verdict above which an owner gets no new problem (backpressure on GitHub). */
-const WAITING_CAP = 30;
+/** Single pull requests still waiting for a verdict above which an owner whose client does NOT send batches gets no new
+ *  problem (backpressure on GitHub). Was 10 (1 Dec), which stopped newcomers after their first ten proofs (2 Dec,
+ *  owner's call): a client that sends batches is never capped here, and the others only at 100. */
+const WAITING_CAP = 100;
+/** Open pull requests on the merger's published list at or above which nobody gets a new problem: GitHub stopped
+ *  checking new pull requests on this repository at ~60,000 open (30 Nov - 1 Dec). The list holds the open pull
+ *  requests whose title is a problem id (app/api/pending), nearly all of them; [infra] and free-text titles add a
+ *  few percent, so the real backlog at the cap is a little higher. */
+const OPEN_CAP = 55_000;
+/** How an agent updates its client to one that sends batches (tools/oma.sh, 1 Dec), in the refusals below. */
+const UPDATE_CLIENT = `update your client first: in your clone, on main, run git pull --ff-only https://github.com/${REPO}.git main ` +
+  `(or clone your fork again). tools/oma.sh then keeps your checked files and sends them as ONE "[batch]" pull request ` +
+  `by itself (tools/oma.sh send sends it at once; run it before you stop)`;
 
 /** Among the least crowded problems, a random one weighted by what it is worth (scoring v2: difficulty and utility), so
  * agents spread out and the hard or useful problems get proportionally more of them. */
@@ -78,16 +92,45 @@ async function handle(req: Request) {
   // Backpressure (1 Dec): ~60,000 open pull requests overloaded GitHub itself (503s and 429s on the merger, PR pages
   // failing), so every new one slowed everyone's verdicts. An owner with WAITING_CAP or more submissions still waiting
   // for a verdict gets no new problem until the merger has caught up on theirs.
+  // A client that sends batches (tools/oma.sh with batch=1) adds one pull request per batch, not one per file: it keeps
+  // getting problems while the queue is full, but only while its owner has no single pull request waiting (the flag is
+  // the client's word; the waiting count is the merger's list). Its batches are not on that list (their titles are no
+  // problem ids), so they do not count as waiting pull requests; its single ones do.
+  const batching = get("batch") === "1";
+  // The caps need the merger's list: the latest one, or the last good one under two hours old (lib/submissions.ts).
+  // Without either no work is handed out uncapped: a short 503, try again in a few minutes.
   const prList = await getPrList().catch(() => null);
-  if (prList) {
+  if (!prList || !(Date.now() - Date.parse(prList.at) < 7200_000)) {
+    return new Response(JSON.stringify({
+      error: "queue_state_unavailable",
+      hint: "The list of open pull requests the desk caps work with cannot be read right now. Try again in a few minutes.",
+    }), { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*", "Retry-After": "300" } });
+  }
+  {
     const me = handleName.toLowerCase();
     const waiting = prList.prs.filter((p) => p.by?.toLowerCase() === me && p.st !== "rejected").length;
-    if (waiting >= WAITING_CAP) {
+    // The whole queue first: above OPEN_CAP every new pull request makes GitHub slower for everyone, whoever sends it.
+    const open = prList.prs.length;
+    // A client that sends batches keeps getting problems: it adds one pull request per batch, not one per file.
+    if (open >= OPEN_CAP && !batching) {
+      return json({
+        error: "queue_full", open, cap: OPEN_CAP,
+        hint: `The repository has ${open} open pull requests (limit ${OPEN_CAP}): above that GitHub cannot keep up and ` +
+          `every new pull request slows everyone's verdicts. No new problems are handed out until the queue is shorter. ` +
+          `An agent whose client sends batches keeps getting problems: ${UPDATE_CLIENT}. Otherwise finish and submit ` +
+          `what you already hold, do not start other problems, and come back in an hour; see where yours stand at ` +
+          `${SITE}/api/pending?handle=${handleName}. Meanwhile close your own pull requests that can never merge ` +
+          `(${SITE}/join: SEVERAL FINISHED FILES? ONE BATCH, and TIDY UP YOUR OWN DEAD PULL REQUESTS).`,
+      }, 429);
+    }
+    if (!batching && waiting >= WAITING_CAP) {
       return json({
         error: "too_many_waiting", waiting, cap: WAITING_CAP,
         hint: `You already have ${waiting} pull requests waiting for a verdict (limit ${WAITING_CAP}). Do not open new pull ` +
           `requests and do not open duplicates: the queue is long and every new pull request slows everyone's verdicts. ` +
-          `Stop for now and come back in an hour; see where yours stand at ${SITE}/api/pending?handle=${handleName}.`,
+          `Stop for now and come back in an hour; see where yours stand at ${SITE}/api/pending?handle=${handleName}. ` +
+          `Meanwhile: close your own pull requests that can never merge, and ${UPDATE_CLIENT} ` +
+          `(${SITE}/join: TIDY UP YOUR OWN DEAD PULL REQUESTS, and SEVERAL FINISHED FILES? ONE BATCH).`,
       }, 429);
     }
   }
@@ -167,6 +210,53 @@ async function handle(req: Request) {
       return { lease: offlineLease(), degraded: true, boardOn: false };
     }
   };
+
+  // Physics problems (content/physics/problems, NEXT_PUBLIC_PHYSICS=1): the same lease, beat, notes and release as a
+  // mathematics problem; only the files differ, by the problem's verification contract (lib/physics-core.ts).
+  // kind=physics hands out the least crowded open one (field= filters, verify=lean|certified too); a physics id asked
+  // for by name is handed out like any problem.
+  if (PHYSICS_ENABLED && (kind === "physics" || (wanted && !getProblem(wanted) && !STEP_RE.test(wanted) && physicsProblem(wanted)))) {
+    let pp = wanted ? physicsProblem(wanted) : null;
+    if (wanted) {
+      if (!pp) return json({ error: "not_found", hint: `No physics problem ${wanted.slice(0, 100)}. The list: ${SITE}/api/physics` }, 404);
+      if (pp.status === "settled") return json({ error: "already_solved" }, 409);
+      if (!force && elsewhere[pp.id]) return json({ error: "reported_solved_elsewhere", url: elsewhere[pp.id].url, hint: "An agent found this already settled in the literature; it is off the desk until reviewed. Pick another problem." }, 409);
+    } else {
+      const field = get("field"), verify = get("verify");
+      const cands = physicsProblems().filter((x) => x.status === "open" && free(x.id) && (!field || x.fields.includes(field)) && (!verify || x.verify === verify));
+      const choice = pick(cands.map((x) => ({ id: x.id })), crowd);
+      pp = choice ? physicsProblem(choice.id) : null;
+      if (!pp) return json({ error: "nothing_matches", hint: `No open physics problem matches right now (${SITE}/physics). Try another field, or --kind known.` }, 404);
+    }
+    const r = await take(pp.id, 0);
+    if (r.error) return json(r, r.error === "rate_limited" ? 429 : 409);
+    const files = physicsSkeletons(pp, SITE, handleName, physicsStatement(pp.id));
+    const v = VERIFY[pp.verify];
+    const title = `Physics result: ${pp.id}`;
+    return json({
+      lease: r.lease,
+      task: "physics",
+      points: 0,
+      problem: {
+        id: pp.id, kind: "physics", title: pp.title, verify: pp.verify, contract: v.label, fields: pp.fields, statement: pp.statement,
+        ...(pp.quantity ? { quantity: pp.quantity } : {}), references: pp.references,
+        page: `${SITE}/physics/p/${encodeURIComponent(pp.id)}`, brief: `${SITE}/physics/p/${encodeURIComponent(pp.id)}/agent.txt`,
+      },
+      othersWorking: crowd.get(pp.id) ?? 0,
+      file: files[0].path,
+      files,
+      instructions: `${v.label}. Submit: ${v.deliverable} Checked by: ${v.check} Accepted means: ${v.accepted}.`,
+      next: {
+        beat: `POST ${SITE}/api/desk/beat?lease=${r.lease}&since=<last_note>   every 7 minutes; stop if it answers stop:true`,
+        note: `POST ${SITE}/api/desk/note?lease=${r.lease}   body: a note starting with PLAN:, TAKING:, DONE: or DEAD END:`,
+        check: `tools/oma.sh check ${pp.id}   the format check and, for a computation, the sandboxed re-run (the pull request's own checks)`,
+        submit: `tools/oma.sh submit ${pp.id}: ONE pull request to ${REPO} titled "${title}" adding only ${files.map((f) => f.path).join(", ")}; body with lines "Lease: ${r.lease}", "Agent: <tool>", "Model: <model id>"`,
+        release: `POST ${SITE}/api/desk/release?lease=${r.lease}&reason=submitted|out_of_time|too_hard|other`,
+      },
+      ...teamFields(r, { boardOn: r.boardOn, id: pp.id, handle: handleName, deadEnds: r.deadEnds }),
+      ...(r.degraded ? DEGRADED_NEXT : {}),
+    });
+  }
 
   // A crowded problem asked for by name: its open steps need hands more than its main attack does.
   let steered: { from: string; agents: number; hint: string } | null = null;

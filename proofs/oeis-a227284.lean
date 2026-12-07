@@ -1,34 +1,37 @@
 import OMAStatements.S_oeis_a227284
 import Mathlib
 
-open OMA.S_oeis_a227284
+/-! An arithmetic progression of 9 primes with difference `0 < d < 210` cannot exist: its first term is at
+least 9 (otherwise the term of index `p` is a proper multiple of `p`), so every prime `q ≤ 7` divides `d`
+(otherwise `q` divides, hence equals, one of the first `q` terms, all of which are at least 9). The witness is
+`199 + 210 i`. -/
 
-set_option maxHeartbeats 0 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a227284.main := by
-  refine ⟨⟨by norm_num, 199, fun i hi => by interval_cases i <;> norm_num⟩, ?_⟩
+  refine ⟨⟨by simp, 199, fun i hi => by interval_cases i <;> norm_num⟩, ?_⟩
   rintro d ⟨hd, p, hp⟩
-  by_contra hlt
-  push Not at hlt
-  have g (q) (hq : q.Prime) (h9 : q ≤ 9) (D : ∀ a b : ZMod q, b ≠ 0 → ∃ i < q, a + i * b = 0) :
-      q ∣ d ∨ p = q ∨ d ≤ q ∧ p ≤ q := by
-    by_cases h : q ∣ d
-    · exact Or.inl h
-    obtain ⟨i, hi, e⟩ := D p d (by rwa [Ne, ZMod.natCast_eq_zero_iff])
-    have := (hp i (by omega)).eq_one_or_self_of_dvd q ((ZMod.natCast_eq_zero_iff _ _).1 (by push_cast; exact e))
-    have := hq.one_lt
-    right
-    rcases Nat.eq_zero_or_pos i with rfl | h0
-    · omega
-    · have := Nat.le_mul_of_pos_left d h0; omega
-  have := g 2 (by norm_num) (by norm_num) (by decide)
-  have := g 3 (by norm_num) (by norm_num) (by decide)
-  have := g 5 (by norm_num) (by norm_num) (by decide)
-  have := g 7 (by norm_num) (by norm_num) (by decide)
-  have := hp 0 (by norm_num); have := hp 1 (by norm_num); have := hp 2 (by norm_num)
-  have := hp 3 (by norm_num); have := hp 4 (by norm_num); have := hp 5 (by norm_num)
-  have := hp 6 (by norm_num); have := hp 7 (by norm_num); have := hp 8 (by norm_num)
-  rcases Nat.lt_or_ge 9 d with hdk | hdk
-  · rcases (show p = 2 ∨ p = 3 ∨ p = 5 ∨ p = 7 by omega) with rfl | rfl | rfl | rfl <;>
-      interval_cases d <;> first | omega | norm_num at *
-  · have : p ≤ 9 := by omega
-    interval_cases p <;> interval_cases d <;> first | omega | norm_num at *
+  by_contra! hlt
+  have h0 := hp 0 (by simp)
+  rw [zero_mul, add_zero] at h0
+  have h9 : 9 ≤ p := by
+    by_contra! h
+    have := (hp p h).eq_one_or_self_of_dvd p (Dvd.intro (1 + d) (by ring))
+    have := h0.two_le
+    have := Nat.mul_pos h0.pos hd
+    omega
+  have key : ∀ q, q.Prime ∧ q < 9 → q ∣ d := fun q ⟨hq, hq'⟩ => by
+    have := Fact.mk hq
+    by_contra h
+    have : q ∣ p + (-(p : ZMod q) / d).val * d := by
+      rw [← ZMod.natCast_eq_zero_iff]
+      have : (d : ZMod q) ≠ 0 := by rwa [Ne, ZMod.natCast_eq_zero_iff]
+      push_cast
+      rw [ZMod.natCast_zmod_val]
+      field_simp
+      ring
+    have := (Nat.prime_dvd_prime_iff_eq hq (hp _ ((ZMod.val_lt _).trans hq'))).1 this
+    omega
+  have := key 2 (by norm_num)
+  have := key 3 (by norm_num)
+  have := key 5 (by norm_num)
+  have := key 7 (by norm_num)
+  omega
