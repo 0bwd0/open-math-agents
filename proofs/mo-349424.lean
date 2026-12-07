@@ -1,129 +1,82 @@
 import OMAStatements.S_mo_349424
-import Mathlib
 
-open MeasureTheory OMA.S_mo_349424
+-- Credit: @idontlikefruit
+open MeasureTheory Set
+open OMA.S_mo_349424
 
-noncomputable def aa : Fin 2 → ℂ := ![1, -1]
+private def coeff (n : Fin 2) : ℂ := if n = 0 then -1 else 1
 
-noncomputable def gg (δ : ℝ) (x : ℝ) : ℝ :=
-  ‖(δ : ℂ) * ((if x ≤ 0 ∧ 0 ≤ x + (2 * δ)⁻¹ then (1 : ℂ) else 0) +
-    (if x ≤ 1 ∧ 1 ≤ x + (2 * δ)⁻¹ then (-1 : ℂ) else 0))‖ ^ 2
+private theorem short_lower {δ : ℝ} (hδ : 0 < δ) (hL : 1 ≤ (2 * δ)⁻¹) :
+    δ ^ 2 ≤ shortMean 2 coeff δ := by
+  let L := (2 * δ)⁻¹
+  let A := Icc (-L) 0
+  let B := Icc (1 - L) 1
+  let S := (A \ B) ∪ (B \ A)
+  have hm : MeasurableSet S :=
+    (measurableSet_Icc.diff measurableSet_Icc).union (measurableSet_Icc.diff measurableSet_Icc)
+  have hshort : shortMean 2 coeff δ = ∫ x, S.indicator (fun _ => δ ^ 2) x := by
+    unfold shortMean
+    apply integral_congr_ae
+    filter_upwards with x
+    have h0 : (x ≤ 0 ∧ 0 ≤ x + (2 * δ)⁻¹) ↔ x ∈ A := by
+      change _ ↔ -L ≤ x ∧ x ≤ 0
+      dsimp [L]
+      constructor <;> rintro ⟨u,v⟩ <;> constructor <;> linarith
+    have h1 : (x ≤ 1 ∧ 1 ≤ x + (2 * δ)⁻¹) ↔ x ∈ B := by
+      change _ ↔ 1 - L ≤ x ∧ x ≤ 1
+      dsimp [L]
+      constructor <;> rintro ⟨u,v⟩ <;> constructor <;> linarith
+    simp only [Fin.sum_univ_two]
+    simp only [Fin.val_zero, Fin.val_one, Nat.cast_zero, Nat.cast_one]
+    simp only [h0, h1]
+    by_cases ha : x ∈ A <;> by_cases hb : x ∈ B <;>
+      simp [S, Set.indicator, ha, hb, coeff, abs_of_pos hδ]
+  rw [hshort, integral_indicator_const _ hm, smul_eq_mul]
+  have hinc : Ioc (0 : ℝ) 1 ⊆ S := by
+    intro x hx
+    exact Or.inr ⟨⟨by dsimp [L]; linarith [hx.1], hx.2⟩, fun ha => (not_lt_of_ge ha.2) hx.1⟩
+  have hbd : S ⊆ Icc (-L) 1 := by
+    rintro x (hx | hx)
+    · exact ⟨hx.1.1, hx.1.2.trans zero_le_one⟩
+    · exact ⟨by linarith [hx.1.1], hx.1.2⟩
+  have hvol := measureReal_mono (μ := volume) hinc
+    (ne_top_of_le_ne_top (by simp [Real.volume_Icc]) (measure_mono hbd))
+  rw [Real.volume_real_Ioc_of_le zero_le_one, sub_zero] at hvol
+  nlinarith [mul_nonneg (sub_nonneg.mpr hvol) (sq_nonneg δ)]
 
-lemma short_eq (δ : ℝ) : shortMean 2 aa δ = ∫ x, gg δ x := by
-  unfold shortMean gg
-  congr 1
-  funext x
-  simp [Fin.sum_univ_two, aa]
-
-lemma gg_le (δ x : ℝ) : gg δ x ≤ 4 * δ ^ 2 := by
-  unfold gg
-  have hd : ‖(δ : ℂ)‖ ^ 2 = δ ^ 2 := by simp
-  split_ifs <;> simp [norm_mul, mul_pow, hd] <;> nlinarith [sq_nonneg δ]
-
-lemma gg_zero (δ x : ℝ) (hδ : 0 < δ) (hx : x ∉ Set.Icc (-(2 * δ)⁻¹) 1) : gg δ x = 0 := by
-  unfold gg
-  rw [Set.mem_Icc, not_and_or, not_le, not_le] at hx
-  rcases hx with hx | hx
-  · rw [if_neg (by intro h; linarith [h.2]), if_neg (by intro h; linarith [h.2])]; simp
-  · rw [if_neg (by intro h; linarith [h.1]), if_neg (by intro h; linarith [h.1])]; simp
-
-lemma gg_mid (δ x : ℝ) (hδ : 0 < δ) (hδ2 : δ ≤ 1 / 2) (hx : x ∈ Set.Ioc (0 : ℝ) 1) :
-    gg δ x = δ ^ 2 := by
-  unfold gg
-  have hL : 1 ≤ (2 * δ)⁻¹ := by
-    rw [le_inv_comm₀ one_pos (by positivity)]; linarith
-  rw [if_neg (by intro h; linarith [h.1, hx.1]), if_pos ⟨hx.2, by linarith [hx.1]⟩]
-  simp
-
-lemma gg_meas (δ : ℝ) : Measurable (gg δ) := by
-  unfold gg
-  have m1 : Measurable fun x : ℝ => if x ≤ 0 ∧ 0 ≤ x + (2 * δ)⁻¹ then (1 : ℂ) else 0 :=
-    Measurable.ite ((measurableSet_le measurable_id measurable_const).inter
-      (measurableSet_le measurable_const (measurable_id.add_const _))) measurable_const
-      measurable_const
-  have m2 : Measurable fun x : ℝ => if x ≤ 1 ∧ 1 ≤ x + (2 * δ)⁻¹ then (-1 : ℂ) else 0 :=
-    Measurable.ite ((measurableSet_le measurable_id measurable_const).inter
-      (measurableSet_le measurable_const (measurable_id.add_const _))) measurable_const
-      measurable_const
-  exact ((measurable_const.mul (m1.add m2)).norm).pow_const 2
-
-lemma gg_int (δ : ℝ) (hδ : 0 < δ) : Integrable (gg δ) := by
-  rw [← integrableOn_iff_integrable_of_support_subset (s := Set.Icc (-(2 * δ)⁻¹) 1)]
-  · apply Measure.integrableOn_of_bounded (M := 4 * δ ^ 2) (by simp)
-      (gg_meas δ).aestronglyMeasurable
-    apply Filter.Eventually.of_forall
-    intro x
-    have h0 : 0 ≤ gg δ x := by unfold gg; positivity
-    rw [Real.norm_eq_abs, abs_of_nonneg h0]
-    exact gg_le δ x
-  · intro x hx
-    by_contra h
-    exact hx (gg_zero δ x hδ h)
-
-lemma short_ge (δ : ℝ) (hδ : 0 < δ) (hδ2 : δ ≤ 1 / 2) : δ ^ 2 ≤ shortMean 2 aa δ := by
-  rw [short_eq]
-  have h1 : ∫ x, (Set.Ioc (0 : ℝ) 1).indicator (fun _ => δ ^ 2) x = δ ^ 2 := by
-    rw [integral_indicator_const _ measurableSet_Ioc]
-    simp
-  rw [← h1]
-  apply integral_mono_of_nonneg
-  · apply Filter.Eventually.of_forall
-    intro x
-    exact Set.indicator_nonneg (fun _ _ => sq_nonneg δ) x
-  · exact gg_int δ hδ
-  · apply Filter.Eventually.of_forall
-    intro x
-    by_cases hx : x ∈ Set.Ioc (0 : ℝ) 1
-    · rw [Set.indicator_of_mem hx, gg_mid δ x hδ hδ2 hx]
-    · rw [Set.indicator_of_notMem hx]
-      unfold gg; positivity
-
-lemma arc_le (δ : ℝ) (hδ : 0 < δ) : arcMean 2 aa δ ≤ (2 * Real.pi * δ) ^ 2 * (2 * δ) := by
-  unfold arcMean
-  refine (le_abs_self _).trans ?_
-  rw [← Real.norm_eq_abs]
-  have := intervalIntegral.norm_integral_le_of_norm_le_const (a := -δ) (b := δ)
-    (C := (2 * Real.pi * δ) ^ 2)
-    (f := fun θ => ‖∑ n : Fin 2, aa n *
-      Complex.exp (Complex.I * ↑(2 * Real.pi * (n.val : ℝ) * θ))‖ ^ 2) (by
-      intro θ hθ
-      rw [Set.uIoc_of_le (by linarith)] at hθ
-      have hθ' : |θ| ≤ δ := abs_le.mpr ⟨hθ.1.le, hθ.2⟩
-      simp only [Fin.sum_univ_two, aa]
-      simp only [Fin.val_zero, Nat.cast_zero, mul_zero, zero_mul, Complex.ofReal_zero,
-        Complex.exp_zero, Matrix.cons_val_zero, one_mul, Fin.val_one, Nat.cast_one, mul_one,
-        Matrix.cons_val_one, Matrix.cons_val_fin_one, neg_mul]
-      have key : ‖(1 : ℂ) + -Complex.exp (Complex.I * ↑(2 * Real.pi * θ))‖ ≤ 2 * Real.pi * δ := by
-        rw [← norm_neg, neg_add, neg_neg, add_comm]
-        refine (Real.norm_exp_I_mul_ofReal_sub_one_le).trans ?_
-        rw [Real.norm_eq_abs, abs_mul, abs_of_pos (by positivity : (0:ℝ) < 2 * Real.pi)]
-        exact mul_le_mul_of_nonneg_left hθ' (by positivity)
-      rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
-      exact pow_le_pow_left₀ (norm_nonneg _) key 2)
-  refine this.trans (le_of_eq ?_)
-  rw [abs_of_pos (by linarith)]
-  ring
+private theorem arc_upper {δ : ℝ} (hδ : 0 < δ) :
+    arcMean 2 coeff δ ≤ 2 * δ * (2 * Real.pi * δ) ^ 2 := by
+  let f := fun θ : ℝ => ‖Complex.exp (Complex.I * ↑(2 * Real.pi * θ)) - 1‖ ^ 2
+  have heq : arcMean 2 coeff δ = ∫ θ in -δ..δ, f θ := by
+    unfold arcMean
+    apply intervalIntegral.integral_congr
+    intro θ _
+    simp [Fin.sum_univ_two, coeff, f, sub_eq_neg_add]
+  rw [heq]
+  calc
+    _ ≤ ∫ _ in -δ..δ, (2 * Real.pi * δ) ^ 2 := by
+      apply intervalIntegral.integral_mono_on (by linarith) _ intervalIntegrable_const
+      · intro θ hθ
+        have h := Real.norm_exp_I_mul_ofReal_sub_one_le (x := 2 * Real.pi * θ)
+        rw [Real.norm_eq_abs, abs_mul, abs_of_pos (by positivity : 0 < 2 * Real.pi)] at h
+        have hθ' : |θ| ≤ δ := abs_le.mpr hθ
+        exact pow_le_pow_left₀ (norm_nonneg _) (h.trans (mul_le_mul_of_nonneg_left hθ' (by positivity))) _
+      · apply Continuous.intervalIntegrable
+        dsimp [f]
+        fun_prop
+    _ = _ := by rw [intervalIntegral.integral_const, smul_eq_mul]; ring
 
 theorem OMA.solution : type_of% @OMA.S_mo_349424.main := by
-  rintro ⟨C, hC, hbound⟩
-  set δ : ℝ := 1 / (16 * Real.pi ^ 2 * (C + 1)) with hδd
-  have hpi := Real.pi_pos
-  have hδ : 0 < δ := by positivity
-  have hδ2 : δ ≤ 1 / 2 := by
-    rw [hδd, div_le_div_iff₀ (by positivity) (by norm_num)]
-    nlinarith [Real.pi_gt_three, sq_nonneg Real.pi]
-  have h1 := short_ge δ hδ hδ2
-  have h2 := hbound 2 aa δ hδ
-  have h3 := arc_le δ hδ
-  have h4 : δ ^ 2 ≤ C * ((2 * Real.pi * δ) ^ 2 * (2 * δ)) :=
-    h1.trans (h2.trans (mul_le_mul_of_nonneg_left h3 hC))
-  have h5 : 1 ≤ C * (8 * Real.pi ^ 2 * δ) := by
-    have : δ ^ 2 * 1 ≤ δ ^ 2 * (C * (8 * Real.pi ^ 2 * δ)) := by nlinarith
-    exact le_of_mul_le_mul_left this (by positivity)
-  have h6 : C * (8 * Real.pi ^ 2 * δ) < 1 := by
-    rw [hδd]
-    rw [show C * (8 * Real.pi ^ 2 * (1 / (16 * Real.pi ^ 2 * (C + 1)))) = C / (2 * (C + 1)) by
-      field_simp; ring]
-    rw [div_lt_one (by positivity)]
-    linarith
+  rintro ⟨C, hC, H⟩
+  let K := 2 * C * (2 * Real.pi) ^ 2
+  have hK : 0 ≤ K := by dsimp [K]; positivity
+  let δ := (K + 2)⁻¹
+  have hd : 0 < δ := by dsimp [δ]; positivity
+  have hprod : δ * (K + 2) = 1 := inv_mul_cancel₀ (by linarith)
+  have hsmall : 2 * δ ≤ 1 := by nlinarith [mul_nonneg hd.le hK]
+  have hL : 1 ≤ (2 * δ)⁻¹ := (one_le_inv₀ (by positivity)).mpr hsmall
+  have h := (short_lower hd hL).trans ((H 2 coeff δ hd).trans
+    (mul_le_mul_of_nonneg_left (arc_upper hd) hC))
+  have h' : δ ^ 2 ≤ δ ^ 2 * (δ * K) := by dsimp [K]; linarith only [h]
+  have bad : 1 ≤ δ * K := (le_of_mul_le_mul_left (a := δ ^ 2) (by simpa using h') (by positivity))
   linarith
