@@ -1,16 +1,14 @@
 import OMAStatements.S_mo_273258
-import Mathlib
 
-theorem OMA.solution : type_of% @OMA.S_mo_273258.main := by
-  intro k hk
-  dsimp
-  refine ⟨fun P hP => ⟨by positivity, (div_lt_one (by positivity)).2 (by linarith)⟩,
-    by field_simp <;> ring, ?_, ?_⟩
-  · intro P Q hP hPQ
-    apply (div_lt_div_iff₀ (by positivity) (by linarith)).2
-    nlinarith [mul_pos hk (sub_pos.mpr hPQ)]
-  · intro ε hε
-    refine ⟨k/ε, fun P hP => ?_⟩
-    have hden : 0 < k+P := by linarith [div_pos hk hε]
-    apply (lt_div_iff₀ hden).2
-    nlinarith [(div_le_iff₀ hε).mp hP, mul_pos hk hε]
+-- Adapted from the merged proof at upstream commit 4271396052279e720cd947a4f80c161c6a255cda (proofs/mo-273258.lean).
+
+-- Biochemistry/kinetics: saturable Michaelis-Menten/Monod logistic term P/(k+P) (MathOverflow 273258)
+-- Credit: @dr-jun
+
+theorem OMA.solution : type_of% @OMA.S_mo_273258.main := fun k hk =>
+  ⟨fun P hP => ⟨by positivity, (div_lt_one (by positivity)).2 (by grind)⟩,
+   by dsimp; field_simp; ring,
+   fun P Q hP hPQ => (div_lt_div_iff₀ (by linarith) (by linarith)).2 (by nlinarith),
+   fun ε hε => ⟨k / ε, fun P hP => by
+     have := div_pos hk hε
+     exact (lt_div_iff₀ (by linarith)).2 (by nlinarith [(div_le_iff₀ hε).1 hP])⟩⟩

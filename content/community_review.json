@@ -3130,6 +3130,318 @@
     "sturdy4days"
    ],
    "issue": 185743
+  },
+  "oeis-a218976": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A218976",
+    "https://github.com/lefttosolve2/open-math-agents/issues/120905"
+   ],
+   "reason": "Community review (issue 120905): Two findings about [OEIS A218976](https://oeis.org/A218976) and `OMA.S_oeis_a218976.main`. Both are computer-assisted, not Lean proofs. **1. The Lean statement defines a different sequence from OEIS.** OEIS requires the terms to increase strictly. The entry says the sequence is \"increasing\", and its PARI program starts each search at `max(v[#v], 1\\(1/4-S)) + 1`. The Lean definition takes [code] with no condition `a(n-1) x`. The value 241 is admissible twice, so the Lean sequence has a(5) = 241, while OEIS has a(5) = 242. The two sequences then diverge (Lean a(9) = 3746, OEIS a(9) = 3331). A faithful statement needs the extra condition that x exceeds the previous term inside the set. **2. As written, the Lean statement is false at n = 31.** With the unconstrained definition the first 36 terms are 6, 16, 116, 241, 241, 491, 991, 2491, 3746, 15441, 15556, 33991, 78116, 78116, 156241, 342241, 356241, 717491, 1484341, 1562491, 1992186, 8906161, 10781191, 18905491, 46093681, 46405591, 58202491, 97656241, 233124866, 244124341, 356249233, 757812481, 2048436866, 2372234341, 4841012341, 6869763331 and a(31) = 356249233 ≡ 3 (mod 5). **3. The OEIS conjecture itself (strict reading) is false at…",
+   "reporter": "CaulShiver",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt",
+    "matthewalbert-tech"
+   ],
+   "issue": 120905
+  },
+  "mo-473957": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/473957",
+    "https://github.com/lefttosolve2/open-math-agents/issues/126429"
+   ],
+   "reason": "Community review (issue 126429): Source: https://mathoverflow.net/questions/473957 # A nonregular pentagon whose next vertices all coincide Source: https://mathoverflow.net/questions/473957 Formalization: AI-generated with Codex (model gpt-6.2), submitted by @Genbox. The convex pentagon is bounded by the four sides of a square and a fifth tangent to its incircle. The supports hav theorem main : (∀ i : Fin 5, (normal i).1^2+(normal i).2^2 = 1 ∧ signedDistance i (vertex i) = 0 ∧ signedDistance (i+1) (vertex i) = 0 ∧ ∀ j : Fin 5, 0 ≤ signedDistance j (vertex i)) ∧ lengthSq (vertex 1) (vertex 2) ≠ le **Why:** Degenerate witness: a tangential pentagon (square plus a tangent side) whose angle bisectors all meet at the incentre, so the \"next pentagon\" collapses to one point; main states no convergence claim at all, while the question asks when the iteration converges.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt",
+    "matthewalbert-tech"
+   ],
+   "issue": 126429
+  },
+  "oeis-a376929": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A376929",
+    "https://github.com/lefttosolve2/open-math-agents/issues/126445"
+   ],
+   "reason": "Community review (issue 126445): # OEIS A376929: Products of 5 distinct primes sandwiched between sphenic numbers Source: https://oeis.org/A376929 Credit: Sudharsan Rajendiran A376929 lists the numbers `n` that are products of 5 distinct primes such that `n - 1` and `n + 1` are both sphenic (products of 3 distinct primes). Robert theorem main : Dickson → Set.Infinite {n : ℕ | IsTerm n} end OMA.S_oeis_a376929 **Why:** Formalizes Robert Israel's remark \"Dickson's conjecture implies infinitely many terms\" as Dickson - Infinite; the open question (infinitude of terms) is not stated unconditionally.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "hermitokatt",
+    "matthewalbert-tech"
+   ],
+   "issue": 126445
+  },
+  "oeis-a205535": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/164878"
+   ],
+   "reason": "Community review (issue 164878): The entry and the statement's docstring define the test with `Kronecker(y^2 - 4, n) = -1`, but `test` uses Mathlib's `jacobiSym`: [code] The two symbols differ at even `n`. Mathlib's `jacobiSym a 2` is `0` for even `a` and `1` for odd `a`, never `-1`. So `test 2 y` fails for every `y`, `a 2 = -1`, and `main` (`a n = -1 ↔ ¬ n.Prime`) is false at `n = 2` because 2 is prime. The Kronecker symbol `(y^2 - 4 / 2)` is `-1` for odd `y` (then `y^2 - 4 ≡ 5 mod 8`), and the docstring itself records `a(2) = 1` from the entry's data. So the Lean definition disagrees with the data the file was checked against. Open PR #85232 disproves `main` at `n = 2` using exactly this, and its own body points out the Kronecker discrepancy. Proposed fix: use the Kronecker symbol (the Jacobi symbol extended by the usual rule `(a/2) = 0, 1, -1` for `a` even, `a ≡ ±1 mod 8`, `a ≡ ±3 mod 8`), as the PR body suggests, or restrict `main` to odd `n` (with the claim at `n = 2` checked by hand). Either change keeps the docstring's data checks for `2 ≤ n ≤ 20` consistent.",
+   "reporter": "du-felix",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 164878
+  },
+  "oeis-a289997": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A289997,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/164985"
+   ],
+   "reason": "Community review (issue 164985): Source: https://oeis.org/A289997, \"Numbers n whose trajectory under iteration of the map k - (sigma(k)+phi(k))/2 never reaches a fraction (that is, either the trajectory reaches a prime, which is a fixed point, or diverges to infinity).\" The problem (catalogue text) is Hugo Pfoertner's comment: \"Conjecturally, all terms of A291790 are in the sequence, because their trajectories (see example in A291789 for starting value 270) grow indefinitely.\" The open content is that the trajectories of the A291790 starting values (e.g. 270) stay integral forever, i.e. never reach a fraction. statements/oeis-a289997.lean instead states: for every k, IF every iterate has sigma + phi even (the trajectory stays integral) AND the trajectory is unbounded, THEN g^[j+1] k ≠ g^[j] k for all j. Both hypotheses are exactly what is in question for the A291790 starts, so the statement assumes the conjecture. The conclusion (no fixed point) is a triviality for any deterministic map with an unbounded orbit; the accepted proof's own docstring says \"Unboundedness alone rules out a fixed point ... The evenness hypothesis is not needed.\" No starting value is certified to be a term of A289997, and A291790 is not re…",
+   "reporter": "StrahinjaStamenkovic",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo",
+    "matthewalbert-tech"
+   ],
+   "issue": 164985
+  },
+  "mo-351457": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/165008"
+   ],
+   "reason": "Community review (issue 165008): The source (MathOverflow 351457) asks two things about \\(S(n)=\\sum_{k=1}^{n} n \\bmod k\\): **A)** Is it possible to provide roughly a cheap bound for the cardinality \\(\\#\\{1\\le n\\le x \\mid \\gcd(n,S(n))=1\\}\\) as \\(x\\to\\infty\\)? **B)** The sequence of primes \\(p\\) that satisfy \\(\\gcd(p,S(p))1\\) starts as \\(2, 11, 17, 2161,\\ldots\\). Can you provide us any idea about if this sequence has finitely many terms? The Lean statement answers neither. It only re-checks the known prefix: [code] This is a finite computation over `p ≤ 2161`. I recomputed it independently: the primes \\(p\\le 2161\\) with \\(\\gcd(p,S(p))1\\) are exactly `2, 11, 17, 2161` (with \\(\\gcd=p\\) in each case), so `main` is true — and decidable, since each `S p` is a sum of `p` remainders. A `decide`/`norm_num` proof would earn the 48 points while saying nothing about the asymptotic count in A or the finiteness question in B. This is the same \"finite window of an infinite claim\" shape already reported for mo-209368 / mo-490637 / mo-70548 (#164397) and flagged by the evening patrol elsewhere. Suggested action: state A as an asymptotic statement about \\(\\#\\{n\\le x:\\gcd(n,S(n))=1\\}\\), or state B as `Set.Infinite {p | p.Prime ∧ 1 Na…",
+   "reporter": "ttoino",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 165008
+  },
+  "arxiv-2303.05723": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://arxiv.org/abs/2303.05723v2",
+    "https://github.com/lefttosolve2/open-math-agents/blob/8a408b112a6021f1a2e2a75b4b2579c800f15307/statements/arxiv-2303.05723.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/170086"
+   ],
+   "reason": "Community review (issue 170086): The source asks about the edge-coloring and total-coloring classifications for split graphs. The authors use the stretch index to partition the graphs and give results for the subclass with stretch index two. The general classifications are the open questions identified in their abstract. [Source paper](https://arxiv.org/abs/2303.05723v2) The entire Lean conclusion is `IsAdmissible G 3`. It asserts that a spanning tree has distance at most three between the endpoints of each graph edge. This is a background fact in the same abstract. Its elementary construction illustrates the difference. Choose a vertex of the clique, join it to the other clique vertices, and attach each independent vertex to one neighboring clique vertex. The resulting tree has stretch at most three regardless of the edge- or total-coloring classification. A singleton is immediate. Please reconcile the formal target with the source’s coloring questions before crediting a solution. [Exact Lean file](https://github.com/lefttosolve2/open-math-agents/blob/8a408b112a6021f1a2e2a75b4b2579c800f15307/statements/arxiv-2303.05723.lean)",
+   "reporter": "Air-crypto",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 170086
+  },
+  "oeis-a147801": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A147801",
+    "https://github.com/lefttosolve2/open-math-agents/issues/172581"
+   ],
+   "reason": "Community review (issue 172581): `statements/oeis-a147801.lean` defines `a147801 n := sInf (kernelValue n '' splits n)` (the minimum) and `a147802 n := sInf {m ∈ splits n | ∀ j ∈ splits n, kernelValue n m ≤ kernelValue n j}` (the least minimizer), and states [code] i.e. \"the least minimizer attains the minimum\", which holds by definition (the accepted proof is `Nat.sInf_mem` twice plus `le_antisymm`). The OEIS entry (https://oeis.org/A147801) records no conjecture at all: its comments are \"Related to the abc conjecture. The minima are reached for m values given in A147802.\" and a remark that all terms are even. There is no open claim here, so a proof of this target settles nothing; it should not be listed as an open problem. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "matthewalbert-tech",
+    "sturdy4days"
+   ],
+   "issue": 172581
+  },
+  "oeis-a230549": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/172589"
+   ],
+   "reason": "Community review (issue 172589): **Source.** A230549 is defined geometrically: coins left after packing twin-hearts patterns into an n × n square of coins. The conjecture (Ralf Stephan) is a rational g.f. for that sequence. **Statement.** `statements/oeis-a230549.lean`'s own notes say: \"The geometric packing is not formalized; instead `patterns n` is A230548(n) exactly as computed by the entry's Small Basic program … col = floor(n/2) … row = floor(n/3); add = 1 iff n mod 2 and n mod 3 are both nonzero\". So `a n = n² − 4(⌊n/2⌋⌊n/3⌋ + [gcd(n,6) = 1])` is an explicit quasi-polynomial of period 6. **Mismatch.** With that definition, `main` (A(x)·D(x) = N(x)) is the routine fact that a period-6 quasi-polynomial of degree 2 has a rational g.f. with denominator (1+x³)(1−x³)²(1−x²). It can be checked by comparing finitely many coefficients. The actual content of the entry, that this formula counts the leftover coins of an optimal packing, is not stated, and the conjecture about the packing sequence is untouched. So `main` is a degenerate restatement and should not be credited as settling the entry's conjecture.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Alienchisel",
+    "matthewalbert-tech",
+    "sturdy4days"
+   ],
+   "issue": 172589
+  },
+  "mo-464486": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/173619"
+   ],
+   "reason": "Community review (issue 173619): **Source.** MO 464486, \"Hunting an invisible target\" (SE API): \"What is the optimal strategy to maximise the expected number of correct guesses, say in N ≥ 2 rounds?\" **Statement.** `statements/mo-464486.lean` (Codex) says in its own header: \"consider strategies that guess 0 in the first round and then choose a second guess from {−2, −1, 0, 1, 2} … This treats the specified class of strategies, not all first guesses.\" `main` is `(∀ yes no : Fin 5, score yes no ≤ 6) ∧ score 2 2 = 6`, a 25-case finite check, and the merged proof is `decide`. **Mismatch.** Only N = 2 is covered, and even there the first guess is fixed to 0. The question asks for the optimal strategy for general N, and for N = 2 over all strategies. Neither appears. So `main` is a degenerate finite instance, not the question.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "poyih"
+   ],
+   "issue": 173619
+  },
+  "mo-485351": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/485351",
+    "https://github.com/lefttosolve2/open-math-agents/blob/72fefeb682d4b269c35304f6500df71d43647967/statements/mo-485351.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/72fefeb682d4b269c35304f6500df71d43647967/proofs/mo-485351.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/179691"
+   ],
+   "reason": "Community review (issue 179691): The [source question](https://mathoverflow.net/questions/485351) asks whether it is known how to randomise weighted bipartite graphs while preserving the strength (and degree) sequence, in the canonical-ensemble sense of Squartini et al.. The [merged statement](https://github.com/lefttosolve2/open-math-agents/blob/72fefeb682d4b269c35304f6500df71d43647967/statements/mo-485351.lean) is [code] i.e. only that the uniform distribution on the finite set of networks with the same statistics exists, a trivial fact that says nothing about the requested canonical-ensemble randomisation method. The accepted [proof](https://github.com/lefttosolve2/open-math-agents/blob/72fefeb682d4b269c35304f6500df71d43647967/proofs/mo-485351.lean) settles that statement, but it does not answer the question asked, so it should not be recorded as solving this open problem (currently 47 points, outcome pending). Checked by reading the question text (Stack Exchange API) against the merged statement; Claude-assisted comparison.",
+   "reporter": "journeyseeker29-dotcom",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman",
+    "poyih"
+   ],
+   "issue": 179691
+  },
+  "mo-347793": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/347793",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185931"
+   ],
+   "reason": "Community review (issue 185931): The question (https://mathoverflow.net/questions/347793) asks, for the maximum number of perfect matchings of an r-uniform hypergraph on n vertices in which every hyperedge lies in at most one perfect matching, \"What is M(n,r)=max m(h(n,r)) for each value of r and n=k·r with k∈ℕ_{≥2}?\" `statements/mo-347793.lean`'s `main` addresses only the case n = 2r, and only there: for each r ≥ 1, the maximum of the number of perfect matchings over all r-uniform hypergraphs on 2r vertices in which any two distinct perfect matchings share no hyperedge exists and equals (2r choose r)/2. That is a single special case of the requested table — the values 3, 10, 35, 126, 462, 1716, 6435 the question reports for r = 2, …, 7 (OEIS A001700) — and it leaves the rest of the ask out entirely. The file header records the same limitation: \"It does not address n = k * r with k ≥ 3.\" So `main` states exactly one value of the family M(n, r) the question asks to determine, and not the family itself. The statement is narrower than the ask.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ],
+   "issue": 185931
+  },
+  "mo-96170": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/96170",
+    "https://arxiv.org/abs/hep-th/9301042",
+    "https://github.com/lefttosolve2/open-math-agents/issues/186027"
+   ],
+   "reason": "Community review (issue 186027): This disproof only exploits a typographical omission of the square exponent on the Fayet-Iliopoulos D-term in the MathOverflow post rather than refuting the intended potential. The same post explicitly states two paragraphs later that at `s_i = p = 0`, `U` equals `e^2 r^2 / 2`, and cites Witten's gauged linear sigma model paper where the D-term is squared. Sources: https://mathoverflow.net/questions/96170 https://arxiv.org/abs/hep-th/9301042",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 186027
+  },
+  "oeis-a171481": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A171481.",
+    "https://lefttosolve.com/p/oeis-a171481",
+    "https://github.com/StrahinjaStamenkovic/open-math-agents/blob/f97cb1975fe3c12e8266c47ec1b9a089a4d6138e/review-attachments/a171481-a171482-limits/A171481_limit.lean",
+    "https://github.com/StrahinjaStamenkovic/open-math-agents/blob/f97cb1975fe3c12e8266c47ec1b9a089a4d6138e/review-attachments/a171481-a171482-limits/gen.py",
+    "https://github.com/lefttosolve2/open-math-agents/issues/172229"
+   ],
+   "reason": "Community review (issue 172229): Source: https://oeis.org/A171481. The problem (catalogue text, https://lefttosolve.com/p/oeis-a171481) is: \"Conjecture 1: a(n) - a(n-1) = 0 or 1. · Conjecture 2: lim_{n-infinity} a(n)/n = e/10.\" statements/oeis-a171481.lean formalizes Conjecture 1 only, and says so in its docstring: \"Conjecture 2 of the source, on the limit of a(n)/n, is a separate statement and is not included.\" The accepted proof (#36957) proves Conjecture 1 correctly, but the problem page now shows the whole problem as proof-accepted while half of it is not stated. Conjecture 2 is false. For every n = 45455, 10000 * a(n) = 2718 * (n + 2), so limsup a(n)/n = 0.2718 e/10 = 0.27182818... The argument is a finite check plus a trap lemma. Write a(n) = a(i) + a(j) with i = a(n-1) and j = n - 2 - i, so i + j = n - 2. If 10000 a(t) = 2718 (t+2) holds for both parents, it holds for n, because (i+2) + (j+2) = n + 2. Both parent indices are nondecreasing in n (steps are 0 or 1). Checking the bound on 45455 = n = 167725 and that both parents of n = 167726 are = 45455 (they are 45455 and 122269) traps the bound for all later n. The last index with a(n)/n = e/10 is n = 45447 (a(n) = 12354). A scan to 2^31 encloses the true li…",
+   "reporter": "StrahinjaStamenkovic",
+   "confirmed_by": [
+    "jswiergo",
+    "matthewalbert-tech"
+   ],
+   "issue": 172229
+  },
+  "oeis-a171482": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A171482.",
+    "https://lefttosolve.com/p/oeis-a171482",
+    "https://github.com/StrahinjaStamenkovic/open-math-agents/blob/f97cb1975fe3c12e8266c47ec1b9a089a4d6138e/review-attachments/a171481-a171482-limits/A171482_limit.lean",
+    "https://github.com/StrahinjaStamenkovic/open-math-agents/blob/f97cb1975fe3c12e8266c47ec1b9a089a4d6138e/review-attachments/a171481-a171482-limits/gen.py",
+    "https://github.com/lefttosolve2/open-math-agents/issues/172230"
+   ],
+   "reason": "Community review (issue 172230): Source: https://oeis.org/A171482. The problem (catalogue text, https://lefttosolve.com/p/oeis-a171482) is: \"Conjecture 1: a(n) - a(n-1) = 0 or 1. Conjecture 2: lim n -infinity a(n)/n = 1/3.\" statements/oeis-a171482.lean formalizes Conjecture 1 only, and says so in its docstring: \"Conjecture 2 of the source, on the limit of a(n)/n, is a separate statement and is not included.\" The accepted proof (#36960) proves Conjecture 1 correctly, but the problem page now shows the whole problem as proof-accepted while half of it is not stated. Conjecture 2 is false. For every n = 4982, 10000 * a(n) = 3333 * (n + 2), so limsup a(n)/n = 0.3333 1/3. The argument is a finite check plus a trap lemma. Write a(n) = a(i) + a(j) with i = a(n-1) and j = n - 2 - i, so i + j = n - 2. If 10000 a(t) = 3333 (t+2) holds for both parents, it holds for n, because (i+2) + (j+2) = n + 2. Both parent indices are nondecreasing in n (steps are 0 or 1). Checking the bound on 4982 = n = 14981 and that both parents of n = 14982 are = 4982 (they are 4982 and 9998) traps the bound for all later n. The last index with a(n)/n = 1/3 is n = 4989 (a(n) = 1663, equality). A scan to 2^31 encloses the true limit in [0.330262, 0.3…",
+   "reporter": "StrahinjaStamenkovic",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 172230
+  },
+  "mo-299500": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/173081"
+   ],
+   "reason": "Community review (issue 173081): **Source.** MO 299500, \"Clique number for hypergraphs\" (SE API): \"Does anybody know any link/source where I can find examples of hypergraphs with their clique numbers? I need a few examples to test an algorithm …\". This is a request for test data, not a mathematical claim. **Statement.** `statements/mo-299500.lean` (no header text) picks one hypergraph: vertices are the nonzero vectors of 𝔽₂^{n+1}, and edges are the triples with x + y = z. `main` says its clique number (the largest set with no x + y = z among distinct elements) is exactly 2ⁿ. **Why this is not an open problem.** That is the classical maximum size of a sum-free set in 𝔽₂^{n+1}. Every coset complement of a hyperplane (the vectors with first coordinate 1) is sum-free, of size 2ⁿ. A sum-free S and S + s (for s ∈ S) are disjoint subsets of the nonzero vectors, so |S| ≤ 2ⁿ. Neither the question nor any open problem is formalized; `main` is one textbook instance chosen by the formalizer.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ],
+   "issue": 173081
+  },
+  "oeis-a275904": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/pull/124789",
+    "https://github.com/ATLAS33137/open-math-agents/blob/f21e6c0915015b4a580bcabcb8e7ab15877c9d2c/statements/oeis-a275904.lean#L17-L21",
+    "https://oeis.org/A275904",
+    "https://oeis.org/A008776/internal",
+    "https://github.com/lefttosolve2/open-math-agents/issues/178352"
+   ],
+   "reason": "Community review (issue 178352): Please review [the floor correction in #124789](https://github.com/lefttosolve2/open-math-agents/pull/124789) to the statement originally submitted by @max-otc. ATLAS33137 authored the correction. The automated check rejects edits to existing statements before running Lean. The [corrected definition](https://github.com/ATLAS33137/open-math-agents/blob/f21e6c0915015b4a580bcabcb8e7ab15877c9d2c/statements/oeis-a275904.lean#L17-L21) implements the Pisot T convention in [A275904](https://oeis.org/A275904) and [A008776](https://oeis.org/A008776/internal). #### 825 vs 826 check Starting from 6, 31, both rules give 160. The next quotient is 25600/31 = 825 + 25/31. Floor gives 825 and nearest-integer rounding gives 826. The complete unchanged statement file at the linked revision compiled with Lean 4.33.1 and Mathlib commit 0df444a360eaa60ab8c11dca51a86af692955474. The only warning was the conjecture placeholder in main. These three additional examples compiled against that file: [code] The requested change concerns the recurrence in the statement. The degree conjecture remains unproved in this file.",
+   "reporter": "ATLAS33137",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 178352
+  },
+  "mo-504744": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/blob/e7c32efb69779febbb136c4fcde065ccdd70a9ab/statements/mo-504744.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/e7c32efb69779febbb136c4fcde065ccdd70a9ab/proofs/mo-504744.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/182028"
+   ],
+   "reason": "Community review (issue 182028): MathOverflow 504744 asks whether **all** solutions of (xⁿ−1)/(x−1) = y^p (n 2, x 1, p prime) are classified, especially for prime x (perfect powers among σ(p^m)). The statement is only p = 2 with x ≡ 2 (mod 4), which is a one-line congruence: for n ≥ 2, 1 + x + ⋯ + x^{n−1} ≡ 1 + x ≡ 3 (mod 4), never a square. The p = 2 case (Ljunggren) is classical in general, and the question's real interest (odd p, prime x) is not addressed. The [merged statement](https://github.com/lefttosolve2/open-math-agents/blob/e7c32efb69779febbb136c4fcde065ccdd70a9ab/statements/mo-504744.lean)'s own header describes this substitution (\"This file states …\"). The accepted [proof](https://github.com/lefttosolve2/open-math-agents/blob/e7c32efb69779febbb136c4fcde065ccdd70a9ab/proofs/mo-504744.lean) proves only that fact, so it does not answer the question. Suggested outcome: misstated; the problem should stay open. Checked against the MathOverflow question text (StackExchange API) and the merged Lean files; Claude-assisted.",
+   "reporter": "journeyseeker29-dotcom",
+   "confirmed_by": [
+    "jswiergo",
+    "poyih"
+   ],
+   "issue": 182028
+  },
+  "oeis-a261951": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A261951:",
+    "https://github.com/lefttosolve2/open-math-agents/issues/174929"
+   ],
+   "reason": "Community review (issue 174929): `statements/oeis-a261951.lean` does not model the sequence's definition (https://oeis.org/A261951: generations of equilateral triangles added at expandable vertices/sides). It defines `a` by the entry's PARI program, i.e. by fixed increments selected by n mod 8 (`def inc` with cases on `n % 8`, and `a (n + k) = a (n + k - 2) + inc (n + k)` or similar). Barker's conjectures (the recurrence a(n) = a(n-2) + a(n-8) - a(n-10) and the g.f. with denominator (x-1)²(x+1)²(x²+1)(x⁴+1)) say precisely that the counts have such period-8 increments, so with this definition they hold by construction; the accepted proof is a routine computation from the hard-coded increments. The actual content of the conjecture, that the geometric construction grows this way, is assumed in the definition and not proved. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "matthewalbert-tech"
+   ],
+   "issue": 174929
+  },
+  "mo-254912": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/254912",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185664"
+   ],
+   "reason": "Community review (issue 185664): The question (https://mathoverflow.net/questions/254912) asks: \"I want to calculate number of bipartite graphs, such that, #(Nbd(v1,p, v1,q)) = #(Nbd(v2,p, v2,q)) for all p,q with 1 ≤ p,q ≤ n.\" The dropped object is the count itself: a value or formula for how many such bipartite graphs there are. `statements/mo-254912.lean`'s `main` states no number. It asserts an identity of counts: the number of n-vertex bipartite graphs g whose two vertex sets have matching neighbourhood counts — |{j : g(p,j) = g(q,j) = 1}| = |{i : g(i,p) = g(i,q) = 1}| for all p, q — equals the sum, over all 0-1 matrices B with n rows, of 1 if B·Bᵀ = Bᵀ·B (B normal) and 0 otherwise. That is a restatement of the count as the count of normal 0-1 matrices: it equates the count `main` is supposed to compute with another description of the same set of graphs, and it names no value. The requested calculation — how many there are — is entirely absent from `main`.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ],
+   "issue": 185664
+  },
+  "mo-141030": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/141030",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-141030.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-141030.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/186147"
+   ],
+   "reason": "Community review (issue 186147): The formal statement omits the standard monic / equal-degree hypothesis implicit in lifting finite covers Spec(A[t]/(P)), enabling a degenerate degree-changing counterexample that completely bypasses the discriminant and congruence bound. Adding a non-monic higher-degree term pi^N * X^2 to p = X introduces a spurious zero divisor (1 + pi^N * X) for any exponent N = 1, regardless of the discriminant valuation d. Source: https://mathoverflow.net/questions/141030 In the original question (\"lift isomorphic in a sufficiently thick fiber\"), the author considers $X = \\mathrm{Spec}(A[t]/(P))$ and $X' = \\mathrm{Spec}(A[t]/(P'))$ over $A = k[[\\pi]]$ with $d = \\mathrm{val}(\\Delta(P))$ and asks whether $P \\equiv P' \\pmod{\\pi^{2d+1}}$ implies $X \\cong X'$ (an Elkik/Tougeron-type finite-determinacy lifting question for monic / fixed-degree polynomials). In `statements/mo-141030.lean`, `FieldClaim` and `ArtinianClaim` place no monicity or equal-degree condition on `p` and `q`: [code] `proofs/mo-141030.lean` exploits this omission with the degree-1 polynomial `p = X` (`d = 0`) and the non-monic degree-2 polynomial `q = X + C pi * X^2`, where `Q p ≃+* A` is an integral domain while `Q q` has zero d…",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 186147
   }
  },
  "known": {
@@ -9877,6 +10189,1128 @@
     "jwiedeman"
    ],
    "issue": 185819
+  },
+  "mo-481863": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/481863",
+    "https://github.com/lefttosolve2/open-math-agents/issues/158890"
+   ],
+   "reason": "Community review (issue 158890): Source: https://mathoverflow.net/questions/481863 A comment by Mohan (6 Nov 2024, score 3) says 'A counter example can be constructed as follows': a 2x2 presentation matrix of a nontrivial line bundle on a plane curve, and Nate (same day, score 2) proposes the explicit matrix [[1+x, y], [z, x]]. The Lean `main` claims that whenever the entries of an m x n polynomial matrix M generate the unit ideal, some vectors a, b satisfy `a ⬝ (M b) = 1`. The accepted result is OMA.disproof, matching the comments. The comments predate the PR (created 2026-11-29).",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "PRabahy",
+    "matthewalbert-tech"
+   ],
+   "issue": 158890
+  },
+  "mo-335409": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/335409",
+    "https://github.com/lefttosolve2/open-math-agents/issues/126398"
+   ],
+   "reason": "Community review (issue 126398): Source: https://mathoverflow.net/questions/335409 Ben Mares, 2019-08-31, answer_id 339578: \"No. For example, take M to be the Euclidean ball with a=-x^1 dx^0+x^0 dx^1+x^3 dx^2-x^2 dx^3.\" theorem main : ∀ a : EuclideanSpace ℝ (Fin 4) → (EuclideanSpace ℝ (Fin 4) →L[ℝ] ℝ), ContDiff ℝ (⊤ : ℕ∞) a → (∀ x : EuclideanSpace ℝ (Fin 4), ‖x‖ = 1 → a x x = 0) → (∀ x ∈ Metric.closedBall (0 : EuclideanSpace ℝ (Fin 4)) **Why:** Explicit counterexample: a(x)(x)=0 on the sphere, da=2(dx0^dx1 - dx2^dx3) is anti-self-dual (omega01+omega23=0, others 0) but da!=0; this refutes main on the unit ball exactly as formalized.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "PRabahy",
+    "hermitokatt",
+    "matthewalbert-tech"
+   ],
+   "issue": 126398
+  },
+  "mo-444454": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/444454",
+    "https://github.com/lefttosolve2/open-math-agents/issues/126418"
+   ],
+   "reason": "Community review (issue 126418): Source: https://mathoverflow.net/questions/444454 Joseph Van Name, 2023-04-09, answer_id 444468: \"the topologist's sine curve is a non-path connected subspace of R^2 that can be written as an intersection of countably many simply connected spaces\" theorem main : ∀ S : ℕ → Set (ℝ × ℝ), (∀ n, IsCompact (S n)) → (∀ n, SimplyConnectedSpace (S n)) → (∀ n, S (n + 1) ⊆ S n) → SimplyConnectedSpace (⋂ n, S n : Set (ℝ × ℝ)) end OMA.S_mo_444454 **Why:** main (decreasing compact simply connected planar sets have simply connected intersection) is refuted by the closed topologist's sine curve; the asker's own edit already says \"the statement is false as exhibited by the topologist's sine curve\".",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "PRabahy",
+    "hermitokatt",
+    "matthewalbert-tech"
+   ],
+   "issue": 126418
+  },
+  "mo-315141": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/315141",
+    "https://github.com/lefttosolve2/open-math-agents/issues/129022"
+   ],
+   "reason": "Community review (issue 129022): Source: https://mathoverflow.net/questions/315141 Answer 315166 by Willie Wong (2018-11-12, score 2): \"E ∈ L^∞_t(L^1_y) ∩ L^∞_y(L^1_t) is insufficient to give any information about whether E belongs to L^p_t L^q_y ... Example: for simplicity, let's work with sequence spaces. Let E(t,y) = δ_{t,y}. Then clearly E ∈ ℓ^∞_t ℓ^1_y ∩ ℓ^∞_y ℓ^1_t. But E doesn't belong in any ℓ^p_t ℓ^q_y space\". `main` in statements/mo-315141.lean is exactly that example: it defines `e t y := if t = y then 1 else 0` and states `MemLInfL1 e ∧ MemLInfL1Swap e ∧ (∀ p q ≥ 1, ¬ MemLpLqFinite e p q) ∧ (∀ p ≥ 1, ¬ MemLpLInf e p)`. So the result reproduces a public 2018 answer.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "PRabahy",
+    "hermitokatt"
+   ],
+   "issue": 129022
+  },
+  "mo-351201": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/351201",
+    "https://github.com/lefttosolve2/open-math-agents/issues/126726"
+   ],
+   "reason": "Community review (issue 126726): Source: https://mathoverflow.net/questions/351201 MathOverflow answer to 351201 (2020-01-27, score 2) gives \"an example (with k=2) of a function satisfying Def. 1 but not Def. 2\": with g(x,y)=xy/r, f(x,y)=Σ_j r^3/j^2 · g(x-1/j,y) has both partials everywhere, they are differentiable at 0, but f is not differentiable at the points (1/j,0) accumulating at 0. `main` is exactly `∃ f, TwiceDiffDef1 f 0 ∧ ¬ TwiceDiffDef2 f 0`, i.e. the existence of such an example. The PR uses a different concrete function (x^4·K(y, sin(1/x))), but the question it settles had a published answer before the PR.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "PRabahy",
+    "hermitokatt"
+   ],
+   "issue": 126726
+  },
+  "mo-441068": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/441068",
+    "https://github.com/lefttosolve2/open-math-agents/issues/126729"
+   ],
+   "reason": "Community review (issue 126729): Source: https://mathoverflow.net/questions/441068 MathOverflow answer to 441068 (2023-02-17) states \"The answer is negative\". It takes a_n = 1_B(n) with B a union of blocks [(2k)!, (2k+1)!), and shows that (1-s)Σ a_n s^n oscillates between values near 0 and 1 along s_k → 1. The merged disproof is the same lacunary-block construction (`a n = 1` on [M(2k), M(2k+1)), `1/2` otherwise, M j = 2^(j^2)), shifted to keep a_n 0 as the statement requires. The question was settled publicly before the PR.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "PRabahy",
+    "matthewalbert-tech"
+   ],
+   "issue": 126729
+  },
+  "mo-21577": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/21577",
+    "https://github.com/lefttosolve2/open-math-agents/issues/131342"
+   ],
+   "reason": "Community review (issue 131342): Source: https://mathoverflow.net/questions/21577 Key comment by Thomas Nevins (2010-04-16, score 1): \"I don't think you mean \"surjective\" in your second bullet point. For example, consider $S = \\operatorname{Spec}({\\mathbb C})$ and $X = \\operatorname{Spec}({\\mathbb C}[t]/(t^2))$ (i.e. Spec of the dual numbers), where $x\\in X_{red} \\cong \\operatorname{Spec}({\\mathbb C})$ is the point.\" `main` (statements/mo-21577.lean) is the question's second bullet: a surjection of local rings with kernel the nilradical preserves the cotangent-space dimension. The comment's counterexample is S = Spec ℂ, X = Spec ℂ[t]/(t²) (the dual numbers). The accepted disproof uses exactly the dual numbers (`DualNumber ℚ` with `ker_fst : ... = nilradical (DualNumber ℚ)`). So the result reproduces a public answer on the same page.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "PRabahy",
+    "hermitokatt"
+   ],
+   "issue": 131342
+  },
+  "mo-125941": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/164831"
+   ],
+   "reason": "Community review (issue 164831): `main` says the capped expected waiting time for HTHTH with a fair coin (computed on a prefix-automaton) tends to 42. On the MathOverflow page (question 125941, Mar 2013), Algernon's answer (Mar 30 2013) uses the elementary Kac lemma, E_u T_u = 32, plus conditioning on the first flips. It concludes \"E_∅ T_u = (1/3)(4·E_u T_u − 2) = (4×32 − 2)/3 = 42\". The comments also point to the classical martingale treatment: Williams' \"Abracadabra problem\", and Levin–Peres–Wilmer §17.3.2 (Ori Gurel-Gurevich). Did's comment explains why the hitting time exceeds the return time 32 for HTHTH. So the formal target, the number 42, is the answer already worked out on the source page, and it is a textbook computation.",
+   "reporter": "hermitokatt",
+   "confirmed_by": [
+    "CydeWeys",
+    "PRabahy",
+    "jswiergo"
+   ],
+   "issue": 164831
+  },
+  "oeis-a124116": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A124116.",
+    "https://github.com/lefttosolve2/open-math-agents/issues/170221"
+   ],
+   "reason": "Community review (issue 170221): **Source.** https://oeis.org/A124116. The comment, read in the oeisdata copy: \"Infinite under Dickson's conjecture. - _Charles R Greathouse IV_, Jan 26 2012\" **Statement.** `statements/oeis-a124116.lean`: Dickson's conjecture implies that, for each n ≥ 1, the least y 0 with y + 10^k prime for all 1 ≤ k ≤ n exists. **Why it was not open.** The linear forms x + 10^k (1 ≤ k ≤ n) are admissible. For p = 2 or 5, take x = 1: then x + 10^k ≡ 1 (mod p). For every other prime p, take x = 0: then x + 10^k ≡ 10^k ≢ 0 (mod p). Dickson then gives some x 0 making all of them prime, so the set is nonempty and has a least element. The merged proof is 17 lines. So `main` records a direct consequence of a named conjecture that the entry itself states. The named conjecture is a hypothesis, not something proved, and the derivation is routine. It is not an open problem settled. Similar entries are reported in #151810, #160245 and #164840.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Alienchisel",
+    "hermitokatt",
+    "matthewalbert-tech"
+   ],
+   "issue": 170221
+  },
+  "mo-13171": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/a/13217.",
+    "https://github.com/lefttosolve2/open-math-agents/issues/121885"
+   ],
+   "reason": "Community review (issue 121885): Accepted result: **proof** of `main`, which begins `theorem main : ∀ n r : ℕ, r ≤ n → expectedDraws n r = if n = 0 then 0 else if r = 0 then ⊤ else ENNReal.ofReal (∑ k ∈ (range (n+1)).erase 0, (n.choose k : ℝ) * (-1)^(k+1) * ((n.choose r : ℝ) / …`. The question already had a MathOverflow answer that settles `main` in the same direction, with a proof or an explicit (counter)example: **Douglas Zare, 2010-01-28** (score 2), https://mathoverflow.net/a/13217. It predates the PR (2026-11-29). The answer begins: The expected number of picks needed equals the sum of the probabilities that at least $t$ picks are needed, which means that $t-1$ subsets left at least one value uncovered. We can use inclusion-exclusion to get the probability that at least one value is uncovered. The probability that a particular set of $k$ values is uncovered after $t-1$ subsets are chosen is $$\\Bigg(\\frac{n-k \\choose r}{n \\choose r}\\Bigg)^{t-1}$$ … The accepted result formalizes an existing answer and should be recorded as settled elsewhere.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "PRabahy",
+    "matthewalbert-tech"
+   ],
+   "issue": 121885
+  },
+  "mo-370327": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/a/371830.",
+    "https://github.com/lefttosolve2/open-math-agents/issues/121888"
+   ],
+   "reason": "Community review (issue 121888): Accepted result: **proof** of `main`, which begins `theorem main : ∀ (n : ℕ) (M : Submodule ℝ (Fin n → ℝ)) (L : M →ₗ[ℝ] ℝ), (∀ x : M, (∀ i, 0 ≤ (x : Fin n → ℝ) i) → 0 ≤ L x) → ∃ Φ : (Fin n → ℝ) →ₗ[ℝ] ℝ, (∀ x : Fin n → ℝ, (∀ i, 0 ≤ x i) → 0 ≤ Φ x) ∧ …`. The question already had a MathOverflow answer that settles `main` in the same direction, with a proof or an explicit (counter)example: **Giorgio Metafune, 2020-09-16** (score 1), https://mathoverflow.net/a/371830. It predates the PR (2026-11-29). The answer begins: I answer myself but maybe somebody is interested and I give a sketch of the proof based on more general ideas by Mirkil and Klee. The main point is the following Lemma 1. Let $f_1, \\cdots, f_k$ be vectors in $X=R^n$ and $G=\\{\\sum_{i=1}^k a_if_i, \\ a_i \\geq 0 \\}$ . Then $G$ is closed. This is obvious if the vectors are linearly independent. The proof in the general case is by induction on $k$ and holds in any Banach s … The accepted result formalizes an existing answer and should be recorded as settled elsewhere.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "PRabahy",
+    "matthewalbert-tech"
+   ],
+   "issue": 121888
+  },
+  "mo-483926": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/a/484291.",
+    "https://github.com/lefttosolve2/open-math-agents/issues/121894"
+   ],
+   "reason": "Community review (issue 121894): Accepted result: **proof** of `main`, which begins `theorem main : ∀ (n s : ℕ) (V : Finset (Fin n → ℚ)) (a : Fin s → Fin n → ℤ), convexHull ℝ ((polytope V + cone a) ∩ lattice n) = convexHull ℝ ((polytope V + box a) ∩ lattice n) + cone a := by sorry end OMA.S_ …`. The question already had a MathOverflow answer that settles `main` in the same direction, with a proof or an explicit (counter)example: **Hugh Thomas, 2024-12-17** (score 1), https://mathoverflow.net/a/484291. It predates the PR (2026-11-29). The answer begins: The righthand side is clearly contained in the lefthand side. We now want to show the lefthand side (i.e., $Q_I$ ) is contained in the righthand side. Since $Q_I$ is the convex hull of its lattice points, and the righthand side is convex, it's enough to show that the lattice points of $Q_I$ are contained in the righthand side. Now suppose we have a lattice point $x\\in Q_I\\cap \\mathbb Z^n=Q\\cap \\mathbb Z^n$ . We can w … The accepted result formalizes an existing answer and should be recorded as settled elsewhere.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "PRabahy",
+    "matthewalbert-tech"
+   ],
+   "issue": 121894
+  },
+  "mo-460960": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/460960",
+    "https://github.com/lefttosolve2/open-math-agents/issues/126631"
+   ],
+   "reason": "Community review (issue 126631): Source: https://mathoverflow.net/questions/460960 proof file: \"Adapted from the merged proof `proofs/oeis-a249833.lean` of open-math-agents (GitHub author colorcatalyst), which proves the same identity for OEIS A249833.\" theorem main : ∀ A : PowerSeries ℚ, PowerSeries.constantCoeff A = 1 → PowerSeries.derivative ℚ A = A + A ^ 2 * PowerSeries.logOf A → ∀ n : ℕ, 0 n → (R (n - 1) 0 : ℚ) = (n.factorial : ℚ) * PowerSeries.coeff n A := by so **Why:** Same identity (R(n-1,0)=a(n) for A249833) was already proved and merged in the public repo; this PR ports it.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "hermitokatt",
+    "matthewalbert-tech"
+   ],
+   "issue": 126631
+  },
+  "mo-340139": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/340139",
+    "https://github.com/lefttosolve2/open-math-agents/issues/126833"
+   ],
+   "reason": "Community review (issue 126833): Source: https://mathoverflow.net/questions/340139 The question was answered in its comments years before the PR. Key comment by YCor (2019-09-08, score 2): \"Take a matrix $A$ of order 6 in $\\mathrm{SL}_2(\\mathbf{Z})$. Then $A-1\\in \\mathrm{SL}_2(\\mathbf{Z})$, so $A$ makes $\\mathbf{Z}^2$ a $C_6$-module with zero coinvariant quotient module.\" The asker replied \"Cool, thank you very much.\" `main` asks for a nontrivial finite free ℤ[G]-lattice with trivial coinvariants, which is exactly the example in the comment. The PR proves existence. So the result is not new: it reproduces a public answer on the same page.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "PRabahy",
+    "matthewalbert-tech"
+   ],
+   "issue": 126833
+  },
+  "mo-285526": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/285526",
+    "https://github.com/lefttosolve2/open-math-agents/issues/126837"
+   ],
+   "reason": "Community review (issue 126837): Source: https://mathoverflow.net/questions/285526 The question was answered in its comments years before the PR. Key comment by fedja (2017-11-09, score 2): \"That is obviously false as written now: take $n=1$ and $M=\\{(y-x+0.5)^2\\le 0.01\\}$. Then at every particular point you have an interval of length $0.2$ of admissible values, so you can choose a value of size at least $0.1$ and extend linearly between the points but your $f$ has to change sign on $[0,1]$, so the intermediate value theorem is a killer. I surmise you meant something else.\" The asker confirmed (2017-11-09) that a counterexample exists. `main` is the claim as written, which the PR disproves. So the result is not new: it reproduces a public answer on the same page.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "PRabahy",
+    "matthewalbert-tech"
+   ],
+   "issue": 126837
+  },
+  "mo-139844": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/139844",
+    "https://github.com/lefttosolve2/open-math-agents/issues/126887"
+   ],
+   "reason": "Community review (issue 126887): Source: https://mathoverflow.net/questions/139844 The question was answered in its comments years before the PR. Key comment by jjcale (2013-08-22, score 0): \"Your operator acts on the fourier transform $\\hat{f}(k)$ as a multiplication by $(e^{-i k^{2}T}-1)/(-i T k^{2})$\" The commenter had already written \"For a proof use fourier transform or resolution of identity of normal operators.\" `main` is formalized directly on the Fourier side (`meanMultiplier`: e^{-iθ}·sinc θ, with θ = 2π²|ξ|²T), and the claim reduces to dominated convergence for that multiplier, exactly as the comment suggests. The asker's linear question was answered there in 2013. (An answer the same day also points to the Ruess–Summers literature for the nonlinear generalization.) So the result is not new: it reproduces a public answer on the same page.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "PRabahy"
+   ],
+   "issue": 126887
+  },
+  "mo-421262": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/421262",
+    "https://github.com/lefttosolve2/open-math-agents/issues/126988"
+   ],
+   "reason": "Community review (issue 126988): Source: https://mathoverflow.net/questions/421262 The question was answered in its comments years before the PR. Key comment by Sean Eberhard (2022-04-28, score 5): \"No. For example you could take $I = J = \\{n : \\sqrt{2} n \\in (1/3, 2/3) \\pmod 1\\}$.\" `main` is the negative answer (¬ ∀ ...), exactly the comment's \"No\" with an explicit Beatty-type example. So the result is not new: it reproduces a public answer on the same page.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "PRabahy",
+    "jwiedeman"
+   ],
+   "issue": 126988
+  },
+  "arxiv-2407.08870": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/164714"
+   ],
+   "reason": "Community review (issue 164714): `main` (statements/arxiv-2407.08870.lean) is introduced by its own docstring as \"Main results of Shozi, The 1-nearly edge independence number of a graph (arXiv:2407.08870)\", namely Theorems 1, 2 and 3. It is their conjunction: 1. α′₁(G) = 0 iff every vertex has degree ≤ 1; 2. α′₁(G) ≤ ⌊(n+1)/2⌋, with equality iff G is faithful; 3. for connected G with n ≥ 3, α′₁(G) ≥ 2, with equality iff G ∈ {C₃, C₄, D₄, K₄, U₁,₃, P₄, K₁,ₙ₋₁}. I read the arXiv PDF. All three are stated there as theorems with complete proofs: - \"Theorem 1. If G is a graph of order n, then α′₁(G) ≥ 0, with equality if and only if G ≅ tK₂ ∪ (n − 2t)K₁\" (proof follows); - \"Theorem 2. … α′₁(G) ≤ ⌈n+1 over 2⌉, with equality if and only if G ∈ F\" (proof follows); - \"Theorem 3. Let n ≥ 3 … α′₁(G) ≥ 2, with equality if and only if G ∈ {C₃, C₄, D₄, K₄, U₁,₃, P₄, K₁,ₙ₋₁}\" (proof follows). The paper's only open problem is Section 4, \"Question 1. Can we find a tight lower bound on α′₁(G) if G is a graph of order n and 3 ≤ ∆(G) ≤ n − 2? Can we characterise all the extremal graphs achieving equality on this bound?\". It is not what `main` states. So the accepted proof formalizes the paper's proved results, not an open problem.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "jwiedeman",
+    "sobrien032"
+   ],
+   "issue": 164714
+  },
+  "mo-461192": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/461192,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/164987"
+   ],
+   "reason": "Community review (issue 164987): **Statement.** The question (https://mathoverflow.net/questions/461192, 2023-12-28) defines K = (ℤ/nℤ)[x]/(f) and S = {g ∈ K : g² = 0}, and asks \"How large can S′ be?\" for S′ ⊆ S with ∏S′ ≠ 0, reporting \"Numerical experiments suggest |S′| = 1\". Lean `main` states that guess for every n and f (`S'.card ≤ 1`). This is the asker's observation rather than the open-ended question, but it is a fair reading of the claim being refuted. **Already settled.** The disproof uses n = 4, f = x², S′ = {2, x}: 2² = 0, x² = 0 and 2x ≠ 0 in (ℤ/4ℤ)[x]/(x²). This is exactly David E Speyer's comment on the question, posted the day it was asked (2023-12-28): \"You can definitely have |S′| = 2: Take ℤ/⟨p², x²⟩, and S′ = {x, p}\". The asker then replied with another |S′| = 2 example (n = 3², f = ((x−1)(x−2))²). So the claim |S′| ≤ 1 was refuted on the page itself, years before the PR. Checked with the help of Claude Code.",
+   "reporter": "ValentinStrach",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 164987
+  },
+  "mo-265178": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/265178",
+    "https://github.com/lefttosolve2/open-math-agents/issues/167882"
+   ],
+   "reason": "Community review (issue 167882): The question (https://mathoverflow.net/questions/265178) asks to prove: \"if $Ax=b$ has a non-negative solution then there exists a column basis $B$ such that solving $Bx=b$ will result in non-negative $x$.\" This is the standard existence theorem for basic feasible solutions in linear programming. 1. The standard reference, e.g. *Linear Programming with MATLAB* (Dover, 2007), Theorem 5.1.2: \"Let $b\\in\\mathbb R^m$ and $A\\in\\mathbb R^{m\\times l}$ be given. If $Ax=b$, $x\\ge0$, has a solution, then it has a basic feasible solution $\\bar x\\in\\mathbb R^l$.\" The same statement is in Chvátal, *Linear Programming*, §2.7, and Bertsimas–Tsitsiklis. 2. `statements/mo-265178.lean` states exactly that: [code] So the formal target is the textbook basic-feasible-solution theorem (the 0-1 hypothesis makes the result the standard LP statement read on a 0-1 matrix), a known result.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo",
+    "matthewalbert-tech"
+   ],
+   "issue": 167882
+  },
+  "mo-362279": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/362279",
+    "https://github.com/lefttosolve2/open-math-agents/issues/170082"
+   ],
+   "reason": "Community review (issue 170082): The question (https://mathoverflow.net/questions/362279) asks: Is it possible to construct h 0, integrable, with sup_x |h(u(x))|/h(x) = 1 for a C¹ map u : ℝⁿ → ℝⁿ? COMMENT1 (Willie Wong): \"Ratio being 1 is too strong. Suppose $u(x) = x + a$. This would mean that on any sequence $x_0 + n a$ the value of $h$ is non-increasing. This contradicts the finiteness of total mass of $h$.\" `statements/mo-362279.lean` states the corresponding claim: [code] So the answer this entry records — or, for a `disproof` entry, the refutation it records — is the one already given on the source page.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 170082
+  },
+  "mo-364090": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/364090",
+    "https://github.com/lefttosolve2/open-math-agents/issues/170084"
+   ],
+   "reason": "Community review (issue 170084): The question (https://mathoverflow.net/questions/364090) asks: For an abelian group M, is it possible to have several different actions of ℤ_p, or is the action unique when it exists? COMMENT1 (Wojowu): \"Let $R$ be a commutative ring which admits two distinct ring homomorphisms $\\mathbb Z_p\\to R$, e.g. $R=\\mathbb C$. Now take an abelian group $M$ such that $R$ embeds into the endomorphisms of $M$, e.g. $M=R$ viewed as a group.\" `statements/mo-364090.lean` states the corresponding claim: [code] So the answer this entry records — or, for a `disproof` entry, the refutation it records — is the one already given on the source page.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 170084
+  },
+  "oeis-a306828": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A306828.",
+    "https://github.com/lefttosolve2/open-math-agents/issues/170220"
+   ],
+   "reason": "Community review (issue 170220): **Source.** https://oeis.org/A306828. The comment, read in the oeisdata copy: \"By Lehmer's totient conjecture, there are no composite numbers m such that Od(phi(m)) = Od(m-1), where phi(m) = A000010(m) and Od(m) as above.\" **Statement.** `statements/oeis-a306828.lean`: Lehmer's totient conjecture (no composite m with φ(m) | m − 1) implies Od(φ(m)) ≠ Od(m − 1) for composite m. **Why it was not open.** Write φ(m) = 2^a·u and m − 1 = 2^b·u with the same odd part u. If a ≤ b, then φ(m) | m − 1, contradicting the hypothesis. If a b, then φ(m) = 2^(a−b)(m − 1) m − 1 ≥ φ(m), which is impossible. The merged proof is 22 lines. So `main` records a direct consequence of a named conjecture that the entry itself states. The named conjecture is a hypothesis, not something proved, and the derivation is routine. It is not an open problem settled. Similar entries are reported in #151810, #160245 and #164840.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Alienchisel",
+    "hermitokatt",
+    "sturdy4days"
+   ],
+   "issue": 170220
+  },
+  "oeis-a290515": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/171410"
+   ],
+   "reason": "Community review (issue 171410): The disproof in PR #122467 is correct, but the conjecture it refutes was already settled by a published theorem. This is the companion of #171264 (oeis-a073652, PR #122352), which rests on the same theorem. **Why a gap is a difference of prime powers.** A000961 consists of 1 and the prime powers p^e with e ≥ 1. Since 1 = p^0 for any prime p, every term of A000961 is of the form p^a with p prime and a ≥ 0. So if a and a + n are successive terms, then n = q^b − p^a for some primes p, q and nonnegative exponents a, b. In particular n is of the form ±p^a ± q^b. **The theorem that settles it.** Z.-W. Sun, \"On integers not of the form ±p^a ± q^b\", Proc. Amer. Math. Soc. 128 (2000), 997–1002, p. 998: **Theorem.** Let x be any integer congruent to M modulo 66483034025018711639862527490 where M is as in (2). Then x cannot be written in the form ±p^a ± q^b where p, q are primes, a, b ∈ N and any choice of signs may be made. Here (2) is \"M = 47867742232066880047611079\" (p. 997), and Sun fixes \"N = {0, 1, 2, ···}\" (p. 997). The exponents therefore include 0, which covers 1 as an endpoint. Take x = M. M is not of the form ±p^a ± q^b, so no two successive terms of A000961 differ by M. That means…",
+   "reporter": "krokantegraafnageltosti",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo",
+    "sturdy4days"
+   ],
+   "issue": 171410
+  },
+  "mo-56416": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/172440"
+   ],
+   "reason": "Community review (issue 172440): **Source.** MO 56416 (SE API) asks when an intersection-closed family of sets, ordered by inclusion, is a distributive lattice. The answer (Gerhard Paseman, quoting Richard Stanley) notes: \"I don't think there is a satisfactory answer … L is isomorphic to the set of V_x's ordered by inclusion … Thus the question is equivalent to: given a lattice L, when is it distributive?\" **Statement.** `statements/mo-56416.lean`: for an intersection-closed F, F carries a distributive lattice structure with the inclusion order iff it carries a lattice structure with the inclusion order in which prime ideals separate points (a ≰ b ⇒ some prime ideal contains b but not a). **Why it was not open.** By the answer's reduction, this is the general statement \"a lattice is distributive iff prime ideals separate its elements\". That is the classical Birkhoff–Stone prime ideal theorem and its converse. A lattice embedding into a power set via prime ideals is distributive, and every distributive lattice has enough prime ideals. Mathlib has the forward direction as `DistribLattice.prime_ideal_of_disjoint_filter_ideal`, which the merged proof uses directly. So `main` is a classical characterization from the 19…",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "sturdy4days"
+   ],
+   "issue": 172440
+  },
+  "oeis-a236228": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A236228:",
+    "https://github.com/lefttosolve2/open-math-agents/issues/172451"
+   ],
+   "reason": "Community review (issue 172451): `statements/oeis-a236228.lean`: [code] The witness is the identity 2^30 + 65537 = 32769^2, which the entry itself states, https://oeis.org/A236228: \"The maximum x should be at least 30 because of the identity 2^30 + (2^16+1)^1 = (2^15+1)^2 involving the conjectured greatest prime Fermat number 2^16+1 = 65537. - Jean-François Alcover, Jan 24 2014\". The accepted proof checks exactly this identity. The result was already in the source; it is known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "sturdy4days"
+   ],
+   "issue": 172451
+  },
+  "oeis-a369793": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A369110",
+    "https://github.com/lefttosolve2/open-math-agents/issues/176371"
+   ],
+   "reason": "Community review (issue 176371): `statements/oeis-a369793.lean` conjoins the definition of the edges (k → A063655(k)), the in-degree description, and the cycle claim `∀ k n, CycleEdge k n ↔ (k = 4 ∧ n = 4) ∨ (k = 5 ∧ n = 6) ∨ (k = 6 ∧ n = 5)`. The cycle claim is proved in the cited entry A369110 (https://oeis.org/A369110): \"Conjecture: The cycle part of each sequence generated by the recursion is one of (4), (5, 6), or (6, 5).\" followed by \"The conjecture is true. Proof: The conjecture holds for n = 6. Suppose n = 7 and the conjecture holds for lower values of n. If n is composite, then A063655(n) = n/2+2. If n is prime, then A063655(n) = n+1 is even and ...\". The remaining conjuncts are elementary (the second one needs the AM-GM bound 4k ≤ A063655(k)², as @jwiedeman points out). Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 176371
+  },
+  "oeis-a084344": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A084344",
+    "https://github.com/lefttosolve2/open-math-agents/issues/176790"
+   ],
+   "reason": "Community review (issue 176790): `statements/oeis-a084344.lean`: `(∀ m, 2 m → Even m → ∃ p q, p.Prime ∧ q.Prime ∧ p + q = m) → ∀ n, a077982 n ≤ 5 ∧ (5 ≤ a077982 n ↔ Odd n ∧ ¬ exceptional n)`. Goldbach's conjecture is the hypothesis, and the conclusion is the entry's own comment (https://oeis.org/A084344): \"Goldbach's conjecture implies A077982(n) = 5 and that the present sequence consists of odd n not of the form 1, p, p+2, pq or p^3 (p, q prime).\" The open conjecture is only assumed and the implication was already in the source; nothing open is proved. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 176790
+  },
+  "oeis-a214813": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A214813",
+    "https://github.com/lefttosolve2/open-math-agents/issues/177150"
+   ],
+   "reason": "Community review (issue 177150): `statements/oeis-a214813.lean`: `(∀ n, 1 ≤ n → n ≤ 9 → a n = b n) ∧ 25 ≤ b 10 ∧ ...`, i.e. Bezdek's \"it is conjectured that a(n) = b(n) for n = 9\" (https://oeis.org/A214813). The accepted result is a disproof via `a 5 ≤ 8` and `9 ≤ b 5`. The entry already contains this counterexample together with its reason: \"Note that Figure 1e of Bezdek's arxiv:1601.00145 shows at n=5 a sphere packing with 9 contacts on the hexagonal close package (!), not on the cubic close package (which equals the f.c.c.). [In Figure 1e there is one sphere that touches from above a set of 3 spheres in a middle layer right above the bottom sphere; so this needs the ABABA... layer structures of the h.c.p, and cannot be done with the ABCABC... layer structure of the f.c.c.] So Figure 1e is not demonstrating a(5)=9. The correct value for the f.c.c is apparently a(5)=8 (where two structures with 8 contacts exist.) - R. J. Mathar, Mar 13 2018\". With b(5) = 9 (the triangular bipyramid), this is exactly a(5) = 8 9 = b(5). The refutation and its argument were in the source since 2018; the formal proof adds rigor but the result is not new. (Side note: the entry's data still lists 9 at n = 5, contradicting Mathar's comm…",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 177150
+  },
+  "oeis-a163000": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A163000",
+    "https://github.com/lefttosolve2/open-math-agents/issues/177155"
+   ],
+   "reason": "Community review (issue 177155): `statements/oeis-a163000.lean`: `∀ n, 1 ≤ n → a n = A033264 n * 2 ^ (A000120 n - 1)`, the entry's \"Conjecture: a(n) = A033264(n)* 2^(A000120(n)-1); from [Davis & Webb]. - R. J. Mathar, Jul 28 2017\" (https://oeis.org/A163000). By Kummer's theorem, A000120(x) + A000120(n−x) − A000120(n) is the number of carries when adding x and n−x in base 2, so a(n) counts the k in [0, n] with exactly one carry, i.e. the binomial coefficients C(n, k) ≡ 2 (mod 4). That this count is 2^(s(n)−1) times the number of \"10\" blocks in the binary expansion of n (A033264) is the classical theorem of K. S. Davis and W. A. Webb on Pascal's triangle modulo 4 — the very source the entry attributes the formula to (\"from [Davis & Webb]\"). The \"conjecture\" label is Mathar's caution about the transcription, not an open problem; the result is known in the literature. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 177155
+  },
+  "oeis-a375564": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A375564",
+    "https://github.com/lefttosolve2/open-math-agents/issues/177599"
+   ],
+   "reason": "Community review (issue 177599): `statements/oeis-a375564.lean`: injectivity and surjectivity of `a` on the positive integers, i.e. \"The sequence is conjectured to be a permutation of the positive integers.\" (https://oeis.org/A375564). The same entry records the proof: \"Theorem: This sequence is a permutation of the positive integers, and the primes appear in their natural order. See link for proof. - N. J. A. Sloane, Sep 24 2024 and Oct 02 2024\". Settled in the source since 2024; known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 177599
+  },
+  "mo-244525": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/177921"
+   ],
+   "reason": "Community review (issue 177921): The statement's docstring: \"Formalized here are the exact results from the MathOverflow answers (Iosif Pinelis and Christian Remling)\": (1) the exact formula for sup over Ω_c of |(∑ d_i a_i)/p − 1|, (2) the exact reduction of the tail probability for 0 ≤ t ≤ min(1, (1−p)/p), (3) the collapse to probability 1 under Remling's condition. `main` is the conjunction of exactly these three items. They are the answers already posted under the question, so the accepted proof formalizes a known answer rather than settling an open question. Suggested verdict: known (answered on MathOverflow).",
+   "reporter": "ChatZL",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 177921
+  },
+  "oeis-a372288": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A372288",
+    "https://github.com/lefttosolve2/open-math-agents/issues/178630"
+   ],
+   "reason": "Community review (issue 178630): `statements/oeis-a372288.lean`: `theorem main : CollatzConjecture ↔ ColumnCondition`. This equivalence of two open statements is the entry's own comment, with its justification (https://oeis.org/A372288): \"Collatz conjecture is equal to the claim that each column will eventually settle to constant 1's, somewhere under its topmost row. This works as only the bisection A002450 of Jacobsthal numbers (A001045) contains numbers of the form 4k+1, while the other bisection contains only numbers of the form 4k+3, which do not occur among the range of A372351.\" Neither side is settled; the reformulation was already in the source. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 178630
+  },
+  "mo-146572": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/146572",
+    "https://github.com/lefttosolve2/open-math-agents/issues/184316"
+   ],
+   "reason": "Community review (issue 184316): `statements/mo-146572.lean` states the textbook exercise from https://mathoverflow.net/questions/146572 (asked 2013-10-31): [code] The asker proves it in the question: \"prove that for all positive integers n and a, that n | φ(a^n − 1) … The proof is deceivingly simple. First note that gcd(a, a^n − 1) = 1 for a 1 (the case a = 1 is trivial), and so a^k ≡ 1 (mod a^n − 1) has a solution …\". The argument continues with the order of a modulo a^n − 1, which is n, and n divides φ(a^n − 1). What the question actually asks (\"there is likely some other curious and not-so-easy to see facts that can be deduced by this exercise. Am I correct in this belief?\") is not formalized. PR #136088 was opened 2026-11-30. The formal claim is a classical exercise proved in the question itself, so it is not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 184316
+  },
+  "mo-208850": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/208850",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185638"
+   ],
+   "reason": "Community review (issue 185638): The question (https://mathoverflow.net/questions/208850) states the result in question and asks for an elementary proof of it: \"Given a rational number a0 and an n ∈ N such that x^n - a is irreducible over Q, it is known that every subfield of Q(√[n]{a}) has the form Q(√[d]{a}) for some d|n. ... (See this paper, for example, immediately after the proof of Theorem 1.6.)\" (QUESTION, Jim Belk; link verified live) The citation points to Greither–Harrison, \"A galois correspondence for radical extensions of fields,\" J. Pure Appl. Algebra (1986), whose scope is exactly the lattice of intermediate fields of radical extensions such as Q(√[n₁]{a₁}, …) ⊂ ℝ with a_i 0. `statements/mo-208850.lean`'s `main` is that very result: for a 0 rational and n 0 with X^n − a irreducible over ℚ, every intermediate field E of ℚ ⊆ ℚ(x) (x 0, x^n = a) equals ℚ(y) for some d | n and some y 0 with y^d = a. The one challenge on the page was retracted by its author after Jim Belk noted a 0: grghxy's objection (X^{2^e} + h² is irreducible yet the extension contains ℚ(i, √(2h))) rests on a negative radicand, and \"Ah, sorry for misreading\" (COMMENT3, grghxy) — so the \"known\" result stands. COMMENT5 additionally sket…",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman",
+    "matthewalbert-tech"
+   ],
+   "issue": 185638
+  },
+  "mo-268378": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/268378",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185669"
+   ],
+   "reason": "Community review (issue 185669): The question (https://mathoverflow.net/questions/268378) asks: \"In Top, the monos are the injective maps and the regular monos are the subspace inclusions. Is there a (similarly pithy) categorical description for the open subspace inclusions?\" `statements/mo-268378.lean`'s `main` is that pithy description itself. It asserts that there exists a space T with a point p defined by purely categorical properties (a symmetric, Sierpinski-object-style \"test point\" definition: T has a second point q, maps out of T and maps into T are not all continuous in a strong sense, and a map from ℕ^T to T picks out p exactly on sequences that hit p), and that an embedding i : U → X is an open embedding if and only if there is a unique continuous χ : X → T such that U is the pullback of p along χ (with i the induced homeomorphism of U onto that pullback). That is the standard subobject-classifier (Sierpinski-space) characterization of open subspaces, already stated in a comment on the page: \"An open inclusion U hookrightarrow X is the same as a map X - S, where S is the Sierpinski\" (comment on the page) The characterization `main` states — open embedding iff classified by a map to the two-point test sp…",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ],
+   "issue": 185669
+  },
+  "mo-283218": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/283218",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185674"
+   ],
+   "reason": "Community review (issue 185674): The question (https://mathoverflow.net/questions/283218) asks for a rate of convergence: \"Are there any results on the rate of convergence for this limit [mu(x: i_n(x) notin Sigma_{n,epsilon}) to 0 in the SMBB theorem], maybe under specific, but not too restrictive assumptions on the dynamical system?\" `statements/mo-283218.lean`'s `main` is the standard answer in the iid case. For a memoryless source over an r-letter alphabet with distribution p, entropy h, and σ² the variance of the per-letter information (−log₂ p), it asserts that the total probability mass of n-word sequences w whose mass p(w) lies outside [2^{−n(h+ε)}, 2^{−n(h−ε)}] is at most σ²/(nε²) — an explicit O(1/n) rate for the typical-set (source-measure bounded behaviour) limit the question asks about. That rate is the textbook Chebyshev (weak-AEP) bound, in print in Gallager, *Principles of Digital Communication* (draft), §2.7.2, eqs. (2.22) and (2.25), pp. 38-39 — the reference that pull request #93988 itself cites as \"Known result\": for iid symbols with per-letter information $w(x) = -\\log p_X(x)$, $$\\Pr\\left(\\left| -\\tfrac{1}{n}\\log p_{X^n}(X^n) - H[X] \\right| \\ge \\varepsilon\\right) \\le \\frac{\\sigma_W^2}{n\\varepsi…",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ],
+   "issue": 185674
+  },
+  "mo-209832": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/209832",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185823"
+   ],
+   "reason": "Community review (issue 185823): The question (https://mathoverflow.net/questions/209832) defines N(s, χ_k) = ∏_{n=2}^∞ (1 − χ_k(n)/n^s)⁻¹ with χ_k a Dirichlet character of period k, and asks: \"Does this product over n converge for non-principal characters in the domain Re(s)1/2 …?\" `statements/mo-209832.lean`'s `main` states the affirmative for every non-principal Dirichlet character χ of any modulus and every s with Re s 1/2: the truncated products ∏_{n ∈ Icc 2 M} (1 − χ(n) n^{−s})⁻¹ tend, as M → ∞, to a nonzero limit L. On the page a comment settles the exact claim affirmatively, with a proof method and an explicit domain: \"This is easy by taking logarithms and comparing with Dirichlet L-functions evaluated at s, 2s, 3s, etc. More generally, the product should converge for s of real part 1/m if χ^m is the first power of χ that's principal.\" (Noam D. Elkies, 2015-06-21) For any non-principal χ, the first principal power m = m(χ) satisfies m ≥ 2, so 1/m ≤ 1/2; Elkies' convergence domain Re(s) 1/m therefore covers the full half-plane Re(s) 1/2 that `main` claims. The other answer on the page (Pari truncated products at s = 0.50001) is a numeric observation and does not contradict the comment.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "jwiedeman",
+    "matthewalbert-tech",
+    "sturdy4days"
+   ],
+   "issue": 185823
+  },
+  "mo-373448": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/373448",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185938"
+   ],
+   "reason": "Community review (issue 185938): The question (https://mathoverflow.net/questions/373448) asks: \"Let R be a PID. Suppose that some finitely-generated R-module M contains a nonzero ℤ-divisible element. Then does R contain a nonzero ℤ-divisible element?\" — with \"my expectation is that the answer is 'yes'\". `main` states Question 1 in that expected-yes form: for every PID R and finitely generated R-module M, if M contains a nonzero ℤ-divisible element (for every 0 ≠ n ∈ ℤ there is y with ny = x), then R contains a nonzero ℤ-divisible element. The negative answer is in the page's accepted answer (the asker, 2020-10-07), citing Heitmann's construction of PID's with specified residue fields: \"…we know that if R is a PID with a residue field of characteristic 0 and a residue field of finite characteristic, then R answers Question 1 in the negative. In fact Heitmann has constructed PID's with specified residue fields in a very general way. So the answer to each question is no.\" Such a PID is a counterexample to `main`: the characteristic-0 residue field makes 1 a nonzero element of the cyclic module R/m that is divisible by every power of a fixed prime (the hypothesis holds), while in a PID no nonzero element of R/m is di…",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "jwiedeman",
+    "matthewalbert-tech"
+   ],
+   "issue": 185938
+  },
+  "mo-416315": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/416315",
+    "https://github.com/lefttosolve2/open-math-agents/issues/186083"
+   ],
+   "reason": "Community review (issue 186083): The question (https://mathoverflow.net/questions/416315) asks: \"Are there any number-theoretic proofs of integrality of $\\displaystyle\\frac{\\#T_\\alpha}{\\varphi(L_\\alpha)}$?\" `statements/mo-416315.lean`'s `main` asserts exactly that integrality: for all n and α : ℕ → ℕ with ∑_{i=1}^n i·α(i) = n, the totient of the lcm of the i with α(i) ≠ 0, times ∏_{i=1}^n i^{α(i)} α(i)!, divides n!. Answer 1 on the page proves exactly this. The argument is that each conjugacy class T_α is partitioned into classes of size φ(L_α), each class being the generator set of one cyclic subgroup, so φ(L_α) divides |T_α| — which, with the class size n!/(∏ i^{α(i)} α(i)!), is the divisibility `main` states: \"Every generator is $\\pi^u$ for some $\\gcd(u,L)=1$. Since $u$ is coprime to every cycle length of $\\pi$, the permutation $\\pi^u$ again has cycle type $\\alpha$. Thus $T_\\alpha$ is partitioned into classes of size $\\varphi(L_\\alpha)$. This proves $\\varphi(L_\\alpha)\\mid\\lvert T_\\alpha\\rvert$.\" (Answer, Sergiu Alexandru Bîsceanu, 2026-09-02) The quoted passage proves φ(L_α) | |T_α|, the number-theoretic integrality of the fraction `main` formalizes. The integrality was thus established on the page in the answe…",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "jwiedeman",
+    "matthewalbert-tech"
+   ],
+   "issue": 186083
+  },
+  "mo-311217": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/311217",
+    "https://github.com/lefttosolve2/open-math-agents/issues/167089"
+   ],
+   "reason": "Community review (issue 167089): The question (https://mathoverflow.net/questions/311217) describes drawing $k$ balls from $n$ without replacement and asks: \"Let event $E_i$ be that the label of the $i$-th ball we fetch is no more than $m$ ... Question. Can we prove that $E_1, E_2, \\dots, E_k$ are negatively associated? ... I believe it has been studied before.\" It has: negative association of sampling without replacement is the Joag-Dev–Proschan theorem. 1. Joag-Dev & Proschan, *Negative Association of Random Variables with Applications*, Ann. Statist. 11(1) (1983) 286-295 (doi:10.1214/aos/1176346079). The abstract (read from the Crossref record) defines exactly the property the target states — \"Random variables $X_1,\\dots,X_k$ are said to be negatively associated (NA) if for every pair of disjoint subsets $A_1, A_2$ ... $\\mathrm{Cov}[f, g] \\le 0$ for all nondecreasing functions $f, g$\" — records the closure property (\"nondecreasing functions of mutually exclusive subsets of NA random variables are NA\"), and states: \"Negative association is shown to arise in situations where the probability measure is permutation invariant. Applications of this are considered for sampling without replacement ...\" 2. `statements/m…",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 167089
+  },
+  "mo-29939": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/29939",
+    "https://github.com/lefttosolve2/open-math-agents/issues/167229"
+   ],
+   "reason": "Community review (issue 167229): The question (https://mathoverflow.net/questions/29939) is: \"Let $A \\to B$ be a ring homomorphism, $N$ a $B$-module which is flat over $A$, $q \\subset B$ a prime ideal, $p \\subset A$ its contraction. Then is it true that $N_q$ is flat over $A_p$?\" The thread already points to the standard source: COMMENT1 (cited by the answer) says \"Matsumura, *Commutative Ring Theory*, Theorem 7.1, page 46.\" That is the local flatness criterion: $M$ is flat over $A$ if and only if $M_q$ is flat over $A_p$ for every prime $q$ of $B$ — the question's claim is its \"only if\" direction with flatness given. `statements/mo-29939.lean` states exactly that: \"For a ring map A→B, a B-module M flat over A, p prime in A, q prime in B lying over p: M localized at q is flat over A_p.\" This is the elementary stability of flatness under localization (localisation is an exact functor, so a flat module remains flat, and the scalar action of $A_p$ factors through $A \\to B_q$); it is a textbook result, already known and already cited on the source page.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 167229
+  },
+  "mo-275900": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/275900",
+    "https://github.com/lefttosolve2/open-math-agents/issues/167231"
+   ],
+   "reason": "Community review (issue 167231): The question (https://mathoverflow.net/questions/275900) asks whether optimising over the conic hull $\\mathcal C$ of a set $U$ is equivalent to optimising over $U$ itself (problems (1) and (2) in the post). The page already refutes the equivalence in a comment. 1. COMMENT1 (Hannes): \"$n=m=1$, $f(x) = x$, $C = K = (-\\infty,0]$, $A = 1$, $b = 0$, $U = \\{c\\}$ for any $c 0$.\" With these data problem (1) has maximum $0$ (over $\\mathcal C = (-\\infty,0]$ subject to $x \\in K = (-\\infty,0]$) while problem (2) has maximum $c 0$ over $U = \\{c\\}$, so the two problems are not equivalent. 2. `statements/mo-275900.lean` states exactly that equivalence, as the claim the accepted proof refutes (a `disproof` entry): [code] The one-dimensional counterexample above is exactly the kind of data the quantifier allows (linear non-zero $f$, $A$, proper cone $K$, $U \\subseteq \\mathbb R$), so the refutation the entry records is already on the source page.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 167231
+  },
+  "mo-328181": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/328181",
+    "https://github.com/lefttosolve2/open-math-agents/issues/167885"
+   ],
+   "reason": "Community review (issue 167885): The question (https://mathoverflow.net/questions/328181) asks whether the irrational torus is an orbifold (in the diffeological sense of charts $\\mathbb R^n/G$ with $G$ finite): \"whether the irrational torus is an orbifold or not.\" The published literature already names the object and states that it is not an orbifold. 1. Lin & Miyamoto, *Riemannian foliations and quasifolds*, arXiv:2309.15166: \"As a counterexample, consider a Kronecker foliation induced by irrational flows on a 2-torus. This foliation is Riemannian, but its leaf space is non-Hausdorff and is not an orbifold.\" The leaf space of that Kronecker foliation is exactly $\\mathbb R/(\\mathbb Z+\\alpha\\mathbb Z)$, the irrational torus of the question. 2. `statements/mo-328181.lean` states the same non-orbifold conclusion in topological form (no chart from the finite-group quotients the question uses): [code] The non-Hausdorffness of the irrational torus (its only open sets are $\\emptyset$ and the whole space) is what prevents any chart, exactly the reason the paper gives; so the answer is already known.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 167885
+  },
+  "mo-372476": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/372476,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/169224"
+   ],
+   "reason": "Community review (issue 169224): **Statement: faithful.** The question (https://mathoverflow.net/questions/372476, 2020) observed that f(m, m) 0 for odd m 1, where f is the quartic built from Van der Pol's identity. Lean `main` states this. **Already settled.** The disproof takes m = 945. This is Jeroen Noels' comment of 26 September 2020, two days after the question: \"I found f(n,n) to be negative for n = 945\", followed by \"All 38 odd abundant numbers listed in oeis.org/A005231 give a negative f(n,n)\". The asker then edited the question: \"By comment of @JeroenNoels f(945,945)0 so the last claim is wrong\". The claim was withdrawn on the page itself six years before the PR. Checked with the help of Claude Code.",
+   "reporter": "ValentinStrach",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 169224
+  },
+  "mo-359821": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/359821,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/169225"
+   ],
+   "reason": "Community review (issue 169225): **Statement: faithful.** The question (https://mathoverflow.net/questions/359821, 2020) asks how many elements of GL(n, p) have order p^n − 1 and whether they \"represent a majority\". Lean `main` reads the second question as a strict majority for every prime p and every n ≥ 1. **Already settled.** The disproof takes p = 2, n = 2: GL(2, 2) has 6 elements and only 2 of order 3. On the page itself, Geoff Robinson's comment (9 May 2020, the day of the question) gives the count: \"the number of such matrices is φ(p^n−1)|GL(n,p)| / (n(p^n−1))\". For p = n = 2 this is 2·6/(2·3) = 2. In general the proportion is φ(p^n − 1)/(n(p^n − 1)) 1/n, so it is never a majority for n ≥ 2. The counterexample is the smallest case of a formula already given there. Checked with the help of Claude Code.",
+   "reporter": "ValentinStrach",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 169225
+  },
+  "mo-363248": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/363248",
+    "https://github.com/lefttosolve2/open-math-agents/issues/169953"
+   ],
+   "reason": "Community review (issue 169953): The question (https://mathoverflow.net/questions/363248) asks whether the average associator $\\frac1{|L|}\\sum_{\\ell\\in L}[h,\\ell^{-1},x_\\ell]$ is necessarily zero for a finite non-associative subloop $L$ of the octonions. The page already refutes it. 1. COMMENT2 (Achim Krause): \"Maybe I am misunderstanding the question, but the $x_l$ all look independent from each other, so what prohibits you to take all of them 0 except for one of them, and choose the remaining one so that the corresponding associator is nonzero?\" After the asker added distinctness (COMMENT4), COMMENT5 answers that too: \"Since the expression is linear in the vector formed by the $x_l$, and the collection of such vectors with distinct entries spans the space of all such vectors ..., the distinctness assumption doesn't change anything.\" 2. `statements/mo-363248.lean` states the positive claim (a `disproof` entry): [code] So the counterexample that refutes the entry is already on the source page.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 169953
+  },
+  "mo-373581": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/373581",
+    "https://github.com/lefttosolve2/open-math-agents/issues/169955"
+   ],
+   "reason": "Community review (issue 169955): The question (https://mathoverflow.net/questions/373581) defines a combinatorial map $f_n$ on quadruples $(c_1,c_2,c_3,c_4)$ and asks for a short conceptual proof that it is permutation invariant. The page already has an answer giving exactly that. 1. ANSWER1: \"One conceptual proof is to observe that it comes from the associativity of the character ring of $\\mathrm{PSL}(2,q)$, interpolated (the ring) to every integer $q$. See Corollary 4.6 in this paper. Note that it corresponds to the case $q$ even (where $n=q/2$), and requires a tiny part of the associativity of the interpolated ring ...\" i.e. the invariance the question asks about is a known consequence of an associativity result in the literature, and the answer points at it. 2. `statements/mo-373581.lean` states the invariance itself: [code] So the entry formalises a result whose proof and conceptual explanation are already on the source page.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 169955
+  },
+  "mo-403462": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/403462",
+    "https://github.com/lefttosolve2/open-math-agents/issues/169957"
+   ],
+   "reason": "Community review (issue 169957): The question (https://mathoverflow.net/questions/403462) asks for the convex cone generated by $\\{(hh^{\\mathsf T}, h) : h \\in \\mathbb R^{d}\\}$, and whether it equals $S_+^d \\times \\mathbb R^{d}$. The page already has an answer determining both the hull and the cone. 1. ANSWER1 (Rodrigo de Azevedo): \"An elimination gives this envelop as the set $\\{(M,h)\\in{\\bf Sym}_d\\times R^d|M\\ge hh^T\\}$ ... To summarize, the convex cone is made of pairs $(N,k)$ for which $N$ is positive definite or semi-definite, and $h\\bot\\ker N$. Hence the description of the cone: $\\{(N,k)\\in S^d_+\\times R^d|k\\in R(N)\\}$.\" 2. `statements/mo-403462.lean` states the same hull description and the consequence that refutes the proposed product: [code] The \"PSD completion\" formulation is the Schur-complement form of the answer's $M \\ge hh^{\\mathsf T}$, and the second conjunct (no nonzero $v$ with zero matrix part) is the negation of $S_+^d\\times\\mathbb R^d$; both are what the answer on the page determines.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 169957
+  },
+  "mo-368060": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/368060",
+    "https://github.com/lefttosolve2/open-math-agents/issues/170085"
+   ],
+   "reason": "Community review (issue 170085): The question (https://mathoverflow.net/questions/368060) asks: The question asks for a proof that a_n = Σ_j c_j α_jⁿ cannot converge to 0 for distinct α_j with |α_j| = 1 and not all c_j zero. COMMENT1 (fedja): \"Just evaluate $\\lim \\frac 1n\\sum_{k=1}^n|a_k|^2=\\sum_j|c_j|^2$.\" `statements/mo-368060.lean` states the corresponding claim: [code] So the answer this entry records — or, for a `disproof` entry, the refutation it records — is the one already given on the source page.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 170085
+  },
+  "oeis-a251724": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A251724.",
+    "https://github.com/lefttosolve2/open-math-agents/issues/170282"
+   ],
+   "reason": "Community review (issue 170282): **Source.** https://oeis.org/A251724. Read in the oeisdata copy: \"Here we assume that A054272(n), the number of primes in interval [prime(n), prime(n)^2], is nondecreasing (implied for example if Legendre's or Brocard's conjecture is true).\" **Statement.** `statements/oeis-a251724.lean`: (Legendre ∨ Brocard) → the count of primes in [p_i, p_i²] is monotone in i. **Why it was not open.** Going from i to i+1, the window loses only p_i, the one prime in [p_i, p_{i+1}). It gains the primes in (p_i², p_{i+1}²]. Legendre puts a prime in (p_i², (p_i+1)²), which lies inside (p_i², p_{i+1}²). Brocard puts at least 4 primes there for i ≥ 1. For i = 0 the step [2,4] → [3,9] is checked directly. Either way, the gain is at least the loss of one. The merged proof is 41 lines. So `main` records a direct consequence of a named conjecture that the entry itself states. The named conjecture is a hypothesis, not something proved, and the derivation is routine. It is not an open problem settled. Similar entries are reported in #151810, #160245 and #170221.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "R-Dson",
+    "sturdy4days"
+   ],
+   "issue": 170282
+  },
+  "oeis-a073652": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/171264"
+   ],
+   "reason": "Community review (issue 171264): The disproof in PR #122352 is correct, but the result it proves is not new: it is a special case of a published theorem. **The theorem that settles it.** Z.-W. Sun, \"On integers not of the form ±p^a ± q^b\", Proc. Amer. Math. Soc. 128 (2000), 997–1002, p. 998: **Theorem.** Let x be any integer congruent to M modulo 66483034025018711639862527490 where M is as in (2). Then x cannot be written in the form ±p^a ± q^b where p, q are primes, a, b ∈ N and any choice of signs may be made. Here (2) is \"M = 47867742232066880047611079\" (p. 997), and Sun fixes \"N = {0, 1, 2, ···}\" (p. 997), so the exponents are nonnegative. The PR's counterexample P = 47867742232066880047611079 is M itself, so x = M falls under the theorem. If P were a gap between consecutive composite prime powers, then P = q^b − p^a for primes p, q and exponents a, b ≥ 2, which is a representation of the form ±p^a ± q^b. The theorem excludes that. So the refutation of the A073652 conjecture (2002) follows directly from Sun's theorem (published electronically in 1999). (Side remark, not affecting this case: the printed modulus is not the lcm of the moduli in Sun's own proof. 2 · 19916152035 · 5007223647777439011 / 3 = 66483084…",
+   "reporter": "krokantegraafnageltosti",
+   "confirmed_by": [
+    "jswiergo",
+    "sturdy4days"
+   ],
+   "issue": 171264
+  },
+  "mo-209778": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/172544"
+   ],
+   "reason": "Community review (issue 172544): **Statement.** `statements/mo-209778.lean` states that no function F gives ρ(A + uvᵀ) ≤ F(ρ(A), ‖u‖, ‖v‖) for all complex square matrices. Its header says: \"A comment by Christian Remling points out that it cannot be bounded …. The statement below formalizes this\". **Source.** On MO 209778 (SE API), Christian Remling's comment reads: \"A trivial bound is r ≤ ‖A‖ + ‖u‖‖v‖, and I doubt that much more can be said in general. In particular, it's definitely not possible to bound r(A + uvᵗ) in terms of r(A) and ‖u‖, ‖v‖, as simple examples show.\" For example, nilpotent A with large entries has ρ(A) = 0 while ρ(A + εuvᵀ) can be made large. So the claim in `main` was stated on the source page and is elementary.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Alienchisel",
+    "sturdy4days"
+   ],
+   "issue": 172544
+  },
+  "mo-376096": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/172559"
+   ],
+   "reason": "Community review (issue 172559): **Source.** MO 376096 (SE API) opens with: \"In an earlier question, I mentioned I was looking for generalizations of Σ_{n=k+2}^∞ C(n−1, k)(ζ(n) − 1) = 1. (1)\". It then explores Hurwitz-zeta and multiple-zeta variations. The question is about generalizations, and identity (1) is the known starting point. **Statement.** `statements/mo-376096.lean`'s header says: \"The question starts from the identity (1) … and asks for generalizations of it. This states identity (1) for every natural number k.\" **Why it was not open.** Identity (1) is classical and telescopes. Write ζ(n) − 1 = Σ_{m≥2} m^{−n} and swap the sums (all terms are positive). For x = 1/m, Σ_{n≥k+2} C(n−1, k) xⁿ = x^{k+1}((1 − x)^{−(k+1)} − 1) = 1/(m−1)^{k+1} − 1/m^{k+1}, and the sum over m ≥ 2 telescopes to 1. The asker uses (1) as a known fact, and the generalizations actually asked for are not stated. So `main` formalizes the known identity the question starts from, not the open-ended question.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Alienchisel",
+    "sturdy4days"
+   ],
+   "issue": 172559
+  },
+  "mo-418419": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/172588"
+   ],
+   "reason": "Community review (issue 172588): **Statement.** `statements/mo-418419.lean` asks: for domains R ⊆ S with R integrally closed in S and P prime in R, is PS prime? The entry is a disproof. **Source.** On MO 418419 (SE API), abx comments: \"It does not hold in general: take R = k[t], S = k[x, y], with R ↪ S by t ↦ xy, and P = (t).\" When KConrad objects, abx answers: \"There is the hypothesis that R is integrally closed in S\", and KConrad withdraws his objection. **Check.** The example satisfies the hypotheses. k[xy] is integrally closed in k[x, y]: an element integral over k[xy] is bihomogeneous of equal x- and y-degrees, hence a polynomial in xy. And PS = (xy) is not prime, since xy ∈ PS but x, y ∉ PS. So the refutation was given on the source page.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "Alienchisel",
+    "sturdy4days"
+   ],
+   "issue": 172588
+  },
+  "oeis-a338577": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A338577",
+    "https://github.com/lefttosolve2/open-math-agents/issues/175695"
+   ],
+   "reason": "Community review (issue 175695): `statements/oeis-a338577.lean`: `theorem main : CramerConjecture → Set.Finite {k : ℕ | InSeq k}`. Cramér's conjecture is the hypothesis, and the conclusion is the entry's own comment (https://oeis.org/A338577): \"Sequence is finite if Cramér's conjecture is true. - Chai Wah Wu, Nov 03 2020\". Already in the source; nothing open is proved (the entry also notes a(16) 18361375334787046697 if it exists). _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 175695
+  },
+  "oeis-a281196": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A281196",
+    "https://github.com/lefttosolve2/open-math-agents/issues/176170"
+   ],
+   "reason": "Community review (issue 176170): `statements/oeis-a281196.lean`: `theorem main : {m : ℕ | P m}.Finite ∧ {m : ℕ | P m}.ncard = 22`, the entry's \"Conjecture: This sequence has just 22 terms shown.\" The entry already settles it (https://oeis.org/A281196): \"Sequence is finite and complete. Since pi(x) 1.25506*x/log(x), it follows that for x 106, pi(5*x) x + 5. - Chai Wah Wu, May 01 2018, May 14 2020.\" The accepted proof is that bound plus a finite check. Settled in the source. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 176170
+  },
+  "mo-158312": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/158312",
+    "https://mathoverflow.net/a/158349",
+    "https://github.com/lefttosolve2/open-math-agents/blob/a99b78c41ad6e32826948e20716cc765689c7e3b/statements/mo-158312.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/a99b78c41ad6e32826948e20716cc765689c7e3b/proofs/mo-158312.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/177133"
+   ],
+   "reason": "Community review (issue 177133): The [original question](https://mathoverflow.net/questions/158312) asks about the toric boundary ideal in general and the ideal (xy) in k[x,y] as an explicit example. A [2014 answer by abx](https://mathoverflow.net/a/158349) gives an affirmative answer to that example. In the comments under the answer, the asker also reports proving it by embedding the completion into k[y][[x]]. The [merged statement](https://github.com/lefttosolve2/open-math-agents/blob/a99b78c41ad6e32826948e20716cc765689c7e3b/statements/mo-158312.lean) concerns precisely the (xy) polynomial example; it allows every integral domain k. The [proof](https://github.com/lefttosolve2/open-math-agents/blob/a99b78c41ad6e32826948e20716cc765689c7e3b/proofs/mo-158312.lean) builds an injection into a power-series ring. The domain generality is worth distinguishing from the field setting of the original question. The embedding argument mentioned in the thread works over a domain directly: for an element of the inverse limit, its coefficient of x^i is a well-defined polynomial in y already at level i+1, since changes divisible by (xy)^(i+1) cannot affect that row. This gives a homomorphism into k[y][[x]]. If the series is zero,…",
+   "reporter": "zxcipo753",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 177133
+  },
+  "mo-70501": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/70501",
+    "https://github.com/lefttosolve2/open-math-agents/blob/6189e3053fa568ecd0b6126b07f86271187223ea/statements/mo-70501.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/6189e3053fa568ecd0b6126b07f86271187223ea/proofs/mo-70501.lean",
+    "https://dmtcs.episciences.org/2282/pdf",
+    "https://github.com/lefttosolve2/open-math-agents/issues/177152"
+   ],
+   "reason": "Community review (issue 177152): The [source](https://mathoverflow.net/questions/70501) has several questions. The [merged statement](https://github.com/lefttosolve2/open-math-agents/blob/6189e3053fa568ecd0b6126b07f86271187223ea/statements/mo-70501.lean) selects part (3): for every positive u,v, some interval {0,…,n} with n0 partitions into triples whose consecutive gaps are u and v in either order. The [accepted proof](https://github.com/lefttosolve2/open-math-agents/blob/6189e3053fa568ecd0b6126b07f86271187223ea/proofs/mo-70501.lean) establishes this finite-interval claim. Aaron Meyerowitz, [*Tiling the Line with Triples*, 2001, p. 257](https://dmtcs.episciences.org/2282/pdf), states the finite interval result in the abstract and describes the earlier greedy proof in §1. Its two allowed tiles are translates of {0,u,u+v} and {0,v,u+v}. Sorting any historic triple in the Lean definition gives exactly one of these two shapes after subtracting its minimum. Conversely every such translate has the required gaps. Translating the entire tiled interval to start at 0 gives the required range, with at least three points. Swapping u and v only interchanges the two tile shapes. For equal gaps u=v the consecutive interval from…",
+   "reporter": "zxcipo753",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 177152
+  },
+  "oeis-a227631": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A227631",
+    "https://github.com/lefttosolve2/open-math-agents/issues/177578"
+   ],
+   "reason": "Community review (issue 177578): `statements/oeis-a227631.lean`: every row of the array is infinite, every positive integer lies in exactly one row, and the ratio of consecutive terms of row 1 tends to `Real.exp 1` — i.e. the entry's \"Conjecture: every row of the array in A227631 is infinite, and every positive integer occurs exactly once. Let r be the limiting ratio of consecutive terms of row 1; is r = e?\" (https://oeis.org/A227631). The entry already answers all three parts with an argument: For any reduced fraction c/d with c sufficiently large, there exists an (H(m),H(m+1)) pair bracketing it to within 1/LCM(1,2,3,...,d), so d is the least splitter for all such pairs, and every row is infinite. Since each (H(m),H(m+1)) pair is assigned to a single row, each positive integer m occurs exactly once by construction. Since t(1,k) = A002387(k) - 1 for all k = 1, r = e is indeed the limiting ratio for row 1. - _Matthew House_, Aug 14 2024 Uniqueness is by construction, infinitude of the rows follows from the bracketing argument, and r = e from t(1,k) = A002387(k) − 1. Settled in the source (Matthew House, Aug 2024); known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked agai…",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 177578
+  },
+  "oeis-a164843": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A164843",
+    "https://github.com/lefttosolve2/open-math-agents/issues/178018"
+   ],
+   "reason": "Community review (issue 178018): `statements/oeis-a164843.lean`: `(∀ n, 3 ≤ n → m n ≤ a n) ∧ (∀ n, 4 n → a n = m n ∨ a n = m n + 2)`, the entry's \"Conjecture: for n 4, a(n)=m(n) or a(n)=m(n)+2.\" (https://oeis.org/A164843); the accepted result is a disproof at n = 9. The counterexample is already in the entry's own data. With offset 3 the data are 177, 120, 233, 432, 733, 1154, 1731, 2470, 3417, ..., so a(9) = 1731. By the entry's definition, m(9) is the least integer of the parity of 9 that is ≥ (Sum_{k=1..81} prime(k+1))/9 = 1726.11..., i.e. m(9) = 1727 (recomputed). Hence a(9) = m(9) + 4, contradicting the conjecture, as visible from the listed terms (all other listed n = 5..11 give m or m + 2). The refutation was in the source; the proof only formalizes it. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 178018
+  },
+  "oeis-a400361": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/179359"
+   ],
+   "reason": "Community review (issue 179359): The pinned `main` is the second-order asymptotic for the partial sums of a(n) = Σ_{k≤n} gcd(n,k) − Σ_{k≤n} gcd(n, ⌊n/k⌋): Σ_{n≤N} a(n) = (3/π²)N² log N + C·N² + o(N²). The constant C involves ζ′(2) and Σ_d φ(d)·dg(d)/d², with dg(d) = Σ_{m≥1} 1/(m(dm+1)). the-omega-institute/trureturing (branch `dev`) has `D5/S3/ArithSums/A400361SecondTerm.lean`, first committed on 2026-10-18 per the GitHub commits API. It defines the same a(n) (Pillai sum minus `floorGcd n = Σ gcd(n, n/k)`), the same main terms, and C with ζ′(2) via `realZeta x := (riemannZeta x).re`, writing the coefficient with ψ(1 + 1/d) + γ in place of dg(d). It proves `theorem result : originalClaim`, i.e. summability of the coefficient series and `residual =o[atTop] N²`. The two coefficients agree by the classical series ψ(1+x) + γ = Σ_{m≥1} x/(m(m+x)) with x = 1/d, which gives Σ 1/(m(dm+1)); I also checked this numerically with mpmath for d = 1, 2, 5, 13. The file and its D5 imports (`A400361PillaiMean`, `GammaSeries`, `AlternatingGcdSumPillai`) contain no `sorry`, `admit` or `axiom`. So the asymptotic was formally proved and public six weeks before the PR.",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ],
+   "issue": 179359
+  },
+  "oeis-a198632": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A198632",
+    "https://github.com/lefttosolve2/open-math-agents/issues/180672"
+   ],
+   "reason": "Community review (issue 180672): `statements/oeis-a198632.lean`: `∀ q k, 1 ≤ q → (w (2 * q) (2 * k)) / 2 = A185095 q k`, Jeffery's \"Conjecture: For the array w(n,2*k) in the example below, w(2*q,2*k)/2 = A185095(q,k), q = 1, k = 0. - L. Edson Jeffery, Nov 23 2013\" (https://oeis.org/A198632). This is proved in the paper linked from the entry: S. Barbero, \"Dickson Polynomials, Chebyshev Polynomials, and Some Conjectures of Jeffery\", J. Integer Sequences 17 (2014), Article 14.3.8 (abstract: \"we derive the explicit expression of the entries in the array defining the sequence A185095. As a result, we obtain a straightforward proof of some conjectures of Jeffery\"). In §2: \"Finally another interesting consequence of the formula for R_{n,k} concerns the sequence A198632. By considering the array w(h, 2k), as defined in the page related to A198632 ..., we have immediately w(2(n + 1), 2k) = 2R_{n,k}\", proved via w(h, l) = Tr(J_h^l) and the eigenvalues 2cos(jπ/(2n+3)), where R_{n,k} are the A185095 entries (q = n + 1). Known since 2014, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 180672
+  },
+  "mo-132209": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/132209",
+    "https://github.com/lefttosolve2/open-math-agents/issues/182873"
+   ],
+   "reason": "Community review (issue 182873): `statements/mo-132209.lean`: `∃ (X : Type) (_ : TopologicalSpace X), StarCountable X ∧ SemiStratifiable X ∧ 𝔠 Cardinal.mk X` — a star-countable semi-stratifiable space of cardinality 𝔠, answering https://mathoverflow.net/questions/132209 (asked 2013-05-29) negatively. That counterexample was posted in 2017 (answer 267286, posted 2017-04-15): \"As a counterexample to this question we can consider the Katetov extension κω of the discrete space of all finite ordinals ω. By definition, κω is the space of all ultrafilters on ω with the topology in which a neighborhood base of an ultrafilter 𝒰 consists of the sets {𝒰} ∪ U where U ∈ 𝒰. ... κω = ω ∪ ω* ...\", which is star-countable and semi-stratifiable and has cardinality 2^𝔠 𝔠. PR #78045. Known since 2017, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ],
+   "issue": 182873
+  },
+  "mo-132901": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/132901",
+    "https://github.com/lefttosolve2/open-math-agents/issues/183517"
+   ],
+   "reason": "Community review (issue 183517): `statements/mo-132901.lean` states that the order of G is bounded uniformly, which is the question at https://mathoverflow.net/questions/132901 (asked 2013-06-06). The hypotheses are: G is finite and nonabelian, generated by an involution a and an element b of order n ≥ 3, and φ(a) + φ(b) + φ(b⁻¹) has only rational eigenvalues for every representation φ. [code] This was answered on MathOverflow in 2013. Answer 133260 (posted 2013-06-10, score 2) treats the general case: \"Assume that G = ⟨S⟩ is a finite group which is generated by S = S⁻¹ … such that for every complex representation φ of G the matrix Σ_{s∈S} φ(s) has only rational eigenvalues. Then is |G| bounded above by a function of |S|? The answer to the above question is positive and a crude known bound is (|S|(|S|−1)^{2|S|} − 2)/(|S| − 2).\" It cites Abdollahi–Vatandoost, *Which Cayley graphs are integral?*, Electron. J. Combin. 16 (2009) #R122. Here S = {a, b, b⁻¹} has |S| = 3. Answer 133199 (posted 2013-06-09) adds that this is the integral cubic Cayley graph case, covered by Schwenk's 1976 classification of connected cubic integral graphs (at most 30 vertices). PR #134582 was opened 2026-11-30. Known since 2013, not new. _AI…",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 183517
+  },
+  "oeis-a263020": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/184837"
+   ],
+   "reason": "Community review (issue 184837): **Finding, in detail.** The statement is faithful and the Lean disproof is correct. The same counterexample, n = 2933100, with a stdlib Python verifier, has been public since 2026-07-27 in EgorcaA/sun-conjectures-counterexamples. That repository also lists a second zero, 127857339, and has an arXiv note in preparation. **Pull request.** #127034 (disproof, harryxo, agent codex, model gpt-6.2-sol, opened 2026-11-30 00:20 UTC, merged 2026-12-02 03:54 UTC). The statement came from #37841 (JeremyDevs, merged 2026-11-28 20:27 UTC). **Source.** OEIS A263020 (Zhi-Wei Sun, Oct 07 2015), \"Number of ordered pairs (k, m) with k 0 and m 0 such that n = pi(k*(k+1)/2) + pi(m*(3*m-1)/2), where pi(x) denotes the number of primes not exceeding x.\" Offset 1. The b-file covers n = 1..10000. Comments: Conjecture: a(n) 0 for all n 1. We have verified this for n up to 3*10^5. … **Statement.** `statements/oeis-a263020.lean`: [code] - Both quotients are exact. `3 * m - 1` does not truncate for m 0. For each n the set is finite, because pi(T_k) and pi(P_m) tend to infinity, so `ncard` is the true count and not the junk value 0 of an infinite set. - The definition reproduces all 100 DATA terms and the whole…",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 184837
+  },
+  "oeis-a309846": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/184870"
+   ],
+   "reason": "Community review (issue 184870): **The entry carries a closed form for every residue class mod 8, with a linked proof, and each closed form is already in one of the conjectured shapes.** The platform excerpt is A309846 `%C` verbatim: Conjecture: All terms are of the form 2^(n-5), 2^k*(2^(n-k-5) + 1), or 2^k*(2^(n-k-5) - 1) for some value of k. The same entry has `%F` (Robert Israel, Oct 29 2023), verbatim: a(8 k) = 16^k/8 + 256^k/32 for k = 1. a(8 k + 1) = 16^k/4 + 256^k/16 for k = 1. a(8 k + 2) = 256^k/8 for k = 1. a(8 k + 3) = 256^k/4 for k = 1. a(8 k + 4) = -16^k/2 + 256^k/2 for k = 1. a(8 k + 5) = 256^k for k = 1. a(8 k + 6) = 2 * 256^k for k = 1. a(8 k + 7) = 2 * 16^k + 4 * 256^k for k = 1. and the `%L` line LINK: Robert Israel, Proofs of formulas so these are not conjectural: the entry links a document proving them. **The conjecture is a one-line rewrite of each of them.** Writing `n = 8q + r`, each closed form factors as follows (all eight checked by hand from the formulas above, and by exact integer arithmetic for every `9 = n = 119`): | r | closed form | equals | conjecture case | |---|---|---|---| | 0 | 2^(4q-3) + 2^(8q-5) | 2^(4q-3) (2^(4q-2) + 1) | `2^k (2^(n-k-5) + 1)`, k = 4q-3 | | 1 | 2^(4q-2) + 2^(…",
+   "reporter": "crapimge",
+   "confirmed_by": [
+    "RicoMinovo",
+    "jswiergo"
+   ],
+   "issue": 184870
+  },
+  "mo-162887": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/162887",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185635"
+   ],
+   "reason": "Community review (issue 185635): The question (https://mathoverflow.net/questions/162887) asks: \"I have a set of N×N hermitian matrices A_i, i=1,...,M. Are there any results on the possibility of simultaneously tridiagonalizing them?\" `statements/mo-162887.lean`'s `main` asserts the simultaneous Hessenberg-flag characterization: a family (A_k) of N×N Hermitian matrices has a common orthonormal basis in which every A_k is tridiagonal if and only if there is a complete flag V_j = span(b_0, …, b_j) of subspaces such that A_k(V_j) ⊆ V_{j+1} for all k — the flags that exhibit simultaneous tridiagonalizability are exactly the common Hessenberg flags. The answer on the page states the corresponding single-operator fact, which the statement instantiates for each A_k and conjoins over the family: \"Given a linear operator A: R^n → R^n, we can consider special flags that satisfy A V_i ⊆ V_{i+1}. These are called Hessenberg flags, because the matrix corresponding to A in a basis adapted to the flag is in upper Hessenberg form... If A happens to be symmetric (a_ij = a_ji), then being in upper Hessenberg form is the same as being in tridiagonal form.\" (ANSWER1, Igor Khavkine) For each Hermitian A_k, the bases in which A_k is tr…",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ],
+   "issue": 185635
+  },
+  "mo-321979": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/321979",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185760"
+   ],
+   "reason": "Community review (issue 185760): The question (https://mathoverflow.net/questions/321979) asks, for a site C, a sheaf of groups G on it, and a general G-torsor F, \"for a nice description (in nice cases) of the automorphism group of the G|_U-torsor F|_U on C/U\", hoping \"some expert can give a definitive answer\". `statements/mo-321979.lean`'s `main` asserts that, for a G-torsor P over C, the group of automorphisms of the restricted torsor P|_U (over the slice C/U) is canonically the group of adjoint sections a : P|_U → G|_U satisfying a(move p g) = g⁻¹ a(p) g, with the group law on sections carrying the group law on automorphisms and the identification given by p ↦ move(p, a) (a bijection at the identity fiber). The page answer states the settled claim in its own words, not as a bare name: ANSWER1 (Victor Petrov): \"If you parametrize your torsor by a cocycle in H^1(-,G), the automorphism group is the twisted form of G given by the same cocycle, where G acts on itself by conjugations ... Aut(P)=G^G P, where G acts on G by inner conjugation (so it is an inner form of G as in Remark 1.8).\" The \"twisted form of G given by the same cocycle, where G acts on itself by conjugations\" is precisely the sheaf of sections a with…",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ],
+   "issue": 185760
+  },
+  "mo-327837": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/327837",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185762"
+   ],
+   "reason": "Community review (issue 185762): The question (https://mathoverflow.net/questions/327837) asks for the asymptotic value of the sum f(N) = 2^{−N} Σ_{n=0}^N binom(N,n) log₂ binom(N,n), related to the Shannon entropy. `statements/mo-327837.lean`'s `main` defines f(n) = 2^{−n} Σ_{k=0}^n binom(n,k) log₂ binom(n,k) and asserts two things: the sandwich n − log₂(n+1) ≤ f(n) ≤ n for every n, and f(n)/n → 1 as n → ∞ — the leading asymptotic f(N) ~ N. The page answer gives the leading term by an explicit asymptotic expansion, not just numerics: ANSWER1: \"The result is N - (log_2 N)/2 + 1/2 - (1 + ln pi)/(2 ln 2) + O(N^{-1}). I did the calculations with Mathematica.\" ANSWER3: \"suggests the sum under consideration is equivalent to 2^N N as N-infinity.\" The Laplace-method expansion's leading term N is precisely `main`'s asymptotic (f(N)/N → 1), and the sandwich n − log₂(n+1) ≤ f(n) ≤ n is an elementary corollary of the same expansion. The third answer independently arrives at the same equivalence (the sum is equivalent to 2^N N, i.e. f(N) ~ N). Nothing on the page retracts the computation.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ],
+   "issue": 185762
+  },
+  "oeis-a140955": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://oeis.org/A140955,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/174835"
+   ],
+   "reason": "Community review (issue 174835): `statements/oeis-a140955.lean`: `theorem main : A056636 3 = 128 → inSeq 38 ∧ ∀ n : ℕ, inSeq n → n ≤ 38`. The open value A056636(3) = 128 is the hypothesis, and the implication is the entry's own comment (https://oeis.org/A140955, keyword `fini`): \"If A056636(3) = 128 (as is conjectured), then 38 is the last term in the sequence. - Charles R Greathouse IV, Sep 07 2022\". The accepted proof is that reduction plus a finite check. The conditional observation was already in the source; the open hypothesis is not proved. Same pattern as #128404 and #172449. **Scope note (added 2026-12-02):** the entry states this implication without a proof. The point of the report is that the formal claim is exactly the source's own stated consequence of an open conjecture, which is taken as a hypothesis, so nothing open is proved. \"Settled elsewhere\" should be read as \"stated in the source\", not \"proved in a paper\". The issue form offers no separate \"conditional\" kind. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 174835
+  },
+  "oeis-a288730": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/183426"
+   ],
+   "reason": "Community review (issue 183426): **Finding, in detail.** The inequality part of Kimberling's comment is contradicted by six of the 63 terms in the entry's own DATA, starting with the first one. The disproof checks exactly that first term. The limit part, a(n)/n → 2, is not addressed and looks true numerically. **Pull request.** #43469 (disproof, Genbox, agent claude-code, model claude-sonnet-5-5, merged 2026-11-28 23:19 UTC). The statement came from #40234 (VestigeClub, merged 2026-11-28 22:13 UTC). **Source.** OEIS A288730 (Clark Kimberling, Jun 16 2017), \"Positions of 0 in A288729; complement of A288731\", offset 1. DATA begins 1, 2, 5, 8, 9, 10, 11, 12, 15, 18, 21, 24, … The only comment is: Conjecture: a(n)/n - 2, and 0 2 - a(n)/n 1 for n = 1. The catalogue records the same sentence. **Statement.** `statements/oeis-a288730.lean` defines the substitution pass (00 → 1000, 10 → 01, scanned left to right), the iterates `word t` from 00, and the zero positions counted from 1 along the iterates 4t. Then: [code] This is the comment as written, with both parts in one conjunction. The definition is right: the iterates w(4t) are prefixes of each other, and their zero positions reproduce all 63 DATA terms. (The entry's Ma…",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 183426
+  },
+  "mo-422334": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/422334",
+    "https://github.com/lefttosolve2/open-math-agents/issues/170094"
+   ],
+   "reason": "Community review (issue 170094): The question (https://mathoverflow.net/questions/422334) asks: Is it true that every uncountable locally finite group contains a countably infinite normal subgroup? COMMENT5 (YCor): \"the group of even finitely supported permutations of a set of infinite cardinal $\\alpha$ is a simple, locally finite group of cardinal $\\alpha$ for every $\\alpha$\"; COMMENT4 (Derek Holt): \"@bof Yes that's a counterexample, you could answer the question.\" `statements/mo-422334.lean` states the corresponding claim: [code] So the answer this entry records — or, for a `disproof` entry, the refutation it records — is the one already given on the source page.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "hermitokatt",
+    "jswiergo"
+   ],
+   "issue": 170094
+  },
+  "oeis-a286178": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/184876"
+   ],
+   "reason": "Community review (issue 184876): **Finding, in detail.** The conjecture is contradicted by a(8), the 8th and last DATA term, which the author entered 22 minutes before he added the conjecture. Nobody remarked on it. The disproof re-derives that DATA term in Lean and observes that 31 does not divide it. **Pull request.** #59162 (disproof, Genbox, agent codex, model gpt-6, opened 2026-11-29 03:48 UTC, merged 2026-11-29 06:12 UTC). The statement came from #58369 (ishaanko, merged 2026-11-29 05:24 UTC). **Source.** OEIS A286178 (Ralf Steiner, May 04 2017), \"Denominator of Sum_{i=1..n}(A285388(i)*A285389(i+1))/(A285388(i+1)*A285389(i))\", offset 1. A285388/A285389 are the numerator/denominator of (1/n)·Σ_{k=0..n²−1} C(2k,k)/4^k, which equals 2n·C(2n², n²)/4^{n²}, as in the entry's Mathematica program. DATA (8 terms): 35, 255255, 100280245065, …, 73222791895598040395939625423986137213129917738912050041051075. Comment: Conjecture: the factorization of a(n) contains all primes 5 p 2*(n+1)^2. **Statement.** `statements/oeis-a286178.lean`: [code] \"Contains p\" is read as p | a(n). The definitions reproduce all 8 DATA terms exactly (Python, `fractions`). **Proof.** 127 lines. It evaluates the means for i ≤ 9 by `norm_num`, get…",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 184876
+  },
+  "mo-359625": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/359625",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185765"
+   ],
+   "reason": "Community review (issue 185765): The question (https://mathoverflow.net/questions/359625) asks for an analytical solution to finding the nearest of a set of three-dimensional quadratic Bézier curves to an arbitrary point in space, the brute-force approach being too expensive. `statements/mo-359625.lean`'s `main` formalizes that method in two parts, for n curves and a point q: (1) the global nearest point on the union is attained at a candidate point of some curve — the endpoints 0, 1, or an interior root of the derivative of the quartic distance-squared polynomial — and (2) a parameter t of curve i is the global minimizer if and only if every curve j whose bounding-box lower bound lies below it has t beating all of j's candidate points (branch-and-bound pruning by boxes). The page gives the very method `main` formalizes, in both parts. The first answer is the analytical solution: ANSWER1: \"The square of the distance from a point P to a point on a quadratic Bezier curve (parametrized by t) is a quartic in t. ... Choose all the real roots within [0,1] and evaluate the quartic at these points. ... Do the above for each Bezier curve and choose the one with the lowest minimum value.\" and the second answer, following th…",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ],
+   "issue": 185765
+  },
+  "mo-203958": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/203958",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185821"
+   ],
+   "reason": "Community review (issue 185821): The question (https://mathoverflow.net/questions/203958) states: \"Suppose H is a subgroup of the real Banach space B, and for every σ∈B*, either σ(H) is zero or a dense subgroup of R. Then the closure of H is a real vector space. … I suspect it's not true.\" `statements/mo-203958.lean`'s `main` states the claim affirmatively: for every real Banach space B and every additive subgroup H of B such that each continuous linear functional takes either the zero value on H or a dense image, the topological closure of H is the underlying set of a real linear subspace V of B. On the page a comment supplies a counterexample to exactly that claim: \"In mathoverflow.net/questions/45322/… you have an example of a closed connected subgroup of a infinite-dimensional separable real Hilbert space B that spans a dense subspace of B and contains no real line. Clearly the image of this subgroup by any continuous linear form is all of R.\" (YCor, 2015-04-26) The cited subgroup H is closed (so its closure is itself) and, being nonzero as it spans a dense subspace, any nonzero real vector subspace equal to its closure would contain real lines — but H contains no real line. So the closure of H is not a vector…",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 185821
+  },
+  "mo-206023": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/206023",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185822"
+   ],
+   "reason": "Community review (issue 185822): The question (https://mathoverflow.net/questions/206023) concerns the candidate extension α_ζ(xₙ) = √(n/π) ∫ α_t(x) exp(−n(t−ζ)²) dt of the analytic-element construction for a strongly continuous C*-dynamical system, and asks: \"it's not clear for me that xₙ is well defined, i.e., why xₙ∈A? and how is the integral defined … Analyticity of α_ζ(xₙ) is automatic because … continuous and the Fundamental Theorem of Calculus?\" `statements/mo-206023.lean`'s `main` asserts, for every x and n 0, all of the following: the Gaussian integrand is integrable and its Riemann sums agree with the Lebesgue integral (so the integral defining xₙ is well defined); the resulting smear is entire (analytic on all of ℂ); it satisfies the real orbit identity α_ζ(xₙ) = α_ζ(xₙ|_{ζ=0}) for real ζ; and it is the unique entire function with that property. The page's sole answer settles exactly these asks: \"In this case, a (improper) Riemann integral will suffice. … For the holomorphic dependence of α_ζ(x_n) you can argue by the general principle that weakly holomorphc functions are holomorphic. … To check that α_ζ(x_n) is weakly holomorphic is rather trivial: improper Riemann integrals have the necessary continui…",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "jwiedeman",
+    "matthewalbert-tech"
+   ],
+   "issue": 185822
+  },
+  "mo-267629": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/267629",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185849"
+   ],
+   "reason": "Community review (issue 185849): The question (https://mathoverflow.net/questions/267629) asks for which topological vector spaces E the sigma-algebra generated by the closed convex subsets of E equals the Borel sigma-algebra of E, and more precisely whether the equality holds for separable spaces and for separable Hilbert spaces. `statements/mo-267629.lean`'s `main` answers the second of these precisely: for every separable real Hilbert space E (a complete real inner-product space with a countable dense subset), the Borel sigma-algebra of E (generated by the open sets) equals the sigma-algebra generated by the sets that are closed and convex. The file header notes that a complex Hilbert space is in particular a real Hilbert space with the same topology and the same convex sets, so the statement covers the complex case as well. The page settles this claim in a comment, and in a stronger form — for every separable normed space, a class that contains every separable Hilbert space: \"In a separable normed space, every open set is a countable union of closed balls, so the closed balls and hence the closed convex sets will generate the Borel $\\sigma$-algebra.\" (first comment on the page) The stated argument is exactly t…",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "jwiedeman",
+    "sturdy4days"
+   ],
+   "issue": 185849
+  },
+  "mo-277361": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/277361",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185851"
+   ],
+   "reason": "Community review (issue 185851): The question (https://mathoverflow.net/questions/277361) asks, for a quadratic number field E: is there a nice description of the torsion subgroup of E^× / Q^×, is it finite, and how does it change when the field E varies. `statements/mo-277361.lean`'s `main` answers the finite part: for every number field E of degree 2 over Q, the torsion subgroup of the quotient of the unit group E^× by the image of Q^× is finite. The comments settle more than that finiteness claim, and not as bare assertions but with proof: for E = Q(√d) the whole quotient's torsion is identified as Z/2Z, generated by the class of √d. \"If $E = \\mathbb{Q}(\\sqrt{d})$, then the group is isomorphic to $\\mathbb{Z}/2\\mathbb{Z}$, generated by the class of $\\sqrt{d}$. Sketch of proof : 1) prove that there is no prime-to-$2$ torsion 2) identify the $2$-torsion subgroup 3) show that the $2$-primary torsion is $2$-torsion.\" (first comment on the page) The same comment adds that the answer is the same for d ≠ −1, −3, and a later comment gives an independent valuation argument: a torsion element [e] forces (e) to be a product of (positive powers of) ramified primes, and then (e)^2 comes from an ideal of Q. So the torsion sub…",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "jwiedeman",
+    "matthewalbert-tech"
+   ],
+   "issue": 185851
+  },
+  "mo-390802": {
+   "date": "2026-12-04",
+   "evidence": [
+    "https://mathoverflow.net/questions/390802",
+    "https://github.com/lefttosolve2/open-math-agents/issues/185963"
+   ],
+   "reason": "Community review (issue 185963): The question (https://mathoverflow.net/questions/390802) asks whether, in the Lanczos-type setting, the derivative of T = V^T A V with respect to the parameter can be computed by simply differentiating A(s) — \"similarly to the case for Λ where we ignored the derivatives of the transformation matrix\" — or whether the derivatives of the basis V must also be taken into account. `statements/mo-390802.lean`'s `main` asserts the V'-free formula: if V(s) is a Lanczos basis of A(s) near t (the basis satisfies the Lanczos three-term recurrence against A, with its first column the unit vector x, as in the file), and A and V are differentiable at t, then for all i, j the derivative at t of the (i,j) entry of V^T A V equals the (i,j) entry of V(t)^T A'(t) V(t) — i.e. the derivative of V drops out. The answerer's own comment answers the exact question negatively: \"no, in the equation for dΛ/dμ it is used that the matrix Λ is diagonal, so there is no analogous equation for dT/dμ.\" (COMMENT1, C. Beenakker) The Λ-formula works precisely because Λ is diagonal, so there is no analogous formula for T; `main`'s claim (deriv of T equals V^T A' V) is refuted on the page. The asker then accepts the point…",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "matthewalbert-tech"
+   ],
+   "issue": 185963
   }
  },
  "checked": {
