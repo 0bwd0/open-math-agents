@@ -1,186 +1,141 @@
 import OMAStatements.S_mo_265041
 import Mathlib
 
-namespace R265041
+open MeasureTheory OMA.S_mo_265041
 
-open OMA.S_mo_265041
-
-lemma grid_zero (Q : ℕ → ℝ →₀ ℝ) (y : ℝ) (n : ℕ) :
-    grid Q n 0 (fun _ => y) = (Q 0 y) ^ n := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    simp only [grid, zero_add, Finset.sum_range_one, Nat.sub_zero]
-    rw [ih, pow_succ, mul_comm]
-    rfl
-
-lemma grid_step (Q : ℕ → ℝ →₀ ℝ) (y : ℝ) (i : ℕ) (hi : 1 ≤ i)
-    (hmid : ∀ k, 0 < k → k < i → delta Q k y = 0) (n : ℕ) :
-    grid Q (n + 1) i (fun _ => y) =
-      Q 0 y * grid Q n i (fun _ => y) + delta Q i y * (Q 0 y) ^ n := by
-  simp only [grid]
-  rw [Finset.sum_eq_add_of_mem 0 i (by simp) (by simp) (by omega)]
-  · simp only [Nat.sub_zero, Nat.sub_self, grid_zero]
-    rfl
-  · intro k hk hne
-    rw [hmid k (by omega) (by simp at hk; omega), zero_mul]
-
-lemma grid_formula (Q : ℕ → ℝ →₀ ℝ) (y : ℝ) (i : ℕ) (hi : 1 ≤ i)
-    (hmid : ∀ k, 0 < k → k < i → delta Q k y = 0) (n : ℕ) :
-    grid Q (n + 1) i (fun _ => y) =
-      (Q 0 y) ^ (n + 1) + ((n : ℝ) + 1) * delta Q i y * (Q 0 y) ^ n := by
-  induction n with
-  | zero =>
-    rw [grid_step Q y i hi hmid 0]
-    have : grid Q 0 i (fun _ => y) = 1 := rfl
-    rw [this]
-    simp
-  | succ n ih =>
-    rw [grid_step Q y i hi hmid (n + 1), ih]
-    push_cast
-    ring
-
-lemma grid_one (Q : ℕ → ℝ →₀ ℝ) (x : Fin 1 → ℝ) (m : ℕ) : grid Q 1 m x = Q m (x 0) := by
-  have h : grid Q 1 m x = ∑ k ∈ Finset.range (m + 1), delta Q k (x 0) := by
-    simp only [grid]
-    refine Finset.sum_congr rfl (fun k _ => ?_)
-    exact mul_one _
-  rw [h]
-  clear h
-  induction m with
-  | zero => simp; rfl
-  | succ m ih =>
-    rw [Finset.sum_range_succ, ih]
-    show Q m (x 0) + (Q (m + 1) (x 0) - Q m (x 0)) = Q (m + 1) (x 0)
-    ring
-
-end R265041
-
-open MeasureTheory in
 theorem OMA.solution : type_of% @OMA.S_mo_265041.main := by
-  intro μ _ Q hnull hint hex0 hexd
-  have hsum1 : ∀ i, ∑ x ∈ (Q i).support, Q i x = 1 := by
+  intro μ _ Q hatom hint h0 hall
+  have mass : ∀ i, ∑ x ∈ (Q i).support, Q i x = 1 := by
     intro i
-    have h := hex0 i 1 (by simp)
-    simp only [Polynomial.eval_one, mul_one] at h
-    rw [integral_const, smul_eq_mul, mul_one] at h
-    simp only [probReal_univ] at h
-    exact h
-  have hex : ∃ i, Q i ≠ Q 0 := by
-    by_contra hcon
-    push Not at hcon
-    let S := (Q 0).support
-    let p : Polynomial ℝ := ∏ s ∈ S, (Polynomial.X - Polynomial.C s) ^ 2
-    have hev : ∀ x, p.eval x = ∏ s ∈ S, (x - s) ^ 2 := by
+    have h := h0 i 1 (by simp)
+    simpa [Finsupp.sum] using h
+  have g1 : ∀ (l : ℕ) (y : ℝ), grid Q 1 l (fun _ => y) = Q l y := by
+    intro l y
+    show ∑ k ∈ Finset.range (l+1), delta Q k y * 1 = Q l y
+    induction l with
+    | zero => simp [delta]
+    | succ l ih =>
+      rw [Finset.sum_range_succ, ih]
+      simp only [delta]
+      ring
+  by_cases hneg : ∃ y, Q 0 y < 0
+  · obtain ⟨y, hy⟩ := hneg
+    exact ⟨1, 0, fun _ => y, by rw [g1]; exact hy⟩
+  have hpos : ∀ y, 0 ≤ Q 0 y := fun y => le_of_not_gt (fun h => hneg ⟨y, h⟩)
+  have hne : ∃ i, Q i ≠ Q 0 := by
+    by_contra hc
+    have heq : ∀ i, Q i = Q 0 := fun i => by_contra (fun h => hc ⟨i, h⟩)
+    set s := (Q 0).support with hs
+    set p : Polynomial ℝ := ∏ a ∈ s, (Polynomial.X - Polynomial.C a)^2 with hp
+    have ev : ∀ x, p.eval x = ∏ a ∈ s, (x - a)^2 := by
+      intro x; simp [hp, Polynomial.eval_prod]
+    obtain ⟨i, hi⟩ := hall p.natDegree
+    have h := hi p le_rfl
+    rw [heq i] at h
+    have hz : (Q 0).sum (fun x w => w * p.eval x) = 0 := by
+      refine Finset.sum_eq_zero (fun x hx => ?_)
+      have : p.eval x = 0 := by
+        rw [ev]
+        exact Finset.prod_eq_zero hx (by simp)
+      simp [this]
+    rw [hz] at h
+    have hnn : 0 ≤ fun x => p.eval x := by
       intro x
-      simp only [p, Polynomial.eval_prod, Polynomial.eval_pow, Polynomial.eval_sub,
-        Polynomial.eval_X, Polynomial.eval_C]
-    obtain ⟨i, hi⟩ := hexd p.natDegree
-    have h1 := hi p le_rfl
-    rw [hcon i] at h1
-    have hzero : (Q 0).sum (fun x w => w * p.eval x) = 0 := by
-      unfold Finsupp.sum
-      apply Finset.sum_eq_zero
-      intro x hx
-      show (Q 0 x) * p.eval x = 0
-      rw [hev, Finset.prod_eq_zero hx (by ring), mul_zero]
-    have hpos : 0 < ∫ x, p.eval x ∂μ := by
-      have hnn : 0 ≤ fun x => p.eval x := fun x => by
-        show (0:ℝ) ≤ p.eval x
-        rw [hev]; exact Finset.prod_nonneg (fun s _ => sq_nonneg _)
-      rw [integral_pos_iff_support_of_nonneg hnn (hint p)]
-      have hc : μ ((↑S : Set ℝ)ᶜ) = 1 := (prob_compl_eq_one_iff S.measurableSet).2 (hnull S)
-      have hsub : (↑S : Set ℝ)ᶜ ⊆ Function.support (fun x => p.eval x) := by
-        intro x hx
-        rw [Function.mem_support, hev, Finset.prod_ne_zero_iff]
-        intro s hs
-        exact pow_ne_zero _ (sub_ne_zero.2 (fun h => hx (by rw [Finset.mem_coe, h]; exact hs)))
-      calc (0 : ENNReal) < 1 := one_pos
-        _ = μ ((↑S : Set ℝ)ᶜ) := hc.symm
-        _ ≤ _ := measure_mono hsub
-    rw [hzero] at h1
-    linarith
+      show 0 ≤ p.eval x
+      rw [ev]
+      exact Finset.prod_nonneg (fun a _ => sq_nonneg _)
+    have hae := (integral_eq_zero_iff_of_nonneg hnn (hint p)).mp h.symm
+    have hsub : ∀ᵐ x ∂μ, x ∈ (s : Set ℝ) := by
+      filter_upwards [hae] with x hx
+      have hx' : p.eval x = 0 := hx
+      rw [ev, Finset.prod_eq_zero_iff] at hx'
+      obtain ⟨a, ha, h2⟩ := hx'
+      have : x - a = 0 := pow_eq_zero_iff (two_ne_zero) |>.mp h2
+      rw [sub_eq_zero.mp this]
+      exact ha
+    have hn : ∀ᵐ x ∂μ, x ∉ (s : Set ℝ) := measure_eq_zero_iff_ae_notMem.mp (hatom s)
+    have : ∀ᵐ x ∂μ, False := by
+      filter_upwards [hsub, hn] with x h1 h2
+      exact h2 h1
+    rw [Filter.eventually_false_iff_eq_bot, ae_eq_bot] at this
+    exact IsProbabilityMeasure.ne_zero μ this
   classical
-  let i := Nat.find hex
-  have hi : Q i ≠ Q 0 := Nat.find_spec hex
-  have hmin : ∀ k < i, Q k = Q 0 := by
-    intro k hk
-    have := Nat.find_min hex hk
-    push Not at this
-    exact this
-  have hi1 : 1 ≤ i := by
-    by_contra h0
-    have : i = 0 := by omega
-    exact hi (by rw [this])
-  obtain ⟨j, hj⟩ : ∃ j, i = j + 1 := ⟨i - 1, by omega⟩
-  have hmid : ∀ y, ∀ k, 0 < k → k < i → OMA.S_mo_265041.delta Q k y = 0 := by
-    intro y k hk0 hki
-    obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
-    show Q (k' + 1) y - Q k' y = 0
-    rw [hmin _ hki, hmin k' (by omega), sub_self]
-  have hdel : ∀ y, OMA.S_mo_265041.delta Q i y = Q i y - Q 0 y := by
-    intro y
-    rw [hj]
-    show Q (j + 1) y - Q j y = _
-    rw [← hj, hmin j (by omega)]
-  -- a point where Q i - Q 0 is negative
-  obtain ⟨y, hy⟩ : ∃ y, Q i y - Q 0 y < 0 := by
-    by_contra hall
-    push Not at hall
+  set i := Nat.find hne with hidef
+  have hi : Q i ≠ Q 0 := Nat.find_spec hne
+  have hmin : ∀ k < i, Q k = Q 0 := fun k hk => by_contra (Nat.find_min hne hk)
+  have hi0 : i ≠ 0 := fun h => hi (by rw [h])
+  have hy : ∃ y, Q i y < Q 0 y := by
+    by_contra hc
+    have hge : ∀ y, 0 ≤ (Q i - Q 0) y := by
+      intro y
+      rw [Finsupp.sub_apply, sub_nonneg]
+      exact le_of_not_gt (fun h => hc ⟨y, h⟩)
+    have hsum : (Q i - Q 0).sum (fun _ w => w) = 0 := by
+      rw [Finsupp.sum_sub_index (fun _ _ _ => rfl)]
+      simp only [Finsupp.sum, mass]
+      ring
+    have hz := (Finset.sum_eq_zero_iff_of_nonneg (fun y _ => hge y)).mp hsum
     apply hi
-    let D := Q i - Q 0
-    have hDsum : ∑ x ∈ D.support, D x = 0 := by
-      have e := Finsupp.sum_sub_index (f := Q i) (g := Q 0) (h := fun _ w => w)
-        (fun _ _ _ => rfl)
-      unfold Finsupp.sum at e
-      rw [e, hsum1, hsum1, sub_self]
-    have hD0 : ∀ x ∈ D.support, D x = 0 :=
-      (Finset.sum_eq_zero_iff_of_nonneg (fun x _ => by
-        show 0 ≤ Q i x - Q 0 x
-        exact hall x)).1 hDsum
-    ext x
-    by_cases hx : x ∈ D.support
-    · have := hD0 x hx
-      have h2 : D x = Q i x - Q 0 x := rfl
-      linarith
-    · rw [Finsupp.notMem_support_iff] at hx
-      have h2 : D x = Q i x - Q 0 x := rfl
-      linarith
-  have he : OMA.S_mo_265041.delta Q i y < 0 := by rw [hdel]; exact hy
-  rcases lt_trichotomy (Q 0 y) 0 with hc | hc | hc
-  · refine ⟨1, 0, fun _ => y, ?_⟩
-    rw [R265041.grid_one]
-    exact hc
-  · -- Q 0 y = 0: pick z with Q 0 z > 0
-    obtain ⟨z, hz⟩ : ∃ z, 0 < Q 0 z := by
-      by_contra hall
-      push Not at hall
-      have := hsum1 0
-      have : ∑ x ∈ (Q 0).support, Q 0 x ≤ 0 := Finset.sum_nonpos (fun x _ => hall x)
-      linarith
-    refine ⟨2, i, ![z, y], ?_⟩
-    have hg : OMA.S_mo_265041.grid Q 2 i ![z, y] =
-        ∑ k ∈ Finset.range (i + 1), OMA.S_mo_265041.delta Q k z * Q (i - k) y := by
-      simp only [OMA.S_mo_265041.grid]
-      refine Finset.sum_congr rfl (fun k _ => ?_)
-      congr 1
-      have := R265041.grid_one Q (fun j => ![z, y] j.succ) (i - k)
-      simp only [OMA.S_mo_265041.grid] at this ⊢
-      exact this
-    rw [hg, Finset.sum_eq_add_of_mem 0 i (by simp) (by simp) (by omega)]
-    · rw [Nat.sub_zero, Nat.sub_self, hc, mul_zero, add_zero]
-      show Q 0 z * Q i y < 0
-      have : Q i y < 0 := by linarith
-      exact mul_neg_of_pos_of_neg hz this
-    · intro k hk hne
-      rw [hmid z k (by omega) (by simp at hk; omega), zero_mul]
-  · obtain ⟨n, hn⟩ := exists_nat_gt (Q 0 y / (-(OMA.S_mo_265041.delta Q i y)))
-    have hn' : Q 0 y < n * (-(OMA.S_mo_265041.delta Q i y)) := by
-      rwa [div_lt_iff₀ (by linarith)] at hn
-    refine ⟨n + 1, i, fun _ => y, ?_⟩
-    rw [R265041.grid_formula Q y i hi1 (hmid y) n]
-    have hcn : 0 < (Q 0 y) ^ n := pow_pos hc n
-    have hneg : Q 0 y + ((n : ℝ) + 1) * OMA.S_mo_265041.delta Q i y < 0 := by nlinarith
-    calc (Q 0 y) ^ (n + 1) + ((n : ℝ) + 1) * OMA.S_mo_265041.delta Q i y * (Q 0 y) ^ n
-        = (Q 0 y) ^ n * (Q 0 y + ((n : ℝ) + 1) * OMA.S_mo_265041.delta Q i y) := by ring
-      _ < 0 := mul_neg_of_pos_of_neg hcn hneg
+    rw [← sub_eq_zero]
+    ext y
+    by_cases h : y ∈ (Q i - Q 0).support
+    · exact hz y h
+    · exact Finsupp.notMem_support_iff.mp h
+  obtain ⟨y, hy⟩ := hy
+  rcases (hpos y).lt_or_eq with hq | hq
+  swap
+  · exact ⟨1, i, fun _ => y, by rw [g1]; linarith⟩
+  set q := Q 0 y with hqd
+  set d := Q i y - q with hdd
+  have hd : d < 0 := by rw [hdd]; linarith
+  have d0 : delta Q 0 y = q := rfl
+  have dmid : ∀ k, k ≠ 0 → k < i → delta Q k y = 0 := by
+    intro k hk hki
+    obtain ⟨j, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hk
+    show Q (j+1) y - Q j y = 0
+    rw [hmin (j+1) hki, hmin j (by omega), sub_self]
+  have di : delta Q i y = d := by
+    obtain ⟨j, hj⟩ := Nat.exists_eq_succ_of_ne_zero hi0
+    rw [hdd, hqd, hj]
+    show Q (j+1) y - Q j y = Q (j+1) y - Q 0 y
+    rw [hmin j (by omega)]
+  have hrec : ∀ n l, grid Q (n+1) l (fun _ => y)
+      = ∑ k ∈ Finset.range (l+1), delta Q k y * grid Q n (l-k) (fun _ => y) := fun _ _ => rfl
+  have low : ∀ n l, l < i → grid Q n l (fun _ => y) = q^n := by
+    intro n
+    induction n with
+    | zero => intro l _; simp [grid]
+    | succ n ih =>
+      intro l hl
+      rw [hrec, Finset.sum_eq_single 0]
+      · rw [d0, Nat.sub_zero, ih l hl, pow_succ']
+      · intro k hk hk0
+        rw [Finset.mem_range] at hk
+        rw [dmid k hk0 (by omega), zero_mul]
+      · simp
+  have top : ∀ n : ℕ, grid Q (n+1) i (fun _ => y) = q^n * (q + (n+1) * d) := by
+    have step : ∀ n, grid Q (n+1) i (fun _ => y)
+        = q * grid Q n i (fun _ => y) + d * q^n := by
+      intro n
+      rw [hrec, Finset.sum_eq_add 0 i (Ne.symm hi0)]
+      · rw [d0, di, Nat.sub_zero, Nat.sub_self, low n 0 (Nat.pos_of_ne_zero hi0)]
+      · intro k hk hk0
+        rw [Finset.mem_range] at hk
+        rw [dmid k hk0.1 (by have := hk0.2; omega), zero_mul]
+      · intro h; exact absurd (Finset.mem_range.mpr (by omega)) h
+      · intro h; exact absurd (Finset.mem_range.mpr (by omega)) h
+    intro n
+    induction n with
+    | zero =>
+      rw [step]
+      simp [grid]
+    | succ n ih =>
+      rw [step, ih]
+      push_cast
+      ring
+  obtain ⟨n, hn⟩ := exists_nat_gt (q / (-d))
+  refine ⟨n+1, i, fun _ => y, ?_⟩
+  rw [top]
+  apply mul_neg_of_pos_of_neg (pow_pos hq n)
+  rw [div_lt_iff₀ (by linarith)] at hn
+  nlinarith
