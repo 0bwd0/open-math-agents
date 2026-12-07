@@ -1,162 +1,138 @@
 import OMAReductions.R_oeis_a117150_R1
 
+-- Credit: @GearoidDC
 open OMA.S_oeis_a117150
 
-private noncomputable def mex (l : List ℕ) : ℕ :=
-  sInf {m : ℕ | 0 < m ∧ m ∉ l}
+private noncomputable def gap (l : List ℕ) := sInf {m : ℕ | 0 < m ∧ m ∉ l}
 
-private theorem list_bound (l : List ℕ) : ∃ b : ℕ, ∀ x ∈ l, x ≤ b := by
-  induction l with
-  | nil => exact ⟨0, by simp⟩
-  | cons a l ih =>
-    obtain ⟨b, hb⟩ := ih
-    refine ⟨max a b, ?_⟩
-    intro x hx
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact le_max_left _ _
-    · exact (hb x hx).trans (le_max_right _ _)
+private lemma spec (l : List ℕ) : 0 < gap l ∧ gap l ∉ l := by
+  apply Nat.sInf_mem (s := {m : ℕ | 0 < m ∧ m ∉ l})
+  have bound : ∃ b : ℕ, ∀ x ∈ l, x ≤ b := by
+    induction l with
+    | nil => exact ⟨0, by simp⟩
+    | cons a l ih =>
+      obtain ⟨b,h⟩ := ih
+      refine ⟨a+b, fun x hx => ?_⟩
+      rcases List.mem_cons.mp hx with rfl|hh
+      · omega
+      · have := h x hh; omega
+  obtain ⟨b,h⟩ := bound
+  exact ⟨b+1, Nat.succ_pos _, fun hm => (Nat.not_succ_le_self b) (h _ hm)⟩
 
-private theorem mex_spec (l : List ℕ) : 0 < mex l ∧ mex l ∉ l := by
-  obtain ⟨b, hb⟩ := list_bound l
-  have h : ({m : ℕ | 0 < m ∧ m ∉ l} : Set ℕ).Nonempty := by
-    refine ⟨b + 1, Nat.zero_lt_succ b, ?_⟩
-    intro hm
-    have := hb _ hm
-    omega
-  exact Nat.sInf_mem h
+private lemma low {l : List ℕ} {x : ℕ} (hx : 0 < x) (h : x ∉ l) : gap l ≤ x :=
+  Nat.sInf_le (s := {m : ℕ | 0 < m ∧ m ∉ l}) ⟨hx,h⟩
 
-private theorem mex_le {l : List ℕ} {x : ℕ} (hx : 0 < x) (hm : x ∉ l) :
-    mex l ≤ x :=
-  Nat.sInf_le (show x ∈ {m : ℕ | 0 < m ∧ m ∉ l} from ⟨hx, hm⟩)
+private lemma grow (l : List ℕ) (x : ℕ) :
+    gap l ≤ gap (l ++ [x]) ∧ gap (l ++ [x]) ≠ x := by
+  obtain ⟨hp,hn⟩ := spec (l ++ [x])
+  simp only [List.mem_append, List.mem_singleton, not_or] at hn
+  exact ⟨low hp hn.1, hn.2⟩
 
-private theorem mex_append (l : List ℕ) (x : ℕ) : mex l ≤ mex (l ++ [x]) :=
-  mex_le (mex_spec _).1 (fun h => (mex_spec (l ++ [x])).2 (List.mem_append_left _ h))
-
-private theorem mex_append_self (l : List ℕ) : mex l < mex (l ++ [mex l]) := by
-  apply lt_of_le_of_ne (mex_append _ _)
-  intro he
-  exact (mex_spec (l ++ [mex l])).2 (by rw [← he]; simp)
-
-private theorem build_length (n : ℕ) : (build n).length = n + 1 := by
+private lemma sizeB (n : ℕ) : (build n).length = n+1 := by
   induction n with
-  | zero => rfl
-  | succ n ih =>
-    rw [build, step]
-    split <;> simp [ih, Nat.add_assoc]
+  | zero => simp [build]
+  | succ n ih => rw [build,step]; split <;> simp [ih]
 
-private theorem build_even_insert (k : ℕ) :
-    build (2 * k + 1) =
-      build (2 * k) ++ [(build (2 * k)).getLastD 0 + (2 * k + 2)] := by
-  rw [build, step, build_length, if_pos (by omega)]
+private lemma appendB (n : ℕ) :
+    build (n+1) = build n ++ [A094077 (n+2)] := by
+  change build (n+1) = build n ++ [(build (n+1)).getLastD 0]
+  rw [build,step]
+  split <;> simp
 
-private theorem build_odd_insert (k : ℕ) :
-    build (2 * k + 2) = build (2 * k + 1) ++ [mex (build (2 * k + 1))] := by
-  rw [show 2 * k + 2 = (2 * k + 1) + 1 by omega, build, step, build_length,
-    if_neg (by omega)]
-  rfl
+private lemma rule (n : ℕ) :
+    A094077 (n+2) = if n%2 = 0 then A094077 (n+1) + (n+2) else gap (build n) := by
+  change (build (n+1)).getLastD 0 = if n%2 = 0 then (build n).getLastD 0 + (n+2) else gap (build n)
+  rw [build,step,sizeB,show n+1+1 = n+2 by omega, show (n+2)%2 = n%2 by omega]
+  split <;> simp [gap]
 
-private theorem last_snoc (l : List ℕ) (a : ℕ) : (l ++ [a]).getLastD 0 = a := by
-  simp
-
--- At an odd index, the next even insertion is larger than all entries so far.
--- Each pair of insertions also increases the least missing positive integer.
-private theorem odd_state (k : ℕ) :
-    (∀ x ∈ build (2*k), x ≤ (build (2*k)).getLastD 0 + (2*k+1)) ∧
-    (build (2*k)).getLastD 0 < mex (build (2*k)) ∧
-    k + 2 ≤ mex (build (2*k)) := by
-  induction k with
+-- In the odd phase the last entry was the previous gap. In the even
+-- phase the next gap bounds the base of every earlier even insertion.
+private lemma inv (n : ℕ) :
+    (∀ x ∈ build n, x ≤ gap (build n) + n + 1) ∧
+    (n % 2 = 0 → A094077 (n+1) < gap (build n) ∧
+      ∀ x ∈ build n, x ≤ A094077 (n+1) + n + 1) ∧
+    n / 2 + 1 < gap (build n) := by
+  induction n with
   | zero =>
-    have hm := mex_spec [1]
-    change (∀ x ∈ [1], x ≤ 1 + 1) ∧ 1 < mex [1] ∧ 2 ≤ mex [1]
-    have hne : mex [1] ≠ 1 := fun h => hm.2 (by simp [h])
-    exact ⟨by simp, by omega, by omega⟩
-  | succ k ih =>
-    rw [show 2 * (k + 1) = 2*k+2 by omega, build_odd_insert, last_snoc]
-    have hmono : mex (build (2*k)) ≤ mex (build (2*k+1)) := by
-      rw [build_even_insert]
-      exact mex_append _ _
-    have hinc := mex_append_self (build (2*k+1))
-    refine ⟨?_, hinc, by omega⟩
-    intro x hx
-    rcases List.mem_append.mp hx with hx | hx
-    · rw [build_even_insert] at hx
-      rcases List.mem_append.mp hx with hx | hx
-      · have hb := ih.1 x hx
-        have hl := ih.2.1
-        omega
-      · simp only [List.mem_singleton] at hx
-        have hl := ih.2.1
-        omega
-    · simp only [List.mem_singleton] at hx
-      omega
-
-private theorem build_fresh (n : ℕ) :
-    ∃ t : ℕ, 0 < t ∧ t ∉ build n ∧ build (n+1) = build n ++ [t] := by
-  by_cases h : n % 2 = 0
-  · have hn : n = 2 * (n / 2) := by omega
-    rw [hn, build_even_insert]
-    refine ⟨_, by omega, ?_, rfl⟩
-    intro ht
-    have := (odd_state (n/2)).1 _ ht
-    omega
-  · have hn : n = 2 * (n / 2) + 1 := by omega
-    rw [hn, show 2 * (n / 2) + 1 + 1 = 2 * (n / 2) + 2 by omega, build_odd_insert]
-    exact ⟨_, (mex_spec _).1, (mex_spec _).2, rfl⟩
-
-private theorem last_positive (n : ℕ) : 0 < (build n).getLastD 0 := by
-  cases n with
-  | zero => decide
-  | succ n =>
-    obtain ⟨t, ht, _, he⟩ := build_fresh n
-    rw [he, last_snoc]
-    exact ht
-
-private theorem occurs_iff (x n : ℕ) :
-    x ∈ build n ↔ ∃ k ≤ n, (build k).getLastD 0 = x := by
-  induction n with
-  | zero => simp [build, eq_comm]
+    have h := spec (build 0)
+    have h1 : gap (build 0) ≠ 1 := fun e => h.2 (by rw [e]; simp [build])
+    have a : A094077 (0+1) = 1 := by simp [A094077,build]
+    have small : ∀ x ∈ build 0, x = 1 := by simp [build]
+    refine ⟨fun x hx => ?_, fun _ => ⟨by omega, fun x hx => ?_⟩, by omega⟩ <;>
+      have := small x hx <;> omega
   | succ n ih =>
-    obtain ⟨t, _, _, he⟩ := build_fresh n
-    constructor
-    · rw [he, List.mem_append]
-      rintro (hx | hx)
-      · obtain ⟨k, hk, hkx⟩ := ih.mp hx
-        exact ⟨k, by omega, hkx⟩
-      · exact ⟨n+1, le_rfl, by simpa [he, last_snoc, eq_comm] using hx⟩
-    · rintro ⟨k, hk, hkx⟩
-      by_cases hk' : k ≤ n
-      · rw [he]
-        exact List.mem_append_left _ (ih.mpr ⟨k, hk', hkx⟩)
-      · have hkn : k = n + 1 := by omega
-        simp [hkn, he] at hkx
-        simp [he, hkx]
+    have g := grow (build n) (A094077 (n+2))
+    rw [← appendB] at g
+    have r := rule n
+    have m : ∀ x ∈ build (n+1), x ∈ build n ∨ x = A094077 (n+2) := by
+      rw [appendB]; simp
+    refine ⟨fun x hx => ?_, fun he => ?_, ?_⟩
+    · rcases m x hx with h|h
+      · have := ih.1 x h; omega
+      · split at r
+        · have := ih.2.1 (by omega); omega
+        · omega
+    · rw [show n+1+1 = n+2 by omega]
+      rw [if_neg (by omega)] at r
+      refine ⟨by omega, fun x hx => ?_⟩
+      rcases m x hx with h|h
+      · have := ih.1 x h; omega
+      · omega
+    · split at r <;> omega
 
-private theorem last_injective : Function.Injective (fun n => (build n).getLastD 0) := by
-  intro i j he
-  have no_lt : ∀ a b : ℕ, a < b → (build a).getLastD 0 ≠ (build b).getLastD 0 := by
-    intro a b hab hab'
-    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : b ≠ 0)
-    obtain ⟨t, _, hnot, heq⟩ := build_fresh n
-    rw [heq, last_snoc] at hab'
-    exact hnot ((occurs_iff t n).mpr ⟨a, by omega, hab'⟩)
-  exact le_antisymm (by by_contra! h; exact no_lt j i h he.symm)
-    (by by_contra! h; exact no_lt i j h he)
+private lemma fresh (n : ℕ) : A094077 (n+2) ∉ build n := by
+  intro h
+  have r := rule n
+  split at r
+  · have := (inv n).2.1 (by omega) |>.2 _ h
+    omega
+  · rw [r] at h
+    exact (spec _).2 h
+
+private lemma memB (n x : ℕ) :
+    x ∈ build n ↔ ∃ j : ℕ, j ≤ n ∧ A094077 (j+1) = x := by
+  induction n with
+  | zero => simp [build,A094077,eq_comm]
+  | succ n ih =>
+    rw [appendB, List.mem_append,List.mem_singleton,ih]
+    constructor
+    · rintro (⟨j,h,e⟩|e)
+      · exact ⟨j,by omega,e⟩
+      · exact ⟨n+1,le_rfl,e.symm⟩
+    · rintro ⟨j,h,e⟩
+      rcases Nat.eq_or_lt_of_le h with rfl|hlt
+      · exact Or.inr e.symm
+      · exact Or.inl ⟨j,by omega,e⟩
+
+private lemma sep {i j : ℕ} (h : i < j) : A094077 (i+1) ≠ A094077 (j+1) := by
+  cases j with
+  | zero => omega
+  | succ j => exact fun e => fresh j ((memB _ _).mpr ⟨i,by omega,e⟩)
 
 theorem OMA.solution : OMA.R_oeis_a117150_R1.H1 := by
-  refine ⟨?_, ?_, ?_⟩
-  · intro n hn
-    exact last_positive (n-1)
-  · intro i hi j hj he
-    have hij := last_injective he
+  refine ⟨?_,?_,?_⟩
+  · rintro (_|_|n) hx
+    · exact False.elim (Nat.lt_irrefl 0 hx)
+    · change 0 < A094077 1
+      simp [A094077,build]
+    · change 0 < A094077 (n+2)
+      rw [rule]; split
+      · omega
+      · exact (spec _).1
+  · intro i hi j hj e
     change 0 < i at hi
     change 0 < j at hj
-    omega
+    obtain ⟨i,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hi.ne'
+    obtain ⟨j,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hj.ne'
+    rcases lt_trichotomy i j with h|h|h
+    · exact (sep h e).elim
+    · rw [h]
+    · exact (sep h e.symm).elim
   · intro x hx
-    change 0 < x at hx
     have hm : x ∈ build (2*x) := by
       by_contra hn
-      have hle := mex_le hx hn
-      have hge := (odd_state x).2.2
+      have := low hx hn
+      have := (inv (2*x)).2.2
       omega
-    obtain ⟨k, _, hk⟩ := (occurs_iff x (2*x)).mp hm
-    exact ⟨k + 1, Nat.zero_lt_succ k, by simpa [A094077] using hk⟩
+    obtain ⟨j,_,e⟩ := (memB _ _).mp hm
+    exact ⟨j+1,Nat.succ_pos _,e⟩
