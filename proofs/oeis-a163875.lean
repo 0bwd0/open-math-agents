@@ -1,197 +1,221 @@
 import OMAStatements.S_oeis_a163875
 
-/-! Multiplicity of values in Daniel Platt's OEIS sequence A163875. -/
-
+-- Adapted from the merged proof at upstream commit 4271396052279e720cd947a4f80c161c6a255cda (proofs/oeis-a163875.lean).
 open OMA.S_oeis_a163875
 
-/- The quotient sequence is Hofstadter's G. Its successive differences
-are zero or one, with no two consecutive zero differences. -/
-private noncomputable def gAux (n : ℕ) : {x : ℕ // x ≤ n} :=
-  Nat.strongRecOn n fun m ih =>
-    if h : m = 0 then ⟨0, by omega⟩
-    else
-      let x := ih (m-1) (by omega)
-      let y := ih x.val (by have := x.property; omega)
-      ⟨m-y.val, by omega⟩
+namespace A163875Proof
 
-private noncomputable def g (n : ℕ) := (gAux n).val
+def gAux (n : ℕ) : {v : ℕ // v ≤ n} :=
+  if h : n = 0 then ⟨0, by omega⟩
+  else
+    let x := gAux (n - 1)
+    let y := gAux x.1
+    ⟨n - y.1, Nat.sub_le _ _⟩
+termination_by n
+decreasing_by
+  · omega
+  · exact lt_of_le_of_lt x.2 (by omega)
 
-private lemma gle (n : ℕ) : g n ≤ n := (gAux n).property
-private lemma gzero : g 0 = 0 := by unfold g; rw [gAux, Nat.strongRecOn_eq]; simp
-private lemma grec (n : ℕ) : g (n+1) + g (g n) = n+1 := by
-  have b := gle (g n)
-  have c := gle n
-  change (gAux (n+1)).val + g (g n) = n+1
-  conv_lhs => lhs; rw [gAux, Nat.strongRecOn_eq]
-  simp only [Nat.succ_ne_zero, ↓reduceDIte] at *
-  change n+1-g (g n)+g (g n) = n+1
+def g (n : ℕ) : ℕ := (gAux n).1
+
+lemma g_le (n : ℕ) : g n ≤ n := (gAux n).2
+
+lemma g_zero : g 0 = 0 := by
+  unfold g
+  rw [gAux]
+  rfl
+
+lemma g_succ (n : ℕ) : g (n + 1) = n + 1 - g (g n) := by
+  unfold g
+  conv_lhs => rw [gAux]
+  simp
+
+lemma g_add (n : ℕ) : g (n + 1) + g (g n) = n + 1 := by
+  rw [g_succ]
+  have h := g_le n
+  have h' := g_le (g n)
   omega
 
-private lemma gstep (n : ℕ) : g (n+1) = g n ∨ g (n+1) = g n+1 := by
+lemma a_small (n : ℕ) (h : n ≤ 3) : a n = 0 := by
+  unfold a aAux
+  rw [Nat.strongRecOn_eq]
+  simp [h]
+
+lemma a_step (n : ℕ) (h : 4 ≤ n) : a n = n - a (a (n - 4)) := by
+  unfold a
+  conv_lhs =>
+    unfold aAux
+    rw [Nat.strongRecOn_eq]
+  simp [show ¬ n ≤ 3 by omega]
+  rfl
+
+lemma g_steps (n : ℕ) : g n ≤ g (n + 1) ∧ g (n + 1) ≤ g n + 1 := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
     cases n with
-    | zero => have h := grec 0; rw [gzero, gzero] at h; rw [gzero]; omega
-    | succ k =>
-      have h := grec k
-      have h' := grec (k+1)
-      rcases ih k (by omega) with he | he
-      · rw [he] at h'
+    | zero => simp [g_succ, g_zero]
+    | succ n =>
+      have h := ih n (by omega)
+      have h₁ := g_add n
+      have h₂ := g_add (n + 1)
+      rcases (show g (n + 1) = g n ∨ g (n + 1) = g n + 1 by omega) with he | he
+      · rw [he] at h₂
         omega
-      · rw [he] at h'
-        rcases ih (g k) (by have := gle k; omega) with h1 | h1 <;> omega
+      · have hh := ih (g n) (by have := g_le n; omega)
+        rw [he] at h₂
+        omega
 
-private noncomputable def d : ℕ → ℕ
-  | 0 => 0
-  | n+1 => g (n+1) - g n
+lemma g_mono : Monotone g := monotone_nat_of_le_succ fun n => (g_steps n).1
 
-private lemma dbin (n : ℕ) : d n = 0 ∨ d n = 1 := by
-  cases n with
-  | zero => exact Or.inl rfl
-  | succ n => rw [d]; rcases gstep n with h | h <;> omega
+def d (n : ℕ) : ℕ := g n - g (n - 1)
 
-private lemma gdiff (n : ℕ) : g (n+1) = g n + d (n+1) := by
-  rw [d]; rcases gstep n with h | h <;> omega
-
-private lemma drec (n : ℕ) : d (n+1) + d n * d (g n) = 1 := by
-  cases n with
-  | zero =>
-    have h := grec 0
-    rw [gzero, gzero] at h
-    simp [d, gzero, h]
-  | succ k =>
-    have h := grec k
-    have h' := grec (k+1)
-    have u := gdiff k
-    have w := gdiff (k+1)
-    rcases dbin (k+1) with hz | ho
-    · simp [hz] at u ⊢
-      rw [u] at h'
-      omega
-    · simp [ho] at u ⊢
-      rw [u] at h'
-      rw [gdiff (g k)] at h'
-      rw [u]
-      omega
-
-private lemma azero (j : ℕ) (hj : j < 4) : a j = 0 := by
-  unfold a
-  rw [aAux, Nat.strongRecOn_eq]
-  simp [show j ≤ 3 by omega]
-
-private lemma arec (n : ℕ) : a (n+4) = n+4-a (a n) := by
-  change (aAux (n+4)).val = _
-  conv_lhs => rw [aAux, Nat.strongRecOn_eq]
-  simp only [dif_neg (show ¬ n+4 ≤ 3 by omega)]
-  change n+4-a (a (n+4-4)) = n+4-a (a n)
-  rw [Nat.add_sub_cancel]
-
-private lemma block (n j : ℕ) (hj : j < 4) : a (4*n+j) = 4*g n+j*d n := by
-  induction n using Nat.strong_induction_on generalizing j with
-  | h n ih =>
-    cases n with
-    | zero => simp [gzero, d, azero j hj]
-    | succ k =>
-      rw [show 4*(k+1)+j = (4*k+j)+4 by omega, arec, ih k (by omega) j hj]
-      have h1 : j*d k < 4 := by rcases dbin k with e | e <;> simp [e, hj]
-      rw [ih (g k) (by have := gle k; omega) _ h1]
-      have h := grec k
-      have t := drec k
-      rcases dbin k with b | b <;> rcases dbin (g k) with c | c <;>
-        rcases dbin (k+1) with v | v <;> simp [b,c,v] at t ⊢ <;> omega
-
-private lemma gmono : Monotone g :=
-  monotone_nat_of_le_succ fun n => by rcases gstep n with h | h <;> omega
-
-private lemma after_flat (n : ℕ) (h : g (n+1) = g n) : g (n+2) = g n+1 := by
-  have z : d (n+1) = 0 := by rw [d, h, Nat.sub_self]
-  have t := drec (n+1)
-  simp [z] at t
-  have q := gdiff (n+1)
-  change g (n+2) = g (n+1)+d (n+2) at q
-  change d (n+2) = 1 at t
+lemma d_add (n : ℕ) : g n + d (n + 1) = g (n + 1) := by
+  have h := (g_steps n).1
+  simp only [d, Nat.add_sub_cancel]
   omega
 
-private lemma first_rise (k : ℕ) : ∃ s, g s = k ∧ g (s+1) = k+1 := by
-  induction k with
-  | zero =>
-    have t := grec 0
-    rw [gzero, gzero] at t
-    exact ⟨0, gzero, by omega⟩
-  | succ k ih =>
-    obtain ⟨s, hs, ht⟩ := ih
-    rcases gstep (s+1) with h | h
-    · have u := after_flat (s+1) h
-      change g (s+2) = g (s+1) at h
-      change g (s+2+1) = g (s+1)+1 at u
-      exact ⟨s+2, by omega, by omega⟩
-    · exact ⟨s+1, ht, by omega⟩
-
-private lemma block_index {k s i : ℕ} (h0 : g s = k) (h1 : g (s+1) = k+1)
-    (hi : g i = k+1) : i = s+1 ∨ i = s+2 := by
-  have low : s < i := by
-    by_contra! h
-    have := gmono h
+lemma d_le (n : ℕ) : d n ≤ 1 := by
+  cases n with
+  | zero => simp [d]
+  | succ n =>
+    have h := (g_steps n).2
+    have h' := d_add n
     omega
-  have high : g (s+3) > k+1 := by
-    rcases gstep (s+1) with h | h
-    · have u := after_flat (s+1) h
-      change g (s+3) = g (s+1)+1 at u
-      omega
-    · change g (s+2) = g (s+1)+1 at h
-      have := gmono (show s+2 ≤ s+3 by omega)
-      omega
-  by_contra! h
-  have := gmono (show s+3 ≤ i by omega)
-  omega
 
-private lemma at_index (n v : ℕ) : a n = v ↔
-    g (n/4) = v/4 ∧ (n%4)*d (n/4) = v%4 := by
-  have b := block (n/4) (n%4) (by omega)
-  rw [show 4*(n/4)+n%4 = n by omega] at b
-  rcases dbin (n/4) with e | e <;> simp [e] at b ⊢ <;> omega
+lemma d_next (n : ℕ) : d (n + 1) = 1 - d n * d (g n) := by
+  cases n with
+  | zero => simp [d, g_succ, g_zero]
+  | succ n =>
+    have h₁ := g_add n
+    have h₂ := g_add (n + 1)
+    have h₃ := d_add n
+    have h₄ := d_add (n + 1)
+    have h₅ := d_le (n + 1)
+    rcases (show d (n + 1) = 0 ∨ d (n + 1) = 1 by omega) with hd | hd
+    · have he : g (n + 1) = g n := by omega
+      rw [hd, Nat.zero_mul]
+      rw [he] at h₂
+      omega
+    · have he : g (n + 1) = g n + 1 := by omega
+      have hh := d_add (g n)
+      rw [he] at h₂
+      rw [hd, Nat.one_mul, he]
+      omega
+
+lemma a_block (k r : ℕ) (hr : r < 4) :
+    a (4 * k + r) = 4 * g k + r * d k := by
+  induction k using Nat.strong_induction_on generalizing r with
+  | h k ih =>
+    cases k with
+    | zero => simpa [g_zero, d] using a_small r (by omega)
+    | succ k =>
+      have h₁ := ih k (by omega) r hr
+      have h₂ := d_le k
+      have h₃ : r * d k < 4 := by
+        have := Nat.mul_le_mul_left r h₂
+        omega
+      have h₄ := ih (g k) (by have := g_le k; omega) (r * d k) h₃
+      have h₅ := g_add k
+      have h₆ := d_next k
+      rw [a_step _ (by omega), show 4 * (k + 1) + r - 4 = 4 * k + r by omega, h₁, h₄]
+      rcases (show d k = 0 ∨ d k = 1 by omega) with hd | hd
+      · simp [hd] at h₆ ⊢
+        rw [h₆]
+        omega
+      · have hb := d_le (g k)
+        rcases (show d (g k) = 0 ∨ d (g k) = 1 by omega) with hg | hg <;> simp [hd, hg] at h₆ ⊢ <;> rw [h₆] <;> omega
+
+lemma g_level (q : ℕ) (hq : 0 < q) :
+    ∃ k, g k = q ∧ d k = 1 ∧
+      ∀ j, g j = q → j = k ∨ (j = k + 1 ∧ d (k + 1) = 0) := by
+  have hex : ∃ n, q ≤ g n := by
+    refine ⟨2 * q + 1, ?_⟩
+    have h₁ := g_add (2 * q)
+    have h₂ := g_le (g (2 * q))
+    have h₃ := (g_steps (2 * q)).1
+    omega
+  let k := Nat.find hex
+  have hk : q ≤ g k := Nat.find_spec hex
+  have hm : ∀ j < k, g j < q := fun j hj => lt_of_not_ge (Nat.find_min hex hj)
+  have hkpos : 0 < k := by
+    by_contra! h
+    simp [Nat.eq_zero_of_le_zero h, g_zero] at hk
+    omega
+  have prev := hm (k - 1) (by omega)
+  have hkq : g k = q := by
+    have h₂ := (g_steps (k - 1)).2
+    rw [show k - 1 + 1 = k by omega] at h₂
+    omega
+  have hdk : d k = 1 := by
+    have h₂ := d_le k
+    unfold d at *
+    omega
+  refine ⟨k, hkq, hdk, ?_⟩
+  intro j hj
+  have hkj : k ≤ j := le_of_not_gt fun h => (hm j h).ne hj
+  have hupper : j < k + 2 := by
+    by_contra! h
+    have h₁ := g_mono h
+    change g (k + 1 + 1) ≤ g j at h₁
+    have h₂ := d_add k
+    have h₃ := d_add (k + 1)
+    have h₄ := d_next (k + 1)
+    have hh : d (k + 1) = 0 := by omega
+    rw [hh, Nat.zero_mul] at h₄
+    omega
+  rcases (show j = k ∨ j = k + 1 by omega) with he | he
+  · exact Or.inl he
+  · refine Or.inr ⟨he, ?_⟩
+    have hh := d_add k
+    rw [he] at hj
+    omega
+
+lemma a_fiber (v k : ℕ) (hk : g k = v / 4) (hd : d k = 1)
+    (hl : ∀ j, g j = v / 4 → j = k ∨ (j = k + 1 ∧ d (k + 1) = 0)) (n : ℕ) :
+    a n = v ↔ n = 4 * k + v % 4 ∨
+      (d (k + 1) = 0 ∧ v % 4 = 0 ∧ 4 * (k + 1) ≤ n ∧ n < 4 * (k + 1) + 4) := by
+  have hb := a_block (n / 4) (n % 4) (Nat.mod_lt _ (by decide))
+  rw [Nat.div_add_mod] at hb
+  constructor
+  · intro hv
+    have hr := Nat.mul_le_mul_left (n % 4) (d_le (n / 4))
+    rw [Nat.mul_one] at hr
+    have hg : g (n / 4) = v / 4 := by omega
+    rcases hl (n / 4) hg with he | ⟨he, hz⟩
+    · left
+      rw [he, hk, hd, Nat.mul_one] at hb
+      omega
+    · right
+      rw [he, hz, Nat.mul_zero] at hb
+      rw [he] at hg
+      exact ⟨hz, by omega, by omega, by omega⟩
+  · rintro (he | ⟨hz, hv, hlower, hupper⟩)
+    · rw [he, a_block _ _ (by omega), hk, hd, Nat.mul_one]
+      omega
+    · have he : n / 4 = k + 1 := by omega
+      have hh := d_add k
+      rw [he, hz, Nat.mul_zero] at hb
+      omega
+
+end A163875Proof
+
+open A163875Proof
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a163875.main := by
   intro v hv
-  obtain ⟨s, hs, ht⟩ := first_rise (v/4-1)
-  have he : v/4-1+1 = v/4 := by omega
-  have d1 : d (s+1) = 1 := by rw [d]; omega
-  have only (i : ℕ) (h : g i = v/4) : i = s+1 ∨ i = s+2 :=
-    block_index hs ht (by omega)
-  by_cases five : v%4 = 0 ∧ g (s+2) = v/4
+  obtain ⟨k, hk, hd, hl⟩ := g_level (v / 4) (by omega)
+  by_cases hp : d (k + 1) = 0 ∧ v % 4 = 0
   · right
-    obtain ⟨hrem, hg⟩ := five
-    have d2 : d (s+2) = 0 := by change g (s+2) - g (s+1) = 0; omega
-    have mem (n : ℕ) : a n = v ↔ n = 4*(s+1) ∨ 4*(s+2) ≤ n ∧ n < 4*(s+3) := by
-      rw [at_index]
-      constructor
-      · rintro ⟨h, h'⟩
-        rcases only _ h with e | e <;> rw [e] at h' <;> simp [d1, d2] at h' <;> omega
-      · rintro (rfl | h)
-        · rw [show 4*(s+1)/4 = s+1 by omega, d1]
-          omega
-        · rw [show n/4 = s+2 by omega, d2]
-          omega
-    have eqs : {n : ℕ | a n = v} =
-        insert (4*(s+1)) (Set.Ico (4*(s+2)) (4*(s+3))) := by
+    let I := Finset.Ico (4 * (k + 1)) (4 * (k + 1) + 4)
+    have hEq : {n : ℕ | a n = v} = ↑(insert (4 * k + v % 4) I) := by
       ext n
-      simpa only [Set.mem_ofPred_eq, Set.mem_insert_iff, Set.mem_Ico] using mem n
-    rw [eqs, Set.ncard_insert_of_notMem (by simp [Set.mem_Ico]), Set.ncard_Ico_nat]
-    omega
+      simp [I, a_fiber v k hk hd hl n, hp.1, hp.2]
+    rw [hEq, Set.ncard_coe_finset, Finset.card_insert_of_notMem (by simp [I]; omega)]
+    simp [I, Nat.card_Ico]
   · left
-    have eqs : {n : ℕ | a n = v} = {4*(s+1)+v%4} := by
+    have hEq : {n : ℕ | a n = v} = ({4 * k + v % 4} : Set ℕ) := by
       ext n
-      simp only [Set.mem_ofPred_eq, Set.mem_singleton_iff, at_index]
-      constructor
-      · rintro ⟨h, h'⟩
-        rcases only _ h with e | e
-        · rw [e, d1, Nat.mul_one] at h'
-          omega
-        · have hg : g (s+2) = v/4 := by simpa only [e] using h
-          have d2 : d (s+2) = 0 := by change g (s+2) - g (s+1) = 0; omega
-          rw [e, d2, Nat.mul_zero] at h'
-          exact (five ⟨h'.symm, hg⟩).elim
-      · rintro rfl
-        rw [show (4*(s+1)+v%4)/4 = s+1 by omega, d1, Nat.mul_one]
-        omega
-    rw [eqs, Set.ncard_singleton]
+      change a n = v ↔ n = 4 * k + v % 4
+      rw [a_fiber v k hk hd hl n]
+      tauto
+    rw [hEq, Set.ncard_singleton]
