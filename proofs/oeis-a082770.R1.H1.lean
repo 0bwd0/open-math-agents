@@ -1,803 +1,753 @@
 import OMAReductions.R_oeis_a082770_R1
+import Mathlib
+
+/-! For each of the `444` numbers `m = d * 10 ^ k + r` with `d ∈ {1, 3, 7, 9}`, `k ≤ 2` and
+`r < 10 ^ k`, an explicit palindromic prime `p` that begins with `m` and has more than
+`2 * digitCount m` digits: the shortest such length (`2 k + 3`, `2 k + 5` or `2 k + 7` digits)
+that has a prime with a convenient certificate. Primality is a Lucas certificate whose factorisation of `p - 1` uses only primes
+below `10 ^ 4`, checked by trial division. Decimal digits are computed by `a082770_dg`, which agrees
+with `Nat.digits 10`. The check runs in twelve blocks, one for each `d` and `k`. -/
 
 open OMA.S_oeis_a082770
 
-private def powModAux (m : ℕ) : ℕ → ℕ → ℕ → ℕ → ℕ
-  | 0, _, _, acc => acc
-  | fuel + 1, a, e, acc =>
-    if e == 0 then acc
-    else powModAux m fuel ((a * a) % m) (e / 2) (if e % 2 == 1 then (acc * a) % m else acc)
+/-- `a082770_trial p fuel d`: no `m` with `d ≤ m` and `m * m ≤ p` divides `p` (given enough fuel). -/
+def a082770_trial (p : ℕ) : ℕ → ℕ → Bool
+  | 0, _ => true
+  | fuel + 1, d => p < d * d || (p % d != 0 && a082770_trial p fuel (d + 1))
 
-private def powMod (a e m : ℕ) : ℕ := powModAux m 31 (a % m) e (1 % m)
-
-private lemma powModAux_eq (m : ℕ) :
-    ∀ fuel a e acc, acc % m = acc → e < 2 ^ fuel →
-      powModAux m fuel a e acc = (acc * a ^ e) % m := by
+theorem a082770_trial_spec (p : ℕ) :
+    ∀ fuel d, p < (d + fuel) * (d + fuel) →
+      (a082770_trial p fuel d = true ↔ ∀ m, d ≤ m → m * m ≤ p → ¬ m ∣ p) := by
   intro fuel
   induction fuel with
   | zero =>
-    intro a e acc hacc he
-    have he0 : e = 0 := by omega
-    subst he0
-    simpa [powModAux] using hacc.symm
+    intro d hd
+    simp only [a082770_trial, true_iff]
+    intro m hm hmm
+    have : d * d ≤ m * m := Nat.mul_le_mul hm hm
+    simp at hd
+    omega
   | succ fuel ih =>
-    intro a e acc hacc he
-    simp only [powModAux]
+    intro d hd
+    have ih' := ih (d + 1) (by rw [show d + 1 + fuel = d + (fuel + 1) by omega]; exact hd)
+    simp only [a082770_trial, Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true, bne_iff_ne,
+      ne_eq, ih']
+    constructor
+    · rintro (h | ⟨h1, h2⟩) m hm hmm hdvd
+      · have : d * d ≤ m * m := Nat.mul_le_mul hm hm
+        omega
+      · rcases Nat.eq_or_lt_of_le hm with rfl | hlt
+        · exact h1 (Nat.mod_eq_zero_of_dvd hdvd)
+        · exact h2 m hlt hmm hdvd
+    · intro h
+      by_cases hp : p < d * d
+      · exact Or.inl hp
+      · refine Or.inr ⟨fun h0 => h d le_rfl (by omega) (Nat.dvd_of_mod_eq_zero h0), ?_⟩
+        intro m hm hmm
+        exact h m (by omega) hmm
+
+/-- Boolean primality test by trial division, agreeing with `Nat.Prime`. -/
+def a082770_isPrime (p : ℕ) : Bool := 2 ≤ p && a082770_trial p p 2
+
+theorem a082770_isPrime_iff (p : ℕ) : a082770_isPrime p = true ↔ p.Prime := by
+  rw [Nat.prime_def_le_sqrt]
+  simp only [a082770_isPrime, Bool.and_eq_true, decide_eq_true_eq]
+  rw [a082770_trial_spec p p 2 (by nlinarith)]
+  constructor
+  · rintro ⟨h2, h⟩
+    exact ⟨h2, fun m hm hms => h m hm (Nat.le_sqrt.mp hms)⟩
+  · rintro ⟨h2, h⟩
+    exact ⟨h2, fun m hm hmm => h m hm (Nat.le_sqrt.mpr hmm)⟩
+
+/- ### Fast modular powers and Lucas certificates -/
+
+/-- `b ^ e % m` by repeated squaring, with fuel `f` (enough when `e < 2 ^ f`). -/
+def a082770_pm (m : ℕ) : ℕ → ℕ → ℕ → ℕ
+  | 0, _, _ => 1 % m
+  | f + 1, b, e =>
+    if e = 0 then 1 % m
+    else (if e % 2 = 1 then b else 1) * a082770_pm m f (b * b % m) (e / 2) % m
+
+theorem a082770_pm_spec (m : ℕ) : ∀ f b e, e < 2 ^ f → a082770_pm m f b e = b ^ e % m := by
+  intro f
+  induction f with
+  | zero =>
+    intro b e he
+    have : e = 0 := by simpa using he
+    subst this
+    simp [a082770_pm]
+  | succ f ih =>
+    intro b e he
     by_cases h0 : e = 0
     · subst h0
-      simpa using hacc.symm
-    · simp only [beq_iff_eq, h0, ↓reduceIte]
-      have hdiv : e / 2 < 2 ^ fuel := by rw [pow_succ'] at he; omega
-      by_cases hodd : e % 2 = 1
-      · simp only [hodd, ↓reduceIte]
-        rw [ih _ _ _ (Nat.mod_mod _ _) hdiv]
-        have heq : e = 2 * (e / 2) + 1 := by omega
-        calc
-          ((acc * a) % m * ((a * a) % m) ^ (e / 2)) % m
-              = ((acc * a) * (a * a) ^ (e / 2)) % m := by
-                simp only [Nat.mul_mod, Nat.pow_mod, Nat.mod_mod]
-          _ = (acc * a ^ e) % m := by
-                congr 1
-                conv_rhs => rw [heq, pow_succ, pow_mul, sq]
-                ring
-      · simp only [hodd, ↓reduceIte]
-        rw [ih _ _ _ hacc hdiv]
-        have heq : e = 2 * (e / 2) := by omega
-        calc
-          (acc * ((a * a) % m) ^ (e / 2)) % m
-              = (acc * (a * a) ^ (e / 2)) % m := by
-                simp only [Nat.mul_mod, Nat.pow_mod, Nat.mod_mod]
-          _ = (acc * a ^ e) % m := by
-                congr 1
-                conv_rhs => rw [heq, pow_mul, sq]
+      simp [a082770_pm]
+    · simp only [a082770_pm, if_neg h0]
+      rw [ih (b * b % m) (e / 2) (by rw [pow_succ] at he; omega)]
+      have he2 : b ^ e = b ^ (e % 2) * (b * b) ^ (e / 2) := by
+        rw [← pow_two, ← pow_mul, ← pow_add]
+        congr 1
+        omega
+      rw [he2, ← Nat.pow_mod, Nat.mul_mod_mod]
+      congr 2
+      rcases Nat.mod_two_eq_zero_or_one e with h | h <;> simp [h]
 
-private lemma powMod_eq {a e m : ℕ} (he : e < 2 ^ 31) :
-    powMod a e m = a ^ e % m := by
-  unfold powMod
-  rw [powModAux_eq m 31 (a % m) e (1 % m) (Nat.mod_mod _ _) he]
-  calc
-    (1 % m * (a % m) ^ e) % m = (1 * a ^ e) % m := by
-      simp only [Nat.mul_mod, Nat.pow_mod, Nat.mod_mod]
-    _ = a ^ e % m := by rw [one_mul]
-
-private def smallPrimes100 : List ℕ :=
-  [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97]
-
-private lemma smallPrimes100_prime : ∀ p ∈ smallPrimes100, p.Prime := by
-  intro p hp
-  simp only [smallPrimes100, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> norm_num
-
-private inductive PC where
-  | L (p : ℕ)
-  | N (p a : ℕ) (facs : List (PC × ℕ))
-
-private def PC.val : PC → ℕ
-  | .L p => p
-  | .N p _ _ => p
-
-private def prodFacs : List (PC × ℕ) → ℕ
+/-- `∏ q ^ e` over a list of pairs `(q, e)`. -/
+def a082770_prod : List (ℕ × ℕ) → ℕ
   | [] => 1
-  | (c, e) :: rest => c.val ^ e * prodFacs rest
+  | (q, e) :: t => q ^ e * a082770_prod t
 
-private def checkPC : PC → Bool
-  | .L p => p ∈ smallPrimes100
-  | .N p a facs =>
-    2 < p && p < 2 ^ 31 &&
-    prodFacs facs == p - 1 &&
-    powMod a (p - 1) p == 1 &&
-    checkFacs p a facs
-where
-  checkFacs (p a : ℕ) : List (PC × ℕ) → Bool
-    | [] => true
-    | (c, _) :: rest => checkPC c && powMod a ((p - 1) / c.val) p != 1 && checkFacs p a rest
-
-private lemma mem_facs_of_dvd {q : ℕ} (hq : q.Prime) :
-    ∀ facs, (∀ ce ∈ facs, ce.1.val.Prime) → q ∣ prodFacs facs → ∃ ce ∈ facs, q = ce.1.val := by
-  intro facs
-  induction facs with
+theorem a082770_prod_factor : ∀ (L : List (ℕ × ℕ)) (r : ℕ), r.Prime →
+    (∀ x ∈ L, x.1.Prime) → r ∣ a082770_prod L → ∃ x ∈ L, x.1 = r := by
+  intro L
+  induction L with
   | nil =>
-    intro _ hdvd
-    exact absurd hdvd hq.not_dvd_one
-  | cons ce rest ih =>
-    intro hpr hdvd
-    rcases ce with ⟨c, e⟩
-    simp only [prodFacs] at hdvd
-    rcases hq.dvd_mul.mp hdvd with h1 | h2
-    · have hqc : q ∣ c.val := hq.dvd_of_dvd_pow h1
-      have hcp : c.val.Prime := hpr (c, e) (by simp)
-      exact ⟨(c, e), by simp, (hcp.eq_one_or_self_of_dvd q hqc).resolve_left hq.ne_one⟩
-    · obtain ⟨x, hx, hxq⟩ := ih (fun y hy => hpr y (by simp [hy])) h2
-      exact ⟨x, by simp [hx], hxq⟩
+    intro r hr _ h
+    simp only [a082770_prod, Nat.dvd_one] at h
+    exact absurd h hr.one_lt.ne'
+  | cons x t ih =>
+    intro r hr hL h
+    obtain ⟨q, e⟩ := x
+    simp only [a082770_prod] at h
+    rcases (Nat.Prime.dvd_mul hr).mp h with h1 | h1
+    · have hq : q.Prime := hL (q, e) (List.mem_cons_self ..)
+      have := (Nat.prime_dvd_prime_iff_eq hr hq).mp (hr.dvd_of_dvd_pow h1)
+      exact ⟨(q, e), List.mem_cons_self .., this.symm⟩
+    · obtain ⟨y, hy, hy2⟩ := ih r hr (fun y hy => hL y (List.mem_cons_of_mem _ hy)) h1
+      exact ⟨y, List.mem_cons_of_mem _ hy, hy2⟩
 
-private lemma checkPC_sound : ∀ c : PC, checkPC c = true → c.val.Prime
-  | .L p => by
-    intro h
-    simp only [checkPC, decide_eq_true_eq] at h
-    exact smallPrimes100_prime p h
-  | .N p a facs => by
-    intro h
-    simp only [checkPC, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
-    rcases h with ⟨⟨⟨⟨hp2, hplt⟩, hprod⟩, hpow1⟩, hfacs⟩
-    have _ : Fact (1 < p) := ⟨by omega⟩
-    have hfac_props : ∀ ce ∈ facs, ce.1.val.Prime ∧ powMod a ((p - 1) / ce.1.val) p ≠ 1 := by
-      have aux : ∀ l, (∀ x ∈ l, sizeOf x < sizeOf (PC.N p a facs)) →
-          checkPC.checkFacs p a l = true →
-          ∀ ce ∈ l, ce.1.val.Prime ∧ powMod a ((p - 1) / ce.1.val) p ≠ 1 := by
-        intro l
-        induction l with
-        | nil => intro _ _ _ hc; simp at hc
-        | cons ce rest ih =>
-          rcases ce with ⟨c, e⟩
-          intro hsz hl x hx
-          simp only [checkPC.checkFacs, Bool.and_eq_true, bne_iff_ne, ne_eq] at hl
-          simp only [List.mem_cons] at hx
-          rcases hx with rfl | hx
-          · have hlt_c : sizeOf c < sizeOf (PC.N p a facs) := by
-              have h1 := hsz (c, e) (by simp)
-              simp only [Prod.mk.sizeOf_spec] at h1
-              omega
-            exact ⟨checkPC_sound c hl.1.1, hl.1.2⟩
-          · exact ih (fun y hy => hsz y (by simp [hy])) hl.2 x hx
-      exact aux facs (fun x hx => by
-        have := List.sizeOf_lt_of_mem hx
-        simp only [PC.N.sizeOf_spec]
-        omega) hfacs
-    apply lucas_primality p (a : ZMod p)
-    · rw [← Nat.cast_pow]
-      have h1 : (1 : ZMod p) = ((1 : ℕ) : ZMod p) := Nat.cast_one.symm
-      rw [h1, ZMod.natCast_eq_natCast_iff']
-      rw [powMod_eq (by omega)] at hpow1
-      rw [hpow1, Nat.mod_eq_of_lt (by omega : 1 < p)]
-    · intro q hq hdvd
-      rw [← hprod] at hdvd
-      obtain ⟨ce, hce, rfl⟩ := mem_facs_of_dvd hq facs (fun x hx => (hfac_props x hx).1) hdvd
-      have hne := (hfac_props ce hce).2
-      rw [powMod_eq (by exact lt_of_le_of_lt (Nat.div_le_self _ _) (by omega))] at hne
-      intro heq
-      rw [← Nat.cast_pow] at heq
-      have h1 : (1 : ZMod p) = ((1 : ℕ) : ZMod p) := Nat.cast_one.symm
-      rw [h1, ZMod.natCast_eq_natCast_iff', Nat.mod_eq_of_lt (by omega : 1 < p)] at heq
-      exact hne heq
-termination_by c => sizeOf c
-decreasing_by exact hlt_c
+/-- Lucas test: `a ^ (p - 1) = 1` and `a ^ ((p - 1) / q) ≠ 1` modulo `p` for every `q` in the
+factorisation `L` of `p - 1`. -/
+def a082770_lucas (p a : ℕ) (L : List (ℕ × ℕ)) : Bool :=
+  2 ≤ p && p < 2 ^ 64 && a082770_prod L == p - 1 && a082770_pm p 64 a (p - 1) == 1 &&
+    L.all (fun x => a082770_pm p 64 a ((p - 1) / x.1) != 1)
 
-private def digits10Aux : ℕ → ℕ → List ℕ
+theorem a082770_lucas_sound (p a : ℕ) (L : List (ℕ × ℕ)) (h : a082770_lucas p a L = true)
+    (hL : ∀ x ∈ L, x.1.Prime) : p.Prime := by
+  simp only [a082770_lucas, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, List.all_eq_true,
+    bne_iff_ne, ne_eq] at h
+  obtain ⟨⟨⟨⟨h2, h64⟩, hprod⟩, hpow⟩, hall⟩ := h
+  have hcast : ∀ x : ℕ, x < 2 ^ 64 → (((a : ZMod p) ^ x = 1) ↔ a ^ x % p = 1) := by
+    intro x _
+    rw [← Nat.cast_pow, ← Nat.cast_one, ZMod.natCast_eq_natCast_iff',
+      Nat.mod_eq_of_lt (show 1 < p by omega)]
+  apply lucas_primality p (a : ZMod p)
+  · rw [hcast _ (by omega), ← a082770_pm_spec p 64 a (p - 1) (by omega)]
+    exact hpow
+  · intro r hr hdvd
+    rw [← hprod] at hdvd
+    obtain ⟨x, hx, rfl⟩ := a082770_prod_factor L r hr hL hdvd
+    have hlt : (p - 1) / x.1 < 2 ^ 64 := lt_of_le_of_lt (Nat.div_le_self _ _) (by omega)
+    rw [ne_eq, hcast _ hlt, ← a082770_pm_spec p 64 a _ hlt]
+    exact hall x hx
+
+/-- A flat Lucas certificate: every prime in the factorisation of `p - 1` is checked by trial
+division. -/
+def a082770_cert (p a : ℕ) (L : List (ℕ × ℕ)) : Bool :=
+  a082770_lucas p a L && L.all (fun x => a082770_isPrime x.1)
+
+theorem a082770_cert_sound (p a : ℕ) (L : List (ℕ × ℕ)) (h : a082770_cert p a L = true) : p.Prime := by
+  simp only [a082770_cert, Bool.and_eq_true, List.all_eq_true] at h
+  exact a082770_lucas_sound p a L h.1 (fun x hx => (a082770_isPrime_iff x.1).mp (h.2 x hx))
+
+
+/-- Decimal digits, least significant first, with fuel. -/
+def a082770_dg : ℕ → ℕ → List ℕ
   | 0, _ => []
-  | fuel + 1, n => if n == 0 then [] else (n % 10) :: digits10Aux fuel (n / 10)
+  | f + 1, n => if n = 0 then [] else n % 10 :: a082770_dg f (n / 10)
 
-private lemma digits10Aux_eq : ∀ fuel n, n < 10 ^ fuel → digits10Aux fuel n = Nat.digits 10 n := by
-  intro fuel
-  induction fuel with
+theorem a082770_dg_eq : ∀ f n, n < 10 ^ f → a082770_dg f n = Nat.digits 10 n := by
+  intro f
+  induction f with
   | zero =>
-    intro n hn
-    have h0 : n = 0 := by omega
-    subst h0
-    simp [digits10Aux]
-  | succ fuel ih =>
-    intro n hn
-    simp only [digits10Aux]
+    intro n h
+    have : n = 0 := by simpa using h
+    subst this
+    simp [a082770_dg]
+  | succ f ih =>
+    intro n h
     by_cases h0 : n = 0
-    · subst h0; simp
-    · simp only [beq_iff_eq, h0, ↓reduceIte]
-      rw [Nat.digits_eq_cons_digits_div (by decide) h0, ih (n / 10) (by rw [pow_succ'] at hn; omega)]
+    · subst h0
+      simp [a082770_dg]
+    · rw [a082770_dg, if_neg h0, Nat.digits_def' (by norm_num) (Nat.pos_of_ne_zero h0),
+        ih (n / 10) (by rw [pow_succ] at h; omega)]
 
-private def checkEntry (m : ℕ) (c : PC) (shift : ℕ) : Bool :=
-  let p := c.val
-  let dp := digits10Aux 10 p
-  let dm := digits10Aux 10 m
-  checkPC c && p < 10 ^ 10 && m < 10 ^ 10 &&
-  dp.reverse == dp &&
-  p / 10 ^ shift == m &&
-  2 * dm.length < dp.length
+/-- The witness `p` (with certificate `a`, `L`) works for `m`, beginning with it at `10 ^ j`. -/
+def a082770_good (m p a : ℕ) (L : List (ℕ × ℕ)) (j : ℕ) : Bool :=
+  a082770_cert p a L && decide (p < 10 ^ 20) && decide (m < 10 ^ 20) &&
+    decide ((a082770_dg 20 p).reverse = a082770_dg 20 p) && decide (p / 10 ^ j = m) &&
+    decide (2 * (a082770_dg 20 m).length < (a082770_dg 20 p).length)
 
-private lemma checkEntry_sound {m : ℕ} {c : PC} {shift : ℕ} (h : checkEntry m c shift = true) :
+theorem a082770_good_sound (m p a : ℕ) (L : List (ℕ × ℕ)) (j : ℕ) (h : a082770_good m p a L j = true) :
     ∃ p : ℕ, Nat.Prime p ∧ IsPalindrome p ∧ BeginsWith p m ∧ 2 * digitCount m < digitCount p := by
-  simp only [checkEntry, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
-  rcases h with ⟨⟨⟨⟨⟨hpc, hplt⟩, hmlt⟩, hpal⟩, hbeg⟩, hlen⟩
-  refine ⟨c.val, checkPC_sound c hpc, ?_, ⟨shift, hbeg⟩, ?_⟩
-  · unfold IsPalindrome
-    rwa [← digits10Aux_eq 10 c.val hplt]
-  · unfold digitCount
-    rwa [← digits10Aux_eq 10 m hmlt, ← digits10Aux_eq 10 c.val hplt]
+  simp only [a082770_good, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨⟨⟨⟨hc, hp⟩, hm⟩, hpal⟩, hb⟩, hlen⟩ := h
+  rw [a082770_dg_eq 20 p hp] at hpal hlen
+  rw [a082770_dg_eq 20 m hm] at hlen
+  exact ⟨p, a082770_cert_sound p a L hc, hpal, ⟨j, hb⟩, hlen⟩
 
-private def checkRange (m : ℕ) : List (PC × ℕ) → Bool
-  | [] => true
-  | (c, shift) :: rest => checkEntry m c shift && checkRange (m + 1) rest
+/-- Entry `i` of the list is the witness for `base + r₀ + i`. -/
+def a082770_walk (base : ℕ) : ℕ → List (ℕ × ℕ × List (ℕ × ℕ) × ℕ) → Bool
+  | _, [] => true
+  | r, (p, a, L, j) :: t => a082770_good (base + r) p a L j && a082770_walk base (r + 1) t
 
-private lemma checkRange_sound :
-    ∀ (m : ℕ) (xs : List (PC × ℕ)), checkRange m xs = true →
-      ∀ r < xs.length, ∃ p : ℕ, Nat.Prime p ∧ IsPalindrome p ∧ BeginsWith p (m + r) ∧
-        2 * digitCount (m + r) < digitCount p := by
-  intro m xs
-  induction xs generalizing m with
-  | nil => intro _ r hr; simp at hr
-  | cons x rest ih =>
-    rcases x with ⟨c, shift⟩
-    intro h r hr
-    simp only [checkRange, Bool.and_eq_true] at h
-    cases r with
-    | zero =>
-      simpa using checkEntry_sound h.1
-    | succ r' =>
-      have hr' : r' < rest.length := by simpa using hr
-      have := ih (m + 1) h.2 r' hr'
-      rwa [show m + 1 + r' = m + (r' + 1) by omega] at this
-
-private lemma solve_100 (base : ℕ) (a b c d : List (PC × ℕ))
-    (ha : checkRange base a = true) (hla : a.length = 25)
-    (hb : checkRange (base + 25) b = true) (hlb : b.length = 25)
-    (hc : checkRange (base + 50) c = true) (hlc : c.length = 25)
-    (hd : checkRange (base + 75) d = true) (hld : d.length = 25)
-    (r : ℕ) (hr : r < 100) :
+theorem a082770_walk_sound : ∀ (T : List (ℕ × ℕ × List (ℕ × ℕ) × ℕ)) (base r₀ : ℕ),
+    a082770_walk base r₀ T = true → ∀ r, r₀ ≤ r → r < r₀ + T.length →
     ∃ p : ℕ, Nat.Prime p ∧ IsPalindrome p ∧ BeginsWith p (base + r) ∧
       2 * digitCount (base + r) < digitCount p := by
-  by_cases h1 : r < 25
-  · exact checkRange_sound base a ha r (by omega)
-  by_cases h2 : r < 50
-  · have := checkRange_sound (base + 25) b hb (r - 25) (by omega)
-    rwa [show base + 25 + (r - 25) = base + r by omega] at this
-  by_cases h3 : r < 75
-  · have := checkRange_sound (base + 50) c hc (r - 50) (by omega)
-    rwa [show base + 50 + (r - 50) = base + r by omega] at this
-  · have := checkRange_sound (base + 75) d hd (r - 75) (by omega)
-    rwa [show base + 75 + (r - 75) = base + r by omega] at this
+  intro T
+  induction T with
+  | nil => intro base r₀ _ r h1 h2; simp at h2; omega
+  | cons x t ih =>
+    intro base r₀ h r h1 h2
+    obtain ⟨p, a, L, j⟩ := x
+    simp only [a082770_walk, Bool.and_eq_true] at h
+    by_cases hr : r = r₀
+    · subst hr
+      exact a082770_good_sound _ p a L j h.1
+    · simp only [List.length_cons] at h2
+      exact ih base (r₀ + 1) h.2 r (by omega) (by omega)
 
-private def tbl_1_0 : List (PC × ℕ) := [
-  (.N 101 2 [(.L 2, 2), (.L 5, 2)], 2)
-]
+def a082770_W1_0 : List (ℕ × ℕ × List (ℕ × ℕ) × ℕ) := [
+  (101, 2, [(2, 2), (5, 2)], 2)]
 
-private def tbl_1_1 : List (PC × ℕ) := [
-  (.N 10301 2 [(.L 2, 2), (.L 5, 2), (.N 103 5 [(.L 2, 1), (.L 3, 1), (.L 17, 1)], 1)], 3),
-  (.N 11311 3 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 13, 1), (.L 29, 1)], 3),
-  (.N 12421 7 [(.L 2, 2), (.L 3, 3), (.L 5, 1), (.L 23, 1)], 3),
-  (.N 13331 2 [(.L 2, 1), (.L 5, 1), (.L 31, 1), (.L 43, 1)], 3),
-  (.N 14341 2 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.N 239 7 [(.L 2, 1), (.L 7, 1), (.L 17, 1)], 1)], 3),
-  (.N 15451 3 [(.L 2, 1), (.L 3, 1), (.L 5, 2), (.N 103 5 [(.L 2, 1), (.L 3, 1), (.L 17, 1)], 1)], 3),
-  (.N 16061 12 [(.L 2, 2), (.L 5, 1), (.L 11, 1), (.L 73, 1)], 3),
-  (.N 17471 11 [(.L 2, 1), (.L 5, 1), (.N 1747 2 [(.L 2, 1), (.L 3, 2), (.L 97, 1)], 1)], 3),
-  (.N 18181 2 [(.L 2, 2), (.L 3, 2), (.L 5, 1), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1)], 3),
-  (.N 19391 11 [(.L 2, 1), (.L 5, 1), (.L 7, 1), (.N 277 5 [(.L 2, 2), (.L 3, 1), (.L 23, 1)], 1)], 3)
-]
+theorem a082770_W1_0_len : a082770_W1_0.length = 1 := rfl
 
-private def tbl_1_2a : List (PC × ℕ) := [
-  (.N 1003001 3 [(.L 2, 3), (.L 5, 3), (.L 17, 1), (.L 59, 1)], 4),
-  (.N 101030101 6 [(.L 2, 2), (.L 3, 1), (.L 5, 2), (.N 336767 7 [(.L 2, 1), (.L 23, 1), (.N 7321 7 [(.L 2, 3), (.L 3, 1), (.L 5, 1), (.L 61, 1)], 1)], 1)], 6),
-  (.N 1022201 3 [(.L 2, 3), (.L 5, 2), (.L 19, 1), (.N 269 2 [(.L 2, 2), (.L 67, 1)], 1)], 4),
-  (.N 1035301 24 [(.L 2, 2), (.L 3, 1), (.L 5, 2), (.L 7, 1), (.L 17, 1), (.L 29, 1)], 4),
-  (.N 1043401 11 [(.L 2, 3), (.L 3, 1), (.L 5, 2), (.L 37, 1), (.L 47, 1)], 4),
-  (.N 1055501 3 [(.L 2, 2), (.L 5, 3), (.N 2111 7 [(.L 2, 1), (.L 5, 1), (.N 211 2 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 7, 1)], 1)], 1)], 4),
-  (.N 1062601 26 [(.L 2, 3), (.L 3, 1), (.L 5, 2), (.L 7, 1), (.L 11, 1), (.L 23, 1)], 4),
-  (.N 1074701 7 [(.L 2, 2), (.L 5, 2), (.L 11, 1), (.N 977 3 [(.L 2, 4), (.L 61, 1)], 1)], 4),
-  (.N 1082801 3 [(.L 2, 4), (.L 5, 2), (.N 2707 2 [(.L 2, 1), (.L 3, 1), (.L 11, 1), (.L 41, 1)], 1)], 4),
-  (.N 1092901 6 [(.L 2, 2), (.L 3, 1), (.L 5, 2), (.N 3643 2 [(.L 2, 1), (.L 3, 1), (.N 607 3 [(.L 2, 1), (.L 3, 1), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1)], 1)], 1)], 4),
-  (.N 110111011 2 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 73, 1), (.N 137 3 [(.L 2, 3), (.L 17, 1)], 1), (.N 367 6 [(.L 2, 1), (.L 3, 1), (.L 61, 1)], 1)], 6),
-  (.N 1114111 3 [(.L 2, 1), (.L 3, 2), (.L 5, 1), (.N 12379 2 [(.L 2, 1), (.L 3, 1), (.N 2063 5 [(.L 2, 1), (.N 1031 14 [(.L 2, 1), (.L 5, 1), (.N 103 5 [(.L 2, 1), (.L 3, 1), (.L 17, 1)], 1)], 1)], 1)], 1)], 4),
-  (.N 1120211 2 [(.L 2, 1), (.L 5, 1), (.L 7, 1), (.L 13, 1), (.N 1231 3 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 41, 1)], 1)], 4),
-  (.N 1134311 17 [(.L 2, 1), (.L 5, 1), (.L 67, 1), (.N 1693 2 [(.L 2, 2), (.L 3, 2), (.L 47, 1)], 1)], 4),
-  (.N 1145411 2 [(.L 2, 1), (.L 5, 1), (.L 7, 1), (.N 16363 2 [(.L 2, 1), (.L 3, 4), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1)], 1)], 4),
-  (.N 1150511 13 [(.L 2, 1), (.L 5, 1), (.N 103 5 [(.L 2, 1), (.L 3, 1), (.L 17, 1)], 1), (.N 1117 2 [(.L 2, 2), (.L 3, 2), (.L 31, 1)], 1)], 4),
-  (.N 1160611 3 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 11, 1), (.N 3517 2 [(.L 2, 2), (.L 3, 1), (.N 293 2 [(.L 2, 2), (.L 73, 1)], 1)], 1)], 4),
-  (.N 1175711 11 [(.L 2, 1), (.L 5, 1), (.N 117571 3 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.N 3919 3 [(.L 2, 1), (.L 3, 1), (.N 653 2 [(.L 2, 2), (.N 163 2 [(.L 2, 1), (.L 3, 4)], 1)], 1)], 1)], 1)], 4),
-  (.N 1180811 2 [(.L 2, 1), (.L 5, 1), (.N 118081 13 [(.L 2, 6), (.L 3, 2), (.L 5, 1), (.L 41, 1)], 1)], 4),
-  (.N 1190911 7 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 7, 1), (.L 53, 1), (.N 107 2 [(.L 2, 1), (.L 53, 1)], 1)], 4),
-  (.N 1201021 2 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.L 37, 1), (.N 541 2 [(.L 2, 2), (.L 3, 3), (.L 5, 1)], 1)], 4),
-  (.N 1212121 23 [(.L 2, 3), (.L 3, 2), (.L 5, 1), (.L 7, 1), (.L 13, 1), (.L 37, 1)], 4),
-  (.N 1221221 2 [(.L 2, 2), (.L 5, 1), (.L 7, 1), (.L 11, 1), (.L 13, 1), (.L 61, 1)], 4),
-  (.N 1235321 6 [(.L 2, 3), (.L 5, 1), (.L 89, 1), (.N 347 2 [(.L 2, 1), (.N 173 2 [(.L 2, 2), (.L 43, 1)], 1)], 1)], 4),
-  (.N 1242421 6 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.N 20707 5 [(.L 2, 1), (.L 3, 1), (.L 7, 1), (.L 17, 1), (.L 29, 1)], 1)], 4)
-]
+theorem a082770_W1_0_ok : a082770_walk (1 * 10 ^ 0) 0 a082770_W1_0 = true := by decide +kernel
 
-private def tbl_1_2b : List (PC × ℕ) := [
-  (.N 1250521 11 [(.L 2, 3), (.L 3, 1), (.L 5, 1), (.L 17, 1), (.N 613 2 [(.L 2, 2), (.L 3, 2), (.L 17, 1)], 1)], 4),
-  (.N 1262621 3 [(.L 2, 2), (.L 5, 1), (.N 63131 2 [(.L 2, 1), (.L 5, 1), (.L 59, 1), (.N 107 2 [(.L 2, 1), (.L 53, 1)], 1)], 1)], 4),
-  (.N 1273721 3 [(.L 2, 3), (.L 5, 1), (.L 7, 1), (.N 4549 6 [(.L 2, 2), (.L 3, 1), (.N 379 2 [(.L 2, 1), (.L 3, 3), (.L 7, 1)], 1)], 1)], 4),
-  (.N 1280821 2 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.N 21347 2 [(.L 2, 1), (.L 13, 1), (.N 821 2 [(.L 2, 2), (.L 5, 1), (.L 41, 1)], 1)], 1)], 4),
-  (.N 129080921 6 [(.L 2, 3), (.L 5, 1), (.N 479 13 [(.L 2, 1), (.N 239 7 [(.L 2, 1), (.L 7, 1), (.L 17, 1)], 1)], 1), (.N 6737 3 [(.L 2, 4), (.N 421 2 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.L 7, 1)], 1)], 1)], 6),
-  (.N 1300031 13 [(.L 2, 1), (.L 5, 1), (.N 130003 3 [(.L 2, 1), (.L 3, 1), (.L 47, 1), (.N 461 2 [(.L 2, 2), (.L 5, 1), (.L 23, 1)], 1)], 1)], 4),
-  (.N 1311131 2 [(.L 2, 1), (.L 5, 1), (.N 131113 5 [(.L 2, 3), (.L 3, 3), (.N 607 3 [(.L 2, 1), (.L 3, 1), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1)], 1)], 1)], 4),
-  (.N 1327231 3 [(.L 2, 1), (.L 3, 2), (.L 5, 1), (.N 14747 2 [(.L 2, 1), (.L 73, 1), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1)], 1)], 4),
-  (.N 1333331 2 [(.L 2, 1), (.L 5, 1), (.N 151 6 [(.L 2, 1), (.L 3, 1), (.L 5, 2)], 1), (.N 883 2 [(.L 2, 1), (.L 3, 2), (.L 7, 2)], 1)], 4),
-  (.N 1343431 3 [(.L 2, 1), (.L 3, 2), (.L 5, 1), (.L 11, 1), (.L 23, 1), (.L 59, 1)], 4),
-  (.N 135010531 10 [(.L 2, 1), (.L 3, 3), (.L 5, 1), (.N 673 5 [(.L 2, 5), (.L 3, 1), (.L 7, 1)], 1), (.N 743 5 [(.L 2, 1), (.L 7, 1), (.L 53, 1)], 1)], 6),
-  (.N 1360631 47 [(.L 2, 1), (.L 5, 1), (.N 103 5 [(.L 2, 1), (.L 3, 1), (.L 17, 1)], 1), (.N 1321 13 [(.L 2, 3), (.L 3, 1), (.L 5, 1), (.L 11, 1)], 1)], 4),
-  (.N 1371731 2 [(.L 2, 1), (.L 5, 1), (.L 17, 1), (.N 8069 2 [(.L 2, 2), (.N 2017 5 [(.L 2, 5), (.L 3, 2), (.L 7, 1)], 1)], 1)], 4),
-  (.N 138040831 6 [(.L 2, 1), (.L 3, 2), (.L 5, 1), (.L 31, 1), (.N 49477 11 [(.L 2, 2), (.L 3, 1), (.L 7, 1), (.L 19, 1), (.L 31, 1)], 1)], 6),
-  (.N 1390931 6 [(.L 2, 1), (.L 5, 1), (.N 367 6 [(.L 2, 1), (.L 3, 1), (.L 61, 1)], 1), (.N 379 2 [(.L 2, 1), (.L 3, 3), (.L 7, 1)], 1)], 4),
-  (.N 1407041 6 [(.L 2, 6), (.L 5, 1), (.N 4397 2 [(.L 2, 2), (.L 7, 1), (.N 157 5 [(.L 2, 2), (.L 3, 1), (.L 13, 1)], 1)], 1)], 4),
-  (.N 1411141 2 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.L 29, 1), (.N 811 3 [(.L 2, 1), (.L 3, 4), (.L 5, 1)], 1)], 4),
-  (.N 1422241 11 [(.L 2, 5), (.L 3, 1), (.L 5, 1), (.N 2963 2 [(.L 2, 1), (.N 1481 3 [(.L 2, 3), (.L 5, 1), (.L 37, 1)], 1)], 1)], 4),
-  (.N 1437341 2 [(.L 2, 2), (.L 5, 1), (.N 71867 2 [(.L 2, 1), (.N 35933 2 [(.L 2, 2), (.L 13, 1), (.N 691 3 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 23, 1)], 1)], 1)], 1)], 4),
-  (.N 1444441 26 [(.L 2, 3), (.L 3, 1), (.L 5, 1), (.N 12037 5 [(.L 2, 2), (.L 3, 1), (.L 17, 1), (.L 59, 1)], 1)], 4),
-  (.N 1452541 2 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.L 43, 1), (.N 563 2 [(.L 2, 1), (.N 281 3 [(.L 2, 3), (.L 5, 1), (.L 7, 1)], 1)], 1)], 4),
-  (.N 1461641 7 [(.L 2, 3), (.L 5, 1), (.N 36541 10 [(.L 2, 2), (.L 3, 2), (.L 5, 1), (.L 7, 1), (.L 29, 1)], 1)], 4),
-  (.N 147191741 2 [(.L 2, 2), (.L 5, 1), (.N 7359587 5 [(.L 2, 1), (.L 13, 1), (.L 23, 1), (.L 31, 1), (.N 397 5 [(.L 2, 2), (.L 3, 2), (.L 11, 1)], 1)], 1)], 6),
-  (.N 1486841 3 [(.L 2, 3), (.L 5, 1), (.N 37171 3 [(.L 2, 1), (.L 3, 2), (.L 5, 1), (.L 7, 1), (.L 59, 1)], 1)], 4),
-  (.N 1490941 14 [(.L 2, 2), (.L 3, 3), (.L 5, 1), (.L 11, 1), (.N 251 6 [(.L 2, 1), (.L 5, 3)], 1)], 4)
-]
+def a082770_W1_1 : List (ℕ × ℕ × List (ℕ × ℕ) × ℕ) := [
+  (10501, 2, [(2, 2), (3, 1), (5, 3), (7, 1)], 3),
+  (11311, 3, [(2, 1), (3, 1), (5, 1), (13, 1), (29, 1)], 3),
+  (12421, 7, [(2, 2), (3, 3), (5, 1), (23, 1)], 3),
+  (13331, 2, [(2, 1), (5, 1), (31, 1), (43, 1)], 3),
+  (14741, 2, [(2, 2), (5, 1), (11, 1), (67, 1)], 3),
+  (15451, 3, [(2, 1), (3, 1), (5, 2), (103, 1)], 3),
+  (16661, 10, [(2, 2), (5, 1), (7, 2), (17, 1)], 3),
+  (17971, 3, [(2, 1), (3, 1), (5, 1), (599, 1)], 3),
+  (18481, 13, [(2, 4), (3, 1), (5, 1), (7, 1), (11, 1)], 3),
+  (19891, 2, [(2, 1), (3, 2), (5, 1), (13, 1), (17, 1)], 3)]
 
-private def tbl_1_2c : List (PC × ℕ) := [
-  (.N 1508051 2 [(.L 2, 1), (.L 5, 2), (.N 30161 3 [(.L 2, 4), (.L 5, 1), (.L 13, 1), (.L 29, 1)], 1)], 4),
-  (.N 1513151 23 [(.L 2, 1), (.L 5, 2), (.L 53, 1), (.N 571 3 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 19, 1)], 1)], 4),
-  (.N 1520251 3 [(.L 2, 1), (.L 3, 1), (.L 5, 3), (.N 2027 2 [(.L 2, 1), (.N 1013 3 [(.L 2, 2), (.L 11, 1), (.L 23, 1)], 1)], 1)], 4),
-  (.N 1532351 13 [(.L 2, 1), (.L 5, 2), (.L 19, 1), (.N 1613 3 [(.L 2, 2), (.L 13, 1), (.L 31, 1)], 1)], 4),
-  (.N 1542451 11 [(.L 2, 1), (.L 3, 1), (.L 5, 2), (.L 7, 1), (.L 13, 1), (.N 113 3 [(.L 2, 4), (.L 7, 1)], 1)], 4),
-  (.N 1550551 6 [(.L 2, 1), (.L 3, 1), (.L 5, 2), (.N 10337 3 [(.L 2, 5), (.L 17, 1), (.L 19, 1)], 1)], 4),
-  (.N 1565651 2 [(.L 2, 1), (.L 5, 2), (.N 173 2 [(.L 2, 2), (.L 43, 1)], 1), (.N 181 2 [(.L 2, 2), (.L 3, 2), (.L 5, 1)], 1)], 4),
-  (.N 1572751 6 [(.L 2, 1), (.L 3, 3), (.L 5, 3), (.N 233 3 [(.L 2, 3), (.L 29, 1)], 1)], 4),
-  (.N 1580851 10 [(.L 2, 1), (.L 3, 3), (.L 5, 2), (.N 1171 2 [(.L 2, 1), (.L 3, 2), (.L 5, 1), (.L 13, 1)], 1)], 4),
-  (.N 1594951 3 [(.L 2, 1), (.L 3, 1), (.L 5, 2), (.L 7, 3), (.L 31, 1)], 4),
-  (.N 1600061 2 [(.L 2, 2), (.L 5, 1), (.L 7, 1), (.L 11, 1), (.N 1039 3 [(.L 2, 1), (.L 3, 1), (.N 173 2 [(.L 2, 2), (.L 43, 1)], 1)], 1)], 4),
-  (.N 1611161 3 [(.L 2, 3), (.L 5, 1), (.L 47, 1), (.N 857 3 [(.L 2, 3), (.N 107 2 [(.L 2, 1), (.L 53, 1)], 1)], 1)], 4),
-  (.N 1628261 2 [(.L 2, 2), (.L 5, 1), (.L 17, 1), (.N 4789 2 [(.L 2, 2), (.L 3, 2), (.L 7, 1), (.L 19, 1)], 1)], 4),
-  (.N 1630361 3 [(.L 2, 3), (.L 5, 1), (.N 40759 3 [(.L 2, 1), (.L 3, 1), (.N 6793 10 [(.L 2, 3), (.L 3, 1), (.N 283 3 [(.L 2, 1), (.L 3, 1), (.L 47, 1)], 1)], 1)], 1)], 4),
-  (.N 1640461 6 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.L 19, 1), (.N 1439 7 [(.L 2, 1), (.N 719 11 [(.L 2, 1), (.N 359 7 [(.L 2, 1), (.N 179 2 [(.L 2, 1), (.L 89, 1)], 1)], 1)], 1)], 1)], 4),
-  (.N 1654561 21 [(.L 2, 5), (.L 3, 3), (.L 5, 1), (.N 383 5 [(.L 2, 1), (.N 191 19 [(.L 2, 1), (.L 5, 1), (.L 19, 1)], 1)], 1)], 4),
-  (.N 1660661 2 [(.L 2, 2), (.L 5, 1), (.L 43, 1), (.N 1931 2 [(.L 2, 1), (.L 5, 1), (.N 193 5 [(.L 2, 6), (.L 3, 1)], 1)], 1)], 4),
-  (.N 1670761 19 [(.L 2, 3), (.L 3, 3), (.L 5, 1), (.L 7, 1), (.L 13, 1), (.L 17, 1)], 4),
-  (.N 1684861 6 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.N 28081 19 [(.L 2, 4), (.L 3, 3), (.L 5, 1), (.L 13, 1)], 1)], 4),
-  (.N 1695961 26 [(.L 2, 3), (.L 3, 2), (.L 5, 1), (.L 7, 1), (.N 673 5 [(.L 2, 5), (.L 3, 1), (.L 7, 1)], 1)], 4),
-  (.N 1703071 6 [(.L 2, 1), (.L 3, 2), (.L 5, 1), (.N 127 3 [(.L 2, 1), (.L 3, 2), (.L 7, 1)], 1), (.N 149 2 [(.L 2, 2), (.L 37, 1)], 1)], 4),
-  (.N 1712171 6 [(.L 2, 1), (.L 5, 1), (.N 131 2 [(.L 2, 1), (.L 5, 1), (.L 13, 1)], 1), (.N 1307 2 [(.L 2, 1), (.N 653 2 [(.L 2, 2), (.N 163 2 [(.L 2, 1), (.L 3, 4)], 1)], 1)], 1)], 4),
-  (.N 172060271 13 [(.L 2, 1), (.L 5, 1), (.L 73, 1), (.N 235699 2 [(.L 2, 1), (.L 3, 1), (.N 163 2 [(.L 2, 1), (.L 3, 4)], 1), (.N 241 7 [(.L 2, 4), (.L 3, 1), (.L 5, 1)], 1)], 1)], 6),
-  (.N 1730371 2 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.N 57679 3 [(.L 2, 1), (.L 3, 1), (.N 9613 2 [(.L 2, 2), (.L 3, 3), (.L 89, 1)], 1)], 1)], 4),
-  (.N 1748471 7 [(.L 2, 1), (.L 5, 1), (.L 53, 1), (.N 3299 2 [(.L 2, 1), (.L 17, 1), (.L 97, 1)], 1)], 4)
-]
+theorem a082770_W1_1_len : a082770_W1_1.length = 10 := rfl
 
-private def tbl_1_2d : List (PC × ℕ) := [
-  (.N 1755571 2 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.N 139 2 [(.L 2, 1), (.L 3, 1), (.L 23, 1)], 1), (.N 421 2 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.L 7, 1)], 1)], 4),
-  (.N 1761671 7 [(.L 2, 1), (.L 5, 1), (.N 113 3 [(.L 2, 4), (.L 7, 1)], 1), (.N 1559 19 [(.L 2, 1), (.L 19, 1), (.L 41, 1)], 1)], 4),
-  (.N 1777771 2 [(.L 2, 1), (.L 3, 2), (.L 5, 1), (.N 19753 5 [(.L 2, 3), (.L 3, 1), (.N 823 3 [(.L 2, 1), (.L 3, 1), (.N 137 3 [(.L 2, 3), (.L 17, 1)], 1)], 1)], 1)], 4),
-  (.N 178101871 3 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.N 5936729 3 [(.L 2, 3), (.L 7, 1), (.N 106013 2 [(.L 2, 2), (.L 17, 1), (.N 1559 19 [(.L 2, 1), (.L 19, 1), (.L 41, 1)], 1)], 1)], 1)], 6),
-  (.N 1793971 11 [(.L 2, 1), (.L 3, 2), (.L 5, 1), (.L 31, 1), (.N 643 11 [(.L 2, 1), (.L 3, 1), (.N 107 2 [(.L 2, 1), (.L 53, 1)], 1)], 1)], 4),
-  (.N 1802081 3 [(.L 2, 5), (.L 5, 1), (.L 7, 1), (.N 1609 7 [(.L 2, 3), (.L 3, 1), (.L 67, 1)], 1)], 4),
-  (.N 181111181 2 [(.L 2, 2), (.L 5, 1), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1), (.N 89659 10 [(.L 2, 1), (.L 3, 2), (.L 17, 1), (.N 293 2 [(.L 2, 2), (.L 73, 1)], 1)], 1)], 6),
-  (.N 1820281 13 [(.L 2, 3), (.L 3, 1), (.L 5, 1), (.L 7, 1), (.L 11, 1), (.N 197 2 [(.L 2, 2), (.L 7, 2)], 1)], 4),
-  (.N 1831381 2 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.N 131 2 [(.L 2, 1), (.L 5, 1), (.L 13, 1)], 1), (.N 233 3 [(.L 2, 3), (.L 29, 1)], 1)], 4),
-  (.N 1842481 38 [(.L 2, 4), (.L 3, 3), (.L 5, 1), (.N 853 2 [(.L 2, 2), (.L 3, 1), (.L 71, 1)], 1)], 4),
-  (.N 1851581 2 [(.L 2, 2), (.L 5, 1), (.L 43, 1), (.N 2153 3 [(.L 2, 3), (.N 269 2 [(.L 2, 2), (.L 67, 1)], 1)], 1)], 4),
-  (.N 1865681 3 [(.L 2, 4), (.L 5, 1), (.N 23321 3 [(.L 2, 3), (.L 5, 1), (.L 11, 1), (.L 53, 1)], 1)], 4),
-  (.N 1876781 2 [(.L 2, 2), (.L 5, 1), (.N 107 2 [(.L 2, 1), (.L 53, 1)], 1), (.N 877 2 [(.L 2, 2), (.L 3, 1), (.L 73, 1)], 1)], 4),
-  (.N 1880881 19 [(.L 2, 4), (.L 3, 1), (.L 5, 1), (.L 17, 1), (.N 461 2 [(.L 2, 2), (.L 5, 1), (.L 23, 1)], 1)], 4),
-  (.N 1895981 2 [(.L 2, 2), (.L 5, 1), (.L 47, 1), (.N 2017 5 [(.L 2, 5), (.L 3, 2), (.L 7, 1)], 1)], 4),
-  (.N 1903091 2 [(.L 2, 1), (.L 5, 1), (.L 7, 1), (.L 31, 1), (.N 877 2 [(.L 2, 2), (.L 3, 1), (.L 73, 1)], 1)], 4),
-  (.N 1917191 11 [(.L 2, 1), (.L 5, 1), (.L 11, 1), (.L 29, 1), (.N 601 7 [(.L 2, 3), (.L 3, 1), (.L 5, 2)], 1)], 4),
-  (.N 1924291 2 [(.L 2, 1), (.L 3, 3), (.L 5, 1), (.N 7127 5 [(.L 2, 1), (.L 7, 1), (.N 509 2 [(.L 2, 2), (.N 127 3 [(.L 2, 1), (.L 3, 2), (.L 7, 1)], 1)], 1)], 1)], 4),
-  (.N 1930391 13 [(.L 2, 1), (.L 5, 1), (.L 7, 1), (.L 11, 1), (.L 23, 1), (.N 109 6 [(.L 2, 2), (.L 3, 3)], 1)], 4),
-  (.N 1941491 2 [(.L 2, 1), (.L 5, 1), (.N 194149 2 [(.L 2, 2), (.L 3, 2), (.N 5393 3 [(.L 2, 4), (.N 337 10 [(.L 2, 4), (.L 3, 1), (.L 7, 1)], 1)], 1)], 1)], 4),
-  (.N 1951591 15 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.N 65053 5 [(.L 2, 2), (.L 3, 2), (.L 13, 1), (.N 139 2 [(.L 2, 1), (.L 3, 1), (.L 23, 1)], 1)], 1)], 4),
-  (.N 1963691 2 [(.L 2, 1), (.L 5, 1), (.N 131 2 [(.L 2, 1), (.L 5, 1), (.L 13, 1)], 1), (.N 1499 2 [(.L 2, 1), (.L 7, 1), (.N 107 2 [(.L 2, 1), (.L 53, 1)], 1)], 1)], 4),
-  (.N 1970791 6 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.N 179 2 [(.L 2, 1), (.L 89, 1)], 1), (.N 367 6 [(.L 2, 1), (.L 3, 1), (.L 61, 1)], 1)], 4),
-  (.N 1981891 3 [(.L 2, 1), (.L 3, 2), (.L 5, 1), (.L 19, 2), (.L 61, 1)], 4),
-  (.N 1993991 17 [(.L 2, 1), (.L 5, 1), (.N 199399 7 [(.L 2, 1), (.L 3, 1), (.N 167 5 [(.L 2, 1), (.L 83, 1)], 1), (.N 199 3 [(.L 2, 1), (.L 3, 2), (.L 11, 1)], 1)], 1)], 4)
-]
+theorem a082770_W1_1_ok : a082770_walk (1 * 10 ^ 1) 0 a082770_W1_1 = true := by decide +kernel
 
-private def tbl_3_0 : List (PC × ℕ) := [
-  (.N 313 10 [(.L 2, 3), (.L 3, 1), (.L 13, 1)], 2)
-]
+def a082770_W1_2 : List (ℕ × ℕ × List (ℕ × ℕ) × ℕ) := [
+  (1008001, 13, [(2, 7), (3, 2), (5, 3), (7, 1)], 4),
+  (101838101, 3, [(2, 2), (5, 2), (7, 1), (13, 1), (19, 2), (31, 1)], 6),
+  (1028201, 3, [(2, 3), (5, 2), (53, 1), (97, 1)], 4),
+  (1035301, 24, [(2, 2), (3, 1), (5, 2), (7, 1), (17, 1), (29, 1)], 4),
+  (1043401, 11, [(2, 3), (3, 1), (5, 2), (37, 1), (47, 1)], 4),
+  (1055501, 3, [(2, 2), (5, 3), (2111, 1)], 4),
+  (1062601, 26, [(2, 3), (3, 1), (5, 2), (7, 1), (11, 1), (23, 1)], 4),
+  (1074701, 7, [(2, 2), (5, 2), (11, 1), (977, 1)], 4),
+  (1085801, 3, [(2, 3), (5, 2), (61, 1), (89, 1)], 4),
+  (1092901, 6, [(2, 2), (3, 1), (5, 2), (3643, 1)], 4),
+  (110111011, 2, [(2, 1), (3, 1), (5, 1), (73, 1), (137, 1), (367, 1)], 6),
+  (1117111, 3, [(2, 1), (3, 1), (5, 1), (23, 1), (1619, 1)], 4),
+  (1120211, 2, [(2, 1), (5, 1), (7, 1), (13, 1), (1231, 1)], 4),
+  (1134311, 17, [(2, 1), (5, 1), (67, 1), (1693, 1)], 4),
+  (114535411, 2, [(2, 1), (3, 1), (5, 1), (11, 1), (449, 1), (773, 1)], 6),
+  (1153511, 7, [(2, 1), (5, 1), (31, 1), (61, 2)], 4),
+  (1163611, 2, [(2, 1), (3, 2), (5, 1), (7, 1), (1847, 1)], 4),
+  (1177711, 3, [(2, 1), (3, 1), (5, 1), (37, 1), (1061, 1)], 4),
+  (1183811, 2, [(2, 1), (5, 1), (23, 1), (5147, 1)], 4),
+  (1196911, 6, [(2, 1), (3, 3), (5, 1), (11, 1), (13, 1), (31, 1)], 4),
+  (1208021, 3, [(2, 2), (5, 1), (11, 1), (17, 2), (19, 1)], 4),
+  (1212121, 23, [(2, 3), (3, 2), (5, 1), (7, 1), (13, 1), (37, 1)], 4),
+  (1221221, 2, [(2, 2), (5, 1), (7, 1), (11, 1), (13, 1), (61, 1)], 4),
+  (1235321, 6, [(2, 3), (5, 1), (89, 1), (347, 1)], 4),
+  (1245421, 2, [(2, 2), (3, 2), (5, 1), (11, 1), (17, 1), (37, 1)], 4),
+  (1250521, 11, [(2, 3), (3, 1), (5, 1), (17, 1), (613, 1)], 4),
+  (1268621, 3, [(2, 2), (5, 1), (137, 1), (463, 1)], 4),
+  (1278721, 7, [(2, 8), (3, 3), (5, 1), (37, 1)], 4),
+  (1286821, 17, [(2, 2), (3, 3), (5, 1), (2383, 1)], 4),
+  (129202921, 17, [(2, 3), (3, 2), (5, 1), (7, 1), (11, 1), (59, 1), (79, 1)], 6),
+  (130464031, 6, [(2, 1), (3, 1), (5, 1), (97, 1), (107, 1), (419, 1)], 6),
+  (131646131, 2, [(2, 1), (5, 1), (7, 1), (11, 1), (17, 1), (89, 1), (113, 1)], 6),
+  (1328231, 7, [(2, 1), (5, 1), (317, 1), (419, 1)], 4),
+  (1335331, 2, [(2, 1), (3, 2), (5, 1), (37, 1), (401, 1)], 4),
+  (1343431, 3, [(2, 1), (3, 2), (5, 1), (11, 1), (23, 1), (59, 1)], 4),
+  (135010531, 10, [(2, 1), (3, 3), (5, 1), (673, 1), (743, 1)], 6),
+  (1362631, 3, [(2, 1), (3, 1), (5, 1), (53, 1), (857, 1)], 4),
+  (1374731, 2, [(2, 1), (5, 1), (7, 1), (41, 1), (479, 1)], 4),
+  (138313831, 3, [(2, 1), (3, 1), (5, 1), (73, 1), (137, 1), (461, 1)], 6),
+  (1390931, 6, [(2, 1), (5, 1), (367, 1), (379, 1)], 4),
+  (1409041, 22, [(2, 4), (3, 2), (5, 1), (19, 1), (103, 1)], 4),
+  (1411141, 2, [(2, 2), (3, 1), (5, 1), (29, 1), (811, 1)], 4),
+  (1422241, 11, [(2, 5), (3, 1), (5, 1), (2963, 1)], 4),
+  (143090341, 14, [(2, 2), (3, 1), (5, 1), (59, 1), (83, 1), (487, 1)], 6),
+  (1447441, 11, [(2, 4), (3, 1), (5, 1), (37, 1), (163, 1)], 4),
+  (1452541, 2, [(2, 2), (3, 1), (5, 1), (43, 1), (563, 1)], 4),
+  (1464641, 3, [(2, 6), (5, 1), (23, 1), (199, 1)], 4),
+  (147838741, 11, [(2, 2), (3, 1), (5, 1), (7, 1), (131, 1), (2687, 1)], 6),
+  (1489841, 7, [(2, 4), (5, 1), (11, 1), (1693, 1)], 4),
+  (1490941, 14, [(2, 2), (3, 3), (5, 1), (11, 1), (251, 1)], 4),
+  (150070051, 3, [(2, 1), (3, 3), (5, 2), (13, 1), (17, 1), (503, 1)], 6),
+  (1513151, 23, [(2, 1), (5, 2), (53, 1), (571, 1)], 4),
+  (1520251, 3, [(2, 1), (3, 1), (5, 3), (2027, 1)], 4),
+  (1532351, 13, [(2, 1), (5, 2), (19, 1), (1613, 1)], 4),
+  (1548451, 10, [(2, 1), (3, 3), (5, 2), (31, 1), (37, 1)], 4),
+  (1551551, 7, [(2, 1), (5, 2), (7, 1), (11, 1), (13, 1), (31, 1)], 4),
+  (1565651, 2, [(2, 1), (5, 2), (173, 1), (181, 1)], 4),
+  (1579751, 43, [(2, 1), (5, 3), (71, 1), (89, 1)], 4),
+  (1580851, 10, [(2, 1), (3, 3), (5, 2), (1171, 1)], 4),
+  (1594951, 3, [(2, 1), (3, 1), (5, 2), (7, 3), (31, 1)], 4),
+  (1600061, 2, [(2, 2), (5, 1), (7, 1), (11, 1), (1039, 1)], 4),
+  (1616161, 17, [(2, 5), (3, 1), (5, 1), (7, 1), (13, 1), (37, 1)], 4),
+  (1628261, 2, [(2, 2), (5, 1), (17, 1), (4789, 1)], 4),
+  (1633361, 3, [(2, 4), (5, 1), (17, 1), (1201, 1)], 4),
+  (1643461, 10, [(2, 2), (3, 1), (5, 1), (7, 2), (13, 1), (43, 1)], 4),
+  (1658561, 6, [(2, 6), (5, 1), (71, 1), (73, 1)], 4),
+  (1660661, 2, [(2, 2), (5, 1), (43, 1), (1931, 1)], 4),
+  (1670761, 19, [(2, 3), (3, 3), (5, 1), (7, 1), (13, 1), (17, 1)], 4),
+  (1685861, 2, [(2, 2), (5, 1), (11, 1), (79, 1), (97, 1)], 4),
+  (1695961, 26, [(2, 3), (3, 2), (5, 1), (7, 1), (673, 1)], 4),
+  (1703071, 6, [(2, 1), (3, 2), (5, 1), (127, 1), (149, 1)], 4),
+  (1712171, 6, [(2, 1), (5, 1), (131, 1), (1307, 1)], 4),
+  (172767271, 3, [(2, 1), (3, 1), (5, 1), (13, 1), (139, 1), (3187, 1)], 6),
+  (1737371, 2, [(2, 1), (5, 1), (71, 1), (2447, 1)], 4),
+  (1748471, 7, [(2, 1), (5, 1), (53, 1), (3299, 1)], 4),
+  (1755571, 2, [(2, 1), (3, 1), (5, 1), (139, 1), (421, 1)], 4),
+  (1761671, 7, [(2, 1), (5, 1), (113, 1), (1559, 1)], 4),
+  (177323771, 6, [(2, 1), (5, 1), (13, 1), (17, 1), (19, 1), (41, 1), (103, 1)], 6),
+  (178131871, 11, [(2, 1), (3, 2), (5, 1), (7, 1), (433, 1), (653, 1)], 6),
+  (1793971, 11, [(2, 1), (3, 2), (5, 1), (31, 1), (643, 1)], 4),
+  (1802081, 3, [(2, 5), (5, 1), (7, 1), (1609, 1)], 4),
+  (181515181, 2, [(2, 2), (3, 1), (5, 1), (7, 1), (11, 1), (101, 1), (389, 1)], 6),
+  (1826281, 13, [(2, 3), (3, 3), (5, 1), (19, 1), (89, 1)], 4),
+  (1831381, 2, [(2, 2), (3, 1), (5, 1), (131, 1), (233, 1)], 4),
+  (1842481, 38, [(2, 4), (3, 3), (5, 1), (853, 1)], 4),
+  (1856581, 7, [(2, 2), (3, 1), (5, 1), (11, 1), (29, 1), (97, 1)], 4),
+  (186151681, 29, [(2, 8), (3, 2), (5, 1), (11, 1), (13, 1), (113, 1)], 6),
+  (1878781, 10, [(2, 2), (3, 1), (5, 1), (173, 1), (181, 1)], 4),
+  (1881881, 6, [(2, 3), (5, 1), (7, 1), (11, 1), (13, 1), (47, 1)], 4),
+  (1895981, 2, [(2, 2), (5, 1), (47, 1), (2017, 1)], 4),
+  (1908091, 2, [(2, 1), (3, 3), (5, 1), (37, 1), (191, 1)], 4),
+  (1917191, 11, [(2, 1), (5, 1), (11, 1), (29, 1), (601, 1)], 4),
+  (1924291, 2, [(2, 1), (3, 3), (5, 1), (7127, 1)], 4),
+  (1930391, 13, [(2, 1), (5, 1), (7, 1), (11, 1), (23, 1), (109, 1)], 4),
+  (194222491, 2, [(2, 1), (3, 1), (5, 1), (7, 1), (11, 1), (83, 1), (1013, 1)], 6),
+  (1958591, 13, [(2, 1), (5, 1), (73, 1), (2683, 1)], 4),
+  (1968691, 2, [(2, 1), (3, 1), (5, 1), (137, 1), (479, 1)], 4),
+  (1970791, 6, [(2, 1), (3, 1), (5, 1), (179, 1), (367, 1)], 4),
+  (1981891, 3, [(2, 1), (3, 2), (5, 1), (19, 2), (61, 1)], 4),
+  (1998991, 3, [(2, 1), (3, 2), (5, 1), (7, 1), (19, 1), (167, 1)], 4)]
 
-private def tbl_3_1 : List (PC × ℕ) := [
-  (.N 30103 3 [(.L 2, 1), (.L 3, 1), (.L 29, 1), (.N 173 2 [(.L 2, 2), (.L 43, 1)], 1)], 3),
-  (.N 31013 2 [(.L 2, 2), (.N 7753 10 [(.L 2, 3), (.L 3, 1), (.L 17, 1), (.L 19, 1)], 1)], 3),
-  (.N 32323 2 [(.L 2, 1), (.L 3, 1), (.N 5387 2 [(.L 2, 1), (.N 2693 2 [(.L 2, 2), (.N 673 5 [(.L 2, 5), (.L 3, 1), (.L 7, 1)], 1)], 1)], 1)], 3),
-  (.N 33533 2 [(.L 2, 2), (.L 83, 1), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1)], 3),
-  (.N 34543 6 [(.L 2, 1), (.L 3, 2), (.L 19, 1), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1)], 3),
-  (.N 35053 2 [(.L 2, 2), (.L 3, 1), (.L 23, 1), (.N 127 3 [(.L 2, 1), (.L 3, 2), (.L 7, 1)], 1)], 3),
-  (.N 36263 5 [(.L 2, 1), (.N 18131 7 [(.L 2, 1), (.L 5, 1), (.L 7, 2), (.L 37, 1)], 1)], 3),
-  (.N 37273 5 [(.L 2, 3), (.L 3, 1), (.N 1553 3 [(.L 2, 4), (.L 97, 1)], 1)], 3),
-  (.N 38083 3 [(.L 2, 1), (.L 3, 1), (.L 11, 1), (.N 577 5 [(.L 2, 6), (.L 3, 2)], 1)], 3),
-  (.N 39293 2 [(.L 2, 2), (.L 11, 1), (.L 19, 1), (.L 47, 1)], 3)
-]
+theorem a082770_W1_2_len : a082770_W1_2.length = 100 := rfl
 
-private def tbl_3_2a : List (PC × ℕ) := [
-  (.N 3001003 2 [(.L 2, 1), (.L 3, 1), (.N 500167 3 [(.L 2, 1), (.L 3, 2), (.L 37, 1), (.N 751 3 [(.L 2, 1), (.L 3, 1), (.L 5, 3)], 1)], 1)], 4),
-  (.N 3016103 5 [(.L 2, 1), (.N 1508051 2 [(.L 2, 1), (.L 5, 2), (.N 30161 3 [(.L 2, 4), (.L 5, 1), (.L 13, 1), (.L 29, 1)], 1)], 1)], 4),
-  (.N 3026203 3 [(.L 2, 1), (.L 3, 1), (.L 23, 1), (.N 21929 3 [(.L 2, 3), (.N 2741 2 [(.L 2, 2), (.L 5, 1), (.N 137 3 [(.L 2, 3), (.L 17, 1)], 1)], 1)], 1)], 4),
-  (.N 303050303 5 [(.L 2, 1), (.L 73, 1), (.N 109 6 [(.L 2, 2), (.L 3, 3)], 1), (.N 137 3 [(.L 2, 3), (.L 17, 1)], 1), (.N 139 2 [(.L 2, 1), (.L 3, 1), (.L 23, 1)], 1)], 6),
-  (.N 304050403 2 [(.L 2, 1), (.L 3, 3), (.L 73, 1), (.N 137 3 [(.L 2, 3), (.L 17, 1)], 1), (.N 563 2 [(.L 2, 1), (.N 281 3 [(.L 2, 3), (.L 5, 1), (.L 7, 1)], 1)], 1)], 6),
-  (.N 305090503 3 [(.L 2, 1), (.L 3, 1), (.N 5051 2 [(.L 2, 1), (.L 5, 2), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1)], 1), (.N 10067 2 [(.L 2, 1), (.L 7, 1), (.N 719 11 [(.L 2, 1), (.N 359 7 [(.L 2, 1), (.N 179 2 [(.L 2, 1), (.L 89, 1)], 1)], 1)], 1)], 1)], 6),
-  (.N 3064603 2 [(.L 2, 1), (.L 3, 1), (.N 510767 5 [(.L 2, 1), (.N 255383 5 [(.L 2, 1), (.N 127691 2 [(.L 2, 1), (.L 5, 1), (.N 113 3 [(.L 2, 4), (.L 7, 1)], 2)], 1)], 1)], 1)], 4),
-  (.N 3072703 5 [(.L 2, 1), (.L 3, 1), (.L 37, 1), (.N 13841 6 [(.L 2, 4), (.L 5, 1), (.N 173 2 [(.L 2, 2), (.L 43, 1)], 1)], 1)], 4),
-  (.N 3083803 3 [(.L 2, 1), (.L 3, 1), (.L 29, 1), (.L 37, 1), (.N 479 13 [(.L 2, 1), (.N 239 7 [(.L 2, 1), (.L 7, 1), (.L 17, 1)], 1)], 1)], 4),
-  (.N 3091903 17 [(.L 2, 1), (.L 3, 1), (.L 11, 1), (.L 79, 1), (.N 593 3 [(.L 2, 4), (.L 37, 1)], 1)], 4),
-  (.N 3103013 2 [(.L 2, 2), (.L 11, 1), (.N 109 6 [(.L 2, 2), (.L 3, 3)], 1), (.N 647 5 [(.L 2, 1), (.L 17, 1), (.L 19, 1)], 1)], 4),
-  (.N 311262113 3 [(.L 2, 5), (.L 7, 2), (.L 17, 1), (.N 11677 2 [(.L 2, 2), (.L 3, 1), (.L 7, 1), (.N 139 2 [(.L 2, 1), (.L 3, 1), (.L 23, 1)], 1)], 1)], 6),
-  (.N 3127213 6 [(.L 2, 2), (.L 3, 2), (.L 11, 1), (.L 53, 1), (.N 149 2 [(.L 2, 2), (.L 37, 1)], 1)], 4),
-  (.N 3135313 5 [(.L 2, 4), (.L 3, 2), (.N 21773 2 [(.L 2, 2), (.N 5443 2 [(.L 2, 1), (.L 3, 1), (.N 907 2 [(.L 2, 1), (.L 3, 1), (.N 151 6 [(.L 2, 1), (.L 3, 1), (.L 5, 2)], 1)], 1)], 1)], 1)], 4),
-  (.N 3140413 2 [(.L 2, 2), (.L 3, 1), (.L 11, 1), (.L 37, 1), (.N 643 11 [(.L 2, 1), (.L 3, 1), (.N 107 2 [(.L 2, 1), (.L 53, 1)], 1)], 1)], 4),
-  (.N 3155513 3 [(.L 2, 3), (.L 43, 1), (.N 9173 2 [(.L 2, 2), (.N 2293 2 [(.L 2, 2), (.L 3, 1), (.N 191 19 [(.L 2, 1), (.L 5, 1), (.L 19, 1)], 1)], 1)], 1)], 4),
-  (.N 3160613 2 [(.L 2, 2), (.L 7, 1), (.L 13, 1), (.L 19, 1), (.N 457 13 [(.L 2, 3), (.L 3, 1), (.L 19, 1)], 1)], 4),
-  (.N 317060713 5 [(.L 2, 3), (.L 3, 2), (.L 29, 1), (.N 151849 7 [(.L 2, 3), (.L 3, 3), (.L 19, 1), (.L 37, 1)], 1)], 6),
-  (.N 3181813 2 [(.L 2, 2), (.L 3, 1), (.N 265151 19 [(.L 2, 1), (.L 5, 2), (.N 5303 5 [(.L 2, 1), (.L 11, 1), (.N 241 7 [(.L 2, 4), (.L 3, 1), (.L 5, 1)], 1)], 1)], 1)], 4),
-  (.N 3193913 3 [(.L 2, 3), (.N 399239 11 [(.L 2, 1), (.L 7, 1), (.N 28517 2 [(.L 2, 2), (.N 7129 7 [(.L 2, 3), (.L 3, 4), (.L 11, 1)], 1)], 1)], 1)], 4),
-  (.N 320060023 5 [(.L 2, 1), (.L 3, 1), (.L 41, 1), (.N 1301057 3 [(.L 2, 6), (.L 29, 1), (.N 701 2 [(.L 2, 2), (.L 5, 2), (.L 7, 1)], 1)], 1)], 6),
-  (.N 3211123 2 [(.L 2, 1), (.L 3, 1), (.L 23, 1), (.N 23269 6 [(.L 2, 2), (.L 3, 1), (.L 7, 1), (.N 277 5 [(.L 2, 2), (.L 3, 1), (.L 23, 1)], 1)], 1)], 4),
-  (.N 3222223 3 [(.L 2, 1), (.L 3, 1), (.N 537037 5 [(.L 2, 2), (.L 3, 1), (.N 44753 3 [(.L 2, 4), (.N 2797 2 [(.L 2, 2), (.L 3, 1), (.N 233 3 [(.L 2, 3), (.L 29, 1)], 1)], 1)], 1)], 1)], 4),
-  (.N 3233323 2 [(.L 2, 1), (.L 3, 2), (.N 263 5 [(.L 2, 1), (.N 131 2 [(.L 2, 1), (.L 5, 1), (.L 13, 1)], 1)], 1), (.N 683 5 [(.L 2, 1), (.L 11, 1), (.L 31, 1)], 1)], 4),
-  (.N 3241423 3 [(.L 2, 1), (.L 3, 2), (.L 31, 1), (.L 37, 1), (.N 157 5 [(.L 2, 2), (.L 3, 1), (.L 13, 1)], 1)], 4)
-]
+theorem a082770_W1_2_ok : a082770_walk (1 * 10 ^ 2) 0 a082770_W1_2 = true := by decide +kernel
 
-private def tbl_3_2b : List (PC × ℕ) := [
-  (.N 3252523 2 [(.L 2, 1), (.L 3, 1), (.L 7, 2), (.L 13, 1), (.L 23, 1), (.L 37, 1)], 4),
-  (.N 3260623 3 [(.L 2, 1), (.L 3, 1), (.L 67, 1), (.N 8111 11 [(.L 2, 1), (.L 5, 1), (.N 811 3 [(.L 2, 1), (.L 3, 4), (.L 5, 1)], 1)], 1)], 4),
-  (.N 3272723 2 [(.L 2, 1), (.N 103 5 [(.L 2, 1), (.L 3, 1), (.L 17, 1)], 1), (.N 15887 5 [(.L 2, 1), (.L 13, 2), (.L 47, 1)], 1)], 4),
-  (.N 3283823 5 [(.L 2, 1), (.L 17, 1), (.L 59, 1), (.N 1637 2 [(.L 2, 2), (.N 409 21 [(.L 2, 3), (.L 3, 1), (.L 17, 1)], 1)], 1)], 4),
-  (.N 3291923 2 [(.L 2, 1), (.N 1645961 13 [(.L 2, 3), (.L 5, 1), (.N 41149 2 [(.L 2, 2), (.L 3, 4), (.N 127 3 [(.L 2, 1), (.L 3, 2), (.L 7, 1)], 1)], 1)], 1)], 4),
-  (.N 3304033 7 [(.L 2, 5), (.L 3, 1), (.N 127 3 [(.L 2, 1), (.L 3, 2), (.L 7, 1)], 1), (.N 271 6 [(.L 2, 1), (.L 3, 3), (.L 5, 1)], 1)], 4),
-  (.N 3310133 2 [(.L 2, 2), (.L 7, 1), (.N 118219 2 [(.L 2, 1), (.L 3, 1), (.L 17, 1), (.L 19, 1), (.L 61, 1)], 1)], 4),
-  (.N 3321233 3 [(.L 2, 4), (.N 251 6 [(.L 2, 1), (.L 5, 3)], 1), (.N 827 2 [(.L 2, 1), (.L 7, 1), (.L 59, 1)], 1)], 4),
-  (.N 3331333 2 [(.L 2, 2), (.L 3, 2), (.L 37, 1), (.L 41, 1), (.L 61, 1)], 4),
-  (.N 3343433 3 [(.L 2, 3), (.N 181 2 [(.L 2, 2), (.L 3, 2), (.L 5, 1)], 1), (.N 2309 2 [(.L 2, 2), (.N 577 5 [(.L 2, 6), (.L 3, 2)], 1)], 1)], 4),
-  (.N 3353533 5 [(.L 2, 2), (.L 3, 1), (.L 7, 1), (.L 13, 1), (.L 37, 1), (.L 83, 1)], 4),
-  (.N 3362633 3 [(.L 2, 3), (.L 7, 1), (.L 13, 1), (.L 31, 1), (.N 149 2 [(.L 2, 2), (.L 37, 1)], 1)], 4),
-  (.N 337000733 2 [(.L 2, 2), (.N 443 2 [(.L 2, 1), (.L 13, 1), (.L 17, 1)], 1), (.N 190181 2 [(.L 2, 2), (.L 5, 1), (.L 37, 1), (.N 257 3 [(.L 2, 8)], 1)], 1)], 6),
-  (.N 3380833 5 [(.L 2, 5), (.L 3, 3), (.L 7, 1), (.L 13, 1), (.L 43, 1)], 4),
-  (.N 3391933 2 [(.L 2, 2), (.L 3, 1), (.N 282661 13 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.L 7, 1), (.N 673 5 [(.L 2, 5), (.L 3, 1), (.L 7, 1)], 1)], 1)], 4),
-  (.N 3400043 2 [(.L 2, 1), (.N 1700021 3 [(.L 2, 2), (.L 5, 1), (.L 7, 1), (.N 12143 10 [(.L 2, 1), (.L 13, 1), (.N 467 2 [(.L 2, 1), (.N 233 3 [(.L 2, 3), (.L 29, 1)], 1)], 1)], 1)], 1)], 4),
-  (.N 3411143 5 [(.L 2, 1), (.L 7, 1), (.N 167 5 [(.L 2, 1), (.L 83, 1)], 1), (.N 1459 3 [(.L 2, 1), (.L 3, 6)], 1)], 4),
-  (.N 3424243 2 [(.L 2, 1), (.L 3, 1), (.L 17, 1), (.L 59, 1), (.N 569 3 [(.L 2, 3), (.L 71, 1)], 1)], 4),
-  (.N 3439343 5 [(.L 2, 1), (.L 19, 1), (.L 29, 1), (.N 3121 7 [(.L 2, 4), (.L 3, 1), (.L 5, 1), (.L 13, 1)], 1)], 4),
-  (.N 3441443 2 [(.L 2, 1), (.N 1087 3 [(.L 2, 1), (.L 3, 1), (.N 181 2 [(.L 2, 2), (.L 3, 2), (.L 5, 1)], 1)], 1), (.N 1583 5 [(.L 2, 1), (.L 7, 1), (.N 113 3 [(.L 2, 4), (.L 7, 1)], 1)], 1)], 4),
-  (.N 3452543 5 [(.L 2, 1), (.N 1193 3 [(.L 2, 3), (.N 149 2 [(.L 2, 2), (.L 37, 1)], 1)], 1), (.N 1447 3 [(.L 2, 1), (.L 3, 1), (.N 241 7 [(.L 2, 4), (.L 3, 1), (.L 5, 1)], 1)], 1)], 4),
-  (.N 3460643 2 [(.L 2, 1), (.N 877 2 [(.L 2, 2), (.L 3, 1), (.L 73, 1)], 1), (.N 1973 2 [(.L 2, 2), (.L 17, 1), (.L 29, 1)], 1)], 4),
-  (.N 3470743 6 [(.L 2, 1), (.L 3, 3), (.L 11, 1), (.N 5843 2 [(.L 2, 1), (.L 23, 1), (.N 127 3 [(.L 2, 1), (.L 3, 2), (.L 7, 1)], 1)], 1)], 4),
-  (.N 3485843 2 [(.L 2, 1), (.N 139 2 [(.L 2, 1), (.L 3, 1), (.L 23, 1)], 1), (.N 12539 2 [(.L 2, 1), (.N 6269 2 [(.L 2, 2), (.N 1567 3 [(.L 2, 1), (.L 3, 3), (.L 29, 1)], 1)], 1)], 1)], 4),
-  (.N 349050943 5 [(.L 2, 1), (.L 3, 2), (.N 947 2 [(.L 2, 1), (.L 11, 1), (.L 43, 1)], 1), (.N 20477 2 [(.L 2, 2), (.N 5119 3 [(.L 2, 1), (.L 3, 1), (.N 853 2 [(.L 2, 2), (.L 3, 1), (.L 71, 1)], 1)], 1)], 1)], 6)
-]
+def a082770_W3_0 : List (ℕ × ℕ × List (ℕ × ℕ) × ℕ) := [
+  (353, 3, [(2, 5), (11, 1)], 2)]
 
-private def tbl_3_2c : List (PC × ℕ) := [
-  (.N 3503053 5 [(.L 2, 2), (.L 3, 2), (.L 7, 1), (.N 13901 2 [(.L 2, 2), (.L 5, 2), (.N 139 2 [(.L 2, 1), (.L 3, 1), (.L 23, 1)], 1)], 1)], 4),
-  (.N 3515153 3 [(.L 2, 4), (.L 19, 1), (.L 31, 1), (.N 373 2 [(.L 2, 2), (.L 3, 1), (.L 31, 1)], 1)], 4),
-  (.N 3528253 2 [(.L 2, 2), (.L 3, 3), (.L 7, 1), (.L 13, 1), (.N 359 7 [(.L 2, 1), (.N 179 2 [(.L 2, 1), (.L 89, 1)], 1)], 1)], 4),
-  (.N 353060353 5 [(.L 2, 9), (.L 3, 2), (.L 17, 1), (.N 4507 2 [(.L 2, 1), (.L 3, 1), (.N 751 3 [(.L 2, 1), (.L 3, 1), (.L 5, 3)], 1)], 1)], 6),
-  (.N 3541453 2 [(.L 2, 2), (.L 3, 1), (.N 421 2 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.L 7, 1)], 1), (.N 701 2 [(.L 2, 2), (.L 5, 2), (.L 7, 1)], 1)], 4),
-  (.N 3553553 3 [(.L 2, 4), (.L 41, 1), (.N 5417 3 [(.L 2, 3), (.N 677 2 [(.L 2, 2), (.L 13, 2)], 1)], 1)], 4),
-  (.N 3563653 5 [(.L 2, 2), (.L 3, 1), (.N 296971 3 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 19, 1), (.N 521 3 [(.L 2, 3), (.L 5, 1), (.L 13, 1)], 1)], 1)], 4),
-  (.N 357020753 5 [(.L 2, 4), (.L 11, 1), (.N 2028527 5 [(.L 2, 1), (.N 1014263 5 [(.L 2, 1), (.L 73, 1), (.N 6947 2 [(.L 2, 1), (.L 23, 1), (.N 151 6 [(.L 2, 1), (.L 3, 1), (.L 5, 2)], 1)], 1)], 1)], 1)], 6),
-  (.N 3586853 2 [(.L 2, 2), (.L 47, 1), (.N 19079 7 [(.L 2, 1), (.N 9539 2 [(.L 2, 1), (.L 19, 1), (.N 251 6 [(.L 2, 1), (.L 5, 3)], 1)], 1)], 1)], 4),
-  (.N 3590953 5 [(.L 2, 3), (.L 3, 1), (.N 149623 3 [(.L 2, 1), (.L 3, 1), (.L 11, 1), (.N 2267 2 [(.L 2, 1), (.L 11, 1), (.N 103 5 [(.L 2, 1), (.L 3, 1), (.L 17, 1)], 1)], 1)], 1)], 4),
-  (.N 3601063 3 [(.L 2, 1), (.L 3, 2), (.L 37, 1), (.N 5407 3 [(.L 2, 1), (.L 3, 1), (.L 17, 1), (.L 53, 1)], 1)], 4),
-  (.N 3618163 3 [(.L 2, 1), (.L 3, 3), (.N 67003 2 [(.L 2, 1), (.L 3, 1), (.L 13, 1), (.N 859 2 [(.L 2, 1), (.L 3, 1), (.L 11, 1), (.L 13, 1)], 1)], 1)], 4),
-  (.N 3621263 5 [(.L 2, 1), (.N 431 7 [(.L 2, 1), (.L 5, 1), (.L 43, 1)], 1), (.N 4201 11 [(.L 2, 3), (.L 3, 1), (.L 5, 2), (.L 7, 1)], 1)], 4),
-  (.N 3635363 2 [(.L 2, 1), (.N 547 2 [(.L 2, 1), (.L 3, 1), (.L 7, 1), (.L 13, 1)], 1), (.N 3323 2 [(.L 2, 1), (.L 11, 1), (.N 151 6 [(.L 2, 1), (.L 3, 1), (.L 5, 2)], 1)], 1)], 4),
-  (.N 3643463 5 [(.L 2, 1), (.N 1821731 2 [(.L 2, 1), (.L 5, 1), (.L 67, 1), (.N 2719 3 [(.L 2, 1), (.L 3, 2), (.N 151 6 [(.L 2, 1), (.L 3, 1), (.L 5, 2)], 1)], 1)], 1)], 4),
-  (.N 365282563 2 [(.L 2, 1), (.L 3, 1), (.L 19, 1), (.N 311 17 [(.L 2, 1), (.L 5, 1), (.L 31, 1)], 1), (.N 10303 3 [(.L 2, 1), (.L 3, 1), (.L 17, 1), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1)], 1)], 6),
-  (.N 366040663 3 [(.L 2, 1), (.L 3, 1), (.L 13, 1), (.L 19, 1), (.N 367 6 [(.L 2, 1), (.L 3, 1), (.L 61, 1)], 1), (.N 673 5 [(.L 2, 5), (.L 3, 1), (.L 7, 1)], 1)], 6),
-  (.N 3670763 2 [(.L 2, 1), (.L 19, 1), (.L 29, 1), (.N 3331 3 [(.L 2, 1), (.L 3, 2), (.L 5, 1), (.L 37, 1)], 1)], 4),
-  (.N 3680863 3 [(.L 2, 1), (.L 3, 1), (.L 61, 1), (.L 89, 1), (.N 113 3 [(.L 2, 4), (.L 7, 1)], 1)], 4),
-  (.N 3698963 2 [(.L 2, 1), (.L 17, 1), (.N 108793 5 [(.L 2, 3), (.L 3, 2), (.N 1511 11 [(.L 2, 1), (.L 5, 1), (.N 151 6 [(.L 2, 1), (.L 3, 1), (.L 5, 2)], 1)], 1)], 1)], 4),
-  (.N 3708073 7 [(.L 2, 3), (.L 3, 3), (.N 17167 3 [(.L 2, 1), (.L 3, 1), (.N 2861 2 [(.L 2, 2), (.L 5, 1), (.L 11, 1), (.L 13, 1)], 1)], 1)], 4),
-  (.N 3716173 5 [(.L 2, 2), (.L 3, 3), (.L 19, 1), (.N 1811 6 [(.L 2, 1), (.L 5, 1), (.N 181 2 [(.L 2, 2), (.L 3, 2), (.L 5, 1)], 1)], 1)], 4),
-  (.N 3721273 5 [(.L 2, 3), (.L 3, 1), (.L 47, 1), (.N 3299 2 [(.L 2, 1), (.L 17, 1), (.L 97, 1)], 1)], 4),
-  (.N 3732373 13 [(.L 2, 2), (.L 3, 3), (.L 7, 1), (.N 4937 3 [(.L 2, 3), (.N 617 3 [(.L 2, 3), (.L 7, 1), (.L 11, 1)], 1)], 1)], 4),
-  (.N 3743473 7 [(.L 2, 4), (.L 3, 1), (.N 167 5 [(.L 2, 1), (.L 83, 1)], 1), (.N 467 2 [(.L 2, 1), (.N 233 3 [(.L 2, 3), (.L 29, 1)], 1)], 1)], 4)
-]
+theorem a082770_W3_0_len : a082770_W3_0.length = 1 := rfl
 
-private def tbl_3_2d : List (PC × ℕ) := [
-  (.N 375070573 5 [(.L 2, 2), (.L 3, 2), (.L 29, 1), (.N 359263 3 [(.L 2, 1), (.L 3, 3), (.N 6653 2 [(.L 2, 2), (.N 1663 3 [(.L 2, 1), (.L 3, 1), (.N 277 5 [(.L 2, 2), (.L 3, 1), (.L 23, 1)], 1)], 1)], 1)], 1)], 6),
-  (.N 3762673 5 [(.L 2, 4), (.L 3, 1), (.L 43, 1), (.N 1823 5 [(.L 2, 1), (.N 911 17 [(.L 2, 1), (.L 5, 1), (.L 7, 1), (.L 13, 1)], 1)], 1)], 4),
-  (.N 3773773 2 [(.L 2, 2), (.L 3, 2), (.N 104827 3 [(.L 2, 1), (.L 3, 1), (.N 17471 11 [(.L 2, 1), (.L 5, 1), (.N 1747 2 [(.L 2, 1), (.L 3, 2), (.L 97, 1)], 1)], 1)], 1)], 4),
-  (.N 3781873 10 [(.L 2, 4), (.L 3, 2), (.N 26263 3 [(.L 2, 1), (.L 3, 2), (.N 1459 3 [(.L 2, 1), (.L 3, 6)], 1)], 1)], 4),
-  (.N 3792973 5 [(.L 2, 2), (.L 3, 1), (.L 17, 1), (.N 18593 3 [(.L 2, 5), (.L 7, 1), (.L 83, 1)], 1)], 4),
-  (.N 3804083 2 [(.L 2, 1), (.L 61, 1), (.N 31181 2 [(.L 2, 2), (.L 5, 1), (.N 1559 19 [(.L 2, 1), (.L 19, 1), (.L 41, 1)], 1)], 1)], 4),
-  (.N 3812183 5 [(.L 2, 1), (.L 11, 1), (.L 17, 1), (.N 10193 3 [(.L 2, 4), (.L 7, 2), (.L 13, 1)], 1)], 4),
-  (.N 3826283 2 [(.L 2, 1), (.L 53, 1), (.N 36097 5 [(.L 2, 8), (.L 3, 1), (.L 47, 1)], 1)], 4),
-  (.N 3836383 3 [(.L 2, 1), (.L 3, 1), (.L 11, 1), (.L 37, 1), (.N 1571 2 [(.L 2, 1), (.L 5, 1), (.N 157 5 [(.L 2, 2), (.L 3, 1), (.L 13, 1)], 1)], 1)], 4),
-  (.N 3842483 2 [(.L 2, 1), (.L 7, 2), (.N 39209 3 [(.L 2, 3), (.L 13, 2), (.L 29, 1)], 1)], 4),
-  (.N 3853583 5 [(.L 2, 1), (.N 1926791 11 [(.L 2, 1), (.L 5, 1), (.L 19, 1), (.N 10141 2 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.L 13, 2)], 1)], 1)], 4),
-  (.N 3863683 3 [(.L 2, 1), (.L 3, 2), (.L 47, 1), (.N 4567 3 [(.L 2, 1), (.L 3, 1), (.N 761 6 [(.L 2, 3), (.L 5, 1), (.L 19, 1)], 1)], 1)], 4),
-  (.N 3871783 3 [(.L 2, 1), (.L 3, 2), (.L 19, 1), (.N 11321 3 [(.L 2, 3), (.L 5, 1), (.N 283 3 [(.L 2, 1), (.L 3, 1), (.L 47, 1)], 1)], 1)], 4),
-  (.N 388111883 2 [(.L 2, 1), (.N 194055941 2 [(.L 2, 2), (.L 5, 1), (.L 13, 2), (.N 57413 2 [(.L 2, 2), (.L 31, 1), (.N 463 3 [(.L 2, 1), (.L 3, 1), (.L 7, 1), (.L 11, 1)], 1)], 1)], 1)], 6),
-  (.N 3893983 3 [(.L 2, 1), (.L 3, 1), (.N 648997 13 [(.L 2, 2), (.L 3, 1), (.N 54083 2 [(.L 2, 1), (.L 7, 1), (.N 3863 5 [(.L 2, 1), (.N 1931 2 [(.L 2, 1), (.L 5, 1), (.N 193 5 [(.L 2, 6), (.L 3, 1)], 1)], 1)], 1)], 1)], 1)], 4),
-  (.N 390050093 2 [(.L 2, 2), (.N 97512523 3 [(.L 2, 1), (.L 3, 1), (.L 19, 1), (.N 855373 5 [(.L 2, 2), (.L 3, 1), (.L 7, 1), (.L 17, 1), (.N 599 7 [(.L 2, 1), (.L 13, 1), (.L 23, 1)], 1)], 1)], 1)], 6),
-  (.N 3913193 3 [(.L 2, 3), (.L 31, 2), (.N 509 2 [(.L 2, 2), (.N 127 3 [(.L 2, 1), (.L 3, 2), (.L 7, 1)], 1)], 1)], 4),
-  (.N 3924293 2 [(.L 2, 2), (.N 981073 5 [(.L 2, 4), (.L 3, 4), (.N 757 2 [(.L 2, 2), (.L 3, 3), (.L 7, 1)], 1)], 1)], 4),
-  (.N 3931393 5 [(.L 2, 8), (.L 3, 1), (.N 5119 3 [(.L 2, 1), (.L 3, 1), (.N 853 2 [(.L 2, 2), (.L 3, 1), (.L 71, 1)], 1)], 1)], 4),
-  (.N 3942493 2 [(.L 2, 2), (.L 3, 1), (.L 29, 1), (.N 11329 7 [(.L 2, 6), (.L 3, 1), (.L 59, 1)], 1)], 4),
-  (.N 395202593 3 [(.L 2, 5), (.N 12350081 6 [(.L 2, 7), (.L 5, 1), (.L 23, 1), (.N 839 11 [(.L 2, 1), (.N 419 2 [(.L 2, 1), (.L 11, 1), (.L 19, 1)], 1)], 1)], 1)], 6),
-  (.N 3964693 5 [(.L 2, 2), (.L 3, 1), (.L 19, 1), (.N 17389 2 [(.L 2, 2), (.L 3, 3), (.L 7, 1), (.L 23, 1)], 1)], 4),
-  (.N 3970793 5 [(.L 2, 3), (.L 7, 1), (.L 17, 1), (.L 43, 1), (.L 97, 1)], 4),
-  (.N 3983893 22 [(.L 2, 2), (.L 3, 1), (.L 11, 1), (.N 30181 2 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.N 503 5 [(.L 2, 1), (.N 251 6 [(.L 2, 1), (.L 5, 3)], 1)], 1)], 1)], 4),
-  (.N 3991993 10 [(.L 2, 3), (.L 3, 1), (.L 47, 1), (.N 3539 2 [(.L 2, 1), (.L 29, 1), (.L 61, 1)], 1)], 4)
-]
+theorem a082770_W3_0_ok : a082770_walk (3 * 10 ^ 0) 0 a082770_W3_0 = true := by decide +kernel
 
-private def tbl_7_0 : List (PC × ℕ) := [
-  (.N 727 5 [(.L 2, 1), (.L 3, 1), (.L 11, 2)], 2)
-]
+def a082770_W3_1 : List (ℕ × ℕ × List (ℕ × ℕ) × ℕ) := [
+  (30703, 3, [(2, 1), (3, 1), (7, 1), (17, 1), (43, 1)], 3),
+  (31513, 7, [(2, 3), (3, 1), (13, 1), (101, 1)], 3),
+  (32423, 5, [(2, 1), (13, 1), (29, 1), (43, 1)], 3),
+  (33533, 2, [(2, 2), (83, 1), (101, 1)], 3),
+  (34543, 6, [(2, 1), (3, 2), (19, 1), (101, 1)], 3),
+  (35153, 3, [(2, 4), (13, 3)], 3),
+  (36563, 2, [(2, 1), (101, 1), (181, 1)], 3),
+  (37573, 5, [(2, 2), (3, 1), (31, 1), (101, 1)], 3),
+  (38083, 3, [(2, 1), (3, 1), (11, 1), (577, 1)], 3),
+  (39293, 2, [(2, 2), (11, 1), (19, 1), (47, 1)], 3)]
 
-private def tbl_7_1 : List (PC × ℕ) := [
-  (.N 70207 5 [(.L 2, 1), (.L 3, 1), (.N 11701 6 [(.L 2, 2), (.L 3, 2), (.L 5, 2), (.L 13, 1)], 1)], 3),
-  (.N 71317 2 [(.L 2, 2), (.L 3, 2), (.L 7, 1), (.N 283 3 [(.L 2, 1), (.L 3, 1), (.L 47, 1)], 1)], 3),
-  (.N 72227 2 [(.L 2, 1), (.L 7, 2), (.L 11, 1), (.L 67, 1)], 3),
-  (.N 73037 2 [(.L 2, 2), (.L 19, 1), (.L 31, 2)], 3),
-  (.N 74047 3 [(.L 2, 1), (.L 3, 1), (.L 7, 1), (.L 41, 1), (.L 43, 1)], 3),
-  (.N 75557 2 [(.L 2, 2), (.L 13, 1), (.N 1453 2 [(.L 2, 2), (.L 3, 1), (.L 11, 2)], 1)], 3),
-  (.N 76367 5 [(.L 2, 1), (.N 38183 5 [(.L 2, 1), (.L 17, 1), (.N 1123 2 [(.L 2, 1), (.L 3, 1), (.L 11, 1), (.L 17, 1)], 1)], 1)], 3),
-  (.N 77377 5 [(.L 2, 6), (.L 3, 1), (.L 13, 1), (.L 31, 1)], 3),
-  (.N 78487 3 [(.L 2, 1), (.L 3, 1), (.N 103 5 [(.L 2, 1), (.L 3, 1), (.L 17, 1)], 1), (.N 127 3 [(.L 2, 1), (.L 3, 2), (.L 7, 1)], 1)], 3),
-  (.N 79397 2 [(.L 2, 2), (.L 23, 1), (.N 863 5 [(.L 2, 1), (.N 431 7 [(.L 2, 1), (.L 5, 1), (.L 43, 1)], 1)], 1)], 3)
-]
+theorem a082770_W3_1_len : a082770_W3_1.length = 10 := rfl
 
-private def tbl_7_2a : List (PC × ℕ) := [
-  (.N 700020007 5 [(.L 2, 1), (.L 3, 1), (.L 7, 1), (.N 239 7 [(.L 2, 1), (.L 7, 1), (.L 17, 1)], 1), (.N 69737 3 [(.L 2, 3), (.L 23, 1), (.N 379 2 [(.L 2, 1), (.L 3, 3), (.L 7, 1)], 1)], 1)], 6),
-  (.N 7014107 2 [(.L 2, 1), (.L 11, 1), (.N 318823 5 [(.L 2, 1), (.L 3, 1), (.L 7, 1), (.N 7591 6 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 11, 1), (.L 23, 1)], 1)], 1)], 4),
-  (.N 702010207 3 [(.L 2, 1), (.L 3, 3), (.L 17, 1), (.N 764717 2 [(.L 2, 2), (.L 37, 1), (.N 5167 6 [(.L 2, 1), (.L 3, 2), (.L 7, 1), (.L 41, 1)], 1)], 1)], 6),
-  (.N 7035307 2 [(.L 2, 1), (.L 3, 1), (.N 601 7 [(.L 2, 3), (.L 3, 1), (.L 5, 2)], 1), (.N 1951 3 [(.L 2, 1), (.L 3, 1), (.L 5, 2), (.L 13, 1)], 1)], 4),
-  (.N 7041407 5 [(.L 2, 1), (.N 191 19 [(.L 2, 1), (.L 5, 1), (.L 19, 1)], 1), (.N 18433 5 [(.L 2, 11), (.L 3, 2)], 1)], 4),
-  (.N 7057507 2 [(.L 2, 1), (.L 3, 1), (.N 107 2 [(.L 2, 1), (.L 53, 1)], 1), (.N 10993 7 [(.L 2, 4), (.L 3, 1), (.N 229 6 [(.L 2, 2), (.L 3, 1), (.L 19, 1)], 1)], 1)], 4),
-  (.N 7065607 3 [(.L 2, 1), (.L 3, 1), (.L 19, 1), (.N 61979 2 [(.L 2, 1), (.L 7, 1), (.L 19, 1), (.N 233 3 [(.L 2, 3), (.L 29, 1)], 1)], 1)], 4),
-  (.N 7073707 2 [(.L 2, 1), (.L 3, 1), (.N 659 2 [(.L 2, 1), (.L 7, 1), (.L 47, 1)], 1), (.N 1789 6 [(.L 2, 2), (.L 3, 1), (.N 149 2 [(.L 2, 2), (.L 37, 1)], 1)], 1)], 4),
-  (.N 7082807 5 [(.L 2, 1), (.L 47, 1), (.N 151 6 [(.L 2, 1), (.L 3, 1), (.L 5, 2)], 1), (.N 499 7 [(.L 2, 1), (.L 3, 1), (.L 83, 1)], 1)], 4),
-  (.N 7093907 2 [(.L 2, 1), (.N 3546953 3 [(.L 2, 3), (.N 443369 6 [(.L 2, 3), (.N 157 5 [(.L 2, 2), (.L 3, 1), (.L 13, 1)], 1), (.N 353 3 [(.L 2, 5), (.L 11, 1)], 1)], 1)], 1)], 4),
-  (.N 7100017 19 [(.L 2, 4), (.L 3, 1), (.L 7, 1), (.L 11, 1), (.L 17, 1), (.N 113 3 [(.L 2, 4), (.L 7, 1)], 1)], 4),
-  (.N 7114117 2 [(.L 2, 2), (.L 3, 1), (.N 592843 2 [(.L 2, 1), (.L 3, 1), (.N 98807 5 [(.L 2, 1), (.N 127 3 [(.L 2, 1), (.L 3, 2), (.L 7, 1)], 1), (.N 389 2 [(.L 2, 2), (.L 97, 1)], 1)], 1)], 1)], 4),
-  (.N 7129217 3 [(.L 2, 7), (.N 55697 3 [(.L 2, 4), (.L 59, 2)], 1)], 4),
-  (.N 7134317 2 [(.L 2, 2), (.L 7, 1), (.L 61, 1), (.N 4177 5 [(.L 2, 4), (.L 3, 2), (.L 29, 1)], 1)], 4),
-  (.N 7141417 5 [(.L 2, 3), (.L 3, 1), (.L 19, 1), (.N 15661 2 [(.L 2, 2), (.L 3, 3), (.L 5, 1), (.L 29, 1)], 1)], 4),
-  (.N 7155517 2 [(.L 2, 2), (.L 3, 1), (.N 596293 2 [(.L 2, 2), (.L 3, 1), (.L 17, 1), (.L 37, 1), (.L 79, 1)], 1)], 4),
-  (.N 716040617 3 [(.L 2, 3), (.N 89505077 2 [(.L 2, 2), (.N 439 15 [(.L 2, 1), (.L 3, 1), (.L 73, 1)], 1), (.N 50971 2 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.N 1699 3 [(.L 2, 1), (.L 3, 1), (.N 283 3 [(.L 2, 1), (.L 3, 1), (.L 47, 1)], 1)], 1)], 1)], 1)], 6),
-  (.N 7177717 6 [(.L 2, 2), (.L 3, 2), (.L 7, 2), (.L 13, 1), (.N 313 10 [(.L 2, 3), (.L 3, 1), (.L 13, 1)], 1)], 4),
-  (.N 718000817 3 [(.L 2, 4), (.L 13, 1), (.N 107 2 [(.L 2, 1), (.L 53, 1)], 1), (.N 32261 2 [(.L 2, 2), (.L 5, 1), (.N 1613 3 [(.L 2, 2), (.L 13, 1), (.L 31, 1)], 1)], 1)], 6),
-  (.N 7190917 2 [(.L 2, 2), (.L 3, 1), (.N 599243 5 [(.L 2, 1), (.L 7, 1), (.L 23, 1), (.N 1861 2 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.L 31, 1)], 1)], 1)], 4),
-  (.N 720080027 2 [(.L 2, 1), (.N 360040013 2 [(.L 2, 2), (.N 90010003 3 [(.L 2, 1), (.L 3, 1), (.L 17, 1), (.N 882451 10 [(.L 2, 1), (.L 3, 2), (.L 5, 2), (.L 37, 1), (.L 53, 1)], 1)], 1)], 1)], 6),
-  (.N 7215127 3 [(.L 2, 1), (.L 3, 1), (.L 31, 1), (.N 38791 6 [(.L 2, 1), (.L 3, 2), (.L 5, 1), (.N 431 7 [(.L 2, 1), (.L 5, 1), (.L 43, 1)], 1)], 1)], 4),
-  (.N 7226227 2 [(.L 2, 1), (.L 3, 3), (.L 7, 2), (.N 2731 3 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 7, 1), (.L 13, 1)], 1)], 4),
-  (.N 723020327 5 [(.L 2, 1), (.L 7, 1), (.N 109 6 [(.L 2, 2), (.L 3, 3)], 1), (.N 229 6 [(.L 2, 2), (.L 3, 1), (.L 19, 1)], 1), (.N 2069 2 [(.L 2, 2), (.L 11, 1), (.L 47, 1)], 1)], 6),
-  (.N 7246427 2 [(.L 2, 1), (.L 11, 1), (.L 23, 1), (.N 14321 3 [(.L 2, 4), (.L 5, 1), (.N 179 2 [(.L 2, 1), (.L 89, 1)], 1)], 1)], 4)
-]
+theorem a082770_W3_1_ok : a082770_walk (3 * 10 ^ 1) 0 a082770_W3_1 = true := by decide +kernel
 
-private def tbl_7_2b : List (PC × ℕ) := [
-  (.N 7250527 3 [(.L 2, 1), (.L 3, 3), (.N 134269 2 [(.L 2, 2), (.L 3, 1), (.L 67, 1), (.N 167 5 [(.L 2, 1), (.L 83, 1)], 1)], 1)], 4),
-  (.N 7261627 2 [(.L 2, 1), (.L 3, 1), (.L 31, 1), (.N 39041 3 [(.L 2, 7), (.L 5, 1), (.L 61, 1)], 1)], 4),
-  (.N 7276727 5 [(.L 2, 1), (.N 173 2 [(.L 2, 2), (.L 43, 1)], 1), (.N 21031 12 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.N 701 2 [(.L 2, 2), (.L 5, 2), (.L 7, 1)], 1)], 1)], 4),
-  (.N 728030827 2 [(.L 2, 1), (.L 3, 2), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1), (.N 400457 5 [(.L 2, 3), (.L 7, 1), (.N 7151 7 [(.L 2, 1), (.L 5, 2), (.L 11, 1), (.L 13, 1)], 1)], 1)], 6),
-  (.N 7291927 3 [(.L 2, 1), (.L 3, 2), (.N 193 5 [(.L 2, 6), (.L 3, 1)], 1), (.N 2099 2 [(.L 2, 1), (.N 1049 3 [(.L 2, 3), (.N 131 2 [(.L 2, 1), (.L 5, 1), (.L 13, 1)], 1)], 1)], 1)], 4),
-  (.N 7300037 2 [(.L 2, 2), (.N 397 5 [(.L 2, 2), (.L 3, 2), (.L 11, 1)], 1), (.N 4597 5 [(.L 2, 2), (.L 3, 1), (.N 383 5 [(.L 2, 1), (.N 191 19 [(.L 2, 1), (.L 5, 1), (.L 19, 1)], 1)], 1)], 1)], 4),
-  (.N 7310137 5 [(.L 2, 3), (.L 3, 1), (.L 17, 1), (.L 19, 1), (.L 23, 1), (.L 41, 1)], 4),
-  (.N 7324237 2 [(.L 2, 2), (.L 3, 3), (.L 73, 1), (.N 929 3 [(.L 2, 5), (.L 29, 1)], 1)], 4),
-  (.N 733050337 5 [(.L 2, 5), (.L 3, 1), (.L 17, 1), (.N 449173 2 [(.L 2, 2), (.L 3, 3), (.N 4159 3 [(.L 2, 1), (.L 3, 3), (.L 7, 1), (.L 11, 1)], 1)], 1)], 6),
-  (.N 7347437 2 [(.L 2, 2), (.N 449 3 [(.L 2, 6), (.L 7, 1)], 1), (.N 4091 2 [(.L 2, 1), (.L 5, 1), (.N 409 21 [(.L 2, 3), (.L 3, 1), (.L 17, 1)], 1)], 1)], 4),
-  (.N 7352537 3 [(.L 2, 3), (.N 919067 2 [(.L 2, 1), (.N 193 5 [(.L 2, 6), (.L 3, 1)], 1), (.N 2381 3 [(.L 2, 2), (.L 5, 1), (.L 7, 1), (.L 17, 1)], 1)], 1)], 4),
-  (.N 7362637 6 [(.L 2, 2), (.L 3, 1), (.L 29, 1), (.N 21157 2 [(.L 2, 2), (.L 3, 1), (.L 41, 1), (.L 43, 1)], 1)], 4),
-  (.N 737171737 29 [(.L 2, 3), (.L 3, 1), (.L 7, 1), (.N 1493 2 [(.L 2, 2), (.N 373 2 [(.L 2, 2), (.L 3, 1), (.L 31, 1)], 1)], 1), (.N 2939 2 [(.L 2, 1), (.L 13, 1), (.N 113 3 [(.L 2, 4), (.L 7, 1)], 1)], 1)], 6),
-  (.N 7381837 2 [(.L 2, 2), (.L 3, 2), (.L 7, 1), (.L 11, 1), (.N 2663 5 [(.L 2, 1), (.L 11, 3)], 1)], 4),
-  (.N 7392937 7 [(.L 2, 3), (.L 3, 1), (.L 23, 1), (.L 59, 1), (.N 227 2 [(.L 2, 1), (.N 113 3 [(.L 2, 4), (.L 7, 1)], 1)], 1)], 4),
-  (.N 7401047 5 [(.L 2, 1), (.N 3700523 5 [(.L 2, 1), (.L 7, 1), (.N 264323 2 [(.L 2, 1), (.N 283 3 [(.L 2, 1), (.L 3, 1), (.L 47, 1)], 1), (.N 467 2 [(.L 2, 1), (.N 233 3 [(.L 2, 3), (.L 29, 1)], 1)], 1)], 1)], 1)], 4),
-  (.N 7415147 2 [(.L 2, 1), (.N 3707573 2 [(.L 2, 2), (.L 11, 1), (.N 84263 5 [(.L 2, 1), (.N 42131 2 [(.L 2, 1), (.L 5, 1), (.L 11, 1), (.N 383 5 [(.L 2, 1), (.N 191 19 [(.L 2, 1), (.L 5, 1), (.L 19, 1)], 1)], 1)], 1)], 1)], 1)], 4),
-  (.N 742101247 3 [(.L 2, 1), (.L 3, 2), (.L 67, 1), (.N 615341 2 [(.L 2, 2), (.L 5, 1), (.L 11, 1), (.N 2797 2 [(.L 2, 2), (.L 3, 1), (.N 233 3 [(.L 2, 3), (.L 29, 1)], 1)], 1)], 1)], 6),
-  (.N 7434347 2 [(.L 2, 1), (.N 3717173 2 [(.L 2, 2), (.N 929293 2 [(.L 2, 2), (.L 3, 1), (.L 7, 1), (.L 13, 1), (.L 23, 1), (.L 37, 1)], 1)], 1)], 4),
-  (.N 744020447 5 [(.L 2, 1), (.L 13, 1), (.N 28616171 6 [(.L 2, 1), (.L 5, 1), (.L 11, 1), (.L 37, 1), (.L 79, 1), (.L 89, 1)], 1)], 6),
-  (.N 7452547 3 [(.L 2, 1), (.L 3, 1), (.N 349 2 [(.L 2, 2), (.L 3, 1), (.L 29, 1)], 1), (.N 3559 3 [(.L 2, 1), (.L 3, 1), (.N 593 3 [(.L 2, 4), (.L 37, 1)], 1)], 1)], 4),
-  (.N 7461647 5 [(.L 2, 1), (.N 3730823 5 [(.L 2, 1), (.N 1865411 2 [(.L 2, 1), (.L 5, 1), (.L 17, 1), (.N 10973 2 [(.L 2, 2), (.L 13, 1), (.N 211 2 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 7, 1)], 1)], 1)], 1)], 1)], 4),
-  (.N 7472747 2 [(.L 2, 1), (.L 23, 1), (.N 162451 10 [(.L 2, 1), (.L 3, 2), (.L 5, 2), (.L 19, 2)], 1)], 4),
-  (.N 7485847 3 [(.L 2, 1), (.L 3, 1), (.N 1247641 7 [(.L 2, 3), (.L 3, 1), (.L 5, 1), (.L 37, 1), (.N 281 3 [(.L 2, 3), (.L 5, 1), (.L 7, 1)], 1)], 1)], 4),
-  (.N 7493947 3 [(.L 2, 1), (.L 3, 1), (.N 1248991 6 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 17, 1), (.L 31, 1), (.L 79, 1)], 1)], 4)
-]
+def a082770_W3_2 : List (ℕ × ℕ × List (ℕ × ℕ) × ℕ) := [
+  (3002003, 2, [(2, 1), (43, 1), (67, 1), (521, 1)], 4),
+  (301050103, 5, [(2, 1), (3, 1), (29, 1), (73, 1), (137, 1), (173, 1)], 6),
+  (302555203, 2, [(2, 1), (3, 1), (19, 1), (23, 2), (29, 1), (173, 1)], 6),
+  (303050303, 5, [(2, 1), (73, 1), (109, 1), (137, 1), (139, 1)], 6),
+  (304515403, 3, [(2, 1), (3, 1), (37, 1), (59, 1), (67, 1), (347, 1)], 6),
+  (305777503, 13, [(2, 1), (3, 2), (23, 1), (149, 1), (4957, 1)], 6),
+  (306383603, 2, [(2, 1), (7, 1), (31, 1), (61, 1), (71, 1), (163, 1)], 6),
+  (3075703, 5, [(2, 1), (3, 1), (7, 1), (67, 1), (1093, 1)], 4),
+  (3083803, 3, [(2, 1), (3, 1), (29, 1), (37, 1), (479, 1)], 4),
+  (3091903, 17, [(2, 1), (3, 1), (11, 1), (79, 1), (593, 1)], 4),
+  (3106013, 2, [(2, 2), (7, 2), (13, 1), (23, 1), (53, 1)], 4),
+  (311868113, 3, [(2, 4), (53, 1), (61, 1), (6029, 1)], 6),
+  (3127213, 6, [(2, 2), (3, 2), (11, 1), (53, 1), (149, 1)], 4),
+  (313383313, 5, [(2, 4), (3, 2), (11, 1), (43, 2), (107, 1)], 6),
+  (3140413, 2, [(2, 2), (3, 1), (11, 1), (37, 1), (643, 1)], 4),
+  (3155513, 3, [(2, 3), (43, 1), (9173, 1)], 4),
+  (3160613, 2, [(2, 2), (7, 1), (13, 1), (19, 1), (457, 1)], 4),
+  (317969713, 10, [(2, 4), (3, 4), (19, 1), (37, 1), (349, 1)], 6),
+  (3187813, 5, [(2, 2), (3, 1), (421, 1), (631, 1)], 4),
+  (319494913, 10, [(2, 8), (3, 1), (11, 1), (59, 1), (641, 1)], 6),
+  (320636023, 5, [(2, 1), (3, 1), (7, 1), (97, 1), (211, 1), (373, 1)], 6),
+  (3212123, 2, [(2, 1), (491, 1), (3271, 1)], 4),
+  (322939223, 5, [(2, 1), (83, 1), (419, 1), (4643, 1)], 6),
+  (3236323, 2, [(2, 1), (3, 1), (71, 2), (107, 1)], 4),
+  (3241423, 3, [(2, 1), (3, 2), (31, 1), (37, 1), (157, 1)], 4),
+  (3252523, 2, [(2, 1), (3, 1), (7, 2), (13, 1), (23, 1), (37, 1)], 4),
+  (3260623, 3, [(2, 1), (3, 1), (67, 1), (8111, 1)], 4),
+  (327292723, 2, [(2, 1), (3, 2), (67, 1), (101, 1), (2687, 1)], 6),
+  (3285823, 3, [(2, 1), (3, 1), (19, 2), (37, 1), (41, 1)], 4),
+  (329747923, 2, [(2, 1), (3, 4), (7, 1), (29, 1), (37, 1), (271, 1)], 6),
+  (3304033, 7, [(2, 5), (3, 1), (127, 1), (271, 1)], 4),
+  (3319133, 2, [(2, 2), (61, 2), (223, 1)], 4),
+  (3321233, 3, [(2, 4), (251, 1), (827, 1)], 4),
+  (3331333, 2, [(2, 2), (3, 2), (37, 1), (41, 1), (61, 1)], 4),
+  (3343433, 3, [(2, 3), (181, 1), (2309, 1)], 4),
+  (3353533, 5, [(2, 2), (3, 1), (7, 1), (13, 1), (37, 1), (83, 1)], 4),
+  (3362633, 3, [(2, 3), (7, 1), (13, 1), (31, 1), (149, 1)], 4),
+  (337959733, 2, [(2, 2), (3, 1), (11, 1), (83, 1), (109, 1), (283, 1)], 6),
+  (3380833, 5, [(2, 5), (3, 3), (7, 1), (13, 1), (43, 1)], 4),
+  (3392933, 2, [(2, 2), (127, 1), (6679, 1)], 4),
+  (340707043, 3, [(2, 1), (3, 2), (13, 2), (47, 1), (2383, 1)], 6),
+  (3411143, 5, [(2, 1), (7, 1), (167, 1), (1459, 1)], 4),
+  (3424243, 2, [(2, 1), (3, 1), (17, 1), (59, 1), (569, 1)], 4),
+  (3439343, 5, [(2, 1), (19, 1), (29, 1), (3121, 1)], 4),
+  (3441443, 2, [(2, 1), (1087, 1), (1583, 1)], 4),
+  (3452543, 5, [(2, 1), (1193, 1), (1447, 1)], 4),
+  (3460643, 2, [(2, 1), (877, 1), (1973, 1)], 4),
+  (3470743, 6, [(2, 1), (3, 3), (11, 1), (5843, 1)], 4),
+  (3487843, 2, [(2, 1), (3, 2), (37, 1), (5237, 1)], 4),
+  (349626943, 3, [(2, 1), (3, 7), (7, 1), (19, 1), (601, 1)], 6),
+  (350555053, 2, [(2, 2), (3, 1), (23, 1), (73, 1), (127, 1), (137, 1)], 6),
+  (3515153, 3, [(2, 4), (19, 1), (31, 1), (373, 1)], 4),
+  (3528253, 2, [(2, 2), (3, 3), (7, 1), (13, 1), (359, 1)], 4),
+  (353060353, 5, [(2, 9), (3, 2), (17, 1), (4507, 1)], 6),
+  (3541453, 2, [(2, 2), (3, 1), (421, 1), (701, 1)], 4),
+  (3558553, 5, [(2, 3), (3, 1), (31, 1), (4783, 1)], 4),
+  (3569653, 2, [(2, 2), (3, 2), (229, 1), (433, 1)], 4),
+  (357262753, 10, [(2, 5), (3, 1), (7, 1), (11, 1), (17, 1), (2843, 1)], 6),
+  (3589853, 2, [(2, 2), (7, 1), (29, 1), (4421, 1)], 4),
+  (3594953, 3, [(2, 3), (19, 1), (67, 1), (353, 1)], 4),
+  (3601063, 3, [(2, 1), (3, 2), (37, 1), (5407, 1)], 4),
+  (361171163, 2, [(2, 1), (11, 1), (23, 1), (29, 1), (151, 1), (163, 1)], 6),
+  (3621263, 5, [(2, 1), (431, 1), (4201, 1)], 4),
+  (3635363, 2, [(2, 1), (547, 1), (3323, 1)], 4),
+  (364656463, 3, [(2, 1), (3, 1), (59, 1), (73, 1), (103, 1), (137, 1)], 6),
+  (365757563, 2, [(2, 1), (19, 1), (101, 1), (157, 1), (607, 1)], 6),
+  (366191663, 5, [(2, 1), (17, 1), (61, 1), (383, 1), (461, 1)], 6),
+  (3673763, 2, [(2, 1), (1259, 1), (1459, 1)], 4),
+  (3680863, 3, [(2, 1), (3, 1), (61, 1), (89, 1), (113, 1)], 4),
+  (369343963, 5, [(2, 1), (3, 5), (13, 1), (53, 1), (1103, 1)], 6),
+  (370444073, 3, [(2, 3), (23, 1), (67, 1), (151, 1), (199, 1)], 6),
+  (3716173, 5, [(2, 2), (3, 3), (19, 1), (1811, 1)], 4),
+  (3722273, 3, [(2, 5), (293, 1), (397, 1)], 4),
+  (3732373, 13, [(2, 2), (3, 3), (7, 1), (4937, 1)], 4),
+  (3743473, 7, [(2, 4), (3, 1), (167, 1), (467, 1)], 4),
+  (375757573, 2, [(2, 2), (3, 1), (31, 1), (73, 1), (101, 1), (137, 1)], 6),
+  (3768673, 7, [(2, 5), (3, 1), (37, 1), (1061, 1)], 4),
+  (377525773, 2, [(2, 2), (3, 6), (13, 1), (23, 1), (433, 1)], 6),
+  (3784873, 5, [(2, 3), (3, 1), (7, 1), (13, 1), (1733, 1)], 4),
+  (3799973, 2, [(2, 2), (11, 1), (67, 1), (1289, 1)], 4),
+  (380171083, 2, [(2, 1), (3, 1), (281, 1), (443, 1), (509, 1)], 6),
+  (3814183, 3, [(2, 1), (3, 3), (23, 1), (37, 1), (83, 1)], 4),
+  (382909283, 2, [(2, 1), (7, 1), (47, 1), (179, 1), (3251, 1)], 6),
+  (3836383, 3, [(2, 1), (3, 1), (11, 1), (37, 1), (1571, 1)], 4),
+  (384434483, 2, [(2, 1), (101, 1), (953, 1), (1997, 1)], 6),
+  (3858583, 6, [(2, 1), (3, 1), (7, 1), (13, 1), (37, 1), (191, 1)], 4),
+  (3867683, 2, [(2, 1), (7, 1), (13, 1), (79, 1), (269, 1)], 4),
+  (3878783, 5, [(2, 1), (31, 1), (73, 1), (857, 1)], 4),
+  (388878883, 2, [(2, 1), (3, 1), (7, 1), (2129, 1), (4349, 1)], 6),
+  (3899983, 3, [(2, 1), (3, 1), (97, 1), (6701, 1)], 4),
+  (390292093, 2, [(2, 2), (3, 2), (29, 1), (283, 1), (1321, 1)], 6),
+  (3913193, 3, [(2, 3), (31, 2), (509, 1)], 4),
+  (392747293, 19, [(2, 2), (3, 6), (7, 1), (71, 1), (271, 1)], 6),
+  (3931393, 5, [(2, 8), (3, 1), (5119, 1)], 4),
+  (3946493, 2, [(2, 2), (11, 1), (257, 1), (349, 1)], 4),
+  (395868593, 3, [(2, 4), (7, 1), (47, 1), (157, 1), (479, 1)], 6),
+  (396070693, 5, [(2, 2), (3, 1), (17, 1), (47, 1), (101, 1), (409, 1)], 6),
+  (3970793, 5, [(2, 3), (7, 1), (17, 1), (43, 1), (97, 1)], 4),
+  (398040893, 2, [(2, 2), (29, 1), (1777, 1), (1931, 1)], 6),
+  (3997993, 5, [(2, 3), (3, 1), (17, 1), (41, 1), (239, 1)], 4)]
 
-private def tbl_7_2c : List (PC × ℕ) := [
-  (.N 7507057 5 [(.L 2, 4), (.L 3, 1), (.L 29, 1), (.N 5393 3 [(.L 2, 4), (.N 337 10 [(.L 2, 4), (.L 3, 1), (.L 7, 1)], 1)], 1)], 4),
-  (.N 7518157 5 [(.L 2, 2), (.L 3, 1), (.L 53, 1), (.N 11821 2 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.N 197 2 [(.L 2, 2), (.L 7, 2)], 1)], 1)], 4),
-  (.N 7521257 3 [(.L 2, 3), (.N 940157 2 [(.L 2, 2), (.L 7, 1), (.N 33577 5 [(.L 2, 3), (.L 3, 1), (.N 1399 13 [(.L 2, 1), (.L 3, 1), (.N 233 3 [(.L 2, 3), (.L 29, 1)], 1)], 1)], 1)], 1)], 4),
-  (.N 753080357 2 [(.L 2, 2), (.L 7, 1), (.N 2357 2 [(.L 2, 2), (.L 19, 1), (.L 31, 1)], 1), (.N 11411 7 [(.L 2, 1), (.L 5, 1), (.L 7, 1), (.N 163 2 [(.L 2, 1), (.L 3, 4)], 1)], 1)], 6),
-  (.N 7540457 5 [(.L 2, 3), (.L 7, 1), (.L 11, 1), (.N 12241 7 [(.L 2, 4), (.L 3, 2), (.L 5, 1), (.L 17, 1)], 1)], 4),
-  (.N 755000557 6 [(.L 2, 2), (.L 3, 1), (.N 62916713 3 [(.L 2, 3), (.N 7864589 2 [(.L 2, 2), (.N 823 3 [(.L 2, 1), (.L 3, 1), (.N 137 3 [(.L 2, 3), (.L 17, 1)], 1)], 1), (.N 2389 2 [(.L 2, 2), (.L 3, 1), (.N 199 3 [(.L 2, 1), (.L 3, 2), (.L 11, 1)], 1)], 1)], 1)], 1)], 6),
-  (.N 7562657 3 [(.L 2, 5), (.N 236333 2 [(.L 2, 2), (.N 59083 2 [(.L 2, 1), (.L 3, 1), (.L 43, 1), (.N 229 6 [(.L 2, 2), (.L 3, 1), (.L 19, 1)], 1)], 1)], 1)], 4),
-  (.N 7576757 2 [(.L 2, 2), (.L 11, 1), (.N 172199 11 [(.L 2, 1), (.L 13, 1), (.L 37, 1), (.N 179 2 [(.L 2, 1), (.L 89, 1)], 1)], 1)], 4),
-  (.N 7586857 7 [(.L 2, 3), (.L 3, 2), (.N 105373 2 [(.L 2, 2), (.L 3, 2), (.N 2927 5 [(.L 2, 1), (.L 7, 1), (.L 11, 1), (.L 19, 1)], 1)], 1)], 4),
-  (.N 7592957 2 [(.L 2, 2), (.L 7, 1), (.N 271177 5 [(.L 2, 3), (.L 3, 1), (.N 11299 3 [(.L 2, 1), (.L 3, 1), (.L 7, 1), (.N 269 2 [(.L 2, 2), (.L 67, 1)], 1)], 1)], 1)], 4),
-  (.N 7600067 2 [(.L 2, 1), (.L 89, 1), (.N 42697 5 [(.L 2, 3), (.L 3, 2), (.N 593 3 [(.L 2, 4), (.L 37, 1)], 1)], 1)], 4),
-  (.N 7611167 5 [(.L 2, 1), (.L 29, 1), (.N 281 3 [(.L 2, 3), (.L 5, 1), (.L 7, 1)], 1), (.N 467 2 [(.L 2, 1), (.N 233 3 [(.L 2, 3), (.L 29, 1)], 1)], 1)], 4),
-  (.N 7622267 2 [(.L 2, 1), (.L 43, 1), (.N 263 5 [(.L 2, 1), (.N 131 2 [(.L 2, 1), (.L 5, 1), (.L 13, 1)], 1)], 1), (.N 337 10 [(.L 2, 4), (.L 3, 1), (.L 7, 1)], 1)], 4),
-  (.N 7630367 5 [(.L 2, 1), (.N 1601 3 [(.L 2, 6), (.L 5, 2)], 1), (.N 2383 5 [(.L 2, 1), (.L 3, 1), (.N 397 5 [(.L 2, 2), (.L 3, 2), (.L 11, 1)], 1)], 1)], 4),
-  (.N 7644467 2 [(.L 2, 1), (.L 83, 1), (.N 46051 3 [(.L 2, 1), (.L 3, 1), (.L 5, 2), (.N 307 5 [(.L 2, 1), (.L 3, 2), (.L 17, 1)], 1)], 1)], 4),
-  (.N 7654567 5 [(.L 2, 1), (.L 3, 1), (.N 107 2 [(.L 2, 1), (.L 53, 1)], 1), (.N 11923 5 [(.L 2, 1), (.L 3, 1), (.N 1987 2 [(.L 2, 1), (.L 3, 1), (.N 331 3 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 11, 1)], 1)], 1)], 1)], 4),
-  (.N 7662667 2 [(.L 2, 1), (.L 3, 1), (.L 11, 1), (.N 116101 6 [(.L 2, 2), (.L 3, 3), (.L 5, 2), (.L 43, 1)], 1)], 4),
-  (.N 7674767 5 [(.L 2, 1), (.L 11, 1), (.N 131 2 [(.L 2, 1), (.L 5, 1), (.L 13, 1)], 1), (.N 2663 5 [(.L 2, 1), (.L 11, 3)], 1)], 4),
-  (.N 7681867 3 [(.L 2, 1), (.L 3, 1), (.L 37, 1), (.N 34603 2 [(.L 2, 1), (.L 3, 1), (.L 73, 1), (.L 79, 1)], 1)], 4),
-  (.N 7690967 5 [(.L 2, 1), (.L 79, 1), (.N 48677 2 [(.L 2, 2), (.L 43, 1), (.N 283 3 [(.L 2, 1), (.L 3, 1), (.L 47, 1)], 1)], 1)], 4),
-  (.N 770141077 2 [(.L 2, 2), (.L 3, 1), (.N 64178423 5 [(.L 2, 1), (.L 7, 1), (.L 11, 1), (.L 83, 1), (.N 5021 3 [(.L 2, 2), (.L 5, 1), (.N 251 6 [(.L 2, 1), (.L 5, 3)], 1)], 1)], 1)], 6),
-  (.N 7715177 3 [(.L 2, 3), (.L 7, 1), (.N 137771 10 [(.L 2, 1), (.L 5, 1), (.L 23, 1), (.N 599 7 [(.L 2, 1), (.L 13, 1), (.L 23, 1)], 1)], 1)], 4),
-  (.N 7722277 5 [(.L 2, 2), (.L 3, 1), (.N 643523 2 [(.L 2, 1), (.L 11, 1), (.N 29251 2 [(.L 2, 1), (.L 3, 2), (.L 5, 3), (.L 13, 1)], 1)], 1)], 4),
-  (.N 7733377 13 [(.L 2, 7), (.L 3, 2), (.L 7, 2), (.N 137 3 [(.L 2, 3), (.L 17, 1)], 1)], 4),
-  (.N 7742477 3 [(.L 2, 2), (.L 7, 1), (.N 276517 2 [(.L 2, 2), (.L 3, 2), (.N 7681 17 [(.L 2, 9), (.L 3, 1), (.L 5, 1)], 1)], 1)], 4)
-]
+theorem a082770_W3_2_len : a082770_W3_2.length = 100 := rfl
 
-private def tbl_7_2d : List (PC × ℕ) := [
-  (.N 7750577 3 [(.L 2, 4), (.N 484411 2 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 67, 1), (.N 241 7 [(.L 2, 4), (.L 3, 1), (.L 5, 1)], 1)], 1)], 4),
-  (.N 7764677 2 [(.L 2, 2), (.N 1941169 7 [(.L 2, 4), (.L 3, 1), (.L 37, 1), (.N 1093 5 [(.L 2, 2), (.L 3, 1), (.L 7, 1), (.L 13, 1)], 1)], 1)], 4),
-  (.N 7772777 3 [(.L 2, 3), (.L 11, 1), (.N 88327 5 [(.L 2, 1), (.L 3, 2), (.L 7, 1), (.N 701 2 [(.L 2, 2), (.L 5, 2), (.L 7, 1)], 1)], 1)], 4),
-  (.N 7782877 2 [(.L 2, 2), (.L 3, 2), (.L 37, 1), (.N 5843 2 [(.L 2, 1), (.L 23, 1), (.N 127 3 [(.L 2, 1), (.L 3, 2), (.L 7, 1)], 1)], 1)], 4),
-  (.N 7791977 3 [(.L 2, 3), (.L 19, 1), (.N 51263 5 [(.L 2, 1), (.L 19, 2), (.L 71, 1)], 1)], 4),
-  (.N 7807087 5 [(.L 2, 1), (.L 3, 2), (.L 7, 1), (.N 61961 3 [(.L 2, 3), (.L 5, 1), (.N 1549 2 [(.L 2, 2), (.L 3, 2), (.L 43, 1)], 1)], 1)], 4),
-  (.N 7819187 2 [(.L 2, 1), (.N 3909593 5 [(.L 2, 3), (.L 17, 2), (.L 19, 1), (.L 89, 1)], 1)], 4),
-  (.N 7820287 3 [(.L 2, 1), (.L 3, 1), (.L 19, 1), (.N 181 2 [(.L 2, 2), (.L 3, 2), (.L 5, 1)], 1), (.N 379 2 [(.L 2, 1), (.L 3, 3), (.L 7, 1)], 1)], 4),
-  (.N 7831387 3 [(.L 2, 1), (.L 3, 2), (.L 53, 1), (.N 8209 7 [(.L 2, 4), (.L 3, 3), (.L 19, 1)], 1)], 4),
-  (.N 7843487 5 [(.L 2, 1), (.L 7, 1), (.N 560249 3 [(.L 2, 3), (.L 13, 1), (.N 5387 2 [(.L 2, 1), (.N 2693 2 [(.L 2, 2), (.N 673 5 [(.L 2, 5), (.L 3, 1), (.L 7, 1)], 1)], 1)], 1)], 1)], 4),
-  (.N 7850587 2 [(.L 2, 1), (.L 3, 1), (.L 37, 1), (.N 35363 2 [(.L 2, 1), (.N 17681 3 [(.L 2, 4), (.L 5, 1), (.L 13, 1), (.L 17, 1)], 1)], 1)], 4),
-  (.N 7865687 5 [(.L 2, 1), (.L 41, 1), (.N 95923 3 [(.L 2, 1), (.L 3, 2), (.L 73, 2)], 1)], 4),
-  (.N 7873787 2 [(.L 2, 1), (.L 53, 1), (.L 59, 1), (.N 1259 2 [(.L 2, 1), (.L 17, 1), (.L 37, 1)], 1)], 4),
-  (.N 7884887 10 [(.L 2, 1), (.L 19, 1), (.N 207497 3 [(.L 2, 3), (.L 37, 1), (.N 701 2 [(.L 2, 2), (.L 5, 2), (.L 7, 1)], 1)], 1)], 4),
-  (.N 7891987 3 [(.L 2, 1), (.L 3, 1), (.L 89, 1), (.N 14779 3 [(.L 2, 1), (.L 3, 2), (.N 821 2 [(.L 2, 2), (.L 5, 1), (.L 41, 1)], 1)], 1)], 4),
-  (.N 790000097 3 [(.L 2, 5), (.N 3593 3 [(.L 2, 3), (.N 449 3 [(.L 2, 6), (.L 7, 1)], 1)], 1), (.N 6871 3 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.N 229 6 [(.L 2, 2), (.L 3, 1), (.L 19, 1)], 1)], 1)], 6),
-  (.N 7913197 2 [(.L 2, 2), (.L 3, 2), (.L 19, 1), (.L 23, 1), (.N 503 5 [(.L 2, 1), (.N 251 6 [(.L 2, 1), (.L 5, 3)], 1)], 1)], 4),
-  (.N 792020297 3 [(.L 2, 3), (.N 173 2 [(.L 2, 2), (.L 43, 1)], 1), (.N 572269 7 [(.L 2, 2), (.L 3, 1), (.N 103 5 [(.L 2, 1), (.L 3, 1), (.L 17, 1)], 1), (.N 463 3 [(.L 2, 1), (.L 3, 1), (.L 7, 1), (.L 11, 1)], 1)], 1)], 6),
-  (.N 7930397 2 [(.L 2, 2), (.N 1982599 6 [(.L 2, 1), (.L 3, 1), (.N 330433 7 [(.L 2, 6), (.L 3, 1), (.N 1721 3 [(.L 2, 3), (.L 5, 1), (.L 43, 1)], 1)], 1)], 1)], 4),
-  (.N 7941497 3 [(.L 2, 3), (.L 47, 1), (.N 21121 19 [(.L 2, 7), (.L 3, 1), (.L 5, 1), (.L 11, 1)], 1)], 4),
-  (.N 7957597 5 [(.L 2, 2), (.L 3, 1), (.N 751 3 [(.L 2, 1), (.L 3, 1), (.L 5, 3)], 1), (.N 883 2 [(.L 2, 1), (.L 3, 2), (.L 7, 2)], 1)], 4),
-  (.N 7960697 3 [(.L 2, 3), (.L 19, 1), (.L 83, 1), (.N 631 3 [(.L 2, 1), (.L 3, 2), (.L 5, 1), (.L 7, 1)], 1)], 4),
-  (.N 7977797 2 [(.L 2, 2), (.L 19, 1), (.N 104971 2 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.N 3499 2 [(.L 2, 1), (.L 3, 1), (.L 11, 1), (.L 53, 1)], 1)], 1)], 4),
-  (.N 7984897 5 [(.L 2, 8), (.L 3, 1), (.L 37, 1), (.N 281 3 [(.L 2, 3), (.L 5, 1), (.L 7, 1)], 1)], 4),
-  (.N 7996997 2 [(.L 2, 2), (.L 7, 2), (.N 40801 13 [(.L 2, 5), (.L 3, 1), (.L 5, 2), (.L 17, 1)], 1)], 4)
-]
+theorem a082770_W3_2_ok : a082770_walk (3 * 10 ^ 2) 0 a082770_W3_2 = true := by decide +kernel
 
-private def tbl_9_0 : List (PC × ℕ) := [
-  (.N 919 7 [(.L 2, 1), (.L 3, 3), (.L 17, 1)], 2)
-]
+def a082770_W7_0 : List (ℕ × ℕ × List (ℕ × ℕ) × ℕ) := [
+  (757, 2, [(2, 2), (3, 3), (7, 1)], 2)]
 
-private def tbl_9_1 : List (PC × ℕ) := [
-  (.N 90709 6 [(.L 2, 2), (.L 3, 1), (.N 7559 13 [(.L 2, 1), (.N 3779 2 [(.L 2, 1), (.N 1889 3 [(.L 2, 5), (.L 59, 1)], 1)], 1)], 1)], 3),
-  (.N 91019 2 [(.L 2, 1), (.L 17, 1), (.N 2677 2 [(.L 2, 2), (.L 3, 1), (.N 223 3 [(.L 2, 1), (.L 3, 1), (.L 37, 1)], 1)], 1)], 3),
-  (.N 9200029 6 [(.L 2, 2), (.L 3, 1), (.L 19, 1), (.N 40351 3 [(.L 2, 1), (.L 3, 1), (.L 5, 2), (.N 269 2 [(.L 2, 2), (.L 67, 1)], 1)], 1)], 5),
-  (.N 93139 2 [(.L 2, 1), (.L 3, 1), (.L 19, 2), (.L 43, 1)], 3),
-  (.N 94049 3 [(.L 2, 5), (.N 2939 2 [(.L 2, 1), (.L 13, 1), (.N 113 3 [(.L 2, 4), (.L 7, 1)], 1)], 1)], 3),
-  (.N 95959 3 [(.L 2, 1), (.L 3, 3), (.N 1777 5 [(.L 2, 4), (.L 3, 1), (.L 37, 1)], 1)], 3),
-  (.N 96269 2 [(.L 2, 2), (.L 41, 1), (.N 587 2 [(.L 2, 1), (.N 293 2 [(.L 2, 2), (.L 73, 1)], 1)], 1)], 3),
-  (.N 97379 2 [(.L 2, 1), (.N 181 2 [(.L 2, 2), (.L 3, 2), (.L 5, 1)], 1), (.N 269 2 [(.L 2, 2), (.L 67, 1)], 1)], 3),
-  (.N 98389 2 [(.L 2, 2), (.L 3, 3), (.N 911 17 [(.L 2, 1), (.L 5, 1), (.L 7, 1), (.L 13, 1)], 1)], 3),
-  (.N 9902099 2 [(.L 2, 1), (.L 23, 1), (.N 167 5 [(.L 2, 1), (.L 83, 1)], 1), (.N 1289 6 [(.L 2, 3), (.L 7, 1), (.L 23, 1)], 1)], 5)
-]
+theorem a082770_W7_0_len : a082770_W7_0.length = 1 := rfl
 
-private def tbl_9_2a : List (PC × ℕ) := [
-  (.N 9002009 3 [(.L 2, 3), (.N 379 2 [(.L 2, 1), (.L 3, 3), (.L 7, 1)], 1), (.N 2969 3 [(.L 2, 3), (.L 7, 1), (.L 53, 1)], 1)], 4),
-  (.N 9015109 6 [(.L 2, 2), (.L 3, 1), (.N 751259 2 [(.L 2, 1), (.N 149 2 [(.L 2, 2), (.L 37, 1)], 1), (.N 2521 17 [(.L 2, 3), (.L 3, 2), (.L 5, 1), (.L 7, 1)], 1)], 1)], 4),
-  (.N 9024209 3 [(.L 2, 4), (.N 564013 2 [(.L 2, 2), (.L 3, 2), (.N 15667 2 [(.L 2, 1), (.L 3, 1), (.L 7, 1), (.N 373 2 [(.L 2, 2), (.L 3, 1), (.L 31, 1)], 1)], 1)], 1)], 4),
-  (.N 9037309 6 [(.L 2, 2), (.L 3, 1), (.L 7, 1), (.N 271 6 [(.L 2, 1), (.L 3, 3), (.L 5, 1)], 1), (.N 397 5 [(.L 2, 2), (.L 3, 2), (.L 11, 1)], 1)], 4),
-  (.N 9042409 7 [(.L 2, 3), (.L 3, 3), (.N 41863 3 [(.L 2, 1), (.L 3, 1), (.N 6977 3 [(.L 2, 6), (.N 109 6 [(.L 2, 2), (.L 3, 3)], 1)], 1)], 1)], 4),
-  (.N 905030509 6 [(.L 2, 2), (.L 3, 1), (.L 37, 1), (.N 199 3 [(.L 2, 1), (.L 3, 2), (.L 11, 1)], 1), (.N 10243 7 [(.L 2, 1), (.L 3, 2), (.N 569 3 [(.L 2, 3), (.L 71, 1)], 1)], 1)], 6),
-  (.N 9067609 13 [(.L 2, 3), (.L 3, 2), (.L 11, 1), (.N 107 2 [(.L 2, 1), (.L 53, 1)], 2)], 4),
-  (.N 9073709 2 [(.L 2, 2), (.L 7, 1), (.N 367 6 [(.L 2, 1), (.L 3, 1), (.L 61, 1)], 1), (.N 883 2 [(.L 2, 1), (.L 3, 2), (.L 7, 2)], 1)], 4),
-  (.N 908000809 17 [(.L 2, 3), (.L 3, 1), (.L 11, 1), (.L 13, 1), (.L 23, 1), (.N 11503 3 [(.L 2, 1), (.L 3, 4), (.L 71, 1)], 1)], 6),
-  (.N 9091909 2 [(.L 2, 2), (.L 3, 2), (.L 7, 1), (.N 109 6 [(.L 2, 2), (.L 3, 3)], 1), (.N 331 3 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 11, 1)], 1)], 4),
-  (.N 9103019 2 [(.L 2, 1), (.N 4551509 2 [(.L 2, 2), (.L 13, 2), (.N 6733 2 [(.L 2, 2), (.L 3, 2), (.L 11, 1), (.L 17, 1)], 1)], 1)], 4),
-  (.N 9110119 3 [(.L 2, 1), (.L 3, 1), (.L 29, 1), (.L 41, 1), (.N 1277 2 [(.L 2, 2), (.L 11, 1), (.L 29, 1)], 1)], 4),
-  (.N 9127219 3 [(.L 2, 1), (.L 3, 1), (.N 167 5 [(.L 2, 1), (.L 83, 1)], 1), (.N 9109 10 [(.L 2, 2), (.L 3, 2), (.L 11, 1), (.L 23, 1)], 1)], 4),
-  (.N 9136319 11 [(.L 2, 1), (.N 4568159 7 [(.L 2, 1), (.L 7, 1), (.N 269 2 [(.L 2, 2), (.L 67, 1)], 1), (.N 1213 2 [(.L 2, 2), (.L 3, 1), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1)], 1)], 1)], 4),
-  (.N 9149419 2 [(.L 2, 1), (.L 3, 2), (.N 508301 2 [(.L 2, 2), (.L 5, 2), (.L 13, 1), (.L 17, 1), (.L 23, 1)], 1)], 4),
-  (.N 915010519 6 [(.L 2, 1), (.L 3, 1), (.L 23, 1), (.L 37, 1), (.N 179203 2 [(.L 2, 1), (.L 3, 1), (.N 29867 2 [(.L 2, 1), (.N 109 6 [(.L 2, 2), (.L 3, 3)], 1), (.N 137 3 [(.L 2, 3), (.L 17, 1)], 1)], 1)], 1)], 6),
-  (.N 9169619 2 [(.L 2, 1), (.N 229 6 [(.L 2, 2), (.L 3, 1), (.L 19, 1)], 1), (.N 20021 3 [(.L 2, 2), (.L 5, 1), (.L 7, 1), (.L 11, 1), (.L 13, 1)], 1)], 4),
-  (.N 9173719 3 [(.L 2, 1), (.L 3, 2), (.N 127 3 [(.L 2, 1), (.L 3, 2), (.L 7, 1)], 1), (.N 4013 2 [(.L 2, 2), (.L 17, 1), (.L 59, 1)], 1)], 4),
-  (.N 9185819 2 [(.L 2, 1), (.N 1181 7 [(.L 2, 2), (.L 5, 1), (.L 59, 1)], 1), (.N 3889 11 [(.L 2, 4), (.L 3, 5)], 1)], 4),
-  (.N 9196919 7 [(.L 2, 1), (.L 23, 1), (.N 199933 2 [(.L 2, 2), (.L 3, 1), (.N 16661 10 [(.L 2, 2), (.L 5, 1), (.L 7, 2), (.L 17, 1)], 1)], 1)], 4),
-  (.N 9200029 6 [(.L 2, 2), (.L 3, 1), (.L 19, 1), (.N 40351 3 [(.L 2, 1), (.L 3, 1), (.L 5, 2), (.N 269 2 [(.L 2, 2), (.L 67, 1)], 1)], 1)], 4),
-  (.N 9212129 3 [(.L 2, 5), (.N 479 13 [(.L 2, 1), (.N 239 7 [(.L 2, 1), (.L 7, 1), (.L 17, 1)], 1)], 1), (.N 601 7 [(.L 2, 3), (.L 3, 1), (.L 5, 2)], 1)], 4),
-  (.N 9222229 6 [(.L 2, 2), (.L 3, 3), (.L 17, 1), (.N 5023 3 [(.L 2, 1), (.L 3, 4), (.L 31, 1)], 1)], 4),
-  (.N 9230329 7 [(.L 2, 3), (.L 3, 3), (.N 151 6 [(.L 2, 1), (.L 3, 1), (.L 5, 2)], 1), (.N 283 3 [(.L 2, 1), (.L 3, 1), (.L 47, 1)], 1)], 4),
-  (.N 924020429 2 [(.L 2, 2), (.L 89, 1), (.N 2595563 2 [(.L 2, 1), (.N 1297781 2 [(.L 2, 2), (.L 5, 1), (.L 11, 1), (.L 17, 1), (.N 347 2 [(.L 2, 1), (.N 173 2 [(.L 2, 2), (.L 43, 1)], 1)], 1)], 1)], 1)], 6)
-]
+theorem a082770_W7_0_ok : a082770_walk (7 * 10 ^ 0) 0 a082770_W7_0 = true := by decide +kernel
 
-private def tbl_9_2b : List (PC × ℕ) := [
-  (.N 9255529 11 [(.L 2, 3), (.L 3, 2), (.N 128549 2 [(.L 2, 2), (.L 7, 1), (.N 4591 11 [(.L 2, 1), (.L 3, 3), (.L 5, 1), (.L 17, 1)], 1)], 1)], 4),
-  (.N 9269629 2 [(.L 2, 2), (.L 3, 1), (.N 281 3 [(.L 2, 3), (.L 5, 1), (.L 7, 1)], 1), (.N 2749 6 [(.L 2, 2), (.L 3, 1), (.N 229 6 [(.L 2, 2), (.L 3, 1), (.L 19, 1)], 1)], 1)], 4),
-  (.N 9271729 7 [(.L 2, 4), (.L 3, 2), (.L 31, 2), (.L 67, 1)], 4),
-  (.N 9280829 2 [(.L 2, 2), (.N 2320207 6 [(.L 2, 1), (.L 3, 1), (.L 7, 1), (.N 55243 2 [(.L 2, 1), (.L 3, 4), (.L 11, 1), (.L 31, 1)], 1)], 1)], 4),
-  (.N 929151929 3 [(.L 2, 3), (.N 167 5 [(.L 2, 1), (.L 83, 1)], 1), (.N 229 6 [(.L 2, 2), (.L 3, 1), (.L 19, 1)], 1), (.N 3037 2 [(.L 2, 2), (.L 3, 1), (.L 11, 1), (.L 23, 1)], 1)], 6),
-  (.N 930383039 11 [(.L 2, 1), (.L 13, 1), (.L 17, 1), (.L 67, 1), (.L 89, 1), (.N 353 3 [(.L 2, 5), (.L 11, 1)], 1)], 6),
-  (.N 9318139 2 [(.L 2, 1), (.L 3, 1), (.N 1553023 6 [(.L 2, 1), (.L 3, 2), (.L 19, 2), (.N 239 7 [(.L 2, 1), (.L 7, 1), (.L 17, 1)], 1)], 1)], 4),
-  (.N 9320239 6 [(.L 2, 1), (.L 3, 3), (.N 172597 2 [(.L 2, 2), (.L 3, 1), (.L 19, 1), (.N 757 2 [(.L 2, 2), (.L 3, 3), (.L 7, 1)], 1)], 1)], 4),
-  (.N 9332339 2 [(.L 2, 1), (.L 41, 1), (.N 113809 14 [(.L 2, 4), (.L 3, 1), (.N 2371 2 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 79, 1)], 1)], 1)], 4),
-  (.N 934090439 7 [(.L 2, 1), (.L 61, 1), (.N 1021 10 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.L 17, 1)], 1), (.N 7499 2 [(.L 2, 1), (.L 23, 1), (.N 163 2 [(.L 2, 1), (.L 3, 4)], 1)], 1)], 6),
-  (.N 9351539 2 [(.L 2, 1), (.L 7, 1), (.N 149 2 [(.L 2, 2), (.L 37, 1)], 1), (.N 4483 2 [(.L 2, 1), (.L 3, 3), (.L 83, 1)], 1)], 4),
-  (.N 936020639 7 [(.L 2, 1), (.L 7, 2), (.N 167 5 [(.L 2, 1), (.L 83, 1)], 1), (.N 57193 5 [(.L 2, 3), (.L 3, 1), (.N 2383 5 [(.L 2, 1), (.L 3, 1), (.N 397 5 [(.L 2, 2), (.L 3, 2), (.L 11, 1)], 1)], 1)], 1)], 6),
-  (.N 9375739 3 [(.L 2, 1), (.L 3, 1), (.L 17, 2), (.N 5407 3 [(.L 2, 1), (.L 3, 1), (.L 17, 1), (.L 53, 1)], 1)], 4),
-  (.N 9384839 7 [(.L 2, 1), (.N 281 3 [(.L 2, 3), (.L 5, 1), (.L 7, 1)], 1), (.N 16699 3 [(.L 2, 1), (.L 3, 1), (.L 11, 2), (.L 23, 1)], 1)], 4),
-  (.N 9397939 10 [(.L 2, 1), (.L 3, 1), (.L 11, 1), (.L 23, 1), (.L 41, 1), (.N 151 6 [(.L 2, 1), (.L 3, 1), (.L 5, 2)], 1)], 4),
-  (.N 9400049 3 [(.L 2, 4), (.L 7, 1), (.L 17, 1), (.N 4937 3 [(.L 2, 3), (.N 617 3 [(.L 2, 3), (.L 7, 1), (.L 11, 1)], 1)], 1)], 4),
-  (.N 9414149 2 [(.L 2, 2), (.N 503 5 [(.L 2, 1), (.N 251 6 [(.L 2, 1), (.L 5, 3)], 1)], 1), (.N 4679 11 [(.L 2, 1), (.N 2339 2 [(.L 2, 1), (.L 7, 1), (.N 167 5 [(.L 2, 1), (.L 83, 1)], 1)], 1)], 1)], 4),
-  (.N 942131249 3 [(.L 2, 4), (.L 79, 1), (.N 745357 2 [(.L 2, 2), (.L 3, 1), (.N 179 2 [(.L 2, 1), (.L 89, 1)], 1), (.N 347 2 [(.L 2, 1), (.N 173 2 [(.L 2, 2), (.L 43, 1)], 1)], 1)], 1)], 6),
-  (.N 9433349 2 [(.L 2, 2), (.L 19, 1), (.N 124123 2 [(.L 2, 1), (.L 3, 1), (.N 137 3 [(.L 2, 3), (.L 17, 1)], 1), (.N 151 6 [(.L 2, 1), (.L 3, 1), (.L 5, 2)], 1)], 1)], 4),
-  (.N 9440449 13 [(.L 2, 6), (.L 3, 1), (.N 49169 3 [(.L 2, 4), (.L 7, 1), (.N 439 15 [(.L 2, 1), (.L 3, 1), (.L 73, 1)], 1)], 1)], 4),
-  (.N 9451549 2 [(.L 2, 2), (.L 3, 2), (.N 262543 3 [(.L 2, 1), (.L 3, 1), (.L 7, 2), (.L 19, 1), (.L 47, 1)], 1)], 4),
-  (.N 946050649 7 [(.L 2, 3), (.L 3, 1), (.N 227 2 [(.L 2, 1), (.N 113 3 [(.L 2, 4), (.L 7, 1)], 1)], 1), (.N 173651 2 [(.L 2, 1), (.L 5, 2), (.L 23, 1), (.N 151 6 [(.L 2, 1), (.L 3, 1), (.L 5, 2)], 1)], 1)], 6),
-  (.N 9470749 6 [(.L 2, 2), (.L 3, 1), (.L 7, 1), (.L 31, 1), (.N 3637 2 [(.L 2, 2), (.L 3, 2), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1)], 1)], 4),
-  (.N 948535849 17 [(.L 2, 3), (.L 3, 2), (.L 13, 1), (.L 37, 1), (.L 61, 1), (.N 449 3 [(.L 2, 6), (.L 7, 1)], 1)], 6),
-  (.N 9492949 6 [(.L 2, 2), (.L 3, 2), (.N 167 5 [(.L 2, 1), (.L 83, 1)], 1), (.N 1579 3 [(.L 2, 1), (.L 3, 1), (.N 263 5 [(.L 2, 1), (.N 131 2 [(.L 2, 1), (.L 5, 1), (.L 13, 1)], 1)], 1)], 1)], 4)
-]
+def a082770_W7_1 : List (ℕ × ℕ × List (ℕ × ℕ) × ℕ) := [
+  (70607, 5, [(2, 1), (43, 1), (821, 1)], 3),
+  (71317, 2, [(2, 2), (3, 2), (7, 1), (283, 1)], 3),
+  (72727, 7, [(2, 1), (3, 1), (17, 1), (23, 1), (31, 1)], 3),
+  (73037, 2, [(2, 2), (19, 1), (31, 2)], 3),
+  (74047, 3, [(2, 1), (3, 1), (7, 1), (41, 1), (43, 1)], 3),
+  (75557, 2, [(2, 2), (13, 1), (1453, 1)], 3),
+  (7622267, 2, [(2, 1), (43, 1), (263, 1), (337, 1)], 5),
+  (77977, 5, [(2, 3), (3, 3), (19, 2)], 3),
+  (78487, 3, [(2, 1), (3, 1), (103, 1), (127, 1)], 3),
+  (79697, 3, [(2, 4), (17, 1), (293, 1)], 3)]
 
-private def tbl_9_2c : List (PC × ℕ) := [
-  (.N 9504059 2 [(.L 2, 1), (.L 47, 1), (.N 101107 3 [(.L 2, 1), (.L 3, 2), (.L 41, 1), (.N 137 3 [(.L 2, 3), (.L 17, 1)], 1)], 1)], 4),
-  (.N 9514159 6 [(.L 2, 1), (.L 3, 1), (.N 409 21 [(.L 2, 3), (.L 3, 1), (.L 17, 1)], 1), (.N 3877 2 [(.L 2, 2), (.L 3, 1), (.L 17, 1), (.L 19, 1)], 1)], 4),
-  (.N 9526259 2 [(.L 2, 1), (.L 7, 1), (.L 19, 1), (.L 59, 1), (.N 607 3 [(.L 2, 1), (.L 3, 1), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1)], 1)], 4),
-  (.N 953030359 3 [(.L 2, 1), (.L 3, 2), (.L 7, 1), (.N 173 2 [(.L 2, 2), (.L 43, 1)], 1), (.N 43721 3 [(.L 2, 3), (.L 5, 1), (.N 1093 5 [(.L 2, 2), (.L 3, 1), (.L 7, 1), (.L 13, 1)], 1)], 1)], 6),
-  (.N 9547459 2 [(.L 2, 1), (.L 3, 1), (.N 617 3 [(.L 2, 3), (.L 7, 1), (.L 11, 1)], 1), (.N 2579 2 [(.L 2, 1), (.N 1289 6 [(.L 2, 3), (.L 7, 1), (.L 23, 1)], 1)], 1)], 4),
-  (.N 9556559 11 [(.L 2, 1), (.L 11, 1), (.N 434389 6 [(.L 2, 2), (.L 3, 1), (.L 53, 1), (.N 683 5 [(.L 2, 1), (.L 11, 1), (.L 31, 1)], 1)], 1)], 4),
-  (.N 9561659 2 [(.L 2, 1), (.L 59, 1), (.N 81031 6 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.L 37, 1), (.L 73, 1)], 1)], 4),
-  (.N 9577759 3 [(.L 2, 1), (.L 3, 1), (.L 71, 1), (.N 22483 2 [(.L 2, 1), (.L 3, 2), (.N 1249 7 [(.L 2, 5), (.L 3, 1), (.L 13, 1)], 1)], 1)], 4),
-  (.N 9583859 2 [(.L 2, 1), (.N 4791929 3 [(.L 2, 3), (.N 683 5 [(.L 2, 1), (.L 11, 1), (.L 31, 1)], 1), (.N 877 2 [(.L 2, 2), (.L 3, 1), (.L 73, 1)], 1)], 1)], 4),
-  (.N 959141959 3 [(.L 2, 1), (.L 3, 1), (.N 443 2 [(.L 2, 1), (.L 13, 1), (.L 17, 1)], 1), (.N 360851 2 [(.L 2, 1), (.L 5, 2), (.L 7, 1), (.N 1031 14 [(.L 2, 1), (.L 5, 1), (.N 103 5 [(.L 2, 1), (.L 3, 1), (.L 17, 1)], 1)], 1)], 1)], 6),
-  (.N 9601069 2 [(.L 2, 2), (.L 3, 1), (.N 800089 7 [(.L 2, 3), (.L 3, 1), (.L 17, 1), (.L 37, 1), (.L 53, 1)], 1)], 4),
-  (.N 9610169 3 [(.L 2, 3), (.L 17, 1), (.N 70663 3 [(.L 2, 1), (.L 3, 1), (.N 11777 3 [(.L 2, 9), (.L 23, 1)], 1)], 1)], 4),
-  (.N 9620269 10 [(.L 2, 2), (.L 3, 1), (.L 7, 2), (.N 16361 3 [(.L 2, 3), (.L 5, 1), (.N 409 21 [(.L 2, 3), (.L 3, 1), (.L 17, 1)], 1)], 1)], 4),
-  (.N 9632369 3 [(.L 2, 4), (.L 47, 1), (.N 12809 3 [(.L 2, 3), (.N 1601 3 [(.L 2, 6), (.L 5, 2)], 1)], 1)], 4),
-  (.N 9645469 2 [(.L 2, 2), (.L 3, 1), (.L 7, 1), (.N 114827 2 [(.L 2, 1), (.N 57413 2 [(.L 2, 2), (.L 31, 1), (.N 463 3 [(.L 2, 1), (.L 3, 1), (.L 7, 1), (.L 11, 1)], 1)], 1)], 1)], 4),
-  (.N 9650569 7 [(.L 2, 3), (.L 3, 1), (.N 402107 2 [(.L 2, 1), (.N 107 2 [(.L 2, 1), (.L 53, 1)], 1), (.N 1879 6 [(.L 2, 1), (.L 3, 1), (.N 313 10 [(.L 2, 3), (.L 3, 1), (.L 13, 1)], 1)], 1)], 1)], 4),
-  (.N 966020669 2 [(.L 2, 2), (.N 14197 11 [(.L 2, 2), (.L 3, 1), (.L 7, 1), (.L 13, 2)], 1), (.N 17011 2 [(.L 2, 1), (.L 3, 5), (.L 5, 1), (.L 7, 1)], 1)], 6),
-  (.N 9670769 3 [(.L 2, 4), (.L 71, 1), (.N 8513 5 [(.L 2, 6), (.L 7, 1), (.L 19, 1)], 1)], 4),
-  (.N 9686869 2 [(.L 2, 2), (.L 3, 1), (.L 43, 1), (.N 18773 2 [(.L 2, 2), (.L 13, 1), (.L 19, 2)], 1)], 4),
-  (.N 969010969 14 [(.L 2, 3), (.L 3, 1), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1), (.N 399757 2 [(.L 2, 2), (.L 3, 1), (.L 7, 1), (.N 4759 3 [(.L 2, 1), (.L 3, 1), (.L 13, 1), (.L 61, 1)], 1)], 1)], 6),
-  (.N 9700079 7 [(.L 2, 1), (.N 1657 11 [(.L 2, 3), (.L 3, 2), (.L 23, 1)], 1), (.N 2927 5 [(.L 2, 1), (.L 7, 1), (.L 11, 1), (.L 19, 1)], 1)], 4),
-  (.N 9711179 2 [(.L 2, 1), (.L 41, 1), (.N 118429 6 [(.L 2, 2), (.L 3, 1), (.L 71, 1), (.N 139 2 [(.L 2, 1), (.L 3, 1), (.L 23, 1)], 1)], 1)], 4),
-  (.N 9724279 3 [(.L 2, 1), (.L 3, 1), (.L 43, 1), (.N 37691 6 [(.L 2, 1), (.L 5, 1), (.N 3769 7 [(.L 2, 3), (.L 3, 1), (.N 157 5 [(.L 2, 2), (.L 3, 1), (.L 13, 1)], 1)], 1)], 1)], 4),
-  (.N 9732379 2 [(.L 2, 1), (.L 3, 1), (.N 1622063 7 [(.L 2, 1), (.L 13, 2), (.N 4799 7 [(.L 2, 1), (.N 2399 11 [(.L 2, 1), (.L 11, 1), (.N 109 6 [(.L 2, 2), (.L 3, 3)], 1)], 1)], 1)], 1)], 4),
-  (.N 9743479 6 [(.L 2, 1), (.L 3, 1), (.L 29, 1), (.N 55997 2 [(.L 2, 2), (.N 13999 3 [(.L 2, 1), (.L 3, 1), (.N 2333 2 [(.L 2, 2), (.L 11, 1), (.L 53, 1)], 1)], 1)], 1)], 4)
-]
+theorem a082770_W7_1_len : a082770_W7_1.length = 10 := rfl
 
-private def tbl_9_2d : List (PC × ℕ) := [
-  (.N 9752579 7 [(.L 2, 1), (.L 11, 1), (.N 113 3 [(.L 2, 4), (.L 7, 1)], 1), (.N 3923 2 [(.L 2, 1), (.L 37, 1), (.L 53, 1)], 1)], 4),
-  (.N 9762679 3 [(.L 2, 1), (.L 3, 2), (.N 542371 3 [(.L 2, 1), (.L 3, 1), (.L 5, 1), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1), (.N 179 2 [(.L 2, 1), (.L 89, 1)], 1)], 1)], 4),
-  (.N 9770779 2 [(.L 2, 1), (.L 3, 2), (.N 542821 2 [(.L 2, 2), (.L 3, 1), (.L 5, 1), (.L 83, 1), (.N 109 6 [(.L 2, 2), (.L 3, 3)], 1)], 1)], 4),
-  (.N 9781879 6 [(.L 2, 1), (.L 3, 1), (.N 109 6 [(.L 2, 2), (.L 3, 3)], 1), (.N 14957 2 [(.L 2, 2), (.N 3739 7 [(.L 2, 1), (.L 3, 1), (.L 7, 1), (.L 89, 1)], 1)], 1)], 4),
-  (.N 9795979 2 [(.L 2, 1), (.L 3, 4), (.L 17, 1), (.N 3557 2 [(.L 2, 2), (.L 7, 1), (.N 127 3 [(.L 2, 1), (.L 3, 2), (.L 7, 1)], 1)], 1)], 4),
-  (.N 9801089 3 [(.L 2, 7), (.L 11, 1), (.N 6961 13 [(.L 2, 4), (.L 3, 1), (.L 5, 1), (.L 29, 1)], 1)], 4),
-  (.N 9817189 2 [(.L 2, 2), (.L 3, 1), (.N 818099 2 [(.L 2, 1), (.L 97, 1), (.N 4217 3 [(.L 2, 3), (.L 17, 1), (.L 31, 1)], 1)], 1)], 4),
-  (.N 9820289 3 [(.L 2, 7), (.L 17, 1), (.N 4513 7 [(.L 2, 5), (.L 3, 1), (.L 47, 1)], 1)], 4),
-  (.N 9836389 2 [(.L 2, 2), (.L 3, 2), (.N 273233 3 [(.L 2, 4), (.N 17077 2 [(.L 2, 2), (.L 3, 1), (.N 1423 3 [(.L 2, 1), (.L 3, 2), (.L 79, 1)], 1)], 1)], 1)], 4),
-  (.N 9845489 3 [(.L 2, 4), (.N 615343 12 [(.L 2, 1), (.L 3, 1), (.L 7, 3), (.L 13, 1), (.L 23, 1)], 1)], 4),
-  (.N 9852589 6 [(.L 2, 2), (.L 3, 2), (.L 17, 2), (.N 947 2 [(.L 2, 1), (.L 11, 1), (.L 43, 1)], 1)], 4),
-  (.N 986000689 13 [(.L 2, 4), (.L 3, 5), (.N 253601 3 [(.L 2, 5), (.L 5, 2), (.N 317 2 [(.L 2, 2), (.L 79, 1)], 1)], 1)], 6),
-  (.N 9871789 2 [(.L 2, 2), (.L 3, 1), (.N 907 2 [(.L 2, 1), (.L 3, 1), (.N 151 6 [(.L 2, 1), (.L 3, 1), (.L 5, 2)], 1)], 2)], 4),
-  (.N 9888889 11 [(.L 2, 3), (.L 3, 1), (.N 412037 2 [(.L 2, 2), (.N 239 7 [(.L 2, 1), (.L 7, 1), (.L 17, 1)], 1), (.N 431 7 [(.L 2, 1), (.L 5, 1), (.L 43, 1)], 1)], 1)], 4),
-  (.N 9896989 6 [(.L 2, 2), (.L 3, 1), (.N 824749 6 [(.L 2, 2), (.L 3, 1), (.N 68729 3 [(.L 2, 3), (.L 11, 2), (.L 71, 1)], 1)], 1)], 4),
-  (.N 9902099 2 [(.L 2, 1), (.L 23, 1), (.N 167 5 [(.L 2, 1), (.L 83, 1)], 1), (.N 1289 6 [(.L 2, 3), (.L 7, 1), (.L 23, 1)], 1)], 4),
-  (.N 9916199 13 [(.L 2, 1), (.N 1187 2 [(.L 2, 1), (.N 593 3 [(.L 2, 4), (.L 37, 1)], 1)], 1), (.N 4177 5 [(.L 2, 4), (.L 3, 2), (.L 29, 1)], 1)], 4),
-  (.N 9921299 2 [(.L 2, 1), (.N 1373 2 [(.L 2, 2), (.L 7, 3)], 1), (.N 3613 2 [(.L 2, 2), (.L 3, 1), (.L 7, 1), (.L 43, 1)], 1)], 4),
-  (.N 9931399 6 [(.L 2, 1), (.L 3, 1), (.L 29, 1), (.N 57077 2 [(.L 2, 2), (.L 19, 1), (.N 751 3 [(.L 2, 1), (.L 3, 1), (.L 5, 3)], 1)], 1)], 4),
-  (.N 994020499 2 [(.L 2, 1), (.L 3, 4), (.L 17, 1), (.L 61, 2), (.L 97, 1)], 6),
-  (.N 9957599 7 [(.L 2, 1), (.L 7, 1), (.N 311 17 [(.L 2, 1), (.L 5, 1), (.L 31, 1)], 1), (.N 2287 19 [(.L 2, 1), (.L 3, 2), (.N 127 3 [(.L 2, 1), (.L 3, 2), (.L 7, 1)], 1)], 1)], 4),
-  (.N 9965699 2 [(.L 2, 1), (.N 151 6 [(.L 2, 1), (.L 3, 1), (.L 5, 2)], 1), (.N 32999 7 [(.L 2, 1), (.L 7, 1), (.N 2357 2 [(.L 2, 2), (.L 19, 1), (.L 31, 1)], 1)], 1)], 4),
-  (.N 9978799 6 [(.L 2, 1), (.L 3, 1), (.N 1663133 2 [(.L 2, 2), (.N 415783 6 [(.L 2, 1), (.L 3, 2), (.N 23099 2 [(.L 2, 1), (.N 11549 2 [(.L 2, 2), (.N 2887 5 [(.L 2, 1), (.L 3, 1), (.L 13, 1), (.L 37, 1)], 1)], 1)], 1)], 1)], 1)], 4),
-  (.N 9980899 2 [(.L 2, 1), (.L 3, 1), (.L 37, 1), (.N 44959 3 [(.L 2, 1), (.L 3, 1), (.L 59, 1), (.N 127 3 [(.L 2, 1), (.L 3, 2), (.L 7, 1)], 1)], 1)], 4),
-  (.N 999070999 3 [(.L 2, 1), (.L 3, 1), (.N 166511833 5 [(.L 2, 3), (.L 3, 1), (.L 73, 1), (.N 101 2 [(.L 2, 2), (.L 5, 2)], 1), (.N 941 2 [(.L 2, 2), (.L 5, 1), (.L 47, 1)], 1)], 1)], 6)
-]
+theorem a082770_W7_1_ok : a082770_walk (7 * 10 ^ 1) 0 a082770_W7_1 = true := by decide +kernel
 
-private lemma chk_1_0 : checkRange 1 tbl_1_0 = true := rfl
-private lemma chk_1_1 : checkRange 10 tbl_1_1 = true := rfl
-private lemma chk_1_2a : checkRange 100 tbl_1_2a = true := rfl
-private lemma chk_1_2b : checkRange 125 tbl_1_2b = true := rfl
-private lemma chk_1_2c : checkRange 150 tbl_1_2c = true := rfl
-private lemma chk_1_2d : checkRange 175 tbl_1_2d = true := rfl
-private lemma chk_3_0 : checkRange 3 tbl_3_0 = true := rfl
-private lemma chk_3_1 : checkRange 30 tbl_3_1 = true := rfl
-private lemma chk_3_2a : checkRange 300 tbl_3_2a = true := rfl
-private lemma chk_3_2b : checkRange 325 tbl_3_2b = true := rfl
-private lemma chk_3_2c : checkRange 350 tbl_3_2c = true := rfl
-private lemma chk_3_2d : checkRange 375 tbl_3_2d = true := rfl
-private lemma chk_7_0 : checkRange 7 tbl_7_0 = true := rfl
-private lemma chk_7_1 : checkRange 70 tbl_7_1 = true := rfl
-private lemma chk_7_2a : checkRange 700 tbl_7_2a = true := rfl
-private lemma chk_7_2b : checkRange 725 tbl_7_2b = true := rfl
-private lemma chk_7_2c : checkRange 750 tbl_7_2c = true := rfl
-private lemma chk_7_2d : checkRange 775 tbl_7_2d = true := rfl
-private lemma chk_9_0 : checkRange 9 tbl_9_0 = true := rfl
-private lemma chk_9_1 : checkRange 90 tbl_9_1 = true := rfl
-private lemma chk_9_2a : checkRange 900 tbl_9_2a = true := rfl
-private lemma chk_9_2b : checkRange 925 tbl_9_2b = true := rfl
-private lemma chk_9_2c : checkRange 950 tbl_9_2c = true := rfl
-private lemma chk_9_2d : checkRange 975 tbl_9_2d = true := rfl
+def a082770_W7_2 : List (ℕ × ℕ × List (ℕ × ℕ) × ℕ) := [
+  (700737007, 6, [(2, 1), (3, 1), (37, 1), (47, 1), (239, 1), (281, 1)], 6),
+  (701373107, 2, [(2, 1), (7, 1), (19, 1), (1499, 1), (1759, 1)], 6),
+  (702242207, 5, [(2, 1), (227, 1), (557, 1), (2777, 1)], 6),
+  (7035307, 2, [(2, 1), (3, 1), (601, 1), (1951, 1)], 4),
+  (704252407, 3, [(2, 1), (3, 1), (11, 1), (13, 2), (103, 1), (613, 1)], 6),
+  (705121507, 2, [(2, 1), (3, 2), (37, 1), (1019, 1), (1039, 1)], 6),
+  (706696607, 5, [(2, 1), (7, 1), (11, 1), (47, 1), (163, 1), (599, 1)], 6),
+  (7079707, 2, [(2, 1), (3, 2), (251, 1), (1567, 1)], 4),
+  (7082807, 5, [(2, 1), (47, 1), (151, 1), (499, 1)], 4),
+  (7096907, 2, [(2, 1), (47, 1), (103, 1), (733, 1)], 4),
+  (7100017, 19, [(2, 4), (3, 1), (7, 1), (11, 1), (17, 1), (113, 1)], 4),
+  (7115117, 2, [(2, 2), (313, 1), (5683, 1)], 4),
+  (712252217, 5, [(2, 3), (13, 1), (83, 1), (109, 1), (757, 1)], 6),
+  (7134317, 2, [(2, 2), (7, 1), (61, 1), (4177, 1)], 4),
+  (714131417, 3, [(2, 3), (19, 1), (23, 1), (359, 1), (569, 1)], 6),
+  (7159517, 5, [(2, 2), (7, 1), (13, 2), (17, 1), (89, 1)], 4),
+  (716555617, 5, [(2, 5), (3, 1), (7, 2), (23, 1), (37, 1), (179, 1)], 6),
+  (7177717, 6, [(2, 2), (3, 2), (7, 2), (13, 1), (313, 1)], 4),
+  (718161817, 5, [(2, 3), (3, 1), (83, 1), (281, 1), (1283, 1)], 6),
+  (719010917, 2, [(2, 2), (13, 1), (79, 1), (181, 1), (967, 1)], 6),
+  (720202027, 3, [(2, 1), (3, 1), (59, 1), (337, 1), (6037, 1)], 6),
+  (721888127, 5, [(2, 1), (29, 1), (107, 1), (293, 1), (397, 1)], 6),
+  (7226227, 2, [(2, 1), (3, 3), (7, 2), (2731, 1)], 4),
+  (723020327, 5, [(2, 1), (7, 1), (109, 1), (229, 1), (2069, 1)], 6),
+  (7249427, 2, [(2, 1), (1693, 1), (2141, 1)], 4),
+  (7256527, 3, [(2, 1), (3, 1), (89, 1), (107, 1), (127, 1)], 4),
+  (726101627, 2, [(2, 1), (503, 1), (823, 1), (877, 1)], 6),
+  (727212727, 21, [(2, 1), (3, 2), (19, 1), (37, 1), (101, 1), (569, 1)], 6),
+  (728636827, 2, [(2, 1), (3, 1), (23, 1), (61, 1), (101, 1), (857, 1)], 6),
+  (7291927, 3, [(2, 1), (3, 2), (193, 1), (2099, 1)], 4),
+  (7300037, 2, [(2, 2), (397, 1), (4597, 1)], 4),
+  (7310137, 5, [(2, 3), (3, 1), (17, 1), (19, 1), (23, 1), (41, 1)], 4),
+  (7324237, 2, [(2, 2), (3, 3), (73, 1), (929, 1)], 4),
+  (733353337, 5, [(2, 3), (3, 2), (19, 1), (239, 1), (2243, 1)], 6),
+  (7347437, 2, [(2, 2), (449, 1), (4091, 1)], 4),
+  (735424537, 5, [(2, 3), (3, 1), (7, 2), (11, 1), (139, 1), (409, 1)], 6),
+  (736707637, 5, [(2, 2), (3, 4), (7, 1), (137, 1), (2371, 1)], 6),
+  (737171737, 29, [(2, 3), (3, 1), (7, 1), (1493, 1), (2939, 1)], 6),
+  (7388837, 2, [(2, 2), (7, 1), (13, 1), (53, 1), (383, 1)], 4),
+  (7392937, 7, [(2, 3), (3, 1), (23, 1), (59, 1), (227, 1)], 4),
+  (7403047, 3, [(2, 1), (3, 1), (7, 1), (19, 1), (9277, 1)], 4),
+  (741757147, 5, [(2, 1), (3, 1), (13, 1), (2969, 1), (3203, 1)], 6),
+  (742686247, 3, [(2, 1), (3, 6), (593, 1), (859, 1)], 6),
+  (7439347, 2, [(2, 1), (3, 2), (173, 1), (2389, 1)], 4),
+  (744343447, 5, [(2, 1), (3, 1), (7, 1), (11, 1), (257, 1), (6269, 1)], 6),
+  (7452547, 3, [(2, 1), (3, 1), (349, 1), (3559, 1)], 4),
+  (746606647, 6, [(2, 1), (3, 4), (17, 2), (37, 1), (431, 1)], 6),
+  (747050747, 5, [(2, 1), (13, 1), (4231, 1), (6791, 1)], 6),
+  (7489847, 5, [(2, 1), (7, 2), (13, 1), (5879, 1)], 4),
+  (749858947, 2, [(2, 1), (3, 1), (37, 1), (53, 1), (101, 1), (631, 1)], 6),
+  (7507057, 5, [(2, 4), (3, 1), (29, 1), (5393, 1)], 4),
+  (751686157, 6, [(2, 2), (3, 4), (13, 1), (179, 1), (997, 1)], 6),
+  (7527257, 3, [(2, 3), (11, 1), (23, 1), (3719, 1)], 4),
+  (753656357, 2, [(2, 2), (19, 1), (43, 1), (103, 1), (2239, 1)], 6),
+  (754323457, 7, [(2, 12), (3, 1), (17, 1), (23, 1), (157, 1)], 6),
+  (75569096557, 2, [(2, 2), (3, 3), (241, 1), (1087, 1), (2671, 1)], 8),
+  (756343657, 5, [(2, 3), (3, 4), (59, 1), (73, 1), (271, 1)], 6),
+  (757767757, 2, [(2, 2), (3, 1), (83, 1), (661, 1), (1151, 1)], 6),
+  (758060857, 15, [(2, 3), (3, 6), (7, 1), (31, 1), (599, 1)], 6),
+  (7594957, 5, [(2, 2), (3, 2), (113, 1), (1867, 1)], 4),
+  (76097079067, 2, [(2, 1), (3, 1), (31, 2), (71, 1), (151, 1), (1231, 1)], 8),
+  (7611167, 5, [(2, 1), (29, 1), (281, 1), (467, 1)], 4),
+  (7622267, 2, [(2, 1), (43, 1), (263, 1), (337, 1)], 4),
+  (7630367, 5, [(2, 1), (1601, 1), (2383, 1)], 4),
+  (764060467, 2, [(2, 1), (3, 1), (13, 1), (1019, 1), (9613, 1)], 6),
+  (765343567, 6, [(2, 1), (3, 6), (13, 1), (149, 1), (271, 1)], 6),
+  (7668667, 3, [(2, 1), (3, 2), (17, 1), (19, 1), (1319, 1)], 4),
+  (7674767, 5, [(2, 1), (11, 1), (131, 1), (2663, 1)], 4),
+  (768373867, 2, [(2, 1), (3, 2), (13, 1), (41, 1), (283, 2)], 6),
+  (7696967, 5, [(2, 1), (1931, 1), (1993, 1)], 4),
+  (770666077, 2, [(2, 2), (3, 4), (31, 1), (277, 2)], 6),
+  (7718177, 3, [(2, 5), (29, 1), (8317, 1)], 4),
+  (772060277, 2, [(2, 2), (13, 2), (797, 1), (1433, 1)], 6),
+  (7733377, 13, [(2, 7), (3, 2), (7, 2), (137, 1)], 4),
+  (774878477, 2, [(2, 2), (103, 1), (1307, 1), (1439, 1)], 6),
+  (7758577, 5, [(2, 4), (3, 2), (7, 1), (43, 1), (179, 1)], 4),
+  (776636677, 13, [(2, 2), (3, 2), (23, 1), (31, 1), (79, 1), (383, 1)], 6),
+  (7774777, 7, [(2, 3), (3, 2), (83, 1), (1301, 1)], 4),
+  (7782877, 2, [(2, 2), (3, 2), (37, 1), (5843, 1)], 4),
+  (7794977, 5, [(2, 5), (7, 1), (17, 1), (23, 1), (89, 1)], 4),
+  (780424087, 3, [(2, 1), (3, 1), (13, 2), (23, 1), (109, 1), (307, 1)], 6),
+  (781939187, 2, [(2, 1), (7, 1), (19, 1), (109, 1), (149, 1), (181, 1)], 6),
+  (7820287, 3, [(2, 1), (3, 1), (19, 1), (181, 1), (379, 1)], 4),
+  (7838387, 2, [(2, 1), (59, 1), (181, 1), (367, 1)], 4),
+  (784161487, 3, [(2, 1), (3, 5), (661, 1), (2441, 1)], 6),
+  (785747587, 3, [(2, 1), (3, 1), (13, 2), (827, 1), (937, 1)], 6),
+  (7867687, 6, [(2, 1), (3, 1), (241, 1), (5441, 1)], 4),
+  (7873787, 2, [(2, 1), (53, 1), (59, 1), (1259, 1)], 4),
+  (788252887, 3, [(2, 1), (3, 2), (19, 2), (29, 1), (47, 1), (89, 1)], 6),
+  (7897987, 2, [(2, 1), (3, 6), (5417, 1)], 4),
+  (790626097, 5, [(2, 4), (3, 4), (13, 1), (167, 1), (281, 1)], 6),
+  (7913197, 2, [(2, 2), (3, 2), (19, 1), (23, 1), (503, 1)], 4),
+  (792626297, 6, [(2, 3), (7, 1), (11, 1), (59, 1), (113, 1), (193, 1)], 6),
+  (7933397, 3, [(2, 2), (31, 1), (137, 1), (467, 1)], 4),
+  (7949497, 7, [(2, 3), (3, 1), (43, 1), (7703, 1)], 4),
+  (7957597, 5, [(2, 2), (3, 1), (751, 1), (883, 1)], 4),
+  (7960697, 3, [(2, 3), (19, 1), (83, 1), (631, 1)], 4),
+  (797363797, 5, [(2, 2), (3, 1), (71, 1), (769, 1), (1217, 1)], 6),
+  (7984897, 5, [(2, 8), (3, 1), (37, 1), (281, 1)], 4),
+  (799959997, 2, [(2, 2), (3, 3), (11, 1), (59, 1), (101, 1), (113, 1)], 6)]
+
+theorem a082770_W7_2_len : a082770_W7_2.length = 100 := rfl
+
+theorem a082770_W7_2_ok : a082770_walk (7 * 10 ^ 2) 0 a082770_W7_2 = true := by decide +kernel
+
+def a082770_W9_0 : List (ℕ × ℕ × List (ℕ × ℕ) × ℕ) := [
+  (919, 7, [(2, 1), (3, 3), (17, 1)], 2)]
+
+theorem a082770_W9_0_len : a082770_W9_0.length = 1 := rfl
+
+theorem a082770_W9_0_ok : a082770_walk (9 * 10 ^ 0) 0 a082770_W9_0 = true := by decide +kernel
+
+def a082770_W9_1 : List (ℕ × ℕ × List (ℕ × ℕ) × ℕ) := [
+  (90709, 6, [(2, 2), (3, 1), (7559, 1)], 3),
+  (91019, 2, [(2, 1), (17, 1), (2677, 1)], 3),
+  (9217129, 7, [(2, 3), (3, 1), (17, 1), (19, 1), (29, 1), (41, 1)], 5),
+  (93139, 2, [(2, 1), (3, 1), (19, 2), (43, 1)], 3),
+  (94849, 7, [(2, 7), (3, 1), (13, 1), (19, 1)], 3),
+  (95959, 3, [(2, 1), (3, 3), (1777, 1)], 3),
+  (96769, 22, [(2, 9), (3, 3), (7, 1)], 3),
+  (97579, 2, [(2, 1), (3, 3), (13, 1), (139, 1)], 3),
+  (98689, 7, [(2, 7), (3, 1), (257, 1)], 3),
+  (9923299, 2, [(2, 1), (3, 1), (7, 1), (11, 1), (47, 1), (457, 1)], 5)]
+
+theorem a082770_W9_1_len : a082770_W9_1.length = 10 := rfl
+
+theorem a082770_W9_1_ok : a082770_walk (9 * 10 ^ 1) 0 a082770_W9_1 = true := by decide +kernel
+
+def a082770_W9_2 : List (ℕ × ℕ × List (ℕ × ℕ) × ℕ) := [
+  (9002009, 3, [(2, 3), (379, 1), (2969, 1)], 4),
+  (901606109, 2, [(2, 2), (13, 1), (31, 1), (53, 1), (61, 1), (173, 1)], 6),
+  (902888209, 7, [(2, 4), (3, 4), (19, 1), (37, 1), (991, 1)], 6),
+  (9037309, 6, [(2, 2), (3, 1), (7, 1), (271, 1), (397, 1)], 4),
+  (9045409, 11, [(2, 5), (3, 1), (59, 1), (1597, 1)], 4),
+  (905747509, 2, [(2, 2), (3, 6), (383, 1), (811, 1)], 6),
+  (9067609, 13, [(2, 3), (3, 2), (11, 1), (107, 2)], 4),
+  (9073709, 2, [(2, 2), (7, 1), (367, 1), (883, 1)], 4),
+  (908444809, 7, [(2, 3), (3, 7), (137, 1), (379, 1)], 6),
+  (9091909, 2, [(2, 2), (3, 2), (7, 1), (109, 1), (331, 1)], 4),
+  (910848019, 3, [(2, 1), (3, 1), (37, 1), (59, 1), (197, 1), (353, 1)], 6),
+  (9110119, 3, [(2, 1), (3, 1), (29, 1), (41, 1), (1277, 1)], 4),
+  (9127219, 3, [(2, 1), (3, 1), (167, 1), (9109, 1)], 4),
+  (913414319, 11, [(2, 1), (17, 1), (23, 1), (31, 1), (41, 1), (919, 1)], 6),
+  (914565419, 2, [(2, 1), (13, 1), (19, 1), (877, 1), (2111, 1)], 6),
+  (915838519, 23, [(2, 1), (3, 1), (7, 2), (17, 1), (23, 1), (31, 1), (257, 1)], 6),
+  (916000619, 6, [(2, 1), (13, 2), (971, 1), (2791, 1)], 6),
+  (9173719, 3, [(2, 1), (3, 2), (127, 1), (4013, 1)], 4),
+  (9185819, 2, [(2, 1), (1181, 1), (3889, 1)], 4),
+  (919818919, 3, [(2, 1), (3, 2), (19, 1), (31, 1), (101, 1), (859, 1)], 6),
+  (9209029, 2, [(2, 2), (3, 1), (139, 1), (5521, 1)], 4),
+  (9217129, 7, [(2, 3), (3, 1), (17, 1), (19, 1), (29, 1), (41, 1)], 4),
+  (9222229, 6, [(2, 2), (3, 3), (17, 1), (5023, 1)], 4),
+  (9230329, 7, [(2, 3), (3, 3), (151, 1), (283, 1)], 4),
+  (92482228429, 6, [(2, 2), (3, 1), (17, 1), (41, 1), (83, 1), (101, 1), (1319, 1)], 8),
+  (925969529, 3, [(2, 3), (11, 1), (89, 1), (191, 1), (619, 1)], 6),
+  (9269629, 2, [(2, 2), (3, 1), (281, 1), (2749, 1)], 4),
+  (9271729, 7, [(2, 4), (3, 2), (31, 2), (67, 1)], 4),
+  (9286829, 2, [(2, 2), (17, 1), (41, 1), (3331, 1)], 4),
+  (929343929, 3, [(2, 3), (59, 1), (983, 1), (2003, 1)], 6),
+  (930383039, 11, [(2, 1), (13, 1), (17, 1), (67, 1), (89, 1), (353, 1)], 6),
+  (931747139, 6, [(2, 1), (7, 1), (137, 1), (457, 1), (1063, 1)], 6),
+  (9324239, 7, [(2, 1), (7, 1), (11, 1), (191, 1), (317, 1)], 4),
+  (9338339, 2, [(2, 1), (17, 1), (457, 1), (601, 1)], 4),
+  (934626439, 13, [(2, 1), (3, 4), (37, 1), (241, 1), (647, 1)], 6),
+  (9351539, 2, [(2, 1), (7, 1), (149, 1), (4483, 1)], 4),
+  (936181639, 7, [(2, 1), (3, 4), (7, 1), (43, 1), (73, 1), (263, 1)], 6),
+  (9375739, 3, [(2, 1), (3, 1), (17, 2), (5407, 1)], 4),
+  (938999839, 3, [(2, 1), (3, 1), (7, 2), (37, 2), (2333, 1)], 6),
+  (9397939, 10, [(2, 1), (3, 1), (11, 1), (23, 1), (41, 1), (151, 1)], 4),
+  (9400049, 3, [(2, 4), (7, 1), (17, 1), (4937, 1)], 4),
+  (9414149, 2, [(2, 2), (503, 1), (4679, 1)], 4),
+  (942373249, 7, [(2, 7), (3, 1), (19, 1), (227, 1), (569, 1)], 6),
+  (943909349, 2, [(2, 2), (281, 1), (829, 1), (1013, 1)], 6),
+  (944424449, 3, [(2, 9), (11, 1), (61, 1), (2749, 1)], 6),
+  (945343549, 11, [(2, 2), (3, 4), (17, 1), (59, 1), (2909, 1)], 6),
+  (946212649, 11, [(2, 3), (3, 1), (47, 1), (167, 1), (5023, 1)], 6),
+  (9470749, 6, [(2, 2), (3, 1), (7, 1), (31, 1), (3637, 1)], 4),
+  (948535849, 17, [(2, 3), (3, 2), (13, 1), (37, 1), (61, 1), (449, 1)], 6),
+  (9495949, 2, [(2, 2), (3, 1), (7, 1), (11, 1), (43, 1), (239, 1)], 4),
+  (950040059, 2, [(2, 1), (11, 1), (29, 1), (379, 1), (3929, 1)], 6),
+  (9514159, 6, [(2, 1), (3, 1), (409, 1), (3877, 1)], 4),
+  (9526259, 2, [(2, 1), (7, 1), (19, 1), (59, 1), (607, 1)], 4),
+  (953939359, 3, [(2, 1), (3, 2), (7039, 1), (7529, 1)], 6),
+  (9547459, 2, [(2, 1), (3, 1), (617, 1), (2579, 1)], 4),
+  (9558559, 3, [(2, 1), (3, 2), (19, 2), (1471, 1)], 4),
+  (956919659, 2, [(2, 1), (317, 1), (521, 1), (2897, 1)], 6),
+  (957838759, 3, [(2, 1), (3, 1), (37, 1), (83, 1), (227, 1), (229, 1)], 6),
+  (958828859, 2, [(2, 1), (13, 1), (47, 1), (787, 1), (997, 1)], 6),
+  (959292959, 7, [(2, 1), (13, 1), (173, 1), (419, 1), (509, 1)], 6),
+  (9604069, 7, [(2, 2), (3, 1), (647, 1), (1237, 1)], 4),
+  (961414169, 3, [(2, 3), (11, 1), (13, 1), (23, 1), (61, 1), (599, 1)], 6),
+  (962484269, 2, [(2, 2), (73, 1), (83, 1), (151, 1), (263, 1)], 6),
+  (9634369, 7, [(2, 6), (3, 1), (19, 2), (139, 1)], 4),
+  (964626469, 2, [(2, 2), (3, 1), (13, 1), (127, 1), (181, 1), (269, 1)], 6),
+  (9657569, 3, [(2, 5), (89, 1), (3391, 1)], 4),
+  (966919669, 2, [(2, 2), (3, 1), (11, 1), (13, 1), (37, 1), (97, 1), (157, 1)], 6),
+  (9670769, 3, [(2, 4), (71, 1), (8513, 1)], 4),
+  (968666869, 6, [(2, 2), (3, 2), (13, 1), (17, 1), (109, 1), (1117, 1)], 6),
+  (969070969, 17, [(2, 3), (3, 2), (103, 1), (149, 1), (877, 1)], 6),
+  (9700079, 7, [(2, 1), (1657, 1), (2927, 1)], 4),
+  (971363179, 14, [(2, 1), (3, 4), (29, 1), (199, 1), (1039, 1)], 6),
+  (9727279, 7, [(2, 1), (3, 1), (11, 1), (19, 1), (7757, 1)], 4),
+  (9733379, 2, [(2, 1), (1997, 1), (2437, 1)], 4),
+  (974030479, 6, [(2, 1), (3, 1), (19, 1), (31, 1), (367, 1), (751, 1)], 6),
+  (9752579, 7, [(2, 1), (11, 1), (113, 1), (3923, 1)], 4),
+  (97600600679, 7, [(2, 1), (7, 1), (181, 1), (271, 1), (311, 1), (457, 1)], 8),
+  (9776779, 2, [(2, 1), (3, 1), (11, 1), (41, 1), (3613, 1)], 4),
+  (9787879, 15, [(2, 1), (3, 4), (31, 1), (1949, 1)], 4),
+  (9795979, 2, [(2, 1), (3, 4), (17, 1), (3557, 1)], 4),
+  (9807089, 3, [(2, 4), (71, 1), (89, 1), (97, 1)], 4),
+  (9818189, 2, [(2, 2), (41, 1), (131, 1), (457, 1)], 4),
+  (9822289, 17, [(2, 4), (3, 1), (7, 1), (23, 1), (31, 1), (41, 1)], 4),
+  (983909389, 6, [(2, 2), (3, 1), (7, 1), (11, 1), (821, 1), (1297, 1)], 6),
+  (984313489, 7, [(2, 4), (3, 1), (31, 1), (139, 1), (4759, 1)], 6),
+  (9852589, 6, [(2, 2), (3, 2), (17, 2), (947, 1)], 4),
+  (98628182689, 19, [(2, 5), (3, 1), (7, 1), (23, 1), (113, 1), (149, 1), (379, 1)], 8),
+  (9871789, 2, [(2, 2), (3, 1), (907, 2)], 4),
+  (988686889, 23, [(2, 3), (3, 1), (7, 1), (19, 1), (73, 1), (4243, 1)], 6),
+  (989868989, 2, [(2, 2), (67, 1), (127, 2), (229, 1)], 6),
+  (9902099, 2, [(2, 1), (23, 1), (167, 1), (1289, 1)], 4),
+  (9916199, 13, [(2, 1), (1187, 1), (4177, 1)], 4),
+  (9923299, 2, [(2, 1), (3, 1), (7, 1), (11, 1), (47, 1), (457, 1)], 4),
+  (9932399, 7, [(2, 1), (7, 2), (43, 1), (2357, 1)], 4),
+  (994020499, 2, [(2, 1), (3, 4), (17, 1), (61, 2), (97, 1)], 6),
+  (9957599, 7, [(2, 1), (7, 1), (311, 1), (2287, 1)], 4),
+  (996565699, 2, [(2, 1), (3, 2), (127, 1), (233, 1), (1871, 1)], 6),
+  (997555799, 7, [(2, 1), (181, 1), (1021, 1), (2699, 1)], 6),
+  (9989899, 2, [(2, 1), (3, 1), (811, 1), (2053, 1)], 4),
+  (999212999, 7, [(2, 1), (7, 2), (101, 1), (157, 1), (643, 1)], 6)]
+
+theorem a082770_W9_2_len : a082770_W9_2.length = 100 := rfl
+
+theorem a082770_W9_2_ok : a082770_walk (9 * 10 ^ 2) 0 a082770_W9_2 = true := by decide +kernel
 
 theorem OMA.solution : OMA.R_oeis_a082770_R1.H1 := by
   intro d hd k hk r hr
   simp only [Finset.mem_insert, Finset.mem_singleton] at hd
   rcases hd with rfl | rfl | rfl | rfl <;> interval_cases k
-  · exact checkRange_sound 1 tbl_1_0 chk_1_0 r hr
-  · exact checkRange_sound 10 tbl_1_1 chk_1_1 r hr
-  · exact solve_100 100 tbl_1_2a tbl_1_2b tbl_1_2c tbl_1_2d chk_1_2a rfl chk_1_2b rfl chk_1_2c rfl chk_1_2d rfl r hr
-  · exact checkRange_sound 3 tbl_3_0 chk_3_0 r hr
-  · exact checkRange_sound 30 tbl_3_1 chk_3_1 r hr
-  · exact solve_100 300 tbl_3_2a tbl_3_2b tbl_3_2c tbl_3_2d chk_3_2a rfl chk_3_2b rfl chk_3_2c rfl chk_3_2d rfl r hr
-  · exact checkRange_sound 7 tbl_7_0 chk_7_0 r hr
-  · exact checkRange_sound 70 tbl_7_1 chk_7_1 r hr
-  · exact solve_100 700 tbl_7_2a tbl_7_2b tbl_7_2c tbl_7_2d chk_7_2a rfl chk_7_2b rfl chk_7_2c rfl chk_7_2d rfl r hr
-  · exact checkRange_sound 9 tbl_9_0 chk_9_0 r hr
-  · exact checkRange_sound 90 tbl_9_1 chk_9_1 r hr
-  · exact solve_100 900 tbl_9_2a tbl_9_2b tbl_9_2c tbl_9_2d chk_9_2a rfl chk_9_2b rfl chk_9_2c rfl chk_9_2d rfl r hr
+  · exact a082770_walk_sound a082770_W1_0 _ 0 a082770_W1_0_ok r (Nat.zero_le _)
+      (by rw [a082770_W1_0_len]; norm_num at hr; omega)
+  · exact a082770_walk_sound a082770_W1_1 _ 0 a082770_W1_1_ok r (Nat.zero_le _)
+      (by rw [a082770_W1_1_len]; norm_num at hr; omega)
+  · exact a082770_walk_sound a082770_W1_2 _ 0 a082770_W1_2_ok r (Nat.zero_le _)
+      (by rw [a082770_W1_2_len]; norm_num at hr; omega)
+  · exact a082770_walk_sound a082770_W3_0 _ 0 a082770_W3_0_ok r (Nat.zero_le _)
+      (by rw [a082770_W3_0_len]; norm_num at hr; omega)
+  · exact a082770_walk_sound a082770_W3_1 _ 0 a082770_W3_1_ok r (Nat.zero_le _)
+      (by rw [a082770_W3_1_len]; norm_num at hr; omega)
+  · exact a082770_walk_sound a082770_W3_2 _ 0 a082770_W3_2_ok r (Nat.zero_le _)
+      (by rw [a082770_W3_2_len]; norm_num at hr; omega)
+  · exact a082770_walk_sound a082770_W7_0 _ 0 a082770_W7_0_ok r (Nat.zero_le _)
+      (by rw [a082770_W7_0_len]; norm_num at hr; omega)
+  · exact a082770_walk_sound a082770_W7_1 _ 0 a082770_W7_1_ok r (Nat.zero_le _)
+      (by rw [a082770_W7_1_len]; norm_num at hr; omega)
+  · exact a082770_walk_sound a082770_W7_2 _ 0 a082770_W7_2_ok r (Nat.zero_le _)
+      (by rw [a082770_W7_2_len]; norm_num at hr; omega)
+  · exact a082770_walk_sound a082770_W9_0 _ 0 a082770_W9_0_ok r (Nat.zero_le _)
+      (by rw [a082770_W9_0_len]; norm_num at hr; omega)
+  · exact a082770_walk_sound a082770_W9_1 _ 0 a082770_W9_1_ok r (Nat.zero_le _)
+      (by rw [a082770_W9_1_len]; norm_num at hr; omega)
+  · exact a082770_walk_sound a082770_W9_2 _ 0 a082770_W9_2_ok r (Nat.zero_le _)
+      (by rw [a082770_W9_2_len]; norm_num at hr; omega)
