@@ -37,8 +37,10 @@ in terms of `h`, is perfect. So `main` states: for every `x_0 ∈ (0,1)` the fun
   exponent. For `x ∈ (0,1)` the series converges absolutely, so `tsum` is its usual sum.
 * `g x` is the series `∑_{j ≥ 0} (ln x)^j / (j! (1 + 2^j))`. Swapping the sums gives
   `∑_j (ln x)^j / j! · ∑_k (-1)^k (2^j)^k`; the inner alternating geometric series diverges for
-  `j ≥ 1` (and is Grandi's series for `j = 0`), and it is given its standard (Abel, Euler)
-  value `1/(1 + 2^j)`. The page does not print this coefficient; it is the only standard
+  `j ≥ 1` (and is Grandi's series for `j = 0`), and it is given the value `1/(1 + 2^j)` of the
+  analytic continuation of `1/(1 + q)`, which Euler and Borel summation also give (for `j ≥ 1`
+  the series is not Abel-summable; for `j = 0` the Abel value is the same `1/2`). The page does
+  not print this coefficient; it is the only standard
   value of the inner series, and numerically (30 digits, `x = 0.3, 0.9, 0.99`) this `g`
   agrees with the Abel-regularized `x - s_hi(x)` of Q4, which confirms that it is the
   asker's `g`. The series for `g` converges absolutely for every `x > 0`.
