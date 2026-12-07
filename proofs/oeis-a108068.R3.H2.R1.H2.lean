@@ -2249,7 +2249,7 @@ lemma card_no_4_9_25_le (M : ℕ) :
       rw [hcard, Nat.add_mul]
       have h2 := ih r hr
       have h3 : countMod predSf 900 1 900 * 900 ≤ 576 * 900 := Nat.mul_le_mul_right 900 hfull
-      nlinarith
+      exact (Nat.add_le_add h2 h3).trans (le_of_eq (by ring))
   have hM := hmain (M / 900) (M % 900) (Nat.mod_lt M (by norm_num))
   rw [Nat.div_add_mod] at hM
   have heq : ((Icc 1 M).filter (fun x => ¬ 4 ∣ x ∧ ¬ 9 ∣ x ∧ ¬ 25 ∣ x)).card =
