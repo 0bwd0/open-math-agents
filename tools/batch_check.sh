@@ -381,7 +381,7 @@ needs_solo_retry() {  # $1 work dir, $2 whether another check overlapped
 try: d = json.load(open(sys.argv[1]))
 except Exception: sys.exit(1)
 r = d.get("reason") or ""
-resource = r.startswith(("timeout:", "checker produced no verdict: out of memory"))
+resource = r.startswith(("timeout:", "checker produced no verdict: out of memory", "checker infrastructure:")) or (r.startswith("does not compile (exit ") and r.endswith(": killed)"))
 ambiguous = r.startswith(("does not compile", "compiler reported errors", "checker produced no verdict", "could not build"))
 sys.exit(0 if d.get("verdict") in ("rejected", "fault") and (resource or (sys.argv[2] == "1" and ambiguous)) else 1)' "$1/verdict.json" "$2"
 }
