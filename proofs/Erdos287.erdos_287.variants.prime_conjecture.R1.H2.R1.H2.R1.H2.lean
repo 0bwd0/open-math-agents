@@ -1,8 +1,7 @@
 import OMAReductions.R_Erdos287_erdos_287_variants_prime_conjecture_R1_H2_R1_H2_R1
 import Mathlib
 
--- Proof by 0thomas, upstream team notes below. This file retains their complete proof.
--- Source commit 8e42bee04a3fd9de20440d793ce7905a5abea3d7 on 0thomas/open-math-agents.
+-- Source: 8e42bee04a3fd9de20440d793ce7905a5abea3d7, proofs/Erdos287.erdos_287.variants.prime_conjecture.R1.H2.R1.H2.R1.H2.lean.
 -- uses note #1455899
 -- uses note #1463437
 
@@ -12,16 +11,15 @@ import Mathlib
 The exact limit is the twin-prime constant. The proof gives the registered
 three-fifths lower bound and two-thirds upper bound.
 
-The endpoint Bombieri–Vinogradov dependency is from the merged companion
-proof by OAI, lefttosolve2/open-math-agents at
-81f748601260a6b9b71ad1f7aabe89ae5bc82b8d. The upper-bound outline
-and the arithmetic main term are due to lisenko (upstream PR 184725).
+The endpoint estimate is adapted from commit
+81f748601260a6b9b71ad1f7aabe89ae5bc82b8d. The arithmetic outline and
+finite reindexings are from 8504bcf296672077a636827da9f15115526f36f3.
 The qualitative Möbius prime number theorem section adapts the Apache-2.0
 PrimeNumberTheoremAnd/Consequences.lean at
 471f10c8164d59ed782680c5cd5d884e632e43c9.
 -/
 
--- Bombieri--Vinogradov proof from lefttosolve2/open-math-agents PR 29531.
+-- OAI.NumberTheory.PrimeGaps, commit 3344da59991ed94f9ba711217b29c1d760badfa6.
 
 
 /- Bombieri–Vinogradov, step H1 of reduction Erdos5.erdos_5.variants.hildebrand_maier.R1.H1.R1.H1.R1.
@@ -489,7 +487,7 @@ theorem endpointErrors_le_primitive_weighted_sum (x : ℝ) (Q : ℕ) :
         _ = _ := by simp [mul_assoc]
 noncomputable def arithmeticCutoff (T : ℕ) (f : ArithmeticFunction ℝ) : ArithmeticFunction ℝ :=
   ⟨fun n => if n≤T then f n else 0,by simp⟩
-@[simp] theorem arithmeticCutoff_apply (T n : ℕ) (f : ArithmeticFunction ℝ) :
+theorem arithmeticCutoff_apply (T n : ℕ) (f : ArithmeticFunction ℝ) :
     arithmeticCutoff T f n=if n≤T then f n else 0 := rfl
 theorem vaughan_identity (U V : ℕ) :
     ArithmeticFunction.vonMangoldt =
@@ -641,8 +639,8 @@ theorem gram_large_sieve {ι E : Type*} [NormedAddCommGroup E] [InnerProductSpac
       _ ≤ _ := hn2.trans hprod
       _ = (B*‖x‖^2)*A := by ring
 noncomputable def bvExp (x : ℝ) : ℂ := Complex.exp (Complex.I*(2*Real.pi*x:ℝ))
-@[simp] theorem bvExp_zero : bvExp 0=1 := by simp [bvExp]
-@[simp] theorem norm_bvExp (x : ℝ) : ‖bvExp x‖=1 := by simp [bvExp,Complex.norm_exp]
+theorem bvExp_zero : bvExp 0=1 := by simp [bvExp]
+theorem norm_bvExp (x : ℝ) : ‖bvExp x‖=1 := by simp [bvExp,Complex.norm_exp]
 theorem bvExp_add (x y : ℝ) : bvExp (x+y)=bvExp x*bvExp y := by
   unfold bvExp
   rw [←Complex.exp_add]
@@ -687,7 +685,7 @@ theorem exponential_sum_bound (N : ℕ) {x : ℝ} (hx : |x|≤1/2) (hx0 : x≠0)
   have hu : ‖bvExp x^N-1‖≤2 := by
     calc
       _ ≤ ‖bvExp x^N‖+‖(1:ℂ)‖ := norm_sub_le _ _
-      _ = 2 := by simp [norm_pow]; norm_num
+      _ = 2 := by simp [norm_pow, norm_bvExp]; norm_num
   have htimes : ‖∑ n∈Finset.range N,bvExp x^n‖*(4*|x|)≤2 := by
     exact (mul_le_mul_of_nonneg_left hden (norm_nonneg _)).trans (hnorm.trans_le hu)
   simp_rw [bvExp_nat_mul]
@@ -748,7 +746,7 @@ theorem reciprocal_sum_le_scaled_harmonic {ι : Type*} (s : Finset ι) (t : ι�
       intro i _
       field_simp
     _ ≤ _ := hm
-@[simp] theorem bvExp_int (m : ℤ) : bvExp m=1 := by
+theorem bvExp_int (m : ℤ) : bvExp m=1 := by
   unfold bvExp
   have he : Complex.I * ((2*Real.pi*(m:ℝ):ℝ):ℂ)=(m:ℂ)*(2*Real.pi*Complex.I) := by
     push_cast
@@ -835,7 +833,7 @@ theorem exponential_kernel_row_bound {ι : Type*} (s : Finset ι) (θ : ι→ℝ
         ring
       _ ≤ _ := by linarith
   rw [←Finset.sum_erase_add _ _ hi]
-  have hd : ‖∑ n∈Finset.range N,bvExp ((n:ℝ)*(θ i-θ i))‖=(N:ℝ) := by simp
+  have hd : ‖∑ n∈Finset.range N,bvExp ((n:ℝ)*(θ i-θ i))‖=(N:ℝ) := by simp [bvExp_zero]
   rw [hd]
   linarith
 noncomputable def bvExponentialVector (N : ℕ) (θ : ℝ) : EuclideanSpace ℂ (Fin N) :=
@@ -1232,7 +1230,7 @@ theorem exponential_kernel_offdiagonal_bound {ι : Type*} [DecidableEq ι] (s : 
       (D:ℝ)*(harmonic D:ℝ) := by
   have h:=exponential_kernel_row_bound s θ hD hsep N hi
   rw [←Finset.sum_erase_add _ _ hi] at h
-  have hd : ‖∑ n∈Finset.range N,bvExp ((n:ℝ)*(θ i-θ i))‖=(N:ℝ) := by simp
+  have hd : ‖∑ n∈Finset.range N,bvExp ((n:ℝ)*(θ i-θ i))‖=(N:ℝ) := by simp [bvExp_zero]
   rw [hd] at h
   linarith
 theorem residue_frequency_separation {q : ℕ} [NeZero q] {a b : ZMod q}
@@ -1654,11 +1652,11 @@ theorem arithmeticCharacterSum_convolution {q : ℕ} (X : ℕ)
     _ = _ := by
       rw [sum_divisorsAntidiagonal_hyperbola X (fun d m=>(f d:ℂ)*χ (d:ZMod q)*((g m:ℂ)*χ (m:ZMod q)))]
       simp only [Finset.mul_sum,mul_assoc]
-@[simp] theorem arithmeticCharacterSum_add {q : ℕ} (X : ℕ)
+theorem arithmeticCharacterSum_add {q : ℕ} (X : ℕ)
     (f g : ArithmeticFunction ℝ) (χ : DirichletCharacter ℂ q) :
     arithmeticCharacterSum X (f+g) χ=arithmeticCharacterSum X f χ+arithmeticCharacterSum X g χ := by
   simp [arithmeticCharacterSum,ArithmeticFunction.add_apply,add_mul,Finset.sum_add_distrib]
-@[simp] theorem arithmeticCharacterSum_sub {q : ℕ} (X : ℕ)
+theorem arithmeticCharacterSum_sub {q : ℕ} (X : ℕ)
     (f g : ArithmeticFunction ℝ) (χ : DirichletCharacter ℂ q) :
     arithmeticCharacterSum X (f-g) χ=arithmeticCharacterSum X f χ-arithmeticCharacterSum X g χ := by
   unfold arithmeticCharacterSum
@@ -4742,9 +4740,9 @@ lemma quadratic_siegel_eventual {ε : ℝ} (hε : 0<ε) (hε1 : ε≤1) :
 lemma finite_positive_lower {ι : Type*} (S : Finset ι) (f : ι → ℝ)
     (hf : ∀ i∈S,0<f i) : ∃ c : ℝ, 0<c ∧ ∀ i∈S,c≤f i := by
   classical
-  induction S using Finset.induction_on with
-  | empty => exact ⟨1,zero_lt_one,by simp⟩
-  | @insert a S ha ih =>
+  induction S using Finset.induction_on
+  · exact ⟨1,zero_lt_one,by simp⟩
+  · rename_i a S ha ih
     obtain ⟨c,hc,hcb⟩ := ih (fun i hi => hf i (Finset.mem_insert_of_mem hi))
     refine ⟨min c (f a),lt_min hc (hf a (Finset.mem_insert_self _ _)),?_⟩
     intro i hi
@@ -7666,7 +7664,7 @@ private lemma registered_mass (N d : ℕ) :
     by_cases hd : d ∣ 2*q-1 <;> simp [hp,he,hs,hd]
 
 /-- Distribution estimate with the exact finite prime sum and tolerance
-of lisenko's proposed R1.H2.R1.H3.R1.H1 split, hypothesis H1. -/
+of the squarefree distribution hypothesis. -/
 theorem squarefree_prime_distribution_of_bv (hBV : Erdos287MajorArcs.EndpointBV) :
     ∀ᶠ N : ℕ in atTop, ∀ d ∈ Finset.Icc 1 (⌊Real.log (N : ℝ) ^ 2⌋₊),
     |(∑ q ∈ ((Finset.Icc 1 N).filter Nat.Prime).filter
@@ -8667,7 +8665,7 @@ namespace Erdos287ShortArithmetic
 open Filter Finset Erdos287SquareDivisors Erdos287ShortDivisors
 open scoped BigOperators Topology
 
-/- The two exact finite reindexings below are from lisenko, upstream PR 184725. -/
+/- Exact finite reindexings from commit 8504bcf296672077a636827da9f15115526f36f3. -/
 lemma sum_divisors_reindexed (m D : ℕ) (hm : m ≠ 0) (f : ℕ → ℝ) :
     (∑ d ∈ m.divisors.filter (fun d => d ≤ D), f d) =
       ∑ d ∈ Finset.Icc 1 D, if d ∣ m then f d else 0 := by
@@ -9292,7 +9290,7 @@ lemma sum_mobius_floor_tail_isLittleO (K : ℕ) (hK : 0 < K) :
             intro a ha₁ ha₂ ha₃; contrapose! hkl
             rw [Nat.le_floor_iff (by positivity), Nat.floor_lt (by positivity)] at *
             rw [div_lt_iff₀ (by positivity), le_div_iff₀ (by norm_cast; linarith)] at *
-            exact Nat.le_antisymm (Nat.le_of_lt_succ <| by { rw [← @Nat.cast_lt ℝ] ; push_cast; nlinarith }) (Nat.le_of_lt_succ <| by { rw [← @Nat.cast_lt ℝ] ; push_cast; nlinarith })
+            exact Nat.le_antisymm (Nat.le_of_lt_succ <| by { rw [← Nat.cast_lt (α := ℝ)] ; push_cast; nlinarith }) (Nat.le_of_lt_succ <| by { rw [← Nat.cast_lt (α := ℝ)] ; push_cast; nlinarith })
         simpa only [mul_comm, Finset.mul_sum _ _ _] using h_group
       have h_M_x_over_k : ∀ k : ℕ, 1 ≤ k → k < K → (fun x : ℝ => ∑ n ∈ Finset.Ioc ⌊x / (k + 1 : ℝ)⌋₊ ⌊x / (k : ℝ)⌋₊, (μ n : ℝ)) =o[atTop] (fun x => x) := by
         have h_M : (fun x : ℝ => ∑ n ∈ Finset.Icc 1 ⌊x⌋₊, (μ n : ℝ)) =o[atTop] (fun x => x) := by
