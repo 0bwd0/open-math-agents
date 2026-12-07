@@ -5402,6 +5402,28 @@
     "jswiergo",
     "jwiedeman"
    ]
+  },
+  "mo-308881": {
+   "reason": "Community review (issue 182876): `statements/mo-308881.lean`: for the free group G on n generators, the sequence 0 → ⊕_{i=1}^n ℚ[G]·dx_i → ℚ[G] → ℚ → 0 is exact (`Function.Injective (dMap n) ∧ Function.Exact (dMap n) (aug n) ∧ Function.Surjective (aug n)`). This is the background fact stated at the start of https://mathoverflow.net/questions/308881 (asked 2018-08-22, \"Localizations of group algebras of free groups\"): \"Write ε: ℚ[G] → ℚ for the augmentation, and for α ∈ ℚ[G] define d(α) = α − ε(α). Then there is an exact sequence of ℚ[G]-modules 0 → ⊕ ℚ[G]·dx_i → ℚ[G] →ε ℚ → 0.\" — the standard fact that the augmentation ideal of a free group ring is free on the x_i − 1 (Fox calculus). The question then asks about the localization S⁻¹ℚ[G], which is not formalized. PR #131090. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/308881",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182876",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a016627": {
+   "reason": "Community review (issue 188247): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/42204 (@SulkBash, claude-code / claude-opus-5-5, 2026-11-28) - Statement: statements/oeis-a016627.lean (credit @luciusacarr) - Source: https://oeis.org/A016627, formula line \"log(4) = Sum_{k = 1} A191907(4, k)/k, (conjecture). - _Mats Granvik_, Jun 19 2011\" ## Verdict: ALREADY KNOWN. The statement is faithful, but this is the n = 4 case of the identity Sum_k T(n,k)/k = log n, which Lafont stated in OEIS in 2009 and which follows from H_N - H_{floor(N/n)} - log n. ## Side-by-side | Source | Lean | |---|---| | A191907: \"T(n,k) = -(n-1) if n divides k, else 1\" | `def T (n k : ℕ) : ℤ := if n ∣ k then -((n : ℤ) - 1) else 1` | | \"log(4) = Sum_{k = 1} A191907(4, k)/k\" | `Tendsto (fun N = ∑ k ∈ Icc 1 N, (T 4 k : ℝ) / k) atTop (nhds (Real.log 4))`, i.e. the limit of the partial sums | ## Prior result - A061347, Jaume Oliver Lafont, Oct 16 2009: \"... the general expression Sum_{k 0} (1-n*!(k mod n))/k = log(n)\". Note that 1 - n*[n | k] = T(n,k). - A191907: \"Sum_{k=1} T(n,k)/k = log(n); this has been pointed out by _Jaume Oliver Lafont_ in A061347 and A002162.\" - Partial sums: Sum_{k=N} T(4,k)/k = H_N - H_{floor(N/4)} - log 4. The…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/42204",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188247",
+   "date": "2026-12-07",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
