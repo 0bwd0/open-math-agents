@@ -5200,6 +5200,29 @@
     "jswiergo",
     "jwiedeman"
    ]
+  },
+  "mo-427001": {
+   "reason": "Community review (issue 127137): Source: https://mathoverflow.net/questions/427001 The statement claims the maximum size of an r-smooth set is `Nat.nth Nat.Prime r` (the (r+1)-th prime). On MathOverflow 427001, Gerry Myerson commented on 2022-07-21: \"Let p be the smallest prime not in P. If S has more than p elements, then two of them are congruent modulo p, so their difference has p as a divisor, contradiction. So S can't have more elements than the smallest prime not in P.\" The asker Ivan Meir replied the same day: \"if we take the set {1,...n} the difference set contains all prime divisors less than n and cannot contain any other primes since the maximum difference is n-1. It seems like this is the extremal example?\" These two comments together give exactly f(r) = p_{r+1}. The merged proof is precisely these two arguments: the lower bound uses `Finset.Ico (0 : ℤ) q` with the first r primes, and the upper bound is the pigeonhole map `fun x : ℤ = (x : ZMod p)` for a prime p ≤ q not in P. URL: https://mathoverflow.net/questions/427001",
+   "source": "https://mathoverflow.net/questions/427001",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127137",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt",
+    "ymontenegro"
+   ]
+  },
+  "mo-124161": {
+   "reason": "Community review (issue 182949): `statements/mo-124161.lean`: [code] This is Hilbert's 1894 theorem, which the question (https://mathoverflow.net/questions/124161, asked 2013-03-10) quotes as known: \"'Assume that I = [a, b] is a real interval. Is it then possible to find a non-zero polynomial P with integral coefficients, such that the integral ∫_a^b P(x)² dx is smaller than any given bound ε 0, taken arbitrarily small?' To answer this question, Hilbert derives an exact formula for the determinant of the Hilbert matrices and investigates their asymptotics. He concludes that the answer to his question is positive if the length b − a of the interval is smaller than 4.\" Answer 124524 (2013-03-14) gives the reference: D. Hilbert, \"Ein Beitrag zur Theorie des Legendre'schen Polynoms\", Acta Math. 18 (1894). PR #127012. Known since 1894, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/124161,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182949",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
