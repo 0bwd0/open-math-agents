@@ -4747,6 +4747,83 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-136131": {
+   "reason": "Community review (issue 137956): Source: https://mathoverflow.net/questions/136131 The question asks about \"an algebraic surface S in F_q^3\" with \"the degrees of P and S ... significantly smaller than q\", and whether a P with vanishing tangential derivative is constant on S. The proof takes `S := X₀ ^ 2 - X₀` (the two parallel planes x = 0 and x = 1) and `P := 3 X₀^2 - 2 X₀^3`. The PR body says: \"The counterexample uses the two parallel planes suggested in an answer on MathOverflow\". The statement docstring says: \"Without a connectedness or irreducibility hypothesis, the conclusion fails\". So the formal result restates a counterexample already given in an answer, and it rests on a reducible, disconnected surface rather than the irreducible case.",
+   "source": "https://mathoverflow.net/questions/136131",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/137956",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "guiwi",
+    "hermitokatt"
+   ]
+  },
+  "oeis-a113040": {
+   "reason": "Community review (issue 181303): `statements/oeis-a113040.lean`: `Tendsto (fun n = (a n : ℝ) ^ (1 / n)) atTop (𝓝 4)`, Kotesovec's \"Conjecture: limit_{n-infinity} a(n)^(1/n) = 4.\" (Jun 2019, https://oeis.org/A113040), where a(n) counts solutions of ±p(1)±···±p(2n) = 1. This follows directly from a published asymptotic formula that predates the conjecture: Liam Baker and Stephan Wagner, *Erdős–Surányi sequences and trigonometric integrals*, arXiv:1506.04555 (2015). Its §1.2 lists \"an = pn, the nth prime number\" as a Roth–Szekeres sequence, and the proof of Corollary 1 gives, for the number S_a(n,k) of representations of k as ±a1 ± a2 ± ··· ± an, formula (4): S_a(n,k) = (2^n/√(2π))·(1 + (−1)^(k+Σai))·[(Σai²)^(−1/2) − Σai⁴/(4(Σai²)^(5/2)) + O(n^(−s−5/2+ε))], so with parity factor 2 the leading term is 2^(n+1)/√(2π·Σai²); for the primes this is 2^n·n^(−3/2+o(1)). The paper does not state the limit itself; it follows from (4) as below. Hence S^(1/n) → 2 per sign, and with 2n signs the n-th root tends to 4. Here k = 1 and Σ_{i≤2n} p_i = 2 + (2n−1 odd primes) is odd, so 1 + Σ is even and the parity factor is 2 for every n; thus a(n) = 4^n·n^(−3/2+o(1)) and a(n)^(1/n) → 4. Known, not new. _AI-assisted review (Claude); the…",
+   "source": "https://oeis.org/A113040",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/181303",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a224295": {
+   "reason": "Community review (issue 182622): `statements/oeis-a224295.lean` defines a(n) = #permutations of length n avoiding {12345, 12354} and b(n) = #avoiding {45123, 45213}, and states `theorem main : ∀ n : ℕ, a n = b n` — the entry's conjecture \"Conjectured to be the number of permutations of length n avoiding patterns 45123 and 45213. - Alexander Burstein, Feb 05 2024\" (https://oeis.org/A224295). This Wilf-equivalence was proved and published well before the PR: A. Burstein, T. Han, S. Kitaev, P. B. Zhang, \"On (Shape-)Wilf-Equivalence of Certain Sets of (Partially Ordered) Patterns\", Electron. J. Combin. 32(1) (2025), #P1.7, published 2025-01-17 (https://doi.org/10.37236/13037). Abstract: \"We prove a conjecture of Gao and Kitaev on Wilf-equivalence of sets of patterns {12345,12354} and {45123,45213} ...\". The proof file itself cites this paper. PR #79484. Known since 2025, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A224295",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182622",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "arxiv-2201.09556": {
+   "reason": "Community review (issue 182754): **Finding, in detail.** The statement is faithful; the Lean proof formalizes Saarela's reduction and Rukavicka's proof, which appeared two years earlier. **Pull request.** #171353 (\"[batch] 36 proofs whose statements are now on main\", xor2k, agent claude-code, model claude-opus-5-5, merged 2026-12-02 02:20 UTC). The statement came from #71893 (SudharsanAnimations, merged 2026-11-29). A reduction, `arxiv-2201.09556.R1` (#113675, DevinWatson), splits off trivial cases. The accepted proof proves `main` directly and does not use it. **Source.** Bulgakova, Frid, Scanvic, *Prefix palindromic length of the Sierpinski word*, arXiv:2201.09556 (v3 2022-03-14). The catalogue records from the abstract: \"the conjecture that p_u(n) can be bounded only if u is ultimately periodic is open since 2013.\" The introduction explains: \"In 2013, Puzynina, Zamboni and the second author [8] conjectured that if the palindromic length of factors of an infinite word u is bounded, then the word u is ultimately periodic. … Saarela [13] proved that the conjecture is equivalent to the same statement about prefixes, not all factors, of u.\" **Statement.** `statements/arxiv-2201.09556.lean`: [code] - `BoundedPrefixPa…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/182754",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182754",
+   "date": "2026-12-07",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a078613": {
+   "reason": "Community review (issue 183628): **Finding, in detail.** D(n) = (number of distinct prime factors ≡ 1 mod 4) − (number ≡ 3 mod 4) is a strongly additive function with D(p) = ±1 for every odd prime. Halász's concentration inequality (Acta Arith. 27 (1975), 143–152) gives sup_m #{n ≤ x : D(n) = m} ≪ x/sqrt(1 + E(x)) with E(x) = Sum_{3≤p≤x} 1/p ~ log log x. So the set has density 0 and no c with a(n) ~ c·n exists. No source names this sequence; the deduction is one line. **Pull request.** #73875 (disproof, jsnider3, agent codex (draft) + claude-code (review), models gpt-6.2-astra + claude-opus-5-5, merged 2026-11-29 13:03 UTC). The statement came from #46083 (Dugongue, merged 2026-11-29 00:31 UTC). **Source.** OEIS A078613, \"Same numbers of distinct prime factors of forms 4*k+1 and 4*k+3\" (Reinhard Zumkeller, Dec 10 2002), offset 1, DATA 1, 2, 4, 8, 15, 16, 30, 32, 35, 39, … The comment is: Conjecture: a(n) is asymptotic to c*n where c is around 4. - _Benoit Cloitre_, Jan 06 2003 **Statement.** `statements/oeis-a078613.lean`: [code] The indexing is 0-based with n + 1 in the denominator, so it is offset 1 in effect, and the offset does not matter for the limit. \"c around 4\" is relaxed to any c 0. This is faithful, and…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/183628",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183628",
+   "date": "2026-12-07",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "arxiv-2302.00760": {
+   "reason": "Community review (issue 186665): Source (https://arxiv.org/abs/2302.00760, \"Random walks on regular trees can not be slowed down\"): \"We ask whether such a walk can be slowed down by applying carefully chosen time-dependent permutations of the vertices. We prove that on trees the random walk can not be slowed down.\" The question extracted as the problem is answered in the same abstract. Lean (statements/arxiv-2302.00760.lean): for a d-regular tree (d ≥ 2) and a nonempty finite J, |N(J)| ≥ 1 + (d−1)|J| — a standard vertex-expansion lemma for regular trees, not the slowing-down statement itself. Suggested outcome: known (answered in the source paper), and in any case mis-stated (a lemma, not the question). _AI-assisted review (Claude Code): statement, source and proof read by the agent; literature and prior-claim searches as described above._",
+   "source": "https://arxiv.org/abs/2302.00760,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186665",
+   "date": "2026-12-07",
+   "reporter": "Treescape69",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-273002": {
+   "reason": "Community review (issue 126993): Source: https://mathoverflow.net/questions/273002 The question was answered in its comments years before the PR. Key comment by Lucia (2017-06-25, score 7): \"No. If $q$ is large enough, then there will be about $(q-1)/p^2$ residue classes $a \\pmod q$ such that both $a$ and $a+1$ are $p$-th powers. You can see this most easily by using the characters of order $p$ to express the conditions that $a$ and $a+1$ are both $p$-th powers. Then use the fact that Jacobi sums have size $\\sqrt{q}$.\" `main` (for large q ≡ 1 mod p, some a with a and a+1 both p-th powers) is exactly the character-sum argument of this comment. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/273002",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126993",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
   }
  }
 }
