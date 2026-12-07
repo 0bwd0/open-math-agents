@@ -1,115 +1,111 @@
 import OMAReductions.R_oeis_a008848_R1_H2_R1
 
-namespace A8848Q32
-open ArithmeticFunction Finset
+/- The geometric factorization argument follows the sketch in the reduction.
+The multiplicity calculation is Mathlib's lifting-the-exponent lemma. -/
+namespace RepunitLength008848
+open Finset
 
-theorem geomZ (x : ℤ) (k : ℕ) : (∑ i ∈ range k, x ^ i) * (x - 1) = x ^ k - 1 := geom_sum_mul x k
+private def rep (x n : ℕ) := ∑ i ∈ range n, x ^ i
 
-theorem H4 : ∀ p q e a : ℕ, p.Prime → q.Prime → 1 ≤ e → sigma 1 (p ^ (2 * e)) = q ^ a →
-    (2 * e + 1).Prime := by
-  intro p q e a hp hq he hs
-  rw [sigma_one_apply_prime_pow hp] at hs
-  by_contra hn
-  set n := 2 * e + 1 with hndef
-  have hn1 : n ≠ 1 := by omega
-  set r := n.minFac with hrdef
-  have hr : r.Prime := Nat.minFac_prime hn1
-  set m := n / r with hmdef
-  have hrm : r * m = n := Nat.mul_div_cancel' (Nat.minFac_dvd n)
-  have hm2 : 2 ≤ m := by
-    rcases Nat.lt_or_ge m 2 with h | h
-    · interval_cases m
-      · omega
-      · rw [Nat.mul_one] at hrm; exact absurd (hrm ▸ hr) hn
-    · exact h
-  have hp2 := hp.two_le
-  set x := p ^ r with hxdef
-  have hx2 : 2 ≤ x := le_trans hp2 (Nat.le_self_pow hr.ne_zero p)
-  set A := ∑ i ∈ range r, p ^ i with hA
-  set B := ∑ j ∈ range m, x ^ j with hB
-  -- integer identities
-  have iA : (A : ℤ) * ((p : ℤ) - 1) = (x : ℤ) - 1 := by
-    rw [hA, hxdef]; push_cast; exact geomZ _ _
-  have iB : (B : ℤ) * ((x : ℤ) - 1) = (x : ℤ) ^ m - 1 := by
-    rw [hB]; push_cast; exact geomZ _ _
-  have iS : ((∑ i ∈ range n, p ^ i : ℕ) : ℤ) * ((p : ℤ) - 1) = (x : ℤ) ^ m - 1 := by
-    push_cast; rw [geomZ, hxdef]; push_cast; rw [← pow_mul, hrm]
-  have hprod : ∑ i ∈ range n, p ^ i = A * B := by
-    have hp1 : ((p : ℤ) - 1) ≠ 0 := by have : (2 : ℤ) ≤ p := by exact_mod_cast hp2
-                                       omega
-    have : ((∑ i ∈ range n, p ^ i : ℕ) : ℤ) = (A : ℤ) * B := by
-      apply mul_right_cancel₀ hp1
-      rw [iS, ← iB, ← iA]; ring
-    exact_mod_cast this
-  rw [hprod] at hs
-  -- A and B are powers of q
-  obtain ⟨b, -, hAb⟩ := (Nat.dvd_prime_pow hq).1 (Dvd.intro _ hs)
-  obtain ⟨c, -, hBc⟩ := (Nat.dvd_prime_pow hq).1 (Dvd.intro_left _ hs)
-  have hA1 : 1 < A := by
-    have h1 : ∑ i ∈ range 2, p ^ i ≤ A :=
-      Finset.sum_le_sum_of_subset (Finset.range_subset_range.2 hr.two_le)
-    simp [Finset.sum_range_succ] at h1
+private theorem split (x u v : ℕ) : rep x (u*v) = rep x u * rep (x^u) v := by
+  induction v with
+  | zero => simp [rep]
+  | succ v ih =>
+    rw [Nat.mul_succ]
+    unfold rep at *
+    rw [sum_range_add, ih, sum_range_succ, mul_add, mul_comm (∑ i ∈ range u, x ^ i), mul_sum]
+    simp only [pow_add, pow_mul]
+    congr 1
+    rw [← mul_sum, mul_comm]
+
+private theorem big {x n : ℕ} (hx : 1 < x) (hn : 1 < n) : n < rep x n := by
+  obtain ⟨k,rfl⟩ := Nat.exists_eq_add_of_le (show 2 ≤ n by omega)
+  induction k with
+  | zero => simp [rep, sum_range_succ]; omega
+  | succ k ih =>
+    change 2+k+1 < ∑ i ∈ range (2+k+1), x^i
+    rw [sum_range_succ]
+    unfold rep at ih
+    have : 0 < x^(2+k) := by positivity
     omega
-  have hB1 : m < B := by
-    have : ∑ j ∈ range m, (1 : ℕ) < B := by
-      rw [hB]
-      apply Finset.sum_lt_sum
-      · intro j _; exact Nat.one_le_pow _ _ (by omega)
-      · exact ⟨1, Finset.mem_range.2 (by omega), by simp; omega⟩
-    simpa using this
-  have hb : b ≠ 0 := by rintro rfl; simp at hAb; omega
-  have hc : c ≠ 0 := by rintro rfl; simp at hBc; omega
-  have hqA : q ∣ A := hAb ▸ dvd_pow_self q hb
-  have hqB : q ∣ B := hBc ▸ dvd_pow_self q hc
-  -- q divides x - 1, hence q divides m
-  have hxA : x - 1 = A * (p - 1) := by
-    have : ((x - 1 : ℕ) : ℤ) = ((A * (p - 1) : ℕ) : ℤ) := by
-      push_cast [Nat.one_le_iff_ne_zero.2 (by omega : x ≠ 0), Nat.one_le_iff_ne_zero.2 (by omega : p ≠ 0)]
-      rw [iA]
-    exact_mod_cast this
-  have hqx : q ∣ x - 1 := hxA ▸ dvd_mul_of_dvd_left hqA _
-  have hqm : q ∣ m := by
-    have hz : (x : ZMod q) = 1 := by
-      have h1 : ((x - 1 : ℕ) : ZMod q) = 0 := (ZMod.natCast_eq_zero_iff _ _).2 hqx
-      rw [Nat.cast_sub (by omega)] at h1
-      push_cast at h1
-      exact sub_eq_zero.1 h1
-    have hBz : (B : ZMod q) = 0 := (ZMod.natCast_eq_zero_iff _ _).2 hqB
-    rw [hB] at hBz
-    push_cast at hBz
-    simp only [hz, one_pow, Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_one] at hBz
-    exact (ZMod.natCast_eq_zero_iff _ _).1 hBz
-  -- q is odd since q divides the odd number n
-  have hqodd : Odd q := by
-    have hqn : q ∣ n := dvd_trans hqm (Dvd.intro_left _ hrm)
-    rcases hq.eq_two_or_odd' with h | h
-    · rw [h] at hqn; omega
-    · exact h
-  have hqx' : ¬ q ∣ x := by
-    intro h
-    have := (Nat.dvd_sub_iff_right (by omega) h).2 hqx
-    have : q ∣ 1 := by
-      have h3 : x - (x - 1) = 1 := by omega
-      rw [← h3]; exact Nat.dvd_sub h hqx
-    exact hq.one_lt.ne' (Nat.dvd_one.1 this)
-  have : Fact q.Prime := ⟨hq⟩
-  have hlte := padicValNat.pow_sub_pow (x := x) (y := 1) hqodd (by omega) (by simpa using hqx)
-    hqx' (n := m) (by omega)
-  have hxB : x ^ m - 1 = (x - 1) * B := by
-    have : ((x ^ m - 1 : ℕ) : ℤ) = (((x - 1) * B : ℕ) : ℤ) := by
-      push_cast [Nat.one_le_pow m x (by omega), Nat.one_le_iff_ne_zero.2 (by omega : x ≠ 0)]
-      rw [← iB]; ring
-    exact_mod_cast this
-  rw [one_pow, hxB, padicValNat.mul (by omega) (by omega)] at hlte
-  have hvB : padicValNat q B = padicValNat q m := by omega
-  have hdvd : B ∣ m := by
-    have := pow_padicValNat_dvd (p := q) (n := m)
-    rw [← hvB, hBc, padicValNat.prime_pow] at this
-    rw [hBc]; exact this
-  have := Nat.le_of_dvd (by omega) hdvd
-  omega
 
-end A8848Q32
+private theorem dvd_nontriv {x q a : ℕ} (hq : q.Prime) (h : x ∣ q^a) (hx : 1<x) : q ∣ x := by
+  obtain ⟨b,_,rfl⟩ := (Nat.dvd_prime_pow hq).mp h
+  cases b with
+  | zero => simp at hx
+  | succ b => exact dvd_pow_self _ (by omega)
 
-theorem OMA.solution : OMA.R_oeis_a008848_R1_H2_R1.H4 :=
-  A8848Q32.H4
+private theorem congrPow {x q u : ℕ} (h : q ∣ rep x u) : (x : ZMod q)^u = 1 := by
+  have hz := (ZMod.natCast_eq_zero_iff (rep x u) q).mpr h
+  simp [rep] at hz
+  have s := geom_sum_mul (x : ZMod q) u
+  rw [hz, zero_mul] at s
+  exact sub_eq_zero.mp s.symm
+
+private theorem length_prime {x q n a : ℕ} (hx : 1 < x) (hq : q.Prime) (hn : 1<n)
+    (ho : Odd n) (hh : rep x n = q^a) : n.Prime := by
+  by_contra hc
+  obtain ⟨u,v,hu',hv',hprod⟩ := (Nat.not_prime_iff_exists_mul_eq hn).mp hc
+  have hnuv := hprod.symm
+  have hu : 1 < u := by
+    by_contra! h
+    interval_cases u <;> simp at hprod <;> omega
+  have hv : 1 < v := by
+    by_contra! h
+    interval_cases v <;> simp at hprod <;> omega
+  have get {i j : ℕ} (hij : n=i*j) (hi : 1 < i) (hj : 1 < j) :
+      q ∣ rep x i ∧ q ∣ rep (x^i) j := by
+    have hsplit : rep x i * rep (x^i) j = q^a := (split x i j).symm.trans (hij ▸ hh)
+    have hxi : 1 < x^i := Nat.one_lt_pow (by omega) hx
+    exact ⟨dvd_nontriv hq (hsplit ▸ dvd_mul_right _ _) (lt_trans hi (big hx hi)),
+      dvd_nontriv hq (hsplit ▸ dvd_mul_left _ _) (lt_trans hj (big hxi hj))⟩
+  have ⟨h₁,h₂⟩ := get hnuv hu hv
+  have hvq : q ∣ v := by
+    apply (ZMod.natCast_eq_zero_iff v q).mp
+    have hz := (ZMod.natCast_eq_zero_iff _ q).mpr h₂
+    simpa [rep, congrPow h₁] using hz
+  have hqn : q ∣ n := hnuv ▸ dvd_mul_of_dvd_right hvq u
+  have hodd : Odd q := Odd.of_dvd_nat ho hqn
+  obtain ⟨t,ht⟩ := hqn
+  have ht' : n=t*q := ht.trans (Nat.mul_comm _ _)
+  have hto : 1 < t := by
+    by_contra! h
+    interval_cases t <;> simp at ht
+    · omega
+    · exact hc (ht ▸ hq)
+  have ⟨hp,_⟩ := get ht' hto hq.one_lt
+  have hquo : rep (x^t) q ∣ q^a := by
+    rw [← hh, ht', split]
+    exact dvd_mul_left _ _
+  obtain ⟨b,_,hb⟩ := (Nat.dvd_prime_pow hq).mp hquo
+  have hxt : 1 < x^t := Nat.one_lt_pow (by omega) hx
+  have hlarge := big hxt hq.one_lt
+  have hq₂ := hq.two_le
+  have hb₂ : 2 ≤ b := by
+    by_contra! h
+    interval_cases b <;> simp at hb <;> omega
+  have hdiv : q^2 ∣ rep (x^t) q := hb ▸ pow_dvd_pow q hb₂
+  have hz : (q : ℤ) ∣ ((x^t : ℕ) : ℤ) - 1 := by
+    apply (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp
+    simp [congrPow hp]
+  have hnot : ¬ (q : ℤ) ∣ ((x^t : ℕ) : ℤ) := by
+    intro d
+    have h : (q : ℤ) ∣ 1 := by
+      have e := dvd_sub d hz
+      simpa only [sub_sub_cancel] using e
+    exact hq.not_dvd_one (by exact_mod_cast h)
+  have he := emultiplicity_geom_sum₂_eq_one (R:=ℤ) (x:=((x^t : ℕ) : ℤ)) (y:=1)
+    (Int.prime_iff_natAbs_prime.mpr (by simpa)) hodd hz hnot
+  simp only [one_pow,mul_one] at he
+  have hnq : ¬ (q:ℤ)^2 ∣ ∑ i ∈ range q, ((x^t : ℕ):ℤ)^i :=
+    (emultiplicity_eq_coe.mp (show emultiplicity (q:ℤ) _ = (1:ℕ) from he)).2
+  apply hnq
+  unfold rep at hdiv
+  exact_mod_cast hdiv
+
+end RepunitLength008848
+
+theorem OMA.solution : OMA.R_oeis_a008848_R1_H2_R1.H4 := by
+  intro p q e a hp hq he h
+  rw [OMA.R_oeis_a008848_R1_H2_R1.sigma_prime_pow_eq hp] at h
+  exact RepunitLength008848.length_prime hp.one_lt hq (by omega) ⟨e,by omega⟩ h
