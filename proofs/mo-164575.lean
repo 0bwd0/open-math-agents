@@ -24,13 +24,9 @@ theorem OMA.solution : type_of% @OMA.S_mo_164575.main := by
   · intro s M
     let k := |M| + |s| + 1
     let a := Real.sqrt (k^2+1)
-    have hk : 0 < k := by dsimp [k]; positivity
     have ha : 0 ≤ a := Real.sqrt_nonneg _
     have ha2 : a^2 = k^2+1 := Real.sq_sqrt (by positivity)
-    have hka : k ≤ a := by
-      calc
-        k = Real.sqrt (k^2) := (Real.sqrt_sq hk.le).symm
-        _ ≤ a := Real.sqrt_le_sqrt (by linarith)
+    have hka : k ≤ a := le_of_sq_le_sq (by linarith) ha
     let d : Fin 2 → ℝ := ![s/2+k, s/2-k]
     have roots (t : ℝ) : (base + diagonal d).charpoly.IsRoot t ↔
         (t-s/2)^2 = a^2 := by
@@ -45,7 +41,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_164575.main := by
     · apply (roots _).2
       ring
     · intro t ht
-      have he := (roots t).1 ht
-      by_contra! h
-      nlinarith [mul_pos (show 0 < t - s/2 - a by linarith)
-        (show 0 < t - s/2 + a by linarith)]
+      linarith [le_of_sq_le_sq ((roots t).1 ht).le ha]
