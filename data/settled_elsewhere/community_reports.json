@@ -5636,6 +5636,28 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-508509": {
+   "reason": "Community review (issue 182850): `statements/mo-508509.lean`: [code] This is the question's own opening statement with its proof and examples (https://mathoverflow.net/questions/508509, asked 2026-02-25): \"The minimum of ord_{p²}(a), as p ranges over primes and 1ap−1, equals 5. The proof is fairly straightforward: If ord_{p²}(a) = 2, then a + 1 must be divisible by p². However, clearly a + 1 p². Orders 3 and 4 follow similar logic ... As for order 5, it's quite easy to find examples ... (a, p) = (3, 11) and (9, 11).\" The actual question — \"Are there any additional examples of pairs (a, p) ... with ord_{p²}(a) = 5?\" (infinitely many / further pairs beyond (3,11), (9,11), (58,131)) — is not addressed. PR #77087. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/508509,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182850",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a327995": {
+   "reason": "Community review (issue 188291): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/56308 (@marcusbuffett, claude-code, claude-opus-5-5, 2026-11-29) - Statement: statements/oeis-a327995.lean (credit @marcusbuffett) - Source: https://oeis.org/A327995, \"Conjecture: Equals Sum_{k=0} A004402(k) / exp(k*Pi). - _Simon Plouffe_, Sep 09 2025\" ## Verdict: ALREADY KNOWN. This is the same identity as oeis-a004402, stated from the other entry. The sum is 1/θ₃(e^{-π}), and θ₃(e^{-π}) = π^{1/4}/Γ(3/4) is Ramanujan's classical evaluation. ## Side-by-side | Source | Lean | |---|---| | A004402: \"Expansion of 1 / Sum_{n=-oo..oo} x^(n^2)\" | `A004402` is the inverse-series recursion of `theta3Coeff n = if n = 0 then 1 else if IsSquare n then 2 else 0`, so it gives the coefficients of 1/θ₃ | | \"Equals Sum_{k=0} A004402(k) / exp(k*Pi)\", where the constant is Γ(3/4)/π^{1/4} | `HasSum (fun k = A004402 k / exp (k*π)) (Γ(3/4) / π^(1/4))` | The statement is faithful. It is the mirror of A004402's own line \"Conjecture: Sum_{k=0} a(k) / exp(k*Pi) = (1/Pi^(1/4))*Gamma(3/4) = A327995. - _Simon Plouffe_, Sep 09 2025\", and its `HasSum` target is the same as the target of statements/oeis-a004402.lean. ## Prior result - θ₃(e^{-π}) = π^{…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/56308",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188291",
+   "date": "2026-12-07",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
