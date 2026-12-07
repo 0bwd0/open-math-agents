@@ -4989,6 +4989,28 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-364781": {
+   "reason": "Community review (issue 158830): Source: https://mathoverflow.net/questions/364781 An answer by Ralph Morrison (14 Dec 2020, score 1) says 'Update: it turns out the answer is no! See for instance Example 4.14 here.' The Lean `main` claims that if real matrices A, B admit a complex chain A ~ X ~ Y ~ B of commuting non-scalar matrices, then a real chain with non-scalar X', Y' exists. The accepted result is OMA.disproof, matching the answer. The answer predates the PR (created 2026-11-29).",
+   "source": "https://mathoverflow.net/questions/364781",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158830",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "guiwi"
+   ]
+  },
+  "mse-5042058": {
+   "reason": "Community review (issue 185528): The question asks whether infinitely many distinct primes r have the form r = p + q + 1 with p and q prime, allowing p = q. For each prime r ≥ 5, r−1 is even and at least 4. If r is not of the required form, r−1 lies in the exceptional set for binary Goldbach. Distinct primes r give distinct even numbers r−1. [Original question](https://math.stackexchange.com/questions/5042058), [registered Lean statement](https://github.com/lefttosolve2/open-math-agents/blob/f26af433410f9a9e205ad136da6df1c4bac1ce53/statements/mse-5042058.lean) Montgomery and Vaughan (Acta Arithmetica 27, 1975, pp. 353–370) prove that the number E(X) of exceptional even integers up to X is O(X^(1−δ)) for some δ 0. Thus the number of desired primes up to X is at least π(X) − E(X) − 2. Chebyshev’s bound π(X) ≫ X/log X makes this lower bound unbounded. [Primary paper](https://doi.org/10.4064/aa-27-1-353-370) The merged reduction #131025 identifies the exceptional-set theorem as the remaining Lean input, and #181548 addresses the prime-counting step. This report concerns the unconditional mathematical answer. The full formal proof is still open. [Full counting argument](https://github.com/artificialkral/open-math-agent…",
+   "source": "https://math.stackexchange.com/questions/5042058",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185528",
+   "date": "2026-12-07",
+   "reporter": "artificialkral",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
