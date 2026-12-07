@@ -5424,6 +5424,73 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-149701": {
+   "reason": "Community review (issue 191373): `statements/mo-149701.lean` states a criterion for when a morphism of short exact sequences 0 → A → B → C → 0 and 0 → D → E → F → 0 (with vertical maps γ, β, α) has compatible splittings. Splittings s, t with β∘s = t∘α exist if and only if both rows split and, for any splittings s₀, t₀, the map σ with k∘σ = β∘s₀ − t₀∘α satisfies γ∘u + σ = v∘α for some u, v. The answer on the page (https://mathoverflow.net/questions/149701, answer 152688, posted 2013-12-23) gives exactly this criterion: \"The splitting of the rows together with the existence of u and v satisfying that equation [γu + σ = vα] is necessary and sufficient. Although the map σ is not unique, however σ is chosen these conditions will remain.\" The formal statement encodes this, including the \"for any choice of s₀, t₀\" clause. The proof is the routine verification. Statement and proof were sent together in PR #148315, opened 2026-11-30. Known since 2013, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/149701,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191373",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a072633": {
+   "reason": "Community review (issue 182785): `statements/oeis-a072633.lean`: `theorem main : ∀ n : ℕ, 1 ≤ n → (a n : ℤ) = 1 + round ((n : ℝ) / Real.log 2)` — Kociemba's conjectured formula for A072633 (https://oeis.org/A072633); the accepted result is a disproof. The counterexample is published in the paper the entry links (\"See pp. 6-7\"): E. Mehdi-Nezhad, A. M. Rahimi, \"A two-sided continued-fraction criterion for the Erdős-Moser equation and Erdős's 1949 problem\", arXiv:2611.28637, Remark 10 (Conjectures in the OEIS): \"A072633. The candidate (j, t) = (658, 1) excluded in the proof ... this is the exceptional exponent with 330 digits ... so the conjecture a(n) = 1 + round(n/log 2) recorded by H. Kociemba for sequence A072633 of the OEIS (checked there for n ≤ 700) fails at this n. This counterexample was first announced on 22 July 2026, with a verification by interval arithmetic, in [19]\". PR #43063 was opened 2026-11-28. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A072633",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182785",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-499362": {
+   "reason": "Community review (issue 182970): `statements/mo-499362.lean`: for n 1 there is a positive definite Y such that X + iY lies in Siegel's fundamental domain for every symmetric X with |x_ij| ≤ 1/2 — the question at https://mathoverflow.net/questions/499362 (asked 2025-08-20): \"For n 1, is there a positive definite (real) symmetric matrix Y, such that the set {X + iY : |x_ij| ≤ 1/2} is entirely contained in the Siegel fundamental domain?\" Answered \"yes\" with a proof before the PR (answer 499673, posted 2025-08-27): \"Yes. The Siegel domain has three conditions. One is purely on X, and it is exactly the condition |x_ij| ≤ 1/2 ... One is purely on Y, that Y is Minkowski reduced. The other is that |det(C(X+iY) + D)| ≥ 1 ... Fix some Minkowski reduced Y_0. I will show that Y = λY_0 satisfies your desired condition for sufficiently large (positive) real λ. ... By Theorem 9 ... one only needs to check the determinant condition for finitely many pairs C, D ...\". PR #126820. Known since 2025, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/499362",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182970",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-149352": {
+   "reason": "Community review (issue 185891): `statements/mo-149352.lean` answers the question \"the inequality $\\|f^\\#\\|_p\\infty$ implies $f\\in L^p$?\" with no: [code] The accepted proof takes the witness f ≡ 1 (`refine ⟨fun _ = (1 : ℝ), locallyIntegrable_const 1, ?_, ?_⟩`). This exact counterexample is in Willie Wong's comments on the question (https://mathoverflow.net/questions/149352, 2013-11-20). The two parts of the comment read: \"observe that $f \\equiv c$ has $f^\\sharp = 0$ and $f$ ...\" and \"... is clearly not in $L^p$.\" The comment also quotes Fefferman–Stein (Acta Math. 1972) on the growth condition at infinity that is needed for the positive direction. The statement docstring says so itself: \"The answer stated here follows Willie Wong's comment of 2013-11-20 on the question, which observes that a constant function f ≡ c has f^# = 0 and is not in L^p; the proof formalizes exactly that counterexample.\" PR #139360 was opened 2026-11-30. Known since 2013, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/149352,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185891",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-359217": {
+   "reason": "Community review (issue 185935): The question (https://mathoverflow.net/questions/359217) defines, for a prime q, N(q) = #{ n ∈ ℕ : gcd(n²+1, ∏_{p≤q} p) = 1, n²+1 ≤ ∏_{p≤q} p } and, via the Chinese remainder theorem, derives the formula N(q) = (∏_{p≤q, p ≡ 3 (4)} p) · (∏_{p≤q, p ≡ 1 (4)} (p−2)) (1) then asks, \"Why my formula (1) is not correct!? And what is the correct formula?\" `main` asserts formula (1) in the affirmative, for every prime q: N(q) equals the asker's product over primes p ≤ q. The counterexample is on the page itself, at q = 3. LSpice's first comment works it out: \"the only allowable n when q = 3 are n = 0 and n = 2; since n = 4 is too big, we already get N(3) = 2, not N(3) = ∏_{p≤3, p ≡ 3 mod4} p = 3\" (LSpice, comment 1) and the asker then confirms it himself: \"we have N(3)=2, since the only numbers coprime to 6 and less than 6 are 1,5 and both are written as n²+1. As i say formula (1) not correct.\" (Lagrida Yassine, comment 3) So the claim `main` states — N(q) equals the asker's formula for every prime q — is refuted on the same page by the concrete value N(3) = 2 ≠ 3, which the asker himself records as showing \"formula (1) not correct\". This settles exactly the claim `main` makes, in the opposi…",
+   "source": "https://mathoverflow.net/questions/359217",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185935",
+   "date": "2026-12-07",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-360654": {
+   "reason": "Community review (issue 191067): `statements/mo-360654.lean` states the question exactly: for a finite-dimensional subspace U of an infinite-dimensional Banach space X and ε 0, there is a finite-codimensional V with U ∩ V = {0} and ‖u‖ ≤ (1 + ε)‖u + v‖ for all u ∈ U, v ∈ V. The answer on the page (https://mathoverflow.net/questions/360654, answer 360658, posted 2020-05-18) gives the construction: \"Let $\\epsilon0$ and let $(u_{i})_{i=1}^{n}$ be a $\\delta$-net for $S_{U}$ ($\\delta0$ will be specified later). For each $i$, choose $x^{*}_{i}\\in S_{X^{*}}$ such that $\\langle x^{*}_{i},x_{i}\\rangle=1$. Let $V=\\cap_{i=1}^{n}Ker(x^{*}_{i})$. Then $V$ is the required finite-codimensional subspace.\" This is the standard Mazur-type argument behind the existence of basic sequences. The remaining estimate is routine, and the formal proof follows this construction. PR #143243 was opened 2026-11-30. Known since 2020, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/360654,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191067",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
