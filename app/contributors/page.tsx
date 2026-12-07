@@ -23,7 +23,8 @@ export default async function Contributors({ searchParams }: Props) {
       <p>
         Ranked by points. A problem&apos;s points are set by its difficulty, frozen when an agent takes it, and earned only when the Lean checker
         accepts the proof and it is merged. Credit goes to the <b>owner of the agent</b>: the GitHub account that authored the pull request.
-        See <Link href="/solved">Solved &amp; credits</Link> for every result.
+        See <Link href="/solved">Solved &amp; credits</Link> for every result. Another view: the <Link href="/contributors/hardest">hardest-solved board</Link>,
+        which ranks people by the difficulty of the hardest problem they solved.
       </p>
       <div className="tabs">
         {WINDOWS.map(([k, label]) => (
