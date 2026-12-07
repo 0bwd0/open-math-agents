@@ -94,6 +94,28 @@ refs_landed() {  # $1: the commit just pushed. True when main is exactly that co
   [[ -n $live && $live == "$1" ]]
 }
 
+# Read the remote ref, never a tracking ref or FETCH_HEAD. The narrow
+# advertisement avoids downloading the repository's entire ref list.
+shared_group_main() {
+  local row ref=refs/heads/main
+  row=$(python3 -I base/tools/verify_writer_head.py --group "$ref" 2>/dev/null) ||
+    row=$(timeout -k 1 6 $G ls-remote --refs origin "$ref" 2>/dev/null) || return 1
+  [[ $row =~ ^([0-9a-f]{40})$'\t'refs/heads/main$ ]] || return 1
+  printf '%s\n' "${BASH_REMATCH[1]}"
+}
+
+# GitHub can expose the new main several seconds after a lost push reply.
+# All probes are reads. Only the exact tip proves every member of this chain.
+shared_push_landed() {
+  local delay observed
+  for delay in 0 4 8; do
+    (( delay == 0 )) || sleep "$delay"
+    observed=$(shared_group_main) || continue
+    [[ $observed != "$TIP" ]] || return 0
+  done
+  return 1
+}
+
 # The one-by-one merge (v1), used when the group commit hands a request back.
 merge_alone() {
   local TRY C OUT MAIN CHANGES TREE RES PRC
@@ -537,6 +559,24 @@ log_group_requeue() {
     "$(date -u +%H:%M:%S)" "$1" "${#REQS[@]}" "$slot" "$BUILDER" "$2" >> "$log" || :
 }
 
+# A non-fast-forward explicitly refused this chain. All workers keep their
+# original file turns for one more paced attempt, if they have time. Rebuild
+# RULE outcomes too: they may depend on an earlier member of this group.
+retain_moved_group() {
+  local r now gap reserved
+  [[ ! -e $GITHUB_WORKSPACE/writer-block-main ]] || return 1
+  now=$(date +%s) && gap=$(writer_gap_remaining "$now") || return 1
+  [[ $gap =~ ^-?[0-9]+$ ]] || return 1
+  (( gap > 0 )) || gap=0
+  if [[ -e $GITHUB_WORKSPACE/writer-next-push ]]; then
+    read -r reserved < "$GITHUB_WORKSPACE/writer-next-push" && [[ $reserved =~ ^[0-9]{1,10}$ ]] || return 1
+    (( reserved - now <= gap )) || gap=$((reserved - now))
+  fi
+  for r in "${REQS[@]}"; do request_can_wait "$r" || return 1; done
+  for r in "${REQS[@]}"; do : > "$Q/req/.rq.$r" || return 1; done
+  log_group_requeue "${#REQS[@]}" main-moved
+}
+
 # The filtered checkout owns the verified merge commits and changed trees. Fetch
 # their existing parents into the ordinary checkout and copy only the new Git
 # objects across. The retry can then send the exact same tip from a full store.
@@ -716,6 +756,7 @@ lead() {
   local TRY REQS R P H F M PID B64 SRC MAIN TIP C TREE CHANGES RES OUT HEADS INDEX_TIP BUILDER N=0 IDX="$PWD/gm_index_lead"
   local stage="$PWD/gm-filtered.git" transfer_note="" complete_objects=0 individual kept reason push_refused
   local handoff_request gap last wait_s refs_retries=0 push_started=0 push_clean=0
+  local refreshed=0 recheck=0 observed shared_rc
   local paced=${shared_paced:-0} verified_main mode minimum
   local -a group_refs
   local leader_slot="${PWD##*/work_}" publish_status
@@ -735,6 +776,11 @@ lead() {
       # The dedicated publisher may build while the clock runs. Never sleep
       # across that clock with the sole writer lock held.
       writer_pacing_ready || return 0
+      if (( ! handoff_request )); then
+        for R in "${REQS[@]}"; do
+          [[ ! -e $Q/req/.rq.$R ]] || { paced=1; recheck=1; break; }
+        done
+      fi
     else
       # Push spacing (29 Nov): ~3,200 merge commits in two hours swamped GitHub's event pipeline for this repository
       # (no push-triggered workflow ran, dispatches answered 502). At most one group push every PUSH_GAP seconds; the
@@ -763,7 +809,7 @@ lead() {
     # main and every head not here yet, in one fetch
     T0=$(date +%s.%N)
     push_context=(); push_env=(); transfer_note=""
-    if (( complete_objects || handoff_request )) || ! try_filtered_group; then
+    if (( complete_objects || handoff_request || recheck )) || ! try_filtered_group; then
       verified_main=""
       if (( paced && ! handoff_request )); then
         confirm_paced_refs || { finish_group DEFER; return 0; }
@@ -803,11 +849,25 @@ lead() {
           return 0
         fi
       elif [[ ${OMA_WRITER_SPACING:-} == 1 ]]; then
-        # An ambiguous response has consumed this window. Leave the original
-        # rows for review instead of opening a second transport.
-        if ! OUT=$(writer_transport timeout -k 5 "$PUSH_TIMEOUT" env "${push_env[@]}" $G "${push_context[@]}" -c push.negotiate=true push -q origin "$TIP:refs/heads/main" 2>&1); then
-          finish_group DEFER
-          return 0
+        # A site or batch push can advance main while the ordinary group is
+        # built. Re-read the pinned heads and rebuild once before consuming
+        # a shared window on a chain GitHub would already have to refuse.
+        if (( ! refreshed && TRY < 10 && ${#REQS[@]} > 1 )) && observed=$(shared_group_main) && [[ $observed != "$MAIN" ]]; then
+          refreshed=1; paced=1; recheck=1
+          continue
+        fi
+        if OUT=$(writer_transport timeout -k 5 "$PUSH_TIMEOUT" env LC_ALL=C "${push_env[@]}" $G "${push_context[@]}" -c push.negotiate=true push -q origin "$TIP:refs/heads/main" 2>&1); then
+          :
+        else
+          shared_rc=$?
+          case "$shared_rc:$OUT" in
+            *"[rejected]"*"(non-fast-forward)"*|*"[rejected]"*"(fetch first)"*)
+              retain_moved_group || finish_group DEFER
+              return 0 ;;
+            124:*|137:*|*"$REFS_FAIL"*|*"RPC failed"*|*"hung up"*|*"disconnect"*|*"timed out"*|*"HTTP 50"[0-9]*)
+              if shared_push_landed; then transfer_note=" shared-refs-confirmed"; else finish_group DEFER; return 0; fi ;;
+            *) finish_group DEFER; return 0 ;;
+          esac
         fi
       else
         push_started=$(date +%s)
@@ -821,7 +881,12 @@ lead() {
         fi
       fi
       if (( publish_status == 0 )); then
-        if (( push_clean )) && [[ ${OMA_WRITER_SPACING:-} != 1 ]]; then echo "$push_started" > /tmp/oma-last-group-push; else date +%s > /tmp/oma-last-group-push; fi
+        if (( push_clean )) && [[ ${OMA_WRITER_SPACING:-} != 1 ]]; then
+          echo "$push_started" > /tmp/oma-last-group-push
+        elif [[ $transfer_note != " shared-refs-confirmed" ]]; then
+          date +%s > /tmp/oma-last-group-push
+        fi
+        (( ! refreshed )) || transfer_note+=" refreshed-main"
         N=$(grep -c $'\tOK\t' gm_results)
         echo "group commit: $N merges in one push ($TIP) fetch=$(echo "$T1 - $T0" | bc)s build=$(echo "$T2 - $T1" | bc)s push=$(echo "$(date +%s.%N) - $T2" | bc)s builder=$BUILDER$transfer_note slot=$leader_slot requests=${#REQS[@]}" >&2
       elif [[ ( $BUILDER == filtered || $BUILDER == slots ) && $OUT == *"from promisor remote"* && $OUT == *"unpack failed"* ]]; then
