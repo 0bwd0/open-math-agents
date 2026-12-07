@@ -45,12 +45,25 @@ stage_submission() {
     ln "$W/submission.lean" "$W/root/$F"
 }
 
+# The batch clone leaves content/ out of its working tree. Read only the
+# relevant approved proposal from trusted HEAD for both lint paths.
+stage_proposal() {
+  local W="$1" id="${2#*/}" path entry
+  id="${id%%.*}"
+  [[ $id =~ ^[a-z0-9][a-z0-9-]{4,70}$ ]] || return 0
+  path="content/proposals/$id.json"
+  entry=$(git -C "$WS" ls-tree HEAD -- "$path") || return 1
+  [[ $entry == "100644 blob "* || $entry == "100755 blob "* ]] || return 0
+  mkdir -p "$W/root/content/proposals" &&
+    git -C "$WS" cat-file blob "HEAD:$path" > "$W/root/$path"
+}
+
 stage_lint_inputs() {
   local W="$1" F="$2" paths path
   paths=$(python3 -I "$W/root/tools/proof_checkout.py" --prerequisites "$F") || return 1
-  mkdir -p "$W/root/reductions" "$W/root/statements" "$W/root/content/proposals" || return 1
+  mkdir -p "$W/root/reductions" "$W/root/statements" || return 1
   while IFS= read -r path; do
-    [[ -n "$path" ]] || continue
+    [[ -n "$path" && $path != content/proposals/* ]] || continue
     [[ -e "$WS/$path" || -L "$WS/$path" ]] || continue
     cp -al -- "$WS/$path" "$W/root/$path" || return 1
   done <<< "$paths"
@@ -112,6 +125,8 @@ prepare() {  # $1 work dir, $2 PR, $3 merge commit
       return 0
     fi
   fi
+  stage_proposal "$W" "$F" ||
+    { echo '{"verdict":"defer","reason":"could not read the proposal on main: tried again"}' > "$W/verdict.json"; return 0; }
   printf '%s' "$F" > "$W/file"
   if cp -al "$WS/tools" "$WS/data" "$W/root/"; then
     # prepare runs synchronously. Main cannot refresh between the minimal lint
