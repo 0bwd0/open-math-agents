@@ -1,47 +1,52 @@
 import OMAStatements.S_mo_435179
 import Mathlib
 
-theorem OMA.aux_mo {L : Type*} [HeytingAlgebra L] (w : L)
-    (h : ∀ a : L, ((aᶜ ⇨ w) ⊓ ((aᶜ)ᶜ ⇨ w)) ≤ w) (l : List L) (hl : ∀ u ∈ l, (uᶜ)ᶜ = u) :
-    ∀ x : L, x ⊓ l.foldr (fun u d => (u ⊔ uᶜ) ⊓ d) ⊤ ≤ w → x ≤ w := by
-  induction l with
-  | nil => intro x hx; simpa using hx
-  | cons u l ih =>
-    intro x hx
-    simp only [List.foldr] at hx
-    have hu : (uᶜ)ᶜ = u := hl u (by simp)
-    have hl' : ∀ v ∈ l, (vᶜ)ᶜ = v := fun v hv => hl v (by simp [hv])
-    apply ih hl' x
-    have h1 : x ⊓ l.foldr (fun u d => (u ⊔ uᶜ) ⊓ d) ⊤ ≤ uᶜ ⇨ w := by
-      rw [le_himp_iff]
-      refine le_trans ?_ hx
-      refine le_inf (le_trans inf_le_left inf_le_left) (le_inf ?_ (le_trans inf_le_left inf_le_right))
-      exact le_trans inf_le_right le_sup_right
-    have h2 : x ⊓ l.foldr (fun u d => (u ⊔ uᶜ) ⊓ d) ⊤ ≤ (uᶜ)ᶜ ⇨ w := by
-      rw [hu, le_himp_iff]
-      refine le_trans ?_ hx
-      refine le_inf (le_trans inf_le_left inf_le_left) (le_inf ?_ (le_trans inf_le_left inf_le_right))
-      exact le_trans inf_le_right le_sup_left
-    exact le_trans (le_inf h1 h2) (h u)
+lemma h435179_key {L : Type*} [HeytingAlgebra L] (w u y : L) :
+    y ⊓ (u ⊔ uᶜ) ≤ w ↔ y ≤ (u ⇨ w) ⊓ (uᶜ ⇨ w) := by
+  rw [inf_sup_left, sup_le_iff, le_inf_iff, le_himp_iff, le_himp_iff]
 
 theorem OMA.solution : type_of% @OMA.S_mo_435179.main := by
   intro L _ w
   constructor
-  · intro h a
-    have hwm : w ≤ (aᶜ ⇨ w) ⊓ (aᶜᶜ ⇨ w) := le_inf le_himp le_himp
-    have key : (aᶜ ⇨ w) ⊓ (aᶜᶜ ⇨ w) ⊓ (aᶜ ⊔ aᶜᶜ) ≤ w := by
-      rw [inf_sup_left]
-      apply sup_le
-      · exact le_trans (inf_le_inf_right _ inf_le_left) himp_inf_le
-      · exact le_trans (inf_le_inf_right _ inf_le_right) himp_inf_le
-    have hm := h _ hwm ⟨[aᶜ], by simp [compl_compl_compl], ?_⟩
-    · rw [hm]
-    · simp only [List.foldr, inf_top_eq]
+  · intro hD a
+    set X := (aᶜ ⇨ w) ⊓ ((aᶜ)ᶜ ⇨ w) with hX
+    have hv := hD (w ⊔ X) le_sup_left ⟨[aᶜᶜ], by
+      intro u hu
+      simp only [List.mem_singleton] at hu
+      subst hu
+      rw [compl_compl_compl], by
+      simp only [List.foldr_cons, List.foldr_nil, inf_top_eq]
       apply le_antisymm
-      · exact le_inf key inf_le_right
-      · exact inf_le_inf_right _ hwm
-  · intro h v hwv ⟨us, hus, heq⟩
-    apply le_antisymm _ hwv
-    apply OMA.aux_mo w h us hus v
-    rw [heq]
-    exact inf_le_left
+      · apply le_inf _ inf_le_right
+        rw [h435179_key, compl_compl_compl]
+        apply le_inf
+        · apply sup_le
+          · exact le_himp_iff.mpr inf_le_left
+          · exact inf_le_right
+        · apply sup_le
+          · exact le_himp_iff.mpr inf_le_left
+          · exact inf_le_left
+      · exact inf_le_inf_right _ le_sup_left⟩
+    rw [← hv]
+    exact le_sup_right
+  · intro hR v hwv ⟨us, hreg, heq⟩
+    have key : ∀ us : List L, (∀ u ∈ us, (uᶜ)ᶜ = u) →
+        ∀ y, y ⊓ us.foldr (fun u d => (u ⊔ uᶜ) ⊓ d) ⊤ ≤ w → y ≤ w := by
+      intro us
+      induction us with
+      | nil => intro _ y hy; simpa using hy
+      | cons u rest ih =>
+        intro hr y hy
+        apply ih (fun u hu => hr u (List.mem_cons_of_mem _ hu))
+        simp only [List.foldr_cons] at hy
+        have h1 : (y ⊓ rest.foldr (fun u d => (u ⊔ uᶜ) ⊓ d) ⊤) ⊓ (u ⊔ uᶜ) ≤ w := by
+          calc _ = y ⊓ ((u ⊔ uᶜ) ⊓ rest.foldr (fun u d => (u ⊔ uᶜ) ⊓ d) ⊤) := by
+                rw [inf_assoc, inf_comm (rest.foldr _ _)]
+            _ ≤ w := hy
+        rw [h435179_key] at h1
+        refine h1.trans ?_
+        have := hR u
+        rw [hr u List.mem_cons_self] at this
+        rw [inf_comm]
+        exact this
+    exact le_antisymm (key us hreg v (heq ▸ inf_le_left)) hwv
