@@ -1,3 +1,4 @@
+import json
 from dataclasses import dataclass
 from pathlib import Path
 import subprocess
@@ -7,7 +8,8 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from publication_guard import eligible_group, hold_list, validate_before_push
+from verify_writer_head import alternate_refs
+from publication_guard import eligible_chain, eligible_group, hold_list, planning_subset, validate_before_push
 
 
 @dataclass(frozen=True)
@@ -34,6 +36,36 @@ class PublicationGuardTest(unittest.TestCase):
         return dict(data=dict(repository=dict(nameWithOwner=self.repo,
                          ref=dict(name='main', target=dict(oid=main or self.main)), **rows)))
 
+    def test_missing_pull_ref_requires_current_source_and_test_merge_parent(self):
+        head, merge = "b" * 40, "c" * 40
+        ref = "refs/pull/1/head"
+        pr = dict(number=1, state="OPEN", isDraft=False, baseRefName="main", headRefOid=head,
+                  headRefName="submission", headRepository=dict(nameWithOwner="solver/fork"),
+                  headRef=dict(name="submission", repository=dict(nameWithOwner="solver/fork"), target=dict(oid=head)))
+        obj = dict(oid=merge, parents=dict(totalCount=2, nodes=[dict(oid=self.main), dict(oid=head)]))
+        for change, obj_change, valid in [
+            ({}, {}, True), ({"isDraft": True}, {}, False), ({"state": "CLOSED"}, {}, False),
+            ({"headRef": None}, {}, False), ({"headRefName": "other"}, {}, False),
+            ({"headRepository": {"nameWithOwner": "different/fork"}}, {}, False),
+            ({"baseRefName": "other"}, {}, False), ({"headRefOid": "d"*40}, {}, False),
+            ({"headRef": dict(pr["headRef"], target=dict(oid="d"*40))}, {}, False),
+            ({}, {"oid": self.main}, False),
+            ({}, {"parents": dict(totalCount=2, nodes=[dict(oid=self.main), dict(oid=self.main)])}, False),
+            ({}, {"parents": dict(totalCount=3, nodes=[dict(oid=self.main), dict(oid=head)])}, False),
+        ]:
+            with self.subTest(change=change, obj_change=obj_change):
+                repo = dict(nameWithOwner=self.repo, p1=dict(pr, **change), m1=dict(obj, **obj_change))
+                reply = subprocess.CompletedProcess([], 0, stdout=json.dumps(dict(data=dict(repository=repo))))
+                with patch("verify_writer_head.advertised_refs", return_value={"refs/pull/1/merge": merge}), \
+                     patch("verify_writer_head.subprocess.run", return_value=reply):
+                    self.assertEqual(alternate_refs("https://github.com/"+self.repo, self.repo, ["1"]),
+                                     {ref: head} if valid else {})
+        for live in ({}, {ref: "d"*40, "refs/pull/1/merge": merge}):
+            with patch("verify_writer_head.advertised_refs", return_value=live), \
+                 patch("verify_writer_head.subprocess.run") as read:
+                self.assertEqual(alternate_refs("https://github.com/"+self.repo, self.repo, ["1"]), {})
+                read.assert_not_called()
+
     def test_all_members_must_still_match(self):
         self.assertTrue(eligible_group(self.repo, self.main, self.members, self.response, set()))
         for change in ({'state': 'CLOSED'}, {'state': 'MERGED'}, {'isDraft': True},
@@ -50,6 +82,38 @@ class PublicationGuardTest(unittest.TestCase):
     def test_prefers_deferring_to_a_second_snapshot(self):
         extra = Revision(33, 'c' * 40)
         self.assertFalse(eligible_group(self.repo, self.main, [*self.members, extra], self.response, set()))
+
+    def test_partial_group_can_inform_a_rebuild_but_cannot_publish(self):
+        rows = [*self.members, Revision(33, 'c' * 40), Revision(34, 'd' * 40)]
+        reads = []
+
+        def missing(batch):
+            reads.append(len(batch))
+            response = self.response(batch)
+            if batch[0].pr == 1:
+                response['data']['repository']['p1'] = None
+                response['errors'] = [{'type': 'NOT_FOUND', 'path': ['repository', 'p1']}]
+            else:
+                response['data']['repository']['p34']['isDraft'] = True
+            return response
+
+        subset = planning_subset(self.repo, self.main, rows, missing, {2})
+        self.assertEqual(reads, [32, 2])
+        self.assertEqual(subset, rows[2:-1])
+        self.assertFalse(eligible_chain(self.repo, self.main, rows, missing, set()))
+        self.assertTrue(eligible_chain(self.repo, self.main, subset, self.response, {2}))
+        self.assertFalse(eligible_chain(self.repo, self.main, subset,
+                         lambda batch: self.response(batch, main='f' * 40), {2}))
+
+    def test_other_graphql_errors_or_moved_main_defer_the_plan(self):
+        for error in ({'type': 'RATE_LIMITED', 'path': ['repository', 'p1']},
+                      {'type': 'NOT_FOUND', 'path': ['repository', 'ref']},
+                      {'type': 'NOT_FOUND', 'path': ['repository', 'p1']}):
+            with self.subTest(error=error):
+                response = dict(self.response(self.members), errors=[error])
+                self.assertIsNone(planning_subset(self.repo, self.main, self.members, lambda batch: response, set()))
+        self.assertIsNone(planning_subset(self.repo, self.main, self.members,
+                          lambda batch: self.response(batch, main='f' * 40), set()))
 
     def test_hold_loaded_from_first_parent_and_budget_blocks_remote_read(self):
         with tempfile.TemporaryDirectory() as temp:
