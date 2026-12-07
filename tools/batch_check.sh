@@ -31,6 +31,8 @@ BC="${BC:?}"; WS="${WS:?}"; SHARD="${SHARD:-0}"; SHARDS="${SHARDS:-1}"; LANES="$
 mkdir -p "$BC/pub"
 touch "$BC/done.tsv" "$BC/verdicts.jsonl" "$BC/rej.tsv"
 log() { echo "$(date -u +%T) $*"; }
+# Seconds between two $EPOCHREALTIME readings with the point taken out (microseconds), as 12.34 (the checks' times lines)
+secs() { local c=$(( $2 > $1 ? ($2 - $1 + 5000) / 10000 : 0 )); printf '%d.%02d' $((c / 100)) $((c % 100)); }
 
 # ---- one check, in two parts -----------------------------------------------------------------------------------------
 # prepare: everything that reads git (the diff rule, the duplicate rule, the tree the check will see). Runs in the
@@ -43,12 +45,25 @@ stage_submission() {
     ln "$W/submission.lean" "$W/root/$F"
 }
 
+# The batch clone leaves content/ out of its working tree. Read only the
+# relevant approved proposal from trusted HEAD for both lint paths.
+stage_proposal() {
+  local W="$1" id="${2#*/}" path entry
+  id="${id%%.*}"
+  [[ $id =~ ^[a-z0-9][a-z0-9-]{4,70}$ ]] || return 0
+  path="content/proposals/$id.json"
+  entry=$(git -C "$WS" ls-tree HEAD -- "$path") || return 1
+  [[ $entry == "100644 blob "* || $entry == "100755 blob "* ]] || return 0
+  mkdir -p "$W/root/content/proposals" &&
+    git -C "$WS" cat-file blob "HEAD:$path" > "$W/root/$path"
+}
+
 stage_lint_inputs() {
   local W="$1" F="$2" paths path
   paths=$(python3 -I "$W/root/tools/proof_checkout.py" --prerequisites "$F") || return 1
   mkdir -p "$W/root/reductions" "$W/root/statements" || return 1
   while IFS= read -r path; do
-    [[ -n "$path" ]] || continue
+    [[ -n "$path" && $path != content/proposals/* ]] || continue
     [[ -e "$WS/$path" || -L "$WS/$path" ]] || continue
     cp -al -- "$WS/$path" "$W/root/$path" || return 1
   done <<< "$paths"
@@ -56,13 +71,15 @@ stage_lint_inputs() {
 }
 
 lint_in_sandbox() {
-  local W="$1" F="$2" rc=0
+  local W="$1" F="$2" rc=0 t0=${EPOCHREALTIME/[.,]/}
   (ulimit -v 524288 && timeout -k 5 30 bwrap --unshare-all --die-with-parent --new-session --clearenv \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
     --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
     --ro-bind "$W/root" /work/root --bind "$W/out" /work/out --chdir /work/root \
     --setenv PATH /usr/bin:/bin --setenv HOME /tmp --setenv LANG C.UTF-8 \
     bash tools/check.sh "$F" /work/out/lint.json --batch-lint-only) > "$W/lint.log" 2>&1 || rc=$?
+  # its wall time: the check's lint= when the sandbox then only reads this result (sandbox, check_times)
+  secs "$t0" "${EPOCHREALTIME/[.,]/}" > "$W/lint.wall"
   case "$rc" in
     0) jq -e --arg file "$F" '.ok == true and .file == $file and (.imports | type == "string")' "$W/out/lint.json" >/dev/null 2>&1 ;;
     1) jq -e --arg file "$F" '.ok == false and .file == $file and .verdict == "rejected" and (.reason | startswith("lint: "))' "$W/out/lint.json" >/dev/null 2>&1 ;;
@@ -73,6 +90,10 @@ lint_in_sandbox() {
 prepare() {  # $1 work dir, $2 PR, $3 merge commit
   local W="$1" PR="$2" M="$3" ST F module
   rm -rf "$W"; mkdir -p "$W/root" "$W/out"
+  # A merge commit described from its head (describe_merge_heads) is read through that head: its parent P is an
+  # ancestor of M^1, M^1 is on main, M's tree is not M^1's, and P..head is one added file not on main, so the head
+  # against its parent shows the same one-file diff and file as the merge commit (tools/batch_heads.py merges).
+  M=$(judged_commit "$M")
   # Exactly one new file under proofs/, reductions/ or statements/ (check-proof.yml, same texts).
   git -C "$WS" diff --name-status "$M^1" "$M" > "$W/diff.txt" 2>/dev/null || { echo '{"verdict":"fault","reason":"could not read the pull request diff"}' > "$W/verdict.json"; return 0; }
   if [ "$(wc -l < "$W/diff.txt")" != "1" ]; then
@@ -84,9 +105,16 @@ prepare() {  # $1 work dir, $2 PR, $3 merge commit
   fi
   git -C "$WS" show "$M:$F" > "$W/submission.lean" 2>/dev/null || { echo '{"verdict":"fault","reason":"could not read the submitted file"}' > "$W/verdict.json"; return 0; }
   # Already on main? (shortest-proof rule for a proof; anything else is turned away)
-  if git -C "$WS" cat-file -e "HEAD:$F" 2>/dev/null; then
+  # (from the trees, git ls-tree: in the batch job's blob-less clone `cat-file -e` fetches the blob, and a failed fetch
+  # read as "not on main" skipped the shortest-proof rule. Present, absent or unknown: main's tree, or the proof on main,
+  # that cannot be read is "defer", tried again later and never the author's fault; record() publishes it as a fault)
+  local ON
+  ON=$(git -C "$WS" ls-tree HEAD -- "$F" 2>/dev/null) ||
+    { echo '{"verdict":"defer","reason":"could not read main'"'"'s tree (whether the file is on main): tried again"}' > "$W/verdict.json"; return 0; }
+  if [ -n "$ON" ]; then
     if printf '%s' "$F" | grep -q '^proofs/'; then
-      git -C "$WS" show "HEAD:$F" > "$W/old.lean"
+      git -C "$WS" show "HEAD:$F" > "$W/old.lean" 2>/dev/null ||
+        { echo '{"verdict":"defer","reason":"could not read the proof on main (shortest-proof rule): tried again"}' > "$W/verdict.json"; return 0; }
       local RES NEW OLD; read -r RES NEW OLD < <(python3 -I "$WS/tools/prooflen.py" "$W/old.lean" "$W/submission.lean")
       if [ "$RES" != shorter ]; then
         FILE="$F" NEW="$NEW" OLD="$OLD" OUTF="$W/verdict.json" python3 -I -c 'import json,os; json.dump({"verdict":"rejected","reason":"already proved: "+os.environ["FILE"]+" is on main. A new proof replaces it only if it is at least 5% and 20 characters shorter, comments and spaces not counted (yours: "+os.environ["NEW"]+", current: "+os.environ["OLD"]+"); otherwise take another problem"},open(os.environ["OUTF"],"w"))'
@@ -97,6 +125,8 @@ prepare() {  # $1 work dir, $2 PR, $3 merge commit
       return 0
     fi
   fi
+  stage_proposal "$W" "$F" ||
+    { echo '{"verdict":"defer","reason":"could not read the proposal on main: tried again"}' > "$W/verdict.json"; return 0; }
   printf '%s' "$F" > "$W/file"
   if cp -al "$WS/tools" "$WS/data" "$W/root/"; then
     # prepare runs synchronously. Main cannot refresh between the minimal lint
@@ -127,7 +157,7 @@ prepare() {  # $1 work dir, $2 PR, $3 merge commit
 # formal-conjectures template into its private project only after lint passes.
 # Mathlib and the toolchain are always read-only.
 sandbox() {  # $1 work dir
-  local W="$1" F FW RC; F=$(cat "$W/file"); FW="$W/up"; mkdir -p "$FW/.lake/packages"
+  local W="$1" F FW RC; rm -f "$W/times" "$W/tail"; F=$(cat "$W/file"); FW="$W/up"; mkdir -p "$FW/.lake/packages"
   local TEMPLATE_ARGS=() LINT_ARGS=() CHECK_ARGS=() source name
   if [[ -f "$W/lint.json" ]]; then
     LINT_ARGS=(--ro-bind "$W/lint.json" /work/lint.json)
@@ -168,6 +198,23 @@ sandbox() {  # $1 work dir
   # The optional small lane may run only inside its own enforced scope.
   if [[ ${2:-} == require-cap && ( ${#CAP[@]} == 0 || -e "$BC/cap.no" ) ]]; then return 1; fi
   if (( ${EXTRA_UNTIL:-0} > 0 && ${#CAP[@]} > 0 )); then touch "$W/memory-capped"; fi
+  # What the check cost, for the logs ($W/times, check_times): wall time always, measured here; CPU (user + system)
+  # and peak memory where GNU time runs (ubuntu-24.04 runners ship /usr/bin/time), from INSIDE the sandbox: GNU time
+  # runs check.sh there and writes /work/out/.time when it ends. (From outside it saw none of the check: bubblewrap
+  # returns the check's status as soon as its init reports it, without waiting for that init, so the sandbox's CPU and
+  # memory never reached GNU time and every line read cpu=0.01 maxrss_mb=8.) The CPU is that of check.sh and every
+  # process it waited for (lake, Lean); the peak is that of its largest process (Lean), not the sum the cap counts.
+  # GNU time exits with the check's status, 128 + the signal when one ended it, so RC is what it was without it (137
+  # under the cap is "out of memory"). The file is in the sandbox's writable /work/out: a submission can misstate these
+  # two figures, as it can check.sh's phases (below); they are only logged, and wall is not theirs to change.
+  # (The sandbox sees /usr only. Tests, whose stub bubblewrap runs on the host, give a stub GNU time.)
+  local TIMED=() GNU_TIME=/usr/bin/time T0
+  [[ ${OMA_TEST_STUB_BWRAP:-} == 1 && -n ${OMA_GNU_TIME:-} ]] && GNU_TIME=$OMA_GNU_TIME
+  rm -f "$W/out/.time"
+  if "$GNU_TIME" -o /dev/null -f %e true 2>/dev/null; then
+    TIMED=("$GNU_TIME" -o /work/out/.time -f '%U %S %M')
+  fi
+  T0=${EPOCHREALTIME/[.,]/}
   "${CAP[@]}" timeout -k 30 3400 bwrap --unshare-all --die-with-parent --new-session --clearenv \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
     --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
@@ -177,13 +224,65 @@ sandbox() {  # $1 work dir
     --ro-bind "$W/root" /work/root --bind "$W/out" /work/out --chdir /work/root \
     --setenv PATH "$ELAN_HOME/bin:/usr/bin:/bin" --setenv HOME /tmp --setenv LANG C.UTF-8 \
     --setenv ELAN_HOME "$ELAN_HOME" --setenv OMA_FC "$OMA_FC" \
-    bash tools/check.sh "$F" /work/out/verdict.json "${CHECK_ARGS[@]}" > "$W/sandbox.log" 2>&1
+    "${TIMED[@]}" bash tools/check.sh "$F" /work/out/verdict.json "${CHECK_ARGS[@]}" > "$W/sandbox.log" 2>&1
   RC=$?
+  local T1=${EPOCHREALTIME/[.,]/} c kv U S M TIMES PH=() num='^[0-9]{1,9}\.[0-9]{2}$' name names='prepare|stage|build|lean|audit|total'
+  local -A got=()
+  TIMES="wall=$(secs "$T0" "$T1")"
+  # (GNU time's last line; a line before it says how the check ended. The sandbox could put anything at that path
+  # (a FIFO, a link to /dev/zero or to a host file, a directory): a regular file only, read with bounds and a timeout,
+  # and its figures as decimal, whatever zeros lead.)
+  if [[ -f $W/out/.time && ! -L $W/out/.time ]] &&
+      read -r U S M < <(timeout -k 1 5 tail -c 4096 -- "$W/out/.time" 2>/dev/null | tail -n 1 | head -c 64) &&
+      [[ $U =~ $num && $S =~ $num && $M =~ ^[0-9]{1,12}$ ]]; then
+    c=$(( 10#${U/./} + 10#${S/./} )); printf -v kv ' cpu=%d.%02d maxrss_mb=%d' $((c / 100)) $((c % 100)) $(( (10#$M + 512) / 1024 ))
+    TIMES+=$kv
+  fi
+  # With --batch-lint-result the lint ran before, in its own sandbox: its time is lint_in_sandbox's (lint=), and
+  # tools/check.sh's first phase only reads that result (lintread=).
+  if (( ${#CHECK_ARGS[@]} )); then
+    names="lintread|$names"
+    if [[ -s $W/lint.wall && $(<"$W/lint.wall") =~ ^[0-9]{1,7}\.[0-9]{2}$ ]]; then TIMES+=" lint=${BASH_REMATCH[0]}"; fi
+  else
+    names="lint|$names"
+  fi
+  # Then tools/check.sh's phases, from the last `check times:` line it printed. The log is written inside the sandbox,
+  # where the submission's code can print lines of its own, of any number and length, or kill check.sh before its line:
+  # only the log's last 64 KiB are read and 256 bytes of the last such line there; of it, only the phase names above
+  # with up to 7-digit seconds, the first of each, in check.sh's order. Never wall or the lint above (measured out
+  # here) nor cpu and maxrss_mb (GNU time's file, above): a forged line can at most misstate check.sh's own phases.
+  read -ra PH < <(tail -c 65536 "$W/sandbox.log" 2>/dev/null | LC_ALL=C grep -a '^check times: ' | tail -n 1 | head -c 256 | LC_ALL=C tr -d '\000')
+  for kv in "${PH[@]:2}"; do
+    [[ $kv =~ ^($names)=([0-9]{1,7}\.[0-9]{2})$ ]] || continue
+    [[ -n ${got[${BASH_REMATCH[1]}]:-} ]] || got[${BASH_REMATCH[1]}]=${BASH_REMATCH[2]}
+  done
+  for name in ${names//|/ }; do [[ -z ${got[$name]:-} ]] || TIMES+=" $name=${got[$name]}"; done
+  printf '%s\n' "$TIMES" > "$W/times"
   if [ -s "$W/out/verdict.json" ]; then cp "$W/out/verdict.json" "$W/verdict.json"
-  elif [ "$RC" = 137 ] && [ "${#CAP[@]}" -gt 0 ]; then printf '{"verdict":"fault","reason":"checker produced no verdict: out of memory (over %s)"}' "$CHECK_MEM" > "$W/verdict.json"
-  else printf '{"verdict":"fault","reason":"checker produced no verdict (exit %s)"}' "$RC" > "$W/verdict.json"; fi
+  else
+    # No verdict: the end of the sandbox's log (what lake, Lean or the shell said last, before check.sh's times line),
+    # for the runner's log only (check_tail): one line, its last 6 lines joined by " | ", printable ASCII, 600 bytes.
+    # It is the submission's output as much as the checker's, as the compiler log in a verdict is: tools/batch_pr.sh and
+    # the worker log it (public pull requests); tools/site_batch.sh does not (a site receipt is not public until it lands).
+    # In a runner's log a line can carry workflow commands (`::name::`, legacy `##[name]`): no "::" or "##" is left
+    # (":%3A", "#%23"), so the submission's text stays text there.
+    { tail -c 8192 "$W/sandbox.log" | LC_ALL=C tr -d '\000' | LC_ALL=C grep -av '^check times: ' | tail -n 6 |
+        LC_ALL=C sed 's/::/:%3A/g; s/##/#%23/g; s/$/ | /' | LC_ALL=C tr -d '\n' | LC_ALL=C tr -c '[:print:]' ' ' |
+        tail -c 600; } > "$W/tail" 2>/dev/null || true
+    if [ "$RC" = 137 ] && [ "${#CAP[@]}" -gt 0 ]; then printf '{"verdict":"fault","reason":"checker produced no verdict: out of memory (over %s)"}' "$CHECK_MEM" > "$W/verdict.json"
+    else printf '{"verdict":"fault","reason":"checker produced no verdict (exit %s)"}' "$RC" > "$W/verdict.json"; fi
+  fi
   rm -rf "$FW"
 }
+
+# The check's line for the logs, when it reached the sandbox: `check times: wall=812.40 cpu=790.12 maxrss_mb=3412
+# lint=0.21 lintread=0.00 prepare=1.30 build=5.80 lean=801.02 audit=0.90 total=809.23` (wall: the whole sandboxed
+# check; lint: the earlier lint sandbox, outside wall and total; lintread to total: tools/check.sh's own phases, inside
+# it, and lint instead of lintread when the lint ran there). On standard error or in the worker's log, never on standard
+# output: `commit` prints one verdict line there (tools/site_batch.sh and tools/batch_pr.sh read its last line).
+check_times() { [[ -s $1/times ]] && echo "check times: $(<"$1/times")"; }
+# A check that ended with no verdict: the end of its sandbox's log, `check tail: <its last lines, joined by " | ">`
+check_tail() { [[ -s $1/tail ]] && echo "check tail: $(<"$1/tail")"; }
 
 # ---- record a verdict ------------------------------------------------------------------------------------------------
 # Only the fields the merger reads, with their types checked; the pull request and commits come from here, never from
@@ -198,6 +297,8 @@ try:
 except Exception:
     d = {"verdict": "fault", "reason": "unreadable verdict"}
 v = d.get("verdict")
+if v == "defer":   # (prepare: main could not be read; the merger's pipeline knows faults, which it retries)
+    v = "fault"
 if v not in ("accepted", "rejected", "fault"):
     v, d["reason"] = "fault", "unknown verdict"
 s = lambda k: d.get(k) if isinstance(d.get(k), str) else None
@@ -230,7 +331,15 @@ PY
        { [[ $dependency == "statements/$problem" ]] ||
          [[ $problem =~ ^(.+\.R[0-9]{1,2})\.H[1-4]\.lean$ && $dependency == "reductions/${BASH_REMATCH[1]}.lean" ]]; } &&
        [[ ! -e "$W/root/$dependency" ]]; then
-      if [[ ! -f "$WS/$dependency" ]]; then
+      # Described from its head (describe_merge_heads): the rule reads main as GitHub merged it (the merge commit's
+      # first parent), so this one merge commit is fetched now, the only time that route needs it (by SHA, else by its
+      # ref as fetch_batch_refs does; a ref that moved since leaves M missing: a fault, retried).
+      if [[ $first != HEAD && $(judged_commit "$M") != "$M" ]] &&
+         ! { { git -C "$WS" fetch -q --no-tags --depth 2 origin "+$M:refs/oma/m/$PR" 2>/dev/null ||
+               git -C "$WS" fetch -q --no-tags --depth 2 origin "+refs/pull/$PR/merge:refs/oma/m/$PR" 2>/dev/null; } &&
+             [[ $(git --no-lazy-fetch -C "$WS" rev-parse -q --verify "$M^2" 2>/dev/null) == "$H" ]]; }; then
+        V=fault
+      elif [[ ! -f "$WS/$dependency" ]]; then
         if [[ $first == HEAD ]]; then
           refresh_worker_main || V=fault
         elif entry=$(git -C "$WS" ls-tree "$M^1" -- "$dependency" 2>/dev/null); then
@@ -335,6 +444,73 @@ fetch_heads() {  # $1 rows "pr head"
   done
 }
 
+# Merge commits with their two parents (main as GitHub merged it, the head) as commit objects only, 400 by SHA from the
+# same trusted listing, into a store of their own (no trees: three small objects each, nothing for GitHub to
+# delta-compress): enough for tools/batch_heads.py merges to keep only the merges that provably read the same through
+# their head (GitHub's merge of this very head, on main, the head's parent an ancestor of main as merged, a tree that
+# differs from main as merged).
+probe_merges() {  # $1 rows "pr head merge", $2 main (in $BC/graph.git); prints the rows provably read the same via the head
+  local store="$BC/merges.git" offset rc; local -a refs=()
+  if [[ ! -d $store ]]; then
+    git init -q --bare "$store" && git -C "$store" remote add origin "$(git -C "$WS" remote get-url origin)" &&
+      git -C "$store" config remote.origin.promisor true && git -C "$store" config remote.origin.partialclonefilter tree:0 || return 1
+  fi
+  mapfile -t refs < <(awk '{print "+" $3 ":refs/oma/m/" $1}' "$1")
+  for (( offset=0; offset<${#refs[@]}; offset+=400 )); do
+    if past_deadline; then log "heads: deadline reached, $(( ${#refs[@]} - offset )) merge commits not probed" >&2; break; fi
+    # a chunk that fails (a commit no longer advertised) is simply not judged from its heads: today's path takes it.
+    # One that times out ends the probe: a slow GitHub is not asked twice for the same rows (probe, then merge fetch).
+    rc=0; timeout 120 git -C "$store" fetch -q --no-tags --depth 2 --filter=tree:0 origin "${refs[@]:offset:400}" 2>/dev/null || rc=$?
+    if (( rc == 124 )); then log "heads: merge probe timed out, $(( ${#refs[@]} - offset )) merge commits fetched as before" >&2; break; fi
+  done
+  python3 -I "$WS/tools/batch_heads.py" merges "$store" "$BC/graph.git" "$2" < "$1"
+}
+
+# Pull requests that have a merge ref, while .github/batch-head-routes is on main. A merge commit M that probe_merges
+# keeps (M = GitHub's merge of the current head; M^1 on main; the head's one parent P an ancestor of M^1; M's tree not
+# M^1's) and whose head tools/batch_heads.py describe proves (P..head exactly one added file
+# proofs|reductions|statements/<id>.lean; not on main) has M^1..M equal to P..head and M:<file> equal to head:<file>
+# (batch_heads.py merges says why). It gets the very meta.tsv row its merge commit gives (merge, head, head time, 1,
+# file, 1: same routes, same picks, same published route files), and via-head.tsv names the head that prepare() reads
+# in place of the merge commit. The merge commit's trees (a ~2 MB proofs/ tree per pull request) and main as GitHub
+# merged it are not fetched. Everything else (a merge of an older head, a head stacked on a commit main got after the
+# merge was computed, a file main as merged already had, another base branch, a head not proved, a commit that did not
+# arrive) is left in new_rest.txt and goes through its merge commit exactly as before.
+describe_merge_heads() {
+  local main; local -a filter=()
+  cp "$BC/new.txt" "$BC/new_rest.txt" || return 1
+  if [[ $CMD == discover ]]; then filter=(--filter=blob:none); fi
+  git -C "$WS" for-each-ref --format='%(refname:lstrip=3) %(objectname)' refs/oma/m/ > "$BC/fetched.txt"
+  # merge commits already held cost nothing more: they keep today's path
+  awk 'FILENAME == ARGV[1] {f[$1] = $2; next} $2 != $3 && f[$1] != $3' "$BC/fetched.txt" "$BC/new.txt" > "$BC/merge_rows.txt"
+  [[ -s $BC/merge_rows.txt ]] || return 0
+  main=$(git -C "$WS" rev-parse -q --verify refs/oma/main || git -C "$WS" rev-parse HEAD) && head_graph "$main" ||
+    { log "heads: main's commit graph unavailable, merge commits fetched as before" >&2; return 0; }
+  probe_merges "$BC/merge_rows.txt" "$main" > "$BC/merge_fresh.txt" || return 0
+  [[ -s $BC/merge_fresh.txt ]] || return 0
+  awk '{print $1, $2}' "$BC/merge_fresh.txt" > "$BC/merge_heads.txt"
+  fetch_heads "$BC/merge_heads.txt" "${filter[@]}"
+  python3 -I "$WS/tools/batch_heads.py" describe "$WS" "$BC/graph.git" "$main" < "$BC/merge_heads.txt" > "$BC/merge_described.txt" || return 0
+  awk -F'\t' 'FILENAME == ARGV[1] {split($0, f, " "); m[f[1] " " f[2]] = f[3]; next}
+       $3 != "-" && (($1 " " $2) in m) {print m[$1 " " $2] "\t" $2 "\t" $3}' \
+    "$BC/merge_fresh.txt" "$BC/merge_described.txt" > "$BC/merge_proved.tsv"
+  : > "$BC/merge_proved.txt"
+  cut -f2 "$BC/merge_proved.tsv" | git --no-lazy-fetch -C "$WS" log --no-walk=unsorted --stdin --format='%H %ct' > "$BC/merge_times.txt" 2>/dev/null
+  awk -F'\t' -v meta="$BC/meta.tsv" -v via="$BC/via-head.tsv" -v proved="$BC/merge_proved.txt" \
+      'FILENAME == ARGV[1] {split($0, f, " "); t[f[1]] = f[2]; next}
+       ($2 in t) {print $1 "\t" $2 "\t" t[$2] "\t1\t" $3 "\t1" >> meta; print $1 "\t" $2 >> via; print $1 >> proved}' \
+    "$BC/merge_times.txt" "$BC/merge_proved.tsv"
+  # new.txt itself stays whole: discover() publishes its exact routes from it and meta.tsv
+  awk 'FILENAME == ARGV[1] {p[$1] = 1; next} !($3 in p)' "$BC/merge_proved.txt" "$BC/new.txt" > "$BC/new_rest.txt"
+  log "heads: $(wc -l < "$BC/merge_proved.txt") of $(wc -l < "$BC/merge_rows.txt") merge refs described from their heads (merge trees not fetched)" >&2
+}
+
+# The commit prepare() reads for a listed merge commit: the head that describe_merge_heads described it from
+# (via-head.tsv), otherwise the merge commit itself.
+judged_commit() {  # $1 merge commit
+  [[ -s $BC/via-head.tsv ]] && awk -v m="$1" '$1 == m {h = $2} END {if (h == "") exit 1; print h}' "$BC/via-head.tsv" || echo "$1"
+}
+
 # The workflow may already have loaded these routes. Read the same trusted
 # census once for any additional shards enabled in this worker version.
 load_worker_routes() {
@@ -402,7 +578,8 @@ describe() {
   # publication, and leave historical batch receipts to the recovery rules.
   local reviewed="$BC/reviewed.tsv" other="$BC/other_routes.tsv" exact="$BC/other_exact.tsv" heads="$BC/head_routes.tsv" report=""
   # A route is usable only for the same merge and submitted head. Its owner
-  # still fetches the ref and derives the full diff locally before selection.
+  # still derives the full diff locally before selection: from the merge
+  # commit, or from the head that describe_merge_heads proves for that merge.
   if [[ ( -s "$other" || -s "$exact" ) && ! -e "$BC/routes.logged" ]]; then report=1; fi
   [[ -r "$reviewed" ]] || reviewed=/dev/null
   [[ -r "$other" ]] || other=/dev/null
@@ -433,9 +610,15 @@ describe_pending() {
     describe_heads "$BC/new_heads.txt"
     [ -s "$BC/new.txt" ] || return 0
   fi
+  # rows with a merge ref: from their heads where that is provably the same answer, merge commits only for the rest
+  local rows="$BC/new.txt"
+  if head_routes_on && describe_merge_heads; then
+    rows="$BC/new_rest.txt"
+    [ -s "$rows" ] || return 0
+  fi
   # merge commits not held yet (refs are compared, not objects: asking a partial clone for a missing object fetches it)
   git -C "$WS" for-each-ref --format='%(refname:lstrip=3) %(objectname)' refs/oma/m/ > "$BC/fetched.txt"
-  awk 'FILENAME == ARGV[1] {f[$1] = $2; next} f[$1] != $3' "$BC/fetched.txt" "$BC/new.txt" > "$BC/missing.txt"
+  awk 'FILENAME == ARGV[1] {f[$1] = $2; next} f[$1] != $3' "$BC/fetched.txt" "$rows" > "$BC/missing.txt"
   if [[ $CMD == discover ]] || uses_pinned_refs; then
     fetch_batch_refs
   else
@@ -448,7 +631,7 @@ describe_pending() {
     done
   fi
   git -C "$WS" for-each-ref --format='%(refname:lstrip=3) %(objectname)' refs/oma/m/ > "$BC/fetched.txt"
-  awk 'FILENAME == ARGV[1] {f[$1] = $2; next} f[$1] == $3 {print $3}' "$BC/fetched.txt" "$BC/new.txt" > "$BC/new_m.txt"
+  awk 'FILENAME == ARGV[1] {f[$1] = $2; next} f[$1] == $3 {print $3}' "$BC/fetched.txt" "$rows" > "$BC/new_m.txt"
   [ -s "$BC/new_m.txt" ] || return 0
   git -C "$WS" log --no-walk=unsorted --stdin --format='%H %P' < "$BC/new_m.txt" > "$BC/new_parents.txt" 2>/dev/null
   awk 'NF == 3 {print $3}' "$BC/new_parents.txt" | git -C "$WS" log --no-walk=unsorted --stdin --format='%H %ct' > "$BC/new_times.txt" 2>/dev/null
@@ -734,7 +917,7 @@ early_inputs() {  # Accepted standalone proofs only. Merged library inputs can c
 }
 
 early_check() {  # seed directory, provisional output directory
-  local seed="$1" output="$2" W="$BC/provisional" P H M F key
+  local seed="$1" output="$2" W="$BC/provisional" P H M F key t
   [[ $SHARD == 0 ]] || return 1
   mkdir -p "$output" || return 1
   touch "$BC/meta.tsv" || return 1
@@ -754,6 +937,8 @@ early_check() {  # seed directory, provisional output directory
     key=$(early_inputs "$W") || continue
     log "early shard 0: starting #$P ${H:0:10}"
     sandbox "$W"
+    t=$(check_times "$W") && log "early shard 0: #$P ${H:0:10} $t"
+    t=$(check_tail "$W") && log "early shard 0: #$P ${H:0:10} $t"
     if jq -e --arg head "$H" --arg merge "$M" --arg inputs "$key" --arg file "$F" \
          'select(.verdict == "accepted" and .ok and .file == $file) | {head: $head, merge: $merge, inputs: $inputs, result: .}' \
          "$W/verdict.json" > "$W/provisional.json" && mv "$W/provisional.json" "$output/$P.json"; then
@@ -799,7 +984,9 @@ worker() {
   log "worker: shard $SHARD of $SHARDS, $LANES lanes; $(wc -l < "$BC/done.tsv") heads answered by this checker and $(wc -l < "$BC/rej.tsv") rejected by check-proof are not checked again"
   busy() { local n=0 l; for l in "${!LANE_PID[@]}"; do n=$((n + 1)); done; echo "$n"; }
   finish() {  # $1 lane: its check ended
-    local L="$1" P H M W="$BC/w$1"; read -r P H M <<< "${LANE_ITEM[$1]}"
+    local L="$1" P H M W="$BC/w$1" t; read -r P H M <<< "${LANE_ITEM[$1]}"
+    t=$(check_times "$W") && log "#$P ${H:0:10} $t"
+    t=$(check_tail "$W") && log "#$P ${H:0:10} $t"
     if { [[ -n ${SHARED_EXTRA[$L]:-} ]] && ! jq -e '.verdict == "accepted"' "$W/verdict.json" >/dev/null 2>&1; } ||
         { (( LANES > 1 )) && needs_solo_retry "$W" "${LANE_OVERLAP[$L]:-0}"; }; then
       SOLO+=("$P $H $M")
@@ -827,6 +1014,8 @@ worker() {
       local T0; T0=$(date -u +%s)
       LANE_ITEM[0]="$P $H $M"
       prepare "$BC/w0" "$P" "$M" || sandbox "$BC/w0"
+      local t; t=$(check_times "$BC/w0") && log "#$P ${H:0:10} $t"
+      t=$(check_tail "$BC/w0") && log "#$P ${H:0:10} $t"
       record "$BC/w0" "$P" "$M" "$H"; unset "LANE_ITEM[0]"
       log "#$P checked alone in $(( $(date -u +%s) - T0 )) s"; continue
     fi
@@ -877,6 +1066,7 @@ worker() {
     fi
     # Selection used the current census, complete local diffs and the normal
     # filing order. The provisional artifact cannot add new picks or receipts.
+    # Nothing is compiled here, so no check times line: early_check logged the check's own when it ran it.
     if reuse_early_check "$BC/w$L" "$P" "$H" "$M" "$degraded"; then
       record "$BC/w$L" "$P" "$M" "$H"
       unset "LANE_ITEM[$L]" "LANE_T0[$L]"
@@ -975,6 +1165,7 @@ once() {  # $1 PR
   git -C "$WS" fetch -q --no-tags --depth 2 origin "+refs/pull/$P/merge:refs/oma/m/$P" || { echo "no merge ref for #$P" >&2; return 1; }
   M=$(git -C "$WS" rev-parse "refs/oma/m/$P"); H=$(git -C "$WS" rev-parse "$M^2")
   prepare "$BC/w0" "$P" "$M" || sandbox "$BC/w0"
+  check_times "$BC/w0" >&2; check_tail "$BC/w0" >&2
   python3 -I -c 'import json,sys;d=json.load(open(sys.argv[1]));d.pop("log",None);print(json.dumps(d))' "$BC/w0/verdict.json"
 }
 
@@ -983,6 +1174,7 @@ once() {  # $1 PR
 commit_check() {
   local W="$1" P="$2" C="$3"
   prepare "$W" "$P" "$C" || sandbox "$W"
+  check_times "$W" >&2; check_tail "$W" >&2
   python3 -I -c 'import json,sys;d=json.load(open(sys.argv[1]));d.pop("log",None);print(json.dumps(d))' "$W/verdict.json"
 }
 
