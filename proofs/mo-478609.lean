@@ -15,21 +15,11 @@ private lemma mesh_cover {N : ℕ} (hN : 0 < N) {a : ℝ} (ha : 1/2 < a) :
   intro x hx
   let z := round (x * N)
   have hn : (0 : ℝ) < N := by exact_mod_cast hN
-  have h := abs_le.mp (abs_sub_round (x * (N : ℝ)))
-  have hx0 : 0 ≤ x*N := mul_nonneg hx.1 hn.le
-  have hx1 : x*N ≤ (N : ℝ) := by nlinarith [mul_nonneg (sub_nonneg.mpr hx.2) hn.le]
-  have hz0 : (0 : ℤ) ≤ z := by
-    by_contra! hz
-    have : z ≤ -1 := by omega
-    have hr : (z : ℝ) ≤ -1 := by exact_mod_cast this
-    dsimp [z] at hr
-    linarith
+  have mono : Monotone (round : ℝ → ℤ) := fun x y h => by
+    simpa only [round_eq] using Int.floor_mono (add_le_add_left h (1 / 2))
+  have hz0 : (0 : ℤ) ≤ z := by simpa [z] using mono (mul_nonneg hx.1 hn.le)
   have hzN : z ≤ (N : ℤ) := by
-    by_contra! hz
-    have : (N : ℤ) + 1 ≤ z := by omega
-    have hr : (N : ℝ) + 1 ≤ z := by exact_mod_cast this
-    dsimp [z] at hr
-    linarith
+    simpa [z] using mono (mul_le_mul_of_nonneg_right hx.2 hn.le)
   refine ⟨z.toNat, by omega, ?_⟩
   have hcast : (z.toNat : ℝ) = z := by exact_mod_cast Int.toNat_of_nonneg hz0
   rw [Real.dist_eq, hcast, sub_div' hn.ne', abs_div, abs_of_pos hn]
