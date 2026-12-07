@@ -5559,6 +5559,83 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-238329": {
+   "reason": "Community review (issue 158824): Source: https://mathoverflow.net/questions/238329 An answer by Fedor Petrov (8 May 2016, score 1) says 'In general no, even if z(t)=t. Smooth function may have arbitrary sequence of values of derivatives at a point.' The Lean `main` claims that for every smooth injective arc z with nonvanishing derivative and every smooth g, the arc derivatives satisfy `‖arcDeriv z g n t‖ ≤ C * n! * r ^ n` (an analytic-type bound). The accepted result is OMA.disproof, matching the answer (Borel's theorem gives smooth g with arbitrary derivatives along z(t)=t). The answer predates the PR (created 2026-11-29).",
+   "source": "https://mathoverflow.net/questions/238329",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158824",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "guiwi",
+    "hermitokatt"
+   ]
+  },
+  "oeis-a128508": {
+   "reason": "Community review (issue 181574): `statements/oeis-a128508.lean`: `a 1 = 0 ∧ ∀ n, 1 n → a (n + 1) = a n + d n`, the entry's \"Conjecture. a(1)=0 and, for n1, a(n+1)=a(n)+d(n), where d(n) is defined as follows: ...\" (https://oeis.org/A128508). This is confirmed in the paper linked from the entry: G. E. Andrews, M. Beck, N. Robbins, \"Partitions with fixed differences between largest and smallest parts\", arXiv:1406.3374 (2014). Theorem 1 gives the rational generating function for p(n, t), and for t = 3 the paper states: \"Using this explicit form of p(n, 3), one easily affirms a conjecture about the recursive structure of p(n, 3) given in [1, Sequence A128508] in the positive.\" Known since 2014, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A128508",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/181574",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-454528": {
+   "reason": "Community review (issue 136303): Source: https://mathoverflow.net/questions/454528 The statement docstring says: \"The answer using the graph of a strictly increasing continuous cumulative distribution function settles the question.\" It adds: \"The proof constructs a non-atomic probability charging every open subinterval of $(0,1)$ and concentrated on the null set of Liouville numbers there.\" This is the construction from that answer. `main` asks for exactly the pathology in the question (a set W with |W| = 1 and |N(W)| = 0), so the PR formalizes a known answer.",
+   "source": "https://mathoverflow.net/questions/454528",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/136303",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-149200": {
+   "reason": "Community review (issue 138391): Source: https://mathoverflow.net/questions/149200 The proof header says: \"Adapted from the merged open-math-agents proof of `mo-187427` (proofs/mo-187427.lean, PR 34978 ...), whose first part is the answer to this question ... Only the namespace and the final assembly are changed.\" The statement docstring also says it uses \"Conventions (those of the merged statement `mo-187427` ...)\". The result was already accepted under another problem id, so this submission adds no new mathematics.",
+   "source": "https://mathoverflow.net/questions/149200",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/138391",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-130367": {
+   "reason": "Community review (issue 158846): Source: https://mathoverflow.net/questions/130367 A comment by Igor Belegradek (11 May 2013, score 6) says 'Juschenko-Monod recently constructed a f.g. simple infinite amenable group G. Clearly it has trivial center and its derived subgroups all equal G'; user6976 (12 May 2013, scores 2 and 5) adds S_5 and S_5 wr Z. The Lean `main` is `¬ ∀ G finitely generated amenable, ∃ N, ∀ n ≥ N, center (derivedSeries G n) ≠ ⊥`. The accepted result is OMA.solution of this negation, matching the comments. They predate the PR (created 2026-11-29).",
+   "source": "https://mathoverflow.net/questions/130367",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158846",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-294691": {
+   "reason": "Community review (issue 158864): Source: https://mathoverflow.net/questions/294691 A comment by Jason Starr (8 Mar 2018, score 7) says 'What about the field K obtained by adjoining a square root of every prime p to Q? That is countably generated, yet it cannot embed into any extension Q_p', and the asker agreed the same day. The Lean `main` claims every countable subfield K of ℂ embeds into some finite extension of some Q_p. The accepted result is OMA.disproof, matching the comment (a finite extension of Q_p has only finitely many quadratic extensions inside it). The comment predates the PR (created 2026-11-29).",
+   "source": "https://mathoverflow.net/questions/294691",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158864",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-258917": {
+   "reason": "Community review (issue 182507): `statements/mo-258917.lean`: for a Hopf algebra H with bijective antipode and any right H-comodule (V, ρ), the cotensor product V □_H H is isomorphic to V (`Nonempty (cotensor ρ (Coalgebra.comul (R := k) (A := H)) ≃ₗ[k] V)`) — the question at https://mathoverflow.net/questions/258917 (asked 2017-01-06, \"Cotensoring by a Hopf Algebra\"). Answered in 2019 (answer 331640, posted 2019-05-16): \"For any H-comodule V you have its structure map ρ: V → V⊗H. The image of ρ is the equalizer defining cotensor product.\" — i.e. ρ identifies V with V □_H H (ρ is injective by counitality). PR #83001 was opened 2026-11-29. Known since 2019, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/258917",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182507",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
