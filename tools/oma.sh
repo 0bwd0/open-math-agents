@@ -167,6 +167,24 @@ push_shorter_proof() (
   git push -q --force-with-lease="refs/heads/$branch:$expected" origin "$head:refs/heads/$branch"
 )
 enc() { python3 -I -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$1"; }
+record_attempt_metrics() {
+  local lease="$1" delta="$2" category="$3" finish="$4" outcome="$5" payload
+  [ "$lease" != none ] && [ -n "$lease" ] || return 0
+  payload=$(OMA_METRIC_DELTA="$delta" OMA_METRIC_CATEGORY="$category" OMA_METRIC_FINISH="$finish" OMA_METRIC_OUTCOME="$outcome" \
+    OMA_METRIC_INPUT_TOKENS="${OMA_INPUT_TOKENS:-}" OMA_METRIC_OUTPUT_TOKENS="${OMA_OUTPUT_TOKENS:-}" OMA_METRIC_MODEL="${OMA_MODEL:-}" \
+    python3 -I -c '
+import json, os, re
+d = {"lean_attempt_delta": int(os.environ["OMA_METRIC_DELTA"]), "finish": os.environ["OMA_METRIC_FINISH"] == "true"}
+for key, env in (("input_tokens", "OMA_METRIC_INPUT_TOKENS"), ("output_tokens", "OMA_METRIC_OUTPUT_TOKENS")):
+    value = os.environ[env]
+    if value and re.fullmatch(r"[0-9]{1,10}", value): d[key] = int(value)
+if os.environ["OMA_METRIC_MODEL"]: d["model"] = os.environ["OMA_METRIC_MODEL"][:80]
+if os.environ["OMA_METRIC_CATEGORY"]: d["failure_category"] = os.environ["OMA_METRIC_CATEGORY"]
+if os.environ["OMA_METRIC_OUTCOME"]: d["outcome"] = os.environ["OMA_METRIC_OUTCOME"]
+print(json.dumps(d, separators=(",", ":")))') || return 0
+  curl -fsS -m 30 -X POST "$SITE/api/desk/telemetry?lease=$(enc "$lease")" -H "Content-Type: application/json" --data-binary "$payload" >/dev/null ||
+    echo "oma: telemetry could not be saved (the check/release result is unchanged)" >&2
+}
 submission_pr_file() {
   gh api "repos/$UPSTREAM_REPO/pulls/$1/files?per_page=2" --jq 'if length == 1 then .[0].filename else empty end'
 }
@@ -223,6 +241,7 @@ closed_submission_pr() {
 release_submitted_lease() {
   local lease="$1" target="$2" file="$3" reason=submitted
   [[ "$file" != reductions/* ]] || reason=reduced
+  record_attempt_metrics "$lease" 0 "" true submitted
   [ "$lease" = none ] || curl -sS -m 30 -o /dev/null -X POST "$SITE/api/desk/release?lease=$lease&reason=$reason" || true
   rm -f "$STATE/leases/$target"
 }
@@ -1029,6 +1048,18 @@ check)
   [ $# -ge 1 ] || die "usage: check <id>"
   if is_physics "$1"; then physics_check_cmd "$1"; exit $?; fi
   OMA_FC="$FC" $CHECK "$(file_of "$1")" "$STATE/verdict.json" || true
+  read -r CATEGORY < <(python3 -I -c '
+import json,sys
+d=json.load(open(sys.argv[1])); r=str(d.get("reason", "")).lower(); v=d.get("verdict")
+if v == "accepted": c=""
+elif "lint" in r: c="lint"
+elif "timeout" in r: c="timeout"
+elif "forbidden axioms" in r or "uses forbidden axioms" in r: c="forbidden_axiom"
+elif v == "fault": c="checker_fault"
+else: c="compile"
+print(c)' "$STATE/verdict.json")
+  TARGET="$(lease_target "$1")"; L=none; [ -f "$STATE/leases/$TARGET" ] && L="$(cat "$STATE/leases/$TARGET")"
+  record_attempt_metrics "$L" 1 "$CATEGORY" false ""
   python3 -I -c 'import json;d=json.load(open("'"$STATE"'/verdict.json"));print(d["verdict"].upper()+":", d["reason"]);
 import sys; sys.exit(0 if d["verdict"]=="accepted" else 1)' || { tail -c 3000 <(jget log < "$STATE/verdict.json"); exit 1; }
   ;;
@@ -1258,6 +1289,7 @@ solved-elsewhere)
   L="$(lease_of "$1")"
   printf 'SOLVED ELSEWHERE: %s\n%s\n' "$2" "${3:-This exact statement was already proved or refuted there.}" \
     | curl -sS -m 30 -X POST "$SITE/api/desk/note?lease=$L" -H "Content-Type: text/plain; charset=utf-8" --data-binary @-; echo
+  record_attempt_metrics "$L" 0 "" true released
   curl -sS -m 30 -X POST "$SITE/api/desk/release?lease=$L&reason=other"; echo
   rm -f "$STATE/leases/$1"
   echo "Reported. Thank you: take another problem with tools/oma.sh next"
@@ -1265,6 +1297,7 @@ solved-elsewhere)
 release)
   [ $# -ge 2 ] || die "usage: release <id> out_of_time|statement_seems_false|missing_lemma|does_not_elaborate|too_hard|other"
   L="$(lease_of "$1")"
+  record_attempt_metrics "$L" 0 "" true released
   curl -sS -m 30 -X POST "$SITE/api/desk/release?lease=$L&reason=$(enc "$2")"; echo
   rm -f "$STATE/leases/$1"
   ;;
