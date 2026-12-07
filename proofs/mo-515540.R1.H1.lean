@@ -1,227 +1,205 @@
 import OMAReductions.R_mo_515540_R1
-import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
+import Mathlib
 
-private lemma dirichlet_kernel_mul_sin (u : ℝ) (k : ℕ) :
-    (1 + 2 * ∑ h ∈ Finset.Icc (1 : ℕ) k, Real.cos (2 * (h : ℝ) * u)) * Real.sin u =
-      Real.sin ((2 * (k : ℝ) + 1) * u) := by
-  induction k with
-  | zero =>
-    simp
-  | succ k ih =>
-    rw [Finset.sum_Icc_succ_top (by omega)]
-    have hmul :
-        (1 + 2 * ((∑ h ∈ Finset.Icc (1 : ℕ) k, Real.cos (2 * (h : ℝ) * u)) +
-            Real.cos (2 * ((k + 1 : ℕ) : ℝ) * u))) * Real.sin u =
-          (1 + 2 * ∑ h ∈ Finset.Icc (1 : ℕ) k, Real.cos (2 * (h : ℝ) * u)) * Real.sin u +
-            2 * Real.cos (2 * ((k + 1 : ℕ) : ℝ) * u) * Real.sin u := by
-      ring
-    rw [hmul, ih]
-    have hadd :
-        Real.sin ((2 * ((k + 1 : ℕ) : ℝ) + 1) * u) =
-          Real.sin (2 * ((k + 1 : ℕ) : ℝ) * u + u) := by
-      ring_nf
-    have hsub :
-        Real.sin ((2 * (k : ℝ) + 1) * u) =
-          Real.sin (2 * ((k + 1 : ℕ) : ℝ) * u - u) := by
-      push_cast
-      ring_nf
-    rw [hadd, hsub, Real.sin_add, Real.sin_sub]
+-- Classical Fejer-kernel estimate for the reduction by @mwiederrecht (PR137539).
+-- Credit: @bouchetcyril-commits
+
+namespace FejerBridge
+
+lemma cos_second (t a : ℝ) :
+    Real.cos ((t + 2) * a) + Real.cos (t * a) =
+      2 * Real.cos ((t + 1) * a) * Real.cos a := by
+  rw [show (t + 2) * a = (t + 1) * a + a by ring,
+    show t * a = (t + 1) * a - a by ring,
+    Real.cos_add, Real.cos_sub]
+  ring
+
+lemma dirichlet_mul (N : ℕ) (a : ℝ) :
+    (1 - Real.cos a) *
+        (1 + 2 * ∑ h ∈ Finset.range N, Real.cos (((h : ℝ) + 1) * a)) =
+      Real.cos ((N : ℝ) * a) - Real.cos (((N : ℝ) + 1) * a) := by
+  induction N with
+  | zero => simp
+  | succ N ih =>
+    rw [Finset.sum_range_succ]
+    push_cast
+    rw [show (N : ℝ) + 1 + 1 = (N : ℝ) + 2 by ring]
+    nlinarith [cos_second (N : ℝ) a]
+
+noncomputable def weighted (N : ℕ) (a : ℝ) : ℝ :=
+  (N : ℝ) + 1 + 2 * ∑ h ∈ Finset.range N,
+    ((N : ℝ) - (h : ℝ)) * Real.cos (((h : ℝ) + 1) * a)
+
+lemma weighted_succ (N : ℕ) (a : ℝ) :
+    weighted (N + 1) a = weighted N a +
+      (1 + 2 * ∑ h ∈ Finset.range (N + 1), Real.cos (((h : ℝ) + 1) * a)) := by
+  simp only [weighted, Finset.sum_range_succ, Nat.cast_add, Nat.cast_one]
+  have hsum :
+      (∑ h ∈ Finset.range N, ((N : ℝ) + 1 - (h : ℝ)) *
+        Real.cos (((h : ℝ) + 1) * a)) =
+      (∑ h ∈ Finset.range N, ((N : ℝ) - (h : ℝ)) *
+        Real.cos (((h : ℝ) + 1) * a)) +
+      ∑ h ∈ Finset.range N, Real.cos (((h : ℝ) + 1) * a) := by
+    rw [← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro h hh
+    ring
+  rw [hsum]
+  ring
+
+lemma weighted_mul (N : ℕ) (a : ℝ) :
+    (1 - Real.cos a) * weighted N a =
+      1 - Real.cos (((N : ℝ) + 1) * a) := by
+  induction N with
+  | zero => simp [weighted]
+  | succ N ih =>
+    rw [weighted_succ, mul_add, ih, dirichlet_mul]
+    push_cast
     ring
 
-private lemma fejer_sum_sin (u : ℝ) (m : ℕ) :
-    ∑ k ∈ Finset.range m, Real.sin ((2 * (k : ℝ) + 1) * u) * Real.sin u =
-      Real.sin ((m : ℝ) * u) ^ 2 := by
-  induction m with
-  | zero =>
-    simp
-  | succ m ih =>
-    rw [Finset.sum_range_succ, ih]
-    have h1 : (2 * (m : ℝ) + 1) * u = (m : ℝ) * u + ((m + 1 : ℕ) : ℝ) * u := by
-      push_cast
-      ring
-    have h2 : u = ((m + 1 : ℕ) : ℝ) * u - (m : ℝ) * u := by
-      push_cast
-      ring
-    rw [h1]
-    have hprod :
-        Real.sin ((m : ℝ) * u + ((m + 1 : ℕ) : ℝ) * u) * Real.sin u =
-          Real.sin (((m + 1 : ℕ) : ℝ) * u) ^ 2 - Real.sin ((m : ℝ) * u) ^ 2 := by
-      have ha := Real.sin_add ((m : ℝ) * u) (((m + 1 : ℕ) : ℝ) * u)
-      have hb := Real.sin_sub (((m + 1 : ℕ) : ℝ) * u) ((m : ℝ) * u)
-      rw [← h2] at hb
-      rw [ha, hb]
-      have hsq1 := Real.sin_sq_add_cos_sq ((m : ℝ) * u)
-      have hsq2 := Real.sin_sq_add_cos_sq (((m + 1 : ℕ) : ℝ) * u)
-      have htrig :
-          (Real.sin ((m : ℝ) * u) * Real.cos (((m + 1 : ℕ) : ℝ) * u) +
-              Real.cos ((m : ℝ) * u) * Real.sin (((m + 1 : ℕ) : ℝ) * u)) *
-            (Real.sin (((m + 1 : ℕ) : ℝ) * u) * Real.cos ((m : ℝ) * u) -
-              Real.cos (((m + 1 : ℕ) : ℝ) * u) * Real.sin ((m : ℝ) * u)) =
-            Real.sin (((m + 1 : ℕ) : ℝ) * u) ^ 2 *
-                (Real.sin ((m : ℝ) * u) ^ 2 + Real.cos ((m : ℝ) * u) ^ 2) -
-              Real.sin ((m : ℝ) * u) ^ 2 *
-                (Real.sin (((m + 1 : ℕ) : ℝ) * u) ^ 2 + Real.cos (((m + 1 : ℕ) : ℝ) * u) ^ 2) := by
-        ring
-      rw [htrig, hsq1, hsq2]
-      ring
-    rw [hprod]
-    ring
+end FejerBridge
 
-private lemma sum_range_dirichlet_eq_fejer (f : ℕ → ℝ) (m : ℕ) :
-    ∑ k ∈ Finset.range m, (1 + 2 * ∑ h ∈ Finset.Icc (1 : ℕ) k, f h) =
-      (m : ℝ) + 2 * ∑ h ∈ Finset.Icc (1 : ℕ) (m - 1), ((m : ℝ) - (h : ℝ)) * f h := by
-  induction m with
-  | zero =>
-    simp
-  | succ m ih =>
-    rw [Finset.sum_range_succ, ih]
-    cases m with
-    | zero =>
-      simp
-    | succ n =>
-      simp only [Nat.add_sub_cancel]
-      have hsplit :
-          ∑ h ∈ Finset.Icc (1 : ℕ) (n + 1), (((n + 1 + 1 : ℕ) : ℝ) - (h : ℝ)) * f h =
-            ∑ h ∈ Finset.Icc (1 : ℕ) (n + 1), ((((n + 1 : ℕ) : ℝ) - (h : ℝ)) * f h + f h) := by
-        refine Finset.sum_congr rfl fun h _ => ?_
-        push_cast
-        ring
-      rw [hsplit, Finset.sum_add_distrib]
-      have htop :
-          ∑ h ∈ Finset.Icc (1 : ℕ) (n + 1), (((n + 1 : ℕ) : ℝ) - (h : ℝ)) * f h =
-            ∑ h ∈ Finset.Icc (1 : ℕ) n, (((n + 1 : ℕ) : ℝ) - (h : ℝ)) * f h := by
-        rw [Finset.sum_Icc_succ_top (by omega)]
-        simp
-      rw [htop]
-      push_cast
+
+
+
+namespace FejerBridge
+
+/-- The chord bound for sine, reflected across the midpoint of the unit interval. -/
+lemma sin_lower (q y : ℝ) (hq' : 1 ≤ q)
+    (hylo : 1 / (2 * q) ≤ y) (hyhi : y ≤ 1 - 1 / (2 * q)) :
+    1 / q ≤ Real.sin (Real.pi * y) := by
+  have hq : 0 < q := by linarith
+  have lower (z : ℝ) (hz : 1 / (2 * q) ≤ z) (hz' : z ≤ 1 / 2) :
+      1 / q ≤ Real.sin (Real.pi * z) := by
+    have hz0 : 0 ≤ z := le_trans (by positivity) hz
+    have hs := Real.mul_le_sin
+      (x := Real.pi * z) (by positivity) (by nlinarith [Real.pi_pos])
+    have he : 2 / Real.pi * (Real.pi * z) = 2 * z := by field_simp
+    rw [he] at hs
+    apply le_trans _ hs
+    apply (div_le_iff₀ hq).2
+    have h := (div_le_iff₀ (show 0 < 2 * q by positivity)).1 hz
+    nlinarith
+  by_cases hy : y ≤ 1 / 2
+  · exact lower y hylo hy
+  · have hs := lower (1 - y) (by linarith) (by linarith)
+    have he : Real.pi * (1 - y) = Real.pi - Real.pi * y := by ring
+    simpa only [he, Real.sin_pi_sub] using hs
+
+end FejerBridge
+
+
+namespace FejerBridge
+
+lemma sum_Icc_one (N : ℕ) (f : ℕ → ℝ) :
+    (∑ h ∈ Finset.Icc 1 N, f h) = ∑ h ∈ Finset.range N, f (h + 1) := by
+  symm
+  refine Finset.sum_bij (fun h _ => h + 1) ?_ ?_ ?_ ?_
+  · intro h hh
+    simp only [Finset.mem_range] at hh
+    simp only [Finset.mem_Icc]
+    omega
+  · intro i hi j hj hij
+    omega
+  · intro h hh
+    simp only [Finset.mem_Icc] at hh
+    refine ⟨h - 1, ?_, ?_⟩
+    · simp only [Finset.mem_range]; omega
+    · omega
+  · intro h hh
+    rfl
+
+noncomputable def kernel (N : ℕ) (a : ℝ) : ℝ :=
+  1 + 2 * ∑ h ∈ Finset.Icc 1 N,
+    (1 - (h : ℝ) / ((N : ℝ) + 1)) * Real.cos ((h : ℝ) * a)
+
+lemma kernel_mul (N : ℕ) (a : ℝ) :
+    kernel N a * ((N : ℝ) + 1) = weighted N a := by
+  have hN : (N : ℝ) + 1 ≠ 0 := by positivity
+  rw [kernel, sum_Icc_one]
+  simp only [Nat.cast_add, Nat.cast_one]
+  calc
+    _ = (N : ℝ) + 1 + 2 * ∑ h ∈ Finset.range N,
+        ((1 - ((h : ℝ) + 1) / ((N : ℝ) + 1)) *
+          Real.cos (((h : ℝ) + 1) * a) * ((N : ℝ) + 1)) := by
+      rw [← Finset.sum_mul]
       ring
+    _ = weighted N a := by
+      unfold weighted
+      congr 1
+      congr 1
+      apply Finset.sum_congr rfl
+      intro h hh
+      field_simp
+      ring
+
+lemma kernel_identity (N : ℕ) (a : ℝ) :
+    (1 - Real.cos a) * ((N : ℝ) + 1) * kernel N a =
+      1 - Real.cos (((N : ℝ) + 1) * a) := by
+  calc
+    _ = (1 - Real.cos a) * (kernel N a * ((N : ℝ) + 1)) := by ring
+    _ = _ := by rw [kernel_mul, weighted_mul]
+
+lemma kernel_off_peak (q : ℕ) (hq : 3 ≤ q) (y : ℝ)
+    (hylo : 1 / (2 * (q : ℝ)) ≤ y)
+    (hyhi : y ≤ 1 - 1 / (2 * (q : ℝ))) :
+    kernel (2 * q ^ 2) (2 * Real.pi * y) < 1 / 2 := by
+  have hqr : (1 : ℝ) ≤ q := by exact_mod_cast (show 1 ≤ q by omega)
+  have hqp : (0 : ℝ) < q := by linarith
+  have hs := sin_lower (q : ℝ) y hqr hylo hyhi
+  have hsp : 0 < Real.sin (Real.pi * y) := lt_of_lt_of_le (by positivity) hs
+  have hqs : 1 ≤ (q : ℝ) * Real.sin (Real.pi * y) := by
+    have h := (div_le_iff₀ hqp).mp hs
+    nlinarith
+  have hsq : 1 ≤ (q : ℝ)^2 * Real.sin (Real.pi * y)^2 := by
+    nlinarith [sq_nonneg ((q : ℝ) * Real.sin (Real.pi * y) - 1)]
+  have hcos : 1 - Real.cos (2 * Real.pi * y) =
+      2 * Real.sin (Real.pi * y)^2 := by
+    rw [show 2 * Real.pi * y = 2 * (Real.pi * y) by ring, Real.cos_two_mul]
+    nlinarith [Real.sin_sq_add_cos_sq (Real.pi * y)]
+  have hlarge : 4 < (1 - Real.cos (2 * Real.pi * y)) *
+      (((2 * q ^ 2 : ℕ) : ℝ) + 1) := by
+    rw [hcos]
+    push_cast
+    nlinarith [sq_pos_of_pos hsp]
+  have hid := kernel_identity (2 * q^2) (2 * Real.pi * y)
+  have hle : (1 - Real.cos (2 * Real.pi * y)) *
+      (((2 * q^2 : ℕ) : ℝ) + 1) * kernel (2 * q^2) (2 * Real.pi * y) ≤ 2 := by
+    rw [hid]
+    linarith [Real.neg_one_le_cos ((((2 * q^2 : ℕ) : ℝ) + 1) * (2 * Real.pi * y))]
+  by_contra hn
+  have hhalf : (1 : ℝ) / 2 ≤ kernel (2 * q^2) (2 * Real.pi * y) := le_of_not_gt hn
+  have hmul := mul_le_mul_of_nonneg_left hhalf (show 0 ≤
+      (1 - Real.cos (2 * Real.pi * y)) * (((2 * q^2 : ℕ) : ℝ) + 1) by linarith)
+  linarith
+
+lemma kernel_fract (N : ℕ) (x c : ℝ) :
+    kernel N (2 * Real.pi * (x + c)) =
+      kernel N (2 * Real.pi * (Int.fract x + c)) := by
+  unfold kernel
+  congr 1
+  congr 1
+  apply Finset.sum_congr rfl
+  intro h hh
+  congr 1
+  have heq : (h : ℝ) * (2 * Real.pi * (x + c)) =
+      (h : ℝ) * (2 * Real.pi * (Int.fract x + c)) +
+        (((h : ℤ) * Int.floor x : ℤ) : ℝ) * (2 * Real.pi) := by
+    simp only [Int.fract, Int.cast_mul, Int.cast_natCast]
+    ring
+  rw [heq, Real.cos_add_int_mul_two_pi]
+
+end FejerBridge
 
 theorem OMA.solution : OMA.R_mo_515540_R1.H1 := by
   intro q hq x hx
-  have hq_real : (3 : ℝ) ≤ (q : ℝ) := by exact_mod_cast hq
-  have hq_pos : (0 : ℝ) < (q : ℝ) := by linarith
-  let y : ℝ := Int.fract x + 1 / (2 * (q : ℝ))
-  let u : ℝ := Real.pi * y
-  let M : ℕ := 2 * q ^ 2 + 1
-  have hM_pos : (0 : ℝ) < (M : ℝ) := by
-    positivity
-  have hM_ne : (M : ℝ) ≠ 0 := ne_of_gt hM_pos
-  have hcos_eq : ∀ h : ℕ,
-      Real.cos (2 * Real.pi * (h : ℝ) * (x + 1 / (2 * (q : ℝ)))) =
-        Real.cos (2 * (h : ℝ) * u) := by
-    intro h
-    have harg :
-        2 * Real.pi * (h : ℝ) * (x + 1 / (2 * (q : ℝ))) =
-          2 * (h : ℝ) * u + (((h : ℤ) * Int.floor x : ℤ) : ℝ) * (2 * Real.pi) := by
-      have hfx : x = Int.fract x + (Int.floor x : ℝ) := (Int.fract_add_floor x).symm
-      dsimp [u, y]
-      conv_lhs => rw [hfx]
-      push_cast
-      ring
-    rw [harg, Real.cos_add_int_mul_two_pi]
-  let S : ℝ :=
-    1 + 2 * ∑ h ∈ Finset.Icc (1 : ℕ) (2 * q ^ 2),
-      (1 - (h : ℝ) / ((2 * q ^ 2 + 1 : ℕ) : ℝ)) *
-        Real.cos (2 * Real.pi * (h : ℝ) * (x + 1 / (2 * (q : ℝ))))
-  change S < 1 / 2
-  have hMS :
-      (M : ℝ) * S =
-        ∑ k ∈ Finset.range M, (1 + 2 * ∑ h ∈ Finset.Icc (1 : ℕ) k, Real.cos (2 * (h : ℝ) * u)) := by
-    rw [sum_range_dirichlet_eq_fejer (fun h => Real.cos (2 * (h : ℝ) * u)) M]
-    have hM1 : M - 1 = 2 * q ^ 2 := by dsimp [M]
-    rw [hM1]
-    dsimp [S]
-    rw [mul_add, mul_one, mul_left_comm, Finset.mul_sum]
-    congr 2
-    refine Finset.sum_congr rfl fun h _ => ?_
-    rw [hcos_eq h]
-    change (M : ℝ) * ((1 - (h : ℝ) / (M : ℝ)) * Real.cos (2 * (h : ℝ) * u)) =
-      ((M : ℝ) - (h : ℝ)) * Real.cos (2 * (h : ℝ) * u)
-    field_simp [hM_ne]
-  have hid : (M : ℝ) * S * Real.sin u ^ 2 = Real.sin ((M : ℝ) * u) ^ 2 := by
-    rw [hMS, sq, ← mul_assoc, Finset.sum_mul, Finset.sum_mul]
-    have h2 :
-        ∑ k ∈ Finset.range M,
-            (1 + 2 * ∑ h ∈ Finset.Icc (1 : ℕ) k, Real.cos (2 * (h : ℝ) * u)) * Real.sin u *
-              Real.sin u =
-          ∑ k ∈ Finset.range M, Real.sin ((2 * (k : ℝ) + 1) * u) * Real.sin u :=
-      Finset.sum_congr rfl fun k _ => by rw [dirichlet_kernel_mul_sin u k]
-    rw [h2, fejer_sum_sin]
-  have hid_le : (M : ℝ) * S * Real.sin u ^ 2 ≤ 1 := by
-    rw [hid]
-    exact Real.sin_sq_le_one _
-  have hy_lb : 1 / (2 * (q : ℝ)) ≤ y := by
-    have hfn := Int.fract_nonneg x
-    dsimp [y]
+  have hqp : (0 : ℝ) < q := by exact_mod_cast (show 0 < q by omega)
+  have hylo : 1 / (2 * (q : ℝ)) ≤ Int.fract x + 1 / (2 * (q : ℝ)) := by
+    linarith [Int.fract_nonneg x]
+  have hyhi : Int.fract x + 1 / (2 * (q : ℝ)) ≤ 1 - 1 / (2 * (q : ℝ)) := by
+    have he : 1 / (q : ℝ) = 2 * (1 / (2 * (q : ℝ))) := by field_simp
     linarith
-  have hy_ub : y ≤ 1 - 1 / (2 * (q : ℝ)) := by
-    dsimp [y]
-    have hhalf : 1 / (q : ℝ) = 2 * (1 / (2 * (q : ℝ))) := by
-      field_simp
-    linarith
-  have hsin_lb : 1 / (q : ℝ) ≤ Real.sin u := by
-    rcases le_total y (1 / 2) with hy_half | hy_half
-    · have hu_nonneg : 0 ≤ u := by
-        dsimp [u]
-        have hy_pos : 0 ≤ y := le_trans (by positivity) hy_lb
-        exact mul_nonneg Real.pi_pos.le hy_pos
-      have hu_le : u ≤ Real.pi / 2 := by
-        dsimp [u]
-        nlinarith [Real.pi_pos]
-      have hj := Real.mul_le_sin hu_nonneg hu_le
-      have h2pi : 2 / Real.pi * u = 2 * y := by
-        dsimp [u]
-        field_simp [Real.pi_ne_zero]
-      have h2y : 1 / (q : ℝ) ≤ 2 * y := by
-        have hhalf : 1 / (q : ℝ) = 2 * (1 / (2 * (q : ℝ))) := by
-          field_simp
-        linarith
-      linarith
-    · let t : ℝ := Real.pi * (1 - y)
-      have ht_lb : 1 / (2 * (q : ℝ)) ≤ 1 - y := by linarith
-      have ht_ub : 1 - y ≤ 1 / 2 := by linarith
-      have ht_nonneg : 0 ≤ t := by
-        dsimp [t]
-        exact mul_nonneg Real.pi_pos.le (le_trans (by positivity) ht_lb)
-      have ht_le : t ≤ Real.pi / 2 := by
-        dsimp [t]
-        nlinarith [Real.pi_pos]
-      have hj := Real.mul_le_sin ht_nonneg ht_le
-      have hsin_eq : Real.sin u = Real.sin t := by
-        have hsub : Real.pi - t = u := by
-          dsimp [t, u]
-          ring
-        rw [← hsub, Real.sin_pi_sub]
-      have h2pi : 2 / Real.pi * t = 2 * (1 - y) := by
-        dsimp [t]
-        field_simp [Real.pi_ne_zero]
-      have h2y : 1 / (q : ℝ) ≤ 2 * (1 - y) := by
-        have hhalf : 1 / (q : ℝ) = 2 * (1 / (2 * (q : ℝ))) := by
-          field_simp
-        linarith
-      linarith
-  have hsin_sq_lb : 1 / (q : ℝ) ^ 2 ≤ Real.sin u ^ 2 := by
-    have hq_inv_nonneg : 0 ≤ 1 / (q : ℝ) := by positivity
-    have hsq := pow_le_pow_left₀ hq_inv_nonneg hsin_lb 2
-    simpa [one_div, inv_pow] using hsq
-  have hMsin_gt : 2 < (M : ℝ) * Real.sin u ^ 2 := by
-    have h1 : (M : ℝ) * (1 / (q : ℝ) ^ 2) ≤ (M : ℝ) * Real.sin u ^ 2 :=
-      mul_le_mul_of_nonneg_left hsin_sq_lb hM_pos.le
-    have h2 : 2 < (M : ℝ) * (1 / (q : ℝ) ^ 2) := by
-      have hM_cast : (M : ℝ) = 2 * (q : ℝ) ^ 2 + 1 := by
-        dsimp [M]
-        push_cast
-        ring
-      rw [hM_cast]
-      have hq2_pos : 0 < (q : ℝ) ^ 2 := by positivity
-      have hcalc : (2 * (q : ℝ) ^ 2 + 1) * (1 / (q : ℝ) ^ 2) = 2 + 1 / (q : ℝ) ^ 2 := by
-        field_simp
-      rw [hcalc]
-      have : 0 < 1 / (q : ℝ) ^ 2 := by positivity
-      linarith
-    linarith
-  by_contra hnot
-  push Not at hnot
-  have hprod : 1 < S * ((M : ℝ) * Real.sin u ^ 2) := by nlinarith
-  have hprod_eq : S * ((M : ℝ) * Real.sin u ^ 2) = (M : ℝ) * S * Real.sin u ^ 2 := by ring
-  linarith
+  have h := FejerBridge.kernel_off_peak q hq _ hylo hyhi
+  rw [← FejerBridge.kernel_fract] at h
+  simpa only [FejerBridge.kernel, Nat.cast_add, Nat.cast_one,
+    mul_assoc, mul_left_comm, mul_comm] using h
