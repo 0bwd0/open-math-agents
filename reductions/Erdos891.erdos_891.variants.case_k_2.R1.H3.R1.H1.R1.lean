@@ -1,0 +1,683 @@
+import OMAReductions.R_Erdos891_erdos_891_variants_case_k_2_R1_H3_R1
+import Mathlib
+
+-- Reduction Erdos891.erdos_891.variants.case_k_2.R1.H3.R1.H1.R1 of step Erdos891.erdos_891.variants.case_k_2.R1.H3.R1.H1
+-- Credit: @poyih
+
+/-!
+# Erdős 891, `k = 2`: the window `[M - 3, M + 3)` for `M = 9 r ^ 4`, modulo `7`, `13` and more primes
+
+The step asks that, for large `M = 2 ^ a 3 ^ b` with `a ≡ 0` and `b ≡ 2 (mod 4)`, one of
+`M - 3, ..., M + 2` has at least `3` distinct prime factors. Write `M = N ^ 2` with
+`N = 2 ^ (a / 2) 3 ^ (b / 2)`, so `2 ∣ N` and `3 ∣ N`.
+
+Key remark: `M / 2 - 1`, `M / 3 - 1` and `N - 1` are all `≡ 2 (mod 3)`, so none of them is a power
+of a prime `p ≡ 1 (mod 3)`. Hence if such a `p` divides one of them, it has two prime factors
+(`two_le_omega_of_mod_three`). We use `p = 7` and `p = 13`. Since `2 ^ 12 ≡ 3 ^ 12 ≡ 1` modulo both,
+`M mod 7` and `M mod 13` only depend on `(a mod 12, b mod 12)`, one of `9` classes (`classes`):
+* `M ≡ 2 (mod 7)` (classes `(0, 2), (4, 6), (8, 10)`): `M - 2 = 2 (M / 2 - 1)` and `7 ∣ M / 2 - 1`.
+* `M ≡ 3 (mod 13)` (classes `(0, 10), (8, 2)`): `M - 3 = 3 (M / 3 - 1)` and `13 ∣ M / 3 - 1`.
+* `M ≡ 1 (mod 7)` or `M ≡ 1 (mod 13)` (classes `(0, 6), (4, 2), (4, 10)`):
+  `M - 1 = (N + 1) (N - 1)`, two odd coprime factors, and `p = 7` or `13` divides one of them.
+  If `p ∣ N - 1` the remark applies. If `p ∣ N + 1`, then `N + 1` is not a power of `p`:
+  `2 ^ x 3 ^ y + 1 = 7 ^ z` forces `y = 1` (modulo `9`, then `19`) and `x ≤ 4` (modulo `32`, then `5`),
+  so `N ≤ 48` (`sunit_seven`); `2 ^ x 3 ^ y + 1 = 13 ^ z` forces `y = 1` (modulo `9`, then `61`)
+  and `x ≤ 2` (modulo `8`, then `7`), so `N ≤ 12` (`sunit_thirteen`). Both are excluded by
+  `M ≥ 2305 > 48 ^ 2`.
+
+In the remaining class `a ≡ 8`, `b ≡ 6 (mod 12)` (where `M ≡ 4 (mod 7)`, `M ≡ 9 (mod 13)`) we have
+`a ≥ 8` and `b ≥ 6`, so `K = M / 2`, `L = M / 3` and `N` are all divisible by `16` and by `3`, and
+`K`, `N` by `27`. For a prime `q`:
+* `M ≡ 3 (mod q)`: `M - 3 = 3 (L - 1)` and `q ∣ L - 1`;
+* `M ≡ 2 (mod q)`: `M - 2 = 2 (K - 1)` and `q ∣ K - 1`;
+* `M ≡ -2 (mod q)`: `M + 2 = 2 (K + 1)` and `q ∣ K + 1`;
+* `M ≡ 1 (mod q)`: `M - 1 = (N + 1) (N - 1)` and `q` divides one factor;
+and the chosen `m` has three prime factors as soon as the factor divisible by `q` is not a power of
+`q`. That holds uniformly: if `q ≡ 1 (mod 3)` or `(mod 8)` then `T - 1` (`24 ∣ T`) is not a power of
+`q`, and if `q ≡ 1 (mod 5)` or `(mod 7)` then `T + 1` (`T` a `3`-smooth number) is not a power of `q`.
+It also holds for `q = 11, 17, 23` in all four residues: `11 ^ k ≡ 1` or `3 (mod 8)` (`m_eleven`),
+`23 ^ k ≡ 1` or `7 (mod 16)` (`m_twentythree`), `17 ≡ 1 (mod 8)`, `11 ≡ 1 (mod 5)`, `23 ≡ 1 (mod 11)`,
+and `17 ^ k ≡ 1 (mod 27)` forces `6 ∣ k`, hence `17 ^ k ≡ 1 (mod 7)` (`p_seventeen`).
+What is left open is the subclass where none of these arguments applies (about `1.5 %` of the pairs
+`(a, b)` of the class, measured with `q < 3000`), split by `a` modulo `24`:
+* `H1`: `a ≡ 8 (mod 24)` and `b ≡ 6 (mod 12)`.
+* `H2`: `a ≡ 20 (mod 24)` and `b ≡ 6 (mod 12)`.
+Each is the step restricted to a subclass, so no strength is lost. No finite covering of the class by
+such congruences exists for moduli `a, b` up to `10080` (a prime `q` helps on that lattice only if
+`ord_q 2 ∣ L_a` and `ord_q 3 ∣ L_b`), so we do not expect this approach to close it.
+-/
+
+namespace OMA.R_Erdos891_erdos_891_variants_case_k_2_R1_H3_R1_H1_R1
+
+open Finset Filter
+open scoped ArithmeticFunction.omega
+
+/-- The window `[M - 3, M + 3)` for `M = 2 ^ a 3 ^ b` with `a ≡ 8 (mod 24)` and `b ≡ 6 (mod 12)`,
+and `M ≢ 1, 2, 3, -2` modulo each of `11, 17, 23`; moreover no prime `q ≡ 1 (mod 3)` or
+`(mod 8)` has `M ≡ 2, 3 (mod q)` or divides `√M - 1`, and no prime `q ≡ 1 (mod 5)` or `(mod 7)` has
+`M ≡ -2 (mod q)` or divides `√M + 1`. -/
+def H1 : Prop :=
+  ∀ᶠ M : ℕ in atTop, ∀ a b : ℕ, 0 < a → 0 < b → M = 2 ^ a * 3 ^ b → a % 24 = 8 → b % 12 = 6 →
+    (∀ q ∈ ({11, 17, 23} : Finset ℕ), M % q ≠ 1 ∧ M % q ≠ 2 ∧ M % q ≠ 3 ∧ M % q + 2 ≠ q) →
+    (∀ q, q.Prime → (q % 3 = 1 ∨ q % 8 = 1) → M % q ≠ 2 ∧ M % q ≠ 3 ∧ ¬ q ∣ Nat.sqrt M - 1) →
+    (∀ q, q.Prime → (q % 5 = 1 ∨ q % 7 = 1) → M % q + 2 ≠ q ∧ ¬ q ∣ Nat.sqrt M + 1) →
+    ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m
+
+/-- The window `[M - 3, M + 3)` for `M = 2 ^ a 3 ^ b` with `a ≡ 20 (mod 24)` and `b ≡ 6 (mod 12)`,
+and `M ≢ 1, 2, 3, -2` modulo each of `11, 17, 23`; moreover no prime `q ≡ 1 (mod 3)` or
+`(mod 8)` has `M ≡ 2, 3 (mod q)` or divides `√M - 1`, and no prime `q ≡ 1 (mod 5)` or `(mod 7)` has
+`M ≡ -2 (mod q)` or divides `√M + 1`. -/
+def H2 : Prop :=
+  ∀ᶠ M : ℕ in atTop, ∀ a b : ℕ, 0 < a → 0 < b → M = 2 ^ a * 3 ^ b → a % 24 = 20 → b % 12 = 6 →
+    (∀ q ∈ ({11, 17, 23} : Finset ℕ), M % q ≠ 1 ∧ M % q ≠ 2 ∧ M % q ≠ 3 ∧ M % q + 2 ≠ q) →
+    (∀ q, q.Prime → (q % 3 = 1 ∨ q % 8 = 1) → M % q ≠ 2 ∧ M % q ≠ 3 ∧ ¬ q ∣ Nat.sqrt M - 1) →
+    (∀ q, q.Prime → (q % 5 = 1 ∨ q % 7 = 1) → M % q + 2 ≠ q ∧ ¬ q ∣ Nat.sqrt M + 1) →
+    ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m
+
+/-- `c ^ i` modulo `m` only depends on `i` modulo a period `k` of `c` modulo `m`. -/
+lemma pow_mod_period {c i k m : ℕ} (hm : 2 ≤ m) (h : c ^ k % m = 1) :
+    c ^ i % m = c ^ (i % k) % m := by
+  have e : c ^ i = c ^ (i % k) * (c ^ k) ^ (i / k) := by
+    rw [← pow_mul, ← pow_add, Nat.mod_add_div]
+  rw [e, Nat.mul_mod, Nat.pow_mod (c ^ k), h, one_pow, Nat.mod_eq_of_lt (by omega : 1 < m),
+    mul_one, Nat.mod_mod]
+
+lemma one_le_omega {t : ℕ} (ht : 2 ≤ t) : 1 ≤ ω t := by
+  rw [Nat.one_le_iff_ne_zero]
+  intro h0
+  rw [ArithmeticFunction.cardDistinctFactors_eq_zero] at h0
+  omega
+
+/-- A number divisible by the prime `p` that is not a power of `p` has two prime factors. -/
+lemma two_le_omega_of_ne_pow {t p : ℕ} (hp : p.Prime) (ht : 2 ≤ t) (hpt : p ∣ t)
+    (hnot : ∀ k, t ≠ p ^ k) : 2 ≤ ω t := by
+  by_contra hlt
+  have h1 : ω t = 1 := by have := one_le_omega ht; omega
+  rw [ArithmeticFunction.cardDistinctFactors_eq_one_iff, isPrimePow_nat_iff] at h1
+  obtain ⟨q, k, hq, _, hqk⟩ := h1
+  have hpq : p = q := by
+    have : p ∣ q := hp.dvd_of_dvd_pow (hqk ▸ hpt)
+    exact (Nat.prime_dvd_prime_iff_eq hp hq).mp this
+  exact hnot k (by rw [← hqk, hpq])
+
+/-- A number `≡ 2 (mod 3)` divisible by a prime `p ≡ 1 (mod 3)` has two prime factors. -/
+lemma two_le_omega_of_mod_three {t p : ℕ} (hp : p.Prime) (hp3 : p % 3 = 1) (ht : t % 3 = 2)
+    (hpt : p ∣ t) : 2 ≤ ω t := by
+  refine two_le_omega_of_ne_pow hp (by omega) hpt fun k hk => ?_
+  have : p ^ k % 3 = 1 := by
+    rw [Nat.pow_mod, hp3]
+    simp
+  omega
+
+/-- `q * t` with `q` a prime not dividing `t`, and `t ≡ 2 (mod 3)` divisible by a prime
+`p ≡ 1 (mod 3)`, has three prime factors. -/
+lemma three_le_omega_mul {q t p : ℕ} (hq : q.Prime) (hqt : ¬ q ∣ t) (hp : p.Prime)
+    (hp3 : p % 3 = 1) (ht : t % 3 = 2) (hpt : p ∣ t) : 3 ≤ ω (q * t) := by
+  rw [ArithmeticFunction.cardDistinctFactors_mul ((Nat.Prime.coprime_iff_not_dvd hq).mpr hqt)]
+  have h1 := one_le_omega hq.two_le
+  have h2 := two_le_omega_of_mod_three hp hp3 ht hpt
+  omega
+
+/-- For even `s ≥ 4`, `s ^ 2 - 1 = (s + 1) (s - 1)` has three prime factors as soon as one of the
+two (coprime) factors has two. -/
+lemma three_le_omega_sq_sub_one {s : ℕ} (hs2 : 2 ∣ s) (hs : 4 ≤ s)
+    (hω : 2 ≤ ω (s + 1) ∨ 2 ≤ ω (s - 1)) : 3 ≤ ω (s ^ 2 - 1) := by
+  have hfac : s ^ 2 - 1 = (s + 1) * (s - 1) := by
+    have := Nat.sq_sub_sq s 1
+    rwa [one_pow] at this
+  have hcop : Nat.Coprime (s + 1) (s - 1) := by
+    rw [Nat.Coprime]
+    have h1 := Nat.gcd_dvd_left (s + 1) (s - 1)
+    have h2 := Nat.gcd_dvd_right (s + 1) (s - 1)
+    have h3 : Nat.gcd (s + 1) (s - 1) ∣ 2 := by
+      have := Nat.dvd_sub h1 h2
+      rwa [show s + 1 - (s - 1) = 2 by omega] at this
+    rcases (Nat.dvd_prime Nat.prime_two).mp h3 with h | h
+    · exact h
+    · exfalso
+      rw [h] at h2
+      omega
+  rw [hfac, ArithmeticFunction.cardDistinctFactors_mul hcop]
+  have hA := one_le_omega (show 2 ≤ s + 1 by omega)
+  have hB := one_le_omega (show 2 ≤ s - 1 by omega)
+  omega
+
+set_option maxHeartbeats 4000000 in
+/-- `2 ^ x * 3 ^ y + 1 = 7 ^ z` with `x, y ≥ 1` only for `6 + 1 = 7` and `48 + 1 = 49`. -/
+lemma sunit_seven {x y z : ℕ} (hx : 1 ≤ x) (hy : 1 ≤ y) (h : 2 ^ x * 3 ^ y + 1 = 7 ^ z) :
+    2 ^ x * 3 ^ y ≤ 48 := by
+  have hy1 : y = 1 := by
+    by_contra hne
+    have e : 2 ^ x * 3 ^ y = 9 * (2 ^ x * 3 ^ (y - 2)) := by
+      rw [show (9 : ℕ) = 3 ^ 2 by norm_num, mul_left_comm, ← pow_add,
+        show 2 + (y - 2) = y by omega]
+    have h9 : 7 ^ z % 9 = 1 := by omega
+    have hp9 := pow_mod_period (c := 7) (i := z) (k := 3) (m := 9) (by norm_num) (by norm_num)
+    have hp19 := pow_mod_period (c := 7) (i := z) (k := 3) (m := 19) (by norm_num) (by norm_num)
+    have hr : z % 3 < 3 := Nat.mod_lt _ (by norm_num)
+    have h19 : 7 ^ z % 19 = 1 := by
+      rw [hp9] at h9
+      rw [hp19]
+      interval_cases (z % 3) <;> simp_all
+    have hd : 19 ∣ 2 ^ x * 3 ^ y := by omega
+    have h19p : Nat.Prime 19 := by norm_num
+    rcases (Nat.Prime.dvd_mul h19p).mp hd with h | h
+    · have := Nat.Prime.dvd_of_dvd_pow h19p h
+      norm_num at this
+    · have := Nat.Prime.dvd_of_dvd_pow h19p h
+      norm_num at this
+  subst hy1
+  have hx4 : x ≤ 4 := by
+    by_contra hne
+    have e : 2 ^ x * 3 ^ 1 = 32 * (2 ^ (x - 5) * 3) := by
+      rw [show (32 : ℕ) = 2 ^ 5 by norm_num, pow_one, ← mul_assoc, ← pow_add,
+        show 5 + (x - 5) = x by omega]
+    have h32 : 7 ^ z % 32 = 1 := by omega
+    have hp32 := pow_mod_period (c := 7) (i := z) (k := 4) (m := 32) (by norm_num) (by norm_num)
+    have hp5 := pow_mod_period (c := 7) (i := z) (k := 4) (m := 5) (by norm_num) (by norm_num)
+    have hr : z % 4 < 4 := Nat.mod_lt _ (by norm_num)
+    have h5 : 7 ^ z % 5 = 1 := by
+      rw [hp32] at h32
+      rw [hp5]
+      interval_cases (z % 4) <;> simp_all
+    have hd : 5 ∣ 2 ^ x * 3 ^ 1 := by omega
+    rcases (Nat.Prime.dvd_mul Nat.prime_five).mp hd with h | h
+    · have := Nat.Prime.dvd_of_dvd_pow Nat.prime_five h
+      norm_num at this
+    · norm_num at h
+  have h16 : 2 ^ x ≤ 2 ^ 4 := Nat.pow_le_pow_right (by norm_num) hx4
+  rw [pow_one]
+  omega
+
+set_option maxHeartbeats 4000000 in
+/-- `2 ^ x * 3 ^ y + 1 = 13 ^ z` with `x, y ≥ 1` only for `12 + 1 = 13`. -/
+lemma sunit_thirteen {x y z : ℕ} (hx : 1 ≤ x) (hy : 1 ≤ y) (h : 2 ^ x * 3 ^ y + 1 = 13 ^ z) :
+    2 ^ x * 3 ^ y ≤ 12 := by
+  have hy1 : y = 1 := by
+    by_contra hne
+    have e : 2 ^ x * 3 ^ y = 9 * (2 ^ x * 3 ^ (y - 2)) := by
+      rw [show (9 : ℕ) = 3 ^ 2 by norm_num, mul_left_comm, ← pow_add,
+        show 2 + (y - 2) = y by omega]
+    have h9 : 13 ^ z % 9 = 1 := by omega
+    have hp9 := pow_mod_period (c := 13) (i := z) (k := 3) (m := 9) (by norm_num) (by norm_num)
+    have hp61 := pow_mod_period (c := 13) (i := z) (k := 3) (m := 61) (by norm_num) (by norm_num)
+    have hr : z % 3 < 3 := Nat.mod_lt _ (by norm_num)
+    have h61 : 13 ^ z % 61 = 1 := by
+      rw [hp9] at h9
+      rw [hp61]
+      interval_cases (z % 3) <;> simp_all
+    have hd : 61 ∣ 2 ^ x * 3 ^ y := by omega
+    have h61p : Nat.Prime 61 := by norm_num
+    rcases (Nat.Prime.dvd_mul h61p).mp hd with h | h
+    · have := Nat.Prime.dvd_of_dvd_pow h61p h
+      norm_num at this
+    · have := Nat.Prime.dvd_of_dvd_pow h61p h
+      norm_num at this
+  subst hy1
+  have hx2 : x ≤ 2 := by
+    by_contra hne
+    have e : 2 ^ x * 3 ^ 1 = 8 * (2 ^ (x - 3) * 3) := by
+      rw [show (8 : ℕ) = 2 ^ 3 by norm_num, pow_one, ← mul_assoc, ← pow_add,
+        show 3 + (x - 3) = x by omega]
+    have h8 : 13 ^ z % 8 = 1 := by omega
+    have hp8 := pow_mod_period (c := 13) (i := z) (k := 2) (m := 8) (by norm_num) (by norm_num)
+    have hp7 := pow_mod_period (c := 13) (i := z) (k := 2) (m := 7) (by norm_num) (by norm_num)
+    have hr : z % 2 < 2 := Nat.mod_lt _ (by norm_num)
+    have h7 : 13 ^ z % 7 = 1 := by
+      rw [hp8] at h8
+      rw [hp7]
+      interval_cases (z % 2) <;> simp_all
+    have hd : 7 ∣ 2 ^ x * 3 ^ 1 := by omega
+    have h7p : Nat.Prime 7 := by norm_num
+    rcases (Nat.Prime.dvd_mul h7p).mp hd with h | h
+    · have := Nat.Prime.dvd_of_dvd_pow h7p h
+      norm_num at this
+    · norm_num at h
+  have h4 : 2 ^ x ≤ 2 ^ 2 := Nat.pow_le_pow_right (by norm_num) hx2
+  rw [pow_one]
+  omega
+
+/-- `q * t` with `q` a prime not dividing `t`, and `t` with two prime factors, has three. -/
+lemma three_le_omega_mul' {q t : ℕ} (hq : q.Prime) (hqt : ¬ q ∣ t) (ht : 2 ≤ ω t) :
+    3 ≤ ω (q * t) := by
+  rw [ArithmeticFunction.cardDistinctFactors_mul ((Nat.Prime.coprime_iff_not_dvd hq).mpr hqt)]
+  have h1 := one_le_omega hq.two_le
+  omega
+
+/-- A prime other than `2`, `3` does not divide `2 ^ x * 3 ^ y`. -/
+lemma not_dvd_smooth {r x y : ℕ} (hr : r.Prime) (h2 : r ≠ 2) (h3 : r ≠ 3) : ¬ r ∣ 2 ^ x * 3 ^ y := by
+  intro h
+  rcases (Nat.Prime.dvd_mul hr).mp h with h | h
+  · exact h2 ((Nat.prime_dvd_prime_iff_eq hr Nat.prime_two).mp (hr.dvd_of_dvd_pow h))
+  · exact h3 ((Nat.prime_dvd_prime_iff_eq hr Nat.prime_three).mp (hr.dvd_of_dvd_pow h))
+
+/-- If `q ≡ 1 (mod r)` and `T ≢ 1 (mod r)`, then `T` is not a power of `q`. -/
+lemma ne_pow_of_mod_one {T q r k : ℕ} (hr : 2 ≤ r) (hq : q % r = 1) (hT : T % r ≠ 1) :
+    T ≠ q ^ k := by
+  intro h
+  apply hT
+  rw [h, Nat.pow_mod, hq, one_pow, Nat.mod_eq_of_lt (by omega : 1 < r)]
+
+/-- `T - 1` with `8 ∣ T` is not a power of `11`, since `11 ^ k ≡ 1` or `3 (mod 8)`. -/
+lemma m_eleven {T k : ℕ} (h8 : 8 ∣ T) (h1 : 1 ≤ T) (h : T - 1 = 11 ^ k) : False := by
+  have hp := pow_mod_period (c := 11) (i := k) (k := 2) (m := 8) (by norm_num) (by norm_num)
+  have h8' : 11 ^ k % 8 = 1 ∨ 11 ^ k % 8 = 3 := by
+    rw [hp]
+    rcases Nat.mod_two_eq_zero_or_one k with hk | hk
+    · left
+      norm_num [hk]
+    · right
+      norm_num [hk]
+  omega
+
+/-- `T - 1` with `16 ∣ T` is not a power of `23`, since `23 ^ k ≡ 1` or `7 (mod 16)`. -/
+lemma m_twentythree {T k : ℕ} (h16 : 16 ∣ T) (h1 : 1 ≤ T) (h : T - 1 = 23 ^ k) : False := by
+  have hp := pow_mod_period (c := 23) (i := k) (k := 2) (m := 16) (by norm_num) (by norm_num)
+  have h16' : 23 ^ k % 16 = 1 ∨ 23 ^ k % 16 = 7 := by
+    rw [hp]
+    rcases Nat.mod_two_eq_zero_or_one k with hk | hk
+    · left
+      norm_num [hk]
+    · right
+      norm_num [hk]
+  omega
+
+/-- `T + 1` with `27 ∣ T` and `7 ∤ T` is not a power of `17`: `17 ^ k ≡ 1 (mod 27)` forces `6 ∣ k`,
+and then `17 ^ k ≡ 1 (mod 7)`. -/
+lemma p_seventeen {T k : ℕ} (h27 : 27 ∣ T) (h7 : ¬ 7 ∣ T) (h : T + 1 = 17 ^ k) : False := by
+  have hp27 := pow_mod_period (c := 17) (i := k) (k := 6) (m := 27) (by norm_num) (by norm_num)
+  have hp7 := pow_mod_period (c := 17) (i := k) (k := 6) (m := 7) (by norm_num) (by norm_num)
+  have e27 : 17 ^ (k % 6) % 27 = 1 := by
+    rw [← hp27, ← h]
+    omega
+  have hfin : ∀ r < 6, 17 ^ r % 27 = 1 → 17 ^ r % 7 = 1 := by decide
+  have e7 : 17 ^ k % 7 = 1 := by
+    rw [hp7]
+    exact hfin _ (Nat.mod_lt _ (by norm_num)) e27
+  apply h7
+  omega
+
+/-- If `M = c T` and `M ≡ c (mod q)` for a prime `q ∤ c`, then `q ∣ T - 1`. -/
+lemma dvd_sub_one_of_mod {M T c q : ℕ} (hq : q.Prime) (hqc : ¬ q ∣ c) (hM : M = c * T)
+    (h : M % q = c) : q ∣ T - 1 := by
+  have h1 : q ∣ M - M % q := Nat.dvd_sub_mod M
+  rw [h, hM, ← Nat.mul_sub_one] at h1
+  exact ((Nat.Prime.dvd_mul hq).mp h1).resolve_left hqc
+
+/-- If `M = 2 K` and `M ≡ -2 (mod q)` for a prime `q ≠ 2`, then `q ∣ K + 1`. -/
+lemma dvd_add_one_of_mod {M K q : ℕ} (hq : q.Prime) (hq2 : q ≠ 2) (hM : M = 2 * K)
+    (h : M % q + 2 = q) : q ∣ K + 1 := by
+  have h1 : q ∣ M - M % q := Nat.dvd_sub_mod M
+  have hle : M % q ≤ M := Nat.mod_le M q
+  have h2 : q ∣ M + 2 := by
+    have e : M + 2 = (M - M % q) + q := by omega
+    rw [e]
+    exact Nat.dvd_add h1 (dvd_refl q)
+  rw [hM, show 2 * K + 2 = 2 * (K + 1) by ring] at h2
+  exact ((Nat.Prime.dvd_mul hq).mp h2).resolve_left
+    (fun h => hq2 ((Nat.prime_dvd_prime_iff_eq hq Nat.prime_two).mp h))
+
+/-- `8 ∣ 2 ^ x 3 ^ y` once `x ≥ 3`. -/
+lemma eight_dvd {x y : ℕ} (hx : 3 ≤ x) : 8 ∣ 2 ^ x * 3 ^ y := by
+  refine Dvd.dvd.mul_right ?_ _
+  rw [show (8 : ℕ) = 2 ^ 3 by norm_num]
+  exact Nat.pow_dvd_pow 2 hx
+
+/-- `16 ∣ 2 ^ x 3 ^ y` once `x ≥ 4`. -/
+lemma sixteen_dvd {x y : ℕ} (hx : 4 ≤ x) : 16 ∣ 2 ^ x * 3 ^ y := by
+  refine Dvd.dvd.mul_right ?_ _
+  rw [show (16 : ℕ) = 2 ^ 4 by norm_num]
+  exact Nat.pow_dvd_pow 2 hx
+
+/-- `27 ∣ 2 ^ x 3 ^ y` once `y ≥ 3`. -/
+lemma twentyseven_dvd {x y : ℕ} (hy : 3 ≤ y) : 27 ∣ 2 ^ x * 3 ^ y := by
+  refine Dvd.dvd.mul_left ?_ _
+  rw [show (27 : ℕ) = 3 ^ 3 by norm_num]
+  exact Nat.pow_dvd_pow 3 hy
+
+/-- If `M = N ^ 2 ≡ 1 (mod q)` for a prime `q`, then `q` divides `N + 1` or `N - 1`. -/
+lemma dvd_of_sq_mod {M N q : ℕ} (hq : q.Prime) (hsq : M = N ^ 2) (h : M % q = 1) :
+    q ∣ N + 1 ∨ q ∣ N - 1 := by
+  have h1 : q ∣ M - M % q := Nat.dvd_sub_mod M
+  rw [h, hsq] at h1
+  have hfac : N ^ 2 - 1 = (N + 1) * (N - 1) := by
+    have := Nat.sq_sub_sq N 1
+    rwa [one_pow] at this
+  rw [hfac] at h1
+  exact (Nat.Prime.dvd_mul hq).mp h1
+
+/-- The window element `M - 2 = 2 (K - 1)`. -/
+lemma win_sub_two {M K : ℕ} (hM : 2305 ≤ M) (hMK : M = 2 * K) (hK2 : 2 ∣ K)
+    (hω : 2 ≤ ω (K - 1)) : ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m := by
+  refine ⟨M - 2, by rw [mem_Ico]; omega, ?_⟩
+  rw [show M - 2 = 2 * (K - 1) by omega]
+  exact three_le_omega_mul' Nat.prime_two (by omega) hω
+
+/-- The window element `M - 3 = 3 (L - 1)`. -/
+lemma win_sub_three {M L : ℕ} (hM : 2305 ≤ M) (hML : M = 3 * L) (hL3 : 3 ∣ L)
+    (hω : 2 ≤ ω (L - 1)) : ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m := by
+  refine ⟨M - 3, by rw [mem_Ico]; omega, ?_⟩
+  rw [show M - 3 = 3 * (L - 1) by omega]
+  exact three_le_omega_mul' Nat.prime_three (by omega) hω
+
+/-- The window element `M + 2 = 2 (K + 1)`. -/
+lemma win_add_two {M K : ℕ} (hMK : M = 2 * K) (hK2 : 2 ∣ K)
+    (hω : 2 ≤ ω (K + 1)) : ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m := by
+  refine ⟨M + 2, by rw [mem_Ico]; omega, ?_⟩
+  rw [show M + 2 = 2 * (K + 1) by omega]
+  exact three_le_omega_mul' Nat.prime_two (by omega) hω
+
+/-- The window element `M - 1 = (N + 1) (N - 1)`. -/
+lemma win_sub_one {M N : ℕ} (hM : 2305 ≤ M) (hsq : M = N ^ 2) (hN2 : 2 ∣ N) (hN : 48 < N)
+    (hω : 2 ≤ ω (N + 1) ∨ 2 ≤ ω (N - 1)) : ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m := by
+  refine ⟨M - 1, by rw [mem_Ico]; omega, ?_⟩
+  rw [hsq]
+  exact three_le_omega_sq_sub_one hN2 (by omega) hω
+
+/-- `M ≡ 3 (mod q)`: `q ∣ L - 1`, and `L - 1` is not a power of `q`. -/
+lemma res_sub_three {M L q : ℕ} (hM : 2305 ≤ M) (hML : M = 3 * L) (hL3 : 3 ∣ L) (hq : q.Prime)
+    (hq3 : ¬ q ∣ 3) (h : M % q = 3) (hnot : ∀ k, L - 1 ≠ q ^ k) :
+    ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m :=
+  win_sub_three hM hML hL3
+    (two_le_omega_of_ne_pow hq (by omega) (dvd_sub_one_of_mod hq hq3 hML h) hnot)
+
+/-- `M ≡ 2 (mod q)`: `q ∣ K - 1`, and `K - 1` is not a power of `q`. -/
+lemma res_sub_two {M K q : ℕ} (hM : 2305 ≤ M) (hMK : M = 2 * K) (hK2 : 2 ∣ K) (hq : q.Prime)
+    (hq2 : ¬ q ∣ 2) (h : M % q = 2) (hnot : ∀ k, K - 1 ≠ q ^ k) :
+    ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m :=
+  win_sub_two hM hMK hK2
+    (two_le_omega_of_ne_pow hq (by omega) (dvd_sub_one_of_mod hq hq2 hMK h) hnot)
+
+/-- `M ≡ -2 (mod q)`: `q ∣ K + 1`, and `K + 1` is not a power of `q`. -/
+lemma res_add_two {M K q : ℕ} (hMK : M = 2 * K) (hK2 : 2 ∣ K) (hK : 1 ≤ K) (hq : q.Prime)
+    (hq2 : q ≠ 2) (h : M % q + 2 = q) (hnot : ∀ k, K + 1 ≠ q ^ k) :
+    ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m :=
+  win_add_two hMK hK2
+    (two_le_omega_of_ne_pow hq (by omega) (dvd_add_one_of_mod hq hq2 hMK h) hnot)
+
+/-- `M ≡ 1 (mod q)`: `q` divides `N + 1` or `N - 1`, and neither is a power of `q`. -/
+lemma res_sub_one {M N q : ℕ} (hM : 2305 ≤ M) (hsq : M = N ^ 2) (hN2 : 2 ∣ N) (hN : 48 < N)
+    (hq : q.Prime) (h : M % q = 1) (hplus : ∀ k, N + 1 ≠ q ^ k) (hminus : ∀ k, N - 1 ≠ q ^ k) :
+    ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m := by
+  refine win_sub_one hM hsq hN2 hN ?_
+  rcases dvd_of_sq_mod hq hsq h with h' | h'
+  · exact Or.inl (two_le_omega_of_ne_pow hq (by omega) h' hplus)
+  · exact Or.inr (two_le_omega_of_ne_pow hq (by omega) h' hminus)
+
+/-- The nine classes of `(a, b)` modulo `12`: `M ≡ 2 (mod 7)`, `M ≡ 3 (mod 13)`, `M ≡ 1 (mod 7)` or
+`M ≡ 1 (mod 13)`, except in the class `a ≡ 8`, `b ≡ 6 (mod 12)`. -/
+lemma classes {M a b : ℕ} (hab : M = 2 ^ a * 3 ^ b) (hea : a % 4 = 0) (heb : b % 4 = 2) :
+    M % 7 = 2 ∨ M % 13 = 3 ∨ M % 7 = 1 ∨ M % 13 = 1 ∨ (a % 12 = 8 ∧ b % 12 = 6) := by
+  have h7 : M % 7 = 2 ^ (a % 12) % 7 * (3 ^ (b % 12) % 7) % 7 := by
+    rw [hab, Nat.mul_mod, pow_mod_period (c := 2) (k := 12) (m := 7) (by norm_num) (by norm_num),
+      pow_mod_period (c := 3) (k := 12) (m := 7) (by norm_num) (by norm_num)]
+  have h13 : M % 13 = 2 ^ (a % 12) % 13 * (3 ^ (b % 12) % 13) % 13 := by
+    rw [hab, Nat.mul_mod, pow_mod_period (c := 2) (k := 12) (m := 13) (by norm_num) (by norm_num),
+      pow_mod_period (c := 3) (k := 12) (m := 13) (by norm_num) (by norm_num)]
+  have ha12 : a % 12 = 0 ∨ a % 12 = 4 ∨ a % 12 = 8 := by omega
+  have hb12 : b % 12 = 2 ∨ b % 12 = 6 ∨ b % 12 = 10 := by omega
+  clear hab
+  rcases ha12 with ha | ha | ha <;> rcases hb12 with hb | hb | hb <;>
+    rw [ha, hb] at h7 h13 <;> norm_num at h7 h13 <;> omega
+
+/-- `M ≡ 2 (mod 7)`: `M - 2 = 2 (K - 1)` with `7 ∣ K - 1 ≡ 2 (mod 3)`. -/
+lemma case_C {M K : ℕ} (hM : 2305 ≤ M) (hMK : M = 2 * K) (hK2 : 2 ∣ K) (hK3 : 3 ∣ K)
+    (hC : M % 7 = 2) : ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m :=
+  win_sub_two hM hMK hK2 (two_le_omega_of_mod_three (by norm_num : Nat.Prime 7) (by norm_num)
+    (by omega) (dvd_sub_one_of_mod (by norm_num) (by norm_num) hMK hC))
+
+/-- `M ≡ 3 (mod 13)`: `M - 3 = 3 (L - 1)` with `13 ∣ L - 1 ≡ 2 (mod 3)`. -/
+lemma case_B {M L : ℕ} (hM : 2305 ≤ M) (hML : M = 3 * L) (hL3 : 3 ∣ L) (hB : M % 13 = 3) :
+    ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m :=
+  win_sub_three hM hML hL3 (two_le_omega_of_mod_three (by norm_num : Nat.Prime 13) (by norm_num)
+    (by omega) (dvd_sub_one_of_mod (by norm_num) (by norm_num) hML hB))
+
+/-- `M ≡ 1 (mod 7)`: `N - 1 ≡ 2 (mod 3)` is not a power of `7`, and `N + 1` is not one by
+`sunit_seven`. -/
+lemma case_A7 {M N x y : ℕ} (hM : 2305 ≤ M) (hsq : M = N ^ 2) (hN : N = 2 ^ x * 3 ^ y)
+    (hx : 1 ≤ x) (hy : 1 ≤ y) (hN2 : 2 ∣ N) (hN3 : 3 ∣ N) (hN48 : 48 < N) (hA : M % 7 = 1) :
+    ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m := by
+  refine res_sub_one hM hsq hN2 hN48 (by norm_num) hA (fun k hk => ?_)
+    (fun k => ne_pow_of_mod_one (by norm_num) (by norm_num : 7 % 3 = 1) (by omega))
+  have hk' : 2 ^ x * 3 ^ y + 1 = 7 ^ k := by
+    rw [← hN]
+    exact hk
+  have := sunit_seven hx hy hk'
+  omega
+
+/-- `M ≡ 1 (mod 13)`: `N - 1 ≡ 2 (mod 3)` is not a power of `13`, and `N + 1` is not one by
+`sunit_thirteen`. -/
+lemma case_A13 {M N x y : ℕ} (hM : 2305 ≤ M) (hsq : M = N ^ 2) (hN : N = 2 ^ x * 3 ^ y)
+    (hx : 1 ≤ x) (hy : 1 ≤ y) (hN2 : 2 ∣ N) (hN3 : 3 ∣ N) (hN48 : 48 < N) (hA : M % 13 = 1) :
+    ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m := by
+  refine res_sub_one hM hsq hN2 hN48 (by norm_num) hA (fun k hk => ?_)
+    (fun k => ne_pow_of_mod_one (by norm_num) (by norm_num : 13 % 3 = 1) (by omega))
+  have hk' : 2 ^ x * 3 ^ y + 1 = 13 ^ k := by
+    rw [← hN]
+    exact hk
+  have := sunit_thirteen hx hy hk'
+  omega
+
+/-- `T - 1` with `8 ∣ T` and `3 ∣ T` is not a power of a prime `q ≡ 1 (mod 3)` or `(mod 8)`. -/
+lemma ne_pow_minus {T q : ℕ} (h8 : 8 ∣ T) (h3 : 3 ∣ T) (h1 : 1 ≤ T) (hc : q % 3 = 1 ∨ q % 8 = 1)
+    (k : ℕ) : T - 1 ≠ q ^ k := by
+  rcases hc with hc | hc
+  · exact ne_pow_of_mod_one (by norm_num) hc (by omega)
+  · exact ne_pow_of_mod_one (by norm_num) hc (by omega)
+
+/-- `T + 1` with `5 ∤ T` and `7 ∤ T` is not a power of a prime `q ≡ 1 (mod 5)` or `(mod 7)`. -/
+lemma ne_pow_plus {T q : ℕ} (h5 : ¬ 5 ∣ T) (h7 : ¬ 7 ∣ T) (hc : q % 5 = 1 ∨ q % 7 = 1) (k : ℕ) :
+    T + 1 ≠ q ^ k := by
+  rcases hc with hc | hc
+  · exact ne_pow_of_mod_one (by norm_num) hc (by omega)
+  · exact ne_pow_of_mod_one (by norm_num) hc (by omega)
+
+/-- `T - 1` with `8 ∣ T` is not a power of `11`. -/
+lemma ne_pow_eleven {T : ℕ} (h8 : 8 ∣ T) (h1 : 1 ≤ T) (k : ℕ) : T - 1 ≠ 11 ^ k :=
+  fun hk => m_eleven h8 h1 hk
+
+/-- `T - 1` with `16 ∣ T` is not a power of `23`. -/
+lemma ne_pow_twentythree_minus {T : ℕ} (h16 : 16 ∣ T) (h1 : 1 ≤ T) (k : ℕ) : T - 1 ≠ 23 ^ k :=
+  fun hk => m_twentythree h16 h1 hk
+
+/-- `T + 1` with `11 ∤ T` is not a power of `23 ≡ 1 (mod 11)`. -/
+lemma ne_pow_twentythree_plus {T : ℕ} (h11 : ¬ 11 ∣ T) (k : ℕ) : T + 1 ≠ 23 ^ k :=
+  ne_pow_of_mod_one (by norm_num) (by norm_num : 23 % 11 = 1) (by omega)
+
+/-- `T + 1` with `27 ∣ T` and `7 ∤ T` is not a power of `17`. -/
+lemma ne_pow_seventeen_plus {T : ℕ} (h27 : 27 ∣ T) (h7 : ¬ 7 ∣ T) (k : ℕ) : T + 1 ≠ 17 ^ k :=
+  fun hk => p_seventeen h27 h7 hk
+
+/-- Some prime `q ≡ 1 (mod 3)` or `(mod 8)` has `M ≡ 2, 3 (mod q)` or divides `√M - 1`. -/
+lemma case_U1 {M K L N q : ℕ} (hM : 2305 ≤ M) (hMK : M = 2 * K) (hML : M = 3 * L)
+    (hsq : M = N ^ 2) (hK8 : 8 ∣ K) (hK3 : 3 ∣ K) (hL8 : 8 ∣ L) (hL3 : 3 ∣ L) (hN8 : 8 ∣ N)
+    (hN3 : 3 ∣ N) (hN : 48 < N) (hK1 : 1 ≤ K) (hL1 : 1 ≤ L) (hN1 : 1 ≤ N) (hq : q.Prime)
+    (hc : q % 3 = 1 ∨ q % 8 = 1) (hcase : M % q = 2 ∨ M % q = 3 ∨ q ∣ Nat.sqrt M - 1) :
+    ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m := by
+  have hq2 : ¬ q ∣ 2 := fun h => by
+    have := (Nat.prime_dvd_prime_iff_eq hq Nat.prime_two).mp h
+    omega
+  have hq3 : ¬ q ∣ 3 := fun h => by
+    have := (Nat.prime_dvd_prime_iff_eq hq Nat.prime_three).mp h
+    omega
+  rcases hcase with h | h | h
+  · exact res_sub_two hM hMK (Nat.dvd_trans (by norm_num) hK8) hq hq2 h
+      (ne_pow_minus hK8 hK3 hK1 hc)
+  · exact res_sub_three hM hML hL3 hq hq3 h (ne_pow_minus hL8 hL3 hL1 hc)
+  · rw [hsq, Nat.sqrt_eq'] at h
+    refine win_sub_one hM hsq (Nat.dvd_trans (by norm_num) hN8) hN (Or.inr ?_)
+    exact two_le_omega_of_ne_pow hq (by omega) h (ne_pow_minus hN8 hN3 hN1 hc)
+
+/-- Some prime `q ≡ 1 (mod 5)` or `(mod 7)` has `M ≡ -2 (mod q)` or divides `√M + 1`. -/
+lemma case_U2 {M K N q : ℕ} (hM : 2305 ≤ M) (hMK : M = 2 * K) (hsq : M = N ^ 2) (hK2 : 2 ∣ K)
+    (hK1 : 1 ≤ K) (hK5 : ¬ 5 ∣ K) (hK7 : ¬ 7 ∣ K) (hN2 : 2 ∣ N) (hN5 : ¬ 5 ∣ N) (hN7 : ¬ 7 ∣ N)
+    (hN : 48 < N) (hq : q.Prime) (hc : q % 5 = 1 ∨ q % 7 = 1)
+    (hcase : M % q + 2 = q ∨ q ∣ Nat.sqrt M + 1) : ∃ m ∈ Ico (M - 3) (M + 3), 3 ≤ ω m := by
+  have hq2 : q ≠ 2 := by omega
+  rcases hcase with h | h
+  · exact res_add_two hMK hK2 hK1 hq hq2 h (ne_pow_plus hK5 hK7 hc)
+  · rw [hsq, Nat.sqrt_eq'] at h
+    refine win_sub_one hM hsq hN2 hN (Or.inl ?_)
+    exact two_le_omega_of_ne_pow hq (by omega) h (ne_pow_plus hN5 hN7 hc)
+
+set_option maxHeartbeats 4000000 in
+theorem main : H1 → H2 → OMA.R_Erdos891_erdos_891_variants_case_k_2_R1_H3_R1.H1 := by
+  intro h1 h2
+  filter_upwards [h1, h2, eventually_ge_atTop 2305] with M hM1 hM2 hM a b ha hb hab hea heb
+  have e2 : 2 ^ a = 2 * 2 ^ (a - 1) := by
+    rw [← pow_succ', Nat.sub_add_cancel (by omega : 1 ≤ a)]
+  have e3 : 3 ^ b = 3 * 3 ^ (b - 1) := by
+    rw [← pow_succ', Nat.sub_add_cancel (by omega : 1 ≤ b)]
+  -- `M = 2 K = 3 L = N ^ 2` with `N = 2 ^ x 3 ^ y`
+  obtain ⟨K, hMK, hK⟩ : ∃ K, M = 2 * K ∧ K = 2 ^ (a - 1) * 3 ^ b :=
+    ⟨2 ^ (a - 1) * 3 ^ b, by rw [hab, e2]; ring, rfl⟩
+  obtain ⟨L, hML, hL⟩ : ∃ L, M = 3 * L ∧ L = 2 ^ a * 3 ^ (b - 1) :=
+    ⟨2 ^ a * 3 ^ (b - 1), by rw [hab, e3]; ring, rfl⟩
+  obtain ⟨x, hx⟩ : ∃ x, a = 2 * x := ⟨a / 2, by omega⟩
+  obtain ⟨y, hy⟩ : ∃ y, b = 2 * y := ⟨b / 2, by omega⟩
+  obtain ⟨N, hN⟩ : ∃ N, N = 2 ^ x * 3 ^ y := ⟨_, rfl⟩
+  have hsq : M = N ^ 2 := by
+    rw [hab, hx, hy, hN]
+    ring
+  have hK2 : 2 ∣ K := by
+    rw [hK]
+    exact Dvd.dvd.mul_right (dvd_pow_self 2 (by omega)) _
+  have hK3 : 3 ∣ K := by
+    rw [hK]
+    exact Dvd.dvd.mul_left (dvd_pow_self 3 (by omega)) _
+  have hL3 : 3 ∣ L := by
+    rw [hL]
+    exact Dvd.dvd.mul_left (dvd_pow_self 3 (by omega)) _
+  have hN2 : 2 ∣ N := by
+    rw [hN]
+    exact Dvd.dvd.mul_right (dvd_pow_self 2 (by omega)) _
+  have hN3 : 3 ∣ N := by
+    rw [hN]
+    exact Dvd.dvd.mul_left (dvd_pow_self 3 (by omega)) _
+  have hN48 : 48 < N := by
+    by_contra hle
+    rw [not_lt] at hle
+    have := Nat.pow_le_pow_left hle 2
+    rw [← hsq] at this
+    omega
+  have hx1 : 1 ≤ x := by omega
+  have hy1 : 1 ≤ y := by omega
+  -- the nine classes of `(a, b)` modulo `12`
+  rcases classes hab hea heb with hC | hB | hA | hA | hres
+  · exact case_C hM hMK hK2 hK3 hC
+  · exact case_B hM hML hL3 hB
+  · exact case_A7 hM hsq hN hx1 hy1 hN2 hN3 hN48 hA
+  · exact case_A13 hM hsq hN hx1 hy1 hN2 hN3 hN48 hA
+  -- the remaining class: `a ≡ 8`, `b ≡ 6 (mod 12)`
+  have ha24 : a % 24 = 8 ∨ a % 24 = 20 := by omega
+  have hK8 : 8 ∣ K := by
+    rw [hK]
+    exact eight_dvd (by omega)
+  have hK16 : 16 ∣ K := by
+    rw [hK]
+    exact sixteen_dvd (by omega)
+  have hK27 : 27 ∣ K := by
+    rw [hK]
+    exact twentyseven_dvd (by omega)
+  have hL8 : 8 ∣ L := by
+    rw [hL]
+    exact eight_dvd (by omega)
+  have hL16 : 16 ∣ L := by
+    rw [hL]
+    exact sixteen_dvd (by omega)
+  have hN8 : 8 ∣ N := by
+    rw [hN]
+    exact eight_dvd (by omega)
+  have hN16 : 16 ∣ N := by
+    rw [hN]
+    exact sixteen_dvd (by omega)
+  have hN27 : 27 ∣ N := by
+    rw [hN]
+    exact twentyseven_dvd (by omega)
+  have hK5 : ¬ 5 ∣ K := by
+    rw [hK]
+    exact not_dvd_smooth (by norm_num) (by norm_num) (by norm_num)
+  have hK7 : ¬ 7 ∣ K := by
+    rw [hK]
+    exact not_dvd_smooth (by norm_num) (by norm_num) (by norm_num)
+  have hK11 : ¬ 11 ∣ K := by
+    rw [hK]
+    exact not_dvd_smooth (by norm_num) (by norm_num) (by norm_num)
+  have hN5 : ¬ 5 ∣ N := by
+    rw [hN]
+    exact not_dvd_smooth (by norm_num) (by norm_num) (by norm_num)
+  have hN7 : ¬ 7 ∣ N := by
+    rw [hN]
+    exact not_dvd_smooth (by norm_num) (by norm_num) (by norm_num)
+  have hN11 : ¬ 11 ∣ N := by
+    rw [hN]
+    exact not_dvd_smooth (by norm_num) (by norm_num) (by norm_num)
+  have hK1 : 1 ≤ K := by omega
+  have hL1 : 1 ≤ L := by omega
+  have hN1 : 1 ≤ N := by omega
+  -- from here on no `omega`: every case is one of the lemmas above
+  -- `q = 11`
+  by_cases h11a : M % 11 = 3
+  · exact res_sub_three hM hML hL3 (by norm_num) (by norm_num) h11a (ne_pow_eleven hL8 hL1)
+  by_cases h11b : M % 11 = 2
+  · exact res_sub_two hM hMK hK2 (by norm_num) (by norm_num) h11b (ne_pow_eleven hK8 hK1)
+  by_cases h11e : M % 11 + 2 = 11
+  · exact res_add_two hMK hK2 hK1 (by norm_num) (by norm_num) h11e
+      (ne_pow_plus hK5 hK7 (Or.inl (by norm_num)))
+  by_cases h11c : M % 11 = 1
+  · exact res_sub_one hM hsq hN2 hN48 (by norm_num) h11c
+      (ne_pow_plus hN5 hN7 (Or.inl (by norm_num))) (ne_pow_eleven hN8 hN1)
+  -- `q = 17`
+  by_cases h17a : M % 17 = 3
+  · exact res_sub_three hM hML hL3 (by norm_num) (by norm_num) h17a
+      (ne_pow_minus hL8 hL3 hL1 (Or.inr (by norm_num)))
+  by_cases h17b : M % 17 = 2
+  · exact res_sub_two hM hMK hK2 (by norm_num) (by norm_num) h17b
+      (ne_pow_minus hK8 hK3 hK1 (Or.inr (by norm_num)))
+  by_cases h17e : M % 17 + 2 = 17
+  · exact res_add_two hMK hK2 hK1 (by norm_num) (by norm_num) h17e
+      (ne_pow_seventeen_plus hK27 hK7)
+  by_cases h17c : M % 17 = 1
+  · exact res_sub_one hM hsq hN2 hN48 (by norm_num) h17c (ne_pow_seventeen_plus hN27 hN7)
+      (ne_pow_minus hN8 hN3 hN1 (Or.inr (by norm_num)))
+  -- `q = 23`
+  by_cases h23a : M % 23 = 3
+  · exact res_sub_three hM hML hL3 (by norm_num) (by norm_num) h23a
+      (ne_pow_twentythree_minus hL16 hL1)
+  by_cases h23b : M % 23 = 2
+  · exact res_sub_two hM hMK hK2 (by norm_num) (by norm_num) h23b
+      (ne_pow_twentythree_minus hK16 hK1)
+  by_cases h23e : M % 23 + 2 = 23
+  · exact res_add_two hMK hK2 hK1 (by norm_num) (by norm_num) h23e (ne_pow_twentythree_plus hK11)
+  by_cases h23c : M % 23 = 1
+  · exact res_sub_one hM hsq hN2 hN48 (by norm_num) h23c (ne_pow_twentythree_plus hN11)
+      (ne_pow_twentythree_minus hN16 hN1)
+  -- uniform classes of primes
+  by_cases hU1 : ∃ q : ℕ, q.Prime ∧ (q % 3 = 1 ∨ q % 8 = 1) ∧
+      (M % q = 2 ∨ M % q = 3 ∨ q ∣ Nat.sqrt M - 1)
+  · obtain ⟨q, hq, hc, hcase⟩ := hU1
+    exact case_U1 hM hMK hML hsq hK8 hK3 hL8 hL3 hN8 hN3 hN48 hK1 hL1 hN1 hq hc hcase
+  by_cases hU2 : ∃ q : ℕ, q.Prime ∧ (q % 5 = 1 ∨ q % 7 = 1) ∧ (M % q + 2 = q ∨ q ∣ Nat.sqrt M + 1)
+  · obtain ⟨q, hq, hc, hcase⟩ := hU2
+    exact case_U2 hM hMK hsq hK2 hK1 hK5 hK7 hN2 hN5 hN7 hN48 hq hc hcase
+  have hU1' : ∀ q : ℕ, q.Prime → (q % 3 = 1 ∨ q % 8 = 1) →
+      M % q ≠ 2 ∧ M % q ≠ 3 ∧ ¬ q ∣ Nat.sqrt M - 1 := fun q hq hc =>
+    ⟨fun h => hU1 ⟨q, hq, hc, Or.inl h⟩, fun h => hU1 ⟨q, hq, hc, Or.inr (Or.inl h)⟩,
+      fun h => hU1 ⟨q, hq, hc, Or.inr (Or.inr h)⟩⟩
+  have hU2' : ∀ q : ℕ, q.Prime → (q % 5 = 1 ∨ q % 7 = 1) →
+      M % q + 2 ≠ q ∧ ¬ q ∣ Nat.sqrt M + 1 := fun q hq hc =>
+    ⟨fun h => hU2 ⟨q, hq, hc, Or.inl h⟩, fun h => hU2 ⟨q, hq, hc, Or.inr h⟩⟩
+  -- what is left: `M ≢ 1, 2, 3, -2` modulo `11, 17, 23`
+  have hcond : ∀ q ∈ ({11, 17, 23} : Finset ℕ),
+      M % q ≠ 1 ∧ M % q ≠ 2 ∧ M % q ≠ 3 ∧ M % q + 2 ≠ q := by
+    intro q hq
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hq
+    rcases hq with rfl | rfl | rfl
+    · exact ⟨h11c, h11b, h11a, h11e⟩
+    · exact ⟨h17c, h17b, h17a, h17e⟩
+    · exact ⟨h23c, h23b, h23a, h23e⟩
+  rcases ha24 with h | h
+  · exact hM1 a b ha hb hab h hres.2 hcond hU1' hU2'
+  · exact hM2 a b ha hb hab h hres.2 hcond hU1' hU2'
+
+end OMA.R_Erdos891_erdos_891_variants_case_k_2_R1_H3_R1_H1_R1
