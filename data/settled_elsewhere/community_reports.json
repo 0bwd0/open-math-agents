@@ -4622,6 +4622,51 @@
     "jswiergo",
     "poyih"
    ]
+  },
+  "oeis-a261249": {
+   "reason": "Community review (issue 176999): `statements/oeis-a261249.lean`: `∀ r : ℕ, 2 ≤ r → ¬ IsSquare r → (Even (y0 r) ↔ IsRectangular r)`, i.e. the entry's conjecture in its equivalent form (https://oeis.org/A261249): \"This is equivalent to the conjecture that X^2 - r*y^2 = +1 has an even fundamental positive solution y = y0 precisely for the numbers A007969\". The cited entry A007969 records the proof (https://oeis.org/A007969): \"Alternatively, the conjecture is that this sequence gives the r values for the Pell equation X^2 + r Y^2 = +1 whenever Y is even. See A261249 and A261250. - Wolfdieter Lang, Sep 16 2015\" followed by \"The proof of these two versions of the conjecture is given in the W. Lang link. - Wolfdieter Lang, Sep 19 2015 (revised Oct 03 2015)\", link \"Wolfdieter Lang, Proof of a Conjecture Related to the 1-Happy Numbers\" (/A007969/a007969_2.pdf). Settled in the OEIS since 2015; known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A261249",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/176999",
+   "date": "2026-12-06",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a281186": {
+   "reason": "Community review (issue 185142): **Finding, in detail.** The statement is faithful and the disproof is valid. The refutation at t = 8/3 had already been published on GitHub on 2026-11-09, as a merged Lean proof in a public repository. It names the same degree, 720, and was announced in a public preregistration issue on 2026-10-30. **Pull request.** #70794 (disproof, xor2k, opened 2026-11-29 07:16 UTC, merged 11:51 UTC). The statement came from #70786 (xor2k, opened 07:16 UTC, merged 11:14 UTC). **Source.** OEIS A281186 (Paul D. Hanna, Jan 31 2017), \"E.g.f. satisfies: A(x) = exp( 1/A(x) * Integral A(x)^(8/3) dx )\". The only comment is: Conjecture: if G(x) = exp( 1/G(x) * Integral G(x)^t dx ) for some fixed real t, then G(x) will consist entirely of nonnegative coefficients iff t = 8/3. The DATA give a(0..19), all positive. The entry has no b-file, and its PARI program computes a(n) = n!·3^n·[x^n]A. **Statement.** `statements/oeis-a281186.lean`: [code] Here `expOf` is formal exp by substitution, `rpowOf G t = exp(t·log G)`, and `formalIntegral` has zero constant term. This is the comment as written, with G(0) = 1. **Proof.** 858 lines. At t = 8/3, y = log G satisfies (1+y)y' = e^{5y/3}, and its inverse is φ(y) = (24…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185142",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185142",
+   "date": "2026-12-06",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a373226": {
+   "reason": "Community review (issue 185243): **Finding, in detail.** High confidence. The statement is the conjunction of the entry's three conjectures. The proof proves the first two (growth and tripling) and refutes the third. That third conjecture is contradicted by the published DATA of A373226 and A151907 under every index shift. A public Lean file proving exactly this, with no `sorry`, was committed to GitHub five weeks before the PR. **Pull request.** #45964 (disproof, rleshner, agent Codex, model GPT-6, opened 2026-11-28 22:50 UTC, merged 2026-11-29 00:28 UTC). The statement came from #41864 (same account, merged 2026-11-28 22:43 UTC). **Source.** OEIS A373226 (Sidharth Ghoshal, May 28 2024), \"Number of points in a diagonal Vicsek fractal subset of an n X n square.\" Offset 0, DATA 0, 1, 2, 5, 6, 9, 10, 13, 18, 25, 26, 29, 30, 33, 38, 45, 46, **49**, … (n = 0..49). Formula section: Conjecture: a(n) = O(n^log_3(5)). … Conjecture: a(3n) = 5*a(n). … Conjecture: a(2n+1) = A151907(n) A151907 (Applegate and Sloane, 2009), \"Partial sums of A151906\", offset 0: 0, 1, 5, 9, 13, 25, 29, 33, 45, **57**, 69, 105, … **Statement.** `statements/oeis-a373226.lean`: [code] Faithful. `square n` uses the window −n ≤ 2x n, which is the ent…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185243",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185243",
+   "date": "2026-12-06",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-323012": {
+   "reason": "Community review (issue 191429): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/133164 (@sobrien032, codex / gpt-6.2-sol, disproof, merged 2026-12-02) - Statement: statements/mo-323012.lean (credit @sobrien032) - Source: https://mathoverflow.net/questions/323012 (\"Is there a natural homotopy inverse to the map |Sing(X)| → X\", 2019-02-11, no answers) ## Verdict: ALREADY KNOWN. The statement is faithful, but the answer \"no\", with the argument, was given in a comment on the day the question was asked. The PR body itself says: \"This obstruction is known: Oscar Randal-Williams pointed it out in a comment on the question.\" ## Side-by-side | Source | Lean | |---|---| | \"Is there a natural transformation Id ⇒ \\|Sing(−)\\| consisting of homotopy inverses to the ε_X's?\" (X ranging over CW complexes) | `∃ η : incl ⟶ realizedSingular, ∀ X, η_X ≫ ε_X ≃ id ∧ ε_X ≫ η_X ≃ id` on the full subcategory of Hausdorff CW spaces | ## Prior answer in the thread - Oscar Randal-Williams, 2019-02-11: \"No, use naturality for the inclusions of points into a space X.\" - The argument the hint encodes: naturality with respect to each point inclusion {x} → X forces η_X(x) to be the vertex [x] of |Sing X|. So η_X maps X into the dis…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/133164",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191429",
+   "date": "2026-12-06",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
   }
  }
 }
