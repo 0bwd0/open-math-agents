@@ -10,6 +10,7 @@
 # standard output; the worker logs them with the pull request. No Lean and no bubblewrap here: stubs.
 # Run: bash tests/test_check_times.sh
 set -uo pipefail
+unset CHECK_MEM_ALONE
 repo=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
@@ -85,7 +86,9 @@ source <(sed '/^case "\$CMD" in/,$d' "$repo/tools/batch_check.sh")
 # real one, or killed before it.
 cat > "$T/sbin/bwrap" <<'EOF'
 #!/usr/bin/env bash
-mode=check timed= file=
+mode=check timed= file= out=
+# the memory cap's probe (tools/batch_check.sh sandbox(), once per job): PROBE_RC says how it ends
+[[ ${!#} == /usr/bin/true ]] && exit "${PROBE_RC:-0}"
 while (( $# )); do
   [[ $1 == --bind && $3 == /work/out ]] && out=$2
   [[ $1 == tools/check.sh ]] && file=$2
@@ -141,6 +144,7 @@ EOF
 cat > "$T/sbin/sudo" <<'EOF'
 #!/usr/bin/env bash
 [[ $1 == -n ]] && shift; [[ $1 == true ]] && exit 0
+[[ -n ${SUDO_LOG:-} ]] && printf '%s\n' "$*" >> "$SUDO_LOG"
 while (( $# )) && [[ $1 != -- ]]; do shift; done; shift; exec "$@"
 EOF
 printf '#!/usr/bin/env bash\nexit 0\n' > "$T/sbin/systemd-run"
@@ -181,6 +185,33 @@ signal:KILL||checker produced no verdict (exit 137)
 signal:TERM||checker produced no verdict (exit 143)
 signal:TERM|6G|checker produced no verdict (exit 143)
 EOF
+# The scope: MemoryMax=CHECK_MEM, no swap, and OOMPolicy=kill (an out-of-memory kill ends the whole scope with SIGKILL,
+# 137 = "out of memory"; the default, stop, sent SIGTERM, which timeout relayed and ended with 124 or 143, no verdict).
+rm -f "$T/sudo.log"; SUDO_LOG="$T/sudo.log" in_sandbox verdict "$T/none" 6G
+grep -qE -- '^systemd-run --quiet --scope -p MemoryMax=6G -p MemorySwapMax=0 -p OOMPolicy=kill --uid=[0-9]+ --gid=[0-9]+ -- timeout -k 30 3400 bwrap ' "$T/sudo.log" ||
+  fail "the scope's properties: $(head -c 300 "$T/sudo.log")"
+# A CHECK_MEM not of the form <number><K|M|G>: uncapped (systemd-run would refuse every check), said once.
+rm -f "$T/sudo.log" "$BC/cap.bad"; SUDO_LOG="$T/sudo.log" in_sandbox verdict "$T/none" 6GB
+[[ $R == stub && ! -s $T/sudo.log && -e $BC/cap.bad ]] || fail "a malformed CHECK_MEM: reason '$R', $(head -c 300 "$T/sudo.log" 2>/dev/null)"
+# The probe (once per job) runs at a fixed 1G, whichever cap is first (a check alone's 13G, or 6G): its answer is the
+# same for both, and the checks that follow get their own cap.
+for probe in 0 1; do
+  rm -f "$T/sudo.log" "$BC/cap.ok" "$BC/cap.no"; PROBE_RC=$probe SUDO_LOG="$T/sudo.log" in_sandbox verdict "$T/none" 13G
+  head -1 "$T/sudo.log" | grep -qE -- '^systemd-run --quiet --scope -p MemoryMax=1G -p MemorySwapMax=0 -p OOMPolicy=kill --uid=[0-9]+ --gid=[0-9]+ -- bwrap .* /usr/bin/true$' ||
+    fail "the probe ($probe): $(head -c 400 "$T/sudo.log")"
+  if (( probe == 0 )); then  # the scope works: the check runs at its own cap
+    [[ -e $BC/cap.ok && $R == stub ]] && sed -n 2p "$T/sudo.log" | grep -qE -- '^systemd-run --quiet --scope -p MemoryMax=13G ' ||
+      fail "the probe passed: $R, $(head -c 600 "$T/sudo.log")"
+  else  # it does not: uncapped, as on a runner without scopes
+    [[ -e $BC/cap.no && $R == stub ]] && ! grep -q 'MemoryMax=13G' "$T/sudo.log" || fail "the probe failed: $R, $(head -c 600 "$T/sudo.log")"
+  fi
+done
+rm -f "$BC/cap.no"; touch "$BC/cap.ok"
+# Sizes systemd takes are caps (6.5G, 6291456K, 40%); a malformed one is not.
+for cap in 6.5G 6291456K 40%; do
+  rm -f "$T/sudo.log"; SUDO_LOG="$T/sudo.log" in_sandbox verdict "$T/none" "$cap"
+  grep -qF -- "-p MemoryMax=$cap " "$T/sudo.log" || fail "cap $cap: $(head -c 300 "$T/sudo.log")"
+done
 # A line forged inside the sandbox (the last one wins over check.sh's) gives only known phase names with at most 7-digit
 # seconds, the first of each, from its first 256 bytes, and never wall, cpu or maxrss_mb: wall is measured outside,
 # cpu and maxrss_mb come from GNU time's file only. The whole sandbox killed before check.sh's line: wall alone (GNU time
@@ -267,15 +298,18 @@ commit_check "$T/wc" 7 abc > "$T/out" 2> "$T/err"
   pick() { (( $1 == 0 )) && echo '5 head5aaaaaaaa merge5'; }
   prepare() { rm -rf "$1"; mkdir -p "$1"; return 1; }
   sandbox() {  # the lane's check runs out of time; alone, it passes
+    echo "$1 ${CHECK_MEM-unset}" >> "$BC/mem"
     if [[ $1 == "$BC/w0" ]]; then echo '{"verdict":"accepted"}' > "$1/verdict.json"; echo 'wall=1.00 total=0.90' > "$1/times"
     else echo '{"verdict":"rejected","reason":"timeout: over 30 minutes"}' > "$1/verdict.json"; echo 'wall=2.00 total=1.90' > "$1/times"; fi
   }
   record() { touch "$BC/stop"; }
   BATCH_DEADLINE=$(( $(date +%s) + 10 ))
-  worker > "$BC/log" 2>&1
+  export CHECK_MEM=6G; worker > "$BC/log" 2>&1
   grep -E '#5 head5aaaaa check times: |checking again alone' "$BC/log" | sed -E 's/^[0-9:]+ //' > "$BC/got"
-  printf '%s\n' '#5 head5aaaaa check times: wall=2.00 total=1.90' '#5 head5aaaaa: checking again alone at the ordinary memory limit' \
-    '#5 head5aaaaa check times: wall=1.00 total=0.90' | diff -u - "$BC/got"
+  printf '%s\n' '#5 head5aaaaa check times: wall=2.00 total=1.90' '#5 head5aaaaa: checking again alone, at the memory limit of a check alone' \
+    '#5 head5aaaaa check times: wall=1.00 total=0.90' | diff -u - "$BC/got" &&
+  # (the lane's check: CHECK_MEM; the one alone: CHECK_MEM_ALONE, 13G by default)
+  [[ $(sed -E "s|^$BC/||" "$BC/mem" | tr '\n' ' ') == "w1 6G w0 13G " && $CHECK_MEM == 6G ]] || { echo "memory caps: $(cat "$BC/mem"), after: $CHECK_MEM"; false; }
 ) || fail "worker log: $(tail -n 20 "$T/worker/log")"
 
 if (( FAILS )); then echo "check times: $FAILS FAILED" >&2; exit 1; fi

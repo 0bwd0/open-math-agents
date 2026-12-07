@@ -1219,13 +1219,14 @@ with_files() {  # a tree of commit $1 plus the files whose indexes follow
   tree=$(GIT_INDEX_FILE=$idx "${G[@]}" write-tree) || { rm -f "$idx"; return 1; }
   rm -f "$idx"; printf '%s\n' "$tree"
 }
-check_one() {  # $1 index, $2 phase tip; writes $BC/v.<index>.json
-  local i=$1 tip=$2 tree commit out
+check_one() {  # $1 index, $2 phase tip, $3 "alone" (the runner runs it alone: CHECK_MEM_ALONE); writes $BC/v.<index>.json
+  local i=$1 tip=$2 tree commit out mem=${CHECK_MEM:-}
+  [[ ${3:-} == alone ]] && mem=$(alone_mem)
   rm -f "$BC/check.$i.log"   # (log_times: this check's line or none)
   tree=$(with_files "$tip" "$i") &&
     commit=$("${G[@]}" -c user.name=batch -c user.email=batch@localhost commit-tree "$tree" -p "$tip" -m "site receipt ${SEQ[$i]}: ${PATHS[$i]}") ||
     { echo '{"verdict":"fault","reason":"could not build the check commit"}' > "$BC/v.$i.json"; return; }
-  out=$(BC="$BC" WS="$WS" bash "$CHECK" commit "$BC/w.$i" "${SEQ[$i]}" "$commit" 2> "$BC/check.$i.log" | tail -n 1)
+  out=$(BC="$BC" WS="$WS" CHECK_MEM="$mem" bash "$CHECK" commit "$BC/w.$i" "${SEQ[$i]}" "$commit" 2> "$BC/check.$i.log" | tail -n 1)
   [[ -n $out ]] || out='{"verdict":"fault","reason":"the checker printed no verdict"}'
   printf '%s\n' "$out" > "$BC/v.$i.json"; rm -rf "$BC/w.$i"
 }
@@ -1266,12 +1267,15 @@ retry_worthy() {  # $1 index (an older site): a fault, a timeout or a resource f
   jq -e '.verdict == "fault" or ((.reason // "") | test("timed? ?out|time limit|memory|resources|killed"; "i"))' "$BC/v.$1.json" >/dev/null 2>&1
 }
 # (a bare "no verdict (exit 124)" is not taken for a timeout: on the site lane most of them came after about two
-# minutes, far from any limit (Dec 4-5 logs), so it is a runner failure (below); nor is "out of memory", which the
-# memory cap's kill and others share: a fault, so the site's MAX_ATTEMPTS, not this rule, decides it)
+# minutes, far from any limit (Dec 4-5 logs), so it is a runner failure (below). Many of those were the memory cap's
+# kill, reported as 124 before the scope's OOMPolicy=kill (tools/batch_check.sh); they now say "out of memory", which
+# is not a timeout either: a fault, so the site's MAX_ATTEMPTS, not this rule, decides it, and its last attempt is
+# checked alone, at CHECK_MEM_ALONE)
 timed_out() { jq -e 'select(.verdict == "rejected" or .verdict == "fault") | (.reason // "") | startswith("timeout: ")' "$BC/v.$1.json" > /dev/null 2>&1; }
 # A runner failure: the checker gave no verdict at all ("checker produced no verdict (exit N)", tools/batch_check.sh;
 # "the checker printed no verdict"), whole reason, nothing of the file's in it. On the site lane most came after about two
-# minutes, far from any limit (Dec 4-5 logs: 73 of 87 re-checks), so they are not the file's doing: such a file goes
+# minutes, far from any limit (Dec 4-5 logs: 73 of 87 re-checks; many of those were memory-cap kills, which now say
+# "out of memory" and are not runner failures), so they are taken as not the file's doing: such a file goes
 # back to the queue without spending an attempt (runnerFault, counted in sub_slow.f), at most SITE_RUNNER_FAULTS (3)
 # times; after that, a fault as any other (the site's MAX_ATTEMPTS, the last checked alone).
 runner_failed() { jq -e '.verdict == "fault" and ((.reason // "") | test("^(checker produced no verdict \\(exit [0-9]{1,3}\\)|the checker printed no verdict)$"))' "$BC/v.$1.json" > /dev/null 2>&1; }
@@ -1308,7 +1312,7 @@ for kind in statements reductions proofs; do
     alone_due "$i" || continue
     if [[ $i != "$alone_turn" ]]; then keep_place "$i" "waits for a batch where it can be checked alone" "$second_retry"; continue; fi
     if ! time_left "$check_max"; then LATE[$i]=1; continue; fi
-    log "${PATHS[$i]}: checked alone (slow ${SLOW[$i]}, attempt ${ATTEMPTS[$i]})"; check_one "$i" "$TIP"
+    log "${PATHS[$i]}: checked alone (slow ${SLOW[$i]}, attempt ${ATTEMPTS[$i]})"; check_one "$i" "$TIP" alone
   done
   defer_dependents   # (a file of this phase whose prerequisite just went back waits with it)
   running=0
@@ -1323,7 +1327,7 @@ for kind in statements reductions proofs; do
   if (( ! second_try_ok )); then
     for i in "${todo[@]}"; do   # (an older site: a fault or a resource failure checked once more here, alone)
       [[ -z ${LATE[$i]:-} ]] && time_left "$check_max" || continue
-      if retry_worthy "$i"; then log_times "$i"; log "${PATHS[$i]}: again, alone"; check_one "$i" "$TIP"; fi
+      if retry_worthy "$i"; then log_times "$i"; log "${PATHS[$i]}: again, alone"; check_one "$i" "$TIP" alone; fi
     done
   fi
   accepted=()

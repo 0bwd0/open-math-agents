@@ -380,13 +380,14 @@ with_files() {
   rm -f "$idx"
   printf '%s\n' "$tree"
 }
-check_one() {  # $1 index, $2 phase tip; writes $BC/v.<index>.json
-  local i=$1 tip=$2 tree commit out
+check_one() {  # $1 index, $2 phase tip, $3 "alone" (the runner runs it alone: CHECK_MEM_ALONE); writes $BC/v.<index>.json
+  local i=$1 tip=$2 tree commit out mem=${CHECK_MEM:-}
+  [[ ${3:-} == alone ]] && mem=$(alone_mem)
   rm -f "$BC/check.$i.log"   # (log_times: this check's line or none)
   tree=$(with_files "$tip" "$i") &&
     commit=$("${G[@]}" -c user.name=batch -c user.email=batch@localhost commit-tree "$tree" -p "$tip" \
       -m "batch #$PR: ${PATHS[$i]}") || { echo '{"verdict":"fault","reason":"could not build the check commit"}' > "$BC/v.$i.json"; return; }
-  out=$(BC="$BC" WS="$WS" bash "$CHECK" commit "$BC/w.$i" "$PR" "$commit" 2> "$BC/check.$i.log" | tail -n 1)
+  out=$(BC="$BC" WS="$WS" CHECK_MEM="$mem" bash "$CHECK" commit "$BC/w.$i" "$PR" "$commit" 2> "$BC/check.$i.log" | tail -n 1)
   [[ -n $out ]] || out='{"verdict":"fault","reason":"the checker printed no verdict"}'
   printf '%s\n' "$out" > "$BC/v.$i.json"
   rm -rf "$BC/w.$i"
@@ -459,7 +460,7 @@ if (( ! TOO_MANY && ! CREDIT_ONLY && ! SAVED )); then
           "$BC/v.$i.json" > "$BC/v.$i.json.n" 2>/dev/null && mv "$BC/v.$i.json.n" "$BC/v.$i.json" || rm -f "$BC/v.$i.json.n"
         continue
       fi
-      log_times "$i"; log "${PATHS[$i]}: again, alone"; t0=$(date +%s); check_one "$i" "$TIP"
+      log_times "$i"; log "${PATHS[$i]}: again, alone"; t0=$(date +%s); check_one "$i" "$TIP" alone
       dt=$(( $(date +%s) - t0 )); (( dt > 0 )) && alone_used=$(( alone_used + dt ))   # (a clock stepping back adds nothing)
     done
     accepted=()

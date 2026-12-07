@@ -3,6 +3,7 @@
 # order of the checks (a proof with its own statement), what lands (one commit, head as second parent, accepted files
 # only), what is credited and reported, the dry run, and a prerequisite that changes on main while the batch is checked.
 set -euo pipefail
+unset CHECK_MEM_ALONE CHECK_MEM
 here=$(cd "$(dirname "$0")/.." && pwd)
 fx=$(mktemp -d)
 trap 'rm -rf "$fx"' EXIT
@@ -144,6 +145,22 @@ done
 git --git-dir="$fx/origin.git" log -1 --format=%s "$tip" | grep -qx '\[batch\] 3 files from @Alice (#7)' || fail "commit subject"
 [[ -n $(git --git-dir="$fx/origin.git" for-each-ref "refs/tags/batch-credit/ok/7/") ]] || fail "no ok marker after a batch with held credit"
 ! git --git-dir="$fx/origin.git" show-ref -q --verify refs/tags/batch-credit/paid/7 || fail "paid marker with credit still held"
+
+# 3a. Memory caps (CHECK_MEM_ALONE): the checks that share the runner get CHECK_MEM, a check again alone gets
+# CHECK_MEM_ALONE (default 13G; a malformed value is 13G); with no CHECK_MEM (no cap), or a malformed one (the checker
+# runs it uncapped), the check alone gets none either.
+printf '#!/usr/bin/env bash\nf=$(git -C "$WS" diff --name-only "$4^" "$4")\necho "$f mem=${CHECK_MEM-unset}" >> "$BC/mem.log"\nexec bash %q "$@"\n' \
+  "$fx/check.sh" > "$fx/mem-check.sh"
+for case in "6G||13G" "6G|9G|9G" "6G|lots|13G" "||" "|9G|" "6GB|9G|" "6291456K|13.5G|13.5G" "unset"; do
+  IFS='|' read -r cap alone want <<< "$case"
+  if [[ $case == unset ]]; then cap="" want=""
+    setup; ( unset CHECK_MEM CHECK_MEM_ALONE; CHECK="$fx/mem-check.sh" FAULT_ONCE=proofs/s2.lean run ) || fail "memory caps ($case): $(tail -5 "$fx/err")"
+  else
+    setup; CHECK="$fx/mem-check.sh" CHECK_MEM=$cap CHECK_MEM_ALONE=$alone FAULT_ONCE=proofs/s2.lean run || fail "memory caps ($case): $(tail -5 "$fx/err")"
+  fi
+  [[ $(grep '^proofs/s2.lean ' "$fx/bc/mem.log" | tr '\n' ' ') == "proofs/s2.lean mem=$cap proofs/s2.lean mem=$want " ]] &&
+    ! grep -v '^proofs/s2.lean ' "$fx/bc/mem.log" | grep -qv " mem=$cap\$" || fail "memory caps ($case): $(cat "$fx/bc/mem.log")"
+done
 
 # 3b. The batch's time for checks again alone is used (BATCH_ALONE_SECONDS=0): the fault is not checked again; it keeps
 # its first verdict, said so in the report (not merged: it may be sent again), and the rest lands as before.
