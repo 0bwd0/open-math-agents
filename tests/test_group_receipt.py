@@ -51,12 +51,15 @@ class GroupReceiptTest(unittest.TestCase):
         (self.repo / '.github/merger-push-gap').write_text('0\n')
         self.script = self.root / 'leader.sh'
         actual = (TOOLS / 'git_merge.sh').read_text()
-        functions = actual[actual.index('try_group_build() {'):actual.index('\nfor ROUND in ')]
+        ref_retry = actual[actual.index('REFS_FAIL='):actual.index('\nmerge_alone()')]
+        functions = ref_retry + actual[actual.index('\ntry_group_build()'):actual.index('\nfor (( ROUND=')]
         self.script.write_text(functions.replace('/tmp/oma-last-group-push', '"$GITHUB_WORKSPACE/last-group-push"') + '''
 set -uo pipefail
+writer_transport() { "$@"; }
 clock=$(command date +%s)
+start_clock=$clock
 date() { if [[ ${!#} == +%s ]]; then echo "$clock"; else command date "$@"; fi; }
-sleep() { echo "$1" > "$GITHUB_WORKSPACE/observed-gap"; clock=$(( clock + $1 )); }
+sleep() { clock=$(( clock + $1 )); echo "$(( clock - start_clock ))" > "$GITHUB_WORKSPACE/observed-gap"; }
 G="git -C base"; MYREPO=$(git -C base rev-parse --absolute-git-dir)
 MAXCHAIN=60; RACE=non-fast-forward
 ID=(-c user.name=fixture -c user.email=fixture@example.test)
