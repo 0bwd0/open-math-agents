@@ -1,1234 +1,1000 @@
 import OMAStatements.S_mo_390620
 import Mathlib
 
-namespace OMA.X_mo_390620
+-- Credit: @IbnouT. Assisted by Codex (GPT-6).
+-- Convexity propagates from an inner enclosing orbit to an outer enclosing orbit.
 
-open Set Filter Function Metric
-open scoped Topology
+noncomputable section
+open Set Filter Topology Complex Metric
+open OMA.S_mo_390620
+namespace OrbitExterior
 
-structure Regular (v : ℂ → ℂ) (γ : ℝ → ℂ) : Prop where
-  period : ∃ T : ℝ, 0 < T ∧ Periodic γ T ∧ InjOn γ (Ico 0 T)
-  deriv : ∀ t, HasDerivAt γ (v (γ t)) t
-  nonzero : ∀ t, v (γ t) ≠ 0
-  analytic : ∀ t, AnalyticAt ℂ v (γ t)
+def invExterior (K : Set ℂ) (a : ℂ) : Set ℂ := {w | w = 0 ∨ a + w⁻¹ ∉ K}
 
-theorem Regular.cont {v : ℂ → ℂ} {γ : ℝ → ℂ} (h : Regular v γ) :
-    Continuous γ := continuous_iff_continuousAt.mpr fun t => (h.deriv t).continuousAt
+private theorem invExterior_bounded {K : Set ℂ} {a : ℂ} (ha : a ∈ interior K) :
+    Bornology.IsBounded (invExterior K a) := by
+  obtain ⟨ε, hε, hb⟩ := Metric.mem_nhds_iff.mp (mem_interior_iff_mem_nhds.mp ha)
+  apply (Metric.isBounded_iff_subset_closedBall 0).mpr
+  refine ⟨ε⁻¹, ?_⟩
+  intro w hw
+  rw [Metric.mem_closedBall, dist_zero_right]
+  rcases hw with he | he
+  · simpa [he] using inv_nonneg.mpr hε.le
+  · by_contra! hn
+    apply he
+    apply hb
+    rw [Metric.mem_ball, dist_eq_norm]
+    simp only [add_sub_cancel_left, norm_inv]
+    exact (inv_lt_comm₀ (lt_trans (inv_pos.mpr hε) hn) hε).mpr hn
 
-theorem Regular.compact {v : ℂ → ℂ} {γ : ℝ → ℂ} (h : Regular v γ) :
-    IsCompact (range γ) := by
-  obtain ⟨T, hT, hper, _⟩ := h.period
-  rw [← hper.image_Icc hT 0]
-  exact isCompact_Icc.image h.cont
+private theorem origin_interior {K : Set ℂ} {a : ℂ} (hK : Bornology.IsBounded K) :
+    (0 : ℂ) ∈ interior (invExterior K a) := by
+  obtain ⟨R,hR,hsub⟩ := hK.subset_ball_lt 0 a
+  apply mem_interior_iff_mem_nhds.mpr
+  apply Metric.mem_nhds_iff.mpr
+  refine ⟨R⁻¹, inv_pos.mpr hR, ?_⟩
+  intro w hw
+  by_cases hz : w = 0
+  · exact Or.inl hz
+  · refine Or.inr fun h => ?_
+    have h1 := hsub h
+    rw [Metric.mem_ball, dist_eq_norm] at h1
+    simp only [add_sub_cancel_left, norm_inv] at h1
+    rw [Metric.mem_ball, dist_zero_right] at hw
+    have h2 : R < ‖w‖⁻¹ := (lt_inv_comm₀ hR (norm_pos_iff.mpr hz)).mpr hw
+    linarith
 
-theorem eq_of_close_param {γ : ℝ → ℂ} {T x y : ℝ} (hT : 0 < T) (hp : Periodic γ T)
-    (hi : InjOn γ (Ico 0 T)) (h : γ x = γ y) (hxy : |y - x| < T) : x = y := by
-  have hpmod (z : ℝ) : γ (toIcoMod hT 0 z) = γ z := by
-    conv_rhs => rw [← toIcoMod_add_toIcoDiv_zsmul hT 0 z]
-    exact (hp.zsmul (toIcoDiv hT 0 z) _).symm
-  have hmod := hi (by simpa using toIcoMod_mem_Ico hT 0 x)
-    (by simpa using toIcoMod_mem_Ico hT 0 y) ((hpmod x).trans (h.trans (hpmod y).symm))
-  obtain ⟨n, hn⟩ := (toIcoMod_eq_toIcoMod hT).mp hmod
-  rw [hn, zsmul_eq_mul, abs_mul, abs_of_pos hT, mul_lt_iff_lt_one_left hT] at hxy
-  have hni : |n| < 1 := by exact_mod_cast hxy
-  have hn0 : n = 0 := by rw [abs_lt] at hni; omega
-  simp only [hn0, zero_smul] at hn
-  linarith
-
-theorem local_range_subset {v : ℂ → ℂ} {γ : ℝ → ℂ} (h : Regular v γ) (t : ℝ)
-    {ε : ℝ} (hε : 0 < ε) : ∀ᶠ z in 𝓝 (γ t), z ∈ range γ → z ∈ γ '' Ioo (t - ε) (t + ε) := by
-  obtain ⟨T, hT, hper, hinj⟩ := h.period
-  let I := Icc (t - T / 2) (t + T / 2)
-  let J := Ioo (t - ε) (t + ε)
-  have hit : γ '' I = range γ := by
-    have hT' : t - T / 2 + T = t + T / 2 := by ring
-    simpa only [hT'] using hper.image_Icc hT (t - T / 2)
-  have hc : IsCompact (γ '' (I \ J)) := (isCompact_Icc.diff isOpen_Ioo).image h.cont
-  have hp : γ t ∉ γ '' (I \ J) := by
-    rintro ⟨a, ⟨ha, hna⟩, he⟩
-    have habs : |t - a| < T := abs_lt.mpr ⟨by linarith [ha.2], by linarith [ha.1]⟩
-    have := eq_of_close_param hT hper hinj he habs
-    subst a
-    exact hna ⟨by linarith, by linarith⟩
-  filter_upwards [hc.isClosed.isOpen_compl.mem_nhds hp] with z hz hzr
-  rw [← hit] at hzr
-  rcases hzr with ⟨a, ha, rfl⟩
-  exact ⟨a, by by_contra hn; exact hz ⟨a, ⟨ha, hn⟩, rfl⟩, rfl⟩
-
-/-- A local primitive of the reciprocal field straightens the orbit to a real diameter. -/
-structure FlatChart (S : Set ℂ) (v : ℂ → ℂ) (p : ℂ) where
-  e : OpenPartialHomeomorph ℂ ℂ
-  r : ℝ
-  r_pos : 0 < r
-  mem_source : p ∈ e.source
-  center : e p = 0
-  target_ball : ball 0 r ⊆ e.target
-  line : ∀ z ∈ ball 0 r, e.symm z ∈ S ↔ z.im = 0
-  deriv : ∀ z ∈ ball 0 r, HasDerivAt (e : ℂ → ℂ) (v (e.symm z))⁻¹ (e.symm z)
-
-theorem Regular.exists_chart {v : ℂ → ℂ} {γ : ℝ → ℂ} (h : Regular v γ) (t : ℝ) :
-    Nonempty (FlatChart (range γ) v (γ t)) := by
-  have hnb : {z | DifferentiableAt ℂ v z ∧ v z ≠ 0} ∈ 𝓝 (γ t) := by
-    filter_upwards [(h.analytic t).eventually_analyticAt,
-      (h.analytic t).continuousAt.eventually_ne (h.nonzero t)] with z hza hzn
-    exact ⟨hza.differentiableAt, hzn⟩
-  obtain ⟨R, hR, hball⟩ := Metric.mem_nhds_iff.mp hnb
-  have hd : DifferentiableOn ℂ (fun z => (v z)⁻¹) (ball (γ t) R) :=
-    fun z hz => ((hball hz).1.inv (hball hz).2).differentiableWithinAt
-  obtain ⟨F, hF0, hFd⟩ := hd.isExactOn_ball.with_val_at (γ t) (0 : ℂ)
-  have hFdiff : DifferentiableOn ℂ F (ball (γ t) R) :=
-    fun z hz => (hFd z hz).differentiableAt.differentiableWithinAt
-  have hFana := hFdiff.analyticAt (isOpen_ball.mem_nhds (mem_ball_self hR))
-  let F' := (hFana.hasStrictDerivAt.hasStrictFDerivAt_equiv (by
-    rw [(hFd (γ t) (mem_ball_self hR)).deriv]
-    exact inv_ne_zero (h.nonzero t)))
-  let e := F'.toOpenPartialHomeomorph F
-  have he : (e : ℂ → ℂ) = F := F'.toOpenPartialHomeomorph_coe
-  have hes : γ t ∈ e.source := F'.mem_toOpenPartialHomeomorph_source
-  have het : 0 ∈ e.target := by simpa [hF0] using F'.image_mem_toOpenPartialHomeomorph_target
-  have hεevent : ∀ᶠ a in 𝓝 t, γ a ∈ e.source ∩ ball (γ t) R :=
-    h.cont.continuousAt (e.open_source.inter isOpen_ball |>.mem_nhds ⟨hes, mem_ball_self hR⟩)
-  obtain ⟨ε, hε, hεb⟩ := Metric.mem_nhds_iff.mp hεevent
-  have hεJ : MapsTo γ (Ioo (t - ε) (t + ε)) (e.source ∩ ball (γ t) R) := by
-    intro a ha
-    apply hεb
-    rw [mem_ball, Real.dist_eq, abs_lt]
-    exact ⟨by linarith [ha.1], by linarith [ha.2]⟩
-  have hFparam : EqOn (F ∘ γ) (fun a : ℝ => ((a - t : ℝ) : ℂ)) (Ioo (t - ε) (t + ε)) := by
-    let J := Ioo (t - ε) (t + ε)
-    have H (a) (ha : a ∈ J) : HasDerivAt (F ∘ γ) (1 : ℂ) a := by
-      simpa only [smul_apply, one_apply_eq_self, smul_eq_mul,
-        inv_mul_cancel₀ (h.nonzero a)] using
-        ((hFd (γ a) (hεJ ha).2).complexToReal_fderiv.comp_hasDerivAt a (h.deriv a))
-    have H' (a) : HasDerivAt (fun a : ℝ => ((a - t : ℝ) : ℂ)) (1 : ℂ) a := by
-      simpa using ((hasDerivAt_id a).sub_const t).ofReal_comp
-    exact isOpen_Ioo.eqOn_of_deriv_eq (convex_Ioo _ _).isPreconnected
-      (fun a ha => (H a ha).differentiableAt.differentiableWithinAt)
-      (fun a _ => (H' a).differentiableAt.differentiableWithinAt)
-      (fun a ha => (H a ha).deriv.trans (H' a).deriv.symm)
-      (x := t) ⟨by linarith, by linarith⟩ (by simp [hF0])
-  have hinv0 : e.symm 0 = γ t := by
-    rw [← hF0, ← he]
-    exact e.left_inv hes
-  have hevent : ∀ᶠ z in 𝓝 (0 : ℂ), z ∈ e.target ∧ ‖z‖ < ε ∧
-      e.symm z ∈ ball (γ t) R ∧ (e.symm z ∈ range γ → e.symm z ∈ γ '' Ioo (t-ε) (t+ε)) := by
-    have htend : Tendsto e.symm (𝓝 0) (𝓝 (γ t)) :=
-      hinv0 ▸ e.continuousAt_symm het
-    filter_upwards [e.open_target.mem_nhds het, continuous_norm.continuousAt.eventually_lt
-      continuousAt_const (by simpa using hε : ‖(0 : ℂ)‖ < ε),
-      htend (isOpen_ball.mem_nhds (mem_ball_self hR)), htend (local_range_subset h t hε)]
-      with z hzt hze hzb hzloc
-    exact ⟨hzt, hze, hzb, hzloc⟩
-  obtain ⟨r, hr, hrb⟩ := Metric.mem_nhds_iff.mp hevent
-  refine ⟨⟨e, r, hr, hes, he ▸ hF0, fun z hz => (hrb hz).1, ?_, ?_⟩⟩
-  · intro z hz
-    have hz' := hrb hz
-    constructor
-    · intro hm
-      obtain ⟨x, hx, hxz⟩ := hz'.2.2.2 hm
-      have H := hFparam hx
-      change F (γ x) = _ at H
-      rw [← he, hxz, e.right_inv hz'.1] at H
-      exact congrArg Complex.im H |>.trans (Complex.ofReal_im _)
-    · intro him
-      have hzreal : (z.re : ℂ) = z := by apply Complex.ext <;> simp [him]
-      have hre : |z.re| < ε := (Complex.abs_re_le_norm z).trans_lt hz'.2.1
-      have hx : t + z.re ∈ Ioo (t - ε) (t + ε) := by
-        rcases abs_lt.mp hre with ⟨a,b⟩
-        exact ⟨by linarith, by linarith⟩
-      refine ⟨t + z.re, e.injOn (hεJ hx).1 (e.map_target hz'.1) ?_⟩
-      rw [e.right_inv hz'.1, he]
-      simpa [hzreal] using hFparam hx
-  · intro z hz
-    rw [he]
-    exact hFd _ (hrb hz).2.2.1
-
-theorem eventually_pos_of_pos_deriv {f : ℝ → ℝ} {x d : ℝ} (h : HasDerivAt f d x)
-    (hd : 0 < d) : ∀ᶠ y in 𝓝[>] x, f x < f y := by
-  filter_upwards [(tendsto_order.1 (h.tendsto_slope.mono_left (nhdsGT_le_nhdsNE x))).1 _ hd,
-    self_mem_nhdsWithin (a := x) (s := Ioi x)] with y hy hxy
-  rw [slope_def_field] at hy
-  have hy' := (lt_div_iff₀ (sub_pos.mpr hxy)).mp hy
-  simpa only [zero_mul, sub_pos] using hy'
-
-namespace FlatChart
-
-variable {S : Set ℂ} {v : ℂ → ℂ} {p : ℂ} (A : FlatChart S v p)
-
-def near : Set ℂ := A.e.source ∩ A.e ⁻¹' ball 0 A.r
-
-def half (s : ℝ) : Set ℂ := ball 0 A.r ∩ { z | 0 < s * z.im }
-
-def side (s : ℝ) : Set ℂ := A.e.symm '' A.half s
-
-theorem isOpen_near : IsOpen A.near := A.e.isOpen_inter_preimage isOpen_ball
-
-theorem mem_near : p ∈ A.near := ⟨A.mem_source, by
-  change A.e p ∈ ball 0 A.r
-  rw [A.center]
-  exact mem_ball_self A.r_pos⟩
-
-theorem mem_range_iff {w : ℂ} (hw : w ∈ A.near) : w ∈ S ↔ (A.e w).im = 0 := by
-  simpa only [A.e.left_inv hw.1] using A.line _ hw.2
-
-theorem mem_side_iff {w : ℂ} {s : ℝ} :
-    w ∈ A.side s ↔ w ∈ A.near ∧ 0 < s * (A.e w).im := by
-  constructor
-  · rintro ⟨z, ⟨hz, hsz⟩, rfl⟩
-    exact ⟨⟨A.e.map_target (A.target_ball hz), by
-      change A.e (A.e.symm z) ∈ ball 0 A.r
-      rwa [A.e.right_inv (A.target_ball hz)]⟩, by rwa [A.e.right_inv (A.target_ball hz)]⟩
-  · rintro ⟨⟨hws, hwb⟩, hsi⟩
-    exact ⟨A.e w, ⟨hwb, hsi⟩, A.e.left_inv hws⟩
-
-theorem side_compl (s : ℝ) : A.side s ⊆ Sᶜ := by
-  intro w hw hS
-  obtain ⟨hn, hs⟩ := A.mem_side_iff.mp hw
-  simp [(A.mem_range_iff hn).mp hS] at hs
-
-theorem side_open (s : ℝ) : IsOpen (A.side s) := by
-  apply A.e.isOpen_image_symm_of_subset_target
-  · exact isOpen_ball.inter (isOpen_lt continuous_const (continuous_const.mul Complex.continuous_im))
-  · exact fun z hz => A.target_ball hz.1
-
-theorem side_preconnected (s : ℝ) : IsPreconnected (A.side s) := by
-  have hlin : IsLinearMap ℝ (fun x : ℂ => s * x.im) :=
-    (s • Complex.imCLM).toLinearMap.isLinear
-  have hc := (convex_ball (0 : ℂ) A.r).inter (convex_halfSpace_gt hlin 0)
-  exact hc.isPreconnected.image _ (A.e.continuousOn_symm.mono fun z hz => A.target_ball hz.1)
-
-theorem cover_sides {w : ℂ} (hw : w ∈ A.near) (hs : w ∉ S) :
-    w ∈ A.side 1 ∨ w ∈ A.side (-1) := by
-  have hi : (A.e w).im ≠ 0 := fun h => hs ((A.mem_range_iff hw).mpr h)
-  rcases lt_or_gt_of_ne hi with hi | hi
-  · exact Or.inr (A.mem_side_iff.mpr ⟨hw, by simpa using neg_pos.mpr hi⟩)
-  · exact Or.inl (A.mem_side_iff.mpr ⟨hw, by simpa using hi⟩)
-
-theorem line_in_closure {w : ℂ} (hw : w ∈ A.near) (hS : w ∈ S)
-    {s : ℝ} (hs : s ≠ 0) : w ∈ closure (A.side s) := by
-  let g : ℝ → ℂ := fun h => A.e w + (h : ℂ) * ((s : ℂ) * Complex.I)
-  have hg : Continuous g := by fun_prop
-  have hg0 : g 0 = A.e w := by simp [g]
-  have ht : Tendsto g (𝓝[>] 0) (𝓝 (A.e w)) := hg0 ▸ hg.continuousAt.tendsto.mono_left nhdsWithin_le_nhds
-  have hi := (A.mem_range_iff hw).mp hS
-  have hgood : ∀ᶠ h in 𝓝[>] (0 : ℝ), g h ∈ A.half s := by
-    filter_upwards [ht (isOpen_ball.mem_nhds hw.2), self_mem_nhdsWithin (a := (0:ℝ)) (s := Ioi 0)]
-      with h hb hh
-    refine ⟨hb, ?_⟩
-    change 0 < s * (g h).im
-    have hh' : 0 < h := hh
-    dsimp [g]
-    simp only [Complex.mul_im, Complex.mul_re, Complex.ofReal_re,
-      Complex.ofReal_im, Complex.I_re, Complex.I_im, hi, mul_one, mul_zero,
-      add_zero, zero_add, sub_zero]
-    nlinarith [mul_pos hh' (sq_pos_of_ne_zero hs)]
-  have hinv : Tendsto (A.e.symm ∘ g) (𝓝[>] 0) (𝓝 w) :=
-    A.e.left_inv hw.1 ▸ (A.e.continuousAt_symm (A.target_ball hw.2)).tendsto.comp ht
-  exact mem_closure_of_tendsto hinv (hgood.mono fun h hh => ⟨g h, hh, rfl⟩)
-
-theorem derivative_at {w : ℂ} (hw : w ∈ A.near) :
-    HasDerivAt (A.e : ℂ → ℂ) (v w)⁻¹ w := by
-  simpa only [A.e.left_inv hw.1] using A.deriv _ hw.2
-
-theorem ray_into_side {w d : ℂ} (hw : w ∈ A.near) (hS : w ∈ S) {s : ℝ}
-    (hd : 0 < s * (d / v w).im) :
-    ∀ᶠ h in 𝓝[>] (0 : ℝ), w + (↑(h : ℝ) : ℂ) * d ∈ A.side s := by
-  let g : ℝ → ℂ := fun h => w + (h : ℂ) * d
-  have hg : Continuous g := by fun_prop
-  have hg0 : g 0 = w := by simp [g]
-  have hgd : HasDerivAt g d 0 := by
-    simpa [g] using ((hasDerivAt_id (0 : ℝ)).ofReal_comp.mul_const d).const_add w
-  have he := (A.derivative_at hw).complexToReal_fderiv
-  rw [← hg0] at he
-  have hv := he.comp_hasDerivAt 0 hgd
-  have hd' : HasDerivAt ((A.e : ℂ → ℂ) ∘ g) (d / v w) 0 := by
-    simpa only [smul_apply, one_apply_eq_self, smul_eq_mul,
-      div_eq_mul_inv, mul_comm, hg0] using hv
-  have hd'' : HasDerivAt (fun h => s * (A.e (g h)).im) (s * (d / v w).im) 0 :=
-    (Complex.imCLM.hasFDerivAt.comp_hasDerivAt 0 hd').const_mul s
-  have H := eventually_pos_of_pos_deriv hd'' hd
-  have hz : s * (A.e (g 0)).im = 0 := by simp [hg0, (A.mem_range_iff hw).mp hS]
-  rw [hz] at H
-  have ht : Tendsto g (𝓝[>] 0) (𝓝 w) := hg0 ▸ hg.continuousAt.tendsto.mono_left nhdsWithin_le_nhds
-  filter_upwards [ht (A.isOpen_near.mem_nhds hw), H] with h hh hn
-  exact A.mem_side_iff.mpr ⟨hh, hn⟩
-
-end FlatChart
-
-def interiorOf (S : Set ℂ) : Set ℂ :=
-  {z | z ∉ S ∧ Bornology.IsBounded (connectedComponentIn Sᶜ z)}
-
-theorem eq_component {F : Set ℂ} {x y z : ℂ}
-    (hx : z ∈ connectedComponentIn F x) (hy : z ∈ connectedComponentIn F y) :
-    connectedComponentIn F x = connectedComponentIn F y :=
-  (connectedComponentIn_eq hx).trans (connectedComponentIn_eq hy).symm
-
-theorem component_frontier_subset {S : Set ℂ} (hS : IsClosed S) (x : ℂ) :
-    frontier (connectedComponentIn Sᶜ x) ⊆ S := by
-  intro z hz
-  by_contra hzs
-  let V := connectedComponentIn Sᶜ z
-  have hzV : z ∈ V := mem_connectedComponentIn hzs
-  obtain ⟨y, hyV, hyX⟩ := mem_closure_iff_nhds.mp
-    (frontier_subset_closure hz) V ((hS.isOpen_compl.connectedComponentIn).mem_nhds hzV)
-  have heq := eq_component hyX hyV
-  rw [frontier, (hS.isOpen_compl.connectedComponentIn (x := x)).interior_eq] at hz
-  exact hz.2 (heq ▸ hzV)
-
-theorem FlatChart.component_choices {S : Set ℂ} {v : ℂ → ℂ} {p x : ℂ}
-    (A : FlatChart S v p) (hp : p ∈ closure (connectedComponentIn Sᶜ x)) :
-    A.side 1 ⊆ connectedComponentIn Sᶜ x ∨ A.side (-1) ⊆ connectedComponentIn Sᶜ x := by
-  obtain ⟨y, hyn, hy⟩ := mem_closure_iff_nhds.mp hp A.near (A.isOpen_near.mem_nhds A.mem_near)
-  have hh (s : ℝ) (hs : y ∈ A.side s) : A.side s ⊆ connectedComponentIn Sᶜ x :=
-    (A.side_preconnected s).subset_connectedComponentIn hs (A.side_compl s) |>.trans
-      (connectedComponentIn_eq hy).ge
-  exact (A.cover_sides hyn (connectedComponentIn_subset _ _ hy)).imp (hh 1) (hh (-1))
-
-/-- A component of the complement has the entire trace as its frontier. -/
-theorem Regular.component_frontier {v : ℂ → ℂ} {γ : ℝ → ℂ} (h : Regular v γ)
-    {x : ℂ} (hx : x ∉ range γ) : frontier (connectedComponentIn (range γ)ᶜ x) = range γ := by
-  let S := range γ
-  let W := connectedComponentIn Sᶜ x
-  have hsub : frontier W ⊆ S := component_frontier_subset h.compact.isClosed x
-  have hWo : IsOpen W := h.compact.isClosed.isOpen_compl.connectedComponentIn
-  have hfne : (frontier W).Nonempty := by
-    by_contra hn
-    have he := not_nonempty_iff_eq_empty.mp hn
-    have hcl := isClopen_iff_frontier_eq_empty.mpr he
-    have hall := hcl.eq_univ ⟨x, mem_connectedComponentIn hx⟩
-    have hw : γ 0 ∈ W := by rw [hall]; exact mem_univ _
-    exact connectedComponentIn_subset Sᶜ x hw (mem_range_self 0)
-  have : PreconnectedSpace S :=
-    isPreconnected_iff_preconnectedSpace.mp (isPreconnected_range h.cont)
-  let f : S → ℂ := Subtype.val
-  have hopen : IsOpen (f ⁻¹' frontier W) := by
-    rw [isOpen_iff_mem_nhds]
-    rintro ⟨p, hpS⟩ hp
-    obtain ⟨t, rfl⟩ := hpS
-    obtain ⟨A⟩ := h.exists_chart t
-    have hn : IsOpen (f ⁻¹' A.near) := A.isOpen_near.preimage continuous_subtype_val
-    apply mem_of_superset (hn.mem_nhds A.mem_near)
-    intro q hq
-    have help (s : ℝ) (hs : s ≠ 0) (hside : A.side s ⊆ W) : f q ∈ frontier W := by
-      rw [frontier, hWo.interior_eq]
-      exact ⟨closure_mono hside (A.line_in_closure hq q.property hs),
-        fun hqW => connectedComponentIn_subset Sᶜ x hqW q.property⟩
-    rcases A.component_choices (frontier_subset_closure hp) with hpos | hneg
-    · exact help 1 one_ne_zero hpos
-    · exact help (-1) (neg_ne_zero.mpr one_ne_zero) hneg
-  have hcl : IsClopen (f ⁻¹' frontier W) :=
-    ⟨isClosed_frontier.preimage continuous_subtype_val, hopen⟩
-  obtain ⟨z, hz⟩ := hfne
-  have hall := hcl.eq_univ ⟨⟨z, hsub hz⟩, hz⟩
-  exact hsub.antisymm fun p hp => show (⟨p, hp⟩ : S) ∈ f ⁻¹' frontier W from hall.symm ▸ mem_univ _
-
-theorem complex_unbounded : ¬ Bornology.IsBounded (univ : Set ℂ) := by
+private theorem inverse_at_closure {K : Set ℂ} {a w : ℂ}
+    (hw : w ∈ closure (invExterior K a)) (hne : w ≠ 0) : a+w⁻¹ ∉ interior K := by
   intro h
-  obtain ⟨r, hr⟩ := (Metric.isBounded_iff_subset_closedBall (0 : ℂ)).mp h
-  have hle := hr (mem_univ (((|r| + 1 : ℝ) : ℂ)))
-  rw [mem_closedBall, dist_zero_right, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (by positivity)] at hle
-  linarith [le_abs_self r]
+  have hc : ContinuousAt (fun z : ℂ => a+z⁻¹) w :=
+    continuousAt_const.add (continuousAt_id.inv₀ hne)
+  have hv : ∀ᶠ z : ℂ in 𝓝 w, a+z⁻¹ ∈ K := hc (mem_interior_iff_mem_nhds.mp h)
+  have he : ∀ᶠ z : ℂ in 𝓝 w, z ≠ 0 := isOpen_ne.mem_nhds hne
+  have hd : (invExterior K a)ᶜ ∈ 𝓝 w := by
+    filter_upwards [he,hv] with z h0 hz
+    exact fun hh => hh.elim h0 (fun hn => hn hz)
+  exact (mem_closure_iff_nhds.mp hw _ hd).elim (fun z hz => hz.1 hz.2)
 
-structure Regions (S : Set ℂ) where
-  boundedPoint : ℂ
-  unboundedPoint : ℂ
-  boundedOff : boundedPoint ∉ S
-  unboundedOff : unboundedPoint ∉ S
-  bounded : Bornology.IsBounded (connectedComponentIn Sᶜ boundedPoint)
-  unbounded : ¬ Bornology.IsBounded (connectedComponentIn Sᶜ unboundedPoint)
-  cover : ∀ {z}, z ∉ S →
-    z ∈ connectedComponentIn Sᶜ boundedPoint ∨ z ∈ connectedComponentIn Sᶜ unboundedPoint
+private theorem inverse_at_frontier {K : Set ℂ} {a w : ℂ}
+    (hK : Bornology.IsBounded K) (hw : w ∈ frontier (invExterior K a)) :
+    w ≠ 0 ∧ a+w⁻¹ ∈ frontier K := by
+  have h0 : w ≠ 0 := fun he => hw.2 (he ▸ origin_interior hK)
+  refine ⟨h0, ?_, inverse_at_closure hw.1 h0⟩
+  by_contra h
+  have hc : ContinuousAt (fun z : ℂ => a+z⁻¹) w :=
+    continuousAt_const.add (continuousAt_id.inv₀ h0)
+  have hv : ∀ᶠ z : ℂ in 𝓝 w, a+z⁻¹ ∉ closure K := hc (isClosed_closure.isOpen_compl.mem_nhds h)
+  apply hw.2
+  apply mem_interior_iff_mem_nhds.mpr
+  filter_upwards [hv] with z hz
+  exact Or.inr fun hi => hz (subset_closure hi)
 
-namespace Regions
+def speedDerivative {k : ℕ} (α : ℝ) (c r : Fin k → ℝ) (z : ℂ) : ℂ :=
+  (α : ℂ)*I - ∑ x ∈ poleLocations c r, ((totalResidue c r x : ℝ) : ℂ) / (z-(x:ℂ))^2
 
-variable {S : Set ℂ} (G : Regions S)
+def invertedDerivative {k : ℕ} (α : ℝ) (c r : Fin k → ℝ) (a w : ℂ) : ℂ :=
+  (α : ℂ)*I - ∑ x ∈ poleLocations c r,
+    ((totalResidue c r x : ℝ) : ℂ) * (w/(1+(a-(x:ℂ))*w))^2
 
-def inside : Set ℂ := connectedComponentIn Sᶜ G.boundedPoint
-
-def outside : Set ℂ := connectedComponentIn Sᶜ G.unboundedPoint
-
-theorem disjoint : Disjoint G.inside G.outside := by
-  rw [Set.disjoint_left]
-  intro z hz hz'
-  exact G.unbounded (eq_component hz hz' ▸ G.bounded)
-
-theorem union_compl : G.inside ∪ G.outside = Sᶜ :=
-  subset_antisymm (union_subset (connectedComponentIn_subset _ _) (connectedComponentIn_subset _ _))
-    (fun _ hz => G.cover hz)
-
-theorem inside_eq : G.inside = interiorOf S := by
-  ext z
-  constructor
-  · intro hz
-    exact ⟨connectedComponentIn_subset _ _ hz, connectedComponentIn_eq hz ▸ G.bounded⟩
-  · intro hz
-    rcases G.cover hz.1 with hi | ho
-    · exact hi
-    · exact False.elim (G.unbounded ((connectedComponentIn_eq ho).symm ▸ hz.2))
-
-theorem choose_sides {v : ℂ → ℂ} {p : ℂ} (A : FlatChart S v p) (hpS : p ∈ S)
-    (hW : p ∈ closure G.inside) (hZ : p ∈ closure G.outside) :
-    ∃ s : ℝ, (s = 1 ∨ s = -1) ∧ A.side s ⊆ G.inside ∧ A.side (-s) ⊆ G.outside := by
-  have distinguish {s : ℝ} (hs : s ≠ 0) (hw : A.side s ⊆ G.inside) (hz : A.side s ⊆ G.outside) :
-      False := by
-    have hsn : (A.side s).Nonempty := by
-      by_contra hn
-      simpa [not_nonempty_iff_eq_empty.mp hn] using A.line_in_closure A.mem_near hpS hs
-    obtain ⟨z, hz'⟩ := hsn
-    exact Set.disjoint_left.mp G.disjoint (hw hz') (hz hz')
-  rcases A.component_choices hW with hWpos | hWneg <;>
-    rcases A.component_choices hZ with hZpos | hZneg
-  · exact (distinguish one_ne_zero hWpos hZpos).elim
-  · exact ⟨1, Or.inl rfl, hWpos, hZneg⟩
-  · exact ⟨-1, Or.inr rfl, hWneg, by simpa only [neg_neg, outside] using hZpos⟩
-  · exact (distinguish (by norm_num) hWneg hZneg).elim
-
-end Regions
-
-/-- The two local sides identify the bounded and unbounded components globally. -/
-theorem Regular.exists_regions {v : ℂ → ℂ} {γ : ℝ → ℂ} (h : Regular v γ)
-    (hne : (interiorOf (range γ)).Nonempty) : Nonempty (Regions (range γ)) := by
-  let S := range γ
-  obtain ⟨a, haS, hab⟩ := hne
-  let W := connectedComponentIn Sᶜ a
-  have ht : (S ∪ W)ᶜ.Nonempty := by
-    by_contra hEmpty
-    have heq : S ∪ W = univ := eq_univ_of_forall fun z =>
-      Classical.byContradiction fun hz => hEmpty ⟨z, hz⟩
-    exact complex_unbounded (heq ▸ h.compact.isBounded.union hab)
-  obtain ⟨b, hb⟩ := ht
-  have hb' : b ∉ S ∧ b ∉ W := by simpa only [mem_compl_iff, mem_union, not_or] using hb
-  let Z := connectedComponentIn Sᶜ b
-  have hneWZ : W ≠ Z := fun he => hb'.2 (he ▸ mem_connectedComponentIn hb'.1)
-  have hna : γ 0 ∈ closure W := frontier_subset_closure (h.component_frontier haS ▸ mem_range_self 0)
-  have hnb : γ 0 ∈ closure Z := frontier_subset_closure (h.component_frontier hb'.1 ▸ mem_range_self 0)
-  obtain ⟨A⟩ := h.exists_chart 0
-  have H {s : ℝ} (hs : s ≠ 0) {u w : ℂ}
-      (hu : A.side s ⊆ connectedComponentIn Sᶜ u) (hw : A.side s ⊆ connectedComponentIn Sᶜ w) :
-      connectedComponentIn Sᶜ u = connectedComponentIn Sᶜ w := by
-    have hsn : (A.side s).Nonempty := by
-      by_contra hn
-      simpa [not_nonempty_iff_eq_empty.mp hn] using A.line_in_closure A.mem_near (mem_range_self 0) hs
-    obtain ⟨z, hz⟩ := hsn
-    exact eq_component (hu hz) (hw hz)
-  have hcover {z : ℂ} (hz : z ∉ S) : z ∈ W ∨ z ∈ Z := by
-    have hzc : γ 0 ∈ closure (connectedComponentIn Sᶜ z) :=
-      frontier_subset_closure (h.component_frontier hz ▸ mem_range_self 0)
-    have hzself := mem_connectedComponentIn (F := Sᶜ) (x := z) hz
-    rcases A.component_choices hna with hWp | hWm <;>
-      rcases A.component_choices hnb with hZp | hZm
-    · exact (hneWZ (H one_ne_zero hWp hZp)).elim
-    · rcases A.component_choices hzc with hzp | hzm
-      · exact Or.inl (show z ∈ connectedComponentIn Sᶜ a by rw [H one_ne_zero hWp hzp]; exact hzself)
-      · exact Or.inr (show z ∈ connectedComponentIn Sᶜ b by rw [H (by norm_num) hZm hzm]; exact hzself)
-    · rcases A.component_choices hzc with hzp | hzm
-      · exact Or.inr (show z ∈ connectedComponentIn Sᶜ b by rw [H one_ne_zero hZp hzp]; exact hzself)
-      · exact Or.inl (show z ∈ connectedComponentIn Sᶜ a by rw [H (by norm_num) hWm hzm]; exact hzself)
-    · exact (hneWZ (H (by norm_num) hWm hZm)).elim
-  refine ⟨⟨a, b, haS, hb'.1, hab, ?_, hcover⟩⟩
-  intro hZb
-  have hall : (S ∪ W) ∪ Z = univ := by
-    refine eq_univ_of_forall fun z => ?_
-    by_cases hz : z ∈ S
-    · exact Or.inl (Or.inl hz)
-    · rcases hcover hz with hw | hZ
-      · exact Or.inl (Or.inr hw)
-      · exact Or.inr hZ
-  exact complex_unbounded (hall ▸ (h.compact.isBounded.union hab).union hZb)
-
-namespace Regions
-
-variable {v : ℂ → ℂ} {γ : ℝ → ℂ} (G : Regions (range γ))
-
-theorem isOpen_inside (h : Regular v γ) : IsOpen G.inside := h.compact.isClosed.isOpen_compl.connectedComponentIn
-
-theorem isOpen_outside (h : Regular v γ) : IsOpen G.outside := h.compact.isClosed.isOpen_compl.connectedComponentIn
-
-theorem frontier_inside (h : Regular v γ) : frontier G.inside = range γ := h.component_frontier G.boundedOff
-
-theorem frontier_outside (h : Regular v γ) : frontier G.outside = range γ := h.component_frontier G.unboundedOff
-
-theorem closure_inside (h : Regular v γ) : closure G.inside = G.inside ∪ range γ := by
-  rw [closure_eq_interior_union_frontier, (G.isOpen_inside h).interior_eq, G.frontier_inside h]
-
-theorem closure_outside (h : Regular v γ) : closure G.outside = G.outside ∪ range γ := by
-  rw [closure_eq_interior_union_frontier, (G.isOpen_outside h).interior_eq, G.frontier_outside h]
-
-theorem outside_not_closure (h : Regular v γ) {z : ℂ} (hz : z ∈ G.outside) : z ∉ closure G.inside := by
-  rw [G.closure_inside h]
-  rintro (hU | hS)
-  · exact Set.disjoint_left.mp G.disjoint hU hz
-  · exact connectedComponentIn_subset _ _ hz hS
-
-theorem interior_closure_inside (h : Regular v γ) : interior (closure G.inside) = G.inside := by
-  have hs : G.outsideᶜ = closure G.inside := by
-    ext z
-    rw [G.closure_inside h]
-    constructor
-    · intro hz
-      by_cases hS : z ∈ range γ
-      · exact Or.inr hS
-      · exact Or.inl ((G.cover hS).resolve_right hz)
-    · intro hz hz'
-      exact G.outside_not_closure h hz' (G.closure_inside h ▸ hz)
-  rw [← hs, interior_compl, G.closure_outside h]
-  ext z
-  constructor
-  · intro hz
-    exact (G.cover (fun hS => hz (Or.inr hS))).resolve_right (fun ho => hz (Or.inl ho))
-  · intro hz
-    rintro (ho | hS)
-    · exact Set.disjoint_left.mp G.disjoint hz ho
-    · exact connectedComponentIn_subset _ _ hz hS
-
-def LeftAt (v : ℂ → ℂ) (t : ℝ) : Prop :=
-  ∀ᶠ a in 𝓝[>] (0 : ℝ), γ t + (↑(a : ℝ) : ℂ) * (Complex.I * v (γ t)) ∈ G.inside
-
-theorem chart_orientation (h : Regular v γ) (t : ℝ) (A : FlatChart (range γ) v (γ t)) :
-    ∃ s : ℝ, (s = 1 ∨ s = -1) ∧ A.side s ⊆ G.inside ∧ A.side (-s) ⊆ G.outside ∧
-      ∀ u, γ u ∈ A.near → (G.LeftAt v u ↔ s = 1) := by
-  have hpS : γ t ∈ range γ := mem_range_self t
-  have hpW : γ t ∈ closure G.inside := by
-    rw [G.closure_inside h]
-    exact Or.inr hpS
-  have hpZ : γ t ∈ closure G.outside := by
-    rw [G.closure_outside h]
-    exact Or.inr hpS
-  obtain ⟨s, hs, hsW, hsZ⟩ := G.choose_sides A hpS hpW hpZ
-  refine ⟨s, hs, hsW, hsZ, ?_⟩
-  intro u hu
-  have hI : ((Complex.I * v (γ u)) / v (γ u)).im = 1 := by
-    simp [mul_div_cancel_right₀ _ (h.nonzero u)]
-  rcases hs with rfl | rfl
-  · refine ⟨fun _ => rfl, fun _ => ?_⟩
-    exact ((A.ray_into_side hu (mem_range_self u) (s := 1)
-      (by rw [hI]; norm_num)).mono fun _ hx => hsW hx)
-  · refine ⟨fun hin => ?_, fun he => (by norm_num at he)⟩
-    exfalso
-    have hout := (A.ray_into_side hu (mem_range_self u) (s := -(-1 : ℝ))
-      (by rw [hI]; norm_num)).mono fun _ hx => hsZ hx
-    obtain ⟨_, hU, hZ⟩ := (hin.and hout).exists
-    exact Set.disjoint_left.mp G.disjoint hU hZ
-
-/-- Continuity of the orbit makes the choice of inward side constant. -/
-theorem orientation (h : Regular v γ) :
-    ∃ s : ℝ, (s = 1 ∨ s = -1) ∧
-      (∀ (t : ℝ) (d : ℂ), 0 < s * (d / v (γ t)).im →
-        ∀ᶠ a in 𝓝[>] (0 : ℝ), γ t + (↑(a : ℝ) : ℂ) * d ∈ G.inside) ∧
-      (∀ (t : ℝ) (d : ℂ), s * (d / v (γ t)).im < 0 →
-        ∀ᶠ a in 𝓝[>] (0 : ℝ), γ t + (↑(a : ℝ) : ℂ) * d ∈ G.outside) := by
-  classical
-  let L := {t | G.LeftAt v t}
-  have H (t : ℝ) : ∀ᶠ u in 𝓝 t, G.LeftAt v u ↔ G.LeftAt v t := by
-    obtain ⟨A⟩ := h.exists_chart t
-    obtain ⟨s, _, _, _, hs⟩ := G.chart_orientation h t A
-    filter_upwards [h.cont.continuousAt (A.isOpen_near.mem_nhds A.mem_near)] with u hu
-    exact (hs u hu).trans (hs t A.mem_near).symm
-  have Hcl : IsClopen L := by
-    constructor
-    · apply isOpen_compl_iff.mp
-      rw [isOpen_iff_mem_nhds]
-      exact fun t ht => (H t).mono fun u hu (hl : G.LeftAt v u) => ht (hu.mp hl)
-    · rw [isOpen_iff_mem_nhds]
-      exact fun t ht => (H t).mono fun _ hu => hu.mpr ht
-  have hs (s : ℝ) (hs' : s = 1 ∨ s = -1) (hL : ∀ t, G.LeftAt v t ↔ s = 1) :
-      (∀ (t : ℝ) (d : ℂ), 0 < s * (d / v (γ t)).im →
-        ∀ᶠ a in 𝓝[>] (0 : ℝ), γ t + (↑(a : ℝ) : ℂ) * d ∈ G.inside) ∧
-      (∀ (t : ℝ) (d : ℂ), s * (d / v (γ t)).im < 0 →
-        ∀ᶠ a in 𝓝[>] (0 : ℝ), γ t + (↑(a : ℝ) : ℂ) * d ∈ G.outside) := by
-    have Hs (t : ℝ) : ∃ A : FlatChart (range γ) v (γ t),
-        A.side s ⊆ G.inside ∧ A.side (-s) ⊆ G.outside := by
-      obtain ⟨A⟩ := h.exists_chart t
-      obtain ⟨a, ha, haW, haZ, haL⟩ := G.chart_orientation h t A
-      have heq := (hL t).symm.trans (haL t A.mem_near)
-      have : s = a := by rcases hs' with rfl | rfl <;> rcases ha with rfl | rfl <;> norm_num at *
-      exact ⟨A, this ▸ haW, this ▸ haZ⟩
-    constructor
-    · intro t d hd
-      obtain ⟨A, hAW, _⟩ := Hs t
-      exact (A.ray_into_side A.mem_near (mem_range_self t) hd).mono fun _ hx => hAW hx
-    · intro t d hd
-      obtain ⟨A, _, hAZ⟩ := Hs t
-      have hd' : 0 < -s * (d / v (γ t)).im := by rwa [neg_mul, neg_pos]
-      exact (A.ray_into_side A.mem_near (mem_range_self t) hd').mono fun _ hx => hAZ hx
-  rcases isClopen_iff.mp Hcl with hEmpty | hAll
-  · refine ⟨-1, Or.inr rfl, hs (-1) (Or.inr rfl) fun t => ?_⟩
-    have E : ¬ G.LeftAt v t := by
-      intro ht
-      have ht' : t ∈ L := ht
-      rw [hEmpty] at ht'
-      exact ht'
-    exact ⟨fun ht => (E ht).elim, fun he => (by norm_num at he)⟩
-  · refine ⟨1, Or.inl rfl, hs 1 (Or.inl rfl) fun t => ?_⟩
-    exact ⟨fun _ => rfl, fun _ => (show t ∈ L by rw [hAll]; exact mem_univ t)⟩
-
-end Regions
-
-
-noncomputable def field (B : Finset ℝ) (c : ℝ → ℝ) (α : ℝ) (z : ℂ) : ℂ :=
-  (α : ℂ) * Complex.I * z + ∑ r ∈ B, (c r : ℂ) / (z - (r : ℂ))
-
-noncomputable def fieldD (B : Finset ℝ) (c : ℝ → ℝ) (α : ℝ) (z : ℂ) : ℂ :=
-  (α : ℂ) * Complex.I + ∑ r ∈ B, -(c r : ℂ) / (z - (r : ℂ)) ^ 2
-
-theorem field_deriv {B : Finset ℝ} {c : ℝ → ℝ} {α : ℝ} {z : ℂ}
-    (hz : ∀ r ∈ B, z ≠ (r : ℂ)) : HasDerivAt (field B c α) (fieldD B c α z) z := by
-  unfold field fieldD
-  have H (r) (hr : r ∈ B) :
-      HasDerivAt (fun x : ℂ => (c r : ℂ) / (x - (r : ℂ))) (-(c r : ℂ) / (z - (r : ℂ)) ^ 2) z := by
-    simpa using (hasDerivAt_const z (c r : ℂ)).fun_div
-      ((hasDerivAt_id z).sub_const (r : ℂ)) (sub_ne_zero.mpr (hz r hr))
-  simpa using ((hasDerivAt_id z).const_mul ((α : ℂ) * Complex.I)).fun_add (HasDerivAt.fun_sum H)
-
-def invDomain (o : ℂ) (B : Finset ℝ) : Set ℂ :=
-  {w | ∀ r ∈ B, 1 + (o - (r : ℂ)) * w ≠ 0}
-
-noncomputable def invD (o : ℂ) (B : Finset ℝ) (c : ℝ → ℝ) (α : ℝ) (w : ℂ) : ℂ :=
-  (α : ℂ) * Complex.I +
-    ∑ r ∈ B, -(c r : ℂ) * w ^ 2 / (1 + (o - (r : ℂ)) * w) ^ 2
-
-theorem invD_zero (o : ℂ) (B : Finset ℝ) (c : ℝ → ℝ) (α : ℝ) :
-    invD o B c α 0 = (α : ℂ) * Complex.I := by simp [invD]
-
-theorem invD_diff {o : ℂ} {B : Finset ℝ} {c : ℝ → ℝ} {α : ℝ} {w : ℂ}
-    (hw : w ∈ invDomain o B) : DifferentiableAt ℂ (invD o B c α) w := by
-  unfold invD
-  have H : DifferentiableAt ℂ (fun _ : ℂ => (α : ℂ) * Complex.I) w := differentiableAt_const _
-  refine H.fun_add (DifferentiableAt.fun_sum fun r hr => ?_)
-  exact ((differentiableAt_const _).fun_mul (differentiableAt_id.pow 2)).div
-    (((differentiableAt_const _).fun_add ((differentiableAt_const _).fun_mul differentiableAt_id)).pow 2)
-    (pow_ne_zero _ (hw r hr))
-
-theorem invDomain_open (o : ℂ) (B : Finset ℝ) : IsOpen (invDomain o B) := by
-  have hQ : invDomain o B = ⋂ r ∈ B, {w | 1 + (o - (r : ℂ)) * w ≠ 0} := by
-    ext w; simp [invDomain]
-  rw [hQ]
-  refine isOpen_biInter_finset fun r _ => ?_
-  change IsOpen ((fun w : ℂ => 1 + (o - (r : ℂ)) * w) ⁻¹' {x | x ≠ 0})
-  exact isOpen_ne.preimage (by fun_prop)
-
-theorem invDomain_preconnected (o : ℂ) (B : Finset ℝ) : IsPreconnected (invDomain o B) := by
-  let bad : Set ℂ := (fun r : ℝ => -(o - (r : ℂ))⁻¹) '' (↑(B.filter (fun r : ℝ => o ≠ (r : ℂ))) : Set ℝ)
-  have heq : invDomain o B = badᶜ := by
-    ext w
-    change (∀ r ∈ B, 1 + (o - (r : ℂ)) * w ≠ 0) ↔ w ∉ bad
-    constructor
-    · rintro hw ⟨r, hr, rfl⟩
-      obtain ⟨hB, ho⟩ := Finset.mem_filter.mp hr
-      apply hw r hB
-      rw [mul_neg, mul_inv_cancel₀ (sub_ne_zero.mpr ho), add_neg_cancel]
-    · intro hw r hr hzero
-      have ho : o ≠ (r : ℂ) := by
-        intro ho; simp [ho] at hzero
-      have H : -(o - (r : ℂ))⁻¹ = w := by
-        apply (mul_left_cancel₀ (sub_ne_zero.mpr ho))
-        rw [mul_neg, mul_inv_cancel₀ (sub_ne_zero.mpr ho)]
-        linear_combination -hzero
-      exact hw ⟨r, Finset.mem_filter.mpr ⟨hr, ho⟩, H⟩
-  rw [heq]
-  have hf : bad.Finite := (B.filter (fun r : ℝ => o ≠ (r : ℂ))).finite_toSet.image _
-  exact (hf.countable.isPathConnected_compl_of_one_lt_rank
-    (Complex.rank_real_complex ▸ Nat.one_lt_ofNat)).isConnected.isPreconnected
-
-theorem inv_mul_identity {o w : ℂ} {r : ℝ} (hw : w ≠ 0) :
-    (o + w⁻¹ - (r : ℂ)) * w = 1 + (o - (r : ℂ)) * w := by
-  calc
-    _ = (o - (r : ℂ)) * w + w⁻¹ * w := by ring
-    _ = _ := by rw [inv_mul_cancel₀ hw, add_comm]
-
-theorem invD_agrees {o w : ℂ} {B : Finset ℝ} {c : ℝ → ℝ} {α : ℝ}
-    (hw : w ≠ 0) (_hz : ∀ r ∈ B, o + w⁻¹ ≠ (r : ℂ)) :
-    invD o B c α w = fieldD B c α (o + w⁻¹) := by
-  unfold invD fieldD
+private theorem inverted_eq {k : ℕ} (α : ℝ) (c r : Fin k → ℝ) (a : ℂ) {w : ℂ}
+    (hw : w ≠ 0) : invertedDerivative α c r a w = speedDerivative α c r (a+w⁻¹) := by
+  unfold invertedDerivative speedDerivative
   congr 1
   apply Finset.sum_congr rfl
-  intro r hr
-  rw [← inv_mul_identity hw, mul_pow]
-  field_simp [hw, sub_ne_zero.mpr (_hz r hr)]
+  intro x hx
+  have h : a + w⁻¹ - (x:ℂ) = (1+(a-(x:ℂ))*w)/w := by field_simp; ring
+  simp only [h,div_pow,div_div_eq_mul_div]
+  ring
 
-
-def exteriorInv (o : ℂ) (U : Set ℂ) : Set ℂ :=
-  {w | w = 0 ∨ o + w⁻¹ ∉ U}
-
-theorem exteriorInv_closed {o : ℂ} {U : Set ℂ} (hu : IsOpen U) :
-    IsClosed (exteriorInv o U) := by
-  apply isOpen_compl_iff.mp
-  rw [isOpen_iff_mem_nhds]
-  intro w hw
-  change ¬(w = 0 ∨ o + w⁻¹ ∉ U) at hw
-  push Not at hw
-  have hg : ContinuousAt (fun x : ℂ => o + x⁻¹) w :=
-    continuousAt_const.add (continuousAt_id.inv₀ hw.1)
-  filter_upwards [isOpen_ne.mem_nhds hw.1, hg (hu.mem_nhds hw.2)] with x hx hxu
-  exact fun hh => hh.elim hx (fun hn => hn hxu)
-
-theorem exteriorInv_bounded {o : ℂ} {U : Set ℂ} (hu : IsOpen U) (ho : o ∈ U) :
-    Bornology.IsBounded (exteriorInv o U) := by
-  obtain ⟨ε, hε, hεu⟩ := Metric.mem_nhds_iff.mp (hu.mem_nhds ho)
-  refine (Metric.isBounded_iff_subset_closedBall (0 : ℂ)).mpr ⟨ε⁻¹, ?_⟩
-  intro w hw
-  rw [mem_closedBall, dist_zero_right]
-  rcases hw with rfl | hw
-  · simp [inv_nonneg.mpr hε.le]
-  · by_cases hw0 : w = 0
-    · simp [hw0, inv_nonneg.mpr hε.le]
-    · apply (le_inv_comm₀ (norm_pos_iff.mpr hw0) hε).mpr
-      rw [← norm_inv]
-      by_contra! hh
-      apply hw
-      apply hεu
-      simpa [dist_eq_norm] using hh
-
-theorem exteriorInv_nhds {o w : ℂ} {U : Set ℂ} (hb : Bornology.IsBounded U)
-    (hw : w = 0 ∨ o + w⁻¹ ∉ closure U) : exteriorInv o U ∈ 𝓝 w := by
-  by_cases hw0 : w = 0
-  · subst w
-    obtain ⟨R, hR⟩ := (Metric.isBounded_iff_subset_closedBall o).mp hb
-    let M : ℝ := max R 0 + 1
-    have hM : 0 < M := by dsimp [M]; positivity
-    apply mem_of_superset (isOpen_ball.mem_nhds (mem_ball_self (inv_pos.mpr hM)))
+theorem exterior_sign {k : ℕ} (α : ℝ) (c r : Fin k → ℝ) {K : Set ℂ} {a : ℂ}
+    (hK : Bornology.IsBounded K) (ha : a ∈ interior K)
+    (hp : ∀ x ∈ poleLocations c r, (x : ℂ) ∈ interior K)
+    (s : ℝ) (hs : ∀ z ∈ frontier K, 0 ≤ s * (speedDerivative α c r z).im)
+    {z : ℂ} (hz : z ∉ K) : 0 ≤ s * (speedDerivative α c r z).im := by
+  let U := invExterior K a
+  let G := invertedDerivative α c r a
+  have hd : DifferentiableOn ℂ G (closure U) := by
     intro w hw
-    by_cases hw0 : w = 0
-    · exact Or.inl hw0
-    · refine Or.inr fun hu => ?_
-      have hle := hR hu
-      rw [mem_closedBall, dist_eq_norm, add_sub_cancel_left, norm_inv] at hle
-      have hn : ‖w‖ < M⁻¹ := by simpa [mem_ball] using hw
-      have hlt := (lt_inv_comm₀ (norm_pos_iff.mpr hw0) hM).mp hn
-      have hRM : R < M := lt_add_one (max R 0) |>.trans_le' (le_max_left _ _)
-      linarith
-  · have hn := hw.resolve_left hw0
-    have : o + w⁻¹ ∉ U := fun h => hn (subset_closure h)
-    have hg : ContinuousAt (fun z : ℂ => o + z⁻¹) w :=
-      continuousAt_const.add (continuousAt_id.inv₀ hw0)
-    exact mem_of_superset (hg (isClosed_closure.isOpen_compl.mem_nhds hn))
-      fun z hz => Or.inr fun h => hz (subset_closure h)
+    apply DifferentiableAt.differentiableWithinAt
+    unfold G invertedDerivative
+    apply DifferentiableAt.sub (differentiableAt_const _)
+    apply DifferentiableAt.fun_sum
+    intro x hx
+    have hden : 1+(a-(x:ℂ))*w ≠ 0 := by
+      by_cases h0 : w=0
+      · simp [h0]
+      · have hn := inverse_at_closure hw h0
+        intro he
+        have h : a+w⁻¹=(x:ℂ) := by
+          apply (mul_right_cancel₀ h0)
+          field_simp at *
+          linear_combination he
+        exact hn (h ▸ hp x hx)
+    fun_prop (disch := assumption)
+  let E := fun w => Complex.exp ((s:ℂ)*I*G w)
+  have hE : DiffContOnCl ℂ E U := by
+    apply DifferentiableOn.diffContOnCl
+    exact Complex.differentiable_exp.comp_differentiableOn (DifferentiableOn.mul (differentiableOn_const _) hd)
+  have iffSign (w : ℂ) : ‖E w‖ ≤ 1 ↔ 0 ≤ s*(G w).im := by
+    simp [E, Complex.norm_exp, Complex.mul_re, Complex.mul_im]
+  have hb (w : ℂ) (hw : w ∈ frontier U) : ‖E w‖ ≤ 1 := by
+    obtain ⟨hne,hh⟩ := inverse_at_frontier hK hw
+    apply (iffSign w).mpr
+    simpa only [G,inverted_eq α c r a hne] using hs _ hh
+  have hza : z-a ≠ 0 := sub_ne_zero.mpr (fun eq => hz (eq ▸ interior_subset ha))
+  have hinv : a+((z-a)⁻¹)⁻¹ = z := by simp
+  have hw : (z-a)⁻¹ ∈ U := Or.inr (by rwa [hinv])
+  have he := Complex.norm_le_of_forall_mem_frontier_norm_le (invExterior_bounded ha) hE hb (subset_closure hw)
+  simpa only [G,inverted_eq α c r a (inv_ne_zero hza),hinv] using (iffSign _).mp he
 
-/-- Inversion turns the exterior into a bounded set while preserving analyticity at infinity. -/
-theorem fieldD_sign {U : Set ℂ} {o : ℂ} (ho : o ∈ U) (hU : IsOpen U)
-    (hb : Bornology.IsBounded U) (hne : (frontier U).Nonempty)
-    {B : Finset ℝ} {c : ℝ → ℝ} {α s : ℝ} (hs : s ≠ 0)
-    (hB : ∀ r ∈ B, (r : ℂ) ∈ U) (hsign : ∀ z ∈ frontier U, 0 ≤ s * (fieldD B c α z).im) :
-    (∀ z ∉ closure U, 0 < s * (fieldD B c α z).im) ∨
-    (∀ z ∉ closure U, fieldD B c α z = 0) := by
-  let H := invD o B c α
-  let Q := invDomain o B
-  let E := exteriorInv o U
-  let F : ℂ → ℂ := fun w => Complex.exp ((s : ℂ) * Complex.I * H w)
-  have hnF (w : ℂ) : ‖F w‖ = Real.exp (-s * (H w).im) := by
-    change ‖Complex.exp ((s : ℂ) * Complex.I * H w)‖ = _
-    rw [Complex.norm_exp]
+end OrbitExterior
+end
+
+noncomputable section
+open Set Complex OMA.S_mo_390620
+namespace OrbitExterior
+
+def speed {k : ℕ} (α : ℝ) (c r : Fin k → ℝ) (z : ℂ) : ℂ :=
+  (α:ℂ)*I*z + ∑ x ∈ poleLocations c r, ((totalResidue c r x:ℝ):ℂ)/(z-(x:ℂ))
+
+theorem speed_hasDerivAt {k : ℕ} (α : ℝ) (c r : Fin k → ℝ) {z : ℂ}
+    (hz : z ∈ regularPoints c r) : HasDerivAt (speed α c r) (speedDerivative α c r z) z := by
+  have he (x : ℝ) (hx : x ∈ poleLocations c r) : z-(x:ℂ) ≠ 0 :=
+    sub_ne_zero.mpr fun eq => hz ⟨x,hx,eq.symm⟩
+  have h1 : HasDerivAt (fun w : ℂ => (α:ℂ)*I*w) ((α:ℂ)*I) z := by
+    simpa using (hasDerivAt_id z).const_mul ((α:ℂ)*I)
+  have h2 (x : ℝ) (hx : x ∈ poleLocations c r) :
+      HasDerivAt (fun w : ℂ => ((totalResidue c r x:ℝ):ℂ)/(w-(x:ℂ)))
+        (-(((totalResidue c r x:ℝ):ℂ)/(z-(x:ℂ))^2)) z := by
+    convert (hasDerivAt_const z ((totalResidue c r x:ℝ):ℂ)).div
+      ((hasDerivAt_id z).sub_const (x:ℂ)) (he x hx) using 1 <;> first | rfl | (dsimp; ring)
+  unfold speed
+  simpa only [speedDerivative,sub_eq_add_neg,Finset.sum_neg_distrib] using h1.fun_add (HasDerivAt.fun_sum h2)
+
+def turn (γ : ℝ → ℂ) (t : ℝ) : ℝ :=
+  (star (deriv γ t) * deriv (deriv γ) t).im
+
+theorem orbit_velocity {k : ℕ} {α : ℝ} {c r : Fin k → ℝ} {γ : ℝ → ℂ}
+    (hγ : IsEnclosingOrbit α c r γ) (t : ℝ) :
+    HasDerivAt γ (speed α c r (γ t)) t ∧ speed α c r (γ t) ≠ 0 := by
+  obtain ⟨hz,hd⟩ := hγ.2.1 t
+  refine ⟨hd,fun he => ?_⟩
+  exact (hγ.2.2.2 ⟨γ t,hz⟩ he).1 ⟨t,rfl⟩
+
+theorem orbit_turn {k : ℕ} {α : ℝ} {c r : Fin k → ℝ} {γ : ℝ → ℂ}
+    (hγ : IsEnclosingOrbit α c r γ) (t : ℝ) :
+    turn γ t = Complex.normSq (speed α c r (γ t)) * (speedDerivative α c r (γ t)).im := by
+  have eq : deriv γ = speed α c r ∘ γ := funext fun t => (orbit_velocity hγ t).1.deriv
+  have hz := (hγ.2.1 t).choose
+  have hd := (speed_hasDerivAt α c r hz).scomp t (orbit_velocity hγ t).1
+  unfold turn
+  rw [eq,hd.deriv]
+  simp only [Function.comp_apply,smul_eq_mul,← mul_assoc,Complex.star_def,← Complex.normSq_eq_conj_mul_self]
+  simp
+
+end OrbitExterior
+end
+
+noncomputable section
+open Set Filter Topology Metric OMA.S_mo_390620
+namespace OrbitExterior
+
+theorem compact_trace {γ : ℝ → ℂ} (hc : Continuous γ) {T : ℝ} (hT : 0 < T)
+    (hp : Function.Periodic γ T) : IsCompact (range γ) := by
+  have eq : range γ = γ '' Icc 0 T := by
+    ext z
+    constructor
+    · rintro ⟨t,rfl⟩
+      obtain ⟨j,hj,_⟩ := existsUnique_sub_zsmul_mem_Ico hT t 0
+      exact ⟨_,⟨hj.1,by simpa using hj.2.le⟩,hp.sub_zsmul_eq j⟩
+    · rintro ⟨t,_,rfl⟩; exact ⟨t,rfl⟩
+  rw [eq]
+  exact isCompact_Icc.image hc
+
+private theorem escape {A : Set ℂ} {z : ℂ} (hz : z ∉ A) (hpos : 0 < ‖z‖)
+    (hmax : ∀ y ∈ A, ‖y‖ ≤ ‖z‖) :
+    ¬ Bornology.IsBounded (connectedComponentIn Aᶜ z) := by
+  let ray := (fun t : ℝ => t • z) '' Ici 1
+  have hr : IsPreconnected ray := isPreconnected_Ici.image _ (by fun_prop)
+  have hmem : z ∈ ray := ⟨1,by simp,one_smul _ _⟩
+  have hsub : ray ⊆ Aᶜ := by
+    rintro _ ⟨t,ht,rfl⟩ h
+    change 1 ≤ t at ht
+    rcases eq_or_lt_of_le ht with he | he
+    · exact hz (by simpa [← he] using h)
+    · have hn := hmax _ h
+      rw [norm_smul,Real.norm_eq_abs,abs_of_pos (by linarith)] at hn
+      nlinarith
+  intro h
+  obtain ⟨R,hR,hb⟩ := (h.subset (hr.subset_connectedComponentIn hmem hsub)).subset_ball_lt 0 0
+  let t := 1+R/‖z‖
+  have ht : 1 ≤ t := by dsimp [t]; exact le_add_of_nonneg_right (div_nonneg hR.le hpos.le)
+  have hh := hb (show t • z ∈ ray from ⟨t,ht,rfl⟩)
+  rw [mem_ball,dist_zero_right,norm_smul,Real.norm_eq_abs,abs_of_pos (by linarith : 0<t)] at hh
+  dsimp [t] at hh
+  field_simp at hh
+  nlinarith
+
+theorem enclosed_lt {γ : ℝ → ℂ} {R : ℝ} (hR : 0 < R) (hb : ∀ y ∈ range γ, ‖y‖ ≤ R)
+    {z : ℂ} (hz : z ∈ enclosedRegion γ) : ‖z‖ < R := by
+  by_contra! he
+  exact escape hz.1 (hR.trans_le he) (fun y hy => (hb y hy).trans he) hz.2
+
+theorem enclosed_bounded {γ : ℝ → ℂ} (hc : IsCompact (range γ)) :
+    Bornology.IsBounded (enclosedRegion γ) := by
+  obtain ⟨R,hR,hb⟩ := hc.isBounded.subset_ball_lt 0 0
+  refine isBounded_ball.subset (t := ball (0:ℂ) R) ?_
+  intro z hz
+  simp only [mem_ball,dist_zero_right] at *
+  exact enclosed_lt hR (fun y hy => (by simpa only [mem_ball,dist_zero_right] using hb hy : ‖y‖ < R).le) hz
+
+theorem enclosed_open {γ : ℝ → ℂ} (hc : IsClosed (range γ)) : IsOpen (enclosedRegion γ) := by
+  apply isOpen_iff_mem_nhds.mpr
+  intro z hz
+  apply Filter.mem_of_superset ((hc.isOpen_compl.connectedComponentIn).mem_nhds (mem_connectedComponentIn hz.1))
+  intro y hy
+  exact ⟨connectedComponentIn_subset _ _ hy, by rw [← connectedComponentIn_eq hy]; exact hz.2⟩
+
+theorem exterior_open_at {γ : ℝ → ℂ} (hc : IsClosed (range γ)) {z : ℂ} (hz : z ∉ range γ)
+    (hu : ¬ Bornology.IsBounded (connectedComponentIn (range γ)ᶜ z)) :
+    z ∉ closure (enclosedRegion γ) := by
+  rw [mem_closure_iff_nhds]
+  push Not
+  refine ⟨connectedComponentIn (range γ)ᶜ z,
+    hc.isOpen_compl.connectedComponentIn.mem_nhds (mem_connectedComponentIn hz), ?_⟩
+  apply Set.eq_empty_iff_forall_notMem.mpr
+  rintro w ⟨hw,he⟩
+  exact hu (by rw [connectedComponentIn_eq hw]; exact he.2)
+
+theorem enclosed_frontier {γ : ℝ → ℂ} (hc : IsClosed (range γ)) :
+    frontier (closure (enclosedRegion γ)) ⊆ range γ := by
+  intro z hz
+  by_contra hn
+  by_cases hb : Bornology.IsBounded (connectedComponentIn (range γ)ᶜ z)
+  · have hmem : z ∈ enclosedRegion γ := ⟨hn,hb⟩
+    exact hz.2 (interior_mono (subset_closure : enclosedRegion γ ⊆ _) (by rwa [(enclosed_open hc).interior_eq]))
+  · exact exterior_open_at hc hn hb (by simpa using hz.1)
+
+theorem nested_exterior {outer inner : ℝ → ℂ} (hout : IsCompact (range outer))
+    (hin : IsCompact (range inner)) (hconn : IsPreconnected (range outer))
+    (hpos : ∃ z ∈ range outer, 0 < ‖z‖)
+    (hn : range inner ⊆ enclosedRegion outer) :
+    ∀ z ∈ range outer, z ∉ closure (enclosedRegion inner) := by
+  obtain ⟨x,hx,hmax⟩ := hout.exists_isMaxOn (range_nonempty outer) continuous_norm.continuousOn
+  obtain ⟨z,hz,hz0⟩ := hpos
+  have h0 : 0 < ‖x‖ := hz0.trans_le (hmax hz)
+  have hd : range outer ⊆ (range inner)ᶜ := fun w hw hi => (hn hi).1 hw
+  have hesc := escape (hd hx) h0 (fun w hw => (enclosed_lt h0 (fun v hv => hmax hv) (hn hw)).le)
+  intro w hw
+  have hcmp := hconn.subset_connectedComponentIn hx hd hw
+  apply exterior_open_at hin.isClosed (hd hw)
+  rwa [← connectedComponentIn_eq hcmp]
+
+end OrbitExterior
+end
+
+noncomputable section
+open Set Function Complex
+namespace OrbitSecants
+
+/-- The mean velocity on the interval from t to t+h, with the same expression at h=0. -/
+def meanV (γ : ℝ → ℂ) (t h : ℝ) : ℂ :=
+  ∫ x in (0:ℝ)..1, deriv γ (t + x*h)
+
+theorem meanV_cont {γ : ℝ → ℂ} (hg : Continuous (deriv γ)) :
+    Continuous fun p : ℝ × ℝ => meanV γ p.1 p.2 := by
+  unfold meanV
+  apply intervalIntegral.continuous_parametric_intervalIntegral_of_continuous'
+  exact hg.comp (by fun_prop)
+
+@[simp] theorem meanV_zero (γ : ℝ → ℂ) (t : ℝ) : meanV γ t 0 = deriv γ t := by
+  simp [meanV]
+
+theorem meanV_eq {γ : ℝ → ℂ} (hd : Differentiable ℝ γ) (hc : Continuous (deriv γ))
+    (t h : ℝ) : h • meanV γ t h = γ (t+h) - γ t := by
+  have derivative (x : ℝ) : HasDerivAt (fun x : ℝ => γ (t+x*h)) (h • deriv γ (t+x*h)) x := by
+    apply (hd _).hasDerivAt.scomp
+    simpa using ((hasDerivAt_id x).mul_const h).const_add t
+  have hi : Continuous (fun x : ℝ => h • deriv γ (t+x*h)) := Continuous.smul (continuous_const (y := h)) (hc.comp (show Continuous (fun x : ℝ => t+x*h) by fun_prop))
+  simpa [meanV, intervalIntegral.integral_smul] using
+    (intervalIntegral.integral_eq_sub_of_hasDerivAt (a := (0:ℝ)) (b := 1)
+      (fun x _ => derivative x) (hi.intervalIntegrable _ _))
+
+theorem chord_ne {γ : ℝ → ℂ} {T : ℝ} (hT : 0<T) (hp : Periodic γ T)
+    (hi : InjOn γ (Ico 0 T)) {h : ℝ} (h0 : 0<h) (h1 : h<T) (t : ℝ) : γ (t+h) ≠ γ t := by
+  obtain ⟨k,hk,_⟩ := existsUnique_sub_zsmul_mem_Ico hT t 0
+  let a := t-k • T
+  have ha0 : 0 ≤ a := hk.1
+  have ha1 : a < T := by simpa [a] using hk.2
+  have hh : γ (a+h) = γ (t+h) := by
+    rw [show a+h=t+h-k • T by dsimp [a]; abel]; exact hp.sub_zsmul_eq k
+  have ht : γ a = γ t := hp.sub_zsmul_eq k
+  intro he
+  have ea := hh.trans (he.trans ht.symm)
+  by_cases b : a+h<T
+  · have := hi (show a+h ∈ Ico 0 T from ⟨by linarith,b⟩) ⟨ha0,ha1⟩ ea
+    linarith
+  · have eq : γ (a+h-T) = γ (a+h) := hp.sub_eq _
+    have := hi (show a+h-T ∈ Ico 0 T from ⟨by linarith,by linarith⟩) ⟨ha0,ha1⟩ (eq.trans ea)
+    linarith
+
+abbrev Strip := ℝ × unitInterval
+
+def raw (γ : ℝ → ℂ) (T : ℝ) (p : Strip) : ℂ :=
+  (1-p.2.val) • meanV γ p.1 (T*p.2.val) - p.2.val • meanV γ p.1 (T*p.2.val-T)
+
+theorem raw_cont {γ : ℝ → ℂ} (hc : Continuous (deriv γ)) (T : ℝ) : Continuous (raw γ T) := by
+  have h1 : Continuous (fun p : Strip => meanV γ p.1 (T*p.2.val)) := (meanV_cont hc).comp (show Continuous (fun p : Strip => (p.1,T*p.2.val)) by fun_prop)
+  have h2 : Continuous (fun p : Strip => meanV γ p.1 (T*p.2.val-T)) := (meanV_cont hc).comp (show Continuous (fun p : Strip => (p.1,T*p.2.val-T)) by fun_prop)
+  unfold raw; fun_prop
+
+@[simp] theorem raw_left (γ : ℝ → ℂ) (t T : ℝ) : raw γ T (t,0) = deriv γ t := by simp [raw]
+@[simp] theorem raw_right (γ : ℝ → ℂ) (t T : ℝ) : raw γ T (t,1) = - deriv γ t := by simp [raw]
+
+theorem raw_interior {γ : ℝ → ℂ} (hd : Differentiable ℝ γ) (hc : Continuous (deriv γ))
+    {T : ℝ} (hT : 0<T) (hp : Periodic γ T) (p : Strip)
+    (h0 : 0<p.2.val) (h1 : p.2.val<1) :
+    ∃ b : ℝ, 0 < b ∧ raw γ T p = b • (γ (p.1+T*p.2.val)-γ p.1) := by
+  let q := p.2.val
+  let h := T*q
+  have hh : 0 < h := mul_pos hT h0
+  have hm : h<T := by dsimp [h,q]; nlinarith
+  have f : meanV γ p.1 h = h⁻¹ • (γ (p.1+h)-γ p.1) := by
+    rw [← meanV_eq hd hc]; rw [smul_smul, inv_mul_cancel₀ hh.ne', one_smul]
+  have b : meanV γ p.1 (h-T) = (h-T)⁻¹ • (γ (p.1+h)-γ p.1) := by
+    have e : γ (p.1+(h-T)) = γ (p.1+h) := by rw [← add_sub_assoc]; exact hp.sub_eq _
+    rw [← e, ← meanV_eq hd hc]; rw [smul_smul, inv_mul_cancel₀ (sub_ne_zero.mpr hm.ne), one_smul]
+  refine ⟨(1-q)*h⁻¹ + q*(T-h)⁻¹, ?_, ?_⟩
+  · have : 0 < 1-q := sub_pos.mpr h1
+    have : 0 < T-h := sub_pos.mpr hm
+    exact add_pos (mul_pos (sub_pos.mpr h1) (inv_pos.mpr hh)) (mul_pos h0 (inv_pos.mpr this))
+  · change (1-q) • meanV γ p.1 h - q • meanV γ p.1 (h-T) = _ • _
+    rw [f,b,smul_smul,smul_smul,← sub_smul]
     congr 1
-    simp [Complex.mul_re, Complex.mul_im]
-  have hE0 : 0 ∈ E := Or.inl rfl
-  have hEQ : E ⊆ Q := by
-    intro w hw r hr
-    rcases hw with rfl | hw
-    · simp
-    · by_cases hw0 : w = 0
-      · simp [hw0]
-      · rw [← inv_mul_identity hw0]
-        exact mul_ne_zero (sub_ne_zero.mpr fun he => hw (he ▸ hB r hr)) hw0
-  have Qopen : IsOpen Q := invDomain_open o B
-  have Qpre : IsPreconnected Q := invDomain_preconnected o B
-  have Hdiff : ∀ w ∈ Q, DifferentiableAt ℂ H w := fun _ hw => invD_diff hw
-  have Fdiff : ∀ w ∈ Q, DifferentiableAt ℂ F w := fun w hw =>
-    (Complex.differentiableAt_exp.comp w
-      ((differentiableAt_const (c := (s : ℂ) * Complex.I)).fun_mul (Hdiff w hw)))
-  have Fana : AnalyticOnNhd ℂ F Q :=
-    (show DifferentiableOn ℂ F Q from fun w hw => (Fdiff w hw).differentiableWithinAt).analyticOnNhd Qopen
-  have eq_max {w : ℂ} (hw : w ∈ E) (hwn : E ∈ 𝓝 w) (hmax : IsMaxOn (norm ∘ F) E w) :
-      EqOn F (fun _ => F w) Q := by
-    have hd : ∀ᶠ u in 𝓝 w, DifferentiableAt ℂ F u :=
-      Filter.Eventually.mono (Qopen.mem_nhds (hEQ hw)) fun u hu => Fdiff u hu
-    exact Fana.eqOn_of_preconnected_of_eventuallyEq analyticOnNhd_const Qpre
-      (hEQ hw) (Complex.eventually_eq_of_isLocalMax_norm hd (hmax.isLocalMax hwn))
-  have outside_eval (z : ℂ) (hz : z ∉ U) :
-      ∃ w : ℂ, w ∈ E ∧ w ≠ 0 ∧ o + w⁻¹ = z ∧ H w = fieldD B c α z := by
-    have hz0 : z ≠ o := fun he => hz (he ▸ ho)
-    let w := (z - o)⁻¹
-    have hw0 : w ≠ 0 := inv_ne_zero (sub_ne_zero.mpr hz0)
-    have hwz : o + w⁻¹ = z := by simp [w]
-    refine ⟨w, Or.inr (hwz.symm ▸ hz), hw0, hwz, ?_⟩
-    rw [← hwz]
-    exact invD_agrees hw0 (fun r hr he => hz (hwz ▸ (he.symm ▸ hB r hr)))
-  have hboundary (w : ℂ) (hw : w ≠ 0) (hz : o + w⁻¹ ∈ frontier U) : ‖F w‖ ≤ 1 := by
-    have hNot : o + w⁻¹ ∉ U := by
-      rw [frontier, hU.interior_eq] at hz
-      exact hz.2
-    have hD : H w = fieldD B c α (o + w⁻¹) :=
-      invD_agrees hw (fun r hr he => hNot (he ▸ hB r hr))
-    rw [hnF, hD, Real.exp_le_one_iff]
-    simpa only [neg_mul, neg_nonpos] using hsign _ hz
-  obtain ⟨w, hw, hmax⟩ := (isCompact_of_isClosed_isBounded (exteriorInv_closed hU)
-    (exteriorInv_bounded hU ho)).exists_isMaxOn ⟨0, hE0⟩
-      (fun z hz => (Fdiff z (hEQ hz)).continuousAt.norm.continuousWithinAt)
-  have hbound (x : ℂ) (hx : x ∈ E) : ‖F x‖ ≤ 1 := by
-    refine (hmax hx).trans ?_
-    by_contra! hh
-    have hwin : E ∈ 𝓝 w := by
-      by_cases hw0 : w = 0
-      · exact exteriorInv_nhds hb (Or.inl hw0)
-      · apply exteriorInv_nhds hb
-        right
-        intro hwu
-        have hfr : o + w⁻¹ ∈ frontier U := by
-          rw [frontier, hU.interior_eq]
-          exact ⟨hwu, hw.resolve_left hw0⟩
-        exact (not_le_of_gt hh) (hboundary w hw0 hfr)
-    have he := eq_max hw hwin hmax
-    obtain ⟨z, hz⟩ := hne
-    have hzu : z ∉ U := by rw [frontier, hU.interior_eq] at hz; exact hz.2
-    obtain ⟨y, hy, hy0, hyz, _⟩ := outside_eval z hzu
-    exact (not_le_of_gt hh) (by
-      have hEq : F y = F w := he (hEQ hy)
-      rw [← hEq]
-      exact hboundary y hy0 (hyz.symm ▸ hz))
-  by_cases hstrict : ∀ z ∉ closure U, 0 < s * (fieldD B c α z).im
-  · exact Or.inl hstrict
-  · push Not at hstrict
-    obtain ⟨z, hz, hsign'⟩ := hstrict
-    obtain ⟨y, hy, hy0, hyz, hyH⟩ := outside_eval z (fun hm => hz (subset_closure hm))
-    have hynorm : ‖F y‖ = 1 := by
-      apply le_antisymm (hbound y hy)
-      rw [hnF, hyH, Real.one_le_exp_iff]
-      simpa only [neg_mul, neg_nonneg] using hsign'
-    have hymax : IsMaxOn (norm ∘ F) E y := fun x hx => by
-      change ‖F x‖ ≤ ‖F y‖
-      rw [hynorm]
-      exact hbound x hx
-    have he := eq_max hy (exteriorInv_nhds hb (Or.inr (hyz.symm ▸ hz))) hymax
-    have hHder (w : ℂ) (hw : w ∈ Q) : deriv H w = 0 := by
-      have hFw : HasDerivAt F 0 w :=
-        (hasDerivAt_const w (F y)).congr_of_eventuallyEq
-          (Filter.Eventually.mono (Qopen.mem_nhds hw) fun x hx => he hx)
-      have hu : HasDerivAt (fun x => (s : ℂ) * Complex.I * H x)
-          ((s : ℂ) * Complex.I * deriv H w) w :=
-        (Hdiff w hw).hasDerivAt.const_mul _
-      have hm := hu.cexp.deriv
-      have hzero : F w * ((s : ℂ) * Complex.I * deriv H w) = 0 :=
-        hm.symm.trans hFw.deriv
-      exact (mul_eq_zero.mp ((mul_eq_zero.mp hzero).resolve_left (Complex.exp_ne_zero _))).resolve_left
-        (mul_ne_zero (Complex.ofReal_ne_zero.mpr hs) Complex.I_ne_zero)
-    have hH (w : ℂ) (hw : w ∈ Q) : H w = 0 := by
-      have hα : (α : ℝ) = 0 := by
-        have hn : ‖F 0‖ = 1 := (congrArg norm (he (hEQ hE0))).trans hynorm
-        rw [hnF, show H 0 = (α : ℂ) * Complex.I from invD_zero _ _ _ _, Real.exp_eq_one_iff] at hn
-        have hmul : -s * α = 0 := by simpa [Complex.mul_im] using hn
-        exact (mul_eq_zero.mp hmul).resolve_left (neg_ne_zero.mpr hs)
-      have hh := Qopen.is_const_of_deriv_eq_zero Qpre
-        (fun v hv => (Hdiff v hv).differentiableWithinAt) (fun v hv => hHder v hv)
-        hw (hEQ hE0)
-      simpa [H, invD_zero, hα] using hh
-    right
-    intro z hz
-    obtain ⟨y, hy, _, _, hyH⟩ := outside_eval z (fun hm => hz (subset_closure hm))
-    exact hyH.symm.trans (hH y (hEQ hy))
+    rw [show h-T = -(T-h) by ring,inv_neg]; ring
 
+theorem raw_nonzero {γ : ℝ → ℂ} (hd : Differentiable ℝ γ) (hc : Continuous (deriv γ))
+    (hv : ∀ t, deriv γ t ≠ 0) {T : ℝ} (hT : 0<T) (hp : Periodic γ T) (hi : InjOn γ (Ico 0 T))
+    (p : Strip) : raw γ T p ≠ 0 := by
+  obtain ⟨t,q⟩ := p
+  rcases eq_or_lt_of_le q.property.1 with h|h
+  · have e : q=0 := Subtype.ext h.symm
+    simpa [e] using hv t
+  rcases eq_or_lt_of_le q.property.2 with g|g
+  · have e : q=1 := Subtype.ext g
+    simpa [e] using hv t
+  obtain ⟨b,hb,eb⟩ := raw_interior hd hc hT hp (t,q) h g
+  rw [eb]
+  exact smul_ne_zero hb.ne' (sub_ne_zero.mpr (chord_ne hT hp hi (mul_pos hT h) (by change T*q.val < T; nlinarith) t))
 
-structure Inward {γ : ℝ → ℂ} (G : Regions (range γ)) (v : ℂ → ℂ) where
-  sign : ℝ
-  sign_cases : sign = 1 ∨ sign = -1
-  inside_ray : ∀ (t : ℝ) (d : ℂ), 0 < sign * (d / v (γ t)).im →
-    ∀ᶠ a in 𝓝[>] (0 : ℝ), γ t + (↑(a : ℝ) : ℂ) * d ∈ G.inside
-  outside_ray : ∀ (t : ℝ) (d : ℂ), sign * (d / v (γ t)).im < 0 →
-    ∀ᶠ a in 𝓝[>] (0 : ℝ), γ t + (↑(a : ℝ) : ℂ) * d ∈ G.outside
+end OrbitSecants
+end
 
-theorem Inward.sign_ne_zero {v : ℂ → ℂ} {γ : ℝ → ℂ} {G : Regions (range γ)} (I : Inward G v) :
-    I.sign ≠ 0 := by rcases I.sign_cases with H | H <;> rw [H] <;> norm_num
+noncomputable section
+open Set Function Complex Real
+namespace OrbitSecants
 
-theorem Regular.exists_inward {v : ℂ → ℂ} {γ : ℝ → ℂ} (h : Regular v γ) (G : Regions (range γ)) :
-    Nonempty (Inward G v) := by
-  obtain ⟨s, hs, hl, hr⟩ := G.orientation h
-  exact ⟨⟨s, hs, hl, hr⟩⟩
+def unitVec (z : ℂ) : ℂ := z / (‖z‖:ℂ)
 
-theorem second_nonneg {f g : ℝ → ℝ} {x a : ℝ} (hmin : IsMinOn f univ x)
-    (hf : ∀ y, HasDerivAt f (g y) y) (hg : HasDerivAt g a x) : 0 ≤ a := by
-  by_contra! ha
-  have hg0 : g x = 0 := (hf x).deriv.symm.trans (hmin.isLocalMin univ_mem).deriv_eq_zero
-  have hgneg : ∀ᶠ y in 𝓝[>] x, g y < 0 := by
-    simpa [hg0] using eventually_pos_of_pos_deriv hg.neg (neg_pos.mpr ha)
-  obtain ⟨b, hb, hgb⟩ := (nhdsGT_basis x).eventually_iff.mp hgneg
-  have hanti : StrictAntiOn f (Icc x b) :=
-    strictAntiOn_of_deriv_neg (convex_Icc _ _) (fun y _ => (hf y).continuousAt.continuousWithinAt)
-      (fun y hy => by rw [(hf y).deriv]; exact hgb (by simpa using hy))
-  exact not_lt_of_ge (hmin (show b ∈ univ from trivial)) (hanti ⟨le_rfl, hb.le⟩ ⟨hb.le, le_rfl⟩ hb)
+theorem unitVec_norm {z : ℂ} (hz : z ≠ 0) : ‖unitVec z‖ = 1 := by
+  simp [unitVec,hz]
 
-theorem Regular.velocity_deriv {v : ℂ → ℂ} {γ : ℝ → ℂ} (h : Regular v γ)
-    {t : ℝ} {d : ℂ} (hv : HasDerivAt v d (γ t)) :
-    HasDerivAt (v ∘ γ) (d * v (γ t)) t := by
-  simpa only [smul_apply, one_apply_eq_self, smul_eq_mul] using
-    hv.complexToReal_fderiv.comp_hasDerivAt t (h.deriv t)
+@[simp] theorem unitVec_neg (z : ℂ) : unitVec (-z) = -unitVec z := by simp [unitVec,neg_div]
 
-theorem convex_param {S : Set ℂ} (hc : Convex ℝ S) {x y : ℂ} (hx : x ∈ S) (hy : y ∈ S)
-    {a : ℝ} (ha : a ∈ Icc 0 1) : x + (a : ℂ) * (y - x) ∈ S := by
-  have hh := hc hx hy (a := 1 - a) (b := a) (sub_nonneg.mpr ha.2) ha.1 (by ring)
-  have he : (1 - a) • x + a • y = x + (a : ℂ) * (y - x) := by
-    simp only [Complex.real_smul, Complex.ofReal_sub, Complex.ofReal_one]
-    ring
-  exact he ▸ hh
+theorem unitVec_smul {b : ℝ} (hb : 0<b) (z : ℂ) : unitVec (b • z) = unitVec z := by
+  simp only [unitVec,Complex.real_smul,norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_pos hb,ofReal_mul]
+  exact mul_div_mul_left _ _ (Complex.ofReal_ne_zero.mpr hb.ne')
 
-theorem Inward.curvature_of_convex {v : ℂ → ℂ} {γ : ℝ → ℂ} {G : Regions (range γ)}
-    (I : Inward G v) (h : Regular v γ) (hc : Convex ℝ G.inside)
-    (vD : ℂ → ℂ) (hD : ∀ t, HasDerivAt v (vD (γ t)) (γ t)) :
-    ∀ t, 0 ≤ I.sign * (vD (γ t)).im := by
+def flip (T : ℝ) (p : Strip) : Strip := (p.1+T*p.2.val,unitInterval.symm p.2)
+
+theorem flip_cont (T : ℝ) : Continuous (flip T) := by unfold flip; fun_prop
+
+theorem deriv_period {γ : ℝ → ℂ} {T : ℝ} (hp : Periodic γ T) : Periodic (deriv γ) T := by
   intro t
-  have hcurve : range γ ⊆ closure G.inside := by
-    rw [G.closure_inside h]
-    exact subset_union_right
-  have hsupport (y : ℂ) (hy : y ∈ closure G.inside) :
-      0 ≤ I.sign * ((y - γ t) / v (γ t)).im := by
-    by_contra! hn
-    obtain ⟨a, haZ, ha⟩ := ((I.outside_ray t _ hn).and (Ioo_mem_nhdsGT zero_lt_one)).exists
-    have hm := convex_param hc.closure (hcurve (mem_range_self t)) hy
-      (show a ∈ Icc (0:ℝ) 1 from ⟨ha.1.le, ha.2.le⟩)
-    exact G.outside_not_closure h haZ hm
-  let f : ℝ → ℝ := fun u => I.sign * ((γ u - γ t) / v (γ t)).im
-  let g : ℝ → ℝ := fun u => I.sign * (v (γ u) / v (γ t)).im
-  have hmin : IsMinOn f univ t := by
-    intro u _
-    change f t ≤ f u
-    simpa [f] using hsupport (γ u) (hcurve (mem_range_self u))
-  have hf (u) : HasDerivAt f (g u) u :=
-    (Complex.imCLM.hasFDerivAt.comp_hasDerivAt u
-      (((h.deriv u).sub_const (γ t)).div_const (v (γ t)))).const_mul I.sign
-  have hg : HasDerivAt g (I.sign * (vD (γ t)).im) t := by
-    have H := ((h.velocity_deriv (hD t)).div_const (v (γ t))).congr_deriv
-      (mul_div_cancel_right₀ _ (h.nonzero t))
-    exact (Complex.imCLM.hasFDerivAt.comp_hasDerivAt t H).const_mul I.sign
-  exact second_nonneg hmin hf hg
+  rw [← deriv_comp_add_const]
+  exact congrArg (fun f : ℝ → ℂ => deriv f t) (funext hp)
 
-theorem Inward.sign_matches_curvature {v : ℂ → ℂ} {γ : ℝ → ℂ} {G : Regions (range γ)}
-    (I : Inward G v) (h : Regular v γ) (vD : ℂ → ℂ)
-    (hD : ∀ t, HasDerivAt v (vD (γ t)) (γ t)) {s : ℝ} (hs : s = 1 ∨ s = -1)
-    (hcurv : ∀ t, 0 < s * (vD (γ t)).im) : I.sign = s := by
-  have hC : IsCompact (closure G.inside) := G.bounded.isCompact_closure
-  have hnon : (closure G.inside).Nonempty := ⟨_, subset_closure (mem_connectedComponentIn G.boundedOff)⟩
-  obtain ⟨p, hp, hmax⟩ := hC.exists_isMaxOn hnon Complex.continuous_re.continuousOn
-  have hpOff : p ∉ G.inside := by
-    intro hpi
-    let q : ℝ → ℂ := fun a => p + (a : ℂ)
-    have hq : Continuous q := by fun_prop
-    have hq0 : q 0 = p := by simp [q]
-    have ht : Tendsto q (𝓝[>] (0 : ℝ)) (𝓝 p) :=
-      hq0 ▸ hq.continuousAt.tendsto.mono_left nhdsWithin_le_nhds
-    have hev : ∀ᶠ a in 𝓝[>] (0 : ℝ), q a ∈ G.inside := ht ((G.isOpen_inside h).mem_nhds hpi)
-    obtain ⟨a, ha, ha0⟩ := (hev.and (self_mem_nhdsWithin (s := Ioi (0:ℝ)))).exists
-    have hle : (q a).re ≤ p.re := hmax (subset_closure ha)
-    have : 0 < a := ha0
-    simp [q] at hle
+theorem direction_flip {γ : ℝ → ℂ} (hd : Differentiable ℝ γ) (hc : Continuous (deriv γ))
+    {T : ℝ} (hT : 0<T) (hp : Periodic γ T) (p : Strip) :
+    unitVec (raw γ T (flip T p)) = - unitVec (raw γ T p) := by
+  obtain ⟨t,q⟩ := p
+  rcases eq_or_lt_of_le q.property.1 with h|h
+  · have e : q=0 := Subtype.ext h.symm
+    simp [e,flip]
+  rcases eq_or_lt_of_le q.property.2 with g|g
+  · have e : q=1 := Subtype.ext g
+    simp [e,flip,deriv_period hp t]
+  obtain ⟨a,ha,ea⟩ := raw_interior hd hc hT hp (t,q) h g
+  obtain ⟨b,hb,eb⟩ := raw_interior hd hc hT hp (flip T (t,q)) (by change 0 < 1-q.val; linarith)
+    (by change 1-q.val < 1; linarith)
+  rw [ea,eb,unitVec_smul ha,unitVec_smul hb]
+  dsimp [flip,unitInterval.symm]
+  rw [show t+T*q.val+T*(1-q.val) = t+T by ring,hp t,← neg_sub,unitVec_neg]
+
+def asCircle {X : Type*} [TopologicalSpace X] (f : X → ℂ) (hf : Continuous f)
+    (hn : ∀ x, f x ≠ 0) : C(X,Circle) where
+  toFun x := ⟨unitVec (f x), mem_sphere_zero_iff_norm.mpr (unitVec_norm (hn x))⟩
+  continuous_toFun := by
+    apply Continuous.subtype_mk
+    exact hf.div (Complex.continuous_ofReal.comp hf.norm) (fun x => Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr (hn x)))
+
+theorem angle_difference {X : Type*} [TopologicalSpace X] [PreconnectedSpace X] {f g : X → ℝ}
+    (hf : Continuous f) (hg : Continuous g) (x₀ : X)
+    (h : ∀ x, Circle.exp (f x-g x) = Circle.exp (f x₀-g x₀)) :
+    ∀ x, f x-g x = f x₀-g x₀ := by
+  have he := Circle.isCoveringMap_exp.eq_of_comp_eq (hf.sub hg) (continuous_const (y:=f x₀-g x₀))
+    (funext h) x₀ rfl
+  exact congrFun he
+
+theorem strip_angle {γ : ℝ → ℂ} (hd : Differentiable ℝ γ) (hc : Continuous (deriv γ))
+    (hv : ∀ t, deriv γ t ≠ 0) {T : ℝ} (hT : 0<T) (hp : Periodic γ T) (hi : InjOn γ (Ico 0 T)) :
+    ∃ A : Strip → ℝ, Continuous A ∧
+      (∀ p, (Circle.exp (A p) : ℂ) = unitVec (raw γ T p)) ∧
+      ∃ K : ℝ, ∀ p, A (flip T p) - A p = K := by
+  let F := asCircle (raw γ T) (raw_cont hc T) (raw_nonzero hd hc hv hT hp hi)
+  let base : Strip := (0,0)
+  let : ContractibleSpace unitInterval := (convex_Icc (0:ℝ) 1).contractibleSpace ⟨0,by simp⟩
+  let : LocallyPathConnectedSpace unitInterval := (convex_Icc (0:ℝ) 1).locallyPathConnectedSpace
+  obtain ⟨A,⟨_,hA⟩,_⟩ := Circle.isCoveringMap_exp.existsUnique_continuousMap_lifts F base
+    ((F base : ℂ).arg) (Circle.exp_arg _)
+  have hArg (p : Strip) : (Circle.exp (A p):ℂ) = unitVec (raw γ T p) :=
+    congrArg (fun c : Circle => (c:ℂ)) (congrFun hA p)
+  have hx (p : Strip) : Circle.exp (A (flip T p) - A p) = -1 := by
+    apply Circle.ext
+    rw [Circle.exp_sub,Circle.coe_div,hArg,hArg,direction_flip hd hc hT hp]
+    have hn := unitVec_norm (raw_nonzero hd hc hv hT hp hi p)
+    have hz : unitVec (raw γ T p) ≠ 0 := by intro eq; simp [eq] at hn
+    simp [hz]
+  refine ⟨A,A.continuous,hArg,A (flip T base) - A base,?_⟩
+  exact angle_difference (A.continuous.comp (flip_cont T)) A.continuous base (fun p => (hx p).trans (hx base).symm)
+
+end OrbitSecants
+end
+
+noncomputable section
+open Set Function Complex Real Topology
+namespace OrbitSecants
+
+theorem arg_neg_real_gap {z : ℂ} (hz : z ≠ 0) (hi : z.im=0) :
+    (-z).arg - z.arg = π ∨ (-z).arg - z.arg = -π := by
+  have e : z = (z.re:ℂ) := Complex.ext rfl (by simpa using hi)
+  have he : z.re ≠ 0 := fun h => hz (by rw [e,h]; simp)
+  rcases lt_or_gt_of_ne he with h | h
+  · right
+    rw [e,← Complex.ofReal_neg]
+    rw [Complex.arg_ofReal_of_neg h, Complex.arg_ofReal_of_nonneg (neg_nonneg.mpr h.le)]; ring
+  · left
+    rw [e,← Complex.ofReal_neg]
+    rw [Complex.arg_ofReal_of_nonneg h.le, Complex.arg_ofReal_of_neg (neg_neg_of_pos h)]; ring
+
+/-- The tangent angle of a regular simple closed plane curve makes exactly one full
+turn per period. The sign distinguishes the two orientations. -/
+theorem tangent_turns_once {γ : ℝ → ℂ} (hd : Differentiable ℝ γ) (hc : Continuous (deriv γ))
+    (hv : ∀ t, deriv γ t ≠ 0) {T : ℝ} (hT : 0<T) (hp : Periodic γ T)
+    (hi : InjOn γ (Ico 0 T)) :
+    ∃ θ : ℝ → ℝ, Continuous θ ∧
+      (∀ t, (Circle.exp (θ t) : ℂ) = unitVec (deriv γ t)) ∧
+      ((∀ t, θ (t+T) = θ t + 2*π) ∨ (∀ t, θ (t+T) = θ t - 2*π)) := by
+  obtain ⟨A,hA,he,K,hK⟩ := strip_angle hd hc hv hT hp hi
+  obtain ⟨z,⟨t,rfl⟩,hmin⟩ := (OrbitExterior.compact_trace hd.continuous hT hp).exists_isMinOn
+    (range_nonempty γ) Complex.continuous_im.continuousOn
+  have hmin' (u : ℝ) : (γ t).im ≤ (γ u).im := hmin ⟨u,rfl⟩
+  have hder : (deriv γ t).im = 0 := by
+    have hlocal : IsLocalMin (fun u => (γ u).im) t := Filter.Eventually.of_forall hmin'
+    exact (Complex.imCLM.hasFDerivAt.comp_hasDerivAt t (hd t).hasDerivAt).deriv.symm.trans hlocal.deriv_eq_zero
+  let circ (q : unitInterval) := Circle.exp (A (t,q))
+  have hcc : Continuous circ := Circle.exp.continuous.comp (hA.comp (continuous_const.prodMk continuous_id))
+  have hnon (q : unitInterval) : 0 ≤ (circ q:ℂ).im := by
+    change 0 ≤ (Circle.exp (A (t,q)) : ℂ).im
+    rw [he,unitVec,Complex.div_ofReal_im]
+    apply div_nonneg _ (norm_nonneg _)
+    rcases eq_or_lt_of_le q.prop.1 with e|g
+    · have e0 : q=0 := Subtype.ext e.symm
+      simp [e0,hder]
+    rcases eq_or_lt_of_le q.prop.2 with e|f
+    · have e1 : q=1 := Subtype.ext e
+      simp [e1,hder]
+    obtain ⟨b,hb,eb⟩ := raw_interior hd hc hT hp (t,q) g f
+    rw [eb]
+    change 0 ≤ ((b:ℂ)*(γ (t+T*(q:ℝ))-γ t)).im
+    simpa [Complex.mul_im] using mul_nonneg hb.le (sub_nonneg.mpr (hmin' (t+T*(q:ℝ))))
+  let β (q : unitInterval) := (circ q:ℂ).arg
+  have hbexp (q) : Circle.exp (β q) = circ q := Circle.exp_arg _
+  have hbc : Continuous β := by
+    have eq : β = fun q => Real.arccos (circ q:ℂ).re := funext fun q => by
+      simpa [β,Circle.norm_coe] using Complex.arg_of_im_nonneg_of_ne_zero (hnon q) (Circle.coe_ne_zero (circ q))
+    rw [eq]; exact Real.continuous_arccos.comp (Complex.continuous_re.comp (continuous_subtype_val.comp hcc))
+  have hdiff := angle_difference (hA.comp (continuous_const.prodMk continuous_id)) hbc (0:unitInterval)
+    (f := fun q => A (t,q)) (g := β) (fun q => by
+      simp only [Circle.exp_sub,hbexp]; change circ q / circ q = circ 0 / circ 0; simp)
+  have hright : A (t,1)-A (t,0) = K := by simpa [flip] using hK (t,0)
+  have hβ : K = β 1-β 0 := by linarith [hdiff 1]
+  have harg0 : β 0 = (unitVec (deriv γ t)).arg := by
+    unfold β circ; rw [he,raw_left]
+  have harg1 : β 1 = (-unitVec (deriv γ t)).arg := by
+    unfold β circ; rw [he,raw_right,unitVec_neg]
+  have nz : unitVec (deriv γ t) ≠ 0 := by
+    intro e; have h := unitVec_norm (hv t); simp [e] at h
+  have gap := arg_neg_real_gap nz (by simp [unitVec,hder])
+  rw [harg1,harg0] at hβ
+  have hturn (u : ℝ) : A (u+T,0)-A (u,0) = 2*K := by
+    have h0 : A (u,1)-A (u,0) = K := by simpa [flip] using hK (u,0)
+    have h1 : A (u+T,0)-A (u,1) = K := by simpa [flip] using hK (u,1)
     linarith
-  obtain ⟨t, rfl⟩ : p ∈ range γ := by
-    rw [G.closure_inside h] at hp
-    exact hp.resolve_left hpOff
-  have hmax' : IsMaxOn (fun u => (γ u).re) univ t := by
-    intro u _
-    apply hmax
-    rw [G.closure_inside h]
-    exact Or.inr (mem_range_self u)
-  have hder (u) : HasDerivAt (fun u => (γ u).re) (v (γ u)).re u :=
-    Complex.reCLM.hasFDerivAt.comp_hasDerivAt u (h.deriv u)
-  have hvr : (v (γ t)).re = 0 :=
-    (hder t).deriv.symm.trans (hmax'.isLocalMax univ_mem).deriv_eq_zero
-  have hvi : (v (γ t)).im ≠ 0 := fun hi => h.nonzero t (Complex.ext hvr hi)
-  have hsign : I.sign * (1 / v (γ t)).im ≤ 0 := by
-    by_contra! hi
-    obtain ⟨a, ha, ha0⟩ := ((I.inside_ray t 1 hi).and
-      (self_mem_nhdsWithin (s := Ioi (0:ℝ)))).exists
-    have hle : (γ t + (a : ℂ) * 1).re ≤ (γ t).re := hmax (subset_closure ha)
-    have : 0 < a := ha0
-    simp at hle
-    linarith
-  have hsig : 0 < I.sign * (v (γ t)).im := by
-    rw [one_div, Complex.inv_im, ← mul_div_assoc] at hsign
-    have hh := (div_le_iff₀ (Complex.normSq_pos.mpr (h.nonzero t))).mp hsign
-    rw [zero_mul, mul_neg, neg_nonpos] at hh
-    exact lt_of_le_of_ne hh (Ne.symm (mul_ne_zero I.sign_ne_zero hvi))
-  have hmin : IsMinOn (fun u => -(γ u).re) univ t := by
-    intro u hu
-    have hh : (γ u).re ≤ (γ t).re := hmax' hu
-    exact neg_le_neg hh
-  have hh := second_nonneg hmin (fun u => (hder u).neg)
-    ((Complex.reCLM.hasFDerivAt.comp_hasDerivAt t (h.velocity_deriv (hD t))).neg)
-  have hprod : 0 ≤ (vD (γ t)).im * (v (γ t)).im := by
-    simpa [Complex.mul_re, hvr] using hh
-  have hcv := hcurv t
-  rcases I.sign_cases with hI | hI <;> rcases hs with hs | hs
-  · exact hI.trans hs.symm
-  · rw [hI, one_mul] at hsig
-    rw [hs, neg_one_mul, neg_pos] at hcv
-    exact False.elim (not_lt_of_ge hprod (mul_neg_of_neg_of_pos hcv hsig))
-  · rw [hI, neg_one_mul, neg_pos] at hsig
-    rw [hs, one_mul] at hcv
-    exact False.elim (not_lt_of_ge hprod (mul_neg_of_pos_of_neg hcv hsig))
-  · exact hI.trans hs.symm
+  refine ⟨fun u => A (u,0),hA.comp (continuous_id.prodMk continuous_const),fun u => ?_,?_⟩
+  · simpa using he (u,0)
+  · rcases gap with g|g
+    · exact Or.inl (fun u => by linarith [hturn u])
+    · exact Or.inr (fun u => by linarith [hturn u])
 
-theorem Regular.nonzero_deriv_somewhere {v : ℂ → ℂ} {γ : ℝ → ℂ} (h : Regular v γ)
-    (vD : ℂ → ℂ) (hD : ∀ t, HasDerivAt v (vD (γ t)) (γ t)) :
-    ¬ (∀ t, vD (γ t) = 0) := by
-  intro hz
-  have hv (t : ℝ) : HasDerivAt (v ∘ γ) 0 t := by
-    simpa [hz t] using h.velocity_deriv (hD t)
-  have hvC (t : ℝ) : v (γ t) = v (γ 0) :=
-    isOpen_univ.is_const_of_deriv_eq_zero isPreconnected_univ
-      (fun u _ => (hv u).differentiableAt.differentiableWithinAt)
-      (fun u _ => (hv u).deriv) (mem_univ t) (mem_univ 0)
-  let η : ℝ → ℂ := fun t => γ 0 + (t : ℂ) * v (γ 0)
-  have hη (t : ℝ) : HasDerivAt η (v (γ 0)) t := by
-    simpa [η] using ((hasDerivAt_id t).ofReal_comp.mul_const (v (γ 0))).const_add (γ 0)
-  have heq : EqOn γ η univ := isOpen_univ.eqOn_of_deriv_eq isPreconnected_univ
-    (fun u _ => (h.deriv u).differentiableAt.differentiableWithinAt) (fun u _ => (hη u).differentiableAt.differentiableWithinAt)
-    (fun u _ => (h.deriv u).deriv.trans ((hvC u).trans (hη u).deriv.symm))
-    (mem_univ 0) (by simp [η])
-  obtain ⟨T, hT, hper, _⟩ := h.period
-  have he := (heq (mem_univ T)).symm.trans hper.eq
-  have hzero : (T : ℂ) * v (γ 0) = 0 := by
-    change γ 0 + (T : ℂ) * v (γ 0) = γ 0 at he
-    exact add_left_cancel (he.trans (add_zero _).symm)
-  exact (mul_ne_zero (Complex.ofReal_ne_zero.mpr hT.ne') (h.nonzero 0)) hzero
+end OrbitSecants
+end
 
+noncomputable section
+open Set Function Real Complex Topology Filter
+namespace OrbitSecants
 
-theorem Inward.boundary_gap {v : ℂ → ℂ} {γ : ℝ → ℂ} {G : Regions (range γ)}
-    (I : Inward G v) (h : Regular v γ) {x d : ℂ}
-    (hx : x ∈ closure G.inside)
-    (hgap : ∀ᶠ a in 𝓝[>] (0 : ℝ), x + (↑(a : ℝ) : ℂ) * d ∉ closure G.inside) :
-    x ∈ range γ ∧ I.sign * (d / v x).im ≤ 0 := by
-  have hxS : x ∈ range γ := by
-    rw [G.closure_inside h] at hx
-    refine hx.resolve_left fun hxi => ?_
-    let q : ℝ → ℂ := fun a => x + (a : ℂ) * d
-    have hq : Continuous q := by fun_prop
-    have hq0 : q 0 = x := by simp [q]
-    have ht : Tendsto q (𝓝[>] (0 : ℝ)) (𝓝 x) :=
-      hq0 ▸ hq.continuousAt.tendsto.mono_left nhdsWithin_le_nhds
-    have hv : ∀ᶠ a in 𝓝[>] (0 : ℝ), q a ∈ G.inside := ht ((G.isOpen_inside h).mem_nhds hxi)
-    obtain ⟨_, ha, ha'⟩ := (hv.and hgap).exists
-    exact ha' (subset_closure ha)
-  refine ⟨hxS, ?_⟩
-  obtain ⟨t, rfl⟩ := hxS
-  by_contra! hn
-  obtain ⟨_, hU, hN⟩ := ((I.inside_ray t d hn).and hgap).exists
-  exact hN (subset_closure hU)
+theorem unitVec_div (z w : ℂ) : unitVec (z/w) = unitVec z/unitVec w := by
+  simp only [unitVec,norm_div,ofReal_div]
+  simp only [div_eq_mul_inv, mul_inv_rev, inv_inv]; ring
 
-theorem div_im_flip_le {v d : ℂ} (hv : v ≠ 0) (hd : d ≠ 0) (s : ℝ) :
-    s * (d / v).im ≤ 0 ↔ 0 ≤ s * (v / d).im := by
-  simp only [Complex.div_im, ← sub_div, ← mul_div_assoc,
-    div_le_iff₀ (Complex.normSq_pos.mpr hv), le_div_iff₀ (Complex.normSq_pos.mpr hd), zero_mul]
-  have he : s * (v.im * d.re - v.re * d.im) = -(s * (d.im * v.re - d.re * v.im)) := by ring
-  rw [he, neg_nonneg]
+theorem unitVec_arg {z : ℂ} (hz : z ≠ 0) : (unitVec z).arg=z.arg := by
+  unfold unitVec
+  rw [div_eq_inv_mul, ← ofReal_inv, arg_real_mul _ (inv_pos.mpr (norm_pos_iff.mpr hz))]
 
-/-- On a gap in a chord, the normal velocity would increase between incompatible endpoint signs. -/
-theorem Inward.convex_of_rays {v : ℂ → ℂ} {γ : ℝ → ℂ} {G : Regions (range γ)}
-    (I : Inward G v) (h : Regular v γ) (vD : ℂ → ℂ)
-    (hD : ∀ z ∉ G.inside, HasDerivAt v (vD z) z)
-    (hpos : ∀ z ∉ G.inside, 0 < I.sign * (vD z).im) :
-    Convex ℝ G.inside := by
-  suffices hC : Convex ℝ (closure G.inside) by
-    rw [← G.interior_closure_inside h]
-    exact hC.interior
-  let C := closure G.inside
-  change Convex ℝ C
-  rw [convex_iff_segment_subset]
-  intro x hx y hy u hu
-  obtain ⟨r, hr, hru⟩ := (segment_eq_image ℝ x y ▸ hu)
-  let d := y - x
-  let P : ℝ → ℂ := fun t => x + (t : ℂ) * d
-  have CP : Continuous P := by fun_prop
-  have P0 : P 0 = x := by simp [P]
-  have P1 : P 1 = y := by simp [P, d]
-  have huP : P r = u := by
+/-- The derivative of a continuous lifted argument is the imaginary part of the
+logarithmic derivative. The local logarithm is taken at a point where its argument is one. -/
+theorem angle_hasDerivAt {v : ℝ → ℂ} {θ : ℝ → ℝ} (ht : Continuous θ)
+    (hv : ∀ t, v t ≠ 0) (he : ∀ t, (Circle.exp (θ t):ℂ)=unitVec (v t))
+    {t : ℝ} {d : ℂ} (hd : HasDerivAt v d t) :
+    HasDerivAt θ (d/(v t)).im t := by
+  let f := fun x => v x / v t
+  have f1 : f t=1 := div_self (hv t)
+  have hdf : HasDerivAt f (d/v t) t := hd.div_const _
+  have hlog := (Complex.hasDerivAt_log (z := f t) (by simp [f1])).scomp t hdf
+  have hreal := Complex.imCLM.hasFDerivAt.comp_hasDerivAt t hlog
+  have hreal' : HasDerivAt (fun x => θ t + (f x).log.im) (d/v t).im t := by
+    simpa [f1,Function.comp_def, smul_eq_mul] using hreal.const_add (θ t)
+  apply hreal'.congr_of_eventuallyEq
+  have hn : ∀ᶠ x in 𝓝 t, θ x-θ t ∈ Ioo (-π) π :=
+    (ht.continuousAt.sub continuousAt_const).preimage_mem_nhds
+      (isOpen_Ioo.mem_nhds (by simp [Real.pi_pos] : θ t-θ t ∈ Ioo (-π) π))
+  filter_upwards [hn] with x hx
+  have hz : f x ≠ 0 := div_ne_zero (hv x) (hv t)
+  have hcircle : (Circle.exp (θ x-θ t):ℂ) = unitVec (f x) := by
+    rw [Circle.exp_sub,Circle.coe_div,he,he]; exact (unitVec_div _ _).symm
+  have ha := congrArg Complex.arg hcircle
+  rw [Circle.arg_exp hx.1 hx.2.le,unitVec_arg hz] at ha
+  rw [Complex.log_im]; linarith
+
+theorem turning_ratio {a b : ℂ} : (b/a).im = (star a*b).im / Complex.normSq a := by
+  simp [Complex.div_im,Complex.mul_im]; ring
+
+theorem angle_deriv_turn {γ : ℝ → ℂ} {θ : ℝ → ℝ} (hc : Continuous θ)
+    (hv : ∀ t, deriv γ t ≠ 0) (he : ∀ t, (Circle.exp (θ t):ℂ)=unitVec (deriv γ t))
+    (hd : Differentiable ℝ (deriv γ)) (t : ℝ) :
+    HasDerivAt θ (OrbitExterior.turn γ t / Complex.normSq (deriv γ t)) t := by
+  rw [OrbitExterior.turn,← turning_ratio]
+  exact angle_hasDerivAt hc hv he (hd t).hasDerivAt
+
+end OrbitSecants
+end
+
+noncomputable section
+open Set Function Real Complex
+namespace OrbitSecants
+
+def side (v z : ℂ) : ℝ := (star v * z).im
+
+theorem tangent_sine {v : ℝ → ℂ} {θ : ℝ → ℝ} (hv : ∀ t, v t ≠ 0)
+    (he : ∀ t, (Circle.exp (θ t):ℂ)=unitVec (v t)) (t u : ℝ) :
+    side (v t) (v u) = (‖v t‖*‖v u‖) * Real.sin (θ u-θ t) := by
+  have vec (a : ℝ) : v a = (‖v a‖:ℂ) * (Circle.exp (θ a) : ℂ) := by
+    rw [he,unitVec]; field_simp [Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr (hv a))]
+  have val (a : ℝ) : (Circle.exp (θ a) : ℂ) = Real.cos (θ a) + Real.sin (θ a)*I :=
+    by rw [Circle.coe_exp,Complex.exp_mul_I,Complex.ofReal_cos,Complex.ofReal_sin]
+  unfold side
+  conv_lhs => rw [vec t,vec u,val,val]
+  simp only [Complex.star_def,Complex.mul_im,Complex.mul_re,Complex.conj_re,Complex.conj_im,
+    Complex.ofReal_re,Complex.ofReal_im,Complex.add_re,Complex.add_im,Complex.I_re,Complex.I_im,Real.sin_sub]; ring
+
+theorem wave_min {F φ m : ℝ → ℝ} {T t : ℝ} (hT : 0<T) (hp : Periodic F T)
+    (hd : ∀ u, HasDerivAt F (m u*Real.sin (φ u-φ t)) u) (hm : ∀ u, 0 ≤ m u)
+    (hφ : Monotone φ) (he : φ (t+T)=φ t+2*π) (v : ℝ) : F t ≤ F v := by
+  obtain ⟨u,hu,eu⟩ := hp.exists_mem_Ico hT v t
+  rw [eu]
+  have hc : Continuous F := continuous_iff_continuousAt.mpr fun x => (hd x).continuousAt
+  have hf : Differentiable ℝ F := fun x => (hd x).differentiableAt
+  by_cases hsmall : φ u-φ t ≤ π
+  · have mono : MonotoneOn F (Icc t u) := monotoneOn_of_deriv_nonneg (convex_Icc _ _) hc.continuousOn hf.differentiableOn (by
+      intro x hx
+      have hxu := interior_subset hx
+      rw [(hd x).deriv]
+      exact mul_nonneg (hm x) (Real.sin_nonneg_of_mem_Icc ⟨sub_nonneg.mpr (hφ hxu.1), by linarith [hφ hxu.2]⟩))
+    exact mono (left_mem_Icc.mpr hu.1) (right_mem_Icc.mpr hu.1) hu.1
+  · have anti : AntitoneOn F (Icc u (t+T)) := antitoneOn_of_deriv_nonpos (convex_Icc _ _) hc.continuousOn hf.differentiableOn (by
+      intro x hx
+      have hxu := interior_subset hx
+      rw [(hd x).deriv]
+      apply mul_nonpos_of_nonneg_of_nonpos (hm x)
+      have ha : 0 ≤ (φ x-φ t)-π := by linarith [hφ hxu.1]
+      have hb : (φ x-φ t)-π ≤ π := by linarith [hφ hxu.2]
+      have hh := Real.sin_nonneg_of_mem_Icc ⟨ha,hb⟩
+      rw [Real.sin_sub_pi] at hh; linarith)
+    have hh := anti (left_mem_Icc.mpr hu.2.le) (right_mem_Icc.mpr hu.2.le) hu.2.le
+    simpa [hp t] using hh
+
+theorem supporting_tangents {γ : ℝ → ℂ} {T : ℝ} (hT : 0<T) (hp : Periodic γ T)
+    (hi : InjOn γ (Ico 0 T)) (hg : ContDiff ℝ 2 γ) (hv : ∀ t, deriv γ t ≠ 0)
+    (hs : ∃ s : ℝ, s ≠ 0 ∧ ∀ t, 0 ≤ s*OrbitExterior.turn γ t) :
+    ∃ s : ℝ, s ≠ 0 ∧ ∀ t u, 0 ≤ s * side (deriv γ t) (γ u-γ t) := by
+  obtain ⟨hd,_,h1⟩ := contDiff_succ_iff_deriv.mp (show ContDiff ℝ (1+1) γ from hg)
+  have hdv := (contDiff_one_iff_deriv.mp h1).1
+  obtain ⟨θ,hθ,he,gap⟩ := tangent_turns_once hd hdv.continuous hv hT hp hi
+  have hθd := angle_deriv_turn hθ hv he hdv
+  obtain ⟨s,hs,hsign⟩ := hs
+  let G (t u : ℝ) := side (deriv γ t) (γ u-γ t)
+  have hG (t u : ℝ) : HasDerivAt (G t) ((‖deriv γ t‖*‖deriv γ u‖)*Real.sin (θ u-θ t)) u := by
+    rw [← tangent_sine hv he]
+    exact Complex.imCLM.hasFDerivAt.comp_hasDerivAt u (((hd u).hasDerivAt.sub_const (γ t)).const_mul (star (deriv γ t)))
+  have hGP (t : ℝ) : Periodic (G t) T := fun u => by simp only [G,hp u]
+  have hΘ : Differentiable ℝ θ := fun x => (hθd x).differentiableAt
+  rcases lt_or_gt_of_ne hs with hneg|hpos
+  · have mon : Antitone θ := antitone_of_deriv_nonpos hΘ (fun t => by
+      rw [(hθd t).deriv]; exact div_nonpos_of_nonpos_of_nonneg (by nlinarith [hsign t]) (Complex.normSq_nonneg _))
+    have step (t : ℝ) : -θ (t+T) = -θ t + 2*π := by
+      rcases gap with inc|dec
+      · have := mon (show t≤t+T by linarith); linarith [inc t, Real.pi_pos]
+      · linarith [dec t]
+    refine ⟨-1,by norm_num,fun t u => ?_⟩
+    have hnegG (v : ℝ) : HasDerivAt (fun w => -G t w) ((‖deriv γ t‖*‖deriv γ v‖)*Real.sin ((-θ v)-(-θ t))) v := by
+      rw [show -θ v - -θ t = -(θ v-θ t) by ring,Real.sin_neg,mul_neg]; exact (hG t v).neg
+    have hh := wave_min (F := fun w => -G t w) (φ := fun w => -θ w) (t:=t) hT (fun v => congrArg Neg.neg (hGP t v)) hnegG
+      (fun v => mul_nonneg (norm_nonneg _) (norm_nonneg _)) mon.neg (step t) u
+    simpa [G,side] using hh
+  · have mon : Monotone θ := monotone_of_deriv_nonneg hΘ (fun t => by
+      rw [(hθd t).deriv]; exact div_nonneg (by nlinarith [hsign t]) (Complex.normSq_nonneg _))
+    have step (t : ℝ) : θ (t+T) = θ t + 2*π := by
+      rcases gap with inc|dec
+      · exact inc t
+      · have := mon (show t≤t+T by linarith); linarith [dec t, Real.pi_pos]
+    refine ⟨1,one_ne_zero,fun t u => ?_⟩
+    have hh := wave_min hT (hGP t) (hG t) (fun v => mul_nonneg (norm_nonneg _) (norm_nonneg _)) mon (step t) u
+    simpa [G,side] using hh
+end OrbitSecants
+end
+
+noncomputable section
+open Set Function Complex Topology Metric OMA.S_mo_390620
+namespace OrbitSecants
+
+def normal (v : ℂ) : ℂ →L[ℝ] ℝ := v.re • Complex.imCLM - v.im • Complex.reCLM
+
+theorem normal_apply (v z : ℂ) : normal v z = side v z := by
+  simp [normal,side,Complex.mul_im]; ring
+
+theorem normal_rot (v : ℂ) : normal v (Complex.I*v) = Complex.normSq v := by
+  simp [normal,Complex.mul_im,Complex.mul_re,Complex.normSq_apply]
+
+theorem strict_inside {γ : ℝ → ℂ} (L : ℂ →L[ℝ] ℝ) {b : ℝ} {n : ℂ}
+    (hne : L n < 0) (h : ∀ t, b ≤ L (γ t)) {z : ℂ} (hz : z ∈ enclosedRegion γ) :
+    b < L z := by
+  by_contra! he
+  let ray := (fun u : ℝ => z+u • n) '' Ici 0
+  have hc : IsPreconnected ray := isPreconnected_Ici.image _ (by fun_prop)
+  have hm : z ∈ ray := ⟨0,by simp,by simp⟩
+  have hsub : ray ⊆ (range γ)ᶜ := by
+    rintro _ ⟨u,hu,rfl⟩ ⟨t,eq⟩
+    change 0 ≤ u at hu
+    rcases eq_or_lt_of_le hu with rfl|hg
+    · exact hz.1 ⟨t,by simpa using eq⟩
+    · have hh := h t
+      rw [eq,map_add,map_smul,smul_eq_mul] at hh
+      nlinarith
+  have hn : 0 < ‖n‖ := norm_pos_iff.mpr (fun e => by simp [e] at hne)
+  obtain ⟨R,hR,hb⟩ := (hz.2.subset (hc.subset_connectedComponentIn hm hsub)).subset_ball_lt 0 z
+  let u := (R+1)/‖n‖
+  have hu : 0 < u := div_pos (by linarith) hn
+  have hh := hb (show z+u • n ∈ ray from ⟨u,hu.le,rfl⟩)
+  rw [mem_ball,dist_eq_norm,add_sub_cancel_left,norm_smul,Real.norm_eq_abs,abs_of_pos hu] at hh
+  dsimp [u] at hh; rw [div_mul_cancel₀ _ hn.ne'] at hh; linarith
+
+theorem convex_by_support {γ : ℝ → ℂ} (L : ℝ → ℂ →L[ℝ] ℝ)
+    (hne : ∀ t, ∃ n, L t n < 0) (hs : ∀ t u, L t (γ t) ≤ L t (γ u)) :
+    Convex ℝ (enclosedRegion γ) := by
+  let D := {z : ℂ | ∀ t, L t (γ t) < L t z}
+  have hD : Convex ℝ D := by
+    intro x hx y hy a b ha hb hab t
+    simp only [map_add,map_smul,smul_eq_mul]
+    have h1 : L t (γ t) < L t x := hx t
+    have h2 : L t (γ t) < L t y := hy t
     calc
-      P r = (1 - r) • x + r • y := by
-        simp only [P, d, Complex.real_smul, Complex.ofReal_sub, Complex.ofReal_one]
-        ring
-      _ = u := hru
-  by_contra hcu
-  have hrn : P r ∉ C := huP.symm ▸ hcu
-  have hdl : d ≠ 0 := by
-    intro hdz
-    apply hrn
-    simpa [P, hdz] using hx
-  have hpre : IsClosed (P ⁻¹' C) := isClosed_closure.preimage CP
-  have Ac : IsCompact (Icc 0 r ∩ P ⁻¹' C) := isCompact_Icc.inter_right hpre
-  have Bc : IsCompact (Icc r 1 ∩ P ⁻¹' C) := isCompact_Icc.inter_right hpre
-  obtain ⟨a, ha, hamax⟩ := Ac.exists_isMaxOn
-    ⟨0, ⟨⟨le_rfl, hr.1⟩, (show P 0 ∈ C by rwa [P0])⟩⟩ continuous_id.continuousOn
-  obtain ⟨b, hb, hbmin⟩ := Bc.exists_isMinOn
-    ⟨1, ⟨⟨hr.2, le_rfl⟩, (show P 1 ∈ C by rwa [P1])⟩⟩ continuous_id.continuousOn
-  have har : a < r := lt_of_le_of_ne ha.1.2 (fun he => hrn (he ▸ (show P a ∈ C from ha.2)))
-  have hrb : r < b := lt_of_le_of_ne hb.1.1 (fun he => hrn (he.symm ▸ (show P b ∈ C from hb.2)))
-  have gap (t : ℝ) (hta : a < t) (htb : t < b) : P t ∉ C := by
-    intro ht
-    by_cases htr : t ≤ r
-    · exact not_lt_of_ge (hamax ⟨⟨ha.1.1.trans hta.le, htr⟩, ht⟩) hta
-    · exact not_lt_of_ge (hbmin ⟨⟨le_of_lt (lt_of_not_ge htr), htb.le.trans hb.1.2⟩, ht⟩) htb
-  have hab : a < b := har.trans hrb
-  have ga : ∀ᶠ e in 𝓝[>] (0 : ℝ), P a + (↑(e : ℝ) : ℂ) * d ∉ C := by
-    filter_upwards [Ioo_mem_nhdsGT (sub_pos.mpr hab)] with e he
-    change 0 < e ∧ e < b-a at he
-    have hd : P a + (e : ℂ) * d = P (a + e) := by simp only [P, Complex.ofReal_add]; ring
-    rw [hd]
-    exact gap _ (by linarith [he.1]) (by linarith [he.2])
-  have gb : ∀ᶠ e in 𝓝[>] (0 : ℝ), P b + (↑(e : ℝ) : ℂ) * (-d) ∉ C := by
-    filter_upwards [Ioo_mem_nhdsGT (sub_pos.mpr hab)] with e he
-    change 0 < e ∧ e < b-a at he
-    have hd : P b + (e : ℂ) * (-d) = P (b - e) := by simp only [P, Complex.ofReal_sub]; ring
-    rw [hd]
-    exact gap _ (by linarith [he.2]) (by linarith [he.1])
-  obtain ⟨haS, haSign⟩ := I.boundary_gap h ha.2 ga
-  obtain ⟨hbS, hbSign⟩ := I.boundary_gap h hb.2 gb
-  have hnv (t : ℝ) (ht : P t ∈ range γ) : v (P t) ≠ 0 := by
-    obtain ⟨u, hu⟩ := ht
-    exact hu ▸ h.nonzero u
-  let f : ℝ → ℝ := fun t => I.sign * (v (P t) / d).im
-  have fa : 0 ≤ f a := (div_im_flip_le (hnv a haS) hdl _).mp haSign
-  have fb : f b ≤ 0 := by
-    rw [neg_div, Complex.neg_im, mul_neg, neg_nonpos] at hbSign
-    have hf := (div_im_flip_le (hnv b hbS) hdl (-I.sign)).mp (by
-      rw [neg_mul, neg_nonpos]; exact hbSign)
-    simpa only [f, neg_mul, neg_nonneg] using hf
-  have hOut (t : ℝ) (ht : t ∈ Icc a b) : P t ∉ G.inside := by
-    rcases ht.1.eq_or_lt with he | hlt
-    · exact he ▸ fun hm => connectedComponentIn_subset _ _ hm haS
-    · rcases ht.2.eq_or_lt with he | hlt'
-      · exact he.symm ▸ fun hm => connectedComponentIn_subset _ _ hm hbS
-      · exact fun hm => gap t hlt hlt' (subset_closure hm)
-  have df (t : ℝ) (ht : t ∈ Icc a b) : HasDerivAt f (I.sign * (vD (P t)).im) t := by
-    have hp : HasDerivAt P d t := by
-      simpa [P] using ((hasDerivAt_id t).ofReal_comp.mul_const d).const_add x
-    have hv := (hD (P t) (hOut t ht)).complexToReal_fderiv.comp_hasDerivAt t hp
-    have hv' : HasDerivAt (v ∘ P) (vD (P t) * d) t := by
-      simpa only [smul_apply, one_apply_eq_self, smul_eq_mul] using hv
-    have hh := (hv'.div_const d).congr_deriv (mul_div_cancel_right₀ _ hdl)
-    exact (Complex.imCLM.hasFDerivAt.comp_hasDerivAt t hh).const_mul I.sign
-  have hfmono : StrictMonoOn f (Icc a b) :=
-    strictMonoOn_of_deriv_pos (convex_Icc _ _) (fun t ht => (df t ht).continuousAt.continuousWithinAt)
-      fun t ht => by rw [(df t (interior_subset ht)).deriv]; exact hpos _ (hOut t (interior_subset ht))
-  have hlt := hfmono ⟨le_rfl, hab.le⟩ ⟨hab.le, le_rfl⟩ hab
+      L t (γ t) = a*L t (γ t) + b*L t (γ t) := by rw [← add_mul,hab,one_mul]
+      _ < _ := by
+        rcases lt_or_eq_of_le ha with hp|he
+        · exact add_lt_add_of_lt_of_le (mul_lt_mul_of_pos_left h1 hp) (mul_le_mul_of_nonneg_left h2.le hb)
+        · have bp : 0<b := by linarith
+          exact add_lt_add_of_le_of_lt (mul_le_mul_of_nonneg_left h1.le ha) (mul_lt_mul_of_pos_left h2 bp)
+  have hin : enclosedRegion γ ⊆ D := by
+    intro z hz t
+    obtain ⟨n,hn⟩ := hne t
+    exact strict_inside (L t) hn (hs t) hz
+  rcases (enclosedRegion γ).eq_empty_or_nonempty with e|⟨z,hz⟩
+  · rw [e]; exact convex_empty
+  · have hsub : D ⊆ (range γ)ᶜ := by
+      rintro w hw ⟨t,rfl⟩
+      exact (lt_irrefl _ (hw t))
+    have heq : enclosedRegion γ = D := subset_antisymm hin (by
+      intro w hw
+      have hcmp := hD.isPreconnected.subset_connectedComponentIn (hin hz) hsub hw
+      exact ⟨hsub hw, by rw [← connectedComponentIn_eq hcmp]; exact hz.2⟩)
+    rwa [heq]
+
+theorem outer_convex {γ : ℝ → ℂ} {T : ℝ} (hT : 0 < T) (hp : Periodic γ T)
+    (hi : InjOn γ (Ico 0 T)) (hg : ContDiff ℝ 2 γ) (hv : ∀ t, deriv γ t ≠ 0)
+    (hs : ∃ s : ℝ, s ≠ 0 ∧ ∀ t, 0 ≤ s*OrbitExterior.turn γ t) :
+    Convex ℝ (enclosedRegion γ) := by
+  obtain ⟨s,h0,hside⟩ := supporting_tangents hT hp hi hg hv hs
+  apply convex_by_support (fun t => s • normal (deriv γ t))
+  · intro t
+    refine ⟨(-s) • (Complex.I*deriv γ t),?_⟩
+    simp only [smul_apply,map_smul,smul_eq_mul,normal_rot]
+    nlinarith [mul_pos (sq_pos_of_ne_zero h0) (Complex.normSq_pos.mpr (hv t))]
+  · intro t u
+    have hh := hside t u
+    rw [← normal_apply,map_sub] at hh
+    simpa only [smul_apply,smul_eq_mul] using (show s*normal (deriv γ t) (γ t) ≤ s*normal (deriv γ t) (γ u) by linarith)
+
+end OrbitSecants
+end
+
+noncomputable section
+open Set Function Complex Real Topology Metric OMA.S_mo_390620
+namespace OrbitSecants
+
+theorem circle_onto {f : Circle → Circle} (hc : Continuous f) (hi : Injective f) : Surjective f := by
+  intro a
+  by_contra hn
+  let g := fun z => -(f z / a)
+  have hg : Continuous g := by unfold g; fun_prop
+  have gi : Injective g := by
+    intro x y hx
+    apply hi
+    have h : f x / a = f y / a := neg_inj.mp hx
+    simpa using congrArg (fun w : Circle => w*a) h
+  have hsl (x) : (g x : ℂ) ∈ slitPlane := by
+    apply mem_slitPlane_iff_arg.mpr
+    refine ⟨?_,Circle.coe_ne_zero _⟩
+    intro he
+    have hh : g x = -1 := by
+      rw [← Circle.exp_arg (g x),he]; apply Circle.ext; rw [Circle.coe_exp,Complex.exp_pi_mul_I]; rfl
+    change -(f x/a) = -1 at hh
+    exact hn ⟨x,div_eq_one.mp (neg_inj.mp hh)⟩
+  let k := fun x => (g x : ℂ).arg
+  have hk : Continuous k := by
+    apply continuous_iff_continuousAt.mpr; intro x
+    change ContinuousAt (Complex.arg ∘ ((fun v : Circle => (v:ℂ)) ∘ g)) x
+    exact ContinuousAt.comp (g := Complex.arg) (f := fun t : Circle => (g t : ℂ)) (Complex.continuousAt_arg (hsl x)) (continuous_subtype_val.comp hg).continuousAt
+  have hki : Injective k := fun x y h => gi (Circle.injective_arg h)
+  have claim (x : Circle) (he : k x ≤ k (-x)) : False := by
+    obtain ⟨y,hy⟩ := intermediate_value_univ₂ (a := x) (b := -x) hk (hk.comp continuous_neg)
+      he (by simpa using he)
+    exact Circle.neg_ne_self y (hki hy).symm
+  rcases le_total (k 1) (k (-1)) with h|h
+  · exact claim 1 h
+  · exact claim (-1) (by simpa using h)
+
+theorem curve_circle {γ : ℝ → ℂ} {T : ℝ} (hT : 0<T) (hp : Periodic γ T)
+    (hi : InjOn γ (Ico 0 T)) (hc : Continuous γ) :
+    Nonempty (Circle ≃ₜ range γ) := by
+  let : Fact (0<T) := ⟨hT⟩
+  let F := AddCircle.liftIco T 0 γ
+  have hfc : Continuous F := AddCircle.liftIco_zero_continuous (by simpa using (hp 0).symm) hc.continuousOn
+  have hfi : Injective F := by
+    intro a b e
+    apply (AddCircle.equivIco T 0).injective
+    apply Subtype.ext
+    apply hi (by simpa using ((AddCircle.equivIco T 0) a).prop) (by simpa using ((AddCircle.equivIco T 0) b).prop) e
+  have hr : range F = range γ := by
+    apply subset_antisymm
+    · rintro _ ⟨u,rfl⟩; exact ⟨_,rfl⟩
+    · rintro _ ⟨t,rfl⟩
+      obtain ⟨u,hu,eq⟩ := hp.exists_mem_Ico₀ hT t
+      exact ⟨u,(AddCircle.liftIco_zero_coe_apply hu).trans eq.symm⟩
+  exact ⟨(AddCircle.homeomorphCircle hT.ne').symm.trans <|
+    (hfc.isClosedEmbedding hfi).isEmbedding.toHomeomorph.trans (Homeomorph.setCongr hr)⟩
+
+theorem full_boundary {γ : ℝ → ℂ} {T : ℝ} (hT : 0<T) (hp : Periodic γ T)
+    (hi : InjOn γ (Ico 0 T)) (hc : Continuous γ) (hcv : Convex ℝ (enclosedRegion γ))
+    (hn : (enclosedRegion γ).Nonempty) : range γ = frontier (enclosedRegion γ) := by
+  let D := enclosedRegion γ
+  have hcomp := OrbitExterior.compact_trace hc hT hp
+  have ho : IsOpen D := OrbitExterior.enclosed_open hcomp.isClosed
+  have hb : Bornology.IsBounded D := OrbitExterior.enclosed_bounded hcomp
+  have hn' : (interior D).Nonempty := by rwa [ho.interior_eq]
+  obtain ⟨e,_,_,he⟩ := exists_homeomorph_image_interior_closure_frontier_eq_unitBall hcv hn' hb
+  have hsub : frontier D ⊆ range γ := by
+    intro z hz
+    by_contra h
+    have hu : ¬ Bornology.IsBounded (connectedComponentIn (range γ)ᶜ z) := fun hbd =>
+      hz.2 (by rw [ho.interior_eq]; exact ⟨h,hbd⟩)
+    exact OrbitExterior.exterior_open_at hcomp.isClosed h hu hz.1
+  let J : frontier D ≃ₜ Circle := (e.isEmbedding.homeomorphImage (frontier D)).trans
+    (Homeomorph.setCongr he)
+  obtain ⟨P⟩ := curve_circle hT hp hi hc
+  let i : frontier D → range γ := Set.inclusion hsub
+  have ic : Continuous i := continuous_inclusion hsub
+  have ii : Injective i := Set.inclusion_injective hsub
+  let f := P.symm ∘ i ∘ J.symm
+  have surj := circle_onto (P.symm.continuous.comp (ic.comp J.symm.continuous)) (P.symm.injective.comp (ii.comp J.symm.injective))
+  refine subset_antisymm ?_ hsub
+  intro z hz
+  obtain ⟨u,hu⟩ := surj (P.symm ⟨z,hz⟩)
+  have eq : i (J.symm u) = ⟨z,hz⟩ := P.symm.injective hu
+  have heq : (J.symm u).val = z := congrArg Subtype.val eq
+  rw [← heq]; exact (J.symm u).prop
+
+end OrbitSecants
+end
+
+noncomputable section
+open Set Function Complex Real Topology Filter OMA.S_mo_390620
+namespace OrbitSecants
+
+private theorem second_nonpos {F : ℝ → ℝ} {t : ℝ} (hm : IsLocalMax F t)
+    (hc : ContinuousAt F t) : deriv (deriv F) t ≤ 0 := by
+  by_contra! hp
+  have hn := isLocalMin_of_deriv_deriv_pos hp hm.deriv_eq_zero hc
+  have eq : F =ᶠ[𝓝 t] (fun _ => F t) := by
+    filter_upwards [hm,hn] with y hy hy'
+    exact hy.antisymm hy'
+  have hzero := eq.deriv.deriv_eq
+  simp at hzero
   linarith
 
-theorem nested_regions {v : ℂ → ℂ} {γ η : ℝ → ℂ} (h : Regular v γ) (hη : Regular v η)
-    (G : Regions (range γ)) (K : Regions (range η)) (hs : range η ⊆ G.inside) :
-    closure K.inside ⊆ G.inside := by
-  have hdis : closure G.outside ⊆ (range η)ᶜ := by
-    rw [G.closure_outside h]
-    rintro z (hz | hz) hηz
-    · exact Set.disjoint_left.mp G.disjoint (hs hηz) hz
-    · exact connectedComponentIn_subset _ _ (hs hηz) hz
-  have hnot (z : ℂ) (hz : z ∈ closure G.outside) : z ∉ K.inside := by
-    intro hzi
-    have hwc : closure G.outside ⊆ connectedComponentIn (range η)ᶜ z :=
-      isPreconnected_connectedComponentIn.closure.subset_connectedComponentIn hz hdis
-    have hbc : Bornology.IsBounded (connectedComponentIn (range η)ᶜ z) :=
-      connectedComponentIn_eq hzi ▸ K.bounded
-    exact G.unbounded (hbc.subset (subset_closure.trans hwc))
-  rw [K.closure_inside hη]
-  intro z hz
-  rcases hz with hz | hz
-  · by_contra hn
-    apply hnot z _ hz
-    rw [G.closure_outside h]
-    by_cases hS : z ∈ range γ
-    · exact Or.inr hS
-    · exact Or.inl ((G.cover hS).resolve_left hn)
-  · exact hs hz
+theorem normal_component (L : ℂ →L[ℝ] ℝ) {v : ℂ} (hv : L v = 0) (z : ℂ) :
+    side v z * L (I*v) = Complex.normSq v * L z := by
+  have eq : (star v*z).re • v + side v z • (I*v) = Complex.normSq v • z := by
+    apply Complex.ext <;> simp [side,Complex.real_smul,Complex.mul_re,Complex.mul_im,Complex.normSq_apply] <;> ring
+  simpa only [map_add, map_smul, hv, smul_eq_mul, mul_zero, zero_add] using congrArg L eq
 
+theorem inner_turn {γ : ℝ → ℂ} {T : ℝ} (hT : 0<T) (hp : Periodic γ T)
+    (hi : InjOn γ (Ico 0 T)) (hg : ContDiff ℝ 2 γ) (hv : ∀ t, deriv γ t ≠ 0)
+    (hcv : Convex ℝ (enclosedRegion γ)) (hn : (enclosedRegion γ).Nonempty) :
+    ∃ s : ℝ, s ≠ 0 ∧ ∀ t, 0 ≤ s*OrbitExterior.turn γ t := by
+  obtain ⟨hd,_,h1⟩ := contDiff_succ_iff_deriv.mp (show ContDiff ℝ (1+1) γ from hg)
+  have hdv := (contDiff_one_iff_deriv.mp h1).1
+  have closed := (OrbitExterior.compact_trace hd.continuous hT hp).isClosed
+  have hopen := OrbitExterior.enclosed_open closed
+  have bound := full_boundary hT hp hi hd.continuous hcv hn
+  obtain ⟨a,ha⟩ := hn
+  let N := fun t => side (deriv γ t) (a-γ t)
+  have localSide (t : ℝ) : N t ≠ 0 ∧ 0 ≤ N t*OrbitExterior.turn γ t := by
+    have edge (u : ℝ) : γ u ∈ frontier (enclosedRegion γ) := bound ▸ mem_range_self u
+    have ht : γ t ∉ enclosedRegion γ := fun h => h.1 (mem_range_self t)
+    obtain ⟨L,hL⟩ := geometric_hahn_banach_open_point hcv hopen ht
+    have all (u : ℝ) : L (γ u) ≤ L (γ t) := by
+      have hsub : enclosedRegion γ ⊆ {z | L z ≤ L (γ t)} := fun x hx => (hL x hx).le
+      exact (closure_minimal hsub (isClosed_le L.continuous continuous_const)) (edge u).1
+    let F := fun u => L (γ u)
+    have hm : IsLocalMax F t := Filter.Eventually.of_forall all
+    have dF (u : ℝ) : HasDerivAt F (L (deriv γ u)) u := L.hasFDerivAt.comp_hasDerivAt u (hd u).hasDerivAt
+    have hperp : L (deriv γ t) = 0 := (dF t).deriv.symm.trans hm.deriv_eq_zero
+    have hdF : deriv F = fun u => L (deriv γ u) := funext fun u => (dF u).deriv
+    have hac : L (deriv (deriv γ) t) ≤ 0 := by
+      have hh := second_nonpos hm (dF t).continuousAt
+      rw [hdF] at hh
+      change deriv (L ∘ deriv γ) t ≤ 0 at hh
+      rw [(L.hasFDerivAt.comp_hasDerivAt t (hdv t).hasDerivAt).deriv] at hh
+      exact hh
+    have hla : L (a-γ t) < 0 := by rw [map_sub]; exact sub_neg.mpr (hL _ ha)
+    have hnorm := Complex.normSq_pos.mpr (hv t)
+    have hN : N t * L (I*deriv γ t) < 0 :=
+      (normal_component L hperp _).trans_lt (mul_neg_of_pos_of_neg hnorm hla)
+    have hC : OrbitExterior.turn γ t * L (I*deriv γ t) ≤ 0 :=
+      (normal_component L hperp _).trans_le (mul_nonpos_of_nonneg_of_nonpos hnorm.le hac)
+    rcases mul_neg_iff.mp hN with ⟨n,l⟩|⟨n,l⟩
+    · exact ⟨n.ne',mul_nonneg n.le (by nlinarith)⟩
+    · exact ⟨n.ne,mul_nonneg_of_nonpos_of_nonpos n.le (by nlinarith)⟩
+  have hNc : Continuous N := by
+    unfold N side
+    have c1 := hd.continuous; have c2 := hdv.continuous
+    fun_prop
+  have nozero : (0:ℝ) ∉ range N := by rintro ⟨t,h⟩; exact (localSide t).1 h
+  refine ⟨N 0,(localSide 0).1,fun t => ?_⟩
+  have hNt := localSide t
+  rcases lt_or_gt_of_ne (localSide 0).1 with h|h
+  · have ht : N t < 0 := by
+      by_contra! he
+      exact nozero (intermediate_value_univ (a:=0) (b:=t) hNc ⟨h.le,he⟩)
+    exact mul_nonneg_of_nonpos_of_nonpos h.le (by nlinarith [hNt.2])
+  · have ht : 0 < N t := by
+      by_contra! he
+      exact nozero (intermediate_value_univ (a:=t) (b:=0) hNc ⟨he,h.le⟩)
+    exact mul_nonneg h.le (by nlinarith [hNt.2])
+end OrbitSecants
+end
 
-open OMA.S_mo_390620
+noncomputable section
+open Set Complex OMA.S_mo_390620
+namespace OrbitExterior
 
-theorem regularPoints_iff {k : ℕ} {c r : Fin k → ℝ} {z : ℂ} :
-    z ∈ regularPoints c r ↔ ∀ u ∈ poleLocations c r, z ≠ (u : ℂ) := by
-  constructor
-  · intro h u hu he
-    apply h
-    exact ⟨u, hu, he.symm⟩
-  · rintro h ⟨u, hu, he⟩
-    exact h u hu he.symm
+theorem orbit_smooth {k : ℕ} {α : ℝ} {c r : Fin k → ℝ} {γ : ℝ → ℂ}
+    (h : IsEnclosingOrbit α c r γ) : ContDiff ℝ 2 γ := by
+  have hd : Differentiable ℝ γ := fun t => (orbit_velocity h t).1.differentiableAt
+  have eq : deriv γ = speed α c r ∘ γ := funext fun t => (orbit_velocity h t).1.deriv
+  have accel (t : ℝ) : HasDerivAt (deriv γ)
+      (speed α c r (γ t) * speedDerivative α c r (γ t)) t := by
+    rw [eq]
+    exact (speed_hasDerivAt α c r (h.2.1 t).choose).scomp t (orbit_velocity h t).1
+  have hdd : Differentiable ℝ (deriv γ) := fun t => (accel t).differentiableAt
+  change ContDiff ℝ (1+1) γ
+  apply contDiff_succ_iff_deriv.mpr
+  refine ⟨hd, by simp, contDiff_one_iff_deriv.mpr ⟨hdd,?_⟩⟩
+  rw [show deriv (deriv γ) = fun t => speed α c r (γ t)*speedDerivative α c r (γ t)
+      from funext fun t => (accel t).deriv]
+  have hc : Continuous (fun t => speed α c r (γ t)) := by
+    change Continuous (speed α c r ∘ γ)
+    rw [← eq]; exact hdd.continuous
+  apply hc.mul
+  apply continuous_iff_continuousAt.mpr
+  intro t
+  unfold speedDerivative
+  apply ContinuousAt.sub continuousAt_const
+  apply DifferentiableAt.continuousAt (𝕜 := ℝ)
+  apply DifferentiableAt.fun_sum
+  intro x hx
+  have hne : γ t-(x:ℂ) ≠ 0 :=
+    sub_ne_zero.mpr fun e => (h.2.1 t).choose ⟨x,hx,e.symm⟩
+  have hdg := hd t
+  exact differentiableAt_const _ |>.div ((hdg.sub_const _).pow 2) (pow_ne_zero _ hne)
 
-theorem isOpen_regularPoints {k : ℕ} (c r : Fin k → ℝ) : IsOpen (regularPoints c r) := by
-  have heq : regularPoints c r = ⋂ u ∈ poleLocations c r, {z : ℂ | z ≠ (u : ℂ)} := by
-    ext z
-    simp [regularPoints_iff]
-  rw [heq]
-  exact isOpen_biInter_finset fun _ _ => isOpen_ne
+end OrbitExterior
+end
 
-theorem enclosing_regular {k : ℕ} {c r : Fin k → ℝ} {α : ℝ} {γ : ℝ → ℂ}
-    (h : IsEnclosingOrbit α c r γ) :
-    Regular (field (poleLocations c r) (totalResidue c r) α) γ := by
-  let v := field (poleLocations c r) (totalResidue c r) α
-  have hv : DifferentiableOn ℂ v (regularPoints c r) :=
-    fun z hz => (field_deriv (regularPoints_iff.mp hz)).differentiableAt.differentiableWithinAt
-  refine ⟨h.1, ?_, ?_, ?_⟩
-  · intro t
-    obtain ⟨_, hd⟩ := h.2.1 t
-    exact hd
-  · intro t ht
-    obtain ⟨hz, _⟩ := h.2.1 t
-    exact (h.2.2.2 ⟨γ t, hz⟩ ht).1 (mem_range_self t)
-  · intro t
-    obtain ⟨hz, _⟩ := h.2.1 t
-    exact hv.analyticAt ((isOpen_regularPoints c r).mem_nhds hz)
-
-theorem enclosing_nonempty {k : ℕ} {c r : Fin k → ℝ} {α : ℝ} {γ : ℝ → ℂ}
-    (h : IsEnclosingOrbit α c r γ) : (interiorOf (range γ)).Nonempty := by
-  by_cases hB : (poleLocations c r).Nonempty
-  · obtain ⟨u, hu⟩ := hB
-    exact ⟨(u : ℂ), h.2.2.1 _ (fun hp => regularPoints_iff.mp hp u hu rfl)⟩
-  · have hempty := Finset.not_nonempty_iff_eq_empty.mp hB
-    have h0 : (0 : ℂ) ∈ regularPoints c r := by simp [regularPoints_iff, hempty]
-    have hz : vectorField α c r ⟨0, h0⟩ = 0 := by simp [vectorField, hempty]
-    exact ⟨0, h.2.2.2 _ hz⟩
-
-theorem convex_enclosing_outer {k : ℕ} {c r : Fin k → ℝ} {α : ℝ} {γ η : ℝ → ℂ}
-    (hout : IsEnclosingOrbit α c r γ) (hin : IsEnclosingOrbit α c r η)
-    (hnest : range η ⊆ enclosedRegion γ) (hconv : Convex ℝ (enclosedRegion η)) :
-    Convex ℝ (enclosedRegion γ) := by
-  let B := poleLocations c r
-  let v := field B (totalResidue c r) α
-  let vD := fieldD B (totalResidue c r) α
-  have hg := enclosing_regular hout
-  have hh := enclosing_regular hin
-  obtain ⟨G⟩ := hg.exists_regions (enclosing_nonempty hout)
-  obtain ⟨K⟩ := hh.exists_regions (enclosing_nonempty hin)
-  obtain ⟨J⟩ := hg.exists_inward G
-  obtain ⟨I⟩ := hh.exists_inward K
-  have hGo : G.inside = enclosedRegion γ := G.inside_eq
-  have hKi : K.inside = enclosedRegion η := K.inside_eq
-  have hsub : closure K.inside ⊆ G.inside := nested_regions hg hh G K (hGo.symm ▸ hnest)
-  have hD (z : ℂ) (hz : z ∈ regularPoints c r) : HasDerivAt v (vD z) z :=
-    field_deriv (regularPoints_iff.mp hz)
-  have hgD (t : ℝ) : HasDerivAt v (vD (γ t)) (γ t) := hD _ (hout.2.1 t).choose
-  have hhD (t : ℝ) : HasDerivAt v (vD (η t)) (η t) := hD _ (hin.2.1 t).choose
-  have hpoles (u : ℝ) (hu : u ∈ B) : (u : ℂ) ∈ K.inside :=
-    hKi.symm ▸ hin.2.2.1 _ (fun hz => regularPoints_iff.mp hz u hu rfl)
-  have hsign (z : ℂ) (hz : z ∈ frontier K.inside) : 0 ≤ I.sign * (vD z).im := by
-    rw [K.frontier_inside hh] at hz
-    obtain ⟨t, rfl⟩ := hz
-    exact I.curvature_of_convex hh (hKi.symm ▸ hconv) vD hhD t
-  have hKne : (frontier K.inside).Nonempty := by
-    rw [K.frontier_inside hh]
-    exact ⟨η 0, mem_range_self 0⟩
-  have hstrict (z : ℂ) (hz : z ∉ closure K.inside) : 0 < I.sign * (vD z).im := by
-    rcases fieldD_sign (mem_connectedComponentIn K.boundedOff) (K.isOpen_inside hh)
-      K.bounded hKne I.sign_ne_zero hpoles hsign with hs | hzall
-    · exact hs z hz
-    · exact (hg.nonzero_deriv_somewhere vD hgD fun t => hzall _ fun ht =>
-        connectedComponentIn_subset _ _ (hsub ht) (mem_range_self t)).elim
-  have hJ : J.sign = I.sign :=
-    J.sign_matches_curvature hg vD hgD I.sign_cases fun t =>
-      hstrict _ fun ht => connectedComponentIn_subset _ _ (hsub ht) (mem_range_self t)
-  rw [← hGo]
-  apply J.convex_of_rays hg vD
-  · intro z hz
-    apply field_deriv
-    intro u hu he
-    exact hz (he.symm ▸ hsub (subset_closure (hpoles u hu)))
-  · intro z hz
-    rw [hJ]
-    exact hstrict _ fun ht => hz (hsub ht)
-
-end OMA.X_mo_390620
-
+noncomputable section
+open Set Complex OrbitExterior OMA.S_mo_390620
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_390620.main) := by
-  rintro ⟨k, α, c, r, γ, hout, hnon, η, hin, hnest, hconv⟩
-  exact hnon (OMA.X_mo_390620.convex_enclosing_outer hout hin hnest hconv)
+  rintro ⟨k,α,c,r,outer,ho,hbad,inner,hi,hn,hcv⟩
+  obtain ⟨T,hT,hper,hinj⟩ := hi.1
+  obtain ⟨S,hS,hpo,hio⟩ := ho.1
+  have velocity {γ} (h : IsEnclosingOrbit α c r γ) (t : ℝ) : deriv γ t ≠ 0 := by
+    rw [(orbit_velocity h t).1.deriv]; exact (orbit_velocity h t).2
+  have cts {γ} (h : IsEnclosingOrbit α c r γ) : Continuous γ :=
+    continuous_iff_continuousAt.mpr fun t => (orbit_velocity h t).1.continuousAt
+  have ci := compact_trace (cts hi) hT hper
+  have co := compact_trace (cts ho) hS hpo
+  have inhabited : (enclosedRegion inner).Nonempty := by
+    by_cases emp : poleLocations c r = ∅
+    · have hreg : (0:ℂ) ∈ regularPoints c r := by simp [regularPoints,emp]
+      refine ⟨0,hi.2.2.2 ⟨0,hreg⟩ ?_⟩
+      simp [vectorField,emp]
+    · obtain ⟨x,hx⟩ := Finset.nonempty_iff_ne_empty.mpr emp
+      exact ⟨(x:ℂ),hi.2.2.1 _ (fun hh => hh ⟨x,hx,rfl⟩)⟩
+  obtain ⟨s,hs,hsign⟩ := OrbitSecants.inner_turn hT hper hinj (orbit_smooth hi) (velocity hi) hcv inhabited
+  have hpos : ∃ z ∈ range outer, 0 < ‖z‖ := by
+    by_contra! hh
+    have eq : outer = fun _ => 0 := funext fun t =>
+      norm_le_zero_iff.mp (hh _ ⟨t,rfl⟩)
+    have := velocity ho 0
+    simp [eq] at this
+  have outer_ex := nested_exterior co ci (isPreconnected_range (cts ho)) hpos hn
+  have sign_iff {γ} (h : IsEnclosingOrbit α c r γ) (t : ℝ) :
+      0 ≤ s * turn γ t ↔ 0 ≤ s * (speedDerivative α c r (γ t)).im := by
+    rw [orbit_turn h, mul_left_comm]
+    exact mul_nonneg_iff_of_pos_left (Complex.normSq_pos.mpr (orbit_velocity h t).2)
+  apply hbad
+  apply OrbitSecants.outer_convex hS hpo hio (orbit_smooth ho) (velocity ho)
+  refine ⟨s,hs,fun t => (sign_iff ho t).mpr ?_⟩
+  have hpi (x : ℝ) (hx : x ∈ poleLocations c r) : (x : ℂ) ∈ enclosedRegion inner :=
+    hi.2.2.1 _ (fun hh => hh ⟨x,hx,rfl⟩)
+  obtain ⟨a,ha⟩ := inhabited
+  have hint : enclosedRegion inner ⊆ interior (closure (enclosedRegion inner)) := by
+    intro z hz
+    exact interior_mono (subset_closure : enclosedRegion inner ⊆ _) (by rwa [(enclosed_open ci.isClosed).interior_eq])
+  apply exterior_sign α c r (enclosed_bounded ci).closure (hint ha) (fun x hx => hint (hpi x hx)) s _ (outer_ex _ ⟨t,rfl⟩)
+  intro z hz
+  obtain ⟨u,rfl⟩ := enclosed_frontier ci.isClosed hz
+  exact (sign_iff hi u).mp (hsign u)
+end
