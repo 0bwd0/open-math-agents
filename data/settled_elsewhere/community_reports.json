@@ -4667,6 +4667,86 @@
     "jswiergo",
     "jwiedeman"
    ]
+  },
+  "mo-500240": {
+   "reason": "Community review (issue 127412): Source: https://mathoverflow.net/questions/500240 The question was answered in its comments years before the PR. Key comment by Manfred Weis (2025-09-11, score 1): \"@IlyaBogdanov thanks for the counterexample; I was mentally stuck with the mental image of a resampled Releaux triangle, i.e. points added to its circular arcs.\" `main` (the minimal enclosing circle passes through a diametral pair) is refuted by Ilya Bogdanov's explicit counterexample (2025-09-11, score 4: a regular triangle plus a point near the antipode of a vertex), which the asker acknowledges here. The PR is a disproof. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/500240",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/127412",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt",
+    "jwiedeman"
+   ]
+  },
+  "mo-403945": {
+   "reason": "Community review (issue 138417): Source: https://mathoverflow.net/questions/403945 The docstring says: \"The answer is no: for k = 2 the added elements are 3, 5, 8, 13, 21 and then 30, which is not a Fibonacci number (the sequence is OEIS A011185, as an answer on the thread observed).\" `main : ¬ ∀ i, ∀ x ∈ seq 2 i, ∃ j, x = Nat.fib j` is a finite computation proved with `decide`. The asker's actual questions about complexity and growth rate are not stated.",
+   "source": "https://mathoverflow.net/questions/403945",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/138417",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "guiwi",
+    "hermitokatt"
+   ]
+  },
+  "mo-71632": {
+   "reason": "Community review (issue 158801): Source: https://mathoverflow.net/questions/71632 An answer by Andrew (30 Jul 2011, score 2) says 'For the first question the answer is positive' and gives f(x) = Σ x^{2^n}, which tends to infinity along radii to dyadic boundary points, then approximates arbitrary boundary points. The Lean `main` states `∃ f : ℂ → ℂ, DifferentiableOn ℂ f (ball 0 1) ∧ ∀ q, ‖q‖ = 1 → ∃ x → q in the disc with ‖f (x n)‖ → ∞`. The accepted result is OMA.solution, matching the answer. The answer predates the PR (created 2026-11-29).",
+   "source": "https://mathoverflow.net/questions/71632",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158801",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "guiwi",
+    "matthewalbert-tech"
+   ]
+  },
+  "oeis-a036820": {
+   "reason": "Community review (issue 186543): **Finding, in detail.** The formal statement faithfully says that A036820 satisfies the generalized-heptagonal recurrence a(n) = sum_k A057077(k-1) a(n - A085787(k)). This is the content of Omar E. Pol's 2011 conjecture. But that recurrence is exactly the coefficient form of the identity (g.f. of A036820) = 1 / Sum_{k in Z} (-1)^k x^{k(5k+3)/2}, which is the Jacobi triple product identity (Jacobi 1829) at q = x^(5/2), z = -x^(3/2). The A036820 entry itself has recorded that g.f. since Sep 08 2012 (Michael Somos), as a stated formula without proof. Pol's own program in the entry (Jun 10 2012) already computes A036820 by this recurrence. The accepted proof in fact proves a finite form of the Jacobi triple product (`jtp`). I am confident the result was known long before the PR. **Pull request.** #133587 (pramakaisar, merged 2026-12-02 10:24:16 UTC). The statement was added in commit 63f97978ef (Luis Campozano, 2026-11-29). **Source.** OEIS A036820 (Olivier Gérard), \"Number of partitions satisfying (cn(2,5) = cn(3,5) = 0).\", offset 0. The conjecture: Conjecture: Column 1 of triangle A195837. Also 1 together with the row sums of triangle A195837. Also column 3 of the square array A19582…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/186543",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186543",
+   "date": "2026-12-07",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-133751": {
+   "reason": "Community review (issue 136321): Source: https://mathoverflow.net/questions/133751 `main` asks only that `tr(XᵀAX) + tr(XᵀB)` attains a global minimum on `{X : XᵀX = 1}` (\"Is global minimum for this problem guaranteed?\"). The proof is the textbook extreme value theorem. It shows the constraint set is compact via `isCompact_univ_pi ... isCompact_Icc ... of_isClosed_subset`, then applies `hcomp.exists_isMinOn hne hf.continuousOn`. This is a classical fact (a continuous function on a compact set attains its minimum), and it says nothing about how to find the minimizer, which the question is about.",
+   "source": "https://mathoverflow.net/questions/133751",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/136321",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-34351": {
+   "reason": "Community review (issue 158790): Source: https://mathoverflow.net/questions/34351 An answer by Yemon Choi (3 Aug 2010, score 1) takes X1 = X2 and shows the naive Golden-Thompson analogue fails, ending with the explicit Bernoulli example: 'take X1=X2=B ... so that for all sufficiently large t we have E(e^{2tB}) [E(e^{tB})]^2'. The Lean `main` states that for all real random variables with finite exponential moments, `∫ exp (t (X₁+X₂)) ≤ (∫ exp (t X₁)) * ∫ exp (t X₂)`. The accepted result is OMA.disproof, matching the answer's negative verdict. The answer predates the PR (created 2026-11-29) by 16 years.",
+   "source": "https://mathoverflow.net/questions/34351",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158790",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "guiwi"
+   ]
+  },
+  "oeis-a279862": {
+   "reason": "Community review (issue 175847): The entry's open question is \"It is an open question if a(23) exists.\" (https://oeis.org/A279862). `statements/oeis-a279862.lean` does not settle it; it formalizes the conditional answer already given in the entry: \"From Robert Israel, Jan 18 2017: (Start) Dickson's conjecture implies that a(23) does exist.\" (an admissible 23-tuple of offsets with no prime below 50 dividing a member, so that Dickson's conjecture applies). Dickson enters only as a hypothesis; the conditional was already in the source. Nothing open is proved. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A279862",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/175847",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
