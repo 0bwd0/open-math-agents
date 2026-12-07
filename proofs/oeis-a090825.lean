@@ -42,8 +42,7 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a090825.main) := by
       unfold F
       generalize (3 : ℚ)^833 = A
       ring
-    apply Int.cast_injective (α := ℚ)
-    simpa only [Int.cast_mul, Int.cast_ofNat, Int.cast_add, Int.cast_sub, Int.cast_pow, Int.cast_one] using eqQ
+    exact_mod_cast eqQ
   have modEq := congrArg (fun v : ℤ => (v : ZMod 239)) eqn
   simp only [Int.cast_mul, Int.cast_ofNat, Int.cast_add, Int.cast_sub, Int.cast_pow, Int.cast_one] at modEq
   rw [show (1666*2390478 : ZMod 239) = 0 by decide +kernel,
