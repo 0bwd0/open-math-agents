@@ -5514,6 +5514,51 @@
     "jswiergo",
     "jwiedeman"
    ]
+  },
+  "mo-312858": {
+   "reason": "Community review (issue 158826): Source: https://mathoverflow.net/questions/312858 An answer by Vadim Ogranovich (11 May 2020, score 1) says 'The positive answer to this question is given in https://arxiv.org/abs/2005.00185.' The Lean `main` states that for any n ≥ 2 points in the plane, some pair of the determinant-type quantities satisfies `sin(π ⌊n/2⌋ / n) * |Δ X k l| ≤ sin(π / n) * |Δ X i j|`, the extremal property of the regular polygon asked about. The accepted result is OMA.solution, matching the positive answer. The answer predates the PR (created 2026-11-29).",
+   "source": "https://mathoverflow.net/questions/312858",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158826",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "guiwi",
+    "hermitokatt"
+   ]
+  },
+  "oeis-a227036": {
+   "reason": "Community review (issue 186206): `statements/oeis-a227036.lean` states the entry's conjecture (\"Conjecture: The perimeter of the n-th iteration of the Harter-Heighway dragon is a(n) segments\", https://oeis.org/A227036), with a(n) given by 2(1+x²)/((1−x)(1−x−2x³)): [code] The entry links the paper that proves this: H. Verrill, *On the Boundary of the Harter-Heighway dragon curve*, arXiv:2407.17326 (2024-07-24). - Introduction: \"The sequences appear in [7] as sequences A227036 and A203175, but formulas given there are conjectural. We provide proofs of the formulas.\" - Section 2 says the result \"has been a long standing conjecture on the length of the boundary of the Heighway dragon, a sequence starting 2, 4, 8, 16, 28, . . . , [7, A227036]\". - Theorem 1: \"The length of the boundary of the Heighway dragon curve Cn, that is, the number of horizontal and vertical line segments on the left side of the curve Cn, is equal to the coefficients of the expansion ... of 2(1 + x²)/((1 − x)(1 − x − 2x³)) = 2 + 4x + 8x² + 16x³ + 28x⁴ + ...\". Caveat: Verrill derives the boundary from an L-system description. The Lean statement counts the sides of curve segments that face the unbounded region. I did not check line by line that the…",
+   "source": "https://oeis.org/A227036",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186206",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-24066": {
+   "reason": "Community review (issue 186826): `statements/mo-24066.lean` states \"every monomorphism of local rings is regular\", and the accepted proof refutes it (polarity: disproof): [code] The question (https://mathoverflow.net/questions/24066, 2010-05-10) asks \"Is every monomorpism regular?\". The question text already holds the negative answer: \"If $L/K$ is a finite galois extension, then $K \\to L$ is a regular monomorphism iff $L/K$ is cyclic (see Brians comments).\" So any non-cyclic finite Galois extension of fields (fields are local rings) is a non-regular monomorphism. The statement docstring says the same: \"The negative answer follows the comment by BCnrd on 2010-05-09 at 19:41:55, which gives a non-cyclic Galois extension counterexample.\" The accepted proof uses its own counterexample (ℚ → ℝ). The negative answer itself was on the page in 2010. PR #142612 was opened 2026-11-30. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/24066,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186826",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-64939": {
+   "reason": "Community review (issue 164817): `statements/mo-64939.lean` (main b2ea72c) says the conjugacy classes in GL_{p−1}(ℤ) of matrices of order p are finite in number and that this number equals `classNumber (CyclotomicField p ℚ)`. MO 64939 (2011-05-13, 0 answers; read via the SE API) states this as known: \"one can show |{[A] ∈ GL_{p−1}(ℤ) : ord(A) = p}| = h(ℚ(ζ_p))\". It then asks: \"Is there any paper considering this problem which give us some finiteness theorem (beside Borel and Harish-Chandra paper)?\" The question is a reference request, and `main` is the fact the asker already takes as given. That fact is the cyclotomic case of the Latimer–MacDuffee theorem (Ann. of Math. 34 (1933), 313–316). By the Wikipedia statement, ℤ-similarity classes of matrices with a monic irreducible characteristic polynomial f correspond to ideal classes of ℤ[x]/(f). A matrix of order p in GL_{p−1}(ℤ) has characteristic polynomial Φ_p, because the only alternative, char poly (x−1)^{p−1}, forces A = I since A is diagonalizable. ℤ[x]/(Φ_p) is the full ring of integers of ℚ(ζ_p), so the count is h. The merged proof says the same thing in its header (\"We use the cyclotomic case of the Latimer–MacDuffee correspondence\"), and its `classificatio…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/164817",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/164817",
+   "date": "2026-12-07",
+   "reporter": "hermitokatt",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
