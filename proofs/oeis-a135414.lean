@@ -58,10 +58,7 @@ private lemma range_1 (t : ℝ) (l : 0 < t) (r : t < 2-3*phi) :
     apply correction_at _ 1 1 3 <;> norm_num <;> nlinarith only [l,r,a,b,ml,mr,alpha_sq]
   have v : correction ((1:ℝ)*phi-(1+phi)*t) = 1 := by
     apply correction_at _ 0 1 2 <;> norm_num <;> nlinarith only [l,r,a,b,ml,mr,alpha_sq]
-  rw [e, u]
-  norm_num only [Int.cast_one, Int.cast_zero]
-  rw [v]
-  norm_num
+  norm_num only [e, u, Int.cast_one, Int.cast_zero, v] <;> norm_num
 
 
 private lemma range_2 (t : ℝ) (l : 2-3*phi < t) (r : t < 1-phi) :
@@ -76,10 +73,7 @@ private lemma range_2 (t : ℝ) (l : 2-3*phi < t) (r : t < 1-phi) :
     apply correction_at _ 1 2 3 <;> norm_num <;> nlinarith only [l,r,a,b,ml,mr,alpha_sq]
   have v : correction ((0:ℝ)*phi-(1+phi)*t) = 0 := by
     apply correction_at _ (-1) 0 1 <;> norm_num <;> nlinarith only [l,r,a,b,ml,mr,alpha_sq]
-  rw [e, u]
-  norm_num only [Int.cast_one, Int.cast_zero]
-  rw [v]
-  norm_num
+  norm_num only [e, u, Int.cast_one, Int.cast_zero, v] <;> norm_num
 
 
 private lemma range_3 (t : ℝ) (l : 1-phi < t) (r : t < 2-2*phi) :
@@ -94,10 +88,7 @@ private lemma range_3 (t : ℝ) (l : 1-phi < t) (r : t < 2-2*phi) :
     apply correction_at _ 1 2 3 <;> norm_num <;> nlinarith only [l,r,a,b,ml,mr,alpha_sq]
   have v : correction ((1:ℝ)*phi-(1+phi)*t) = 0 := by
     apply correction_at _ (-1) 0 1 <;> norm_num <;> nlinarith only [l,r,a,b,ml,mr,alpha_sq]
-  rw [e, u]
-  norm_num only [Int.cast_one, Int.cast_zero]
-  rw [v]
-  norm_num
+  norm_num only [e, u, Int.cast_one, Int.cast_zero, v] <;> norm_num
 
 
 private lemma range_4 (t : ℝ) (l : 2-2*phi < t) (r : t < 4-5*phi) :
@@ -112,10 +103,7 @@ private lemma range_4 (t : ℝ) (l : 2-2*phi < t) (r : t < 4-5*phi) :
     apply correction_at _ 2 2 3 <;> norm_num <;> nlinarith only [l,r,a,b,ml,mr,alpha_sq]
   have v : correction ((1:ℝ)*phi-(1+phi)*t) = -1 := by
     apply correction_at _ (-1) (-1) 1 <;> norm_num <;> nlinarith only [l,r,a,b,ml,mr,alpha_sq]
-  rw [e, u]
-  norm_num only [Int.cast_one, Int.cast_zero]
-  rw [v]
-  norm_num
+  norm_num only [e, u, Int.cast_one, Int.cast_zero, v] <;> norm_num
 
 
 private lemma range_5 (t : ℝ) (l : 4-5*phi < t) (r : t < 1) :
@@ -130,10 +118,7 @@ private lemma range_5 (t : ℝ) (l : 4-5*phi < t) (r : t < 1) :
     apply correction_at _ 2 2 4 <;> norm_num <;> nlinarith only [l,r,a,b,ml,mr,alpha_sq]
   have v : correction ((1:ℝ)*phi-(1+phi)*t) = 0 := by
     apply correction_at _ (-1) (-1) 0 <;> norm_num <;> nlinarith only [l,r,a,b,ml,mr,alpha_sq]
-  rw [e, u]
-  norm_num only [Int.cast_one, Int.cast_zero]
-  rw [v]
-  norm_num
+  norm_num only [e, u, Int.cast_one, Int.cast_zero, v] <;> norm_num
 
 private lemma composition (n : ℤ) (hn : 0 < n) : f (n+2) + f (f n) = n+2 := by
   let k : ℤ := ⌊(n:ℝ)*phi⌋
@@ -153,11 +138,12 @@ private lemma composition (n : ℤ) (hn : 0 < n) : f (n+2) + f (f n) = n+2 := by
     have z := avoid 0 0 (by decide)
     norm_num at z
     exact lt_of_le_of_ne nonneg (Ne.symm z)
-  have holes : t ≠ 2-3*phi ∧ t ≠ 1-phi ∧ t ≠ 2-2*phi ∧ t ≠ 4-5*phi := by
-    exact ⟨by simpa using avoid 2 3 (by decide), by simpa using avoid 1 1 (by decide),
-      by simpa using avoid 2 2 (by decide), by simpa using avoid 4 5 (by decide)⟩
   have hcases : correction (t+2*phi) + correction ((correction t:ℝ)*phi-(1+phi)*t) = 2 := by
-    obtain ⟨h1,h2,h3,h4⟩ := holes
+    have h1 := avoid 2 3 (by decide)
+    have h2 := avoid 1 1 (by decide)
+    have h3 := avoid 2 2 (by decide)
+    have h4 := avoid 4 5 (by decide)
+    norm_num at h1 h2 h3 h4
     rcases lt_or_gt_of_ne h1 with l | l
     · exact range_1 t positive l
     rcases lt_or_gt_of_ne h2 with r | r
