@@ -5491,6 +5491,29 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "oeis-a144981": {
+   "reason": "Community review (issue 188284): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/56331 (@marcusbuffett, claude-code, claude-opus-5-5, 2026-11-29). The file on main was also touched by a later batch commit (b6fd1390f2, 2026-12-01). - Statement: statements/oeis-a144981.lean (credit @marcusbuffett) - Source: https://oeis.org/A144981, \"Conjecture: Equals Sum_{k=0} A210065(k) / exp(k*Pi). - _Simon Plouffe_, Sep 09 2025\" ## Verdict: ALREADY KNOWN. The sum is φ(e^{-2π})/φ(e^{-π}), the ratio θ₃(e^{-2π})/θ₃(e^{-π}). It follows from two classical theta facts, both recorded in OEIS: θ₄/θ₃ = 2^{-1/4} at e^{-π}, and the duplication formula. This is the same identity as oeis-a210065. ## Side-by-side | Source | Lean | |---|---| | A210065: \"Expansion of phi(q^2) / phi(q)\" (DATA 1, -2, 6, -12, 22, -40, 68, ...) | `A210065 n = Σ phiSq k * inv (n-k)`. The first 8 terms match the DATA | | \"Decimal expansion of cos(Pi/8)\" = Sum_{k=0} A210065(k)/exp(k*Pi) | `HasSum (fun k = A210065 k / exp (k*π)) (cos (π/8))` | The statement is faithful (`HasSum` includes convergence). ## Prior result (the derivation linking the OEIS lines is my own) Write φ(q) = θ₃(q) and q = e^{-π}. 1. A248557, from Peter Bala (Oct 14 2026): \"Equals th…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/56331",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188284",
+   "date": "2026-12-07",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-435305": {
+   "reason": "Community review (issue 192113): `statements/mo-435305.lean` states that the slit disk is not a W^{1,1}-extension domain: `theorem main : ¬ ExtensionDomain slitDisk`. The answer on the page (https://mathoverflow.net/questions/435305, answer 435346, posted 2022-11-26) proves exactly this: \"If $\\Omega$ was a $W^{1,1}$-extension domain, then restrictions of $C_c^\\infty(\\mathbb{R}^n)$ functions to $\\Omega$ would be dense in $W^{1,1}(\\Omega)$ since they are dense in $W^{1,1}(\\mathbb{R}^n)$. But this cannot be since restrictions of smooth functions to $\\Omega$ must be smooth across the slit, too, so they can never approximate (even smooth) functions on $\\Omega$ which have, for example, a jump across the slit.\" It then carries out the details with a function ψ that jumps from 0 to 1 across the slit for x₁ 1/2. A limit Ψ in W^{1,1}(B(0,1)) would have ∇Ψ = 0 on the connected set B(0,1) ∩ {x₁ 1/2}, which is impossible. A second answer (436077, 2022-12-07) uses the same cutoff-times-step function u(x, y) = f(x)g(y). Statement and disproof were sent together in PR #151828, opened 2026-11-30. Known since 2022, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and t…",
+   "source": "https://mathoverflow.net/questions/435305,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/192113",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
   }
  }
 }
