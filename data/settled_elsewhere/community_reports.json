@@ -6243,6 +6243,28 @@
     "CydeWeys",
     "jswiergo"
    ]
+  },
+  "mo-313224": {
+   "reason": "Community review (issue 185529): **Pull request.** #63403 (proof, marcusbuffett, claude-code claude-opus-5-5, opened 2026-11-29T05:02:12Z, merged 08:00:09Z). Statement PR #63366 by the same account, opened 05:01:55Z and merged 07:19:59Z. **Source.** MathOverflow 313224 (2018-10-19, score 3, 0 answers). \"Given a square matrix A (say with complex entries), which is the sparsest matrix which is similar to A? I guess it has to be its Jordan normal form but I am not sure.\" **Statement.** `main : ∀ n A J, IsJordanForm J → IsSimilar A J → ∀ B, IsSimilar A B → nnz J ≤ nnz B`. This is the asker's guess. The actual question (\"which is the sparsest matrix?\") is open-ended, and the statement replaces it with the guess. That choice is reasonable, and the docstring says so (\"We state the guess\"). **What the proof does** (68 lines, current main). A₀ = [[0,1,1,0],[1,0,0,0],[0,0,0,1],[0,0,1,0]] has 5 nonzero entries. Its Jordan form J₂(1) ⊕ J₂(−1) has 6. The proof gives P₀ and its inverse explicitly. I recomputed with sympy: the Jordan form is diag-blocks [[−1,1],[0,−1]] and [[1,1],[0,1]], and the characteristic polynomial is λ⁴ − 2λ² + 1. The counterexample is correct. **Prior art.** Two comments on the question, both dated 2018-…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/185529",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185529",
+   "date": "2026-12-07",
+   "reporter": "Orpheon",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-196442": {
+   "reason": "Community review (issue 191419): `statements/mo-196442.lean` states the question's claim: for every n there is D such that for all d ≥ D, the d-th powers of any d pairwise non-proportional polynomials of degree ≤ n are linearly independent. The merged `OMA.disproof` refutes it for n = 2. This counterexample was published before the PR. Bruce Reznick, *Linearly dependent powers of binary quadratic forms*, arXiv:1903.11569 (2019-03-27; Pacific J. Math. 303 (2019)). The abstract says: \"Given an integer $d \\ge 2$, what is the least $r$ so that there is a set of binary quadratic forms $\\{f_1,\\dots,f_r\\}$ for which $\\{f_j^d\\}$ is non-trivially linearly dependent? ... for $d \\ge 4$, construct such a set with $r = \\lfloor d/2\\rfloor + 2$.\" Since ⌊d/2⌋ + 2 ≤ d, padding with further non-proportional quadratics gives d forms whose d-th powers are dependent, for every d ≥ 4. The merged proof says it follows this paper (`proofs/mo-196442.lean`, lines 5–6: \"We specialize the roots-of-unity identity (2.3) in Bruce Reznick, Linearly dependent powers of binary quadratic forms (arXiv:1903.11569)\"). The MathOverflow question (2015) has no answer and does not link the paper. The answer is in the literature, not on the page. Statement…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/191419",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191419",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
