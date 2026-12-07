@@ -5044,6 +5044,17 @@
     "CydeWeys",
     "matthewalbert-tech"
    ]
+  },
+  "oeis-a246065": {
+   "reason": "Community review (issue 182207): `statements/oeis-a246065.lean`: [code] i.e. Sun's \"Conjecture: (i) The sequence a(n+1)/a(n) (n = 2,3,...) is strictly increasing to the limit 9, and the sequence a(n+1)^(1/(n+1))/a(n)^(1/n) (n = 1,2,3,...) is strictly decreasing to the limit 1.\" (https://oeis.org/A246065, a(n) = Σ C(n,k)² C(2k,k)/(2k−1)). The entry links the proof: Lien-Hung Su, \"Exact Ratio and Root-Ratio Monotonicity for Two Binomial-Sum Sequences\", Zenodo, 2026-10-30 (https://doi.org/10.5281/zenodo.23787599). Abstract: \"For the binomial-sum sequence aₙ = Σₖ₌₀ⁿ binom(n,k)² binom(2k,k)/(2k−1) ... we give exact-index proofs of strict increase of the successive-term ratios to 9 and strict decrease of the successive root ratios to 1.\" PR #65691 was opened 2026-11-29, a month later. Known, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://oeis.org/A246065,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/182207",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
