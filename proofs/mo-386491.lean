@@ -1,156 +1,172 @@
 import OMAStatements.S_mo_386491
 import Mathlib
 
-open OMA.S_mo_386491 Filter Topology
+open OMA.S_mo_386491
+
+namespace OMA.P_mo_386491
+
+lemma term_zero (K : ℂ → ℂ) (a u : ℂ) : term K a u 0 = 1 / u := by
+  simp [term]
+
+lemma term_succ (K : ℂ → ℂ) (a u : ℂ) (n : ℕ) :
+    term K a u (n + 1) =
+      term K a u n * (K (u + (n : ℂ) * a) / (u + ((n + 1 : ℕ) : ℂ) * a)) := by
+  unfold term
+  rw [Finset.prod_range_succ (fun j => K (u + (j : ℂ) * a)) n,
+    Finset.prod_range_succ (fun j => u + (j : ℂ) * a) (n + 1)]
+  exact mul_div_mul_comm _ _ _ _
+
+lemma term_shift (K : ℂ → ℂ) (a u : ℂ) (n : ℕ) :
+    term K a u (n + 1) = K u / u * term K a (u + a) n := by
+  have h : ∀ k : ℕ, u + ((k + 1 : ℕ) : ℂ) * a = u + a + (k : ℂ) * a := by
+    intro k; push_cast; ring
+  unfold term
+  rw [Finset.prod_range_succ' (fun j => K (u + (j : ℂ) * a)) n,
+    Finset.prod_range_succ' (fun j => u + (j : ℂ) * a) (n + 1)]
+  simp only [h, Nat.cast_zero, zero_mul, add_zero]
+  ring
+
+lemma cancel_aux (T k w d : ℂ) (hw : w ≠ 0) : T * (k * d) = T * (k / w) * (w * d) := by
+  first
+    | (field_simp; ring1)
+    | field_simp
+
+lemma feq_aux (u k S : ℂ) (hu : u ≠ 0) : u * (1 / u + k / u * S) - 1 = k * S := by
+  first
+    | (field_simp; ring1)
+    | field_simp
+
+lemma re_shift (a : ℝ) (u : ℂ) (n : ℕ) :
+    (u + (n : ℂ) * (a : ℂ)).re = u.re + n * a := by
+  simp
+
+lemma term_bound (a : ℝ) (ha : 0 < a) (K : ℂ → ℂ) (M U : ℝ) (hM : 0 ≤ M) (hU : 0 < U)
+    (hK : ∀ v : ℂ, U ≤ v.re → ‖K v‖ ≤ M) (u : ℂ) (hu : U ≤ u.re) (n : ℕ) :
+    ‖term K (a : ℂ) u n‖ ≤ 1 / U * ((M / a) ^ n / (n.factorial : ℝ)) := by
+  induction n with
+  | zero =>
+    rw [term_zero, norm_div, norm_one]
+    have h1 : U ≤ ‖u‖ := le_trans hu (Complex.re_le_norm u)
+    have h2 : (1 : ℝ) / ‖u‖ ≤ 1 / U := one_div_le_one_div_of_le hU h1
+    simp only [pow_zero, Nat.factorial_zero, Nat.cast_one, div_one, mul_one]
+    exact h2
+  | succ n ih =>
+    rw [term_succ, norm_mul, norm_div]
+    have hre1 : U ≤ (u + (n : ℂ) * (a : ℂ)).re := by
+      rw [re_shift]
+      have : 0 ≤ (n : ℝ) * a := by positivity
+      linarith
+    have hpos : 0 < ((n : ℝ) + 1) * a := by positivity
+    have hre2 : ((n : ℝ) + 1) * a ≤ ‖u + ((n + 1 : ℕ) : ℂ) * (a : ℂ)‖ := by
+      refine le_trans ?_ (Complex.re_le_norm _)
+      rw [re_shift]
+      push_cast
+      linarith
+    have hK1 := hK _ hre1
+    have step : ‖K (u + (n : ℂ) * (a : ℂ))‖ / ‖u + ((n + 1 : ℕ) : ℂ) * (a : ℂ)‖
+        ≤ M / (((n : ℝ) + 1) * a) := by
+      calc ‖K (u + (n : ℂ) * (a : ℂ))‖ / ‖u + ((n + 1 : ℕ) : ℂ) * (a : ℂ)‖
+          ≤ M / ‖u + ((n + 1 : ℕ) : ℂ) * (a : ℂ)‖ := by gcongr
+        _ ≤ M / (((n : ℝ) + 1) * a) := by gcongr
+    calc ‖term K (a : ℂ) u n‖ *
+          (‖K (u + (n : ℂ) * (a : ℂ))‖ / ‖u + ((n + 1 : ℕ) : ℂ) * (a : ℂ)‖)
+        ≤ (1 / U * ((M / a) ^ n / (n.factorial : ℝ))) * (M / (((n : ℝ) + 1) * a)) :=
+          mul_le_mul ih step (by positivity) (by positivity)
+      _ = 1 / U * ((M / a) ^ (n + 1) / ((n + 1).factorial : ℝ)) := by
+          have hn1 : ((n : ℝ) + 1) ≠ 0 := by positivity
+          have hf : (n.factorial : ℝ) ≠ 0 := by positivity
+          have ha' : a ≠ 0 := ha.ne'
+          have hU' : U ≠ 0 := hU.ne'
+          rw [pow_succ, Nat.factorial_succ]
+          push_cast
+          first
+            | (field_simp; ring1)
+            | field_simp
+
+end OMA.P_mo_386491
 
 theorem OMA.solution : type_of% @OMA.S_mo_386491.main := by
   intro a ha K M U hM hU hK
-  set c : ℝ := min U a with hc
-  have hc0 : 0 < c := lt_min hU ha
-  have hre : ∀ u : ℂ, ∀ j : ℕ, (u + (j : ℂ) * (a : ℂ)).re = u.re + j * a := by
-    intro u j; simp
-  have LA : ∀ u : ℂ, U ≤ u.re → ∀ j : ℕ, c * (j + 1) ≤ ‖u + (j : ℂ) * (a : ℂ)‖ := by
-    intro u hu j
-    refine le_trans ?_ (Complex.re_le_norm _)
-    rw [hre]
-    have h1 : c ≤ U := min_le_left _ _
-    have h2 : c ≤ a := min_le_right _ _
-    have hj : (0:ℝ) ≤ j := Nat.cast_nonneg j
-    nlinarith
-  have LB : ∀ u : ℂ, U ≤ u.re → ∀ n : ℕ,
-      c ^ n * (n.factorial : ℝ) ≤ ∏ j ∈ Finset.range n, ‖u + (j : ℂ) * (a : ℂ)‖ := by
-    intro u hu n
-    induction n with
-    | zero => simp
-    | succ n ih =>
-      rw [Finset.prod_range_succ, Nat.factorial_succ, pow_succ]
-      push_cast
-      have := LA u hu n
-      have h0 : 0 ≤ c ^ n * (n.factorial : ℝ) := by positivity
-      calc c ^ n * c * ((n + 1) * (n.factorial : ℝ)) = (c ^ n * n.factorial) * (c * (n + 1)) := by ring
-        _ ≤ _ := mul_le_mul ih this (by positivity) (le_trans h0 ih)
-  have LK : ∀ u : ℂ, U ≤ u.re → ∀ n : ℕ,
-      ‖∏ j ∈ Finset.range n, K (u + (j : ℂ) * (a : ℂ))‖ ≤ M ^ n := by
-    intro u hu n
-    rw [norm_prod]
-    induction n with
-    | zero => simp
-    | succ n ih =>
-      rw [Finset.prod_range_succ, pow_succ]
-      have hk := hK (u + (n : ℂ) * (a : ℂ)) (by rw [hre]; have := Nat.cast_nonneg (α := ℝ) n; nlinarith)
-      exact mul_le_mul ih hk (norm_nonneg _) (pow_nonneg hM _)
-  set b : ℕ → ℝ := fun n => (1 / c) * ((M / c) ^ n / (n.factorial : ℝ)) with hb
-  have hbs : Summable b := (Real.summable_pow_div_factorial (M / c)).mul_left (1 / c)
-  have hterm : ∀ u : ℂ, U ≤ u.re → ∀ n, ‖term K (a : ℂ) u n‖ ≤ b n := by
-    intro u hu n
-    rw [term, norm_div]
-    have hden := LB u hu (n + 1)
-    rw [← norm_prod] at hden
-    have hpos : 0 < c ^ (n+1) * ((n+1).factorial : ℝ) := by positivity
-    rw [div_le_iff₀ (hpos.trans_le hden)]
-    refine (LK u hu n).trans ?_
-    have hfac : ((n.factorial : ℝ)) ≤ ((n+1).factorial : ℝ) := by
-      exact_mod_cast Nat.factorial_le (Nat.le_succ n)
-    have e : b n * (c ^ (n+1) * ((n+1).factorial : ℝ)) = M ^ n * (((n+1).factorial : ℝ) / n.factorial) := by
-      simp only [hb]
-      rw [div_pow]
-      field_simp
-      ring
-    have hge : 1 ≤ ((n+1).factorial : ℝ) / n.factorial := by
-      rw [le_div_iff₀ (by positivity)]; simpa using hfac
-    calc M ^ n = M ^ n * 1 := by ring
-      _ ≤ M ^ n * (((n+1).factorial : ℝ) / n.factorial) :=
-          mul_le_mul_of_nonneg_left hge (pow_nonneg hM _)
-      _ = b n * (c ^ (n+1) * ((n+1).factorial : ℝ)) := e.symm
-      _ ≤ b n * ‖∏ j ∈ Finset.range (n + 1), (u + (j : ℂ) * (a : ℂ))‖ :=
-          mul_le_mul_of_nonneg_left hden (by simp only [hb]; positivity)
-  have hsum : ∀ u : ℂ, U ≤ u.re → Summable (term K (a : ℂ) u) := fun u hu =>
-    Summable.of_norm_bounded hbs (hterm u hu)
-  set F : ℂ → ℂ := fun u => ∑' n, term K (a : ℂ) u n with hF
-  have hshift : ∀ u : ℂ, U ≤ u.re → ∀ n,
-      u * term K (a : ℂ) u (n + 1) = K u * term K (a : ℂ) (u + a) n := by
-    intro u hu n
-    have hu0 : u ≠ 0 := by
-      intro h; rw [h] at hu; simp at hu; linarith
-    simp only [term]
-    rw [Finset.prod_range_succ' (fun j => K (u + (j : ℂ) * (a : ℂ))),
-      Finset.prod_range_succ' (fun j => (u + (j : ℂ) * (a : ℂ)))]
-    have e1 : ∀ j : ℕ, u + ((j + 1 : ℕ) : ℂ) * (a : ℂ) = u + (a : ℂ) + (j : ℂ) * (a : ℂ) := by
-      intro j; push_cast; ring
-    simp only [e1, Nat.cast_zero, zero_mul, add_zero]
-    have hd : ∏ j ∈ Finset.range (n + 1), (u + (a:ℂ) + (j : ℂ) * (a : ℂ)) ≠ 0 := by
-      rw [Finset.prod_ne_zero_iff]
-      intro j _ h
-      have := LA (u + a) (by simp; linarith) j
-      rw [h, norm_zero] at this
-      have : 0 < c * (j + 1) := by positivity
-      linarith
-    field_simp
-  have hFE : ∀ u : ℂ, U ≤ u.re → u * F u - 1 = K u * F (u + a) := by
+  have hsumB : Summable (fun n : ℕ => 1 / U * ((M / a) ^ n / (n.factorial : ℝ))) :=
+    (Real.summable_pow_div_factorial (M / a)).mul_left _
+  have hsum : ∀ u : ℂ, U ≤ u.re → Summable (fun n => term K (a : ℂ) u n) := by
     intro u hu
-    have hua : U ≤ (u + a).re := by simp; linarith
-    have h1 : HasSum (fun n => u * term K (a : ℂ) u (n + 1)) (u * (F u - term K (a:ℂ) u 0)) := by
-      have := (hasSum_nat_add_iff' 1).mpr (hsum u hu).hasSum
-      simpa [Finset.sum_range_one] using this.mul_left u
-    have h2 : HasSum (fun n => u * term K (a : ℂ) u (n + 1)) (K u * F (u + a)) := by
-      simp_rw [hshift u hu]
-      exact (hsum _ hua).hasSum.mul_left (K u)
-    have h3 := h1.unique h2
-    have hu0 : u ≠ 0 := by
-      intro h; rw [h] at hu; simp at hu; linarith
-    have ht0 : u * term K (a : ℂ) u 0 = 1 := by
-      simp [term, hu0]
-    rw [← h3, mul_sub, ht0]
-  have hFb : ∀ v : ℂ, U ≤ v.re → ‖F v‖ ≤ ∑' n, b n := fun v hv =>
-    tsum_of_norm_bounded hbs.hasSum (hterm v hv)
-  refine ⟨F, fun u hu => (hsum u hu).hasSum, hFE, ⟨∑' n, b n, hFb⟩, ?_⟩
-  intro G hG ⟨C, hC⟩ u hu
-  set C0 := C + ∑' n, b n with hC0
-  have hHb : ∀ v : ℂ, U ≤ v.re → ‖G v - F v‖ ≤ C0 := fun v hv =>
-    (norm_sub_le _ _).trans (add_le_add (hC v hv) (hFb v hv))
-  have hHeq : ∀ v, U ≤ v.re → v * (G v - F v) = K v * (G (v + a) - F (v + a)) := by
-    intro v hv
-    have h1 := hG v hv
-    have h2 := hFE v hv
-    linear_combination h1 - h2
-  have P : ∀ n : ℕ, ∀ v : ℂ, U ≤ v.re →
-      ‖G v - F v‖ * ∏ j ∈ Finset.range n, ‖v + (j : ℂ) * (a : ℂ)‖ ≤ C0 * M ^ n := by
-    intro n
-    induction n with
-    | zero => intro v hv; simpa using hHb v hv
-    | succ n ih =>
+    exact Summable.of_norm_bounded hsumB
+      (fun n => OMA.P_mo_386491.term_bound a ha K M U hM hU hK u hu n)
+  have hne : ∀ v : ℂ, U ≤ v.re → v ≠ 0 := by
+    intro v hv h
+    rw [h] at hv
+    simp at hv
+    linarith
+  have hre : ∀ (v : ℂ) (n : ℕ), U ≤ v.re → U ≤ (v + (n : ℂ) * (a : ℂ)).re := by
+    intro v n hv
+    rw [OMA.P_mo_386491.re_shift]
+    have : 0 ≤ (n : ℝ) * a := by positivity
+    linarith
+  obtain ⟨F, hF⟩ : ∃ F : ℂ → ℂ, ∀ u, F u = ∑' n, term K (a : ℂ) u n := ⟨_, fun _ => rfl⟩
+  obtain ⟨CF, hCF⟩ : ∃ CF : ℝ, CF = ∑' n : ℕ, 1 / U * ((M / a) ^ n / (n.factorial : ℝ)) :=
+    ⟨_, rfl⟩
+  have hFeq : ∀ u : ℂ, U ≤ u.re → u * F u - 1 = K u * F (u + (a : ℂ)) := by
+    intro u hu
+    have hu0 := hne u hu
+    rw [hF u, hF (u + (a : ℂ)), (hsum u hu).tsum_eq_zero_add]
+    simp only [OMA.P_mo_386491.term_zero, OMA.P_mo_386491.term_shift]
+    rw [tsum_mul_left]
+    exact OMA.P_mo_386491.feq_aux u _ _ hu0
+  have hFb : ∀ u : ℂ, U ≤ u.re → ‖F u‖ ≤ CF := by
+    intro u hu
+    rw [hF u, hCF]
+    exact tsum_of_norm_bounded hsumB.hasSum
+      (fun n => OMA.P_mo_386491.term_bound a ha K M U hM hU hK u hu n)
+  refine ⟨F, ?_, hFeq, ⟨CF, hFb⟩, ?_⟩
+  · intro u hu
+    rw [hF u]
+    exact (hsum u hu).hasSum
+  · intro G hG hGb u hu
+    obtain ⟨CG, hCG⟩ := hGb
+    have hD : ∀ v : ℂ, U ≤ v.re →
+        v * (G v - F v) = K v * (G (v + (a : ℂ)) - F (v + (a : ℂ))) := by
       intro v hv
-      have hva : U ≤ (v + a).re := by simp; linarith
-      rw [Finset.prod_range_succ' (fun j => ‖v + (j : ℂ) * (a : ℂ)‖)]
-      have e1 : ∀ j : ℕ, v + ((j + 1 : ℕ) : ℂ) * (a : ℂ) = v + (a : ℂ) + (j : ℂ) * (a : ℂ) := by
-        intro j; push_cast; ring
-      simp only [e1, Nat.cast_zero, zero_mul, add_zero]
-      have hn := congrArg norm (hHeq v hv)
-      rw [norm_mul, norm_mul] at hn
-      have hk := hK v hv
-      have hP0 : 0 ≤ ∏ j ∈ Finset.range n, ‖v + (a : ℂ) + (j : ℂ) * (a : ℂ)‖ :=
-        Finset.prod_nonneg fun _ _ => norm_nonneg _
-      calc ‖G v - F v‖ * ((∏ j ∈ Finset.range n, ‖v + (a : ℂ) + (j : ℂ) * (a : ℂ)‖) * ‖v‖)
-          = (‖v‖ * ‖G v - F v‖) * ∏ j ∈ Finset.range n, ‖v + (a : ℂ) + (j : ℂ) * (a : ℂ)‖ := by ring
-        _ = ‖K v‖ * (‖G (v + a) - F (v + a)‖ *
-              ∏ j ∈ Finset.range n, ‖v + (a : ℂ) + (j : ℂ) * (a : ℂ)‖) := by rw [hn]; ring
-        _ ≤ M * (‖G (v + a) - F (v + a)‖ *
-              ∏ j ∈ Finset.range n, ‖v + (a : ℂ) + (j : ℂ) * (a : ℂ)‖) :=
-            mul_le_mul_of_nonneg_right hk (mul_nonneg (norm_nonneg _) hP0)
-        _ ≤ M * (C0 * M ^ n) := mul_le_mul_of_nonneg_left (ih _ hva) hM
-        _ = C0 * M ^ (n + 1) := by ring
-  have hlim : Tendsto (fun n : ℕ => C0 * ((M / c) ^ n / n.factorial)) atTop (𝓝 0) := by
-    simpa using (FloorSemiring.tendsto_pow_div_factorial_atTop (M / c)).const_mul C0
-  have hle : ∀ n : ℕ, ‖G u - F u‖ ≤ C0 * ((M / c) ^ n / n.factorial) := by
-    intro n
-    have h1 := P n u hu
-    have h2 := LB u hu n
-    have hpos : 0 < c ^ n * (n.factorial : ℝ) := by positivity
-    have h3 : ‖G u - F u‖ * (c ^ n * n.factorial) ≤ C0 * M ^ n :=
-      (mul_le_mul_of_nonneg_left h2 (norm_nonneg _)).trans h1
-    rw [show C0 * ((M / c) ^ n / n.factorial) = C0 * M ^ n / (c ^ n * n.factorial) by
-      rw [div_pow]; field_simp]
-    rwa [le_div_iff₀ hpos]
-  have h0 := ge_of_tendsto' hlim hle
-  have : G u - F u = 0 := norm_le_zero_iff.mp h0
-  exact sub_eq_zero.mp this
+      have h1 := hG v hv
+      have h2 := hFeq v hv
+      linear_combination h1 - h2
+    have hDb : ∀ v : ℂ, U ≤ v.re → ‖G v - F v‖ ≤ CG + CF := by
+      intro v hv
+      exact le_trans (norm_sub_le _ _) (add_le_add (hCG v hv) (hFb v hv))
+    have hshift : ∀ n : ℕ,
+        u + (n : ℂ) * (a : ℂ) + (a : ℂ) = u + ((n + 1 : ℕ) : ℂ) * (a : ℂ) := by
+      intro n; push_cast; ring
+    have key : ∀ n : ℕ, G u - F u = term K (a : ℂ) u n *
+        ((u + (n : ℂ) * (a : ℂ)) *
+          (G (u + (n : ℂ) * (a : ℂ)) - F (u + (n : ℂ) * (a : ℂ)))) := by
+      intro n
+      induction n with
+      | zero =>
+        have h0 := hne u hu
+        rw [OMA.P_mo_386491.term_zero]
+        simp only [Nat.cast_zero, zero_mul, add_zero]
+        rw [one_div, inv_mul_cancel_left₀ h0]
+      | succ n ih =>
+        have h3 := hne _ (hre u (n + 1) hu)
+        rw [ih, OMA.P_mo_386491.term_succ, hD _ (hre u n hu), hshift n]
+        exact OMA.P_mo_386491.cancel_aux _ _ _ _ h3
+    have hC : 0 ≤ CG + CF := le_trans (norm_nonneg _) (hDb u hu)
+    have hbound : ∀ n : ℕ, ‖G u - F u‖ ≤
+        (1 / U * ((M / a) ^ n / (n.factorial : ℝ))) * (M * (CG + CF)) := by
+      intro n
+      rw [key n, hD _ (hre u n hu), norm_mul, norm_mul]
+      refine mul_le_mul (OMA.P_mo_386491.term_bound a ha K M U hM hU hK u hu n) ?_
+        (by positivity) (by positivity)
+      refine mul_le_mul (hK _ (hre u n hu)) ?_ (norm_nonneg _) hM
+      apply hDb
+      rw [hshift n]
+      exact hre u (n + 1) hu
+    have hlim : Filter.Tendsto
+        (fun n : ℕ => (1 / U * ((M / a) ^ n / (n.factorial : ℝ))) * (M * (CG + CF)))
+        Filter.atTop (nhds 0) := by
+      have h := (hsumB.tendsto_atTop_zero).mul_const (M * (CG + CF))
+      rw [zero_mul] at h
+      exact h
+    have h0 : ‖G u - F u‖ ≤ 0 := ge_of_tendsto' hlim hbound
+    have h1 : G u - F u = 0 := norm_le_zero_iff.mp h0
+    exact sub_eq_zero.mp h1
