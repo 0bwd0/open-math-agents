@@ -5133,6 +5133,17 @@
     "jswiergo",
     "jwiedeman"
    ]
+  },
+  "mo-160673": {
+   "reason": "Community review (issue 183303): `statements/mo-160673.lean` claims there is an instance where all four steps of Wainwright's primal-dual witness construction succeed, yet β̂ does not recover the signs of β*. In other words, Lemma 2(b) fails as stated: [code] The accepted proof uses n = p = 1, X = [1], β* = 1, w = 0, λ = 1, β̂ = 0 and ẑ = 1. This was answered on MathOverflow in 2021 with the same kind of counterexample (https://mathoverflow.net/questions/160673, answer 391294, posted 2021-04-27, score 2): \"It seems you are right that there is a gap in the argument. With this example: n=p=2, design X=I_2, … β* = (2, 0), noise w = (−1, 0) and tuning parameter λ_n = 1/n, the unique solution is β̂ = (0,0) but the subgradient has ẑ_1 = 1 … This setup passes steps 1-4 of the primal dual witness method with strict dual feasibility in step 3, but the sign of β̂ in the first coordinate is incorrect.\" The Lean instance is a one-dimensional version of the same mechanism: β̂_i = 0 while ẑ_i = 1 = sign β*_i. PR #133842 was opened 2026-11-30. Known since 2021, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/160673,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/183303",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
