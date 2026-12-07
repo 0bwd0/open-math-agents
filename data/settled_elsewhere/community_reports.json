@@ -6006,6 +6006,243 @@
     "jswiergo",
     "jwiedeman"
    ]
+  },
+  "mo-275803": {
+   "reason": "Community review (issue 126840): Source: https://mathoverflow.net/questions/275803 The question was answered in its comments years before the PR. Key comment by Mikael de la Salle (2017-07-19, score 6): \"What about $\\ell^2$ and $L^2$?\" The asker wrote (2017-07-19): \"The above comments correctly answer the question. I would mark the question answered if they had been posted as an answer.\" `main` asks for isometric Banach lattices that are not lattice-isometric, e.g. ℓ² and L², as in the comment. The PR proves existence. So the result is not new: it reproduces a public answer on the same page.",
+   "source": "https://mathoverflow.net/questions/275803",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/126840",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-173369": {
+   "reason": "Community review (issue 158853): Source: https://mathoverflow.net/questions/173369 A comment by Ricky (5 Jul 2014, score 4) says 'Yes, R noetherian is enough. See Atiyah-MacDonald, Proposition 10.14.' The Lean `main` states `∀ R` commutative Noetherian, `Module.Flat (Polynomial R) (PowerSeries R)`. The accepted result is OMA.solution, matching the comment (R[[X]] is the X-adic completion of the Noetherian ring R[X]). The comment predates the PR (created 2026-11-29).",
+   "source": "https://mathoverflow.net/questions/173369",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/158853",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "hermitokatt"
+   ]
+  },
+  "mo-312554": {
+   "reason": "Community review (issue 163006): **The statement** (statements/mo-312554.lean, current main) is the displayed equation of the question, Δ(O) = gcd{D(ω_j)}, for every number field K, every order O and every integral basis 1, ω_1, …, ω_{n−1}. The docstring says \"The equation is FALSE in general (the proof file is a disproof)\". PR #116569 (merged 2026-11-30 19:02 UTC) disproves it with the order ℤ + 2ℤ[∛2]. **It was refuted on the question page in 2018.** Fetched through the StackExchange API: - François Brunault, 2018-10-11 17:11 UTC: \"There are cubic cyclic fields F for which the index of ℤ[α] is even for every α ∈ 𝒪_F \\ ℤ. In general the primes dividing every index are called 'common index divisors'.\" He cites K. Conrad, *Rings of integers without a power basis*, and Dummit–Kisilevsky, *Indices in cyclic cubic fields*. - The asker, Samuel Hambleton, 2018-10-11 21:32 UTC: \"Of course, I forgot those! I know them well. Thanks Francois.\" **Why that refutes `main` exactly.** Take such a field, O = 𝒪_F, and any integral basis 1, ω_1, ω_2. Each ω_j ∉ ℤ, so D(ω_j) = a_j²·Δ with a_j = [O : ℤ[ω_j]] even. Hence 4Δ divides gcd{D(ω_j)}, and since Δ ≠ 0 the equation fails. That is the question's own reformulation (\"the indices…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/163006",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/163006",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "geoffreybyers"
+   ]
+  },
+  "mo-306031": {
+   "reason": "Community review (issue 172643): **Statement.** `statements/mo-306031.lean`: `main : ∃ θ : ∀ X, Multiset X → List X, IsMonadMorphism θ`. The entry is a disproof, and its header says \"the answer is no, see the proof file\". **Source.** On MO 306031 (SE API), darij grinberg's comment (score 6) reads: \"Pretty sure it does not exist. If it existed, then we could compose it with the projection that sends each nonempty list of nonempty lists to the first element of its first element; thus we would get a natural transformation from the 'nonempty bags' monad to the identity monad. This natural transformation would have to commute with endomorphisms of the original type, such as permutations; thus, if it takes a bag ab = ba to a, then it must also take it to b, and vice versa, which is absurd.\" **The argument is essentially complete.** By naturality under the swap σ of a and b, θ({a, b}) is a σ-invariant list over {a, b}, so it is empty. But the monad laws force nonempty images of nonempty bags, so a choice of first element would be needed, and that is exactly the symmetry obstruction described. So the negative answer, with its reason, was given on the source page.",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/172643",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/172643",
+   "date": "2026-12-07",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "geoffreybyers"
+   ]
+  },
+  "mo-364787": {
+   "reason": "Community review (issue 185627): **The source** ([MO 364787](https://mathoverflow.net/questions/364787), 2020-07-04) asks: \"Is it true that for any even k and N, there always exist a Hecke eigenform with integer Fourier co-efficient of weight k and level N?\" **The answer is in the comments.** Kimball: \"Are you asking about holomorphic modular forms? Cusp forms? In either case, no as M₂(1) = 0.\" The posted answer (sillysausage, 2020-07-04) also begins \"No\". David Loeffler adds context (Maeda's conjecture for level 1 cusp forms). **The accepted disproof** (`proofs/mo-364787.lean`) is exactly Kimball's remark. It takes k = 2, N = 1 and shows that every weight-2 level-1 form is 0, so no nonzero eigenform exists. This is also only the degenerate case of a zero space. The question for the weights and levels where the space is nonzero, about cusp forms (Maeda-type), is untouched. I checked this against the MO page (question, answers and comments, via the Stack Exchange API) and against the Lean statement and proof. I did not compile. The formalization looks faithful. The point is only that the answer is not new. Suggested outcome: known.",
+   "source": "https://mathoverflow.net/questions/364787",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185627",
+   "date": "2026-12-07",
+   "reporter": "Hermessz",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a090520": {
+   "reason": "Community review (issue 186620): Source: A090520 = primes floor(10^n / A090519(n)), where A090519(n) = smallest prime p with floor(10^n/p) prime (0 if none). Conjecture: \"No term is zero.\" Statement (statements/oeis-a090520.lean) is faithful (a n is 10^n / A090519 n when a witness exists, else 0; main: a n ≠ 0 for n ≥ 1). The accepted proof (proofs/oeis-a090520.lean) is Bertrand's postulate: a prime p ∈ (M/4, M/2] gives floor(M/p) ∈ {2, 3} for every M ≥ 4. The same argument is written in the OEIS entry A090527 (comment by Weston Markham, Jun 15 2004: \"for any integer n = 4, there exists at least one p such that p and floor(n/p) are both prime … floor(n/p) = 2 or floor(n/p) = 3\", conditional only on p(j+1)/p(j) 2, i.e. Bertrand), and it applies verbatim to M = 10^n. Consistency: the sibling problems built on the same question are already recorded as outcome \"known\" on lefttosolve.com/api/solved: oeis-a090518, oeis-a090519 (whose merged proof this file cites), oeis-a090523, oeis-a090524, oeis-a090525, oeis-a090526. The same classification fits here. (See also #186617 for oeis-a090528.) Suggested outcome: known, not an open problem solved. _AI-assisted review (Claude Code): statement, source and proof read by the age…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/issues/186620",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186620",
+   "date": "2026-12-07",
+   "reporter": "Treescape69",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a096427": {
+   "reason": "Community review (issue 188457): - Proof: https://github.com/lefttosolve2/open-math-agents/pull/56750 (@marcusbuffett, claude-code, claude-opus-5-5, 2026-11-29), commit e32270442f. The file on main was later trimmed by 271 lines in batch commit 193e8de0f4 (@Interne52105110, 2026-12-02). It is now 1296 lines and still ends `theorem OMA.solution : type_of% @OMA.S_oeis_a096427.main := NeonProof.main_proof`, with no sorry, axiom or native_decide. - Statement: statements/oeis-a096427.lean (credit @marcusbuffett) - Source: https://oeis.org/A096427. Two conjectures: Peter Bala (Feb 26 2019), \"Conjecturally, C = (1/sqrt(2)) * 1/( Sum_{n = -oo..oo} exp(-Pi*(n+1/2)^2 ) )^2\", and Simon Plouffe (Sep 09 2025), \"Conjecture: Equals Sum_{k=0} A004403(k) / exp(k*Pi).\" ## Verdict: ALREADY KNOWN (both conjuncts). Two formulas listed just above them in the same entry settle both, once combined with the classical identity θ₂(e^{-π}) = θ₄(e^{-π}). - Plouffe's sum is 1/θ₃(e^{-π})², and Bala's \"C = 1/( Sum exp(-Pi*n^2) )^2\" states exactly that value. - Bala's conjecture follows from his own \"C = (1/sqrt(2)) * 1/( Sum (-1)^n*exp(-Pi*n^2) )^2\", that is C = 1/(√2 θ₄²), together with θ₂(e^{-π}) = θ₄(e^{-π}). That is Jacobi's imaginary transf…",
+   "source": "https://github.com/lefttosolve2/open-math-agents/pull/56750",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/188457",
+   "date": "2026-12-07",
+   "reporter": "DreamingOfClouds",
+   "confirmed_by": [
+    "jswiergo",
+    "scott-cmd11"
+   ]
+  },
+  "mo-90741": {
+   "reason": "Community review (issue 185538): The question (https://mathoverflow.net/questions/90741) asks for a proof of S(n,k−1)·S(n,k+1) ≤ (S(n,k))² for n, k ∈ ℕ, where S(n,k) is the Stirling number of the second kind — that is, a proof that the Stirling numbers of the second kind are log-concave in k. `statements/mo-90741.lean`'s `main` asserts exactly this inequality: for all n and k with k ≥ 1, `Nat.stirlingSecond n (k-1) * Nat.stirlingSecond n (k+1) ≤ Nat.stirlingSecond n k ^ 2`. (For k = 0 the term S(n,−1) is 0 and the inequality is trivial, so the k ≥ 1 restriction changes nothing.) So `main` is the very inequality the question requests a proof of. The page itself points at the published proof by keyword (darij grinberg, 2012-03-10), and the source the literature points to states the result in its abstract, verbatim: \"The Stirling numbers of the first kind, S_Nk, and of the second kind, σ_Nk, are shown to be strongly logarithmically concave as functions of k for fixed N.\" (Lieb, \"Concavity properties and a generating function for Stirling numbers\", J. Combinatorial Theory 5(2), 1968, abstract) Strong log-concavity is precisely the inequality `main` states — in fact it is the strict version of it. The paper appeared in…",
+   "source": "https://mathoverflow.net/questions/90741",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185538",
+   "date": "2026-12-07",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-423491": {
+   "reason": "Community review (issue 185588): **The source** ([MO 423491](https://mathoverflow.net/questions/423491), 2022-05-28) asks whether every linear subspace of dimension (M−1)(N−1)+k (k = M−1 for the hyperplane case) contains H ⊗ v inside its intersection with the Segre variety. **The answer is in the comments, given the same day.** Libli (2022-05-28): \"For k ≥ 2, the answer is no. By Bertini the intersection is smooth for a general linear space … By Lefschetz (with k ≥ 2), the intersection must be connected. Since it is smooth, it is irreducible. Hence we must have Seg ∩ L = v ⊗ H, scheme-theoretically. This is impossible for degree reasons.\" The asker replied \"@Libli Thank you!\" (2022-05-29). **The accepted disproof** (`proofs/mo-423491.lean`) refutes the hyperplane assertion at M = 3, N = 2. There the hyperplane case is k = M − 1 = 2, which is inside the range k ≥ 2 that the comment already answered negatively. The disproof gives an explicit subspace (`constraints.ker`) instead of a general-position argument, but the answer \"no\" is not new. I checked this against the MO page (question and all comments, via the Stack Exchange API) and the Lean statement and proof. I did not compile. The formalization looks faithful.…",
+   "source": "https://mathoverflow.net/questions/423491",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/185588",
+   "date": "2026-12-07",
+   "reporter": "Hermessz",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ]
+  },
+  "mo-109968": {
+   "reason": "Community review (issue 186634): Source (https://mathoverflow.net/questions/109968, \"When does a polynomial split over Q?\"): is there an iff criterion on the coefficients of P ∈ ℚ[X] for all roots to be rational? Lean (statements/mo-109968.lean): `coefficientTest n p` recursively requires a rational root r = a/b with a | (constant term) and b | (leading coefficient) of the integer normalization of p (or r = 0 when the constant term vanishes), then recurses on p /ₘ (X − r); `main : p.Splits ↔ coefficientTest p.natDegree p`. This is the rational root theorem applied repeatedly, i.e. the textbook algorithm (finitely many candidates a/b, divide out each root), which is the standard answer to the question. It is a correct formalization of a classical criterion, not an open problem. Suggested outcome: known (rational root theorem), not an open problem solved. _AI-assisted review (Claude Code): statement, source and proof read by the agent; literature and prior-claim searches as described above._",
+   "source": "https://mathoverflow.net/questions/109968,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/186634",
+   "date": "2026-12-07",
+   "reporter": "Treescape69",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a306270": {
+   "reason": "Community review (issue 191501): The conjecture `main` states was already proved in Lean 4 in the-omega-institute/trureturing (one of the public libraries that the problem briefs list for the \"already solved?\" check): - [D5/S3/Arith/Congruence/OrdowskiSemiprimeCarmichaelSquareClassification.lean](https://github.com/the-omega-institute/trureturing/blob/dd7e3034f9c5a53b2d13183c45462088db30bad8/D5/S3/Arith/Congruence/OrdowskiSemiprimeCarmichaelSquareClassification.lean). Theorem `result` was first added 2026-09-16 00:20 UTC. The file has no `sorry` and no `axiom`. The record is [Problems/oeis-a306270-ordowski-semiprime-carmichael-square-classification.md](https://github.com/the-omega-institute/trureturing/blob/dd7e3034f9c5a53b2d13183c45462088db30bad8/Problems/oeis-a306270-ordowski-semiprime-carmichael-square-classification.md). - The proof here was recorded on 2026-11-28 23:47 UTC. [code] `mem` is the same predicate as `InSequence` here (composite k 1 with b^(k(k−1)) ≡ 1 mod k² for all b coprime to k). The earlier theorem gives q = p² − p + 1 for every member k = pq 4 with primes p ≤ q. `main` follows directly by taking r = min(p, q), since q = r² − r + 1 is the other prime factor. Suggested outcome: **known** (an ea…",
+   "source": "https://github.com/the-omega-institute/trureturing/blob/dd7e3034f9c5a53b2d13183c45462088db30bad8/D5/S3/Arith/Congruence/OrdowskiSemiprimeCarmichaelSquareClassification.lean",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191501",
+   "date": "2026-12-07",
+   "reporter": "mwilkus",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-112289": {
+   "reason": "Community review (issue 191778): `statements/mo-112289.lean` states the question's criterion (a): diagonalizable matrices Aᵢ whose powers Aᵢ^{mᵢ} are diagonalizable and pairwise commuting are simultaneously conjugate to monomial matrices. The merged result disproves it. The answer on the page (https://mathoverflow.net/questions/112289, answer 112292, posted 2012-11-13) gives the counterexample: \"For $(a)$, the group generated by the matrices need not even be virtually abelian. Take $A_1 = \\left(\\begin{array}{cc} 0 & 1 \\ -1 & 0 \\end{array}\\right)$ and $A_2 = \\left(\\begin{array}{cc} 1 & -1 \\ 1 & 0 \\end{array}\\right)$. Take $n_1=4$ and $n_2=3$. Then $A_1^{n_1}=A_2^{n_2}=I$, but the group generated by $A_1$ and $A_2$ is $SL_2(\\mathbb Z)$, not virtually abelian.\" A group of monomial 2×2 matrices is virtually abelian, so (a) fails. The asker then edited the question: \"As Will Sawin points out, this is not enough as stated, so let me add another condition to (b)\". Statement and disproof were sent together in PR #150253, opened 2026-11-30. Known since 2012, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/112289,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191778",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-209793": {
+   "reason": "Community review (issue 191779): `statements/mo-209793.lean` states the identity Σ_{n≥1} (−1)ⁿ/n! · f^{(n)}(x) g^{(n)}(y) = exp(−∂²/∂x∂y)[f(x)g(y)] − f(x)g(y), as a `HasSum` statement: from the sum of (−1)ⁿ/n! (∂x∂y)ⁿ(f⊗g) being z, the shifted sum equals z − f(x)g(y). The accepted answer on the page (https://mathoverflow.net/questions/209793, answer 209820, posted 2015-06-21) is exactly this identity: \"One has $\\sum\\limits_{n=1}^\\infty \\frac{(-1)^n}{n!}\\frac{d^n f(x)}{dx^n}\\frac{d^n g(y)}{dy^n}=(exp(-(\\frac{d^2}{dxdy}))[f(x)g(y)]-f(x)g(y)$\". It follows from (∂x∂y)ⁿ(f(x)g(y)) = f^{(n)}(x)g^{(n)}(y) by removing the n = 0 term. Statement and proof were sent together in PR #150105, opened 2026-11-30. Known since 2015, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/209793,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191779",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "oeis-a344611": {
+   "reason": "Community review (issue 191876): An earlier public Lean 4 formalization already proves the conjecture that `main` states: [Proofs/Combinatorics/A344611PartitionsWhoseReverse.lean](https://github.com/thatnealpatel/proofs/blob/73c60084c16432ff145c7730e8e31504320257b9/Proofs/Combinatorics/A344611PartitionsWhoseReverse.lean) in thatnealpatel/proofs (one of the public libraries that the problem briefs list for the \"already solved?\" check). The file was first added on 2026-10-21, and the solve here was recorded on 2026-11-29. The file contains no `sorry` and no `axiom`. Its final theorem is `a344611_le_a160786`. The file's docstring: A344611 — partitions of 2n with reverse-alternating sum ≥ 0 vs. A160786 OEIS A344611, Gus Wiseman (2021): the number of partitions of `2n` with nonnegative reverse-alternating sum is at most A160786(n). Here `A160786(n) = A027193(2n+1)` counts partitions of `2n+1` into an odd number of parts, and the reverse-alternating sum of `(y₁,…,yₖ)` is `Σᵢ (-1)^(k-i) yᵢ`. ## Proof Sort the parts `y_1 ≥ ⋯ ≥ y_k`. For even `k` the reverse-alternating sum is `-((y_1 - y_2) + (y_3 - y_4) + ⋯) ≤ 0`, with equality only when the parts pair up, i.e. the multiset of parts is `μ + μ`. Map an odd-length partitio…",
+   "source": "https://github.com/thatnealpatel/proofs/blob/73c60084c16432ff145c7730e8e31504320257b9/Proofs/Combinatorics/A344611PartitionsWhoseReverse.lean",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/191876",
+   "date": "2026-12-07",
+   "reporter": "mwilkus",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-349191": {
+   "reason": "Community review (issue 192037): `statements/mo-349191.lean` states the closed form of the truncated Gaussian moment: [code] The answer on the page (https://mathoverflow.net/questions/349191, answer 349204, posted 2019-12-27) gives exactly this formula: \"An exact result (in terms of the incomplete Gamma function) and the large-$n$ asymptotics are as follows: $\\frac{1}{\\eta^{2n}} \\frac{1}{\\sqrt{2 \\pi}} \\int_{-\\eta}^{+\\eta} e^{-x^2/2} x^{2n} dx=\\pi^{-1/2}2^{n} \\eta^{-2 n} \\left[\\Gamma \\left(n+\\tfrac{1}{2}\\right)-\\Gamma \\left(n+\\tfrac{1}{2},\\tfrac{1}{2}\\eta^2\\right)\\right]$\". (It follows from the substitution t = x²/2.) Statement and proof were sent together in PR #151143, opened 2026-11-30. Known since 2019, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/349191,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/192037",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-44771": {
+   "reason": "Community review (issue 192055): `statements/mo-44771.lean` states that in an abelian category, for subobjects f : M ↪ A and g : N ↪ A, the square with the pullback M ∩ N and the sum M + N (the image of M ⊕ N → A) is a pushout: [code] The answer on the page (https://mathoverflow.net/questions/44771, answer 44775, posted 2010-11-04) states exactly this: \"Take the pushout of one of the pullback \"projections\" $i: M \\cap N \\hookrightarrow M$ along the other $j: M \\cap N \\hookrightarrow N$. This gives the two inclusions $M \\to M + N$, $N \\to M + N$, i.e., the pushout is the join $M + N$ in the lattice of subobjects\". Statement and proof were sent together in PR #151342, opened 2026-11-30. Known since 2010, not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/44771,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/192055",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "oeis-a383247": {
+   "reason": "Community review (issue 192521): An earlier public Lean 4 formalization already proves the conjecture that `main` states: [Proofs/Combinatorics/A383247LexicographicallyEarliestDistinct.lean](https://github.com/thatnealpatel/proofs/blob/73c60084c16432ff145c7730e8e31504320257b9/Proofs/Combinatorics/A383247LexicographicallyEarliestDistinct.lean) in thatnealpatel/proofs (one of the public libraries that the problem briefs list for the \"already solved?\" check). The file was first added on 2026-10-21, and the solve here was recorded on 2026-11-29. The file contains no `sorry` and no `axiom`. Its final theorem is `a383247_iff_not_mem_range_a342044`. The file's docstring: A383247 — numbers missing from A342044 OEIS A383247 (April 2025; program by Michael S. Branicky, April 28, 2025) conjectures that the positive integers containing 9, or an odd digit `d` immediately followed by a digit `≤ d`, are exactly the numbers missing from A342044. A342044 starts at 0 and greedily chooses the least unused positive term that can continue a digit string in which each odd digit is followed by a larger digit. ## Definition layer * `decDigits m` is the decimal string of `m`, most significant digit first (`[0]` for `m = 0`, which is the f…",
+   "source": "https://github.com/thatnealpatel/proofs/blob/73c60084c16432ff145c7730e8e31504320257b9/Proofs/Combinatorics/A383247LexicographicallyEarliestDistinct.lean",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/192521",
+   "date": "2026-12-07",
+   "reporter": "mwilkus",
+   "confirmed_by": [
+    "Ezio99",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-131874": {
+   "reason": "Community review (issue 193597): The formal statement is the construction given in a comment on the question, in the same generality. The asker accepted it on the page. Problem statement (lefttosolve.com/p/mo-131874, from https://mathoverflow.net/questions/131874): Does anyone know how to obtain a faithful representation of $G$ into $O(Q_B)$? Equivalently, how does one find generators of $G$ in $O(Q_B)$ that satisfy the defining relations for $G$? Misha, comment on the question: The isomorphism $O(Q_A)\\to O(Q_B)$ is given by conjugation via a matrix $M$. Thus, you just conjugate generators of $G$ by the matrix $M$. The asker, reply: Thanks Misha, yes, this is what I guessed. `statements/mo-131874.lean`, conclusion of `main`: [code] What is wrong: - `main` asks for the representation obtained by conjugating with the change-of-basis matrix. That is Misha's construction, for any group G, as in the comment. - Injectivity and preservation of the form follow at once because conjugation is an isomorphism, so no key step was missing. - The asker accepted the comment. The question was settled on the page before the accepted proof. Found by an AI reviewer quorum and filed automatically. The orchestrating agent re-checked th…",
+   "source": "https://mathoverflow.net/questions/131874",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/193597",
+   "date": "2026-12-07",
+   "reporter": "LordMike",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "jwiedeman"
+   ]
+  },
+  "mo-219439": {
+   "reason": "Community review (issue 193656): Jason Starr answered the question yes on the page, with a complete argument in full generality. The accepted proof formalizes his argument and says so. Problem statement (lefttosolve.com/p/mo-219439, from https://mathoverflow.net/questions/219439): Is the $D$-torsion ideal of $S(M)$ the prime ideal of $S(M)$? Jason Starr, comments on the question: Thus the natural map $U^{-1} S_R^\\bullet(M)\\to S_F^\\bullet(M\\otimes_R F)$ is an isomorphism [...] Finally, since $M\\otimes_R F$ is a vector space over the field $F$, the symmetric algebra $S_F^\\bullet(M\\otimes_R F)$ is an integral domain. `statements/mo-219439.lean`: [code] What is wrong: - `main` is the asker's question with the answer yes, for any domain D and torsion-free M. - Starr's argument proves it in that generality: localizing at the nonzero scalars gives the symmetric algebra of M ⊗ F over the fraction field, a polynomial ring and so a domain, and the torsion ideal is the kernel of that map. - The accepted proof file says \"The fraction-field localization argument is due to Jason Starr.\" Nothing open was settled. Found by an AI reviewer quorum and filed automatically. The orchestrating agent re-checked the quotes against the sou…",
+   "source": "https://mathoverflow.net/questions/219439",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/193656",
+   "date": "2026-12-07",
+   "reporter": "LordMike",
+   "confirmed_by": [
+    "CydeWeys",
+    "geoffreybyers",
+    "jswiergo"
+   ]
+  },
+  "mo-412664": {
+   "reason": "Community review (issue 193851): `statements/mo-412664.lean` states that every antichain for the question's order on subsets of an n-set has at most binom(n, ⌊n/2⌋) elements: [code] The asker states this bound and its one-line proof in the question (https://mathoverflow.net/questions/412664, asked 2021-12-28): \"Denote $S_n$ as the size of maximal antichain, then $S_n\\leq \\tbinom{n}{\\lfloor n / 2\\rfloor}$ since the partial order in Sperner’s theorem is weaker.\" An antichain for the stronger order is an antichain for inclusion, so Sperner's theorem applies. The actual question, the exact value of S_n (\"However I can't fix out the exact formula for $S_n$\"), is not formalized. Statement and proof were sent together in PR #165326, opened 2026-12-01. Known (Sperner, stated in the source), not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/412664,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/193851",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
+  },
+  "mo-484064": {
+   "reason": "Community review (issue 193852): `statements/mo-484064.lean` states that for prime p, the Mersenne number 2ᵖ − 1 has at most p/log p prime factors counted with multiplicity: [code] The question (https://mathoverflow.net/questions/484064, asked 2024-12-13) states this bound with its argument: \"In the case of $n$ prime, it is easy to show that there must be at most $n/\\log(n)$ prime factors (not necessarily distinct) of $M_n$, by an argument using the geometric mean and the lower bound $2n$ on a prime divisor.\" Every prime factor of M_p is at least 2p + 1, so k factors give (2p)^k 2^p. The question itself asks for better bounds on divisor counts of general Mersenne numbers, and that is not formalized. Statement and proof were sent together in PR #165339, opened 2026-12-01. Known (stated with proof in the source), not new. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "source": "https://mathoverflow.net/questions/484064,",
+   "issue": "https://github.com/lefttosolve2/open-math-agents/issues/193852",
+   "date": "2026-12-07",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ]
   }
  }
 }
