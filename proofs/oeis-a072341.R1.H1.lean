@@ -1,72 +1,13 @@
 import OMAReductions.R_oeis_a072341_R1
-import Mathlib
 
-/-!
-For each positive n at most 60, use a witness from the w01 finite-range
-calculation. The kernel checks the bound and primality against the original
-divisor-sum definition.
--/
+-- Step oeis-a072341.R1.H1: the finite range n ≤ 60, by a kernel-checked search.
+-- Credit: @TKainZero
+
+open OMA.S_oeis_a072341
 
 theorem OMA.solution : OMA.R_oeis_a072341_R1.H1 := by
-  intro n hn hpos
-  interval_cases n
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨4, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨4, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨3, by decide +kernel⟩
-  · exact ⟨3, by decide +kernel⟩
-  · exact ⟨10, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨3, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨3, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨10, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨3, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨6, by decide +kernel⟩
-  · exact ⟨5, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨4, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨3, by decide +kernel⟩
-  · exact ⟨4, by decide +kernel⟩
-  · exact ⟨4, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨3, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
-  · exact ⟨1, by decide +kernel⟩
-  · exact ⟨2, by decide +kernel⟩
+  have h : ∀ n < 61, 1 ≤ n → ∃ k < n + 1, 0 < k * sigma n ∧
+      (k * sigma n + 1).minFac = k * sigma n + 1 := by decide +kernel
+  intro n hn h1
+  obtain ⟨k, hk, h1, h2⟩ := h n (by omega) h1
+  exact ⟨k, by omega, Nat.prime_def_minFac.2 ⟨by omega, h2⟩⟩
